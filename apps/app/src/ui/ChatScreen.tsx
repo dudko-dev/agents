@@ -578,8 +578,9 @@ export const ChatScreen = ({
   // message is sent: only then is it a file of the workspace.
   const [held] = useState(() => new HeldAttachments())
   useEffect(() => keepSentAttachments(files, held), [files, held])
-  // The composer writes a message's attachments through this view: placed beside a file of the
-  // same name, never over it (`Workspace.forComposer`).
+  // The composer writes a message's attachments through this view, which NAMES them: placed
+  // beside a file of the same name, never over it, or the very file when it is there already
+  // (`Workspace.forComposer`'s `saveAttachment`); the composer names that path to the model.
   const composerFiles = useMemo(() => files.forComposer(), [files])
   // A scan's pages go as pictures only to a chat model that reads them - asked at each file,
   // from the roles the agent runs on now (`runFacts`: the AND of the three; unknown = it tries,
@@ -791,6 +792,13 @@ export const ChatScreen = ({
         },
         convertFile,
         convert: 'always',
+        // The box holds 4,000 characters; a longer paste is a .txt attachment of the WHOLE text,
+        // saved in /attachments/ on send, and the model gets its beginning and the path (the
+        // agent reads on with the core's fs_read over this workspace).
+        longText: {
+          maxInputChars: FILE_LIMITS.maxMessageChars,
+          excerptChars: FILE_LIMITS.maxMessageChars,
+        },
         // The mic only with an engine (Settings: Voice); the permission is asked at the tap.
         speech: voice.dictation
           ? { lang: locale, ...(createRecognizer ? { createRecognizer } : {}) }

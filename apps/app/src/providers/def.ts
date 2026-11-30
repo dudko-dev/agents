@@ -38,6 +38,7 @@ export interface ProviderDef {
     | 'prov.deepseek'
     | 'prov.qwen'
     | 'prov.kimi'
+    | 'prov.local'
     | 'prov.webllm'
   /**
    * The provider's name where it is not a brand (`On this device`): a catalog key, shown in place
@@ -54,6 +55,12 @@ export interface ProviderDef {
   /** What else goes when the provider is removed (a local provider's downloaded models). */
   forget?: () => Promise<void>
   fields: CredentialField[]
+  /**
+   * The key form's extras: `test` - a "Test connection" button that lists the models and stores
+   * nothing; `help` - which help it shows in place of "Where to get a key" (the local server's:
+   * how to start each server and allow this page). Absent: the plain key form.
+   */
+  form?: { test: true; help: 'local' }
   capabilities: ProviderCapabilities
   /**
    * Read the models with the credential - which is how the key is checked. Its code (and zod) is
@@ -110,6 +117,13 @@ export interface ProviderEmbeddings {
   is: (model: ModelInfo) => boolean
   /** How good a default a model is, as numbers compared left to right (higher first). */
   rank: (model: ModelInfo) => number[]
+  /**
+   * Whether a model may be the DEFAULT (the person may still pick any listed one); absent: any.
+   * OpenRouter: only a documented multilingual model, not a free one, with a window for the
+   * index's longest part (`openrouterDefaultable`). None of a listing: no default - Settings asks
+   * the person to choose (`ks.semNoAuto`).
+   */
+  defaultable?: (model: ModelInfo) => boolean
   /** Texts one request may carry, as the provider documents it (the app sends at most its own bound). */
   maxPerCall: number
   /**
@@ -122,8 +136,11 @@ export interface ProviderEmbeddings {
     modelId: string,
     purpose: 'document' | 'query',
   ) => Record<string, Record<string, string | number>> | undefined
-  /** US dollars per million input tokens, from the provider's price page (dated in the module). */
-  price: (modelId: string) => number | undefined
+  /**
+   * US dollars per million input tokens, from the provider's price page (dated in the module) or
+   * its listing (`model`, where the listing has the price: OpenRouter's).
+   */
+  price: (modelId: string, model?: ModelInfo) => number | undefined
   /** The AI SDK embedding model of an id (a lazy chunk), its calls through `providerFetch`. */
   build: (modelId: string, credential: Credential) => Promise<EmbeddingModel>
 }

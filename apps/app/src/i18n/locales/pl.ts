@@ -14,6 +14,9 @@ const pl: Catalog = {
   'prov.deepseek': 'Modele DeepSeek.',
   'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi od Moonshot AI.',
+  'prov.local':
+    'Twój własny serwer: Ollama, LM Studio, llama.cpp, vLLM. Zwykle bez klucza; jeśli działa na tym komputerze, nic nie opuszcza komputera.',
+  'prov.localName': 'Serwer lokalny',
   'prov.webllmName': 'Na tym urządzeniu',
   'prov.webllm':
     'Model działający na twoim urządzeniu: bez klucza, i żadna wiadomość go nie opuszcza. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu.',
@@ -30,10 +33,50 @@ const pl: Catalog = {
   'key.required': 'Wypełnij to pole.',
   'key.region': 'Region',
   'key.regionHint': 'Klucz działa tylko w regionie, w którym został utworzony.',
+  'key.baseUrl': 'Adres serwera',
+  'key.baseUrlHint': 'Jego adres zgodny z OpenAI. Zwykłe http tylko na localhost lub 127.0.0.1.',
+  'key.apiKeyOptional': 'Klucz API (opcjonalnie)',
+  'key.apiKeyOptionalHint': 'Tylko jeśli serwer go wymaga. Jest wysyłany wyłącznie na ten adres.',
+  'key.window': 'Okno kontekstu (tokeny)',
+  'key.windowHint':
+    'Podaj okno, z którym uruchomiono serwer (pomoc poniżej mówi jak). Puste: to, co podaje serwer, inaczej 4096.',
+  'key.tools': 'Wywołania narzędzi',
+  'key.toolsHint': 'W razie wątpliwości zostaw pierwszą: działa z każdym modelem.',
+  'key.images': 'Obrazy',
   'region.international': 'Międzynarodowy',
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
   'region.beijing': 'Chiny (Pekin)',
+  'opt.toolsPrompted': 'Przez instrukcje (dowolny model)',
+  'opt.toolsNative': 'Natywne wywoływanie funkcji',
+  'opt.imagesNo': 'Modele czytają tylko tekst',
+  'opt.imagesYes': 'Modele czytają też obrazy',
+  'local.note':
+    'Aby sprawdzić adres, aplikacja prosi serwer o listę modeli. Następnie adres i klucz są zapisywane w tej przeglądarce w postaci zaszyfrowanej.',
+  'local.test': 'Sprawdź połączenie',
+  'local.testing': 'Sprawdzanie…',
+  'local.testOk': 'Serwer pod {url} odpowiada. Modele: {count} - {models}',
+  'local.help.title': 'Jak uruchomić serwer dla tej strony',
+  'local.help.intro':
+    'Aplikacja łączy się z serwerem prosto z tej strony: nic nie przechodzi przez nikogo innego. Uruchom serwer, pozwól mu przyjmować tę stronę ({origin}), a potem wpisz jego adres powyżej.',
+  'local.help.address': 'Adres:',
+  'local.help.allow': 'Pozwól mu przyjmować tę stronę:',
+  'local.help.ollamaMac': 'Aplikacja na macOS: uruchom to, a potem uruchom ponownie Ollamę:',
+  'local.help.ollamaLinux':
+    'Usługa w Linuksie: uruchom systemctl edit ollama.service, dodaj ten wiersz pod [Service], potem systemctl daemon-reload i uruchom ponownie Ollamę:',
+  'local.help.lmstudioApp':
+    'W aplikacji: Developer → Server Settings → Enable CORS. Albo uruchom serwer tak:',
+  'local.help.llamaNote':
+    'Przyjmuje każdą stronę, chyba że działa z --tools, --agent lub MCP; nowsze wersje nasłuchują na porcie 9931.',
+  'local.help.window':
+    'Ustaw okno kontekstu, którego serwer naprawdę używa (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge i Firefox mogą zapytać, czy ta witryna może łączyć się z urządzeniami w Twojej sieci: zezwól.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nie pozwala witrynie łączyć się z serwerem na Twoim komputerze: użyj Chrome, Edge lub Firefoksa.',
+  'local.help.lan':
+    'Serwer na innym komputerze w Twojej sieci (http://192.168…) odrzucają przeglądarki i polityka bezpieczeństwa aplikacji: nadaj mu adres https.',
+  'local.help.more': 'Więcej w przewodniku aplikacji',
   'err.unauthorized':
     'Dostawca nie przyjął klucza (401). Sprawdź, czy został skopiowany w całości.',
   'err.forbidden': 'Klucz nie ma do tego dostępu (403). Sprawdź jego uprawnienia.',
@@ -52,6 +95,26 @@ const pl: Catalog = {
   'err.badResponse': 'Dostawca odpowiedział inaczej, niż oczekiwała aplikacja.',
   'err.invalidCredential':
     'Niektóre dane nie mają formy, której oczekuje dostawca. Sprawdź je i spróbuj ponownie.',
+  'err.localUnreachable':
+    'Pod {url} nic nie odpowiedziało. Sprawdź, czy serwer działa pod tym adresem i portem. W Safari witryna nie może połączyć się z Twoim komputerem: użyj Chrome, Edge lub Firefoksa.',
+  'err.localCors':
+    'Serwer pod {url} odpowiedział, ale odrzucił tę stronę (CORS). Pozwól mu przyjmować {origin} - {fix} - i uruchom go ponownie.',
+  'err.localBlocked':
+    'Przeglądarka nie pozwala tej witrynie łączyć się z {url}. Zezwól na dostęp do sieci lub tego urządzenia w ustawieniach witryny (obok paska adresu) i spróbuj ponownie.',
+  'err.localUrlInvalid': 'To nie jest adres serwera. Wpisz na przykład http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Można używać tylko adresów http:// i https://.',
+  'err.localUrlInsecure':
+    'Zwykłe http działa tylko na localhost lub 127.0.0.1 (ten komputer): gdzie indziej przeglądarki odrzucają je ze strony https, podobnie jak polityka bezpieczeństwa aplikacji. Dla serwera na innym komputerze użyj https.',
+  'err.localUrlUserinfo':
+    'Nie wpisuj w adresie nazwy użytkownika ani hasła: klucz wpisz w jego własne pole.',
+  'err.localUrlQuery': 'Wpisz adres bez ? i #.',
+  'err.localUrlOutside':
+    'Aplikacja nie wysłała żądania poza adres serwera ({base}): tylko ten adres dostaje klucz.',
+  'err.localWindow': 'Okno kontekstu to liczba tokenów, od 2048 w górę.',
+  'err.localNoModels':
+    'Serwer odpowiada, ale nie ma żadnego modelu czatu. Najpierw pobierz lub wczytaj jakiś (na przykład ollama pull llama3.2).',
+  'err.localRun':
+    'Twój serwer lokalny nie odpowiedział. Sprawdź, czy nadal działa i przyjmuje tę stronę (Ustawienia → Dostawcy → Serwer lokalny).',
   'err.run':
     'Nie udało się dokończyć odpowiedzi. Spróbuj ponownie; jeśli to się powtarza, sprawdź dostawcę i jego modele w ustawieniach.',
   'tiers.title': 'Modele',
@@ -459,9 +522,13 @@ const pl: Catalog = {
     'Znajduje też to, co masz na myśli, nie tylko wpisane słowa: „faktura od hydraulika” może znaleźć notatkę o „zapłacie za naprawę rury”. Potrzebny jest podłączony dostawca, który tworzy embeddingi; jest wyłączone, dopóki go nie włączysz.',
   'ks.semOn': 'Wyszukiwanie według znaczenia',
   'ks.semNoProvider':
-    'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
+    'Żaden z podłączonych dostawców nie tworzy tu embeddingów (Google, OpenAI, OpenRouter i Qwen tak). Podłącz jednego z nich, aby to włączyć; wyszukiwanie po słowach działa jak dotąd.',
   'ks.semModel': 'Model embeddingów',
   'ks.semNoModel': '{provider} nie podaje dla tego klucza żadnego modelu embeddingów.',
+  'ks.semNoAuto':
+    'Żaden model od {provider} nie jest tu wybierany automatycznie (wybrany byłby tylko płatny model stworzony dla wielu języków, z miejscem na długą część): wybierz jeden, aby to włączyć.',
+  'ks.semUnread':
+    'Nie udało się teraz odczytać modeli embeddingów od {provider}: nic nie jest wysyłane, dopóki nie zostaną odczytane. Wyszukiwanie po słowach działa jak dotąd.',
   'ks.semOffProvider':
     'Wyszukiwanie według znaczenia wyłączyło się samo: {provider}, który tworzył wektory, nie jest już podłączony albo nie może już ich tworzyć. Nic nie zostało wysłane do innego dostawcy, a wektory zostały usunięte. Włącz je ponownie, aby wybrać, kto je tworzy.',
   'ks.semOffModel':
@@ -491,6 +558,8 @@ const pl: Catalog = {
   'ks.semFail.noBalance': 'na koncie nie ma już środków.',
   'ks.semFail.notOffered': 'ten model nie jest dostępny dla tego klucza.',
   'ks.semFail.network': 'dostawca nie odpowiedział.',
+  'ks.semFail.unusable':
+    'model przysłał wektory, których nie da się zachować (innego rozmiaru niż żądany lub niż zachowane): wybierz inny model embeddingów.',
   'ks.semFail.failed': 'nie dało się użyć odpowiedzi dostawcy.',
   'ks.semQueryFailed':
     'Ostatnie wyszukiwanie nie mogło użyć znaczenia, więc szukało tylko po słowach.',
@@ -860,6 +929,58 @@ const pl: Catalog = {
   'awr.tooManyImages':
     '{names}: nie dodano - w jednej wiadomości mieści się najwyżej {max} obrazów.',
   'awr.messageTooLarge': '{names}: nie dodano - wiadomość przekroczyłaby {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Wklejony tekst · {count} znak',
+    few: 'Wklejony tekst · {count} znaki',
+    many: 'Wklejony tekst · {count} znaków',
+    other: 'Wklejony tekst · {count} znaku',
+  },
+  'awr.dictatedText': {
+    one: 'Podyktowany tekst · {count} znak',
+    few: 'Podyktowany tekst · {count} znaki',
+    many: 'Podyktowany tekst · {count} znaków',
+    other: 'Podyktowany tekst · {count} znaku',
+  },
+  'awr.inputLimit': {
+    one: 'Wiadomość mieści do {count} znaku',
+    few: 'Wiadomość mieści do {count} znaków',
+    many: 'Wiadomość mieści do {count} znaków',
+    other: 'Wiadomość mieści do {count} znaku',
+  },
+  'awr.inputLimitReached': {
+    one: 'Wiadomość jest pełna: {count} znak. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    few: 'Wiadomość jest pełna: {count} znaki. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    many: 'Wiadomość jest pełna: {count} znaków. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+    other:
+      'Wiadomość jest pełna: {count} znaku. Dłuższy wklejony tekst zostanie dołączony jako plik.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znak) - nie został wstawiony.',
+    few: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaki) - nie został wstawiony.',
+    many: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaków) - nie został wstawiony.',
+    other: 'Tekst jest dłuższy, niż mieści wiadomość ({count} znaku) - nie został wstawiony.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Wiadomość jest pełna: {count} znak.',
+    few: 'Wiadomość jest pełna: {count} znaki.',
+    many: 'Wiadomość jest pełna: {count} znaków.',
+    other: 'Wiadomość jest pełna: {count} znaku.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Wklejony tekst dołączono jako plik: {count} znak',
+    few: 'Wklejony tekst dołączono jako plik: {count} znaki',
+    many: 'Wklejony tekst dołączono jako plik: {count} znaków',
+    other: 'Wklejony tekst dołączono jako plik: {count} znaku',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Podyktowany tekst dołączono jako plik: {count} znak',
+    few: 'Podyktowany tekst dołączono jako plik: {count} znaki',
+    many: 'Podyktowany tekst dołączono jako plik: {count} znaków',
+    other: 'Podyktowany tekst dołączono jako plik: {count} znaku',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nie udało się zapisać na tym urządzeniu, więc wiadomość nie została wysłana. Zwolnij miejsce lub usuń plik i wyślij ponownie.',
   'awr.filesEmpty':
     'Nie ma jeszcze plików. Pojawi się tu to, co załączysz, i to, co zapisze asystent.',
   'awr.download': 'Pobierz',
@@ -893,6 +1014,7 @@ const pl: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Plik',
   'awr.fileOpen': 'Otwórz {name}',
+  'awr.fileLinkOpen': '{text} - otwórz plik {name}',
   'awr.fileDownload': 'Pobierz {name}',
   'awr.fileGone': 'nie ma go już w plikach',
   'awr.fileNoPreview': 'Tego rodzaju plik nie ma podglądu. Pobierz go, aby go otworzyć.',

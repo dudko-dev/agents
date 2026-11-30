@@ -15,9 +15,11 @@ private apps and private examples (with their shared package):
 - `apps/app` — `app` (private, never published): the everyday agent at https://agent.dudko.dev/app/,
   a Vite + React PWA on the React package and the core. Bring-your-own-key (Google, Anthropic,
   OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba Cloud Model Studio, Kimi
-  on Moonshot AI - the last two with a region choice), every call straight from the browser - no
-  relay or proxy of any kind; or a chat model on the device ("On this device": WebLLM's catalogue
-  on WebGPU in a worker, downloaded once after a consent - `local/`, its licences on `/terms/`); keys in the core's encrypted vault; three model tiers picked from the
+  on Moonshot AI - the last two with a region choice) or the person's own OpenAI-compatible server
+  ("Local server": Ollama, LM Studio, llama.cpp, vLLM - loopback http or any https), every call
+  straight from the browser - no relay or proxy of any kind; or a chat model ON the device ("On
+  this device": WebLLM's catalogue on WebGPU in a worker, downloaded once after a consent -
+  `on-device/`, its licences on `/terms/`); keys in the core's encrypted vault; three model tiers picked from the
   provider's own listing - each role any model of any connected provider, "Auto across providers"
   picking each from all of them, helpers on other providers' models (`ask_model`), every call to
   its own provider with its own key; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of
@@ -39,7 +41,7 @@ private apps and private examples (with their shared package):
   their work - in every new chat's instruction as data, lessons in the core's notebook
   (`learning`, read when picked), each with Undo in the chat, and the local index of the files
   and chats (with "Search by meaning", off until turned on: a connected provider's embeddings -
-  Google, OpenAI, Qwen - with its own key, the vectors on the device); a model menu in the
+  Google, OpenAI, OpenRouter, Qwen - with its own key, the vectors on the device); a model menu in the
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the

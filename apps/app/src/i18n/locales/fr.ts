@@ -14,6 +14,9 @@ const fr: Catalog = {
   'prov.deepseek': 'Modèles DeepSeek.',
   'prov.qwen': "Modèles Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Modèles Kimi de Moonshot AI.',
+  'prov.local':
+    'Votre propre serveur : Ollama, LM Studio, llama.cpp, vLLM. En général sans clé ; s’il tourne sur cet ordinateur, rien ne quitte l’ordinateur.',
+  'prov.localName': 'Serveur local',
   'prov.webllmName': 'Sur cet appareil',
   'prov.webllm':
     'Un modèle qui tourne sur votre appareil : pas de clé, et aucun message ne le quitte. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
@@ -30,10 +33,52 @@ const fr: Catalog = {
   'key.required': 'Remplissez ce champ.',
   'key.region': 'Région',
   'key.regionHint': 'Une clé ne fonctionne que dans la région où elle a été créée.',
+  'key.baseUrl': 'Adresse du serveur',
+  'key.baseUrlHint':
+    'Son adresse compatible OpenAI. http simple uniquement sur localhost ou 127.0.0.1.',
+  'key.apiKeyOptional': 'Clé d’API (facultative)',
+  'key.apiKeyOptionalHint':
+    'Seulement si le serveur en demande une. Elle n’est envoyée qu’à cette adresse.',
+  'key.window': 'Fenêtre de contexte (jetons)',
+  'key.windowHint':
+    'Indiquez la fenêtre avec laquelle le serveur a été lancé (l’aide ci-dessous dit comment). Vide : ce qu’indique le serveur, sinon 4 096.',
+  'key.tools': 'Appels d’outils',
+  'key.toolsHint': 'En cas de doute, gardez le premier : il fonctionne avec tout modèle.',
+  'key.images': 'Images',
   'region.international': 'International',
   'region.singapore': 'International (Singapour)',
   'region.china': 'Chine',
   'region.beijing': 'Chine (Pékin)',
+  'opt.toolsPrompted': 'Par des instructions (tout modèle)',
+  'opt.toolsNative': 'Appel de fonctions natif',
+  'opt.imagesNo': 'Les modèles ne lisent que du texte',
+  'opt.imagesYes': 'Les modèles lisent aussi les images',
+  'local.note':
+    'Pour vérifier l’adresse, l’application demande au serveur sa liste de modèles. L’adresse et la clé sont ensuite enregistrées chiffrées dans ce navigateur.',
+  'local.test': 'Tester la connexion',
+  'local.testing': 'Test en cours…',
+  'local.testOk': 'Le serveur à {url} répond. Modèles : {count} - {models}',
+  'local.help.title': 'Comment démarrer votre serveur pour cette page',
+  'local.help.intro':
+    'L’application appelle le serveur directement depuis cette page : rien ne passe par un tiers. Démarrez le serveur, autorisez cette page ({origin}), puis saisissez son adresse ci-dessus.',
+  'local.help.address': 'Adresse :',
+  'local.help.allow': 'Autoriser cette page :',
+  'local.help.ollamaMac': 'Application macOS : exécutez ceci, puis redémarrez Ollama :',
+  'local.help.ollamaLinux':
+    'Service Linux : exécutez systemctl edit ollama.service, ajoutez cette ligne sous [Service], puis systemctl daemon-reload et redémarrez Ollama :',
+  'local.help.lmstudioApp':
+    'Dans l’application : Developer → Server Settings → Enable CORS. Ou lancez le serveur avec :',
+  'local.help.llamaNote':
+    'Il accepte toute page sauf s’il tourne avec --tools, --agent ou MCP ; les versions récentes écoutent sur le port 9931.',
+  'local.help.window':
+    'Indiquez la fenêtre de contexte que le serveur utilise réellement (Ollama : OLLAMA_CONTEXT_LENGTH, llama-server : -c, vLLM : --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge et Firefox peuvent demander si ce site peut accéder aux appareils de votre réseau : autorisez-le.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ne laisse pas un site web joindre un serveur de votre ordinateur : utilisez Chrome, Edge ou Firefox.',
+  'local.help.lan':
+    'Un serveur sur un autre ordinateur de votre réseau (http://192.168…) est refusé par les navigateurs et par la politique de sécurité de l’application : donnez-lui une adresse https.',
+  'local.help.more': 'Plus dans le guide de l’application',
   'err.unauthorized':
     'Le fournisseur a refusé la clé (401). Vérifiez qu’elle a été copiée en entier.',
   'err.forbidden': 'La clé n’a pas accès à cette ressource (403). Vérifiez ses autorisations.',
@@ -53,6 +98,27 @@ const fr: Catalog = {
   'err.badResponse': 'Le fournisseur a répondu d’une manière que l’application n’attendait pas.',
   'err.invalidCredential':
     'Certaines informations n’ont pas la forme attendue par le fournisseur. Vérifiez-les et réessayez.',
+  'err.localUnreachable':
+    'Rien n’a répondu à {url}. Vérifiez que le serveur tourne à cette adresse et sur ce port. Dans Safari, un site web ne peut pas joindre votre ordinateur : utilisez Chrome, Edge ou Firefox.',
+  'err.localCors':
+    'Le serveur à {url} a répondu mais a refusé cette page (CORS). Autorisez {origin} - {fix} - puis redémarrez-le.',
+  'err.localBlocked':
+    'Le navigateur ne laisse pas ce site joindre {url}. Autorisez l’accès à votre réseau ou à cet appareil dans les paramètres du site (à côté de la barre d’adresse), puis réessayez.',
+  'err.localUrlInvalid':
+    'Ce n’est pas une adresse de serveur. Saisissez par exemple http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Seules les adresses http:// et https:// sont acceptées.',
+  'err.localUrlInsecure':
+    'Le http simple ne fonctionne qu’avec localhost ou 127.0.0.1 (cet ordinateur) : ailleurs, les navigateurs le refusent depuis une page https, tout comme la politique de sécurité de l’application. Pour un serveur sur un autre ordinateur, utilisez https.',
+  'err.localUrlUserinfo':
+    'Ne mettez ni nom d’utilisateur ni mot de passe dans l’adresse : saisissez la clé dans son propre champ.',
+  'err.localUrlQuery': 'Saisissez l’adresse sans ? ni #.',
+  'err.localUrlOutside':
+    'L’application n’a envoyé aucune requête hors de l’adresse du serveur ({base}) : seule cette adresse reçoit la clé.',
+  'err.localWindow': 'La fenêtre de contexte est un nombre de jetons, à partir de 2 048.',
+  'err.localNoModels':
+    'Le serveur répond, mais ne liste aucun modèle de discussion. Téléchargez ou chargez-en un d’abord (par exemple ollama pull llama3.2).',
+  'err.localRun':
+    'Votre serveur local n’a pas répondu. Vérifiez qu’il tourne toujours et accepte cette page (Réglages → Fournisseurs → Serveur local).',
   'err.run':
     'La réponse n’a pas pu être terminée. Réessayez ; si cela se répète, vérifiez le fournisseur et ses modèles dans les paramètres.',
   'tiers.title': 'Modèles',
@@ -469,9 +535,13 @@ const fr: Catalog = {
     'Trouve aussi ce que vous voulez dire, pas seulement les mots tapés : « la facture du plombier » peut trouver une note sur « le paiement de la réparation du tuyau ». Il faut un fournisseur connecté qui fait des embeddings, et c’est désactivé tant que vous ne l’activez pas.',
   'ks.semOn': 'Recherche par le sens',
   'ks.semNoProvider':
-    'Aucun de vos fournisseurs connectés ne fait d’embeddings ici (Google, OpenAI et Qwen, oui). Connectez-en un pour l’activer ; la recherche par mots fonctionne comme avant.',
+    'Aucun de vos fournisseurs connectés ne fait d’embeddings ici (Google, OpenAI, OpenRouter et Qwen, oui). Connectez-en un pour l’activer ; la recherche par mots fonctionne comme avant.',
   'ks.semModel': 'Modèle d’embeddings',
   'ks.semNoModel': '{provider} ne liste aucun modèle d’embeddings pour cette clé.',
+  'ks.semNoAuto':
+    'Aucun modèle de {provider} n’est choisi automatiquement ici (seul un modèle payant, conçu pour de nombreuses langues, avec de la place pour une longue partie, le serait) : choisissez-en un pour l’activer.',
+  'ks.semUnread':
+    'Les modèles d’embeddings de {provider} n’ont pas pu être lus pour l’instant : rien n’est envoyé tant qu’ils ne le sont pas. La recherche par mots fonctionne comme avant.',
   'ks.semOffProvider':
     'La recherche par le sens s’est désactivée d’elle-même : {provider}, qui faisait les vecteurs, n’est plus connecté ou ne peut plus les faire. Rien n’a été envoyé à un autre fournisseur, et les vecteurs ont été supprimés. Réactivez-la pour choisir qui les fait.',
   'ks.semOffModel':
@@ -503,6 +573,8 @@ const fr: Catalog = {
   'ks.semFail.noBalance': 'le compte n’a plus de solde.',
   'ks.semFail.notOffered': 'ce modèle n’est pas disponible pour cette clé.',
   'ks.semFail.network': 'le fournisseur n’a pas répondu.',
+  'ks.semFail.unusable':
+    'le modèle a envoyé des vecteurs impossibles à garder (d’une autre taille que celle demandée ou que celle des vecteurs gardés) : choisissez un autre modèle d’embeddings.',
   'ks.semFail.failed': 'la réponse du fournisseur n’a pas pu être utilisée.',
   'ks.semQueryFailed':
     'La dernière recherche n’a pas pu utiliser le sens et a cherché par mots seulement.',
@@ -864,6 +936,51 @@ const fr: Catalog = {
   'awr.convertedFrom': 'converti à partir de {name}',
   'awr.tooManyImages': '{names} : non ajouté - un message contient au plus {max} images.',
   'awr.messageTooLarge': '{names} : non ajouté - le message dépasserait {mb} Mo.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texte collé · {count} caractère',
+    many: 'Texte collé · {count} caractères',
+    other: 'Texte collé · {count} caractères',
+  },
+  'awr.dictatedText': {
+    one: 'Texte dicté · {count} caractère',
+    many: 'Texte dicté · {count} caractères',
+    other: 'Texte dicté · {count} caractères',
+  },
+  'awr.inputLimit': {
+    one: 'Un message contient au plus {count} caractère',
+    many: 'Un message contient au plus {count} caractères',
+    other: 'Un message contient au plus {count} caractères',
+  },
+  'awr.inputLimitReached': {
+    one: 'Le message est plein : {count} caractère. Un texte collé plus long est joint comme fichier.',
+    many: 'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+    other:
+      'Le message est plein : {count} caractères. Un texte collé plus long est joint comme fichier.',
+  },
+  'awr.longTextRefused': {
+    one: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractère) : il n’a pas été inséré.',
+    many: 'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+    other:
+      'Le texte est plus long qu’un message ne peut en contenir ({count} caractères) : il n’a pas été inséré.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Le message est plein : {count} caractère.',
+    many: 'Le message est plein : {count} caractères.',
+    other: 'Le message est plein : {count} caractères.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texte collé joint comme fichier : {count} caractère',
+    many: 'Texte collé joint comme fichier : {count} caractères',
+    other: 'Texte collé joint comme fichier : {count} caractères',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texte dicté joint comme fichier : {count} caractère',
+    many: 'Texte dicté joint comme fichier : {count} caractères',
+    other: 'Texte dicté joint comme fichier : {count} caractères',
+  },
+  'awr.attachmentSaveFailed':
+    '{names} : impossible de l’enregistrer sur cet appareil, le message n’a donc pas été envoyé. Libérez de l’espace ou retirez le fichier, puis renvoyez le message.',
   'awr.filesEmpty':
     'Aucun fichier pour l’instant. Ce que vous joignez et ce que l’assistant écrit apparaît ici.',
   'awr.download': 'Télécharger',
@@ -897,6 +1014,7 @@ const fr: Catalog = {
   'awr.kind.text': 'Texte',
   'awr.kind.file': 'Fichier',
   'awr.fileOpen': 'Ouvrir {name}',
+  'awr.fileLinkOpen': '{text} - ouvrir le fichier {name}',
   'awr.fileDownload': 'Télécharger {name}',
   'awr.fileGone': 'n’est plus dans les fichiers',
   'awr.fileNoPreview': 'Ce type de fichier n’a pas d’aperçu. Téléchargez-le pour l’ouvrir.',

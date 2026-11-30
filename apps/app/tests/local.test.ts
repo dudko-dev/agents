@@ -1,476 +1,771 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { contextWindowOf, selectToolMode } from '@dudko.dev/agent-web'
-import { prebuiltAppConfig } from '@mlc-ai/web-llm'
-import { WEBLLM_MODELS, WEBLLM_VERSION } from '../src/local/catalogue-data.ts'
-import {
-  SHORTLIST,
-  SMALL_GPU_BUFFER,
-  fitOf,
-  labelOf,
-  licenceOf,
-  localModels,
-  otherRows,
-  recordOf,
-  shortlistRows,
-  sizeText,
-  type GpuInfo,
-} from '../src/local/catalogue.ts'
-import {
-  LOCAL_CACHES,
-  deleteAllLocalModels,
-  deleteLocalModel,
-  downloadedModels,
-  filesBase,
-  localStates,
-} from '../src/local/cache.ts'
-import { LocalGateError, guardFetch, guardedCache, namespacedCaches } from '../src/local/gate.ts'
-import { probeGpu } from '../src/local/gpu.ts'
-import { createLocalModel } from '../src/local/model.ts'
-import { acrossPicks, providerPicks } from '../src/models/rank.ts'
-import { chatProviderOf, resolveRoles } from '../src/models/roles.ts'
-import { localClass, webllm } from '../src/providers/webllm.ts'
-import { LOCAL_PROVIDERS, isLocalProvider } from '../src/providers/types.ts'
-import { STORAGE } from '../src/storage.ts'
+import { helperConfig } from '../src/agent/helpers.ts'
+import { TIERS } from '../src/models/families.ts'
+import { RANK_DATA, acrossPicks, classesOf, providerPicks } from '../src/models/rank.ts'
+import { resolveRoles, runFacts } from '../src/models/roles.ts'
+import { pickTiers } from '../src/models/tiers.ts'
+import { ProviderError } from '../src/providers/errors.ts'
+import { providerFetch } from '../src/providers/http.ts'
 import { parseAnthropicModels } from '../src/providers/list/anthropic.ts'
-import { LOCAL_DOWNLOADED } from './helpers/local.ts'
+import { parseGoogleModels } from '../src/providers/list/google.ts'
+import { listLocal, parseLocalModels } from '../src/providers/list/local.ts'
+import {
+  LOCAL_DEFAULT_WINDOW,
+  corsFixFor,
+  guardedFetch,
+  local,
+  localAuthHeaders,
+  localBaseUrlOf,
+  localFactsOf,
+  localNetworkDenied,
+  unreachableError,
+} from '../src/providers/local.ts'
+import {
+  addressSpaceOf,
+  checkLocalUrl,
+  isLoopbackUrl,
+  isUnderBase,
+} from '../src/providers/local-url.ts'
+import { PROVIDERS } from '../src/providers/registry.ts'
+import { toUserError } from '../src/providers/user-error.ts'
+import type { ModelInfo } from '../src/providers/types.ts'
 
 /**
- * "On this device" (WebLLM): the catalogue and what is shown, the WebGPU gate, the worker's
- * download gate (nothing fetched before the person's yes, then only the model's own files), the
- * app's own cache names, and that Auto never puts a local model in a role over a cloud one.
- * Nothing here downloads a model - nothing here makes a request at all.
+ * "Local server" (`providers/local.ts`, `local-url.ts`, `list/local.ts`): the person's own
+ * OpenAI-compatible server. The address rules (each refusal), the listing variants of Ollama,
+ * vLLM, llama.cpp and LM Studio (`tests/fixtures/local-models.json`, recorded shapes, no real
+ * server), what the person says of the models, the key only to the base URL, why a request got no
+ * answer, and how its models rank against the cloud's.
  */
 
-const read = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8')
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
+const LOCAL = fixture('local-models.json')
+const KEY = 'sk-local-test-key'
+const BASE = 'http://localhost:11434/v1'
 
-const GPU_F16: GpuInfo = { f16: true, maxBufferSize: 4 * 1024 ** 3 }
-const GPU_F32: GpuInfo = { f16: false, maxBufferSize: 4 * 1024 ** 3 }
-const PHONE: GpuInfo = { f16: true, maxBufferSize: 256 * 1024 ** 2 }
+describe('the base URL', () => {
+  test('accepted: loopback http, any https; a missing path is /v1, a pasted endpoint its base', () => {
+    const cases: [string, string][] = [
+      ['http://localhost:11434/v1', 'http://localhost:11434/v1'],
+      ['http://localhost:11434', 'http://localhost:11434/v1'],
+      ['http://localhost:11434/', 'http://localhost:11434/v1'],
+      ['localhost:1234', 'http://localhost:1234/v1'],
+      ['127.0.0.1:8080/v1/', 'http://127.0.0.1:8080/v1'],
+      ['http://127.0.0.1:8000/v1/models', 'http://127.0.0.1:8000/v1'],
+      ['http://127.0.0.1:8000/v1/chat/completions', 'http://127.0.0.1:8000/v1'],
+      // An endpoint that was the whole path: the root the person gave, never /v1 in its place.
+      ['http://localhost:11434/models', 'http://localhost:11434'],
+      ['https://llm.example.org/chat/completions', 'https://llm.example.org'],
+      ['https://llm.example.org/api/models/', 'https://llm.example.org/api'],
+      ['HTTP://LOCALHOST:11434/v1', 'http://localhost:11434/v1'],
+      ['http://localhost/v1', 'http://localhost/v1'],
+      ['https://llm.example.org/openai/v1', 'https://llm.example.org/openai/v1'],
+      ['https://192.168.1.20:8443', 'https://192.168.1.20:8443/v1'],
+      ['  http://localhost:11434/v1  ', 'http://localhost:11434/v1'],
+    ]
+    for (const [raw, url] of cases) assert.deepEqual(checkLocalUrl(raw), { ok: true, url }, raw)
+  })
 
-describe('the catalogue', () => {
-  test('the data is the installed WebLLM’s: every chat model, its memory, window, library and source', async () => {
-    const pkg = JSON.parse(
-      readFileSync(
-        new URL('../node_modules/@mlc-ai/web-llm/package.json', import.meta.url),
-        'utf8',
-      ),
-    ) as { version: string }
-    assert.equal(WEBLLM_VERSION, pkg.version, 'run scripts/webllm-catalogue.mjs')
-    const chat = prebuiltAppConfig.model_list.filter((r) => !r.model_type)
-    assert.deepEqual(
-      WEBLLM_MODELS.map((r) => r.id),
-      chat.map((r) => r.model_id),
-    )
-    for (const r of chat) {
-      const ours = recordOf(r.model_id)!
-      assert.equal(ours.repo, r.model, r.model_id)
-      assert.equal(ours.lib, r.model_lib, r.model_id)
-      assert.equal(ours.vram, Math.round(r.vram_required_MB ?? 0), r.model_id)
-      assert.equal(ours.low, Boolean(r.low_resource_required), r.model_id)
-      assert.equal(ours.window, r.overrides?.context_window_size ?? 4096, r.model_id)
-      assert.ok(ours.download > 10_000_000, `${r.model_id}: a download size`)
-      // The weights from Hugging Face, the library (WebAssembly) from GitHub - nowhere else.
-      assert.match(ours.repo, /^https:\/\/huggingface\.co\/[\w.-]+\/[\w.-]+$/)
-      assert.match(
-        ours.lib,
-        /^https:\/\/raw\.githubusercontent\.com\/mlc-ai\/binary-mlc-llm-libs\/.+\.wasm$/,
+  test('refused, each with its reason', () => {
+    const cases: [string, string][] = [
+      ['', 'invalid'],
+      ['   ', 'invalid'],
+      ['not a url', 'invalid'],
+      ['http://', 'invalid'],
+      [`http://localhost/${'a'.repeat(600)}`, 'invalid'],
+      ['file:///etc/passwd', 'scheme'],
+      ['ftp://localhost/v1', 'scheme'],
+      ['ws://localhost:11434/v1', 'scheme'],
+      ['javascript:alert(1)', 'scheme'],
+      // `name:digits` reads as a host and a port - but these are schemes, and said as such.
+      ['javascript:1', 'scheme'],
+      ['JAVASCRIPT:alert(1)', 'scheme'],
+      ['data:1', 'scheme'],
+      ['file:1', 'scheme'],
+      ['data:text/plain,hi', 'scheme'],
+      ['blob:https://agent.dudko.dev/x', 'scheme'],
+      // http(s) without `//`: a mistyped address, not another scheme.
+      ['https:evil.example', 'invalid'],
+      ['http:localhost:11434', 'invalid'],
+      // Plain http anywhere but the two loopback names the CSP lists.
+      ['http://192.168.1.20:11434/v1', 'insecure-host'],
+      ['http://10.0.0.5:8000', 'insecure-host'],
+      ['http://my-pc.local:11434', 'insecure-host'],
+      ['http://[::1]:11434/v1', 'insecure-host'],
+      ['http://0.0.0.0:11434', 'insecure-host'],
+      ['http://localhost.evil.example/v1', 'insecure-host'],
+      ['http://127.0.0.1.nip.io/v1', 'insecure-host'],
+      ['http://evil.example/v1', 'insecure-host'],
+      ['http://user:pass@localhost:11434/v1', 'userinfo'],
+      ['https://key@llm.example.org/v1', 'userinfo'],
+      ['http://localhost:11434/v1?key=x', 'query'],
+      ['http://localhost:11434/v1#x', 'query'],
+    ]
+    for (const [raw, problem] of cases)
+      assert.deepEqual(checkLocalUrl(raw), { ok: false, problem }, raw)
+  })
+
+  test('where the URL is made: a stored value that breaks a rule throws its own code', () => {
+    assert.equal(localBaseUrlOf({ baseUrl: 'localhost:11434' }), BASE)
+    const codes: [string, string][] = [
+      ['', 'local-url-invalid'],
+      ['file:///x', 'local-url-scheme'],
+      ['http://192.168.0.2:11434', 'local-url-insecure'],
+      ['http://a:b@localhost', 'local-url-userinfo'],
+      ['http://localhost?x', 'local-url-query'],
+    ]
+    for (const [baseUrl, code] of codes)
+      assert.throws(
+        () => localBaseUrlOf({ baseUrl }),
+        (e) => e instanceof ProviderError && e.code === code,
+        baseUrl,
       )
-      // A build that needs the GPU's 16-bit floats says so: never offered to a GPU without them.
-      if ((r.required_features ?? []).includes('shader-f16') || /q\df16/.test(r.model_id))
-        assert.equal(ours.f16, true, r.model_id)
-    }
-    // No embedding or vision model: chat only.
-    assert.ok(!WEBLLM_MODELS.some((r) => /embed|vision/i.test(r.id)))
+    assert.throws(() => localBaseUrlOf({}), /local-url-invalid/)
   })
 
-  test('the short list: six models of the catalogue, both builds, each with its licence', () => {
-    assert.equal(SHORTLIST.length, 6)
-    for (const p of SHORTLIST) {
-      const f16 = recordOf(p.f16)
-      const f32 = recordOf(p.f32)
-      assert.ok(f16 && f32, p.key)
-      assert.equal(f16.f16, true, p.f16)
-      assert.equal(f32.f16, false, p.f32)
-      // Common hardware: at most ~3.7 GB of GPU memory, a 4k window.
-      assert.ok(f16.vram < 4000 && f32.vram < 6000, p.key)
-      assert.match(p.licence.url, /^https:\/\//)
-      assert.ok(p.licence.name.length > 2)
-    }
-    // Two of them run on a phone (WebLLM's low-resource models).
-    assert.ok(shortlistRows(PHONE).filter((r) => r.fit === 'ok').length >= 2)
-    // Qwen2.5 3B is under Qwen's research licence, not Apache: not on the short list.
-    assert.ok(!SHORTLIST.some((p) => /Qwen2\.5-3B/.test(p.f16)))
-    const names = SHORTLIST.map((p) => p.licence.name)
-    for (const n of ['Apache-2.0', 'Gemma Terms of Use', 'Llama 3.2 Community License', 'MIT'])
-      assert.ok(names.includes(n), n)
+  test('each refusal is a sentence of its own', () => {
+    for (const code of [
+      'local-url-invalid',
+      'local-url-scheme',
+      'local-url-insecure',
+      'local-url-userinfo',
+      'local-url-query',
+      'local-window',
+      'local-no-models',
+      'local-unreachable',
+      'local-cors',
+      'local-blocked',
+    ] as const)
+      assert.match(toUserError(new ProviderError(code)).key, /^err\.local/, code)
   })
 
-  test('the build for the GPU: 16-bit with shader-f16, else 32-bit', () => {
-    assert.ok(shortlistRows(GPU_F16).every((r) => r.record.f16))
-    assert.ok(shortlistRows(GPU_F32).every((r) => !r.record.f16 && r.fit === 'ok'))
+  test('loopback, and what is under a base', () => {
+    assert.equal(isLoopbackUrl('http://localhost:1/v1'), true)
+    assert.equal(isLoopbackUrl('http://127.0.0.1:1/v1'), true)
+    // By the host, not the scheme: https://localhost is this device too.
+    assert.equal(isLoopbackUrl('https://localhost:1/v1'), true)
+    assert.equal(isLoopbackUrl('http://192.168.0.1/v1'), false)
+    assert.equal(isUnderBase(`${BASE}/chat/completions`, BASE), true)
+    assert.equal(isUnderBase(`${BASE}/models`, BASE), true)
+    assert.equal(isUnderBase(BASE, BASE), true)
+    assert.equal(isUnderBase('http://localhost:11434/v10/models', BASE), false)
+    assert.equal(isUnderBase('http://localhost:11435/v1/models', BASE), false)
+    assert.equal(isUnderBase('https://localhost:11434/v1/models', BASE), false)
+    assert.equal(isUnderBase('https://api.openai.com/v1/chat/completions', BASE), false)
+    assert.equal(isUnderBase('http://x@localhost:11434/v1/models', BASE), false)
+    assert.equal(isUnderBase('not a url', BASE), false)
   })
+})
 
-  test('what runs here: 16-bit floats, a small GPU, the browser’s memory', () => {
-    const f16 = recordOf('Qwen3-4B-q4f16_1-MLC')!
-    const small = recordOf('Qwen3-1.7B-q4f16_1-MLC')!
-    const notLow = recordOf('Phi-3.5-mini-instruct-q4f16_1-MLC')!
-    assert.equal(fitOf(f16, GPU_F32), 'f16')
-    assert.equal(fitOf(f16, GPU_F16), 'ok')
-    assert.equal(fitOf(notLow, { ...GPU_F16, maxBufferSize: SMALL_GPU_BUFFER - 1 }), 'memory')
-    assert.equal(fitOf(notLow, { ...GPU_F16, maxBufferSize: SMALL_GPU_BUFFER }), 'ok')
-    assert.equal(fitOf(small, PHONE), 'ok', 'a low-resource model on a small GPU')
-    // At most half the memory the browser reports.
-    assert.equal(fitOf(notLow, { ...GPU_F16, memoryMB: 4096 }), 'memory')
-    assert.equal(fitOf(notLow, { ...GPU_F16, memoryMB: 8192 }), 'ok')
+describe('where a host is (the browser permission that applies to it)', () => {
+  test('loopback, the local network, public - by the name or address, never the scheme', () => {
+    const cases: [string, string][] = [
+      ['http://localhost:11434/v1', 'loopback'],
+      ['https://localhost:8443/v1', 'loopback'],
+      ['https://ollama.localhost/v1', 'loopback'],
+      ['http://127.0.0.1:8080/v1', 'loopback'],
+      ['https://127.9.9.9/v1', 'loopback'],
+      ['https://[::1]:8443/v1', 'loopback'],
+      ['https://[::ffff:127.0.0.1]/v1', 'loopback'],
+      ['https://192.168.1.20:8443/v1', 'local'],
+      ['https://10.0.0.5/v1', 'local'],
+      ['https://172.16.0.1/v1', 'local'],
+      ['https://172.31.255.1/v1', 'local'],
+      ['https://169.254.1.1/v1', 'local'],
+      ['https://[fd12:3456::1]/v1', 'local'],
+      ['https://[fe80::1]/v1', 'local'],
+      ['https://my-pc.local/v1', 'local'],
+      ['https://172.32.0.1/v1', 'public'],
+      ['https://11.0.0.1/v1', 'public'],
+      ['https://llm.example.org/v1', 'public'],
+      ['https://localhost.example.org/v1', 'public'],
+      ['https://[2001:db8::1]/v1', 'public'],
+      ['not a url', 'public'],
+    ]
+    for (const [url, space] of cases) assert.equal(addressSpaceOf(url), space, url)
   })
+})
 
-  test('"Show all": the rest, what runs here first, then by memory', () => {
-    const rows = otherRows(GPU_F32)
-    const short = new Set(SHORTLIST.flatMap((p) => [p.f16, p.f32]))
-    assert.ok(rows.every((r) => !short.has(r.record.id)))
-    assert.equal(rows.length, WEBLLM_MODELS.length - short.size)
-    const firstBad = rows.findIndex((r) => r.fit !== 'ok')
-    assert.ok(firstBad > 0 && rows.slice(firstBad).every((r) => r.fit !== 'ok'))
-    const ok = rows.slice(0, firstBad).map((r) => r.record.vram)
-    assert.deepEqual(
-      ok,
-      [...ok].sort((a, b) => a - b),
-    )
-  })
-
-  test('the listing is the models downloaded: tools through prompts, no images, the real window', () => {
-    const models = localModels([...LOCAL_DOWNLOADED, 'not-a-model'])
+describe('the listing', () => {
+  test('Ollama: ids only - the window is the default, the embedding model is not a chat model', () => {
+    const models = parseLocalModels(LOCAL.ollama)
     assert.deepEqual(
       models.map((m) => m.id),
-      LOCAL_DOWNLOADED,
+      ['llama3.1:70b', 'qwen2.5:7b', 'llama3.2:3b', 'nomic-embed-text:latest'],
     )
     for (const m of models) {
-      assert.equal(m.tools, true)
-      assert.equal(m.vision, false)
-      assert.equal(m.contextWindow, 4096)
+      assert.equal(m.contextWindow, LOCAL_DEFAULT_WINDOW)
+      assert.equal(m.tools, false, 'prompted by default')
+      assert.equal(m.vision, false, 'no pictures by default')
     }
-    assert.equal(labelOf('Qwen3-4B-q4f16_1-MLC'), 'Qwen3 4B')
+    assert.equal(models[0].created, 1764000000 * 1000)
+    assert.equal(local.isChat(models[3]), false)
+    assert.equal(local.isChat(models[0]), true)
+  })
+
+  test('vLLM: max_model_len is the window', () => {
+    const [m] = parseLocalModels(LOCAL.vllm)
+    assert.equal(m.id, 'meta-llama/Llama-3.3-70B-Instruct')
+    assert.equal(m.contextWindow, 131072)
+  })
+
+  test('llama.cpp: data wins over models[]; n_ctx_train is NOT the window; meta null is fine', () => {
+    const models = parseLocalModels(LOCAL.llamacpp)
+    assert.deepEqual(
+      models.map((m) => m.id),
+      ['gemma-3-12b-it-Q4_K_M.gguf'],
+    )
+    assert.equal(models[0].contextWindow, LOCAL_DEFAULT_WINDOW)
+    assert.deepEqual(
+      parseLocalModels(LOCAL.llamacppLoading).map((m) => m.id),
+      ['model.gguf'],
+    )
+  })
+
+  test('LM Studio: ids; its embedding model listed, never a role', () => {
+    const models = parseLocalModels(LOCAL.lmstudio)
+    assert.deepEqual(
+      models.filter((m) => local.isChat(m)).map((m) => m.id),
+      ['qwen/qwen3-14b'],
+    )
+  })
+
+  test('other variants: a bare array, models[] alone, other window fields; junk left out', () => {
+    assert.deepEqual(
+      parseLocalModels([{ id: 'a' }, { id: 'b', context_length: 32768 }]).map((m) => [
+        m.id,
+        m.contextWindow,
+      ]),
+      [
+        ['a', LOCAL_DEFAULT_WINDOW],
+        ['b', 32768],
+      ],
+    )
+    assert.deepEqual(
+      parseLocalModels({ models: [{ name: 'phi4:14b', model: 'phi4:14b' }] }).map((m) => m.id),
+      ['phi4:14b'],
+    )
     assert.equal(
-      licenceOf(recordOf('SmolLM2-360M-Instruct-q4f16_1-MLC')!).url.startsWith(
-        'https://huggingface.co/',
-      ),
-      true,
+      parseLocalModels({ data: [{ id: 'c', max_context_length: 65536 }] })[0].contextWindow,
+      65536,
     )
-    assert.equal(sizeText(1_807_000_000), '1.8 GB')
-    assert.equal(sizeText(869_000_000), '869 MB')
+    // `meta` (llama-server's) documents no window the server runs with: nothing read from it.
+    assert.equal(
+      parseLocalModels({ data: [{ id: 'c', meta: { n_ctx: 16384, n_ctx_train: 131072 } }] })[0]
+        .contextWindow,
+      LOCAL_DEFAULT_WINDOW,
+    )
+    // Not a model: no id, a number for an id, a negative window, the same id twice.
+    const models = parseLocalModels({
+      data: [{}, { id: 7 }, { id: 'd', max_model_len: -1 }, { id: 'e' }, { id: 'e' }, 'x', null],
+    })
+    assert.deepEqual(
+      models.map((m) => m.id),
+      ['e'],
+    )
+  })
+
+  test('not a listing at all: bad-response', () => {
+    for (const body of [null, 'text', 42, {}, { data: 'x' }])
+      assert.throws(
+        () => parseLocalModels(body),
+        (e) => e instanceof ProviderError && e.code === 'bad-response',
+        JSON.stringify(body),
+      )
+  })
+
+  test('no more than 500 models are kept', () => {
+    const data = Array.from({ length: 900 }, (_, i) => ({ id: `m${i}` }))
+    assert.equal(parseLocalModels({ data }).length, 500)
   })
 })
 
-describe('the WebGPU gate (never the user agent)', () => {
-  test('no navigator.gpu, no adapter, an adapter that throws', async () => {
-    assert.deepEqual(await probeGpu(undefined), { kind: 'no-webgpu' })
-    assert.deepEqual(await probeGpu({}), { kind: 'no-webgpu' })
-    assert.deepEqual(await probeGpu({ gpu: { requestAdapter: async () => null } }), {
-      kind: 'no-adapter',
-    })
-    assert.deepEqual(
-      await probeGpu({
-        gpu: {
-          requestAdapter: async () => {
-            throw new Error('blocked')
-          },
-        },
-      }),
-      { kind: 'no-adapter' },
-    )
-  })
-  test('a fake adapter: shader-f16, maxBufferSize, the browser’s memory', async () => {
-    const adapter = (f16: boolean) => ({
-      features: new Set(f16 ? ['shader-f16'] : []),
-      limits: { maxBufferSize: 2 ** 31 },
-    })
-    assert.deepEqual(
-      await probeGpu({ gpu: { requestAdapter: async () => adapter(true) }, deviceMemory: 8 }),
-      { kind: 'ok', gpu: { f16: true, maxBufferSize: 2 ** 31, memoryMB: 8192 } },
-    )
-    assert.deepEqual(await probeGpu({ gpu: { requestAdapter: async () => adapter(false) } }), {
-      kind: 'ok',
-      gpu: { f16: false, maxBufferSize: 2 ** 31 },
+describe('what the person says of the models', () => {
+  test('defaults: prompted tools, no pictures, the listing’s window else 4,096 (Ollama’s own)', () => {
+    assert.equal(LOCAL_DEFAULT_WINDOW, 4096)
+    assert.deepEqual(localFactsOf({}), {
+      tools: false,
+      vision: false,
+      window: undefined,
+      defaultWindow: LOCAL_DEFAULT_WINDOW,
     })
   })
-  test('the probe reads WebGPU only - no user agent anywhere in local/', () => {
-    for (const f of ['gpu.ts', 'catalogue.ts', 'cache.ts', 'client.ts', 'model.ts', 'gate.ts'])
-      assert.doesNotMatch(read(`local/${f}`), /userAgent|platform\b/, f)
-    assert.doesNotMatch(read('ui/LocalSetup.tsx'), /userAgent/)
+  test('native tools, pictures, a window - the person’s window wins over the listing’s', () => {
+    const credential = { tools: 'native', images: 'yes', window: '32 768' }
+    assert.deepEqual(localFactsOf(credential), {
+      tools: true,
+      vision: true,
+      window: 32768,
+      defaultWindow: LOCAL_DEFAULT_WINDOW,
+    })
+    const [m] = parseLocalModels(LOCAL.vllm, credential)
+    assert.equal(m.contextWindow, 32768)
+    assert.equal(m.tools, true)
+    assert.equal(m.vision, true)
+  })
+  test('a window that is not a number of tokens in range is refused', () => {
+    for (const window of ['abc', '-5', '100', '2047', '99999999999', '1e6', '8k'])
+      assert.throws(
+        () => localFactsOf({ window }),
+        (e) => e instanceof ProviderError && e.code === 'local-window',
+        window,
+      )
+    assert.equal(localFactsOf({ window: '2048' }).window, 2048)
+  })
+  test('anything else than "native" / "yes" is the safe value', () => {
+    assert.equal(localFactsOf({ tools: 'NATIVE', images: 'true' }).tools, false)
+    assert.equal(localFactsOf({ tools: 'NATIVE', images: 'true' }).vision, false)
+  })
+  test('the capabilities: chat only - no images made, no search, no voice, no embeddings', () => {
+    assert.deepEqual(
+      Object.entries(local.capabilities).filter(([, v]) => v),
+      [['chat', true]],
+    )
+    for (const k of ['image', 'search', 'transcription', 'speech', 'embeddings'] as const)
+      assert.equal(local[k], undefined, k)
   })
 })
 
-describe('the download gate (the worker’s fetch)', () => {
-  const record = recordOf('Qwen3-1.7B-q4f16_1-MLC')!
-  const base = filesBase(record)
-  const spy = () => {
-    const calls: string[] = []
-    const real = async (input: RequestInfo | URL) => {
-      calls.push(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
-      return new Response('{}', { status: 200 })
-    }
-    return { calls, ...guardFetch(real) }
+/** A fetch that records every request and answers from `answer`. */
+const recorder = (answer: (url: string, init?: RequestInit) => Response | Promise<Response>) => {
+  const calls: { url: string; init?: RequestInit; input: RequestInfo | URL }[] = []
+  const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url
+    calls.push({ url, init, input })
+    return answer(url, init)
   }
+  return { calls, fetchImpl }
+}
+const headersOf = (init?: RequestInit): Record<string, string> =>
+  Object.fromEntries(new Headers(init?.headers).entries())
 
-  test('CLOSED from the start: nothing at all leaves before the yes (mutation: open by default → fails)', async () => {
-    const { calls, fetch, gate } = spy()
-    assert.equal(gate.open, false)
-    await assert.rejects(fetch(`${base}tensor-cache.json`), LocalGateError)
-    await assert.rejects(fetch(record.lib), (e: LocalGateError) => e.reason === 'closed')
-    assert.deepEqual(calls, [])
-  })
-
-  test('after the yes: that model’s files and its library only, GET / HEAD, https, no credentials', async () => {
-    const { calls, fetch, gate } = spy()
-    gate.allow(record)
-    await fetch(`${base}tensor-cache.json`)
-    await fetch(new Request(`${base}params_shard_0.bin`))
-    await fetch(record.lib, { method: 'HEAD' })
-    assert.equal(calls.length, 3)
-    const refused = [
-      // Another model's files, a repository whose name begins like this one's, the library's folder.
-      `${filesBase(recordOf('Qwen3-4B-q4f16_1-MLC')!)}tensor-cache.json`,
-      `${record.repo}-evil/resolve/main/x.bin`,
-      record.lib.replace(/[^/]+$/, 'other-webgpu.wasm'),
-      'https://example.com/x',
-      'https://openrouter.ai/api/v1/models',
-      base.replace('https:', 'http:') + 'x',
-      `https://user:pw@huggingface.co/${record.repo.slice('https://huggingface.co/'.length)}/x`,
-      'not a url',
-    ]
-    for (const url of refused)
-      await assert.rejects(fetch(url), (e: LocalGateError) => e.reason === 'refused', url)
-    await assert.rejects(fetch(`${base}x`, { method: 'POST' }), LocalGateError)
-    assert.equal(calls.length, 3, 'nothing refused reached the network')
-  })
-
-  test('closed again when the download is over (mutation: close does nothing → fails)', async () => {
-    const { calls, fetch, gate } = spy()
-    gate.allow(record)
-    gate.close()
-    await assert.rejects(fetch(`${base}tensor-cache.json`), LocalGateError)
-    assert.deepEqual(calls, [])
-  })
-
-  test('the browser’s Cache.add goes through the gate too (mutation: the real add → fails)', async () => {
-    const { calls, fetch, gate } = spy()
-    const stored: string[] = []
-    const cache = {
-      put: async (req: Request) => void stored.push(req.url),
-      add: async () => {
-        throw new Error('the browser’s own add must never be called')
+/** The browser's `navigator.permissions`, answered by `state` for each name queried. */
+const stubPermissions = (state: (name: string) => PermissionState): (() => void) => {
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: {
+      onLine: true,
+      permissions: {
+        query: async ({ name }: { name: string }) => ({ state: state(name) }),
       },
-    } as unknown as Cache
-    const guarded = guardedCache(cache, fetch)
-    await assert.rejects(guarded.add(`${base}params_shard_1.bin`), LocalGateError)
-    assert.deepEqual(stored, [])
-    gate.allow(record)
-    await guarded.add(`${base}params_shard_1.bin`)
-    assert.deepEqual(stored, [`${base}params_shard_1.bin`])
+    },
+  })
+  return () => {
+    if (real) Object.defineProperty(globalThis, 'navigator', real)
+    else delete (globalThis as { navigator?: unknown }).navigator
+  }
+}
+
+describe('the key goes only to the base URL', () => {
+  test('the listing: one GET to {base}/models, the key in a header, no redirect followed', async () => {
+    const { calls, fetchImpl } = recorder(() => Response.json(LOCAL.ollama))
+    const listing = await listLocal({ baseUrl: BASE, apiKey: KEY }, fetchImpl, 5)
+    assert.equal(listing.provider, 'local')
+    assert.equal(listing.fetchedAt, 5)
     assert.equal(calls.length, 1)
+    assert.equal(calls[0].url, `${BASE}/models`)
+    assert.equal(calls[0].init?.redirect, 'error')
+    assert.equal(headersOf(calls[0].init).authorization, `Bearer ${KEY}`)
+    assert.ok(!calls[0].url.includes(KEY))
   })
-
-  test('the worker: the guarded fetch is installed first, the gate opens only for a download', () => {
-    const src = read('local/local.worker.ts')
-    assert.match(src, /self\.fetch = guarded/)
-    assert.match(src, /if \(download\) gate\.allow\(record\)/)
-    assert.match(src, /finally \{\s*gate\.close\(\)/)
-    // A chat's load never opens it.
-    assert.match(src, /await load\(m\.id, m\.modelId, false\)/)
-    assert.match(src, /download === true/)
-    // Nothing is loaded as a script, nothing is evaluated.
-    assert.doesNotMatch(src, /importScripts|new Function|eval\(/)
+  test('no key: no Authorization header at all', async () => {
+    const { calls, fetchImpl } = recorder(() => Response.json(LOCAL.ollama))
+    await listLocal({ baseUrl: BASE }, fetchImpl)
+    assert.equal(headersOf(calls[0].init).authorization, undefined)
+    assert.deepEqual(localAuthHeaders({ apiKey: '' }), {})
   })
-
-  test('the page asks for a download in ONE place: the consent dialog’s button', () => {
-    const ui = read('ui/LocalSetup.tsx')
-    assert.equal(ui.match(/downloadModel\(/g)?.length, 1)
-    // `download` (the only caller) runs from the consent's OK only.
-    assert.equal(ui.match(/void download\(/g)?.length, 1)
-    assert.match(ui, /data-testid="local-consent-ok"\s+onClick=\{\(\) => void download\(asked\)\}/)
-    assert.match(read('local/client.ts'), /t: 'load', id, modelId, download: true/)
-    // Nothing else of the app sends `download: true`.
-    for (const f of ['local/model.ts', 'providers/webllm.ts'])
-      assert.doesNotMatch(read(f), /download: true/, f)
-  })
-})
-
-describe('the cache names (the storage namespace)', () => {
-  /** A Cache Storage in memory: what `open` made is listed. */
-  const fakeCaches = () => {
-    const store = new Map<string, Map<string, Response>>()
-    const cacheOf = (m: Map<string, Response>) =>
-      ({
-        keys: async () => [...m.keys()].map((u) => new Request(u)),
-        match: async (r: RequestInfo) => m.get(typeof r === 'string' ? r : r.url)?.clone(),
-        put: async (r: RequestInfo, res: Response) =>
-          void m.set(typeof r === 'string' ? r : r.url, res),
-        delete: async (r: RequestInfo) => m.delete(typeof r === 'string' ? r : r.url),
-      }) as unknown as Cache
-    const cs = {
-      store,
-      open: async (name: string) => {
-        if (!store.has(name)) store.set(name, new Map())
-        return cacheOf(store.get(name)!)
-      },
-      has: async (name: string) => store.has(name),
-      delete: async (name: string) => store.delete(name),
-      keys: async () => [...store.keys()],
-      match: async () => undefined,
-    }
-    return cs
-  }
-
-  test('WebLLM’s fixed names under the app’s prefix; the demo’s caches untouched', async () => {
-    const real = fakeCaches()
-    await real.open('webllm/model') // the demo's, on the same origin
-    const { fetch } = guardFetch(async () => new Response(''))
-    const view = namespacedCaches(real, STORAGE.localModels, fetch)
-    await view.open('webllm/model')
-    assert.ok(real.store.has(`${STORAGE.localModels}webllm/model`))
-    assert.deepEqual(await view.keys(), ['webllm/model'])
-    await view.delete('webllm/model')
-    assert.ok(real.store.has('webllm/model'), 'the demo’s cache is still there')
-    assert.equal(STORAGE.localModels, 'agent-app-local-')
-    assert.ok(Object.values(LOCAL_CACHES).every((n) => n.startsWith(STORAGE.localModels)))
-  })
-
-  test('downloaded, partial, delete one, delete all - and reading never makes a cache', async () => {
-    const cs = fakeCaches()
-    assert.deepEqual(await downloadedModels(cs), [])
-    assert.equal(cs.store.size, 0, 'has() first: open would make the cache')
-    const a = recordOf('Qwen3-1.7B-q4f16_1-MLC')!
-    const b = recordOf('gemma-2-2b-it-q4f16_1-MLC')!
-    const model = await cs.open(LOCAL_CACHES.model)
-    const put = async (r: typeof a, shards: number, listed = shards) => {
-      const json = `${filesBase(r)}tensor-cache.json`
-      const records = Array.from({ length: listed }, (_, i) => ({
-        dataPath: `params_shard_${i}.bin`,
-      }))
-      await model.put(json, new Response(JSON.stringify({ records })))
-      for (let i = 0; i < shards; i++)
-        await model.put(`${filesBase(r)}params_shard_${i}.bin`, new Response('x'))
-    }
-    await put(a, 3)
-    await put(b, 1, 2)
-    await (await cs.open(LOCAL_CACHES.wasm)).put(a.lib, new Response('wasm'))
-    const states = await localStates(cs)
-    assert.equal(states.get(a.id), 'downloaded')
-    assert.equal(states.get(b.id), 'partial')
-    assert.deepEqual(await downloadedModels(cs), [a.id])
-    await deleteLocalModel(cs, a)
-    assert.deepEqual(await downloadedModels(cs), [])
-    assert.equal(cs.store.get(LOCAL_CACHES.wasm)!.size, 0, 'its library went too')
-    assert.equal((await localStates(cs)).get(b.id), 'partial', 'the other model stays')
-    await cs.open('agent-app-shell-x')
-    await deleteAllLocalModels(cs)
-    assert.deepEqual([...cs.store.keys()], ['agent-app-shell-x'])
-  })
-
-  test('"Delete everything" deletes the local models’ caches; removing the provider does too', () => {
-    const wipe = read('state/wipe.ts')
-    assert.match(wipe, /name\.startsWith\(STORAGE\.localModels\)/)
-    assert.match(wipe, /stopWorker\(\)/)
-    assert.match(read('state/use-connections.ts'), /PROVIDERS\[provider\]\.forget\?\.\(\)/)
-    assert.match(read('providers/webllm.ts'), /deleteAllLocalModels\(pageCaches\(\)\)/)
-  })
-
-  test('a backup never carries model weights', () => {
-    for (const f of ['backup/format.ts', 'backup/write.ts', 'backup/app-io.ts'])
-      assert.doesNotMatch(read(f), /localModels|webllm|local\/cache/, f)
-  })
-})
-
-describe('the model the core gets', () => {
-  test('a WebLLM model to the core: prompted tools, the window it is loaded with, no images', () => {
-    const m = createLocalModel('Qwen3-1.7B-q4f16_1-MLC')
-    assert.equal(selectToolMode(m), 'prompted')
-    assert.equal(contextWindowOf(m), 4096)
-    assert.equal(contextWindowOf(createLocalModel('gemma-2-2b-it-q4f16_1-MLC-1k')), 1024)
-    assert.deepEqual((m as unknown as { supportedUrls: object }).supportedUrls, {})
-  })
-  test('the provider: no key, chat only, nothing "unavailable to a key"', () => {
-    assert.deepEqual(LOCAL_PROVIDERS, ['webllm'])
-    assert.ok(isLocalProvider('webllm') && !isLocalProvider('google'))
-    assert.deepEqual(webllm.fields, [])
-    assert.equal(webllm.local, true)
-    assert.equal(webllm.capabilities.imageGeneration, undefined)
-    assert.equal(webllm.capabilities.searchGrounding, undefined)
-    assert.equal(webllm.capabilities.transcription, undefined)
-    assert.equal(webllm.capabilities.speech, undefined)
-    assert.equal(webllm.capabilities.embeddings, undefined)
-    assert.equal(webllm.isUnavailable({ statusCode: 404, body: {} } as never), false)
-  })
-  test('size classes from the id: Smart from 3B, Balanced from 1.6B', () => {
-    assert.equal(localClass('Qwen3-4B-q4f16_1-MLC').kind, 'smart')
-    assert.equal(localClass('Phi-3.5-mini-instruct-q4f16_1-MLC').kind, 'smart')
-    assert.equal(localClass('Qwen3-1.7B-q4f16_1-MLC').kind, 'medium')
-    assert.equal(localClass('Qwen2.5-1.5B-Instruct-q4f16_1-MLC').kind, 'cheap')
-    assert.equal(localClass('SmolLM2-360M-Instruct-q4f16_1-MLC').kind, 'cheap')
-  })
-})
-
-describe('roles: a local model never takes a role over a cloud one by itself', () => {
-  const local = { provider: 'webllm' as const, models: localModels(LOCAL_DOWNLOADED) }
-  const cloud = {
-    provider: 'anthropic' as const,
-    models: fixture('anthropic-models.json').pages.flatMap((p: unknown) => parseAnthropicModels(p)),
-  }
-
-  test('across providers: every role from the cloud one (mutation: no filter → a local pick)', () => {
-    const picks = acrossPicks([local, cloud])!
-    for (const tier of ['smart', 'medium', 'cheap'] as const)
-      assert.equal(picks[tier].provider, 'anthropic', tier)
-    // In either order.
-    const again = acrossPicks([cloud, local])!
-    assert.equal(again.cheap.provider, 'anthropic')
-    // Even where the window does not decide (a cloud listing of small windows): by cost alone a
-    // free local model would win Fast - the filter is what keeps it out.
-    const small = {
-      ...cloud,
-      models: cloud.models.map((m: object) => ({ ...m, contextWindow: 4096 })),
-    }
-    for (const tier of ['smart', 'medium', 'cheap'] as const)
-      assert.equal(acrossPicks([local, small])![tier].provider, 'anthropic', tier)
-  })
-
-  test('only "On this device" connected: it plays every role', () => {
-    const picks = acrossPicks([local])!
-    const own = providerPicks('webllm', local.models)!
-    for (const tier of ['smart', 'medium', 'cheap'] as const) {
-      assert.equal(picks[tier].provider, 'webllm')
-      assert.equal(picks[tier].model.id, own[tier].model.id)
-    }
-    assert.equal(picks.distinct, 3)
-  })
-
-  test('the chat provider: the person’s choice, else the first cloud one, else the local one', () => {
-    assert.equal(chatProviderOf(undefined, ['webllm', 'anthropic']), 'anthropic')
-    assert.equal(chatProviderOf(undefined, ['webllm']), 'webllm')
-    assert.equal(chatProviderOf('webllm', ['webllm', 'anthropic']), 'webllm', 'chosen')
-    assert.equal(chatProviderOf('google', ['webllm', 'anthropic']), 'anthropic', 'not connected')
-  })
-
-  test('the person’s choice of a local model for a role is kept', () => {
-    const { picks } = resolveRoles({
-      operator: 'anthropic',
-      connected: ['anthropic', 'webllm'],
-      listings: [cloud, local],
-      choices: { cheap: { provider: 'webllm', id: LOCAL_DOWNLOADED[0] } },
-      across: true,
-    })
-    assert.equal(picks!.cheap.provider, 'webllm')
-    assert.equal(picks!.smart.provider, 'anthropic')
-  })
-
-  test('a new cloud key does not make itself the chat’s - unless nothing was chosen; local never by connecting', () => {
-    assert.match(
-      read('App.tsx'),
-      /if \(!operator && !PROVIDERS\[provider\]\.local\) setChatProvider\(provider\)/,
+  test('a refused address never reaches fetch', async () => {
+    const { calls, fetchImpl } = recorder(() => Response.json(LOCAL.ollama))
+    await assert.rejects(
+      listLocal({ baseUrl: 'http://192.168.1.2:11434', apiKey: KEY }, fetchImpl),
+      /local-url-insecure/,
     )
+    assert.equal(calls.length, 0)
+  })
+  test('the chat model’s fetch refuses any URL outside the base, before it leaves', async () => {
+    const { calls, fetchImpl } = recorder(() => new Response('{}'))
+    const guarded = guardedFetch(BASE, fetchImpl)
+    await guarded(`${BASE}/chat/completions`, { method: 'POST' })
+    for (const url of [
+      'https://api.openai.com/v1/chat/completions',
+      'http://localhost:11435/v1/chat/completions',
+      'http://localhost:11434/other',
+      'http://evil.example/v1/chat/completions',
+    ])
+      await assert.rejects(
+        guarded(url, { method: 'POST' }),
+        (e) =>
+          e instanceof ProviderError && e.code === 'local-url-outside' && e.detail?.base === BASE,
+        url,
+      )
+    await assert.rejects(guarded(new URL('https://evil.example/v1')), /local-url-outside/)
+    await assert.rejects(guarded(new Request('https://evil.example/v1')), /local-url-outside/)
+    assert.deepEqual(
+      calls.map((c) => c.url),
+      [`${BASE}/chat/completions`],
+    )
+    // Said as what it is: a request outside the server's address, not "not a server address".
+    const said = toUserError(new ProviderError('local-url-outside', undefined, { base: BASE }))
+    assert.equal(said.key, 'err.localUrlOutside')
+    assert.equal(said.params?.base, BASE)
+  })
+  test('a Request object goes on whole - its headers and body kept', async () => {
+    const { calls, fetchImpl } = recorder(() => new Response('{}'))
+    const request = new Request(`${BASE}/chat/completions`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
+      body: '{"model":"m"}',
+    })
+    await guardedFetch(BASE, fetchImpl)(request)
+    assert.equal(calls.length, 1)
+    const sent = calls[0].input as Request
+    assert.ok(sent instanceof Request)
+    assert.equal(sent.headers.get('authorization'), `Bearer ${KEY}`)
+    assert.equal(await sent.text(), '{"model":"m"}')
+  })
+  test('the chat model: the SDK sends to the base with the key; nothing elsewhere', async () => {
+    const seen: { url: string; auth: string | null }[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      seen.push({ url, auth: new Headers(init?.headers).get('authorization') })
+      return new Response(
+        JSON.stringify({
+          id: 'x',
+          object: 'chat.completion',
+          created: 1,
+          model: 'llama3.2:3b',
+          choices: [
+            { index: 0, message: { role: 'assistant', content: 'hi' }, finish_reason: 'stop' },
+          ],
+          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+        }),
+        { headers: { 'content-type': 'application/json' } },
+      )
+    }) as typeof fetch
+    try {
+      const model = await local.chat('llama3.2:3b', { baseUrl: BASE, apiKey: KEY })
+      const { generateText } = await import('ai')
+      const out = await generateText({ model, prompt: 'hello' })
+      assert.equal(out.text, 'hi')
+      assert.deepEqual(seen, [{ url: `${BASE}/chat/completions`, auth: `Bearer ${KEY}` }])
+      // No key: no Authorization header.
+      seen.length = 0
+      await generateText({ model: await local.chat('m', { baseUrl: BASE }), prompt: 'x' })
+      assert.equal(seen[0].auth, null)
+      // The model's own fetch is the guarded one: a URL outside the base never leaves.
+      const config = (model as unknown as { config: { fetch: typeof fetch } }).config
+      seen.length = 0
+      await assert.rejects(
+        config.fetch('https://api.openai.com/v1/chat/completions', { method: 'POST' }),
+        /local-url-outside/,
+      )
+      assert.equal(seen.length, 0)
+      // A stored address that breaks a rule: no model at all.
+      await assert.rejects(local.chat('m', { baseUrl: 'http://10.0.0.1:1' }), /insecure/)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})
+
+describe('providerFetch', () => {
+  test('redirects are errors - but for a no-cors request without a key or a cookie (the probe)', async () => {
+    const seen: (RequestRedirect | undefined)[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (_: RequestInfo | URL, init?: RequestInit) => {
+      seen.push(init?.redirect)
+      return new Response(null)
+    }) as typeof fetch
+    try {
+      await providerFetch(BASE, { headers: { authorization: `Bearer ${KEY}` } })
+      await providerFetch(BASE, { mode: 'cors' })
+      await providerFetch(BASE, { mode: 'no-cors', credentials: 'omit', redirect: 'follow' })
+      await providerFetch(BASE, {
+        mode: 'no-cors',
+        credentials: 'omit',
+        headers: { authorization: `Bearer ${KEY}` },
+      })
+      // A no-cors request that may carry a cookie (any credentials but `omit`): not followed.
+      await providerFetch(BASE, { mode: 'no-cors', redirect: 'follow' })
+      await providerFetch(BASE, { mode: 'no-cors', credentials: 'include' })
+      await providerFetch(BASE, { mode: 'no-cors', credentials: 'same-origin' })
+      assert.deepEqual(seen, ['error', 'error', 'follow', 'error', 'error', 'error', 'error'])
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})
+
+describe('why there was no answer', () => {
+  test('the server answers a plain request: CORS refused, with the setting to change', async () => {
+    const { calls, fetchImpl } = recorder((_url, init) => {
+      if (init?.mode === 'no-cors') return new Response(null, { status: 200 })
+      throw new TypeError('Failed to fetch')
+    })
+    await assert.rejects(listLocal({ baseUrl: BASE, apiKey: KEY }, fetchImpl), (e) => {
+      assert.ok(e instanceof ProviderError)
+      assert.equal(e.code, 'local-cors')
+      assert.equal(e.detail?.url, BASE)
+      assert.match(e.detail?.fix ?? '', /^Ollama: OLLAMA_ORIGINS=/)
+      return true
+    })
+    // The probe: no key, no credentials, no referrer (a no-cors request must follow redirects).
+    const probe = calls.find((c) => c.init?.mode === 'no-cors')!
+    assert.equal(probe.url, `${BASE}/models`)
+    assert.equal(headersOf(probe.init).authorization, undefined)
+    assert.equal(probe.init?.credentials, 'omit')
+    assert.equal(probe.init?.referrerPolicy, 'no-referrer')
+    assert.equal(probe.init?.redirect, 'follow')
+    const { key, params } = toUserError(
+      await unreachableError(BASE, async () => new Response(null)),
+    )
+    assert.equal(key, 'err.localCors')
+    assert.equal(params?.url, BASE)
+  })
+  test('the browser permission: asked by the host, never the legacy name; none for a public host', async () => {
+    const asked: string[] = []
+    let state: PermissionState = 'prompt'
+    const restore = stubPermissions((name) => {
+      asked.push(name)
+      return state
+    })
+    try {
+      const cases: [string, string[]][] = [
+        ['http://localhost:11434/v1', ['loopback-network']],
+        ['http://127.0.0.1:8080/v1', ['loopback-network']],
+        ['https://localhost:8443/v1', ['loopback-network']],
+        ['https://192.168.1.20:8443/v1', ['local-network']],
+        ['https://my-pc.local/v1', ['local-network']],
+        ['https://llm.example.org/v1', []],
+      ]
+      for (const [base, names] of cases) {
+        asked.length = 0
+        assert.equal(await localNetworkDenied(base), false, base)
+        assert.deepEqual(asked, names, base)
+      }
+      state = 'denied'
+      for (const [base, names] of cases) {
+        asked.length = 0
+        assert.equal(await localNetworkDenied(base), names.length > 0, base)
+      }
+      // Whatever was asked: never the legacy name, whose query crashes older Chrome's renderer.
+      assert.ok(!asked.includes('local-network-access'))
+    } finally {
+      restore()
+    }
+  })
+  test('the permission refused: said as that - before any probe; a public host never is', async () => {
+    const restore = stubPermissions(() => 'denied')
+    try {
+      const { calls, fetchImpl } = recorder(() => {
+        throw new TypeError('Failed to fetch')
+      })
+      await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), (e) => {
+        assert.ok(e instanceof ProviderError)
+        assert.equal(e.code, 'local-blocked')
+        assert.equal(e.detail?.url, BASE)
+        return true
+      })
+      // The listing's request, and no probe after it: the permission already says why.
+      assert.equal(calls.length, 1)
+      assert.equal(calls[0].init?.mode, undefined)
+      const { key, params } = toUserError(await unreachableError(BASE, fetchImpl))
+      assert.equal(key, 'err.localBlocked')
+      assert.equal(params?.url, BASE)
+      // A public https server that does not answer: nothing listens there - never "blocked".
+      const remote = 'https://llm.example.org/v1'
+      await assert.rejects(listLocal({ baseUrl: remote }, fetchImpl), /local-unreachable/)
+    } finally {
+      restore()
+    }
+  })
+  test('nothing answers at all: not running (or another address)', async () => {
+    const { fetchImpl } = recorder(() => {
+      throw new TypeError('Failed to fetch')
+    })
+    await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), /local-unreachable/)
+  })
+  test('the setting by the usual port, else every server’s', () => {
+    const o = 'https://agent.dudko.dev'
+    assert.equal(corsFixFor('http://localhost:11434/v1', o), `Ollama: OLLAMA_ORIGINS=${o}`)
+    assert.match(corsFixFor('http://localhost:1234/v1', o), /^LM Studio: .*--cors/)
+    assert.match(corsFixFor('http://localhost:8080/v1', o), /^llama\.cpp: .*--cors-origins/)
+    assert.match(corsFixFor('http://localhost:9931/v1', o), /^llama\.cpp: /)
+    assert.match(corsFixFor('http://localhost:8000/v1', o), /^vLLM: .*--allowed-origins/)
+    const all = corsFixFor('http://localhost:5000/v1', o)
+    for (const name of ['Ollama', 'LM Studio', 'llama.cpp', 'vLLM']) assert.ok(all.includes(name))
+  })
+  test('a status is said as a status (401: the key), not as unreachable', async () => {
+    const { fetchImpl } = recorder(() => new Response('{}', { status: 401 }))
+    await assert.rejects(listLocal({ baseUrl: BASE, apiKey: KEY }, fetchImpl), /unauthorized/)
+  })
+  test('a server with no chat model: said as that', async () => {
+    const { fetchImpl } = recorder(() =>
+      Response.json({ data: [{ id: 'nomic-embed-text:latest' }] }),
+    )
+    await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), /local-no-models/)
+  })
+  test('a run’s call that got no answer: the local server’s own sentence', () => {
+    assert.equal(toUserError('[provider local no-answer]').key, 'err.localRun')
+    assert.equal(toUserError('[provider qwen no-answer]').key, 'err.network')
+  })
+})
+
+describe('how its models rank', () => {
+  const google = parseGoogleModels(fixture('google-models.json'))
+  const localModels = parseLocalModels(LOCAL.ollama)
+  test('its own three: the biggest is Smart, the smallest Fast; never the embedding model', () => {
+    const picks = pickTiers('local', localModels)!
+    assert.deepEqual(
+      TIERS.map((t) => picks[t].model.id),
+      ['llama3.1:70b', 'qwen2.5:7b', 'llama3.2:3b'],
+    )
+  })
+  test('free and of unknown quality', () => {
+    assert.deepEqual(classesOf('local', localModels[0]), {
+      quality: RANK_DATA.own.quality,
+      cost: 0,
+    })
+  })
+  test('alone: Auto across is its own three', () => {
+    const across = acrossPicks([{ provider: 'local', models: localModels }])!
+    const own = providerPicks('local', localModels)!
+    for (const t of TIERS) assert.equal(across[t].model.id, own[t].model.id)
+  })
+  test('with a cloud provider: Smart is never local - even with a big window', () => {
+    const big = localModels.map((m) => ({ ...m, contextWindow: 1_000_000 }))
+    for (const models of [localModels, big]) {
+      const across = acrossPicks([
+        { provider: 'local', models },
+        { provider: 'google', models: google },
+      ])!
+      assert.equal(across.smart.provider, 'google')
+    }
+  })
+  test('Smart stays on the cloud even where the local model would win every other fact', () => {
+    // A cloud listing of one light model (quality 2, like the local class) and local models that
+    // read pictures, call tools natively and have a window that fits: equal quality, and the local
+    // one is cheaper.
+    const lite = google.filter((m) => /flash-lite/.test(m.id) && local.isChat(m)).slice(0, 1)
+    assert.equal(lite.length, 1)
+    const strong = localModels.map((m) => ({
+      ...m,
+      contextWindow: 1_000_000,
+      vision: true,
+      tools: true,
+    }))
+    const across = acrossPicks([
+      { provider: 'local', models: strong },
+      { provider: 'google', models: lite },
+    ])!
+    assert.equal(across.smart.provider, 'google')
+    assert.equal(across.cheap.provider, 'local')
+  })
+  test('with a cloud provider and the default window: nothing local (the window does not fit)', () => {
+    const across = acrossPicks([
+      { provider: 'local', models: localModels },
+      { provider: 'google', models: google },
+    ])!
+    for (const t of TIERS) assert.equal(across[t].provider, 'google', t)
+  })
+  test('with a window that fits and native tool calls, the free model may be Fast', () => {
+    const big = localModels.map((m) => ({ ...m, contextWindow: 200_000, tools: true }))
+    const across = acrossPicks([
+      { provider: 'local', models: big },
+      { provider: 'google', models: google },
+    ])!
+    assert.equal(across.cheap.provider, 'local')
+    assert.equal(across.smart.provider, 'google')
+    assert.equal(runFacts(across).prompted, false)
+  })
+  test('prompted tool calls (the default): no Auto role while a native model is connected', () => {
+    // vLLM's listing says its window (131,072 - it fits); its tool calls are left prompted.
+    const vllm = parseLocalModels(LOCAL.vllm)
+    assert.equal(vllm[0].contextWindow, 131072)
+    assert.equal(vllm[0].tools, false)
+    const anthropic: ModelInfo[] = fixture('anthropic-models.json').pages.flatMap((p: unknown) =>
+      parseAnthropicModels(p),
+    )
+    const big = localModels.map((m) => ({ ...m, contextWindow: 1_000_000 }))
+    for (const [cloud, models, own] of [
+      ['anthropic', anthropic, vllm],
+      ['google', google, vllm],
+      ['google', google, big],
+    ] as const) {
+      const across = acrossPicks([
+        { provider: 'local', models: own },
+        { provider: cloud, models },
+      ])!
+      for (const t of TIERS) assert.equal(across[t].provider, cloud, `${cloud} ${t}`)
+      // So the run keeps the cloud's native tool calls.
+      assert.equal(runFacts(across).prompted, false, cloud)
+    }
+  })
+  test('one cloud model: it takes every role again - never the prompted local model, unused', () => {
+    const lite = google.filter((m) => /flash-lite/.test(m.id) && local.isChat(m)).slice(0, 1)
+    const big = localModels.map((m) => ({ ...m, contextWindow: 1_000_000 }))
+    const across = acrossPicks([
+      { provider: 'local', models: big },
+      { provider: 'google', models: lite },
+    ])!
+    for (const t of TIERS) assert.equal(across[t].model.id, lite[0].id, t)
+    assert.equal(runFacts(across).prompted, false)
+  })
+  test('only the local server connected: it takes every role, prompted', () => {
+    const vllm = parseLocalModels(LOCAL.vllm)
+    for (const models of [localModels, vllm]) {
+      const { picks } = resolveRoles({
+        operator: 'local',
+        connected: ['local'],
+        listings: [{ provider: 'local', models }],
+        choices: {},
+        across: true,
+      })
+      for (const t of TIERS) assert.equal(picks![t].provider, 'local', t)
+      assert.equal(runFacts(picks!).prompted, true)
+    }
+  })
+  test('"Auto across providers" off - the person’s choice: the chat provider’s own three', () => {
+    // With the local server answering in the chat, all three are its own, Smart too (README:
+    // "Roles"); with the switch on - the default with two providers - Smart is the cloud's.
+    const input = {
+      operator: 'local' as const,
+      connected: ['local', 'google'] as const,
+      listings: [
+        { provider: 'local' as const, models: localModels },
+        { provider: 'google' as const, models: google },
+      ],
+      choices: {},
+    }
+    const off = resolveRoles({ ...input, across: false }).picks!
+    for (const t of TIERS) assert.equal(off[t].provider, 'local', t)
+    const on = resolveRoles({ ...input, across: true }).picks!
+    assert.equal(on.smart.provider, 'google')
+  })
+  test('a run with a model without native tools is prompted; the window is the smallest', () => {
+    const picks = providerPicks('local', localModels)!
+    assert.deepEqual(runFacts(picks), {
+      window: LOCAL_DEFAULT_WINDOW,
+      images: false,
+      prompted: true,
+    })
+    const native: ModelInfo[] = localModels.map((m) => ({ ...m, tools: true }))
+    assert.equal(runFacts(providerPicks('local', native)!).prompted, false)
+    assert.equal(runFacts(providerPicks('google', google)!).prompted, false)
+  })
+  test('the helpers: a model without native tool calls runs its loop prompted', () => {
+    const model = {} as Parameters<typeof helperConfig>[0]
+    assert.equal(helperConfig(model, 32_000, true).toolMode, 'prompted')
+    assert.equal(helperConfig(model, 32_000).toolMode, undefined)
+    assert.equal(helperConfig(model, 32_000, false).toolMode, undefined)
+  })
+  test('the registry: last on the start screen', () => {
+    assert.equal(PROVIDERS.local, local)
   })
 })

@@ -26,6 +26,7 @@ import { parseAnthropicModels } from '../src/providers/list/anthropic.ts'
 import { parseDeepSeekModels } from '../src/providers/list/deepseek.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { parseKimiModels } from '../src/providers/list/kimi.ts'
+import { parseLocalModels } from '../src/providers/list/local.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
 import { parseOpenRouterModels } from '../src/providers/list/openrouter.ts'
 import { parseQwenModels } from '../src/providers/list/qwen.ts'
@@ -52,6 +53,7 @@ const LISTINGS: Record<ProviderId, ModelInfo[]> = {
   deepseek: parseDeepSeekModels(fixture('deepseek-models.json')),
   qwen: parseQwenModels(fixture('qwen-models.json')),
   kimi: parseKimiModels(fixture('kimi-models.json')),
+  local: parseLocalModels(fixture('local-models.json').ollama),
   webllm: localModels(LOCAL_DOWNLOADED),
 }
 const listingsOf = (...ids: ProviderId[]): ProviderListing[] =>

@@ -89,6 +89,45 @@ against its production build.
   properties), like the core's: another tab's deletion or upgrade is never held up, the next use
   opens a new, empty database. `tests/tabs.test.ts` (+ a deletion in a real browser in
   `e2e/tabs.spec.ts`).
+- The message box's limit (`AgentComposer` `longText: { maxInputChars, excerptChars?, readTool? }`,
+  off by default - a host without it gets the box it had; the app and the demo set 4,000 and
+  `excerptChars` 4,000). The rule: ONE character typed into a full box is not inserted; any longer
+  text that would take the box over it is never cut - attached whole. NO `maxLength` (it cuts
+  silently: an Android keyboard's clipboard chip, phone dictation, an IME commit; Safari counts
+  graphemes) - never add it back. Counted in UTF-16 code units, a line break as one (`boxLength`).
+  Three layers, by how the text arrives: (1) the `paste` handler; (2) a `beforeinput` listener for
+  every insertion it can cancel (`insertText`, `insertFromPaste`, `insertFromDrop`,
+  `insertFromYank`, line breaks; not while composing, not `insertReplacementText`) - decided by
+  `longTextRoute` (`insertionFits`: the selection it replaces counts; `'stop'` only `fromBox` and
+  `isOneCharacter`) before the box holds it; (3) the backstop in `onChange` / `compositionend`
+  (`overflowOf`: the inserted part by the common start and end, surrogate-safe) - the box goes back
+  to what it was, the part attached (`takenBackRef`: Firefox's `input` after `compositionend` is not
+  a second edit). Dictation and `draft` go through `takeLongText` without `at` (never `'stop'`);
+  `put` writes `textRef` before `setText` (two finals in one event both land - for every host).
+  `addLongText` (`longTextName`, the attachment bounds, refused in words over them) announces in the
+  polite region (`pastedAsFile` / `dictatedAsFile`); the region says `inputLimitReached`, or
+  `inputLimitFull` with attachments off; `aria-describedby` only while the counter shows. What the
+  model gets is `withAttachments`' `excerptChars` (OPT-IN: the note tells the model to read on
+  with `readTool`, so the agent needs `createFileTools` over `files`): a text attachment with a
+  `path`, not `converted` (a host's `convertFile` text), longer than the bound goes as
+  `textExcerpt` + `excerptNote` (lines counted as the core's `fs_read`: `lineCountOf`) with the
+  path ONCE in the block's heading (the app's `applyMoves` rewrites each mention it counts).
+  Saving (`saveAttachments`, every host with `files`): each attachment a NEW file, named by the
+  workspace when it has `saveAttachment` (the host's policy: the app's `forComposer` places it and
+  keeps a file of the same bytes once - `created: false`, never deleted on a rollback), else here
+  (`freeAttachmentPath`: `-2`, `-3`… against the workspace and the message) - never both, or a file
+  is written twice under two names; written BEFORE the
+  message goes, all or nothing - a failed write deletes what this send created, sends NOTHING
+  (`attachmentSaveFailed`) and keeps the text and the chips (the box is read-only while it writes).
+  Labels `pastedText`, `dictatedText`, `inputCount`, `inputLimit`, `inputLimitReached`,
+  `inputLimitFull`, `pastedAsFile`, `dictatedAsFile`, `longTextRefused`, `attachmentSaveFailed`.
+  Guards: `tests/long-text.test.ts` (the pure parts), `e2e/long-text.spec.ts` - the demo (a real
+  Ctrl+V, a `paste` event, `insertText`, a CDP drop, a CDP IME commit, keys at the limit) and a
+  test-only page `fixtures/composer-page.ts` (no `longText` at all, attachments off, `maxBytes`,
+  a workspace whose writes fail, `convertFile`, `draft`, two finals in one event) - each with a
+  mutation check; `apps/app/e2e/long-text.spec.ts`. The demo's "Message limit" setting (on) is
+  turned off in `e2e/tabs.spec.ts`'s second tab: the relay's 32,000-character cap is the guard
+  there, and only a box without the limit can hold a text over it.
 - `src/composer.ts` — the composer's pure helpers (slash commands, attachment
   kinds/refusals, notices, the chip menus' `menuSections` / `menuKeyTarget`: options with a
   `section` under its heading, in the order given; arrows / Home / End in `AgentComposer`'s
@@ -206,7 +245,23 @@ against its production build.
   chip group reads it; one used alone lists for itself); `tests/named-files.test.ts` - each guard
   with a mutation check, the scan's time on texts built to make a regex crawl - `e2e/named-files.spec.ts`
   (a test-only page, `fixtures/named-files-page.ts`: `list` counted, the viewer off, the defaults)
-  and `apps/app/e2e/named-files.spec.ts`), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
+  and `apps/app/e2e/named-files.spec.ts`; + `WorkspaceFileLink`: a link in an answer to a workspace
+  file, for a host's Markdown - the words as a `<span role="button">` (click, Enter, Space), NEVER a
+  `<button>` (one box: a long link jumped to the next line whole, `apps/app/e2e/workspace-links.spec.ts`
+  holds its line boxes to the plain words') and never `<a href>`, only for a file of the
+  transcript's listing (`useTranscriptWorkspace`, the same provider - no listing of its own; the
+  listing's `byPath` map), else the words as text; a picture in the viewer, the rest in
+  `FilePreview` (the chips' preview, `closable={false}`) in `.awr-filedialog`; the dialog keeps
+  the file it opened (deleted meanwhile: `fileGone` in it; focus back to the words' element,
+  which stays; no reopening by itself; a picture read as nothing: the dialog, saying so); the
+  transcript's `htmlPreview` / `renderFileContent` are a context of their own
+  (`useTranscriptPreview`, read by an open dialog only: a host's new function each render would
+  draw every link again - so is `ImageViewerProvider`'s value memoised); keys go to the TOPMOST
+  of the package's dialogs (`dialog-layers.ts`, `useDialogLayer`: the file dialog and the viewer;
+  a Markdown file in the preview links on, and the dialog below took Esc and Tab too);
+  `tests/named-files.test.ts`, `e2e/named-files.spec.ts` (the page's `links`: one listing, renders
+  counted by React's Profiler, a deletion while open, an unreadable picture - each with a mutation
+  check)), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
   `AppRequestPrompt` (MCP Apps, below),
   `ContextMeter`, `Composer` (minimal), `PlanView`, `ModelLoadBar`,
   `UsageBadge`, `ApiKeyForm`, `icons`, `format`. Docs: `docs/chat.md`.

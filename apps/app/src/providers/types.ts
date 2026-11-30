@@ -7,6 +7,7 @@ export const PROVIDER_IDS = [
   'deepseek',
   'qwen',
   'kimi',
+  'local',
   'webllm',
 ] as const
 export type ProviderId = (typeof PROVIDER_IDS)[number]
@@ -47,8 +48,8 @@ export interface ModelInfo {
   /** Whether it can call tools: from the listing where it says, else assumed for chat models. */
   tools: boolean
   /**
-   * An embedding model, where the listing itself says so (Gemini's `embedContent`): kept for
-   * "Search by meaning", never a chat model.
+   * An embedding model, where the listing itself says so (Gemini's `embedContent`, OpenRouter's
+   * `output_modalities: ["embeddings"]`): kept for "Search by meaning", never a chat model.
    */
   embedding?: true
   /** It makes images, where the listing itself says so (OpenRouter's output modalities). */
@@ -74,6 +75,13 @@ export interface Listing {
   fetchedAt: number
   /** What the app kept of the listing when it was read (`LISTING_SCHEMA`); absent: 1. */
   schema?: number
+  /**
+   * The embedding models, a request of their own (OpenRouter's), could not be read this time and
+   * none were kept from before (`keepEmbeddings`): which ones the provider has is NOT KNOWN -
+   * "Search by meaning" on with it sends nothing and clears nothing (`resolveSemantic`), never
+   * "the model is gone". The chat models of the same listing are read as usual.
+   */
+  embeddingsUnread?: true
 }
 
 /** The fields of a provider's credential (an API key; Qwen's and Kimi's also a region). */
@@ -83,21 +91,43 @@ export type Credential = Record<string, string>
 export interface CredentialField {
   name: string
   /** Catalog key of its label. */
-  label: 'key.apiKey' | 'key.region'
+  label:
+    | 'key.apiKey'
+    | 'key.region'
+    | 'key.baseUrl'
+    | 'key.apiKeyOptional'
+    | 'key.window'
+    | 'key.tools'
+    | 'key.images'
   /** A password field, never shown unless the user asks. */
   secret: boolean
   required: boolean
   placeholder?: string
   defaultValue?: string
   /** Catalog key of a hint under the field. */
-  hint?: 'key.regionHint'
+  hint?:
+    | 'key.regionHint'
+    | 'key.baseUrlHint'
+    | 'key.apiKeyOptionalHint'
+    | 'key.windowHint'
+    | 'key.toolsHint'
+  /** A number (a window in tokens): the phone shows its number pad. */
+  numeric?: boolean
   /** A choice instead of a text input (a region): the values, each with the catalog key of its name. */
   options?: readonly CredentialOption[]
 }
 
 export interface CredentialOption {
   value: string
-  label: 'region.international' | 'region.singapore' | 'region.china' | 'region.beijing'
+  label:
+    | 'region.international'
+    | 'region.singapore'
+    | 'region.china'
+    | 'region.beijing'
+    | 'opt.toolsPrompted'
+    | 'opt.toolsNative'
+    | 'opt.imagesNo'
+    | 'opt.imagesYes'
 }
 
 /**

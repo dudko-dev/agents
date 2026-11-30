@@ -14,6 +14,9 @@ const sk: Catalog = {
   'prov.deepseek': 'Modely DeepSeek.',
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
+  'prov.local':
+    'Váš vlastný server: Ollama, LM Studio, llama.cpp, vLLM. Zvyčajne bez kľúča; ak beží na tomto počítači, nič neopustí počítač.',
+  'prov.localName': 'Lokálny server',
   'prov.webllmName': 'V tomto zariadení',
   'prov.webllm':
     'Model, ktorý beží vo vašom zariadení: bez kľúča a žiadna správa ho neopustí. Len chat - bez obrázkov, vyhľadávania na webe a hlasu.',
@@ -30,10 +33,51 @@ const sk: Catalog = {
   'key.required': 'Vyplňte toto pole.',
   'key.region': 'Región',
   'key.regionHint': 'Kľúč funguje len v regióne, v ktorom bol vytvorený.',
+  'key.baseUrl': 'Adresa servera',
+  'key.baseUrlHint':
+    'Jeho adresa kompatibilná s OpenAI. Obyčajné http len na localhost alebo 127.0.0.1.',
+  'key.apiKeyOptional': 'Kľúč API (voliteľný)',
+  'key.apiKeyOptionalHint': 'Len ak ho server vyžaduje. Posiela sa iba na túto adresu.',
+  'key.window': 'Kontextové okno (tokeny)',
+  'key.windowHint':
+    'Zadajte okno, s ktorým bol server spustený (ako, povie pomocník nižšie). Prázdne: čo uvádza server, inak 4 096.',
+  'key.tools': 'Volania nástrojov',
+  'key.toolsHint': 'Ak si nie ste istí, nechajte prvú: funguje s akýmkoľvek modelom.',
+  'key.images': 'Obrázky',
   'region.international': 'Medzinárodný',
   'region.singapore': 'Medzinárodný (Singapur)',
   'region.china': 'Čína',
   'region.beijing': 'Čína (Peking)',
+  'opt.toolsPrompted': 'Pomocou pokynov (akýkoľvek model)',
+  'opt.toolsNative': 'Natívne volanie funkcií',
+  'opt.imagesNo': 'Modely čítajú len text',
+  'opt.imagesYes': 'Modely čítajú aj obrázky',
+  'local.note':
+    'Na overenie adresy si aplikácia vyžiada od servera zoznam modelov. Adresa a kľúč sa potom uložia zašifrované v tomto prehliadači.',
+  'local.test': 'Otestovať pripojenie',
+  'local.testing': 'Testujem…',
+  'local.testOk': 'Server na {url} odpovedá. Modely: {count} - {models}',
+  'local.help.title': 'Ako spustiť server pre túto stránku',
+  'local.help.intro':
+    'Aplikácia volá server priamo z tejto stránky: nič nejde cez nikoho iného. Spustite server, povoľte mu túto stránku ({origin}) a potom zadajte jeho adresu vyššie.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Povoľte mu túto stránku:',
+  'local.help.ollamaMac': 'Aplikácia pre macOS: spustite toto a potom reštartujte Ollama:',
+  'local.help.ollamaLinux':
+    'Služba v Linuxe: spustite systemctl edit ollama.service, pridajte tento riadok pod [Service], potom systemctl daemon-reload a reštartujte Ollama:',
+  'local.help.lmstudioApp':
+    'V aplikácii: Developer → Server Settings → Enable CORS. Alebo spustite server takto:',
+  'local.help.llamaNote':
+    'Prijíma každú stránku, pokiaľ nebeží s --tools, --agent alebo MCP; novšie zostavenia počúvajú na porte 9931.',
+  'local.help.window':
+    'Nastavte kontextové okno, ktoré server naozaj používa (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge a Firefox sa môžu opýtať, či tento web smie pristupovať k zariadeniam vo vašej sieti: povoľte to.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nedovolí webu pristupovať k serveru na vašom počítači: použite Chrome, Edge alebo Firefox.',
+  'local.help.lan':
+    'Server na inom počítači vo vašej sieti (http://192.168…) odmietajú prehliadače aj bezpečnostné pravidlá aplikácie: dajte mu adresu https.',
+  'local.help.more': 'Viac v sprievodcovi aplikáciou',
   'err.unauthorized': 'Poskytovateľ kľúč neprijal (401). Skontrolujte, či je skopírovaný celý.',
   'err.forbidden': 'Kľúč k tomu nemá prístup (403). Skontrolujte jeho oprávnenia.',
   'err.rateLimited':
@@ -52,6 +96,26 @@ const sk: Catalog = {
   'err.badResponse': 'Poskytovateľ odpovedal inak, než aplikácia čakala.',
   'err.invalidCredential':
     'Niektoré údaje nemajú tvar, ktorý poskytovateľ používa. Skontrolujte ich a skúste to znova.',
+  'err.localUnreachable':
+    'Na {url} nič neodpovedalo. Skontrolujte, či server beží na tejto adrese a porte. V Safari sa web k vášmu počítaču nedostane: použite Chrome, Edge alebo Firefox.',
+  'err.localCors':
+    'Server na {url} odpovedal, ale túto stránku odmietol (CORS). Povoľte mu {origin} - {fix} - a reštartujte ho.',
+  'err.localBlocked':
+    'Prehliadač tomuto webu nedovolí prístup k {url}. Povoľte prístup k sieti alebo k tomuto zariadeniu v nastaveniach webu (vedľa panela s adresou) a skúste to znova.',
+  'err.localUrlInvalid': 'Toto nie je adresa servera. Zadajte napríklad http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Možno použiť len adresy http:// a https://.',
+  'err.localUrlInsecure':
+    'Obyčajné http funguje len na localhost alebo 127.0.0.1 (tento počítač): inde ho prehliadače zo stránky https odmietajú, rovnako ako bezpečnostné pravidlá aplikácie. Pre server na inom počítači použite https.',
+  'err.localUrlUserinfo':
+    'Nevkladajte do adresy používateľské meno ani heslo: kľúč zadajte do jeho vlastného poľa.',
+  'err.localUrlQuery': 'Zadajte adresu bez ? alebo #.',
+  'err.localUrlOutside':
+    'Aplikácia neodoslala požiadavku mimo adresy servera ({base}): kľúč dostáva iba táto adresa.',
+  'err.localWindow': 'Kontextové okno je počet tokenov, od 2 048 vyššie.',
+  'err.localNoModels':
+    'Server odpovedá, ale nemá žiadny model na chat. Najprv nejaký stiahnite alebo načítajte (napríklad ollama pull llama3.2).',
+  'err.localRun':
+    'Váš lokálny server neodpovedal. Skontrolujte, či stále beží a prijíma túto stránku (Nastavenia → Poskytovatelia → Lokálny server).',
   'err.run':
     'Odpoveď sa nepodarilo dokončiť. Skúste to znova; ak sa to opakuje, skontrolujte poskytovateľa a jeho modely v nastaveniach.',
   'tiers.title': 'Modely',
@@ -456,9 +520,13 @@ const sk: Catalog = {
     'Nájde aj to, čo myslíte, nielen napísané slová: „faktúra od inštalatéra“ môže nájsť poznámku o „platbe za opravu potrubia“. Potrebuje pripojeného poskytovateľa, ktorý vytvára embeddingy, a je vypnuté, kým ho nezapnete.',
   'ks.semOn': 'Vyhľadávanie podľa významu',
   'ks.semNoProvider':
-    'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',
+    'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI, OpenRouter a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',
   'ks.semModel': 'Model pre embeddingy',
   'ks.semNoModel': '{provider} pre tento kľúč neponúka žiadny model pre embeddingy.',
+  'ks.semNoAuto':
+    'Žiadny model od {provider} sa tu nevyberá automaticky (vybral by sa len platený model pre mnoho jazykov s miestom pre dlhú časť): vyberte jeden, aby ste to mohli zapnúť.',
+  'ks.semUnread':
+    'Modely pre embeddingy od {provider} sa teraz nepodarilo načítať: nič sa neposiela, kým sa nenačítajú. Vyhľadávanie podľa slov funguje ďalej.',
   'ks.semOffProvider':
     'Vyhľadávanie podľa významu sa samo vyplo: {provider}, ktorý vytváral vektory, už nie je pripojený alebo ich už nemôže vytvárať. Nič sa neodoslalo inému poskytovateľovi a vektory boli vymazané. Zapnite ho znova a vyberte, kto ich bude vytvárať.',
   'ks.semOffModel':
@@ -487,6 +555,8 @@ const sk: Catalog = {
   'ks.semFail.noBalance': 'na účte nezostal žiadny zostatok.',
   'ks.semFail.notOffered': 'tento model nie je pre tento kľúč dostupný.',
   'ks.semFail.network': 'poskytovateľ neodpovedal.',
+  'ks.semFail.unusable':
+    'model poslal vektory, ktoré sa nedajú uložiť (inej veľkosti, než bola požadovaná, alebo než majú uložené): zvoľte iný model pre embeddingy.',
   'ks.semFail.failed': 'odpoveď poskytovateľa sa nedala použiť.',
   'ks.semQueryFailed': 'Posledné hľadanie nemohlo použiť význam, a tak hľadalo len podľa slov.',
   'ks.semSent': 'Z tejto stránky zatiaľ odoslané: {tokens} tokenov.',
@@ -853,6 +923,57 @@ const sk: Catalog = {
   'awr.convertedFrom': 'prevedené z {name}',
   'awr.tooManyImages': '{names}: nepridané - do jednej správy sa zmestí najviac {max} obrázkov.',
   'awr.messageTooLarge': '{names}: nepridané - správa by mala viac ako {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Vložený text · {count} znak',
+    few: 'Vložený text · {count} znaky',
+    many: 'Vložený text · {count} znaku',
+    other: 'Vložený text · {count} znakov',
+  },
+  'awr.dictatedText': {
+    one: 'Nadiktovaný text · {count} znak',
+    few: 'Nadiktovaný text · {count} znaky',
+    many: 'Nadiktovaný text · {count} znaku',
+    other: 'Nadiktovaný text · {count} znakov',
+  },
+  'awr.inputLimit': {
+    one: 'Správa pojme najviac {count} znak',
+    few: 'Správa pojme najviac {count} znaky',
+    many: 'Správa pojme najviac {count} znaku',
+    other: 'Správa pojme najviac {count} znakov',
+  },
+  'awr.inputLimitReached': {
+    one: 'Správa je plná: {count} znak. Dlhší vložený text sa priloží ako súbor.',
+    few: 'Správa je plná: {count} znaky. Dlhší vložený text sa priloží ako súbor.',
+    many: 'Správa je plná: {count} znaku. Dlhší vložený text sa priloží ako súbor.',
+    other: 'Správa je plná: {count} znakov. Dlhší vložený text sa priloží ako súbor.',
+  },
+  'awr.longTextRefused': {
+    one: 'Text je dlhší, než správa pojme ({count} znak) - nebol vložený.',
+    few: 'Text je dlhší, než správa pojme ({count} znaky) - nebol vložený.',
+    many: 'Text je dlhší, než správa pojme ({count} znaku) - nebol vložený.',
+    other: 'Text je dlhší, než správa pojme ({count} znakov) - nebol vložený.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Správa je plná: {count} znak.',
+    few: 'Správa je plná: {count} znaky.',
+    many: 'Správa je plná: {count} znaku.',
+    other: 'Správa je plná: {count} znakov.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Vložený text priložený ako súbor: {count} znak',
+    few: 'Vložený text priložený ako súbor: {count} znaky',
+    many: 'Vložený text priložený ako súbor: {count} znaku',
+    other: 'Vložený text priložený ako súbor: {count} znakov',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Nadiktovaný text priložený ako súbor: {count} znak',
+    few: 'Nadiktovaný text priložený ako súbor: {count} znaky',
+    many: 'Nadiktovaný text priložený ako súbor: {count} znaku',
+    other: 'Nadiktovaný text priložený ako súbor: {count} znakov',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nepodarilo sa uložiť do tohto zariadenia, preto správa nebola odoslaná. Uvoľnite miesto alebo súbor odstráňte a odošlite znova.',
   'awr.filesEmpty':
     'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'awr.download': 'Stiahnuť',
@@ -885,6 +1006,7 @@ const sk: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Súbor',
   'awr.fileOpen': 'Otvoriť {name}',
+  'awr.fileLinkOpen': '{text} - otvoriť súbor {name}',
   'awr.fileDownload': 'Stiahnuť {name}',
   'awr.fileGone': 'v súboroch už nie je',
   'awr.fileNoPreview': 'Tento druh súboru nemá náhľad. Stiahnite ho a otvorte.',

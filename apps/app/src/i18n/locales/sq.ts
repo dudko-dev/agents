@@ -14,6 +14,9 @@ const sq: Catalog = {
   'prov.deepseek': 'Modelet DeepSeek.',
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
+  'prov.local':
+    'Serveri juaj: Ollama, LM Studio, llama.cpp, vLLM. Zakonisht pa çelës; nëse punon në këtë kompjuter, asgjë nuk largohet nga kompjuteri.',
+  'prov.localName': 'Server lokal',
   'prov.webllmName': 'Në këtë pajisje',
   'prov.webllm':
     'Një model që punon në pajisjen tuaj: pa çelës, dhe asnjë mesazh nuk largohet prej saj. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
@@ -30,10 +33,51 @@ const sq: Catalog = {
   'key.required': 'Plotësoni këtë fushë.',
   'key.region': 'Rajoni',
   'key.regionHint': 'Një çelës punon vetëm në rajonin ku është krijuar.',
+  'key.baseUrl': 'Adresa e serverit',
+  'key.baseUrlHint':
+    'Adresa e tij e përputhshme me OpenAI. http i thjeshtë vetëm në localhost ose 127.0.0.1.',
+  'key.apiKeyOptional': 'Çelësi API (opsional)',
+  'key.apiKeyOptionalHint': 'Vetëm nëse serveri e kërkon. Dërgohet vetëm në këtë adresë.',
+  'key.window': 'Dritarja e kontekstit (tokenë)',
+  'key.windowHint':
+    'Vendosni dritaren me të cilën u nis serveri (ndihma më poshtë tregon si). Bosh: ajo që tregon serveri, përndryshe 4.096.',
+  'key.tools': 'Thirrjet e mjeteve',
+  'key.toolsHint': 'Nëse nuk jeni i sigurt, mbani të parën: punon me çdo model.',
+  'key.images': 'Figura',
   'region.international': 'Ndërkombëtar',
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
   'region.beijing': 'Kinë (Pekin)',
+  'opt.toolsPrompted': 'Përmes udhëzimeve (çdo model)',
+  'opt.toolsNative': 'Thirrje vendase e funksioneve',
+  'opt.imagesNo': 'Modelet lexojnë vetëm tekst',
+  'opt.imagesYes': 'Modelet lexojnë edhe figura',
+  'local.note':
+    'Për të kontrolluar adresën, aplikacioni i kërkon serverit listën e modeleve. Pastaj adresa dhe çelësi ruhen të enkriptuara në këtë shfletues.',
+  'local.test': 'Testo lidhjen',
+  'local.testing': 'Po testohet…',
+  'local.testOk': 'Serveri në {url} përgjigjet. Modelet: {count} - {models}',
+  'local.help.title': 'Si ta nisni serverin për këtë faqe',
+  'local.help.intro':
+    'Aplikacioni e thërret serverin drejtpërdrejt nga kjo faqe: asgjë nuk kalon përmes të tjerëve. Nisni serverin, lejojeni të pranojë këtë faqe ({origin}), pastaj shkruani adresën e tij më lart.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Lejojeni të pranojë këtë faqe:',
+  'local.help.ollamaMac': 'Aplikacioni për macOS: ekzekutoni këtë, pastaj rinisni Ollama:',
+  'local.help.ollamaLinux':
+    'Shërbimi në Linux: ekzekutoni systemctl edit ollama.service, shtoni këtë rresht nën [Service], pastaj systemctl daemon-reload dhe rinisni Ollama:',
+  'local.help.lmstudioApp':
+    'Në aplikacion: Developer → Server Settings → Enable CORS. Ose nisni serverin me:',
+  'local.help.llamaNote':
+    'Pranon çdo faqe, përveç kur punon me --tools, --agent ose MCP; versionet e reja dëgjojnë në portën 9931.',
+  'local.help.window':
+    'Vendosni dritaren e kontekstit që serveri përdor vërtet (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge dhe Firefox mund të pyesin nëse kjo faqe mund të arrijë pajisjet e rrjetit tuaj: lejojeni.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) nuk lejon një faqe interneti të arrijë një server në kompjuterin tuaj: përdorni Chrome, Edge ose Firefox.',
+  'local.help.lan':
+    'Një server në një kompjuter tjetër të rrjetit tuaj (http://192.168…) refuzohet nga shfletuesit dhe nga politika e sigurisë së aplikacionit: jepini një adresë https.',
+  'local.help.more': 'Më shumë në udhëzuesin e aplikacionit',
   'err.unauthorized': 'Ofruesi nuk e pranoi çelësin (401). Kontrolloni nëse u kopjua i plotë.',
   'err.forbidden': 'Çelësi nuk ka qasje këtu (403). Kontrolloni lejet e tij.',
   'err.rateLimited': 'Ofruesi refuzon për momentin (429): shumë kërkesa ose kuota është shteruar.',
@@ -50,6 +94,26 @@ const sq: Catalog = {
   'err.badResponse': 'Ofruesi u përgjigj ndryshe nga sa priste aplikacioni.',
   'err.invalidCredential':
     'Disa të dhëna nuk janë në formën që përdor ofruesi. Kontrollojini dhe provoni sërish.',
+  'err.localUnreachable':
+    'Asgjë nuk u përgjigj në {url}. Kontrolloni që serveri punon në këtë adresë dhe portë. Në Safari një faqe interneti nuk arrin kompjuterin tuaj: përdorni Chrome, Edge ose Firefox.',
+  'err.localCors':
+    'Serveri në {url} u përgjigj, por e refuzoi këtë faqe (CORS). Lejojeni të pranojë {origin} - {fix} - dhe riniseni.',
+  'err.localBlocked':
+    'Shfletuesi nuk e lejon këtë faqe të arrijë {url}. Lejoni qasjen në rrjet ose në këtë pajisje te cilësimet e faqes (pranë shiritit të adresës), pastaj provoni sërish.',
+  'err.localUrlInvalid': 'Kjo nuk është adresë serveri. Shkruani p.sh. http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Mund të përdoren vetëm adresat http:// dhe https://.',
+  'err.localUrlInsecure':
+    'http i thjeshtë punon vetëm në localhost ose 127.0.0.1 (ky kompjuter): gjetkë shfletuesit e refuzojnë nga një faqe https, po ashtu edhe politika e sigurisë së aplikacionit. Për një server në një kompjuter tjetër përdorni https.',
+  'err.localUrlUserinfo':
+    'Mos vendosni emër përdoruesi apo fjalëkalim në adresë: shkruajeni çelësin në fushën e tij.',
+  'err.localUrlQuery': 'Shkruani adresën pa ? ose #.',
+  'err.localUrlOutside':
+    'Aplikacioni nuk dërgoi asnjë kërkesë jashtë adresës së serverit ({base}): vetëm ajo adresë merr çelësin.',
+  'err.localWindow': 'Dritarja e kontekstit është një numër tokenësh, nga 2.048 e lart.',
+  'err.localNoModels':
+    'Serveri përgjigjet, por nuk ka asnjë model bisede. Shkarkoni ose ngarkoni një më parë (p.sh. ollama pull llama3.2).',
+  'err.localRun':
+    'Serveri juaj lokal nuk u përgjigj. Kontrolloni që ende punon dhe e pranon këtë faqe (Cilësimet → Ofruesit → Server lokal).',
   'err.run':
     'Përgjigjja nuk mund të përfundohej. Provoni sërish; nëse përsëritet, kontrolloni ofruesin dhe modelet e tij te cilësimet.',
   'tiers.title': 'Modelet',
@@ -451,9 +515,13 @@ const sq: Catalog = {
     'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
   'ks.semOn': 'Kërkim sipas kuptimit',
   'ks.semNoProvider':
-    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
+    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI, OpenRouter dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
   'ks.semModel': 'Modeli i embeddings',
   'ks.semNoModel': '{provider} nuk liston asnjë model embeddings për këtë çelës.',
+  'ks.semNoAuto':
+    'Këtu asnjë model i {provider} nuk zgjidhet automatikisht (do të zgjidhej vetëm një me pagesë, i bërë për shumë gjuhë, me vend për një pjesë të gjatë): zgjidhni një për ta ndezur.',
+  'ks.semUnread':
+    'Modelet embeddings të {provider} nuk mund të lexoheshin tani: nuk dërgohet asgjë derisa të lexohen. Kërkimi me fjalë punon si më parë.',
   'ks.semOffProvider':
     'Kërkimi sipas kuptimit u fik vetë: {provider}, që bënte vektorët, nuk është më i lidhur ose nuk mund t’i bëjë më. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
   'ks.semOffModel':
@@ -483,6 +551,8 @@ const sq: Catalog = {
   'ks.semFail.noBalance': 'llogaria nuk ka më gjendje.',
   'ks.semFail.notOffered': 'ky model nuk është i disponueshëm për këtë çelës.',
   'ks.semFail.network': 'ofruesi nuk u përgjigj.',
+  'ks.semFail.unusable':
+    'modeli dërgoi vektorë që nuk mund të ruhen (me madhësi tjetër nga ajo e kërkuar ose nga ato të ruajtura): zgjidhni një model tjetër embeddings.',
   'ks.semFail.failed': 'përgjigja e ofruesit nuk mund të përdorej.',
   'ks.semQueryFailed': 'Kërkimi i fundit nuk mundi të përdorte kuptimin dhe kërkoi vetëm me fjalë.',
   'ks.semSent': 'Dërguar nga kjo faqe deri tani: {tokens} tokenë.',
@@ -830,6 +900,42 @@ const sq: Catalog = {
   'awr.convertedFrom': 'shndërruar nga {name}',
   'awr.tooManyImages': '{names}: nuk u shtua - në një mesazh hyjnë të shumtën {max} figura.',
   'awr.messageTooLarge': '{names}: nuk u shtua - mesazhi do të kalonte {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Tekst i ngjitur · {count} karakter',
+    other: 'Tekst i ngjitur · {count} karaktere',
+  },
+  'awr.dictatedText': {
+    one: 'Tekst i diktuar · {count} karakter',
+    other: 'Tekst i diktuar · {count} karaktere',
+  },
+  'awr.inputLimit': {
+    one: 'Një mesazh mban deri në {count} karakter',
+    other: 'Një mesazh mban deri në {count} karaktere',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesazhi është plot: {count} karakter. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+    other:
+      'Mesazhi është plot: {count} karaktere. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti është më i gjatë se sa mban një mesazh ({count} karakter) - nuk u fut.',
+    other: 'Teksti është më i gjatë se sa mban një mesazh ({count} karaktere) - nuk u fut.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesazhi është plot: {count} karakter.',
+    other: 'Mesazhi është plot: {count} karaktere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Teksti i diktuar u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i diktuar u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nuk u ruajt dot në këtë pajisje, ndaj mesazhi nuk u dërgua. Lironi hapësirë ose hiqeni skedarin dhe dërgojeni përsëri.',
   'awr.filesEmpty':
     'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'awr.download': 'Shkarko',
@@ -863,6 +969,7 @@ const sq: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Skedar',
   'awr.fileOpen': 'Hap {name}',
+  'awr.fileLinkOpen': '{text} - hap skedarin {name}',
   'awr.fileDownload': 'Shkarko {name}',
   'awr.fileGone': 'nuk është më te skedarët',
   'awr.fileNoPreview': 'Ky lloj skedari nuk ka parapamje. Shkarkojeni për ta hapur.',

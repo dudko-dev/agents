@@ -14,6 +14,9 @@ const hr: Catalog = {
   'prov.deepseek': 'Modeli DeepSeek.',
   'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
   'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
+  'prov.local':
+    'Vaš vlastiti poslužitelj: Ollama, LM Studio, llama.cpp, vLLM. Obično bez ključa; ako radi na ovom računalu, ništa ne napušta računalo.',
+  'prov.localName': 'Lokalni poslužitelj',
   'prov.webllmName': 'Na ovom uređaju',
   'prov.webllm':
     'Model koji radi na vašem uređaju: bez ključa, i nijedna poruka ga ne napušta. Samo razgovor - bez slika, pretraživanja weba i glasa preko njega.',
@@ -30,10 +33,51 @@ const hr: Catalog = {
   'key.required': 'Ispunite ovo polje.',
   'key.region': 'Regija',
   'key.regionHint': 'Ključ radi samo u regiji u kojoj je izrađen.',
+  'key.baseUrl': 'Adresa poslužitelja',
+  'key.baseUrlHint':
+    'Njegova adresa kompatibilna s OpenAI. Obični http samo na localhost ili 127.0.0.1.',
+  'key.apiKeyOptional': 'API ključ (neobavezno)',
+  'key.apiKeyOptionalHint': 'Samo ako ga poslužitelj traži. Šalje se samo na ovu adresu.',
+  'key.window': 'Kontekstni prozor (tokeni)',
+  'key.windowHint':
+    'Upišite prozor s kojim je poslužitelj pokrenut (pomoć ispod kaže kako). Prazno: što poslužitelj navodi, inače 4.096.',
+  'key.tools': 'Pozivi alata',
+  'key.toolsHint': 'Ako niste sigurni, ostavite prvo: radi s bilo kojim modelom.',
+  'key.images': 'Slike',
   'region.international': 'Međunarodna',
   'region.singapore': 'Međunarodna (Singapur)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Peking)',
+  'opt.toolsPrompted': 'Putem uputa (bilo koji model)',
+  'opt.toolsNative': 'Izvorno pozivanje funkcija',
+  'opt.imagesNo': 'Modeli čitaju samo tekst',
+  'opt.imagesYes': 'Modeli čitaju i slike',
+  'local.note':
+    'Da provjeri adresu, aplikacija od poslužitelja traži popis modela. Zatim se adresa i ključ šifrirani spremaju u ovaj preglednik.',
+  'local.test': 'Testiraj vezu',
+  'local.testing': 'Testiranje…',
+  'local.testOk': 'Poslužitelj na {url} odgovara. Modeli: {count} - {models}',
+  'local.help.title': 'Kako pokrenuti poslužitelj za ovu stranicu',
+  'local.help.intro':
+    'Aplikacija poziva poslužitelj izravno s ove stranice: ništa ne ide preko drugih. Pokrenite poslužitelj, dopustite mu ovu stranicu ({origin}), zatim gore upišite njegovu adresu.',
+  'local.help.address': 'Adresa:',
+  'local.help.allow': 'Dopustite mu ovu stranicu:',
+  'local.help.ollamaMac': 'Aplikacija za macOS: pokrenite ovo, zatim ponovno pokrenite Ollama:',
+  'local.help.ollamaLinux':
+    'Usluga na Linuxu: pokrenite systemctl edit ollama.service, dodajte ovaj redak pod [Service], zatim systemctl daemon-reload i ponovno pokrenite Ollama:',
+  'local.help.lmstudioApp':
+    'U aplikaciji: Developer → Server Settings → Enable CORS. Ili pokrenite poslužitelj ovako:',
+  'local.help.llamaNote':
+    'Prihvaća svaku stranicu osim ako radi s --tools, --agent ili MCP; novije verzije slušaju na portu 9931.',
+  'local.help.window':
+    'Postavite kontekstni prozor koji poslužitelj stvarno koristi (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge i Firefox mogu pitati smije li ova stranica pristupiti uređajima u vašoj mreži: dopustite.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ne dopušta web-stranici pristup poslužitelju na vašem računalu: koristite Chrome, Edge ili Firefox.',
+  'local.help.lan':
+    'Poslužitelj na drugom računalu u vašoj mreži (http://192.168…) odbijaju preglednici i sigurnosna pravila aplikacije: dajte mu https adresu.',
+  'local.help.more': 'Više u vodiču aplikacije',
   'err.unauthorized': 'Pružatelj nije prihvatio ključ (401). Provjerite je li kopiran u cijelosti.',
   'err.forbidden': 'Ključ nema pristup ovome (403). Provjerite njegova dopuštenja.',
   'err.rateLimited': 'Pružatelj zasad odbija (429): previše zahtjeva ili je kvota potrošena.',
@@ -50,6 +94,26 @@ const hr: Catalog = {
   'err.badResponse': 'Pružatelj je odgovorio drugačije nego što je aplikacija očekivala.',
   'err.invalidCredential':
     'Neki podaci nisu u obliku koji pružatelj koristi. Provjerite ih i pokušajte ponovno.',
+  'err.localUnreachable':
+    'Na {url} ništa nije odgovorilo. Provjerite radi li poslužitelj na toj adresi i portu. U Safariju web-stranica ne može doći do vašeg računala: koristite Chrome, Edge ili Firefox.',
+  'err.localCors':
+    'Poslužitelj na {url} odgovorio je, ali je odbio ovu stranicu (CORS). Dopustite mu {origin} - {fix} - i ponovno ga pokrenite.',
+  'err.localBlocked':
+    'Preglednik ne dopušta ovoj stranici pristup {url}. Dopustite pristup mreži ili ovom uređaju u postavkama stranice (uz adresnu traku), pa pokušajte ponovno.',
+  'err.localUrlInvalid': 'Ovo nije adresa poslužitelja. Upišite npr. http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Mogu se koristiti samo adrese http:// i https://.',
+  'err.localUrlInsecure':
+    'Obični http radi samo na localhost ili 127.0.0.1 (ovo računalo): drugdje ga preglednici odbijaju sa stranice https, kao i sigurnosna pravila aplikacije. Za poslužitelj na drugom računalu koristite https.',
+  'err.localUrlUserinfo':
+    'Ne stavljajte korisničko ime ni lozinku u adresu: ključ upišite u njegovo polje.',
+  'err.localUrlQuery': 'Upišite adresu bez ? ili #.',
+  'err.localUrlOutside':
+    'Aplikacija nije poslala zahtjev izvan adrese poslužitelja ({base}): ključ dobiva samo ta adresa.',
+  'err.localWindow': 'Kontekstni prozor je broj tokena, od 2.048 naviše.',
+  'err.localNoModels':
+    'Poslužitelj odgovara, ali nema nijedan model za razgovor. Najprije preuzmite ili učitajte jedan (npr. ollama pull llama3.2).',
+  'err.localRun':
+    'Vaš lokalni poslužitelj nije odgovorio. Provjerite radi li još i prihvaća li ovu stranicu (Postavke → Pružatelji → Lokalni poslužitelj).',
   'err.run':
     'Odgovor nije bilo moguće dovršiti. Pokušajte ponovno; ako se ponavlja, provjerite pružatelja i njegove modele u postavkama.',
   'tiers.title': 'Modeli',
@@ -458,9 +522,13 @@ const hr: Catalog = {
     'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge, a isključeno je dok ga ne uključite.',
   'ks.semOn': 'Pretraživanje po značenju',
   'ks.semNoProvider':
-    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
+    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI, OpenRouter i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
   'ks.semModel': 'Model za embeddinge',
   'ks.semNoModel': '{provider} za ovaj ključ ne navodi nijedan model za embeddinge.',
+  'ks.semNoAuto':
+    'Ovdje se nijedan model pružatelja {provider} ne bira automatski (odabrao bi se samo plaćeni model napravljen za mnogo jezika, s mjestom za dugi dio): odaberite jedan da biste ovo uključili.',
+  'ks.semUnread':
+    'Modeli za embeddinge pružatelja {provider} trenutačno se nisu mogli pročitati: ništa se ne šalje dok se ne pročitaju. Pretraživanje po riječima radi kao i dosad.',
   'ks.semOffProvider':
     'Pretraživanje po značenju samo se isključilo: {provider}, koji je izrađivao vektore, više nije povezan ili ih više ne može izrađivati. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
   'ks.semOffModel':
@@ -490,6 +558,8 @@ const hr: Catalog = {
   'ks.semFail.noBalance': 'na računu nema više sredstava.',
   'ks.semFail.notOffered': 'ovaj model nije dostupan za ovaj ključ.',
   'ks.semFail.network': 'pružatelj nije odgovorio.',
+  'ks.semFail.unusable':
+    'model je poslao vektore koji se ne mogu spremiti (druge veličine od tražene ili od spremljenih): odaberite drugi model za embeddinge.',
   'ks.semFail.failed': 'odgovor pružatelja nije se mogao upotrijebiti.',
   'ks.semQueryFailed':
     'Posljednje pretraživanje nije moglo upotrijebiti značenje pa je tražilo samo po riječima.',
@@ -839,6 +909,49 @@ const hr: Catalog = {
   'awr.convertedFrom': 'pretvoreno iz {name}',
   'awr.tooManyImages': '{names}: nije dodano - u jednu poruku stane najviše {max} slika.',
   'awr.messageTooLarge': '{names}: nije dodano - poruka bi bila veća od {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Zalijepljeni tekst · {count} znak',
+    few: 'Zalijepljeni tekst · {count} znaka',
+    other: 'Zalijepljeni tekst · {count} znakova',
+  },
+  'awr.dictatedText': {
+    one: 'Izdiktirani tekst · {count} znak',
+    few: 'Izdiktirani tekst · {count} znaka',
+    other: 'Izdiktirani tekst · {count} znakova',
+  },
+  'awr.inputLimit': {
+    one: 'Poruka prima do {count} znaka',
+    few: 'Poruka prima do {count} znaka',
+    other: 'Poruka prima do {count} znakova',
+  },
+  'awr.inputLimitReached': {
+    one: 'Poruka je puna: {count} znak. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    few: 'Poruka je puna: {count} znaka. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    other: 'Poruka je puna: {count} znakova. Duži zalijepljeni tekst prilaže se kao datoteka.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tekst je duži nego što poruka prima ({count} znak) - nije umetnut.',
+    few: 'Tekst je duži nego što poruka prima ({count} znaka) - nije umetnut.',
+    other: 'Tekst je duži nego što poruka prima ({count} znakova) - nije umetnut.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Poruka je puna: {count} znak.',
+    few: 'Poruka je puna: {count} znaka.',
+    other: 'Poruka je puna: {count} znakova.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Zalijepljeni tekst priložen je kao datoteka: {count} znak',
+    few: 'Zalijepljeni tekst priložen je kao datoteka: {count} znaka',
+    other: 'Zalijepljeni tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Izdiktirani tekst priložen je kao datoteka: {count} znak',
+    few: 'Izdiktirani tekst priložen je kao datoteka: {count} znaka',
+    other: 'Izdiktirani tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nije se moglo spremiti na ovaj uređaj, pa poruka nije poslana. Oslobodite prostor ili uklonite datoteku pa pošaljite ponovno.',
   'awr.filesEmpty':
     'Još nema datoteka. Ovdje će se pojaviti ono što priložite i ono što zapiše asistent.',
   'awr.download': 'Preuzmi',
@@ -872,6 +985,7 @@ const hr: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Datoteka',
   'awr.fileOpen': 'Otvori {name}',
+  'awr.fileLinkOpen': '{text} - otvori datoteku {name}',
   'awr.fileDownload': 'Preuzmi {name}',
   'awr.fileGone': 'više nije među datotekama',
   'awr.fileNoPreview': 'Ova vrsta datoteke nema pregled. Preuzmite je da biste je otvorili.',

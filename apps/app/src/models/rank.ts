@@ -1,9 +1,4 @@
-import {
-  PROVIDER_IDS,
-  isLocalProvider,
-  type ModelInfo,
-  type ProviderId,
-} from '../providers/types.ts'
+import { PROVIDER_IDS, type ModelInfo, type ProviderId } from '../providers/types.ts'
 import { classify } from './classify.ts'
 import { DEFAULT_WINDOW, TIERS, type Tier } from './families.ts'
 import { pickTiers, type PickReason, type TierPick } from './tiers.ts'
@@ -58,18 +53,21 @@ export const RANK_DATA = {
     'qwen:flash': [2, 1],
     'kimi:pro': [4, 3],
     'kimi:': [3, 2],
-    // On this device (`providers/webllm.ts`, by the GPU memory a model takes): free, and far below
-    // every cloud model - Auto never picks one while a cloud provider is connected anyway
-    // (`acrossPicks`).
-    'webllm:large': [2, 1],
-    'webllm:medium': [1, 1],
-    'webllm:small': [1, 1],
   } as Record<string, [quality: number, cost: number]>,
   /**
    * Providers that resell other vendors' models: the same family from the vendor's own API (the
    * key the person connected for it, no reseller's margin) goes first.
    */
   resellers: ['openrouter'] as readonly ProviderId[],
+  /**
+   * The person's own server ("Local server"): free (cost 0, below every cloud class) and of a
+   * quality nobody can know from a name - ranked 2, a vendor's light class. Smart never goes to one
+   * while a cloud provider is connected (`cloud` leads Smart's keys); Balanced and Fast may, by the
+   * same rules as any model - native tool calls first (`native`: a model without them makes the
+   * whole run prompted, cloud roles too), then a window that fits, so a server whose listing gives
+   * no window (the 4,096 default) or whose tools are prompted loses to every cloud model.
+   */
+  own: { providers: ['local'] as readonly ProviderId[], quality: 2, cost: 0 },
 } as const
 
 /** One provider's pick for a role: a candidate of Auto across providers. */
@@ -83,6 +81,8 @@ export const classesOf = (
   provider: ProviderId,
   model: ModelInfo,
 ): { quality: number; cost: number } => {
+  if (RANK_DATA.own.providers.includes(provider))
+    return { quality: RANK_DATA.own.quality, cost: RANK_DATA.own.cost }
   const c = classify(provider, model)
   const known = RANK_DATA.families[c.key]
   if (known) return { quality: known[0], cost: known[1] }
@@ -98,6 +98,12 @@ const factsOf = (c: Candidate) => {
   const { quality, cost } = classesOf(c.provider, c.pick.model)
   const window = c.pick.model.contextWindow ?? DEFAULT_WINDOW
   return {
+    cloud: RANK_DATA.own.providers.includes(c.provider) ? 0 : 1,
+    // Native tool calls (`ModelInfo.tools`): one role without them makes the run prompted
+    // (`runFacts().prompted` - the core's tool mode is one per run), every other role too. Today
+    // only the local server's can be without (every cloud provider's `isChat` asks for `tools`),
+    // so for Smart, after `cloud`, it decides nothing - kept so the rule holds for any provider.
+    native: c.pick.model.tools ? 1 : 0,
     fits: window >= RANK_DATA.minWindow ? 1 : 0,
     quality,
     cheap: -cost,
@@ -111,16 +117,18 @@ const factsOf = (c: Candidate) => {
 
 /**
  * What each role is ranked by: Smart - the strongest (quality, then images, then the lower cost);
- * Balanced - the best value (quality, then the lower cost); Fast - the cheapest capable (cost,
- * then quality). Every role: a window that fits first; a vendor's own API before a reseller of an
+ * Balanced - the best value (quality, then the lower cost); Smart never on the person's own server
+ * while a cloud model is there (`cloud`); Fast - the cheapest capable (cost,
+ * then quality). Every role: native tool calls first (`native` - a prompted-only model takes a
+ * role only when no native one is connected), then a window that fits; a vendor's own API before a reseller of an
  * equal model (before images: a reseller's listing says whether a model reads them, the vendor's
  * often does not - the same model would lose to itself); then the order of the providers on the
  * start screen - so the same listings always give the same picks.
  */
 const KEYS: Record<Tier, (keyof ReturnType<typeof factsOf>)[]> = {
-  smart: ['fits', 'quality', 'direct', 'vision', 'cheap', 'window', 'order'],
-  medium: ['fits', 'quality', 'cheap', 'direct', 'vision', 'window', 'order'],
-  cheap: ['fits', 'cheap', 'quality', 'direct', 'vision', 'window', 'order'],
+  smart: ['cloud', 'native', 'fits', 'quality', 'direct', 'vision', 'cheap', 'window', 'order'],
+  medium: ['native', 'fits', 'quality', 'cheap', 'direct', 'vision', 'window', 'order'],
+  cheap: ['native', 'fits', 'cheap', 'quality', 'direct', 'vision', 'window', 'order'],
 }
 
 /** The candidates of a role, best first. Pure. */
@@ -171,18 +179,13 @@ export const providerPicks = (provider: ProviderId, models: ModelInfo[]): RolePi
  * Auto across providers: each provider's own pick for a role (`pickTiers` - the newest of each
  * family, a model that calls tools) competes with the others' for it (`rankAcross`). Smart is
  * picked first, then Balanced, then Fast, each a model not playing another role when there is one
- * left. A local provider's models compete only when no cloud provider can drive the agent.
- * Undefined when no listing can drive the agent. Pure.
+ * left - of the same kind of tool calls as the best: a prompted-only model never takes a role from
+ * a native one by being unused. Undefined when no listing can drive the agent. Pure.
  */
 export const acrossPicks = (listings: readonly ProviderListing[]): RolePicks | undefined => {
-  const able = listings
+  const own = listings
     .map((l) => ({ provider: l.provider, picks: pickTiers(l.provider, l.models) }))
     .filter((p) => p.picks)
-  // A model on this device is never a role's pick by itself while a cloud provider can play it:
-  // the person chooses one for a role (Settings → Models, the composer's menu), or it is the only
-  // provider connected.
-  const cloud = able.filter((p) => !isLocalProvider(p.provider))
-  const own = cloud.length > 0 ? cloud : able
   if (own.length === 0) return undefined
   const used = new Set<string>()
   const out: Partial<Record<Tier, RolePick>> = {}
@@ -191,9 +194,15 @@ export const acrossPicks = (listings: readonly ProviderListing[]): RolePicks | u
       tier,
       own.map((p) => ({ provider: p.provider, pick: p.picks![tier] })),
     )
+    // A model not playing another role yet - but never one without native tool calls in place
+    // of a native one (it would make the whole run prompted): reuse a native model instead.
+    const top = ranked[0]
     const best =
-      ranked.find((c) => !used.has(roleKey({ provider: c.provider, model: c.pick.model }))) ??
-      ranked[0]
+      ranked.find(
+        (c) =>
+          !used.has(roleKey({ provider: c.provider, model: c.pick.model })) &&
+          c.pick.model.tools === top.pick.model.tools,
+      ) ?? top
     const reason: PickReason = { code: 'across', of: best.pick.reason }
     out[tier] = { model: best.pick.model, reason, provider: best.provider }
     used.add(roleKey(out[tier]!))

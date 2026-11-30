@@ -5,6 +5,7 @@ import type { ProviderDef } from './def.ts'
 import { google } from './google.ts'
 import { providerFetch, type Fetch } from './http.ts'
 import { kimi } from './kimi.ts'
+import { local } from './local.ts'
 import { openai } from './openai.ts'
 import { openrouter } from './openrouter.ts'
 import { qwen } from './qwen.ts'
@@ -22,6 +23,7 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   deepseek,
   qwen,
   kimi,
+  local,
   webllm,
 }
 
@@ -46,6 +48,7 @@ export const PROVIDER_ORDER: ProviderId[] = [
   'deepseek',
   'qwen',
   'kimi',
+  'local',
   'webllm',
 ]
 

@@ -14,6 +14,9 @@ const tr: Catalog = {
   'prov.deepseek': 'DeepSeek modelleri.',
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
+  'prov.local':
+    'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Genellikle anahtar gerekmez; bu bilgisayarda çalışıyorsa hiçbir şey bilgisayardan çıkmaz.',
+  'prov.localName': 'Yerel sunucu',
   'prov.webllmName': 'Bu cihazda',
   'prov.webllm':
     'Cihazınızda çalışan bir model: anahtar yok ve hiçbir mesaj cihazdan çıkmaz. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
@@ -30,10 +33,50 @@ const tr: Catalog = {
   'key.required': 'Bu alanı doldurun.',
   'key.region': 'Bölge',
   'key.regionHint': 'Bir anahtar yalnızca oluşturulduğu bölgede çalışır.',
+  'key.baseUrl': 'Sunucu adresi',
+  'key.baseUrlHint': 'OpenAI uyumlu adresi. Düz http yalnızca localhost veya 127.0.0.1 üzerinde.',
+  'key.apiKeyOptional': 'API anahtarı (isteğe bağlı)',
+  'key.apiKeyOptionalHint': 'Yalnızca sunucu isterse. Yalnızca bu adrese gönderilir.',
+  'key.window': 'Bağlam penceresi (token)',
+  'key.windowHint':
+    'Sunucunun başlatıldığı pencereyi girin (aşağıdaki yardım nasıl yapılacağını söyler). Boş: sunucunun bildirdiği, yoksa 4.096.',
+  'key.tools': 'Araç çağrıları',
+  'key.toolsHint': 'Emin değilseniz ilkini bırakın: her modelle çalışır.',
+  'key.images': 'Resimler',
   'region.international': 'Uluslararası',
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
   'region.beijing': 'Çin (Pekin)',
+  'opt.toolsPrompted': 'Talimatlar yoluyla (her model)',
+  'opt.toolsNative': 'Yerel işlev çağırma',
+  'opt.imagesNo': 'Modeller yalnızca metin okur',
+  'opt.imagesYes': 'Modeller resimleri de okur',
+  'local.note':
+    'Adresi denetlemek için uygulama sunucudan model listesini ister. Ardından adres ve anahtar bu tarayıcıda şifreli olarak saklanır.',
+  'local.test': 'Bağlantıyı sına',
+  'local.testing': 'Sınanıyor…',
+  'local.testOk': '{url} adresindeki sunucu yanıt veriyor. Modeller: {count} - {models}',
+  'local.help.title': 'Sunucunuzu bu sayfa için nasıl başlatırsınız',
+  'local.help.intro':
+    'Uygulama sunucuyu doğrudan bu sayfadan çağırır: hiçbir şey başkasından geçmez. Sunucuyu başlatın, bu sayfayı ({origin}) kabul etmesine izin verin, ardından adresini yukarıya girin.',
+  'local.help.address': 'Adres:',
+  'local.help.allow': 'Bu sayfayı kabul etmesine izin verin:',
+  'local.help.ollamaMac': 'macOS uygulaması: bunu çalıştırın, sonra Ollama’yı yeniden başlatın:',
+  'local.help.ollamaLinux':
+    'Linux hizmeti: systemctl edit ollama.service çalıştırın, bu satırı [Service] altına ekleyin, sonra systemctl daemon-reload ve Ollama’yı yeniden başlatın:',
+  'local.help.lmstudioApp':
+    'Uygulamada: Developer → Server Settings → Enable CORS. Ya da sunucuyu şöyle başlatın:',
+  'local.help.llamaNote':
+    '--tools, --agent veya MCP ile çalışmıyorsa her sayfayı kabul eder; yeni sürümler 9931 numaralı bağlantı noktasını dinler.',
+  'local.help.window':
+    'Bağlam penceresini sunucunun gerçekten kullandığına ayarlayın (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ve Firefox bu sitenin ağınızdaki cihazlara erişip erişemeyeceğini sorabilir: izin verin.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) bir web sitesinin bilgisayarınızdaki sunucuya erişmesine izin vermez: Chrome, Edge veya Firefox kullanın.',
+  'local.help.lan':
+    'Ağınızdaki başka bir bilgisayardaki sunucuyu (http://192.168…) tarayıcılar ve uygulamanın güvenlik ilkesi reddeder: ona bir https adresi verin.',
+  'local.help.more': 'Uygulama kılavuzunda daha fazlası',
   'err.unauthorized':
     'Sağlayıcı anahtarı kabul etmedi (401). Anahtarın tamamını kopyaladığınızdan emin olun.',
   'err.forbidden': 'Anahtarın buna erişimi yok (403). İzinlerini denetleyin.',
@@ -51,6 +94,27 @@ const tr: Catalog = {
   'err.badResponse': 'Sağlayıcı, uygulamanın beklemediği bir şekilde yanıt verdi.',
   'err.invalidCredential':
     'Bazı bilgiler sağlayıcının kullandığı biçimde değil. Kontrol edip tekrar deneyin.',
+  'err.localUnreachable':
+    '{url} adresinde hiçbir şey yanıt vermedi. Sunucunun bu adres ve bağlantı noktasında çalıştığını denetleyin. Safari’de bir web sitesi bilgisayarınıza erişemez: Chrome, Edge veya Firefox kullanın.',
+  'err.localCors':
+    '{url} adresindeki sunucu yanıt verdi ama bu sayfayı reddetti (CORS). {origin} adresini kabul etmesine izin verin - {fix} - ve yeniden başlatın.',
+  'err.localBlocked':
+    'Tarayıcı bu sitenin {url} adresine erişmesine izin vermiyor. Site ayarlarında (adres çubuğunun yanında) ağınıza veya bu cihaza erişime izin verin, sonra yeniden deneyin.',
+  'err.localUrlInvalid':
+    'Bu bir sunucu adresi değil. http://localhost:11434/v1 gibi bir adres girin.',
+  'err.localUrlScheme': 'Yalnızca http:// ve https:// adresleri kullanılabilir.',
+  'err.localUrlInsecure':
+    'Düz http yalnızca localhost veya 127.0.0.1 (bu bilgisayar) üzerinde çalışır: başka yerlerde tarayıcılar bunu bir https sayfasından reddeder, uygulamanın güvenlik ilkesi de öyle. Başka bir bilgisayardaki sunucu için https kullanın.',
+  'err.localUrlUserinfo':
+    'Adrese kullanıcı adı veya parola koymayın: anahtarı kendi alanına girin.',
+  'err.localUrlQuery': 'Adresi ? veya # olmadan girin.',
+  'err.localUrlOutside':
+    'Uygulama, sunucunun adresi ({base}) dışına istek göndermedi: anahtarı yalnızca bu adres alır.',
+  'err.localWindow': 'Bağlam penceresi bir token sayısıdır, 2.048 ve üzeri.',
+  'err.localNoModels':
+    'Sunucu yanıt veriyor ama sohbet modeli yok. Önce bir tane indirin veya yükleyin (örneğin ollama pull llama3.2).',
+  'err.localRun':
+    'Yerel sunucunuz yanıt vermedi. Hâlâ çalıştığını ve bu sayfayı kabul ettiğini denetleyin (Ayarlar → Sağlayıcılar → Yerel sunucu).',
   'err.run':
     'Yanıt tamamlanamadı. Tekrar deneyin; yinelenirse ayarlardan sağlayıcıyı ve modellerini kontrol edin.',
   'tiers.title': 'Modeller',
@@ -451,9 +515,13 @@ const tr: Catalog = {
     'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
   'ks.semOn': 'Anlama göre arama',
   'ks.semNoProvider':
-    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
+    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI, OpenRouter ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
   'ks.semModel': 'Embedding modeli',
   'ks.semNoModel': '{provider} bu anahtar için hiçbir embedding modeli listelemiyor.',
+  'ks.semNoAuto':
+    'Burada {provider} modellerinden hiçbiri otomatik seçilmez (yalnızca çok dil için yapılmış, uzun bir parçaya yer veren ücretli bir model seçilirdi): açmak için birini seçin.',
+  'ks.semUnread':
+    '{provider} embedding modelleri şu anda okunamadı: okunana kadar hiçbir şey gönderilmez. Kelimeyle arama olduğu gibi çalışır.',
   'ks.semOffProvider':
     'Anlama göre arama kendiliğinden kapandı: vektörleri yapan {provider} artık bağlı değil ya da artık onları yapamıyor. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
   'ks.semOffModel':
@@ -483,6 +551,8 @@ const tr: Catalog = {
   'ks.semFail.noBalance': 'hesapta bakiye kalmadı.',
   'ks.semFail.notOffered': 'bu model bu anahtar için kullanılamıyor.',
   'ks.semFail.network': 'sağlayıcı yanıt vermedi.',
+  'ks.semFail.unusable':
+    'model saklanamayan vektörler gönderdi (istenenden ya da saklananlardan farklı boyutta): başka bir embedding modeli seçin.',
   'ks.semFail.failed': 'sağlayıcının yanıtı kullanılamadı.',
   'ks.semQueryFailed': 'Son arama anlamı kullanamadı, bu yüzden yalnızca kelimeyle aradı.',
   'ks.semSent': 'Bu sayfadan şimdiye kadar gönderilen: {tokens} token.',
@@ -822,6 +892,41 @@ const tr: Catalog = {
   'awr.convertedFrom': '{name} dosyasından dönüştürüldü',
   'awr.tooManyImages': '{names}: eklenmedi - bir mesajda en fazla {max} görsel olabilir.',
   'awr.messageTooLarge': '{names}: eklenmedi - mesaj {mb} MB’ı aşardı.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Yapıştırılan metin · {count} karakter',
+    other: 'Yapıştırılan metin · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Dikte edilen metin · {count} karakter',
+    other: 'Dikte edilen metin · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Bir mesaj en fazla {count} karakter alır',
+    other: 'Bir mesaj en fazla {count} karakter alır',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+    other: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+  },
+  'awr.longTextRefused': {
+    one: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+    other: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesaj dolu: {count} karakter.',
+    other: 'Mesaj dolu: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+    other: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+    other: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: bu cihaza kaydedilemedi, bu yüzden mesaj gönderilmedi. Yer açın ya da dosyayı kaldırın, sonra yeniden gönderin.',
   'awr.filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'awr.download': 'İndir',
   'awr.delete': 'Sil',
@@ -854,6 +959,7 @@ const tr: Catalog = {
   'awr.kind.text': 'Metin',
   'awr.kind.file': 'Dosya',
   'awr.fileOpen': '{name} dosyasını aç',
+  'awr.fileLinkOpen': '{text} - {name} dosyasını aç',
   'awr.fileDownload': '{name} dosyasını indir',
   'awr.fileGone': 'artık dosyalar arasında değil',
   'awr.fileNoPreview': 'Bu tür dosyanın önizlemesi yok. Açmak için indirin.',

@@ -412,6 +412,51 @@ describe('the model records written in another tab', () => {
   })
 })
 
+describe('a listing whose embedding models could not be read (OpenRouter’s request of their own)', () => {
+  test('stored over the record: its embedding models kept - a failed request of theirs never takes them away', async () => {
+    const chat = { id: 'openai/gpt-5', label: 'GPT-5', tools: true }
+    const embedding = { id: 'baai/bge-m3', label: 'bge-m3', tools: false, embedding: true as const }
+    await modelsDb.putModels({
+      provider: 'openrouter',
+      listing: {
+        provider: 'openrouter',
+        models: [chat, embedding],
+        fetchedAt: 1,
+        schema: LISTING_SCHEMA,
+      },
+      overrides: { smart: 'mine' },
+    })
+    await modelsStore.putListing('openrouter', {
+      provider: 'openrouter',
+      models: [chat],
+      fetchedAt: 2,
+      embeddingsUnread: true,
+    })
+    const stored = await modelsDb.getModels('openrouter')
+    assert.deepEqual(
+      stored?.listing.models.map((m) => m.id),
+      ['openai/gpt-5', 'baai/bge-m3'],
+    )
+    assert.equal(stored?.listing.embeddingsUnread, undefined)
+    assert.equal(stored?.listing.fetchedAt, 2, 'the chat models are the new ones')
+    assert.deepEqual(stored?.overrides, { smart: 'mine' })
+    assert.deepEqual(
+      modelsStore.get('openrouter').record?.listing.models.map((m) => m.id),
+      ['openai/gpt-5', 'baai/bge-m3'],
+    )
+    // None stored to keep (a first connection, after the key was removed): stored as not read -
+    // not known, never "none".
+    await modelsStore.forget('openrouter')
+    await modelsStore.putListing('openrouter', {
+      provider: 'openrouter',
+      models: [chat],
+      fetchedAt: 3,
+      embeddingsUnread: true,
+    })
+    assert.equal((await modelsDb.getModels('openrouter'))?.listing.embeddingsUnread, true)
+  })
+})
+
 describe('"Delete everything" or a restore in another tab: this one writes nothing and starts again', () => {
   test('frozen once: the run stopped, the reason kept for the new page, one reload', () => {
     otherTabs._resetOtherTabs()

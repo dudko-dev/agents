@@ -133,11 +133,16 @@ test('a run in one tab shows live in the other, which can write to it (marked) a
   }
   const { a, callsA } = await firstChat(context, script)
 
-  // B opens the same conversation (the latest chat) after A saved it.
+  // B opens the same conversation (the latest chat) after A saved it - with the demo's message
+  // limit OFF: the relay's own cap (32,000 characters) is the guard for a host without
+  // `longText`, and only a box without the limit can hold a text over it.
   const b = await context.newPage()
   await mockGemini(b, script)
   await b.goto('/')
   await expect(answers(b).last()).toHaveText('Hi.')
+  await b.locator('.agentset__title').click()
+  await b.getByLabel('Message limit (4,000 characters)').uncheck()
+  await b.locator('.agentset__title').click()
 
   await send(a, 'slow job')
   const note = b.locator('.awr-tabnote')
@@ -148,6 +153,7 @@ test('a run in one tab shows live in the other, which can write to it (marked) a
   const box = b.getByRole('textbox', { name: 'Message' })
   // A text A refuses (over the relay's cap) comes back to B's composer as not delivered.
   await box.fill('x'.repeat(32_001))
+  await expect(box).toHaveValue('x'.repeat(32_001))
   await b.getByRole('button', { name: 'Send to the agent' }).click()
   const undelivered = b.locator('.awr-queued__item--undelivered')
   await expect(undelivered).toContainText('Not delivered (1 message)')

@@ -158,6 +158,16 @@ export const FAMILY_DATA = {
     /** The docs' "Deprecated Models" (K2 leaves in December 2026): never offered. */
     retired: /^(kimi-k2|moonshot-v1|kimi-latest|kimi-thinking)/,
   },
+  /**
+   * The person's own server ("Local server"): any model of any name (`llama3.1:8b`,
+   * `qwen2.5-coder-32b-instruct`, `meta-llama/Llama-3.3-70B-Instruct`), so no family table - a
+   * model is placed by the size its id names (bigger first for Smart), and ranked across
+   * providers as free and of unknown quality (`RANK_DATA.own`).
+   */
+  local: {
+    /** Ids of models that do not chat (embeddings, rerankers, speech): listed, never a role. */
+    nonChat: /(embed|rerank|whisper|tts|bge-|e5-|minilm|clip)/i,
+  },
 } as const
 
 const num = (s: string | undefined): number[] => (s ? s.split('.').map((n) => Number(n)) : [])
@@ -396,6 +406,24 @@ export const kimiClass = (id: string): Found | undefined => {
 }
 
 // ── per provider: what `providers/<id>.ts` hands the registry ────────────────
+
+/**
+ * A model of the person's own server: no family (`kind` undefined), its version the parameter count
+ * its id names (`llama3.1:70b` → [70], `Qwen2.5-7B-Instruct` → [7], `8x7b` → [56]) so the nearest
+ * pick puts the biggest at Smart and the smallest at Fast; one id with no size → [].
+ */
+export const localClass = (id: string): Found => {
+  const m = /(?:^|[^a-z0-9.])(?:(\d+)x)?(\d+(?:\.\d+)?)b(?![a-z])/i.exec(id)
+  const size = m ? Number(m[2]) * (m[1] ? Number(m[1]) : 1) : undefined
+  return {
+    family: id,
+    key: `local:${id}`,
+    version: size !== undefined ? [size] : [],
+    preview: false,
+    date: 0,
+    priority: 9,
+  }
+}
 
 /** OpenRouter's `vendor/name` ids, onto the same family tables; a `:free` / `:thinking` variant is never picked on its own. */
 export const openrouterClass = (id: string): Found | undefined => {

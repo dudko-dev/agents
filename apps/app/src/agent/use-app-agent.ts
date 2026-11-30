@@ -360,6 +360,7 @@ export const useAppAgent = (options: {
   // (the AND of the three).
   const facts = picks ? runFacts(picks) : undefined
   const vision = facts?.images
+  const prompted = Boolean(facts?.prompted)
   // Helpers on other providers' models (`agent/helpers.ts`): the run's tools as host tools, so
   // each of their calls goes through this run's consent gate; at most `perRun` per answer.
   const helperTool = useMemo(() => {
@@ -370,13 +371,13 @@ export const useAppAgent = (options: {
       createSubagentTool({
         name: HELPER_TOOL,
         description: HELPER_DESCRIPTION,
-        config: helperConfig(base.model, windowOf(base.profile)),
+        config: helperConfig(base.model, windowOf(base.profile), !base.profile.model.tools),
         profiles: Object.fromEntries(
           ready.helpers.map((h) => [
             h.profile.name,
             {
               description: h.profile.description,
-              config: helperConfig(h.model, windowOf(h.profile)),
+              config: helperConfig(h.model, windowOf(h.profile), !h.profile.model.tools),
             },
           ]),
         ),
@@ -469,6 +470,10 @@ export const useAppAgent = (options: {
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
       compaction: { auto: true, contextWindowTokens: facts?.window },
+      // A role on a model without native tool calls (a local server's, by default): every stage
+      // asks for tools in the core's prompted JSON, which any model can write. One mode per run -
+      // the core has no per-model switch from the host - so a mixed run is prompted throughout.
+      ...(prompted ? { toolMode: 'prompted' as const } : {}),
       // The mode decides, but for the tools that only add a file to the workspace (consent.ts).
       toolApproval: { mode: options.approvalMode, rules: { ...CONSENT_RULES } },
       // The model may ask the person ONE closed question with buttons (the core's ask_user; the
@@ -482,6 +487,7 @@ export const useAppAgent = (options: {
       ready,
       options.approvalMode,
       vision,
+      prompted,
       extras,
       instruction,
       helperTool,

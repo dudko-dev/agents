@@ -14,6 +14,9 @@ const fi: Catalog = {
   'prov.deepseek': 'DeepSeek-mallit.',
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
+  'prov.local':
+    'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Yleensä ei avainta; jos se on tällä tietokoneella, mikään ei lähde tietokoneelta.',
+  'prov.localName': 'Paikallinen palvelin',
   'prov.webllmName': 'Tällä laitteella',
   'prov.webllm':
     'Malli, joka toimii laitteellasi: ei avainta, eikä mikään viesti lähde laitteelta. Vain keskustelu - ei kuvia, verkkohakua eikä puhetta sen kautta.',
@@ -30,10 +33,51 @@ const fi: Catalog = {
   'key.required': 'Täytä tämä kenttä.',
   'key.region': 'Alue',
   'key.regionHint': 'Avain toimii vain sillä alueella, jolla se on luotu.',
+  'key.baseUrl': 'Palvelimen osoite',
+  'key.baseUrlHint':
+    'Sen OpenAI-yhteensopiva osoite. Pelkkä http vain osoitteissa localhost tai 127.0.0.1.',
+  'key.apiKeyOptional': 'API-avain (valinnainen)',
+  'key.apiKeyOptionalHint': 'Vain jos palvelin vaatii sen. Se lähetetään vain tähän osoitteeseen.',
+  'key.window': 'Konteksti-ikkuna (tokeneina)',
+  'key.windowHint':
+    'Anna ikkuna, jolla palvelin käynnistettiin (alla oleva ohje kertoo miten). Tyhjä: palvelimen ilmoittama, muuten 4 096.',
+  'key.tools': 'Työkalukutsut',
+  'key.toolsHint': 'Jos et ole varma, pidä ensimmäinen: se toimii minkä tahansa mallin kanssa.',
+  'key.images': 'Kuvat',
   'region.international': 'Kansainvälinen',
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
   'region.beijing': 'Kiina (Peking)',
+  'opt.toolsPrompted': 'Ohjeiden kautta (mikä tahansa malli)',
+  'opt.toolsNative': 'Natiivi funktiokutsu',
+  'opt.imagesNo': 'Mallit lukevat vain tekstiä',
+  'opt.imagesYes': 'Mallit lukevat myös kuvia',
+  'local.note':
+    'Osoitteen tarkistamiseksi sovellus pyytää palvelimelta sen malliluettelon. Sitten osoite ja avain tallennetaan salattuina tähän selaimeen.',
+  'local.test': 'Testaa yhteys',
+  'local.testing': 'Testataan…',
+  'local.testOk': 'Palvelin osoitteessa {url} vastaa. Malleja: {count} - {models}',
+  'local.help.title': 'Näin käynnistät palvelimesi tätä sivua varten',
+  'local.help.intro':
+    'Sovellus kutsuu palvelinta suoraan tältä sivulta: mikään ei kulje kenenkään muun kautta. Käynnistä palvelin, salli sille tämä sivu ({origin}) ja kirjoita sen osoite yllä.',
+  'local.help.address': 'Osoite:',
+  'local.help.allow': 'Salli sille tämä sivu:',
+  'local.help.ollamaMac': 'macOS-sovellus: suorita tämä ja käynnistä sitten Ollama uudelleen:',
+  'local.help.ollamaLinux':
+    'Linux-palvelu: suorita systemctl edit ollama.service, lisää tämä rivi kohtaan [Service], sitten systemctl daemon-reload ja käynnistä Ollama uudelleen:',
+  'local.help.lmstudioApp':
+    'Sovelluksessa: Developer → Server Settings → Enable CORS. Tai käynnistä palvelin näin:',
+  'local.help.llamaNote':
+    'Se hyväksyy kaikki sivut, ellei sitä ajeta valinnoilla --tools, --agent tai MCP; uudemmat versiot kuuntelevat porttia 9931.',
+  'local.help.window':
+    'Aseta konteksti-ikkuna, jota palvelin todella käyttää (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge ja Firefox voivat kysyä, saako tämä sivusto käyttää verkkosi laitteita: salli se.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) ei anna verkkosivuston käyttää tietokoneesi palvelinta: käytä Chromea, Edgeä tai Firefoxia.',
+  'local.help.lan':
+    'Selaimet ja sovelluksen tietoturvakäytäntö hylkäävät palvelimen verkon toisella koneella (http://192.168…): anna sille https-osoite.',
+  'local.help.more': 'Lisää sovelluksen oppaassa',
   'err.unauthorized': 'Tarjoaja ei hyväksynyt avainta (401). Tarkista, että kopioit sen kokonaan.',
   'err.forbidden': 'Avaimella ei ole pääsyä tähän (403). Tarkista sen oikeudet.',
   'err.rateLimited':
@@ -52,6 +96,27 @@ const fi: Catalog = {
   'err.badResponse': 'Tarjoaja vastasi eri tavalla kuin sovellus odotti.',
   'err.invalidCredential':
     'Osa tiedoista ei ole palveluntarjoajan käyttämässä muodossa. Tarkista ne ja yritä uudelleen.',
+  'err.localUnreachable':
+    'Osoitteessa {url} mikään ei vastannut. Tarkista, että palvelin on käynnissä tässä osoitteessa ja portissa. Safarissa verkkosivusto ei pääse tietokoneellesi: käytä Chromea, Edgeä tai Firefoxia.',
+  'err.localCors':
+    'Palvelin osoitteessa {url} vastasi mutta hylkäsi tämän sivun (CORS). Salli sille {origin} - {fix} - ja käynnistä se uudelleen.',
+  'err.localBlocked':
+    'Selain ei anna tämän sivuston käyttää osoitetta {url}. Salli verkon tai tämän laitteen käyttö sivuston asetuksissa (osoiterivin vieressä) ja yritä uudelleen.',
+  'err.localUrlInvalid':
+    'Tämä ei ole palvelimen osoite. Kirjoita esimerkiksi http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Vain http://- ja https://-osoitteita voi käyttää.',
+  'err.localUrlInsecure':
+    'Pelkkä http toimii vain osoitteissa localhost tai 127.0.0.1 (tämä tietokone): muualla selaimet hylkäävät sen https-sivulta, kuten myös sovelluksen tietoturvakäytäntö. Käytä toisen koneen palvelimelle https:ää.',
+  'err.localUrlUserinfo':
+    'Älä laita käyttäjänimeä tai salasanaa osoitteeseen: kirjoita avain sen omaan kenttään.',
+  'err.localUrlQuery': 'Kirjoita osoite ilman merkkejä ? tai #.',
+  'err.localUrlOutside':
+    'Sovellus ei lähettänyt pyyntöä palvelimen osoitteen ({base}) ulkopuolelle: vain se osoite saa avaimen.',
+  'err.localWindow': 'Konteksti-ikkuna on tokenien määrä, vähintään 2 048.',
+  'err.localNoModels':
+    'Palvelin vastaa, mutta siinä ei ole keskustelumallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',
+  'err.localRun':
+    'Paikallinen palvelimesi ei vastannut. Tarkista, että se on yhä käynnissä ja sallii tämän sivun (Asetukset → Tarjoajat → Paikallinen palvelin).',
   'err.run':
     'Vastausta ei voitu viedä loppuun. Yritä uudelleen; jos sama toistuu, tarkista palveluntarjoaja ja sen mallit asetuksista.',
   'tiers.title': 'Mallit',
@@ -452,9 +517,13 @@ const fi: Catalog = {
     'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), ja se on pois päältä, kunnes kytket sen päälle.',
   'ks.semOn': 'Haku merkityksen mukaan',
   'ks.semNoProvider':
-    'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
+    'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI, OpenRouter ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
   'ks.semModel': 'Upotusmalli',
   'ks.semNoModel': '{provider} ei listaa tälle avaimelle upotusmallia.',
+  'ks.semNoAuto':
+    'Mitään palveluntarjoajan {provider} mallia ei valita tässä automaattisesti (valituksi tulisi vain maksullinen, monelle kielelle tehty malli, johon pitkä osa mahtuu): valitse yksi, niin voit kytkeä tämän päälle.',
+  'ks.semUnread':
+    'Palveluntarjoajan {provider} upotusmalleja ei juuri nyt voitu lukea: mitään ei lähetetä ennen kuin ne on luettu. Sanahaku toimii ennallaan.',
   'ks.semOffProvider':
     'Haku merkityksen mukaan kytkeytyi itse pois: {provider}, joka teki vektorit, ei ole enää yhdistettynä tai ei voi enää tehdä niitä. Mitään ei lähetetty toiselle palveluntarjoajalle, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi, kuka ne tekee.',
   'ks.semOffModel':
@@ -484,6 +553,8 @@ const fi: Catalog = {
   'ks.semFail.noBalance': 'tilillä ei ole saldoa jäljellä.',
   'ks.semFail.notOffered': 'tämä malli ei ole tämän avaimen käytettävissä.',
   'ks.semFail.network': 'palveluntarjoaja ei vastannut.',
+  'ks.semFail.unusable':
+    'malli lähetti vektoreita, joita ei voi tallentaa (eri kokoisia kuin pyydettiin tai kuin tallennetut): valitse toinen upotusmalli.',
   'ks.semFail.failed': 'palveluntarjoajan vastausta ei voitu käyttää.',
   'ks.semQueryFailed': 'Viimeisin haku ei voinut käyttää merkitystä, joten se haki vain sanoilla.',
   'ks.semSent': 'Tältä sivulta lähetetty tähän mennessä: {tokens} tokenia.',
@@ -831,6 +902,41 @@ const fi: Catalog = {
   'awr.convertedFrom': 'muunnettu tiedostosta {name}',
   'awr.tooManyImages': '{names}: ei lisätty - yhteen viestiin mahtuu enintään {max} kuvaa.',
   'awr.messageTooLarge': '{names}: ei lisätty - viesti olisi yli {mb} Mt.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Liitetty teksti · {count} merkki',
+    other: 'Liitetty teksti · {count} merkkiä',
+  },
+  'awr.dictatedText': {
+    one: 'Saneltu teksti · {count} merkki',
+    other: 'Saneltu teksti · {count} merkkiä',
+  },
+  'awr.inputLimit': {
+    one: 'Viestiin mahtuu enintään {count} merkki',
+    other: 'Viestiin mahtuu enintään {count} merkkiä',
+  },
+  'awr.inputLimitReached': {
+    one: 'Viesti on täynnä: {count} merkki. Pidempi liitetty teksti lisätään tiedostona.',
+    other: 'Viesti on täynnä: {count} merkkiä. Pidempi liitetty teksti lisätään tiedostona.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkki) - sitä ei lisätty.',
+    other: 'Teksti on pidempi kuin viestiin mahtuu ({count} merkkiä) - sitä ei lisätty.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Viesti on täynnä: {count} merkki.',
+    other: 'Viesti on täynnä: {count} merkkiä.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Liitetty teksti lisättiin tiedostona: {count} merkki',
+    other: 'Liitetty teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Saneltu teksti lisättiin tiedostona: {count} merkki',
+    other: 'Saneltu teksti lisättiin tiedostona: {count} merkkiä',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: tallentaminen tälle laitteelle epäonnistui, joten viestiä ei lähetetty. Vapauta tilaa tai poista tiedosto ja lähetä uudelleen.',
   'awr.filesEmpty': 'Ei vielä tiedostoja. Tässä näkyy se, mitä liität ja mitä avustaja kirjoittaa.',
   'awr.download': 'Lataa',
   'awr.delete': 'Poista',
@@ -862,6 +968,7 @@ const fi: Catalog = {
   'awr.kind.text': 'Teksti',
   'awr.kind.file': 'Tiedosto',
   'awr.fileOpen': 'Avaa {name}',
+  'awr.fileLinkOpen': '{text} - avaa tiedosto {name}',
   'awr.fileDownload': 'Lataa {name}',
   'awr.fileGone': 'ei ole enää tiedostoissa',
   'awr.fileNoPreview': 'Tämäntyyppisellä tiedostolla ei ole esikatselua. Lataa se avataksesi sen.',

@@ -14,6 +14,9 @@ const ca: Catalog = {
   'prov.deepseek': 'Models DeepSeek.',
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
+  'prov.local':
+    'El vostre propi servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalment sense clau; si és en aquest ordinador, res no surt de l’ordinador.',
+  'prov.localName': 'Servidor local',
   'prov.webllmName': 'En aquest dispositiu',
   'prov.webllm':
     'Un model que funciona al vostre dispositiu: sense clau, i cap missatge no en surt. Només xat - sense imatges, cerca web ni veu a través seu.',
@@ -30,10 +33,51 @@ const ca: Catalog = {
   'key.required': 'Omple aquest camp.',
   'key.region': 'Regió',
   'key.regionHint': "Una clau només funciona a la regió on s'ha creat.",
+  'key.baseUrl': 'Adreça del servidor',
+  'key.baseUrlHint':
+    'La seva adreça compatible amb OpenAI. http sense xifrar només a localhost o 127.0.0.1.',
+  'key.apiKeyOptional': 'Clau d’API (opcional)',
+  'key.apiKeyOptionalHint': 'Només si el servidor en demana una. S’envia només a aquesta adreça.',
+  'key.window': 'Finestra de context (tokens)',
+  'key.windowHint':
+    'Indiqueu la finestra amb què s’ha iniciat el servidor (l’ajuda de sota explica com). Buit: el que indica el servidor; si no, 4.096.',
+  'key.tools': 'Crides a eines',
+  'key.toolsHint': 'Si no n’esteu segur, deixeu el primer: funciona amb qualsevol model.',
+  'key.images': 'Imatges',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
   'region.beijing': 'Xina (Pequín)',
+  'opt.toolsPrompted': 'Mitjançant instruccions (qualsevol model)',
+  'opt.toolsNative': 'Crida de funcions nativa',
+  'opt.imagesNo': 'Els models només llegeixen text',
+  'opt.imagesYes': 'Els models també llegeixen imatges',
+  'local.note':
+    'Per comprovar l’adreça, l’aplicació demana al servidor la llista de models. Després l’adreça i la clau es desen xifrades en aquest navegador.',
+  'local.test': 'Prova la connexió',
+  'local.testing': 'S’està provant…',
+  'local.testOk': 'El servidor de {url} respon. Models: {count} - {models}',
+  'local.help.title': 'Com iniciar el servidor per a aquesta pàgina',
+  'local.help.intro':
+    'L’aplicació crida el servidor directament des d’aquesta pàgina: res no passa per ningú més. Inicieu el servidor, feu que accepti aquesta pàgina ({origin}) i escriviu-ne l’adreça a dalt.',
+  'local.help.address': 'Adreça:',
+  'local.help.allow': 'Feu que accepti aquesta pàgina:',
+  'local.help.ollamaMac': 'Aplicació de macOS: executeu això i reinicieu Ollama:',
+  'local.help.ollamaLinux':
+    'Servei de Linux: executeu systemctl edit ollama.service, afegiu aquesta línia a [Service], després systemctl daemon-reload i reinicieu Ollama:',
+  'local.help.lmstudioApp':
+    'A l’aplicació: Developer → Server Settings → Enable CORS. O inicieu el servidor amb:',
+  'local.help.llamaNote':
+    'Accepta qualsevol pàgina tret que s’executi amb --tools, --agent o MCP; les versions noves escolten al port 9931.',
+  'local.help.window':
+    'Poseu la finestra de context que el servidor fa servir de debò (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge i Firefox poden preguntar si aquest lloc pot accedir a dispositius de la vostra xarxa: permeteu-ho.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) no deixa que un lloc web accedeixi a un servidor del vostre ordinador: feu servir Chrome, Edge o Firefox.',
+  'local.help.lan':
+    'Un servidor en un altre ordinador de la xarxa (http://192.168…) el rebutgen els navegadors i la política de seguretat de l’aplicació: doneu-li una adreça https.',
+  'local.help.more': 'Més a la guia de l’aplicació',
   'err.unauthorized':
     'El proveïdor no ha acceptat la clau (401). Comprova que l’has copiada sencera.',
   'err.forbidden': 'La clau no hi té accés (403). Revisa’n els permisos.',
@@ -54,6 +98,27 @@ const ca: Catalog = {
   'err.badResponse': 'El proveïdor ha respost d’una manera que l’aplicació no esperava.',
   'err.invalidCredential':
     'Algunes dades no tenen la forma que fa servir el proveïdor. Revisa-les i torna-ho a provar.',
+  'err.localUnreachable':
+    'No ha respost res a {url}. Comproveu que el servidor s’executa en aquesta adreça i port. A Safari un lloc web no pot accedir a l’ordinador: feu servir Chrome, Edge o Firefox.',
+  'err.localCors':
+    'El servidor de {url} ha respost però ha rebutjat aquesta pàgina (CORS). Feu que accepti {origin} - {fix} - i reinicieu-lo.',
+  'err.localBlocked':
+    'El navegador no deixa que aquest lloc accedeixi a {url}. Permeteu l’accés a la xarxa o a aquest dispositiu a la configuració del lloc (al costat de la barra d’adreces) i torneu-ho a provar.',
+  'err.localUrlInvalid':
+    'Això no és una adreça de servidor. Escriviu-ne una com http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Només es poden fer servir adreces http:// i https://.',
+  'err.localUrlInsecure':
+    'L’http sense xifrar només funciona a localhost o 127.0.0.1 (aquest ordinador): en altres llocs els navegadors el rebutgen des d’una pàgina https, i també la política de seguretat de l’aplicació. Per a un servidor en un altre ordinador, feu servir https.',
+  'err.localUrlUserinfo':
+    'No poseu cap nom d’usuari ni contrasenya a l’adreça: escriviu la clau al seu camp.',
+  'err.localUrlQuery': 'Escriviu l’adreça sense ? ni #.',
+  'err.localUrlOutside':
+    'L’aplicació no ha enviat cap sol·licitud fora de l’adreça del servidor ({base}): només aquesta adreça rep la clau.',
+  'err.localWindow': 'La finestra de context és un nombre de tokens, a partir de 2.048.',
+  'err.localNoModels':
+    'El servidor respon, però no té cap model de xat. Primer baixeu-ne o carregueu-ne un (per exemple, ollama pull llama3.2).',
+  'err.localRun':
+    'El servidor local no ha respost. Comproveu que encara s’executa i accepta aquesta pàgina (Configuració → Proveïdors → Servidor local).',
   'err.run':
     'No s’ha pogut acabar la resposta. Torna-ho a provar; si continua passant, revisa el proveïdor i els seus models a la configuració.',
   'tiers.title': 'Models',
@@ -464,9 +529,13 @@ const ca: Catalog = {
     'També troba el que vols dir, no només les paraules que escrius: «la factura del lampista» pot trobar una nota sobre «el pagament de la reparació de la canonada». Cal un proveïdor connectat que faci embeddings, i està desactivada fins que l’activis.',
   'ks.semOn': 'Cerca per significat',
   'ks.semNoProvider':
-    'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',
+    'Cap dels proveïdors connectats no fa embeddings aquí (Google, OpenAI, OpenRouter i Qwen sí). Connecta’n un per activar-ho; la cerca per paraules funciona igual.',
   'ks.semModel': 'Model d’embeddings',
   'ks.semNoModel': '{provider} no mostra cap model d’embeddings per a aquesta clau.',
+  'ks.semNoAuto':
+    'Aquí cap model de {provider} no s’escull automàticament (només se n’escolliria un de pagament, fet per a moltes llengües, amb espai per a una part llarga): tria’n un per activar-ho.',
+  'ks.semUnread':
+    'Ara mateix no s’han pogut llegir els models d’embeddings de {provider}: no s’envia res fins que es llegeixin. La cerca per paraules funciona igual.',
   'ks.semOffProvider':
     'La cerca per significat s’ha desactivat sola: {provider}, que feia els vectors, ja no està connectat o ja no els pot fer. No s’ha enviat res a cap altre proveïdor, i els vectors s’han esborrat. Torna-la a activar per triar qui els fa.',
   'ks.semOffModel':
@@ -496,6 +565,8 @@ const ca: Catalog = {
   'ks.semFail.noBalance': 'al compte no hi queda saldo.',
   'ks.semFail.notOffered': 'aquest model no està disponible per a aquesta clau.',
   'ks.semFail.network': 'el proveïdor no ha respost.',
+  'ks.semFail.unusable':
+    'el model ha enviat vectors que no es poden desar (d’una mida diferent de la demanada o de la dels ja desats): tria un altre model d’embeddings.',
   'ks.semFail.failed': 'no s’ha pogut fer servir la resposta del proveïdor.',
   'ks.semQueryFailed':
     'L’última cerca no ha pogut fer servir el significat i ha cercat només per paraules.',
@@ -859,6 +930,50 @@ const ca: Catalog = {
   'awr.tooManyImages':
     '{names}: no s’ha afegit - en un missatge hi caben com a màxim {max} imatges.',
   'awr.messageTooLarge': '{names}: no s’ha afegit - el missatge passaria de {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Text enganxat · {count} caràcter',
+    many: 'Text enganxat · {count} caràcters',
+    other: 'Text enganxat · {count} caràcters',
+  },
+  'awr.dictatedText': {
+    one: 'Text dictat · {count} caràcter',
+    many: 'Text dictat · {count} caràcters',
+    other: 'Text dictat · {count} caràcters',
+  },
+  'awr.inputLimit': {
+    one: 'Un missatge admet fins a {count} caràcter',
+    many: 'Un missatge admet fins a {count} caràcters',
+    other: 'Un missatge admet fins a {count} caràcters',
+  },
+  'awr.inputLimitReached': {
+    one: 'El missatge és ple: {count} caràcter. Un text enganxat més llarg s’adjunta com a fitxer.',
+    many: 'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+    other:
+      'El missatge és ple: {count} caràcters. Un text enganxat més llarg s’adjunta com a fitxer.',
+  },
+  'awr.longTextRefused': {
+    one: 'El text és més llarg del que admet un missatge ({count} caràcter): no s’ha inserit.',
+    many: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+    other: 'El text és més llarg del que admet un missatge ({count} caràcters): no s’ha inserit.',
+  },
+  'awr.inputLimitFull': {
+    one: 'El missatge és ple: {count} caràcter.',
+    many: 'El missatge és ple: {count} caràcters.',
+    other: 'El missatge és ple: {count} caràcters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Text enganxat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text enganxat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Text dictat adjuntat com a fitxer: {count} caràcter',
+    many: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+    other: 'Text dictat adjuntat com a fitxer: {count} caràcters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: no s’ha pogut desar en aquest dispositiu, així que el missatge no s’ha enviat. Allibereu espai o traieu el fitxer i torneu-lo a enviar.',
   'awr.filesEmpty':
     'Encara no hi ha fitxers. Aquí apareix el que adjuntes i el que escriu l’assistent.',
   'awr.download': 'Baixa',
@@ -892,6 +1007,7 @@ const ca: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fitxer',
   'awr.fileOpen': 'Obre {name}',
+  'awr.fileLinkOpen': '{text} - obre el fitxer {name}',
   'awr.fileDownload': 'Baixa {name}',
   'awr.fileGone': 'ja no és als fitxers',
   'awr.fileNoPreview': 'Aquest tipus de fitxer no té previsualització. Baixa’l per obrir-lo.',

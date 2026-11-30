@@ -14,6 +14,9 @@ const da: Catalog = {
   'prov.deepseek': 'DeepSeek-modeller.',
   'prov.qwen': 'Qwen-modeller fra Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller fra Moonshot AI.',
+  'prov.local':
+    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Som regel ingen nøgle; kører den på denne computer, forlader intet computeren.',
+  'prov.localName': 'Lokal server',
   'prov.webllmName': 'På denne enhed',
   'prov.webllm':
     'En model, der kører på din enhed: ingen nøgle, og ingen besked forlader den. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
@@ -30,10 +33,51 @@ const da: Catalog = {
   'key.required': 'Udfyld dette felt.',
   'key.region': 'Region',
   'key.regionHint': 'En nøgle virker kun i den region, hvor den er oprettet.',
+  'key.baseUrl': 'Serveradresse',
+  'key.baseUrlHint':
+    'Dens OpenAI-kompatible adresse. Almindelig http kun på localhost eller 127.0.0.1.',
+  'key.apiKeyOptional': 'API-nøgle (valgfri)',
+  'key.apiKeyOptionalHint': 'Kun hvis serveren beder om en. Den sendes kun til denne adresse.',
+  'key.window': 'Kontekstvindue (tokens)',
+  'key.windowHint':
+    'Angiv det vindue, serveren blev startet med (hjælpen nedenfor viser hvordan). Tom: hvad serveren oplyser, ellers 4.096.',
+  'key.tools': 'Værktøjskald',
+  'key.toolsHint': 'Er du i tvivl, så behold den første: den virker med alle modeller.',
+  'key.images': 'Billeder',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'Kina',
   'region.beijing': 'Kina (Beijing)',
+  'opt.toolsPrompted': 'Via instruktioner (alle modeller)',
+  'opt.toolsNative': 'Indbygget funktionskald',
+  'opt.imagesNo': 'Modellerne læser kun tekst',
+  'opt.imagesYes': 'Modellerne læser også billeder',
+  'local.note':
+    'For at tjekke adressen beder appen serveren om dens liste over modeller. Derefter gemmes adressen og nøglen krypteret i denne browser.',
+  'local.test': 'Test forbindelsen',
+  'local.testing': 'Tester…',
+  'local.testOk': 'Serveren på {url} svarer. Modeller: {count} - {models}',
+  'local.help.title': 'Sådan starter du din server til denne side',
+  'local.help.intro':
+    'Appen kalder serveren direkte fra denne side: intet går gennem andre. Start serveren, lad den acceptere denne side ({origin}), og indtast derefter dens adresse ovenfor.',
+  'local.help.address': 'Adresse:',
+  'local.help.allow': 'Lad den acceptere denne side:',
+  'local.help.ollamaMac': 'macOS-appen: kør dette, og genstart så Ollama:',
+  'local.help.ollamaLinux':
+    'Linux-tjeneste: kør systemctl edit ollama.service, tilføj denne linje under [Service], kør så systemctl daemon-reload og genstart Ollama:',
+  'local.help.lmstudioApp':
+    'I appen: Developer → Server Settings → Enable CORS. Eller start serveren med:',
+  'local.help.llamaNote':
+    'Den accepterer alle sider, medmindre den kører med --tools, --agent eller MCP; nyere versioner lytter på port 9931.',
+  'local.help.window':
+    'Angiv det kontekstvindue, serveren faktisk bruger (Ollama: OLLAMA_CONTEXT_LENGTH, llama-server: -c, vLLM: --max-model-len).',
+  'local.help.permission':
+    'Chrome, Edge og Firefox kan spørge, om dette websted må nå enheder på dit netværk: tillad det.',
+  'local.help.safari':
+    'Safari (Mac, iPhone, iPad) lader ikke et websted nå en server på din computer: brug Chrome, Edge eller Firefox.',
+  'local.help.lan':
+    'En server på en anden computer på dit netværk (http://192.168…) afvises af browsere og af appens sikkerhedspolitik: giv den en https-adresse.',
+  'local.help.more': 'Mere i appens vejledning',
   'err.unauthorized': 'Udbyderen godtog ikke nøglen (401). Tjek, at den er kopieret helt.',
   'err.forbidden': 'Nøglen har ikke adgang til dette (403). Tjek dens tilladelser.',
   'err.rateLimited':
@@ -51,6 +95,26 @@ const da: Catalog = {
   'err.badResponse': 'Udbyderen svarede anderledes, end appen forventede.',
   'err.invalidCredential':
     'Nogle af oplysningerne har ikke den form, udbyderen bruger. Tjek dem, og prøv igen.',
+  'err.localUnreachable':
+    'Intet svarede på {url}. Tjek, at serveren kører på denne adresse og port. I Safari kan et websted ikke nå din computer: brug Chrome, Edge eller Firefox.',
+  'err.localCors':
+    'Serveren på {url} svarede, men afviste denne side (CORS). Lad den acceptere {origin} - {fix} - og genstart den.',
+  'err.localBlocked':
+    'Browseren lader ikke dette websted nå {url}. Tillad adgang til dit netværk eller denne enhed i webstedets indstillinger (ved adresselinjen), og prøv igen.',
+  'err.localUrlInvalid': 'Det er ikke en serveradresse. Indtast fx http://localhost:11434/v1.',
+  'err.localUrlScheme': 'Kun http://- og https://-adresser kan bruges.',
+  'err.localUrlInsecure':
+    'Almindelig http virker kun på localhost eller 127.0.0.1 (denne computer): andre steder afviser browsere det fra en https-side, og det gør appens sikkerhedspolitik også. Brug https til en server på en anden computer.',
+  'err.localUrlUserinfo':
+    'Sæt ikke brugernavn eller adgangskode i adressen: indtast nøglen i dens eget felt.',
+  'err.localUrlQuery': 'Indtast adressen uden ? eller #.',
+  'err.localUrlOutside':
+    'Appen sendte ingen forespørgsel uden for serverens adresse ({base}): kun den adresse får nøglen.',
+  'err.localWindow': 'Kontekstvinduet er et antal tokens, fra 2.048 og op.',
+  'err.localNoModels':
+    'Serveren svarer, men har ingen chatmodel. Hent eller indlæs en først (for eksempel ollama pull llama3.2).',
+  'err.localRun':
+    'Din lokale server svarede ikke. Tjek, at den stadig kører og accepterer denne side (Indstillinger → Udbydere → Lokal server).',
   'err.run':
     'Svaret kunne ikke gøres færdigt. Prøv igen; sker det igen, så tjek udbyderen og dens modeller under Indstillinger.',
   'tiers.title': 'Modeller',
@@ -445,9 +509,13 @@ const da: Catalog = {
     'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, og det er slået fra, til du slår det til.',
   'ks.semOn': 'Søgning efter betydning',
   'ks.semNoProvider':
-    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
+    'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI, OpenRouter og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
   'ks.semModel': 'Embedding-model',
   'ks.semNoModel': '{provider} viser ingen embedding-model for denne nøgle.',
+  'ks.semNoAuto':
+    'Ingen model fra {provider} vælges automatisk her (kun en betalt model lavet til mange sprog, med plads til en lang del, ville blive valgt): vælg en for at slå det til.',
+  'ks.semUnread':
+    'Embedding-modellerne fra {provider} kunne ikke læses lige nu: intet sendes, før de er læst. Søgning efter ord virker som før.',
   'ks.semOffProvider':
     'Søgning efter betydning slog sig selv fra: {provider}, som lavede vektorerne, er ikke længere tilsluttet eller kan ikke længere lave dem. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
   'ks.semOffModel':
@@ -475,6 +543,8 @@ const da: Catalog = {
   'ks.semFail.noBalance': 'kontoen har ingen saldo tilbage.',
   'ks.semFail.notOffered': 'denne model er ikke tilgængelig for denne nøgle.',
   'ks.semFail.network': 'udbyderen svarede ikke.',
+  'ks.semFail.unusable':
+    'modellen sendte vektorer, der ikke kan gemmes (en anden størrelse end den bedte om eller end de gemte): vælg en anden embedding-model.',
   'ks.semFail.failed': 'udbyderens svar kunne ikke bruges.',
   'ks.semQueryFailed': 'Den seneste søgning kunne ikke bruge betydning og søgte kun efter ord.',
   'ks.semSent': 'Sendt fra denne side indtil nu: {tokens} tokens.',
@@ -819,6 +889,41 @@ const da: Catalog = {
   'awr.convertedFrom': 'konverteret fra {name}',
   'awr.tooManyImages': '{names}: ikke tilføjet - der kan højst være {max} billeder i én besked.',
   'awr.messageTooLarge': '{names}: ikke tilføjet - beskeden ville blive større end {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Indsat tekst · {count} tegn',
+    other: 'Indsat tekst · {count} tegn',
+  },
+  'awr.dictatedText': {
+    one: 'Dikteret tekst · {count} tegn',
+    other: 'Dikteret tekst · {count} tegn',
+  },
+  'awr.inputLimit': {
+    one: 'En besked kan rumme op til {count} tegn',
+    other: 'En besked kan rumme op til {count} tegn',
+  },
+  'awr.inputLimitReached': {
+    one: 'Beskeden er fuld: {count} tegn. En længere indsat tekst vedhæftes som en fil.',
+    other: 'Beskeden er fuld: {count} tegn. En længere indsat tekst vedhæftes som en fil.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
+    other: 'Teksten er længere, end en besked kan rumme ({count} tegn) - den blev ikke indsat.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Beskeden er fuld: {count} tegn.',
+    other: 'Beskeden er fuld: {count} tegn.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Indsat tekst vedhæftet som fil: {count} tegn',
+    other: 'Indsat tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+    other: 'Dikteret tekst vedhæftet som fil: {count} tegn',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunne ikke gemmes på denne enhed, så beskeden blev ikke sendt. Frigør plads eller fjern filen, og send igen.',
   'awr.filesEmpty': 'Ingen filer endnu. Det, du vedhæfter, og det, assistenten skriver, vises her.',
   'awr.download': 'Download',
   'awr.delete': 'Slet',
@@ -851,6 +956,7 @@ const da: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Åbn {name}',
+  'awr.fileLinkOpen': '{text} - åbn filen {name}',
   'awr.fileDownload': 'Download {name}',
   'awr.fileGone': 'findes ikke længere blandt filerne',
   'awr.fileNoPreview': 'Denne slags fil har ingen forhåndsvisning. Download den for at åbne den.',
