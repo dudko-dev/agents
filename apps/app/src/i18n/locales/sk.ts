@@ -417,6 +417,10 @@ const sk: Catalog = {
     'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI, OpenRouter a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',
   'ks.semModel': 'Model pre embeddingy',
   'ks.semNoModel': '{provider} pre tento kľúč neponúka žiadny model pre embeddingy.',
+  'ks.semNoAuto':
+    'Žiadny model od {provider} sa tu nevyberá automaticky (vybral by sa len platený model pre mnoho jazykov s miestom pre dlhú časť): vyberte jeden, aby ste to mohli zapnúť.',
+  'ks.semUnread':
+    'Modely pre embeddingy od {provider} sa teraz nepodarilo načítať: nič sa neposiela, kým sa nenačítajú. Vyhľadávanie podľa slov funguje ďalej.',
   'ks.semOffProvider':
     'Vyhľadávanie podľa významu sa samo vyplo: {provider}, ktorý vytváral vektory, už nie je pripojený alebo ich už nemôže vytvárať. Nič sa neodoslalo inému poskytovateľovi a vektory boli vymazané. Zapnite ho znova a vyberte, kto ich bude vytvárať.',
   'ks.semOffModel':
@@ -445,6 +449,8 @@ const sk: Catalog = {
   'ks.semFail.noBalance': 'na účte nezostal žiadny zostatok.',
   'ks.semFail.notOffered': 'tento model nie je pre tento kľúč dostupný.',
   'ks.semFail.network': 'poskytovateľ neodpovedal.',
+  'ks.semFail.unusable':
+    'model poslal vektory, ktoré sa nedajú uložiť (inej veľkosti, než bola požadovaná, alebo než majú uložené): zvoľte iný model pre embeddingy.',
   'ks.semFail.failed': 'odpoveď poskytovateľa sa nedala použiť.',
   'ks.semQueryFailed': 'Posledné hľadanie nemohlo použiť význam, a tak hľadalo len podľa slov.',
   'ks.semSent': 'Z tejto stránky zatiaľ odoslané: {tokens} tokenov.',

@@ -14,13 +14,16 @@ import { expect, test } from './test.ts'
 
 /**
  * "Search by meaning" with OpenRouter as the ONLY provider, end to end over the BUILT app: its
- * embedding models come from a listing of their own (`/api/v1/embeddings/models`, the recorded
- * ids); off by default and nothing sent; turned on, every request to `openrouter.ai/api/v1/
- * embeddings` carries only chunks the index holds, with the OpenRouter key; a search by meaning
- * finds the file words miss; off again, nothing more. The default is a multilingual model
- * (bge-m3 on the recorded listing), never an English-only one; OpenAI's text-embedding-3 is asked
- * for 768. A 402 (no balance) stops the work and says so. Settings at 320 / 390 / 1280 px. Only the
- * endpoints are scripted (`e2e/providers.ts`); nothing goes to openrouter.ai.
+ * embedding models come from the chat listing's endpoint with `output_modalities=embeddings` (the
+ * recorded answer), read beside the chat models with the OpenRouter key and nothing else; off by
+ * default and nothing sent; turned on, every request to `openrouter.ai/api/v1/embeddings` carries
+ * only chunks the index holds, with the OpenRouter key; a search by meaning finds the file words
+ * miss; off again, nothing more. The default is a multilingual model (bge-m3 on the recorded
+ * listing), never an English-only one; no model is asked for a size (`dimensions`). A 402 (no
+ * balance) stops the work and says so. The embedding models' request failing at the key's
+ * connection: OpenRouter connects and chats all the same, Settings says the models could not be
+ * read and sends nothing, and "Refresh the list" reads them. Settings at 320 / 390 / 1280 px. Only
+ * the endpoints are scripted (`e2e/providers.ts`); nothing goes to openrouter.ai.
  */
 
 const KEY = 'sk-or-embed-not-a-real-key'
@@ -99,8 +102,12 @@ const filesResult = (calls: ChatCall[], from: number): string => {
   return call!.toolResults.join('\n')
 }
 
-const start = async (page: Page, status?: (n: number) => number | undefined) => {
-  const chat = await mockOpenRouter(page, LISTING, script)
+const start = async (
+  page: Page,
+  status?: (n: number) => number | undefined,
+  embeddingListing?: (n: number) => { status?: number; body: unknown },
+) => {
+  const chat = await mockOpenRouter(page, LISTING, script, undefined, embeddingListing)
   let n = 0
   const emb = await mockOpenRouterEmbeddings(page, () => status?.(n++))
   await page.goto('./')
@@ -164,9 +171,15 @@ test.describe('OpenRouter only', () => {
     const toggle = part.getByRole('switch', { name: 'Search by meaning' })
     await expect(toggle).toBeEnabled()
     await expect(toggle).not.toBeChecked()
+    // The embedding models were read beside the chat ones - with the OpenRouter key, and every
+    // request to openrouter.ai carried that key and no other.
+    const listed = chat.requests.filter((r) => r.url.includes('output_modalities=embeddings'))
+    expect(listed.length).toBeGreaterThan(0)
+    for (const r of chat.requests) expect(['', `Bearer ${KEY}`]).toContain(r.authorization)
+    for (const r of listed) expect(r.authorization).toBe(`Bearer ${KEY}`)
     // The default: a documented multilingual model, never an English-only one.
     const model = page.getByTestId('semantic-model')
-    await expect(model.locator('option').first()).toHaveText('Automatic: baai/bge-m3')
+    await expect(model.locator('option').first()).toHaveText('Automatic: BAAI: bge-m3')
     await expect(page.getByTestId('semantic-sends')).toContainText('sent to OpenRouter')
     await expect(page.getByTestId('semantic-estimate')).toContainText('tokens')
     await widths(page, 'openrouter-semantic-off')
@@ -182,7 +195,7 @@ test.describe('OpenRouter only', () => {
       expect(call.host).toBe('openrouter.ai')
       expect(call.model).toBe('baai/bge-m3')
       expect(call.key).toBe(KEY)
-      // Not a model OpenRouter was seen to shorten: its own size.
+      // No size asked for: OpenRouter's listing declares `dimensions` for no model.
       expect(call.dimensions).toBeUndefined()
       expect(call.texts.length).toBeLessThanOrEqual(32)
       for (const text of call.texts) expect(held.has(text), text).toBe(true)
@@ -218,7 +231,7 @@ test.describe('OpenRouter only', () => {
     expect(emb.embeddings.length).toBe(off)
   })
 
-  test('OpenAI’s text-embedding-3 picked: asked for 768, priced from the listing', async ({
+  test('OpenAI’s text-embedding-3 picked: its own size (no `dimensions`), priced from the listing', async ({
     page,
   }) => {
     const { emb } = await start(page)
@@ -232,10 +245,77 @@ test.describe('OpenRouter only', () => {
     expect(emb.embeddings.length).toBeGreaterThan(0)
     for (const call of emb.embeddings) {
       expect(call.model).toBe('openai/text-embedding-3-small')
-      expect(call.dimensions).toBe(768)
+      expect(call.dimensions).toBeUndefined()
       expect(call.key).toBe(KEY)
     }
-    expect(await vectorModels(page)).toEqual(['openrouter|openai/text-embedding-3-small|768'])
+    expect(await vectorModels(page)).toEqual(['openrouter|openai/text-embedding-3-small|native'])
+  })
+
+  test('no model the app would pick by itself: the menu lists them all, "Choose a model…", the switch waits for the choice', async ({
+    page,
+  }) => {
+    // Only English-only and free models listed (from the recorded answer): none is a default.
+    const recorded = fixture('openrouter-embeddings.json') as { data: { id: string }[] }
+    const only = (id: string) =>
+      /^(?:sentence-transformers\/|thenlper\/gte-)/.test(id) || id.endsWith(':free')
+    const { emb } = await start(page, undefined, () => ({
+      body: { ...recorded, data: recorded.data.filter((m) => only(m.id)) },
+    }))
+    await openMemory(page)
+    const part = page.getByTestId('semantic-search')
+    const model = page.getByTestId('semantic-model')
+    await expect(model.locator('option').first()).toHaveText('Choose a model…')
+    await expect(model.locator('option')).toHaveCount(1 + 10)
+    await expect(page.getByTestId('semantic-no-auto')).toContainText(
+      'No model of OpenRouter is chosen automatically here',
+    )
+    await expect(page.getByTestId('semantic-no-model')).toHaveCount(0)
+    await expect(part.getByRole('switch')).toBeDisabled()
+    await widths(page, 'openrouter-semantic-no-auto')
+    // The person's choice - an English-only one is theirs to make.
+    await model.selectOption('thenlper/gte-base')
+    await expect(page.getByTestId('semantic-no-auto')).toHaveCount(0)
+    await expect(part.getByRole('switch')).toBeEnabled()
+    await part.getByRole('switch').check()
+    await expect(page.getByTestId('semantic-state')).toHaveAttribute('data-state', 'done', {
+      timeout: 20_000,
+    })
+    for (const call of emb.embeddings) expect(call.model).toBe('thenlper/gte-base')
+    expect(await vectorModels(page)).toEqual(['openrouter|thenlper/gte-base|native'])
+  })
+
+  test('the embedding models cannot be read at the connection: OpenRouter connects and chats, Settings says so and sends nothing; Refresh reads them', async ({
+    page,
+  }) => {
+    // The first read of the embedding models fails (503), the next ones answer.
+    const { chat, emb } = await start(page, undefined, (n) =>
+      n === 0
+        ? { status: 503, body: { error: { code: 503, message: 'down' } } }
+        : { body: fixture('openrouter-embeddings.json') },
+    )
+    // Connected and chatting: the chat listing was enough.
+    const before = chat.calls.length
+    await send(page, 'hello')
+    await expect(answer(page)).toHaveText('Hello.')
+    expect(chat.calls.length).toBeGreaterThan(before)
+    await openMemory(page)
+    const part = page.getByTestId('semantic-search')
+    // Not "lists no embedding model": not read. The switch waits; nothing is sent.
+    await expect(page.getByTestId('semantic-unread')).toContainText(
+      'The embedding models of OpenRouter could not be read just now',
+    )
+    await expect(page.getByTestId('semantic-no-model')).toHaveCount(0)
+    await expect(part.getByRole('switch')).toBeDisabled()
+    await widths(page, 'openrouter-semantic-unread')
+    expect(emb.embeddings).toHaveLength(0)
+    // Read again: the models are there, the default with them.
+    await page.getByRole('button', { name: 'Refresh the list' }).click()
+    await expect(page.getByTestId('semantic-unread')).toHaveCount(0)
+    await expect(page.getByTestId('semantic-model').locator('option').first()).toHaveText(
+      'Automatic: BAAI: bge-m3',
+    )
+    await expect(part.getByRole('switch')).toBeEnabled()
+    expect(emb.embeddings).toHaveLength(0)
   })
 
   test('402 (no balance): one request, the work stops and says so; search by words goes on', async ({

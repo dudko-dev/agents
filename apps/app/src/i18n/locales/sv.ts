@@ -416,6 +416,10 @@ const sv: Catalog = {
     'Ingen av dina anslutna leverantörer gör embeddings här (Google, OpenAI, OpenRouter och Qwen gör det). Anslut en av dem för att slå på detta; sökning efter ord fungerar som förut.',
   'ks.semModel': 'Embeddingmodell',
   'ks.semNoModel': '{provider} listar ingen embeddingmodell för den här nyckeln.',
+  'ks.semNoAuto':
+    'Ingen modell från {provider} väljs automatiskt här (bara en betald modell gjord för många språk, med plats för en lång del, skulle väljas): välj en för att slå på detta.',
+  'ks.semUnread':
+    'Embeddingmodellerna från {provider} kunde inte läsas just nu: inget skickas förrän de är lästa. Sökning efter ord fungerar som förut.',
   'ks.semOffProvider':
     'Sökning efter betydelse stängde av sig själv: {provider}, som gjorde vektorerna, är inte längre ansluten eller kan inte längre göra dem. Inget skickades till någon annan leverantör, och vektorerna raderades. Slå på den igen för att välja vem som gör dem.',
   'ks.semOffModel':
@@ -443,6 +447,8 @@ const sv: Catalog = {
   'ks.semFail.noBalance': 'kontot har inget saldo kvar.',
   'ks.semFail.notOffered': 'den här modellen är inte tillgänglig för den här nyckeln.',
   'ks.semFail.network': 'leverantören svarade inte.',
+  'ks.semFail.unusable':
+    'modellen skickade vektorer som inte kan sparas (en annan storlek än den begärda eller än de sparade): välj en annan embeddingmodell.',
   'ks.semFail.failed': 'leverantörens svar gick inte att använda.',
   'ks.semQueryFailed':
     'Den senaste sökningen kunde inte använda betydelse och sökte bara efter ord.',

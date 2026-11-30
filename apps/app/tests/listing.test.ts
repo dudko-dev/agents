@@ -9,6 +9,12 @@ import {
 } from '../src/providers/errors.ts'
 import { listModels, parseGoogleModels, type Fetch } from '../src/providers/listing.ts'
 import { MAX_LISTING_BYTES } from '../src/providers/http.ts'
+import {
+  EMBEDDINGS_LISTING_TIMEOUT_MS,
+  OPENROUTER_EMBEDDINGS_LISTING,
+  listOpenRouter,
+  parseOpenRouterModels,
+} from '../src/providers/list/openrouter.ts'
 
 const fixture = (name: string) =>
   JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'))
@@ -92,32 +98,32 @@ describe('parsers', () => {
     const { fetch, calls } = fakeFetch((url) =>
       url.pathname === '/api/v1/key'
         ? json({ data: { label: 'x' } })
-        : url.pathname === '/api/v1/embeddings/models'
+        : url.searchParams.get('output_modalities') === 'embeddings'
           ? json(fixture('openrouter-embeddings.json'))
           : json(fixture('openrouter-models.json')),
     )
     const listing = await listModels('openrouter', { apiKey: 'sk-or-test' }, fetch)
+    // The key first; then the chat models and the embedding models side by side - the latter on
+    // the endpoint a browser can read (`/api/v1/embeddings/models` it cannot: no CORS).
+    assert.equal(calls[0].url.pathname, '/api/v1/key')
     assert.deepEqual(
-      calls.map((c) => c.url.pathname),
-      ['/api/v1/key', '/api/v1/models', '/api/v1/embeddings/models'],
+      calls
+        .slice(1)
+        .map((c) => c.url.href)
+        .sort(),
+      [
+        'https://openrouter.ai/api/v1/models',
+        'https://openrouter.ai/api/v1/models?output_modalities=embeddings',
+      ],
     )
+    assert.ok(!calls.some((c) => c.url.pathname === '/api/v1/embeddings/models'))
     for (const c of calls) assert.equal(header(c.init, 'authorization'), 'Bearer sk-or-test')
-    // The embedding models are kept beside the chat ones: 40, none a chat model.
+    // The embedding models are kept beside the chat ones: the 42 listed but the two `:batch`
+    // ones, none a chat model; the listing says they were read.
     const embeds = listing.models.filter((m) => m.embedding)
     assert.equal(embeds.length, 40)
-    assert.ok(embeds.every((m) => !m.tools))
-    // The embeddings listing failing fails the listing (the stored one is kept): never a listing
-    // without them, which "Search by meaning" on with one of them would read as the model gone.
-    const down = fakeFetch((url) =>
-      url.pathname === '/api/v1/key'
-        ? json({ data: { label: 'x' } })
-        : url.pathname === '/api/v1/embeddings/models'
-          ? json({ error: 'x' }, 503)
-          : json(fixture('openrouter-models.json')),
-    )
-    await assert.rejects(listModels('openrouter', { apiKey: 'sk-or-test' }, down.fetch), {
-      code: 'server',
-    })
+    assert.ok(embeds.every((m) => !m.tools && !m.id.endsWith(':batch')))
+    assert.equal(listing.embeddingsUnread, undefined)
     const bad = fakeFetch((url) =>
       url.pathname === '/api/v1/key' ? json({}, 401) : json({ data: [] }),
     )
@@ -125,6 +131,84 @@ describe('parsers', () => {
       code: 'unauthorized',
     })
     assert.equal(bad.calls.length, 1, 'no listing after a refused key')
+  })
+  test('OpenRouter: its embedding models not read never fail the listing - the chat models come, "unread" said', async () => {
+    const chatModels = parseOpenRouterModels(fixture('openrouter-models.json')).length
+    const withEmbeddings = (answer: () => Response | Promise<Response>) =>
+      fakeFetch((url) =>
+        url.pathname === '/api/v1/key'
+          ? json({ data: { label: 'x' } })
+          : url.searchParams.get('output_modalities') === 'embeddings'
+            ? answer()
+            : json(fixture('openrouter-models.json')),
+      )
+    for (const [why, answer] of [
+      ['a 503', () => json({ error: 'x' }, 503)],
+      ['a 404', () => json({ error: 'x' }, 404)],
+      ['no answer (a refused preflight looks the same)', () => Promise.reject(new TypeError('x'))],
+      ['not JSON', () => new Response('<html>', { status: 200 })],
+      ['not a listing', () => json({ data: 'x' })],
+      ['a 200 with none', () => json({ data: [] })],
+      ['a 200 without data', () => json({})],
+      // The query ignored - the whole chat listing: no model outputs embeddings, none is kept.
+      ['the chat listing instead', () => json(fixture('openrouter-models.json'))],
+    ] as const) {
+      const { fetch } = withEmbeddings(answer)
+      const listing = await listModels('openrouter', { apiKey: 'sk-or-test' }, fetch)
+      assert.equal(listing.embeddingsUnread, true, why)
+      assert.equal(listing.models.filter((m) => m.embedding).length, 0, why)
+      assert.equal(listing.models.length, chatModels, why)
+    }
+    // Slow: given up after the timeout (and aborted) - the chat models do not wait longer.
+    let aborted = false
+    const slow = fakeFetch((url, init) =>
+      url.pathname === '/api/v1/key'
+        ? json({ data: { label: 'x' } })
+        : url.searchParams.get('output_modalities') === 'embeddings'
+          ? new Promise<Response>((_, reject) =>
+              init?.signal?.addEventListener('abort', () => {
+                aborted = true
+                reject(new DOMException('aborted', 'AbortError'))
+              }),
+            )
+          : json(fixture('openrouter-models.json')),
+    )
+    const started = Date.now()
+    const listing = await listOpenRouter({ apiKey: 'sk-or-test' }, slow.fetch, 1, {
+      embeddingsTimeoutMs: 30,
+    })
+    assert.ok(Date.now() - started < 5_000)
+    assert.equal(listing.embeddingsUnread, true)
+    assert.equal(listing.models.length, chatModels)
+    assert.ok(aborted, 'the slow request is aborted')
+    // A fetch that never answers and ignores the abort: given up all the same.
+    const deaf = fakeFetch((url) =>
+      url.pathname === '/api/v1/key'
+        ? json({ data: { label: 'x' } })
+        : url.searchParams.get('output_modalities') === 'embeddings'
+          ? new Promise<Response>(() => {})
+          : json(fixture('openrouter-models.json')),
+    )
+    const given = await listOpenRouter({ apiKey: 'sk-or-test' }, deaf.fetch, 1, {
+      embeddingsTimeoutMs: 30,
+    })
+    assert.equal(given.embeddingsUnread, true)
+    assert.ok(EMBEDDINGS_LISTING_TIMEOUT_MS > 0 && EMBEDDINGS_LISTING_TIMEOUT_MS <= 15_000)
+    assert.equal(
+      OPENROUTER_EMBEDDINGS_LISTING,
+      'https://openrouter.ai/api/v1/models?output_modalities=embeddings',
+    )
+    // The chat listing failing still fails it, as before.
+    const down = fakeFetch((url) =>
+      url.pathname === '/api/v1/key'
+        ? json({ data: { label: 'x' } })
+        : url.searchParams.get('output_modalities') === 'embeddings'
+          ? json(fixture('openrouter-embeddings.json'))
+          : json({ error: 'x' }, 503),
+    )
+    await assert.rejects(listModels('openrouter', { apiKey: 'sk-or-test' }, down.fetch), {
+      code: 'server',
+    })
   })
   test('statuses and failures become words', async () => {
     for (const [status, code] of [

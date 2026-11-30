@@ -402,6 +402,10 @@ const ht: Catalog = {
     'Okenn nan founisè ki konekte yo pa fè embeddings isit la (Google, OpenAI, OpenRouter ak Qwen fè l). Konekte youn ladan yo pou limen sa; rechèch pa mo mache jan l ye a.',
   'ks.semModel': 'Modèl embeddings',
   'ks.semNoModel': '{provider} pa bay okenn modèl embeddings pou kle sa a.',
+  'ks.semNoAuto':
+    'Isit la, okenn modèl {provider} pa chwazi otomatikman (se ta sèlman yon modèl ki peye, ki fèt pou anpil lang, ki gen plas pou yon pati ki long): chwazi youn pou limen sa.',
+  'ks.semUnread':
+    'Yo pa t ka li modèl embeddings {provider} yo kounye a: anyen pa voye jiskaske yo li yo. Rechèch pa mo mache jan l ye a.',
   'ks.semOffProvider':
     'Rechèch pa sans fèmen poukont li: {provider}, ki t ap fè vektè yo, pa konekte ankò oswa li pa ka fè yo ankò. Yo pa voye anyen bay yon lòt founisè, epi yo efase vektè yo. Limen l ankò pou w chwazi kiyès ki fè yo.',
   'ks.semOffModel':
@@ -429,6 +433,8 @@ const ht: Catalog = {
   'ks.semFail.noBalance': 'kont lan pa gen balans ankò.',
   'ks.semFail.notOffered': 'modèl sa a pa disponib pou kle sa a.',
   'ks.semFail.network': 'founisè a pa reponn.',
+  'ks.semFail.unusable':
+    'modèl la voye vektè ki pa ka kenbe (yon lòt gwosè pase sa yo te mande a, oswa pase sa ki deja kenbe yo): chwazi yon lòt modèl embeddings.',
   'ks.semFail.failed': 'yo pa t ka itilize repons founisè a.',
   'ks.semQueryFailed': 'Dènye rechèch la pa t ka itilize sans, kidonk li chèche pa mo sèlman.',
   'ks.semSent': 'Voye depi paj sa a jiska prezan: {tokens} token.',

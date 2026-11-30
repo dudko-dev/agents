@@ -414,6 +414,10 @@ const fi: Catalog = {
     'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI, OpenRouter ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
   'ks.semModel': 'Upotusmalli',
   'ks.semNoModel': '{provider} ei listaa tälle avaimelle upotusmallia.',
+  'ks.semNoAuto':
+    'Mitään palveluntarjoajan {provider} mallia ei valita tässä automaattisesti (valituksi tulisi vain maksullinen, monelle kielelle tehty malli, johon pitkä osa mahtuu): valitse yksi, niin voit kytkeä tämän päälle.',
+  'ks.semUnread':
+    'Palveluntarjoajan {provider} upotusmalleja ei juuri nyt voitu lukea: mitään ei lähetetä ennen kuin ne on luettu. Sanahaku toimii ennallaan.',
   'ks.semOffProvider':
     'Haku merkityksen mukaan kytkeytyi itse pois: {provider}, joka teki vektorit, ei ole enää yhdistettynä tai ei voi enää tehdä niitä. Mitään ei lähetetty toiselle palveluntarjoajalle, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi, kuka ne tekee.',
   'ks.semOffModel':
@@ -443,6 +447,8 @@ const fi: Catalog = {
   'ks.semFail.noBalance': 'tilillä ei ole saldoa jäljellä.',
   'ks.semFail.notOffered': 'tämä malli ei ole tämän avaimen käytettävissä.',
   'ks.semFail.network': 'palveluntarjoaja ei vastannut.',
+  'ks.semFail.unusable':
+    'malli lähetti vektoreita, joita ei voi tallentaa (eri kokoisia kuin pyydettiin tai kuin tallennetut): valitse toinen upotusmalli.',
   'ks.semFail.failed': 'palveluntarjoajan vastausta ei voitu käyttää.',
   'ks.semQueryFailed': 'Viimeisin haku ei voinut käyttää merkitystä, joten se haki vain sanoilla.',
   'ks.semSent': 'Tältä sivulta lähetetty tähän mennessä: {tokens} tokenia.',

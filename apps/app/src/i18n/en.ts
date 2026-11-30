@@ -435,6 +435,10 @@ export const en = {
     'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen do). Connect one of them to turn this on; search by words works as it is.',
   'ks.semModel': 'Embedding model',
   'ks.semNoModel': '{provider} lists no embedding model for this key.',
+  'ks.semNoAuto':
+    'No model of {provider} is chosen automatically here (only a paid one made for many languages, with room for a long part, would be): choose one to turn this on.',
+  'ks.semUnread':
+    'The embedding models of {provider} could not be read just now: nothing is sent until they are. Search by words works as it is.',
   'ks.semOffProvider':
     'Search by meaning turned itself off: {provider}, which made the vectors, is no longer connected or can no longer make them. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
   'ks.semOffModel':
@@ -463,6 +467,8 @@ export const en = {
   'ks.semFail.noBalance': 'the account has no balance left.',
   'ks.semFail.notOffered': 'this model is not available to this key.',
   'ks.semFail.network': 'the provider did not answer.',
+  'ks.semFail.unusable':
+    'the model sent vectors that cannot be kept (another size than asked for, or than the ones kept): choose another embedding model.',
   'ks.semFail.failed': 'the provider’s answer could not be used.',
   'ks.semQueryFailed': 'The last search could not use meaning, so it searched by words only.',
   'ks.semSent': 'Sent from this page so far: {tokens} tokens.',

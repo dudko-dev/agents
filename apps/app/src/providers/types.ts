@@ -36,8 +36,8 @@ export interface ModelInfo {
   /** Whether it can call tools: from the listing where it says, else assumed for chat models. */
   tools: boolean
   /**
-   * An embedding model, where the listing itself says so (Gemini's `embedContent`): kept for
-   * "Search by meaning", never a chat model.
+   * An embedding model, where the listing itself says so (Gemini's `embedContent`, OpenRouter's
+   * `output_modalities: ["embeddings"]`): kept for "Search by meaning", never a chat model.
    */
   embedding?: true
   /** It makes images, where the listing itself says so (OpenRouter's output modalities). */
@@ -63,6 +63,13 @@ export interface Listing {
   fetchedAt: number
   /** What the app kept of the listing when it was read (`LISTING_SCHEMA`); absent: 1. */
   schema?: number
+  /**
+   * The embedding models, a request of their own (OpenRouter's), could not be read this time and
+   * none were kept from before (`keepEmbeddings`): which ones the provider has is NOT KNOWN -
+   * "Search by meaning" on with it sends nothing and clears nothing (`resolveSemantic`), never
+   * "the model is gone". The chat models of the same listing are read as usual.
+   */
+  embeddingsUnread?: true
 }
 
 /** The fields of a provider's credential (an API key; Qwen's and Kimi's also a region). */

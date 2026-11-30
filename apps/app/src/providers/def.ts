@@ -99,7 +99,9 @@ export interface ProviderEmbeddings {
   rank: (model: ModelInfo) => number[]
   /**
    * Whether a model may be the DEFAULT (the person may still pick any listed one); absent: any.
-   * OpenRouter: only a documented multilingual model - never an English-only one.
+   * OpenRouter: only a documented multilingual model, not a free one, with a window for the
+   * index's longest part (`openrouterDefaultable`). None of a listing: no default - Settings asks
+   * the person to choose (`ks.semNoAuto`).
    */
   defaultable?: (model: ModelInfo) => boolean
   /** Texts one request may carry, as the provider documents it (the app sends at most its own bound). */

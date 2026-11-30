@@ -428,6 +428,10 @@ const de: Catalog = {
     'Keiner Ihrer verbundenen Anbieter erstellt hier Embeddings (Google, OpenAI, OpenRouter und Qwen tun es). Verbinden Sie einen davon, um es einzuschalten; die Suche nach Wörtern funktioniert wie bisher.',
   'ks.semModel': 'Embedding-Modell',
   'ks.semNoModel': '{provider} listet für diesen Schlüssel kein Embedding-Modell.',
+  'ks.semNoAuto':
+    'Hier wird kein Modell von {provider} automatisch gewählt (nur ein kostenpflichtiges für viele Sprachen, mit Platz für einen langen Teil, käme infrage): Wählen Sie eines, um die Suche einzuschalten.',
+  'ks.semUnread':
+    'Die Embedding-Modelle von {provider} konnten gerade nicht gelesen werden: Es wird nichts gesendet, bis sie gelesen sind. Die Suche nach Wörtern funktioniert wie bisher.',
   'ks.semOffProvider':
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: {provider}, der die Vektoren erstellt hat, ist nicht mehr verbunden oder kann sie nicht mehr erstellen. An keinen anderen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Schalten Sie sie wieder ein, um zu wählen, wer sie erstellt.',
   'ks.semOffModel':
@@ -456,6 +460,8 @@ const de: Catalog = {
   'ks.semFail.noBalance': 'das Konto hat kein Guthaben mehr.',
   'ks.semFail.notOffered': 'dieses Modell ist für diesen Schlüssel nicht verfügbar.',
   'ks.semFail.network': 'der Anbieter hat nicht geantwortet.',
+  'ks.semFail.unusable':
+    'das Modell hat Vektoren geschickt, die sich nicht speichern lassen (eine andere Größe als angefragt oder als die gespeicherten): Wählen Sie ein anderes Embedding-Modell.',
   'ks.semFail.failed': 'die Antwort des Anbieters war nicht verwendbar.',
   'ks.semQueryFailed':
     'Die letzte Suche konnte die Bedeutung nicht nutzen und hat nur nach Wörtern gesucht.',

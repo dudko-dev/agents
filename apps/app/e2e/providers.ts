@@ -166,10 +166,12 @@ const CONCEPTS: RegExp[] = [
   /\b(doctor|health|appointment|medicine)\b/gi,
   /\b(piano|song|music|concert)\b/gi,
 ]
-export const toyEmbedding = (text: string): number[] => [
-  ...CONCEPTS.map((re) => (text.match(re) ?? []).length),
-  0.05,
-]
+export const toyEmbedding = (text: string, size?: number): number[] => {
+  const v = [...CONCEPTS.map((re) => (text.match(re) ?? []).length), 0.05]
+  // The size the request asked for (`dimensions` / `outputDimensionality`), as a real model
+  // answers it - zeros after the concepts, so the similarities are the same.
+  return size && size > v.length ? [...v, ...new Array<number>(size - v.length).fill(0)] : v
+}
 
 export const mockGemini = async (
   page: Page,
@@ -286,7 +288,7 @@ export const mockGemini = async (
             status,
           ),
         )
-      const vectors = call.texts.map((t) => ({ values: toyEmbedding(t) }))
+      const vectors = call.texts.map((t) => ({ values: toyEmbedding(t, call.dimensions) }))
       return route.fulfill(
         json(
           embed[2] === 'batchEmbedContents' ? { embeddings: vectors } : { embedding: vectors[0] },
@@ -522,7 +524,11 @@ export const mockOpenAIEmbeddings = async (page: Page) => {
       json({
         object: 'list',
         model: body.model,
-        data: texts.map((t, index) => ({ object: 'embedding', index, embedding: toyEmbedding(t) })),
+        data: texts.map((t, index) => ({
+          object: 'embedding',
+          index,
+          embedding: toyEmbedding(t, body.dimensions),
+        })),
         usage: { prompt_tokens: tokens, total_tokens: tokens },
       }),
     )
@@ -678,9 +684,10 @@ const textOf = (content: unknown): string =>
 
 /**
  * A scripted OpenAI-compatible API at `base` (an origin plus the path before `/models` and
- * `/chat/completions`): the model list is `listing`, a chat completion is answered by `script`
- * (routed by the stage marker of the system message), streamed when the request asks. Every
- * request is recorded with its host and Authorization header.
+ * `/chat/completions`): the model list is `listing` (a `/models` with a query - OpenRouter's
+ * `?output_modalities=embeddings` - is answered by `listingFor` where given), a chat completion
+ * is answered by `script` (routed by the stage marker of the system message), streamed when the
+ * request asks. Every request is recorded with its host and Authorization header.
  */
 export const mockChatApi = async (
   page: Page,
@@ -689,6 +696,8 @@ export const mockChatApi = async (
   script: (call: ChatCall) => ChatReply = () => ({ text: 'Hello.' }),
   /** `POST …/responses` (a web search), answered with this status and body; none: not scripted. */
   responses?: (call: ResponsesCall) => { status?: number; body: unknown },
+  /** `GET …/models?…`, answered with this status and body; undefined: `listing`. */
+  listingFor?: (url: URL) => { status?: number; body: unknown } | undefined,
 ) => {
   const { origin, pathname } = new URL(base)
   const prefix = pathname.replace(/\/$/, '')
@@ -705,8 +714,10 @@ export const mockChatApi = async (
       })
     const authorization = req.headers().authorization ?? ''
     requests.push({ method: req.method(), url: req.url(), authorization, raw: rawOf(req) })
-    if (req.method() === 'GET' && url.pathname === `${prefix}/models`)
-      return route.fulfill(json(listing))
+    if (req.method() === 'GET' && url.pathname === `${prefix}/models`) {
+      const other = url.search ? listingFor?.(url) : undefined
+      return route.fulfill(other ? json(other.body, other.status ?? 200) : json(listing))
+    }
     if (responses && req.method() === 'POST' && url.pathname === `${prefix}/responses`) {
       const body = (req.postDataJSON() ?? {}) as Record<string, unknown>
       const search: ResponsesCall = {
@@ -816,24 +827,29 @@ export interface OpenRouterAudioCall {
 }
 
 /**
- * OpenRouter, scripted (never the real one): `GET /api/v1/key` (the key check), the listing, the
- * chat completions of the agent (`mockChatApi`, routed by stage), and the speech-to-text calls -
- * a chat completion with an audio part - answered by `transcribe` (the model's whole answer).
+ * OpenRouter, scripted (never the real one): `GET /api/v1/key` (the key check), the listing and
+ * its embedding models (`/models?output_modalities=embeddings`, the recorded answer - or what
+ * `embeddingListing` says for its n-th request: a 503 for "could not be read"), the chat
+ * completions of the agent (`mockChatApi`, routed by stage; every request recorded, the listing's
+ * too), and the speech-to-text calls - a chat completion with an audio part - answered by
+ * `transcribe` (the model's whole answer).
  */
 export const mockOpenRouter = async (
   page: Page,
   listing: unknown,
   script: (call: ChatCall) => ChatReply = () => ({ text: 'Hello.' }),
   transcribe: (call: OpenRouterAudioCall) => string = () => '<transcript>(heard)</transcript>',
+  embeddingListing: (n: number) => { status?: number; body: unknown } = () => ({
+    body: fixture('openrouter-embeddings.json'),
+  }),
 ) => {
-  const chat = await mockChatApi(page, OPENROUTER_API, listing, script)
-  const audio: OpenRouterAudioCall[] = []
-  // Its embedding models: a listing of their own, read with the chat one (the recorded ids).
-  await page.route(`${OPENROUTER_API}/embeddings/models`, (route) =>
-    route.request().method() === 'OPTIONS'
-      ? route.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-headers': '*' } })
-      : route.fulfill(json(fixture('openrouter-embeddings.json'))),
+  let listed = 0
+  const chat = await mockChatApi(page, OPENROUTER_API, listing, script, undefined, (url) =>
+    url.searchParams.get('output_modalities') === 'embeddings'
+      ? embeddingListing(listed++)
+      : undefined,
   )
+  const audio: OpenRouterAudioCall[] = []
   await page.route(`${OPENROUTER_API}/key`, (route) =>
     route.request().method() === 'OPTIONS'
       ? route.fulfill({ status: 204, headers: { ...CORS, 'access-control-allow-headers': '*' } })

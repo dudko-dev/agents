@@ -429,6 +429,10 @@ const qu: Catalog = {
     'Manam mayqin tinkisqa proveedorpas kaypi embeddingsta ruranchu (Google, OpenAI, OpenRouter, Qwen ruranku). Hukninta tinkiy kayta prendenaykipaq; simikunawan maskayqa kasqanpi hina llamk’an.',
   'ks.semModel': 'Embeddings modelo',
   'ks.semNoModel': '{provider} manam kay llaverpaq embeddings modelota rikuchinchu.',
+  'ks.semNoAuto':
+    'Kaypiqa manam ni mayqin {provider} modelopas kikinmanta akllakunchu (paganapaq, achka simikunapaq rurasqa, hatun partepaq kitiyuq modelollam akllakunman): hukta akllay kayta prendenaykipaq.',
+  'ks.semUnread':
+    '{provider}pa embeddings modelonkunataqa kunanqa manam ñawinchayta atikurqanchu: manam imapas kachakunchu ñawinchakunankama. Simikunawan maskayqa kasqanpi hina llamk’an.',
   'ks.semOffProvider':
     'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: {provider}, vectorkunata ruraq, manañam tinkisqachu utaq manañam rurayta atinchu. Manam imapas huk proveedorman kachakurqanchu, vectorkunataq chinkachisqa karqan. Wakmanta prendey, pichus ruranqa chayta akllanaykipaq.',
   'ks.semOffModel':
@@ -457,6 +461,8 @@ const qu: Catalog = {
   'ks.semFail.noBalance': 'cuentapi manaña saldo kanchu.',
   'ks.semFail.notOffered': 'kay modeloqa manam kay llaverpaq kanchu.',
   'ks.semFail.network': 'proveedorqa manam kutichirqanchu.',
+  'ks.semFail.unusable':
+    'modeloqa mana waqaychay atina vectorkunata kacharirqan (mañakusqamanta utaq waqaychasqakunamanta hukniray hatun kayniyuq): huk embeddings modelota akllay.',
   'ks.semFail.failed': 'proveedorpa kutichiyninta mana llamk’achiyta atikurqanchu.',
   'ks.semQueryFailed':
     'Qhepa maskayqa manam ima niyasqanta llamk’achiyta atirqanchu, simikunawanlla maskarqan.',

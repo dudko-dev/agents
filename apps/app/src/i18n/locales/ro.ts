@@ -421,6 +421,10 @@ const ro: Catalog = {
     'Niciunul dintre furnizorii conectați nu face embeddinguri aici (Google, OpenAI, OpenRouter și Qwen fac). Conectați unul dintre ei ca să o porniți; căutarea după cuvinte merge ca înainte.',
   'ks.semModel': 'Model de embeddinguri',
   'ks.semNoModel': '{provider} nu listează niciun model de embeddinguri pentru această cheie.',
+  'ks.semNoAuto':
+    'Aici niciun model de la {provider} nu este ales automat (ar fi ales doar unul plătit, făcut pentru multe limbi, cu loc pentru o parte lungă): alegeți unul ca să o porniți.',
+  'ks.semUnread':
+    'Modelele de embeddinguri de la {provider} nu au putut fi citite acum: nu se trimite nimic până nu sunt citite. Căutarea după cuvinte merge ca înainte.',
   'ks.semOffProvider':
     'Căutarea după sens s-a oprit singură: {provider}, care făcea vectorii, nu mai este conectat sau nu-i mai poate face. Nu s-a trimis nimic altui furnizor, iar vectorii au fost șterși. Porniți-o din nou ca să alegeți cine îi face.',
   'ks.semOffModel':
@@ -448,6 +452,8 @@ const ro: Catalog = {
   'ks.semFail.noBalance': 'contul nu mai are sold.',
   'ks.semFail.notOffered': 'acest model nu este disponibil pentru această cheie.',
   'ks.semFail.network': 'furnizorul nu a răspuns.',
+  'ks.semFail.unusable':
+    'modelul a trimis vectori care nu pot fi păstrați (de altă mărime decât cea cerută sau decât a celor păstrați): alegeți alt model de embeddinguri.',
   'ks.semFail.failed': 'răspunsul furnizorului nu a putut fi folosit.',
   'ks.semQueryFailed': 'Ultima căutare nu a putut folosi sensul și a căutat doar după cuvinte.',
   'ks.semSent': 'Trimiși de pe această pagină până acum: {tokens} tokeni.',
