@@ -447,6 +447,29 @@ describe('a scanned PDF attached to a message', () => {
     assert.equal(out.images?.length, 1)
     assert.match(out.text, /Page 1 draws more pictures than this app puts together/)
   })
+  test('an encrypted (password-protected or restricted) scan: refused in words that say why and what to do', async () => {
+    const { convert, held } = setup()
+    const locked = new Uint8Array(
+      readFileSync(new URL('./fixtures/scans/protected.pdf', import.meta.url)),
+    )
+    await assert.rejects(convert(file(locked, 'locked.pdf')), {
+      message: en['pdf.scanProtected'],
+    })
+    assert.equal(held.size, 0)
+    // The model's note: which pages, why, and what to tell the person - not "could not be read".
+    const plan = scanPlan(result({ pageCount: 2 }))
+    const note = scanNote(
+      'a.pdf',
+      plan,
+      { sent: [], unread: [], protected: [1, 2], notReached: [], stopped: false },
+      'a',
+    )
+    assert.match(
+      note,
+      /Pages 1-2 were not read: this PDF is password-protected or restricted, so its scanned pages are not read here\. Tell the user so, and that a copy saved without protection \(for example, printed to PDF\) can be read\./,
+    )
+    assert.doesNotMatch(note, /could not be read as a picture/)
+  })
   test('pages that could not be read are named; a scan with none readable is refused in words', async () => {
     const { convert } = setup()
     const out = await convert(file(makeScanPdf([page(), { blank: true }])))

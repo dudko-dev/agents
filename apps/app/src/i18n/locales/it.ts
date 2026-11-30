@@ -201,6 +201,8 @@ const it: Catalog = {
   'pdf.scanStop': 'Interrompi',
   'pdf.scanUnreadable':
     'Questo PDF è una scansione e nessuna delle sue pagine è stata letta come immagine.',
+  'pdf.scanProtected':
+    'Questo PDF è protetto da password o soggetto a restrizioni, quindi le sue pagine scansionate non si possono leggere qui. Una copia salvata senza protezione (ad esempio stampata in PDF) sì.',
   'pdf.scanStopped': 'Interrotto: nulla di {name} è stato allegato.',
   'pdf.failed':
     'Non è stato possibile leggere questo PDF. Potrebbe essere danneggiato, protetto da password o troppo grande.',

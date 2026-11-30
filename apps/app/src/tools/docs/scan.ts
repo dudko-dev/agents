@@ -158,6 +158,8 @@ export interface ScanOutcome {
   unread: number[]
   /** Pages sent as their largest picture only: they draw more than `SCAN_LIMITS.maxDraws`. */
   partial?: number[]
+  /** Pages not read because the PDF is encrypted (a password or restrictions): not in `unread`. */
+  protected?: number[]
   /** Planned pages not reached: the person stopped it, or a page took too long. */
   notReached: number[]
   stopped: boolean
@@ -191,6 +193,11 @@ export const scanNote = (
   if (partial.length > 0)
     lines.push(
       `Page${partial.length === 1 ? '' : 's'} ${pageList(partial)} ${partial.length === 1 ? 'draws' : 'draw'} more pictures than this app puts together (over ${SCAN_LIMITS.maxDraws}): only the largest picture of ${partial.length === 1 ? 'it' : 'each'} is attached, so parts of ${partial.length === 1 ? 'that page' : 'those pages'} may be missing - say so to the user if the answer needs them.`,
+    )
+  const locked = outcome.protected ?? []
+  if (locked.length > 0)
+    lines.push(
+      `Page${locked.length === 1 ? '' : 's'} ${pageList(locked)} ${locked.length === 1 ? 'was' : 'were'} not read: this PDF is password-protected or restricted, so its scanned pages are not read here. Tell the user so, and that a copy saved without protection (for example, printed to PDF) can be read.`,
     )
   if (outcome.unread.length > 0)
     lines.push(

@@ -43,9 +43,11 @@ export const CHECK_LIMITS = {
   codecSlack: 65536,
 } as const
 
-export type StreamCheck = { ok: true } | { ok: false; reason: 'too-large' | 'failed' }
+export type StreamCheck = { ok: true } | { ok: false; reason: 'too-large' | 'protected' | 'failed' }
 
 class TooLarge extends Error {}
+/** An encrypted PDF (a password, or an owner's restrictions): none of its streams is read here. */
+class Protected extends Error {}
 
 /** Samples a colour space has per pixel; unknown is 4 (the ceiling errs high). */
 const componentsOf = (objs: Objects, cs: Obj | undefined, res: Dict | undefined): number => {
@@ -103,14 +105,16 @@ export const checkPageStreams = async (
     return { ok: true }
   } catch (err) {
     if (err instanceof TooLarge) return { ok: false, reason: 'too-large' }
+    if (err instanceof Protected) return { ok: false, reason: 'protected' }
     return { ok: false, reason: 'failed' }
   }
 }
 
 const walkPage = async (pdf: Uint8Array, page: number, maxSourcePixels: number) => {
-  // An encrypted file: `decoded` refuses its every stream (the page's content first), so
-  // nothing of it is measured, and so nothing of it is decoded.
+  // An encrypted file: its streams cannot be read here (`decoded` refuses every one), so nothing
+  // of it is measured, and so nothing of it is decoded - said as `protected`, not a failure.
   const objs = await readObjects(pdf)
+  if (objs.encrypted) throw new Protected()
   const found = findPage(objs, page)
   if (!found) fail('no page')
   const [pageDict, inh] = found!

@@ -292,6 +292,59 @@ class Pdf:
         return bytes(out)
 
 
+# --- the Standard security handler, revision 2 (RC4, 40-bit key), as PDF 1.7 7.6.3 gives it ---------
+
+PAD = bytes.fromhex('28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A')
+
+
+def rc4(key: bytes, data: bytes) -> bytes:
+    s = list(range(256))
+    j = 0
+    for i in range(256):
+        j = (j + s[i] + key[i % len(key)]) & 0xFF
+        s[i], s[j] = s[j], s[i]
+    out = bytearray()
+    i = j = 0
+    for b in data:
+        i = (i + 1) & 0xFF
+        j = (j + s[i]) & 0xFF
+        s[i], s[j] = s[j], s[i]
+        out.append(b ^ s[(s[i] + s[j]) & 0xFF])
+    return bytes(out)
+
+
+def protected_pdf(img_dict: str, data: bytes, owner: bytes = b'owner') -> bytes:
+    """One page, encrypted with an EMPTY user password and an owner password (a "restricted"
+    PDF: it opens without a password, its streams are RC4 all the same)."""
+    import hashlib
+    file_id = hashlib.md5(b'scan test page').digest()
+    perms = -64  # no printing, copying or changing
+    o = rc4(hashlib.md5((owner + PAD)[:32]).digest()[:5], PAD)
+    key = hashlib.md5(PAD + o + perms.to_bytes(4, 'little', signed=True) + file_id).digest()[:5]
+    u = rc4(key, PAD)
+    pdf = Pdf()
+    catalog, pages = pdf.add(''), pdf.add('')
+    objs: list[tuple[str, bytes | None]] = []
+    im = 3
+    content = f'q {PAGE_PT[0]} 0 0 {PAGE_PT[1]} 0 0 cm /Im0 Do Q'.encode()
+    for num, (body, stream) in enumerate([
+        (f'<< /Type /XObject /Subtype /Image {img_dict} >>', data),
+        ('<<  >>', content),
+    ], im):
+        obj_key = hashlib.md5(key + num.to_bytes(3, 'little') + b'\x00\x00').digest()[:10]
+        pdf.add(body, rc4(obj_key, stream))
+    page = pdf.add(f'<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 {PAGE_PT[0]} {PAGE_PT[1]}] '
+                   f'/Resources << /XObject << /Im0 {im} 0 R >> >> /Contents {im + 1} 0 R >>')
+    enc = pdf.add(f'<< /Filter /Standard /V 1 /R 2 /Length 40 /P {perms} /O <{o.hex()}> /U <{u.hex()}> >>')
+    pdf.set(catalog, f'<< /Type /Catalog /Pages {pages} 0 R >>')
+    pdf.set(pages, f'<< /Type /Pages /Kids [{page} 0 R] /Count 1 >>')
+    out = pdf.write(catalog)
+    # The trailer names the security handler and the file's ID.
+    return out.replace(b'/Root %d 0 R >>' % catalog,
+                       b'/Root %d 0 R /Encrypt %d 0 R /ID [<%s> <%s>] >>' % (
+                           catalog, enc, file_id.hex().encode(), file_id.hex().encode()))
+
+
 def image_obj(pdf: Pdf, img_dict: str, data: bytes) -> int:
     return pdf.add(f'<< /Type /XObject /Subtype /Image {img_dict} >>', data)
 
@@ -378,6 +431,12 @@ def main() -> None:
     files['ccitt-blackis1.pdf'] = one_page_pdf(
         f'/Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] '
         f'/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {w} /Rows {h} /BlackIs1 true >>', g4(bits))
+
+    # A "restricted" scan: it opens without a password (an owner password only), its streams are
+    # encrypted - the converter reads it; this app cannot measure its streams, so does not.
+    files['protected.pdf'] = protected_pdf(
+        f'/Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 1 /Filter /CCITTFaxDecode '
+        f'/DecodeParms << /K -1 /Columns {w} /Rows {h} >>', g4(bits))
 
     # 8-bit gray Flate at 100 dpi (a "grayscale" scan setting).
     gray = page_gray(A4_100)

@@ -203,6 +203,8 @@ const ro: Catalog = {
   'pdf.scanStop': 'Oprește',
   'pdf.scanUnreadable':
     'Acest PDF este o scanare și niciuna dintre paginile sale nu a putut fi citită ca imagine.',
+  'pdf.scanProtected':
+    'Acest PDF este protejat cu parolă sau are restricții, așa că paginile sale scanate nu pot fi citite aici. O copie salvată fără protecție (de exemplu, tipărită ca PDF) poate fi citită.',
   'pdf.scanStopped': 'Oprit: nimic din {name} nu a fost atașat.',
   'pdf.failed':
     'Acest PDF nu a putut fi citit. Poate fi deteriorat, protejat cu parolă sau prea mare.',

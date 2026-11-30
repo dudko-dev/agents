@@ -198,6 +198,8 @@ const hu: Catalog = {
   'pdf.scanReading': 'A(z) {name} szkennelt fájl olvasása: {page}. oldal / {total}',
   'pdf.scanStop': 'Leállítás',
   'pdf.scanUnreadable': 'Ez a PDF szkennelt, és egyik oldalát sem sikerült képként beolvasni.',
+  'pdf.scanProtected':
+    'Ez a PDF jelszóval védett vagy korlátozott, ezért a beszkennelt oldalai itt nem olvashatók. Egy védelem nélkül mentett másolat (például PDF-be nyomtatva) olvasható.',
   'pdf.scanStopped': 'Leállítva: a(z) {name} fájlból semmi sem lett csatolva.',
   'pdf.failed':
     'Ezt a PDF-et nem sikerült elolvasni. Lehet, hogy sérült, jelszóval védett vagy túl nagy.',

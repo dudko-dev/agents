@@ -984,7 +984,22 @@ describe("lossless filters measured BEFORE the converter inflates them: a ceilin
     assert.deepEqual(await checkPageStreams(cmyk(3), 1, 4096), { ok: false, reason: 'too-large' })
   })
 
-  test('what cannot be measured is not decoded: an encrypted file, a content filter this does not undo', async () => {
+  test('what cannot be measured is not decoded: an encrypted file (said as protected), a content filter this does not undo', async () => {
+    // A "restricted" scan (an owner password only): the converter opens and decrypts it - the
+    // page was read before -, but its streams cannot be measured here, so it is not decoded, and
+    // the reason is its own (mutation check: collapsed back to 'failed').
+    const locked = fixture('protected')
+    const raw = await rawPictures(locked, 1)
+    assert.deepEqual([raw.images[0].codec, raw.images[0].error], ['ccitt', undefined])
+    const calls: EncodeCall[] = []
+    assert.deepEqual(await scanPage(locked, 1, fakeEncoder(calls)), {
+      kind: 'page',
+      page: 1,
+      ok: false,
+      reason: 'protected',
+    })
+    assert.equal(calls.length, 0)
+    // A file whose trailer names a security handler at all is protected, whatever it holds.
     const pdf = pageOf(`${GRAY_64} 8`, new Uint8Array(4096))
     const encrypted = new Uint8Array(
       Buffer.from(
@@ -992,11 +1007,9 @@ describe("lossless filters measured BEFORE the converter inflates them: a ceilin
         'latin1',
       ),
     )
-    assert.deepEqual(await scanPage(encrypted, 1, fakeEncoder()), {
-      kind: 'page',
-      page: 1,
+    assert.deepEqual(await checkPageStreams(encrypted, 1, SCAN_LIMITS.maxSourcePixels), {
       ok: false,
-      reason: 'failed',
+      reason: 'protected',
     })
     const odd = onePagePdf(
       'q 595 0 0 842 0 0 cm /Im0 Do Q',

@@ -1217,9 +1217,12 @@ pnpm nx typecheck app && pnpm nx format:check app
   64th of slack; before a codec twice the raw samples + 64 KB; a picture whose `/Width` x
   `/Height` (CCITT: `/Columns` x `/Rows`) is past `maxSourcePixels` is not inflated at all -,
   counted and dropped as it comes, and the page in all at most `maxSourcePixels` x 8 bytes; over
-  any → `too-large`. What cannot be measured is not decoded (`failed`): an encrypted file (no
-  stream of it is read), a content stream with a filter or predictor this does not undo, a budget
-  spent, forms past the depth. `scan.filters.ts`: the five lossless filters with a ceiling -
+  any → `too-large`. What cannot be measured is not decoded: an encrypted file - a password or an
+  owner's restrictions; no stream of it is read - is `protected` (the model's note says why and
+  that a copy saved without protection, printed to PDF say, can be read; a scan of nothing else is
+  refused in `pdf.scanProtected`'s words, a text PDF's chip says it the same way); a content
+  stream with a filter or predictor this does not undo, a budget spent, forms past the depth are
+  `failed`. `scan.filters.ts`: the five lossless filters with a ceiling -
   Flate by `DecompressionStream` (a broken zlib header tried as raw deflate, as readers do), LZW,
   RunLength, ASCIIHex, ASCII85 - each stage held under it, the last only counted). Left for the
   converter (it alone can close it): a file whose objects THIS reader and the converter's xref
@@ -1290,7 +1293,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   Guards: `tests/scan.test.ts`, `tests/scan-codecs.test.ts` (each guard with a mutation check -
   the list is in the pull request that made them, #175: the fixtures of `tests/fixtures/scans/` -
   CCITT G4 (and `/BlackIs1 true`), JBIG2, 1-bit Flate `/Decode [1 0]`, a stencil mask, a stencil
-  over a picture, two full-page stencils of two inks, 8-bit gray, JPEG 2000, `/Rotate` inherited
+  over a picture, two full-page stencils of two inks, a restricted (RC4-encrypted) scan, 8-bit gray, JPEG 2000, `/Rotate` inherited
   and own in object streams, a page in four strips, and hostile ones; `make-scans.py` makes them,
   its README says how - each read upright at its size by `renderEncoder`, which draws the
   worker's draw list on Node, masks with alpha; and built in the tests: JBIG2 pages and regions
