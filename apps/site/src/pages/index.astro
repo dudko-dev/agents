@@ -623,8 +623,16 @@ const softwareLd = {
     gap: var(--space-1);
     padding: var(--space-2);
     border-bottom: 1px solid var(--c-border);
+    /* Seven tabs do not fit a phone: the row scrolls by itself, the code under it stays put. */
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs__list::-webkit-scrollbar {
+    display: none;
   }
   .tabs__list button {
+    flex: none;
+    white-space: nowrap;
     min-height: 2.25rem;
     padding: 0 var(--space-4);
     border: 0;

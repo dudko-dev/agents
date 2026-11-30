@@ -4,20 +4,40 @@
 [![license](https://img.shields.io/github/license/dudko-dev/agents.svg)](LICENSE)
 [![last commit](https://img.shields.io/github/last-commit/dudko-dev/agents.svg)](https://github.com/dudko-dev/agents/commits/main)
 
-Monorepo of the `@dudko.dev` agent packages: a tool-using planning agent for Node, the same loop
-running fully in the browser, React bindings for it, and a demo.
+**[agent.dudko.dev](https://agent.dudko.dev)** · [docs](https://agent.dudko.dev/docs/) · [live demo](https://agent.dudko.dev/demo/) · [app](https://agent.dudko.dev/app/)
+
+Monorepo of the `@dudko.dev` agent packages: one planning loop (plan → execute → replan → answer)
+as an agent for Node and the same agent running fully in the browser, plus the layers that put its
+chat on a page - React, Vue, Angular, Svelte and a web component for any page - the apps and the
+site built on them, and reference deployments of the Node agent as a swarm.
+
+## Packages (published to npm)
 
 | Path | Package | What it is |
 | --- | --- | --- |
-| [`packages/agent`](packages/agent) | [`@dudko.dev/agent`](https://www.npmjs.com/package/@dudko.dev/agent)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent.svg)](https://www.npmjs.com/package/@dudko.dev/agent) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent.svg)](https://www.npmjs.com/package/@dudko.dev/agent) | Node / server: plan → execute → replan → synthesize over MCP servers, a REPL CLI, persistence and resume, OpenTelemetry. |
-| [`packages/agent-web`](packages/agent-web) | [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web) | The same loop in the browser: BYOK cloud providers or local WebGPU models, an encrypted key vault, HTTP MCP. |
-| [`packages/agent-web-ui`](packages/agent-web-ui) | [`@dudko.dev/agent-web-ui`](https://www.npmjs.com/package/@dudko.dev/agent-web-ui) | The UI logic without a framework: the event → UI state reducer, the labels, the pure helpers, the sandbox and MCP Apps security cores, the stylesheets. The base of the React bindings and of other front ends. |
-| [`packages/agent-web-react`](packages/agent-web-react) | [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-react.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-react) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-react.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-react) | React bindings: the `useAgent` hook, a provider and a drop-in chat. |
-| [`packages/test-servers`](packages/test-servers) | — (private) | Test servers for the packages' own tests: an enterprise IdP, an MCP authorization server and an MCP server, on loopback, as functions and as a CLI. Never published. |
-| [`apps/demo`](apps/demo) | — (private) | The Vite demo of the React package ([live](https://agent.dudko.dev/demo/)). |
-| [`apps/site`](apps/site) | — (private) | [agent.dudko.dev](https://agent.dudko.dev): the landing page and the docs, generated from the packages' READMEs and `docs/`. |
+| [`packages/agent`](packages/agent) | [`@dudko.dev/agent`](https://www.npmjs.com/package/@dudko.dev/agent)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent.svg)](https://www.npmjs.com/package/@dudko.dev/agent) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent.svg)](https://www.npmjs.com/package/@dudko.dev/agent) | Node / server: the planning loop over stdio and HTTP MCP servers, OAuth 2.1, a REPL CLI, persistence and resume, OpenTelemetry, a safe fetch. [Docs](https://agent.dudko.dev/docs/node/) |
+| [`packages/agent-web`](packages/agent-web) | [`@dudko.dev/agent-web`](https://www.npmjs.com/package/@dudko.dev/agent-web)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web) | The same loop in the browser: bring-your-own-key cloud models or local WebGPU models, an encrypted key vault, HTTP MCP, WebMCP, a virtual file system. [Docs](https://agent.dudko.dev/docs/browser/) |
+| [`packages/agent-web-ui`](packages/agent-web-ui) | [`@dudko.dev/agent-web-ui`](https://www.npmjs.com/package/@dudko.dev/agent-web-ui)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-ui.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-ui) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-ui.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-ui) | The chat with no framework: the state (reducer and controller), labels in 33 languages, Markdown as a tree, the sandbox and MCP Apps security cores, the stylesheets. The base of every layer below. [Docs](https://agent.dudko.dev/docs/ui/) |
+| [`packages/agent-web-react`](packages/agent-web-react) | [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-react.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-react) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-react.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-react) | React: the `useAgent` hook, a provider and a drop-in chat. [Docs](https://agent.dudko.dev/docs/react/) |
+| [`packages/agent-web-element`](packages/agent-web-element) | [`@dudko.dev/agent-web-element`](https://www.npmjs.com/package/@dudko.dev/agent-web-element)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-element.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-element) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-element.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-element) | `<dd-agent-chat>`: the whole chat as one web component in its own Shadow DOM, for a page on any stack. [Docs](https://agent.dudko.dev/docs/element/) |
+| [`packages/agent-web-vue`](packages/agent-web-vue) | [`@dudko.dev/agent-web-vue`](https://www.npmjs.com/package/@dudko.dev/agent-web-vue)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-vue.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-vue) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-vue.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-vue) | Vue 3: the `useAgent()` composable. [Docs](https://agent.dudko.dev/docs/vue/) |
+| [`packages/agent-web-angular`](packages/agent-web-angular) | [`@dudko.dev/agent-web-angular`](https://www.npmjs.com/package/@dudko.dev/agent-web-angular)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-angular.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-angular) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-angular.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-angular) | Angular: `injectAgent()`, the chat state as signals. [Docs](https://agent.dudko.dev/docs/angular/) |
+| [`packages/agent-web-svelte`](packages/agent-web-svelte) | [`@dudko.dev/agent-web-svelte`](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte)<br>[![npm](https://img.shields.io/npm/v/@dudko.dev/agent-web-svelte.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte) [![downloads](https://img.shields.io/npm/dy/@dudko.dev/agent-web-svelte.svg)](https://www.npmjs.com/package/@dudko.dev/agent-web-svelte) | Svelte 4 and 5: `createAgent()`, the chat state as a store. [Docs](https://agent.dudko.dev/docs/svelte/) |
 
-Each package keeps its own README, docs and version; they are published to npm independently.
+Each package keeps its own README, docs, CHANGELOG and version, and is published independently
+(npm Trusted Publishing, with provenance).
+
+## Apps, examples and tooling (private, never published)
+
+| Path | What it is |
+| --- | --- |
+| [`apps/site`](apps/site) | [agent.dudko.dev](https://agent.dudko.dev): the landing page and the docs, generated from the packages' READMEs and `docs/`. |
+| [`apps/app`](apps/app) | [The app](https://agent.dudko.dev/app/): an in-browser AI assistant on these packages - bring your own key, models picked for you, everything on the device. |
+| [`apps/demo`](apps/demo) | [The demo](https://agent.dudko.dev/demo/) of the React package. |
+| [`apps/worker`](apps/worker) | The Cloudflare Worker of agent.dudko.dev: the public demo MCP server at `/mcp/demo`; every other path is the static site. |
+| [`apps/app-sandbox`](apps/app-sandbox) | The Cloudflare Worker that serves the MCP Apps sandbox page on its own host. |
+| [`examples`](examples) | [Deploying the Node agent](https://agent.dudko.dev/docs/deploy/): one process, or a swarm of workers behind one HTTP API on [Temporal + Postgres](examples/swarm), [Cloudflare](examples/swarm-cloudflare), [Google Cloud](examples/swarm-gcp) or [AWS](examples/swarm-aws), sharing [`examples/swarm-shared`](examples/swarm-shared). |
+| [`packages/test-servers`](packages/test-servers) | Test servers for the packages' own tests: an enterprise IdP, an MCP authorization server and an MCP server, on loopback. |
 
 ## Working in the repo
 
@@ -30,7 +50,8 @@ pnpm install
 
 pnpm check                 # typecheck, format:check, build and test for everything
 pnpm affected              # the same, only for what changed against main
-pnpm test:e2e              # the browser tests (Playwright over the built demo)
+pnpm test:e2e              # the React package's browser tests (Playwright over the built demo)
+pnpm nx run app:test:e2e   # the app's browser tests (each package and app has its own test:e2e)
 
 pnpm nx test @dudko.dev/agent-web          # one target of one package
 pnpm nx run-many -t build -p demo          # the demo and everything it needs
@@ -48,12 +69,14 @@ the React package and the demo in the same pull request.
 Bump `version` in the `package.json` of the package(s) to publish, in a pull request of its own.
 When CI has passed on `main`, the Release workflow publishes every package whose version is not on
 npm yet (npm Trusted Publishing, with provenance), tags it `<package-dir>-v<version>` and creates a
-GitHub release. The Node agent is published only after a smoke test against a real model.
+GitHub release. The Node agent is published only after a smoke test against a real model. A
+package that depends on another workspace package is held until that version is on npm, and until
+its source has not changed since its release tag (bump both and the next run publishes the rest).
 `node .github/scripts/release-plan.mjs --human` shows what the next run would publish.
 
 ## History
 
-The three packages were separate repositories (`dudko-dev/agent`, `dudko-dev/agent-web`,
+The first three packages were separate repositories (`dudko-dev/agent`, `dudko-dev/agent-web`,
 `dudko-dev/agent-web-react`); their histories were merged in. To follow a file past the move:
 `git log --follow -- packages/agent/src/runner.ts`.
 
