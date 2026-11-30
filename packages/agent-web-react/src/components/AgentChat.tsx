@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import type { ComponentType, CSSProperties, ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
 import { ChatHistoryStore } from '../chat-history.js'
@@ -331,6 +331,42 @@ const isHistoryHook = (h: AgentChatProps['history']): h is UseChatHistoryReturn 
 
 const cx = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(' ')
 
+// useLayoutEffect warns during SSR; the panels only open in the browser anyway.
+const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
+
+/** What a closed overlay may give the focus back to: a button, never a text field. */
+const isButton = (el: Element | null): el is HTMLElement =>
+  el instanceof HTMLElement && (el.tagName === 'BUTTON' || el.getAttribute('role') === 'button')
+
+/**
+ * The × in a side panel's header row. It says when it is on the page (`onDrawn`: +1 drawn, -1
+ * gone), so a host's own panel that draws it gets no second one in the corner.
+ */
+const PanelClose = ({
+  label,
+  onClose,
+  onDrawn,
+}: {
+  label: string
+  onClose: () => void
+  onDrawn: (change: 1 | -1) => void
+}) => {
+  useIsoLayoutEffect(() => {
+    onDrawn(1)
+    return () => onDrawn(-1)
+  }, [onDrawn])
+  return (
+    <button
+      type="button"
+      className="awr-iconbtn awr-chat__closeside"
+      aria-label={label}
+      onClick={onClose}
+    >
+      ×
+    </button>
+  )
+}
+
 /**
  * A drop-in chat panel: transcript with every answer's activity (steps, tool
  * calls with their cost, thoughts, subagents, consent decisions) and tokens by
@@ -465,12 +501,17 @@ const AgentChatInner = ({
   const [historyChoice, setHistoryOpen] = useState<boolean | undefined>(defaultHistoryOpen)
   const historyOpen = historyChoice ?? narrow === false
   const [filesOpen, setFilesOpen] = useState(defaultFilesOpen)
+  // The button that opened an overlay, given the focus back when it closes (Safari does not
+  // focus a clicked button, so `document.activeElement` would not name it).
+  const openerRef = useRef<HTMLElement | null>(null)
   // On a narrow panel one overlay at a time.
-  const toggleHistory = () => {
+  const toggleHistory = (e: MouseEvent<HTMLElement>) => {
+    if (narrow && !historyOpen) openerRef.current = e.currentTarget
     setHistoryOpen(!historyOpen)
     if (narrow && !historyOpen) setFilesOpen(false)
   }
-  const toggleFiles = () => {
+  const toggleFiles = (e: MouseEvent<HTMLElement>) => {
+    if (narrow && !filesOpen) openerRef.current = e.currentTarget
     setFilesOpen((o) => !o)
     if (narrow && !filesOpen) setHistoryOpen(false)
   }
@@ -499,23 +540,32 @@ const AgentChatInner = ({
     return () => document.removeEventListener('keydown', onKey)
   }, [overlayOpen])
 
-  // The open overlay takes the focus (a keyboard or a screen reader is in it, not behind the
-  // shade); when it closes, the focus goes back to where it was - the button that opened it.
+  // The open overlay takes the focus and the chat behind the shade is `inert` (a keyboard or a
+  // screen reader is in the panel, not behind it); when it closes, the focus goes back to the
+  // button that opened it - never to a text field: on iOS a field focused that way raises the
+  // keyboard. A layout effect: `before` is read before `inert` takes the focus from the chat,
+  // and `inert` is gone before the button is focused again.
   const sidebarRef = useRef<HTMLElement>(null)
   const filesRef = useRef<HTMLElement>(null)
+  const mainRef = useRef<HTMLDivElement>(null)
   const overlay = !overlayOpen ? undefined : chats && historyOpen ? 'chats' : 'files'
-  useEffect(() => {
+  useIsoLayoutEffect(() => {
     if (!overlay) return
     const panel = (overlay === 'chats' ? sidebarRef : filesRef).current
+    const main = mainRef.current
     if (!panel) return
     const before = document.activeElement
+    const opener = openerRef.current ?? (isButton(before) ? before : undefined)
+    openerRef.current = null
+    main?.setAttribute('inert', '')
     if (!panel.contains(before)) panel.focus({ preventScroll: true })
     return () => {
+      main?.removeAttribute('inert')
       const now = document.activeElement
       // Only a focus the panel had (or lost with it) is given back.
       const lost = !now || now === document.body || panel.contains(now)
-      if (lost && before instanceof HTMLElement && before.isConnected && !panel.contains(before))
-        before.focus({ preventScroll: true })
+      if (lost && opener?.isConnected && !panel.contains(opener))
+        opener.focus({ preventScroll: true })
     }
   }, [overlay])
 
@@ -599,19 +649,29 @@ const AgentChatInner = ({
     void agent.compact().finally(() => setCompacting(false))
   }
 
-  // A side panel's ×: in its header row (`headerEnd`), shown on a narrow chat only.
-  const closeButton = (close: () => void) => (
+  // A side panel's ×, on a narrow chat only: in its header row (`headerEnd`). A host's own panel
+  // (`components.HistoryList` / `FilesPanel`) that does not draw `headerEnd` gets it in the
+  // corner instead - one × either way: the one in the row says so when it is drawn.
+  const [historyCloses, setHistoryCloses] = useState(0)
+  const [filesCloses, setFilesCloses] = useState(0)
+  const historyDrawn = useCallback((change: 1 | -1) => setHistoryCloses((n) => n + change), [])
+  const filesDrawn = useCallback((change: 1 | -1) => setFilesCloses((n) => n + change), [])
+  const closeHistory = (
+    <PanelClose label={L.close} onClose={() => setHistoryOpen(false)} onDrawn={historyDrawn} />
+  )
+  const closeFiles = (
+    <PanelClose label={L.close} onClose={() => setFilesOpen(false)} onDrawn={filesDrawn} />
+  )
+  const cornerClose = (close: () => void) => (
     <button
       type="button"
-      className="awr-iconbtn awr-chat__closeside"
+      className="awr-iconbtn awr-chat__closeside awr-chat__closeside--corner"
       aria-label={L.close}
       onClick={close}
     >
       ×
     </button>
   )
-  const closeHistory = closeButton(() => setHistoryOpen(false))
-  const closeFiles = closeButton(() => setFilesOpen(false))
 
   const Composer = components.Composer ?? AgentComposer
   const Messages = components.MessageList ?? MessageList
@@ -736,6 +796,7 @@ const AgentChatInner = ({
           ref={sidebarRef}
           className={cx('awr-chat__sidebar', classNames.sidebar)}
           tabIndex={narrow ? -1 : undefined}
+          aria-label={narrow ? L.history : undefined}
         >
           <HistoryList
             history={{
@@ -753,13 +814,16 @@ const AgentChatInner = ({
             disabled={agent.isRunning}
             headerEnd={closeHistory}
           />
-          {slots.sidebar}
-          {/* A panel of the host's own may not draw `headerEnd`: the × is kept for it. */}
-          {components.HistoryList && closeHistory}
+          {/* `display: contents`: the slot lays out as before, and a narrow panel's rules
+              (the header bar, 44 px rows) leave what it holds alone. */}
+          {slots.sidebar !== undefined && <div className="awr-chat__slot">{slots.sidebar}</div>}
+          {components.HistoryList &&
+            historyCloses === 0 &&
+            cornerClose(() => setHistoryOpen(false))}
         </aside>
       )}
 
-      <div className={cx('awr-chat__main', classNames.main)}>
+      <div ref={mainRef} className={cx('awr-chat__main', classNames.main)}>
         {header}
 
         <div className={cx('awr-chat__body', classNames.body)} ref={bodyRef}>
@@ -915,12 +979,13 @@ const AgentChatInner = ({
           ref={filesRef}
           className={cx('awr-chat__files', classNames.files)}
           tabIndex={narrow ? -1 : undefined}
+          aria-label={narrow ? L.files : undefined}
         >
           {/* A picture previewed in Files opens the way the transcript's do. */}
           <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
             <Files files={files} headerEnd={closeFiles} />
           </ImageViewerProvider>
-          {components.FilesPanel && closeFiles}
+          {components.FilesPanel && filesCloses === 0 && cornerClose(() => setFilesOpen(false))}
         </aside>
       )}
     </div>

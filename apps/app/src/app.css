@@ -41,15 +41,30 @@ body,
 #root {
   height: 100%;
 }
-/* The window's real height. Installed on an iPhone (standalone, the page under the status bar)
-   `100%` of the document is short by the status bar's height, and the chat ended that far
-   above the bottom of the screen; the dynamic viewport height is the screen. In a browser tab
-   the two are the same. `--app-height` is the height left above an on-screen keyboard
-   (src/pwa/viewport.ts), so the header stays and the composer sits on the keyboard. */
+/* The window's real height. Installed on an iPhone with the page drawn UNDER the status bar (a
+   copy added while the style was `black-translucent`), `100%` of the document is short by the
+   bar's height, and the chat ended that far above the bottom of the screen; the dynamic viewport
+   height is the screen. In a browser tab the two are the same. `--app-height`
+   (src/pwa/viewport.ts) is the height left above an on-screen keyboard - the header stays, the
+   composer sits on the keyboard - and, with the page drawn BELOW the bar (no top inset) while
+   `100dvh` is taller than the window, the window: the chat is never cut at the top or the bottom. */
 @supports (height: 100dvh) {
   html {
     height: var(--app-height, 100dvh);
   }
+}
+/* What src/pwa/viewport.ts reads `100dvh` and the top inset from. */
+.viewport-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  height: 100dvh;
+  padding: env(safe-area-inset-top, 0px) 0 0;
+  box-sizing: content-box;
+  visibility: hidden;
+  pointer-events: none;
 }
 /* With the chat on the screen the DOCUMENT never scrolls: only the transcript does. On a phone
    a page that can move at all is moved - by a fling at the transcript's end, by the browser
@@ -861,12 +876,6 @@ h1 {
 }
 
 /* ── the chat, fitted ─────────────────────────────────────────────────────── */
-/* The close button of a side panel belongs to the narrow layout only (the package's own
-   `.awr-iconbtn` rule comes later in its sheet and would show it everywhere). */
-.app .awr-chat:not(.awr-chat--narrow) .awr-chat__closeside {
-  display: none;
-}
-
 /* A readable column on a wide screen: the transcript and the composer, centred. */
 .app .awr-chat__body,
 .app .awr-chat__footer {
@@ -1062,12 +1071,10 @@ h1 {
 .app .workspace .awr-filespanel {
   flex: none;
 }
-/* On a phone the panel's header row stays on top of the WHOLE panel - the list, the preview and
-   the buttons under them scroll beneath it (the React package's sticky head: its wrapper steps
-   aside, so the row's box is the workspace). */
-.app .awr-chat--narrow .workspace > .awr-filespanel {
-  display: contents;
-}
+/* On a phone the panel's header row stays on top of the WHOLE workspace - the list, the preview
+   and the buttons under them scroll beneath it: the React package's narrow rules make a
+   `.awr-filespanel` inside the Files panel step aside (`display: contents`), so the row's box is
+   the workspace. */
 .app .workspace .awr-filepreview {
   max-height: 320px;
 }
@@ -1079,6 +1086,10 @@ h1 {
 }
 .app .workspace__actions .btn {
   min-height: 40px;
+}
+/* On a phone the panel's buttons are 44 px targets, as its header and rows are. */
+.app .awr-chat--narrow .workspace__actions .btn {
+  min-height: 44px;
 }
 .app .workspace__problem {
   padding: 0 10px;

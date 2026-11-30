@@ -125,9 +125,15 @@ const reachable = async (control: Locator) => {
   ).toBe(true)
 }
 
+/** The chat behind the shade takes no focus and no tap while a panel lies over it. */
+const mainInert = (page: Page) =>
+  chat(page)
+    .locator('> .awr-chat__main')
+    .evaluate((el) => el.hasAttribute('inert'))
+
 // The panels' heads on a phone (reported from an iPhone: tiny, dim, hard to hit): a header bar
-// with 44 px targets, the × in its row, the head staying while the list scrolls, the focus moved
-// into the panel and back.
+// with 44 px targets, the × in its row, the head staying while the panel scrolls, the focus moved
+// into the panel (the chat behind it inert) and back to the button that opened it.
 for (const width of [320, 390]) {
   test.describe(`phone ${width} px: the side panels' heads`, () => {
     test.use({ viewport: { width, height: 760 }, hasTouch: true, isMobile: true })
@@ -142,9 +148,8 @@ for (const width of [320, 390]) {
       const panel = chat(page).locator('> .awr-chat__sidebar')
       const head = panel.locator('.awr-panel__head')
       await expect(panel).toBeVisible()
-      await expect
-        .poll(() => panel.evaluate((el) => el.contains(document.activeElement)))
-        .toBe(true)
+      await expect(page.getByRole('complementary', { name: 'Chats' })).toBeFocused()
+      expect(await mainInert(page)).toBe(true)
 
       const newChat = head.getByRole('button', { name: 'New chat' })
       const close = head.getByRole('button', { name: 'Close' })
@@ -152,20 +157,40 @@ for (const width of [320, 390]) {
       await reachable(close)
       const [n, c] = [await rect(newChat), await rect(close)]
       expect(Math.abs(n.top + n.bottom - c.top - c.bottom) / 2).toBeLessThanOrEqual(2)
+      await expect(panel.locator('.awr-chat__closeside')).toHaveCount(1)
       const bar = await rect(head)
       expect(bar.bottom - bar.top).toBeGreaterThanOrEqual(56)
       const panelBox = await rect(panel)
       expect(panelBox.right - panelBox.left).toBeLessThanOrEqual(width * 0.88 + 0.5)
+      // What a host's `slots.sidebar` holds lays out as on a wide chat: the panel is a flex column.
+      expect(await panel.evaluate((el) => getComputedStyle(el).flexDirection)).toBe('column')
 
       const first = panel.locator('.awr-history__item').first()
-      await reachable(first.locator('.awr-history__open'))
-      await reachable(first.getByRole('button', { name: 'Delete chat: Chat 1' }))
+      const row = first.locator('.awr-history__open')
+      const remove = first.getByRole('button', { name: 'Delete chat: Chat 1' })
+      await reachable(row)
+      await reachable(remove)
+      // A gap between the row and its ×: a tap a little off the row deletes nothing.
+      expect((await rect(remove)).left - (await rect(row)).right).toBeGreaterThanOrEqual(6)
 
       await expect(panel.locator('.awr-history__item')).toHaveCount(60)
       await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
       expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
       expect(await rect(head)).toEqual(bar)
+
+      // A row the focus moves to is never left under the head (a keyboard going back up).
+      const hidden = await panel.evaluate((el) => {
+        const headBottom = el.querySelector('.awr-panel__head')!.getBoundingClientRect().bottom
+        const rows = [...el.querySelectorAll<HTMLElement>('.awr-history__open')]
+        return rows.filter((r) => r.getBoundingClientRect().bottom <= headBottom).length
+      })
+      expect(hidden, 'rows scrolled under the head').toBeGreaterThan(1)
+      const under = panel.locator('.awr-history__open').nth(hidden - 1)
+      await under.focus()
+      expect((await rect(under)).top).toBeGreaterThanOrEqual((await rect(head)).bottom - 0.5)
+
       const last = panel.getByRole('button', { name: /^Chat 60\b/ })
+      await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
       // (The demo's page is taller than the phone: bring the end of the panel on the screen.)
       await last.scrollIntoViewIfNeeded()
       await reachable(last)
@@ -178,9 +203,52 @@ for (const width of [320, 390]) {
       await expect(panel).toHaveCount(0)
       await expect(page.locator('.awr-msg__bubble', { hasText: 'Question 60' })).toBeVisible()
       await expect(opener).toBeFocused()
+      expect(await mainInert(page)).toBe(false)
     })
 
-    test('Files: the × a 44 px target in the head row; Esc gives the focus back', async ({
+    test('Chats: the head stays over what a host adds under the list; a slot keeps its own look', async ({
+      page,
+    }) => {
+      await openWithKey(page)
+      await seedChats(page, 3)
+      await page.getByRole('button', { name: 'Show chats' }).click()
+      const panel = chat(page).locator('> .awr-chat__sidebar')
+      await expect(panel).toBeVisible()
+      const bar = await rect(panel.locator('> .awr-history > .awr-panel__head'))
+      // What `slots.sidebar` holds (in its `.awr-chat__slot`, as <AgentChat> draws it): a tall
+      // block, and a panel of the host's own with a head of the package's class.
+      await panel.evaluate((el) => {
+        const make = (className: string, text = '') => {
+          const node = document.createElement('div')
+          node.className = className
+          node.textContent = text
+          return node
+        }
+        const slot = make('awr-chat__slot')
+        const own = make('awr-history')
+        own.append(make('awr-panel__head', 'Host'))
+        const tall = make('host-part', "The host's own part")
+        tall.style.height = '1600px'
+        // A flex item of the panel's column, as on a wide chat: kept at its height.
+        tall.style.flex = 'none'
+        slot.append(own, tall)
+        el.append(slot)
+      })
+      await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      const listEnd = (await rect(panel.locator('> .awr-history > .awr-history__list'))).bottom
+      expect(listEnd, 'the list is scrolled past (else this proves nothing)').toBeLessThan(
+        bar.bottom,
+      )
+      expect(await rect(panel.locator('> .awr-history > .awr-panel__head'))).toEqual(bar)
+      // The slot's own head is not made a sticky header bar.
+      expect(
+        await panel
+          .locator('.awr-chat__slot .awr-panel__head')
+          .evaluate((el) => [getComputedStyle(el).position, getComputedStyle(el).minHeight]),
+      ).toEqual(['static', '0px'])
+    })
+
+    test('Files: the head over 30 files and a preview that keeps its height; Esc gives the focus back', async ({
       page,
     }) => {
       await openWithKey(page)
@@ -188,10 +256,63 @@ for (const width of [320, 390]) {
       await opener.click()
       const panel = chat(page).locator('> .awr-chat__files')
       await expect(panel).toBeVisible()
-      await reachable(panel.locator('.awr-panel__head').getByRole('button', { name: 'Close' }))
+      await expect(page.getByRole('complementary', { name: 'Files' })).toBeFocused()
+      const head = panel.locator('.awr-panel__head')
+      await reachable(head.getByRole('button', { name: 'Close' }))
+      await reachable(head.getByRole('button', { name: 'Upload' }))
+      await expect(panel.locator('.awr-chat__closeside')).toHaveCount(1)
+      await panel.locator('input[type="file"]').setInputFiles([
+        ...Array.from({ length: 30 }, (_, i) => ({
+          name: `note-${String(i + 1).padStart(2, '0')}.txt`,
+          mimeType: 'text/plain',
+          buffer: Buffer.from(`Note ${i + 1}`),
+        })),
+        {
+          name: 'long.txt',
+          mimeType: 'text/plain',
+          buffer: Buffer.from(Array.from({ length: 400 }, (_, i) => `Line ${i + 1}`).join('\n')),
+        },
+      ])
+      await expect(panel.locator('.awr-filelist__item')).toHaveCount(31)
+      const bar = await rect(head)
+      const row = panel.locator('.awr-filelist__item').first()
+      await reachable(row.locator('.awr-filelist__open'))
+      await reachable(row.getByRole('button', { name: /^Delete / }))
+      await panel.locator('.awr-filelist__open').filter({ hasText: 'long.txt' }).click()
+      const preview = panel.locator('.awr-filepreview')
+      await expect(preview).toBeVisible()
+      // The preview is half the panel: not as tall as its text (its wrapper stepped aside, so
+      // the panel is what 50% is of), and not squeezed by the 30 rows above it.
+      const half = (await panel.evaluate((el) => el.clientHeight)) / 2
+      const tall = await preview.evaluate((el) => el.getBoundingClientRect().height)
+      expect(tall).toBeLessThanOrEqual(half + 1)
+      expect(tall).toBeGreaterThanOrEqual(half - 2)
+      await panel.evaluate((el) => el.scrollTo(0, el.scrollHeight))
+      expect(await panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+      expect(await rect(head)).toEqual(bar)
       await page.keyboard.press('Escape')
       await expect(panel).toHaveCount(0)
       await expect(opener).toBeFocused()
     })
   })
 }
+
+// A wide chat: the side panels beside the transcript, no shade - and no × (it closes an overlay;
+// `.awr-iconbtn`, later in the sheet, once showed it here). The demo's chat is wide when it is the
+// page's one column (under 900 px) and at least 760 px.
+test.describe('a wide chat', () => {
+  test.use({ viewport: { width: 880, height: 900 } })
+
+  test('the open chats panel has no ×; at 1280 neither', async ({ page }) => {
+    await openWithKey(page)
+    await expect(chat(page)).not.toHaveClass(/awr-chat--narrow/)
+    const panel = chat(page).locator('> .awr-chat__sidebar')
+    await expect(panel).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'New chat' })).toBeVisible()
+    await expect(panel.locator('.awr-chat__closeside')).toHaveCount(1)
+    await expect(panel.locator('.awr-chat__closeside')).toBeHidden()
+    await expect(chat(page).locator('> .awr-chat__scrim')).toHaveCount(0)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect(page.locator('.awr-chat__closeside:visible')).toHaveCount(0)
+  })
+})

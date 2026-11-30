@@ -1455,11 +1455,26 @@ files panel too. On a narrow chat (a phone) a side panel is `min(88%, 360px)` wi
 shaded chat stays beside it), its head is a header bar - as tall as the chat's header row, on
 `--awr-bg` with a line under it, the title at the chat's size, "New chat" and the × in that row,
 each a 44 px target - that stays on top while the panel scrolls under it (the panel scrolls by
-itself, never the page: `overscroll-behavior: contain`, momentum on iOS); each chat row and its
-delete × are 44 px targets too. Opening it moves the focus into the panel, closing it gives the
-focus back to where it was (the button that opened it). The × is handed to the panel as
-`headerEnd`: a panel of your own (`components.HistoryList` / `FilesPanel`) that draws it gets it in
-its head row; one that does not keeps it in its corner.
+itself, never the page: `overscroll-behavior: contain`; a row the focus moves to is scrolled clear
+of the header, `scroll-padding-top`); each chat row and its delete × are 44 px targets too, a gap
+apart. The × is on a narrow chat only: a wide chat's panels lie beside the transcript and have none.
+
+Opening a panel on a narrow chat moves the focus into it (the panel, named "Chats" / "Files") and
+makes the chat behind the shade `inert` - Tab and a screen reader stay in the panel; closing it
+gives the focus back to the button that opened it. Never to a text field: in Safari a tapped button
+does not take the focus, so what had it may be the message box, and focusing that again would raise
+the iPhone's keyboard over the chat just opened - the panel remembers the button it was opened with
+instead, and gives the focus to nothing when it was opened some other way from a text field.
+
+The × is handed to the panel as `headerEnd`: a panel of your own (`components.HistoryList` /
+`FilesPanel`) that draws it gets it in its head row; one that does not gets it in its corner - one ×
+either way. On a narrow chat the panel's own wrapper - `.awr-history` / `.awr-filespanel`, also
+inside a component of your own - is `display: contents`, so its header sticks over the whole panel
+(and over what your component draws around it): a box style you give that wrapper through
+`className` (a padding, a border, a background) does not show on a narrow chat. What `slots.sidebar`
+holds is drawn in a `.awr-chat__slot` wrapper that is `display: contents` everywhere: it lays out
+as the panel's flex column's items, as on a wide chat, and the narrow panel's rules (the header bar,
+the 44 px rows) leave it alone.
 
 ```ts
 const store = new ChatHistoryStore({ dbName: 'my-app-chats' }) // or { memory: true }
