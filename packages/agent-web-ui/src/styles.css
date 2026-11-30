@@ -4005,3 +4005,105 @@ button.awr-frame__state:focus-visible {
 .awr-filedialog .awr-fileview {
   margin: 0;
 }
+
+/* ── Markdown (`@dudko.dev/agent-web-react/markdown`'s <Markdown>, `awr-md`) ─────────────────
+   Calm and compact, inside a bubble or a file's preview. Every rule is `:where()` - no weight -,
+   so a host's own rules for the same elements win without a fight. A table cell is one line and
+   a table wider than its box scrolls in it: columns that share the width would re-wrap each
+   other's cells with every row that arrives while an answer is written; a cell with a sentence in
+   it (`markdownCellIsLong`) wraps, in a column that keeps a width of its own. */
+:where(.awr-md) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:where(.awr-md) > :first-child {
+  margin-top: 0;
+}
+:where(.awr-md) > :last-child {
+  margin-bottom: 0;
+}
+:where(.awr-md) :where(p, ul, ol, pre, blockquote, .awr-md__table) {
+  margin: 0 0 0.75em;
+}
+:where(.awr-md) :where(h3, h4, h5, h6) {
+  margin: 1em 0 0.5em;
+  font-size: 1em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+:where(.awr-md) :where(h3) {
+  font-size: 1.15em;
+}
+:where(.awr-md) :where(ul, ol) {
+  padding-inline-start: 1.4em;
+}
+:where(.awr-md) :where(li + li) {
+  margin-top: 0.25em;
+}
+:where(.awr-md) :where(li > ul, li > ol) {
+  margin: 0.25em 0 0;
+}
+:where(.awr-md) :where(code) {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--awr-fg) 8%, transparent);
+  font-family: var(--awr-mono);
+  font-size: 0.9em;
+}
+:where(.awr-md) :where(pre) {
+  overflow-x: auto;
+  padding: 0.75em 1em;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--awr-fg) 6%, transparent);
+  white-space: pre;
+}
+:where(.awr-md) :where(pre code) {
+  padding: 0;
+  background: none;
+  font-size: 0.875em;
+}
+:where(.awr-md) :where(blockquote) {
+  padding-inline-start: 0.9em;
+  border-inline-start: 3px solid var(--awr-border);
+  color: var(--awr-muted);
+}
+:where(.awr-md) :where(hr) {
+  margin: 1em 0;
+  border: 0;
+  border-top: 1px solid var(--awr-border);
+}
+:where(.awr-md) :where(a) {
+  color: var(--awr-accent);
+  text-underline-offset: 2px;
+}
+:where(.awr-md) :where(.awr-md__table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+:where(.awr-md) :where(.awr-md__table:focus-visible) {
+  outline: 2px solid var(--awr-accent);
+  outline-offset: 2px;
+}
+:where(.awr-md) :where(table) {
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+:where(.awr-md) :where(th, td) {
+  padding: 0.35em 0.75em;
+  border-bottom: 1px solid var(--awr-border);
+  text-align: start;
+  vertical-align: top;
+  white-space: nowrap;
+}
+:where(.awr-md) :where(td.awr-md__cell--long) {
+  min-width: 16em;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+:where(.awr-md) :where(th) {
+  font-weight: 600;
+}
+:where(.awr-md) :where(tbody tr:last-child td) {
+  border-bottom: 0;
+}

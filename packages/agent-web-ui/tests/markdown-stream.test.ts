@@ -1,24 +1,32 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { parseInline, parseMarkdown, type Block, type Inline } from '../src/ui/markdown/parse.ts'
-import { emptyStream, parseStreaming, settled } from '../src/ui/markdown/stream.ts'
+import {
+  parseMarkdownInline,
+  parseMarkdown,
+  type MarkdownBlock,
+  type MarkdownInline,
+  emptyMarkdownStream,
+  parseMarkdownStreaming,
+  markdownSettled,
+} from '../dist/markdown.js'
 import { LONG_ANSWER } from './helpers/long-answer.ts'
 
 /**
- * An answer's Markdown while it is written (src/ui/markdown/stream.ts): what is already drawn
+ * An answer's Markdown while it is written (src/markdown/stream.ts): what is already drawn
  * does not change its kind, lose text or show its markers when the rest arrives - each of those
  * is a jump on the screen.
  */
 
-const stream = (text: string): Block[] => parseStreaming(emptyStream(), text).blocks
-const kinds = (blocks: Block[]) => blocks.map((b) => (b.t === 'h' ? `h${b.level}` : b.t))
+const stream = (text: string): MarkdownBlock[] =>
+  parseMarkdownStreaming(emptyMarkdownStream(), text).blocks
+const kinds = (blocks: MarkdownBlock[]) => blocks.map((b) => (b.t === 'h' ? `h${b.level}` : b.t))
 
 /** The text a reader sees in inline runs, code apart (markers showing there are raw Markdown). */
-const prose = (runs: Inline[]): string =>
+const prose = (runs: MarkdownInline[]): string =>
   runs
     .map((r) => (r.t === 'text' ? r.v : r.t === 'br' ? '\n' : r.t === 'code' ? '' : prose(r.c)))
     .join('')
-const proseOf = (b: Block): string => {
+const proseOf = (b: MarkdownBlock): string => {
   switch (b.t) {
     case 'p':
     case 'h':
@@ -34,12 +42,12 @@ const proseOf = (b: Block): string => {
   }
 }
 /** How much of a block is on the screen: its characters, code included. */
-const all = (runs: Inline[]): number =>
+const all = (runs: MarkdownInline[]): number =>
   runs.reduce(
     (n, r) => n + (r.t === 'text' || r.t === 'code' ? r.v.length : r.t === 'br' ? 1 : all(r.c)),
     0,
   )
-const shown = (b: Block): number => {
+const shown = (b: MarkdownBlock): number => {
   switch (b.t) {
     case 'p':
     case 'h':
@@ -75,7 +83,7 @@ describe('the last line, while it cannot be told what it is', () => {
       '|',
       '  -',
     ]) {
-      assert.equal(settled(`Text.\n\n${marker}`), 'Text.\n\n', `"${marker}" is held`)
+      assert.equal(markdownSettled(`Text.\n\n${marker}`), 'Text.\n\n', `"${marker}" is held`)
       assert.deepEqual(kinds(stream(`Text.\n\n${marker}`)), ['p'], `"${marker}" draws nothing`)
     }
     // ...and is drawn as what it is once it can be told.
@@ -87,18 +95,18 @@ describe('the last line, while it cannot be told what it is', () => {
 
   test('words are never held', () => {
     for (const text of ['Hello', 'Text.\n\nA', 'a\nb', '- item\n  more', 'Total: 42 items'])
-      assert.equal(settled(text), text)
+      assert.equal(markdownSettled(text), text)
   })
 
   test('a closing fence being written is not a line of code', () => {
     const open = '```sql\nSELECT 1;\n'
     for (const part of ['`', '``', '```']) {
-      assert.equal(settled(open + part), open)
+      assert.equal(markdownSettled(open + part), open)
       assert.deepEqual(stream(open + part), [{ t: 'code', lang: 'sql', v: 'SELECT 1;' }])
     }
     // A tilde fence waits for tildes; a backtick in it is code.
-    assert.equal(settled('~~~\nx\n~'), '~~~\nx\n')
-    assert.equal(settled('~~~\nx\n`'), '~~~\nx\n`')
+    assert.equal(markdownSettled('~~~\nx\n~'), '~~~\nx\n')
+    assert.equal(markdownSettled('~~~\nx\n`'), '~~~\nx\n`')
     // Inside a code block nothing else is held: a `#` or a `|` there is code.
     assert.deepEqual(stream('```sh\n# comment\n|'), [{ t: 'code', lang: 'sh', v: '# comment\n|' }])
   })
@@ -120,12 +128,12 @@ describe('the last line, while it cannot be told what it is', () => {
     assert.equal(table.t === 'table' && table.rows.length, 2)
     // A line of pipes that is not a table's header is text as soon as the next line says so.
     assert.deepEqual(kinds(stream('| not a table |\nnext line')), ['p'])
-    assert.equal(settled('| not a table |\nnext line'), '| not a table |\nnext line')
+    assert.equal(markdownSettled('| not a table |\nnext line'), '| not a table |\nnext line')
   })
 })
 
 describe('inline constructs open where the text ends', () => {
-  const tail = (text: string) => parseInline(text, 0, true)
+  const tail = (text: string) => parseMarkdownInline(text, 0, true)
 
   test('emphasis is emphasis at once, and its markers never show', () => {
     assert.deepEqual(tail('the **full pl'), [
@@ -156,14 +164,14 @@ describe('inline constructs open where the text ends', () => {
     assert.deepEqual(tail('the *'), [{ t: 'text', v: 'the ' }])
     assert.deepEqual(tail('the **'), [{ t: 'text', v: 'the ' }])
     assert.deepEqual(tail('the **full plan*'), tail('the **full plan'))
-    assert.deepEqual(tail('the **full plan**'), parseInline('the **full plan**'))
-    assert.deepEqual(tail('the `orders`'), parseInline('the `orders`'))
+    assert.deepEqual(tail('the **full plan**'), parseMarkdownInline('the **full plan**'))
+    assert.deepEqual(tail('the `orders`'), parseMarkdownInline('the `orders`'))
     assert.deepEqual(tail('the `'), [{ t: 'text', v: 'the ' }])
   })
 
   test('2*3 and snake_case are not emphasis waiting to close', () => {
-    assert.deepEqual(tail('2*3 = 6 and so on'), parseInline('2*3 = 6 and so on'))
-    assert.deepEqual(tail('the last_id of it'), parseInline('the last_id of it'))
+    assert.deepEqual(tail('2*3 = 6 and so on'), parseMarkdownInline('2*3 = 6 and so on'))
+    assert.deepEqual(tail('the last_id of it'), parseMarkdownInline('the last_id of it'))
   })
 
   test('code is code at once', () => {
@@ -182,9 +190,9 @@ describe('inline constructs open where the text ends', () => {
       { t: 'text', v: 'the ' },
       { t: 'text', v: 'dual-write window' },
     ]
-    const flat = (runs: Inline[]) => prose(runs)
+    const flat = (runs: MarkdownInline[]) => prose(runs)
     for (const address of ['', 'h', 'https://example.com/docs/dual'])
-      assert.equal(flat(tail(`the [dual-write window](${address}`)), flat(text as Inline[]))
+      assert.equal(flat(tail(`the [dual-write window](${address}`)), flat(text as MarkdownInline[]))
     assert.deepEqual(tail('the [dual-write window](https://example.com/x) is'), [
       { t: 'text', v: 'the ' },
       { t: 'link', href: 'https://example.com/x', c: [{ t: 'text', v: 'dual-write window' }] },
@@ -199,9 +207,9 @@ describe('inline constructs open where the text ends', () => {
   })
 
   test('without `tail` nothing of this applies: a finished text is read as written', () => {
-    assert.deepEqual(parseInline('the **full pl'), [{ t: 'text', v: 'the **full pl' }])
-    assert.deepEqual(parseInline('the `ord'), [{ t: 'text', v: 'the `ord' }])
-    assert.deepEqual(parseInline('the [a](https://e'), [
+    assert.deepEqual(parseMarkdownInline('the **full pl'), [{ t: 'text', v: 'the **full pl' }])
+    assert.deepEqual(parseMarkdownInline('the `ord'), [{ t: 'text', v: 'the `ord' }])
+    assert.deepEqual(parseMarkdownInline('the [a](https://e'), [
       { t: 'text', v: 'the [a](' },
       { t: 'link', href: 'https://e', c: [{ t: 'text', v: 'https://e' }] },
     ])
@@ -213,11 +221,11 @@ describe('a whole answer, written piece by piece', () => {
 
   for (const size of [1, 4, 9, 37]) {
     test(`pieces of ${size}: no block changes its kind, shrinks or shows its markers`, () => {
-      let parse = emptyStream()
-      let before: Block[] = []
+      let parse = emptyMarkdownStream()
+      let before: MarkdownBlock[] = []
       for (let at = size; at < LONG_ANSWER.length + size; at += size) {
         const text = LONG_ANSWER.slice(0, at)
-        parse = parseStreaming(parse, text)
+        parse = parseMarkdownStreaming(parse, text)
         const now = parse.blocks
         const where = `after ${JSON.stringify(text.slice(-24))}`
         assert.ok(now.length >= before.length, `a block went away ${where}`)
@@ -243,11 +251,11 @@ describe('a whole answer, written piece by piece', () => {
   }
 
   test('finished blocks are parsed once: the same objects, piece after piece', () => {
-    let parse = emptyStream()
-    const seen = new Map<number, Block>()
+    let parse = emptyMarkdownStream()
+    const seen = new Map<number, MarkdownBlock>()
     let reparsed = 0
     for (let at = 9; at < LONG_ANSWER.length + 9; at += 9) {
-      const next = parseStreaming(parse, LONG_ANSWER.slice(0, at))
+      const next = parseMarkdownStreaming(parse, LONG_ANSWER.slice(0, at))
       assert.ok(next.done.startsWith(parse.done), 'what is finished only grows')
       next.finished.forEach((b, i) => {
         if (seen.has(i) && seen.get(i) !== b) reparsed++
@@ -266,7 +274,7 @@ describe('a whole answer, written piece by piece', () => {
     const lines = LONG_ANSWER.split('\n')
     for (let n = 1; n <= lines.length; n++) {
       const text = lines.slice(0, n).join('\n') + '\n'
-      const parse = parseStreaming(emptyStream(), text)
+      const parse = parseMarkdownStreaming(emptyMarkdownStream(), text)
       assert.deepEqual(
         [...parse.finished, ...parseMarkdown(text.slice(parse.done.length))],
         parseMarkdown(text),
@@ -276,9 +284,9 @@ describe('a whole answer, written piece by piece', () => {
   })
 
   test('another text is not a continuation: it starts over', () => {
-    const first = parseStreaming(emptyStream(), 'One.\n\nTwo')
+    const first = parseMarkdownStreaming(emptyMarkdownStream(), 'One.\n\nTwo')
     assert.equal(first.done, 'One.\n\n')
-    const other = parseStreaming(first, 'Other.\n\nText')
+    const other = parseMarkdownStreaming(first, 'Other.\n\nText')
     assert.deepEqual(kinds(other.blocks), ['p', 'p'])
     assert.equal(other.done, 'Other.\n\n')
     assert.deepEqual(other.blocks, parseMarkdown('Other.\n\nText'))
@@ -290,7 +298,7 @@ describe('a whole answer, written piece by piece', () => {
 })
 
 describe('links to workspace files while the answer is written', () => {
-  const tail = (text: string) => parseInline(text, 0, true)
+  const tail = (text: string) => parseMarkdownInline(text, 0, true)
   const ANSWER = [
     'Here is [the picture I made](/media/image-7c12.png) and the notes in',
     '[your file](</attachments/my notes.txt>), also `/attachments/data.csv`.',
@@ -307,7 +315,7 @@ describe('links to workspace files while the answer is written', () => {
   const HIDDEN = /Shopping, kept|As agreed|the plan \(1\)|\/notes\/list\.md|image-7c12/
 
   test('a link to a file is its words until its address is whole, then a file', () => {
-    const flat = (runs: Inline[]) => prose(runs)
+    const flat = (runs: MarkdownInline[]) => prose(runs)
     for (const address of [
       '',
       '/',
@@ -334,11 +342,11 @@ describe('links to workspace files while the answer is written', () => {
 
   for (const size of [1, 3, 11]) {
     test(`pieces of ${size}: no flip, no lost text, no markers; the end is the whole parse`, () => {
-      let parse = emptyStream()
-      let before: Block[] = []
+      let parse = emptyMarkdownStream()
+      let before: MarkdownBlock[] = []
       for (let at = size; at < ANSWER.length + size; at += size) {
         const text = ANSWER.slice(0, at)
-        parse = parseStreaming(parse, text)
+        parse = parseMarkdownStreaming(parse, text)
         const now = parse.blocks
         const where = `after ${JSON.stringify(text.slice(-24))}`
         assert.deepEqual(kinds(now).slice(0, before.length), kinds(before), `a kind ${where}`)

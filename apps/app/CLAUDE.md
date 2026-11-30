@@ -1036,9 +1036,17 @@ its own.
   with the app's upload, "Download all (.zip)" and "Delete all files", and an HTML file drawn by
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
-  `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto - or a workspace file (below) -, parses cached by content; `stream.ts` is the answer
-  WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
+  `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"); `src/app.css`.
+  The answers' Markdown is NOT the app's any more: `ChatScreen` draws it with the React package's
+  `<Markdown className="md">` (`@dudko.dev/agent-web-react/markdown`, aliased in `vite.config.ts`;
+  `isMarkdownPath` for a `.md` file's preview), on the ui package's parser
+  (`@dudko.dev/agent-web-ui/markdown`: `packages/agent-web-ui/src/markdown/` - `parse.ts`, a linear
+  scanner, elements only, links only http(s) / mailto - or a workspace file (below) -; `stream.ts`,
+  the answer WHILE IT IS WRITTEN - see "A streamed answer does not jump"; parses cached by content).
+  Its guards and their tests moved with it (that package's `tests/markdown*.test.ts`, the React
+  package's `tests/markdown.test.ts`); the app keeps its look (`.app .md` in `app.css`, which wins
+  over the package's `:where(.awr-md)` rules) and its e2e (`jitter`, `workspace-links`, …). A change
+  to the renderer is a change to those packages, made there.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
 - `src/knowledge/` — the search over the person's files and chats (see Principles).
@@ -1149,7 +1157,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   the browser's answer to each thing tried (`settled`: its refusal, or the sink's hit), not a pause.
 - **A streamed answer does not jump.** While an answer is written its text is drawn a few
   characters at a time, and nothing already on the screen may change its kind, lose text, show
-  its markers or get shorter - each is a jump of everything under it. `ui/markdown/stream.ts`
+  its markers or get shorter - each is a jump of everything under it. The ui package's `src/markdown/stream.ts`
   has the rules (`settled`: the last line waits while it is only marker characters, a closing
   fence in the making (inside a code block a line of blanks too: it may be the fence's indent), or
   a table's header before its rule line; `parseInline`'s `tail`: emphasis
@@ -1160,8 +1168,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   one wraps in a column of its own width): columns sharing the width re-wrap each other's rows.
   A new construct in `parse.ts` needs its rule there. A fence is read at any indentation
   (`parse.ts` and `stream.ts` share the rule): a model writes a code block under a list item with
-  the item's indent (Gemini: 8 spaces), and the scanner has no indented code blocks. Guards: `tests/markdown-stream.test.ts`
-  (the long answer of `tests/helpers/long-answer.ts` written out in pieces of several sizes)
+  the item's indent (Gemini: 8 spaces), and the scanner has no indented code blocks. Guards: the ui package's `tests/markdown-stream.test.ts`
+  (the long answer of `tests/helpers/long-answer.ts` - a copy of this app's, keep the two the same -
+  written out in pieces of several sizes)
   and `e2e/jitter.spec.ts` - that answer streamed into the chat on phone screens
   (`e2e/stream.ts`: `paceStreams` hands the SDK the scripted answer in pieces over time,
   `recordFrames` / `jitterOf` look at every animation frame), asserting per frame, never on
@@ -1277,7 +1286,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   its name `awr.micListening`.
 - **A link to a workspace file opens it.** In the answers' Markdown a link whose destination is a
   workspace path is `{ t: 'file' }`, and a code span that is such a path, whole and closed, carries
-  `path` (`parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
+  `path` (the ui package's `src/markdown/parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
   and parentheses allowed, no `<` -, with an optional `"title"` / `'title'`, one line;
   percent-decoded BEFORE the React package's `workspacePathOf` - `%2e%2e`, `%2F%2Fhost`, `%5C`
   refused; `workspaceLinkPath` reads one destination the same way). The scanner stays LINEAR on
@@ -1287,7 +1296,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   most `TITLE_MAX`, all found from the lookups, and the `[`s before one `](` share one reading:
   reading from every `[` took 2 s for 100 KB, 7.6 s for 200 KB. A link's words hold no link of
   their own (`parseInline`'s `words`: no bare URL, no path - an address as words was an `<a href>`
-  inside the file's control). `Markdown.tsx` draws both with the React package's
+  inside the file's control). The React package's `<Markdown>` draws both with its
   `WorkspaceFileLink`: the words, link-styled, as a `<span role="button">` (never a `<button>` -
   one box, a long link jumped to the next line whole - and never an `<a href>`; nothing inside a
   link's words is a link or a control) only when the transcript's ONE listing has the file (no
@@ -1300,9 +1309,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   `awr.fileLinkOpen` (the words and the file's name; `awr.fileOpen` for a code span). Any other
   destination is what it was (http(s) / mailto a link, the rest the raw text). While streaming a
   link to a file is its words until its `)` - never its `](`, address or title -, while the address
-  starts with `/` or `<` (`'open'`). Guards: `tests/markdown.test.ts` ("links to workspace files";
+  starts with `/` or `<` (`'open'`). Guards: the ui package's `tests/markdown.test.ts` ("links to workspace files";
   the `time` block's links with a closing `)` - parsed and while written, in a list item - and the
-  three tests against the same text with its addresses broken), `tests/markdown-stream.test.ts`
+  three tests against the same text with its addresses broken), its `tests/markdown-stream.test.ts`
   (titles, `<…>` with parentheses, an address as words), `e2e/workspace-links.spec.ts` (no `<a>`
   in the answer, the long link's line boxes against its plain words at 320 / 390 / 1280 px, Space
   and Enter, a Markdown file's link opening a second dialog - Tab and Esc are its own) - each with

@@ -275,6 +275,12 @@ export default defineConfig({
         find: /^onnxruntime-web\/webgpu$/,
         replacement: fileURLToPath(import.meta.resolve('onnxruntime-web/wasm')),
       },
+      // The `./markdown` entry (the answers' Markdown): its own file. Its import of the main entry
+      // is the alias below - the same module as the app's, one listing context.
+      {
+        find: '@dudko.dev/agent-web-react/markdown',
+        replacement: at('../../packages/agent-web-react/dist/markdown.js'),
+      },
       // The `./mcp` entry (the elicitation queue the MCP manager hands the core): its own file.
       {
         find: '@dudko.dev/agent-web-react/mcp',

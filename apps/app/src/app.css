@@ -946,7 +946,7 @@ h1 {
   color: var(--c-text);
 }
 
-/* An answer's Markdown (src/ui/markdown): calm, compact, inside the bubble. */
+/* An answer's Markdown (the React package's <Markdown className="md">), inside the bubble. */
 .app .md {
   white-space: normal;
   overflow-wrap: anywhere;
@@ -957,7 +957,7 @@ h1 {
 .app .md > :last-child {
   margin-bottom: 0;
 }
-.app .md :is(p, ul, ol, pre, blockquote, .md-table) {
+.app .md :is(p, ul, ol, pre, blockquote, .awr-md__table) {
   margin: 0 0 0.75em;
 }
 .app .md :is(h3, h4, h5, h6) {
@@ -1012,11 +1012,11 @@ h1 {
   color: var(--c-accent-strong);
   text-underline-offset: 2px;
 }
-.app .md .md-table {
+.app .md .awr-md__table {
   max-width: 100%;
   overflow-x: auto;
 }
-.app .md .md-table:focus-visible {
+.app .md .awr-md__table:focus-visible {
   outline: 2px solid var(--c-focus);
   outline-offset: 2px;
 }
@@ -1026,7 +1026,7 @@ h1 {
 }
 /* A cell is one line, and a table wider than the screen scrolls in its box: columns that share
    the width re-wrap each other's cells with every row that arrives while the answer is written.
-   A cell with a sentence in it (Markdown.tsx) wraps, in a column that keeps a width of its own. */
+   A cell with a sentence in it (`markdownCellIsLong`) wraps, in a column that keeps a width of its own. */
 .app .md :is(th, td) {
   padding: 0.35em 0.75em;
   border-bottom: 1px solid var(--c-border);
@@ -1034,7 +1034,7 @@ h1 {
   vertical-align: top;
   white-space: nowrap;
 }
-.app .md td.md-cell--long {
+.app .md td.awr-md__cell--long {
   min-width: 16em;
   white-space: normal;
   overflow-wrap: break-word;

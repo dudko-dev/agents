@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
 import {
-  parseInline,
+  parseMarkdownInline,
   parseMarkdown,
   safeHref,
   workspaceLinkPath,
-} from '../src/ui/markdown/parse.ts'
-import { emptyStream, parseStreaming } from '../src/ui/markdown/stream.ts'
+  emptyMarkdownStream,
+  parseMarkdownStreaming,
+  type MarkdownBlock,
+  type MarkdownInline,
+  type MarkdownListBlock,
+} from '../dist/markdown.js'
 
 /** The answers' Markdown: blocks and inline runs; links only where they are safe. */
 
@@ -101,7 +105,7 @@ describe('blocks', () => {
 
 describe('inline', () => {
   test('bold, italic, struck, code', () => {
-    assert.deepEqual(parseInline('**247.75** in *all*, ~~old~~ `x*y`'), [
+    assert.deepEqual(parseMarkdownInline('**247.75** in *all*, ~~old~~ `x*y`'), [
       { t: 'strong', c: [{ t: 'text', v: '247.75' }] },
       { t: 'text', v: ' in ' },
       { t: 'em', c: [{ t: 'text', v: 'all' }] },
@@ -113,16 +117,16 @@ describe('inline', () => {
   })
 
   test('snake_case and 2 * 3 * 4 are not emphasis', () => {
-    assert.deepEqual(parseInline('my_var_name'), [{ t: 'text', v: 'my_var_name' }])
-    assert.deepEqual(parseInline('2 * 3 * 4'), [{ t: 'text', v: '2 * 3 * 4' }])
+    assert.deepEqual(parseMarkdownInline('my_var_name'), [{ t: 'text', v: 'my_var_name' }])
+    assert.deepEqual(parseMarkdownInline('2 * 3 * 4'), [{ t: 'text', v: '2 * 3 * 4' }])
   })
 
   test('links: http(s) and mailto only; any other scheme stays text', () => {
-    assert.deepEqual(parseInline('[docs](https://agent.dudko.dev/docs/)'), [
+    assert.deepEqual(parseMarkdownInline('[docs](https://agent.dudko.dev/docs/)'), [
       { t: 'link', href: 'https://agent.dudko.dev/docs/', c: [{ t: 'text', v: 'docs' }] },
     ])
     for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'vbscript:x', '/relative']) {
-      const runs = parseInline(`[click](${bad})`)
+      const runs = parseMarkdownInline(`[click](${bad})`)
       assert.ok(
         runs.every((r) => r.t !== 'link'),
         bad,
@@ -133,7 +137,7 @@ describe('inline', () => {
   })
 
   test('a bare URL is a link, without the sentence punctuation after it', () => {
-    assert.deepEqual(parseInline('See https://example.com/a.'), [
+    assert.deepEqual(parseMarkdownInline('See https://example.com/a.'), [
       { t: 'text', v: 'See ' },
       { t: 'link', href: 'https://example.com/a', c: [{ t: 'text', v: 'https://example.com/a' }] },
       { t: 'text', v: '.' },
@@ -141,7 +145,7 @@ describe('inline', () => {
   })
 
   test('HTML stays text', () => {
-    assert.deepEqual(parseInline('<img src=x onerror=alert(1)>'), [
+    assert.deepEqual(parseMarkdownInline('<img src=x onerror=alert(1)>'), [
       { t: 'text', v: '<img src=x onerror=alert(1)>' },
     ])
   })
@@ -149,28 +153,28 @@ describe('inline', () => {
 
 describe('inline, more', () => {
   test('a run of three: strong and em; crossing delimiters stay text', () => {
-    assert.deepEqual(parseInline('***both***'), [
+    assert.deepEqual(parseMarkdownInline('***both***'), [
       { t: 'strong', c: [{ t: 'em', c: [{ t: 'text', v: 'both' }] }] },
     ])
-    assert.deepEqual(parseInline('a **b *c** d*'), [
+    assert.deepEqual(parseMarkdownInline('a **b *c** d*'), [
       { t: 'text', v: 'a ' },
       { t: 'strong', c: [{ t: 'text', v: 'b *c' }] },
       { t: 'text', v: ' d*' },
     ])
   })
   test('code spans: longer fences hold backticks; an unclosed one is text', () => {
-    assert.deepEqual(parseInline('use `` a`b `` here'), [
+    assert.deepEqual(parseMarkdownInline('use `` a`b `` here'), [
       { t: 'text', v: 'use ' },
       { t: 'code', v: 'a`b' },
       { t: 'text', v: ' here' },
     ])
-    assert.deepEqual(parseInline('`a **b**'), [
+    assert.deepEqual(parseMarkdownInline('`a **b**'), [
       { t: 'text', v: '`a ' },
       { t: 'strong', c: [{ t: 'text', v: 'b' }] },
     ])
   })
   test('a link label has its own emphasis', () => {
-    assert.deepEqual(parseInline('[**x**](https://e.com)'), [
+    assert.deepEqual(parseMarkdownInline('[**x**](https://e.com)'), [
       { t: 'link', href: 'https://e.com', c: [{ t: 'strong', c: [{ t: 'text', v: 'x' }] }] },
     ])
   })
@@ -242,7 +246,7 @@ describe('time', () => {
   ]
   const parses: [string, (text: string) => unknown][] = [
     ['parsed', parseMarkdown],
-    ['while it is written', (text) => parseStreaming(emptyStream(), text)],
+    ['while it is written', (text) => parseMarkdownStreaming(emptyMarkdownStream(), text)],
   ]
   for (const [name, make] of hostile) {
     for (const [how, parse] of parses) {
@@ -307,21 +311,25 @@ describe('links to workspace files', () => {
   const file = (path: string, words: string) => ({ t: 'file', path, c: [{ t: 'text', v: words }] })
 
   test('a link whose destination is a workspace path is a file, not a link', () => {
-    assert.deepEqual(parseInline('See [the picture I made](/media/image-7c12.png).'), [
+    assert.deepEqual(parseMarkdownInline('See [the picture I made](/media/image-7c12.png).'), [
       { t: 'text', v: 'See ' },
       file('/media/image-7c12.png', 'the picture I made'),
       { t: 'text', v: '.' },
     ])
     // Bare, in <...> (a name with a space), with a title, percent-encoded.
-    assert.deepEqual(parseInline('[n](</notes/my notes.md>)'), [file('/notes/my notes.md', 'n')])
-    assert.deepEqual(parseInline('[n](/notes/a.md "a title")'), [file('/notes/a.md', 'n')])
-    assert.deepEqual(parseInline('[n](/notes/my%20notes.md)'), [file('/notes/my notes.md', 'n')])
+    assert.deepEqual(parseMarkdownInline('[n](</notes/my notes.md>)'), [
+      file('/notes/my notes.md', 'n'),
+    ])
+    assert.deepEqual(parseMarkdownInline('[n](/notes/a.md "a title")'), [file('/notes/a.md', 'n')])
+    assert.deepEqual(parseMarkdownInline('[n](/notes/my%20notes.md)'), [
+      file('/notes/my notes.md', 'n'),
+    ])
     // Its words keep their emphasis.
-    assert.deepEqual(parseInline('[**a**](/a.md)'), [
+    assert.deepEqual(parseMarkdownInline('[**a**](/a.md)'), [
       { t: 'file', path: '/a.md', c: [{ t: 'strong', c: [{ t: 'text', v: 'a' }] }] },
     ])
     // An image's `!` stays text, as for any link.
-    assert.deepEqual(parseInline('![a](/media/a.png)'), [
+    assert.deepEqual(parseMarkdownInline('![a](/media/a.png)'), [
       { t: 'text', v: '!' },
       file('/media/a.png', 'a'),
     ])
@@ -346,7 +354,7 @@ describe('links to workspace files', () => {
       'data:image/png;base64,AAAA',
       'file:///etc/passwd',
     ]) {
-      const runs = parseInline(`[x](${dest})`)
+      const runs = parseMarkdownInline(`[x](${dest})`)
       assert.ok(
         runs.every((r) => r.t !== 'file' && r.t !== 'link'),
         `${dest}: ${JSON.stringify(runs)}`,
@@ -358,10 +366,10 @@ describe('links to workspace files', () => {
   })
 
   test('a title, and <…> with spaces or parentheses, as CommonMark reads them', () => {
-    assert.deepEqual(parseInline('[n](/notes/a.md "see (b)")'), [file('/notes/a.md', 'n')])
-    assert.deepEqual(parseInline("[n](/notes/a.md 'kept')"), [file('/notes/a.md', 'n')])
-    assert.deepEqual(parseInline('[r](</a (1).txt>)'), [file('/a (1).txt', 'r')])
-    assert.deepEqual(parseInline('[r](</a (1).txt>  "t" )'), [file('/a (1).txt', 'r')])
+    assert.deepEqual(parseMarkdownInline('[n](/notes/a.md "see (b)")'), [file('/notes/a.md', 'n')])
+    assert.deepEqual(parseMarkdownInline("[n](/notes/a.md 'kept')"), [file('/notes/a.md', 'n')])
+    assert.deepEqual(parseMarkdownInline('[r](</a (1).txt>)'), [file('/a (1).txt', 'r')])
+    assert.deepEqual(parseMarkdownInline('[r](</a (1).txt>  "t" )'), [file('/a (1).txt', 'r')])
     assert.equal(workspaceLinkPath('</attachments/report (1).pdf>'), '/attachments/report (1).pdf')
     // A bare destination with a parenthesis is no file - the chips read it so too -, nor one
     // over two lines, a title glued to the destination, one in `<…>` holding `<`, or one with no
@@ -376,7 +384,7 @@ describe('links to workspace files', () => {
       '[r](/a.txt "t"',
       '[r](/a.txt',
     ]) {
-      const runs = parseInline(link)
+      const runs = parseMarkdownInline(link)
       assert.ok(
         runs.every((r) => r.t !== 'file'),
         `${JSON.stringify(link)}: ${JSON.stringify(runs)}`,
@@ -385,15 +393,17 @@ describe('links to workspace files', () => {
   })
 
   test('a link with no words is text, as any link', () => {
-    assert.deepEqual(parseInline('[](/media/a.png)'), [{ t: 'text', v: '[](/media/a.png)' }])
+    assert.deepEqual(parseMarkdownInline('[](/media/a.png)'), [
+      { t: 'text', v: '[](/media/a.png)' },
+    ])
   })
 
   test("a link's words hold no link of their own: no bare URL, no path", () => {
     // Before, the words' URL was a link INSIDE the file's control (an <a href> in it).
-    assert.deepEqual(parseInline('[https://evil.example/login](/attachments/notes.txt)'), [
+    assert.deepEqual(parseMarkdownInline('[https://evil.example/login](/attachments/notes.txt)'), [
       file('/attachments/notes.txt', 'https://evil.example/login'),
     ])
-    assert.deepEqual(parseInline('[`/b.txt` and more](/a.txt)'), [
+    assert.deepEqual(parseMarkdownInline('[`/b.txt` and more](/a.txt)'), [
       {
         t: 'file',
         path: '/a.txt',
@@ -404,34 +414,320 @@ describe('links to workspace files', () => {
       },
     ])
     // An http link's words too: no <a> inside an <a>.
-    assert.deepEqual(parseInline('[https://a.example](https://b.example)'), [
+    assert.deepEqual(parseMarkdownInline('[https://a.example](https://b.example)'), [
       { t: 'link', href: 'https://b.example', c: [{ t: 'text', v: 'https://a.example' }] },
     ])
     // While it is written, a link whose address is not whole is its words - words, no link.
-    assert.deepEqual(parseInline('[https://evil.example](/a', 0, true), [
+    assert.deepEqual(parseMarkdownInline('[https://evil.example](/a', 0, true), [
       { t: 'text', v: 'https://evil.example' },
     ])
   })
 
   test('http(s) and mailto links are what they were', () => {
-    assert.deepEqual(parseInline('[d](https://e.com/a.png)'), [
+    assert.deepEqual(parseMarkdownInline('[d](https://e.com/a.png)'), [
       { t: 'link', href: 'https://e.com/a.png', c: [{ t: 'text', v: 'd' }] },
     ])
-    assert.deepEqual(parseInline('[m](mailto:a@b.c)'), [
+    assert.deepEqual(parseMarkdownInline('[m](mailto:a@b.c)'), [
       { t: 'link', href: 'mailto:a@b.c', c: [{ t: 'text', v: 'm' }] },
     ])
   })
 
   test('a code span that is a workspace path, whole, carries it; other code does not', () => {
-    assert.deepEqual(parseInline('`/attachments/a.txt`'), [
+    assert.deepEqual(parseMarkdownInline('`/attachments/a.txt`'), [
       { t: 'code', v: '/attachments/a.txt', path: '/attachments/a.txt' },
     ])
     for (const code of ['/a/../b', 'see /a.md', '//host/a', 'a.md', '/a\\b']) {
-      assert.deepEqual(parseInline(`\`${code}\``), [{ t: 'code', v: code }], code)
+      assert.deepEqual(parseMarkdownInline(`\`${code}\``), [{ t: 'code', v: code }], code)
     }
     // In a fenced block it is code, nothing else.
     assert.deepEqual(parseMarkdown('```\n[a](/a.md) `/a.md`\n```'), [
       { t: 'code', lang: '', v: '[a](/a.md) `/a.md`' },
     ])
+  })
+})
+
+// ── Guards: model output is untrusted ──────────────────────────────────────────
+// Each has a mutation check (the pull request lists them): taken out, its test fails.
+
+/** Every inline run of every block, depth first. */
+const runsOf = (blocks: ReturnType<typeof parseMarkdown>): MarkdownInline[] => {
+  const out: MarkdownInline[] = []
+  const walk = (runs: MarkdownInline[]) => {
+    for (const r of runs) {
+      out.push(r)
+      if ('c' in r) walk(r.c)
+    }
+  }
+  const block = (b: MarkdownBlock) => {
+    if (b.t === 'p' || b.t === 'h') walk(b.c)
+    else if (b.t === 'quote') b.c.forEach(block)
+    else if (b.t === 'list')
+      for (const it of b.items) {
+        walk(it.c)
+        if (it.sub) block(it.sub)
+      }
+    else if (b.t === 'table') [...b.head, ...b.rows.flat()].forEach(walk)
+  }
+  blocks.forEach(block)
+  return out
+}
+
+describe('guard: links only to http(s) and mailto', () => {
+  // Obfuscated forms of a script, a document or another place: entities (never decoded here),
+  // percent-encoding, blanks inside, case, protocol-relative, backslashes, other schemes.
+  const refused = [
+    'javascript:alert(1)',
+    'JavaScript:alert(1)',
+    'JAVASCRIPT:alert(1)',
+    ' javascript:alert(1)',
+    'java\tscript:alert(1)',
+    'java\nscript:alert(1)',
+    'java script:alert(1)',
+    '&#106;avascript:alert(1)',
+    '&#x6A;avascript:alert(1)',
+    '&#0000106;avascript:alert(1)',
+    'jav&#x09;ascript:alert(1)',
+    'javascript&colon;alert(1)',
+    '%6Aavascript:alert(1)',
+    'javascript%3Aalert(1)',
+    '\u0000javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'DATA:text/html;base64,PHNjcmlwdD4=',
+    'vbscript:msgbox(1)',
+    'VBScript:msgbox(1)',
+    'file:///etc/passwd',
+    'blob:https://a.example/1',
+    'about:blank',
+    'ftp://a.example/x',
+    '//evil.example/x',
+    '\\\\evil.example\\x',
+    '/\\evil.example',
+    'https:evil.example',
+    'https:/evil.example',
+    'http:\\\\evil.example',
+    'https://',
+    'mailto:',
+    'https://a.example/a b',
+    '/relative',
+    './relative',
+    'relative',
+    '#top',
+  ]
+  test('safeHref refuses every other scheme and every obfuscated one', () => {
+    for (const url of refused) assert.equal(safeHref(url), undefined, JSON.stringify(url))
+  })
+  test('safeHref keeps http(s) and mailto, any case, blanks around them dropped', () => {
+    assert.equal(safeHref('https://a.example/x?y=1#z'), 'https://a.example/x?y=1#z')
+    assert.equal(safeHref('HTTP://A.EXAMPLE'), 'HTTP://A.EXAMPLE')
+    assert.equal(safeHref('  https://a.example  '), 'https://a.example')
+    assert.equal(safeHref('MailTo:a@b.c'), 'MailTo:a@b.c')
+  })
+  test('in a link: no link and no file for any refused destination, the text as written', () => {
+    for (const url of refused) {
+      if (/[\n()]/.test(url)) continue // not one destination of a link at all
+      if (url === '/relative') continue // a workspace path: a file, by its own rules (below)
+      // (An http(s) address INSIDE one - `blob:https://…` - is that address's own bare link.)
+      const runs = parseMarkdownInline(`[click](${url})`)
+      assert.ok(
+        runs.every(
+          (r) =>
+            r.t === 'text' ||
+            (r.t === 'link' && r.href !== url.trim() && safeHref(r.href) === r.href),
+        ),
+        `${JSON.stringify(url)}: ${JSON.stringify(runs)}`,
+      )
+      assert.ok(
+        !runs.some((r) => r.t === 'link' && r.c.some((w) => w.t === 'text' && w.v === 'click')),
+        url,
+      )
+    }
+    // In <…> too: only a workspace path may be written so; a URL there is text.
+    for (const dest of ['<https://a.example>', '<javascript:alert(1)>']) {
+      // (The address inside is a bare link of its own when it is http(s); `[x]` never a link.)
+      const runs = parseMarkdownInline(`[x](${dest})`)
+      assert.ok(
+        runs.every((r) => r.t === 'text' || (r.t === 'link' && safeHref(r.href) === r.href)),
+        dest,
+      )
+      assert.ok(runs[0].t === 'text' && runs[0].v.startsWith('[x]('), dest)
+    }
+  })
+  test('a bare address is a link only for http(s), from a word boundary', () => {
+    for (const text of [
+      'javascript:alert(1)',
+      'data:text/html,x',
+      'mailto:a@b.c',
+      'xhttps://a.example',
+      'www.a.example',
+      '//a.example',
+    ]) {
+      assert.ok(
+        parseMarkdownInline(text).every((r) => r.t === 'text'),
+        text,
+      )
+    }
+  })
+  test('every link of a hostile document is http(s) / mailto, whatever block it is in', () => {
+    const doc = [
+      '# [h](javascript:alert(1)) and [ok](https://a.example)',
+      '- [l](data:text/html,x)',
+      '  - [n](vbscript:x)',
+      '> [q](//evil.example) https://b.example',
+      '',
+      '| [t](JAVASCRIPT:x) | b |',
+      '|---|---|',
+      '| [c](&#106;avascript:x) | mailto:a@b.c |',
+    ].join('\n')
+    for (const blocks of [
+      parseMarkdown(doc),
+      parseMarkdownStreaming(emptyMarkdownStream(), doc).blocks,
+    ]) {
+      const links = runsOf(blocks).filter((r) => r.t === 'link')
+      assert.deepEqual(
+        links.map((r) => (r as { href: string }).href),
+        ['https://a.example', 'https://b.example'],
+      )
+    }
+  })
+})
+
+describe('guard: raw HTML is text, never markup', () => {
+  test('tags, comments and entities stay the characters they are, in every block', () => {
+    const html = [
+      '<script>alert(1)</script>',
+      '<img src=x onerror=alert(1)>',
+      '<iframe srcdoc="<script>alert(1)</script>"></iframe>',
+      '<a href="javascript:alert(1)">x</a>',
+      '<!-- c --> &lt;b&gt; &#60;b&#62;',
+    ]
+    for (const tag of html) {
+      for (const doc of [
+        tag,
+        `# ${tag}`,
+        `- ${tag}`,
+        `> ${tag}`,
+        `| ${tag} |\n|---|\n| ${tag} |`,
+      ]) {
+        const runs = runsOf(parseMarkdown(doc))
+        const text = runs.map((r) => ('v' in r ? r.v : '')).join('')
+        assert.ok(text.includes(tag.replace(/\|/g, '')), `${JSON.stringify(doc)}: ${text}`)
+        assert.ok(
+          runs.every((r) => r.t !== 'link' && r.t !== 'file'),
+          JSON.stringify(doc),
+        )
+      }
+    }
+  })
+  test('the tree has these kinds of node only: nothing is an element or an attribute', () => {
+    const doc =
+      '# a\n\n**b** *c* ~~d~~ `e` [f](https://a.example) [g](/g.md) <b>h</b>\n\n> i\n\n- j\n\n---\n\n```\nk\n```\n\n| l |\n|---|\n| m |'
+    const blocks = parseMarkdown(doc)
+    const kinds = new Set<string>()
+    const walk = (b: MarkdownBlock) => {
+      kinds.add(b.t)
+      if (b.t === 'quote') b.c.forEach(walk)
+      if (b.t === 'list') for (const it of b.items) if (it.sub) walk(it.sub)
+    }
+    blocks.forEach(walk)
+    for (const k of kinds) assert.ok(['p', 'h', 'code', 'quote', 'hr', 'list', 'table'].includes(k))
+    for (const r of runsOf(blocks))
+      assert.ok(['text', 'br', 'code', 'strong', 'em', 'del', 'link', 'file'].includes(r.t), r.t)
+  })
+})
+
+describe('guard: images are never pictures', () => {
+  // What the app did before the move, exactly: an image is its `!` and a link (or a file link,
+  // or text) - no node loads a picture from an answer.
+  test('![a](https://…) is "!" and a link; ![a](/…) "!" and a file; anything else text', () => {
+    assert.deepEqual(parseMarkdownInline('![a](https://a.example/p.png)'), [
+      { t: 'text', v: '!' },
+      { t: 'link', href: 'https://a.example/p.png', c: [{ t: 'text', v: 'a' }] },
+    ])
+    assert.deepEqual(parseMarkdownInline('![a](/media/p.png)'), [
+      { t: 'text', v: '!' },
+      { t: 'file', path: '/media/p.png', c: [{ t: 'text', v: 'a' }] },
+    ])
+    assert.deepEqual(parseMarkdownInline('![a](data:image/png;base64,AAAA)'), [
+      { t: 'text', v: '![a](data:image/png;base64,AAAA)' },
+    ])
+  })
+})
+
+describe('time, more shapes', () => {
+  // The same growth rule as "time" above: four times the text, about four times the time - a
+  // quadratic parse takes sixteen; under 200 ms passes outright.
+  const size = 256 * 1024
+  const best = (text: string) => {
+    parseMarkdown(text)
+    let ms = Infinity
+    for (let i = 0; i < 5; i++) {
+      const started = performance.now()
+      parseMarkdown(text)
+      parseMarkdownStreaming(emptyMarkdownStream(), text)
+      ms = Math.min(ms, performance.now() - started)
+    }
+    return ms
+  }
+  const repeat = (unit: string, length: number) =>
+    unit.repeat(Math.ceil(length / unit.length)).slice(0, length)
+  const shapes: [string, (length: number) => string][] = [
+    ['a line of ">"', (n) => repeat('>', n)],
+    ['quotes in quotes, line by line', (n) => repeat('> > > > > > a\n', n)],
+    ['a line of "|" over a rule', (n) => repeat('|', n / 2) + '\n|---|\n' + repeat('|', n / 2)],
+    ['a table of many rows', (n) => 'a|b\n-|-\n' + repeat('|a|b|\n', n)],
+    ['a line of "#"', (n) => repeat('#', n)],
+    ['a line of "<"', (n) => repeat('<', n)],
+    ['nested ordered lists', (n) => repeat('1. a\n   1. b\n      1. c\n', n)],
+    ['items with continuation lines', (n) => repeat('- a\n   b\n', n)],
+    ['fences opened and never closed', (n) => repeat('```\n', n)],
+  ]
+  for (const [name, make] of shapes) {
+    test(`256 KB of ${name}: linear`, () => {
+      let ratio = Infinity
+      let last = ''
+      for (let round = 0; round < 4 && ratio >= 10; round++) {
+        const ms = best(make(size))
+        if (ms < 200) return
+        const quarter = best(make(size / 4))
+        ratio = Math.min(ratio, ms / quarter)
+        last = `${ms.toFixed(1)} ms for 256 KB, ${quarter.toFixed(1)} ms for 64 KB`
+      }
+      assert.ok(ratio < 10, `${last}: ${ratio.toFixed(1)} times for 4 times the text, at best`)
+    })
+  }
+
+  // A staircase: every item one level deeper than the one before. Each level reads the lines
+  // under it again, so without a bound on the levels the cost grows with the depth times the
+  // text (820 ms for 1 MB, n^1.5). With it, it costs about what the same lines cost as text.
+  test('a staircase of ever-deeper list items: about the cost of the same lines as text', () => {
+    const stairs = (bullet: string, length: number) => {
+      const out: string[] = []
+      for (let i = 0, n = 0; n < length; i++) {
+        const l = `${' '.repeat(i * 2)}${bullet} a`
+        out.push(l)
+        n += l.length + 1
+      }
+      return out.join('\n')
+    }
+    let ratio = Infinity
+    let last = ''
+    for (let round = 0; round < 4 && ratio >= 6; round++) {
+      const list = best(stairs('-', 1024 * 1024))
+      const text = best(stairs('x', 1024 * 1024))
+      ratio = Math.min(ratio, list / Math.max(text, 1))
+      last = `${list.toFixed(1)} ms as a list, ${text.toFixed(1)} ms as text`
+    }
+    assert.ok(ratio < 6, `${last}: ${ratio.toFixed(1)} times, at best`)
+  })
+  test('a staircase nests nine levels deep, then the deeper items are items of the ninth', () => {
+    const doc = Array.from({ length: 12 }, (_, i) => `${' '.repeat(i * 2)}- ${i}`).join('\n')
+    let depth = 0
+    for (let b: MarkdownListBlock | undefined = parseMarkdown(doc)[0] as MarkdownListBlock; b;) {
+      depth++
+      b = b.items[b.items.length - 1].sub
+    }
+    assert.equal(depth, 9)
+    const words = runsOf(parseMarkdown(doc)).map((r) => ('v' in r ? r.v : ''))
+    assert.deepEqual(words.join(','), Array.from({ length: 12 }, (_, i) => i).join(','))
   })
 })

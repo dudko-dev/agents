@@ -1,4 +1,4 @@
-import { parseMarkdown, type Block } from './parse.ts'
+import { parseMarkdown, type MarkdownBlock } from './parse.js'
 
 /**
  * An answer's Markdown WHILE IT IS WRITTEN (pure). The text grows a few characters at a time and
@@ -13,7 +13,7 @@ import { parseMarkdown, type Block } from './parse.ts'
  *    - inside a code block, it may be the closing fence (or, still blank, its indent);
  *    - it starts with `|` and may be a table's header (held with the rule line under it, until
  *      that line is complete: then it is a table, or two lines of text).
- * 2. An inline construct open where the text ends is drawn as if it closed there (`parseInline`'s
+ * 2. An inline construct open where the text ends is drawn as if it closed there (`parseMarkdownInline`'s
  *    `tail`): emphasis and code at once, a link as its text until its address is whole; a run of
  *    markers at the very end waits.
  * 3. Blocks before the last blank line (outside a code block) are finished: they are parsed once
@@ -38,7 +38,7 @@ const blank = (line: string | undefined): boolean => line === undefined || !line
  * The part of a text still being written that is drawn now: `text` without what its last line
  * cannot yet be told to be (rule 1). Never longer than `text`; equal to it when nothing is held.
  */
-export const settled = (text: string): string => {
+export const markdownSettled = (text: string): string => {
   const lines = text.split('\n')
   const n = lines.length
   // The code block the last line is in, if any (its fence).
@@ -97,29 +97,29 @@ const finishedEnd = (text: string, from: number): number => {
 }
 
 /** The parse of a growing text so far: what is finished, and what was drawn last. */
-export interface StreamParse {
+export interface MarkdownStream {
   /** The text the finished blocks came from (a prefix of every later text). */
   done: string
-  finished: Block[]
-  blocks: Block[]
+  finished: MarkdownBlock[]
+  blocks: MarkdownBlock[]
 }
 
-export const emptyStream = (): StreamParse => ({ done: '', finished: [], blocks: [] })
+export const emptyMarkdownStream = (): MarkdownStream => ({ done: '', finished: [], blocks: [] })
 
 /**
  * The blocks of `text`, an answer still being written, given the parse of what it was before.
  * A text that is not a continuation (another answer) starts over.
  */
-export const parseStreaming = (prev: StreamParse, text: string): StreamParse => {
+export const parseMarkdownStreaming = (prev: MarkdownStream, text: string): MarkdownStream => {
   const source = text.includes('\r') ? text.replace(/\r\n?/g, '\n') : text
-  const base = source.startsWith(prev.done) ? prev : emptyStream()
+  const base = source.startsWith(prev.done) ? prev : emptyMarkdownStream()
   const end = finishedEnd(source, base.done.length)
   const finished =
     end > base.done.length
       ? [...base.finished, ...parseMarkdown(source.slice(base.done.length, end))]
       : base.finished
   // One line break at the end ends no block: the last line is still the last line.
-  const tail = parseMarkdown(settled(source.slice(end)).replace(/\n$/, ''), 0, true)
+  const tail = parseMarkdown(markdownSettled(source.slice(end)).replace(/\n$/, ''), 0, true)
   return {
     done: source.slice(0, end),
     finished,

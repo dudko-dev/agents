@@ -1,51 +1,53 @@
 /**
- * Markdown of an answer → blocks and inline runs (pure; `Markdown.tsx` turns them into React
- * elements, never into HTML). What answers use: paragraphs with their line breaks, headings,
- * lists (one level of nesting), task boxes as text, code blocks, quotes, rules, GFM tables, and
- * inline **bold**, *italic*, ~~struck~~, `code`, links and bare URLs. Raw HTML stays text. A link
- * is a link only for http(s) and mailto - anything else (`javascript:`, `data:`) is its text -,
- * or a FILE when its destination is a workspace path (bare or in `<…>`, with an optional title;
- * the React package's `workspacePathOf`, after percent-decoding): `{ t: 'file' }`, which
- * `Markdown.tsx` draws as a link-styled control that opens the file - only if the workspace has
+ * Markdown of an answer → blocks and inline runs (pure: no framework, no DOM). A renderer turns
+ * them into elements - the React package's `<Markdown>` (`@dudko.dev/agent-web-react/markdown`),
+ * or one of any other front end - never into HTML. What answers use: paragraphs with their line
+ * breaks, headings, lists (nested), task boxes as text, code blocks, quotes, rules, GFM tables,
+ * and inline **bold**, *italic*, ~~struck~~, `code`, links and bare URLs. Raw HTML stays text. A
+ * link is a link only for http(s) and mailto ({@link safeHref}) - anything else (`javascript:`,
+ * `data:`, `//host`) is its text -, or a FILE when its destination is a workspace path (bare or in
+ * `<…>`, with an optional title; `workspacePathOf`, after percent-decoding): `{ t: 'file' }`,
+ * which a renderer draws as a link-styled control that opens the file - only if the workspace has
  * it, else as the link's words. A code span whose whole content is such a path carries it too
  * (`path`), for the same control. A link's words hold no link of their own: no bare URL, no path.
+ * An image (`![a](…)`) is its `!` and a link (or a file): no picture is ever loaded from an answer.
  *
  * An answer is drawn while it is written: `stream.ts` has the rules for a text that is not
  * finished (what is held back, what is drawn as if closed), so that nothing already on the
  * screen changes its kind or its height when the rest arrives.
  */
 
-import { workspacePathOf } from '@dudko.dev/agent-web-react'
+import { workspacePathOf } from '../named-files.js'
 
-export type Inline =
+export type MarkdownInline =
   | { t: 'text'; v: string }
   | { t: 'br' }
   | { t: 'code'; v: string; path?: string }
-  | { t: 'strong' | 'em' | 'del'; c: Inline[] }
-  | { t: 'link'; href: string; c: Inline[] }
-  | { t: 'file'; path: string; c: Inline[] }
+  | { t: 'strong' | 'em' | 'del'; c: MarkdownInline[] }
+  | { t: 'link'; href: string; c: MarkdownInline[] }
+  | { t: 'file'; path: string; c: MarkdownInline[] }
 
-export type Align = 'left' | 'center' | 'right' | undefined
+export type MarkdownAlign = 'left' | 'center' | 'right' | undefined
 
-export interface ListItem {
-  c: Inline[]
-  sub?: ListBlock
+export interface MarkdownListItem {
+  c: MarkdownInline[]
+  sub?: MarkdownListBlock
 }
-export interface ListBlock {
+export interface MarkdownListBlock {
   t: 'list'
   ordered: boolean
   start: number
-  items: ListItem[]
+  items: MarkdownListItem[]
 }
 
-export type Block =
-  | { t: 'p'; c: Inline[] }
-  | { t: 'h'; level: 1 | 2 | 3 | 4 | 5 | 6; c: Inline[] }
+export type MarkdownBlock =
+  | { t: 'p'; c: MarkdownInline[] }
+  | { t: 'h'; level: 1 | 2 | 3 | 4 | 5 | 6; c: MarkdownInline[] }
   | { t: 'code'; lang: string; v: string }
-  | { t: 'quote'; c: Block[] }
+  | { t: 'quote'; c: MarkdownBlock[] }
   | { t: 'hr' }
-  | ListBlock
-  | { t: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
+  | MarkdownListBlock
+  | { t: 'table'; align: MarkdownAlign[]; head: MarkdownInline[][]; rows: MarkdownInline[][][] }
 
 const decoded = (s: string): string => {
   if (!s.includes('%')) return s
@@ -68,7 +70,7 @@ const TITLE_MAX = PATH_MAX
 
 /**
  * The workspace path a link's destination (what is between its parentheses) names, or
- * `undefined` - read exactly as an answer's link is (`parseInline`'s file links): bare or in
+ * `undefined` - read exactly as an answer's link is (`parseMarkdownInline`'s file links): bare or in
  * `<…>` (which may hold spaces and parentheses), with an optional `"title"` / `'title'` after
  * it, percent-decoded BEFORE the check - `%2e%2e` is `..`, `%2F%2Fhost` is `//host`, `%5C` a
  * backslash, all refused - and then the React package's `workspacePathOf`, the rules its file
@@ -76,11 +78,17 @@ const TITLE_MAX = PATH_MAX
  * character, never normalised).
  */
 export const workspaceLinkPath = (raw: string): string | undefined => {
-  const runs = parseInline(`[x](${raw})`)
+  const runs = parseMarkdownInline(`[x](${raw})`)
   return runs.length === 1 && runs[0].t === 'file' ? runs[0].path : undefined
 }
 
-/** A URL a link may point to. */
+/**
+ * The URL a link may point to, or `undefined`: `http://`, `https://` or `mailto:` (any case), then
+ * no blank at all - as the text holds it, never decoded (`&#106;avascript:`, `java%73cript:` and
+ * `java\tscript:` are no scheme of these, so text). Nothing relative or protocol-relative
+ * (`/a`, `//host`), no `javascript:`, `data:`, `vbscript:`, `file:` or any other scheme. Blanks
+ * around it are dropped.
+ */
 export const safeHref = (url: string): string | undefined => {
   const u = url.trim()
   return /^(https?:\/\/|mailto:)[^\s]+$/i.test(u) ? u : undefined
@@ -90,7 +98,7 @@ export const safeHref = (url: string): string | undefined => {
 
 type Delim = '*' | '_' | '~'
 type Token =
-  | Inline
+  | MarkdownInline
   | {
       t: 'delim'
       ch: Delim
@@ -126,7 +134,7 @@ const nextOf = (text: string, test: (code: number) => boolean): Int32Array => {
   return next
 }
 
-const pushText = (out: Inline[], v: string) => {
+const pushText = (out: MarkdownInline[], v: string) => {
   if (!v) return
   const last = out[out.length - 1]
   if (last?.t === 'text') last.v += v
@@ -140,7 +148,12 @@ const pushText = (out: Inline[], v: string) => {
  * with one opener stack per kind of delimiter. `words`: the words of a link, where nothing is a
  * link again - a bare URL is text, a code span is no path.
  */
-export const parseInline = (source: string, depth = 0, tail = false, words = false): Inline[] => {
+export const parseMarkdownInline = (
+  source: string,
+  depth = 0,
+  tail = false,
+  words = false,
+): MarkdownInline[] => {
   // The end of a text still being written: a run of markers there may be half of a longer one,
   // an opener or a closer. It waits for what follows (see `Parse.streaming`).
   const text = tail ? source.replace(/[*_~`]+$/, '') : source
@@ -289,7 +302,7 @@ export const parseInline = (source: string, depth = 0, tail = false, words = fal
           tokens.push({
             t: 'link',
             href,
-            c: parseInline(text.slice(i + 1, close), depth + 1, false, true),
+            c: parseMarkdownInline(text.slice(i + 1, close), depth + 1, false, true),
           })
           i = plain = end + 1
           continue
@@ -303,7 +316,7 @@ export const parseInline = (source: string, depth = 0, tail = false, words = fal
           tokens.push({
             t: 'file',
             path: file.path,
-            c: parseInline(text.slice(i + 1, close), depth + 1, false, true),
+            c: parseMarkdownInline(text.slice(i + 1, close), depth + 1, false, true),
           })
           i = plain = file.end + 1
           continue
@@ -312,7 +325,7 @@ export const parseInline = (source: string, depth = 0, tail = false, words = fal
           // A link whose address (or title) is still being written: its words, as they will
           // read - never its `](`, address or title.
           flush(plain, i)
-          tokens.push(...parseInline(text.slice(i + 1, close), depth + 1, false, true))
+          tokens.push(...parseMarkdownInline(text.slice(i + 1, close), depth + 1, false, true))
           i = plain = n
           continue
         }
@@ -325,7 +338,7 @@ export const parseInline = (source: string, depth = 0, tail = false, words = fal
           i = plain = i + 1
           continue
         }
-        tokens.push(...parseInline(text.slice(i + 1, close), depth + 1))
+        tokens.push(...parseMarkdownInline(text.slice(i + 1, close), depth + 1))
         i = plain = n
         continue
       }
@@ -417,10 +430,12 @@ export const parseInline = (source: string, depth = 0, tail = false, words = fal
     }
   }
 
-  const root: Inline[] = []
-  const frames: { out: Inline[]; node?: Inline & { c: Inline[] }; until: number }[] = [
-    { out: root, until: -1 },
-  ]
+  const root: MarkdownInline[] = []
+  const frames: {
+    out: MarkdownInline[]
+    node?: MarkdownInline & { c: MarkdownInline[] }
+    until: number
+  }[] = [{ out: root, until: -1 }]
   tokens.forEach((tok, idx) => {
     const frame = frames[frames.length - 1]
     if (tok.t !== 'delim') {
@@ -432,7 +447,7 @@ export const parseInline = (source: string, depth = 0, tail = false, words = fal
       const node = {
         t: tok.ch === '~' ? 'del' : tok.n === 2 ? 'strong' : 'em',
         c: [],
-      } as Inline & { c: Inline[] }
+      } as MarkdownInline & { c: MarkdownInline[] }
       frames.push({ out: node.c, node, until: tok.match })
       return
     }
@@ -458,6 +473,12 @@ const ORDERED = /^( *)(\d{1,9})[.)]\s+(.*)$/
 const QUOTE = /^ {0,3}>\s?(.*)$/
 const TABLE_RULE = /^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$/
 
+/**
+ * The deepest a list nests (counting the quotes and lists around it): far past any answer's, and
+ * the bound that keeps a text of ever-deeper items linear (`tests/markdown.test.ts`, "time").
+ */
+const LIST_NESTING_MAX = 8
+
 const cells = (line: string): string[] => {
   let s = line.trim()
   if (s.startsWith('|')) s = s.slice(1)
@@ -477,7 +498,7 @@ const cells = (line: string): string[] => {
   return out
 }
 
-const alignOf = (cell: string): Align => {
+const alignOf = (cell: string): MarkdownAlign => {
   const c = cell.trim()
   const left = c.startsWith(':')
   const right = c.endsWith(':')
@@ -496,11 +517,11 @@ const startsBlock = (line: string, next: string | undefined): boolean =>
 /**
  * The blocks of a Markdown text. `streaming`: the text is an answer still being written, so
  * what ends at its end is drawn as it will be when it is finished (an inline construct still
- * open - `parseInline`'s `tail`); `stream.ts` decides what of the last line is drawn at all.
+ * open - `parseMarkdownInline`'s `tail`); `stream.ts` decides what of the last line is drawn at all.
  */
-export const parseMarkdown = (text: string, depth = 0, streaming = false): Block[] => {
+export const parseMarkdown = (text: string, depth = 0, streaming = false): MarkdownBlock[] => {
   const lines = text.replace(/\r\n?/g, '\n').split('\n')
-  const out: Block[] = []
+  const out: MarkdownBlock[] = []
   let i = 0
   /** Whether line `k` is the last of a text still being written. */
   const last = (k: number) => streaming && k >= lines.length - 1
@@ -528,7 +549,7 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Block
       out.push({
         t: 'h',
         level: heading[1].length as 1 | 2 | 3 | 4 | 5 | 6,
-        c: parseInline(heading[2], 0, last(i)),
+        c: parseMarkdownInline(heading[2], 0, last(i)),
       })
       i++
       continue
@@ -552,23 +573,23 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Block
       const head = cells(line)
       const align = cells(next).map(alignOf)
       i += 2
-      const rows: Inline[][][] = []
+      const rows: MarkdownInline[][][] = []
       while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
         const row = cells(lines[i])
         // The cell being written is the last one that has anything in it.
         let open = -1
         if (last(i)) for (let k = 0; k < row.length; k++) if (row[k] !== '') open = k
         i++
-        rows.push(head.map((_, k) => parseInline(row[k] ?? '', 0, k === open)))
+        rows.push(head.map((_, k) => parseMarkdownInline(row[k] ?? '', 0, k === open)))
       }
-      out.push({ t: 'table', align, head: head.map((h) => parseInline(h)), rows })
+      out.push({ t: 'table', align, head: head.map((h) => parseMarkdownInline(h)), rows })
       continue
     }
     if (BULLET.test(line) || ORDERED.test(line)) {
       const ordered = !BULLET.test(line)
       const first = (ordered ? ORDERED : BULLET).exec(line)!
       const indent = first[1].length
-      const list: ListBlock = {
+      const list: MarkdownListBlock = {
         t: 'list',
         ordered,
         start: ordered ? Number(first[2]) : 1,
@@ -578,13 +599,21 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Block
         const l = lines[i]
         const m = (ordered ? ORDERED : BULLET).exec(l)
         if (m && m[1].length <= indent + 1) {
-          list.items.push({ c: parseInline(m[3], 0, last(i)) })
+          list.items.push({ c: parseMarkdownInline(m[3], 0, last(i)) })
           i++
           continue
         }
         const nested = BULLET.exec(l) ?? ORDERED.exec(l)
         if (nested && nested[1].length > indent + 1 && list.items.length) {
-          // One level of nesting: the deeper items go under the item before them.
+          if (depth >= LIST_NESTING_MAX) {
+            // As deep as lists go: a deeper item is one more item of this list (never dropped).
+            list.items.push({ c: parseMarkdownInline(nested[3], 0, last(i)) })
+            i++
+            continue
+          }
+          // The deeper items go under the item before them, a level at a time. Each level reads
+          // the lines under it again, so the levels are bounded (`LIST_NESTING_MAX`): linear on
+          // any staircase of indents.
           const subLines: string[] = []
           while (i < lines.length) {
             const s = BULLET.exec(lines[i]) ?? ORDERED.exec(lines[i])
@@ -595,7 +624,7 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Block
             subLines.join('\n'),
             depth + 1,
             streaming && i >= lines.length,
-          ).find((b): b is ListBlock => b.t === 'list')
+          ).find((b): b is MarkdownListBlock => b.t === 'list')
           if (sub) list.items[list.items.length - 1].sub = sub
           continue
         }
@@ -607,7 +636,7 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Block
           list.items.length
         ) {
           const item = list.items[list.items.length - 1]
-          item.c.push({ t: 'br' }, ...parseInline(l.trim(), 0, last(i)))
+          item.c.push({ t: 'br' }, ...parseMarkdownInline(l.trim(), 0, last(i)))
           i++
           continue
         }
@@ -624,7 +653,11 @@ export const parseMarkdown = (text: string, depth = 0, streaming = false): Block
     }
     out.push({
       t: 'p',
-      c: parseInline(body.map((l) => l.trim()).join('\n'), 0, streaming && i >= lines.length),
+      c: parseMarkdownInline(
+        body.map((l) => l.trim()).join('\n'),
+        0,
+        streaming && i >= lines.length,
+      ),
     })
   }
   return out

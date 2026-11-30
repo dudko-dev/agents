@@ -50,6 +50,16 @@
         "default": "./dist/mcp-app-sandbox.cjs"
       }
     },
+    "./markdown": {
+      "import": {
+        "types": "./dist/markdown.d.ts",
+        "default": "./dist/markdown.js"
+      },
+      "require": {
+        "types": "./dist/markdown.d.cts",
+        "default": "./dist/markdown.cjs"
+      }
+    },
     "./styles.css": "./dist/styles.css",
     "./pipeline.css": "./dist/pipeline.css",
     "./package.json": "./package.json"
