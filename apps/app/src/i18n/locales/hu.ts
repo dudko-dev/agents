@@ -808,6 +808,42 @@ const hu: Catalog = {
   'awr.convertedFrom': 'átalakítva ebből: {name}',
   'awr.tooManyImages': '{names}: nem lett hozzáadva - egy üzenetben legfeljebb {max} kép lehet.',
   'awr.messageTooLarge': '{names}: nem lett hozzáadva - az üzenet nagyobb lenne {mb} MB-nál.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Beillesztett szöveg · {count} karakter',
+    other: 'Beillesztett szöveg · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Diktált szöveg · {count} karakter',
+    other: 'Diktált szöveg · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Egy üzenetbe legfeljebb {count} karakter fér',
+    other: 'Egy üzenetbe legfeljebb {count} karakter fér',
+  },
+  'awr.inputLimitReached': {
+    one: 'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+    other:
+      'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+  },
+  'awr.longTextRefused': {
+    one: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+    other: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Az üzenet megtelt: {count} karakter.',
+    other: 'Az üzenet megtelt: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+    other: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'A diktált szöveg fájlként csatolva: {count} karakter',
+    other: 'A diktált szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nem sikerült menteni ezen az eszközön, ezért az üzenet nem lett elküldve. Szabadítson fel helyet, vagy távolítsa el a fájlt, majd küldje el újra.',
   'awr.filesEmpty':
     'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'awr.download': 'Letöltés',

@@ -22,6 +22,13 @@ export const FILE_LIMITS = {
    * in the workspace and the message carries its beginning and the file's path.
    */
   maxInlineChars: 40_000,
+  /**
+   * The message box (the composer's `longText`): typing stops here, and a paste (or a dictation)
+   * that would take the box over it is attached whole as a `.txt` instead. A text attachment
+   * longer than this goes to the model as its beginning - this many characters - and its path;
+   * the whole text is in `/attachments/`, written when the message is sent.
+   */
+  maxMessageChars: 4_000,
   /** PDF → Markdown: one conversion (the worker is stopped past it). */
   pdfTimeoutMs: 60_000,
   /** Raster → SVG: one trace. */

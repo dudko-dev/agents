@@ -356,10 +356,15 @@ its own.
 - `src/files/` — `workspace` (`Workspace`: the core's `VirtualFileSystem` on `STORAGE.files`, plus
   `onWriteFailure` - a write that failed is said in the chat -, `place`: a NEW file of the
   person's never replaces another - a free name beside it, or the very file when the bytes are
-  the same -, and `forComposer`: the view the composer writes attachments through, which places
-  them and notes where one landed under another name), `moves` (`applyMoves`: the message that
-  goes names its attachments where they are - the composer tells the model the path it ASKED
-  for; `tests/collisions.test.ts`), `names`
+  the same -, and `forComposer`: the view the composer writes attachments through. THE APP names
+  a message's attachments, not the library: the view's `saveAttachment` (the React package's
+  `AttachmentFiles` seam) places each one (`placed`: `created: false` when the very file was
+  there) and answers its path, which the composer names to the model and, when a write fails and
+  nothing is sent, deletes only if it was created - the library's own `-2` naming
+  (`freeAttachmentPath`) is for a workspace without the seam and never runs here, so a file is
+  written once, under one name), `moves` (`applyMoves`: the message that goes names where the
+  files the APP writes after a send landed - `keepSentAttachments`' PDF and a long document's
+  whole text, placed through `placeAttachment`, which notes a move; `tests/collisions.test.ts`), `names`
   (`safeFileName`, `workspacePath`, `outputPath`: a name is one segment, a model's path cannot
   leave the workspace, an output has the extension of what was made; `freeName`: `report-2.pdf`),
   `limits`, `errors` (the size
@@ -369,6 +374,21 @@ its own.
   save of the attachment under `/attachments/` is the signal, through `Workspace.onWritten`. A
   PDF removed from the composer, or left in a draft, leaves nothing on the device; an image or
   file the chat model cannot read is refused in words; a scanned PDF: "Scanned PDFs" below),
+  The message box holds `FILE_LIMITS.maxMessageChars` (4,000: the composer's `longText`, set in
+  `ui/ChatScreen.tsx` with `excerptChars` 4,000): one character typed into a full box stops; any
+  longer text that would go over it - a paste, a drop, a keyboard's chip, an IME commit, a
+  dictation - is the whole text as a `pasted-<date-time>.txt` (`dictation-…`) attachment, never
+  cut (no `maxLength`), written by the composer under `/attachments/` when the message is SENT -
+  named by `forComposer`'s `saveAttachment` (placed, never over another file; indexed as any
+  `.txt`) - and the model gets its first 4,000 characters, a note and the path -
+  `fs_read` / `search_files` reach the rest. A write that fails (no room, over `maxFileBytes`)
+  sends nothing: said in words (`awr.attachmentSaveFailed`), the text and the chips stay. The same
+  bound applies to a text or Markdown file attached with "+"; a PDF's Markdown is the converter's
+  (`converted`: its own 40,000-character excerpt, `maxInlineChars`; `e2e/long-text.spec.ts` sends
+  one of about 6,800). Labels `awr.pastedText` / `awr.dictatedText` / `awr.inputLimit*` /
+  `awr.pastedAsFile` / `awr.dictatedAsFile` / `awr.longTextRefused` (plural by `count`),
+  `awr.inputCount` and `awr.attachmentSaveFailed`. `e2e/long-text.spec.ts`
+  (`LONGTEXT_RENDERS=<dir>` writes renders).
   `scan-reading` (`ScanReadings`: the reading in progress for `ChatScreen`'s line and its Stop), `zip` (a ZIP writer of our own: CRC-32,
   deflate by the browser's `CompressionStream` or stored, UTF-8 names; `zipEntryName` refuses
   `..`, absolute paths, backslashes, a name twice; caps in `ZIP_LIMITS`) and `export`
