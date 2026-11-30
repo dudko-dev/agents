@@ -232,6 +232,13 @@ const chat = createRemoteAgentController({
   `approveAppToolCall` / `sampleForApp` (throw), `setApprovalMode`, `stopRemote`, `update` (do
   nothing). `reset()` forgets the session; `loadChat({ sessionId })` opens another; `reload()` opens
   the stream again now. `dispose()` closes the stream and clears the reconnect timer.
+- `onEvent(event, { live, id })` - every event as the reducer took it. `live` is true only for a
+  turn that a message sent through THIS controller started, as it happens: never for the replay of
+  a session's log (a reload, `loadChat`, a `sessionId` given) nor for a turn another tab or client
+  started on the same session - so a host can act on what its own message caused (open a page the
+  agent named, say) without acting again on every reload. `id` is the event's cursor on the
+  stream (`<turn>:<attempt>:<seq>`); the controller's own events (a request that failed) are live,
+  without an id.
 - `createInitialRemoteSnapshot({ sessionId })` is its snapshot before one exists. `createSseParser`,
   `parseRemoteCursor`, `remoteEventScope` and `remoteEventOf` are its pure parts.
 

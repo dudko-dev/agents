@@ -36,8 +36,9 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
 - `src/config.ts` - every `SUPPORT_AGENT_*`; `swarmConfigProblem` (the gateway must be visitor +
   anonymous + exact origins + no answer kinds). `src/model.ts` - the providers, AI Gateway (by id, or a custom domain behind Access: its
   credentials go only to the gateway - a security boundary).
-- `src/agent.ts` - the agent's config and setup (ONE tool). `src/prompt.ts` - the system prompt
-  (run-stable) and the fixed refusals. `src/skills.ts` - the three skills.
+- `src/agent.ts` - the agent's config and setup (TWO tools). `src/prompt.ts` - the system prompt
+  (run-stable) and the fixed refusals. `src/skills.ts` - the four skills. `src/site.ts` -
+  open_site_page (the generated list of the site's pages; a security boundary).
   `src/knowledge.generated.json` - GENERATED (`scripts/knowledge.mjs`, `--check` in `build`).
 - `src/classifier.ts`, `src/gate.ts` - the classifier in front of the agent; `src/contact.ts` -
   contact_author; `src/reply-contact.ts` - its reply contact, parsed from the visitor's words;
@@ -56,8 +57,13 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
   to one needs its test changed with it and a mutation check (take the guard out: a test fails).
 - **The classifier decides in code**: the model picks from an enum; `ALLOWED_TOPICS` decides. A
   failing classifier fails the turn - never lets it through.
-- **The agent's tools are exactly contact_author** (+ the core's skill readers):
-  `tests/agent.test.ts`. Adding one is a product decision, not a refactor.
+- **The agent's tools are exactly contact_author and open_site_page** (+ the core's skill
+  readers): `tests/agent.test.ts`. Adding one is a product decision, not a refactor.
+- **open_site_page opens nothing itself**: it answers `{ url }` for a path of the generated list
+  (`KNOWLEDGE.site.pages`, exact match; a `#anchor` only on a docs page) and the SITE navigates,
+  after checking again (`apps/site/src/scripts/open-page.ts`). Both checks stay: never widen the
+  list by hand - it comes from apps/site's sources (`scripts/knowledge.mjs`), and the site's e2e
+  holds the page's list to this file's.
 - **contact_author quotes the visitor's own words** (the gate hands the turn's input and the
   visitor's last messages to the tool), never the model's copy; the reply contact is parsed from
   them in code and required; the screener's `SENDABLE_VERDICTS` decide (the model picks a

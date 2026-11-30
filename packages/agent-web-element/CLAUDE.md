@@ -90,6 +90,12 @@ this file is the why.
   only, no saved chats, no consent chip, no context meter, no "Always allow") unless the page turns
   it on. `e2e/remote.spec.ts` drives it against the ui package's scripted gateway served under
   `/agent` by `page-server.ts`' `api`.
+- **`dd-agent-tool-result`** (`elementEventsOf` in `events.ts`, its source from `chat.tsx`): a run's
+  own tool calls only (not a helper's). `live` is the remote controller's (`onEvent`'s second
+  argument: a turn a message sent through THIS element started - never a replay, never another
+  tab's turn); a local agent's are all live. A page navigates on it (the site's support chat opens
+  a page the bot named): never make a replayed call live - `tests/events.test.ts`, the ui
+  package's `tests/remote-controller.test.ts` and `e2e/remote.spec.ts` hold it.
 - **Never redefine a tag** (`defineAgentChat`): an existing definition is returned as it is; each
   name gets its own subclass (a constructor can be defined once). The main entry calls it for
   `dd-agent-chat`; `./element` has no side effect (`sideEffects` in `package.json` names the main

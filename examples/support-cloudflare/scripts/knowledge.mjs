@@ -1,6 +1,11 @@
 // The support bot's knowledge: the project's own READMEs and docs, cut into sections and bounded
 // in size, written to src/knowledge.generated.json - the files of the `library-usage` skill - and
-// the sponsorship links of .github/FUNDING.yml and the site's /support page (apps/site's DONATE).
+// the sponsorship links of .github/FUNDING.yml and the site's /support page (apps/site's DONATE),
+// and the site's own pages - the `site` skill's, and the ONLY paths `open_site_page` may open:
+// apps/site's pages (src/pages/*.astro, their <Base title description>), its docs (the overview and
+// scripts/sync-docs.mjs's PAGES, with their titles and descriptions), the builds it mounts (`APPS`
+// in src/data/site.ts, their index.html's <title> and description), and the terms of use in short
+// (each section's heading and first paragraph of src/pages/terms.astro).
 //
 //   node scripts/knowledge.mjs           write it
 //   node scripts/knowledge.mjs --check   fail when the committed file is not what the sources give
@@ -10,9 +15,10 @@
 // section of it fits (DOC_MAX shared out, never below SECTION_MIN) - cut at a paragraph, the rest
 // named by its link; a document at most DOC_MAX (sections past it are listed, not included); the
 // whole at most TOTAL_MAX - over it the script fails rather than ship a bigger Worker.
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { PAGES as DOCS_PAGES } from '../../../apps/site/scripts/sync-docs.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 export const ROOT = join(here, '..')
@@ -129,7 +135,10 @@ export const clip = (text, max, more) => {
   return `${head}\n\n${more}`
 }
 
-export const build = (read = (p) => readFileSync(join(REPO, p), 'utf8')) => {
+const readRepo = (p) => readFileSync(join(REPO, p), 'utf8')
+const listRepo = (p) => readdirSync(join(REPO, p))
+
+export const build = (read = readRepo, list = listRepo) => {
   const files = []
   const docs = []
   let total = 0
@@ -164,7 +173,7 @@ export const build = (read = (p) => readFileSync(join(REPO, p), 'utf8')) => {
     throw new Error(`knowledge: ${total} characters, over TOTAL_MAX ${TOTAL_MAX}`)
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-  return { docs, files, sponsorship: sponsorshipOf(read), total }
+  return { docs, files, sponsorship: sponsorshipOf(read), site: siteOf(read, list), total }
 }
 
 // The ways to support the project: the site's DONATE list (label, address, note) and FUNDING.yml
@@ -196,8 +205,118 @@ export const sponsorshipOf = (read) => {
   }
 }
 
+// ── the site ──
+
+export const SITE_ORIGIN = 'https://agent.dudko.dev'
+// A page's path: `/`, or lower-case segments each ending in `/` (trailingSlash: 'always').
+export const PAGE_PATH = /^\/(?:[a-z0-9][a-z0-9-]*\/)*$/
+const ABOUT_MAX = 400
+
+// Entities decoded, whitespace collapsed (a title or a description: text, `<dd-agent-chat>` kept).
+const clean = (text) =>
+  text
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+// Astro's expressions (`{...}`, balanced) out of a paragraph: what they draw is not in the source.
+const withoutExpressions = (text) => {
+  let out = ''
+  let depth = 0
+  for (const c of text) {
+    if (c === '{') depth += 1
+    else if (c === '}' && depth > 0) depth -= 1
+    else if (depth === 0) out += c
+  }
+  return out
+}
+// A paragraph of a page: Astro's `{' '}` a space, other expressions and the markup out, as text.
+const plain = (html) =>
+  clean(withoutExpressions(html.replace(/\{' '\}/g, ' ').replace(/<[^>]+>/g, '')))
+    .replace(/\s+([.,;])/g, '$1')
+    .replace(/:\./g, '.')
+const short = (text) => (text.length > ABOUT_MAX ? `${text.slice(0, ABOUT_MAX - 1)}…` : text)
+
+// The string constants of src/data/site.ts (`export const X = '...'`), for the pages' titles.
+const constantsOf = (siteTs) => {
+  const out = new Map()
+  for (const m of siteTs.matchAll(/export const ([A-Z_]+) =\s*'([^']*)'/g)) out.set(m[1], m[2])
+  return out
+}
+
+// `<Base ... name="text">`, `name={`${X} text`}` or `name={X}`, with site.ts's constants put in.
+const baseAttr = (page, name, constants) => {
+  const base = /<Base\b([\s\S]*?)>/.exec(page)?.[1] ?? ''
+  const sub = (t) => t.replace(/\$\{([A-Z_]+)\}/g, (_m, k) => constants.get(k) ?? '')
+  const quoted = new RegExp(`\\b${name}="([^"]*)"`).exec(base)
+  if (quoted) return quoted[1]
+  const template = new RegExp(`\\b${name}=\\{\`([^\`]*)\`\\}`).exec(base)
+  if (template) return sub(template[1])
+  const ident = new RegExp(`\\b${name}=\\{([A-Z_]+)\\}`).exec(base)
+  if (ident) return constants.get(ident[1]) ?? ''
+  return ''
+}
+
+// The site's pages, the terms in short. Every path is checked against PAGE_PATH and given once.
+export const siteOf = (read, list = listRepo) => {
+  const siteTs = read('apps/site/src/data/site.ts')
+  const constants = constantsOf(siteTs)
+  const pages = []
+  const add = (path, title, about) => {
+    if (!PAGE_PATH.test(path)) throw new Error(`knowledge: not a page path: ${path}`)
+    if (pages.some((p) => p.path === path)) throw new Error(`knowledge: ${path} twice`)
+    if (!title) throw new Error(`knowledge: ${path} has no title`)
+    pages.push({ path, title: clean(title), about: short(clean(about)) })
+  }
+  // The site's own pages.
+  const astro = list('apps/site/src/pages')
+    .filter((f) => f.endsWith('.astro'))
+    .sort()
+  for (const file of astro) {
+    const name = file.slice(0, -'.astro'.length)
+    const page = read(`apps/site/src/pages/${file}`)
+    add(
+      name === 'index' ? '/' : `/${name}/`,
+      baseAttr(page, 'title', constants),
+      baseAttr(page, 'description', constants),
+    )
+  }
+  // The builds mounted under it.
+  const apps = /export const APPS = \[([\s\S]*?)\] as const/.exec(siteTs)?.[1]
+  if (!apps) throw new Error('knowledge: APPS not found in apps/site/src/data/site.ts')
+  for (const m of apps.matchAll(/path:\s*'([^']+)',\s*html:\s*'([^']+)'/g)) {
+    const html = read(m[2])
+    const title = /<title>([^<]*)<\/title>/.exec(html)?.[1] ?? ''
+    const about = /name="description"\s+content="([^"]*)"/.exec(html)?.[1] ?? ''
+    add(m[1], title, about)
+  }
+  // The docs: the overview, then the generated pages in the sidebar's order of sync-docs.
+  const overview = read('apps/site/src/content/docs/docs/index.md')
+  const front = (key) => new RegExp(`^${key}:\\s*(.*)$`, 'm').exec(overview)?.[1]?.trim() ?? ''
+  add('/docs/', `Docs: ${front('title')}`, front('description'))
+  for (const p of DOCS_PAGES) {
+    add(`/docs/${p.route.replace(/\/?index$/, '')}/`, `Docs: ${p.title}`, p.description)
+  }
+  // The terms of use in short: each section's heading and its first paragraph.
+  const terms = read('apps/site/src/pages/terms.astro')
+  const sections = []
+  for (const m of terms.matchAll(/<h2([^>]*)>([\s\S]*?)<\/h2>\s*<p[^>]*>([\s\S]*?)<\/p>/g)) {
+    const id = /id="([^"]+)"/.exec(m[1])?.[1]
+    sections.push({ title: plain(m[2]), ...(id ? { anchor: id } : {}), text: short(plain(m[3])) })
+  }
+  if (sections.length === 0) throw new Error('knowledge: no section parsed from terms.astro')
+  return {
+    origin: SITE_ORIGIN,
+    pages,
+    terms: { path: '/terms/', updated: constants.get('TERMS_UPDATED') ?? '', sections },
+  }
+}
+
 export const serialize = (k) =>
-  `${JSON.stringify({ docs: k.docs, sponsorship: k.sponsorship, files: k.files }, null, 1)}\n`
+  `${JSON.stringify({ docs: k.docs, sponsorship: k.sponsorship, site: k.site, files: k.files }, null, 1)}\n`
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = serialize(build())

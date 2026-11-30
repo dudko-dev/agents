@@ -9,8 +9,14 @@
 // Worker's cookie, the same in every tab, so every tab of the site shows the one conversation, and
 // "New chat" in the panel's header (a new session with the next message - Turnstile again) is
 // followed by the other tabs too.
+//
+// The bot can open a page of the site (its open_site_page tool): a live, successful result whose
+// URL passes `pageToOpen` (this origin, a page of `data-site-paths`) takes this tab there - once per
+// call, in the same tab (a popup without the visitor's gesture would be blocked), the panel kept
+// open across the navigation (sessionStorage); the conversation goes on there (the same session).
 import type { AgentChatElement } from '@dudko.dev/agent-web-element/element'
 import '@dudko.dev/agent-web-element'
+import { createPageOpener, OPEN_PANEL_KEY } from './open-page'
 
 const TURNSTILE_SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
 
@@ -181,6 +187,24 @@ export const mountSupportChat = (root: HTMLElement): void => {
   newChat.addEventListener('click', () => {
     if (session) chat.reset()
   })
+
+  // A page the bot opened: once per call, one navigation at most (the page goes away with it).
+  const open = createPageOpener({
+    origin: location.origin,
+    paths: (root.dataset.sitePaths ?? '').split(' ').filter(Boolean),
+    currentPath: () => location.pathname,
+    go: (url, leaves) => {
+      if (leaves) {
+        try {
+          sessionStorage.setItem(OPEN_PANEL_KEY, '1')
+        } catch {
+          // No storage: the page opens with the panel closed; the chat keeps the conversation.
+        }
+      }
+      location.assign(url)
+    },
+  })
+  chat.addEventListener('dd-agent-tool-result', (e) => open((e as CustomEvent).detail))
 
   body.replaceChildren(chat)
   if (session) gate(true)

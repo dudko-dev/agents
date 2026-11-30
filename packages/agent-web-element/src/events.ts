@@ -26,6 +26,12 @@ export const AGENT_EVENTS = {
    * message, forgotten (`sessionId` undefined: the gateway no longer knew it, or a new chat).
    */
   session: 'dd-agent-session',
+  /**
+   * A tool call of the agent ended: its name, output and whether it is LIVE - a call of a run this
+   * element started, as it happens (not one replayed from a gateway's session after a reload, nor
+   * one another tab started on it). For a host that acts on what a tool returned.
+   */
+  toolResult: 'dd-agent-tool-result',
 } as const
 
 export type AgentEventName = (typeof AGENT_EVENTS)[keyof typeof AGENT_EVENTS]
@@ -90,6 +96,30 @@ export interface EventDetail {
   event: AgentEvent
 }
 
+export interface ToolResultDetail {
+  /** The tool's name. */
+  tool: string
+  /**
+   * The result's id: with `backend`, its event's cursor on the gateway's stream (unique in the
+   * session); else a number the element counts. Act on one id once.
+   */
+  callId: string
+  /** The call succeeded (`output` is its result) or failed (`output` is the error). */
+  ok: boolean
+  output: unknown
+  /**
+   * A call of a run started from THIS element, as it happens. With `backend`, false for every call
+   * of the session's replay (a reload, a `session` set) and of a turn another tab or client started.
+   */
+  live: boolean
+}
+
+/** Where an event came from, as the element tells it (see {@link ToolResultDetail}). */
+export interface EventSource {
+  live: boolean
+  id: string
+}
+
 /** The `detail` of each event, by name. */
 export interface AgentElementEventMap {
   'dd-agent-ready': CustomEvent<ReadyDetail>
@@ -99,6 +129,7 @@ export interface AgentElementEventMap {
   'dd-agent-error': CustomEvent<ErrorDetail>
   'dd-agent-approval-requested': CustomEvent<ApprovalRequestedDetail>
   'dd-agent-event': CustomEvent<EventDetail>
+  'dd-agent-tool-result': CustomEvent<ToolResultDetail>
 }
 
 /** Options every event is made with: it bubbles, crosses shadow roots, and cannot be cancelled. */
@@ -119,11 +150,15 @@ export const attachmentNames = (attachments: unknown): string[] => {
 
 /**
  * What the core's event says to the element's own events: `run.start` → run-start, `error` →
- * error, `tool.approval-requested` → approval-requested. Every event also goes out as
+ * error, `tool.approval-requested` → approval-requested, `step.tool-result` → tool-result (with
+ * `source`: live or not, and its id). Every event also goes out as
  * `dd-agent-event`. A helper's events come wrapped (`subagent.event`): a consent request inside one
  * is lifted, as the chat lifts it, so the host hears the prompt the person sees.
  */
-export const elementEventsOf = (event: AgentEvent): { name: AgentEventName; detail: unknown }[] => {
+export const elementEventsOf = (
+  event: AgentEvent,
+  source: EventSource = { live: true, id: '' },
+): { name: AgentEventName; detail: unknown }[] => {
   const out: { name: AgentEventName; detail: unknown }[] = [
     { name: AGENT_EVENTS.event, detail: { event } satisfies EventDetail },
   ]
@@ -137,6 +172,16 @@ export const elementEventsOf = (event: AgentEvent): { name: AgentEventName; deta
     const detail: ErrorDetail = { error: event.error, phase: event.phase }
     if (event.code) detail.code = event.code
     out.push({ name: AGENT_EVENTS.error, detail })
+  } else if (event.type === 'step.tool-result') {
+    // The run's own calls only (a helper's come wrapped in `subagent.event`).
+    const detail: ToolResultDetail = {
+      tool: event.name,
+      callId: source.id,
+      ok: event.ok,
+      output: event.output,
+      live: source.live,
+    }
+    out.push({ name: AGENT_EVENTS.toolResult, detail })
   }
   return out
 }

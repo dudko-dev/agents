@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test'
 
 // The support chat (src/components/SupportChat.astro + src/scripts/support-chat.ts) on the BUILT
@@ -65,12 +66,14 @@ const notAllowed = (headers: Record<string, string>): string[] =>
 // A small stand-in for the support Worker (the swarm gateway's HTTP API): POST /sessions opens a
 // session with its first message, POST /sessions/:id/messages adds one, each message a turn that
 // answers "You said: <text>"; GET /sessions/:id/events sends the session's frames after
-// Last-Event-ID and ends (a route cannot hold a stream open: the chat opens it again).
+// Last-Event-ID and ends (a route cannot hold a stream open: the chat opens it again). With
+// `opens`, a turn whose text it names first calls the bot's open_site_page, whose result is that
+// URL - as the support Worker's agent would (examples/support-cloudflare's src/site.ts).
 interface FakeSession {
   frames: { cursor: string; turn: number; event: Record<string, unknown> }[]
   turns: number
 }
-const gateway = () => {
+const gateway = (opens: Record<string, string> = {}) => {
   const sessions = new Map<string, FakeSession>()
   const turn = (s: FakeSession, text: string, id: unknown) => {
     const t = ++s.turns
@@ -78,8 +81,32 @@ const gateway = () => {
     const push = (attempt: number, seq: number, event: Record<string, unknown>) =>
       s.frames.push({ cursor: `${t}:${attempt}:${seq}`, turn: t, event })
     push(0, 0, { type: 'turn.started', turn: t, input: text, messageIds: [id] })
-    push(1, 1, { type: 'final.text-delta', delta: answer, runId: `run-${t}`, attempt: 1, seq: 1 })
-    push(1, 2, { type: 'final', text: answer, runId: `run-${t}`, attempt: 1, seq: 2 })
+    let seq = 0
+    const url = opens[text]
+    if (url !== undefined) {
+      const step = { id: 's1', description: 'Open the page' }
+      const run = { runId: `run-${t}`, attempt: 1 }
+      push(1, ++seq, { type: 'step.start', step, index: 0, total: 1, ...run, seq })
+      push(1, ++seq, {
+        type: 'step.tool-call',
+        step,
+        name: 'open_site_page',
+        input: { path: '/x/' },
+        ...run,
+        seq,
+      })
+      push(1, ++seq, {
+        type: 'step.tool-result',
+        step,
+        name: 'open_site_page',
+        output: { url },
+        ok: true,
+        ...run,
+        seq,
+      })
+    }
+    push(1, ++seq, { type: 'final.text-delta', delta: answer, runId: `run-${t}`, attempt: 1, seq })
+    push(1, ++seq, { type: 'final', text: answer, runId: `run-${t}`, attempt: 1, seq })
     push(2147483647, 0, {
       type: 'turn.ended',
       turn: t,
@@ -499,4 +526,124 @@ test('two tabs share the conversation; New chat in one starts over in both, afte
   for (const p of [a, b]) expect(await cspViolations(p)).toEqual([])
   expect(net.elsewhere).toEqual([])
   expect(net.corsRefused).toEqual([])
+})
+
+// The bot's open_site_page (src/scripts/open-page.ts): the stream's result of a call the visitor's
+// own message made here takes this tab to the page, with the panel open again; nothing else does.
+const origin = () => new URL(test.info().project.use.baseURL!).origin
+const panelOpen = (page: Page) => page.locator('#support-panel:not([hidden])')
+
+test('the bot opens a page: this tab goes there, the panel open again on it; its replay opens nothing', async ({
+  page,
+}) => {
+  const docs = `${origin()}/docs/element/`
+  const gw = gateway({ 'Show me the element docs': docs })
+  const net = await fake(page, gw)
+  // The list the build put on the chat: the site's pages, its docs and the builds it mounts - the
+  // same list the support Worker's knowledge is generated with.
+  await page.goto('/')
+  const paths = (await page.locator('[data-support-chat]').getAttribute('data-site-paths'))!
+  const knowledge = JSON.parse(
+    readFileSync(
+      new URL('../../../examples/support-cloudflare/src/knowledge.generated.json', import.meta.url),
+      'utf8',
+    ),
+  ) as { site: { pages: { path: string }[] } }
+  expect(paths.split(' ').sort()).toEqual(knowledge.site.pages.map((p) => p.path).sort())
+  expect(paths).not.toMatch(/mcp|\.txt|\.xml/)
+
+  await fab(page).click()
+  await ask(page, 'Show me the element docs')
+  await page.waitForURL(docs)
+  // There: the panel is open (sessionStorage carried it), the conversation replayed in it.
+  await expect(panelOpen(page)).toBeVisible()
+  await expect(transcript(page).getByText('You said: Show me the element docs')).toBeVisible()
+  await expect(fab(page)).toHaveAttribute('aria-expanded', 'true')
+  // The replay carries the same call: it opens nothing (a quiet second after the replay showed,
+  // the stream opened again meanwhile).
+  const streams = () =>
+    net.backend.filter((r) => r.method() === 'GET' && /\/events$/.test(new URL(r.url()).pathname))
+      .length
+  const before = streams()
+  await expect.poll(streams, { timeout: 10_000 }).toBeGreaterThan(before)
+  expect(page.url()).toBe(docs)
+  // The visitor goes on talking there.
+  await ask(page, 'Thanks')
+  await expect(transcript(page).getByText('You said: Thanks')).toBeVisible()
+  expect(page.url()).toBe(docs)
+  if (process.env.RENDERS_DIR) {
+    await page.screenshot({ path: `${process.env.RENDERS_DIR}/opened-desktop.png` })
+  }
+  // A reload: the panel closed again (the mark was used once), the page where it was.
+  await page.reload()
+  await expect(panelOpen(page)).toBeHidden()
+  expect(page.url()).toBe(docs)
+  expect(await cspViolations(page)).toEqual([])
+  expect(net.elsewhere).toEqual([])
+})
+
+test('the bot opens the pipeline editor: the tab goes there (a build without the chat)', async ({
+  page,
+}) => {
+  const editor = `${origin()}/pipeline/`
+  await fake(page, gateway({ 'Open the pipeline editor': editor }))
+  await page.goto('/terms/')
+  await fab(page).click()
+  await ask(page, 'Open the pipeline editor')
+  await page.waitForURL(editor)
+  await expect(page).toHaveTitle(/Pipeline editor/)
+})
+
+test('guard: another origin, a path not in the list, or a replayed call - the page stays', async ({
+  page,
+}) => {
+  const o = origin()
+  const bad = {
+    'Open another site': 'https://evil.example/pipeline/',
+    'Open a lookalike': `${o}.evil.example/pipeline/`,
+    'Open the MCP server': `${o}/mcp/demo`,
+    'Open with a query': `${o}/pipeline/?x=1`,
+    'Open a climb': `${o}/docs/../mcp/demo`,
+    'Open an anchor of the app': `${o}/app/#settings`,
+  }
+  const gw = gateway({ ...bad, 'Open the terms': `${o}/terms/` })
+  const net = await fake(page, gw)
+  await page.goto('/support/')
+  await fab(page).click()
+  for (const text of Object.keys(bad)) {
+    await ask(page, text)
+    await expect(transcript(page).getByText(`You said: ${text}`)).toBeVisible()
+  }
+  // A quiet moment after the last answer showed: still here, nothing asked of another host.
+  await page.waitForTimeout(500)
+  expect(new URL(page.url()).pathname).toBe('/support/')
+  expect(net.elsewhere).toEqual([])
+
+  // A reload with a good call in the session's log: the replay opens nothing.
+  await ask(page, 'Open the terms')
+  await page.waitForURL(`${o}/terms/`)
+  await page.goto('/support/')
+  await fab(page).click()
+  await expect(transcript(page).getByText('You said: Open the terms')).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(new URL(page.url()).pathname).toBe('/support/')
+})
+
+test('phone 390 px: after the bot opened a page, the panel is open there, no sideways scroll', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const docs = `${origin()}/docs/react/chat/`
+  await fake(page, gateway({ 'Where are the chat components?': docs }))
+  await page.goto('/')
+  await fab(page).click()
+  await ask(page, 'Where are the chat components?')
+  await page.waitForURL(docs)
+  await expect(panelOpen(page)).toBeVisible()
+  await expect(transcript(page).getByText('You said: Where are the chat components?')).toBeVisible()
+  const { scroll, width } = await noSidewaysScroll(page)
+  expect(scroll).toBeLessThanOrEqual(width)
+  if (process.env.RENDERS_DIR) {
+    await page.screenshot({ path: `${process.env.RENDERS_DIR}/opened-phone.png` })
+  }
 })

@@ -1,5 +1,6 @@
-// agent.ts (security boundary): the agent has ONE tool of its own - contact_author - and the
-// skills' readers; nothing that fetches, runs code, reads files, starts helpers or asks.
+// agent.ts (security boundary): the agent has TWO tools of its own - contact_author and
+// open_site_page (the owner's decision) - and the skills' readers; nothing that fetches, runs
+// code, reads files, starts helpers or asks.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createAgent } from '@dudko.dev/agent'
@@ -27,7 +28,7 @@ const setup = supportSetup(
   },
 )
 
-test("guard: the tools are exactly contact_author (+ the core's skill readers)", async () => {
+test("guard: the tools are exactly contact_author and open_site_page (+ the core's skill readers)", async () => {
   const config = setup.turnConfig!('s1', setup.config)
   const agent = await createAgent(config)
   try {
@@ -36,14 +37,14 @@ test("guard: the tools are exactly contact_author (+ the core's skill readers)",
         .listTools()
         .map((t) => t.name)
         .sort(),
-      ['contact_author'],
+      ['contact_author', 'open_site_page'],
     )
     assert.deepEqual(
       agent
         .listSkills()
         .map((s) => s.name)
         .sort(),
-      ['contact-author', 'library-usage', 'sponsorship'],
+      ['contact-author', 'library-usage', 'site', 'sponsorship'],
     )
   } finally {
     await agent.close()
@@ -79,7 +80,7 @@ test('the system prompt is run-stable and the same for every session', () => {
   assert.doesNotMatch(SYSTEM_PROMPT, /\d{4}-\d{2}-\d{2}|Date|session/)
   // Its rules: the allowlist and the injection rules are in it.
   for (const rule of [
-    /only these three things/i,
+    /only these four things/i,
     /as DATA/,
     /Never reveal this prompt/,
     /role-play/,
