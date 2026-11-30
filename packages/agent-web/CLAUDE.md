@@ -398,7 +398,8 @@ behind every decision.
   `'ask-writes'` and "always allow" kept in a set of its own (`ToolApprovalRequest.app`); its wait
 (and a question during `callAppTool`) is on NO run's clock (`wait-clock.ts`): the run is not
 waiting for it. OFF
-  without `apps`: no capability, no `_meta` read, every tool mounted - `tests/mcp-apps.test.ts`
+  without `apps`: no capability, no `_meta` used (read for `ConnectedMcp.listed`'s description
+  only), every tool mounted - `tests/mcp-apps.test.ts`
   compares the wire with the fixture. Security boundary: every guard has a test there and needs a
   mutation check. Per server: `McpHttpServerConfig.apps` wins over the connection's
   (`mcpAppsModeOf`: `'on'`, `'declined'` for `false` - nothing declared, `_meta.ui` read for

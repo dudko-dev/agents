@@ -525,6 +525,9 @@ const ca: Catalog = {
   'mcp.notConnected': 'Sense connexió',
   'mcp.use': 'Utilitza el servidor {name}',
   'mcp.reconnect': 'Torna a connectar',
+  'mcp.refresh': 'Actualitza les eines',
+  'mcp.refreshHint':
+    'Torna a llegir les eines, les habilitats i les aplicacions del servidor. La connexió i l’inici de sessió es mantenen; un xat que respon conserva les seves eines fins que acaba.',
   'mcp.remove': 'Treu',
   'mcp.removeConfirm':
     'Voleu treure {name} d’aquest dispositiu, amb les seves capçaleres i la seva sessió?',
@@ -533,7 +536,25 @@ const ca: Catalog = {
   'mcp.tools': 'Eines: {count}',
   'mcp.readOnly': 'només lectura',
   'mcp.toolsNote':
-    'Una eina que no està marcada com de només lectura us pregunta abans d’executar-se.',
+    'Cada eina segueix el mode de permisos del xat (ara: {mode}) tret que li donis un permís propi. Bloquejada: no s’ofereix a l’assistent i es rebutgen les crides de la seva aplicació. El canvi s’aplica des del missatge següent.',
+  'mcp.tool.appOnly': 'només per a l’aplicació',
+  'mcp.tool.destructive': 'pot esborrar dades',
+  'mcp.tool.hasApp': 'té una interfície',
+  'mcp.tool.appOff':
+    'La seva interfície no es mostra: les aplicacions d’aquest servidor estan desactivades.',
+  'mcp.perm.for': 'Permís per a {name}',
+  'mcp.perm.mode': 'Segons el mode',
+  'mcp.perm.allow': 'Permet sempre',
+  'mcp.perm.ask': 'Pregunta sempre',
+  'mcp.perm.deny': 'Bloqueja',
+  'mcp.perm.warn':
+    'Aquesta eina pot esborrar o canviar dades del servidor. Amb «Permet sempre» s’executa sense preguntar, en qualsevol mode.',
+  'mcp.perm.warnConfirm': 'Permet-ho igualment',
+  'mcp.now.assistant': 'Ara, per a l’assistent: {what}',
+  'mcp.now.app': 'Ara, per a la seva aplicació: {what}',
+  'mcp.effect.runs': 's’executa sense preguntar',
+  'mcp.effect.asks': 'primer et pregunta',
+  'mcp.effect.blocked': 'bloquejada',
   'mcp.skills': 'Habilitats d’aquest servidor',
   'mcp.skillsFor': 'Habilitats del servidor {name}',
   'mcp.skillsNote':
@@ -541,7 +562,7 @@ const ca: Catalog = {
   'mcp.apps': 'Apps d’aquest servidor',
   'mcp.appsFor': 'Apps del servidor {name}',
   'mcp.appsNote':
-    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Cada eina que vulgui executar se us pregunta primer. Desactivat per defecte.',
+    'La interfície pròpia d’una eina, mostrada al xat en un marc aïllat en un altre lloc (agent-demo-apps.dudko.workers.dev): no pot llegir aquest xat, les vostres claus ni els vostres fitxers. Una eina que vulgui executar segueix els mateixos permisos que les de l’assistent, excepte que en «Auto» una que no és només de lectura igualment et pregunta primer. Desactivat per defecte.',
   'mcp.questionsNote':
     'Durant una crida a una eina, un servidor us pot demanar que ompliu un formulari. La vostra resposta va només a aquest servidor: mai a l’assistent, i no es desa.',
   'mcp.err.url':

@@ -528,13 +528,34 @@ const de: Catalog = {
   'mcp.notConnected': 'Nicht verbunden',
   'mcp.use': 'Server {name} verwenden',
   'mcp.reconnect': 'Erneut verbinden',
+  'mcp.refresh': 'Tools aktualisieren',
+  'mcp.refreshHint':
+    'Liest die Tools, Skills und Apps des Servers neu ein. Verbindung und Anmeldung bleiben; ein Chat, der gerade antwortet, behält seine Tools, bis er fertig ist.',
   'mcp.remove': 'Entfernen',
   'mcp.removeConfirm': '{name} mit seinen Headern und seiner Anmeldung von diesem Gerät entfernen?',
   'mcp.signIn': 'Anmelden',
   'mcp.signOut': 'Abmelden',
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'nur lesend',
-  'mcp.toolsNote': 'Ein Tool, das nicht als „nur lesend“ markiert ist, fragt Sie, bevor es läuft.',
+  'mcp.toolsNote':
+    'Jedes Tool folgt dem Berechtigungsmodus des Chats (jetzt: {mode}), außer Sie geben ihm eine eigene Berechtigung. Gesperrt: Dem Assistenten wird es nicht angeboten, und Aufrufe seiner App werden abgelehnt. Eine Änderung gilt ab der nächsten Nachricht.',
+  'mcp.tool.appOnly': 'nur für die App',
+  'mcp.tool.destructive': 'kann Daten löschen',
+  'mcp.tool.hasApp': 'hat eine Oberfläche',
+  'mcp.tool.appOff': 'Seine Oberfläche wird nicht gezeigt: Apps sind für diesen Server aus.',
+  'mcp.perm.for': 'Berechtigung für {name}',
+  'mcp.perm.mode': 'Nach Modus',
+  'mcp.perm.allow': 'Immer erlauben',
+  'mcp.perm.ask': 'Immer fragen',
+  'mcp.perm.deny': 'Sperren',
+  'mcp.perm.warn':
+    'Dieses Tool kann Daten auf dem Server löschen oder ändern. Mit „Immer erlauben“ läuft es ohne Nachfrage, in jedem Modus.',
+  'mcp.perm.warnConfirm': 'Trotzdem erlauben',
+  'mcp.now.assistant': 'Jetzt, für den Assistenten: {what}',
+  'mcp.now.app': 'Jetzt, für seine App: {what}',
+  'mcp.effect.runs': 'läuft ohne Nachfrage',
+  'mcp.effect.asks': 'fragt Sie zuerst',
+  'mcp.effect.blocked': 'gesperrt',
   'mcp.skills': 'Skills dieses Servers',
   'mcp.skillsFor': 'Skills des Servers {name}',
   'mcp.skillsNote':
@@ -542,7 +563,7 @@ const de: Catalog = {
   'mcp.apps': 'Apps dieses Servers',
   'mcp.appsFor': 'Apps des Servers {name}',
   'mcp.appsNote':
-    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Jedes Werkzeug, das sie ausführen will, wird zuerst Ihnen vorgelegt. Standardmäßig aus.',
+    'Die eigene Oberfläche eines Werkzeugs, im Chat in einem abgeschotteten Rahmen auf einer anderen Website angezeigt (agent-demo-apps.dudko.workers.dev): Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen. Ein Tool, das sie ausführen will, folgt denselben Berechtigungen wie beim Assistenten – nur fragt im Modus „Auto“ eines, das nicht nur liest, trotzdem zuerst Sie. Standardmäßig aus.',
   'mcp.questionsNote':
     'Während eines Werkzeugaufrufs kann ein Server Sie bitten, ein Formular auszufüllen. Ihre Antwort geht nur an diesen Server: nie an den Assistenten, und sie wird nicht gespeichert.',
   'mcp.err.url':

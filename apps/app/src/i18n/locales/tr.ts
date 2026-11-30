@@ -511,13 +511,34 @@ const tr: Catalog = {
   'mcp.notConnected': 'Bağlı değil',
   'mcp.use': '{name} sunucusunu kullan',
   'mcp.reconnect': 'Yeniden bağlan',
+  'mcp.refresh': 'Araçları yenile',
+  'mcp.refreshHint':
+    'Sunucunun araçlarını, becerilerini ve uygulamalarını yeniden okur. Bağlantı ve oturum açma kalır; yanıt veren bir sohbet bitene kadar araçlarını korur.',
   'mcp.remove': 'Kaldır',
   'mcp.removeConfirm': '{name}, üstbilgileri ve oturumuyla birlikte bu cihazdan kaldırılsın mı?',
   'mcp.signIn': 'Oturum aç',
   'mcp.signOut': 'Oturumu kapat',
   'mcp.tools': 'Araçlar: {count}',
   'mcp.readOnly': 'salt okunur',
-  'mcp.toolsNote': 'Salt okunur olarak işaretlenmemiş bir araç, çalışmadan önce size sorar.',
+  'mcp.toolsNote':
+    'Her araç, kendi izni verilmedikçe sohbetin izin kipini izler (şu an: {mode}). Engelli: asistana sunulmaz ve uygulamasının çağrıları reddedilir. Bir değişiklik sonraki iletiden itibaren geçerlidir.',
+  'mcp.tool.appOnly': 'yalnızca uygulama için',
+  'mcp.tool.destructive': 'veri silebilir',
+  'mcp.tool.hasApp': 'arayüzü var',
+  'mcp.tool.appOff': 'Arayüzü gösterilmiyor: bu sunucu için uygulamalar kapalı.',
+  'mcp.perm.for': '{name} için izin',
+  'mcp.perm.mode': 'Kipe göre',
+  'mcp.perm.allow': 'Her zaman izin ver',
+  'mcp.perm.ask': 'Her zaman sor',
+  'mcp.perm.deny': 'Engelle',
+  'mcp.perm.warn':
+    'Bu araç sunucudaki verileri silebilir veya değiştirebilir. “Her zaman izin ver” ile her kipte sormadan çalışır.',
+  'mcp.perm.warnConfirm': 'Yine de izin ver',
+  'mcp.now.assistant': 'Şu an, asistan için: {what}',
+  'mcp.now.app': 'Şu an, uygulaması için: {what}',
+  'mcp.effect.runs': 'sormadan çalışır',
+  'mcp.effect.asks': 'önce size sorar',
+  'mcp.effect.blocked': 'engelli',
   'mcp.skills': 'Bu sunucunun becerileri',
   'mcp.skillsFor': '{name} sunucusunun becerileri',
   'mcp.skillsNote':
@@ -525,7 +546,7 @@ const tr: Catalog = {
   'mcp.apps': 'Bu sunucunun uygulamaları',
   'mcp.appsFor': '{name} sunucusunun uygulamaları',
   'mcp.appsNote':
-    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Çalıştırmak istediği her araç önce size sorulur. Varsayılan olarak kapalı.',
+    'Bir aracın kendi arayüzü, sohbette başka bir sitede (agent-demo-apps.dudko.workers.dev) yalıtılmış bir çerçevede gösterilir: bu sohbeti, anahtarlarınızı veya dosyalarınızı okuyamaz. Çalıştırmak istediği bir araç asistanınkilerle aynı izinleri izler; yalnızca “Otomatik” kipinde salt okunur olmayan bir araç yine de önce size sorar. Varsayılan olarak kapalı.',
   'mcp.questionsNote':
     'Bir araç çağrısı sırasında sunucu sizden bir form doldurmanızı isteyebilir. Yanıtınız yalnızca o sunucuya gider: asla asistana gitmez ve saklanmaz.',
   'mcp.err.url':

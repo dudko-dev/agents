@@ -33,7 +33,20 @@ export interface McpServerRecord {
    * when the person turns it on.
    */
   apps: boolean
+  /**
+   * The person's permission for each of this server's tools (Settings → MCP servers), by the
+   * tool's OWN name on the server - absent = "By mode" (no rule). Filed under this record, so it
+   * goes with the record's id: a server removed and another added under the same name inherits
+   * nothing. Turned into the agent's rules by `mcp/permissions.ts` (exact `server__tool` names,
+   * this server's listed tools only); a choice for a tool the server no longer lists is dropped
+   * at the next listing (`pruneToolPermissions`).
+   */
+  toolPermissions: Record<string, McpToolPermission>
 }
+
+/** "Always allow", "Always ask", "Block": the core's `ToolPermission` values. */
+export type McpToolPermission = 'allow' | 'ask' | 'deny'
+export const MCP_TOOL_PERMISSIONS: readonly McpToolPermission[] = ['allow', 'ask', 'deny']
 
 export const MCP_LIMITS = {
   maxServers: 12,
@@ -41,6 +54,9 @@ export const MCP_LIMITS = {
   maxHeaderValueChars: 4096,
   maxUrlChars: 2048,
   maxNameChars: 24,
+  /** Tool permissions kept per server, and the length of a tool's name (MCP's 128). */
+  maxToolPermissions: 256,
+  maxToolNameChars: 128,
   /** Connecting and listing the tools, per server. */
   connectTimeoutMs: 20_000,
 } as const
@@ -184,6 +200,34 @@ export const checkHeaders = (
 
 const isAuth = (v: unknown): v is McpAuth => v === 'none' || v === 'headers' || v === 'oauth'
 
+const isToolPermission = (v: unknown): v is McpToolPermission =>
+  MCP_TOOL_PERMISSIONS.includes(v as McpToolPermission)
+
+/**
+ * The stored permissions of a record, checked as any read: own keys only (never the prototype's
+ * - `__proto__` is a plain key here), a tool name MCP allows (1-128 characters, no control
+ * character), one of the three values, at most `maxToolPermissions`. Anything else is dropped:
+ * a dropped choice is "By mode".
+ */
+export const parseToolPermissions = (value: unknown): Record<string, McpToolPermission> => {
+  const out: Record<string, McpToolPermission> = Object.create(null) as Record<
+    string,
+    McpToolPermission
+  >
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...out }
+  let n = 0
+  for (const [name, permission] of Object.entries(value as Record<string, unknown>)) {
+    if (n >= MCP_LIMITS.maxToolPermissions) break
+    if (!name || name.length > MCP_LIMITS.maxToolNameChars) continue
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u001f\u007f]/.test(name)) continue
+    if (!isToolPermission(permission)) continue
+    out[name] = permission
+    n += 1
+  }
+  return Object.fromEntries(Object.entries(out)) as Record<string, McpToolPermission>
+}
+
 /**
  * The stored list, every field checked again: the list is read from `localStorage`, which any
  * script of the origin can write - a record whose address would not pass the form is dropped,
@@ -225,6 +269,7 @@ export const parseRecords = (raw: string | null): McpServerRecord[] => {
       // Only a stored `true` turns it on: anything else (an older list, a stray value) is off.
       skills: r.skills === true,
       apps: r.apps === true,
+      toolPermissions: parseToolPermissions(r.toolPermissions),
     })
     if (out.length >= MCP_LIMITS.maxServers) break
   }
@@ -269,6 +314,7 @@ export const newServer = (
     enabled: true,
     skills: false,
     apps: false,
+    toolPermissions: {},
   }
   return headers ? { record, headers } : { record }
 }

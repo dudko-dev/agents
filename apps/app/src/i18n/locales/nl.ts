@@ -520,6 +520,9 @@ const nl: Catalog = {
   'mcp.notConnected': 'Niet verbonden',
   'mcp.use': 'De server {name} gebruiken',
   'mcp.reconnect': 'Opnieuw verbinden',
+  'mcp.refresh': 'Tools vernieuwen',
+  'mcp.refreshHint':
+    'Leest de tools, vaardigheden en apps van de server opnieuw. De verbinding en de aanmelding blijven; een chat die aan het antwoorden is, houdt zijn tools tot hij klaar is.',
   'mcp.remove': 'Verwijderen',
   'mcp.removeConfirm': '{name} van dit apparaat verwijderen, met zijn headers en aanmelding?',
   'mcp.signIn': 'Inloggen',
@@ -527,7 +530,24 @@ const nl: Catalog = {
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'alleen-lezen',
   'mcp.toolsNote':
-    'Een tool die niet als alleen-lezen is gemarkeerd, vraagt het je voordat hij draait.',
+    'Elke tool volgt de toestemmingsmodus van de chat (nu: {mode}), tenzij je hem een eigen toestemming geeft. Geblokkeerd: de assistent krijgt hem niet aangeboden en aanroepen van zijn app worden geweigerd. Een wijziging geldt vanaf het volgende bericht.',
+  'mcp.tool.appOnly': 'alleen voor de app',
+  'mcp.tool.destructive': 'kan gegevens wissen',
+  'mcp.tool.hasApp': 'heeft een interface',
+  'mcp.tool.appOff': 'De interface wordt niet getoond: apps staan uit voor deze server.',
+  'mcp.perm.for': 'Toestemming voor {name}',
+  'mcp.perm.mode': 'Volgens modus',
+  'mcp.perm.allow': 'Altijd toestaan',
+  'mcp.perm.ask': 'Altijd vragen',
+  'mcp.perm.deny': 'Blokkeren',
+  'mcp.perm.warn':
+    'Deze tool kan gegevens op de server wissen of wijzigen. Met ‘Altijd toestaan’ draait hij zonder te vragen, in elke modus.',
+  'mcp.perm.warnConfirm': 'Toch toestaan',
+  'mcp.now.assistant': 'Nu, voor de assistent: {what}',
+  'mcp.now.app': 'Nu, voor zijn app: {what}',
+  'mcp.effect.runs': 'draait zonder te vragen',
+  'mcp.effect.asks': 'vraagt het je eerst',
+  'mcp.effect.blocked': 'geblokkeerd',
   'mcp.skills': 'Vaardigheden van deze server',
   'mcp.skillsFor': 'Vaardigheden van de server {name}',
   'mcp.skillsNote':
@@ -535,7 +555,7 @@ const nl: Catalog = {
   'mcp.apps': 'Apps van deze server',
   'mcp.appsFor': 'Apps van de server {name}',
   'mcp.appsNote':
-    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. Elke tool die ze wil uitvoeren, wordt eerst aan jou gevraagd. Standaard uit.',
+    'De eigen interface van een tool, in de chat getoond in een afgeschermd frame op een andere site (agent-demo-apps.dudko.workers.dev): die kan deze chat, je sleutels en je bestanden niet lezen. Een tool die hij wil uitvoeren volgt dezelfde toestemmingen als die van de assistent, behalve dat in ‘Auto’ een tool die niet alleen leest het je toch eerst vraagt. Standaard uit.',
   'mcp.questionsNote':
     'Tijdens een toolaanroep kan een server je vragen een formulier in te vullen. Je antwoord gaat alleen naar die server: nooit naar de assistent, en het wordt niet bewaard.',
   'mcp.err.url':

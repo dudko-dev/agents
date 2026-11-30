@@ -520,6 +520,9 @@ const it: Catalog = {
   'mcp.notConnected': 'Non connesso',
   'mcp.use': 'Usa il server {name}',
   'mcp.reconnect': 'Connetti di nuovo',
+  'mcp.refresh': 'Aggiorna gli strumenti',
+  'mcp.refreshHint':
+    'Rilegge gli strumenti, le competenze e le app del server. La connessione e l’accesso restano; una chat che sta rispondendo tiene i suoi strumenti finché non termina.',
   'mcp.remove': 'Rimuovi',
   'mcp.removeConfirm':
     'Rimuovere {name} da questo dispositivo, con le sue intestazioni e il suo accesso?',
@@ -528,7 +531,25 @@ const it: Catalog = {
   'mcp.tools': 'Strumenti: {count}',
   'mcp.readOnly': 'sola lettura',
   'mcp.toolsNote':
-    'Uno strumento non contrassegnato come di sola lettura ti chiede prima di essere eseguito.',
+    'Ogni strumento segue la modalità di autorizzazione della chat (ora: {mode}), a meno che tu non gli dia un’autorizzazione propria. Bloccato: non viene offerto all’assistente e le chiamate della sua app vengono rifiutate. Una modifica vale dal messaggio successivo.',
+  'mcp.tool.appOnly': 'solo per l’app',
+  'mcp.tool.destructive': 'può cancellare dati',
+  'mcp.tool.hasApp': 'ha un’interfaccia',
+  'mcp.tool.appOff':
+    'La sua interfaccia non viene mostrata: le app sono disattivate per questo server.',
+  'mcp.perm.for': 'Autorizzazione per {name}',
+  'mcp.perm.mode': 'Secondo la modalità',
+  'mcp.perm.allow': 'Consenti sempre',
+  'mcp.perm.ask': 'Chiedi sempre',
+  'mcp.perm.deny': 'Blocca',
+  'mcp.perm.warn':
+    'Questo strumento può cancellare o modificare dati sul server. Con «Consenti sempre» viene eseguito senza chiedere, in ogni modalità.',
+  'mcp.perm.warnConfirm': 'Consenti comunque',
+  'mcp.now.assistant': 'Ora, per l’assistente: {what}',
+  'mcp.now.app': 'Ora, per la sua app: {what}',
+  'mcp.effect.runs': 'viene eseguito senza chiedere',
+  'mcp.effect.asks': 'prima ti chiede',
+  'mcp.effect.blocked': 'bloccato',
   'mcp.skills': 'Competenze di questo server',
   'mcp.skillsFor': 'Competenze del server {name}',
   'mcp.skillsNote':
@@ -536,7 +557,7 @@ const it: Catalog = {
   'mcp.apps': 'App di questo server',
   'mcp.appsFor': 'App del server {name}',
   'mcp.appsNote':
-    'L’interfaccia propria di uno strumento, mostrata nella chat in un riquadro isolato su un altro sito (agent-demo-apps.dudko.workers.dev): non può leggere questa chat, le tue chiavi né i tuoi file. Ogni strumento che vuole eseguire viene prima chiesto a te. Disattivato per impostazione predefinita.',
+    'L’interfaccia propria di uno strumento, mostrata nella chat in un riquadro isolato su un altro sito (agent-demo-apps.dudko.workers.dev): non può leggere questa chat, le tue chiavi né i tuoi file. Uno strumento che vuole eseguire segue le stesse autorizzazioni di quelli dell’assistente, tranne che in «Auto» uno che non è di sola lettura ti chiede comunque prima. Disattivato per impostazione predefinita.',
   'mcp.questionsNote':
     'Durante una chiamata a uno strumento un server può chiederti di compilare un modulo. La tua risposta va solo a quel server: mai all’assistente, e non viene conservata.',
   'mcp.err.url':

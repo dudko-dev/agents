@@ -518,13 +518,35 @@ const hr: Catalog = {
   'mcp.notConnected': 'Nije povezano',
   'mcp.use': 'Koristi poslužitelj {name}',
   'mcp.reconnect': 'Poveži ponovno',
+  'mcp.refresh': 'Osvježi alate',
+  'mcp.refreshHint':
+    'Ponovno čita alate, vještine i aplikacije poslužitelja. Veza i prijava ostaju; razgovor koji upravo odgovara zadržava svoje alate dok ne završi.',
   'mcp.remove': 'Ukloni',
   'mcp.removeConfirm': 'Ukloniti {name} s ovog uređaja, zajedno sa zaglavljima i prijavom?',
   'mcp.signIn': 'Prijavi se',
   'mcp.signOut': 'Odjavi se',
   'mcp.tools': 'Alati: {count}',
   'mcp.readOnly': 'samo čitanje',
-  'mcp.toolsNote': 'Alat koji nije označen kao samo za čitanje pita vas prije pokretanja.',
+  'mcp.toolsNote':
+    'Svaki alat slijedi način dopuštenja razgovora (sada: {mode}) osim ako mu ne date vlastito dopuštenje. Blokiran: asistentu se ne nudi, a pozivi njegove aplikacije se odbijaju. Promjena vrijedi od sljedeće poruke.',
+  'mcp.tool.appOnly': 'samo za aplikaciju',
+  'mcp.tool.destructive': 'može brisati podatke',
+  'mcp.tool.hasApp': 'ima sučelje',
+  'mcp.tool.appOff':
+    'Njegovo sučelje se ne prikazuje: aplikacije su isključene za ovaj poslužitelj.',
+  'mcp.perm.for': 'Dopuštenje za {name}',
+  'mcp.perm.mode': 'Prema načinu',
+  'mcp.perm.allow': 'Uvijek dopusti',
+  'mcp.perm.ask': 'Uvijek pitaj',
+  'mcp.perm.deny': 'Blokiraj',
+  'mcp.perm.warn':
+    'Ovaj alat može brisati ili mijenjati podatke na poslužitelju. Uz „Uvijek dopusti” radi bez pitanja, u svakom načinu.',
+  'mcp.perm.warnConfirm': 'Ipak dopusti',
+  'mcp.now.assistant': 'Sada, za asistenta: {what}',
+  'mcp.now.app': 'Sada, za njegovu aplikaciju: {what}',
+  'mcp.effect.runs': 'radi bez pitanja',
+  'mcp.effect.asks': 'prvo vas pita',
+  'mcp.effect.blocked': 'blokiran',
   'mcp.skills': 'Vještine ovog poslužitelja',
   'mcp.skillsFor': 'Vještine poslužitelja {name}',
   'mcp.skillsNote':
@@ -532,7 +554,7 @@ const hr: Catalog = {
   'mcp.apps': 'Aplikacije ovog poslužitelja',
   'mcp.appsFor': 'Aplikacije poslužitelja {name}',
   'mcp.appsNote':
-    'Vlastito sučelje alata, prikazano u razgovoru u izoliranom okviru na drugoj stranici (agent-demo-apps.dudko.workers.dev): ne može čitati ovaj razgovor, vaše ključeve ni datoteke. Svaki alat koji želi pokrenuti najprije se traži od vas. Zadano isključeno.',
+    'Vlastito sučelje alata, prikazano u razgovoru u izoliranom okviru na drugoj stranici (agent-demo-apps.dudko.workers.dev): ne može čitati ovaj razgovor, vaše ključeve ni datoteke. Alat koji želi pokrenuti slijedi ista dopuštenja kao i za asistenta, osim što u načinu „Auto” alat koji ne samo čita ipak prvo pita vas. Zadano isključeno.',
   'mcp.questionsNote':
     'Tijekom poziva alata poslužitelj vas može zamoliti da ispunite obrazac. Vaš odgovor ide samo tom poslužitelju: nikad asistentu, i ne čuva se.',
   'mcp.err.url':

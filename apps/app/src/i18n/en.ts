@@ -534,13 +534,34 @@ export const en = {
   'mcp.notConnected': 'Not connected',
   'mcp.use': 'Use the server {name}',
   'mcp.reconnect': 'Connect again',
+  'mcp.refresh': 'Refresh tools',
+  'mcp.refreshHint':
+    'Reads the server’s tools, skills and apps again. The connection and the sign-in stay; a chat that is answering keeps the tools it has until it finishes.',
   'mcp.remove': 'Remove',
   'mcp.removeConfirm': 'Remove {name} from this device, with its headers and sign-in?',
   'mcp.signIn': 'Sign in',
   'mcp.signOut': 'Sign out',
   'mcp.tools': 'Tools: {count}',
   'mcp.readOnly': 'read-only',
-  'mcp.toolsNote': 'A tool that is not marked read-only asks you before it runs.',
+  'mcp.toolsNote':
+    'Each tool follows the chat’s permission mode (now: {mode}) unless you give it a permission of its own. Blocked: the assistant is not offered it, and its app’s calls are refused. A change applies from the next message.',
+  'mcp.tool.appOnly': 'for the app only',
+  'mcp.tool.destructive': 'may delete data',
+  'mcp.tool.hasApp': 'has an interface',
+  'mcp.tool.appOff': 'Its interface is not shown: apps are off for this server.',
+  'mcp.perm.for': 'Permission for {name}',
+  'mcp.perm.mode': 'By mode',
+  'mcp.perm.allow': 'Always allow',
+  'mcp.perm.ask': 'Always ask',
+  'mcp.perm.deny': 'Block',
+  'mcp.perm.warn':
+    'This tool may delete or change data on the server. With “Always allow” it runs without asking, in every mode.',
+  'mcp.perm.warnConfirm': 'Allow anyway',
+  'mcp.now.assistant': 'Now, for the assistant: {what}',
+  'mcp.now.app': 'Now, for its app: {what}',
+  'mcp.effect.runs': 'runs without asking',
+  'mcp.effect.asks': 'asks you first',
+  'mcp.effect.blocked': 'blocked',
   'mcp.skills': 'Skills from this server',
   'mcp.skillsFor': 'Skills of the server {name}',
   'mcp.skillsNote':
@@ -548,7 +569,7 @@ export const en = {
   'mcp.apps': 'Apps from this server',
   'mcp.appsFor': 'Apps of the server {name}',
   'mcp.appsNote':
-    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Every tool it wants to run is asked of you first. Off by default.',
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. A tool it wants to run follows the same permissions as the assistant’s, except that in Auto one that is not read-only still asks you first. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':

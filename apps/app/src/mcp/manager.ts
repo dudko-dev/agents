@@ -24,6 +24,15 @@ import { STORAGE, mcpHeadersRef, onOtherTabChange } from '../storage.ts'
 import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './fetch.ts'
 import { clearPending, takeOAuthReturn, writePending, type OAuthReturn } from './oauth-return.ts'
 import { onRecordsChange, readRecords, writeRecords } from './records.ts'
+import { CONSENT_RULES } from '../agent/consent.ts'
+import {
+  guardAppCalls,
+  mcpToolRules,
+  pruneToolPermissions,
+  sameConnection,
+  withoutBlocked,
+  type ListedTool,
+} from './permissions.ts'
 import {
   MCP_LIMITS,
   clientMetadataUrlFor,
@@ -32,17 +41,21 @@ import {
   oauthRedirectUrl,
   type McpProblem,
   type McpServerRecord,
+  type McpToolPermission,
   type NewServerInput,
 } from './servers.ts'
 
 export type McpStatus = 'off' | 'connecting' | 'connected' | 'needs-authorization' | 'error'
 
-export interface McpToolView {
-  /** As the assistant sees it: `<server>__<tool>`. */
-  name: string
+/**
+ * One tool the server listed (`tools/list`, every page) - offered to the model or not (for its
+ * app only): the core's `McpListedTool`. Text is the server's, shown as text.
+ */
+export interface McpToolView extends ListedTool {
+  title?: string
   description: string
-  /** The server marked it read-only: under "ask before changes" it runs without a card. */
-  readOnly: boolean
+  /** The MCP App (`ui://…`) it declares - shown only when the server's apps are on. */
+  app?: string
 }
 
 export interface McpServerView {
@@ -65,8 +78,14 @@ export interface McpSnapshot {
    * that server's live connection; one whose apps are off has none to give (the router refuses).
    */
   apps?: McpAppsConnectionLike
-  /** The tools of every connected server, for the agent's config. */
+  /** The tools of every connected server, for the agent's config - a blocked one left out. */
   tools: AgentToolSet
+  /**
+   * The person's per-tool permissions as the core's `toolApproval.rules`: exact `server__tool`
+   * names of the servers' own listed tools only (`mcp/permissions.ts`). The agent spreads the
+   * app's `CONSENT_RULES` over them.
+   */
+  rules: Record<string, McpToolPermission>
   /** Changes when `tools` does: what the agent is rebuilt on. */
   version: number
 }
@@ -78,7 +97,35 @@ interface Live {
   connection?: ConnectedMcp
   provider?: BrowserOAuthProvider
   tools?: AgentToolSet
+  /** Every tool of its listing (`ConnectedMcp.listed`), while it is connected. */
+  listed?: McpToolView[]
 }
+
+/** The app's own tools a server's rule may never name (exact names; servers' carry `__`). */
+const RESERVED = new Set(Object.keys(CONSENT_RULES))
+
+/** What the manager keeps of one listed tool. */
+const toolViewOf = (t: {
+  name: string
+  key: string
+  mounted: boolean
+  title?: string
+  description: string
+  readOnly: boolean
+  destructive: boolean
+  app?: string
+  appCallable: boolean
+}): McpToolView => ({
+  name: t.name,
+  key: t.key,
+  mounted: t.mounted,
+  ...(t.title ? { title: t.title } : {}),
+  description: t.description,
+  readOnly: t.readOnly,
+  destructive: t.destructive,
+  ...(t.app ? { app: t.app } : {}),
+  appCallable: t.appCallable,
+})
 
 const CLIENT_NAME = 'agent.dudko.dev/app'
 
@@ -118,7 +165,16 @@ export class McpManager {
   /** One router for the page's life: a frame keeps it while connections come and go. */
   private readonly appsRouter = mcpAppsRouter((server) => {
     const record = this.records.find((r) => r.name === server)
-    return record?.apps ? this.live.get(record.id)?.connection : undefined
+    const connection = record?.apps ? this.live.get(record.id)?.connection : undefined
+    // A tool the person blocked is not the app's either: unknown to it, its calls refused here.
+    return connection?.apps
+      ? {
+          ...connection,
+          apps: guardAppCalls(connection.apps, (s, name) =>
+            Boolean(this.toolRules().blockedForApps.get(s)?.has(name)),
+          ),
+        }
+      : connection
   })
   private snapshot: McpSnapshot
   private started: Promise<void> | undefined
@@ -142,12 +198,23 @@ export class McpManager {
   answerElicitation = (id: string, result: McpElicitationResult): boolean =>
     this.questions.answer(id, result)
 
+  /** The rules of the records' choices over the live listings (`mcp/permissions.ts`). */
+  private toolRules() {
+    return mcpToolRules(
+      this.records.map((record) => ({ record, tools: this.live.get(record.id)?.listed })),
+      RESERVED,
+    )
+  }
+
   private build(): McpSnapshot {
-    const tools: AgentToolSet = {}
+    const all: AgentToolSet = {}
     for (const record of this.records) {
       const own = this.live.get(record.id)?.tools
-      if (own) Object.assign(tools, own)
+      if (own) Object.assign(all, own)
     }
+    const { rules, blocked } = this.toolRules()
+    // "Block": the model is not offered it at all (and the rule refuses a helper's or an app's call).
+    const tools = withoutBlocked(all as Record<string, unknown>, blocked) as AgentToolSet
     return {
       servers: this.records.map((record) => ({
         record,
@@ -156,6 +223,7 @@ export class McpManager {
       elicitations: this.questions.pending(),
       ...(this.records.some((r) => r.apps && r.enabled) ? { apps: this.appsRouter } : {}),
       tools,
+      rules,
       version: this.version,
     }
   }
@@ -240,16 +308,23 @@ export class McpManager {
       this.live.delete(id)
       this.views.delete(id)
     }
+    let permissionsChanged = false
     for (const record of stored) {
       const was = before.get(record.id)
       if (was && JSON.stringify(was) === JSON.stringify(record)) continue
+      // Only its tools' permissions changed (here or in another tab): the agent is built again
+      // with them, the connection stays as it is.
+      if (was && sameConnection(was, record)) {
+        permissionsChanged = true
+        continue
+      }
       if (record.enabled) void this.connect(record.id)
       else if (was) {
         void this.close(record.id)
         this.views.set(record.id, { status: 'off', tools: [] })
       }
     }
-    this.publish()
+    this.publish(permissionsChanged)
   }
 
   private provider(record: McpServerRecord): BrowserOAuthProvider {
@@ -306,6 +381,7 @@ export class McpManager {
     const had = Boolean(l.tools)
     l.connection = undefined
     l.tools = undefined
+    l.listed = undefined
     if (had) this.publish(true)
     if (open) await open.close().catch(() => {})
   }
@@ -375,19 +451,75 @@ export class McpManager {
       }
       l.connection = connection
       l.server = record.name
-      l.tools = this.watch(connection.tools, id)
-      this.views.set(id, {
-        status: 'connected',
-        tools: connection.catalog.map((t) => ({
-          name: t.name,
-          description: t.description,
-          readOnly: t.readOnly === true,
-        })),
-      })
+      this.takeListing(id, connection)
       this.publish(true)
     } catch (err) {
       fail(this.problemOf(record, trace, false, err instanceof Error ? err.message : String(err)))
     }
+  }
+
+  /**
+   * What a (re)listing of the server gives: the tools the agent gets, every tool for the card,
+   * and the record's permissions kept for the tools it still lists only - a choice for a tool
+   * that is gone is dropped from the record, so a new tool of that name later starts at "By mode".
+   */
+  private takeListing(id: string, connection: ConnectedMcp): void {
+    const l = this.liveOf(id)
+    const server = l.server
+    l.tools = this.watch(connection.tools, id)
+    const listed = connection.listed.filter((t) => t.server === server).map(toolViewOf)
+    l.listed = listed
+    this.views.set(id, { status: 'connected', tools: listed })
+    const record = this.records.find((r) => r.id === id)
+    if (!record || !pruneToolPermissions(record.toolPermissions, listed)) return
+    this.sync()
+    const now = this.records.find((r) => r.id === id)
+    const pruned = now && pruneToolPermissions(now.toolPermissions, listed)
+    if (!now || !pruned) return
+    this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: pruned } : r))
+    writeRecords(this.records)
+  }
+
+  /**
+   * "Refresh" on a connected server: its tools (and skills, and apps) listed again over the SAME
+   * connection - no new handshake, no sign-in, a waiting question stays; the tools a running
+   * chat holds keep working, and the next build of the agent takes the new list. A server that
+   * cannot be listed again (gone, signed out) is connected again from scratch.
+   */
+  async refresh(id: string): Promise<void> {
+    const l = this.live.get(id)
+    const connection = l?.connection
+    const server = l?.server
+    if (!l || !connection || !server || this.views.get(id)?.status !== 'connected')
+      return this.connect(id)
+    const epoch = l.epoch
+    try {
+      await connection.refreshServer(server)
+    } catch {
+      if (l.epoch === epoch) await this.connect(id)
+      return
+    }
+    if (l.epoch !== epoch || l.connection !== connection) return
+    this.takeListing(id, connection)
+    this.publish(true)
+  }
+
+  /**
+   * One tool's permission (Settings → MCP servers), by the tool's own name in THIS record:
+   * `undefined` = "By mode" (no rule). The connection stays; the agent is built again with it.
+   */
+  setToolPermission(id: string, tool: string, permission: McpToolPermission | undefined): void {
+    this.sync()
+    const record = this.records.find((r) => r.id === id)
+    if (!record) return
+    // Only a tool the server lists now: nothing is filed for a name it does not have.
+    if (!this.live.get(id)?.listed?.some((t) => t.name === tool)) return
+    const next = { ...record.toolPermissions }
+    if (permission) next[tool] = permission
+    else delete next[tool]
+    this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r))
+    writeRecords(this.records)
+    this.publish(true)
   }
 
   private problemOf(

@@ -520,6 +520,9 @@ const pl: Catalog = {
   'mcp.notConnected': 'Nie połączono',
   'mcp.use': 'Używaj serwera {name}',
   'mcp.reconnect': 'Połącz ponownie',
+  'mcp.refresh': 'Odśwież narzędzia',
+  'mcp.refreshHint':
+    'Ponownie wczytuje narzędzia, umiejętności i aplikacje serwera. Połączenie i logowanie zostają; czat, który właśnie odpowiada, zachowuje swoje narzędzia do końca.',
   'mcp.remove': 'Usuń',
   'mcp.removeConfirm': 'Usunąć {name} z tego urządzenia razem z jego nagłówkami i logowaniem?',
   'mcp.signIn': 'Zaloguj się',
@@ -527,7 +530,24 @@ const pl: Catalog = {
   'mcp.tools': 'Narzędzia: {count}',
   'mcp.readOnly': 'tylko odczyt',
   'mcp.toolsNote':
-    'Narzędzie, które nie jest oznaczone jako tylko do odczytu, pyta Cię przed uruchomieniem.',
+    'Każde narzędzie działa według trybu uprawnień czatu (teraz: {mode}), chyba że dasz mu własne uprawnienie. Zablokowane: asystent go nie dostaje, a wywołania jego aplikacji są odrzucane. Zmiana obowiązuje od następnej wiadomości.',
+  'mcp.tool.appOnly': 'tylko dla aplikacji',
+  'mcp.tool.destructive': 'może usuwać dane',
+  'mcp.tool.hasApp': 'ma interfejs',
+  'mcp.tool.appOff': 'Jego interfejs nie jest pokazywany: aplikacje są wyłączone dla tego serwera.',
+  'mcp.perm.for': 'Uprawnienie dla {name}',
+  'mcp.perm.mode': 'Według trybu',
+  'mcp.perm.allow': 'Zawsze zezwalaj',
+  'mcp.perm.ask': 'Zawsze pytaj',
+  'mcp.perm.deny': 'Zablokuj',
+  'mcp.perm.warn':
+    'To narzędzie może usuwać lub zmieniać dane na serwerze. Z „Zawsze zezwalaj” działa bez pytania, w każdym trybie.',
+  'mcp.perm.warnConfirm': 'Zezwól mimo to',
+  'mcp.now.assistant': 'Teraz, dla asystenta: {what}',
+  'mcp.now.app': 'Teraz, dla jego aplikacji: {what}',
+  'mcp.effect.runs': 'działa bez pytania',
+  'mcp.effect.asks': 'najpierw pyta ciebie',
+  'mcp.effect.blocked': 'zablokowane',
   'mcp.skills': 'Umiejętności z tego serwera',
   'mcp.skillsFor': 'Umiejętności serwera {name}',
   'mcp.skillsNote':
@@ -535,7 +555,7 @@ const pl: Catalog = {
   'mcp.apps': 'Aplikacje z tego serwera',
   'mcp.appsFor': 'Aplikacje serwera {name}',
   'mcp.appsNote':
-    'Własny interfejs narzędzia, pokazany w czacie w odizolowanej ramce na innej witrynie (agent-demo-apps.dudko.workers.dev): nie może czytać tego czatu, Twoich kluczy ani plików. O każde narzędzie, które chce uruchomić, najpierw pyta Ciebie. Domyślnie wyłączone.',
+    'Własny interfejs narzędzia, pokazany w czacie w odizolowanej ramce na innej witrynie (agent-demo-apps.dudko.workers.dev): nie może czytać tego czatu, Twoich kluczy ani plików. Narzędzie, które chce uruchomić, działa według tych samych uprawnień co u asystenta, tyle że w trybie „Auto” narzędzie, które nie tylko czyta, i tak najpierw pyta ciebie. Domyślnie wyłączone.',
   'mcp.questionsNote':
     'Podczas wywołania narzędzia serwer może poprosić Cię o wypełnienie formularza. Odpowiedź trafia tylko do tego serwera: nigdy do asystenta, i nie jest przechowywana.',
   'mcp.err.url':

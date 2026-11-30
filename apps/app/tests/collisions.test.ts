@@ -306,6 +306,7 @@ describe('MCP servers: names never meet', () => {
     enabled: true,
     skills: false,
     apps: false,
+    toolPermissions: {},
   })
   test('the same name, or one that cleans to it, gets a number', () => {
     const existing = [record('My_Docs', 1)]

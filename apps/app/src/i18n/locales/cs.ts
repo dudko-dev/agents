@@ -514,13 +514,34 @@ const cs: Catalog = {
   'mcp.notConnected': 'Nepřipojeno',
   'mcp.use': 'Používat server {name}',
   'mcp.reconnect': 'Připojit znovu',
+  'mcp.refresh': 'Obnovit nástroje',
+  'mcp.refreshHint':
+    'Znovu načte nástroje, dovednosti a aplikace serveru. Spojení i přihlášení zůstávají; chat, který právě odpovídá, si své nástroje ponechá, dokud neskončí.',
   'mcp.remove': 'Odebrat',
   'mcp.removeConfirm': 'Odebrat {name} z tohoto zařízení i s jeho hlavičkami a přihlášením?',
   'mcp.signIn': 'Přihlásit se',
   'mcp.signOut': 'Odhlásit se',
   'mcp.tools': 'Nástroje: {count}',
   'mcp.readOnly': 'jen pro čtení',
-  'mcp.toolsNote': 'Nástroj, který není označen jako jen pro čtení, se vás před spuštěním zeptá.',
+  'mcp.toolsNote':
+    'Každý nástroj se řídí režimem oprávnění chatu (nyní: {mode}), pokud mu nedáte vlastní oprávnění. Zablokovaný: asistentovi se nenabízí a volání jeho aplikace se odmítají. Změna platí od další zprávy.',
+  'mcp.tool.appOnly': 'jen pro aplikaci',
+  'mcp.tool.destructive': 'může mazat data',
+  'mcp.tool.hasApp': 'má rozhraní',
+  'mcp.tool.appOff': 'Jeho rozhraní se nezobrazuje: aplikace tohoto serveru jsou vypnuté.',
+  'mcp.perm.for': 'Oprávnění pro {name}',
+  'mcp.perm.mode': 'Podle režimu',
+  'mcp.perm.allow': 'Vždy povolit',
+  'mcp.perm.ask': 'Vždy se ptát',
+  'mcp.perm.deny': 'Blokovat',
+  'mcp.perm.warn':
+    'Tento nástroj může na serveru mazat nebo měnit data. S „Vždy povolit“ se spustí bez ptaní v každém režimu.',
+  'mcp.perm.warnConfirm': 'Přesto povolit',
+  'mcp.now.assistant': 'Nyní pro asistenta: {what}',
+  'mcp.now.app': 'Nyní pro jeho aplikaci: {what}',
+  'mcp.effect.runs': 'spustí se bez ptaní',
+  'mcp.effect.asks': 'nejdřív se vás zeptá',
+  'mcp.effect.blocked': 'zablokovaný',
   'mcp.skills': 'Dovednosti z tohoto serveru',
   'mcp.skillsFor': 'Dovednosti serveru {name}',
   'mcp.skillsNote':
@@ -528,7 +549,7 @@ const cs: Catalog = {
   'mcp.apps': 'Aplikace z tohoto serveru',
   'mcp.appsFor': 'Aplikace serveru {name}',
   'mcp.appsNote':
-    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Každý nástroj, který chce spustit, se nejdřív zeptá vás. Ve výchozím stavu vypnuto.',
+    'Vlastní rozhraní nástroje, zobrazené v chatu v izolovaném rámci na jiném webu (agent-demo-apps.dudko.workers.dev): nemůže číst tento chat, vaše klíče ani soubory. Nástroj, který chce spustit, se řídí stejnými oprávněními jako u asistenta, jen v režimu „Auto“ se nástroj, který není jen pro čtení, přesto nejdřív zeptá. Ve výchozím stavu vypnuto.',
   'mcp.questionsNote':
     'Během volání nástroje vás server může požádat o vyplnění formuláře. Odpověď jde jen tomu serveru: nikdy asistentovi a neuchovává se.',
   'mcp.err.url':

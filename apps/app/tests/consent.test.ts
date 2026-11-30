@@ -90,10 +90,12 @@ describe('consent: what runs without a card, and what still asks', () => {
   })
   test('the agent is built with these rules and nothing looser', () => {
     const source = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
+    // The mode, and the rules of `agentRules`: the person's MCP choices under CONSENT_RULES.
     assert.match(
       source,
-      /toolApproval: \{ mode: options\.approvalMode, rules: \{ \.\.\.CONSENT_RULES \} \}/,
+      /toolApproval: \{\s*mode: options\.approvalMode,\s*rules: agentRules\(extras\.mcp\.rules, \[/,
     )
+    assert.equal(source.match(/agentRules\(/g)?.length, 1)
     assert.equal(source.match(/toolApproval/g)?.length, 1)
   })
 })

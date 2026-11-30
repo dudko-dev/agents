@@ -164,6 +164,44 @@ export interface McpCatalogEntry {
   app?: string
 }
 
+/**
+ * A tool a server listed, as the host may show it: EVERY tool of `tools/list` (all pages), the
+ * ones offered to the model and the ones that are not (for its app only, or skipped for a name
+ * that does not fit). Read from the listing alone - nothing is sent for it, and it changes
+ * nothing of what is mounted. Text is the server's: show it as text.
+ */
+export interface McpListedTool {
+  server: string
+  /** The server's own name for the tool. */
+  name: string
+  /**
+   * The name the agent's consent rules match: the key it is mounted under, or the key it would
+   * have (`server__tool`) when it is not mounted (as `McpAppTool.key`).
+   */
+  key: string
+  /** Offered to the model (in `tools` / `catalog`). False: for its app only, or skipped. */
+  mounted: boolean
+  /** `title`, else `annotations.title`, when the server gave one. */
+  title?: string
+  description: string
+  /** `annotations.readOnlyHint === true`. */
+  readOnly: boolean
+  /**
+   * MCP's reading of `annotations.destructiveHint`: true when the server says so, and - the
+   * specification's default - when it says nothing about a tool that is not read-only.
+   */
+  destructive: boolean
+  /**
+   * The MCP App (`ui://…`) it declares in `_meta.ui`, read for this description whatever the
+   * server's apps mode (`apps` off: the app is not shown, and nothing else of it is used).
+   */
+  app?: string
+  /** `_meta.ui.visibility` (MCP Apps' default `['model', 'app']` when absent), with `app` only. */
+  visibility?: McpAppVisibility[]
+  /** An app of the server may call it (`ConnectedMcp.apps.appTool` answers for it). */
+  appCallable: boolean
+}
+
 export interface McpServerResult {
   name: string
   connected: boolean
@@ -180,6 +218,11 @@ export interface ConnectedMcp {
   /** Discovered tools, keyed by "server__tool", ready to merge into config.tools. */
   tools: ToolSet
   catalog: McpCatalogEntry[]
+  /**
+   * Every tool each connected server listed, mounted or not ({@link McpListedTool}), in its
+   * order - for a host's settings. Rewritten in place by `refreshServer`, like `catalog`.
+   */
+  listed: McpListedTool[]
   /** Per-server connect outcome. */
   results: McpServerResult[]
   /**
@@ -494,6 +537,7 @@ interface McpToolDescriptor {
   description?: string
   inputSchema: unknown
   outputSchema?: unknown
+  title?: string
   annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean; title?: string }
   _meta?: unknown
 }
@@ -1192,6 +1236,7 @@ export const connectMcpHttp = async (
   const clients = new Map<string, Client>()
   const tools: ToolSet = {}
   const catalog: McpCatalogEntry[] = []
+  const listedTools: McpListedTool[] = []
   const results: McpServerResult[] = []
   const instructions: McpServerInstructions[] = []
   const instructionsOf = new Map<string, string>()
@@ -1320,6 +1365,9 @@ export const connectMcpHttp = async (
     for (let i = catalog.length - 1; i >= 0; i--) {
       if (catalog[i].server === name) catalog.splice(i, 1)
     }
+    for (let i = listedTools.length - 1; i >= 0; i--) {
+      if (listedTools[i].server === name) listedTools.splice(i, 1)
+    }
     const keys: string[] = []
     const appTools = new Map<string, McpAppTool>()
     // The SDK's own validator, the one its browser build uses by default
@@ -1331,6 +1379,27 @@ export const connectMcpHttp = async (
     const appsMode = appsModes.get(name) ?? 'off'
     for (const t of listed) {
       const prefixed = prefix + sanitizeName(t.name)
+      // What the host is told of it (`listed`): pushed now, completed below once its fate is known.
+      const declared = mcpAppToolMeta(t)
+      const readOnlyHint = t.annotations?.readOnlyHint === true
+      const titled = typeof t.title === 'string' ? t.title : t.annotations?.title
+      const entry: McpListedTool = {
+        server: name,
+        name: t.name,
+        key: prefixed,
+        mounted: false,
+        ...(typeof titled === 'string' && titled ? { title: titled } : {}),
+        description: t.description ?? '',
+        readOnly: readOnlyHint,
+        destructive:
+          t.annotations?.destructiveHint === true ||
+          (!readOnlyHint && t.annotations?.destructiveHint !== false),
+        ...(declared.resourceUri
+          ? { app: declared.resourceUri, visibility: declared.visibility }
+          : {}),
+        appCallable: false,
+      }
+      listedTools.push(entry)
       // MCP Apps: read only with apps on for this server - or declined, for `visibility` alone. A
       // tool for its app only is not the model's either way.
       const ui = appsMode !== 'off' ? mcpAppToolMeta(t) : undefined
@@ -1349,6 +1418,7 @@ export const connectMcpHttp = async (
           continue
         }
         if (ui.visibility.includes('app')) {
+          entry.appCallable = true
           appTools.set(t.name, {
             name: t.name,
             key: prefixed,
@@ -1380,7 +1450,10 @@ export const connectMcpHttp = async (
       const description = t.description ?? ''
       const readOnly = t.annotations?.readOnlyHint === true
       const appUri = appsMode === 'on' ? ui?.resourceUri : undefined
+      entry.key = key
+      entry.mounted = true
       if (appsMode === 'on' && ui?.visibility.includes('app')) {
+        entry.appCallable = true
         appTools.set(t.name, {
           name: t.name,
           key,
@@ -1656,6 +1729,7 @@ export const connectMcpHttp = async (
   return {
     tools,
     catalog,
+    listed: listedTools,
     results,
     instructions,
     protocols,

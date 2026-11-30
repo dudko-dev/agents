@@ -498,13 +498,34 @@ const ht: Catalog = {
   'mcp.notConnected': 'Pa konekte',
   'mcp.use': 'Sèvi ak sèvè {name}',
   'mcp.reconnect': 'Konekte ankò',
+  'mcp.refresh': 'Rafrechi zouti yo',
+  'mcp.refreshHint':
+    'Li zouti, konpetans ak aplikasyon sèvè a ankò. Koneksyon an ak koneksyon kont lan rete; yon chat k ap reponn kenbe zouti li genyen jiskaske li fini.',
   'mcp.remove': 'Retire',
   'mcp.removeConfirm': 'Retire {name} sou aparèy sa a, ansanm ak antèt li yo ak koneksyon li?',
   'mcp.signIn': 'Konekte',
   'mcp.signOut': 'Dekonekte',
   'mcp.tools': 'Zouti: {count}',
   'mcp.readOnly': 'lekti sèlman',
-  'mcp.toolsNote': 'Yon zouti ki pa make kòm lekti sèlman mande w anvan li lanse.',
+  'mcp.toolsNote':
+    'Chak zouti swiv mòd pèmisyon chat la (kounye a: {mode}) sof si ou ba li pwòp pèmisyon pa li. Bloke: yo pa ofri asistan an li, epi yo refize apèl aplikasyon li. Yon chanjman aplike apati pwochen mesaj la.',
+  'mcp.tool.appOnly': 'pou aplikasyon an sèlman',
+  'mcp.tool.destructive': 'ka efase done',
+  'mcp.tool.hasApp': 'gen yon entèfas',
+  'mcp.tool.appOff': 'Yo pa montre entèfas li: aplikasyon yo etenn pou sèvè sa a.',
+  'mcp.perm.for': 'Pèmisyon pou {name}',
+  'mcp.perm.mode': 'Selon mòd la',
+  'mcp.perm.allow': 'Toujou pèmèt',
+  'mcp.perm.ask': 'Toujou mande',
+  'mcp.perm.deny': 'Bloke',
+  'mcp.perm.warn':
+    'Zouti sa a ka efase oswa chanje done sou sèvè a. Avèk “Toujou pèmèt” li mache san mande, nan tout mòd.',
+  'mcp.perm.warnConfirm': 'Pèmèt kanmenm',
+  'mcp.now.assistant': 'Kounye a, pou asistan an: {what}',
+  'mcp.now.app': 'Kounye a, pou aplikasyon li: {what}',
+  'mcp.effect.runs': 'mache san mande',
+  'mcp.effect.asks': 'mande ou anvan',
+  'mcp.effect.blocked': 'bloke',
   'mcp.skills': 'Konpetans sèvè sa a',
   'mcp.skillsFor': 'Konpetans sèvè {name}',
   'mcp.skillsNote':
@@ -512,7 +533,7 @@ const ht: Catalog = {
   'mcp.apps': 'Aplikasyon sèvè sa a',
   'mcp.appsFor': 'Aplikasyon sèvè {name}',
   'mcp.appsNote':
-    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Chak zouti li vle lanse, y ap mande w anvan. Fèmen pa defo.',
+    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Yon zouti li vle lanse swiv menm pèmisyon ak pa asistan an, sof ke nan “Oto” yon zouti ki pa sèlman li toujou mande ou anvan. Fèmen pa defo.',
   'mcp.questionsNote':
     'Pandan yon apèl zouti, yon sèvè ka mande w ranpli yon fòm. Repons ou ale sèlman bay sèvè sa a: janm bay asistan an, e yo pa kenbe l.',
   'mcp.err.url':

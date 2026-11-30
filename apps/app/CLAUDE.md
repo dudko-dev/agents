@@ -72,8 +72,12 @@ its own.
   core has no per-mode rule: a proposal). Do not weaken the default, and do not add a name or a
   glob to the rules: `tests/consent.test.ts` pins the list and that `run_js` / `fs_write` /
   `fs_delete` / any `server__tool` still ask. An MCP tool goes by the mode like any other (a
-  server's `readOnlyHint` is what makes one run without a card under `ask-writes`): MCP tools
-  are never added to the rules.
+  server's `readOnlyHint` is what makes one run without a card under `ask-writes`) - unless the
+  PERSON gave it a permission of its own in Settings → MCP servers (`record.toolPermissions`):
+  those become rules as exact `server__tool` names of that server's own listed tools only
+  (`mcp/permissions.ts` `mcpToolRules`, then `agentRules` in `consent.ts`, which puts
+  `CONSENT_RULES` over them and drops any name without `__`, with `*`, or of the run's own tools).
+  No MCP tool is ever in `CONSENT_RULES`.
 - **Files are data, and stay on the device.** The workspace is the core's `VirtualFileSystem`
   in a database of its own (`STORAGE.files`). PDF → Markdown and raster → SVG run in Web Workers
   in the browser (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: Rust compiled to
@@ -625,7 +629,26 @@ its own.
   through the core's `BrowserOAuthProvider` on `VaultOAuthStorage`; `sync`: the list as stored,
   read again on another tab's change and before every change of this tab's - a server that left
   it is closed here, its secrets left alone; an `oauth` notice connects a server that waits for
-  a sign-in), `use-mcp` (loads the manager's chunk only when there is a server - one added in
+  a sign-in; `refresh`: "Refresh tools" on a connected server - the core's `refreshServer` over
+  the SAME connection (no handshake, no sign-in, a waiting question stays; a running chat's tools
+  keep working), a server that cannot be listed again is connected from scratch; "Connect again"
+  is only for a server that is not connected), `permissions` (pure: the person's per-tool choices
+  - `record.toolPermissions`, by the tool's OWN name, filed under the record's id - turned into
+  the agent's rules: `mcpToolRules` gives exact `server__tool` keys of the server's own live
+  listing only - never a glob, a key outside its prefix, a reserved name (`CONSENT_RULES`) or a
+  key two servers claim; "Block" (`deny`) leaves a mounted tool out of `McpSnapshot.tools`
+  (`withoutBlocked`: the model is not offered it) and `guardAppCalls` takes it out of the apps
+  router (an app neither sees nor calls it, whatever agent the chat holds); `toolEffects` is
+  what the card's row says happens now - the core's `decideToolPermission` order, an app's with
+  'autopilot' raised to 'ask-writes', checked against the core mode by mode; `pruneToolPermissions`
+  - every listing drops the choices of tools it no longer has, so a new tool of that name starts at
+  "By mode"; `sameConnection` - a change of permissions only, here or in another tab, rebuilds the
+  agent (`version`) and never reconnects. Stored, synced and backed up with the record
+  (`parseToolPermissions` on every read, `McpSchema` in a backup: absent = none). Every tool of a
+  listing - the app-only ones too - comes from the core's `ConnectedMcp.listed` (with
+  `destructive`, `title`, `app`, `appCallable`), never from `catalog`, which holds the mounted
+  ones only. Guards: `tests/mcp-permissions.test.ts` (+ mutation checks), `e2e/mcp-permissions.spec.ts`),
+  `use-mcp` (loads the manager's chunk only when there is a server - one added in
   another tab counts, `useHasServers` - or the MCP settings are open). Elicitation (a server's
   question to the person during a tool call) is ON for every server, FORMS ONLY
   (`MCP_ELICITATION` in `manager.ts`: no `url`, no `subagents` - the app opens no page a server

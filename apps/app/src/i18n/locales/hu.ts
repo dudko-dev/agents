@@ -522,6 +522,9 @@ const hu: Catalog = {
   'mcp.notConnected': 'Nincs csatlakoztatva',
   'mcp.use': 'A(z) {name} kiszolgáló használata',
   'mcp.reconnect': 'Csatlakozás újra',
+  'mcp.refresh': 'Eszközök frissítése',
+  'mcp.refreshHint':
+    'Újra beolvassa a szerver eszközeit, készségeit és alkalmazásait. A kapcsolat és a bejelentkezés megmarad; a válaszoló csevegés megtartja az eszközeit, amíg be nem fejezi.',
   'mcp.remove': 'Eltávolítás',
   'mcp.removeConfirm':
     'Eltávolítja a(z) {name} kiszolgálót erről az eszközről a fejléceivel és a bejelentkezésével együtt?',
@@ -530,7 +533,25 @@ const hu: Catalog = {
   'mcp.tools': 'Eszközök: {count}',
   'mcp.readOnly': 'csak olvasás',
   'mcp.toolsNote':
-    'Az az eszköz, amely nincs csak olvasásúként megjelölve, futás előtt megkérdezi Önt.',
+    'Minden eszköz a csevegés engedélyezési módját követi (most: {mode}), hacsak nem ad neki saját engedélyt. Letiltva: az asszisztens nem kapja meg, és az alkalmazása hívásait elutasítja. A módosítás a következő üzenettől érvényes.',
+  'mcp.tool.appOnly': 'csak az alkalmazásnak',
+  'mcp.tool.destructive': 'törölhet adatokat',
+  'mcp.tool.hasApp': 'van felülete',
+  'mcp.tool.appOff':
+    'A felülete nem jelenik meg: az alkalmazások ki vannak kapcsolva ennél a szervernél.',
+  'mcp.perm.for': 'Engedély: {name}',
+  'mcp.perm.mode': 'A mód szerint',
+  'mcp.perm.allow': 'Mindig engedélyez',
+  'mcp.perm.ask': 'Mindig kérdez',
+  'mcp.perm.deny': 'Letiltás',
+  'mcp.perm.warn':
+    'Ez az eszköz adatokat törölhet vagy módosíthat a szerveren. A „Mindig engedélyez” beállítással kérdés nélkül fut, minden módban.',
+  'mcp.perm.warnConfirm': 'Engedélyezés mégis',
+  'mcp.now.assistant': 'Most, az asszisztensnek: {what}',
+  'mcp.now.app': 'Most, az alkalmazásának: {what}',
+  'mcp.effect.runs': 'kérdés nélkül fut',
+  'mcp.effect.asks': 'először megkérdezi',
+  'mcp.effect.blocked': 'letiltva',
   'mcp.skills': 'A kiszolgáló készségei',
   'mcp.skillsFor': 'A(z) {name} kiszolgáló készségei',
   'mcp.skillsNote':
@@ -538,7 +559,7 @@ const hu: Catalog = {
   'mcp.apps': 'A kiszolgáló alkalmazásai',
   'mcp.appsFor': 'A(z) {name} kiszolgáló alkalmazásai',
   'mcp.appsNote':
-    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Minden eszközt, amelyet futtatna, előbb Öntől kérdez meg. Alapértelmezés szerint ki.',
+    'Egy eszköz saját felülete, a csevegésben jelenik meg egy elkülönített keretben, másik webhelyen (agent-demo-apps.dudko.workers.dev): nem olvashatja ezt a csevegést, a kulcsait és a fájljait. Az általa futtatni kívánt eszköz ugyanazokat az engedélyeket követi, mint az asszisztensé, kivéve, hogy „Auto” módban a nem csak olvasó eszköz így is előbb megkérdezi. Alapértelmezés szerint ki.',
   'mcp.questionsNote':
     'Egy eszközhívás közben a kiszolgáló megkérheti, hogy töltsön ki egy űrlapot. A válasza csak ahhoz a kiszolgálóhoz megy: soha nem az asszisztenshez, és nem tároljuk.',
   'mcp.err.url':

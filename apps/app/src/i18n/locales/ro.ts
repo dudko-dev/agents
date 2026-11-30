@@ -518,6 +518,9 @@ const ro: Catalog = {
   'mcp.notConnected': 'Neconectat',
   'mcp.use': 'Folosește serverul {name}',
   'mcp.reconnect': 'Conectează din nou',
+  'mcp.refresh': 'Reîmprospătează instrumentele',
+  'mcp.refreshHint':
+    'Citește din nou instrumentele, abilitățile și aplicațiile serverului. Conexiunea și autentificarea rămân; un chat care răspunde își păstrează instrumentele până termină.',
   'mcp.remove': 'Elimină',
   'mcp.removeConfirm':
     'Eliminați {name} de pe acest dispozitiv, împreună cu antetele și autentificarea lui?',
@@ -526,7 +529,24 @@ const ro: Catalog = {
   'mcp.tools': 'Instrumente: {count}',
   'mcp.readOnly': 'doar citire',
   'mcp.toolsNote':
-    'Un instrument care nu este marcat ca fiind doar pentru citire vă întreabă înainte de a rula.',
+    'Fiecare instrument urmează modul de permisiuni al chatului (acum: {mode}), dacă nu îi dați o permisiune proprie. Blocat: nu este oferit asistentului, iar apelurile aplicației sale sunt refuzate. O modificare se aplică de la următorul mesaj.',
+  'mcp.tool.appOnly': 'doar pentru aplicație',
+  'mcp.tool.destructive': 'poate șterge date',
+  'mcp.tool.hasApp': 'are o interfață',
+  'mcp.tool.appOff': 'Interfața sa nu este afișată: aplicațiile sunt oprite pentru acest server.',
+  'mcp.perm.for': 'Permisiune pentru {name}',
+  'mcp.perm.mode': 'După mod',
+  'mcp.perm.allow': 'Permite întotdeauna',
+  'mcp.perm.ask': 'Întreabă întotdeauna',
+  'mcp.perm.deny': 'Blochează',
+  'mcp.perm.warn':
+    'Acest instrument poate șterge sau modifica date pe server. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
+  'mcp.perm.warnConfirm': 'Permite oricum',
+  'mcp.now.assistant': 'Acum, pentru asistent: {what}',
+  'mcp.now.app': 'Acum, pentru aplicația sa: {what}',
+  'mcp.effect.runs': 'rulează fără să întrebe',
+  'mcp.effect.asks': 'vă întreabă întâi',
+  'mcp.effect.blocked': 'blocat',
   'mcp.skills': 'Abilitățile acestui server',
   'mcp.skillsFor': 'Abilitățile serverului {name}',
   'mcp.skillsNote':
@@ -534,7 +554,7 @@ const ro: Catalog = {
   'mcp.apps': 'Aplicațiile acestui server',
   'mcp.appsFor': 'Aplicațiile serverului {name}',
   'mcp.appsNote':
-    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Fiecare instrument pe care vrea să-l ruleze vă este cerut întâi. Dezactivat implicit.',
+    'Interfața proprie a unui instrument, afișată în chat într-un cadru izolat pe alt site (agent-demo-apps.dudko.workers.dev): nu poate citi acest chat, cheile sau fișierele dvs. Un instrument pe care vrea să îl ruleze urmează aceleași permisiuni ca ale asistentului, doar că în „Auto” unul care nu doar citește vă întreabă totuși întâi. Dezactivat implicit.',
   'mcp.questionsNote':
     'În timpul unui apel de instrument, un server vă poate cere să completați un formular. Răspunsul merge doar la acel server: niciodată la asistent, și nu este păstrat.',
   'mcp.err.url':

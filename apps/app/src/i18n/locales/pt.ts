@@ -524,6 +524,9 @@ const pt: Catalog = {
   'mcp.notConnected': 'Não ligado',
   'mcp.use': 'Usar o servidor {name}',
   'mcp.reconnect': 'Ligar de novo',
+  'mcp.refresh': 'Atualizar ferramentas',
+  'mcp.refreshHint':
+    'Lê novamente as ferramentas, competências e apps do servidor. A ligação e a sessão mantêm-se; uma conversa que está a responder mantém as suas ferramentas até terminar.',
   'mcp.remove': 'Remover',
   'mcp.removeConfirm': 'Remover {name} deste dispositivo, com os seus cabeçalhos e a sua sessão?',
   'mcp.signIn': 'Iniciar sessão',
@@ -531,7 +534,25 @@ const pt: Catalog = {
   'mcp.tools': 'Ferramentas: {count}',
   'mcp.readOnly': 'só leitura',
   'mcp.toolsNote':
-    'Uma ferramenta que não está marcada como só de leitura pergunta-lhe antes de ser executada.',
+    'Cada ferramenta segue o modo de permissão da conversa (agora: {mode}), a menos que lhe dê uma permissão própria. Bloqueada: não é oferecida ao assistente, e as chamadas da sua app são recusadas. Uma alteração aplica-se a partir da mensagem seguinte.',
+  'mcp.tool.appOnly': 'só para a app',
+  'mcp.tool.destructive': 'pode apagar dados',
+  'mcp.tool.hasApp': 'tem uma interface',
+  'mcp.tool.appOff':
+    'A sua interface não é mostrada: as apps estão desativadas para este servidor.',
+  'mcp.perm.for': 'Permissão para {name}',
+  'mcp.perm.mode': 'Conforme o modo',
+  'mcp.perm.allow': 'Permitir sempre',
+  'mcp.perm.ask': 'Perguntar sempre',
+  'mcp.perm.deny': 'Bloquear',
+  'mcp.perm.warn':
+    'Esta ferramenta pode apagar ou alterar dados no servidor. Com «Permitir sempre» é executada sem perguntar, em qualquer modo.',
+  'mcp.perm.warnConfirm': 'Permitir mesmo assim',
+  'mcp.now.assistant': 'Agora, para o assistente: {what}',
+  'mcp.now.app': 'Agora, para a sua app: {what}',
+  'mcp.effect.runs': 'é executada sem perguntar',
+  'mcp.effect.asks': 'pergunta-lhe primeiro',
+  'mcp.effect.blocked': 'bloqueada',
   'mcp.skills': 'Competências deste servidor',
   'mcp.skillsFor': 'Competências do servidor {name}',
   'mcp.skillsNote':
@@ -539,7 +560,7 @@ const pt: Catalog = {
   'mcp.apps': 'Apps deste servidor',
   'mcp.appsFor': 'Apps do servidor {name}',
   'mcp.appsNote':
-    'A interface própria de uma ferramenta, mostrada no chat numa moldura isolada noutro site (agent-demo-apps.dudko.workers.dev): não pode ler este chat, as suas chaves nem os seus ficheiros. Cada ferramenta que queira executar é-lhe perguntada primeiro. Desativado por predefinição.',
+    'A interface própria de uma ferramenta, mostrada no chat numa moldura isolada noutro site (agent-demo-apps.dudko.workers.dev): não pode ler este chat, as suas chaves nem os seus ficheiros. Uma ferramenta que queira executar segue as mesmas permissões que as do assistente, exceto que em «Auto» uma que não é só de leitura pergunta-lhe primeiro na mesma. Desativado por predefinição.',
   'mcp.questionsNote':
     'Durante uma chamada a uma ferramenta, um servidor pode pedir-lhe que preencha um formulário. A sua resposta vai só para esse servidor: nunca para o assistente, e não é guardada.',
   'mcp.err.url':

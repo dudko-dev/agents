@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { McpManager, McpSnapshot } from './manager.ts'
 import { hasServers, onRecordsChange } from './records.ts'
 
-const EMPTY: McpSnapshot = { servers: [], elicitations: [], tools: {}, version: 0 }
+const EMPTY: McpSnapshot = { servers: [], elicitations: [], tools: {}, rules: {}, version: 0 }
 const noSubscription = () => () => {}
 
 let loading: Promise<McpManager> | undefined

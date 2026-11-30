@@ -1116,3 +1116,92 @@ test("agent: the run's own wait still stops its clock while an app's request is 
   held.release(false)
   await assert.rejects(appCall, ToolDeniedError)
 })
+
+// ── `listed`: every tool a server listed, for a host's settings ─────────────
+
+const listedOf = (mcp: ConnectedMcp, server: string) =>
+  Object.fromEntries(
+    mcp.listed
+      .filter((t) => t.server === server)
+      .map((t) => [
+        t.name,
+        {
+          key: t.key,
+          mounted: t.mounted,
+          readOnly: t.readOnly,
+          destructive: t.destructive,
+          app: t.app,
+          appCallable: t.appCallable,
+        },
+      ]),
+  )
+
+test('listed: every listed tool, mounted or not - the app-only ones too - in each apps mode; nothing else changes', async () => {
+  const server = await startLocalMcpServer({ appTools: true })
+  const on = await connectMcpHttp({ wx: { url: server.url } }, { apps: true })
+  const off = await connectMcpHttp({ wx: { url: server.url } })
+  const declined = await connectMcpHttp({ wx: { url: server.url, apps: false } }, { apps: true })
+  try {
+    for (const mcp of [on, off, declined]) {
+      // Every tool of the listing, whatever is mounted.
+      assert.deepEqual(
+        mcp.listed.map((t) => t.name),
+        [
+          'echo',
+          'secret',
+          'boom',
+          'flights.search',
+          'flights.book',
+          'flights.refresh',
+          'flights.admin',
+          'flights.bad',
+        ],
+      )
+      // `mounted` is exactly what the model is offered.
+      assert.deepEqual(
+        mcp.listed
+          .filter((t) => t.mounted)
+          .map((t) => t.key)
+          .sort(),
+        Object.keys(mcp.tools).sort(),
+      )
+      // MCP's defaults: read-only is said, destructive is the default of a tool that is not.
+      const l = listedOf(mcp, 'wx')
+      assert.equal(l['secret'].readOnly, true)
+      assert.equal(l['secret'].destructive, false)
+      assert.equal(l['echo'].readOnly, false)
+      assert.equal(l['echo'].destructive, true)
+      // The interface it declares is told whatever the mode (described only).
+      assert.equal(l['flights.search'].app, TRAVEL_APP_URI)
+      assert.equal(l['flights.admin'].app, undefined)
+      assert.equal(l['flights.bad'].app, TRAVEL_BAD_APP_URI)
+    }
+    const l = listedOf(on, 'wx')
+    assert.deepEqual(l['flights.refresh'], {
+      key: 'wx__flights_refresh',
+      mounted: false,
+      readOnly: true,
+      destructive: false,
+      app: TRAVEL_APP_URI,
+      appCallable: true,
+    })
+    assert.equal(l['flights.book'].mounted, true)
+    assert.equal(l['flights.book'].appCallable, true)
+    assert.equal(l['flights.book'].destructive, true)
+    assert.equal(on.apps?.appTool('wx', 'flights.refresh')?.key, l['flights.refresh'].key)
+    // Off: the app-only tool is mounted as before (nothing of `_meta` changes what is offered).
+    assert.equal(listedOf(off, 'wx')['flights.refresh'].mounted, true)
+    assert.equal(listedOf(off, 'wx')['flights.refresh'].appCallable, false)
+    // Declined: hidden from the model, and no app may call it.
+    assert.equal(listedOf(declined, 'wx')['flights.refresh'].mounted, false)
+    assert.equal(listedOf(declined, 'wx')['flights.refresh'].appCallable, false)
+    // A refresh rewrites the server's entries in place (no duplicate).
+    const before = on.listed
+    await on.refreshServer('wx')
+    assert.equal(on.listed, before)
+    assert.equal(on.listed.length, 8)
+  } finally {
+    await Promise.all([on.close(), off.close(), declined.close()])
+    await server.close()
+  }
+})

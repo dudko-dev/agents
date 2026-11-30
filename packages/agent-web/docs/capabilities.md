@@ -1186,7 +1186,16 @@ This package is the data side of a host; drawing the app is a UI's (the React pa
 | - | `true` | `'on'` | as above |
 | `true` | any | `'on'` | as above, for this server alone |
 | `false` | any | `'declined'` | the extension is NOT declared to it; `_meta.ui` is read for `visibility` only: a tool for its app only is mounted for nobody (it is for an app that will never run here); every other tool is the model's as a plain tool - no `McpCatalogEntry.app`, no `mcp.app`; `readUiResource`, `appTool`, `readResource` and `callAppTool` refuse it before anything is sent |
-| - | - / `false` | `'off'` | MCP Apps unknown: nothing declared, `_meta` not read, every tool mounted - the wire and the tools of before |
+| - | - / `false` | `'off'` | MCP Apps unknown: nothing declared, `_meta` not used, every tool mounted - the wire and the tools of before |
+
+**Every tool, for a host's settings.** `ConnectedMcp.listed` is every tool each server listed,
+mounted or not - in every mode: a tool for its app only (`mounted: false`, `appCallable` when an
+app may call it), one skipped for its name -, with the key the consent rules match, `title`,
+`readOnly`, `destructive` (MCP's default: true for a tool that is not read-only unless
+`destructiveHint` is `false`) and `app`, the `ui://` URI it declares. `_meta.ui` is read for that
+description in every mode, `'off'` included; it changes nothing of what is declared, mounted,
+emitted or sent. A host shows it, and turns a person's choices into `toolApproval.rules` by
+`key` (the app at agent.dudko.dev does: Settings → MCP servers).
 
 **A file an app links to.** The draft revision's `ui/download-file` lets an app hand the host a
 `ResourceLink`; "the host can retrieve the content directly from the URI". This package never
