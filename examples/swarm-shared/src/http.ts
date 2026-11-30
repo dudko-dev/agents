@@ -132,12 +132,14 @@ export const createBearerCheck = (
 // cookie, GatewayAuth `visitor`) the origin must be listed exactly - `*` never matches then - and
 // the answer allows credentials: a browser sends the cookie on a cross-origin fetch or EventSource
 // (`withCredentials`) only to an origin named this way. Bearer mode reads a token only, so
-// credentials are never allowed there.
+// credentials are never allowed there. `extraHeaders`: request headers a platform's own checks read
+// beyond the API's (e.g. a captcha token), allowed in the preflight too - lowercase names.
 export const corsHeaders = (
   origin: string | undefined,
   allowed: string[],
   preflight: boolean,
   credentials = false,
+  extraHeaders: readonly string[] = [],
 ): Record<string, string> => {
   const wildcard = !credentials && allowed.includes('*')
   if (!origin || !(wildcard || allowed.includes(origin))) {
@@ -150,7 +152,12 @@ export const corsHeaders = (
     ...(preflight
       ? {
           'access-control-allow-methods': 'GET, POST, OPTIONS',
-          'access-control-allow-headers': 'authorization, content-type, last-event-id',
+          'access-control-allow-headers': [
+            'authorization',
+            'content-type',
+            'last-event-id',
+            ...extraHeaders,
+          ].join(', '),
           'access-control-max-age': '600',
         }
       : {}),

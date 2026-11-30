@@ -339,6 +339,7 @@ const setup = (
     now?: () => number
     config?: Partial<IApiConfig>
     admit?: IGatewayDeps['admit']
+    corsAllowHeaders?: IGatewayDeps['corsAllowHeaders']
   } = {},
 ) => {
   const w = world()
@@ -359,6 +360,7 @@ const setup = (
     rateLimiter: createMemoryRateLimiter(now),
     clientIp: (r) => r.headers.get('x-test-ip') ?? o.ip,
     ...(o.admit ? { admit: o.admit } : {}),
+    ...(o.corsAllowHeaders ? { corsAllowHeaders: o.corsAllowHeaders } : {}),
   })
   const call = (path: string, init: RequestInit = {}) =>
     handler.fetch(new Request(`https://gw.example${path}`, init))
@@ -654,6 +656,30 @@ test('CORS with credentials: listed origins only, exact, never "*"; preflight', 
   assert.equal(notListed.headers.get('access-control-allow-credentials'), null)
   // A wildcard with visitor auth does not start.
   assert.throws(() => setup({}, { config: { corsOrigins: ['*', SITE] } }))
+})
+
+test("CORS preflight: a platform's own request headers (corsAllowHeaders) are allowed, nothing else", async () => {
+  const allowedOf = async (g: ReturnType<typeof setup>, origin = SITE) =>
+    (
+      (await g.call('/sessions', { method: 'OPTIONS', headers: { origin } })).headers.get(
+        'access-control-allow-headers',
+      ) ?? ''
+    ).split(/,\s*/)
+  // By default only the API's own.
+  assert.deepEqual(await allowedOf(setup()), ['authorization', 'content-type', 'last-event-id'])
+  // A captcha token a platform's admit reads: allowed in the preflight, on a listed origin only.
+  const g = setup({}, { corsAllowHeaders: ['cf-turnstile-response'] })
+  assert.deepEqual(await allowedOf(g), [
+    'authorization',
+    'content-type',
+    'last-event-id',
+    'cf-turnstile-response',
+  ])
+  assert.deepEqual(await allowedOf(g, 'https://evil.example'), [''])
+  // Not a header name (a list smuggled in, a capital, a space): refuses to start.
+  for (const bad of ['a, b', 'Cf-Token', 'x token', '', '-x']) {
+    assert.throws(() => setup({}, { corsAllowHeaders: [bad] }), /corsAllowHeaders/, bad)
+  }
 })
 
 test('corsHeaders with credentials: "*" never matches, a listed origin is echoed with credentials', () => {
