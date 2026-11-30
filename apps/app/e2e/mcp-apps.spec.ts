@@ -199,6 +199,52 @@ test("a tool's app: drawn in the chat on the sandbox page's origin, under the si
   expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
 })
 
+test('per tool, for an app: "Block" refuses its call before the server sees it; "Always ask" asks even for a read, with no "Always allow" on the card', async ({
+  page,
+  baseURL,
+}) => {
+  await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  // Settings → MCP servers: the app-only read asks, the booking (model and app) is blocked.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'MCP servers' }).click()
+  const travel = row(page, 'travel')
+  await travel.locator('summary').click()
+  const tool = (name: string) => travel.locator(`[data-tool-name="${name}"]`)
+  await tool('flights.refresh').getByLabel('Permission for flights.refresh').selectOption('ask')
+  await expect(tool('flights.refresh')).toHaveAttribute('data-app', 'asks')
+  await tool('flights.book').getByLabel('Permission for flights.book').selectOption('deny')
+  await expect(tool('flights.book')).toHaveAttribute('data-app', 'blocked')
+  await expect(tool('flights.book')).toHaveAttribute('data-model', 'blocked')
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await ask(page)
+  const app = appOf(page)
+  await expect(app.locator('body')).toHaveAttribute('data-result', 'yes', { timeout: 15_000 })
+  await settled(page)
+
+  // Blocked: the app's call is refused here - no card, nothing reaches the server.
+  await app.locator('.f').first().getByRole('button', { name: 'Select' }).click()
+  await settled(page)
+  await app.getByRole('button', { name: 'Book this flight' }).click()
+  await expect(app.locator('#status')).toContainText('refused')
+  await expect(page.locator('.awr-approval--app')).toHaveCount(0)
+  expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(0)
+
+  // "Always ask" on a read-only tool: asked (in "Ask" a read would run), and the card offers
+  // no "Always allow" - a remembered grant would undo the person's rule.
+  await settled(page)
+  await app.getByRole('button', { name: 'Refresh' }).click()
+  const card = page.locator('.awr-approval--app')
+  await expect(card).toContainText('The app “travel” wants to run')
+  await expect(card.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  expect(server.calls.filter((c) => c.name === 'flights.refresh')).toHaveLength(0)
+  await card.getByRole('button', { name: 'Allow once' }).click()
+  await expect(app.locator('#status')).toContainText('ok:')
+  expect(server.calls.filter((c) => c.name === 'flights.refresh')).toHaveLength(1)
+})
+
 test("a dark app with a transparent body, through the production sandbox address: on the app's dark surface, not on white", async ({
   page,
   baseURL,

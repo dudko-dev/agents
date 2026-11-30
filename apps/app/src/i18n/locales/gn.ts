@@ -334,6 +334,8 @@ const gn: Catalog = {
   'bk.res.skills':
     'Katupyrykuéra: oñembojoapy {added}, oñemyengovia {replaced}, nde mba’e opyta {kept}.',
   'bk.res.mcp': 'Servidor MCP-kuéra: oñembojoapy {added}, oĩma {kept}.',
+  'bk.res.mcpAllow':
+    'Umi servidor MCP oñemoĩ jeýva ogueru jey “Emoneĩ tapiaite” hembipuru ndahetáivape g̃uarã ({count}). Ehecha jey Ñemboheko, Servidor MCP-kuéra-pe.',
   'bk.res.memory': 'Jehaipyre: {added} oñembojoapy, {kept} oĩma ko’ápe.',
   'bk.res.memoryFull': 'Jehaipyre henyhẽma: {count} opyta okápe.',
   'bk.res.lessons': 'Mbo’epy: {added} oñembojoapy, {kept} oĩma ko’ápe.',
@@ -518,7 +520,7 @@ const gn: Catalog = {
   'mcp.reconnect': 'Embojoaju jey',
   'mcp.refresh': 'Embopyahu tembipuru',
   'mcp.refreshHint':
-    'Omoñe’ẽjey servidor tembipuru, katupyry ha aplicación. Ojoaju ha jeike opyta; chat ombohováiva oñongatu itembipuru opa peve.',
+    'Omoñe’ẽ jey servidor rembipuru, katupyry ha app upe ñembojoaju voi rupive: ndaikotevẽi eike jey, ha chat ombohováiva oñongatu hembipuru opa peve. Servidor ndaikatúiramo ohechauka jey chupekuéra, oñembojoaju ñepyrũ guive: hembipurukuéra okañy sapy’ami, ha upérõ oñembohenóiva ikatu ndoikói.',
   'mcp.remove': 'Enohẽ',
   'mcp.removeConfirm': '¿Renohẽtapa {name} ko aparato-gui, icabecera ha ijeike reheve?',
   'mcp.signIn': 'Eike',
@@ -539,6 +541,16 @@ const gn: Catalog = {
   'mcp.perm.warn':
     'Ko tembipuru ikatu omboguete térã omoambue marandu servidor-pe. “Emoneĩ tapiaite” ndive oiko oporandu’ỹre, opaite reko-pe.',
   'mcp.perm.warnConfirm': 'Emoneĩ jepeve',
+  'mcp.perm.badName':
+    'Ndaikatúi oñeñongatu permiso ko tembipuru réra-pe (ipukueterei térã oguereko letra ndaikatúiva oñeñongatu), upévare osegi reko.',
+  'mcp.perm.full': 'Ko servidor oguereko {max} permiso ijeheguáva. Ejevy raẽ peteĩ “Reko rupi”-pe.',
+  'mcp.perm.notListed':
+    'Ko’ág̃a servidor nohechaukái ko tembipuru. Embopyahu hembipurukuéra ha eñeha’ã jey.',
+  'mcp.perm.shared':
+    'Ambue tembipuru ko servidor-pegua oguereko pytyvõhára-pe g̃uarã upe réra voi: mokõivépe oñemboguata pe permiso hekopytũvéva.',
+  'mcp.perm.kept':
+    'Tembipuru servidor nohechaukáiva ko’ág̃a ha oñongatúva permiso: {count}. Hese “Eporandu tapiaite” ha “Ejoko” oiko jey ohechaukáramo chupekuéra; “Emoneĩ tapiaite” oho hembipururendive.',
+  'mcp.perm.forget': 'Ehesarái chuguikuéra',
   'mcp.now.assistant': 'Ko’ágã, pytyvõhára peguarã: {what}',
   'mcp.now.app': 'Ko’ágã, iaplicación peguarã: {what}',
   'mcp.effect.runs': 'oiko oporandu’ỹre',

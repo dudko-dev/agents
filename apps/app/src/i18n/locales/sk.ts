@@ -341,6 +341,8 @@ const sk: Catalog = {
   'bk.res.skills':
     'Zručnosti: pridané – {added}, nahradené – {replaced}, vašich ponechaných – {kept}.',
   'bk.res.mcp': 'Servery MCP: pridané – {added}, už tu boli – {kept}.',
+  'bk.res.mcpAllow':
+    'Obnovené servery MCP vracajú „Vždy povoliť“ pri niektorých svojich nástrojoch ({count}). Skontrolujte ich v Nastaveniach, Servery MCP.',
   'bk.res.memory': 'Poznámky: pridané {added}, {kept} tu už bolo.',
   'bk.res.memoryFull': 'Poznámky sú plné: vynechané {count}.',
   'bk.res.lessons': 'Lekcie: pridané {added}, {kept} tu už bolo.',
@@ -523,7 +525,7 @@ const sk: Catalog = {
   'mcp.reconnect': 'Pripojiť znova',
   'mcp.refresh': 'Obnoviť nástroje',
   'mcp.refreshHint':
-    'Znovu načíta nástroje, zručnosti a aplikácie servera. Spojenie aj prihlásenie zostávajú; čet, ktorý práve odpovedá, si svoje nástroje ponechá, kým neskončí.',
+    'Znova načíta nástroje, zručnosti a aplikácie servera cez to isté pripojenie: bez nového prihlásenia a chat, ktorý práve odpovedá, si svoje nástroje ponechá, kým neskončí. Ak ich server nemôže znova uviesť, pripojí sa od začiatku: jeho nástroje na chvíľu zmiznú a volanie v tej chvíli môže zlyhať.',
   'mcp.remove': 'Odstrániť',
   'mcp.removeConfirm': 'Odstrániť {name} z tohto zariadenia aj s jeho hlavičkami a prihlásením?',
   'mcp.signIn': 'Prihlásiť sa',
@@ -544,6 +546,17 @@ const sk: Catalog = {
   'mcp.perm.warn':
     'Tento nástroj môže na serveri mazať alebo meniť údaje. S „Vždy povoliť“ sa spustí bez pýtania v každom režime.',
   'mcp.perm.warnConfirm': 'Napriek tomu povoliť',
+  'mcp.perm.badName':
+    'Pre názov tohto nástroja sa povolenie nedá uložiť (je príliš dlhý alebo má znaky, ktoré sa nedajú uložiť), preto sa riadi režimom.',
+  'mcp.perm.full':
+    'Tento server už má {max} vlastných povolení. Najprv jedno vráťte na „Podľa režimu“.',
+  'mcp.perm.notListed':
+    'Server tento nástroj teraz neuvádza. Obnovte jeho nástroje a skúste to znova.',
+  'mcp.perm.shared':
+    'Iný nástroj tohto servera má pre asistenta rovnaký názov: pre oba platí prísnejšie z ich dvoch povolení.',
+  'mcp.perm.kept':
+    'Nástroje, ktoré server teraz neuvádza, ale majú uložené povolenie: {count}. Ich „Vždy sa pýtať“ a „Zablokovať“ znova platia, ak ich uvedie; „Vždy povoliť“ zmizne so svojím nástrojom.',
+  'mcp.perm.forget': 'Zabudnúť ich',
   'mcp.now.assistant': 'Teraz pre asistenta: {what}',
   'mcp.now.app': 'Teraz pre jeho aplikáciu: {what}',
   'mcp.effect.runs': 'spustí sa bez pýtania',

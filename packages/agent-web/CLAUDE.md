@@ -399,7 +399,13 @@ behind every decision.
 (and a question during `callAppTool`) is on NO run's clock (`wait-clock.ts`): the run is not
 waiting for it. OFF
   without `apps`: no capability, no `_meta` used (read for `ConnectedMcp.listed`'s description
-  only), every tool mounted - `tests/mcp-apps.test.ts`
+  only), every tool mounted - `tests/mcp-apps.test.ts`. A key is ONE tool's: a tool that is not
+  mounted (for its app only, skipped) gets its key after the mounted ones (`unmountedKeys`,
+  `uniqueKey`), so a rule or an app's grant never matches two tools; the mounted names never
+  change for it (`listed: a key is one tool's` in the tests). `listed` has no counterpart in the
+  Node sibling ON PURPOSE: its connector is internal (`connectMcpServers` is not exported), it has
+  no MCP Apps and no settings UI - its `CLAUDE.md` says so; add it there, same name and semantics,
+  when its connector becomes public
   compares the wire with the fixture. Security boundary: every guard has a test there and needs a
   mutation check. Per server: `McpHttpServerConfig.apps` wins over the connection's
   (`mcpAppsModeOf`: `'on'`, `'declined'` for `false` - nothing declared, `_meta.ui` read for

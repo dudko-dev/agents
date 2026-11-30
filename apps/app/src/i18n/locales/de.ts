@@ -347,6 +347,8 @@ const de: Catalog = {
     'Dateien: hinzugefügt {added} (davon {renamed} neben einer Datei gleichen Namens), bereits vorhanden {same}.',
   'bk.res.skills': 'Skills: hinzugefügt {added}, ersetzt {replaced}, Ihre behalten {kept}.',
   'bk.res.mcp': 'MCP-Server: hinzugefügt {added}, bereits vorhanden {kept}.',
+  'bk.res.mcpAllow':
+    'Die wiederhergestellten MCP-Server bringen „Immer erlauben“ für einige ihrer Tools zurück ({count}). Prüfen Sie sie unter Einstellungen, MCP-Server.',
   'bk.res.memory': 'Notizen: {added} hinzugefügt, {kept} waren schon da.',
   'bk.res.memoryFull': 'Die Notizen sind voll: {count} weggelassen.',
   'bk.res.lessons': 'Lektionen: {added} hinzugefügt, {kept} waren schon da.',
@@ -536,7 +538,7 @@ const de: Catalog = {
   'mcp.reconnect': 'Erneut verbinden',
   'mcp.refresh': 'Tools aktualisieren',
   'mcp.refreshHint':
-    'Liest die Tools, Skills und Apps des Servers neu ein. Verbindung und Anmeldung bleiben; ein Chat, der gerade antwortet, behält seine Tools, bis er fertig ist.',
+    'Liest die Tools, Skills und Apps des Servers über dieselbe Verbindung neu ein: keine neue Anmeldung, und ein Chat, der gerade antwortet, behält seine Tools, bis er fertig ist. Kann der Server sie nicht erneut aufführen, wird er neu verbunden: Seine Tools fehlen dann kurz, und ein Aufruf in diesem Moment kann fehlschlagen.',
   'mcp.remove': 'Entfernen',
   'mcp.removeConfirm': '{name} mit seinen Headern und seiner Anmeldung von diesem Gerät entfernen?',
   'mcp.signIn': 'Anmelden',
@@ -557,6 +559,17 @@ const de: Catalog = {
   'mcp.perm.warn':
     'Dieses Tool kann Daten auf dem Server löschen oder ändern. Mit „Immer erlauben“ läuft es ohne Nachfrage, in jedem Modus.',
   'mcp.perm.warnConfirm': 'Trotzdem erlauben',
+  'mcp.perm.badName':
+    'Für den Namen dieses Tools lässt sich keine Berechtigung speichern (zu lang oder mit Zeichen, die nicht gespeichert werden können), daher gilt der Modus.',
+  'mcp.perm.full':
+    'Dieser Server hat schon {max} eigene Berechtigungen. Setzen Sie zuerst eine auf „Nach Modus“ zurück.',
+  'mcp.perm.notListed':
+    'Der Server führt dieses Tool gerade nicht auf. Aktualisieren Sie seine Tools und versuchen Sie es erneut.',
+  'mcp.perm.shared':
+    'Ein anderes Tool dieses Servers hat für den Assistenten denselben Namen: Für beide gilt die strengere ihrer zwei Berechtigungen.',
+  'mcp.perm.kept':
+    'Tools, die der Server gerade nicht aufführt und die eine Berechtigung behalten: {count}. Ihr „Immer fragen“ und „Sperren“ gilt wieder, wenn er sie aufführt; ein „Immer erlauben“ geht mit seinem Tool.',
+  'mcp.perm.forget': 'Vergessen',
   'mcp.now.assistant': 'Jetzt, für den Assistenten: {what}',
   'mcp.now.app': 'Jetzt, für seine App: {what}',
   'mcp.effect.runs': 'läuft ohne Nachfrage',

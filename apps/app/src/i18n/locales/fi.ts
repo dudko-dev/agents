@@ -336,6 +336,8 @@ const fi: Catalog = {
     'Tiedostot: lisätty {added} (niistä {renamed} samannimisen tiedoston rinnalle), jo olemassa {same}.',
   'bk.res.skills': 'Taidot: lisätty {added}, korvattu {replaced}, omiasi säilytetty {kept}.',
   'bk.res.mcp': 'MCP-palvelimet: lisätty {added}, jo olemassa {kept}.',
+  'bk.res.mcpAllow':
+    'Palautetut MCP-palvelimet tuovat takaisin ”Salli aina” -luvan osalle työkaluistaan ({count}). Tarkista ne kohdassa Asetukset, MCP-palvelimet.',
   'bk.res.memory': 'Muistiinpanoja: {added} lisätty, {kept} oli jo täällä.',
   'bk.res.memoryFull': 'Muistiinpanoja on enimmäismäärä: {count} jätettiin pois.',
   'bk.res.lessons': 'Oppeja: {added} lisätty, {kept} oli jo täällä.',
@@ -521,7 +523,7 @@ const fi: Catalog = {
   'mcp.reconnect': 'Yhdistä uudelleen',
   'mcp.refresh': 'Päivitä työkalut',
   'mcp.refreshHint':
-    'Lukee palvelimen työkalut, taidot ja sovellukset uudelleen. Yhteys ja kirjautuminen säilyvät; vastaamassa oleva keskustelu pitää työkalunsa, kunnes se on valmis.',
+    'Lukee palvelimen työkalut, taidot ja sovellukset uudelleen saman yhteyden kautta: ei uutta kirjautumista, ja vastaamassa oleva keskustelu pitää työkalunsa, kunnes se valmistuu. Jos palvelin ei voi luetella niitä uudelleen, se yhdistetään alusta: sen työkalut ovat hetken poissa, ja silloin tehty kutsu voi epäonnistua.',
   'mcp.remove': 'Poista',
   'mcp.removeConfirm': 'Poistetaanko {name} tältä laitteelta otsakkeineen ja kirjautumisineen?',
   'mcp.signIn': 'Kirjaudu sisään',
@@ -543,6 +545,17 @@ const fi: Catalog = {
   'mcp.perm.warn':
     'Tämä työkalu voi poistaa tai muuttaa tietoja palvelimella. Asetuksella ”Salli aina” se suoritetaan kysymättä kaikissa tiloissa.',
   'mcp.perm.warnConfirm': 'Salli silti',
+  'mcp.perm.badName':
+    'Tämän työkalun nimelle ei voi tallentaa lupaa (liian pitkä tai siinä on merkkejä, joita ei voi tallentaa), joten se noudattaa tilaa.',
+  'mcp.perm.full':
+    'Tällä palvelimella on jo {max} omaa lupaa. Palauta ensin yksi asetukseen ”Tilan mukaan”.',
+  'mcp.perm.notListed':
+    'Palvelin ei nyt luettele tätä työkalua. Päivitä sen työkalut ja yritä uudelleen.',
+  'mcp.perm.shared':
+    'Toisella tämän palvelimen työkalulla on avustajalle sama nimi: molempiin pätee niiden kahdesta luvasta tiukempi.',
+  'mcp.perm.kept':
+    'Työkalut, joita palvelin ei nyt luettele mutta joilla on lupa tallessa: {count}. Niiden ”Kysy aina” ja ”Estä” pätevät taas, jos se luettelee ne; ”Salli aina” poistuu työkalunsa mukana.',
+  'mcp.perm.forget': 'Unohda ne',
   'mcp.now.assistant': 'Nyt avustajalle: {what}',
   'mcp.now.app': 'Nyt sen sovellukselle: {what}',
   'mcp.effect.runs': 'suoritetaan kysymättä',

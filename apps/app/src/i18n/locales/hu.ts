@@ -343,6 +343,8 @@ const hu: Catalog = {
     'Fájlok: hozzáadva {added} (ebből {renamed} egy azonos nevű fájl mellé), már megvolt {same}.',
   'bk.res.skills': 'Készségek: hozzáadva {added}, lecserélve {replaced}, az önéi megtartva {kept}.',
   'bk.res.mcp': 'MCP-kiszolgálók: hozzáadva {added}, már megvolt {kept}.',
+  'bk.res.mcpAllow':
+    'A visszaállított MCP-kiszolgálók egyes eszközeiknél visszahozzák a „Mindig engedélyez” beállítást ({count}). Ellenőrizze őket itt: Beállítások, MCP-kiszolgálók.',
   'bk.res.memory': 'Jegyzetek: {added} hozzáadva, {kept} már itt volt.',
   'bk.res.memoryFull': 'A jegyzetek megteltek: {count} kimaradt.',
   'bk.res.lessons': 'Leckék: {added} hozzáadva, {kept} már itt volt.',
@@ -530,7 +532,7 @@ const hu: Catalog = {
   'mcp.reconnect': 'Csatlakozás újra',
   'mcp.refresh': 'Eszközök frissítése',
   'mcp.refreshHint':
-    'Újra beolvassa a szerver eszközeit, készségeit és alkalmazásait. A kapcsolat és a bejelentkezés megmarad; a válaszoló csevegés megtartja az eszközeit, amíg be nem fejezi.',
+    'Ugyanazon a kapcsolaton újra beolvassa a kiszolgáló eszközeit, készségeit és alkalmazásait: nincs új bejelentkezés, és a válaszoló csevegés megtartja eszközeit, amíg be nem fejezi. Ha a kiszolgáló nem tudja újra felsorolni őket, elölről csatlakozik: eszközei egy pillanatra eltűnnek, és az akkor indított hívás sikertelen lehet.',
   'mcp.remove': 'Eltávolítás',
   'mcp.removeConfirm':
     'Eltávolítja a(z) {name} kiszolgálót erről az eszközről a fejléceivel és a bejelentkezésével együtt?',
@@ -553,6 +555,17 @@ const hu: Catalog = {
   'mcp.perm.warn':
     'Ez az eszköz adatokat törölhet vagy módosíthat a szerveren. A „Mindig engedélyez” beállítással kérdés nélkül fut, minden módban.',
   'mcp.perm.warnConfirm': 'Engedélyezés mégis',
+  'mcp.perm.badName':
+    'Ennek az eszköznek a nevéhez nem menthető engedély (túl hosszú, vagy olyan karaktereket tartalmaz, amelyek nem menthetők), ezért a mód szerint működik.',
+  'mcp.perm.full':
+    'Ennek a kiszolgálónak már {max} saját engedélye van. Előbb állítson vissza egyet „A mód szerint” értékre.',
+  'mcp.perm.notListed':
+    'A kiszolgáló most nem sorolja fel ezt az eszközt. Frissítse az eszközeit, és próbálja újra.',
+  'mcp.perm.shared':
+    'A kiszolgáló egy másik eszközének ugyanaz a neve az asszisztens számára: mindkettőre a két engedélyük közül a szigorúbb érvényes.',
+  'mcp.perm.kept':
+    'Eszközök, amelyeket a kiszolgáló most nem sorol fel, de engedélyük megmaradt: {count}. A „Mindig kérdez” és a „Letiltás” újra érvényes, ha felsorolja őket; a „Mindig engedélyez” az eszközzel együtt megszűnik.',
+  'mcp.perm.forget': 'Elfelejtés',
   'mcp.now.assistant': 'Most, az asszisztensnek: {what}',
   'mcp.now.app': 'Most, az alkalmazásának: {what}',
   'mcp.effect.runs': 'kérdés nélkül fut',

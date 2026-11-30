@@ -1192,7 +1192,12 @@ This package is the data side of a host; drawing the app is a UI's (the React pa
 mounted or not - in every mode: a tool for its app only (`mounted: false`, `appCallable` when an
 app may call it), one skipped for its name -, with the key the consent rules match, `title`,
 `readOnly`, `destructive` (MCP's default: true for a tool that is not read-only unless
-`destructiveHint` is `false`) and `app`, the `ui://` URI it declares. `_meta.ui` is read for that
+`destructiveHint` is `false`; never for a read-only tool, where the hint means nothing) and
+`app`, the `ui://` URI it declares. **A key is one tool's**: a tool that is not mounted gets its
+key after the mounted ones, so one for its app only whose name sanitizes to a mounted tool's
+(`flights.refresh` beside `flights_refresh`) is `wx__flights_refresh_2` - the mounted names are
+what they were, and a rule (or an app's grant) for one never matches the other. It is the key
+`apps.appTool` gives too. `_meta.ui` is read for that
 description in every mode, `'off'` included; it changes nothing of what is declared, mounted,
 emitted or sent. A host shows it, and turns a person's choices into `toolApproval.rules` by
 `key` (the app at agent.dudko.dev does: Settings → MCP servers).

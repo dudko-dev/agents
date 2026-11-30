@@ -175,8 +175,9 @@ export interface McpListedTool {
   /** The server's own name for the tool. */
   name: string
   /**
-   * The name the agent's consent rules match: the key it is mounted under, or the key it would
-   * have (`server__tool`) when it is not mounted (as `McpAppTool.key`).
+   * The name the agent's consent rules match: the key it is mounted under, or - when it is not
+   * mounted - a key of its own (`server__tool`, as `McpAppTool.key`), given after the mounted
+   * ones: no two tools of a connection share a key, mounted or not.
    */
   key: string
   /** Offered to the model (in `tools` / `catalog`). False: for its app only, or skipped. */
@@ -187,8 +188,9 @@ export interface McpListedTool {
   /** `annotations.readOnlyHint === true`. */
   readOnly: boolean
   /**
-   * MCP's reading of `annotations.destructiveHint`: true when the server says so, and - the
-   * specification's default - when it says nothing about a tool that is not read-only.
+   * MCP's reading of `annotations.destructiveHint`, which means something only for a tool that
+   * is not read-only: there, true unless the server says `false` (the specification's default).
+   * Always false for a read-only tool.
    */
   destructive: boolean
   /**
@@ -262,8 +264,9 @@ export interface McpAppTool {
   /** The server's own name for the tool. */
   name: string
   /**
-   * The name the agent's consent rules match: the key the tool is mounted under, or the key it
-   * would have (`server__tool`) when it is for apps only and not mounted.
+   * The name the agent's consent rules match: the key the tool is mounted under, or - when it
+   * is for apps only and not mounted - a key of its own (`server__tool`, `…_2` when a mounted
+   * tool's name sanitizes to the same): never another tool's.
    */
   key: string
   description: string
@@ -505,14 +508,15 @@ const sanitizeName = (s: string): string => s.replace(/[^a-zA-Z0-9_-]/g, '_')
  * silent capability loss, and the disambiguated name still resolves back to the
  * original on dispatch.
  */
-const uniqueKey = (base: string, taken: ToolSet): string => {
-  // hasOwn, not truthiness: a tool named so that the key lands on "__proto__"
-  // would otherwise read as already taken through the prototype chain.
-  if (!Object.hasOwn(taken, base)) return base
+const uniqueKey = (base: string, taken: (key: string) => boolean): string => {
+  if (!taken(base)) return base
+  // A mounted key stays within the providers' limit; a key that is not mounted (an app's
+  // only tool, or one skipped for its length) keeps its own length.
+  const max = Math.max(MAX_TOOL_NAME_LEN, base.length)
   for (let n = 2; n < 100; n++) {
     const suffix = `_${n}`
-    const candidate = base.slice(0, MAX_TOOL_NAME_LEN - suffix.length) + suffix
-    if (!Object.hasOwn(taken, candidate)) return candidate
+    const candidate = base.slice(0, max - suffix.length) + suffix
+    if (!taken(candidate)) return candidate
   }
   return ''
 }
@@ -1247,6 +1251,10 @@ export const connectMcpHttp = async (
   // server name → the tool keys it currently owns, so a refresh can remove
   // exactly its own entries.
   const mountedKeys = new Map<string, string[]>()
+  // server name → the keys of its listed tools that are NOT mounted (for its app only, or
+  // skipped): every tool of the connection has a key no other tool has, mounted or not - the
+  // name the consent rules match (`McpListedTool.key`, `McpAppTool.key`) is ONE tool's.
+  const unmountedKeys = new Map<string, Set<string>>()
   // server name → its skills (`skills: true`, 2026-07-28, the server offers the extension).
   const skillCatalogs = new Map<string, NonNullable<ServerConnect['skills']>>()
   // MCP Apps (`apps: true`): per server, the tools as an app sees them (every listed tool, by
@@ -1370,6 +1378,15 @@ export const connectMcpHttp = async (
     }
     const keys: string[] = []
     const appTools = new Map<string, McpAppTool>()
+    // Its tools that are not mounted get their keys once every mounted one has its own (below):
+    // the names the model is offered are what they were, and no two tools share a key. Its own
+    // earlier ones are replaced there; only the other servers' count here.
+    const takenByOthers = (key: string): boolean => {
+      for (const [server, own] of unmountedKeys) if (server !== name && own.has(key)) return true
+      return false
+    }
+    const unmounted: { entry: McpListedTool; prefixed: string; app?: Omit<McpAppTool, 'key'> }[] =
+      []
     // The SDK's own validator, the one its browser build uses by default
     // (@cfworker/json-schema: no code generation, so it runs under a CSP without
     // 'unsafe-eval'; dialect by `$schema`). One per mount, compiled lazily.
@@ -1391,15 +1408,17 @@ export const connectMcpHttp = async (
         ...(typeof titled === 'string' && titled ? { title: titled } : {}),
         description: t.description ?? '',
         readOnly: readOnlyHint,
-        destructive:
-          t.annotations?.destructiveHint === true ||
-          (!readOnlyHint && t.annotations?.destructiveHint !== false),
+        // MCP's reading: `destructiveHint` means something only for a tool that is not
+        // read-only, and its default there is true.
+        destructive: !readOnlyHint && t.annotations?.destructiveHint !== false,
         ...(declared.resourceUri
           ? { app: declared.resourceUri, visibility: declared.visibility }
           : {}),
         appCallable: false,
       }
       listedTools.push(entry)
+      const notMounted = (app?: Omit<McpAppTool, 'key'>) =>
+        unmounted.push({ entry, prefixed, ...(app ? { app } : {}) })
       // MCP Apps: read only with apps on for this server - or declined, for `visibility` alone. A
       // tool for its app only is not the model's either way.
       const ui = appsMode !== 'off' ? mcpAppToolMeta(t) : undefined
@@ -1415,20 +1434,21 @@ export const connectMcpHttp = async (
             'info',
             `[mcp] ${name}: tool "${t.name}" is for its app only, and apps are off for this server; not mounted`,
           )
+          notMounted()
           continue
         }
-        if (ui.visibility.includes('app')) {
-          entry.appCallable = true
-          appTools.set(t.name, {
-            name: t.name,
-            key: prefixed,
-            description: t.description ?? '',
-            inputSchema: t.inputSchema,
-            readOnly: t.annotations?.readOnlyHint === true,
-            visibility: ui.visibility,
-            ...(ui.resourceUri ? { resourceUri: ui.resourceUri } : {}),
-          })
-        }
+        notMounted(
+          ui.visibility.includes('app')
+            ? {
+                name: t.name,
+                description: t.description ?? '',
+                inputSchema: t.inputSchema,
+                readOnly: t.annotations?.readOnlyHint === true,
+                visibility: ui.visibility,
+                ...(ui.resourceUri ? { resourceUri: ui.resourceUri } : {}),
+              }
+            : undefined,
+        )
         log('info', `[mcp] ${name}: tool "${t.name}" is for its app only; not mounted`)
         continue
       }
@@ -1437,11 +1457,15 @@ export const connectMcpHttp = async (
           'warn',
           `[mcp] ${name}: tool "${t.name}" exceeds the ${MAX_TOOL_NAME_LEN}-char name limit; skipping`,
         )
+        notMounted()
         continue
       }
-      const key = uniqueKey(prefixed, tools)
+      // hasOwn, not truthiness: a tool named so that the key lands on "__proto__"
+      // would otherwise read as already taken through the prototype chain.
+      const key = uniqueKey(prefixed, (k) => Object.hasOwn(tools, k) || takenByOthers(k))
       if (!key) {
         log('warn', `[mcp] ${name}: cannot find a free name for tool "${t.name}"; skipping`)
+        notMounted()
         continue
       }
       if (key !== prefixed) {
@@ -1580,6 +1604,30 @@ export const connectMcpHttp = async (
       mounted += 1
     }
     mountedKeys.set(name, keys)
+    // The tools that are not mounted: a key of their own each, after the mounted ones (a tool
+    // for its app only whose name sanitizes to a mounted one's is `…_2`, never the same name).
+    const own = new Set<string>()
+    unmountedKeys.set(name, own)
+    for (const { entry, prefixed, app } of unmounted) {
+      const key = uniqueKey(
+        prefixed,
+        (k) => Object.hasOwn(tools, k) || own.has(k) || takenByOthers(k),
+      )
+      if (!key) {
+        if (app)
+          log(
+            'warn',
+            `[mcp] ${name}: cannot find a free name for tool "${entry.name}"; its app may not call it`,
+          )
+        continue
+      }
+      entry.key = key
+      own.add(key)
+      if (app) {
+        entry.appCallable = true
+        appTools.set(app.name, { ...app, key })
+      }
+    }
     if (appsMode === 'on') {
       appToolsOf.set(name, appTools)
       // A new listing may declare other apps: what was read for the old one is read again.

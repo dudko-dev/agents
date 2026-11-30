@@ -373,8 +373,9 @@ Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of it
 
 Each server has a switch (off: not connected, its tools not the assistant's), "Refresh tools"
 while it is connected (its tools, skills and apps listed again over the same connection: no new
-handshake or sign-in; a chat that is answering keeps the tools it has until it finishes) or
-"Connect again" when it is not, "Remove" (which also removes its headers and sign-in from the
+handshake or sign-in; a chat that is answering keeps the tools it has until it finishes - and a
+server that cannot be listed again is connected from scratch, its tools gone for a moment; the
+card says so under the button) or "Connect again" when it is not, "Remove" (which also removes its headers and sign-in from the
 vault), its status and its tools. A server's handshake `instructions` reach the model as
 third-party text, as the core does it.
 
@@ -387,13 +388,20 @@ not shown) -; its title and description as text. Each tool has a choice: **By mo
 default: the chat's permission mode decides), **Always allow**, **Always ask**, **Block** - and
 the row says what happens now under the chat's mode, for the assistant and for the server's app.
 "Always allow" on a tool that may delete data says so first, and is saved only on a second click.
-"Block": the assistant is not offered the tool at all, and an app's call to it is refused. The
-choices are kept with the server (by its record, not its name: a server removed and another added
-under the same name starts with none), follow in other tabs, go into a backup and leave with the
-server; a choice for a tool the server no longer lists is dropped at the next listing (a new tool
-of that name starts at "By mode"). They become the core's rules as exact names - never a pattern,
-never one of the app's own tools - and helpers (`ask_model`) pass the same gate. A choice made
-while the assistant is answering applies from the next message.
+"Block": the assistant is not offered the tool at all, and an app's call to it is refused before
+anything is sent. The row says what the tool really gets (two tools that share a name for the
+assistant - a list written by hand - take the stricter of their choices, and the row says that
+too). A tool set to "Always ask" gets no "Always allow" on its consent card. The choices are kept
+with the server (by its record, not its name: a server removed and another added under the same
+name starts with none), follow in other tabs, go into a backup (a restored server brings its
+choices back, and the result says how many "Always allow" came with it) and leave with the
+server. When the server stops listing a tool, its "Always allow" is dropped (a new tool of that
+name never inherits it), while its "Always ask" and "Block" are kept - they apply again if the
+tool comes back; the card counts them and can forget them. A choice the app could not keep (a tool
+name over 128 characters, more than 256 choices on one server) is refused and the row says why.
+They become the core's rules as exact names - never a pattern, never one of the app's own tools -
+and helpers (`ask_model`) pass the same gate. A choice made while the assistant is answering
+applies from the next message.
 
 **A server you add is your choice.** The assistant can call its tools, and what it passes to a
 tool goes to that server.

@@ -344,6 +344,8 @@ const pl: Catalog = {
   'bk.res.skills':
     'Umiejętności: dodane – {added}, zastąpione – {replaced}, twoje zachowane – {kept}.',
   'bk.res.mcp': 'Serwery MCP: dodane – {added}, już były – {kept}.',
+  'bk.res.mcpAllow':
+    'Przywrócone serwery MCP przywracają „Zawsze zezwalaj” dla części swoich narzędzi ({count}). Sprawdź je w Ustawieniach, Serwery MCP.',
   'bk.res.memory': 'Notatki: dodano {added}, {kept} już tu było.',
   'bk.res.memoryFull': 'Notatki są pełne: pominięto {count}.',
   'bk.res.lessons': 'Lekcje: dodano {added}, {kept} już tu było.',
@@ -528,7 +530,7 @@ const pl: Catalog = {
   'mcp.reconnect': 'Połącz ponownie',
   'mcp.refresh': 'Odśwież narzędzia',
   'mcp.refreshHint':
-    'Ponownie wczytuje narzędzia, umiejętności i aplikacje serwera. Połączenie i logowanie zostają; czat, który właśnie odpowiada, zachowuje swoje narzędzia do końca.',
+    'Ponownie odczytuje narzędzia, umiejętności i aplikacje serwera przez to samo połączenie: bez nowego logowania, a czat, który odpowiada, zachowuje swoje narzędzia do końca. Jeśli serwer nie może ich ponownie podać, łączy się od nowa: jego narzędzia na chwilę znikają, a wywołanie w tym czasie może się nie udać.',
   'mcp.remove': 'Usuń',
   'mcp.removeConfirm': 'Usunąć {name} z tego urządzenia razem z jego nagłówkami i logowaniem?',
   'mcp.signIn': 'Zaloguj się',
@@ -549,6 +551,17 @@ const pl: Catalog = {
   'mcp.perm.warn':
     'To narzędzie może usuwać lub zmieniać dane na serwerze. Z „Zawsze zezwalaj” działa bez pytania, w każdym trybie.',
   'mcp.perm.warnConfirm': 'Zezwól mimo to',
+  'mcp.perm.badName':
+    'Dla nazwy tego narzędzia nie da się zapisać uprawnienia (jest za długa albo ma znaki, których nie można zapisać), więc działa według trybu.',
+  'mcp.perm.full':
+    'Ten serwer ma już {max} własnych uprawnień. Najpierw przywróć jedno do „Według trybu”.',
+  'mcp.perm.notListed':
+    'Serwer nie podaje teraz tego narzędzia. Odśwież jego narzędzia i spróbuj ponownie.',
+  'mcp.perm.shared':
+    'Inne narzędzie tego serwera ma dla asystenta tę samą nazwę: do obu stosuje się surowsze z ich dwóch uprawnień.',
+  'mcp.perm.kept':
+    'Narzędzia, których serwer teraz nie podaje, a które mają zapisane uprawnienie: {count}. Ich „Zawsze pytaj” i „Zablokuj” znów obowiązują, jeśli je poda; „Zawsze zezwalaj” znika razem z narzędziem.',
+  'mcp.perm.forget': 'Zapomnij je',
   'mcp.now.assistant': 'Teraz, dla asystenta: {what}',
   'mcp.now.app': 'Teraz, dla jego aplikacji: {what}',
   'mcp.effect.runs': 'działa bez pytania',

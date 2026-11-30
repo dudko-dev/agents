@@ -351,6 +351,8 @@ const fr: Catalog = {
   'bk.res.skills':
     'Compétences : ajoutées {added}, remplacées {replaced}, les vôtres gardées {kept}.',
   'bk.res.mcp': 'Serveurs MCP : ajoutés {added}, déjà présents {kept}.',
+  'bk.res.mcpAllow':
+    'Les serveurs MCP restaurés ramènent « Toujours autoriser » pour certains de leurs outils ({count}). Vérifiez-les dans Réglages, Serveurs MCP.',
   'bk.res.memory': 'Notes : {added} ajoutées, {kept} étaient déjà là.',
   'bk.res.memoryFull': 'Les notes sont pleines : {count} laissées de côté.',
   'bk.res.lessons': 'Leçons : {added} ajoutées, {kept} étaient déjà là.',
@@ -540,7 +542,7 @@ const fr: Catalog = {
   'mcp.reconnect': 'Reconnecter',
   'mcp.refresh': 'Actualiser les outils',
   'mcp.refreshHint':
-    'Relit les outils, les compétences et les apps du serveur. La connexion et l’identification restent ; une discussion en train de répondre garde ses outils jusqu’à la fin.',
+    'Relit les outils, les compétences et les apps du serveur sur la même connexion : pas de nouvelle identification, et une discussion en train de répondre garde ses outils jusqu’à la fin. Si le serveur ne peut pas les lister de nouveau, il est reconnecté depuis le début : ses outils disparaissent un instant, et un appel fait à ce moment peut échouer.',
   'mcp.remove': 'Retirer',
   'mcp.removeConfirm': 'Retirer {name} de cet appareil, avec ses en-têtes et sa connexion ?',
   'mcp.signIn': 'Se connecter',
@@ -562,6 +564,16 @@ const fr: Catalog = {
   'mcp.perm.warn':
     'Cet outil peut supprimer ou modifier des données sur le serveur. Avec « Toujours autoriser », il s’exécute sans demander, dans tous les modes.',
   'mcp.perm.warnConfirm': 'Autoriser quand même',
+  'mcp.perm.badName':
+    'Aucune autorisation ne peut être gardée pour le nom de cet outil (trop long, ou avec des caractères impossibles à enregistrer) : il suit donc le mode.',
+  'mcp.perm.full':
+    'Ce serveur a déjà {max} autorisations propres. Remettez-en d’abord une sur « Selon le mode ».',
+  'mcp.perm.notListed': 'Le serveur ne liste plus cet outil. Actualisez ses outils et réessayez.',
+  'mcp.perm.shared':
+    'Un autre outil de ce serveur a le même nom pour l’assistant : la plus stricte de leurs deux autorisations s’applique aux deux.',
+  'mcp.perm.kept':
+    'Outils que le serveur ne liste plus et qui gardent une autorisation : {count}. Leurs « Toujours demander » et « Bloquer » s’appliquent de nouveau s’il les liste, alors qu’un « Toujours autoriser » part avec son outil.',
+  'mcp.perm.forget': 'Les oublier',
   'mcp.now.assistant': 'Actuellement, pour l’assistant : {what}',
   'mcp.now.app': 'Actuellement, pour son app : {what}',
   'mcp.effect.runs': 's’exécute sans demander',

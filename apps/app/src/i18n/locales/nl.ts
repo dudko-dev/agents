@@ -342,6 +342,8 @@ const nl: Catalog = {
   'bk.res.skills':
     'Vaardigheden: toegevoegd {added}, vervangen {replaced}, die van jou behouden {kept}.',
   'bk.res.mcp': 'MCP-servers: toegevoegd {added}, al aanwezig {kept}.',
+  'bk.res.mcpAllow':
+    'De herstelde MCP-servers brengen ‘Altijd toestaan’ terug voor een deel van hun tools ({count}). Controleer ze in Instellingen, MCP-servers.',
   'bk.res.memory': 'Notities: {added} toegevoegd, {kept} waren er al.',
   'bk.res.memoryFull': 'De notities zijn vol: {count} weggelaten.',
   'bk.res.lessons': 'Lessen: {added} toegevoegd, {kept} waren er al.',
@@ -528,7 +530,7 @@ const nl: Catalog = {
   'mcp.reconnect': 'Opnieuw verbinden',
   'mcp.refresh': 'Tools vernieuwen',
   'mcp.refreshHint':
-    'Leest de tools, vaardigheden en apps van de server opnieuw. De verbinding en de aanmelding blijven; een chat die aan het antwoorden is, houdt zijn tools tot hij klaar is.',
+    'Leest de tools, skills en apps van de server opnieuw via dezelfde verbinding: geen nieuwe aanmelding, en een chat die antwoordt houdt zijn tools tot hij klaar is. Kan de server ze niet opnieuw opgeven, dan wordt hij van voren af aan verbonden: zijn tools zijn even weg, en een aanroep op dat moment kan mislukken.',
   'mcp.remove': 'Verwijderen',
   'mcp.removeConfirm': '{name} van dit apparaat verwijderen, met zijn headers en aanmelding?',
   'mcp.signIn': 'Inloggen',
@@ -549,6 +551,17 @@ const nl: Catalog = {
   'mcp.perm.warn':
     'Deze tool kan gegevens op de server wissen of wijzigen. Met ‘Altijd toestaan’ draait hij zonder te vragen, in elke modus.',
   'mcp.perm.warnConfirm': 'Toch toestaan',
+  'mcp.perm.badName':
+    'Voor de naam van deze tool kan geen toestemming worden bewaard (te lang, of met tekens die niet kunnen worden opgeslagen), dus hij volgt de modus.',
+  'mcp.perm.full':
+    'Deze server heeft al {max} eigen toestemmingen. Zet er eerst een terug op ‘Volgens modus’.',
+  'mcp.perm.notListed':
+    'De server geeft deze tool nu niet op. Vernieuw de tools en probeer het opnieuw.',
+  'mcp.perm.shared':
+    'Een andere tool van deze server heeft voor de assistent dezelfde naam: de strengste van hun twee toestemmingen geldt voor beide.',
+  'mcp.perm.kept':
+    'Tools die de server nu niet opgeeft en die een toestemming houden: {count}. Hun ‘Altijd vragen’ en ‘Blokkeren’ gelden weer als hij ze opgeeft; een ‘Altijd toestaan’ verdwijnt met zijn tool.',
+  'mcp.perm.forget': 'Vergeten',
   'mcp.now.assistant': 'Nu, voor de assistent: {what}',
   'mcp.now.app': 'Nu, voor zijn app: {what}',
   'mcp.effect.runs': 'draait zonder te vragen',

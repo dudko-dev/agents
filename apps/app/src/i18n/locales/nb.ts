@@ -334,6 +334,8 @@ const nb: Catalog = {
     'Filer: lagt til {added} (av dem {renamed} ved siden av en fil med samme navn), fantes fra før {same}.',
   'bk.res.skills': 'Ferdigheter: lagt til {added}, erstattet {replaced}, dine beholdt {kept}.',
   'bk.res.mcp': 'MCP-servere: lagt til {added}, fantes fra før {kept}.',
+  'bk.res.mcpAllow':
+    'De gjenopprettede MCP-serverne tar med «Tillat alltid» for noen av verktøyene sine ({count}). Sjekk dem under Innstillinger, MCP-servere.',
   'bk.res.memory': 'Notater: {added} lagt til, {kept} var her allerede.',
   'bk.res.memoryFull': 'Notatene er fulle: {count} utelatt.',
   'bk.res.lessons': 'Leksjoner: {added} lagt til, {kept} var her allerede.',
@@ -516,7 +518,7 @@ const nb: Catalog = {
   'mcp.reconnect': 'Koble til på nytt',
   'mcp.refresh': 'Oppdater verktøy',
   'mcp.refreshHint':
-    'Leser serverens verktøy, ferdigheter og apper på nytt. Tilkoblingen og innloggingen blir; en chat som svarer, beholder verktøyene sine til den er ferdig.',
+    'Leser serverens verktøy, ferdigheter og apper på nytt over samme tilkobling: ingen ny pålogging, og en chat som svarer, beholder verktøyene sine til den er ferdig. Kan ikke serveren liste dem igjen, kobles den til på nytt: verktøyene er borte et øyeblikk, og et kall i mellomtiden kan mislykkes.',
   'mcp.remove': 'Fjern',
   'mcp.removeConfirm': 'Fjerne {name} fra denne enheten, med hodene og påloggingen?',
   'mcp.signIn': 'Logg inn',
@@ -537,6 +539,17 @@ const nb: Catalog = {
   'mcp.perm.warn':
     'Dette verktøyet kan slette eller endre data på serveren. Med «Tillat alltid» kjører det uten å spørre, i alle moduser.',
   'mcp.perm.warnConfirm': 'Tillat likevel',
+  'mcp.perm.badName':
+    'Det kan ikke lagres en tillatelse for navnet på dette verktøyet (for langt eller med tegn som ikke kan lagres), så det følger modusen.',
+  'mcp.perm.full':
+    'Denne serveren har allerede {max} egne tillatelser. Sett først én tilbake til «Etter modus».',
+  'mcp.perm.notListed':
+    'Serveren lister ikke dette verktøyet nå. Oppdater verktøyene og prøv igjen.',
+  'mcp.perm.shared':
+    'Et annet verktøy på denne serveren har samme navn for assistenten: den strengeste av de to tillatelsene gjelder for begge.',
+  'mcp.perm.kept':
+    'Verktøy serveren ikke lister nå, men som har en tillatelse: {count}. «Spør alltid» og «Blokker» gjelder igjen hvis den lister dem; en «Tillat alltid» forsvinner med verktøyet sitt.',
+  'mcp.perm.forget': 'Glem dem',
   'mcp.now.assistant': 'Nå, for assistenten: {what}',
   'mcp.now.app': 'Nå, for appen dens: {what}',
   'mcp.effect.runs': 'kjører uten å spørre',

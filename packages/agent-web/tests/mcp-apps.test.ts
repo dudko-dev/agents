@@ -1205,3 +1205,84 @@ test('listed: every listed tool, mounted or not - the app-only ones too - in eac
     await server.close()
   }
 })
+
+test("listed: a key is one tool's - one for its app only never shares a mounted tool's name", async () => {
+  const server = await startLocalMcpServer({ appTools: true })
+  // A model tool whose name sanitizes to the app-only `flights.refresh`'s, and a read-only tool
+  // that says it is destructive (a hint that means nothing on a read-only tool).
+  server.addTool('flights_refresh')
+  // A second app-only tool of that name, sanitized: a key of its own again.
+  server.addTool('flights/refresh', {
+    meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } },
+  })
+  server.addTool('peek', { annotations: { readOnlyHint: true, destructiveHint: true } })
+  const on = await connectMcpHttp({ wx: { url: server.url } }, { apps: true })
+  const declined = await connectMcpHttp({ wx: { url: server.url, apps: false } }, { apps: true })
+  try {
+    const l = listedOf(on, 'wx')
+    // The model's names are what they were: the mounted tool keeps its key...
+    assert.equal(l['flights_refresh'].key, 'wx__flights_refresh')
+    assert.equal(l['flights_refresh'].mounted, true)
+    assert.ok(Object.hasOwn(on.tools, 'wx__flights_refresh'))
+    // ...and the app-only one gets a key of its own, the one its app's calls are gated under.
+    assert.equal(l['flights.refresh'].key, 'wx__flights_refresh_2')
+    assert.equal(l['flights.refresh'].appCallable, true)
+    assert.equal(on.apps?.appTool('wx', 'flights.refresh')?.key, 'wx__flights_refresh_2')
+    assert.ok(!Object.hasOwn(on.tools, 'wx__flights_refresh_2'))
+    assert.equal(l['flights/refresh'].key, 'wx__flights_refresh_3')
+    assert.equal(on.apps?.appTool('wx', 'flights/refresh')?.key, 'wx__flights_refresh_3')
+    for (const mcp of [on, declined]) {
+      const keys = mcp.listed.map((t) => t.key)
+      assert.equal(new Set(keys).size, keys.length, 'two tools share a key')
+    }
+    // A rule for the model's tool is not the app-only tool's.
+    const rig = await gateRig({
+      toolApproval: { mode: 'ask-writes', rules: { wx__flights_refresh: 'deny' } },
+    })
+    const app = on.apps!.appTool('wx', 'flights.refresh')!
+    await rig.agent.approveAppToolCall(
+      bookCall({ tool: app.key, toolName: app.name, readOnly: app.readOnly }),
+    )
+    // Destructive only where the hint means something.
+    assert.equal(l['peek'].readOnly, true)
+    assert.equal(l['peek'].destructive, false)
+    // A refresh gives the same keys again (its own unmounted keys are released first).
+    await on.refreshServer('wx')
+    assert.equal(listedOf(on, 'wx')['flights.refresh'].key, 'wx__flights_refresh_2')
+    assert.equal(on.apps?.appTool('wx', 'flights.refresh')?.key, 'wx__flights_refresh_2')
+  } finally {
+    await Promise.all([on.close(), declined.close()])
+    await server.close()
+  }
+})
+
+test("listed: a key is one tool's across the servers of a connection too (a prefix that nests)", async () => {
+  // Server `a` with an app-only `b__c` (key `a__b__c`) and server `a__b` with a model tool `c`
+  // (`a__b__c` too): the mounted one takes another key, never the app-only tool's.
+  const first = await startLocalMcpServer({ appTools: true })
+  first.addTool('b__c', { meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } } })
+  // And two app-only tools that meet the same way: `a`'s `b__d` and `a__b`'s `d`.
+  first.addTool('b__d', { meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } } })
+  const second = await startLocalMcpServer()
+  second.addTool('c')
+  second.addTool('d', { meta: { ui: { resourceUri: TRAVEL_APP_URI, visibility: ['app'] } } })
+  const mcp = await connectMcpHttp(
+    { a: { url: first.url }, a__b: { url: second.url } },
+    { apps: true },
+  )
+  try {
+    const keys = mcp.listed.map((t) => t.key)
+    assert.equal(new Set(keys).size, keys.length, 'two tools share a key')
+    assert.equal(listedOf(mcp, 'a')['b__c'].key, 'a__b__c')
+    assert.equal(mcp.apps?.appTool('a', 'b__c')?.key, 'a__b__c')
+    assert.equal(listedOf(mcp, 'a__b')['c'].mounted, true)
+    assert.notEqual(listedOf(mcp, 'a__b')['c'].key, 'a__b__c')
+    assert.ok(Object.hasOwn(mcp.tools, listedOf(mcp, 'a__b')['c'].key))
+    assert.equal(listedOf(mcp, 'a')['b__d'].key, 'a__b__d')
+    assert.notEqual(listedOf(mcp, 'a__b')['d'].key, 'a__b__d')
+    assert.equal(mcp.apps?.appTool('a__b', 'd')?.key, listedOf(mcp, 'a__b')['d'].key)
+  } finally {
+    await mcp.close()
+    await Promise.all([first.close(), second.close()])
+  }
+})

@@ -1186,6 +1186,11 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
 - **An app calls only its own server's tools that let it.** A tool whose `visibility` leaves
   out `'app'`, or that the server does not list, is refused before a request is sent; a tool for
   its app only is not given to the model.
+- **A rule names one tool.** The key an app's call is gated under (`McpAppTool.key`, the
+  `toolName` of its request) is that tool's alone: a tool for its app only gets its key after the
+  mounted ones (`…_2` when its name sanitizes to a mounted tool's), so a host's rule or grant for
+  the model's tool never decides an app-only one, nor the reverse (`ConnectedMcp.listed` carries
+  the same keys).
 - **An app never writes without the user.** `agent.approveAppToolCall` is the agent's gate with
   `'autopilot'` raised to `'ask-writes'` for apps; "always allow" given to an app is the app's
   alone. Read-only tools of its server run without a prompt (as for the model under

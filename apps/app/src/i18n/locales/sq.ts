@@ -337,6 +337,8 @@ const sq: Catalog = {
   'bk.res.skills':
     'Aftësi: të shtuara {added}, të zëvendësuara {replaced}, tuajat të mbajtura {kept}.',
   'bk.res.mcp': 'Serverë MCP: të shtuar {added}, ishin tashmë {kept}.',
+  'bk.res.mcpAllow':
+    'Serverët MCP të rikthyer sjellin sërish «Lejo gjithmonë» për disa nga mjetet e tyre ({count}). Kontrollojini te Cilësimet, Serverët MCP.',
   'bk.res.memory': 'Shënime: {added} të shtuara, {kept} ishin tashmë këtu.',
   'bk.res.memoryFull': 'Shënimet janë plot: {count} u lanë jashtë.',
   'bk.res.lessons': 'Mësime: {added} të shtuara, {kept} ishin tashmë këtu.',
@@ -521,7 +523,7 @@ const sq: Catalog = {
   'mcp.reconnect': 'Lidhu sërish',
   'mcp.refresh': 'Rifresko mjetet',
   'mcp.refreshHint':
-    'Lexon përsëri mjetet, aftësitë dhe aplikacionet e serverit. Lidhja dhe hyrja mbeten; një bisedë që po përgjigjet i mban mjetet e saj derisa të mbarojë.',
+    'Lexon sërish mjetet, aftësitë dhe aplikacionet e serverit në të njëjtën lidhje: pa hyrje të re, dhe një bisedë që po përgjigjet i mban mjetet e saj derisa të mbarojë. Nëse serveri nuk mund t’i listojë sërish, lidhet nga e para: mjetet e tij zhduken për një çast dhe një thirrje e bërë atëherë mund të dështojë.',
   'mcp.remove': 'Hiq',
   'mcp.removeConfirm': 'Të hiqet {name} nga kjo pajisje, bashkë me kryet dhe hyrjen e tij?',
   'mcp.signIn': 'Hyni',
@@ -542,6 +544,17 @@ const sq: Catalog = {
   'mcp.perm.warn':
     'Ky mjet mund të fshijë ose ndryshojë të dhëna në server. Me «Lejo gjithmonë» ekzekutohet pa pyetur, në çdo mënyrë.',
   'mcp.perm.warnConfirm': 'Lejo gjithsesi',
+  'mcp.perm.badName':
+    'Për emrin e këtij mjeti nuk mund të ruhet leje (shumë i gjatë ose me shenja që nuk mund të ruhen), ndaj ndjek mënyrën.',
+  'mcp.perm.full':
+    'Ky server ka tashmë {max} leje të vetat. Kthejeni më parë një te «Sipas mënyrës».',
+  'mcp.perm.notListed':
+    'Serveri nuk e liston më këtë mjet. Rifreskoni mjetet e tij dhe provoni sërish.',
+  'mcp.perm.shared':
+    'Një mjet tjetër i këtij serveri ka të njëjtin emër për asistentin: për të dyja vlen leja më e rreptë nga dy lejet e tyre.',
+  'mcp.perm.kept':
+    'Mjete që serveri nuk i liston tani dhe që ruajnë një leje: {count}. «Pyet gjithmonë» dhe «Blloko» e tyre vlejnë sërish nëse i liston; një «Lejo gjithmonë» ikën bashkë me mjetin e vet.',
+  'mcp.perm.forget': 'Harroji',
   'mcp.now.assistant': 'Tani, për asistentin: {what}',
   'mcp.now.app': 'Tani, për aplikacionin e tij: {what}',
   'mcp.effect.runs': 'ekzekutohet pa pyetur',

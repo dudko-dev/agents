@@ -347,6 +347,8 @@ const ca: Catalog = {
   'bk.res.skills':
     'Habilitats: afegides {added}, substituïdes {replaced}, teves conservades {kept}.',
   'bk.res.mcp': 'Servidors MCP: afegits {added}, ja hi eren {kept}.',
+  'bk.res.mcpAllow':
+    'Els servidors MCP restaurats recuperen «Permet sempre» per a algunes de les seves eines ({count}). Revisa-les a Configuració, Servidors MCP.',
   'bk.res.memory': 'Notes: {added} afegides, {kept} ja hi eren.',
   'bk.res.memoryFull': 'Les notes són plenes: {count} s’han deixat fora.',
   'bk.res.lessons': 'Lliçons: {added} afegides, {kept} ja hi eren.',
@@ -533,7 +535,7 @@ const ca: Catalog = {
   'mcp.reconnect': 'Torna a connectar',
   'mcp.refresh': 'Actualitza les eines',
   'mcp.refreshHint':
-    'Torna a llegir les eines, les habilitats i les aplicacions del servidor. La connexió i l’inici de sessió es mantenen; un xat que respon conserva les seves eines fins que acaba.',
+    'Torna a llegir les eines, les habilitats i les apps del servidor per la mateixa connexió: sense tornar a iniciar sessió, i un xat que respon conserva les eines que té fins que acaba. Si el servidor no les pot tornar a llistar, es connecta de nou: les seves eines desapareixen un moment i una crida feta llavors pot fallar.',
   'mcp.remove': 'Treu',
   'mcp.removeConfirm':
     'Voleu treure {name} d’aquest dispositiu, amb les seves capçaleres i la seva sessió?',
@@ -556,6 +558,17 @@ const ca: Catalog = {
   'mcp.perm.warn':
     'Aquesta eina pot esborrar o canviar dades del servidor. Amb «Permet sempre» s’executa sense preguntar, en qualsevol mode.',
   'mcp.perm.warnConfirm': 'Permet-ho igualment',
+  'mcp.perm.badName':
+    'No es pot desar cap permís per al nom d’aquesta eina (és massa llarg o té caràcters que no es poden desar), així que segueix el mode.',
+  'mcp.perm.full':
+    'Aquest servidor ja té {max} permisos propis. Primer torna’n un a «Segons el mode».',
+  'mcp.perm.notListed':
+    'El servidor ara no llista aquesta eina. Actualitza’n les eines i torna-ho a provar.',
+  'mcp.perm.shared':
+    'Una altra eina d’aquest servidor té el mateix nom per a l’assistent: a totes dues s’aplica el més estricte dels seus dos permisos.',
+  'mcp.perm.kept':
+    'Eines que el servidor ara no llista i que conserven un permís: {count}. El seu «Pregunta sempre» i «Bloqueja» tornen a valer si les torna a llistar; un «Permet sempre» se’n va amb la seva eina.',
+  'mcp.perm.forget': 'Oblida’ls',
   'mcp.now.assistant': 'Ara, per a l’assistent: {what}',
   'mcp.now.app': 'Ara, per a la seva aplicació: {what}',
   'mcp.effect.runs': 's’executa sense preguntar',

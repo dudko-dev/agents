@@ -339,6 +339,8 @@ const sv: Catalog = {
     'Filer: tillagda {added} (varav {renamed} bredvid en fil med samma namn), fanns redan {same}.',
   'bk.res.skills': 'Färdigheter: tillagda {added}, ersatta {replaced}, dina behållna {kept}.',
   'bk.res.mcp': 'MCP-servrar: tillagda {added}, fanns redan {kept}.',
+  'bk.res.mcpAllow':
+    'De återställda MCP-servrarna tar med sig ”Tillåt alltid” för några av sina verktyg ({count}). Kontrollera dem under Inställningar, MCP-servrar.',
   'bk.res.memory': 'Anteckningar: {added} tillagda, {kept} fanns redan här.',
   'bk.res.memoryFull': 'Anteckningarna är fulla: {count} utelämnade.',
   'bk.res.lessons': 'Lektioner: {added} tillagda, {kept} fanns redan här.',
@@ -522,7 +524,7 @@ const sv: Catalog = {
   'mcp.reconnect': 'Anslut igen',
   'mcp.refresh': 'Uppdatera verktyg',
   'mcp.refreshHint':
-    'Läser serverns verktyg, färdigheter och appar på nytt. Anslutningen och inloggningen finns kvar; en chatt som svarar behåller sina verktyg tills den är klar.',
+    'Läser serverns verktyg, färdigheter och appar igen över samma anslutning: ingen ny inloggning, och en chatt som svarar behåller sina verktyg tills den är klar. Kan servern inte lista dem igen ansluts den från början: dess verktyg är borta en stund, och ett anrop under tiden kan misslyckas.',
   'mcp.remove': 'Ta bort',
   'mcp.removeConfirm': 'Ta bort {name} från den här enheten, med dess rubriker och inloggning?',
   'mcp.signIn': 'Logga in',
@@ -543,6 +545,17 @@ const sv: Catalog = {
   'mcp.perm.warn':
     'Det här verktyget kan radera eller ändra data på servern. Med ”Tillåt alltid” körs det utan att fråga, i alla lägen.',
   'mcp.perm.warnConfirm': 'Tillåt ändå',
+  'mcp.perm.badName':
+    'Ingen behörighet kan sparas för det här verktygets namn (för långt eller med tecken som inte kan sparas), så det följer läget.',
+  'mcp.perm.full':
+    'Den här servern har redan {max} egna behörigheter. Sätt först tillbaka en till ”Enligt läge”.',
+  'mcp.perm.notListed':
+    'Servern listar inte det här verktyget nu. Uppdatera dess verktyg och försök igen.',
+  'mcp.perm.shared':
+    'Ett annat verktyg på den här servern har samma namn för assistenten: den striktaste av deras två behörigheter gäller för båda.',
+  'mcp.perm.kept':
+    'Verktyg som servern inte listar nu men som har en behörighet kvar: {count}. Deras ”Fråga alltid” och ”Blockera” gäller igen om den listar dem; ett ”Tillåt alltid” försvinner med sitt verktyg.',
+  'mcp.perm.forget': 'Glöm dem',
   'mcp.now.assistant': 'Nu, för assistenten: {what}',
   'mcp.now.app': 'Nu, för dess app: {what}',
   'mcp.effect.runs': 'körs utan att fråga',

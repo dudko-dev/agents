@@ -76,6 +76,8 @@ test('every tool the server lists, with its badges - the app-only one too; Refre
   // Connected: the button says what it does - no "Connect again" on a server that is connected.
   await expect(docs.getByRole('button', { name: 'Refresh tools' })).toBeVisible()
   await expect(docs.getByRole('button', { name: 'Connect again' })).toHaveCount(0)
+  // What Refresh does is on the screen (a tooltip is not seen on a phone).
+  await expect(docs.locator('[data-refresh-hint]')).toContainText('over the same connection')
   await docs.locator('summary').click()
 
   // Apps off: every tool is the model's (as before), and the one with an interface says it is
@@ -201,6 +203,8 @@ test('per tool: "Always allow" on a write runs without a card in Ask; "Always as
   await send(page, 'read it')
   const card = page.locator('.awr-approval').first()
   await expect(card).toContainText('docs__secret')
+  // No "Always allow" on the card of a tool set to "Always ask": it would undo the rule.
+  await expect(card.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
   expect(server.calls.map((c) => c.name)).toEqual(['echo'])
   await card.getByRole('button', { name: 'Allow once' }).click()
   await expect(answer(page)).toHaveText('Done.')

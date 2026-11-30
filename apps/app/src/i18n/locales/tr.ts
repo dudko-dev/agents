@@ -333,6 +333,8 @@ const tr: Catalog = {
   'bk.res.skills':
     'Beceriler: eklenen {added}, değiştirilen {replaced}, korunan sizinkiler {kept}.',
   'bk.res.mcp': 'MCP sunucuları: eklenen {added}, zaten olan {kept}.',
+  'bk.res.mcpAllow':
+    'Geri yüklenen MCP sunucuları bazı araçları için “Her zaman izin ver” ayarını geri getiriyor ({count}). Ayarlar, MCP sunucuları bölümünden denetleyin.',
   'bk.res.memory': 'Notlar: {added} eklendi, {kept} zaten buradaydı.',
   'bk.res.memoryFull': 'Notlar doldu: {count} dışarıda kaldı.',
   'bk.res.lessons': 'Dersler: {added} eklendi, {kept} zaten buradaydı.',
@@ -519,7 +521,7 @@ const tr: Catalog = {
   'mcp.reconnect': 'Yeniden bağlan',
   'mcp.refresh': 'Araçları yenile',
   'mcp.refreshHint':
-    'Sunucunun araçlarını, becerilerini ve uygulamalarını yeniden okur. Bağlantı ve oturum açma kalır; yanıt veren bir sohbet bitene kadar araçlarını korur.',
+    'Sunucunun araçlarını, becerilerini ve uygulamalarını aynı bağlantı üzerinden yeniden okur: yeni oturum açma yok, yanıt veren bir sohbet de bitene kadar araçlarını korur. Sunucu onları yeniden listeleyemezse baştan bağlanır: araçları bir an için kaybolur ve o sırada yapılan bir çağrı başarısız olabilir.',
   'mcp.remove': 'Kaldır',
   'mcp.removeConfirm': '{name}, üstbilgileri ve oturumuyla birlikte bu cihazdan kaldırılsın mı?',
   'mcp.signIn': 'Oturum aç',
@@ -540,6 +542,16 @@ const tr: Catalog = {
   'mcp.perm.warn':
     'Bu araç sunucudaki verileri silebilir veya değiştirebilir. “Her zaman izin ver” ile her kipte sormadan çalışır.',
   'mcp.perm.warnConfirm': 'Yine de izin ver',
+  'mcp.perm.badName':
+    'Bu aracın adı için izin saklanamaz (çok uzun veya saklanamayan karakterler içeriyor), bu yüzden kipe göre çalışır.',
+  'mcp.perm.full':
+    'Bu sunucunun zaten {max} kendi izni var. Önce birini “Kipe göre” ayarına geri alın.',
+  'mcp.perm.notListed': 'Sunucu artık bu aracı listelemiyor. Araçlarını yenileyip yeniden deneyin.',
+  'mcp.perm.shared':
+    'Bu sunucunun başka bir aracı asistan için aynı ada sahip: ikisine de iki izinden daha katı olanı uygulanır.',
+  'mcp.perm.kept':
+    'Sunucunun şu an listelemediği ama izni saklanan araçlar: {count}. “Her zaman sor” ve “Engelle” ayarları sunucu onları yeniden listelerse yine geçerli olur; “Her zaman izin ver” aracıyla birlikte gider.',
+  'mcp.perm.forget': 'Unut',
   'mcp.now.assistant': 'Şu an, asistan için: {what}',
   'mcp.now.app': 'Şu an, uygulaması için: {what}',
   'mcp.effect.runs': 'sormadan çalışır',

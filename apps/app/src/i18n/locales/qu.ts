@@ -348,6 +348,8 @@ const qu: Catalog = {
   'bk.res.skills':
     'Yachaykuna: yapasqa {added}, rantisqa {replaced}, qampaqkuna waqaychasqa {kept}.',
   'bk.res.mcp': 'MCP servidorkuna: yapasqa {added}, ña karqanña {kept}.',
+  'bk.res.mcpAllow':
+    'Kutichisqa MCP servidorkunaqa wakin llamk’anankunapaq “Sapa kuti saqillay”-ta kutichimun ({count}). Qhawariy Kamachinakuna, MCP servidorkuna nisqapi.',
   'bk.res.memory': 'Willakuykuna: {added} yapasqa, {kept} ñam kaypi karqan.',
   'bk.res.memoryFull': 'Willakuykunaqa hunt’asqam: {count} qhepakurqan.',
   'bk.res.lessons': 'Yachachikuykuna: {added} yapasqa, {kept} ñam kaypi karqan.',
@@ -536,7 +538,7 @@ const qu: Catalog = {
   'mcp.reconnect': 'Wakmanta tinkiy',
   'mcp.refresh': 'Llamk’anakunata musuqchay',
   'mcp.refreshHint':
-    'Servidorpa llamk’anankunata, yachayninkunata, aplicacionninkunatapas yapamanta ñawirin. Tinkiy, yaykuypas qhepakun; kutichichkaq chatqa llamk’anankunata hap’in tukunankama.',
+    'Servidorpa llamk’anankunata, yachayninkunata, appninkunatapas kikin tinkiyllawanmi wakmanta ñawirin: mana musuq yaykuywan, kutichichkaq chattaq tukunankama llamk’anankunata waqaychan. Servidor mana wakmanta sutinchayta atiptinqa, qallariymantam tinkichikun: llamk’anankunaqa huk ratulla chinkan, chay pacha waqyaytaq mana atikunmanchu.',
   'mcp.remove': 'Qichuy',
   'mcp.removeConfirm': '¿{name} nisqata kay aparatomanta qichunki, cabecerankunantin yaykuynintin?',
   'mcp.signIn': 'Yaykuy',
@@ -558,6 +560,17 @@ const qu: Catalog = {
   'mcp.perm.warn':
     'Kay llamk’anaqa servidorpi willakuykunata pichanman utaq t’ikranmanmi. “Sapa kuti saqillay” nisqawanqa mana tapuspa llamk’an, tukuy kamachiypi.',
   'mcp.perm.warnConfirm': 'Chaywanpas saqillay',
+  'mcp.perm.badName':
+    'Kay llamk’anap sutinpaqqa manam saqillay waqaychakuyta atinchu (nisyu suni, utaq mana waqaychana qillqakunayuq), chaymi kamachiyta qatin.',
+  'mcp.perm.full':
+    'Kay servidorqa {max} kikin saqillaykunayuqñam. Ñawpaqta hukta “Kamachiy hina”-man kutichiy.',
+  'mcp.perm.notListed':
+    'Kunanqa servidor manam kay llamk’anata sutinchanchu. Llamk’anankunata musuqchay, hinaspa wakmanta ruray.',
+  'mcp.perm.shared':
+    'Kay servidorpa huk llamk’ananmi yanapaqpaq kikin sutiyuq: iskayninpaqmi aswan sinchi saqillay llamk’an.',
+  'mcp.perm.kept':
+    'Servidorpa kunan mana sutinchasqan llamk’anakuna, saqillayninta waqaychaqkuna: {count}. “Sapa kuti tapuy” “Hark’ay” nisqankuna wakmanta llamk’an sutinchaptinqa; “Sapa kuti saqillay”-qa llamk’ananwan chinkan.',
+  'mcp.perm.forget': 'Qunqay',
   'mcp.now.assistant': 'Kunan, yanapaqpaq: {what}',
   'mcp.now.app': 'Kunan, aplicacionninpaq: {what}',
   'mcp.effect.runs': 'mana tapuspa llamk’an',

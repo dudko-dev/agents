@@ -316,6 +316,8 @@ const resultLines = (
   said(r.lessons, 'lessons', () => (r.lessons?.ok ? t('bk.res.lessons', r.lessons.counts) : ''))
   if (r.lessons?.ok && r.lessons.counts.full > 0)
     lines.push({ text: t('bk.res.lessonsFull', { count: r.lessons.counts.full }), ok: false })
+  if (r.mcp?.ok && r.mcp.counts.allowed > 0)
+    lines.push({ text: t('bk.res.mcpAllow', { count: r.mcp.counts.allowed }), ok: true })
   if (r.mcp?.ok && r.mcp.counts.signIn > 0) lines.push({ text: t('bk.res.signIn'), ok: true })
   if (r.mcp?.ok && r.mcp.counts.noHeaders > 0) lines.push({ text: t('bk.res.noHeaders'), ok: true })
   said(r.models, 'models', () => t('bk.res.models'))

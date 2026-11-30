@@ -343,6 +343,8 @@ const hr: Catalog = {
     'Datoteke: dodano – {added} (od toga uz datoteku istog naziva – {renamed}), već su bile tu – {same}.',
   'bk.res.skills': 'Vještine: dodano – {added}, zamijenjeno – {replaced}, vaših zadržano – {kept}.',
   'bk.res.mcp': 'MCP poslužitelji: dodano – {added}, već su bili tu – {kept}.',
+  'bk.res.mcpAllow':
+    'Vraćeni MCP poslužitelji vraćaju „Uvijek dopusti” za neke svoje alate ({count}). Provjerite ih u Postavkama, MCP poslužitelji.',
   'bk.res.memory': 'Bilješke: dodano {added}, {kept} je već bilo ovdje.',
   'bk.res.memoryFull': 'Bilješke su pune: izostavljeno {count}.',
   'bk.res.lessons': 'Lekcije: dodano {added}, {kept} je već bilo ovdje.',
@@ -526,7 +528,7 @@ const hr: Catalog = {
   'mcp.reconnect': 'Poveži ponovno',
   'mcp.refresh': 'Osvježi alate',
   'mcp.refreshHint':
-    'Ponovno čita alate, vještine i aplikacije poslužitelja. Veza i prijava ostaju; razgovor koji upravo odgovara zadržava svoje alate dok ne završi.',
+    'Ponovno čita alate, vještine i aplikacije poslužitelja preko iste veze: bez nove prijave, a razgovor koji odgovara zadržava svoje alate dok ne završi. Ako ih poslužitelj ne može ponovno navesti, povezuje se ispočetka: njegovi alati na trenutak nestanu, a poziv u tom trenutku može ne uspjeti.',
   'mcp.remove': 'Ukloni',
   'mcp.removeConfirm': 'Ukloniti {name} s ovog uređaja, zajedno sa zaglavljima i prijavom?',
   'mcp.signIn': 'Prijavi se',
@@ -548,6 +550,17 @@ const hr: Catalog = {
   'mcp.perm.warn':
     'Ovaj alat može brisati ili mijenjati podatke na poslužitelju. Uz „Uvijek dopusti” radi bez pitanja, u svakom načinu.',
   'mcp.perm.warnConfirm': 'Ipak dopusti',
+  'mcp.perm.badName':
+    'Za naziv ovog alata dopuštenje se ne može spremiti (predug je ili ima znakove koji se ne mogu spremiti), pa slijedi način.',
+  'mcp.perm.full':
+    'Ovaj poslužitelj već ima {max} vlastitih dopuštenja. Najprije jedno vratite na „Prema načinu”.',
+  'mcp.perm.notListed':
+    'Poslužitelj sada ne navodi ovaj alat. Osvježite njegove alate i pokušajte ponovno.',
+  'mcp.perm.shared':
+    'Drugi alat ovog poslužitelja ima isti naziv za asistenta: za oba vrijedi strože od njihova dva dopuštenja.',
+  'mcp.perm.kept':
+    'Alati koje poslužitelj sada ne navodi, a koji čuvaju dopuštenje: {count}. Njihovi „Uvijek pitaj” i „Blokiraj” ponovno vrijede ako ih navede; „Uvijek dopusti” nestaje sa svojim alatom.',
+  'mcp.perm.forget': 'Zaboravi ih',
   'mcp.now.assistant': 'Sada, za asistenta: {what}',
   'mcp.now.app': 'Sada, za njegovu aplikaciju: {what}',
   'mcp.effect.runs': 'radi bez pitanja',

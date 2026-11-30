@@ -345,6 +345,8 @@ const ro: Catalog = {
     'Fișiere: adăugate {added} (dintre ele {renamed} lângă un fișier cu același nume), existau deja {same}.',
   'bk.res.skills': 'Abilități: adăugate {added}, înlocuite {replaced}, ale dvs. păstrate {kept}.',
   'bk.res.mcp': 'Servere MCP: adăugate {added}, existau deja {kept}.',
+  'bk.res.mcpAllow':
+    'Serverele MCP restaurate aduc înapoi „Permite întotdeauna” pentru unele dintre instrumentele lor ({count}). Verificați-le în Setări, Servere MCP.',
   'bk.res.memory': 'Note: {added} adăugate, {kept} erau deja aici.',
   'bk.res.memoryFull': 'Notele sunt pline: {count} au rămas pe dinafară.',
   'bk.res.lessons': 'Lecții: {added} adăugate, {kept} erau deja aici.',
@@ -526,7 +528,7 @@ const ro: Catalog = {
   'mcp.reconnect': 'Conectează din nou',
   'mcp.refresh': 'Reîmprospătează instrumentele',
   'mcp.refreshHint':
-    'Citește din nou instrumentele, abilitățile și aplicațiile serverului. Conexiunea și autentificarea rămân; un chat care răspunde își păstrează instrumentele până termină.',
+    'Citește din nou instrumentele, abilitățile și aplicațiile serverului pe aceeași conexiune: fără o nouă autentificare, iar un chat care răspunde își păstrează instrumentele până termină. Dacă serverul nu le poate lista din nou, este conectat de la zero: instrumentele lui dispar pentru o clipă, iar un apel făcut atunci poate eșua.',
   'mcp.remove': 'Elimină',
   'mcp.removeConfirm':
     'Eliminați {name} de pe acest dispozitiv, împreună cu antetele și autentificarea lui?',
@@ -548,6 +550,17 @@ const ro: Catalog = {
   'mcp.perm.warn':
     'Acest instrument poate șterge sau modifica date pe server. Cu „Permite întotdeauna” rulează fără să întrebe, în orice mod.',
   'mcp.perm.warnConfirm': 'Permite oricum',
+  'mcp.perm.badName':
+    'Pentru numele acestui instrument nu se poate păstra o permisiune (prea lung sau cu caractere care nu pot fi salvate), așa că urmează modul.',
+  'mcp.perm.full':
+    'Acest server are deja {max} permisiuni proprii. Readuceți întâi una la „După mod”.',
+  'mcp.perm.notListed':
+    'Serverul nu mai listează acum acest instrument. Reîmprospătați-i instrumentele și încercați din nou.',
+  'mcp.perm.shared':
+    'Un alt instrument al acestui server are același nume pentru asistent: pentru amândouă se aplică cea mai strictă dintre cele două permisiuni.',
+  'mcp.perm.kept':
+    'Instrumente pe care serverul nu le listează acum și care își păstrează o permisiune: {count}. „Întreabă întotdeauna” și „Blochează” ale lor se aplică iar dacă le listează; un „Permite întotdeauna” dispare odată cu instrumentul său.',
+  'mcp.perm.forget': 'Uită-le',
   'mcp.now.assistant': 'Acum, pentru asistent: {what}',
   'mcp.now.app': 'Acum, pentru aplicația sa: {what}',
   'mcp.effect.runs': 'rulează fără să întrebe',

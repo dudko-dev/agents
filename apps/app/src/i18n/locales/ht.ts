@@ -328,6 +328,8 @@ const ht: Catalog = {
     'Fichye: ajoute {added} ({renamed} ladan yo bò kote yon fichye ki gen menm non), te la deja {same}.',
   'bk.res.skills': 'Konpetans: ajoute {added}, ranplase {replaced}, pa ou yo kenbe {kept}.',
   'bk.res.mcp': 'Sèvè MCP: ajoute {added}, te la deja {kept}.',
+  'bk.res.mcpAllow':
+    'Sèvè MCP ki retabli yo remete “Toujou pèmèt” pou kèk nan zouti yo ({count}). Tcheke yo nan Paramèt, Sèvè MCP.',
   'bk.res.memory': 'Nòt: {added} ajoute, {kept} te deja la.',
   'bk.res.memoryFull': 'Nòt yo plen: {count} rete deyò.',
   'bk.res.lessons': 'Leson: {added} ajoute, {kept} te deja la.',
@@ -506,7 +508,7 @@ const ht: Catalog = {
   'mcp.reconnect': 'Konekte ankò',
   'mcp.refresh': 'Rafrechi zouti yo',
   'mcp.refreshHint':
-    'Li zouti, konpetans ak aplikasyon sèvè a ankò. Koneksyon an ak koneksyon kont lan rete; yon chat k ap reponn kenbe zouti li genyen jiskaske li fini.',
+    'Li li zouti, konpetans ak aplikasyon sèvè a ankò sou menm koneksyon an: pa gen nouvo koneksyon kont, epi yon chat k ap reponn kenbe zouti li genyen jiskaske li fini. Si sèvè a pa ka mete yo nan lis ankò, li konekte depi nan kòmansman: zouti li yo disparèt pou yon ti moman, epi yon apèl yo fè lè sa a ka echwe.',
   'mcp.remove': 'Retire',
   'mcp.removeConfirm': 'Retire {name} sou aparèy sa a, ansanm ak antèt li yo ak koneksyon li?',
   'mcp.signIn': 'Konekte',
@@ -527,6 +529,16 @@ const ht: Catalog = {
   'mcp.perm.warn':
     'Zouti sa a ka efase oswa chanje done sou sèvè a. Avèk “Toujou pèmèt” li mache san mande, nan tout mòd.',
   'mcp.perm.warnConfirm': 'Pèmèt kanmenm',
+  'mcp.perm.badName':
+    'Yo pa ka kenbe yon pèmisyon pou non zouti sa a (li twò long, oswa li gen karaktè ki pa ka anrejistre), kidonk li swiv mòd la.',
+  'mcp.perm.full': 'Sèvè sa a gen {max} pèmisyon pa li deja. Remete youn sou “Selon mòd la” anvan.',
+  'mcp.perm.notListed':
+    'Sèvè a pa mete zouti sa a nan lis li kounye a. Rafrechi zouti li yo epi eseye ankò.',
+  'mcp.perm.shared':
+    'Yon lòt zouti sèvè sa a gen menm non an pou asistan an: pèmisyon ki pi sevè nan de yo aplike pou toude.',
+  'mcp.perm.kept':
+    'Zouti sèvè a pa mete nan lis li kounye a ki kenbe yon pèmisyon: {count}. “Toujou mande” ak “Bloke” yo aplike ankò si li mete yo nan lis la; yon “Toujou pèmèt” ale ak zouti li.',
+  'mcp.perm.forget': 'Bliye yo',
   'mcp.now.assistant': 'Kounye a, pou asistan an: {what}',
   'mcp.now.app': 'Kounye a, pou aplikasyon li: {what}',
   'mcp.effect.runs': 'mache san mande',

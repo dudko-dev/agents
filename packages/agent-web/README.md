@@ -300,10 +300,12 @@ followed for up to 100 pages (a repeated cursor ends the walk; past the cap a
 `connectMcpHttp` returns `{ tools, catalog, listed, results, instructions, protocols, refreshServer, close }`.
 `listed` is EVERY tool each server listed, for a host's settings: the ones offered to the model
 and the ones that are not (for its app only, or skipped), each with the key the consent rules
-match (`server__tool`), `mounted`, `title`, `readOnly`, `destructive` (MCP's reading of
-`destructiveHint`: true unless the server says false, for a tool that is not read-only), the app
-it declares in `_meta.ui` whatever the apps mode (described only), and `appCallable`. It changes
-nothing of what is mounted or sent. `tools`, `catalog` and `listed` are mutated **in place** by `refreshServer(name)`, so an
+match (`server__tool`; one not mounted gets a key of its own after the mounted ones - `…_2` when
+its name sanitizes to a mounted tool's -, so no two tools of a connection share one), `mounted`,
+`title`, `readOnly`, `destructive` (MCP's reading of `destructiveHint`, which means something only
+for a tool that is not read-only: there, true unless the server says false; never for a read-only
+tool), the app it declares in `_meta.ui` whatever the apps mode (described only), and
+`appCallable`. It changes nothing of what is mounted or sent. `tools`, `catalog` and `listed` are mutated **in place** by `refreshServer(name)`, so an
 agent built from them picks up a server's new tool list (react to it via the
 `onToolsChanged` option) without being rebuilt. Filtering is plain object work:
 delete the keys you don't want before merging.

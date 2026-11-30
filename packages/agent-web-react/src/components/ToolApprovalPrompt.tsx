@@ -12,9 +12,11 @@ export interface ToolApprovalPromptProps {
   /**
    * Offer "Always allow" (remembers the tool for the agent's life) - and, on a request about an
    * MCP server's skill, "Always for this server" (that server's skills for the agent's life,
-   * nested ones excepted). Default true.
+   * nested ones excepted). Default true. A function decides per request: e.g. `false` for a
+   * tool the host's own rule says to ask about every time (a remembered "always allow" would
+   * win over that rule in the core's gate).
    */
-  allowRemember?: boolean
+  allowRemember?: boolean | ((approval: ApprovalView) => boolean)
   /**
    * On a request about an MCP server's skill: the collapsible preview of the instructions the
    * model would read (plain text). Default true.
@@ -134,6 +136,8 @@ export const ToolApprovalPrompt = ({
 }: ToolApprovalPromptProps) => {
   const L = useLabels(labels)
   if (approvals.length === 0) return null
+  const mayRemember = (a: ApprovalView): boolean =>
+    typeof allowRemember === 'function' ? allowRemember(a) : allowRemember
   return (
     <div className={['awr-approvals', className].filter(Boolean).join(' ')} role="alert">
       {approvals.map((a) => {
@@ -145,7 +149,7 @@ export const ToolApprovalPrompt = ({
               skill={a.skill}
               helper={showHelper ? a.subagent : undefined}
               L={L}
-              allowRemember={allowRemember}
+              allowRemember={mayRemember(a)}
               showPreview={showSkillPreview}
               onApprove={onApprove}
               onDeny={onDeny}
@@ -193,7 +197,7 @@ export const ToolApprovalPrompt = ({
               >
                 {L.approve}
               </button>
-              {allowRemember && (
+              {mayRemember(a) && (
                 <button
                   type="button"
                   className="awr-btn"

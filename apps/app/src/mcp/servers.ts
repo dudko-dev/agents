@@ -203,11 +203,18 @@ const isAuth = (v: unknown): v is McpAuth => v === 'none' || v === 'headers' || 
 const isToolPermission = (v: unknown): v is McpToolPermission =>
   MCP_TOOL_PERMISSIONS.includes(v as McpToolPermission)
 
+/** A tool name a choice can be kept for: what MCP allows (1-128 characters, no control one). */
+export const isStorableToolName = (name: string): boolean =>
+  name.length > 0 &&
+  name.length <= MCP_LIMITS.maxToolNameChars &&
+  // eslint-disable-next-line no-control-regex
+  !/[\u0000-\u001f\u007f]/.test(name)
+
 /**
  * The stored permissions of a record, checked as any read: own keys only (never the prototype's
- * - `__proto__` is a plain key here), a tool name MCP allows (1-128 characters, no control
- * character), one of the three values, at most `maxToolPermissions`. Anything else is dropped:
- * a dropped choice is "By mode".
+ * - `__proto__` is a plain key here), a tool name a choice can be kept for
+ * (`isStorableToolName`), one of the three values, at most `maxToolPermissions`. Anything else is
+ * dropped: a dropped choice is "By mode".
  */
 export const parseToolPermissions = (value: unknown): Record<string, McpToolPermission> => {
   const out: Record<string, McpToolPermission> = Object.create(null) as Record<
@@ -218,14 +225,32 @@ export const parseToolPermissions = (value: unknown): Record<string, McpToolPerm
   let n = 0
   for (const [name, permission] of Object.entries(value as Record<string, unknown>)) {
     if (n >= MCP_LIMITS.maxToolPermissions) break
-    if (!name || name.length > MCP_LIMITS.maxToolNameChars) continue
-    // eslint-disable-next-line no-control-regex
-    if (/[\u0000-\u001f\u007f]/.test(name)) continue
+    if (!isStorableToolName(name)) continue
     if (!isToolPermission(permission)) continue
     out[name] = permission
     n += 1
   }
   return Object.fromEntries(Object.entries(out)) as Record<string, McpToolPermission>
+}
+
+/**
+ * Why this choice for this tool cannot be kept - the very checks `parseToolPermissions` applies
+ * on every read, applied before it is written, so a choice is never taken and then dropped at
+ * the next read -, or `undefined`. Setting a tool back to "By mode" (`undefined`) is always
+ * possible; a name the list cannot keep never gets a choice; a new one is refused once the
+ * server has `maxToolPermissions` (changing one it has is not).
+ */
+export const toolPermissionProblem = (
+  choices: Readonly<Record<string, McpToolPermission>>,
+  name: string,
+  permission: McpToolPermission | undefined,
+): McpProblem | undefined => {
+  if (permission === undefined) return undefined
+  if (!isToolPermission(permission)) return { key: 'mcp.perm.badName' }
+  if (!isStorableToolName(name)) return { key: 'mcp.perm.badName' }
+  if (!Object.hasOwn(choices, name) && Object.keys(choices).length >= MCP_LIMITS.maxToolPermissions)
+    return { key: 'mcp.perm.full', params: { max: MCP_LIMITS.maxToolPermissions } }
+  return undefined
 }
 
 /**

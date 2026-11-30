@@ -343,6 +343,8 @@ const it: Catalog = {
     'File: aggiunti {added} (di cui {renamed} accanto a un file con lo stesso nome), già presenti {same}.',
   'bk.res.skills': 'Skill: aggiunte {added}, sostituite {replaced}, tue tenute {kept}.',
   'bk.res.mcp': 'Server MCP: aggiunti {added}, già presenti {kept}.',
+  'bk.res.mcpAllow':
+    'I server MCP ripristinati riportano «Consenti sempre» per alcuni loro strumenti ({count}). Controllali in Impostazioni, Server MCP.',
   'bk.res.memory': 'Note: {added} aggiunte, {kept} c’erano già.',
   'bk.res.memoryFull': 'Le note sono al completo: {count} lasciate fuori.',
   'bk.res.lessons': 'Lezioni: {added} aggiunte, {kept} c’erano già.',
@@ -528,7 +530,7 @@ const it: Catalog = {
   'mcp.reconnect': 'Connetti di nuovo',
   'mcp.refresh': 'Aggiorna gli strumenti',
   'mcp.refreshHint':
-    'Rilegge gli strumenti, le competenze e le app del server. La connessione e l’accesso restano; una chat che sta rispondendo tiene i suoi strumenti finché non termina.',
+    'Rilegge strumenti, skill e app del server sulla stessa connessione: nessun nuovo accesso, e una chat che sta rispondendo tiene i suoi strumenti finché non finisce. Se il server non riesce a elencarli di nuovo, viene ricollegato da capo: i suoi strumenti spariscono per un momento e una chiamata fatta allora può non riuscire.',
   'mcp.remove': 'Rimuovi',
   'mcp.removeConfirm':
     'Rimuovere {name} da questo dispositivo, con le sue intestazioni e il suo accesso?',
@@ -551,6 +553,17 @@ const it: Catalog = {
   'mcp.perm.warn':
     'Questo strumento può cancellare o modificare dati sul server. Con «Consenti sempre» viene eseguito senza chiedere, in ogni modalità.',
   'mcp.perm.warnConfirm': 'Consenti comunque',
+  'mcp.perm.badName':
+    'Non si può salvare un permesso per il nome di questo strumento (troppo lungo o con caratteri che non si possono salvare), quindi segue la modalità.',
+  'mcp.perm.full':
+    'Questo server ha già {max} permessi propri. Riporta prima uno a «Secondo la modalità».',
+  'mcp.perm.notListed':
+    'Il server ora non elenca questo strumento. Aggiorna i suoi strumenti e riprova.',
+  'mcp.perm.shared':
+    'Un altro strumento di questo server ha lo stesso nome per l’assistente: a entrambi si applica il più restrittivo dei loro due permessi.',
+  'mcp.perm.kept':
+    'Strumenti che il server ora non elenca e che conservano un permesso: {count}. Il loro «Chiedi sempre» e «Blocca» valgono di nuovo se li elenca; un «Consenti sempre» se ne va con il suo strumento.',
+  'mcp.perm.forget': 'Dimenticali',
   'mcp.now.assistant': 'Ora, per l’assistente: {what}',
   'mcp.now.app': 'Ora, per la sua app: {what}',
   'mcp.effect.runs': 'viene eseguito senza chiedere',

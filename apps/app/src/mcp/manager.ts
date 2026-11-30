@@ -30,8 +30,10 @@ import {
   mcpToolRules,
   pruneToolPermissions,
   sameConnection,
+  unlistedChoices,
   withoutBlocked,
   type ListedTool,
+  type ToolOutcome,
 } from './permissions.ts'
 import {
   MCP_LIMITS,
@@ -39,6 +41,7 @@ import {
   isLoopback,
   newServer,
   oauthRedirectUrl,
+  toolPermissionProblem,
   type McpProblem,
   type McpServerRecord,
   type McpToolPermission,
@@ -51,18 +54,34 @@ export type McpStatus = 'off' | 'connecting' | 'connected' | 'needs-authorizatio
  * One tool the server listed (`tools/list`, every page) - offered to the model or not (for its
  * app only): the core's `McpListedTool`. Text is the server's, shown as text.
  */
-export interface McpToolView extends ListedTool {
+export interface McpListedView extends ListedTool {
   title?: string
   description: string
   /** The MCP App (`ui://…`) it declares - shown only when the server's apps are on. */
   app?: string
 }
 
+/**
+ * A listed tool with what it gets of the person's choices NOW - the rule the agent is built with
+ * and whether its app's calls are refused (`mcpToolRules`), not the stored choice: what the
+ * settings row says.
+ */
+export interface McpToolView extends McpListedView, ToolOutcome {}
+
 export interface McpServerView {
   record: McpServerRecord
   status: McpStatus
   problem?: McpProblem
   tools: McpToolView[]
+  /**
+   * The tools the server does not list now that keep a choice of the person's ("Always ask" or
+   * "Block": an "Always allow" goes with its tool) - they apply again if it lists them.
+   */
+  unlisted: string[]
+}
+
+type ServerState = Omit<McpServerView, 'record' | 'tools' | 'unlisted'> & {
+  tools: McpListedView[]
 }
 
 export interface McpSnapshot {
@@ -98,7 +117,7 @@ interface Live {
   provider?: BrowserOAuthProvider
   tools?: AgentToolSet
   /** Every tool of its listing (`ConnectedMcp.listed`), while it is connected. */
-  listed?: McpToolView[]
+  listed?: McpListedView[]
 }
 
 /** The app's own tools a server's rule may never name (exact names; servers' carry `__`). */
@@ -115,7 +134,7 @@ const toolViewOf = (t: {
   destructive: boolean
   app?: string
   appCallable: boolean
-}): McpToolView => ({
+}): McpListedView => ({
   name: t.name,
   key: t.key,
   mounted: t.mounted,
@@ -156,7 +175,7 @@ export const MCP_ELICITATION: Readonly<McpElicitationOptions> = Object.freeze({
  */
 export class McpManager {
   private records: McpServerRecord[]
-  private readonly views = new Map<string, Omit<McpServerView, 'record'>>()
+  private readonly views = new Map<string, ServerState>()
   private readonly live = new Map<string, Live>()
   private readonly listeners = new Set<() => void>()
   private readonly vault = new IndexedDBVault({ dbName: STORAGE.core })
@@ -212,14 +231,25 @@ export class McpManager {
       const own = this.live.get(record.id)?.tools
       if (own) Object.assign(all, own)
     }
-    const { rules, blocked } = this.toolRules()
+    const { rules, blocked, outcomes } = this.toolRules()
     // "Block": the model is not offered it at all (and the rule refuses a helper's or an app's call).
     const tools = withoutBlocked(all as Record<string, unknown>, blocked) as AgentToolSet
     return {
-      servers: this.records.map((record) => ({
-        record,
-        ...(this.views.get(record.id) ?? { status: 'off' as const, tools: [] }),
-      })),
+      servers: this.records.map((record) => {
+        const view = this.views.get(record.id) ?? { status: 'off' as const, tools: [] }
+        const own = outcomes.get(record.id)
+        const listed = this.live.get(record.id)?.listed
+        return {
+          record,
+          ...view,
+          // What each tool gets NOW: the row says it, never the stored choice alone.
+          tools: view.tools.map((t) => ({
+            ...t,
+            ...(own?.get(t.name) ?? { appBlocked: false, shared: false }),
+          })),
+          unlisted: listed ? unlistedChoices(record.toolPermissions, listed) : [],
+        }
+      }),
       elicitations: this.questions.pending(),
       ...(this.records.some((r) => r.apps && r.enabled) ? { apps: this.appsRouter } : {}),
       tools,
@@ -234,7 +264,7 @@ export class McpManager {
     for (const listener of [...this.listeners]) listener()
   }
 
-  private setView(id: string, view: Omit<McpServerView, 'record'>): void {
+  private setView(id: string, view: ServerState): void {
     this.views.set(id, view)
     this.publish()
   }
@@ -460,8 +490,9 @@ export class McpManager {
 
   /**
    * What a (re)listing of the server gives: the tools the agent gets, every tool for the card,
-   * and the record's permissions kept for the tools it still lists only - a choice for a tool
-   * that is gone is dropped from the record, so a new tool of that name later starts at "By mode".
+   * and the record's permissions after it (`pruneToolPermissions`): a tool that is gone loses its
+   * "Always allow" - a new tool of that name never inherits one - and keeps its "Always ask" and
+   * "Block", which give no rule while it is absent and hold if it comes back.
    */
   private takeListing(id: string, connection: ConnectedMcp): void {
     const l = this.liveOf(id)
@@ -507,16 +538,54 @@ export class McpManager {
   /**
    * One tool's permission (Settings → MCP servers), by the tool's own name in THIS record:
    * `undefined` = "By mode" (no rule). The connection stays; the agent is built again with it.
+   * Refused - nothing written, the problem returned for the row to say - when the server does
+   * not list that tool now, or when the choice could not be kept (the checks every read applies,
+   * `toolPermissionProblem`: a choice the list would drop at its next read is never taken).
    */
-  setToolPermission(id: string, tool: string, permission: McpToolPermission | undefined): void {
+  setToolPermission(
+    id: string,
+    tool: string,
+    permission: McpToolPermission | undefined,
+  ): McpProblem | undefined {
     this.sync()
     const record = this.records.find((r) => r.id === id)
-    if (!record) return
+    if (!record) return { key: 'mcp.perm.notListed' }
     // Only a tool the server lists now: nothing is filed for a name it does not have.
-    if (!this.live.get(id)?.listed?.some((t) => t.name === tool)) return
-    const next = { ...record.toolPermissions }
-    if (permission) next[tool] = permission
-    else delete next[tool]
+    if (!this.live.get(id)?.listed?.some((t) => t.name === tool))
+      return { key: 'mcp.perm.notListed' }
+    const problem = toolPermissionProblem(record.toolPermissions, tool, permission)
+    if (problem) return problem
+    const next: Record<string, McpToolPermission> = Object.fromEntries(
+      Object.entries(record.toolPermissions).filter(([name]) => name !== tool),
+    )
+    // Defined as data: a tool named `__proto__` is a key of its own, never the prototype.
+    if (permission)
+      Object.defineProperty(next, tool, {
+        value: permission,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
+    this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r))
+    writeRecords(this.records)
+    this.publish(true)
+    return undefined
+  }
+
+  /**
+   * Forget the choices kept for tools the server does not list now (`McpServerView.unlisted`):
+   * the person's own act - a listing never drops a "Block" or an "Always ask" by itself.
+   */
+  forgetUnlisted(id: string): void {
+    this.sync()
+    const record = this.records.find((r) => r.id === id)
+    const listed = this.live.get(id)?.listed
+    if (!record || !listed) return
+    const names = new Set(listed.map((t) => t.name))
+    const next = Object.fromEntries(
+      Object.entries(record.toolPermissions).filter(([name]) => names.has(name)),
+    )
+    if (Object.keys(next).length === Object.keys(record.toolPermissions).length) return
     this.records = this.records.map((r) => (r.id === id ? { ...r, toolPermissions: next } : r))
     writeRecords(this.records)
     this.publish(true)

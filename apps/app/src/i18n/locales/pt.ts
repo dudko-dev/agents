@@ -346,6 +346,8 @@ const pt: Catalog = {
   'bk.res.skills':
     'Competências: adicionadas {added}, substituídas {replaced}, suas mantidas {kept}.',
   'bk.res.mcp': 'Servidores MCP: adicionados {added}, já existiam {kept}.',
+  'bk.res.mcpAllow':
+    'Os servidores MCP restaurados trazem de volta «Permitir sempre» para algumas das suas ferramentas ({count}). Verifique-as em Definições, Servidores MCP.',
   'bk.res.memory': 'Notas: {added} adicionadas, {kept} já cá estavam.',
   'bk.res.memoryFull': 'As notas estão cheias: {count} ficaram de fora.',
   'bk.res.lessons': 'Lições: {added} adicionadas, {kept} já cá estavam.',
@@ -532,7 +534,7 @@ const pt: Catalog = {
   'mcp.reconnect': 'Ligar de novo',
   'mcp.refresh': 'Atualizar ferramentas',
   'mcp.refreshHint':
-    'Lê novamente as ferramentas, competências e apps do servidor. A ligação e a sessão mantêm-se; uma conversa que está a responder mantém as suas ferramentas até terminar.',
+    'Volta a ler as ferramentas, competências e apps do servidor pela mesma ligação: sem novo início de sessão, e uma conversa que está a responder mantém as ferramentas que tem até terminar. Se o servidor não as conseguir listar de novo, é ligado do início: as suas ferramentas desaparecem por um momento e uma chamada feita nessa altura pode falhar.',
   'mcp.remove': 'Remover',
   'mcp.removeConfirm': 'Remover {name} deste dispositivo, com os seus cabeçalhos e a sua sessão?',
   'mcp.signIn': 'Iniciar sessão',
@@ -554,6 +556,17 @@ const pt: Catalog = {
   'mcp.perm.warn':
     'Esta ferramenta pode apagar ou alterar dados no servidor. Com «Permitir sempre» é executada sem perguntar, em qualquer modo.',
   'mcp.perm.warnConfirm': 'Permitir mesmo assim',
+  'mcp.perm.badName':
+    'Não é possível guardar uma permissão para o nome desta ferramenta (demasiado longo ou com caracteres que não podem ser guardados), por isso segue o modo.',
+  'mcp.perm.full':
+    'Este servidor já tem {max} permissões próprias. Volte a pôr uma em «Conforme o modo» primeiro.',
+  'mcp.perm.notListed':
+    'O servidor já não lista esta ferramenta. Atualize as ferramentas dele e tente novamente.',
+  'mcp.perm.shared':
+    'Outra ferramenta deste servidor tem o mesmo nome para o assistente: aplica-se às duas a mais restrita das duas permissões.',
+  'mcp.perm.kept':
+    'Ferramentas que o servidor não lista agora e que mantêm uma permissão: {count}. O seu «Perguntar sempre» e «Bloquear» voltam a valer se ele as listar; um «Permitir sempre» desaparece com a ferramenta.',
+  'mcp.perm.forget': 'Esquecê-las',
   'mcp.now.assistant': 'Agora, para o assistente: {what}',
   'mcp.now.app': 'Agora, para a sua app: {what}',
   'mcp.effect.runs': 'é executada sem perguntar',

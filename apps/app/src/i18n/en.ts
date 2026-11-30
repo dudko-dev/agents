@@ -359,6 +359,8 @@ export const en = {
     'Files: {added} added ({renamed} of them beside a file of the same name), {same} were here already.',
   'bk.res.skills': 'Skills: {added} added, {replaced} replaced, {kept} of yours kept.',
   'bk.res.mcp': 'MCP servers: {added} added, {kept} were here already.',
+  'bk.res.mcpAllow':
+    'The restored MCP servers bring back “Always allow” for some of their tools ({count}). Check them in Settings, MCP servers.',
   'bk.res.memory': 'Notes: {added} added, {kept} were here already.',
   'bk.res.memoryFull': 'The notes are full: {count} left out.',
   'bk.res.lessons': 'Lessons: {added} added, {kept} were here already.',
@@ -542,7 +544,7 @@ export const en = {
   'mcp.reconnect': 'Connect again',
   'mcp.refresh': 'Refresh tools',
   'mcp.refreshHint':
-    'Reads the server’s tools, skills and apps again. The connection and the sign-in stay; a chat that is answering keeps the tools it has until it finishes.',
+    'Reads the server’s tools, skills and apps again over the same connection: no new sign-in, and a chat that is answering keeps the tools it has until it finishes. If the server cannot list them again, it is connected from scratch: its tools are gone for a moment, and a call made then may fail.',
   'mcp.remove': 'Remove',
   'mcp.removeConfirm': 'Remove {name} from this device, with its headers and sign-in?',
   'mcp.signIn': 'Sign in',
@@ -563,6 +565,16 @@ export const en = {
   'mcp.perm.warn':
     'This tool may delete or change data on the server. With “Always allow” it runs without asking, in every mode.',
   'mcp.perm.warnConfirm': 'Allow anyway',
+  'mcp.perm.badName':
+    'A permission cannot be kept for this tool’s name (too long, or with characters that cannot be stored), so it follows the mode.',
+  'mcp.perm.full':
+    'This server already has {max} permissions of its own. Set one back to “By mode” first.',
+  'mcp.perm.notListed': 'The server does not list this tool now. Refresh its tools and try again.',
+  'mcp.perm.shared':
+    'Another tool of this server has the same name for the assistant: the stricter of their two permissions applies to both.',
+  'mcp.perm.kept':
+    'Tools the server does not list now that keep a permission: {count}. Their “Always ask” and “Block” apply again if it lists them; an “Always allow” goes with its tool.',
+  'mcp.perm.forget': 'Forget them',
   'mcp.now.assistant': 'Now, for the assistant: {what}',
   'mcp.now.app': 'Now, for its app: {what}',
   'mcp.effect.runs': 'runs without asking',

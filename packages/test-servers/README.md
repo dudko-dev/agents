@@ -121,8 +121,10 @@ with hand-built JSON-RPC):
 
 **A tool list change, in both eras.** `mcp.notifyToolsChanged()` sends
 `notifications/tools/list_changed` to every open `subscriptions/listen` stream that asked for it
-(modern) and every open GET stream (legacy). `mcp.addTool(name)` first adds a tool that answers
-`<name>:ok`, so a client that refetches sees a difference. `mcp.changeListeners()` says how many
+(modern) and every open GET stream (legacy). `mcp.addTool(name, { annotations?, meta? })` first
+adds a tool that answers `<name>:ok` - with the `annotations` (`readOnlyHint`, `destructiveHint`,
+`title`) and `_meta` (an MCP App's `ui`) a server would list -, so a client that refetches sees a
+difference; `mcp.removeTool(name)` takes such a tool out again. `mcp.changeListeners()` says how many
 streams would be reached - wait for it instead of sleeping.
 
 **A listen stream that ends (modern).** `mcp.dropListenStreams()` cuts every open
