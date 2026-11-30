@@ -32,6 +32,11 @@ import {
   longTextRoute,
   overflowOf,
   saveAttachments,
+  activeElementOf,
+  composedContains,
+  eventTargetOf,
+  isEventInside,
+  listenScrollAround,
 } from '@dudko.dev/agent-web-ui'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
@@ -309,7 +314,9 @@ const useMenuKeys = (
     const rows = [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
     const to = menuKeyTarget(
       e.key,
-      rows.indexOf(document.activeElement as HTMLElement),
+      // The row with the focus, as the menu's root sees it (in a shadow root the document's
+      // active element is the host).
+      rows.indexOf(activeElementOf(menu) as HTMLElement),
       rows.length,
     )
     if (to === undefined) return
@@ -367,10 +374,14 @@ const useMenuPlacement = (
     }
     place()
     window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
+    // Any scroller: in a shadow root a scroll never reaches the window, so its root hears it too.
+    const unscroll = anchor.current
+      ? listenScrollAround(anchor.current, place)
+      : (window.addEventListener('scroll', place, true),
+        () => window.removeEventListener('scroll', place, true))
     return () => {
       window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
+      unscroll()
     }
   }, [open, anchor, align])
   return open ? style : undefined
@@ -713,7 +724,8 @@ export const AgentComposer = ({
   useEffect(() => {
     if (!menu) return
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setMenu(undefined)
+      // Inside, also from inside a shadow root (the document sees the host as the target).
+      if (!isEventInside(e, rootRef.current)) setMenu(undefined)
     }
     document.addEventListener('mousedown', onDown)
     return () => document.removeEventListener('mousedown', onDown)
@@ -1171,10 +1183,11 @@ export const AgentComposer = ({
     const doc = globalThis.document
     let pointerInside = false
     const onPointer = (e: Event) => {
+      // Inside, also from inside a shadow root (the document sees the host as the target).
       pointerInside =
         target !== globalThis.window &&
         e.target instanceof Node &&
-        (target as HTMLElement).contains(e.target)
+        isEventInside(e, target as HTMLElement)
     }
     // Ctrl+V of files outside the textarea (which has its own handler and has
     // already taken the event by the time it gets here): anywhere inside the
@@ -1185,7 +1198,9 @@ export const AgentComposer = ({
       if (e.defaultPrevented) return
       const pasted = (e as globalThis.ClipboardEvent).clipboardData?.files
       if (!pasted?.length) return
-      const at = e.target instanceof Element ? e.target : null
+      // Where it really landed: inside a shadow root the document sees the host as the target.
+      const deep = eventTargetOf(e)
+      const at = deep instanceof Element ? deep : null
       if (at?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])'))
         return
       if (target !== globalThis.window) {
@@ -1193,7 +1208,7 @@ export const AgentComposer = ({
         // Nothing focusable was clicked (the transcript, say): the event lands on
         // the body, and the last click says whether the user is in this zone.
         const unfocused = !at || at === doc?.body || at === doc?.documentElement
-        if (unfocused ? !pointerInside : !zone.contains(at)) return
+        if (unfocused ? !pointerInside : !composedContains(zone, at)) return
       }
       e.preventDefault()
       void addFilesRef.current(Array.from(pasted))

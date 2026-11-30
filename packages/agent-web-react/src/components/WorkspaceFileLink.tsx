@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFile, VirtualFileSystem } from '@dudko.dev/agent-web'
-import { fileKindOf, fileNameOf } from '@dudko.dev/agent-web-ui'
+import { activeElementOf, fileKindOf, fileNameOf, portalHostOf } from '@dudko.dev/agent-web-ui'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { WrittenFileView } from '@dudko.dev/agent-web-ui'
 import { useDialogLayer } from './dialog-layers.js'
@@ -41,7 +41,7 @@ export interface WorkspaceFileLinkProps {
 /** What a click opened, as it was then: the dialog keeps it whatever the listing does meanwhile. */
 interface Opened {
   /** Where the dialog is drawn (the chat's element, for its theme). */
-  at: Element
+  at: Element | ShadowRoot
   written: WrittenFileView
   /** In the image viewer (a picture, the viewer on) - else in the preview dialog. */
   viewer: boolean
@@ -93,7 +93,8 @@ export const WorkspaceFileLink = ({
     if (!info) return
     setOpen({
       // Inside the chat's element, so its theme applies; it covers the window from there.
-      at: target.closest('.awr-chat, .awr-theme') ?? document.body,
+      // (In a shadow root with no chat around it, the root itself: its styles apply there.)
+      at: portalHostOf(target, '.awr-chat, .awr-theme'),
       written: { path, mediaType: info.mimeType, bytes: info.size, writes: 0 },
       viewer: viewerOn && fileKindOf(path, info.mimeType) === 'image',
     })
@@ -300,7 +301,8 @@ const FileDialog = ({
       if (!stops.length) return
       const first = stops[0]
       const last = stops[stops.length - 1]
-      const active = document.activeElement
+      // As the dialog's root sees it (in a shadow root the document's is the host).
+      const active = rootRef.current ? activeElementOf(rootRef.current) : null
       if (!rootRef.current?.contains(active) || (e.shiftKey ? active === first : active === last)) {
         e.preventDefault()
         ;(e.shiftKey ? last : first).focus()

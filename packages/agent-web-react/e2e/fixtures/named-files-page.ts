@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { VirtualFileSystem } from '@dudko.dev/agent-web'
 import { MessageList, WorkspaceFileLink, type ChatMessage } from '../../dist/index.js'
 import styles from '../../dist/styles.css'
+import { addStyles, mountPoint } from './mount.ts'
 
 /**
  * A TEST-ONLY page: `<MessageList>` with many finished answers that NAME workspace files (and
@@ -24,6 +25,11 @@ export interface NamedFilesPageOptions {
   showNamedFiles?: boolean
   /** Each answer's text as links to the files (`WorkspaceFileLink`), not as plain text. */
   links?: boolean
+  /**
+   * The preview of `/notes/n.md` links on (`renderFileContent`): to `/out/w.md` and to the photo -
+   * a dialog opened from a dialog, the one on top taking the keys.
+   */
+  nested?: boolean
 }
 
 export interface NamedFilesPageApi {
@@ -45,9 +51,8 @@ export interface NamedFilesPageApi {
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 
-const style = document.createElement('style')
-style.textContent = styles
-document.head.appendChild(style)
+// In the document, or adopted by the shadow root it is mounted in (the `shadow` project).
+addStyles(styles)
 
 let root: Root | undefined
 let vfs: VirtualFileSystem | undefined
@@ -106,7 +111,7 @@ const messagesOf = (answers: number): ChatMessage[] => {
 }
 
 const api: NamedFilesPageApi = {
-  show: async ({ answers, links, ...props }) => {
+  show: async ({ answers, links, nested, ...props }) => {
     root?.unmount()
     vfs = new VirtualFileSystem({ memory: true })
     await vfs.write('/attachments/a.png', PNG, { mimeType: 'image/png', encoding: 'base64' })
@@ -122,12 +127,9 @@ const api: NamedFilesPageApi = {
     broken.clear()
     vfs.read = (path: string) => (broken.has(path) ? Promise.resolve(undefined) : read(path))
     renders = 0
-    document.getElementById('chat')?.remove()
-    const host = document.createElement('div')
-    host.id = 'chat'
+    const host = mountPoint('chat')
     host.className = 'awr-theme'
     host.style.maxWidth = '640px'
-    document.body.appendChild(host)
     root = createRoot(host)
     const messages = messagesOf(answers)
     current = () =>
@@ -143,7 +145,26 @@ const api: NamedFilesPageApi = {
               }
             : {}),
           // A new function each render, as a host writes it inline.
-          renderFileContent: () => undefined,
+          renderFileContent: (file: { path: string }) =>
+            nested && file.path === '/notes/n.md'
+              ? createElement(
+                  'p',
+                  null,
+                  'See ',
+                  createElement(
+                    WorkspaceFileLink,
+                    { path: '/out/w.md', text: 'what I wrote' },
+                    'what I wrote',
+                  ),
+                  ' and ',
+                  createElement(
+                    WorkspaceFileLink,
+                    { path: '/attachments/a.png', text: 'the picture' },
+                    'the picture',
+                  ),
+                  '.',
+                )
+              : undefined,
         }),
       )
     current()

@@ -54,6 +54,13 @@ test('styles: false - the class says it adopts no stylesheet', () => {
   assert.equal((registry.get('my-chat') as { adoptsStyles: boolean }).adoptsStyles, true)
 })
 
+test('shadow: a shadow root by default; shadow: false keeps every element of the tag in light DOM', () => {
+  assert.equal((registry.get('my-chat') as { shadow: boolean }).shadow, true)
+  assert.equal(AgentChatElement.shadow, true)
+  const C = defineAgentChat('light-chat', { shadow: false }) as unknown as { shadow: boolean }
+  assert.equal(C.shadow, false)
+})
+
 test('the main entry defines dd-agent-chat on import (once)', async () => {
   await import('../dist/index.js')
   assert.equal(registry.defined.filter((n) => n === 'dd-agent-chat').length, 1)

@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
 /**
@@ -180,8 +182,14 @@ test('a file pasted with nothing focused is attached; a paste into another field
     page.evaluate((sel) => {
       const d = new DataTransfer()
       d.items.add(new File(['# Notes\n- one'], 'pasted.md', { type: 'text/markdown' }))
-      const e = new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })
-      document.querySelector(sel)!.dispatchEvent(e)
+      // Composed, as the browser's own paste is (it leaves a shadow root for the document).
+      const e = new ClipboardEvent('paste', {
+        clipboardData: d,
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      })
+      window.e2eDom.all(sel)[0]!.dispatchEvent(e)
       return e.defaultPrevented
     }, selector)
   // Another field on the page keeps its paste.

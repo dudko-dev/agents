@@ -1,4 +1,6 @@
-import { expect, test } from '@playwright/test'
+import { expect } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import {
   startLocalMcpServer,
   TRAVEL_CHECKOUT_URL,
@@ -149,7 +151,7 @@ test('a tool call the app asks for waits for consent labelled as the app’s: Al
   const frameId = await page.locator('.awr-frame--app').first().getAttribute('data-app')
   expect(
     await page.evaluate(() => {
-      const el = document.activeElement as HTMLElement | null
+      const el = window.e2eDom.active() as HTMLElement | null
       return el?.matches('.awr-approval--app')
         ? (el.dataset.app ?? '')
         : `not a card: ${el?.tagName}`
@@ -312,7 +314,7 @@ test('one scroller on a phone: the frame is as tall as the app, a touch over it 
     expect(
       await page.evaluate(
         ([x, y]) => {
-          const el = document.elementFromPoint(x, y)
+          const el = window.e2eDom.at(x, y)
           return el?.closest('.awr-frame__head') ? 'head' : (el?.tagName ?? '')
         },
         [x, y] as const,
@@ -339,10 +341,7 @@ test('one scroller on a phone: the frame is as tall as the app, a touch over it 
     expect(bottom - top, 'the app is seen enough to put a finger on it').toBeGreaterThan(160)
     const at = { x: Math.round(box.x + box.width / 2), y: Math.round((top + bottom) / 2) }
     expect(
-      await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [
-        at.x,
-        at.y,
-      ] as const),
+      await page.evaluate(([x, y]) => window.e2eDom.at(x, y)?.tagName, [at.x, at.y] as const),
     ).toBe('IFRAME')
     return at
   }
@@ -495,18 +494,18 @@ for (const where of ['sheet', 'sheet-320', 'panel'] as const) {
     await expect
       .poll(() =>
         page.evaluate(() =>
-          Boolean(document.activeElement?.closest('[data-testid="app-prompts"]')),
+          Boolean(window.e2eDom.active()?.closest('[data-testid="app-prompts"]')),
         ),
       )
       .toBe(true)
     await expectOutsideFrame(page, prompts, outerOf(page))
     // The badge is a button that takes the focus back to the prompt.
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.evaluate(() => (window.e2eDom.active() as HTMLElement | null)?.blur())
     await holder.locator('.awr-frame__state').click()
     await expect
       .poll(() =>
         page.evaluate(() =>
-          Boolean(document.activeElement?.closest('[data-testid="app-prompts"]')),
+          Boolean(window.e2eDom.active()?.closest('[data-testid="app-prompts"]')),
         ),
       )
       .toBe(true)
@@ -539,8 +538,9 @@ const promptAppears = (page: Parameters<typeof open>[0]) =>
   page.waitForFunction(
     () =>
       Boolean(
-        document.querySelector('.awr-approval--app .awr-btn--primary')?.getBoundingClientRect()
-          .height,
+        (
+          window.e2eDom.all('.awr-approval--app .awr-btn--primary')[0] ?? null
+        )?.getBoundingClientRect().height,
       ),
     undefined,
     { polling: 'raf' },
@@ -555,7 +555,7 @@ const watchKeys = (page: Parameters<typeof open>[0]) =>
       'keydown',
       (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return
-        const el = document.activeElement as HTMLElement | null
+        const el = window.e2eDom.active() as HTMLElement | null
         seen.push({
           on: el?.textContent?.trim() || el?.tagName || '',
           disabled: el?.getAttribute('aria-disabled') ?? null,
@@ -600,7 +600,7 @@ for (const where of ['inline', 'panel'] as const) {
     // Nothing approved, nothing sent, and the keys stayed in the message box.
     expect(held()).toBe(0)
     await expect(status(app)).toHaveText('…')
-    expect(await message.evaluate((el) => el === document.activeElement)).toBe(true)
+    expect(await message.evaluate((el) => el === window.e2eDom.active())).toBe(true)
     expect((await message.inputValue()).trim()).toBe('')
     await expect(card).toHaveCount(1)
     // A real click on the armed button approves.
@@ -634,7 +634,7 @@ test('guard armed: keys pressed for the app do not answer its prompt - the focus
   }
   await expect(allow).toBeVisible()
   // The focus went to the prompt's region - never to a button - and the keys did nothing there.
-  expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? '')).toBe(
+  expect(await page.evaluate(() => window.e2eDom.active()?.getAttribute('data-testid') ?? '')).toBe(
     'app-prompts',
   )
   expect(held()).toBe(0)
@@ -642,7 +642,7 @@ test('guard armed: keys pressed for the app do not answer its prompt - the focus
   // An Enter held down before the button had the focus: its repeats on it count for nothing.
   await page.keyboard.down('Enter')
   await page.keyboard.press('Tab')
-  expect(await allow.evaluate((el) => el === document.activeElement)).toBe(true)
+  expect(await allow.evaluate((el) => el === window.e2eDom.active())).toBe(true)
   await page.keyboard.down('Enter')
   await page.keyboard.down('Enter')
   await page.keyboard.up('Enter')
@@ -701,10 +701,7 @@ test('guard armed: a double-click aimed at the app as its prompt appears under t
   await settled(page)
   // Without the prompt, that point is the app's.
   expect(
-    await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName, [
-      at.x,
-      at.y,
-    ] as const),
+    await page.evaluate(([x, y]) => window.e2eDom.at(x, y)?.tagName, [at.x, at.y] as const),
   ).toBe('IFRAME')
   // The trap: the app asks on the next press in it - the first click of a double-click there.
   await app.getByRole('button', { name: 'Hold on the next press' }).click()
@@ -716,7 +713,7 @@ test('guard armed: a double-click aimed at the app as its prompt appears under t
   // The second click lands where the prompt now is: on "Allow once".
   expect(
     await page.evaluate(
-      ([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim() ?? '',
+      ([x, y]) => window.e2eDom.at(x, y)?.closest('button')?.textContent?.trim() ?? '',
       [at.x, at.y] as const,
     ),
   ).toBe('Allow once')

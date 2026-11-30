@@ -32,30 +32,52 @@ this file is the why.
   taken (a warning once). A new data prop of `<AgentChat>` may be added to the list, with its
   README row; never a `render*`.
 - **The page's content is the page's.** A string from the page (`emptyState`, a tool card) is a
-  text node (`hostContent`, never `dangerouslySetInnerHTML`); a node is moved in as it is
-  (`NodeHost` / `SlotHost`, `display: contents`) and back into the element when the chat lets it go.
-- **Light DOM, scoped CSS** - decided after a probe (the README's "Light DOM, and why"): in a shadow
-  root the composer's outside-click closed its menus before the pick, `document.elementFromPoint`
-  answered the host (MCP Apps' `ArmedButton` would never arm) and `document.activeElement` was the
-  host (focus traps, menu keys, the full-screen gesture). Moving to Shadow DOM needs those made
-  root-aware in the React package first, each a guard with a mutation check there.
-  The CSS (`src/styles.ts`): the chat's sheet (text, `virtual:awr-chat-css`) + `elementCss(tag)`,
-  adopted by the document once (`adoptStyles`; `<style>` only without constructed sheets). Every
-  selector of the chat's sheet names an `awr-` class, every one of `elementCss` starts with the
-  tag (`tests/styles.test.ts` reads them all). Inside the chat: `all: revert` + `border-box` at two
-  tags' weight on the tags of `RESET_TAGS` (never svg / iframe - `revert` drops presentation
-  attributes - never the page's own nodes in slots), `[hidden]` again `!important` (Chromium maps
-  it as a hint), the inherited text properties on the root, the tokens rule and the weightless
-  Markdown block again at two tags' weight (`dd-agent-chat:is(dd-agent-chat)`, later in the
-  sheet), the icons' sizes / paint from their attributes and their geometry
-  (`virtual:awr-icon-geometry`: read off the React package's build by `tsup.config.ts`, so a
-  new icon is covered at the next build; the build fails when fewer than 20 shapes are found).
-  `e2e/host-css.spec.ts` holds the chat on a hostile page equal to the chat on a bare page, part by
-  part, and the page's own elements equal with and without the chat.
+  text node (`hostContent`, never `dangerouslySetInnerHTML`); a node given as a property is moved
+  in as it is (`NodeHost`, `display: contents`). Slots: in a shadow root real `<slot>`s (the
+  page's nodes stay the element's children); in the light DOM moved in (`SlotHost`) and back into
+  the element when the chat lets them go.
+- **Shadow DOM by default, the light DOM on request.** `AgentChatElement.shadow` (true;
+  `defineAgentChat(tag, { shadow: false })` sets it for a tag) and the `light-dom` attribute (one
+  element) decide, ONCE, at the first connect (`#inShadow`: a shadow root cannot be taken off). It
+  works because the React package is root-aware (its `CLAUDE.md`, "Inside a shadow root": the
+  focus, the element under a point and an event's target asked of the chat's own root - the
+  menus, the armed consent buttons of MCP Apps, the full-screen gesture, the dialogs' focus traps,
+  each with a shadow-root browser test there). Never put a `document.activeElement` /
+  `document.elementFromPoint` / `event.target`-on-the-document read back into that package.
+  The CSS (`src/styles.ts`), two sets:
+  - In a shadow root: `shadowChatCss(CHAT_CSS)` + `shadowCss()`, adopted by the shadow root
+    (`adoptShadowStyles`: one constructed sheet per document shared by every element; a `<style>`
+    in the root without them). The page's CSS cannot reach in, so no reset, no icon rules, no
+    Markdown copy. The THEME TOKENS move to the host: a declaration on `.awr-chat` would hide what a
+    page sets on the element (an inherited value never beats a declaration), so `shadowChatCss`
+    takes the `--awr-*` declarations out of the chat sheet's three token rules (refusing a sheet
+    that has not exactly those three - `tests/styles.test.ts`) and declares them on `:host`, the
+    device's dark scheme in its `@media`, then `:host([theme|data-awr-theme=…])`, then - last, so
+    the property wins - `:host(:state(light|dark))`, the custom states the element sets from the
+    theme it draws (`#showTheme`, `ElementInternals.states`). `shadowCss`: the host a block of 560 px
+    (a page's rule on the element wins over `:host`), the inherited text properties reset on the
+    root (they cross the boundary), `border-box` on the chat's parts only, the slots `contents`.
+    A page's `* { all: revert }` matches the HOST (the page's element) and makes it inline: the
+    README says to give it `display: block`; `:host` must not use `!important` to fight it (a page
+    could not hide or lay out its own element then).
+  - In the light DOM, scoped CSS - the chat's sheet (text, `virtual:awr-chat-css`) + `elementCss(tag)`,
+    adopted by the document once (`adoptStyles`; `<style>` only without constructed sheets). Every
+    selector of the chat's sheet names an `awr-` class, every one of `elementCss` starts with the
+    tag (`tests/styles.test.ts` reads them all). Inside the chat: `all: revert` + `border-box` at two
+    tags' weight on the tags of `RESET_TAGS` (never svg / iframe - `revert` drops presentation
+    attributes - never the page's own nodes in slots), `[hidden]` again `!important` (Chromium maps
+    it as a hint), the inherited text properties on the root, the tokens rule and the weightless
+    Markdown block again at two tags' weight (`dd-agent-chat:is(dd-agent-chat)`, later in the
+    sheet), the icons' sizes / paint from their attributes and their geometry
+    (`virtual:awr-icon-geometry`: read off the React package's build by `tsup.config.ts`, so a
+    new icon is covered at the next build; the build fails when fewer than 20 shapes are found).
+    `e2e/host-css.spec.ts` holds the chat on a hostile page equal to the chat on a bare page, part by
+    part, and the page's own elements equal with and without the chat - in both modes (in a shadow
+    root the hostile page adds class / id / attribute rules, all `!important`).
 - **Lifecycle.** Mounted in `connectedCallback`; unmounted a microtask after
   `disconnectedCallback` unless the element is connected again (a move keeps the chat); unmounting
-  is React's cleanup (`useAgent` aborts the run and settles consent) plus the slotted nodes put
-  back. Re-renders batch per microtask. A `lang` other than English: nothing is drawn until its
+  is React's cleanup (`useAgent` aborts the run and settles consent) plus, in the light DOM, the
+  slotted nodes put back (in a shadow root they never left; the root stays and is used again). Re-renders batch per microtask. A `lang` other than English: nothing is drawn until its
   labels loaded (no English flash); a later change keeps the old labels until the new arrive.
 - **Never redefine a tag** (`defineAgentChat`): an existing definition is returned as it is; each
   name gets its own subclass (a constructor can be defined once). The main entry calls it for
@@ -73,7 +95,11 @@ this file is the why.
   browser build, the core's `dist/agent-web.js`, `@ai-sdk/google` bundled for the page; never a
   route of the demo or the site), Gemini scripted by the React package's `e2e/gemini.ts`
   (imported from there). `element.spec.ts`, `lifecycle.spec.ts`, `host-css.spec.ts`,
-  `renders.spec.ts` (`ELEMENT_RENDERS=<dir>`). CI: the "Browser (element)" job of `ci.yml`.
+  `renders.spec.ts` (`ELEMENT_RENDERS=<dir>`). Two Playwright projects run every spec: `shadow`
+  (the element as it ships) and `light` (`helpers.ts`' `forProject` puts `light-dom` on every chat
+  element of a page; `lightDom()` for what differs - slots, tokens, the hostile CSS). The page side
+  reads the chat through `window.chatRoot(el)` / `window.deepActive()` (`HOST_SCRIPT`), never
+  `document.querySelector('#chat .awr-…')` alone. CI: the "Browser (element)" job of `ci.yml`.
 
 ## Guards (each with a test and a mutation check - list them in the PR when you touch one)
 
@@ -82,7 +108,10 @@ whitelists and `dropZone` (`tests/props.test.ts`); page strings as text (`e2e/el
 slots); the CSS scope (`tests/styles.test.ts`, `e2e/host-css.spec.ts` "changes nothing"); the
 reset, `[hidden]`, the icons' paint and geometry, the Markdown block (`e2e/host-css.spec.ts`
 "tag rules"); attribute parsing (`parseTheme`, `parseLang`, the tag name in `cssIdent`); the
-unmount, the move, a same `config` (`e2e/lifecycle.spec.ts`).
+unmount, the move, a same `config` (`e2e/lifecycle.spec.ts`); the shadow root by default, the
+`light-dom` attribute and `{ shadow: false }` (`e2e/element.spec.ts` "where the chat is",
+`tests/define.test.ts`); the tokens on the host and `shadowChatCss`'s refusal
+(`tests/styles.test.ts`, `e2e/host-css.spec.ts` "a theme token").
 
 ## Commands
 
