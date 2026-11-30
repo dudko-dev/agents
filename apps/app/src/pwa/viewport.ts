@@ -25,6 +25,25 @@ export const KEYBOARD_MIN_PX = 120
 export const appHeightOf = ({ layout, visual, scale }: ViewportMeasure): number | undefined =>
   Math.abs(scale - 1) < 0.01 && layout - visual > KEYBOARD_MIN_PX ? Math.round(visual) : undefined
 
+export interface WindowMeasure {
+  /** `window.scrollY`. */
+  scrollY: number
+  /** `visualViewport.offsetTop` and `.scale`. */
+  offsetTop: number
+  scale: number
+}
+
+/**
+ * Whether the window has been moved off the top while the chat is on the screen - and should be
+ * put back. The chat's document never scrolls (app.css), yet on iOS it can: installed, the
+ * document is `100dvh` - the whole screen - while the window is shorter by the status bar, and
+ * the browser pans it to show a field the keyboard would cover. When the keyboard goes, the pan
+ * can stay: the whole app sits that much higher, its header (and a side panel's) under the status
+ * bar. Any move counts, keyboard or not; a pinch-zoom (the person looking closer) is left be.
+ */
+export const windowMovedOf = ({ scrollY, offsetTop, scale }: WindowMeasure): boolean =>
+  Math.abs(scale - 1) < 0.01 && (Math.abs(scrollY) >= 0.5 || Math.abs(offsetTop) >= 0.5)
+
 /**
  * Follow the visual viewport while the chat is on the screen (the pages - settings, onboarding -
  * scroll as documents and are left to the browser). Returns the way to stop.
@@ -34,23 +53,33 @@ export const watchViewport = (): (() => void) => {
   if (!viewport) return () => {}
   const root = document.documentElement
   const apply = () => {
-    const height = document.querySelector('.app')
+    const chat = Boolean(document.querySelector('.app'))
+    const height = chat
       ? appHeightOf({ layout: window.innerHeight, visual: viewport.height, scale: viewport.scale })
       : undefined
-    if (height === undefined) {
-      root.style.removeProperty('--app-height')
-      return
-    }
-    root.style.setProperty('--app-height', `${height}px`)
-    // The browser has panned the page to show the field; with the app fitted, nothing is hidden.
-    if (window.scrollY !== 0 || viewport.offsetTop !== 0) window.scrollTo(0, 0)
+    if (height === undefined) root.style.removeProperty('--app-height')
+    else root.style.setProperty('--app-height', `${height}px`)
+    // The browser panned the page to show a field - or left it panned when the keyboard went.
+    // The app is fitted to what is visible: the window goes back to the top, with or without a
+    // keyboard, so nothing of the app is ever under the status bar.
+    if (
+      chat &&
+      windowMovedOf({
+        scrollY: window.scrollY,
+        offsetTop: viewport.offsetTop,
+        scale: viewport.scale,
+      })
+    )
+      window.scrollTo(0, 0)
   }
   viewport.addEventListener('resize', apply)
   viewport.addEventListener('scroll', apply)
+  window.addEventListener('scroll', apply, { passive: true })
   apply()
   return () => {
     viewport.removeEventListener('resize', apply)
     viewport.removeEventListener('scroll', apply)
+    window.removeEventListener('scroll', apply)
     root.style.removeProperty('--app-height')
   }
 }

@@ -17,6 +17,12 @@ export interface ChatHistoryListProps {
   formatTime?: (ms: number) => string
   labels?: AgentLabelsOverride
   className?: string
+  /**
+   * Put at the end of the panel's header row, after "New chat". `<AgentChat>` passes the panel's
+   * close button (×) here on a narrow chat; a component of your own that replaces this one
+   * (`components.HistoryList`) receives it too.
+   */
+  headerEnd?: ReactNode
 }
 
 const defaultTime = (ms: number): string => {
@@ -36,6 +42,7 @@ export const ChatHistoryList = ({
   formatTime = defaultTime,
   labels,
   className,
+  headerEnd,
 }: ChatHistoryListProps) => {
   const L = useLabels(labels)
   return (
@@ -50,6 +57,7 @@ export const ChatHistoryList = ({
         >
           <PlusIcon size={14} /> {L.newChat}
         </button>
+        {headerEnd}
       </div>
       {!history.loading && history.chats.length === 0 && (
         <div className="awr-panel__empty">{L.historyEmpty}</div>
@@ -73,7 +81,7 @@ export const ChatHistoryList = ({
               </button>
               <button
                 type="button"
-                className="awr-iconbtn"
+                className="awr-iconbtn awr-history__delete"
                 aria-label={`${L.deleteChat}: ${c.title}`}
                 title={L.deleteChat}
                 onClick={() => void history.remove(c.id)}

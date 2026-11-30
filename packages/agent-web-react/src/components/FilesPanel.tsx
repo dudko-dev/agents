@@ -24,6 +24,12 @@ export interface FilesPanelProps {
   renderFile?: (file: VirtualFileInfo, fallback: ReactNode) => ReactNode
   labels?: AgentLabelsOverride
   className?: string
+  /**
+   * Put at the end of the panel's header row. `<AgentChat>` passes the panel's close button (×)
+   * here on a narrow chat; a component of your own that replaces this one
+   * (`components.FilesPanel`) receives it too.
+   */
+  headerEnd?: ReactNode
 }
 
 type Preview =
@@ -47,6 +53,7 @@ export const FilesPanel = ({
   renderFile,
   labels,
   className,
+  headerEnd,
 }: FilesPanelProps) => {
   const L = useLabels(labels)
   const fs = useVirtualFiles(vfs, prefix)
@@ -107,6 +114,7 @@ export const FilesPanel = ({
             />
           </>
         )}
+        {headerEnd}
       </div>
       {fs.error && <div className="awr-notice awr-notice--warn">{fs.error}</div>}
       {!fs.loading && fs.files.length === 0 && (

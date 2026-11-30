@@ -103,21 +103,26 @@
 }
 .awr-chat__closeside {
   display: none;
-  position: absolute;
-  top: 6px;
-  right: 6px;
   font-size: 18px;
   line-height: 1;
 }
-/* Narrow panels: the side panels overlay the chat instead of squeezing it. */
+/* Narrow panels (a phone): the side panels overlay the chat instead of squeezing it, with a
+   strip of the shaded chat left beside them (a tap on it closes the panel). The panel scrolls
+   by itself - never the page behind it - and its header row stays on top while it does. */
 .awr-chat--narrow > .awr-chat__sidebar,
 .awr-chat--narrow > .awr-chat__files {
   position: absolute;
   top: 0;
   bottom: 0;
   z-index: 5;
-  width: min(85%, 320px);
+  width: min(88%, 360px);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  /* Block, not a flex column: what it holds keeps its height and the panel scrolls (a flex
+     item that scrolls by itself - the file preview - would be squeezed instead). */
+  display: block;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  outline: none;
 }
 /* Beside an open side panel: the chat under a shade, and a tap on it closes the panel. */
 .awr-chat__scrim {
@@ -139,10 +144,97 @@
 .awr-chat--narrow .awr-status__text {
   display: none;
 }
-/* The close button sits in the panel's header row on a narrow panel. */
-.awr-chat--narrow .awr-chat__sidebar .awr-panel__head,
-.awr-chat--narrow .awr-chat__files .awr-panel__head {
-  padding-right: 40px;
+/* A host's own panel that draws no `headerEnd`: its × stays in the corner. One drawn in the
+   header row hides it (a host's panel that draws `headerEnd`). */
+.awr-chat--narrow > .awr-chat__sidebar > .awr-chat__closeside,
+.awr-chat--narrow > .awr-chat__files > .awr-chat__closeside {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 44px;
+  height: 44px;
+  z-index: 2;
+}
+.awr-chat--narrow > aside:has(.awr-panel__head .awr-chat__closeside) > .awr-chat__closeside {
+  display: none;
+}
+/* The panel's header on a narrow chat is a header bar: as tall as the chat's, on its own
+   background with a line under it, the title at the chat title's size, every control a 44 px
+   target, the × in the row. The panel's own wrapper steps aside (`display: contents`) so the
+   row sticks to the top of the WHOLE panel - list, preview and whatever the host adds under it
+   scroll beneath it. */
+.awr-chat--narrow > aside > .awr-history,
+.awr-chat--narrow > aside > .awr-filespanel {
+  display: contents;
+}
+.awr-chat--narrow > aside .awr-panel__head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  box-sizing: border-box;
+  min-height: 56px;
+  margin: 0 0 6px;
+  padding: 6px 4px 6px 16px;
+  gap: 4px;
+  background: var(--awr-bg);
+  border-bottom: 1px solid var(--awr-border);
+}
+.awr-chat--narrow > aside .awr-panel__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: inherit;
+  color: var(--awr-fg);
+}
+.awr-chat--narrow > aside .awr-panel__head .awr-iconbtn,
+.awr-chat--narrow > aside .awr-panel__head .awr-chat__closeside {
+  width: 44px;
+  height: 44px;
+}
+.awr-chat--narrow .awr-panel__head .awr-chat__closeside {
+  font-size: 26px;
+  font-weight: 300;
+  color: var(--awr-fg);
+}
+.awr-chat--narrow > aside .awr-history__new {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.awr-chat--narrow > aside .awr-panel__empty {
+  padding: 8px 16px;
+  font-size: 13px;
+}
+/* The rows: the whole row opens the chat (at least 44 px tall, the title at the body's size, the
+   time and count under it); its × is a 44 px target of its own beside it. */
+.awr-chat--narrow > aside .awr-history__list,
+.awr-chat--narrow > aside .awr-filelist {
+  flex: none;
+  padding: 0 6px 12px;
+}
+.awr-chat--narrow > aside .awr-history__open {
+  min-height: 52px;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 10px;
+}
+.awr-chat--narrow > aside .awr-history__title {
+  font-size: inherit;
+}
+.awr-chat--narrow > aside .awr-history__meta {
+  font-size: 12px;
+}
+.awr-chat--narrow > aside .awr-filelist__open {
+  min-height: 44px;
+}
+.awr-chat--narrow > aside .awr-history__item .awr-iconbtn,
+.awr-chat--narrow > aside .awr-filelist__item .awr-iconbtn {
+  width: 44px;
+  height: 44px;
 }
 /* The header and the footer keep their height: only the transcript between them gives way.
    (As flex items they would shrink a little with every line the transcript grows - the header

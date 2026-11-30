@@ -499,6 +499,26 @@ const AgentChatInner = ({
     return () => document.removeEventListener('keydown', onKey)
   }, [overlayOpen])
 
+  // The open overlay takes the focus (a keyboard or a screen reader is in it, not behind the
+  // shade); when it closes, the focus goes back to where it was - the button that opened it.
+  const sidebarRef = useRef<HTMLElement>(null)
+  const filesRef = useRef<HTMLElement>(null)
+  const overlay = !overlayOpen ? undefined : chats && historyOpen ? 'chats' : 'files'
+  useEffect(() => {
+    if (!overlay) return
+    const panel = (overlay === 'chats' ? sidebarRef : filesRef).current
+    if (!panel) return
+    const before = document.activeElement
+    if (!panel.contains(before)) panel.focus({ preventScroll: true })
+    return () => {
+      const now = document.activeElement
+      // Only a focus the panel had (or lost with it) is given back.
+      const lost = !now || now === document.body || panel.contains(now)
+      if (lost && before instanceof HTMLElement && before.isConnected && !panel.contains(before))
+        before.focus({ preventScroll: true })
+    }
+  }, [overlay])
+
   const bodyRef = useRef<HTMLDivElement>(null)
 
   // MCP Apps: the host (reads, consent), the theme they are told, the one in the panel.
@@ -578,6 +598,20 @@ const AgentChatInner = ({
     setCompacting(true)
     void agent.compact().finally(() => setCompacting(false))
   }
+
+  // A side panel's ×: in its header row (`headerEnd`), shown on a narrow chat only.
+  const closeButton = (close: () => void) => (
+    <button
+      type="button"
+      className="awr-iconbtn awr-chat__closeside"
+      aria-label={L.close}
+      onClick={close}
+    >
+      ×
+    </button>
+  )
+  const closeHistory = closeButton(() => setHistoryOpen(false))
+  const closeFiles = closeButton(() => setFilesOpen(false))
 
   const Composer = components.Composer ?? AgentComposer
   const Messages = components.MessageList ?? MessageList
@@ -698,7 +732,11 @@ const AgentChatInner = ({
         />
       )}
       {chats && historyOpen && (
-        <aside className={cx('awr-chat__sidebar', classNames.sidebar)}>
+        <aside
+          ref={sidebarRef}
+          className={cx('awr-chat__sidebar', classNames.sidebar)}
+          tabIndex={narrow ? -1 : undefined}
+        >
           <HistoryList
             history={{
               ...chats,
@@ -713,16 +751,11 @@ const AgentChatInner = ({
               },
             }}
             disabled={agent.isRunning}
+            headerEnd={closeHistory}
           />
           {slots.sidebar}
-          <button
-            type="button"
-            className="awr-iconbtn awr-chat__closeside"
-            aria-label={L.close}
-            onClick={() => setHistoryOpen(false)}
-          >
-            ×
-          </button>
+          {/* A panel of the host's own may not draw `headerEnd`: the × is kept for it. */}
+          {components.HistoryList && closeHistory}
         </aside>
       )}
 
@@ -878,19 +911,16 @@ const AgentChatInner = ({
         ))}
 
       {files && filesOpen && (
-        <aside className={cx('awr-chat__files', classNames.files)}>
+        <aside
+          ref={filesRef}
+          className={cx('awr-chat__files', classNames.files)}
+          tabIndex={narrow ? -1 : undefined}
+        >
           {/* A picture previewed in Files opens the way the transcript's do. */}
           <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
-            <Files files={files} />
+            <Files files={files} headerEnd={closeFiles} />
           </ImageViewerProvider>
-          <button
-            type="button"
-            className="awr-iconbtn awr-chat__closeside"
-            aria-label={L.close}
-            onClick={() => setFilesOpen(false)}
-          >
-            ×
-          </button>
+          {components.FilesPanel && closeFiles}
         </aside>
       )}
     </div>

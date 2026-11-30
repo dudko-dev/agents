@@ -1062,6 +1062,12 @@ h1 {
 .app .workspace .awr-filespanel {
   flex: none;
 }
+/* On a phone the panel's header row stays on top of the WHOLE panel - the list, the preview and
+   the buttons under them scroll beneath it (the React package's sticky head: its wrapper steps
+   aside, so the row's box is the workspace). */
+.app .awr-chat--narrow .workspace > .awr-filespanel {
+  display: contents;
+}
 .app .workspace .awr-filepreview {
   max-height: 320px;
 }
@@ -1160,9 +1166,9 @@ h1 {
   flex: none;
 }
 
-/* A phone, or the chat in a narrow window: every control of the files is at least 40 px. */
+/* A phone, or the chat in a narrow window: every control of the files is at least 40 px (the
+   side panels' own - header row, rows - are 44 px, set by the React package). */
 .app .awr-chat--narrow .awr-chat__header .awr-iconbtn,
-.app .awr-chat--narrow .awr-chat__files .awr-iconbtn,
 .app .awr-chat--narrow .awr-composer2 .awr-iconbtn,
 .app .awr-chat--narrow .awr-filechip .awr-iconbtn,
 .app .awr-chat--narrow .awr-fileview .awr-iconbtn {
@@ -1170,12 +1176,12 @@ h1 {
   height: 40px;
 }
 .app .awr-chat--narrow .awr-filelist__open {
-  min-height: 40px;
+  min-height: 44px;
   align-items: center;
 }
 @media (pointer: coarse) {
   .app .awr-chat__header .awr-iconbtn,
-  .app .awr-chat__files .awr-iconbtn,
+  .app .awr-chat:not(.awr-chat--narrow) .awr-chat__files .awr-iconbtn,
   .app .awr-composer2 .awr-iconbtn,
   .app .awr-filechip .awr-iconbtn,
   .app .awr-fileview .awr-iconbtn {

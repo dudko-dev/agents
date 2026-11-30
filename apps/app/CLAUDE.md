@@ -809,7 +809,16 @@ pnpm nx typecheck app && pnpm nx format:check app
   pages). `src/pwa/viewport.ts` (`watchViewport`, pure `appHeightOf`): while an on-screen
   keyboard covers the page the app gets the visible height as `--app-height` and the window is
   put back at 0, so the header stays and the composer sits on the keyboard (a pinch-zoom is
-  not a keyboard; the pages are left to the browser). `index.html`:
+  not a keyboard; the pages are left to the browser). The window is put back at 0 WHENEVER it
+  moved while the chat is shown (`windowMovedOf`; `window` and `visualViewport` scroll / resize),
+  keyboard or not: installed, the document (`100dvh`) is taller than the window by the status
+  bar, so iOS can pan it - and left the pan after the keyboard went, the header and a side
+  panel's head that much under the status bar (reported on an iPhone with a Dynamic Island).
+  The side panels on a phone are the React package's (a header bar with 44 px targets, sticky
+  while the panel scrolls); the app adds only its insets (left / right, the bottom on the
+  aside) and `.workspace > .awr-filespanel { display: contents }` so the Files head stays over
+  the workspace's own parts too. Guard: `e2e/side-panels.spec.ts` (an iPhone's insets, 320 /
+  390, 60 chats, the pan put back). `index.html`:
   `apple-mobile-web-app-status-bar-style` is `black` - the app starts under the status bar, not
   beneath it (iOS reads it when the app is ADDED to the Home Screen: an installed copy keeps the
   old value until it is added again). Never `100vh`. Guards: `tests/viewport.test.ts`,

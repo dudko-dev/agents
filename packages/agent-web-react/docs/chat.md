@@ -1352,7 +1352,15 @@ model's context intact.
 The sidebar sits beside a wide panel and overlays a narrow one (under
 `narrowWidth`, default 760 px), where it starts closed. There the chat beside an open
 panel is shaded (`--awr-scrim`), and a tap on it, Esc or the × closes the panel - the
-files panel too.
+files panel too. On a narrow chat (a phone) a side panel is `min(88%, 360px)` wide (a strip of the
+shaded chat stays beside it), its head is a header bar - as tall as the chat's header row, on
+`--awr-bg` with a line under it, the title at the chat's size, "New chat" and the × in that row,
+each a 44 px target - that stays on top while the panel scrolls under it (the panel scrolls by
+itself, never the page: `overscroll-behavior: contain`, momentum on iOS); each chat row and its
+delete × are 44 px targets too. Opening it moves the focus into the panel, closing it gives the
+focus back to where it was (the button that opened it). The × is handed to the panel as
+`headerEnd`: a panel of your own (`components.HistoryList` / `FilesPanel`) that draws it gets it in
+its head row; one that does not keeps it in its corner.
 
 ```ts
 const store = new ChatHistoryStore({ dbName: 'my-app-chats' }) // or { memory: true }
@@ -1372,7 +1380,8 @@ one: the store closes its connection on `versionchange` and opens a new, empty d
 use. See [Several tabs](#several-tabs).
 
 `<ChatHistoryList>` (the sidebar, usable on its own) also takes `renderChat(chat, active, fallback)`
-to draw a row yourself and `formatTime(ms)` for the timestamps.
+to draw a row yourself, `formatTime(ms)` for the timestamps and `headerEnd` (a node at the end of
+its header row, after "New chat").
 
 ## Workspace (virtual file system)
 
@@ -1389,7 +1398,8 @@ riding a dinosaur").
 
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
 `uploadDir` (where uploads go, default `/uploads`), `onOpen(file)` (a row was clicked, in addition to
-the preview) and `renderFile(file, fallback)` to draw a row yourself. A picture's preview opens the
+the preview), `renderFile(file, fallback)` to draw a row yourself and `headerEnd` (a node at the
+end of its header row). A picture's preview opens the
 [image viewer](#pictures-open-in-the-page-the-image-viewer) when clicked (inside `<AgentChat>` it
 follows `imageViewer` / `renderImageViewer`).
 

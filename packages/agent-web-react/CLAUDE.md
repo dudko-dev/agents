@@ -435,7 +435,18 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   run against the scripted endpoint, a reload, a phone (touch pan and pinch through CDP).
   `overlay.spec.ts`: a side panel on a phone (chats, files) closes on a tap on the shaded chat beside
   it (`.awr-chat__scrim`), on Esc and on its × (the wide case - no shade, Esc leaves the panels - is
-  in `apps/app/e2e/overlay.spec.ts`: the demo's chat column is narrow even on a wide screen).
+  in `apps/app/e2e/overlay.spec.ts`: the demo's chat column is narrow even on a wide screen); its
+  head on a phone (320 / 390): "New chat" and the × 44 px targets nothing covers
+  (`elementFromPoint`), the × in the head row, the head still while 60 chats scroll, the 60th
+  opens, the focus into the panel and back. The narrow panels (`styles.css`, `.awr-chat--narrow >
+  aside`): `min(88%, 360px)`, the aside is a BLOCK that scrolls by itself (`overscroll-behavior:
+  contain`; a flex column squeezed the file preview), the panel's wrapper `display: contents` so
+  its `.awr-panel__head` is `position: sticky` over the WHOLE panel (a header bar: 56 px+, on
+  `--awr-bg`, a bottom line, the title at the chat's size, 44 px controls), rows and their × 44 px.
+  The × is `AgentChat`'s, handed to the panel as `headerEnd` (`ChatHistoryList` / `FilesPanel`
+  props); for a host's own `components.HistoryList` / `FilesPanel` it is ALSO drawn in the corner,
+  hidden by `:has()` when the host's panel drew it in its head. An open overlay takes the focus
+  (the aside, `tabIndex={-1}`) and gives it back on close.
   `enterprise.spec.ts` is the one spec that does NOT use the demo: enterprise-managed MCP
   authorization (ID-JAG) has no screen there and the hooks take no `authProvider`, so it drives the
   core on a test-only page (`fixtures/enterprise-page.ts`, bundled with esbuild and served on

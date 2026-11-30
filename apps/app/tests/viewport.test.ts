@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
-import { appHeightOf, KEYBOARD_MIN_PX } from '../src/pwa/viewport.ts'
+import { appHeightOf, KEYBOARD_MIN_PX, windowMovedOf } from '../src/pwa/viewport.ts'
 
 /** The installed app's window: its height above a keyboard, and what the shell declares. */
 
@@ -20,6 +20,21 @@ describe('the height left above an on-screen keyboard', () => {
   test('a pinch-zoom makes the visual viewport smaller too, and is not a keyboard', () => {
     assert.equal(appHeightOf({ layout: 874, visual: 437, scale: 2 }), undefined)
     assert.equal(appHeightOf({ layout: 874, visual: 800, scale: 1.09 }), undefined)
+  })
+})
+
+describe('the window moved off the top while the chat is shown', () => {
+  test('a pan left over after the keyboard went is put back', () => {
+    assert.equal(windowMovedOf({ scrollY: 25, offsetTop: 0, scale: 1 }), true)
+    assert.equal(windowMovedOf({ scrollY: 0, offsetTop: 25, scale: 1 }), true)
+    assert.equal(windowMovedOf({ scrollY: 0.6, offsetTop: 0, scale: 1 }), true)
+  })
+  test('at the top: nothing to do', () => {
+    assert.equal(windowMovedOf({ scrollY: 0, offsetTop: 0, scale: 1 }), false)
+    assert.equal(windowMovedOf({ scrollY: 0.2, offsetTop: 0, scale: 1 }), false)
+  })
+  test('a pinch-zoom moves the visual viewport on purpose, and is left be', () => {
+    assert.equal(windowMovedOf({ scrollY: 0, offsetTop: 120, scale: 2 }), false)
   })
 })
 
