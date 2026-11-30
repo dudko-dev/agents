@@ -37,6 +37,7 @@
  "planned": "Terv",
  "replanned([\"tool\",\"Ab «1» x\"])": "Módosított terv: Ab «1» x",
  "placeholder": "Üzenet az asszisztensnek…  ( / a parancsokhoz )",
+ "placeholderTextOnly": "Üzenet az asszisztensnek…  ( / a parancsokhoz )",
  "placeholderBusy": "Szóljon az asszisztensnek, amíg dolgozik…",
  "message": "Üzenet",
  "commands": "Parancsok",

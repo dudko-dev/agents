@@ -1,5 +1,11 @@
 // ── Hooks ────────────────────────────────────────────────────────────────────
 export { useAgent } from './hooks/use-agent.js'
+export { useRemoteAgent } from './hooks/use-remote-agent.js'
+export type {
+  RemoteAgentHeaders,
+  RemoteAgentOptions,
+  UseRemoteAgentOptions,
+} from './hooks/use-remote-agent.js'
 export type {
   AppToolCall,
   ApproveOptions,
@@ -161,8 +167,13 @@ export { downscaleImage, imageSizeOf } from '@dudko.dev/agent-web-ui'
 export type { DownscaleOptions, ImageSize } from '@dudko.dev/agent-web-ui'
 
 // ── Context ──────────────────────────────────────────────────────────────────
-export { AgentProvider, useAgentContext, useOptionalAgentContext } from './context.js'
-export type { AgentProviderProps } from './context.js'
+export {
+  AgentProvider,
+  RemoteAgentProvider,
+  useAgentContext,
+  useOptionalAgentContext,
+} from './context.js'
+export type { AgentProviderProps, RemoteAgentProviderProps } from './context.js'
 
 // ── Headless state (the pure event → UI reducer, for custom UIs) ─────────────
 export {

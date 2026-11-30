@@ -1,0 +1,773 @@
+// The controller of an agent that runs on a SERVER: the swarm's gateway (examples/swarm-shared's
+// HTTP API - examples/swarm, examples/swarm-cloudflare, -gcp, -aws). The same snapshot and the
+// same methods as `createAgentController`, so a view - `<AgentChat>`, `<dd-agent-chat>`, a Vue /
+// Angular / Svelte binding - draws it unchanged; nothing of the agent is in the page (no model, no
+// key, no tool): the page sends the person's messages and answers, and folds the gateway's event
+// stream (the core's events, as the server's agent emitted them, plus the swarm's turn markers)
+// through the same reducer.
+//
+//   POST /sessions                         the first message starts the session
+//   POST /sessions/:id/messages            every later one (a turn of its own, queued behind one
+//                                          that runs)
+//   POST /sessions/:id/answers/:requestId  a parked approval: { approved, reason? }
+//   POST /sessions/:id/stop                Stop
+//   GET  /sessions/:id/events              SSE, resumed with Last-Event-ID after a drop
+//
+// Transport-agnostic auth: `headers` (a function, called before every request - a signed visitor
+// token, a bearer) and/or `credentials: 'include'` (a cookie). Nothing is kept by this module but
+// the session's id, which the host is told of (`onSessionId`) to keep where it likes.
+import type { AgentEvent, IUsage, RunResult } from '@dudko.dev/agent-web'
+import { agentStateReducer, createInitialAgentState, type AgentAction } from './state.js'
+import type { AgentUiState } from './types.js'
+import { errMessage } from './util.js'
+import type {
+  AgentController,
+  AgentControllerSnapshot,
+  ApproveOptions,
+  RunGoalOptions,
+} from './controller.js'
+
+// ── options ──────────────────────────────────────────────────────────────
+
+/** Headers for every request to the gateway, or a function that returns them (called each time). */
+export type RemoteAgentHeaders =
+  HeadersInit | (() => HeadersInit | undefined | Promise<HeadersInit | undefined>)
+
+/** How `createRemoteAgentController` reaches the gateway. */
+export interface RemoteAgentOptions {
+  /**
+   * The gateway's base URL - the routes are appended to it (`<baseUrl>/sessions`, …). Absolute,
+   * or relative to the page.
+   */
+  baseUrl: string
+  /**
+   * A session to continue (one `onSessionId` gave before - e.g. kept in `sessionStorage`): its
+   * stream is replayed from the start, so the transcript comes back. Without it, the first message
+   * starts a new session. A session the gateway no longer knows (404) is forgotten.
+   */
+  sessionId?: string
+  /**
+   * Headers for every request (`Authorization: Bearer …`, a signed visitor token): an object, or a
+   * function called before each request - so a token can be refreshed. Nothing else is added but
+   * `content-type` / `accept` / `last-event-id`.
+   */
+  headers?: RemoteAgentHeaders
+  /** `fetch`'s `credentials` (default `'same-origin'`; `'include'` sends a cookie cross-site). */
+  credentials?: RequestCredentials
+  /** The `fetch` to use (default the global one). */
+  fetch?: typeof fetch
+  /**
+   * Told the session's id when it changes: a new session started (the first message), one given
+   * that the gateway no longer knows (`undefined`), `reset` (`undefined`), `loadChat`.
+   */
+  onSessionId?: (sessionId: string | undefined) => void
+  /**
+   * Every event, after the reducer folded it: the server agent's, a turn's start as the core's
+   * `run.start` and its end as `final` / `stopped` / `error` (as a local run's), the swarm's
+   * `turn.started` / `turn.ended` markers as they came. A run's `tool.approval-resolved` that only
+   * says it parked is not told.
+   */
+  onEvent?: (event: AgentEvent) => void
+  /** Cap the retained raw event log (default 200; 0 = unbounded). */
+  maxEvents?: number
+  /**
+   * The wait before the stream is opened again after a drop: from `minMs` (default 1000, or the
+   * gateway's `retry:` if larger) doubled up to `maxMs` (default 30 000); reset by a frame.
+   */
+  reconnect?: { minMs?: number; maxMs?: number }
+}
+
+// ── the event stream ─────────────────────────────────────────────────────
+
+/** One frame of the gateway's stream: `id:` (the cursor) and the JSON of `data:`. */
+export interface RemoteFrame {
+  id?: string
+  data: string
+}
+
+/**
+ * An SSE parser fed chunk by chunk (`text/event-stream`): frames end at a blank line, `data:` lines
+ * are joined by `\n`, a `:` line is a comment, `retry:` is reported. Lines may end in `\n`, `\r\n`
+ * or `\r`, and a chunk may end anywhere - inside a line, inside a CRLF.
+ */
+export const createSseParser = (
+  onFrame: (frame: RemoteFrame) => void,
+  onRetry?: (ms: number) => void,
+) => {
+  let buffer = ''
+  let data: string[] = []
+  let id: string | undefined
+  let sawCr = false
+  const line = (text: string): void => {
+    if (text === '') {
+      if (data.length > 0) onFrame({ ...(id !== undefined ? { id } : {}), data: data.join('\n') })
+      data = []
+      id = undefined
+      return
+    }
+    if (text.startsWith(':')) return
+    const colon = text.indexOf(':')
+    const field = colon < 0 ? text : text.slice(0, colon)
+    let value = colon < 0 ? '' : text.slice(colon + 1)
+    if (value.startsWith(' ')) value = value.slice(1)
+    if (field === 'data') data.push(value)
+    else if (field === 'id' && !value.includes('\0')) id = value
+    else if (field === 'retry' && /^\d+$/.test(value)) onRetry?.(Number(value))
+  }
+  return {
+    push: (chunk: string): void => {
+      let text = buffer + chunk
+      buffer = ''
+      // A CRLF split across two chunks: the LF is not a second line end.
+      if (sawCr && text.startsWith('\n')) text = text.slice(1)
+      sawCr = false
+      let start = 0
+      for (let i = 0; i < text.length; i += 1) {
+        const c = text[i]
+        if (c !== '\n' && c !== '\r') continue
+        line(text.slice(start, i))
+        if (c === '\r') {
+          if (i + 1 === text.length) sawCr = true
+          else if (text[i + 1] === '\n') i += 1
+        }
+        start = i + 1
+      }
+      buffer = text.slice(start)
+    },
+  }
+}
+
+/** A cursor (`<turn>:<attempt>:<seq>`) as numbers; `undefined` when it is not one. */
+export const parseRemoteCursor = (
+  raw: string | undefined,
+): { turn: number; attempt: number; seq: number } | undefined => {
+  const m = typeof raw === 'string' ? /^(\d+):(\d+):(\d+)$/.exec(raw.trim()) : null
+  return m ? { turn: Number(m[1]), attempt: Number(m[2]), seq: Number(m[3]) } : undefined
+}
+
+const compareCursors = (
+  a: { turn: number; attempt: number; seq: number },
+  b: { turn: number; attempt: number; seq: number },
+): number => a.turn - b.turn || a.attempt - b.attempt || a.seq - b.seq
+
+/**
+ * What a part of the view an event writes into, so the copy a LATER attempt of the turn writes
+ * again replaces the earlier one (delivery is at-least-once: a step a crash interrupted runs again
+ * under the next attempt, and a resumed turn opens the step it parked in again). `undefined`: an
+ * event that is never written twice (a marker, an approval, usage).
+ */
+export const remoteEventScope = (event: { type: string; step?: unknown }): string | undefined => {
+  const step = (event.step as { id?: unknown } | undefined)?.id
+  if (event.type.startsWith('step.') && typeof step === 'string') return `step:${step}`
+  if (event.type === 'final' || event.type.startsWith('final.')) return 'final'
+  if (event.type.startsWith('plan.') || event.type === 'replan.decision') return 'plan'
+  return undefined
+}
+
+/**
+ * A server event as the browser's reducer reads it: the Node core's `error` carries an Error,
+ * which the stream stores as `{ name, message }` - the reducer wants its text.
+ */
+export const remoteEventOf = (event: Record<string, unknown>): AgentEvent => {
+  if (event.type === 'error' && typeof event.error !== 'string') {
+    const err = event.error as { message?: unknown } | undefined
+    return {
+      ...event,
+      error: typeof err?.message === 'string' ? err.message : 'error',
+    } as unknown as AgentEvent
+  }
+  return event as unknown as AgentEvent
+}
+
+// ── the controller ───────────────────────────────────────────────────────
+
+const emptyUsage = (): IUsage => ({ inputTokens: 0, outputTokens: 0, totalTokens: 0 })
+
+/** A message id the gateway takes (`[A-Za-z0-9_-]{1,64}`): a retried POST is then harmless. */
+const newMessageId = (): string =>
+  globalThis.crypto?.randomUUID?.() ??
+  `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+
+class GatewayError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string | undefined,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'GatewayError'
+  }
+}
+
+/** The snapshot of a remote controller before anything happened (what a view shows first). */
+export const createInitialRemoteSnapshot = (
+  options: Pick<RemoteAgentOptions, 'sessionId'> = {},
+): AgentControllerSnapshot =>
+  snapshotOf({ ...createInitialAgentState(), status: 'ready' }, options.sessionId ?? '', new Set())
+
+const snapshotOf = (
+  state: AgentUiState,
+  sessionId: string,
+  answering: ReadonlySet<string>,
+): AgentControllerSnapshot =>
+  Object.freeze({
+    ...state,
+    isRunning: state.status === 'running',
+    isReady: state.status === 'ready',
+    // A request answered here waits for the stream to say so: not offered twice meanwhile.
+    pendingApprovals: state.approvals.filter(
+      (a) => a.status === 'pending' && !a.remote && !answering.has(a.id),
+    ),
+    pendingQuestions: [],
+    // The server's policy decides; a view hides the switch for a remote agent.
+    approvalMode: 'ask-writes' as const,
+    sessionId,
+  })
+
+/** One action of the turn in view, kept so the turn can be folded again without an old copy. */
+interface TurnEntry {
+  action: AgentAction
+  attempt: number
+  scope?: string
+}
+
+/**
+ * The agent on a server, as a controller: see the module's header. The stream of a session given
+ * as `sessionId` is opened at once; otherwise the first `run` starts a session. `dispose` closes
+ * the stream and lets everything go.
+ *
+ * ```js
+ * const chat = createRemoteAgentController({
+ *   baseUrl: 'https://support.example.com/agent',
+ *   headers: async () => ({ authorization: `Bearer ${await visitorToken()}` }),
+ *   sessionId: sessionStorage.getItem('chat') ?? undefined,
+ *   onSessionId: (id) => (id ? sessionStorage.setItem('chat', id) : sessionStorage.removeItem('chat')),
+ * })
+ * ```
+ *
+ * What a server agent does not have answers as "not available", as the local controller does
+ * before its agent exists: `agent` is `undefined`; `answerQuestion`, `stopSubagent`, `sendRemote`
+ * and `forgetSkill` answer `false`; `compact` resolves `undefined`; `approveAppToolCall` and
+ * `sampleForApp` throw; `setApprovalMode`, `stopRemote` and `reload` do nothing (`reload` opens
+ * the stream again). `run` takes text only (images or files: refused, said as an error). A run's
+ * result is the turn's: its answer, `stopped`, its usage.
+ */
+export const createRemoteAgentController = (options: RemoteAgentOptions): AgentController => {
+  const base = options.baseUrl.replace(/\/+$/, '')
+  const doFetch: typeof fetch = options.fetch ?? ((...args) => globalThis.fetch(...args))
+  const minWait = Math.max(0, options.reconnect?.minMs ?? 1000)
+  const maxWait = Math.max(minWait, options.reconnect?.maxMs ?? 30_000)
+  const maxEvents = options.maxEvents
+
+  let disposed = false
+  let sessionId: string | undefined = options.sessionId?.trim() || undefined
+  let state: AgentUiState = { ...createInitialAgentState(), status: 'ready' }
+  let snapshot: AgentControllerSnapshot | undefined
+  const listeners = new Set<() => void>()
+  // Approvals answered here, until the stream says they were decided (or the POST failed).
+  const answering = new Set<string>()
+
+  const changed = (): void => {
+    snapshot = undefined
+    for (const listener of [...listeners]) {
+      try {
+        listener()
+      } catch (err) {
+        queueMicrotask(() => {
+          throw err
+        })
+      }
+    }
+  }
+  const apply = (action: AgentAction): void => {
+    if (disposed) return
+    const next = agentStateReducer(state, action)
+    if (next === state) return
+    state = next
+    changed()
+  }
+
+  // ── the turn in view ──
+  // The state before the turn's start (`turn.started`) and every action of the turn since: a
+  // later attempt writing a part again folds the turn once more without the earlier copy.
+  let turn: { number: number; start: AgentUiState; entries: TurnEntry[] } | undefined
+  // The message ids of the turn in view, and what it has shown (an answer).
+  let turnIds: string[] = []
+  let turnFinal = false
+  // Messages sent here that no turn has taken yet (in order): shown as queued.
+  let waiting: { id: string; text: string }[] = []
+  // `run` calls waiting for their turn's end, by message id.
+  const runs = new Map<string, (result: RunResult | undefined) => void>()
+
+  const fold = (action: AgentAction, attempt = 0, scope?: string): void => {
+    if (turn) {
+      if (
+        scope !== undefined &&
+        turn.entries.some((e) => e.scope === scope && e.attempt < attempt)
+      ) {
+        // A later attempt writes this part again: the earlier copy goes, the turn is folded anew.
+        turn.entries = turn.entries.filter((e) => !(e.scope === scope && e.attempt < attempt))
+        let s = turn.start
+        for (const e of turn.entries) s = agentStateReducer(s, e.action)
+        state = s
+        changed()
+      }
+      turn.entries.push({ action, attempt, ...(scope !== undefined ? { scope } : {}) })
+    }
+    apply(action)
+    if (action.type === 'event' && !disposed) tell(action.event)
+  }
+  // The host's `onEvent`: every event as the reducer took it (a turn's start as `run.start`, its
+  // end as `final` / `stopped` / `error`), and the swarm's markers as they came.
+  const tell = (e: AgentEvent): void => {
+    try {
+      options.onEvent?.(e)
+    } catch {
+      /* a bad host handler must not break the stream */
+    }
+  }
+  const event = (e: AgentEvent): AgentAction => ({
+    type: 'event',
+    event: e,
+    maxEvents,
+    at: Date.now(),
+  })
+  const queueShown = (): void => {
+    for (const w of waiting) fold(event({ type: 'message.queued', id: w.id, text: w.text }))
+  }
+
+  const endTurn = (body: Record<string, unknown>): void => {
+    const status = body.status
+    const text = typeof body.text === 'string' ? body.text : ''
+    if (status === 'completed') {
+      if (!turnFinal && text) fold(event({ type: 'final', text }))
+    } else if (status === 'stopped') {
+      fold(event({ type: 'stopped' }))
+    } else if (status === 'failed') {
+      const error = typeof body.error === 'string' && body.error ? body.error : 'the turn failed'
+      fold(event({ type: 'error', phase: 'run', error }))
+    }
+    const result: RunResult | undefined =
+      status === 'failed'
+        ? undefined
+        : {
+            runId: typeof body.runId === 'string' ? body.runId : '',
+            goal: state.goal ?? '',
+            final: state.finalText || text,
+            plan: state.plan ?? { thought: '', steps: [] },
+            trace: [],
+            steps: state.steps.length,
+            applied: 0,
+            stopped: status === 'stopped',
+            usage: (body.usage as IUsage | undefined) ?? state.usage ?? emptyUsage(),
+            skills: [],
+          }
+    for (const id of turnIds) {
+      const done = runs.get(id)
+      runs.delete(id)
+      done?.(result)
+    }
+    turn = undefined
+    turnIds = []
+    turnFinal = false
+    answering.clear()
+    // Still running while a message sent here waits for its turn.
+    apply({ type: 'status', status: waiting.length > 0 ? 'running' : 'ready' })
+  }
+
+  const onFrame = (frame: RemoteFrame): void => {
+    let parsed: { event?: Record<string, unknown> }
+    try {
+      parsed = JSON.parse(frame.data) as { event?: Record<string, unknown> }
+    } catch {
+      return
+    }
+    const raw = parsed?.event
+    if (!raw || typeof raw !== 'object' || typeof raw.type !== 'string') return
+    const cursor = parseRemoteCursor(frame.id)
+    const attempt = cursor?.attempt ?? 0
+    const shown = remoteEventOf(raw)
+    if (raw.type === 'turn.started') {
+      const ids = Array.isArray(raw.messageIds)
+        ? raw.messageIds.filter((x): x is string => typeof x === 'string')
+        : []
+      waiting = waiting.filter((w) => !ids.includes(w.id))
+      turnIds = ids
+      turnFinal = false
+      apply({ type: 'status', status: 'running' })
+      turn = { number: cursor?.turn ?? 0, start: state, entries: [] }
+      const goal = typeof raw.input === 'string' ? raw.input : ''
+      fold(event({ type: 'run.start', goal }))
+      queueShown()
+    } else if (raw.type === 'turn.ended') {
+      endTurn(raw)
+    } else if (raw.type === 'tool.approval-resolved' && raw.parked === true) {
+      // The run parked on the question: it is still the person's to answer, not refused.
+    } else {
+      if (raw.type === 'tool.approval-resolved' && typeof raw.id === 'string') {
+        answering.delete(raw.id)
+      }
+      if (raw.type === 'final') turnFinal = true
+      fold(event(shown), attempt, remoteEventScope(raw as { type: string; step?: unknown }))
+    }
+    if (raw.type === 'turn.started' || raw.type === 'turn.ended') tell(shown)
+  }
+
+  // ── requests ──
+  const headersFor = async (extra: Record<string, string>): Promise<Headers> => {
+    const given = typeof options.headers === 'function' ? await options.headers() : options.headers
+    const headers = new Headers(given ?? {})
+    for (const [k, v] of Object.entries(extra)) headers.set(k, v)
+    return headers
+  }
+  const request = async (
+    path: string,
+    init: { method: 'GET' | 'POST'; body?: unknown; headers?: Record<string, string> },
+    signal?: AbortSignal,
+  ): Promise<Response> => {
+    const res = await doFetch(`${base}${path}`, {
+      method: init.method,
+      headers: await headersFor({
+        ...(init.body !== undefined ? { 'content-type': 'application/json' } : {}),
+        ...init.headers,
+      }),
+      ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+      credentials: options.credentials ?? 'same-origin',
+      ...(signal ? { signal } : {}),
+    })
+    if (!res.ok) {
+      let code: string | undefined
+      let message = `the agent's server answered ${res.status}`
+      try {
+        const body = (await res.json()) as { error?: { code?: unknown; message?: unknown } }
+        if (typeof body?.error?.code === 'string') code = body.error.code
+        if (typeof body?.error?.message === 'string') message = body.error.message
+      } catch {
+        /* no JSON body */
+      }
+      throw new GatewayError(res.status, code, message)
+    }
+    return res
+  }
+  const post = async (path: string, body: unknown): Promise<unknown> => {
+    const res = await request(path, { method: 'POST', body })
+    try {
+      return await res.json()
+    } catch {
+      return undefined
+    }
+  }
+
+  const sayError = (err: unknown): void =>
+    fold(event({ type: 'error', phase: 'execute', error: errMessage(err) }))
+
+  // ── the stream ──
+  let streamAbort: AbortController | undefined
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let cursor: string | undefined
+  let lastCursor: { turn: number; attempt: number; seq: number } | undefined
+  let wait = minWait
+  let serverRetry = 0
+  // Which open: a newer one (another session, dispose) makes an older one's frames moot.
+  let streamGeneration = 0
+
+  const closeStream = (): void => {
+    streamGeneration += 1
+    streamAbort?.abort()
+    streamAbort = undefined
+    if (retryTimer !== undefined) clearTimeout(retryTimer)
+    retryTimer = undefined
+  }
+  const scheduleReconnect = (generation: number): void => {
+    if (disposed || generation !== streamGeneration || retryTimer !== undefined) return
+    const delay = Math.min(maxWait, Math.max(wait, serverRetry))
+    wait = Math.min(maxWait, Math.max(minWait, wait * 2) || minWait)
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined
+      if (generation === streamGeneration) void openStream(generation)
+    }, delay)
+  }
+  const openStream = async (generation = streamGeneration): Promise<void> => {
+    const sid = sessionId
+    if (disposed || !sid || generation !== streamGeneration || streamAbort) return
+    const ac = new AbortController()
+    streamAbort = ac
+    const decoder = new TextDecoder()
+    // Closing the stream cancels its BODY too, not only the fetch's signal: a host's `fetch` need
+    // not tie the body to the signal (a wrapper, a test's handler; undici's `Request` follows an
+    // init signal only while the Request lives), and a read in flight would hold the stream open.
+    let cancelBody: (() => void) | undefined
+    try {
+      const res = await request(
+        `/sessions/${encodeURIComponent(sid)}/events`,
+        {
+          method: 'GET',
+          headers: { accept: 'text/event-stream', ...(cursor ? { 'last-event-id': cursor } : {}) },
+        },
+        ac.signal,
+      )
+      const reader = res.body?.getReader()
+      if (!reader) throw new Error('the event stream has no body')
+      cancelBody = () => void reader.cancel().catch(() => {})
+      if (ac.signal.aborted) cancelBody()
+      else ac.signal.addEventListener('abort', cancelBody, { once: true })
+      const parser = createSseParser(
+        (frame) => {
+          if (generation !== streamGeneration) return
+          const at = parseRemoteCursor(frame.id)
+          // Seen already (a replay after a reconnect without the cursor): skipped.
+          if (at && lastCursor && compareCursors(at, lastCursor) <= 0) return
+          if (at) lastCursor = at
+          if (frame.id) cursor = frame.id
+          wait = minWait
+          onFrame(frame)
+        },
+        (ms) => {
+          serverRetry = ms
+        },
+      )
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done || generation !== streamGeneration) break
+        parser.push(decoder.decode(value, { stream: true }))
+      }
+    } catch (err) {
+      if (generation === streamGeneration && !disposed) {
+        if (err instanceof GatewayError && err.status === 404) {
+          // The gateway does not know the session (any more): a new one starts with the next
+          // message.
+          forgetSession()
+          return
+        }
+        if (
+          err instanceof GatewayError &&
+          (err.status === 400 || err.status === 401 || err.status === 403)
+        ) {
+          sayError(err)
+        }
+      }
+    } finally {
+      if (cancelBody) ac.signal.removeEventListener('abort', cancelBody)
+      if (streamAbort === ac) streamAbort = undefined
+    }
+    scheduleReconnect(generation)
+  }
+
+  const setSession = (next: string | undefined): void => {
+    if (next === sessionId) return
+    sessionId = next
+    snapshot = undefined
+    changed()
+    try {
+      options.onSessionId?.(next)
+    } catch {
+      /* the host's problem */
+    }
+  }
+  const forgetSession = (): void => {
+    closeStream()
+    cursor = undefined
+    lastCursor = undefined
+    turn = undefined
+    turnIds = []
+    setSession(undefined)
+  }
+
+  // ── the methods ──
+  const run = async (goal: string, runOptions?: RunGoalOptions): Promise<RunResult | undefined> => {
+    if (disposed || state.status === 'running') return undefined
+    if (runOptions?.images?.length || runOptions?.files?.length) {
+      sayError(new Error('this agent takes text only: attachments are not sent'))
+      return undefined
+    }
+    const text = goal.trim() ? goal : (runOptions?.label ?? '')
+    if (!text.trim()) return undefined
+    const id = newMessageId()
+    const shown = runOptions?.label?.trim() ? runOptions.label : text
+    apply({ type: 'status', status: 'running' })
+    apply({ type: 'submitted', goal: shown })
+    waiting.push({ id, text })
+    const ended = new Promise<RunResult | undefined>((resolve) => runs.set(id, resolve))
+    try {
+      await sendMessage(id, text)
+    } catch (err) {
+      runs.delete(id)
+      waiting = waiting.filter((w) => w.id !== id)
+      // What was shown as sent goes; the words come back to be sent again.
+      fold(event({ type: 'stopped' }))
+      apply({ type: 'status', status: 'ready' })
+      apply({ type: 'undelivered', texts: [...state.undelivered, text] })
+      sayError(err)
+      return undefined
+    }
+    return ended
+  }
+
+  // A message to the session: the first starts one; a session that has ended starts a new one.
+  const sendMessage = async (id: string, text: string): Promise<void> => {
+    const sid = sessionId
+    if (sid) {
+      try {
+        await post(`/sessions/${encodeURIComponent(sid)}/messages`, { text, id })
+        return
+      } catch (err) {
+        const gone =
+          err instanceof GatewayError &&
+          (err.status === 404 || (err.status === 409 && err.code === 'session_ended'))
+        if (!gone || sessionId !== sid) throw err
+        forgetSession()
+      }
+    }
+    const made = (await post('/sessions', { message: text, id })) as { sessionId?: unknown }
+    if (disposed) return
+    if (typeof made?.sessionId !== 'string')
+      throw new Error('the agent’s server started no session')
+    closeStream()
+    cursor = undefined
+    lastCursor = undefined
+    wait = minWait
+    setSession(made.sessionId)
+    void openStream()
+  }
+
+  const send = (text: string): boolean => {
+    const clean = typeof text === 'string' ? text.trim() : ''
+    if (disposed || state.status !== 'running' || !clean || !sessionId) return false
+    const id = newMessageId()
+    waiting.push({ id, text: clean })
+    fold(event({ type: 'message.queued', id, text: clean }))
+    void post(`/sessions/${encodeURIComponent(sessionId)}/messages`, { text: clean, id }).catch(
+      (err) => {
+        waiting = waiting.filter((w) => w.id !== id)
+        fold({ type: 'undelivered', texts: [...state.undelivered, clean], keepQueued: true })
+        sayError(err)
+      },
+    )
+    return true
+  }
+
+  const stop = (): void => {
+    if (disposed || !sessionId || state.status !== 'running') return
+    const sid = sessionId
+    // A stop drops the messages waiting behind the turn too: they come back to be sent again.
+    const left = waiting.map((w) => w.text)
+    waiting = []
+    for (const [id, done] of runs) if (!turnIds.includes(id)) (runs.delete(id), done(undefined))
+    if (left.length > 0) fold({ type: 'undelivered', texts: [...state.undelivered, ...left] })
+    // Nothing of it began here yet: the turn shown at submit goes.
+    if (!turn) {
+      fold(event({ type: 'stopped' }))
+      apply({ type: 'status', status: 'ready' })
+    }
+    void post(`/sessions/${encodeURIComponent(sid)}/stop`, {}).catch(sayError)
+  }
+
+  const answer = (id: string, body: { approved: boolean; reason?: string }): void => {
+    const sid = sessionId
+    if (disposed || !sid || answering.has(id)) return
+    if (!state.approvals.some((a) => a.id === id && a.status === 'pending')) return
+    answering.add(id)
+    changed()
+    void post(`/sessions/${encodeURIComponent(sid)}/answers/${encodeURIComponent(id)}`, body).catch(
+      (err) => {
+        // Answered already (another tab, a retry): the stream will say how.
+        if (err instanceof GatewayError && err.status === 409) return
+        answering.delete(id)
+        changed()
+        sayError(err)
+      },
+    )
+  }
+  const approve = (id: string, _opts?: ApproveOptions): void => {
+    // "Always allow" is not a server's: every call is decided on its own there.
+    void _opts
+    answer(id, { approved: true })
+  }
+  const deny = (id: string, reason?: string): void =>
+    answer(id, { approved: false, ...(reason ? { reason: reason.slice(0, 2000) } : {}) })
+
+  const reset = (): void => {
+    if (disposed) return
+    for (const [id, done] of runs) (runs.delete(id), done(undefined))
+    waiting = []
+    answering.clear()
+    forgetSession()
+    apply({ type: 'reset' })
+    apply({ type: 'status', status: 'ready' })
+  }
+
+  const loadChat = (chat: { sessionId: string }): void => {
+    if (disposed) return
+    const next = chat.sessionId?.trim()
+    if (!next || next === sessionId) return
+    reset()
+    setSession(next)
+    void openStream()
+  }
+
+  const dispose = (): void => {
+    if (disposed) return
+    disposed = true
+    closeStream()
+    for (const [id, done] of runs) (runs.delete(id), done(undefined))
+    listeners.clear()
+  }
+
+  // ── start ──
+  if (sessionId) void openStream()
+
+  const notAvailable = (what: string) => async (): Promise<never> => {
+    throw new Error(`${what} is not available for an agent on a server`)
+  }
+
+  return {
+    getSnapshot: () => (snapshot ??= snapshotOf(state, sessionId ?? '', answering)),
+    subscribe: (listener) => {
+      if (disposed) return () => {}
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+    // A server agent's configuration is the server's.
+    update: () => {},
+    dispose,
+    get agent() {
+      return undefined
+    },
+    get disposed() {
+      return disposed
+    },
+    run,
+    stop,
+    stopRemote: () => {},
+    send,
+    sendRemote: () => false,
+    stopSubagent: () => false,
+    forgetSkill: async () => false,
+    sendUndelivered: () => {
+      const texts = state.undelivered
+      if (disposed || texts.length === 0 || state.status === 'running') return
+      apply({ type: 'undelivered', texts: [] })
+      void run(texts.join('\n\n'))
+    },
+    discardUndelivered: () => apply({ type: 'undelivered', texts: [] }),
+    reset,
+    // Opens the stream again at once (after the network came back, say).
+    reload: () => {
+      if (disposed || !sessionId) return
+      if (retryTimer !== undefined) clearTimeout(retryTimer)
+      retryTimer = undefined
+      wait = minWait
+      void openStream()
+    },
+    approve,
+    deny,
+    answerQuestion: () => false,
+    setApprovalMode: () => {},
+    approveAppToolCall: notAvailable('An app’s tool call'),
+    sampleForApp: notAvailable('An app’s sampling'),
+    compact: async () => undefined,
+    loadChat,
+  }
+}

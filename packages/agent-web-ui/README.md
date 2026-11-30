@@ -76,7 +76,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
-| `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController` (see [Controller](#controller)) | the core (its `createAgent`) |
+| `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core (its `createAgent`) |
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
@@ -190,6 +190,53 @@ stop.onclick = () => chat.stop()
 allow.onclick = () => chat.approve(chat.getSnapshot().pendingApprovals[0].id)
 // when the view goes away: off(); chat.dispose()
 ```
+
+### An agent on a server
+
+`createRemoteAgentController(options)` is the same store for an agent that runs on a SERVER - the
+swarm's gateway (`examples/swarm*` in the repository: Temporal + Postgres, Cloudflare, Google
+Cloud, AWS - one HTTP API). The same snapshot and the same methods, so any view of the controller
+draws it unchanged; nothing of the agent is in the page (no model, no key, no tool).
+
+```js
+import { createRemoteAgentController } from '@dudko.dev/agent-web-ui/controller'
+
+const chat = createRemoteAgentController({
+  baseUrl: 'https://support.example.com/agent',
+  headers: async () => ({ authorization: `Bearer ${await visitorToken()}` }), // or credentials: 'include'
+  sessionId: sessionStorage.getItem('chat') ?? undefined,
+  onSessionId: (id) => (id ? sessionStorage.setItem('chat', id) : sessionStorage.removeItem('chat')),
+})
+```
+
+- `run(text)` - the first message `POST /sessions`, the next ones `POST /sessions/:id/messages`
+  (each with an id: a retried POST is harmless); shown at once, its turn takes its place. Resolves
+  with the turn's result, `undefined` when it failed (the error said, the words back in
+  `undelivered`). Text only: images or files are refused in words.
+- The turn streams in from `GET /sessions/:id/events` (SSE read through `fetch`, so `headers` can
+  carry a token), folded by the same reducer - the server's agent emits the core's events, the
+  swarm's `turn.started` / `turn.ended` frame each turn. A dropped stream is opened again with
+  `Last-Event-ID` after `reconnect.minMs` (default 1 s, or the gateway's `retry:`), doubled up to
+  `reconnect.maxMs` (30 s); a frame resets it. A later attempt's copy of a step, the answer or the
+  plan replaces the earlier one (`remoteEventScope`): delivery is at-least-once.
+- `sessionId` - a session to continue: its stream is replayed, the transcript comes back. 404:
+  forgotten; 409 `session_ended`: the next message starts a new one. `onSessionId` is told every
+  change.
+- `pendingApprovals` - a call the server's policy asks about parks the turn; `approve(id)` /
+  `deny(id, reason)` post `{ approved }` to `POST /sessions/:id/answers/:requestId` (no
+  `remember`: every call is decided on its own on a server). `stop()` is
+  `POST /sessions/:id/stop`. `send(text)` while a turn runs posts a message that waits in `queued`
+  for its own turn.
+- Not available, answered as before an agent exists: `agent` (`undefined`), `answerQuestion`,
+  `stopSubagent`, `sendRemote`, `forgetSkill` (`false`), `compact` (`undefined`),
+  `approveAppToolCall` / `sampleForApp` (throw), `setApprovalMode`, `stopRemote`, `update` (do
+  nothing). `reset()` forgets the session; `loadChat({ sessionId })` opens another; `reload()` opens
+  the stream again now. `dispose()` closes the stream and clears the reconnect timer.
+- `createInitialRemoteSnapshot({ sessionId })` is its snapshot before one exists. `createSseParser`,
+  `parseRemoteCursor`, `remoteEventScope` and `remoteEventOf` are its pure parts.
+
+The React package's `useRemoteAgent` / `<RemoteAgentProvider>` and the element's `backend`
+attribute are this controller.
 
 ## Labels
 

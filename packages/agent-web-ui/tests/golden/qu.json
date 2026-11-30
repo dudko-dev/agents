@@ -37,6 +37,7 @@
  "planned": "Plan",
  "replanned([\"tool\",\"Ab «1» x\"])": "Plan tikrasqa: Ab «1» x",
  "placeholder": "Yanapaqman qillqay…  ( / kamachikunapaq )",
+ "placeholderTextOnly": "Yanapaqman qillqay…  ( / kamachikunapaq )",
  "placeholderBusy": "Yanapaqman imatapas niy llamk’achkaptin…",
  "message": "Willakuy",
  "commands": "Kamachikuna",

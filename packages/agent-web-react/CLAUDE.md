@@ -92,6 +92,12 @@ against its production build.
   not know the option - and the redirect record goes through `mcpOAuthRecordOf` /
   `mcpOAuthOptionsOfRecord`, so the same client comes back; `oauthRegistration` from
   `mcpOAuthRegistrationOf`),
+  `use-remote-agent` (`useRemoteAgent`: the ui package's `createRemoteAgentController` + React -
+  an agent on a server; `useControllerStore` in `use-agent.ts` is what both hooks share: the
+  controller made in a mount effect, made again when its deps change - for the remote one the base
+  URL and a session it is NOT already on: the id it started, handed back by the host, makes no new
+  controller - read through `useSyncExternalStore`, methods of a stable identity;
+  `<RemoteAgentProvider>` in `context.tsx`; `tests/remote-agent.test.ts`),
   `use-mcp-servers` (several servers), `use-chat-history`, `use-virtual-files`,
   `use-speech-to-text`, `use-audio-recorder`, `use-read-aloud`, `use-speech-voices` (voice, below).
 - Voice — `agent-web-ui/src/voice/record.ts` (no React: `startRecording` over `getUserMedia` + `MediaRecorder`

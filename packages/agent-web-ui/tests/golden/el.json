@@ -37,6 +37,7 @@
  "planned": "Σχέδιο",
  "replanned([\"tool\",\"Ab «1» x\"])": "Το σχέδιο άλλαξε: Ab «1» x",
  "placeholder": "Μήνυμα στον βοηθό…  ( / για εντολές )",
+ "placeholderTextOnly": "Μήνυμα στον βοηθό…  ( / για εντολές )",
  "placeholderBusy": "Πείτε κάτι στον βοηθό όσο δουλεύει…",
  "message": "Μήνυμα",
  "commands": "Εντολές",

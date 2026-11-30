@@ -37,6 +37,7 @@
  "planned": "Plan",
  "replanned([\"tool\",\"Ab «1» x\"])": "Plan an chanje: Ab «1» x",
  "placeholder": "Ekri asistan an…  ( / pou kòmand yo )",
+ "placeholderTextOnly": "Ekri asistan an…  ( / pou kòmand yo )",
  "placeholderBusy": "Di asistan an yon bagay pandan l ap travay…",
  "message": "Mesaj",
  "commands": "Kòmand",

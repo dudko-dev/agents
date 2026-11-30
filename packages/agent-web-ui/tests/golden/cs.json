@@ -37,6 +37,7 @@
  "planned": "Plán",
  "replanned([\"tool\",\"Ab «1» x\"])": "Plán změněn: Ab «1» x",
  "placeholder": "Napište asistentovi…  ( / pro příkazy )",
+ "placeholderTextOnly": "Napište asistentovi…  ( / pro příkazy )",
  "placeholderBusy": "Řekněte asistentovi něco, zatímco pracuje…",
  "message": "Zpráva",
  "commands": "Příkazy",

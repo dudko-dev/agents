@@ -37,6 +37,7 @@
  "planned": "Plano",
  "replanned([\"tool\",\"Ab «1» x\"])": "Plano alterado: Ab «1» x",
  "placeholder": "Escreva para o assistente…  ( / para comandos )",
+ "placeholderTextOnly": "Escreva para o assistente…  ( / para comandos )",
  "placeholderBusy": "Diga algo ao assistente enquanto ele trabalha…",
  "message": "Mensagem",
  "commands": "Comandos",

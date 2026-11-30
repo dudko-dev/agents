@@ -37,6 +37,7 @@
  "planned": "Plan",
  "replanned([\"tool\",\"Ab «1» x\"])": "Plan değişti: Ab «1» x",
  "placeholder": "Asistana yazın…  ( komutlar için / )",
+ "placeholderTextOnly": "Asistana yazın…  ( komutlar için / )",
  "placeholderBusy": "Asistan çalışırken ona bir şey söyleyin…",
  "message": "Mesaj",
  "commands": "Komutlar",

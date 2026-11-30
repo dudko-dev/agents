@@ -7,7 +7,9 @@ package, five private apps and private examples (with their shared package):
 - `packages/agent-web` — `@dudko.dev/agent-web`, the in-browser agent (the core of the next two).
 - `packages/agent-web-ui` — `@dudko.dev/agent-web-ui`, the framework-free UI logic of the in-browser
   agent: the event → UI state reducer and its view types, the labels, the pure helpers of the
-  composer and the transcript, voice, saved chats, the security cores of the sandboxed frame and of
+  composer and the transcript, voice, saved chats, the controller of an agent on a SERVER
+  (`createRemoteAgentController`: the swarm's gateway, the same snapshot and methods), the
+  security cores of the sandboxed frame and of
   MCP Apps, the MCP Apps sandbox page for a server (`./mcp-app-sandbox`), the pipeline editor's
   logic and the canvas's maths, the answers' Markdown as a tree (`./markdown`: the parser the React
   package's `./markdown` renderer draws, and the app and the demo use), the chat's labels in 33
@@ -23,7 +25,8 @@ package, five private apps and private examples (with their shared package):
 - `packages/agent-web-element` — `@dudko.dev/agent-web-element`, `<dd-agent-chat>`: the React
   package's chat as a standard web component for a page without React (Vue, Angular, Svelte,
   Solid, Astro, plain HTML). React, react-dom and the React package are bundled inside; the core is
-  a peer, `agent-web-ui` a dependency; a browser build (`dist/browser/agent-web-element.js`) for a
+  a peer, `agent-web-ui` a dependency; `backend` points it at an agent on a server (the swarm's
+  gateway: no model or key in the page); a browser build (`dist/browser/agent-web-element.js`) for a
   `<script type="module">` with an import map. The chat in an open shadow root by default, the light
   DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
   `e2e/` serves test-only plain HTML pages of its own and runs every spec in both.

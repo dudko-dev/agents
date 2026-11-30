@@ -78,26 +78,11 @@ export const useAgent = (
   configRef.current = config
   const optionsRef = useRef(options)
   optionsRef.current = options
-
-  // Made in an effect, never in render: making one builds the agent and opens the other-tab
-  // channels. Until then (the first render, a server render) the view is its initial snapshot.
-  const [controller, setController] = useState<AgentController | undefined>(undefined)
   const [initial] = useState(() => createInitialAgentSnapshot(config))
-  // The controller the methods reach (set at once, not at the next render).
-  const current = useRef<AgentController | undefined>(undefined)
-  // Calls made before there is one - a child's mount effects run before this component's -, in
-  // order: they reach it as soon as it is made, as they reached the hook's state before.
-  const early = useRef<((made: AgentController) => void)[]>([])
-  useEffect(() => {
-    const made = createAgentController(configRef.current, optionsRef.current)
-    current.current = made
-    for (const call of early.current.splice(0)) call(made)
-    setController(made)
-    return () => {
-      made.dispose()
-      if (current.current === made) current.current = undefined
-    }
-  }, [])
+  const { controller, snapshot, actions } = useControllerStore(
+    () => createAgentController(configRef.current, optionsRef.current),
+    initial,
+  )
 
   // After every render: the latest config and options (no rebuild; a new mode, other-tab
   // channels and `autoStart` are applied).
@@ -121,6 +106,45 @@ export const useAgent = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [controller, ...(options.deps ?? [])],
   )
+
+  return { ...snapshot, ...actions, agent: controller?.agent }
+}
+
+/**
+ * A controller as React state - what `useAgent` and `useRemoteAgent` share: made by `make` in a
+ * mount effect (never in render) and disposed in its cleanup - made again when `deps` change -,
+ * read through `useSyncExternalStore` (`initial` until there is one), and its methods of a stable
+ * identity for the component's life that reach the current controller.
+ * @internal
+ */
+export const useControllerStore = (
+  make: () => AgentController,
+  initial: AgentControllerSnapshot,
+  deps: DependencyList = [],
+): {
+  controller: AgentController | undefined
+  snapshot: AgentControllerSnapshot
+  actions: AgentControllerActions
+} => {
+  const makeRef = useRef(make)
+  makeRef.current = make
+  const [controller, setController] = useState<AgentController | undefined>(undefined)
+  // The controller the methods reach (set at once, not at the next render).
+  const current = useRef<AgentController | undefined>(undefined)
+  // Calls made before there is one - a child's mount effects run before this component's -, in
+  // order: they reach it as soon as it is made, as they reached the hook's state before.
+  const early = useRef<((made: AgentController) => void)[]>([])
+  useEffect(() => {
+    const made = makeRef.current()
+    current.current = made
+    for (const call of early.current.splice(0)) call(made)
+    setController(made)
+    return () => {
+      made.dispose()
+      if (current.current === made) current.current = undefined
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, deps)
 
   const subscribe = useCallback(
     (listener: () => void) => (controller ? controller.subscribe(listener) : () => {}),
@@ -170,5 +194,5 @@ export const useAgent = (
     }
   })
 
-  return { ...snapshot, ...actions, agent: controller?.agent }
+  return { controller, snapshot, actions }
 }

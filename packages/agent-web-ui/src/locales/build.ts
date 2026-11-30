@@ -86,6 +86,8 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     planned: t('planned'),
     replanned: (_mode, reason) => t('replanned', { reason }),
     placeholder: t('placeholder'),
+    // The catalogs' placeholder names no attachment: the same words for a text-only box.
+    placeholderTextOnly: t('placeholder'),
     placeholderBusy: t('placeholderBusy'),
     message: t('message'),
     commands: t('commands'),

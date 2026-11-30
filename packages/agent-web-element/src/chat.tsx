@@ -11,7 +11,9 @@ import type { AgentLabelsOverride, ChatMessage, ToolCallView } from '@dudko.dev/
 import {
   AgentChat,
   AgentProvider,
+  RemoteAgentProvider,
   useAgentContext,
+  type RemoteAgentHeaders,
   type AgentChatProps,
   type RunGoalOptions,
   type UseAgentOptions,
@@ -52,7 +54,13 @@ export interface ElementChatProps {
    * where the page put them, the browser shows them in the chat). In the light DOM they are moved.
    */
   shadow?: boolean
-  config: BrowserAgentConfig
+  /** The agent's config; unused when `remote` is given. */
+  config?: BrowserAgentConfig
+  /**
+   * An agent on a server (the `backend` attribute): the chat is the React package's
+   * `useRemoteAgent` on it, not an agent built here.
+   */
+  remote?: ElementRemote
   /** Bumped by the element for a NEW `config` object: the agent is rebuilt then, and only then. */
   configVersion: number
   agentOptions?: ElementAgentOptions
@@ -66,6 +74,15 @@ export interface ElementChatProps {
   onController: (controller: UseAgentReturn | undefined) => void
 }
 
+/** What the element gives the chat for an agent on a server. */
+export interface ElementRemote {
+  baseUrl: string
+  sessionId?: string
+  headers?: RemoteAgentHeaders
+  credentials?: RequestCredentials
+  onSessionId: (sessionId: string | undefined) => void
+}
+
 /** The chat for the element. */
 export const ElementChat = (props: ElementChatProps) => {
   const { emit } = props
@@ -76,10 +93,28 @@ export const ElementChat = (props: ElementChatProps) => {
   const onEvent = useCallback((event: AgentEvent) => {
     for (const out of elementEventsOf(event)) emitRef.current(out.name, out.detail)
   }, [])
+  const remote = props.remote
+  if (remote) {
+    return (
+      <RemoteAgentProvider
+        baseUrl={remote.baseUrl}
+        {...(remote.sessionId ? { sessionId: remote.sessionId } : {})}
+        {...(remote.headers !== undefined ? { headers: remote.headers } : {})}
+        {...(remote.credentials ? { credentials: remote.credentials } : {})}
+        {...(props.agentOptions?.maxEvents !== undefined
+          ? { maxEvents: props.agentOptions.maxEvents }
+          : {})}
+        onSessionId={remote.onSessionId}
+        onEvent={onEvent}
+      >
+        <ElementChatInner {...props} />
+      </RemoteAgentProvider>
+    )
+  }
   return (
     <AgentProvider
       {...props.agentOptions}
-      config={props.config}
+      config={props.config!}
       deps={[props.configVersion]}
       onEvent={onEvent}
     >
@@ -89,6 +124,7 @@ export const ElementChat = (props: ElementChatProps) => {
 }
 
 const ElementChatInner = ({
+  remote,
   host,
   shadow = false,
   labels,
@@ -167,14 +203,21 @@ const ElementChatInner = ({
     wasRunning.current = running
   }, [running, agent.stopped, agent.error])
 
-  // Ready: once per agent built.
+  // Ready: once per agent built - and once for an agent on a server (it has none here).
   const readyFor = useRef<unknown>(undefined)
   useEffect(() => {
+    if (remote) {
+      if (agent.isReady && readyFor.current !== remote.baseUrl) {
+        readyFor.current = remote.baseUrl
+        emitRef.current(AGENT_EVENTS.ready, { agent: undefined })
+      }
+      return
+    }
     if (agent.agent && agent.status !== 'initializing' && readyFor.current !== agent.agent) {
       readyFor.current = agent.agent
       emitRef.current(AGENT_EVENTS.ready, { agent: agent.agent })
     }
-  }, [agent.agent, agent.status])
+  }, [agent.agent, agent.status, agent.isReady, remote])
 
   // The agent could not be built from `config`: an error of phase 'build', once per failure.
   const buildError = !agent.agent && agent.status === 'error' ? (agent.error ?? 'error') : undefined

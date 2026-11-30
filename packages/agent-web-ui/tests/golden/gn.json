@@ -37,6 +37,7 @@
  "planned": "Plan",
  "replanned([\"tool\",\"Ab «1» x\"])": "Plan oñemoambue: Ab «1» x",
  "placeholder": "Ehai pytyvõhárape…  ( / tembiapoukapyrã )",
+ "placeholderTextOnly": "Ehai pytyvõhárape…  ( / tembiapoukapyrã )",
  "placeholderBusy": "Ere mba’e pytyvõhárape omba’apo aja…",
  "message": "Marandu",
  "commands": "Tembiapoukapy",

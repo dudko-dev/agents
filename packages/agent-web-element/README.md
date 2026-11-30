@@ -175,7 +175,12 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 
 | Property | What it is |
 | --- | --- |
-| `config` | What `createAgent` of `@dudko.dev/agent-web` takes: `model`, `credentials`, `tools`, `memory`, `toolApproval`, `askUser`, `learning`, … (`BrowserAgentConfig`). Required. A new object = a new agent; the conversation on screen starts over |
+| `config` | What `createAgent` of `@dudko.dev/agent-web` takes: `model`, `credentials`, `tools`, `memory`, `toolApproval`, `askUser`, `learning`, … (`BrowserAgentConfig`). Required - unless `backend` is set (an agent on a server: then not used). A new object = a new agent; the conversation on screen starts over |
+| `backend` | An agent on a SERVER instead of one built in the page: the swarm gateway's base URL (`http(s)`, absolute or relative to the page; also the attribute). No `config`, no model, no key in the page - see [An agent on a server](#an-agent-on-a-server-backend) |
+| `backendHeaders` | Headers for every request to the gateway: an object, or a function called before each request (`async () => ({ authorization: 'Bearer ' + await visitorToken() })`). A property only - a token never goes in the markup |
+| `backendCredentials` | `fetch`'s `credentials` for the gateway: `'include'` (a cookie sent cross-site - an anonymous visitor cookie), `'same-origin'` (default), `'omit'` (also the attribute `backend-credentials`) |
+| `session` | The gateway session: set it to continue one (its transcript is replayed); read it for the current one (the first message starts a session; `dd-agent-session` tells every change) |
+| `textOnly` | A text-only chat: no "+", no paste or drop of files and images, no dictation, no voice message. Default: `true` with `backend`, else `false` (also the attribute `text-only`) |
 | `agentOptions` | `useAgent`'s options: `maxEvents`, `approvals`, `questions`, `followUp`, `watch`, `appToolGrants`. Read when the agent is built |
 | `labels` | Any of the chat's words (`AgentLabelsOverride`), over the language's |
 | `lang` | The language of the labels (also the attribute): one of 33 (`loadAgentLabels` of `@dudko.dev/agent-web-ui/locales`; the nearest one, English for an unknown tag). Until a language has loaded the element draws nothing, so no English flashes first |
@@ -186,8 +191,8 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 | `emptyState` | What shows before the first message: text, or a DOM node of yours (the `empty` slot wins) |
 | `history` | Saved chats: `true` (default: IndexedDB, the Chats panel), `false`, or a `ChatHistoryStore` (exported here: `new ChatHistoryStore({ dbName })`). Every element on a page with `true` shares one store - give each its own to keep their lists apart |
 | `files` | The workspace: the core's `VirtualFileSystem` (the Files panel, file chips, attachments). Give the agent `createFileTools(files)` to work in it |
-| `composer` | `false` hides the message box; an object gives its options: `commands`, `model`, `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, `steering`, `showTimer`, `showAgents`, `showApprovalMode`, `draft`, `disabled`, `dropZone` (`'self'` / `'window'`), … (`COMPOSER_OPTION_KEYS`) |
-| `options` | The other `<AgentChat>` props that are data: `show*` switches, `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
+| `composer` | `false` hides the message box; an object gives its options: `commands`, `model`, `thinking`, `attachments`, `convertFile`, `speech`, `voiceMessage`, `longText`, `steering`, `showTimer`, `showAgents`, `showApprovalMode`, `draft`, `disabled`, `textOnly`, `dropZone` (`'self'` / `'window'`), … (`COMPOSER_OPTION_KEYS`) |
+| `options` | The other `<AgentChat>` props that are data: `show*` switches, `stoppableSubagents`, `activityOpen`, `htmlPreview`, `narrowWidth`, `defaultHistoryOpen`, `defaultFilesOpen`, `readAloud`, `imageViewer`, `classNames`, `className`, `mcpApps`, `appSandbox`, `appFullscreen`, `appDownloads`, `appSampling`, `appsCollapsed`, `appPanel`, `onAppPanel`, `elicitations`, `onElicitationAnswer`, `textOnly`, `allowRemember` (`CHAT_OPTION_KEYS`). Any other key is ignored, with a warning in the console |
 | `renderToolCard` | `(call, message) => Node \| string \| null`: a tool call as a card in the answer (a NEW node each call; a string is drawn as text, never as HTML; `null` for the calls you do not draw) |
 
 Read-only: `agent` (the core's `Agent`, once built), `status` (`'idle'` \| `'initializing'` \|
@@ -206,6 +211,11 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `theme` / `data-awr-theme` | `auto` \| `light` \| `dark` (anything else is `auto`) |
 | `placeholder` | The message box's placeholder |
 | `markdown` | `markdown="off"` (or `false`, `no`, `0`) draws answers as plain text |
+| `backend` | The gateway's base URL of an agent on a server (`backend="/agent"`): no `config` needed - see [An agent on a server](#an-agent-on-a-server-backend) |
+| `backend-credentials` | `include` \| `same-origin` \| `omit`: `include` sends a cookie with every request to the gateway (an anonymous visitor cookie) |
+| `session` | A gateway session to continue (`[A-Za-z0-9_-]{1,64}`) |
+| `session-storage` | A key: the session's id is kept in `sessionStorage` under it, so a reload continues the conversation (its transcript replayed) |
+| `text-only` | `text-only` (or `on`) / `text-only="off"`: a text-only chat, or not (default: on with `backend`) |
 | `light-dom` | Draw this element's chat in the page's DOM instead of a shadow root (read once, when the element is first put on the page) - see "Shadow DOM, or the light DOM" |
 
 ## Slots
@@ -251,13 +261,50 @@ ancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENT
 
 | Event | `detail` |
 | --- | --- |
-| `dd-agent-ready` | `{ agent }` - the agent was built (again after a new `config`) |
+| `dd-agent-ready` | `{ agent }` - the agent was built (again after a new `config`); with `backend` once, `agent` undefined (it is on the server) |
 | `dd-agent-message` | `{ text, attachments, steering }` - the person sent a message (`attachments`: the files' names; `steering`: said to a run under way) |
 | `dd-agent-run-start` | `{ goal, runId? }` |
 | `dd-agent-run-end` | `{ result?, stopped, error? }` - `result` is the core's `RunResult` (`result.final` is the answer); a run the chat started itself (its "Send now" of undelivered messages) ends without `result` |
 | `dd-agent-error` | `{ error, phase, code? }` - `phase: 'build'` when the agent could not be built from `config` |
 | `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |
 | `dd-agent-event` | `{ event }` - every event of the core, as it comes |
+| `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`) |
+
+## An agent on a server: `backend`
+
+The element can talk to an agent that runs on a SERVER - the swarm's gateway
+([`examples/swarm`](https://github.com/dudko-dev/agents/tree/main/examples/swarm): Temporal +
+Postgres, Cloudflare, Google Cloud or AWS, one HTTP API) - instead of building one in the page.
+Nothing of the agent is in the browser: no model, no key, no tool. A support widget on a public
+site:
+
+```html
+<dd-agent-chat id="support" chat-title="Support" session-storage="support-chat"></dd-agent-chat>
+<script type="module">
+  const chat = document.getElementById('support')
+  // A signed visitor token from your site, sent with every request (or backend-credentials="include"
+  // for a cookie). Set it before `backend`: the first request may go at once.
+  chat.backendHeaders = async () => ({ authorization: `Bearer ${await visitorToken()}` })
+  chat.backend = 'https://support.example.com/agent'
+</script>
+```
+
+It is the React package's `useRemoteAgent` (the ui package's `createRemoteAgentController`): the
+first message starts a session (`POST /sessions`), the next ones go to it, each turn streams in
+from `GET /sessions/:id/events` (SSE; a dropped stream is opened again with `Last-Event-ID` -
+nothing missed, nothing twice), Stop is `POST /sessions/:id/stop`. A call the server's policy asks
+about shows its consent card; **Allow once** / **Deny** are posted to
+`POST /sessions/:id/answers/:requestId`. With `session-storage` (or your own `session` and
+`dd-agent-session`) a reload continues the conversation: its stream is replayed.
+
+With `backend` the chat is, unless you say otherwise: **text only** (`text-only="off"` or
+`options.textOnly: false` gives the "+" back - but a server agent takes text only), **no saved
+chats** (`history`; the conversation is the server's session), **no consent-mode chip** and **no
+context meter** (the server's settings), **no "Always allow"** (on a server every call is decided
+on its own). `agent` is `undefined`; `run(text)`, `stop()` and `reset()` (a new session with the
+next message) work as on a local agent. The gateway's CORS must allow your page's origin
+(`CORS_ORIGINS`). Details: the React package's
+[docs/chat.md](https://agent.dudko.dev/docs/react/chat/#an-agent-on-a-server-the-swarms-gateway).
 
 ## Shadow DOM, or the light DOM
 

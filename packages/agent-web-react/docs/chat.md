@@ -65,6 +65,7 @@ function Assistant() {
 - [Saved chats (IndexedDB)](#saved-chats-indexeddb)
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Tool consent](#tool-consent)
+- [An agent on a server (the swarm's gateway)](#an-agent-on-a-server-the-swarms-gateway)
 - [Questions from the agent (ask_user)](#questions-from-the-agent-ask_user)
 - [Questions from MCP servers (elicitation)](#questions-from-mcp-servers-elicitation)
 - [Markdown answers](#markdown-answers)
@@ -135,6 +136,8 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showContext` | `false` | context meter above the composer (`number` = budget bar) |
 | `showQuestions` | `true` | a question the agent's model puts to the person (`ask_user`, with `askUser` on), where the consent cards are; see [below](#questions-from-the-agent-ask_user) |
 | `showElicitation` | `true` | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation)) |
+| `textOnly` | `false` | a text-only chat: the composer's `textOnly` (no "+", no paste or drop of files and images on the panel either, no mic, no voice message); `composer.textOnly` wins when given |
+| `allowRemember` | the card's own | `false`: no "Always allow" on consent cards (`<ToolApprovalPrompt allowRemember>`) - for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway), where every call is decided on its own |
 | `showSkillPreview` | `true` | in the consent card of an MCP server's skill, the collapsed preview of the text the agent would read (see [Tool consent](#tool-consent)) |
 | `showOtherTabs` | `true` | notes above the composer: the conversation runs in another tab of the site, it waits for an answer there, that tab closed mid-run, or this tab's run waits for it ([several tabs](#several-tabs)) |
 | `activityOpen` | `false` | keep finished answers' activity expanded |
@@ -169,6 +172,7 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `dropZone` | `'self'` (default), `'window'`, or a ref (`<AgentChat>` passes its panel). Files dropped there are attached, and so are files pasted there with Ctrl+V - in the message field, on anything inside the zone, or with nothing focused when the zone is the window or the last click was inside it. A paste into another field, and pasted text, are left alone |
 | `speech` | `false`, or `{ lang, createRecognizer }` - the mic: the browser's Web Speech API, or your recognizer ([voice](#voice-dictation-voice-messages-read-aloud)) |
 | `voiceMessage` | `true` or `{ maxMs }`: a button beside "+" that records a voice message and attaches it (default `false`) |
+| `textOnly` | a text-only box (default `false`): no "+", no paste or drop of files and images, no mic, no voice message - whatever `attachments`, `speech` and `voiceMessage` say; the placeholder is `placeholderTextOnly` (it names no paste). For a public widget and for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway) |
 | `longText` / `showInputCounter` | the message box's limit, `{ maxInputChars, excerptChars?, readTool? }` (default `false`: no limit, as before): one character typed into a full box stops, a quiet counter from 90%; any longer text that would go over it - a paste, a drop, a keyboard's chip, an IME's commit, a dictation, a `draft` - becomes the WHOLE text as a `.txt` attachment. `excerptChars` (off unless given; needs `createFileTools` over `files`): a long text attachment reaches the model as its beginning and its path - [below](#a-limit-on-the-message-box-long-pastes-as-files) |
 | `steering` / `showQueued` | typing to the agent while it works; the queue strips ([below](#talking-to-the-agent-while-it-works)) |
 | `showTimer` / `showAgents` / `showApprovalMode` / `showNotices` | toolbar parts. On a compact bar (under `compactWidth`) the timer shows only while a run goes: the last run's time gives way to the model chip (each answer shows its own) |
@@ -1672,6 +1676,82 @@ nothing. The queue is exported for a host that builds the core's agent itself:
 `<ContextMeter>` shows tokens against `budgetTokens` and, with
 `onCompact` (e.g. `agent.compact`), a "Compact" button — `compacting` disables it while it runs.
 
+## An agent on a server (the swarm's gateway)
+
+The chat can talk to an agent that runs on a SERVER instead of building one in the page: the
+swarm's gateway ([`examples/swarm`](https://github.com/dudko-dev/agents/tree/main/examples/swarm),
+on Temporal + Postgres, Cloudflare, Google Cloud or AWS - the same HTTP API on each). Nothing of
+the agent is in the browser: no model, no key, no tool - a support widget on a public site, say.
+`useRemoteAgent` returns what `useAgent` returns, so `<AgentChat>` draws it unchanged:
+
+```tsx
+import { AgentChat, useRemoteAgent } from '@dudko.dev/agent-web-react'
+
+const agent = useRemoteAgent({
+  baseUrl: 'https://support.example.com/agent',
+  // Called before every request: a signed visitor token, a bearer. Or `credentials: 'include'`
+  // for a cookie.
+  headers: async () => ({ authorization: `Bearer ${await visitorToken()}` }),
+  sessionId: sessionStorage.getItem('support-chat') ?? undefined,
+  onSessionId: (id) =>
+    id ? sessionStorage.setItem('support-chat', id) : sessionStorage.removeItem('support-chat'),
+})
+return <AgentChat controller={agent} textOnly showApprovalMode={false} allowRemember={false} />
+```
+
+Or share it with a subtree: `<RemoteAgentProvider baseUrl=… headers=…>` (then `useAgentContext`,
+and `<AgentChat>` without `controller`). It is the ui package's `createRemoteAgentController`
+(`@dudko.dev/agent-web-ui/controller`) and React, as `useAgent` is `createAgentController` and
+React - a front end of another framework wraps that controller the same way.
+
+| Option | |
+| --- | --- |
+| `baseUrl` | the gateway's base URL; the routes are appended (`<baseUrl>/sessions`, …) |
+| `sessionId` | a session to continue (one `onSessionId` gave before): its stream is replayed from the start, so the transcript comes back. Without it the first message starts a session. A session the gateway no longer knows (404) is forgotten; one that has ended (409 `session_ended`) is replaced by a new one with the next message |
+| `headers` | headers for every request: an object, or a function called before each request (a token can be refreshed). Nothing else is sent but `content-type`, `accept` and `last-event-id` |
+| `credentials` | `fetch`'s `credentials` (default `'same-origin'`; `'include'` sends a cookie cross-site - the gateway must allow it) |
+| `onSessionId` | told the session's id when it changes: a session started, forgotten (`undefined`), `reset` (`undefined`), `loadChat` |
+| `onEvent` / `maxEvents` | every event of the stream as it arrives / the raw log's cap |
+| `reconnect` | `{ minMs, maxMs }`: the wait before the stream is opened again after a drop - from `minMs` (default 1000, or the gateway's `retry:` if larger) doubled up to `maxMs` (default 30 000), reset by a frame |
+| `fetch` | the `fetch` to use |
+
+What happens:
+
+- **A message** - the first one `POST /sessions` (`{ message, id }`), every later one
+  `POST /sessions/:id/messages` (`{ text, id }`; the id makes a retried POST harmless). It shows at
+  once, as a local run's does; the turn's own start (`turn.started`) takes its place. A message
+  typed while a turn runs is a turn of its own on a server (not steering): it waits in `queued`
+  until its turn starts. `run` resolves with the turn's result (`final`, `stopped`, `usage`), or
+  `undefined` when it failed - the gateway's error is said (`error`) and the words come back in
+  `undelivered`.
+- **The stream** - `GET /sessions/:id/events` (SSE through `fetch`, so a header can carry the
+  token), folded by the same reducer: the server's agent emits the core's events. The swarm's turn
+  markers frame each turn (`turn.started` → the turn shown, `turn.ended` → its answer, a stop or a
+  failure). A dropped stream is opened again with `Last-Event-ID` (the last cursor seen):
+  nothing missed, nothing twice. Delivery is at-least-once: a step a crash interrupted runs again
+  under the next attempt, and that copy replaces the earlier one (`remoteEventScope`: a step, the
+  answer, the plan) - the transcript never shows a step twice.
+- **Consent** - a call the server's policy asks about parks the turn: its request is in
+  `pendingApprovals` as any (the core's `tool.approval-resolved` with `parked: true` is not a
+  refusal), and `approve` / `deny` post `{ approved }` / `{ approved: false, reason }` to
+  `POST /sessions/:id/answers/:requestId`. The card goes at once (not offered twice while the
+  answer travels); the resumed turn says how it was decided. "Always allow" is not a server's -
+  every call is decided on its own there: pass `allowRemember={false}` (`approve`'s `remember` is
+  not sent).
+- **Stop** - `POST /sessions/:id/stop`: the turn ends stopped; the messages waiting behind it are
+  dropped there and come back in `undelivered`.
+- **`reset`** forgets the session (the next message starts a new one); **`loadChat({ sessionId })`**
+  opens another one (replayed); **`reload`** opens the stream again at once.
+- **Not available** on a server, answered as before an agent exists: `agent` is `undefined`;
+  `answerQuestion`, `stopSubagent`, `sendRemote`, `forgetSkill` answer `false`; `compact` resolves
+  `undefined`; `approveAppToolCall` / `sampleForApp` throw; `setApprovalMode`, `stopRemote` do
+  nothing. `run` takes text only: images or files are refused in words - give the chat `textOnly`.
+  Saved chats (`history`) are the page's IndexedDB, not the server's: leave them off.
+- **`dispose`** (the hook's unmount) closes the stream and clears the reconnect timer.
+
+The gateway's CORS must allow the page's origin (`CORS_ORIGINS`); `authorization`, `content-type`
+and `last-event-id` are the headers it allows.
+
 ## Questions from the agent (ask_user)
 
 With the core's `askUser` on, the agent's **model** may ask the person ONE closed question - 2 to 6
@@ -2066,7 +2146,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Notebook and fetches:** `learnedNow` *(fn: names)*, `fetches` *(fn: n)*, `fetchRefused` *(fn: reason)*,
   `notebookTitle`, `notebookEmpty`, `notebookForget`, `notebookRevision` *(fn: n)*, `notebookFrom`.
 - **Memory cards:** `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone`.
-- **Composer:** `placeholder`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
+- **Composer:** `placeholder`, `placeholderTextOnly`, `listening`, `message`, `dropHint`, `attach`, `attachTitle`, `commands`,
   `commandsTitle`, `send`, `stop`, `dismiss`, `remove` *(fn: name)*, `dictate`, `dictateTitle`,
   `stopDictation`, `micListening`, `microphone`, `model`, `thinking`, `toolConsent`, `modes` *(map by approval mode:
   `{ label, hint }`)*, `timerRunning`, `timerLast`, `agents` *(fn: n)*, `agentsTitle`, `notices` *(map

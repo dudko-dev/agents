@@ -201,6 +201,17 @@ export interface AgentChatProps {
   /** Composer options (model / thinking chips, commands, convertFile, speech…), or `false` to hide it. */
   composer?: Partial<Omit<AgentComposerProps, 'controller'>> | false
   /**
+   * A text-only chat (default false): the composer's `textOnly` - no "+", no paste or drop of
+   * files and images (on the panel either), no dictation, no voice message. `composer.textOnly`
+   * wins when given. For a public widget, and for an agent on a server (`useRemoteAgent`).
+   */
+  textOnly?: boolean
+  /**
+   * Offer "Always allow" on consent requests (`<ToolApprovalPrompt allowRemember>`; default: its
+   * own default). `false` for an agent on a server, where every call is decided on its own.
+   */
+  allowRemember?: ToolApprovalPromptProps['allowRemember']
+  /**
    * The questions MCP servers are waiting on: `pendingElicitations` of `useMcp` /
    * `useMcpServers` (from `@dudko.dev/agent-web-react/mcp`, with their `elicitation` option on).
    */
@@ -421,6 +432,8 @@ const AgentChatInner = ({
   showElicitation = true,
   showQuestions = true,
   showSkillPreview = true,
+  textOnly = false,
+  allowRemember,
   showOtherTabs = true,
   elicitations,
   onElicitationAnswer,
@@ -656,6 +669,7 @@ const AgentChatInner = ({
             onApprove={agent.approve}
             onDeny={agent.deny}
             showSkillPreview={showSkillPreview}
+            {...(allowRemember !== undefined ? { allowRemember } : {})}
             renderApproval={renderApproval}
           />
         )}
@@ -948,6 +962,7 @@ const AgentChatInner = ({
             onApprove={agent.approve}
             onDeny={agent.deny}
             showSkillPreview={showSkillPreview}
+            {...(allowRemember !== undefined ? { allowRemember } : {})}
             renderApproval={renderApproval}
           />
           {/* Asked of the user, in this order: tool calls (the agent's and an app's), the
@@ -1021,6 +1036,7 @@ const AgentChatInner = ({
               dropZone={rootRef}
               {...(appHost.draft ? { draft: appHost.draft } : {})}
               {...(placeholder ? { placeholder } : {})}
+              {...(textOnly ? { textOnly } : {})}
               {...composer}
             />
           )}

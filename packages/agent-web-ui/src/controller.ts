@@ -905,3 +905,6 @@ export const createAgentController = (
     loadChat,
   }
 }
+
+// The agent on a server (the swarm's gateway): the same snapshot and methods, no agent here.
+export * from './remote-controller.js'
