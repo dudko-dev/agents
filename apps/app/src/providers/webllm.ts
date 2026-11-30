@@ -4,7 +4,7 @@ import type { ProviderDef } from './def.ts'
 import { CHAT_ONLY } from './types.ts'
 
 /**
- * "On this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm`, Apache-2.0) running on
+ * "Chat on this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm`, Apache-2.0) running on
  * the device's GPU through WebGPU, in a Web Worker of the app's (`on-device/`). NOT the "Local
  * server" (`local.ts`: the person's own server, which the page calls over HTTP): this one runs in
  * the browser itself. No key, and the model makes no request during a chat - it was downloaded
@@ -46,8 +46,8 @@ export const onDeviceClass = (id: string): Found => {
   }
 }
 
-/** The name in the UI ("On this device"), in the UI's language: set by the i18n provider. */
-let onDeviceName = 'On this device'
+/** The name in the UI ("Chat on this device"), in the UI's language: set by the i18n provider. */
+let onDeviceName = 'Chat on this device'
 export const setOnDeviceName = (name: string): void => {
   onDeviceName = name
 }

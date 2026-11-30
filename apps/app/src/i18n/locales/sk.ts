@@ -17,9 +17,9 @@ const sk: Catalog = {
   'prov.local':
     'Váš vlastný server: Ollama, LM Studio, llama.cpp, vLLM. Zvyčajne bez kľúča; ak beží na tomto počítači, nič neopustí počítač.',
   'prov.localName': 'Lokálny server',
-  'prov.webllmName': 'V tomto zariadení',
+  'prov.webllmName': 'Chat v tomto zariadení',
   'prov.webllm':
-    'Model, ktorý beží vo vašom zariadení, stiahnutý raz z Hugging Face: bez kľúča a to, čo mu napíšete, zostane tu. Len chat - bez obrázkov, hľadania na webe a hlasu cez neho.',
+    'Model na chat vo vašom prehliadači, stiahnutý raz z Hugging Face a GitHubu: bez kľúča a to, čo mu napíšete, zostane v zariadení. Len chat - bez obrázkov, hľadania na webe a hlasu cez neho.',
   'key.title': 'Pripojiť: {provider}',
   'key.apiKey': 'Kľúč API',
   'key.getKey': 'Kde získať kľúč',
@@ -427,7 +427,7 @@ const sk: Catalog = {
   'common.cancel': 'Zrušiť',
   'device.title': 'Modely v tomto zariadení',
   'device.lead':
-    'Stiahnite si model raz a rozprávajte sa s ním, aj offline: beží na grafickom čipe tohto zariadenia (WebGPU). Tieto modely sú malé - pomalšie a slabšie ako tie v cloude, s krátkou pamäťou rozhovoru.',
+    'Chatujte s modelom, ktorý beží v tomto prehliadači na grafickom čipe zariadenia (WebGPU): stiahnite ho raz z Hugging Face a GitHubu a funguje aj offline. Menší a pomalší než cloudové modely, s krátkou pamäťou chatu. Len chat - bez obrázkov, hľadania na webe a hlasu cez neho.',
   'device.checking': 'Zisťujeme, čo toto zariadenie zvládne…',
   'device.noWebgpu':
     'Tento prehliadač nemôže spustiť model v tomto zariadení: nemá WebGPU. Majú ho nové verzie Chrome a Edge a Safari 26. Nič sa nestiahlo.',
@@ -466,11 +466,16 @@ const sk: Catalog = {
   'device.consentText':
     'Stiahne sa asi {size} z {hosts} (súbory modelu a jeho knižnica) a uloží sa v tomto zariadení, v tomto prehliadači - na meranom pripojení to stojí dáta. Potom tento model odpovedá v zariadení: čo mu napíšete, sa nikam neposiela. Aplikácia ďalej posiela to, čo ste zapli - modely iných poskytovateľov, vaše servery MCP, hľadanie na webe. Model tu môžete kedykoľvek odstrániť.',
   'device.consentLicence': 'Stiahnutím prijímate licenciu modelu:',
+  'device.licenceLabel': 'Jeho licencia:',
+  'device.nonCommercial':
+    'Nie na komerčné použitie: jeho licencia dovoľuje len výskum a hodnotenie.',
+  'device.commercialLimited':
+    'Komerčné použitie len pre organizácie s ročným obratom pod 10 miliónov dolárov (podľa jeho licencie).',
   'device.licenceOnCard': 'prečítajte si ju na karte modelu',
   'device.consentOk': 'Stiahnuť {size}',
   'device.remove': 'Odstrániť aj s modelmi',
   'device.removeConfirm':
-    'Odstrániť „V tomto zariadení“ a všetky modely stiahnuté do tohto zariadenia?',
+    'Odstrániť „Chat v tomto zariadení“ a všetky modely stiahnuté do tohto zariadenia?',
   'mem.title': 'Pamäť',
   'mem.lead':
     'Vlastná pamäť asistenta, uložená v tomto zariadení. Asistent si ju píše sám: poznámky o tom, čo pomôže v niektorom ďalšom čete – vaše projekty, prijaté rozhodnutia, čomu dávate prednosť – a lekcie o tom, ako sa tu čo robí. Poznámky idú s každou požiadavkou modelu, ktorý odpovedá; lekcia len vtedy, keď ju asistent vyberie (dovtedy len jej názov a kedy platí). Každá zmena sa ukáže v čete s tlačidlom „Späť“ a tu môžete čokoľvek opraviť alebo vymazať.',

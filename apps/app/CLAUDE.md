@@ -18,11 +18,11 @@ its own.
   browser's preflight; `REMOVED_PROVIDERS`, below).
 - **Models of the person's own: two providers, each with its own rules.** "Local server"
   (`local`: the person's own OpenAI-compatible server, called over HTTP from the page - its rules
-  are "Local server" under Conventions) and "On this device" (`webllm`, `on-device/`: a model IN
+  are "Local server" under Conventions) and "Chat on this device" (`webllm`, `on-device/`: a model IN
   this browser, below). Both are free, not cloud and prompted by default, and they share #177's
   ranking keys (`rank.ts`: `cloud` leads Smart, `native` leads every role) - nothing else is
   shared: never call one the other's name (`ON_DEVICE_PROVIDERS` is `['webllm']`, never `local`).
-  "On this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0,
+  "Chat on this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0,
   through `@browser-ai/web-llm`'s AI SDK model), on WebGPU, in a same-origin module worker of the
   app's (`on-device/on-device.worker.ts`, LAZY - 6.2 MB, never in the shell: `LAZY_WORKER_ENTRY`).
   No key (`fields: []`, the vault holds `{}` as its credential); the model makes no request
@@ -43,10 +43,20 @@ its own.
     reads the installed WebLLM's `prebuiltAppConfig` - chat models only - and each model's
     `tensor-cache.json` for the download size: small JSON, never a weight); the test fails when it
     and the installed WebLLM disagree - run the script when WebLLM is updated. `SHORTLIST` (dated,
-    each with its licence and why) is what Settings shows first; "Show all" the rest. Licences:
-    the short list's, else `FAMILY_LICENCES` (recalled from the model cards, dated - only where
-    certain), else none named: the consent links the model's card (`device.licenceOnCard`). A new
-    short-listed model: its licence on the site's terms page.
+    each with why) is what Settings shows first; "Show all" the rest.
+  - Licences are what each model's Hugging Face card says, READ, never recalled: `licence-data.ts`
+    is GENERATED (`node scripts/webllm-licences.mjs`: `https://huggingface.co/api/models/<repo>
+    ?expand[]=cardData` of the MLC repository, else of the `base_model` its card names, else of
+    the base by the id - `BASES`; small JSON, never a model file), the record with its date and
+    source in `tests/fixtures/on-device/licences.json`; the test fails when the data, the record
+    and the catalogue disagree - run the script when the catalogue changes. `licenceOf` shows the
+    card's licence by name (`LICENCE_NAMES`; a custom one by its `license_name` - a new id fails
+    the test until it is named), linked to the card's `license_link` (a relative one is a file of
+    that repository), else the card; `other` with no name, or none: no name, the card linked
+    (`device.licenceOnCard`). `LICENCE_TERMS` marks the licences whose texts forbid (`no`:
+    qwen-research) or limit (`limited`: lfm1.0, a revenue threshold) commercial use, said in the
+    row itself (`device.nonCommercial`, `device.commercialLimited`), not only in the consent. A
+    new short-listed model: its licence on the site's terms page.
   - The CONSENT gate - a security boundary: the worker's `fetch` is `gate.ts`' `guardFetch`, CLOSED
     until the page sends `load` with `download: true` (only `client.ts`' `downloadModel`, called
     only from the consent dialog's button in `ui/OnDeviceSetup.tsx`), then GET / HEAD of THAT
@@ -110,7 +120,7 @@ its own.
     (`ModelRecord.integrity`), not of the weights; pinning them means fetching every file once to
     hash it, which this change did not do (no request to the model hosts from its session). The
     library is WebAssembly, run in the worker with the imports WebLLM gives it, under the app's CSP.
-  - Its name is a word ("On this device"): `PROVIDERS.webllm.label` is a getter set by the i18n
+  - Its name is a word ("Chat on this device"): `PROVIDERS.webllm.label` is a getter set by the i18n
     provider (`setOnDeviceName`), as the local server's is (`setLocalServerName`).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
@@ -517,8 +527,8 @@ its own.
   the app no longer offers - its vault entry, model list, roles and model choice - is removed
   when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
   `e2e/removed-provider.spec.ts`).
-- `src/on-device/` — "On this device" (see Principles): `catalogue` + `catalogue-data` (generated),
-  `gpu`, `gate` (the worker's guards), `engine` (the worker's one engine), `cache` (the page's
+- `src/on-device/` — "Chat on this device" (see Principles): `catalogue` + `catalogue-data` and
+  `licence-data` (generated), `gpu`, `gate` (the worker's guards), `engine` (the worker's one engine), `cache` (the page's
   reading, recording and deleting of the models' caches), `protocol`, `client` (the page's one
   worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `on-device.worker`. UI:
   `ui/OnDeviceSetup.tsx` (lazy; the connect screen of an `onDevice` provider in `App.tsx`, and

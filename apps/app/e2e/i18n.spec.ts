@@ -49,7 +49,7 @@ for (const locale of ['de-DE', 'pl-PL', 'es-MX', 'fi-FI', 'el-GR', 'hu-HU']) {
       await page.locator('.provider', { hasText: 'Kimi' }).click()
       await page.locator('.keyform').waitFor()
       expect(await sidewaysScroll(page)).toBe(0)
-      // "On this device" (the last one, no key form): its setup in the longer languages too.
+      // "Chat on this device" (the last one, no key form): its setup in the longer languages too.
       await page.goBack()
       await page.locator('.provider').last().click()
       await page.getByTestId('device-setup').waitFor()

@@ -70,7 +70,7 @@ export const appBackupSource = (): BackupSource => ({
   models: async () => {
     const out: ModelChoices[] = []
     for (const provider of PROVIDER_IDS) {
-      // "On this device": its models are this device's downloads, never in a backup.
+      // "Chat on this device": its models are this device's downloads, never in a backup.
       if (isOnDeviceProvider(provider)) continue
       const record = await getModels(provider)
       if (!record) continue
@@ -131,7 +131,7 @@ export const appBackupSource = (): BackupSource => ({
   keys: async (): Promise<KeysPlain> => {
     const providers: KeysPlain['providers'] = {}
     for (const id of await connectedProviders()) {
-      // "On this device" has no key, and its connection is this device's downloads.
+      // "Chat on this device" has no key, and its connection is this device's downloads.
       if (isOnDeviceProvider(id)) continue
       const credential = await getCredential(id)
       if (credential) providers[id] = credential

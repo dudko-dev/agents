@@ -17,9 +17,9 @@ const fr: Catalog = {
   'prov.local':
     'Votre propre serveur : Ollama, LM Studio, llama.cpp, vLLM. En général sans clé ; s’il tourne sur cet ordinateur, rien ne quitte l’ordinateur.',
   'prov.localName': 'Serveur local',
-  'prov.webllmName': 'Sur cet appareil',
+  'prov.webllmName': 'Discussion sur cet appareil',
   'prov.webllm':
-    'Un modèle qui tourne sur votre appareil, téléchargé une fois depuis Hugging Face : pas de clé, et ce que vous lui écrivez reste ici. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
+    'Un modèle de discussion dans votre navigateur, téléchargé une fois depuis Hugging Face et GitHub : pas de clé, et ce que vous lui écrivez reste sur l’appareil. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'key.title': 'Connecter {provider}',
   'key.apiKey': 'Clé API',
   'key.getKey': 'Où obtenir une clé',
@@ -440,7 +440,7 @@ const fr: Catalog = {
   'common.cancel': 'Annuler',
   'device.title': 'Modèles sur cet appareil',
   'device.lead':
-    'Téléchargez un modèle une fois et discutez avec lui, même hors ligne : il tourne sur la puce graphique de cet appareil (WebGPU). Ces modèles sont petits - plus lents et moins capables que ceux du cloud, avec une mémoire courte de la discussion.',
+    'Discutez avec un modèle qui tourne dans ce navigateur, sur la puce graphique de l’appareil (WebGPU) : téléchargez-le une fois depuis Hugging Face et GitHub, et il fonctionne même hors ligne. Plus petit et plus lent que les modèles du cloud, avec une mémoire courte de la discussion. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'device.checking': 'Vérification de ce que cet appareil peut faire tourner…',
   'device.noWebgpu':
     'Ce navigateur ne peut pas faire tourner de modèle sur cet appareil : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé.',
@@ -480,11 +480,16 @@ const fr: Catalog = {
   'device.consentText':
     'Environ {size} seront téléchargés depuis {hosts} (les fichiers du modèle et sa bibliothèque) et gardés sur cet appareil, dans ce navigateur - sur une connexion limitée, cela consomme des données. Ensuite, ce modèle répond sur l’appareil : ce que vous lui écrivez n’est envoyé nulle part. L’application envoie toujours ce que vous avez activé : les modèles d’autres fournisseurs, vos serveurs MCP, la recherche web. Supprimez le modèle ici quand vous voulez.',
   'device.consentLicence': 'En le téléchargeant, vous acceptez la licence du modèle :',
+  'device.licenceLabel': 'Sa licence :',
+  'device.nonCommercial':
+    'Pas d’usage commercial : sa licence n’autorise que la recherche et l’évaluation.',
+  'device.commercialLimited':
+    'Usage commercial réservé aux organisations de moins de 10 millions de dollars de chiffre d’affaires annuel (selon sa licence).',
   'device.licenceOnCard': 'lisez-la sur la fiche du modèle',
   'device.consentOk': 'Télécharger {size}',
   'device.remove': 'Retirer, avec ses modèles',
   'device.removeConfirm':
-    'Retirer « Sur cet appareil » et supprimer tous les modèles téléchargés sur cet appareil ?',
+    'Retirer « Discussion sur cet appareil » et supprimer tous les modèles téléchargés sur cet appareil ?',
   'mem.title': 'Mémoire',
   'mem.lead':
     'La mémoire propre de l’assistant, gardée sur cet appareil. L’assistant l’écrit lui-même : des notes sur ce qui servira dans une prochaine conversation – vos projets, les décisions prises, ce que vous préférez – et des leçons sur la façon de faire les choses ici. Les notes partent avec chaque demande vers le modèle qui répond ; une leçon seulement quand l’assistant la choisit (d’ici là, son nom et quand elle s’applique). Chaque changement apparaît dans la conversation avec « Annuler », et vous pouvez tout corriger ou supprimer ici.',

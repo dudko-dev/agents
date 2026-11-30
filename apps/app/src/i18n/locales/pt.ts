@@ -17,9 +17,9 @@ const pt: Catalog = {
   'prov.local':
     'O seu próprio servidor: Ollama, LM Studio, llama.cpp, vLLM. Em geral sem chave; se correr neste computador, nada sai do computador.',
   'prov.localName': 'Servidor local',
-  'prov.webllmName': 'Neste dispositivo',
+  'prov.webllmName': 'Conversa neste dispositivo',
   'prov.webllm':
-    'Um modelo que corre no seu dispositivo, transferido uma vez do Hugging Face: sem chave, e o que lhe escreve fica aqui. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
+    'Um modelo de conversa no seu navegador, transferido uma vez do Hugging Face e do GitHub: sem chave, e o que lhe escreve fica no dispositivo. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
   'key.title': 'Ligar {provider}',
   'key.apiKey': 'Chave de API',
   'key.getKey': 'Onde obter uma chave',
@@ -435,7 +435,7 @@ const pt: Catalog = {
   'common.cancel': 'Cancelar',
   'device.title': 'Modelos neste dispositivo',
   'device.lead':
-    'Transfira um modelo uma vez e converse com ele, mesmo offline: corre no chip gráfico deste dispositivo (WebGPU). Estes modelos são pequenos - mais lentos e menos capazes do que os da nuvem, com pouca memória da conversa.',
+    'Converse com um modelo que corre neste navegador, no chip gráfico do dispositivo (WebGPU): transfira-o uma vez do Hugging Face e do GitHub e funciona mesmo sem ligação. Mais pequeno e lento do que os modelos na nuvem, com memória curta da conversa. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
   'device.checking': 'A verificar o que este dispositivo consegue executar…',
   'device.noWebgpu':
     'Este navegador não consegue executar um modelo neste dispositivo: não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi transferido.',
@@ -475,11 +475,16 @@ const pt: Catalog = {
   'device.consentText':
     'Cerca de {size} serão transferidos de {hosts} (os ficheiros do modelo e a sua biblioteca) e guardados neste dispositivo, neste navegador - numa ligação limitada, isso gasta dados. Depois, este modelo responde no dispositivo: o que lhe escreve não é enviado para lado nenhum. A aplicação continua a enviar o que ativou - modelos de outros fornecedores, os seus servidores MCP, a pesquisa na web. Elimine o modelo aqui quando quiser.',
   'device.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
+  'device.licenceLabel': 'A sua licença:',
+  'device.nonCommercial':
+    'Não é para uso comercial: a sua licença só permite investigação e avaliação.',
+  'device.commercialLimited':
+    'Uso comercial só para organizações com receita anual abaixo de 10 milhões de dólares (segundo a sua licença).',
   'device.licenceOnCard': 'leia-a na ficha do modelo',
   'device.consentOk': 'Transferir {size}',
   'device.remove': 'Remover, com os modelos',
   'device.removeConfirm':
-    'Remover “Neste dispositivo” e eliminar todos os modelos transferidos para este dispositivo?',
+    'Remover “Conversa neste dispositivo” e eliminar todos os modelos transferidos para este dispositivo?',
   'mem.title': 'Memória',
   'mem.lead':
     'A memória do próprio assistente, guardada neste dispositivo. O assistente escreve-a ele próprio: notas sobre o que vai ajudar numa conversa seguinte – os seus projetos, as decisões tomadas, o que prefere – e lições sobre como se fazem as coisas aqui. As notas vão com cada pedido para o modelo que responde; uma lição só quando o assistente a escolhe (até lá, o nome e quando se aplica). Cada alteração aparece na conversa com «Anular», e aqui pode corrigir ou eliminar o que quiser.',

@@ -44,7 +44,7 @@ export const STORAGE = {
    */
   skills: 'agent-app-skills',
   /**
-   * The models downloaded "On this device" (`on-device/`): WebLLM's Cache Storage, whose fixed names
+   * The models downloaded "Chat on this device" (`on-device/`): WebLLM's Cache Storage, whose fixed names
    * (`webllm/model`, `webllm/config`, `webllm/wasm`) its worker sees under this prefix
    * (`on-device/gate.ts`' `namespacedCaches`) - weights of gigabytes, never in a backup; "Delete
    * everything" deletes every cache of this prefix.

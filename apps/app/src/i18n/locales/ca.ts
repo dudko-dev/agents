@@ -17,9 +17,9 @@ const ca: Catalog = {
   'prov.local':
     'El vostre propi servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalment sense clau; si és en aquest ordinador, res no surt de l’ordinador.',
   'prov.localName': 'Servidor local',
-  'prov.webllmName': 'En aquest dispositiu',
+  'prov.webllmName': 'Xat en aquest dispositiu',
   'prov.webllm':
-    'Un model que funciona al vostre dispositiu, baixat una vegada de Hugging Face: sense clau, i el que li escriviu es queda aquí. Només xat: sense imatges, cerca web ni veu a través seu.',
+    'Un model de xat al vostre navegador, baixat una vegada de Hugging Face i GitHub: sense clau, i el que li escriviu es queda al dispositiu. Només xat: sense imatges, cerca web ni veu a través seu.',
   'key.title': 'Connecta {provider}',
   'key.apiKey': 'Clau d’API',
   'key.getKey': 'On aconseguir una clau',
@@ -435,7 +435,7 @@ const ca: Catalog = {
   'common.cancel': 'Cancel·la',
   'device.title': 'Models en aquest dispositiu',
   'device.lead':
-    'Baixeu un model un cop i xategeu-hi, també sense connexió: funciona amb el xip gràfic d’aquest dispositiu (WebGPU). Aquests models són petits: més lents i menys capaços que els del núvol, amb poca memòria del xat.',
+    'Xategeu amb un model que funciona en aquest navegador, al xip gràfic del dispositiu (WebGPU): baixeu-lo una vegada de Hugging Face i GitHub i funciona fins i tot sense connexió. Més petit i lent que els models del núvol, amb poca memòria de la conversa. Només xat: sense imatges, cerca web ni veu a través seu.',
   'device.checking': 'Comprovant què pot executar aquest dispositiu…',
   'device.noWebgpu':
     'Aquest navegador no pot executar un model en aquest dispositiu: no té WebGPU. Les versions recents de Chrome i Edge, i Safari 26, en tenen. No s’ha baixat res.',
@@ -475,11 +475,16 @@ const ca: Catalog = {
   'device.consentText':
     'Es baixaran uns {size} de {hosts} (els fitxers del model i la seva biblioteca) i es desaran en aquest dispositiu, en aquest navegador; amb una connexió limitada, consumeix dades. Un cop aquí, aquest model respon al dispositiu: el que li escriviu no s’envia enlloc. L’aplicació encara envia el que heu activat: models d’altres proveïdors, els vostres servidors MCP, la cerca web. Podeu esborrar el model aquí quan vulgueu.',
   'device.consentLicence': 'En baixar-lo, accepteu la llicència del model:',
+  'device.licenceLabel': 'La seva llicència:',
+  'device.nonCommercial':
+    'No per a ús comercial: la seva llicència només permet recerca i avaluació.',
+  'device.commercialLimited':
+    'Ús comercial només per a organitzacions amb menys de 10 milions de dòlars d’ingressos anuals (segons la seva llicència).',
   'device.licenceOnCard': 'llegiu-la a la fitxa del model',
   'device.consentOk': 'Baixa {size}',
   'device.remove': 'Elimina, amb els models',
   'device.removeConfirm':
-    'Voleu eliminar «En aquest dispositiu» i esborrar tots els models baixats en aquest dispositiu?',
+    'Voleu eliminar «Xat en aquest dispositiu» i esborrar tots els models baixats en aquest dispositiu?',
   'mem.title': 'Memòria',
   'mem.lead':
     'La memòria pròpia de l’assistent, desada en aquest dispositiu. L’assistent l’escriu ell mateix: notes sobre el que servirà en un xat posterior –els teus projectes, les decisions preses, el que prefereixes– i lliçons sobre com es fan les coses aquí. Les notes van amb cada sol·licitud al model que respon; una lliçó, només quan l’assistent la tria (fins aleshores, el seu nom i quan s’aplica). Cada canvi es veu al xat amb «Desfés», i aquí pots corregir o suprimir qualsevol cosa.',

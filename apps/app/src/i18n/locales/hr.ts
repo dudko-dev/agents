@@ -17,9 +17,9 @@ const hr: Catalog = {
   'prov.local':
     'Vaš vlastiti poslužitelj: Ollama, LM Studio, llama.cpp, vLLM. Obično bez ključa; ako radi na ovom računalu, ništa ne napušta računalo.',
   'prov.localName': 'Lokalni poslužitelj',
-  'prov.webllmName': 'Na ovom uređaju',
+  'prov.webllmName': 'Razgovor na ovom uređaju',
   'prov.webllm':
-    'Model koji radi na vašem uređaju, jednom preuzet s Hugging Facea: bez ključa, a ono što mu napišete ostaje ovdje. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
+    'Model za razgovor u vašem pregledniku, jednom preuzet s Hugging Facea i GitHuba: bez ključa, a ono što mu napišete ostaje na uređaju. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
   'key.title': 'Povezivanje: {provider}',
   'key.apiKey': 'API ključ',
   'key.getKey': 'Gdje nabaviti ključ',
@@ -430,7 +430,7 @@ const hr: Catalog = {
   'common.cancel': 'Odustani',
   'device.title': 'Modeli na ovom uređaju',
   'device.lead':
-    'Preuzmite model jednom i razgovarajte s njim, i bez mreže: radi na grafičkom čipu ovog uređaja (WebGPU). Ti su modeli mali - sporiji i slabiji od onih u oblaku, s kratkim pamćenjem razgovora.',
+    'Razgovarajte s modelom koji radi u ovom pregledniku, na grafičkom čipu uređaja (WebGPU): preuzmite ga jednom s Hugging Facea i GitHuba i radi i bez veze. Manji i sporiji od modela u oblaku, s kratkim pamćenjem razgovora. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
   'device.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
   'device.noWebgpu':
     'Ovaj preglednik ne može pokrenuti model na ovom uređaju: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto.',
@@ -469,11 +469,16 @@ const hr: Catalog = {
   'device.consentText':
     'Oko {size} preuzet će se s {hosts} (datoteke modela i njegova biblioteka) i čuvati na ovom uređaju, u ovom pregledniku - na ograničenoj vezi to troši podatke. Nakon toga ovaj model odgovara na uređaju: ono što mu napišete ne šalje se nikamo. Aplikacija i dalje šalje ono što ste uključili - modele drugih pružatelja, vaše MCP poslužitelje, pretraživanje weba. Model ovdje možete izbrisati bilo kada.',
   'device.consentLicence': 'Preuzimanjem prihvaćate licencu modela:',
+  'device.licenceLabel': 'Njegova licenca:',
+  'device.nonCommercial':
+    'Nije za komercijalnu upotrebu: njegova licenca dopušta samo istraživanje i procjenu.',
+  'device.commercialLimited':
+    'Komercijalna upotreba samo za organizacije s godišnjim prihodom ispod 10 milijuna dolara (prema njegovoj licenci).',
   'device.licenceOnCard': 'pročitajte je na kartici modela',
   'device.consentOk': 'Preuzmi {size}',
   'device.remove': 'Ukloni, s modelima',
   'device.removeConfirm':
-    'Ukloniti „Na ovom uređaju” i izbrisati sve modele preuzete na ovaj uređaj?',
+    'Ukloniti „Razgovor na ovom uređaju” i izbrisati sve modele preuzete na ovaj uređaj?',
   'mem.title': 'Memorija',
   'mem.lead':
     'Vlastita memorija asistenta, čuva se na ovom uređaju. Asistent je vodi sam: bilješke o onome što će pomoći u nekom kasnijem razgovoru – vaši projekti, donesene odluke, što više volite – i lekcije o tome kako se ovdje nešto radi. Bilješke idu modelu koji odgovara uz svaki zahtjev; lekcija samo kada je asistent odabere (dotad samo njezin naziv i kada vrijedi). Svaka promjena vidi se u razgovoru uz „Poništi”, a ovdje možete sve ispraviti ili izbrisati.',

@@ -17,9 +17,9 @@ const nb: Catalog = {
   'prov.local':
     'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Som regel ingen nøkkel; kjører den på denne datamaskinen, forlater ingenting datamaskinen.',
   'prov.localName': 'Lokal server',
-  'prov.webllmName': 'På denne enheten',
+  'prov.webllmName': 'Chat på denne enheten',
   'prov.webllm':
-    'En modell som kjører på enheten din, lastet ned én gang fra Hugging Face: ingen nøkkel, og det du skriver til den, blir her. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
+    'En chatmodell i nettleseren din, lastet ned én gang fra Hugging Face og GitHub: ingen nøkkel, og det du skriver til den, blir på enheten. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
   'key.title': 'Koble til {provider}',
   'key.apiKey': 'API-nøkkel',
   'key.getKey': 'Hvor du får en nøkkel',
@@ -422,7 +422,7 @@ const nb: Catalog = {
   'common.cancel': 'Avbryt',
   'device.title': 'Modeller på denne enheten',
   'device.lead':
-    'Last ned en modell én gang og chat med den, også uten nett: den kjører på enhetens grafikkbrikke (WebGPU). Disse modellene er små - tregere og mindre dyktige enn de i skyen, med kort hukommelse av samtalen.',
+    'Chat med en modell som kjører i denne nettleseren på enhetens grafikkbrikke (WebGPU): last den ned én gang fra Hugging Face og GitHub, så virker den også uten nett. Mindre og tregere enn skymodellene, med kort minne av samtalen. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
   'device.checking': 'Sjekker hva denne enheten kan kjøre…',
   'device.noWebgpu':
     'Denne nettleseren kan ikke kjøre en modell på denne enheten: den har ikke WebGPU. Nyere Chrome og Edge, og Safari 26, har det. Ingenting ble lastet ned.',
@@ -461,11 +461,16 @@ const nb: Catalog = {
   'device.consentText':
     'Omtrent {size} lastes ned fra {hosts} (modellens filer og biblioteket) og lagres på denne enheten, i denne nettleseren - på en målt tilkobling koster det data. Deretter svarer denne modellen på enheten: det du skriver til den, sendes ingen steder. Appen sender fortsatt det du har slått på - andre leverandørers modeller, MCP-serverne dine, nettsøk. Slett modellen her når som helst.',
   'device.consentLicence': 'Ved å laste den ned godtar du modellens lisens:',
+  'device.licenceLabel': 'Lisensen:',
+  'device.nonCommercial':
+    'Ikke for kommersiell bruk: lisensen tillater bare forskning og evaluering.',
+  'device.commercialLimited':
+    'Kommersiell bruk bare for organisasjoner med under 10 millioner dollar i årlig omsetning (ifølge lisensen).',
   'device.licenceOnCard': 'les den på modellens kort',
   'device.consentOk': 'Last ned {size}',
   'device.remove': 'Fjern, med modellene',
   'device.removeConfirm':
-    'Fjerne «På denne enheten» og slette alle modeller lastet ned til denne enheten?',
+    'Fjerne «Chat på denne enheten» og slette alle modeller lastet ned til denne enheten?',
   'mem.title': 'Minne',
   'mem.lead':
     'Assistentens eget minne, lagret på denne enheten. Assistenten skriver det selv: notater om det som vil hjelpe i en senere chat – prosjektene dine, beslutninger som er tatt, hva du foretrekker – og leksjoner om hvordan ting gjøres her. Notatene sendes med hver forespørsel til modellen som svarer; en leksjon bare når assistenten velger den (til da navnet og når den gjelder). Hver endring vises i chatten med «Angre», og her kan du rette eller slette alt.',

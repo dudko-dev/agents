@@ -74,11 +74,11 @@ export const RANK_DATA = {
    */
   own: { providers: ['local'] as readonly ProviderId[], quality: 2, cost: 0 },
   /**
-   * A model ON this device ("On this device", WebLLM): free (cost 0) and small - quality 1, below
+   * A model ON this device ("Chat on this device", WebLLM): free (cost 0) and small - quality 1, below
    * the person's own server, whose models may be of any size. Not cloud (`cloud`), and never with
    * native tool calls (its listing's `tools: false`): by the same keys as the local server's, it
    * takes no Auto role while a cloud model or any model with native tool calls is connected -
-   * `native` leads every role -, and only "On this device" connected gives it every role.
+   * `native` leads every role -, and only "Chat on this device" connected gives it every role.
    */
   onDevice: { providers: ON_DEVICE_PROVIDERS, quality: 1, cost: 0 },
 } as const

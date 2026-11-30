@@ -102,7 +102,7 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
 
       <h2 id="local-models">Models on your device</h2>
       <p>
-        The app can also run a chat model on your device ("On this device"), with{' '}
+        The app can also run a chat model on your device ("Chat on this device"), with{' '}
         <a href="https://github.com/mlc-ai/web-llm" rel="noopener"><code>@mlc-ai/web-llm</code></a>{' '}
         (WebLLM, under the{' '}
         <a href="https://www.apache.org/licenses/LICENSE-2.0" rel="noopener">Apache License 2.0</a
@@ -130,9 +130,15 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         >) and Phi-3.5 mini (<a
           href="https://huggingface.co/microsoft/Phi-3.5-mini-instruct/blob/main/LICENSE"
           rel="noopener">MIT License</a
-        >); every other model of the list under the licence named on its Hugging Face page, which
-        the app names or links before you download it - some not for commercial use (Qwen2.5 3B and
-        Qwen2.5 Coder 3B: the Qwen Research License). A model
+        >); every other model of the list under the licence its Hugging Face card names (as the cards
+        said on 2026-11-30), which the app names and links in the model's row and before you download
+        it. Some are not for commercial use: Qwen2.5 3B and Qwen2.5 Coder 3B (<a
+          href="https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE"
+          rel="noopener">Qwen Research License</a
+        >, research and evaluation only); LFM2.5 (<a
+          href="https://huggingface.co/mlc-ai/LFM2.5-350M-q4f16_1-MLC/blob/main/LICENSE"
+          rel="noopener">LFM Open License v1.0</a
+        >) allows commercial use only below a revenue threshold. A model
         on your device answers there; it is small, and makes mistakes more often than the models of
         the providers.
       </p>

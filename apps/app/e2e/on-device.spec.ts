@@ -8,7 +8,7 @@ import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 import { expect, test } from './test.ts'
 
 /**
- * "On this device" (WebLLM). No model is ever downloaded here and no WebGPU is used:
+ * "Chat on this device" (WebLLM). No model is ever downloaded here and no WebGPU is used:
  * - WebGPU absent (or no adapter): the note BEFORE anything is offered, nothing fetched, the
  *   worker never started;
  * - a fake adapter and a SCRIPTED worker - the test serves its own script in place of the built
@@ -168,7 +168,7 @@ const noSideways = async (page: Page, what: string) => {
 
 const openLocal = async (page: Page) => {
   await page.goto('./')
-  await page.getByRole('button', { name: /^On this device/ }).click()
+  await page.getByRole('button', { name: /^Chat on this device/ }).click()
   await expect(page.getByTestId('device-setup')).toBeVisible()
 }
 
@@ -228,6 +228,14 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await expect(qwen).toContainText('Download 968 MB')
   await expect(qwen).toContainText('2.0 GB of graphics memory')
   await expect(list.locator('li')).toHaveCount(6)
+  // Every row names its licence, as the model's card does.
+  await expect(qwen.getByTestId('device-licence-row')).toHaveText('Its licence: Apache-2.0')
+  await expect(
+    list.locator('[data-device-model="Llama-3.2-3B-Instruct-q4f16_1-MLC"]').getByRole('link', {
+      name: 'Llama 3.2 Community License',
+    }),
+  ).toHaveAttribute('href', 'https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct')
+  await expect(list.getByTestId('device-commercial')).toHaveCount(0)
   await renders(page, 'catalogue')
   await noSideways(page, 'catalogue')
 
@@ -245,6 +253,31 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await noSideways(page, 'consent')
   expect(worker, 'no worker before the yes').toEqual([])
   // Cancel: still nothing.
+  await consent.getByRole('button', { name: 'Cancel' }).click()
+  expect(worker).toEqual([])
+
+  // A model whose licence forbids commercial use says so in its row, and its consent links it.
+  await page.getByRole('button', { name: 'Show all models' }).click()
+  const research = page
+    .getByTestId('device-all')
+    .locator('[data-device-model="Qwen2.5-3B-Instruct-q4f16_1-MLC"]')
+  await expect(research.getByTestId('device-commercial')).toHaveAttribute('data-commercial', 'no')
+  await expect(research.getByTestId('device-commercial')).toHaveText(
+    'Not for commercial use: its licence allows research and evaluation only.',
+  )
+  await expect(
+    page
+      .getByTestId('device-all')
+      .locator('[data-device-model="LFM2.5-1.2B-Instruct-q4f16_1-MLC"]')
+      .getByTestId('device-commercial'),
+  ).toHaveAttribute('data-commercial', 'limited')
+  await research.getByRole('button', { name: 'Download', exact: true }).click()
+  await expect(consent.getByRole('link', { name: 'Qwen Research License' })).toHaveAttribute(
+    'href',
+    'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE',
+  )
+  await renders(page, 'consent-licence')
+  await noSideways(page, 'consent with a custom licence')
   await consent.getByRole('button', { name: 'Cancel' }).click()
   expect(worker).toEqual([])
 
@@ -289,7 +322,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   expect(calls.some((c) => /executor-after-tool .*run_sql-result=true/.test(c))).toBe(true)
   expect(calls.every((c) => c.includes('tools=0'))).toBe(true)
 
-  // Delete from Settings → Providers → On this device: the last model goes, and the provider.
+  // Delete from Settings → Providers → Chat on this device: the last model goes, and the provider.
   await page.getByRole('button', { name: 'Settings' }).click()
   const row = page.locator('[data-provider="webllm"]')
   await expect(row.getByRole('button', { name: 'Remove, with its models' })).toBeVisible()
@@ -386,7 +419,9 @@ test('beside a Local server: both in Settings, each its own provider', async ({
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   await expect(page.locator('[data-provider="local"] .prow__name')).toHaveText('Local server')
-  await expect(page.locator('[data-provider="webllm"] .prow__name')).toHaveText('On this device')
+  await expect(page.locator('[data-provider="webllm"] .prow__name')).toHaveText(
+    'Chat on this device',
+  )
   await expect(
     page.locator('[data-provider="webllm"]').getByRole('button', { name: 'Models on this device' }),
   ).toBeVisible()

@@ -17,9 +17,9 @@ const ht: Catalog = {
   'prov.local':
     'Pwòp sèvè pa w: Ollama, LM Studio, llama.cpp, vLLM. Souvan pa gen kle; si l sou òdinatè sa a, anyen pa kite òdinatè a.',
   'prov.localName': 'Sèvè lokal',
-  'prov.webllmName': 'Sou aparèy sa a',
+  'prov.webllmName': 'Chat sou aparèy sa a',
   'prov.webllm':
-    'Yon modèl ki mache sou aparèy ou, ou telechaje yon sèl fwa nan Hugging Face: pa gen kle, e sa ou ekri l rete isit la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
+    'Yon modèl chat nan navigatè ou, ou telechaje yon sèl fwa nan Hugging Face ak GitHub: pa gen kle, e sa ou ekri l rete sou aparèy la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
   'key.title': 'Konekte {provider}',
   'key.apiKey': 'Kle API',
   'key.getKey': 'Ki kote pou w jwenn yon kle',
@@ -414,7 +414,7 @@ const ht: Catalog = {
   'common.cancel': 'Anile',
   'device.title': 'Modèl sou aparèy sa a',
   'device.lead':
-    'Telechaje yon modèl yon sèl fwa epi pale avè l, menm san entènèt: li mache sou chip grafik aparèy sa a (WebGPU). Modèl sa yo piti - pi dousman e mwens kapab pase sa ki nan nwaj la, ak yon ti memwa chat la.',
+    'Chat ak yon modèl ki mache nan navigatè sa a, sou chip grafik aparèy la (WebGPU): telechaje l yon sèl fwa nan Hugging Face ak GitHub, epi li mache menm san entènèt. Pi piti e pi dousman pase modèl nwaj yo, ak yon memwa kout sou chat la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
   'device.checking': 'N ap tcheke sa aparèy sa a ka fè mache…',
   'device.noWebgpu':
     'Navigatè sa a pa ka fè yon modèl mache sou aparèy sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa t telechaje.',
@@ -451,11 +451,16 @@ const ht: Catalog = {
   'device.consentText':
     'Anviwon {size} ap telechaje soti nan {hosts} (fichye modèl la ak bibliyotèk li) epi rete sou aparèy sa a, nan navigatè sa a - sou yon koneksyon limite, sa koute done. Apre sa, modèl sa a reponn sou aparèy la: sa ou ekri l pa voye okenn kote. Aplikasyon an toujou voye sa ou aktive - modèl lòt founisè, sèvè MCP ou yo, rechèch sou entènèt. Ou ka efase modèl la la a nenpòt ki lè.',
   'device.consentLicence': 'Lè ou telechaje l, ou aksepte lisans modèl la:',
+  'device.licenceLabel': 'Lisans li:',
+  'device.nonCommercial':
+    'Pa pou itilizasyon komèsyal: lisans li pèmèt sèlman rechèch ak evalyasyon.',
+  'device.commercialLimited':
+    'Itilizasyon komèsyal sèlman pou òganizasyon ki fè mwens pase 10 milyon dola chak ane (dapre lisans li).',
   'device.licenceOnCard': 'li l sou fich modèl la',
   'device.consentOk': 'Telechaje {size}',
   'device.remove': 'Retire, ak modèl li yo',
   'device.removeConfirm':
-    'Retire “Sou aparèy sa a” epi efase tout modèl ki telechaje sou aparèy sa a?',
+    'Retire “Chat sou aparèy sa a” epi efase tout modèl ki telechaje sou aparèy sa a?',
   'mem.title': 'Memwa',
   'mem.lead':
     'Memwa pwòp asistan an, ki rete sou aparèy sa a. Se asistan an menm ki ekri l: nòt sou sa k ap ede nan yon chat pita – pwojè ou yo, desizyon ki pran, sa ou pito – ak leson sou fason pou fè bagay isit la. Nòt yo ale ak chak demann bay modèl ki reponn lan; yon leson sèlman lè asistan an chwazi l (anvan sa, se non li ak kilè li aplike sèlman). Chak chanjman parèt nan chat la ak "Anile", epi isit la ou ka korije oswa efase nenpòt bagay.',

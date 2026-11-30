@@ -5,7 +5,6 @@ import { contextWindowOf, selectToolMode } from '@dudko.dev/agent-web'
 import { prebuiltAppConfig } from '@mlc-ai/web-llm'
 import { WEBLLM_MODELS, WEBLLM_VERSION } from '../src/on-device/catalogue-data.ts'
 import {
-  FAMILY_LICENCES,
   SHORTLIST,
   SMALL_GPU_BUFFER,
   UNKNOWN_MEMORY_MB,
@@ -20,6 +19,7 @@ import {
   sizeText,
   type GpuInfo,
 } from '../src/on-device/catalogue.ts'
+import { LICENCES_CHECKED, MODEL_LICENCES } from '../src/on-device/licence-data.ts'
 import {
   DEVICE_CACHES,
   askPersistence,
@@ -62,7 +62,7 @@ import { STORAGE } from '../src/storage.ts'
 import { DEVICE_DOWNLOADED } from './helpers/on-device.ts'
 
 /**
- * "On this device" (WebLLM): the catalogue and what is shown, the WebGPU gate, the worker's
+ * "Chat on this device" (WebLLM): the catalogue and what is shown, the WebGPU gate, the worker's
  * download gate (nothing fetched before the person's yes, then only the model's own files), its
  * one engine, the app's own cache names and the exact models downloaded, every wait that ends,
  * backups and "Delete everything", and that Auto never puts an on-device model in a role while a
@@ -128,47 +128,134 @@ describe('the catalogue', () => {
       assert.equal(f32.f16, false, p.f32)
       // Common hardware: at most ~3.7 GB of GPU memory, a 4k window.
       assert.ok(f16.vram < 4000 && f32.vram < 6000, p.key)
-      assert.match(p.licence.url, /^https:\/\//)
-      assert.ok((p.licence.name ?? '').length > 2, p.key)
+      for (const r of [f16, f32]) {
+        const l = licenceOf(r)
+        assert.match(l.url, /^https:\/\//, r.id)
+        assert.ok((l.name ?? '').length > 2, r.id)
+        assert.equal(l.commercial, undefined, `${r.id}: commercial use allowed`)
+      }
     }
     // Two of them on a phone whose browser says nothing of its memory.
     assert.equal(shortlistRows(PHONE).filter((r) => r.fit === 'ok').length, 2)
     // Qwen2.5 3B is under Qwen's research licence, not Apache: not on the short list.
     assert.ok(!SHORTLIST.some((p) => /Qwen2\.5-3B/.test(p.f16)))
-    const names = SHORTLIST.map((p) => p.licence.name)
-    for (const n of ['Apache-2.0', 'Gemma Terms of Use', 'Llama 3.2 Community License', 'MIT'])
-      assert.ok(names.includes(n), n)
+    assert.deepEqual(
+      SHORTLIST.map((p) => licenceOf(recordOf(p.f16)!).name),
+      [
+        'Apache-2.0',
+        'Apache-2.0',
+        'Gemma Terms of Use',
+        'Llama 3.2 Community License',
+        'Apache-2.0',
+        'MIT',
+      ],
+    )
   })
 
-  test('every model’s licence: named by its family, else its model card - never a made-up name', () => {
-    const name = (id: string) => licenceOf(recordOf(id)!).name
-    assert.equal(name('Qwen2.5-3B-Instruct-q4f16_1-MLC'), 'Qwen Research License (non-commercial)')
-    assert.equal(
-      name('Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC'),
-      'Qwen Research License (non-commercial)',
-    )
-    assert.equal(name('Qwen2.5-7B-Instruct-q4f16_1-MLC'), 'Apache-2.0')
-    assert.equal(name('Llama-3.1-8B-Instruct-q4f16_1-MLC'), 'Llama 3.1 Community License')
-    assert.equal(name('Llama-3-8B-Instruct-q4f16_1-MLC'), 'Meta Llama 3 Community License')
-    assert.equal(name('Llama-2-7b-chat-hf-q4f16_1-MLC'), 'Llama 2 Community License')
-    assert.equal(name('gemma-2-9b-it-q4f16_1-MLC'), 'Gemma Terms of Use')
-    assert.equal(name('Phi-4-mini-instruct-q4f16_1-MLC'), 'MIT')
-    assert.equal(name('SmolLM2-360M-Instruct-q4f16_1-MLC'), 'Apache-2.0')
-    // Not named where it was not certain: the card is linked instead.
-    for (const id of [
-      'stablelm-2-zephyr-1_6b-q4f16_1-MLC',
-      'DeepSeek-R1-Distill-Qwen-7B-q4f16_1-MLC',
-    ]) {
-      const l = licenceOf(recordOf(id)!)
-      assert.equal(l.name, undefined, id)
-      assert.equal(l.url, recordOf(id)!.repo, id)
+  test('every model’s licence is what its card says: read live, recorded, pinned (mutation: a name of its own → fails)', () => {
+    const record = fixture('on-device/licences.json') as {
+      checked: string
+      source: string
+      models: Record<string, { license?: string; license_name?: string }>
     }
-    // Every family rule names some model of the catalogue (no dead rule).
-    for (const [re] of FAMILY_LICENCES)
-      assert.ok(
-        WEBLLM_MODELS.some((r) => re.test(r.id)),
-        String(re),
-      )
+    // The record: its date and source, every model of the catalogue - and the app's data is it.
+    assert.match(record.checked, /^\d{4}-\d{2}-\d{2}$/)
+    assert.equal(record.checked, LICENCES_CHECKED)
+    assert.match(
+      record.source,
+      /^https:\/\/huggingface\.co\/api\/models\/<repo>\?expand\[\]=cardData /,
+    )
+    assert.deepEqual(Object.keys(record.models).sort(), WEBLLM_MODELS.map((r) => r.id).sort())
+    assert.deepEqual(MODEL_LICENCES, record.models)
+    // What each row shows, by this test's own reading of the card's ids.
+    const NAMES: Record<string, string> = {
+      'apache-2.0': 'Apache-2.0',
+      mit: 'MIT',
+      gemma: 'Gemma Terms of Use',
+      llama2: 'Llama 2 Community License',
+      llama3: 'Meta Llama 3 Community License',
+      'llama3.1': 'Llama 3.1 Community License',
+      'llama3.2': 'Llama 3.2 Community License',
+      'qwen-research': 'Qwen Research License',
+      'lfm1.0': 'LFM Open License v1.0',
+    }
+    const counts: Record<string, number> = {}
+    for (const r of WEBLLM_MODELS) {
+      const card = record.models[r.id]
+      const key = card.license === 'other' ? card.license_name : card.license
+      const shown = licenceOf(r)
+      assert.equal(shown.name, key ? NAMES[key] : undefined, r.id)
+      const k = shown.name ?? '(its card)'
+      counts[k] = (counts[k] ?? 0) + 1
+    }
+    assert.deepEqual(counts, {
+      'Apache-2.0': 92,
+      MIT: 22,
+      'Gemma Terms of Use': 13,
+      'Meta Llama 3 Community License': 11,
+      'Llama 3.2 Community License': 6,
+      'Llama 3.1 Community License': 5,
+      'Llama 2 Community License': 5,
+      'Qwen Research License': 4,
+      'LFM Open License v1.0': 4,
+      '(its card)': 5,
+    })
+  })
+
+  test('custom licences named and linked as their cards link them; a limit on commercial use in the row (mutations: no flag / a relative link kept → fail)', () => {
+    const of = (id: string) => licenceOf(recordOf(id)!)
+    assert.deepEqual(of('Qwen2.5-3B-Instruct-q4f16_1-MLC'), {
+      name: 'Qwen Research License',
+      url: 'https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE',
+      commercial: 'no',
+    })
+    assert.equal(of('Qwen2.5-Coder-3B-Instruct-q4f32_1-MLC').commercial, 'no')
+    // A relative link is a file of the repository whose card was read.
+    assert.deepEqual(of('LFM2.5-350M-q4f16_1-MLC'), {
+      name: 'LFM Open License v1.0',
+      url: 'https://huggingface.co/mlc-ai/LFM2.5-350M-q4f16_1-MLC/blob/main/LICENSE',
+      commercial: 'limited',
+    })
+    // A licence the card names without a link: the card itself.
+    assert.deepEqual(of('Llama-3.2-3B-Instruct-q4f16_1-MLC'), {
+      name: 'Llama 3.2 Community License',
+      url: 'https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct',
+    })
+    assert.deepEqual(of('gemma-2-2b-it-q4f16_1-MLC'), {
+      name: 'Gemma Terms of Use',
+      url: 'https://huggingface.co/google/gemma-2-2b-it',
+    })
+    // What the card says, even where one would guess otherwise: Gemma 4's card says Apache-2.0
+    // and links Google's Gemma 4 licence page.
+    assert.deepEqual(of('gemma-4-E2B-it-q4f16_1-MLC'), {
+      name: 'Apache-2.0',
+      url: 'https://ai.google.dev/gemma/docs/gemma_4_license',
+    })
+    // `other` with no name, or no licence at all: none named, the card linked.
+    assert.deepEqual(of('stablelm-2-zephyr-1_6b-q4f16_1-MLC'), {
+      url: 'https://huggingface.co/stabilityai/stablelm-2-zephyr-1_6b',
+    })
+    assert.deepEqual(of('WizardMath-7B-V1.1-q4f16_1-MLC'), {
+      url: 'https://huggingface.co/WizardLMTeam/WizardMath-7B-V1.1',
+    })
+    // Only those two licences limit commercial use.
+    const limited = WEBLLM_MODELS.filter((r) => licenceOf(r).commercial).map((r) => r.id)
+    assert.deepEqual(limited.sort(), [
+      'LFM2.5-1.2B-Instruct-q4f16_1-MLC',
+      'LFM2.5-1.2B-Instruct-q4f32_1-MLC',
+      'LFM2.5-350M-q4f16_1-MLC',
+      'LFM2.5-350M-q4f32_1-MLC',
+      'Qwen2.5-3B-Instruct-q4f16_1-MLC',
+      'Qwen2.5-3B-Instruct-q4f32_1-MLC',
+      'Qwen2.5-Coder-3B-Instruct-q4f16_1-MLC',
+      'Qwen2.5-Coder-3B-Instruct-q4f32_1-MLC',
+    ])
+    // Every row carries its licence, and says a limit on commercial use in the row itself.
+    const qwen = otherRows(GPU_F16).find((r) => r.record.id === 'Qwen2.5-3B-Instruct-q4f16_1-MLC')
+    assert.equal(qwen?.licence.commercial, 'no')
+    const ui = read('ui/OnDeviceSetup.tsx')
+    assert.match(ui, /data-testid="device-licence-row"/)
+    assert.match(ui, /data-testid="device-commercial"/)
   })
 
   test('the build for the GPU: 16-bit with shader-f16, else 32-bit', () => {
@@ -740,7 +827,7 @@ describe('"Delete everything", removing the provider, backups', () => {
     )
   })
 
-  test('a backup never brings "On this device" back: no connection, no model choices (mutations: either kept → fails)', async () => {
+  test('a backup never brings "Chat on this device" back: no connection, no model choices (mutations: either kept → fails)', async () => {
     const keys = checkKeys(
       { providers: { webllm: {}, google: { apiKey: 'k' } }, mcpHeaders: {} },
       [],
@@ -919,9 +1006,10 @@ describe('the model the core gets, and the provider', () => {
       assert.equal(webllm.capabilities[c], undefined, c)
     assert.equal(webllm.isUnavailable({ statusCode: 404, body: {} } as never), false)
     assert.equal(webllm.isChat({ id: 'x', label: 'x', tools: false }), true)
-    setOnDeviceName('Auf diesem Gerät')
-    assert.equal(PROVIDERS.webllm.label, 'Auf diesem Gerät')
-    setOnDeviceName('On this device')
+    assert.equal(PROVIDERS.webllm.label, 'Chat on this device')
+    setOnDeviceName('Chat auf diesem Gerät')
+    assert.equal(PROVIDERS.webllm.label, 'Chat auf diesem Gerät')
+    setOnDeviceName('Chat on this device')
     assert.match(read('i18n/react.tsx'), /setOnDeviceName\(translate\('prov\.webllmName'\)\)/)
   })
   test('size classes from the id: Smart from 3B, Balanced from 1.6B', () => {

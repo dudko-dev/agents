@@ -17,9 +17,9 @@ const ro: Catalog = {
   'prov.local':
     'Propriul tău server: Ollama, LM Studio, llama.cpp, vLLM. De obicei fără cheie; dacă rulează pe acest computer, nimic nu iese din computer.',
   'prov.localName': 'Server local',
-  'prov.webllmName': 'Pe acest dispozitiv',
+  'prov.webllmName': 'Chat pe acest dispozitiv',
   'prov.webllm':
-    'Un model care rulează pe dispozitivul tău, descărcat o dată de pe Hugging Face: fără cheie, iar ce îi scrii rămâne aici. Doar chat - fără imagini, căutare pe web sau voce prin el.',
+    'Un model de chat în browserul tău, descărcat o dată de pe Hugging Face și GitHub: fără cheie, iar ce îi scrii rămâne pe dispozitiv. Doar chat - fără imagini, căutare pe web sau voce prin el.',
   'key.title': 'Conectare: {provider}',
   'key.apiKey': 'Cheie API',
   'key.getKey': 'De unde obțineți o cheie',
@@ -432,7 +432,7 @@ const ro: Catalog = {
   'common.cancel': 'Anulează',
   'device.title': 'Modele pe acest dispozitiv',
   'device.lead':
-    'Descarcă un model o dată și vorbește cu el, chiar și offline: rulează pe cipul grafic al acestui dispozitiv (WebGPU). Aceste modele sunt mici - mai lente și mai puțin capabile decât cele din cloud, cu o memorie scurtă a conversației.',
+    'Vorbește cu un model care rulează în acest browser, pe cipul grafic al dispozitivului (WebGPU): descarcă-l o dată de pe Hugging Face și GitHub și funcționează și offline. Mai mic și mai lent decât modelele din cloud, cu o memorie scurtă a conversației. Doar chat - fără imagini, căutare pe web sau voce prin el.',
   'device.checking': 'Verificăm ce poate rula acest dispozitiv…',
   'device.noWebgpu':
     'Acest browser nu poate rula un model pe acest dispozitiv: nu are WebGPU. Îl au versiunile recente de Chrome și Edge, precum și Safari 26. Nu s-a descărcat nimic.',
@@ -471,11 +471,15 @@ const ro: Catalog = {
   'device.consentText':
     'Aproximativ {size} vor fi descărcați de la {hosts} (fișierele modelului și biblioteca lui) și păstrați pe acest dispozitiv, în acest browser - pe o conexiune cu trafic limitat consumă date. Apoi acest model răspunde pe dispozitiv: ce îi scrii nu se trimite nicăieri. Aplicația trimite în continuare ce ai activat - modele ale altor furnizori, serverele tale MCP, căutarea pe web. Poți șterge modelul aici oricând.',
   'device.consentLicence': 'Descărcându-l, accepți licența modelului:',
+  'device.licenceLabel': 'Licența lui:',
+  'device.nonCommercial': 'Nu pentru uz comercial: licența lui permite doar cercetare și evaluare.',
+  'device.commercialLimited':
+    'Uz comercial doar pentru organizații cu venituri anuale sub 10 milioane de dolari (conform licenței lui).',
   'device.licenceOnCard': 'citește-o pe fișa modelului',
   'device.consentOk': 'Descarcă {size}',
   'device.remove': 'Elimină, cu modelele',
   'device.removeConfirm':
-    'Elimini „Pe acest dispozitiv” și ștergi toate modelele descărcate pe acest dispozitiv?',
+    'Elimini „Chat pe acest dispozitiv” și ștergi toate modelele descărcate pe acest dispozitiv?',
   'mem.title': 'Memorie',
   'mem.lead':
     'Memoria proprie a asistentului, păstrată pe acest dispozitiv. Asistentul o scrie singur: note despre ce va ajuta într-o conversație ulterioară – proiectele tale, deciziile luate, ce preferi – și lecții despre cum se fac lucrurile aici. Notele merg cu fiecare cerere la modelul care răspunde; o lecție doar când asistentul o alege (până atunci, numele ei și când se aplică). Fiecare schimbare apare în conversație cu „Anulează”, iar aici poți corecta sau șterge orice.',

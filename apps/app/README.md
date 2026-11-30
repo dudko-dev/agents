@@ -109,7 +109,7 @@ See [CLAUDE.md](CLAUDE.md) for the layout and the rules.
 ## Models of your own
 
 Two providers run models that are yours, each with its own rules: **Local server** - your own
-server, which the page calls over HTTP - and **On this device** - a model in the browser itself.
+server, which the page calls over HTTP - and **Chat on this device** - a model in the browser itself.
 Both are free, neither is a cloud provider, and both call tools through the agent's prompted
 protocol by default; Auto across providers ranks them by the same rules (a cloud model is always
 Smart while one is connected; a model with native tool calls comes first in every role).
@@ -180,9 +180,9 @@ not).
 - When the server cannot be reached, the error says which case it is: nothing listens there; it
   answered a plain request but refused this page (CORS - with the setting to change, guessed by
   the port); or the browser's permission is off.
-### On this device
+### Chat on this device
 
-Settings → Providers → **On this device** (also on the start screen): a chat model of
+Settings → Providers → **Chat on this device** (also on the start screen): a chat model of
 [WebLLM](https://github.com/mlc-ai/web-llm)'s catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0),
 run in this browser on the device's GPU through WebGPU, in a Web Worker of the app's - no key,
 no server of yours, and the model makes no request during a chat.
@@ -206,13 +206,21 @@ no server of yours, and the model makes no request during a chat.
 - **Nothing is downloaded before you confirm**: the dialog says the size, that it comes from
   `huggingface.co` (the weights, through its CDN) and `raw.githubusercontent.com` (the model
   library, WebAssembly), that it stays in this browser, and the model's licence, which you accept
-  by downloading it (the short list's by name; others by their family's name where it is certain,
-  else a link to the model's card). Then a progress bar with **Stop** (what was downloaded is
+  by downloading it. Then a progress bar with **Stop** (what was downloaded is
   kept: continuing fetches only the rest), and the model is ready. The app then asks the browser
   to keep it (`navigator.storage.persist()`) and says the answer: kept until you delete it, or the
   browser may delete it when the device runs short of space. **Delete the model** frees the
   space; removing the provider deletes every model it downloaded, and so does "Delete
   everything".
+- **Licences**: every row names its model's licence as the model's Hugging Face card says it -
+  read for every model of the catalogue from Hugging Face's model API (`cardData.license`,
+  `license_name`, `license_link`; the base model's card where the MLC build's names none), with
+  the date, in `tests/fixtures/on-device/licences.json` (`node scripts/webllm-licences.mjs`) -
+  linked to the licence the card links, else to the card. A custom licence goes by its own name
+  (Gemma Terms of Use, the Llama Community Licenses, Qwen Research License, LFM Open License
+  v1.0), and a licence that forbids or limits commercial use says so in the row: Qwen2.5 3B and
+  Qwen2.5 Coder 3B (research and evaluation only), LFM2.5 (commercial use only under $10 million
+  of annual revenue). Where a card names none (StableLM 2 Zephyr, WizardMath), the row links it.
 - **What leaves the device**: the download, from those two hosts. After that this model answers
   on the device and sends nothing anywhere. What the app still sends is what you turned on:
   another provider's models (in a role, or as a helper), your MCP servers, web search.
@@ -229,7 +237,7 @@ no server of yours, and the model makes no request during a chat.
   prompted too, the server's models rank first.
 - **Kept**: the files sit in the browser's Cache Storage under the app's own names
   (`agent-app-device-webllm/…`, and the app's record of what was downloaded). A backup never
-  carries them - nor "On this device" itself: restored on another device, it would claim models
+  carries them - nor "Chat on this device" itself: restored on another device, it would claim models
   that are not there; download them there again.
 - **Trust**: WebLLM's catalogue pins no hash of any file, so what is downloaded is mlc-ai's files
   as they are that day - the weights from its Hugging Face repositories' `main` branch, the model

@@ -20,9 +20,9 @@ const qu: Catalog = {
   'prov.local':
     'Kikiykipa servidorniyki: Ollama, LM Studio, llama.cpp, vLLM. Sapanmanta mana llaveyuq; kay computadorapi kaptinqa, imapas mana computadoramanta lluqsinchu.',
   'prov.localName': 'Kaypi servidor',
-  'prov.webllmName': 'Kay aparatopi',
+  'prov.webllmName': 'Kay aparatopi rimanakuy',
   'prov.webllm':
-    'Aparatoykipi llamk’aq modelo, huk kutilla Hugging Face-manta uraykachisqa: mana llaveyuq, qillqasqaykitaq kaypi qhepakun. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
+    'Navegadoriykipi rimanakuy modelo, huk kutilla Hugging Face, GitHub-manta uraykachisqa: mana llaveyuq, qillqasqaykitaq aparatopi qhepakun. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
   'key.title': '{provider} tinkiy',
   'key.apiKey': 'API llave',
   'key.getKey': 'Maypi llaveta tarinki',
@@ -438,7 +438,7 @@ const qu: Catalog = {
   'common.cancel': 'Saqiy',
   'device.title': 'Kay aparatopi modelokuna',
   'device.lead':
-    'Huk kutilla modelota uraykachiy, paywan rimanakuy, mana internetniyuqpas: kay aparatoq chip gráfico nisqanpi llamk’an (WebGPU). Kay modelokunaqa huch’uykunam - nube nisqamanta aswan pisi utqaylla, pisi atiyniyuq, rimanakuymanta pisilla yuyarinku.',
+    'Kay navegadorpi, aparatoq siq’i chip-ninpi (WebGPU) llamk’aq modelowan rimanakuy: huk kutilla Hugging Face, GitHub-manta uraykachiy, mana llikayuqpas llamk’anmi. Phuyu modelokunamanta aswan huch’uy, aswan llasa, rimanakuymanta pisi yuyayniyuq. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
   'device.checking': 'Kay aparato ima ruranata atisqanta qhawachkanchik…',
   'device.noWebgpu':
     'Kay navegadorqa manam kay aparatopi modelota llamk’achiyta atinchu: mana WebGPU-yuqchu. Chrome, Edge musuqkunapi, Safari 26-pipas kan. Manam imapas uraykachisqachu.',
@@ -477,11 +477,15 @@ const qu: Catalog = {
   'device.consentText':
     'Yaqa {size} {hosts}-manta uraykachisqa kanqa (modeloq archivonkuna, bibliotecanpas), kay aparatopi, kay navegadorpi waqaychasqa - tupusqa tinkuypiqa datokunatam mikhun. Chaymanta kay modeloqa aparatopim kutichin: paypaq qillqasqaykiqa manam maymanpas kachasqachu. Aplicacionqa kachallanmi hap’ichisqaykita - huk quqkunaq modelonkunata, MCP servidoresniykita, web maskayta. Modelotaqa kaypi qulluyta atinki maykamapas.',
   'device.consentLicence': 'Uraykachispaqa modeloq licencianta chaskinki:',
+  'device.licenceLabel': 'Licencian:',
+  'device.nonCommercial': 'Mana qhatuypaqchu: licencianqa maskaypaq, qhawarinapaqlla.',
+  'device.commercialLimited':
+    'Qhatuypaqqa 10 hunu dólarmanta pisi watapi tarpuyniyuq tantanakuykunallapaq (licencianman hina).',
   'device.licenceOnCard': 'modeloq kartanpi ñawinchay',
   'device.consentOk': '{size} uraykachiy',
   'device.remove': 'Modelonkunawan qulluy',
   'device.removeConfirm':
-    '¿“Kay aparatopi” qulluytachu, kay aparatoman uraykachisqa llapan modelokunatapas qulluytachu munanki?',
+    '¿“Kay aparatopi rimanakuy” qulluytachu, kay aparatoman uraykachisqa llapan modelokunatapas qulluytachu munanki?',
   'mem.title': 'Yuyay',
   'mem.lead':
     'Yanapaqpa kikin yuyaynin, kay aparatopi waqaychasqa. Yanapaqmi kikin qillqan: qhepa chatpi yanapanqa chaykunamanta willakuykunata – llamk’ayniykikunata, akllasqa decisionkunata, imatachus aswan munanki chayta – hinallataq kaypi imayna ruranamanta yachachikuykunata. Willakuykunaqa sapa mañakuywan kutichiq modelo-man rinku; huk yachachikuyqa yanapaq akllaptinllam (chaykama sutinllan, hayk’aq yanapasqanpas). Sapa tikrayqa chatpi "Kutichiy" nisqawan rikhurin, kaypitaq imatapas allichayta utaq pichayta atinki.',

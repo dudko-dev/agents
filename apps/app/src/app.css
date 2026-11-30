@@ -1638,7 +1638,7 @@ h1 {
   }
 }
 
-/* "On this device" (ui/OnDeviceSetup.tsx): the list, the download's progress. */
+/* "Chat on this device" (ui/OnDeviceSetup.tsx): the list, the download's progress. */
 .device .device__list {
   margin: 12px 0;
 }

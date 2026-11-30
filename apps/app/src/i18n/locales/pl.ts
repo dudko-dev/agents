@@ -17,9 +17,9 @@ const pl: Catalog = {
   'prov.local':
     'Twój własny serwer: Ollama, LM Studio, llama.cpp, vLLM. Zwykle bez klucza; jeśli działa na tym komputerze, nic nie opuszcza komputera.',
   'prov.localName': 'Serwer lokalny',
-  'prov.webllmName': 'Na tym urządzeniu',
+  'prov.webllmName': 'Czat na tym urządzeniu',
   'prov.webllm':
-    'Model działający na twoim urządzeniu, pobrany raz z Hugging Face: bez klucza, a to, co do niego piszesz, zostaje tutaj. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
+    'Model czatu w twojej przeglądarce, pobrany raz z Hugging Face i GitHuba: bez klucza, a to, co do niego piszesz, zostaje na urządzeniu. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
   'key.title': 'Połącz: {provider}',
   'key.apiKey': 'Klucz API',
   'key.getKey': 'Skąd wziąć klucz',
@@ -429,7 +429,7 @@ const pl: Catalog = {
   'common.cancel': 'Anuluj',
   'device.title': 'Modele na tym urządzeniu',
   'device.lead':
-    'Pobierz model raz i rozmawiaj z nim, także offline: działa na układzie graficznym tego urządzenia (WebGPU). Te modele są małe - wolniejsze i słabsze niż te w chmurze, z krótką pamięcią rozmowy.',
+    'Czatuj z modelem, który działa w tej przeglądarce, na układzie graficznym urządzenia (WebGPU): pobierz go raz z Hugging Face i GitHuba, a działa także offline. Mniejszy i wolniejszy od modeli w chmurze, z krótką pamięcią rozmowy. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
   'device.checking': 'Sprawdzamy, co to urządzenie może uruchomić…',
   'device.noWebgpu':
     'Ta przeglądarka nie może uruchomić modelu na tym urządzeniu: nie ma WebGPU. Mają je nowe wersje Chrome i Edge oraz Safari 26. Nic nie zostało pobrane.',
@@ -469,10 +469,16 @@ const pl: Catalog = {
   'device.consentText':
     'Około {size} zostanie pobrane z {hosts} (pliki modelu i jego biblioteka) i zachowane na tym urządzeniu, w tej przeglądarce - przy limitowanym łączu zużywa to dane. Potem ten model odpowiada na urządzeniu: to, co do niego piszesz, nie jest nigdzie wysyłane. Aplikacja nadal wysyła to, co włączysz - modele innych dostawców, twoje serwery MCP, wyszukiwanie w sieci. Model możesz tu usunąć w każdej chwili.',
   'device.consentLicence': 'Pobierając go, akceptujesz licencję modelu:',
+  'device.licenceLabel': 'Jego licencja:',
+  'device.nonCommercial':
+    'Nie do użytku komercyjnego: jego licencja pozwala tylko na badania i ocenę.',
+  'device.commercialLimited':
+    'Użytek komercyjny tylko dla organizacji z rocznym przychodem poniżej 10 milionów dolarów (według jego licencji).',
   'device.licenceOnCard': 'przeczytaj ją na karcie modelu',
   'device.consentOk': 'Pobierz {size}',
   'device.remove': 'Usuń razem z modelami',
-  'device.removeConfirm': 'Usunąć „Na tym urządzeniu” i wszystkie modele pobrane na to urządzenie?',
+  'device.removeConfirm':
+    'Usunąć „Czat na tym urządzeniu” i wszystkie modele pobrane na to urządzenie?',
   'mem.title': 'Pamięć',
   'mem.lead':
     'Własna pamięć asystenta, przechowywana na tym urządzeniu. Asystent prowadzi ją sam: notatki o tym, co pomoże w którymś następnym czacie – Twoje projekty, podjęte decyzje, co wolisz – i lekcje o tym, jak się tu coś robi. Notatki trafiają z każdym zapytaniem do modelu, który odpowiada; lekcja tylko wtedy, gdy asystent ją wybierze (do tego czasu jej nazwa i kiedy się przydaje). Każdą zmianę widać w czacie z przyciskiem „Cofnij”, a tutaj możesz wszystko poprawić lub usunąć.',

@@ -17,9 +17,9 @@ const nl: Catalog = {
   'prov.local':
     'Je eigen server: Ollama, LM Studio, llama.cpp, vLLM. Meestal geen sleutel; draait hij op deze computer, dan verlaat niets de computer.',
   'prov.localName': 'Lokale server',
-  'prov.webllmName': 'Op dit apparaat',
+  'prov.webllmName': 'Chat op dit apparaat',
   'prov.webllm':
-    'Een model dat op je apparaat draait, één keer gedownload van Hugging Face: geen sleutel, en wat je ernaar schrijft blijft hier. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
+    'Een chatmodel in je browser, één keer gedownload van Hugging Face en GitHub: geen sleutel, en wat je ernaar schrijft blijft op het apparaat. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
   'key.title': '{provider} koppelen',
   'key.apiKey': 'API-sleutel',
   'key.getKey': 'Waar je een sleutel krijgt',
@@ -429,7 +429,7 @@ const nl: Catalog = {
   'common.cancel': 'Annuleren',
   'device.title': 'Modellen op dit apparaat',
   'device.lead':
-    'Download een model één keer en chat ermee, ook offline: het draait op de grafische chip van dit apparaat (WebGPU). Deze modellen zijn klein - trager en minder bekwaam dan die in de cloud, met een kort geheugen van het gesprek.',
+    'Chat met een model dat in deze browser draait, op de grafische chip van het apparaat (WebGPU): download het één keer van Hugging Face en GitHub, en het werkt ook offline. Kleiner en trager dan de cloudmodellen, met een kort geheugen van het gesprek. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
   'device.checking': 'Nagaan wat dit apparaat kan draaien…',
   'device.noWebgpu':
     'Deze browser kan geen model op dit apparaat draaien: hij heeft geen WebGPU. Recente versies van Chrome en Edge, en Safari 26, hebben het wel. Er is niets gedownload.',
@@ -469,11 +469,16 @@ const nl: Catalog = {
   'device.consentText':
     'Ongeveer {size} wordt gedownload van {hosts} (de bestanden van het model en de bibliotheek) en bewaard op dit apparaat, in deze browser - op een verbinding met een databundel kost dat data. Daarna antwoordt dit model op het apparaat: wat je ernaar schrijft, wordt nergens heen gestuurd. De app stuurt nog steeds wat je hebt aangezet - modellen van andere aanbieders, je MCP-servers, zoeken op het web. Verwijder het model hier wanneer je wilt.',
   'device.consentLicence': 'Door het te downloaden ga je akkoord met de licentie van het model:',
+  'device.licenceLabel': 'De licentie:',
+  'device.nonCommercial':
+    'Niet voor commercieel gebruik: de licentie staat alleen onderzoek en evaluatie toe.',
+  'device.commercialLimited':
+    'Commercieel gebruik alleen voor organisaties met minder dan 10 miljoen dollar jaaromzet (volgens de licentie).',
   'device.licenceOnCard': 'lees die op de modelkaart',
   'device.consentOk': '{size} downloaden',
   'device.remove': 'Verwijderen, met de modellen',
   'device.removeConfirm':
-    '“Op dit apparaat” verwijderen en alle modellen wissen die naar dit apparaat zijn gedownload?',
+    '“Chat op dit apparaat” verwijderen en alle modellen wissen die naar dit apparaat zijn gedownload?',
   'mem.title': 'Geheugen',
   'mem.lead':
     'Het eigen geheugen van de assistent, bewaard op dit apparaat. De assistent schrijft het zelf: notities over wat in een latere chat helpt – je projecten, genomen beslissingen, wat je voorkeur heeft – en lessen over hoe je hier dingen doet. De notities gaan bij elke aanvraag naar het model dat antwoordt; een les alleen als de assistent die kiest (tot dan de naam en wanneer die geldt). Elke wijziging verschijnt in de chat met "Ongedaan maken", en hier kun je alles verbeteren of verwijderen.',

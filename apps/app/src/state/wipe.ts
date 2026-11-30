@@ -21,7 +21,7 @@ const clearPrefixed = (store: Storage) => {
 }
 
 /**
- * The app's caches - its shell and the models downloaded "On this device" (`on-device/cache.ts`) -
+ * The app's caches - its shell and the models downloaded "Chat on this device" (`on-device/cache.ts`) -
  * deleted, every one of them. The on-device worker is stopped FIRST (a download in flight would
  * write its files again), in a step of its own: its module is a lazy chunk, and when it cannot be
  * loaded (offline, or a build deployed since) no worker of it runs in this page - the deletion goes

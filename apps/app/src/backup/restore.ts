@@ -318,7 +318,7 @@ const restoreLessons = (lessons: BackupLesson[], target: RestoreTarget) =>
 
 const restoreModels = (models: ModelChoices[], target: RestoreTarget) =>
   allOrNothing(async (undo) => {
-    // Never the choices of "On this device": its models are the ones downloaded to the device the
+    // Never the choices of "Chat on this device": its models are the ones downloaded to the device the
     // backup was made on (`checkKeys` leaves its connection out the same way).
     models = models.filter((choices) => !isOnDeviceProvider(choices.provider))
     for (const choices of models) {

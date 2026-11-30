@@ -12,7 +12,6 @@ import {
 import {
   DOWNLOAD_HOSTS,
   UNKNOWN_MEMORY_MB,
-  licenceOf,
   memoryText,
   otherRows,
   shortlistRows,
@@ -24,7 +23,7 @@ import { probeGpu, type GpuProbe } from '../on-device/gpu.ts'
 import { Dialog } from './Dialog.tsx'
 
 /**
- * "On this device" (Settings → Providers, and the start screen): which models of WebLLM's
+ * "Chat on this device" (Settings → Providers, and the start screen): which models of WebLLM's
  * catalogue this device can run - found out from WebGPU BEFORE anything is offered -, the short
  * list (and "Show all"), a consent before a download (its size, where from, that it stays on the
  * device, the model's licence), the download's progress with Stop, whether the browser keeps it
@@ -155,6 +154,23 @@ const OnDeviceSetup = ({
             memory: memoryText(row.record.vram),
           })}
         </p>
+        <p className="muted small" data-testid="device-licence-row">
+          {t('device.licenceLabel')}{' '}
+          <a href={row.licence.url} target="_blank" rel="noopener noreferrer">
+            {row.licence.name ?? t('device.licenceOnCard')}
+          </a>
+        </p>
+        {row.licence.commercial && (
+          <p
+            className="note"
+            data-testid="device-commercial"
+            data-commercial={row.licence.commercial}
+          >
+            {t(
+              row.licence.commercial === 'no' ? 'device.nonCommercial' : 'device.commercialLimited',
+            )}
+          </p>
+        )}
         {row.fit !== 'ok' && <p className="note">{t(FIT_TEXT[row.fit])}</p>}
         {mine?.kind === 'download' && (
           <div className="device__progress" role="status">
@@ -230,7 +246,6 @@ const OnDeviceSetup = ({
         {t('prov.webllmName')}
       </h2>
       <p className="muted">{t('device.lead')}</p>
-      <p className="muted small">{t('prov.webllm')}</p>
       {!probe ? (
         <p className="muted small" aria-busy="true">
           {t('device.checking')}
@@ -274,8 +289,8 @@ const OnDeviceSetup = ({
           </p>
           <p className="muted small" data-testid="device-licence">
             {t('device.consentLicence')}{' '}
-            <a href={licenceOf(asked.record).url} target="_blank" rel="noopener noreferrer">
-              {licenceOf(asked.record).name ?? t('device.licenceOnCard')}
+            <a href={asked.licence.url} target="_blank" rel="noopener noreferrer">
+              {asked.licence.name ?? t('device.licenceOnCard')}
             </a>
           </p>
           <div className="prow__actions">

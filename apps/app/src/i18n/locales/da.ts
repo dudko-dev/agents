@@ -17,9 +17,9 @@ const da: Catalog = {
   'prov.local':
     'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Som regel ingen nøgle; kører den på denne computer, forlader intet computeren.',
   'prov.localName': 'Lokal server',
-  'prov.webllmName': 'På denne enhed',
+  'prov.webllmName': 'Chat på denne enhed',
   'prov.webllm':
-    'En model, der kører på din enhed, hentet én gang fra Hugging Face: ingen nøgle, og det, du skriver til den, bliver her. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
+    'En chatmodel i din browser, hentet én gang fra Hugging Face og GitHub: ingen nøgle, og det, du skriver til den, bliver på enheden. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'key.title': 'Forbind {provider}',
   'key.apiKey': 'API-nøgle',
   'key.getKey': 'Hvor du får en nøgle',
@@ -418,7 +418,7 @@ const da: Catalog = {
   'common.cancel': 'Annuller',
   'device.title': 'Modeller på denne enhed',
   'device.lead':
-    'Hent en model én gang og chat med den, også offline: den kører på enhedens grafikchip (WebGPU). Disse modeller er små - langsommere og mindre dygtige end dem i skyen, med en kort hukommelse af chatten.',
+    'Chat med en model, der kører i denne browser på enhedens grafikchip (WebGPU): hent den én gang fra Hugging Face og GitHub, og den virker også offline. Mindre og langsommere end skymodellerne, med kort hukommelse af samtalen. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'device.checking': 'Undersøger, hvad denne enhed kan køre…',
   'device.noWebgpu':
     'Denne browser kan ikke køre en model på denne enhed: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet.',
@@ -456,11 +456,16 @@ const da: Catalog = {
   'device.consentText':
     'Cirka {size} hentes fra {hosts} (modellens filer og dens bibliotek) og gemmes på denne enhed, i denne browser - på en forbindelse med datagrænse koster det data. Derefter svarer denne model på enheden: det, du skriver til den, sendes ingen steder hen. Appen sender stadig det, du har slået til - andre udbyderes modeller, dine MCP-servere, websøgning. Slet modellen her når som helst.',
   'device.consentLicence': 'Ved at hente den accepterer du modellens licens:',
+  'device.licenceLabel': 'Dens licens:',
+  'device.nonCommercial':
+    'Ikke til kommerciel brug: dens licens tillader kun forskning og evaluering.',
+  'device.commercialLimited':
+    'Kommerciel brug kun for organisationer med under 10 millioner dollars i årlig omsætning (ifølge licensen).',
   'device.licenceOnCard': 'læs den på modellens kort',
   'device.consentOk': 'Hent {size}',
   'device.remove': 'Fjern med modellerne',
   'device.removeConfirm':
-    'Fjern “På denne enhed” og slet alle modeller, der er hentet til denne enhed?',
+    'Fjern “Chat på denne enhed” og slet alle modeller, der er hentet til denne enhed?',
   'mem.title': 'Hukommelse',
   'mem.lead':
     'Assistentens egen hukommelse, gemt på denne enhed. Assistenten skriver den selv: noter om det, der vil hjælpe i en senere chat – dine projekter, trufne beslutninger, hvad du foretrækker – og lektioner om, hvordan man gør tingene her. Noterne sendes med hver forespørgsel til den model, der svarer; en lektion kun, når assistenten vælger den (indtil da dens navn og hvornår den gælder). Hver ændring vises i chatten med "Fortryd", og her kan du rette eller slette alt.',

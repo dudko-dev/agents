@@ -29,9 +29,9 @@ export const en = {
   'prov.local':
     'Your own server: Ollama, LM Studio, llama.cpp, vLLM. Usually no key; on this computer, nothing leaves it.',
   'prov.localName': 'Local server',
-  'prov.webllmName': 'On this device',
+  'prov.webllmName': 'Chat on this device',
   'prov.webllm':
-    'A model that runs on your device, downloaded once from Hugging Face: no key, and what you write to it stays here. Chat only - no pictures, web search or voice through it.',
+    'A chat model in your browser, downloaded once from Hugging Face and GitHub: no key, and what you write to it stays on the device. Chat only - no pictures, web search or voice through it.',
 
   // ── the key form ──
   'key.title': 'Connect {provider}',
@@ -444,7 +444,7 @@ export const en = {
   'common.cancel': 'Cancel',
   'device.title': 'Models on this device',
   'device.lead':
-    'Download a model once and chat with it, offline too: it runs on this device’s graphics chip (WebGPU). These models are small - slower and less capable than the cloud ones, with a short memory of the chat.',
+    'Chat with a model that runs in this browser, on this device’s graphics chip (WebGPU): download it once from Hugging Face and GitHub, and it works offline too. Smaller and slower than the cloud models, with a short memory of the chat. Chat only - no pictures, web search or voice through it.',
   'device.checking': 'Checking what this device can run…',
   'device.noWebgpu':
     'This browser cannot run a model on this device: it has no WebGPU. Recent Chrome and Edge, and Safari 26, have it. Nothing was downloaded.',
@@ -484,11 +484,16 @@ export const en = {
   'device.consentText':
     'About {size} will be downloaded from {hosts} (the model’s files and its library) and kept on this device, in this browser - on a metered connection it costs data. Once it is here, this model answers on the device: what you write to it is sent nowhere. The app still sends what you turned on - other providers’ models, your MCP servers, web search. Delete the model here at any time.',
   'device.consentLicence': 'By downloading it you accept the model’s licence:',
+  'device.licenceLabel': 'Its licence:',
+  'device.nonCommercial':
+    'Not for commercial use: its licence allows research and evaluation only.',
+  'device.commercialLimited':
+    'Commercial use only for organisations under $10 million in annual revenue (its licence).',
   'device.licenceOnCard': 'read it on the model’s card',
   'device.consentOk': 'Download {size}',
   'device.remove': 'Remove, with its models',
   'device.removeConfirm':
-    'Remove “On this device” and delete every model downloaded to this device?',
+    'Remove “Chat on this device” and delete every model downloaded to this device?',
   'mem.title': 'Memory',
   'mem.lead':
     "The assistant's own memory, kept on this device. The assistant writes it itself: notes on what will help in a later chat - your projects, decisions taken, what you prefer - and lessons on how to do things here. The notes go to the model that answers with each request; a lesson only when the assistant picks it (until then, its name and when it applies). Each change shows in the chat with Undo, and you can correct or delete anything here.",

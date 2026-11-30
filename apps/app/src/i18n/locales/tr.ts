@@ -17,9 +17,9 @@ const tr: Catalog = {
   'prov.local':
     'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Genellikle anahtar gerekmez; bu bilgisayarda çalışıyorsa hiçbir şey bilgisayardan çıkmaz.',
   'prov.localName': 'Yerel sunucu',
-  'prov.webllmName': 'Bu cihazda',
+  'prov.webllmName': 'Bu cihazda sohbet',
   'prov.webllm':
-    'Cihazınızda çalışan, Hugging Face’ten bir kez indirilen bir model: anahtar yok ve ona yazdıklarınız burada kalır. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
+    'Tarayıcınızda bir sohbet modeli, Hugging Face ve GitHub’dan bir kez indirilir: anahtar yok ve ona yazdıklarınız cihazda kalır. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'key.title': '{provider} bağlantısı',
   'key.apiKey': 'API anahtarı',
   'key.getKey': 'Anahtar nereden alınır',
@@ -422,7 +422,7 @@ const tr: Catalog = {
   'common.cancel': 'İptal',
   'device.title': 'Bu cihazdaki modeller',
   'device.lead':
-    'Bir modeli bir kez indirin ve onunla, çevrimdışı da sohbet edin: bu cihazın grafik çipinde (WebGPU) çalışır. Bu modeller küçüktür - buluttakilerden daha yavaş ve daha az yeteneklidir, sohbeti kısa süre hatırlar.',
+    'Bu tarayıcıda, cihazın grafik çipinde (WebGPU) çalışan bir modelle sohbet edin: Hugging Face ve GitHub’dan bir kez indirin, çevrimdışı da çalışır. Bulut modellerinden daha küçük ve yavaş, sohbeti kısa süre hatırlar. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'device.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
   'device.noWebgpu':
     'Bu tarayıcı bu cihazda model çalıştıramaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi.',
@@ -462,11 +462,16 @@ const tr: Catalog = {
   'device.consentText':
     'Yaklaşık {size}, {hosts} adreslerinden indirilip (modelin dosyaları ve kitaplığı) bu cihazda, bu tarayıcıda saklanacak - kotalı bağlantıda veri harcar. Sonrasında bu model cihazda yanıt verir: ona yazdıklarınız hiçbir yere gönderilmez. Uygulama açtığınız şeyleri yine gönderir - diğer sağlayıcıların modelleri, MCP sunucularınız, web araması. Modeli burada istediğiniz zaman silebilirsiniz.',
   'device.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
+  'device.licenceLabel': 'Lisansı:',
+  'device.nonCommercial':
+    'Ticari kullanım için değil: lisansı yalnızca araştırma ve değerlendirmeye izin verir.',
+  'device.commercialLimited':
+    'Ticari kullanım yalnızca yıllık geliri 10 milyon doların altındaki kuruluşlar için (lisansına göre).',
   'device.licenceOnCard': 'modelin kartında okuyun',
   'device.consentOk': '{size} indir',
   'device.remove': 'Modelleriyle birlikte kaldır',
   'device.removeConfirm':
-    '“Bu cihazda” kaldırılsın ve bu cihaza indirilen tüm modeller silinsin mi?',
+    '“Bu cihazda sohbet” kaldırılsın ve bu cihaza indirilen tüm modeller silinsin mi?',
   'mem.title': 'Bellek',
   'mem.lead':
     'Asistanın kendi belleği, bu cihazda saklanır. Asistan onu kendisi yazar: sonraki bir sohbette işe yarayacak şeyler hakkında notlar – projelerin, alınan kararlar, neyi tercih ettiğin – ve burada işlerin nasıl yapıldığına dair dersler. Notlar her istekle yanıt veren modele gider; bir ders ise yalnızca asistan onu seçtiğinde (o zamana kadar adı ve ne zaman geçerli olduğu). Her değişiklik sohbette "Geri al" ile görünür ve burada her şeyi düzeltebilir ya da silebilirsin.',

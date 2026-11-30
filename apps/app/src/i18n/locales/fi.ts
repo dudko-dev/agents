@@ -17,9 +17,9 @@ const fi: Catalog = {
   'prov.local':
     'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Yleensä ei avainta; jos se on tällä tietokoneella, mikään ei lähde tietokoneelta.',
   'prov.localName': 'Paikallinen palvelin',
-  'prov.webllmName': 'Tällä laitteella',
+  'prov.webllmName': 'Keskustelu tällä laitteella',
   'prov.webllm':
-    'Laitteellasi toimiva malli, ladattu kerran Hugging Facesta: ei avainta, ja mitä sille kirjoitat, pysyy täällä. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
+    'Keskustelumalli selaimessasi, ladattu kerran Hugging Facesta ja GitHubista: ei avainta, ja mitä sille kirjoitat, pysyy laitteella. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
   'key.title': 'Yhdistä {provider}',
   'key.apiKey': 'API-avain',
   'key.getKey': 'Mistä saat avaimen',
@@ -424,7 +424,7 @@ const fi: Catalog = {
   'common.cancel': 'Peruuta',
   'device.title': 'Mallit tällä laitteella',
   'device.lead':
-    'Lataa malli kerran ja keskustele sen kanssa, myös ilman verkkoa: se toimii tämän laitteen grafiikkapiirillä (WebGPU). Nämä mallit ovat pieniä - hitaampia ja heikompia kuin pilvessä, ja ne muistavat keskustelusta vähän.',
+    'Keskustele mallin kanssa, joka toimii tässä selaimessa laitteen grafiikkapiirillä (WebGPU): lataa se kerran Hugging Facesta ja GitHubista, niin se toimii myös ilman verkkoa. Pienempi ja hitaampi kuin pilvimallit, ja sen muisti keskustelusta on lyhyt. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
   'device.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
   'device.noWebgpu':
     'Tämä selain ei voi ajaa mallia tällä laitteella: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu.',
@@ -463,11 +463,16 @@ const fi: Catalog = {
   'device.consentText':
     'Noin {size} ladataan palvelimilta {hosts} (mallin tiedostot ja sen kirjasto) ja säilytetään tällä laitteella, tässä selaimessa - mitatulla yhteydellä se kuluttaa dataa. Sen jälkeen tämä malli vastaa laitteella: mitä sille kirjoitat, ei lähetetä minnekään. Sovellus lähettää yhä sen, minkä olet ottanut käyttöön - muiden palveluntarjoajien mallit, MCP-palvelimesi, verkkohaun. Voit poistaa mallin täällä milloin tahansa.',
   'device.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
+  'device.licenceLabel': 'Sen lisenssi:',
+  'device.nonCommercial':
+    'Ei kaupalliseen käyttöön: sen lisenssi sallii vain tutkimuksen ja arvioinnin.',
+  'device.commercialLimited':
+    'Kaupallinen käyttö vain organisaatioille, joiden vuotuinen liikevaihto on alle 10 miljoonaa dollaria (lisenssin mukaan).',
   'device.licenceOnCard': 'lue se mallin kortista',
   'device.consentOk': 'Lataa {size}',
   'device.remove': 'Poista malleineen',
   'device.removeConfirm':
-    'Poistetaanko ”Tällä laitteella” ja kaikki tälle laitteelle ladatut mallit?',
+    'Poistetaanko ”Keskustelu tällä laitteella” ja kaikki tälle laitteelle ladatut mallit?',
   'mem.title': 'Muisti',
   'mem.lead':
     'Avustajan oma muisti, tallennettuna tälle laitteelle. Avustaja kirjoittaa sen itse: muistiinpanoja siitä, mikä auttaa myöhemmässä keskustelussa – projektisi, tehdyt päätökset, mitä suosit – ja oppeja siitä, miten asiat tehdään täällä. Muistiinpanot lähtevät jokaisen pyynnön mukana vastaavalle mallille; oppi vain, kun avustaja valitsee sen (siihen asti sen nimi ja milloin se pätee). Jokainen muutos näkyy keskustelussa ”Kumoa”-painikkeen kanssa, ja täällä voit korjata tai poistaa mitä tahansa.',

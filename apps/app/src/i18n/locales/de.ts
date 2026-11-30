@@ -17,9 +17,9 @@ const de: Catalog = {
   'prov.local':
     'Ihr eigener Server: Ollama, LM Studio, llama.cpp, vLLM. Meist ohne Schlüssel; läuft er auf diesem Computer, verlässt nichts den Computer.',
   'prov.localName': 'Lokaler Server',
-  'prov.webllmName': 'Auf diesem Gerät',
+  'prov.webllmName': 'Chat auf diesem Gerät',
   'prov.webllm':
-    'Ein Modell, das auf Ihrem Gerät läuft, einmal von Hugging Face geladen: kein Schlüssel, und was Sie ihm schreiben, bleibt hier. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
+    'Ein Chatmodell in Ihrem Browser, einmal von Hugging Face und GitHub geladen: kein Schlüssel, und was Sie ihm schreiben, bleibt auf dem Gerät. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'key.title': '{provider} verbinden',
   'key.apiKey': 'API-Schlüssel',
   'key.getKey': 'Woher bekomme ich einen Schlüssel?',
@@ -437,7 +437,7 @@ const de: Catalog = {
   'common.cancel': 'Abbrechen',
   'device.title': 'Modelle auf diesem Gerät',
   'device.lead':
-    'Laden Sie ein Modell einmal herunter und chatten Sie damit, auch offline: Es läuft auf dem Grafikchip dieses Geräts (WebGPU). Diese Modelle sind klein - langsamer und weniger fähig als die in der Cloud, mit kurzem Gedächtnis für den Chat.',
+    'Chatten Sie mit einem Modell, das in diesem Browser auf dem Grafikchip des Geräts läuft (WebGPU): einmal von Hugging Face und GitHub laden, dann funktioniert es auch offline. Kleiner und langsamer als die Cloud-Modelle, mit kurzem Gedächtnis für den Chat. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'device.checking': 'Prüfe, was dieses Gerät ausführen kann…',
   'device.noWebgpu':
     'Dieser Browser kann kein Modell auf diesem Gerät ausführen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen.',
@@ -477,11 +477,16 @@ const de: Catalog = {
   'device.consentText':
     'Etwa {size} werden von {hosts} geladen (die Dateien des Modells und seine Bibliothek) und auf diesem Gerät, in diesem Browser, gespeichert - bei begrenztem Datenvolumen kostet das Daten. Danach antwortet dieses Modell auf dem Gerät: Was Sie ihm schreiben, wird nirgendwohin gesendet. Die App sendet weiterhin, was Sie eingeschaltet haben - Modelle anderer Anbieter, Ihre MCP-Server, die Websuche. Sie können das Modell hier jederzeit löschen.',
   'device.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
+  'device.licenceLabel': 'Seine Lizenz:',
+  'device.nonCommercial':
+    'Nicht für kommerzielle Nutzung: Seine Lizenz erlaubt nur Forschung und Evaluierung.',
+  'device.commercialLimited':
+    'Kommerzielle Nutzung nur für Organisationen mit weniger als 10 Millionen US-Dollar Jahresumsatz (laut seiner Lizenz).',
   'device.licenceOnCard': 'lesen Sie sie auf der Karte des Modells',
   'device.consentOk': '{size} herunterladen',
   'device.remove': 'Entfernen, mit den Modellen',
   'device.removeConfirm':
-    '„Auf diesem Gerät“ entfernen und alle auf dieses Gerät geladenen Modelle löschen?',
+    '„Chat auf diesem Gerät“ entfernen und alle auf dieses Gerät geladenen Modelle löschen?',
   'mem.title': 'Gedächtnis',
   'mem.lead':
     'Das eigene Gedächtnis des Assistenten, auf diesem Gerät gespeichert. Der Assistent schreibt es selbst: Notizen zu dem, was in einem späteren Chat hilft – deine Projekte, getroffene Entscheidungen, was du bevorzugst – und Lektionen, wie man hier Dinge erledigt. Die Notizen gehen mit jeder Anfrage an das Modell, das antwortet; eine Lektion nur, wenn der Assistent sie auswählt (bis dahin ihr Name und wann sie gilt). Jede Änderung erscheint im Chat mit „Rückgängig“, und hier kannst du alles korrigieren oder löschen.',

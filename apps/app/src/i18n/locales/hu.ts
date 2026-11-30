@@ -17,9 +17,9 @@ const hu: Catalog = {
   'prov.local':
     'A saját szervere: Ollama, LM Studio, llama.cpp, vLLM. Általában kulcs nélkül; ha ezen a számítógépen fut, semmi sem hagyja el a számítógépet.',
   'prov.localName': 'Helyi szerver',
-  'prov.webllmName': 'Ezen az eszközön',
+  'prov.webllmName': 'Csevegés ezen az eszközön',
   'prov.webllm':
-    'Az eszközén futó modell, egyszer letöltve a Hugging Face-ről: nincs kulcs, és amit neki ír, itt marad. Csak csevegés - képek, webes keresés és hang nélkül.',
+    'Csevegőmodell a böngészőjében, egyszer letöltve a Hugging Face-ről és a GitHubról: nincs kulcs, és amit neki ír, az eszközön marad. Csak csevegés - képek, webes keresés és hang nélkül.',
   'key.title': 'Csatlakozás: {provider}',
   'key.apiKey': 'API-kulcs',
   'key.getKey': 'Hol kaphat kulcsot',
@@ -431,7 +431,7 @@ const hu: Catalog = {
   'common.cancel': 'Mégse',
   'device.title': 'Modellek ezen az eszközön',
   'device.lead':
-    'Töltsön le egyszer egy modellt, és csevegjen vele, akár offline is: az eszköz grafikus chipjén fut (WebGPU). Ezek a modellek kicsik - lassabbak és gyengébbek a felhős modelleknél, rövid emlékezettel a csevegésre.',
+    'Csevegjen egy modellel, amely ebben a böngészőben fut az eszköz grafikus chipjén (WebGPU): töltse le egyszer a Hugging Face-ről és a GitHubról, és kapcsolat nélkül is működik. Kisebb és lassabb a felhős modelleknél, rövid emlékezettel a csevegésről. Csak csevegés - képek, webes keresés és hang nélkül.',
   'device.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
   'device.noWebgpu':
     'Ez a böngésző nem tud modellt futtatni ezen az eszközön: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le.',
@@ -471,11 +471,16 @@ const hu: Catalog = {
   'device.consentText':
     'Körülbelül {size} töltődik le innen: {hosts} (a modell fájljai és könyvtára), és ezen az eszközön, ebben a böngészőben marad - forgalomkorlátos kapcsolaton ez adatot fogyaszt. Ezután ez a modell az eszközön válaszol: amit neki ír, sehová sem jut el. Az alkalmazás továbbra is elküldi, amit bekapcsolt - más szolgáltatók modelljeit, az MCP-szervereit, a webes keresést. A modellt itt bármikor törölheti.',
   'device.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
+  'device.licenceLabel': 'A licence:',
+  'device.nonCommercial':
+    'Kereskedelmi célra nem használható: a licence csak kutatást és értékelést enged.',
+  'device.commercialLimited':
+    'Kereskedelmi célra csak 10 millió dollár éves árbevétel alatti szervezetek használhatják (a licence szerint).',
   'device.licenceOnCard': 'olvassa el a modell adatlapján',
   'device.consentOk': '{size} letöltése',
   'device.remove': 'Eltávolítás a modellekkel együtt',
   'device.removeConfirm':
-    'Eltávolítja az „Ezen az eszközön” lehetőséget, és törli az összes ide letöltött modellt?',
+    'Eltávolítja a „Csevegés ezen az eszközön” lehetőséget, és törli az összes ide letöltött modellt?',
   'mem.title': 'Memória',
   'mem.lead':
     'Az asszisztens saját memóriája, ezen az eszközön tárolva. Az asszisztens maga írja: jegyzeteket arról, ami egy későbbi csevegésben segít – a projektjeid, a meghozott döntések, amit szívesebben választasz –, és leckéket arról, hogyan mennek itt a dolgok. A jegyzetek minden kéréssel a válaszoló modellhez kerülnek; egy lecke csak akkor, ha az asszisztens kiválasztja (addig csak a neve és hogy mikor érvényes). Minden változás megjelenik a csevegésben „Visszavonás” gombbal, és itt bármit kijavíthatsz vagy törölhetsz.',
