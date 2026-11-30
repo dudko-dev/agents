@@ -833,6 +833,7 @@ const nl: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Bestand',
   'awr.fileOpen': '{name} openen',
+  'awr.fileLinkOpen': '{text} - bestand {name} openen',
   'awr.fileDownload': '{name} downloaden',
   'awr.fileGone': 'staat niet meer bij de bestanden',
   'awr.fileNoPreview': 'Dit soort bestand heeft geen voorbeeld. Download het om het te openen.',

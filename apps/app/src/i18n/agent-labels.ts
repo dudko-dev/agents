@@ -341,6 +341,8 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
     file: t('awr.kind.file'),
   },
   fileOpen: (name) => t('awr.fileOpen', { name }),
+  fileLinkOpen: (text, name) =>
+    text.trim() === name ? t('awr.fileOpen', { name }) : t('awr.fileLinkOpen', { text, name }),
   fileClose: () => t('awr.closePreview'),
   fileDownload: (name) => t('awr.fileDownload', { name }),
   fileGone: t('awr.fileGone'),

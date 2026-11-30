@@ -841,6 +841,7 @@ export const en = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'File',
   'awr.fileOpen': 'Open {name}',
+  'awr.fileLinkOpen': '{text} - open the file {name}',
   'awr.fileDownload': 'Download {name}',
   'awr.fileGone': 'no longer in the files',
   'awr.fileNoPreview': 'This kind of file has no preview. Download it to open it.',

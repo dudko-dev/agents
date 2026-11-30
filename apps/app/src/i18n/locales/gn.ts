@@ -815,6 +815,7 @@ const gn: Catalog = {
   'awr.kind.text': 'Moñe’ẽrã',
   'awr.kind.file': 'Archivo',
   'awr.fileOpen': 'Eipe’a {name} ehecha hag̃ua',
+  'awr.fileLinkOpen': '{text} - eipe’a marandurenda {name}',
   'awr.fileDownload': 'Emboguejy {name}',
   'awr.fileGone': 'noĩvéima archivokuéra apytépe',
   'awr.fileNoPreview': 'Ko’ãichagua archivo ndoguerekói jehecha ñepyrũ. Emboguejy eipe’a hag̃ua.',

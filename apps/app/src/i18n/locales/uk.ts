@@ -842,6 +842,7 @@ const uk: Catalog = {
   'awr.kind.text': 'Текст',
   'awr.kind.file': 'Файл',
   'awr.fileOpen': 'Відкрити {name}',
+  'awr.fileLinkOpen': '{text} - відкрити файл {name}',
   'awr.fileDownload': 'Завантажити {name}',
   'awr.fileGone': 'більше немає у файлах',
   'awr.fileNoPreview': 'Файли такого типу не мають перегляду. Завантажте файл, щоб відкрити його.',

@@ -845,6 +845,7 @@ const it: Catalog = {
   'awr.kind.text': 'Testo',
   'awr.kind.file': 'File',
   'awr.fileOpen': 'Apri {name}',
+  'awr.fileLinkOpen': '{text} - apri il file {name}',
   'awr.fileDownload': 'Scarica {name}',
   'awr.fileGone': 'non è più tra i file',
   'awr.fileNoPreview': 'Questo tipo di file non ha un’anteprima. Scaricalo per aprirlo.',

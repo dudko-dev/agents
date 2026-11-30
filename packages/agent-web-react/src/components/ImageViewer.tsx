@@ -234,6 +234,10 @@ export const ImageViewerProvider = ({
 /** Whether pictures here open in the viewer (`imageViewer`; else `ImageThumb` is a plain link). */
 export const useImageViewerOn = (): boolean => useContext(ImageViewerContext).enabled
 
+/** The host's way of drawing the viewer (`renderImageViewer`), if any. */
+export const useImageViewerRender = (): RenderImageViewer | undefined =>
+  useContext(ImageViewerContext).render
+
 /** `.png` for a `data:image/png…` URL (a picture that has no file name of its own). */
 export const imageExtensionOf = (src: string): string => {
   const type = /^data:image\/([a-z0-9.+-]+)/i.exec(src)?.[1]?.toLowerCase()

@@ -288,3 +288,48 @@ describe('a whole answer, written piece by piece', () => {
     assert.deepEqual(stream('One.\r\n\r\n- a\r\n- b'), parseMarkdown('One.\n\n- a\n- b'))
   })
 })
+
+describe('links to workspace files while the answer is written', () => {
+  const tail = (text: string) => parseInline(text, 0, true)
+  const ANSWER = [
+    'Here is [the picture I made](/media/image-7c12.png) and the notes in',
+    '[your file](</attachments/my notes.txt>), also `/attachments/data.csv`.',
+    '',
+    '- a missing one: [old](/media/gone.png)',
+    '- code that is no path: `/b/../c`',
+    '',
+    'The end.',
+  ].join('\n')
+
+  test('a link to a file is its words until its address is whole, then a file', () => {
+    const flat = (runs: Inline[]) => prose(runs)
+    for (const address of ['', '/', '/media/ima', '</attachments/my no'])
+      assert.equal(flat(tail(`the [picture](${address}`)), 'the picture', address)
+    assert.deepEqual(tail('the [picture](/media/a.png) is'), [
+      { t: 'text', v: 'the ' },
+      { t: 'file', path: '/media/a.png', c: [{ t: 'text', v: 'picture' }] },
+      { t: 'text', v: ' is' },
+    ])
+    // A code span still open is no path yet; closed, it is.
+    assert.deepEqual(tail('`/media/a.pn'), [{ t: 'code', v: '/media/a.pn' }])
+  })
+
+  for (const size of [1, 3, 11]) {
+    test(`pieces of ${size}: no flip, no lost text, no markers; the end is the whole parse`, () => {
+      let parse = emptyStream()
+      let before: Block[] = []
+      for (let at = size; at < ANSWER.length + size; at += size) {
+        const text = ANSWER.slice(0, at)
+        parse = parseStreaming(parse, text)
+        const now = parse.blocks
+        const where = `after ${JSON.stringify(text.slice(-24))}`
+        assert.deepEqual(kinds(now).slice(0, before.length), kinds(before), `a kind ${where}`)
+        const k = before.length - 1
+        if (k >= 0) assert.ok(shown(now[k]) >= shown(before[k]), `block ${k} lost text ${where}`)
+        for (const b of now) assert.doesNotMatch(proseOf(b), /\]\(|\]\(</, where)
+        before = now
+      }
+      assert.deepEqual(before, parseMarkdown(ANSWER))
+    })
+  }
+})

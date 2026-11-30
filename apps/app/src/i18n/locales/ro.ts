@@ -839,6 +839,7 @@ const ro: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Fișier',
   'awr.fileOpen': 'Deschideți {name}',
+  'awr.fileLinkOpen': '{text} - deschideți fișierul {name}',
   'awr.fileDownload': 'Descărcați {name}',
   'awr.fileGone': 'nu mai este printre fișiere',
   'awr.fileNoPreview':

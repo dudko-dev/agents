@@ -603,7 +603,8 @@ export const DE_LABELS: AgentLabels = {
   recording: (elapsed) => `Aufnahme ${elapsed}`,
   recordingDone: 'Aufnahme anhängen',
   recordingCancel: 'Aufnahme verwerfen',
-  recordingLimit: 'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
+  recordingLimit:
+    'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
   model: 'Modell',
   thinking: 'Nachdenken',
   toolConsent: 'Tool-Freigabe',

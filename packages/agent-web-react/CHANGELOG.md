@@ -1,29 +1,35 @@
 # 0.0.42 / 2026-11-29
 
 ### :bug: Bug Fixes
+
 - Several tabs: a re-read of the open chat never replaces this tab's own unsaved turn. `useChatHistory` reads the chat again on another tab's save notice and at the end of a run followed from another tab; when this tab still has messages of its own that no saved record holds, they are saved first (merged by `mergeChatRecord`) and the merged record is shown - before, a tab the browser froze could lose its turn in a window of about one frame. The hook's reads and saves of the open chat go one at a time and look at the view when their turn comes, and none saves while a run goes on or while a loaded chat has not rendered yet (#162)
 
 # 0.0.41 / 2026-11-29
 
 ### :tada: Enhancements
+
 - A converter may return pictures with the text: `ConvertedFile.images` (`ConvertedImage { name, blob }`, e.g. the pages of a scanned PDF) are attached as images the composer took itself (downscaled, counted against `maxImages` / `maxTotalBytes`, saved under `/attachments/`), only when the model reads images - otherwise the refusal is said and the text goes alone; `ConvertedFile.note` replaces the attachment's "converted from …" note (#153)
 
 ### :bug: Bug Fixes
+
 - Several tabs: a chat's turns stay in order when a tab the browser froze saves its turn late. A turn carries when its run began (`ChatMessage.startedAt`, stamped by the reducer from `run.start`), and `mergeChatRecord` puts this tab's own new messages before a stored turn that began later instead of after everything - it only inserts: nothing is dropped, doubled or moved, and a chat saved before has no times and merges as it did. `useChatHistory` also saves a turn of this tab's own when another tab's run reached it first (before, that turn could be lost from the transcript) (#152)
 
 # 0.0.40 / 2026-11-29
 
 ### :tada: Enhancements
+
 - Read aloud in each answer's own language: `languageOfText` / `scriptOfText` / `scriptOfLanguage` (the script of the letters decides, the person's languages pick within it), and Listen right under the answer's text (#141)
 - Tool cards: `renderToolCard` shows a tool call as a card in the answer, outside the folded activity; `MemoryCard` for a saved, changed or forgotten fact with Undo - labels `memorySaved`, `memoryUpdated`, `memoryForgotten`, `memoryUndo`, `memoryUndone` (#140)
 - A message written while another tab runs the chat waits in the queue as "waiting for the other tab to pick it up" (label `queuedForOtherTab`), and the other run's own entry takes its place - shown once. "Not delivered" / Send now only when that tab refused it (#146; the full fix needs `@dudko.dev/agent-web` 0.0.51)
 
 ### :bug: Bug Fixes
+
 - A queued message wraps: at 320 px it was squeezed to one letter (#146)
 
 # 0.0.39 / 2026-11-29
 
 ### :tada: Enhancements
+
 - Voice: `startRecording` (the microphone asked for on a tap only; Opus in WebM, AAC in MP4 for Safari / iOS; every track stopped when a recording ends), `createRecordingRecognizer({ transcribe })` for `speech.createRecognizer` (dictation through any speech-to-text model; an abort sends nothing), `speakableText` / `splitForSpeech` / `createBrowserSpeaker` / `createAudioSpeaker` (an answer read aloud: Markdown as words, a code block never spelled out). Hooks `useAudioRecorder`, `useReadAloud`, `useSpeechVoices`; `useSpeechToText` takes `createRecognizer` and reports `finishing` / `errorMessage`. The composer's `voiceMessage` (record and attach), `readAloud` on `AgentChat` / `MessageList` (Listen / Pause / Stop). An attached audio file plays in its message, with the recording's length beside the player (`ChatAttachment.durationMs`, label `audioDuration`); `settleAudioDuration` gives Chrome's WebM recordings their real duration (#135)
 - A message of attachments only is shown as its attachments, with no text bubble; where a text is needed, `attachmentsText()` (the `voiceMessage` label for a recording, the file names otherwise). `chatTitle(messages, { voiceMessage })` takes the core's transcript of a recording; `useChatHistory` takes `labels: { voiceMessage }` (#135)
 - Reference pictures: the goal names where each saved attachment is ("(also saved as /attachments/me.jpg)"), so the model can pass the person's photo to `generate_image`; `MediaView.references` and a line under a generated picture ("Reference: me.jpg", or that it was not used) - labels `mediaReferences`, `mediaReferencesUnused` (#136)
@@ -33,6 +39,7 @@
 # 0.0.38 / 2026-11-29
 
 ### :tada: Enhancements
+
 - Attachments are judged by what is sent: `attachments.maxBytes` holds a picture after it is downscaled (a 13 MB photo goes as a few hundred KB) and a file the host's `convertFile` turns into text by its text. The original of a file the composer transforms has its own bounds, checked before it is read or decoded: `attachments.maxSourceBytes` (default 50 MB, never below `maxBytes`) and, for a picture, `attachments.imageMaxSourcePixels` (default 200 MP, read from the PNG / JPEG / WebP header by the new `imageSizeOf`, nothing decoded) (#133)
 - Limits per message: `attachments.maxImages` (default 20) and `attachments.maxTotalBytes` (default 20 MB, a picture as downscaled, a converted file as its text). A file that does not fit is left out and said, the rest kept; a picture past the count is not read (#133)
 - The "downscaled from" / "converted from" note is drawn in the chip under the name (`.awr-file__note`), not only as a tooltip. Labels `downscaledFrom`, `convertedFrom` (both were hard-coded English), `tooManyPixels`, `tooManyImages`, `messageTooLarge` (#133)
@@ -41,21 +48,25 @@
 # 0.0.37 / 2026-11-29
 
 ### :tada: Enhancements
+
 - `answerStopped` label: a stopped run with no text is marked `ChatMessage.stopped` and shown through the label (it was the hard-coded `'Stopped.'` in the state). A chat saved before keeps its text (#126)
 - `queuedForSession(heldBy)` label: a message queued while the run waits for the session (another tab or run holds it) says so, instead of the steering wording; `QueuedMessageView.session` (#126)
 
 ### :bug: Fixes
+
 - `ChatHistoryStore` closes its IndexedDB connection on `versionchange` (another tab's deletion or upgrade is no longer blocked) and lets go of one the browser closed; the next use opens it again (#126)
 
 # 0.0.36 / 2026-11-29
 
 ### :tada: Enhancements
+
 - The model menu in sections: `ComposerModelOption.section` draws consecutive options with the same section under one heading (a `role="group"` named by it), in the order given - e.g. one section per provider. `menuSections` and `menuKeyTarget` are exported, and `ComposerModelOption` and `MenuSection` as types
 - Both chip menus (model and consent) work from the keyboard: the checked row has the focus when the menu opens, ArrowUp / ArrowDown / Home / End move between rows (through the sections and round the ends), Escape closes the menu and gives the focus back to the chip, ArrowDown on the chip opens it. See docs/chat.md, "The model menu: sections and keys"
 
 # 0.0.35 / 2026-11-29
 
 ### :tada: Enhancements
+
 - Needs `@dudko.dev/agent-web` 0.0.46 or later (peer `>=0.0.46`)
 - The question card for the core's `ask_user`: `useAgent` answers the model's questions itself when the config has `askUser: true` (or an object without `onQuestion`) and returns `pendingQuestions` and `answerQuestion(id, answer)` (a host's `onQuestion` wins; `questions: false` opts out). `<QuestionPrompt>` in `<AgentChat>` beside the consent cards: buttons with their descriptions, several picks with Send, "Other…" with a text field, Skip, keys 1-6, a countdown, a note when the agent went on without an answer; a helper's question is marked, another tab's has no buttons; the model's text is always plain text. `AgentUiState.questions`, `showQuestions`, `renderQuestion`, `components.QuestionPrompt`, labels `question*`
 - The person's own words are never kept in the UI state, a saved chat or the event log (the model still gets them)
@@ -63,25 +74,30 @@
 # 0.0.34 / 2026-11-29
 
 ### :tada: Enhancements
+
 - Pictures open in the page: `ImageViewer`, a modal dialog over the chat (focus kept and given back, Esc / backdrop / close, previous / next over the pictures of one message, swipe, zoom, Download), for the pictures of messages, generated media, tool images and the files panel's preview - never a new window (in an installed app that left the app). `imageViewer={false}` keeps the old link, `renderImageViewer` replaces the viewer. Labels `imageOpen`, `imagePrevious`, `imageNext`, `imageZoom`, `imageCount`
 - On a narrow chat the chat beside an open side panel (chats, files) is shaded, and a tap on it closes the panel; Esc does too. Token `--awr-scrim`, `classNames.scrim`
 
 ### :bug: Fixes
+
 - The transcript no longer jumps while an answer streams: it follows the end before the browser paints (a layout effect and a ResizeObserver; the browser's scroll anchoring is replaced by the chat's own, the same in every browser), a person who moved up to read is left where they are, and a part that grows by itself while nothing runs (an app's frame, an opened activity) unfolds in place. The header and the composer keep their height
 - A step's counter ("1/2") never wraps or shrinks, and earlier steps take a new step's total (rows read 1/2, 2/2 - not 1/1, 2/2)
 
 # 0.0.33 / 2026-11-28
 
 ### :tada: Enhancements
+
 - `AgentUiState.errorCode`: the core's code for a run error a host may say in its own words (`'no-plan'`, `'no-answer'`; needs `@dudko.dev/agent-web` 0.0.45, absent on an older core)
 - The `usageMedia` label is also given what the calls made (`{ imagesGenerated, speechCharacters, transcriptionSeconds }`), so "pictures made" counts pictures, not calls - a failed call made nothing. A host's one-argument override keeps working
 
 ### :bug: Fixes
+
 - The executor's `[BLOCKER]` marker no longer shows in a step's text, even when it arrives split across two deltas
 
 # 0.0.32 / 2026-11-28
 
 ### :tada: Enhancements
+
 - Needs `@dudko.dev/agent-web` 0.0.44 or later (peer `>=0.0.44`)
 - Several tabs: `useAgent` gets `remote` (a run of this conversation followed from another tab), `sessionBusy`, `sendRemote()` / `stopRemote()` (`send()` / `stop()` stay local); the chat shows "running in another tab" and marks a message that came from one. `useCredentials`, `useVirtualFiles`, `useChatHistory` and the notebook follow other tabs' changes; two tabs' saves of one chat are merged (`ChatHistoryStore.putMerged`). Labels `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy`, `fromAnotherTab`
 - A sent message shows at once, before the run has the session (`AgentUiState.submitted`)
@@ -89,11 +105,13 @@
 # 0.0.31 / 2026-11-27
 
 ### :tada: Enhancements
+
 - MCP skills: the MCP hooks take `skills: { dynamic: true }` per server, and the skill card says when a skill comes with no checksums from its server (you approve the copy the agent just read) or when the server cannot list its files. Labels `skillConsentDynamic`, `skillConsentNoFileListing`. Needs `@dudko.dev/agent-web` 0.0.42 for those skills; an older core declines them
 
 # 0.0.30 / 2026-11-27
 
 ### :tada: Enhancements
+
 - Needs `@dudko.dev/agent-web` 0.0.41 or later (peer `>=0.0.41`)
 - MCP Apps in the chat: `<AgentChat mcpApps appPanel>` draws a tool's app in a sandboxed frame with host chrome (inline, folded, a side panel or a bottom sheet); its tool calls, links and messages wait for the user. Optional: an origin of its own behind a sandbox page you host (`appSandbox`; the server half is the new entry `@dudko.dev/agent-web-react/mcp-app-sandbox`), full screen after a click in the app (`appFullscreen`), file downloads with a prompt (`appDownloads`), the app asking the model (`appSampling`). `useMcpAppHost` for a custom UI; `apps: false` per server in the MCP hooks
 - MCP servers' questions: `ElicitationPrompt` in the chat; the MCP hooks take `elicitation` and per server `protocol`
@@ -106,6 +124,7 @@
 # 0.0.29 / 2026-11-26
 
 ### :tada: Enhancements
+
 - The generated-audio player is visible: it measured 0 px wide inside the list of generated files
 - `useMcp` / `useMcpServers` recognise the `UnauthorizedError` of the 2.x MCP SDK (core 0.0.40 and later) as well as the 1.x one; a 403 `insufficient_scope` does not flip a server to "needs authorization"
 - Install the MCP package your core asks for: `@modelcontextprotocol/client` for `@dudko.dev/agent-web` 0.0.40 and later, `@modelcontextprotocol/sdk` for 0.0.39
@@ -113,6 +132,7 @@
 # 0.0.28 / 2026-11-26
 
 ### :tada: Enhancements
+
 - Model tiers and escalation on a step (tier pill, "Escalated: light -> strong", attempts no longer glued together); `showTiers`
 - The subagent tree (`SubagentTree`, `subagentTree()`): static subagents and dynamic helpers in one tree, with status, usage and Stop; a helper's approval request now reaches the prompt and names the helper
 - Generated images and audio in the assistant turn, transcripts as a collapsed block (`GeneratedMedia`, `TranscriptBlock`); media and decision calls in the usage sum and `UsageBadge`
@@ -123,6 +143,7 @@
 # 0.0.27 / 2026-11-26
 
 ### :tada: Enhancements
+
 - New entry `./pipeline`: a pipeline editor on a canvas of its own (`PipelineEditor`, `usePipeline`), with `pipeline.css`
 - `useMcp` / `useMcpServers`: `clientMetadataUrl` (client ID metadata documents), per hook and per server; the `iss` of the authorization response is passed to the core
 - `useMcpServers` keeps a server's OAuth details across a reload; `useMcp` reconnects after the redirect with the details the flow started with
@@ -131,41 +152,49 @@
 # 0.0.25 / 2026-11-21
 
 ### :tada: Enhancements
+
 - Updated dependencies: @dudko.dev/agent-web
 
 # 0.0.24 / 2026-11-14
 
 ### :tada: Enhancements
+
 - Updated dependencies: @playwright/test, prettier
 
 # 0.0.18 / 2026-11-07
 
 ### :tada: Enhancements
+
 - Updated dependencies: @dudko.dev/agent-web, @playwright/test
 
 # 0.0.17 / 2026-10-31
 
 ### :tada: Enhancements
+
 - Updated dependencies: @dudko.dev/agent-web
 
 # 0.0.16 / 2026-10-24
 
 ### :tada: Enhancements
+
 - Updated dependencies: @dudko.dev/agent-web, @modelcontextprotocol/sdk
 
 # 0.0.15 / 2026-10-17
 
 ### :tada: Enhancements
+
 - Updated dependencies: @dudko.dev/agent-web, @playwright/test, prettier, react, react-dom, tsup
 
 # 0.0.14 / 2026-10-10
 
 ### :tada: Enhancements
+
 - Updated dependencies: @modelcontextprotocol/sdk, @playwright/test
 
 # 0.0.13 / 2026-10-05
 
 ### :tada: Enhancements
+
 - `useLocalModel(id, engine)`: load any on-device runtime (WebLLM, the browser's built-in model, transformers.js, your own) with progress, switching and unloading; `useWebLLMModel` is it with `createWebLLMEngine`
 - `useWebLLMModel({ contextWindowTokens })` loads a local model with a larger window than WebLLM's 4096 (a different window is a different load); `contextWindow` reports the loaded window
 - Demo — windows: every local model is loaded with its own window and the agent fits its runs into it — no more "Prompt tokens exceed context window size"; the Window setting is "auto" (the model's) by default
@@ -176,6 +205,7 @@
 # 0.0.12 / 2026-10-03
 
 ### :tada: Enhancements
+
 - `useWebLLMModel` follows the current model id: switching models shows the new one as not loaded (it used to keep reporting the old one as ready); the previous model stays in memory until the next load frees it first; new `unload()` and `loadedModelId`
 - `useAgent`: a setting changed mid-run no longer flips the panel out of "running"; the next run uses the new agent
 - "No thinking" (`none`) thinking level in the composer chip and labels
@@ -185,30 +215,35 @@
 # 0.0.11 / 2026-10-03
 
 ### :tada: Enhancements
+
 - Updated dependencies: @modelcontextprotocol/sdk
 
 # 0.0.9 / 2026-09-26
 
 ### :tada: Enhancements
+
 - Updated dependencies: @dudko.dev/agent-web, @modelcontextprotocol/sdk, prettier
 
 # 0.0.8 / 2026-09-19
 
 ### :tada: Enhancements
+
 - Updated dependencies: @dudko.dev/agent-web, @playwright/test, @types/react, @types/react-dom, prettier, react, react-dom, typescript
 
 # 0.0.7 / 2026-08-29
 
 ### :tada: Enhancements
+
 - Updated dependencies: @types/react-dom
 
 # 0.0.6 / 2026-08-21
 
 ### :tada: Enhancements
+
 - Updated dependencies: typescript
 
 # 0.0.3 / 2026-08-14
 
 ### :tada: Enhancements
-- Updated dependencies: @types/react, @types/react-dom, prettier, react, react-dom, typescript
 
+- Updated dependencies: @types/react, @types/react-dom, prettier, react, react-dom, typescript

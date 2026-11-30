@@ -1,58 +1,70 @@
 # 0.0.52 / 2026-11-29
 
 ### :tada: Enhancements
+
 - The model sees the picture it generated: `media.viewGenerated` (the same name and rules as the Node package). After a successful `generate_image`, an executor model that reads pictures gets the picture itself as an image part of that call's tool result, in its next request only; from the request after it the picture is taken out again and a line says it was shown. The picture is never in the tool's output, an event, the result, a checkpoint or memory. Only for an adapter that sends a tool result's image as an image (Gemini, Claude, OpenAI's Responses API, xAI, DeepSeek); Chat Completions and OpenAI-compatible endpoints never get one. Default: on where the executor's model reads pictures. Bounded at 1568 px / 3.75 MiB (a larger picture goes as `fitReference`'s copy, or not at all): about 1,100-1,600 input tokens once (#151)
 
 # 0.0.51 / 2026-11-29
 
 ### :tada: Enhancements
+
 - What a turn did: memory keeps the runner's record with the answer (`[done: …]`: each tool by name, how its calls ended, file paths, media and generate_image's references used / NOT used, a helper's role, ask_user answered or not - never the words), so a later turn reads what was done, not only what was said; a stopped or failed run keeps what it did before it ended. The next planner reads it after the history clip, with one fixed sentence in the user prompt; compaction keeps the records. `result.actionRecord`; exports `withActionRecord`, `actionRecordOf`, `neutralizeActionRecords`, `ACTION_RECORD_NOTE`, `ACTION_RECORD_MAX_CHARS` (#144, #147)
 - An oversized reference picture for `generate_image` can be made smaller instead of refused: `media.fitReference` (the same names and rules as the Node package). `fitReferenceImage` (createImageBitmap + OffscreenCanvas: PNG kept when it fits, else JPEG), `fitReferenceInWorker(createWorker)` / `serveFitReferenceWorker` and the `./fit-reference-worker` entry run it off the page's thread (#145)
 - `fs_read` takes an optional line range: `startLine` / `endLine` (1-based, inclusive). The answer begins with `[<path>, lines A-B of N]`, stops at a whole line under the 50,000-character cap and says the line to read on from; without a range nothing changes (#149)
 
 ### :bug: Bug Fixes
+
 - Several tabs: a message written to another tab's run (`watchSession().send`) is no longer answered `false` after 3 s without an ack. A tab the browser froze (iOS) took it later while the host had offered "Send now", and the message ran twice. The answer now comes from the running tab only (its ack, its run's end with no ack before it), the session seen free, or `close()`; acks and ends count only under the run's own tab id (#146)
 - `IndexedDBStore.append` reads and writes in one transaction: two appends at once no longer drop one of them (#142)
 
 # 0.0.50 / 2026-11-29
 
 ### :tada: Enhancements
+
 - Reference pictures for `generate_image({ prompt, images? })`: up to 4 pictures the run can already read (the person's photo, "like this") go with the prompt through the AI SDK's image prompt with images, to an image model that takes them. Which models take them: `media.imageInputs`, else the model object's own `supportsFileInputs` (unknown counts as no). A model that takes none is not refused: the picture is made from the text, nothing is read, and the result says so (`references: { used: false, count, paths, note }`). Guards: files the run can read only, PNG / JPEG / WebP judged by their bytes, `MEDIA_MAX_REFERENCE_IMAGES` (4), `MEDIA_MAX_REFERENCE_BYTES` (8 MiB) each and `MEDIA_MAX_REFERENCE_TOTAL_BYTES` (12 MiB) in all, `MEDIA_MAX_REFERENCE_SIDE` (4096 px, read from the header), all checked before the call is paid for; no bytes in the context or an event. `media.generated` carries `references?` (`{ used, count, paths }`). New exports: `acceptReference`, `imageDimensions`, `MEDIA_REFERENCE_TYPES` and the four caps; types `IImageSize`, `IReferenceUse` (#136)
 
 # 0.0.49 / 2026-11-29
 
 ### :tada: Enhancements
+
 - A `search.engine` may answer `{ results, usage?, summary?, note? }` instead of a bare list (a bare list works as before): `usage` - what the search spent - is checked (`searchUsageOf`: whole non-negative counts, the total recomputed, reasoning within the output) and charged like the `google` provider's, a `usage` event of phase `'search'` that counts in `result.usage`, `agent.usage`, `sessionUsage` and against `limits`; `summary` follows the provider's rule; `note` (one line, at most `SEARCH_MAX_NOTE_CHARS`, cleaned) goes with every result list. New exports: `searchEngineAnswer`, `searchUsageOf`, `SEARCH_MAX_NOTE_CHARS`, `ISearchEngineAnswer` (#128)
 
 # 0.0.48 / 2026-11-29
 
 ### :tada: Enhancements
+
 - A `host` change-notice kind for a store of the host's own (`postStorageChange(dbName, { kind: 'host', op, namespace, key })`): `namespace` names which of the host's stores, `key` which record - names only, with the same bounds as every notice (#125)
 - A light entry `@dudko.dev/agent-web/secrets`: `IndexedDBVault`, `VaultCredentialStore`, `MemoryCredentialStore`, `getOrCreateVaultKey`, `encryptJSON` / `decryptJSON` without the agent (only `idb`). In ESM these are the same objects as the main entry's; the main entry's `VaultCredentialStore` no longer pulls the whole agent into a host's bundle either (#126)
 
 ### :bug: Fixes
+
 - Every store's IndexedDB connection is closed on `versionchange`: another tab's `indexedDB.deleteDatabase` or an upgrade by a newer copy is no longer blocked by this tab. A connection the browser closes by itself is let go. The next use opens the database again - a new, empty one after a deletion; a `VersionError` after an upgrade until a reload (#126)
 - The vault key is cached per connection, not per database name: after another tab deleted the database, new secrets are written under the new database's key (before, under the old key, and unreadable after a reload). A secret being encrypted while its database is deleted fails once instead of being stored under the wrong key (#126)
 
 # 0.0.47 / 2026-11-29
 
 ### :bug: Fixes
+
 - An `ask_user` answer in the person's own words (`allowOther`) no longer reaches a log line at `logLevel: 'debug'`: the executor's "tool result:" and the runner's "step N detail:" lines show that tool's result as a fixed note. Every other tool's result is logged as before; what the model reads is unchanged
 
 # 0.0.46 / 2026-11-29
 
 ### :tada: Enhancements
+
 - `askUser` (off by default): the model may ask the person ONE closed question with 2-6 options instead of guessing - the built-in `ask_user` tool, answered by your `onQuestion(request, { signal })` with a choice, the person's own words (`allowOther`) or a decline (`true` / `{}` mounts it once a handler is given, e.g. by `useAgent`). At most `maxPerRun` (3) per run, helpers and subagents included; each waits `timeoutMs` (5 min) and the step's own time limit stops meanwhile; a stop ends the wait. Events `user.question-asked` / `user.question-answered` carry the labels picked, never the person's own words. A question never crosses tabs. The question and options are the model's text, cleaned of control and bidi characters: show them as plain text
 
 ### :bug: Fixes
+
 - An answer in prose keeps its fenced code blocks: the final text no longer strips the ``` fences (the code fell apart into paragraphs when the finished answer replaced the streamed one). A JSON reply is still unwrapped
 
 # 0.0.45 / 2026-11-28
 
 ### :tada: Enhancements
+
 - Exports `stageReasons` and `NO_ATTACHMENT_NOTE`
 
 ### :bug: Fixes
+
 - A plan with no steps is answered by the synthesizer (streamed, with the conversation and its images), instead of the planner's own thought being shown as the answer. A run that ends with nothing readable fails with a code (the `error` event's `code`: `'no-plan'` or `'no-answer'`) instead of a made-up sentence
 - A model that reasons without being asked to is no longer cut off by a default output cap: a stage seen to reason has no default cap for this agent, and a plan, replanner or route call the default cap cut off while the model reasoned is repeated once without it (a `retry` event says why). A cap you set yourself stays
 - A follow-up message without a file is told that it has none (`NO_ATTACHMENT_NOTE`), so the model does not answer about a picture from an earlier turn as if it were attached
@@ -61,10 +73,12 @@
 # 0.0.44 / 2026-11-28
 
 ### :tada: Enhancements
+
 - Several tabs. Stores post what changed on a `BroadcastChannel` named from their database after a write commits (`onStorageChange`, `postStorageChange`; never data or secrets). A run holds a Web Lock on its session: `sessionLock: 'wait' | 'fail' | 'off'` (default `'wait'`), events `session.busy` / `session.acquired`, `SessionBusyError`. The tab that runs relays the run to the others, which can write to it and stop it: `sessionRelay: false | { control }`, `watchSession`; approvals and elicitation answers never cross tabs. `agent.reloadLearnedSkills()`, `agent.compact({ wait, signal })`. A no-op where the browser has no `BroadcastChannel` or Web Locks
 - **Behaviour change:** agents that share an IndexedDB store and a session id now queue instead of interleaving (a `warn` on the first wait; `sessionLock: 'off'` restores the old behaviour)
 
 ### :bug: Fixes
+
 - A run that failed or was stopped inside a step, or while writing the answer, resumes where it stood: its snapshot keeps the boundary it reached
 - The server agent's `persistence.journal`, `runLease`, `sharedLimits`, `answers` and a `{ park: true }` answer are refused with a clear error instead of being ignored
 - Sandbox (`run_js`): a guest timer never runs before its delay when the run's deadline is close, and a run that has ended is not entered again
@@ -72,23 +86,27 @@
 # 0.0.43 / 2026-11-28
 
 ### :tada: Enhancements
+
 - Updated dependencies: ai
 - Every event carries `seq` and `attempt`, a total order across crashes, and a resume records its attempt before it emits anything (`IRunSnapshot.attempt`)
 - Pipelines: the graph scheduler and the route call are public (`preparePipeline`, `runPipelineGraph`, `pickPipelineRoute`), so a host can run every node its own way; the engine is deterministic by contract, and is its own entry, `@dudko.dev/agent-web/pipeline-engine`, which imports nothing
 - `run(goal, { runId })`: a fresh run under the caller's id (refused when the store already has the id); the names of the Node package's call journal and parking are reserved
 
 ### :bug: Fixes
+
 - Pipelines: a `join: 'all'` inside a loop around a fan-out started only one branch; edges back to a loop's head are now left out before the start-everyone fallback
 
 # 0.0.42 / 2026-11-27
 
 ### :tada: Enhancements
+
 - MCP skills: `read_skill_file` on a directory path (`.`, `templates/`) lists its direct children, for every kind of skill. An MCP skill is listed from the entry it was approved with; where the server declared `directoryRead`, `resources/directory/read` is asked only to see whether the skill changed there - what it lists beyond the entry is counted, never named, a file it no longer lists is marked `notServed`, and `onToolsChanged` asks the host to refresh that server
 - MCP skills: `"dynamic"` skills (no checksums from the server), opt-in per server with `skills: { dynamic: true }`. Before the user is asked, the agent reads a copy of the skill (its `SKILL.md`, and every file where the server can list them) within bounds (512 files, 16 MiB, 64 directories, depth 8; 64 MiB per agent), computes the checksums itself and binds the consent to them; the model reads only that copy, from memory. The consent request says so (`skill.dynamic`, `skill.noFileListing`). Off by default: such skills are declined as before
 
 # 0.0.41 / 2026-11-27
 
 ### :tada: Enhancements
+
 - **Breaking for `config.search`:** the Brave, Tavily and SearXNG adapters are gone from the library. `search` takes your own `engine` function (a few lines for any provider), or `provider: 'google'` - Google Search through Gemini grounding, with its tokens reported under the usage phase `'search'`
 - MCP Apps (the `io.modelcontextprotocol/ui` extension): a tool's interactive view, read through the connection (`apps: true` on connect; per server `apps: false`), the event `mcp.app`, and `agent.approveAppToolCall` - an app's tool calls go through the agent's consent gate (writes ask even on autopilot). `agent.sampleForApp` answers an app's `sampling/createMessage` with the synthesizer's model (no tools, no context, consent per request, caps and a rate per app, usage phase `'app'`; `config.appSampling`); a model seen reasoning gets `reasoningTokens` of room on top of the app's `maxTokens`. `apps.readResource` reads a file an app offers for download from its own server
 - Files a run writes are reported: events `file.written` / `file.deleted`
@@ -102,6 +120,7 @@
 # 0.0.40 / 2026-11-26
 
 ### :tada: Enhancements
+
 - **Breaking for hosts that use `./mcp`:** the optional peer is renamed - `npm uninstall @modelcontextprotocol/sdk && npm install @modelcontextprotocol/client` (^2.4). SDK types are imported from `@modelcontextprotocol/client`; stored tokens need no migration. See "Upgrading to the 2.x MCP SDK" in the README
 - MCP on the 2.x SDK with the wire unchanged (protocol 2025-11-25); output schemas are checked with the SDK's browser validator, which generates no code and so runs under a CSP without `unsafe-eval`
 - A 403 `insufficient_scope` in the middle of a session: an interactive OAuth provider fails the call with the scope the server asked for, a non-interactive one (enterprise) asks again once
@@ -113,6 +132,7 @@
 # 0.0.39 / 2026-11-26
 
 ### :tada: Enhancements
+
 - Model tiers: `executorTiers` (`light` / `standard` / `strong`) - the planner rates a step and the executor runs it on that tier's model; `escalation` retries a failed step on the next stronger tier (new event `step.escalated`)
 - `web_search`: `config.search` with Brave, Tavily and SearXNG adapters or your own engine; results filtered by the egress policy and treated as untrusted text
 - `decisionModel`: a decision model answers the replanner's continue / finish and a pipeline route, with a confidence threshold and fallback to the ordinary call (new event `decision`)
@@ -127,6 +147,7 @@
 # 0.0.38 / 2026-11-26
 
 ### :tada: Enhancements
+
 - Pipelines: `createPipeline` runs a graph of agents with conditions and loops, described in plain JSON
 - Sandbox: `config.sandbox` gives the model `run_js` - its JavaScript runs in QuickJS (WebAssembly) in a Web Worker you supply (new entry `./sandbox-worker`, optional peer `quickjs-emscripten`), bound to the workspace files through the same consent rules
 - MCP OAuth: client ID metadata documents (`clientMetadataUrl`), `application_type`, the `iss` of the authorization response is checked (RFC 9207)
@@ -135,75 +156,89 @@
 # 0.0.37 / 2026-11-26
 
 ### :tada: Enhancements
+
 - Updated dependencies: ai
 
 # 0.0.35 / 2026-11-21
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @mlc-ai/web-llm, ai
 
 # 0.0.34 / 2026-11-14
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @mlc-ai/web-llm, ai, prettier
 
 # 0.0.27 / 2026-11-07
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai
 
 # 0.0.26 / 2026-10-31
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @mlc-ai/web-llm, ai, fake-indexeddb
 
 # 0.0.25 / 2026-10-24
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @modelcontextprotocol/sdk, ai
 
 # 0.0.24 / 2026-10-17
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @mlc-ai/web-llm, ai, fake-indexeddb, prettier, tsup, zod
 
 # 0.0.23 / 2026-10-10
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @modelcontextprotocol/sdk, ai, idb
 
 # 0.0.19 / 2026-09-26
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @modelcontextprotocol/sdk, ai, prettier
 
 # 0.0.18 / 2026-09-19
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, prettier, zod
 
 # 0.0.17 / 2026-09-12
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @browser-ai/core, @browser-ai/web-llm, @mlc-ai/web-llm, ai, typescript, zod
 
 # 0.0.16 / 2026-09-05
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript, zod
 
 # 0.0.15 / 2026-08-29
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, ai, typescript, zod
 
 # 0.0.14 / 2026-08-21
 
 ### :tada: Enhancements
+
 - Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @browser-ai/core, @browser-ai/web-llm, ai, typescript
 
 # 0.0.8 / 2026-08-14
 
 ### :tada: Enhancements
-- Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @browser-ai/core, @browser-ai/web-llm, @modelcontextprotocol/sdk, ai, prettier, typescript
 
+- Updated dependencies: @ai-sdk/anthropic, @ai-sdk/deepseek, @ai-sdk/google, @ai-sdk/openai, @ai-sdk/openai-compatible, @ai-sdk/xai, @browser-ai/core, @browser-ai/web-llm, @modelcontextprotocol/sdk, ai, prettier, typescript

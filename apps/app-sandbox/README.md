@@ -27,14 +27,14 @@ reach another's document while both are on screen) - see the trade-off in
 origin per server (`{server}.…`) needs a wildcard host: a domain of its own on Cloudflare (whose
 free certificate covers `*.<domain>`), a route `*.<domain>/*` and a proxied `*` DNS record.
 
-| Request | Answer |
-| --- | --- |
-| `GET` / `HEAD /sandbox/v1/<policy>` | the page, with the app's policy and `frame-ancestors` as headers |
-| `…/<policy>?scheme=dark` (or `light`) | the same page and headers; the page and the app's frame declare that colour scheme (any other value: none) |
-| a `<policy>` the library would not write | 400 |
-| another method on that path | 405 |
-| anything else (`/`, `/sandbox/v1`, `/robots.txt`, …) | 404 |
-| `ALLOWED_HOST_ORIGINS` missing or with an invalid entry | 503 |
+| Request                                                 | Answer                                                                                                     |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET` / `HEAD /sandbox/v1/<policy>`                     | the page, with the app's policy and `frame-ancestors` as headers                                           |
+| `…/<policy>?scheme=dark` (or `light`)                   | the same page and headers; the page and the app's frame declare that colour scheme (any other value: none) |
+| a `<policy>` the library would not write                | 400                                                                                                        |
+| another method on that path                             | 405                                                                                                        |
+| anything else (`/`, `/sandbox/v1`, `/robots.txt`, …)    | 404                                                                                                        |
+| `ALLOWED_HOST_ORIGINS` missing or with an invalid entry | 503                                                                                                        |
 
 The query is the frame's colour scheme (the theme the app is told): the React package's frame adds
 it, and every layer between the page and the app must declare the same scheme, or the browser paints
@@ -69,18 +69,19 @@ Every answer: `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosnif
    in the Wrangler file it deploys.
 3. **Build configuration:**
 
-   | Setting | Value |
-   | --- | --- |
-   | Production branch | `main` |
-   | Root directory | `/` (the repository root: the pnpm workspace installs there) |
-   | Build command | `pnpm nx build app-sandbox` |
-   | Deploy command | `npx wrangler deploy --config apps/app-sandbox/wrangler.jsonc` |
+   | Setting                            | Value                                                                                                                                                                                                         |
+   | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Production branch                  | `main`                                                                                                                                                                                                        |
+   | Root directory                     | `/` (the repository root: the pnpm workspace installs there)                                                                                                                                                  |
+   | Build command                      | `pnpm nx build app-sandbox`                                                                                                                                                                                   |
+   | Deploy command                     | `npx wrangler deploy --config apps/app-sandbox/wrangler.jsonc`                                                                                                                                                |
    | Builds for non-production branches | **off** (the demo's previews use the production sandbox; a preview of this Worker is never framed). If you keep it on, the command is `npx wrangler versions upload --config apps/app-sandbox/wrangler.jsonc` |
-   | Build watch paths (optional) | include `apps/app-sandbox/*`, `packages/agent-web-react/*`, `pnpm-lock.yaml` |
-   | Environment variables | none (the hosts are `vars` in `wrangler.jsonc`); the same Node as the site's project (≥ 22.6) |
+   | Build watch paths (optional)       | include `apps/app-sandbox/*`, `packages/agent-web-react/*`, `pnpm-lock.yaml`                                                                                                                                  |
+   | Environment variables              | none (the hosts are `vars` in `wrangler.jsonc`); the same Node as the site's project (≥ 22.6)                                                                                                                 |
 
    The build builds the core, the React package (whose `./mcp-app-sandbox` entry the Worker
    bundles) and this Worker - nothing of the demo or the site.
+
 4. **The address.** The deploy turns on `agent-demo-apps.dudko.workers.dev` itself
    (`workers_dev: true`). No Custom Domain, no route, no DNS record: do not add one under
    `dudko.dev` (above).

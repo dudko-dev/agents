@@ -277,6 +277,8 @@ export {
   FRAME_MIN_HEIGHT,
 } from './components/SandboxedFrame.js'
 export type { SandboxedFrameProps } from './components/SandboxedFrame.js'
+export { WorkspaceFileLink } from './components/WorkspaceFileLink.js'
+export type { WorkspaceFileLinkProps } from './components/WorkspaceFileLink.js'
 export {
   buildSandboxedDocument,
   escapeAttribute,

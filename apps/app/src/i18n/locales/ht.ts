@@ -797,6 +797,7 @@ const ht: Catalog = {
   'awr.kind.text': 'Tèks',
   'awr.kind.file': 'Fichye',
   'awr.fileOpen': 'Louvri {name}',
+  'awr.fileLinkOpen': '{text} - louvri fichye {name}',
   'awr.fileDownload': 'Telechaje {name}',
   'awr.fileGone': 'pa nan fichye yo ankò',
   'awr.fileNoPreview': 'Kalite fichye sa a pa gen apèsi. Telechaje li pou louvri li.',

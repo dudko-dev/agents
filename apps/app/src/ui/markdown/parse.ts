@@ -3,19 +3,26 @@
  * elements, never into HTML). What answers use: paragraphs with their line breaks, headings,
  * lists (one level of nesting), task boxes as text, code blocks, quotes, rules, GFM tables, and
  * inline **bold**, *italic*, ~~struck~~, `code`, links and bare URLs. Raw HTML stays text. A link
- * is a link only for http(s) and mailto - anything else (`javascript:`, `data:`) is its text.
+ * is a link only for http(s) and mailto - anything else (`javascript:`, `data:`) is its text -,
+ * or a FILE when its destination is a workspace path (`workspaceLinkPath`: the React package's
+ * `workspacePathOf`, after percent-decoding): `{ t: 'file' }`, which `Markdown.tsx` draws as a
+ * button that opens the file - only if the workspace has it, else as the link's words. A code
+ * span whose whole content is such a path carries it too (`path`), for the same button.
  *
  * An answer is drawn while it is written: `stream.ts` has the rules for a text that is not
  * finished (what is held back, what is drawn as if closed), so that nothing already on the
  * screen changes its kind or its height when the rest arrives.
  */
 
+import { workspacePathOf } from '@dudko.dev/agent-web-react'
+
 export type Inline =
   | { t: 'text'; v: string }
   | { t: 'br' }
-  | { t: 'code'; v: string }
+  | { t: 'code'; v: string; path?: string }
   | { t: 'strong' | 'em' | 'del'; c: Inline[] }
   | { t: 'link'; href: string; c: Inline[] }
+  | { t: 'file'; path: string; c: Inline[] }
 
 export type Align = 'left' | 'center' | 'right' | undefined
 
@@ -38,6 +45,29 @@ export type Block =
   | { t: 'hr' }
   | ListBlock
   | { t: 'table'; align: Align[]; head: Inline[][]; rows: Inline[][][] }
+
+const decoded = (s: string): string => {
+  if (!s.includes('%')) return s
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return s
+  }
+}
+
+/**
+ * The workspace path a link's destination (what is between its parentheses) names, or
+ * `undefined`: bare or in `<…>`, with an optional `"title"` / `'title'` after it, percent-decoded
+ * BEFORE the check - `%2e%2e` is `..`, `%2F%2Fhost` is `//host`, `%5C` a backslash, all refused -
+ * and then the React package's `workspacePathOf`, the rules its file chips use (absolute, no
+ * `..` / `.` / empty segment, no `//host`, no backslash or control character, never normalised).
+ */
+export const workspaceLinkPath = (raw: string): string | undefined => {
+  const inner = raw.trim()
+  const m = /^(?:<([^<>\n]+)>|([^\s<>]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'))?$/.exec(inner)
+  const dest = m?.[1] ?? m?.[2]
+  return dest === undefined ? undefined : workspacePathOf(decoded(dest))
+}
 
 /** A URL a link may point to. */
 export const safeHref = (url: string): string | undefined => {
@@ -152,10 +182,11 @@ export const parseInline = (source: string, depth = 0, tail = false): Inline[] =
         const end = list[k]
         cursor.set(len, k + 1)
         const body = text.slice(j, end).replace(/\n/g, ' ')
-        tokens.push({
-          t: 'code',
-          v: /^ .* $/s.test(body) && body.trim() ? body.slice(1, -1) : body,
-        })
+        const v = /^ .* $/s.test(body) && body.trim() ? body.slice(1, -1) : body
+        // A span that is a workspace path, whole: a file the answer hands over. Only a closed one
+        // - one still being written is no path yet.
+        const path = v.includes('/') ? workspacePathOf(v) : undefined
+        tokens.push(path ? { t: 'code', v, path } : { t: 'code', v })
         i = plain = end + len
       } else if (tail) {
         // Still being written: code up to where the text ends, as it will be when it closes.
@@ -178,7 +209,29 @@ export const parseInline = (source: string, depth = 0, tail = false): Inline[] =
           i = plain = end + 1
           continue
         }
-        if (tail && end >= n && space[close + 2] >= n) {
+        const path =
+          end < n && end < newline[close + 2]
+            ? workspaceLinkPath(text.slice(close + 2, end))
+            : undefined
+        if (path) {
+          // A link with no words (`[](/media/a.png)`) reads as the file's name. (The `!` of an
+          // image stays text, as for any link: dropped when the link completes, it would be text
+          // taken off the screen while the answer streams.)
+          flush(plain, i)
+          const words = parseInline(text.slice(i + 1, close), depth + 1)
+          tokens.push({
+            t: 'file',
+            path,
+            c: words.length ? words : [{ t: 'text', v: path.slice(path.lastIndexOf('/') + 1) }],
+          })
+          i = plain = end + 1
+          continue
+        }
+        if (
+          tail &&
+          end >= n &&
+          (space[close + 2] >= n || (text[close + 2] === '<' && newline[close + 2] >= n))
+        ) {
           // A link whose address is still being written: its text, as it will read.
           flush(plain, i)
           tokens.push(...parseInline(text.slice(i + 1, close), depth + 1))

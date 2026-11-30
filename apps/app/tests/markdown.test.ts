@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { parseInline, parseMarkdown, safeHref } from '../src/ui/markdown/parse.ts'
+import {
+  parseInline,
+  parseMarkdown,
+  safeHref,
+  workspaceLinkPath,
+} from '../src/ui/markdown/parse.ts'
 
 /** The answers' Markdown: blocks and inline runs; links only where they are safe. */
 
@@ -218,4 +223,81 @@ describe('time', () => {
       assert.ok(ratio < 10, `${last}: ${ratio.toFixed(1)} times for 4 times the text, at best`)
     })
   }
+})
+
+describe('links to workspace files', () => {
+  const file = (path: string, words: string) => ({ t: 'file', path, c: [{ t: 'text', v: words }] })
+
+  test('a link whose destination is a workspace path is a file, not a link', () => {
+    assert.deepEqual(parseInline('See [the picture I made](/media/image-7c12.png).'), [
+      { t: 'text', v: 'See ' },
+      file('/media/image-7c12.png', 'the picture I made'),
+      { t: 'text', v: '.' },
+    ])
+    // Bare, in <...> (a name with a space), with a title, percent-encoded.
+    assert.deepEqual(parseInline('[n](</notes/my notes.md>)'), [file('/notes/my notes.md', 'n')])
+    assert.deepEqual(parseInline('[n](/notes/a.md "a title")'), [file('/notes/a.md', 'n')])
+    assert.deepEqual(parseInline('[n](/notes/my%20notes.md)'), [file('/notes/my notes.md', 'n')])
+    // Its words keep their emphasis.
+    assert.deepEqual(parseInline('[**a**](/a.md)'), [
+      { t: 'file', path: '/a.md', c: [{ t: 'strong', c: [{ t: 'text', v: 'a' }] }] },
+    ])
+    // An image's `!` stays text, as for any link.
+    assert.deepEqual(parseInline('![a](/media/a.png)'), [
+      { t: 'text', v: '!' },
+      file('/media/a.png', 'a'),
+    ])
+  })
+
+  test('decoded BEFORE the check: encoded tricks are no path, and never a link either', () => {
+    for (const dest of [
+      '/media/%2e%2e/secret',
+      '/media/%2E%2E/x',
+      '/%2e/a',
+      '%2F%2Fevil.example/a.png',
+      '/%2F/evil.example/a.png',
+      '/media%5Ca.png',
+      '/a%0Ab',
+      '/a%00b',
+      '//evil.example/a.png',
+      '/media/../x',
+      '/media/',
+      'media/a.png',
+      'javascript:alert(1)',
+      'JavaScript:/a.png',
+      'data:image/png;base64,AAAA',
+      'file:///etc/passwd',
+    ]) {
+      const runs = parseInline(`[x](${dest})`)
+      assert.ok(
+        runs.every((r) => r.t !== 'file' && r.t !== 'link'),
+        `${dest}: ${JSON.stringify(runs)}`,
+      )
+      assert.equal(workspaceLinkPath(dest), undefined, dest)
+    }
+    // A `%` that is no escape is a character of the name, as written.
+    assert.equal(workspaceLinkPath('/a%zz'), '/a%zz')
+  })
+
+  test('http(s) and mailto links are what they were', () => {
+    assert.deepEqual(parseInline('[d](https://e.com/a.png)'), [
+      { t: 'link', href: 'https://e.com/a.png', c: [{ t: 'text', v: 'd' }] },
+    ])
+    assert.deepEqual(parseInline('[m](mailto:a@b.c)'), [
+      { t: 'link', href: 'mailto:a@b.c', c: [{ t: 'text', v: 'm' }] },
+    ])
+  })
+
+  test('a code span that is a workspace path, whole, carries it; other code does not', () => {
+    assert.deepEqual(parseInline('`/attachments/a.txt`'), [
+      { t: 'code', v: '/attachments/a.txt', path: '/attachments/a.txt' },
+    ])
+    for (const code of ['/a/../b', 'see /a.md', '//host/a', 'a.md', '/a\\b']) {
+      assert.deepEqual(parseInline(`\`${code}\``), [{ t: 'code', v: code }], code)
+    }
+    // In a fenced block it is code, nothing else.
+    assert.deepEqual(parseMarkdown('```\n[a](/a.md) `/a.md`\n```'), [
+      { t: 'code', lang: '', v: '[a](/a.md) `/a.md`' },
+    ])
+  })
 })

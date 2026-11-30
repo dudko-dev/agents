@@ -32,7 +32,7 @@ ways of producing one. You give the agent a model in one of two ways:
 1. **Directly** — pass a ready `LanguageModel` (WebLLM, built-in AI, or any
    custom model). It bypasses the registry entirely.
 2. **By spec** — pass a `ProviderModelSpec { providerType, model, baseURL?,
-   credentialRef?, providerOptions? }`. The registry resolves it, fetching the
+credentialRef?, providerOptions? }`. The registry resolves it, fetching the
    API key from the credential vault **at build time** — a plaintext key never
    lives on the long-lived config object.
 
@@ -410,7 +410,7 @@ is emitted (`charge` in the runner), not by summing the result at the end of a
 run. A run that throws, is stopped, or ends on a budget breach has still spent
 tokens, and an unparsable structured-output attempt (`usageOfError`) is billed
 too. Subagent spend is counted once; a manual `compact()` is counted; a resumed
-run adds only what *this* process spent after the checkpoint.
+run adds only what _this_ process spent after the checkpoint.
 
 ## Output caps are shares of the window
 
@@ -470,9 +470,9 @@ when only `strong` was added (the host added it for the hard steps, not to pay f
 **The smallest window governs.** The run's window was already the smallest among the planner, the
 executor and the synthesizer; the tiers join that set. The alternative - compacting for the tier a
 step is routed to - breaks on escalation and on the plan itself: the step log is compacted after a
-step for the *next* one, before its tier is known. A prompt that overflows a local model is a hard
+step for the _next_ one, before its tier is known. A prompt that overflows a local model is a hard
 failure, a prompt smaller than a cloud model could take is only a missed opportunity, so the safe
-side is the small one. What a call may *write* is different: the prompt is already fitted, so each
+side is the small one. What a call may _write_ is different: the prompt is already fitted, so each
 tier's output cap is a share of its own window.
 
 **Escalation defaults on with tiers.** Tiers without it are a pure cost optimisation that fails
@@ -517,13 +517,14 @@ helper's config altogether, so it cannot build a second fetcher or a second note
 the caller's `web_fetch` or none. The hand-over (approval state, depth, the parent's counters)
 travels in a `WeakMap` keyed by the helper's config object, so no config a host writes can
 carry one. The pure rules - input validation, narrowing, the budget share, the caps, the texts
+
 - are `subagent/dynamic-shared.ts`, the same file byte for byte as the Node package's
-(`subagent-dynamic-shared.ts`); only the assembly differs (Node nests a run of its loop over a
-derived context, because its tools are wrapped once per agent and read the run from
-AsyncLocalStorage; here tools are wrapped per run, so a helper is a small agent of its own).
+  (`subagent-dynamic-shared.ts`); only the assembly differs (Node nests a run of its loop over a
+  derived context, because its tools are wrapped once per agent and read the run from
+  AsyncLocalStorage; here tools are wrapped per run, so a helper is a small agent of its own).
 
 **Why the default is the read-only tools.** With no `tools` the choice is between "everything
-the parent has" and something smaller. What the tool is *for* - independent look-ups, long
+the parent has" and something smaller. What the tool is _for_ - independent look-ups, long
 reading - needs reads. A model that wants a helper to write has to say so, tool by tool, and
 that list is in the `subagent.start` event for the host to see. `defaultTools: 'all'` is there
 for hosts that prefer the other trade. Either way every call a helper makes passes the same
@@ -533,11 +534,11 @@ gate, so the default is about how much a confused helper can touch, not about co
 both ends: too much for a run that is nearly spent, too little for one that has barely begun.
 `budgetShare` of the remainder scales with the run. "Remainder" subtracts what running helpers
 were promised and have not used, or three helpers started in one turn would each be promised
-half of the same tokens. The share is a cap *inside* the parent's - usage is charged upward as
+half of the same tokens. The share is a cap _inside_ the parent's - usage is charged upward as
 it arrives, and a tool call is counted on every run above the helper before it executes - so
 the parent's limit is the hard one and the share only decides how a parent's budget is split.
 Iterations are not a resource (they are a loop guard), so a helper gets that share of the
-*cap*, and they are not charged back. There is no run-level wall clock to share, hence a
+_cap_, and they are not charged back. There is no run-level wall clock to share, hence a
 plain `timeoutMs`.
 
 **Why in-process only.** A worker subagent works by rebuilding the child on the other side
@@ -547,7 +548,7 @@ through. Proxying every tool and every consent request over `postMessage` would 
 static worker subagent with more moving parts; a helper that is given a static worker
 subagent's tool can call it.
 
-**Why the notebook is withheld.** The parent *could* write a lesson, so "only narrow" would
+**Why the notebook is withheld.** The parent _could_ write a lesson, so "only narrow" would
 allow passing `save_skill` down. It is refused anyway: a lesson is "this problem, this fix,
 it worked", and a helper sees a fragment of the task and never learns whether its answer was
 used. It reports; the run that owns the outcome writes.
@@ -565,7 +566,7 @@ too, and static and dynamic subagents are nodes of one tree.
 inside one step and has no checkpoint. Replaying its writes on resume would need a durable log
 of every helper's calls keyed by a task the model may word differently next time. The honest
 contract is the existing one for a step in flight: it runs again. Within one process the
-escalation guard does better, and is used: a spawn that *finished* in an earlier attempt at
+escalation guard does better, and is used: a spawn that _finished_ in an earlier attempt at
 the step is answered from its result.
 
 ## Decision models: a fast path with the old path underneath
@@ -635,7 +636,7 @@ the two cannot disagree about what "private" means.
 The browser cannot do what the server does: it cannot resolve a name itself, so
 it **cannot pin DNS** (a public-looking name that resolves to a private address
 is invisible), and it cannot see where a redirect leads. The design answers
-honestly rather than pretending: refuse everything decidable *before* the
+honestly rather than pretending: refuse everything decidable _before_ the
 request (scheme, port, credentials in the URL, host lists, IP literals in every
 spelling, names that are internal by shape); fail a redirect by default; send
 nothing of the user's (no cookies, referrer or credentials); bound size and time;
@@ -653,12 +654,12 @@ and four decisions shape it.
 has terms; the host passes one as a function (`engine`), and the docs carry recipes for Tavily,
 Brave and SearXNG. Each is a dozen lines a host can own, while inside the library each would be
 an API to track, a key format to know and a CORS answer to keep re-checking. What stays shared with the Node sibling is
-everything a host should *not* have to write - the caps, the cleaning, the egress filter, the
+everything a host should _not_ have to write - the caps, the cleaning, the egress filter, the
 key redaction - in `web-search-shared.ts`, a byte-for-byte copy of the Node file.
 
 **One provider is built in: Google Search through Gemini grounding.** It is not a third party
 in the same sense - it goes through a model provider the agent already knows how to talk to,
-and needs that provider's key and no other. It is a *separate* `generateContent` call with the
+and needs that provider's key and no other. It is a _separate_ `generateContent` call with the
 `google_search` tool rather than a switch on the agent's own model calls, because the Gemini API
 refuses built-in tools and function declarations in one request (HTTP 400, measured
 2026-11-26), and every step of an agent carries function declarations. The call holds a fixed
@@ -669,7 +670,7 @@ instruction and the query - never the conversation. Its tokens are a `usage` eve
 `vertexaisearch.cloud.google.com/grounding-api-redirect/<token>` and the site's name, never the
 page's URL. Resolving them here would mean a request per result to an address the egress policy
 has not judged, so the links are handed over as they are and the consequences are stated: the
-result filter judges the redirect host; a title that names a site is used only to *drop* a
+result filter judges the redirect host; a title that names a site is used only to _drop_ a
 denied one, never to allow; `web_fetch` follows a link under the ordinary redirect rules (from a
 page: only with `followRedirects` and a server-side `egress.fetch`, since the redirect host
 sends no CORS headers), and the tool's description stops promising `web_fetch` when it cannot
@@ -753,17 +754,17 @@ containers) and everything else is refused - including SVG, which a page would e
 picture it has seen (the message gives an attachment's path); it never handles the bytes, which
 would cost tokens and could not be checked. Decisions, each with its reason:
 
-- *A model that takes none makes the picture from the text, and says so* - not a refusal (the
+- _A model that takes none makes the picture from the text, and says so_ - not a refusal (the
   owner's call, 2026-11-29): a refusal leaves the person with nothing; a picture from the
   description with a result that says plainly that their photo was not sent leaves them a
   picture and an agent that cannot claim otherwise. The files are then not even read.
-- *The capability is declared, not guessed*: `media.imageInputs`, else the model object's own
+- _The capability is declared, not guessed_: `media.imageInputs`, else the model object's own
   `supportsFileInputs` (an AI SDK field, `PromiseLike<boolean | undefined> | boolean`), and
   "unknown" is no. Sending a picture to a model that ignores it would look like success; a
   provider package's table also lags its provider (`@ai-sdk/google` 4.0.128 knows
   `gemini-3.1-flash-image-preview`, not the released `gemini-3.1-flash-image`), which is why the
   host can say it.
-- *Over the pixel bound: refused, or made smaller by the host when it is SENT.* The bounds are
+- _Over the pixel bound: refused, or made smaller by the host when it is SENT._ The bounds are
   checked by a pure header read (`imageDimensions`: PNG IHDR, the JPEG frame header, WebP's three
   kinds, GIF), the same code in both cores, and nothing in the cores decodes a picture. The bound
   (4096 px) lets a 12 MP phone photo through and stops a panorama from going out on the person's
@@ -785,10 +786,10 @@ would cost tokens and could not be checked. Decisions, each with its reason:
   re-encoded. Why a time bound and a signal: a hook that never answers must not hold the run,
   and a worker is terminated at the bound - which a synchronous hook on the calling thread
   would not allow, hence the worker.
-- *Raster only, by the bytes*: PNG, JPEG, WebP - what Gemini and OpenAI's edits both take. GIF
+- _Raster only, by the bytes_: PNG, JPEG, WebP - what Gemini and OpenAI's edits both take. GIF
   is left out (neither takes it) and SVG is markup, never a picture: a host that wants a drawing
   as a reference rasterises it itself, as an image of its own.
-- *The same budget*: a call with pictures is one media call, one image; nothing new to cap but
+- _The same budget_: a call with pictures is one media call, one image; nothing new to cap but
   the count and the bytes of the pictures themselves.
 
 **Usage is counted in its own units.** An image is not tokens. Four optional numbers on `IUsage`
@@ -1189,10 +1190,10 @@ source of the agent's skills, beside the host's and the lessons. The choices:
   server, the URI goes to that one server only, and only to a server whose skills the host turned
   on. Searching every server for a URI would let one server's text make the agent ask another one
   - the cross-server confused deputy the extension warns about. Only `skill://` is taken from the
-  model: other schemes are allowed in a listing, but a URI the model hands over came from
-  third-party text, and `skill://` is what the extension's servers use. What comes back is an
-  entry like a listed one - the same rules, cap, verification, preamble and consent - and it stays
-  in the catalog (on the connection's source) so the next run, and the planner, see it.
+    model: other schemes are allowed in a listing, but a URI the model hands over came from
+    third-party text, and `skill://` is what the extension's servers use. What comes back is an
+    entry like a listed one - the same rules, cap, verification, preamble and consent - and it stays
+    in the catalog (on the connection's source) so the next run, and the planner, see it.
 - **A directory is listed from the entry; the server is asked only for staleness.** A skill's
   instructions name directories ("pick a template from `templates/`"), and the model needs to see
   what is in one. The entry the skill was loaded with already lists every file (it MUST be
@@ -1307,7 +1308,7 @@ form is ordinary, and the step used to end under them (the elicitation answered 
 - **One primitive, `wait-clock.ts`**, pure and shared with the Node sibling byte for byte (its
   test compares them): `createWaitClock` (deadlines measured in running time; `pause()` returns
   the resume, waits may overlap), `deadlineSignal` (what `AbortSignal.any([outer,
-  AbortSignal.timeout(ms)])` was, on the clock), `followHumanWaits` and `followClock`.
+AbortSignal.timeout(ms)])` was, on the clock), `followHumanWaits` and `followClock`.
 - **One clock per run, on the run context** (`ToolRunContext.clock`): the executor's step limit
   and the `timeoutMs` of every subagent the run's tool calls start are its deadlines. The
   consent gate pauses it from `tool.approval-requested` to the decision, an MCP question from

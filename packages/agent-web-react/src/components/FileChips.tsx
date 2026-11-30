@@ -163,7 +163,7 @@ export const SourceView = ({
   )
 }
 
-interface PreviewProps {
+export interface PreviewProps {
   written: WrittenFileView
   file: VirtualFile
   kind: FileKind
@@ -172,6 +172,8 @@ interface PreviewProps {
   renderFileContent?: FileChipsProps['renderFileContent']
   previewChars: number
   onClose: () => void
+  /** Its own close button (default true; a dialog around it has one of its own). */
+  closable?: boolean
   L: AgentLabels
 }
 
@@ -261,11 +263,11 @@ const HtmlPreview = ({ written, file, htmlPreview, previewChars, L }: PreviewPro
 }
 
 /** A picture, typed as one of the image types the core writes (never as what the file claims). */
-const ImagePreview = ({ written, vfs, onClose, L }: PreviewProps) => {
+const ImagePreview = ({ written, vfs, onClose, closable, L }: PreviewProps) => {
   const url = useFileUrl(vfs, written.path, written.mediaType.toLowerCase().split(';')[0].trim())
   return (
     <div className="awr-fileview">
-      <FileViewHead written={written} kind="image" onClose={onClose} L={L} />
+      <FileViewHead written={written} kind="image" onClose={onClose} closable={closable} L={L} />
       <div className="awr-fileview__image">
         {url ? <img src={url} alt={fileNameOf(written.path)} /> : null}
       </div>
@@ -277,12 +279,14 @@ const FileViewHead = ({
   written,
   kind,
   onClose,
+  closable = true,
   L,
   children,
 }: {
   written: WrittenFileView
   kind: FileKind
   onClose: () => void
+  closable?: boolean
   L: AgentLabels
   children?: ReactNode
 }) => (
@@ -293,15 +297,17 @@ const FileViewHead = ({
     <span className="awr-fileview__kind">· {L.fileKinds[kind]}</span>
     <span className="awr-fileview__actions">
       {children}
-      <button
-        type="button"
-        className="awr-iconbtn"
-        aria-label={L.closePreview}
-        title={L.closePreview}
-        onClick={onClose}
-      >
-        <XIcon size={14} />
-      </button>
+      {closable && (
+        <button
+          type="button"
+          className="awr-iconbtn"
+          aria-label={L.closePreview}
+          title={L.closePreview}
+          onClick={onClose}
+        >
+          <XIcon size={14} />
+        </button>
+      )}
     </span>
   </div>
 )
@@ -314,6 +320,7 @@ const TextPreview = ({
   renderFileContent,
   previewChars,
   onClose,
+  closable,
   L,
 }: PreviewProps) => {
   const text = useMemo(() => textOf(file), [file])
@@ -329,7 +336,7 @@ const TextPreview = ({
   const long = text.length > 1200 || text.split('\n').length > 16
   return (
     <div className="awr-fileview">
-      <FileViewHead written={written} kind={kind} onClose={onClose} L={L}>
+      <FileViewHead written={written} kind={kind} onClose={onClose} closable={closable} L={L}>
         {hasRendered && (
           <Seg
             label={fileNameOf(written.path)}
@@ -365,12 +372,28 @@ const TextPreview = ({
   )
 }
 
-const NoPreview = ({ written, kind, onClose, L }: PreviewProps) => (
+const NoPreview = ({ written, kind, onClose, closable, L }: PreviewProps) => (
   <div className="awr-fileview">
-    <FileViewHead written={written} kind={kind} onClose={onClose} L={L} />
+    <FileViewHead written={written} kind={kind} onClose={onClose} closable={closable} L={L} />
     <p className="awr-fileview__none">{L.fileNoPreview}</p>
   </div>
 )
+
+/**
+ * A file's preview as the chips draw it: an `.html` page in the sandboxed frame, a picture as a
+ * picture, text as text (SVG among it), anything else "no preview". Internal: `FileChips` and
+ * `WorkspaceFileLink` share it.
+ */
+export const FilePreview = (props: PreviewProps) =>
+  props.kind === 'html' ? (
+    <HtmlPreview {...props} />
+  ) : props.kind === 'image' ? (
+    <ImagePreview {...props} />
+  ) : props.kind === 'file' ? (
+    <NoPreview {...props} />
+  ) : (
+    <TextPreview {...props} />
+  )
 
 export interface FileChipsProps {
   /** The files of a turn (`ChatMessage.writtenFiles`). */
@@ -463,22 +486,20 @@ export const FileChips = ({
 
   const preview = (): ReactNode => {
     if (!open || !vfs || !file || file.path !== open.path) return null
-    const kind = fileKindOf(open.path, file.mimeType)
-    const props: PreviewProps = {
-      written: open,
-      file,
-      kind,
-      vfs,
-      htmlPreview,
-      renderFileContent,
-      previewChars,
-      onClose: () => setOpenPath(undefined),
-      L,
-    }
-    if (kind === 'html') return <HtmlPreview key={open.path} {...props} />
-    if (kind === 'image') return <ImagePreview key={open.path} {...props} />
-    if (kind === 'file') return <NoPreview key={open.path} {...props} />
-    return <TextPreview key={open.path} {...props} />
+    return (
+      <FilePreview
+        key={open.path}
+        written={open}
+        file={file}
+        kind={fileKindOf(open.path, file.mimeType)}
+        vfs={vfs}
+        htmlPreview={htmlPreview}
+        renderFileContent={renderFileContent}
+        previewChars={previewChars}
+        onClose={() => setOpenPath(undefined)}
+        L={L}
+      />
+    )
   }
 
   return (

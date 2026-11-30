@@ -842,6 +842,7 @@ const be: Catalog = {
   'awr.kind.text': 'Тэкст',
   'awr.kind.file': 'Файл',
   'awr.fileOpen': 'Адкрыць {name}',
+  'awr.fileLinkOpen': '{text} - адкрыць файл {name}',
   'awr.fileDownload': 'Спампаваць {name}',
   'awr.fileGone': 'больш няма ў файлах',
   'awr.fileNoPreview': 'У файлаў такога тыпу няма прагляду. Спампуйце файл, каб адкрыць яго.',

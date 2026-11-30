@@ -44,43 +44,43 @@ against its production build.
   `use-speech-to-text`, `use-audio-recorder`, `use-read-aloud`, `use-speech-voices` (voice, below).
 - Voice — `src/voice/record.ts` (no React: `startRecording` over `getUserMedia` + `MediaRecorder`
   - the permission asked only there, EVERY track stopped when a recording ends: stopped,
-  cancelled, cut at `maxMs`, failed -; `pickRecordingType` (Opus in WebM, AAC in MP4 for Safari /
-  iOS), `audioTypeOf` / `audioExtensionOf`, `micProblemOf` → `MicProblem`), `src/voice/recognizer.ts`
-  (`createRecordingRecognizer`: a `SpeechRecognizerLike` that records and hands the audio to the
-  host's `transcribe`, one final result; `abort` sends nothing), `src/voice/speak.ts`
-  (`speakableText` - Markdown as words, code blocks never spelled out -, `splitForSpeech`,
-  `voiceFor` / `voicesOf`, `createBrowserSpeaker` over `speechSynthesis`, `createAudioSpeaker`
-  over a host's `synthesize` played from revoked `blob:` URLs; `SpeechOutputError` = the engine's
-  own failure, said with `readAloudFailed`); hooks `use-audio-recorder`, `use-read-aloud` (one
-  reading at a time), `use-speech-voices`; `useSpeechToText` takes `createRecognizer` (kept
-  stable: a new factory aborts) and reports `finishing` / `errorMessage`. In the components:
-  `AgentComposer` `speech.createRecognizer` and `voiceMessage` (the recording strip, Send off
-  while recording, the recording added as an attachment without `convertFile` or a refusal),
-  `MessageList` / `AgentChat` `readAloud` (the Listen control on finished answers, right under the
-  text - before pictures and files; each answer read in ITS language by the script of its letters,
-  `languageOfText`, never the UI's alone: an English UI spelled a Russian answer on iOS) and an audio
-  attachment played from the workspace (`AttachmentView` with `files`), with the recorder's length
-  (`ChatAttachment.durationMs`, `audioDuration`) and `settleAudioDuration` (Chrome's WebM has no
-  duration: one seek past the end, back to the start). A message of attachments only has no text:
-  the composer sends `label: ''`, `useAgent` shows the turn by its attachments, `MessageList` draws
-  no bubble and names the group by `attachmentsText` (`voiceMessage`, else the files' names);
-  `chatTitle` / `useChatHistory({ labels })` title such a chat by its recording's transcript, else
-  the same words.
-  The mic while listening (`.awr-mic.is-on`): a solid `--awr-danger` disc, the stop square in
-  `--awr-danger-fg`, a ring pulsing (`::after`, transform / opacity; still with reduced motion),
-  the time beside it (`.awr-mic__time`: its own component, mounted only while it listens - nothing
-  else renders twice a second - and out of the layout, so the input keeps its width), named
-  `micListening`, no `aria-pressed` (its name changes: the APG's button pattern); finishing is
-  `.is-busy`, calm. Its
-  selectors carry `:hover`: iOS keeps a tapped button hovered and `.awr-iconbtn:hover:not(:disabled)`
-  (0,3,0) painted the listening state back to grey - `e2e/voice.spec.ts`'s dictation tests (a
-  stubbed `SpeechRecognition`; Chromium has both names) hover it and check the fill. Labels `transcribing`,
-  `mic*`, `dictationFailed`, `recordVoiceMessage`, `voiceMessage` (the noun), `recording*`,
-  `audioAttachment`, `audioDuration`, `readAloud*`.
-  Guards: `tests/voice.test.ts` (tracks stopped on every end, nothing sent on abort, the text
-  read, the engines) and `e2e/voice.spec.ts` (the demo: Chromium's fake microphone, a voice
-  message transcribed, read aloud with a stubbed `speechSynthesis`, a refused microphone) - each
-  with a mutation check. The demo turns on `voiceMessage` and `readAloud` (the device's voices).
+    cancelled, cut at `maxMs`, failed -; `pickRecordingType` (Opus in WebM, AAC in MP4 for Safari /
+    iOS), `audioTypeOf` / `audioExtensionOf`, `micProblemOf` → `MicProblem`), `src/voice/recognizer.ts`
+    (`createRecordingRecognizer`: a `SpeechRecognizerLike` that records and hands the audio to the
+    host's `transcribe`, one final result; `abort` sends nothing), `src/voice/speak.ts`
+    (`speakableText` - Markdown as words, code blocks never spelled out -, `splitForSpeech`,
+    `voiceFor` / `voicesOf`, `createBrowserSpeaker` over `speechSynthesis`, `createAudioSpeaker`
+    over a host's `synthesize` played from revoked `blob:` URLs; `SpeechOutputError` = the engine's
+    own failure, said with `readAloudFailed`); hooks `use-audio-recorder`, `use-read-aloud` (one
+    reading at a time), `use-speech-voices`; `useSpeechToText` takes `createRecognizer` (kept
+    stable: a new factory aborts) and reports `finishing` / `errorMessage`. In the components:
+    `AgentComposer` `speech.createRecognizer` and `voiceMessage` (the recording strip, Send off
+    while recording, the recording added as an attachment without `convertFile` or a refusal),
+    `MessageList` / `AgentChat` `readAloud` (the Listen control on finished answers, right under the
+    text - before pictures and files; each answer read in ITS language by the script of its letters,
+    `languageOfText`, never the UI's alone: an English UI spelled a Russian answer on iOS) and an audio
+    attachment played from the workspace (`AttachmentView` with `files`), with the recorder's length
+    (`ChatAttachment.durationMs`, `audioDuration`) and `settleAudioDuration` (Chrome's WebM has no
+    duration: one seek past the end, back to the start). A message of attachments only has no text:
+    the composer sends `label: ''`, `useAgent` shows the turn by its attachments, `MessageList` draws
+    no bubble and names the group by `attachmentsText` (`voiceMessage`, else the files' names);
+    `chatTitle` / `useChatHistory({ labels })` title such a chat by its recording's transcript, else
+    the same words.
+    The mic while listening (`.awr-mic.is-on`): a solid `--awr-danger` disc, the stop square in
+    `--awr-danger-fg`, a ring pulsing (`::after`, transform / opacity; still with reduced motion),
+    the time beside it (`.awr-mic__time`: its own component, mounted only while it listens - nothing
+    else renders twice a second - and out of the layout, so the input keeps its width), named
+    `micListening`, no `aria-pressed` (its name changes: the APG's button pattern); finishing is
+    `.is-busy`, calm. Its
+    selectors carry `:hover`: iOS keeps a tapped button hovered and `.awr-iconbtn:hover:not(:disabled)`
+    (0,3,0) painted the listening state back to grey - `e2e/voice.spec.ts`'s dictation tests (a
+    stubbed `SpeechRecognition`; Chromium has both names) hover it and check the fill. Labels `transcribing`,
+    `mic*`, `dictationFailed`, `recordVoiceMessage`, `voiceMessage` (the noun), `recording*`,
+    `audioAttachment`, `audioDuration`, `readAloud*`.
+    Guards: `tests/voice.test.ts` (tracks stopped on every end, nothing sent on abort, the text
+    read, the engines) and `e2e/voice.spec.ts` (the demo: Chromium's fake microphone, a voice
+    message transcribed, read aloud with a stubbed `speechSynthesis`, a refused microphone) - each
+    with a mutation check. The demo turns on `voiceMessage` and `readAloud` (the device's voices).
 - `src/approval-queue.ts` — `createApprovalQueue`, the consent queue behind `useAgent`'s
   `approve` / `deny` (the core's `onRequest`): a request whose `signal` aborts (the core's
   `timeoutMs`, a stop) leaves it, so no stale resolver is kept. `tests/approval-queue.test.ts`.
@@ -117,7 +117,7 @@ against its production build.
     (`elicitations`, `onElicitationAnswer`, `showElicitation`, `renderElicitation`,
     `components.ElicitationPrompt`). A consent boundary: the server's text is plain text in a box
     captioned as the server's, a link is opened only by the click on Open (`window.open(url,
-    '_blank', 'noopener,noreferrer')`; no `<a>`, no Open for anything but https / loopback http),
+'_blank', 'noopener,noreferrer')`; no `<a>`, no Open for anything but https / loopback http),
     and typed values live in the form's own state only (`e2e/elicitation.spec.ts` looks for them in
     the DOM, storage, IndexedDB, the console and the model's requests). Labels `elicitation*`.
 - The model's questions to the person (the core's `ask_user`, `config.askUser`), in four parts:
@@ -206,7 +206,11 @@ against its production build.
   chip group reads it; one used alone lists for itself); `tests/named-files.test.ts` - each guard
   with a mutation check, the scan's time on texts built to make a regex crawl - `e2e/named-files.spec.ts`
   (a test-only page, `fixtures/named-files-page.ts`: `list` counted, the viewer off, the defaults)
-  and `apps/app/e2e/named-files.spec.ts`), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
+  and `apps/app/e2e/named-files.spec.ts`; + `WorkspaceFileLink`: a link in an answer to a workspace
+  file, for a host's Markdown - a link-styled BUTTON, never `<a href>`, only for a file of the
+  transcript's listing (`useTranscriptWorkspace`, the same provider - no listing of its own),
+  else the words as text; a picture in the viewer, the rest in `FilePreview` (the chips' preview,
+  `closable={false}`) in `.awr-filedialog`; `tests/named-files.test.ts`), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
   `AppRequestPrompt` (MCP Apps, below),
   `ContextMeter`, `Composer` (minimal), `PlanView`, `ModelLoadBar`,
   `UsageBadge`, `ApiKeyForm`, `icons`, `format`. Docs: `docs/chat.md`.
@@ -278,7 +282,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   - `src/mcp-app-sandbox.ts` - the **`./mcp-app-sandbox` entry**, for a SERVER: the page
     (`mcpAppSandboxPage`, `MCP_APP_SANDBOX_SCRIPT`: binds to the first ancestor on an allowed host
     that sends `sandbox-resource-ready`, once; writes the app into an `allow-scripts
-    allow-same-origin` frame; relays to exact origins; ignores `sandbox` / `csp` / `permissions`),
+allow-same-origin` frame; relays to exact origins; ignores `sandbox` / `csp` / `permissions`),
     its headers (the app's policy + `frame-ancestors`), `parseMcpAppSandboxHosts` (exact origins,
     one-label `*` patterns), `mcpAppSandboxResponse` (Request → Response; 400 / 404 / 405 / 503).
     No React, no core, no import but the policy module - `tests/entries.test.ts` checks the entry
@@ -298,7 +302,7 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
     (`data-color-scheme`; `styles.css`: light on `#fff`, dark on `var(--awr-bg)`), both shells
     (meta, `:root`, their frame), the sandbox page (`?scheme=` on the proxy frame's `src` ONLY -
     `frame-src` stays the path; `mcpAppSandboxResponse` reads it, `mcpAppSandboxPage(hosts,
-    scheme)` declares it on the page and its app frame). Never `light dark` + media queries
+scheme)` declares it on the page and its app frame). Never `light dark` + media queries
     inside the frames (WebKit is the browser that matters and is not testable here). Tests:
     `tests/apps.test.ts` / `tests/apps-sandbox.test.ts` (`colour scheme …`, `guard shell scheme`,
     `guard server scheme`), `e2e/apps.spec.ts` (`colour scheme (…)`: the demo, dark),

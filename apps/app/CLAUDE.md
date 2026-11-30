@@ -151,7 +151,7 @@ its own.
     with Undo is the person's check). The instruction takes the notes from `use-app-agent`'s
     deferred `extras` - never mid-run; the agent is built once they were read (`ChatRoute`).
   - LESSONS - the core's `learning` (`config.learning`, ON with the switch: `...(extras.facts ?
-    { learning } : {})`), on `lesson-store` (`LessonsStore`: the core's `VfsSkillStore` on a
+{ learning } : {})`), on `lesson-store` (`LessonsStore`: the core's `VfsSkillStore` on a
     `VirtualFileSystem` of its OWN database, `STORAGE.lessons` - not the workspace: there the
     model's `fs_write` / `fs_delete` could rewrite a lesson past `save_skill`'s guards, and the
     Files panel, the index, "Download all", the backup's files and "Delete all files" would take
@@ -176,10 +176,10 @@ its own.
     `MemoryCard`, drawn by `renderToolCard`; a lesson's under the labels `awr.lesson*` ("Learned",
     "Lesson updated", "Lesson forgotten"). `showLearned` is off: the package's English
     "learned: …" line says what the card says.
-  Helpers (`ask_model`) get none of it: no notes, no `learning`, no tools (`helperConfig`; the
-  helper's `tools` - `tests/memory.test.ts`, `tests/lessons.test.ts`, `tests/helpers.test.ts`).
-  Guards: `tests/memory.test.ts`, `tests/lessons.test.ts` (+ mutation checks),
-  `e2e/memory.spec.ts` (`MEMORY_RENDERS=<dir>` writes the Settings and chat renders).
+    Helpers (`ask_model`) get none of it: no notes, no `learning`, no tools (`helperConfig`; the
+    helper's `tools` - `tests/memory.test.ts`, `tests/lessons.test.ts`, `tests/helpers.test.ts`).
+    Guards: `tests/memory.test.ts`, `tests/lessons.test.ts` (+ mutation checks),
+    `e2e/memory.spec.ts` (`MEMORY_RENDERS=<dir>` writes the Settings and chat renders).
 - **Search over your files and chats: local, lexical, free.** Settings → Memory, under the notes
   and lessons, as the memory's index: "Search my files and chats" (ON by default - nothing is sent to build or search it, it costs
   nothing; `settings.localSearch`, added without a version - absent = on). The agent gets
@@ -253,73 +253,73 @@ its own.
   count; only another key is a new start. `App` turns that into ONE setting (`knowledge/progress.ts`' `setSemanticChoice`: a
   choice - provider, model, the vectors' key `provider|model|dimensions`, the credential's version
   - `'off'` or `'unknown'`); the page's index follows it (`app.ts` → `service.setSemantic(embedder
-  | undefined | 'unknown')`); only an explicit off clears the vectors. The work (`service.ts`, after each pass): the worker
-  hands out the text of chunks it HOLDS without a vector (`pending`: newest first, a random start
-  among the first few batches so two tabs mostly take different ones, each checked against the
-  database first - another tab's vector is loaded, not sent again), the embedder sends them, the
-  worker keeps a vector only for that model and a chunk it still holds with the hash of that text
-  (`putVectors`). Bounds (`EMBEDDING_LIMITS` in `knowledge/limits.ts`, each justified there): 32
-  texts a request (and the provider's own: Qwen 10), 2,000 characters a text (cut by the worker AND
-  the page), 20 requests and 30,000 tokens a minute - the queries counted too (one over the bound
-  answers by words, never waits) - 8,000 vectors, a 429 waits 60 s three times at most (the wait
-  is the service's - `quotaUntil` - so a change during it never leaves the work `waiting`: it
-  restarts and waits the rest), a query 10 s. Tokens are ESTIMATED by `knowledge/tokens.ts` (the
-  core's `estimateTokens`, by kind of character, errs high: Cyrillic / CJK 2-4x English - never
-  characters / 4); the worker keeps each chunk's (`VectorStatus.tokens` / `pendingTokens`). One
-  tab embeds at a time: the loop runs under the Web Lock `EMBED_LOCK` (`exclusive`, injectable).
-  The per-minute bounds are the LOCK HOLDER's own: the lock changes hands whenever the holder's
-  loop ends for a pass (a file or a chat changed), and the new holder counts only what it sent
-  itself - across tabs a minute can reach about twice the bound, at each hand-over; a search's
-  query is not under the lock and counts only in its own tab's minute. The loop (`embedLoop`):
-  `fresh()` (no change waiting) before anything is SENT; after a batch came back `kept()` - the
-  model still the one chosen (`chosenKey`: a newer credential of it, or a moment not known, is
-  the same model), not aborted (off, another model, Stop abort), the same worker - so a batch
-  paid for is kept whatever changed meanwhile and never sent again (`putVectors` drops only
-  chunks whose text changed); a quota answer is noted under `kept()` too, a failure only while
-  `going()` (an old credential refused is not this choice's failure);
-  `done` only when the worker reports nothing pending (a batch that came back empty because
-  another tab made it is drawn again); a loop that ends because its embedder was replaced (a newer
-  credential, another model) starts again with the new one. Stop / Resume / Try again in Settings
-  (`progress.ts`' controls; a stop lasts until Resume or the next start of the page - not known
-  for a moment does not end it): stopped, failed or waiting after a 429 (`quotaUntil`), NO query
-  is sent either; off, another model or Stop aborts a query in flight and its answer is not
-  used. Vectors (`vectors.ts`: unit length, `textHash`, `VectorIndex`, the cut - 60
-  candidates within 0.8 of the best AND over the model's absolute floor, `semanticFloor` in
-  `limits.ts` - each provider's value a JUDGMENT from the ranges its models are reported to give,
-  not measured (no recorded similarities in the tests), erring high: a query that means nothing
-  in the index finds nothing, a relevant part just under the floor only by its words) in the index's database (`db.ts` version 2: `vectors` by `doc`, the model in
-  `meta`): another model clears them all, a replaced or removed chunk drops its own in the same
-  transaction (`keptVectors`). Off deletes them in every case: through the worker when the index
-  runs, and from the page directly (`drop.ts`' `dropKnowledgeVectors`: the reserved name, NO
-  version, never makes the database, closes on `versionchange` - the one place outside the worker
-  that opens it, pinned by `tests/knowledge.test.ts`), so a tab whose index never started deletes
-  them too; a vector is written only while the model stored is still the one it was made for,
-  checked in the write's own transaction (`putVectors(model, …)`), and `pending` hands nothing out
-  once another tab turned it off or changed it. A KNOWN WINDOW, left as is: the model the vectors
-  are of is last-writer-wins (`engine.vectorModel` → `resetVectors`, no compare-and-set) - a tab
-  whose settings have not caught up yet (the storage event's delay) and whose loop starts in that
-  moment records its old model again and may send one batch for it, until its settings follow.
-  The upgrade from version 1: blocked by a tab of the older app, it waits `blockedWaitMs` (that
-  app closes on `versionchange`, so it is short), then fails as `Blocked` - and until that tab
-  lets go the WHOLE index waits, word search too: the service keeps its worker, asks again after
-  `waitMs` or at the next search, always over the ONE open request still queued (`db.ts`'
-  `request`: never a second beside it), and the tools say that another tab of an older app holds
-  the index (reload or close it).
-  A search embeds its query once (`embedQuery`), the worker fuses BM25F's list with the cosine one
-  (`fuseRankings`) and marks a hit found by meaning ALONE (`match: 'meaning'` - the tools pass it
-  on, pinned for both, their descriptions say it is approximate and that `score` only orders);
-  without a query vector - off, not known, stopped, failed, waiting after a 429, no vectors, over
-  the bound, a failed or slow call - BM25F's alone, as before. The query's tokens are charged to the run as phase `search`
-  (`toolRunContextOf(options).addUsage`); the building's tokens are shown in Settings (no run to
-  charge; Gemini reports none - estimated). Settings (`MemorySection.tsx`' `SemanticSearch`): the
-  suggestion (off) or the saved provider and model (on), what is sent where, the estimate (the
-  estimated tokens, the provider's dated price), the progress, the switch to confirm, why it turned
-  itself off; without a provider that embeds, the switch is disabled and says why. Not in a backup (derived: the README says so), "Delete
-  everything" deletes them with the index. Guards: `tests/semantic.test.ts` (+ mutation checks),
-  `e2e/semantic-search.spec.ts` (scripted Gemini and OpenAI embedding models - a toy embedding of
-  concepts -; the chat moved to another provider sends nothing to it, the key removed turns it
-  off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
-  `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
+| undefined | 'unknown')`); only an explicit off clears the vectors. The work (`service.ts`, after each pass): the worker
+    hands out the text of chunks it HOLDS without a vector (`pending`: newest first, a random start
+    among the first few batches so two tabs mostly take different ones, each checked against the
+    database first - another tab's vector is loaded, not sent again), the embedder sends them, the
+    worker keeps a vector only for that model and a chunk it still holds with the hash of that text
+    (`putVectors`). Bounds (`EMBEDDING_LIMITS` in `knowledge/limits.ts`, each justified there): 32
+    texts a request (and the provider's own: Qwen 10), 2,000 characters a text (cut by the worker AND
+    the page), 20 requests and 30,000 tokens a minute - the queries counted too (one over the bound
+    answers by words, never waits) - 8,000 vectors, a 429 waits 60 s three times at most (the wait
+    is the service's - `quotaUntil` - so a change during it never leaves the work `waiting`: it
+    restarts and waits the rest), a query 10 s. Tokens are ESTIMATED by `knowledge/tokens.ts` (the
+    core's `estimateTokens`, by kind of character, errs high: Cyrillic / CJK 2-4x English - never
+    characters / 4); the worker keeps each chunk's (`VectorStatus.tokens` / `pendingTokens`). One
+    tab embeds at a time: the loop runs under the Web Lock `EMBED_LOCK` (`exclusive`, injectable).
+    The per-minute bounds are the LOCK HOLDER's own: the lock changes hands whenever the holder's
+    loop ends for a pass (a file or a chat changed), and the new holder counts only what it sent
+    itself - across tabs a minute can reach about twice the bound, at each hand-over; a search's
+    query is not under the lock and counts only in its own tab's minute. The loop (`embedLoop`):
+    `fresh()` (no change waiting) before anything is SENT; after a batch came back `kept()` - the
+    model still the one chosen (`chosenKey`: a newer credential of it, or a moment not known, is
+    the same model), not aborted (off, another model, Stop abort), the same worker - so a batch
+    paid for is kept whatever changed meanwhile and never sent again (`putVectors` drops only
+    chunks whose text changed); a quota answer is noted under `kept()` too, a failure only while
+    `going()` (an old credential refused is not this choice's failure);
+    `done` only when the worker reports nothing pending (a batch that came back empty because
+    another tab made it is drawn again); a loop that ends because its embedder was replaced (a newer
+    credential, another model) starts again with the new one. Stop / Resume / Try again in Settings
+    (`progress.ts`' controls; a stop lasts until Resume or the next start of the page - not known
+    for a moment does not end it): stopped, failed or waiting after a 429 (`quotaUntil`), NO query
+    is sent either; off, another model or Stop aborts a query in flight and its answer is not
+    used. Vectors (`vectors.ts`: unit length, `textHash`, `VectorIndex`, the cut - 60
+    candidates within 0.8 of the best AND over the model's absolute floor, `semanticFloor` in
+    `limits.ts` - each provider's value a JUDGMENT from the ranges its models are reported to give,
+    not measured (no recorded similarities in the tests), erring high: a query that means nothing
+    in the index finds nothing, a relevant part just under the floor only by its words) in the index's database (`db.ts` version 2: `vectors` by `doc`, the model in
+    `meta`): another model clears them all, a replaced or removed chunk drops its own in the same
+    transaction (`keptVectors`). Off deletes them in every case: through the worker when the index
+    runs, and from the page directly (`drop.ts`' `dropKnowledgeVectors`: the reserved name, NO
+    version, never makes the database, closes on `versionchange` - the one place outside the worker
+    that opens it, pinned by `tests/knowledge.test.ts`), so a tab whose index never started deletes
+    them too; a vector is written only while the model stored is still the one it was made for,
+    checked in the write's own transaction (`putVectors(model, …)`), and `pending` hands nothing out
+    once another tab turned it off or changed it. A KNOWN WINDOW, left as is: the model the vectors
+    are of is last-writer-wins (`engine.vectorModel` → `resetVectors`, no compare-and-set) - a tab
+    whose settings have not caught up yet (the storage event's delay) and whose loop starts in that
+    moment records its old model again and may send one batch for it, until its settings follow.
+    The upgrade from version 1: blocked by a tab of the older app, it waits `blockedWaitMs` (that
+    app closes on `versionchange`, so it is short), then fails as `Blocked` - and until that tab
+    lets go the WHOLE index waits, word search too: the service keeps its worker, asks again after
+    `waitMs` or at the next search, always over the ONE open request still queued (`db.ts`'
+    `request`: never a second beside it), and the tools say that another tab of an older app holds
+    the index (reload or close it).
+    A search embeds its query once (`embedQuery`), the worker fuses BM25F's list with the cosine one
+    (`fuseRankings`) and marks a hit found by meaning ALONE (`match: 'meaning'` - the tools pass it
+    on, pinned for both, their descriptions say it is approximate and that `score` only orders);
+    without a query vector - off, not known, stopped, failed, waiting after a 429, no vectors, over
+    the bound, a failed or slow call - BM25F's alone, as before. The query's tokens are charged to the run as phase `search`
+    (`toolRunContextOf(options).addUsage`); the building's tokens are shown in Settings (no run to
+    charge; Gemini reports none - estimated). Settings (`MemorySection.tsx`' `SemanticSearch`): the
+    suggestion (off) or the saved provider and model (on), what is sent where, the estimate (the
+    estimated tokens, the provider's dated price), the progress, the switch to confirm, why it turned
+    itself off; without a provider that embeds, the switch is disabled and says why. Not in a backup (derived: the README says so), "Delete
+    everything" deletes them with the index. Guards: `tests/semantic.test.ts` (+ mutation checks),
+    `e2e/semantic-search.spec.ts` (scripted Gemini and OpenAI embedding models - a toy embedding of
+    concepts -; the chat moved to another provider sends nothing to it, the key removed turns it
+    off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
+    `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
@@ -400,7 +400,7 @@ its own.
   `e2e/removed-provider.spec.ts`).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
-  rank`, the cheapest that searches, the person's `settings.searchModel` on top while that
+rank`, the cheapest that searches, the person's `settings.searchModel` on top while that
   provider searches and lists it), `resolveSearchProvider` (off unless `settings.webSearch`; the
   person's `roles.search`, else the chat provider, else the first that can), `searchFailureOf`
   (a failed search call as `SearchFailureKind`). `src/providers/search/` — `types` (`SearchApi`:
@@ -682,7 +682,7 @@ its own.
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
   `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto, parses cached by content; `stream.ts` is the answer
+  elements only, links only http(s) / mailto - or a workspace file (below) -, parses cached by content; `stream.ts` is the answer
   WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
@@ -718,7 +718,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   Skills, MCP, Backup and Voice are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
   fetched on demand). In Settings every control is at least 40 px tall.
 - Prettier is run on `.ts` / `.tsx` / `.css` only (the package's `format` script): `prettier
-  --write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
+--write src` would also rewrite the built-in `SKILL.md` files and the JSON fixtures.
 - A new provider: `PROVIDER_IDS` (`types.ts`), its module `providers/<id>.ts` (a `ProviderDef`) and
   `list/<id>.ts` (zod schema + listing) with a fixture and tests, an entry in `PROVIDERS`, its family
   data in `FAMILY_DATA`, an `https:` host (the CSP's `connect-src` allows any), its
@@ -770,14 +770,14 @@ pnpm nx typecheck app && pnpm nx format:check app
   document's first element, and the shell's `frame-src 'none'`. It needed NO change to the
   header: a `srcdoc` frame is not a load `frame-src` refuses, and it INHERITS the app's policy
   - the shell's own `frame-src 'none'` stops a previewed page navigating its frame (the app's
-  header alone would let it reach the apps' sandbox page now), and
-  `script-src 'self'` would refuse a page's inline script even in a frame with `allow-scripts`.
-  Hence the preview is static, always: `scripts` stays `false`, and "scripts on" cannot be
-  offered without `'unsafe-inline'` in the app's own `script-src` - never add it, nor
-  `'unsafe-eval'`, nor another source to `frame-src`. The guards: `e2e/html-preview.spec.ts` (ported
-  from the package's `e2e/files.spec.ts`; run under the real headers by `test:e2e:site`) and
-  `tests/html-preview.test.ts` (the header, and that the app has no `scripts: true`, no frame or
-  `srcdoc` of its own, no markup from a string). A change to either side needs a mutation check.
+    header alone would let it reach the apps' sandbox page now), and
+    `script-src 'self'` would refuse a page's inline script even in a frame with `allow-scripts`.
+    Hence the preview is static, always: `scripts` stays `false`, and "scripts on" cannot be
+    offered without `'unsafe-inline'` in the app's own `script-src` - never add it, nor
+    `'unsafe-eval'`, nor another source to `frame-src`. The guards: `e2e/html-preview.spec.ts` (ported
+    from the package's `e2e/files.spec.ts`; run under the real headers by `test:e2e:site`) and
+    `tests/html-preview.test.ts` (the header, and that the app has no `scripts: true`, no frame or
+    `srcdoc` of its own, no markup from a string). A change to either side needs a mutation check.
 - **A streamed answer does not jump.** While an answer is written its text is drawn a few
   characters at a time, and nothing already on the screen may change its kind, lose text, show
   its markers or get shorter - each is a jump of everything under it. `ui/markdown/stream.ts`
@@ -804,7 +804,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   (`.awr-chat__body`) scrolls. `app.css`: `html` is `var(--app-height, 100dvh)` (under
   `@supports`; `100%` is short by the status bar in an iOS standalone app drawn under it - the
   empty band below the composer), `html:has(.app)` and its `body` are `overflow: hidden;
-  overscroll-behavior: none`, every edge has its `env(safe-area-inset-*)` (the chat's top on
+overscroll-behavior: none`, every edge has its `env(safe-area-inset-*)` (the chat's top on
   `.app`, the composer's bottom, the sides of header / transcript / composer / side panels /
   pages). `src/pwa/viewport.ts` (`watchViewport`, pure `appHeightOf`): while an on-screen
   keyboard covers the page the app gets the visible height as `--app-height` and the window is
@@ -863,20 +863,20 @@ pnpm nx typecheck app && pnpm nx format:check app
     (`onversionchange`). The libraries close THEIR connections on `versionchange` (the core's
     stores, the chats), so those deletions go through at once and a later write would make a new
     database: a frozen tab therefore saves no chat either (`useChatHistory({ enabled:
-    !isFrozen() })` in `ui/ChatRoute.tsx`).
+!isFrozen() })` in `ui/ChatRoute.tsx`).
   - A notice is somebody else's message (any page of the origin can post one): the listener gets
     no argument and only reads its own store again; nothing of a notice is used (not even a
     provider's name). No key, header value, message or file content crosses: the core's notices
     carry a kind, an op and at most a name, and the app's `host` notices no name at all.
-  Guards: `tests/tabs.test.ts` (each with a mutation check) and `e2e/tabs.spec.ts` (two and three
-  pages of ONE context: chats, a run followed / written to / stopped / waited for / left, a turn a
-  frozen tab saves late after the other tab saved the next one - kept, in its place, whichever it
-  handles first on waking (`freezable` holds its run's end past the session too) -, consent,
-  keys - B decrypts nothing and asks no provider, the wire read for both keys -, settings - a tab
-  that misses the `storage` event -, files, skills, MCP - the header nowhere but the vault -,
-  "Delete everything" and a restore that nothing undoes, the notes at 1280 / 390 / 320 px;
-  `TABS_RENDERS=<dir>` writes their renders). Not here: a chat RENAME (neither the app nor the
-  React package has one - a chat's title is its first message).
+    Guards: `tests/tabs.test.ts` (each with a mutation check) and `e2e/tabs.spec.ts` (two and three
+    pages of ONE context: chats, a run followed / written to / stopped / waited for / left, a turn a
+    frozen tab saves late after the other tab saved the next one - kept, in its place, whichever it
+    handles first on waking (`freezable` holds its run's end past the session too) -, consent,
+    keys - B decrypts nothing and asks no provider, the wire read for both keys -, settings - a tab
+    that misses the `storage` event -, files, skills, MCP - the header nowhere but the vault -,
+    "Delete everything" and a restore that nothing undoes, the notes at 1280 / 390 / 320 px;
+    `TABS_RENDERS=<dir>` writes their renders). Not here: a chat RENAME (neither the app nor the
+    React package has one - a chat's title is its first message).
 - **The files an answer names are files.** `ChatScreen` turns on the React package's
   `showNamedFiles`: a path an answer names in inline code or a Markdown link (an attachment, a
   picture made earlier, what `search_files` found) is a chip under it - only a file of the
@@ -885,6 +885,20 @@ pnpm nx typecheck app && pnpm nx format:check app
   the viewer, the download, a deletion afterwards; 320 / 390 / 1280 px without sideways scroll).
   The listening mic's fill is `--awr-danger`, its icon `--awr-danger-fg` (`var(--c-bg)`: 8:1);
   its name `awr.micListening`.
+- **A link to a workspace file opens it.** In the answers' Markdown a link whose destination is a
+  workspace path (`parse.ts`' `workspaceLinkPath`: bare, `<…>` or with a title; percent-decoded
+  BEFORE the React package's `workspacePathOf` - `%2e%2e`, `%2F%2Fhost`, `%5C` refused) is
+  `{ t: 'file' }`, and a code span that is such a path, whole and closed, carries `path`;
+  `Markdown.tsx` draws both with the React package's `WorkspaceFileLink`: the words, link-styled,
+  as a BUTTON (never an `<a href>`) only when the transcript's ONE listing has the file (no listing
+  per message), else the words as plain text - no brackets, no address. A click opens it in the
+  page: a picture in the viewer, anything else in the chips' preview in a dialog (SVG as source,
+  HTML only in the sandboxed frame with `HTML_PREVIEW`). Named `awr.fileLinkOpen` (the words and
+  the file's name; `awr.fileOpen` for a code span). Any other destination is what it was (http(s)
+  / mailto a link, the rest the raw text). While streaming a link to a file is its words until its
+  `)` (`<…` too); nothing inside a link's words is a button. Guards: `tests/markdown.test.ts`
+  ("links to workspace files"), `tests/markdown-stream.test.ts`, `e2e/workspace-links.spec.ts`
+  (+ mutation checks; `LINKS_RENDERS=<dir>` writes the renders).
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
@@ -913,7 +927,7 @@ pnpm nx typecheck app && pnpm nx format:check app
     `url_citation`s close. Preflight 200, `*`. A mini model first, a reasoning one before one
     without ($10 vs $25 / 1,000).
   - OpenRouter: `POST openrouter.ai/api/v1/chat/completions` with `plugins: [{ id: "web",
-    engine: "exa" }]`; snippets are the annotations' `content`. Preflight 204, `*`. The cheapest
+engine: "exa" }]`; snippets are the annotations' `content`. Preflight 204, `*`. The cheapest
     priced model. Exa ~$0.007 a search.
   - Kimi: `POST api.moonshot.{ai,cn}/v1/responses` with `web_search` (K3 models only;
     `reasoning.effort: low`). Preflight 204, the origin, on both hosts; a 401 carries it too.
@@ -923,24 +937,24 @@ pnpm nx typecheck app && pnpm nx format:check app
     (Qwen3.5-3.8 / Qwen4 Max / Plus / Flash). Preflight 200, the origin; a 401 carries it. Not the
     Chat Completions `enable_search`: its docs say the OpenAI-compatible protocol returns no
     sources. $10 / 1,000 (Singapore), ~$0.57 (Beijing).
-  Not offered: DeepSeek - no web search in its API. A provider whose search endpoint refuses a
-  browser is not offered, never routed around. A new one: `ProviderDef.search` (`is`, `rank`,
-  `api`, maybe `failure`), `withSearch(...)` capabilities, its engine in `providers/search/` with
-  a recorded-shape fixture and tests, its cost sentence (`search.cost<Id>`) in every catalog.
-  What a search costs per call is not a token: Settings says it; the search model's tokens are
-  counted (phase `search`).
+    Not offered: DeepSeek - no web search in its API. A provider whose search endpoint refuses a
+    browser is not offered, never routed around. A new one: `ProviderDef.search` (`is`, `rank`,
+    `api`, maybe `failure`), `withSearch(...)` capabilities, its engine in `providers/search/` with
+    a recorded-shape fixture and tests, its cost sentence (`search.cost<Id>`) in every catalog.
+    What a search costs per call is not a token: Settings says it; the search model's tokens are
+    counted (phase `search`).
 - **Voice: which providers, and how** (checked 2026-11-29: the APIs from each provider's current
   docs, CORS by a preflight with curl from Origin https://agent.dudko.dev, `OPTIONS` with the
   request's headers, no key). Offered:
   - Google: speech to text `gemini-3.5-transcribe` (`@ai-sdk/google`'s transcription model: `POST
-    /v1beta/interactions`, the audio inline; preflight 200, the origin, `content-type,
-    x-goog-api-key`; not the `-live` models - a WebSocket); read aloud the Gemini TTS models
+/v1beta/interactions`, the audio inline; preflight 200, the origin, `content-type,
+x-goog-api-key`; not the `-live` models - a WebSocket); read aloud the Gemini TTS models
     (`generateContent`, audio out as WAV; Flash-Lite first; 30 prebuilt voices, `Kore` by
     default). Live 2026-11-29 on a free-tier key: a WebM / Opus and an MP4 / AAC clip were both
     transcribed (87 audio tokens for 3.6 s), the TTS answered WAV;
     `tests/fixtures/voice/google-*.json` are those answers' shapes.
   - OpenAI: speech to text `*-transcribe` (not `-diarize`) and `whisper-1` (`POST
-    /v1/audio/transcriptions`, multipart; a mini first); read aloud `*-tts` and `tts-1` /
+/v1/audio/transcriptions`, multipart; a mini first); read aloud `*-tts` and `tts-1` /
     `tts-1-hd` (`POST /v1/audio/speech`, MP3; 9 voices, `alloy` by default). Both preflights 200,
     the origin, `authorization` (+ `content-type`). No key here: the shapes are the docs'
     (`tests/fixtures/voice/openai-transcription.json`).
@@ -975,18 +989,18 @@ pnpm nx typecheck app && pnpm nx format:check app
     audio output in the package - Listen stays on the device's voices. The fixture
     (`voice/openrouter-models-audio.json`) carries the live listing's audio prices of that day. Guards: `tests/openrouter-voice.test.ts`, the OpenRouter block of `e2e/voice.spec.ts`
     (+ mutation checks).
-  Not offered: Anthropic, DeepSeek - no speech API; Kimi - its API has no ASR or TTS (its help
-  page says so); Qwen - its ASR models (`qwen3-asr-flash`, compatible-mode chat completions) are
-  not in `/compatible-mode/v1/models` (the recorded listing has none; the app offers listed models
-  only) and its TTS answers with a URL on Alibaba's OSS that the page would have to load (another
-  host for `media-src`). A provider that refuses a
-  browser is not offered, never routed around. A new one: `ProviderDef.transcription` / `.speech`
-  (`is`, `rank`, `build` with `providerFetch`, `cost`; `voices` / `defaultVoice` / `format`),
-  `withVoice(...)`, its cost sentence (`voice.sttCost<Id>` / `voice.ttsCost<Id>`) in every catalog,
-  a recorded-shape fixture and tests, an e2e route (`e2e/providers.ts`).
-  What no test here sees: iOS (Safari's `MediaRecorder` gives `audio/mp4` - `audioTypeOf` names
-  it, both providers took such a file -, the permission prompt of an installed copy, the
-  speech voices of iOS). A change there is checked on a device.
+    Not offered: Anthropic, DeepSeek - no speech API; Kimi - its API has no ASR or TTS (its help
+    page says so); Qwen - its ASR models (`qwen3-asr-flash`, compatible-mode chat completions) are
+    not in `/compatible-mode/v1/models` (the recorded listing has none; the app offers listed models
+    only) and its TTS answers with a URL on Alibaba's OSS that the page would have to load (another
+    host for `media-src`). A provider that refuses a
+    browser is not offered, never routed around. A new one: `ProviderDef.transcription` / `.speech`
+    (`is`, `rank`, `build` with `providerFetch`, `cost`; `voices` / `defaultVoice` / `format`),
+    `withVoice(...)`, its cost sentence (`voice.sttCost<Id>` / `voice.ttsCost<Id>`) in every catalog,
+    a recorded-shape fixture and tests, an e2e route (`e2e/providers.ts`).
+    What no test here sees: iOS (Safari's `MediaRecorder` gives `audio/mp4` - `audioTypeOf` names
+    it, both providers took such a file -, the permission prompt of an installed copy, the
+    speech voices of iOS). A change there is checked on a device.
 - **Embeddings: which providers, and how** (checked 2026-11-29: the request shapes from the AI
   SDK packages installed and the providers' docs, CORS by a preflight with curl from Origin
   https://agent.dudko.dev, `OPTIONS` with the request's headers, no key). Offered:
@@ -994,19 +1008,19 @@ pnpm nx typecheck app && pnpm nx format:check app
     `RETRIEVAL_DOCUMENT` / `RETRIEVAL_QUERY`) and `gemini-embedding-2`, `outputDimensionality` 768,
     `batchEmbedContents` (100 a request). The listing keeps them (`embedContent`, `embedding: true`,
     no tools - never a chat model; `LISTING_SCHEMA` 4 - 3 was #159's audio models, so a listing it stored is read again). Preflight 200, the origin, `content-type,
-    x-goog-api-key`. $0.15 / $0.20 per million tokens.
+x-goog-api-key`. $0.15 / $0.20 per million tokens.
   - OpenAI: `text-embedding-3-small` (the default) / `-3-large` (`dimensions` 768) and `ada-002`
     (1,536), `POST /v1/embeddings`. Preflight 200, the origin, `authorization, content-type`.
     $0.02 / $0.13 / $0.10 per million.
   - Qwen: `text-embedding-v4` / `-v3` (`dimensions` 768, 10 a request) at the key's region's
     `compatible-mode/v1/embeddings`. Preflight 200, `*`, on both hosts. ~$0.07 per million.
-  Not offered: Anthropic, DeepSeek, Kimi - no embedding API (DeepSeek's package throws for one);
-  OpenRouter - its package has an embedding model and its API `/api/v1/embeddings`, but nothing
-  may be sent to openrouter.ai from here, so neither its listing of embedding models nor CORS could
-  be checked (its recorded listing keeps none) - a follow-up with a recorded listing; Cloudflare
-  Workers AI is a removed provider. A new one: `ProviderDef.embeddings` (`is`, `rank`,
-  `maxPerCall`, `dimensions`, `options`, `price` - dated -, `build` with `providerFetch`),
-  `withEmbeddings(...)`, a test in `tests/semantic.test.ts`.
+    Not offered: Anthropic, DeepSeek, Kimi - no embedding API (DeepSeek's package throws for one);
+    OpenRouter - its package has an embedding model and its API `/api/v1/embeddings`, but nothing
+    may be sent to openrouter.ai from here, so neither its listing of embedding models nor CORS could
+    be checked (its recorded listing keeps none) - a follow-up with a recorded listing; Cloudflare
+    Workers AI is a removed provider. A new one: `ProviderDef.embeddings` (`is`, `rank`,
+    `maxPerCall`, `dimensions`, `options`, `price` - dated -, `build` with `providerFetch`),
+    `withEmbeddings(...)`, a test in `tests/semantic.test.ts`.
 - **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
   `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
   1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture

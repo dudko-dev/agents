@@ -848,6 +848,7 @@ const ru: Catalog = {
   'awr.kind.text': 'Текст',
   'awr.kind.file': 'Файл',
   'awr.fileOpen': 'Открыть {name}',
+  'awr.fileLinkOpen': '{text} - открыть файл {name}',
   'awr.fileDownload': 'Скачать {name}',
   'awr.fileGone': 'больше нет в файлах',
   'awr.fileNoPreview': 'У файлов такого типа нет просмотра. Скачайте файл, чтобы открыть его.',
