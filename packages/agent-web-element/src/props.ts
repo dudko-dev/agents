@@ -204,6 +204,33 @@ export const parseBackend = (value: unknown, base?: string): string | undefined 
 export const parseSessionId = (value: unknown): string | undefined =>
   typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(value.trim()) ? value.trim() : undefined
 
+/**
+ * Where `session-storage` keeps the session's id: `'tab'` - `sessionStorage`, this tab only (the
+ * default); `'browser'` - `localStorage`, every tab of the site, followed across tabs.
+ */
+export type SessionPersist = 'tab' | 'browser'
+
+/** `session-persist`: `tab` | `browser` (any case, trimmed), else `undefined`. */
+export const parseSessionPersist = (value: unknown): SessionPersist | undefined => {
+  if (typeof value !== 'string') return undefined
+  const v = value.trim().toLowerCase()
+  return v === 'tab' || v === 'browser' ? v : undefined
+}
+
+/**
+ * Another tab changed the storage (a `storage` event): what it means for the session kept under
+ * `key`. `undefined` - nothing of ours (another key); `{ sessionId }` - the session to be on now
+ * (`undefined`: none - the key removed, the storage cleared, or a value that is no session id).
+ */
+export const sessionOfStorageChange = (
+  change: { key: string | null; newValue: string | null },
+  key: string,
+): { sessionId: string | undefined } | undefined => {
+  // `key: null`: the whole storage cleared (`localStorage.clear()`).
+  if (change.key !== null && change.key !== key) return undefined
+  return { sessionId: change.key === null ? undefined : parseSessionId(change.newValue) }
+}
+
 /** What the element holds, read by {@link chatPropsOf}. */
 export interface ElementInputs {
   /**
