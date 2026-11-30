@@ -18,7 +18,7 @@ import { readResponse, type DeviceFailure, type DeviceRequest } from './protocol
  * The page's side of the on-device models: whether each is on this device (read from the cache -
  * no request), the download the person asked for (with its progress and Stop), "Delete the
  * downloaded model", and the calls that run a model. Each JOB has a worker of its own
- * (`ondevice.worker.ts`), started by its first call and stopped:
+ * (`device-models.worker.ts`), started by its first call and stopped:
  * - when it has had nothing to do for `IDLE_MS` (the download's at once) - a stopped worker takes
  *   its model out of the tab's memory, and the next call starts a fresh one;
  * - when a transcription is Stopped or runs over its bound (`transcribeBoundMs`): its worker is
@@ -82,7 +82,7 @@ export interface ClientEnv {
 
 const browserEnv: ClientEnv = {
   makeWorker: () =>
-    new Worker(new URL('./ondevice.worker.ts', import.meta.url), { type: 'module' }),
+    new Worker(new URL('./device-models.worker.ts', import.meta.url), { type: 'module' }),
   ability: browserAbility,
 }
 let env: ClientEnv = browserEnv

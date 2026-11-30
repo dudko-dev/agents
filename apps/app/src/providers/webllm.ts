@@ -5,7 +5,7 @@ import { CHAT_ONLY } from './types.ts'
 
 /**
  * "Chat on this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm`, Apache-2.0) running on
- * the device's GPU through WebGPU, in a Web Worker of the app's (`on-device/`). NOT the "Local
+ * the device's GPU through WebGPU, in a Web Worker of the app's (`device-chat/`). NOT the "Local
  * server" (`local.ts`: the person's own server, which the page calls over HTTP): this one runs in
  * the browser itself. No key, and the model makes no request during a chat - it was downloaded
  * once, with the person's yes (`ui/OnDeviceSetup.tsx`), from Hugging Face and GitHub. What else
@@ -13,7 +13,7 @@ import { CHAT_ONLY } from './types.ts'
  * the app's, as with any provider. Chat only: no images, no web search, no voice through it (its
  * card says so); tools through the core's prompted mode (`tools: false` in the listing).
  *
- * Its listing is the models DOWNLOADED on this device, each by its exact id (`on-device/cache.ts`,
+ * Its listing is the models DOWNLOADED on this device, each by its exact id (`device-chat/cache.ts`,
  * read from Cache Storage): a run never downloads anything.
  */
 
@@ -64,14 +64,14 @@ export const webllm: ProviderDef = {
   capabilities: CHAT_ONLY,
   list: async (_credential, _fetch, now = Date.now()) => {
     const [{ downloadedModels, pageCaches }, { deviceModels }] = await Promise.all([
-      import('../on-device/cache.ts'),
-      import('../on-device/catalogue.ts'),
+      import('../device-chat/cache.ts'),
+      import('../device-chat/catalogue.ts'),
     ])
     const models = deviceModels(await downloadedModels(pageCaches()))
     if (models.length === 0) throw new ProviderError('no-models')
     return { provider: 'webllm', models, fetchedAt: now }
   },
-  chat: async (modelId) => (await import('../on-device/model.ts')).createDeviceModel(modelId),
+  chat: async (modelId) => (await import('../device-chat/model.ts')).createDeviceModel(modelId),
   classify: (m) => onDeviceClass(m.id),
   // Every model of its listing chats (the catalogue is WebLLM's chat models); none has native
   // tool calls - `tools: false` is what makes a run with one prompted.
@@ -80,10 +80,12 @@ export const webllm: ProviderDef = {
   isUnavailable: () => false,
   forget: async () => {
     const [{ deleteAllDeviceModels, pageCaches }, { stopWorker }] = await Promise.all([
-      import('../on-device/cache.ts'),
-      import('../on-device/client.ts'),
+      import('../device-chat/cache.ts'),
+      import('../device-chat/client.ts'),
     ])
     stopWorker()
     await deleteAllDeviceModels(pageCaches())
+    // No model left: the service worker takes the chat's worker out of its caches.
+    void (await import('../device-chat/offline.ts')).syncChatRuntimeOffline()
   },
 }

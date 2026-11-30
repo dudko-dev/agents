@@ -12,7 +12,7 @@ import {
   useDeviceModel,
   useRuntimeOffline,
   type StorageRoom,
-} from '../../ondevice/client.ts'
+} from '../../device-models/client.ts'
 import {
   DEVICE_MODELS,
   RUNTIME_BYTES,
@@ -20,7 +20,7 @@ import {
   deviceFit,
   modelBytes,
   type DeviceModelId,
-} from '../../ondevice/models.ts'
+} from '../../device-models/models.ts'
 import { Dialog } from '../Dialog.tsx'
 
 /** The repository a licence link names (`https://huggingface.co/intfloat/multilingual-e5-small`). */

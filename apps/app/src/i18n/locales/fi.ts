@@ -472,6 +472,8 @@ const fi: Catalog = {
   'device.consentTitle': 'Ladataanko {model}?',
   'device.consentText':
     'Noin {size} ladataan palvelimilta {hosts} (mallin tiedostot ja sen kirjasto) ja säilytetään tällä laitteella, tässä selaimessa - mitatulla yhteydellä se kuluttaa dataa. Sen jälkeen tämä malli vastaa laitteella: mitä sille kirjoitat, ei lähetetä minnekään. Sovellus lähettää yhä sen, minkä olet ottanut käyttöön - muiden palveluntarjoajien mallit, MCP-palvelimesi, verkkohaun. Voit poistaa mallin täällä milloin tahansa.',
+  'device.consentRuntime':
+    'Sovellus säilyttää tällä laitteella myös keskustelumoottorinsa ({size}), jotta malli toimii ilman verkkoa myös sovelluksen päivityksen jälkeen. Se poistetaan viimeisen mallin mukana.',
   'device.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
   'device.licenceLabel': 'Sen lisenssi:',
   'device.nonCommercial':

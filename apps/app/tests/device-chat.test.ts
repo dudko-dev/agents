@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { contextWindowOf, selectToolMode } from '@dudko.dev/agent-web'
 import { prebuiltAppConfig } from '@mlc-ai/web-llm'
-import { WEBLLM_MODELS, WEBLLM_VERSION } from '../src/on-device/catalogue-data.ts'
+import { WEBLLM_MODELS, WEBLLM_VERSION } from '../src/device-chat/catalogue-data.ts'
 import {
   SHORTLIST,
   SMALL_GPU_BUFFER,
@@ -19,8 +19,8 @@ import {
   shortlistRows,
   sizeText,
   type GpuInfo,
-} from '../src/on-device/catalogue.ts'
-import { LICENCES_CHECKED, MODEL_LICENCES } from '../src/on-device/licence-data.ts'
+} from '../src/device-chat/catalogue.ts'
+import { LICENCES_CHECKED, MODEL_LICENCES } from '../src/device-chat/licence-data.ts'
 import {
   DEVICE_CACHES,
   askPersistence,
@@ -31,17 +31,17 @@ import {
   downloadedModels,
   filesBase,
   markDownloaded,
-} from '../src/on-device/cache.ts'
-import { createEngineSlot } from '../src/on-device/engine.ts'
+} from '../src/device-chat/cache.ts'
+import { createEngineSlot } from '../src/device-chat/engine.ts'
 import {
   DownloadGateError,
   guardFetch,
   guardedCache,
   namespacedCaches,
-} from '../src/on-device/gate.ts'
-import { WEBLLM_MIN_LIMITS, probeGpu } from '../src/on-device/gpu.ts'
-import { downloadModel, stopWorker, workerStarted } from '../src/on-device/client.ts'
-import { createDeviceModel } from '../src/on-device/model.ts'
+} from '../src/device-chat/gate.ts'
+import { WEBLLM_MIN_LIMITS, probeGpu } from '../src/device-chat/gpu.ts'
+import { downloadModel, stopWorker, workerStarted } from '../src/device-chat/client.ts'
+import { createDeviceModel } from '../src/device-chat/model.ts'
 import { PROVIDER_HANDLE } from '../src/agent/helpers.ts'
 import { checkKeys } from '../src/backup/read.ts'
 import { restoreBackup, type RestoreChoice } from '../src/backup/restore.ts'
@@ -60,7 +60,9 @@ import {
 } from '../src/providers/types.ts'
 import { deleteAppCaches } from '../src/state/wipe.ts'
 import { STORAGE } from '../src/storage.ts'
-import { DEVICE_DOWNLOADED } from './helpers/on-device.ts'
+import { DEVICE_DOWNLOADED } from './helpers/device-chat.ts'
+import { CHAT_RUNTIME_BYTES, syncChatRuntimeOffline } from '../src/device-chat/offline.ts'
+import { DEVICE_CHAT_DOWNLOADS_CACHE, installList, type ShellPlan } from '../src/pwa/sw-core.ts'
 
 /**
  * "Chat on this device" (WebLLM): the catalogue and what is shown, the WebGPU gate, the worker's
@@ -154,7 +156,7 @@ describe('the catalogue', () => {
   })
 
   test('every model’s licence is what its card says: read live, recorded, pinned (mutation: a name of its own → fails)', () => {
-    const record = fixture('on-device/licences.json') as {
+    const record = fixture('device-chat/licences.json') as {
       checked: string
       source: string
       models: Record<string, { license?: string; license_name?: string }>
@@ -426,7 +428,7 @@ describe('the catalogue', () => {
     assert.throws(() => appConfigFor('snowflake-arctic-embed-m-q0f32-MLC-b32', prebuiltAppConfig))
     assert.throws(() => appConfigFor('https://evil.example/x', prebuiltAppConfig))
     assert.match(
-      read('on-device/on-device.worker.ts'),
+      read('device-chat/device-chat.worker.ts'),
       /appConfig: appConfigFor\(modelId, prebuiltAppConfig\)/,
     )
   })
@@ -480,8 +482,8 @@ describe('the WebGPU gate (never the user agent)', () => {
     const literal = /const LAZY_WORKER_ENTRY =\s+\/(.+)\/\n/.exec(vite)![1]
     const lazy = new RegExp(literal)
     for (const f of [
-      '/src/on-device/on-device.worker.ts',
-      '/src/ondevice/ondevice.worker.ts',
+      '/src/device-chat/device-chat.worker.ts',
+      '/src/device-models/device-models.worker.ts',
       '/src/tools/docs/pdf.worker.ts',
     ])
       assert.ok(lazy.test(`/app${f}`), f)
@@ -490,8 +492,8 @@ describe('the WebGPU gate (never the user agent)', () => {
 
   test('the probe reads WebGPU only - no user agent anywhere of the on-device code', () => {
     const files = ['gpu.ts', 'catalogue.ts', 'cache.ts', 'client.ts', 'model.ts', 'gate.ts']
-    for (const f of [...files, 'engine.ts', 'on-device.worker.ts'])
-      assert.doesNotMatch(read(`on-device/${f}`), /userAgent|platform\b/, f)
+    for (const f of [...files, 'engine.ts', 'device-chat.worker.ts'])
+      assert.doesNotMatch(read(`device-chat/${f}`), /userAgent|platform\b/, f)
     for (const f of ['ui/OnDeviceSetup.tsx', 'providers/webllm.ts'])
       assert.doesNotMatch(read(f), /userAgent/, f)
   })
@@ -585,7 +587,7 @@ describe('the download gate (the worker’s fetch)', () => {
   })
 
   test('the worker: the guarded fetch is installed first; loads and calls go through ONE engine', () => {
-    const src = read('on-device/on-device.worker.ts')
+    const src = read('device-chat/device-chat.worker.ts')
     assert.match(src, /self\.fetch = guarded/)
     assert.match(src, /slot\.load\(m\.modelId, m\.download === true,/)
     assert.match(src, /slot\.use\(m\.modelId, controller\.signal,/)
@@ -600,9 +602,9 @@ describe('the download gate (the worker’s fetch)', () => {
     // `download` (the only caller) runs from the consent's OK only.
     assert.equal(ui.match(/void download\(/g)?.length, 1)
     assert.match(ui, /data-testid="device-consent-ok"\s+onClick=\{\(\) => void download\(asked\)\}/)
-    assert.match(read('on-device/client.ts'), /t: 'load', id, modelId, download: true/)
+    assert.match(read('device-chat/client.ts'), /t: 'load', id, modelId, download: true/)
     // Nothing else of the app sends `download: true`.
-    for (const f of ['on-device/model.ts', 'providers/webllm.ts', 'on-device/engine.ts'])
+    for (const f of ['device-chat/model.ts', 'providers/webllm.ts', 'device-chat/engine.ts'])
       assert.doesNotMatch(read(f), /download: true/, f)
   })
 })
@@ -984,7 +986,7 @@ describe('"Delete everything", removing the provider, backups', () => {
     const io = read('backup/app-io.ts')
     assert.equal(io.match(/if \(isOnDeviceProvider\((provider|id)\)\) continue/g)?.length, 2)
     for (const f of ['backup/format.ts', 'backup/write.ts', 'backup/app-io.ts'])
-      assert.doesNotMatch(read(f), /deviceChatModels|webllm\/|on-device\/cache/, f)
+      assert.doesNotMatch(read(f), /deviceChatModels|webllm\/|device-chat\/cache/, f)
   })
 })
 
@@ -1214,5 +1216,93 @@ describe('roles: #177’s keys decide - no Auto role while a cloud or native mod
       read('App.tsx'),
       /if \(!operator && !PROVIDERS\[provider\]\.onDevice\) setChatProvider\(provider\)/,
     )
+  })
+})
+
+describe('offline across updates: the chat’s worker kept while a chat model is on the device', () => {
+  const plan: ShellPlan = {
+    version: 'v1',
+    scope: '/app/',
+    precache: ['/app/', '/app/assets/index-1.js'],
+    ondevice: ['/app/assets/device-models.worker-1.js'],
+    deviceChat: ['/app/assets/device-chat.worker-1.js'],
+  }
+  const sw = read('pwa/sw.ts')
+
+  test('a new version installs the chat’s worker with the shell only while a chat model is recorded', () => {
+    assert.deepEqual(installList(plan, false, false), plan.precache)
+    assert.deepEqual(installList(plan, true, false), [...plan.precache, ...plan.ondevice])
+    assert.deepEqual(installList(plan, false, true), [...plan.precache, ...plan.deviceChat])
+    assert.deepEqual(installList(plan, true, true), [
+      ...plan.precache,
+      ...plan.ondevice,
+      ...plan.deviceChat,
+    ])
+    // A file named twice is fetched once.
+    assert.deepEqual(installList({ ...plan, deviceChat: [plan.precache[1]!] }, false, true), [
+      ...plan.precache,
+    ])
+    assert.match(sw, /installList\(plan, await deviceModelsKept\(\), await deviceChatKept\(\)\)/)
+  })
+
+  test('what decides is the app’s record of the chat models downloaded - only looked at by the worker', () => {
+    // The service worker's copy of the name is the record's name (`DEVICE_CACHES.downloads`).
+    assert.equal(DEVICE_CHAT_DOWNLOADS_CACHE, DEVICE_CACHES.downloads)
+    assert.ok(DEVICE_CHAT_DOWNLOADS_CACHE.startsWith(STORAGE.deviceChatModels))
+    assert.match(
+      sw,
+      /\(await \(await caches\.open\(DEVICE_CHAT_DOWNLOADS_CACHE\)\)\.keys\(\)\)\.length > 0/,
+    )
+    // Never answered from, written or deleted: named only in the import and the look.
+    assert.equal(sw.match(/DEVICE_CHAT_DOWNLOADS_CACHE/g)?.length, 3)
+  })
+
+  test('a change of the models brings the caches in line: kept with a model, taken out of every cache with none', () => {
+    const sync = sw.slice(
+      sw.indexOf('const syncDeviceChat'),
+      sw.indexOf("self.addEventListener('activate'"),
+    )
+    assert.match(sync, /if \(await deviceChatKept\(\)\)/)
+    // Kept: the plan's own files only, never a URL the page names.
+    assert.match(sync, /for \(const url of plan\.deviceChat\)\s+if \(!\(await cache\.match/)
+    assert.doesNotMatch(sync, /event\.data/)
+    // None: out of this version's cache and the older ones.
+    assert.match(
+      sync,
+      /for \(const own of ownCaches\(await caches\.keys\(\), plan\.version\)\)[^]*for \(const url of plan\.deviceChat\) await cache\.delete\(url/,
+    )
+    assert.match(sw, /type === 'sync-device-chat'/)
+    // Asked after a download ended (recorded first), after a model was deleted, and when the
+    // provider is removed.
+    assert.match(
+      read('device-chat/client.ts'),
+      /markDownloaded\(pageCaches\(\), modelId\)\.then\(\(\) => \{\s+void syncChatRuntimeOffline\(\)/,
+    )
+    assert.match(
+      read('ui/OnDeviceSetup.tsx'),
+      /await deleteDeviceModel\(pageCaches\(\), row\.record\)\s+(\/\/[^\n]*\n\s+)*void syncChatRuntimeOffline\(\)/,
+    )
+    assert.match(
+      read('providers/webllm.ts'),
+      /await deleteAllDeviceModels\(pageCaches\(\)\)\s+(\/\/[^\n]*\n\s+)*void \(await import\('\.\.\/device-chat\/offline\.ts'\)\)\.syncChatRuntimeOffline\(\)/,
+    )
+  })
+
+  test('no service worker: nothing is kept, and nothing waits', async () => {
+    assert.equal(await syncChatRuntimeOffline(), false)
+  })
+
+  test('the size kept beside the model is said in the consent, and the build holds it to the files', () => {
+    assert.ok(CHAT_RUNTIME_BYTES > 5e6 && CHAT_RUNTIME_BYTES < 8e6)
+    assert.match(
+      read('ui/OnDeviceSetup.tsx'),
+      /t\('device\.consentRuntime', \{ size: sizeText\(CHAT_RUNTIME_BYTES\) \}\)/,
+    )
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    assert.match(
+      vite,
+      /if \(Math\.abs\(chatRuntime - CHAT_RUNTIME_BYTES\) > CHAT_RUNTIME_BYTES \/ 100\)/,
+    )
+    assert.match(vite, /deviceChat: \[\.\.\.DEVICE_CHAT_FILES\]/)
   })
 })

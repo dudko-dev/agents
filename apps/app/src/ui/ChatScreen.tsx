@@ -14,10 +14,11 @@ import {
   createBrowserSpeaker,
   createRecordingRecognizer,
 } from '@dudko.dev/agent-web-react'
+import { Markdown, isMarkdownPath } from '@dudko.dev/agent-web-react/markdown'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
-import { transcribeOnDeviceWith } from '../ondevice/adapters.ts'
+import { transcribeOnDeviceWith } from '../device-models/adapters.ts'
 import {
   lessonEventOf,
   lessonTextOf,
@@ -57,7 +58,6 @@ import type { Translate } from '../i18n/format.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
-import { Markdown } from './markdown/Markdown.tsx'
 import { HTML_PREVIEW } from './HtmlFilePreview.tsx'
 import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
@@ -274,8 +274,6 @@ const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
     </p>
   )
 }
-
-const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path)
 
 /**
  * A fact the assistant saved, changed or forgot in an answer: the React package's card with its
@@ -668,8 +666,8 @@ export const ChatScreen = ({
       showNamedFiles
       // Markdown as the answers are drawn; an SVG as a picture (an <img>: nothing in it runs).
       renderFileContent={(file, text) =>
-        isMarkdown(file.path) ? (
-          <Markdown text={text} />
+        isMarkdownPath(file.path) ? (
+          <Markdown text={text} className="md" />
         ) : /\.svg$/i.test(file.path) ? (
           <SvgPicture files={files} path={file.path} />
         ) : undefined
@@ -695,7 +693,7 @@ export const ChatScreen = ({
         ) : m.error ? (
           <RunError content={m.content} />
         ) : (
-          <Markdown text={m.content} streaming={m.pending} />
+          <Markdown text={m.content} streaming={m.pending} className="md" />
         )
       }
       // Above the answer (or the run's error, when it said nothing of a model): the roles that

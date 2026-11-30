@@ -484,6 +484,8 @@ const ca: Catalog = {
   'device.consentTitle': 'Voleu baixar {model}?',
   'device.consentText':
     'Es baixaran uns {size} de {hosts} (els fitxers del model i la seva biblioteca) i es desaran en aquest dispositiu, en aquest navegador; amb una connexió limitada, consumeix dades. Un cop aquí, aquest model respon al dispositiu: el que li escriviu no s’envia enlloc. L’aplicació encara envia el que heu activat: models d’altres proveïdors, els vostres servidors MCP, la cerca web. Podeu esborrar el model aquí quan vulgueu.',
+  'device.consentRuntime':
+    'L’aplicació també desa el seu motor de xat en aquest dispositiu ({size}), perquè el model continuï funcionant sense connexió després d’actualitzar l’aplicació. S’esborra amb l’últim model.',
   'device.consentLicence': 'En baixar-lo, accepteu la llicència del model:',
   'device.licenceLabel': 'La seva llicència:',
   'device.nonCommercial':

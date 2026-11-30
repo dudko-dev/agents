@@ -67,6 +67,7 @@ function Assistant() {
 - [Tool consent](#tool-consent)
 - [Questions from the agent (ask_user)](#questions-from-the-agent-ask_user)
 - [Questions from MCP servers (elicitation)](#questions-from-mcp-servers-elicitation)
+- [Markdown answers](#markdown-answers)
 - [Customising: show/hide, labels, render props, slots, components, theme](#customising)
 - [Hooks and helpers for your own UI](#hooks-and-helpers-for-your-own-ui)
 - [Label reference](#label-reference)
@@ -685,8 +686,7 @@ nothing to open. Without `files` the chips only name the files.
   files={vfs}
   showFileChips            // default true
   htmlPreview={{ scripts: false }} // the default; { scripts: true } | false
-  renderFileContent={(file, text) =>
-    /\.md$/i.test(file.path) ? <Markdown text={text} /> : undefined}
+  renderFileContent={markdownFileContent} // from '@dudko.dev/agent-web-react/markdown'
   renderFile={(file, message, fallback) => fallback} // a whole chip
 />
 ```
@@ -796,7 +796,7 @@ link's words, link-styled (`.awr-filelink`), as a `<span role="button">` - focus
 a click, Enter or Space, and words that break across lines like the text around them (a
 `<button>` is one box: a long link would move to the next line whole). Never an `<a href>`:
 nothing is navigated to, no window opened, nothing fetched; a renderer should draw the words as
-words - no link inside them (the app's Markdown makes none). Under `<MessageList files>` it reads
+words - no link inside them (the package's `<Markdown>` makes none, [below](#markdown-answers)). Under `<MessageList files>` it reads
 the transcript's ONE listing (no listing of its own per message; looked up by path in one map) -
 which `<MessageList>` keeps only while `showFileChips` or `showNamedFiles` is on: with both off
 there is no listing, and every link is its words. Only a file the listing has is a link - a path
@@ -1789,6 +1789,60 @@ draft)` (`{ ok: true, content }` or `{ ok: false, issues }`, an `ElicitationIssu
 `formatCountdown(ms)`. The queue behind the hooks is `createElicitationQueue` in
 `@dudko.dev/agent-web-react/mcp`, for a host that calls the core's `connectMcpHttp` itself.
 
+## Markdown answers
+
+`<AgentChat>` draws a message as the plain text it is - a host that wants Markdown passes
+`renderContent`. The package has a renderer for it, behind its own subpath (the main entry carries
+none of it):
+
+```tsx
+import { AgentChat } from '@dudko.dev/agent-web-react'
+import { markdownContent, markdownFileContent } from '@dudko.dev/agent-web-react/markdown'
+
+<AgentChat
+  files={vfs}
+  renderContent={markdownContent} // the assistant's answers as Markdown, streamed while written
+  renderFileContent={markdownFileContent} // a .md file's preview: Rendered / Source
+/>
+```
+
+- `markdownContent(message)` - an assistant's answer through `<Markdown>` (with `streaming` while
+  `message.pending`); the person's own text, and a run's error, as the plain text they are.
+- `markdownFileContent(file, text)` - a `.md` / `.markdown` file through `<Markdown>`, any other
+  `undefined` (its source, as before). `isMarkdownPath(path)` is the test.
+- `<Markdown text streaming? className?>` - the renderer itself, for your own `renderContent`
+  (an error drawn your way, a model's answer elsewhere) or anywhere outside the chat. A
+  `<div class="awr-md">` of elements; `className` is added to it.
+
+What it draws: paragraphs with their line breaks, headings (`#` as `<h3>`, `##` as `<h4>`… - an
+answer's headings sit under the chat's own), lists (nested), code blocks (`data-lang`), quotes,
+rules, tables (in a box that scrolls sideways, `.awr-md__table`; a cell of a sentence wraps,
+`.awr-md__cell--long`), bold, italic, struck text, inline code and links. Its look is the `awr-md`
+block of `styles.css`: every rule under `:where()`, so any rule of yours for the same elements wins.
+While an answer is written nothing already on the screen changes its kind or gets shorter (a
+heading is not a paragraph first, a table's header waits for its rule, `**` never shows), and only
+the last block is parsed again; the finished answer takes over the same elements. Parses of
+finished texts are cached by their text (64).
+
+It is a security boundary - the text is the model's:
+
+- **No markup from the text**: raw HTML is shown as text; the elements and their attributes are the
+  renderer's own (no `dangerouslySetInnerHTML` anywhere in it).
+- **A link only to `http(s)` or `mailto`** (`safeHref`), opened in a new tab with
+  `rel="noreferrer noopener"`; `javascript:`, `data:`, `vbscript:`, `//host`, relative addresses
+  and their obfuscated forms (entities, percent-encoding, blanks inside, case) stay text.
+- **A link to a workspace file** (its destination a workspace path, percent-decoded first; or a
+  code span that is one) is a [`<WorkspaceFileLink>`](#files-an-answer-names): a control that opens
+  the file in the page, never an `<a href>` - only inside a transcript with `files` whose listing
+  has the file; anywhere else, its words. Nothing inside a link's words is a link or a control.
+- **No picture is loaded from an answer**: `![a](https://…)` is `!` and a link.
+- **Linear on any text** - hostile runs of `*`, `_`, `[`, backticks, `>`, `|` or ever-deeper lists
+  cost what plain text does.
+
+The tree itself is `@dudko.dev/agent-web-ui/markdown` (re-exported here: `parseMarkdown`,
+`parseMarkdownStreaming`, `safeHref`, the `Markdown*` types…) - a renderer of another front end
+draws the same tree.
+
 ## Customising
 
 **Show / hide** — the `show*` props above, `composer={false}`, `history`,
@@ -1865,7 +1919,7 @@ rendering as `fallback`:
 
 ```tsx
 <AgentChat
-  renderContent={(m) => <Markdown>{m.content}</Markdown>}
+  renderContent={markdownContent} // or your own: (m) => <MyMarkdown text={m.content} />
   renderToolCall={(call, fallback) =>
     call.name === 'make_move' ? <li><ChessMove move={call.input} /></li> : fallback}
   renderToolCard={(call, message) => (call.name === 'place_order' ? <OrderCard call={call} /> : null)}

@@ -478,6 +478,8 @@ const nl: Catalog = {
   'device.consentTitle': '{model} downloaden?',
   'device.consentText':
     'Ongeveer {size} wordt gedownload van {hosts} (de bestanden van het model en de bibliotheek) en bewaard op dit apparaat, in deze browser - op een verbinding met een databundel kost dat data. Daarna antwoordt dit model op het apparaat: wat je ernaar schrijft, wordt nergens heen gestuurd. De app stuurt nog steeds wat je hebt aangezet - modellen van andere aanbieders, je MCP-servers, zoeken op het web. Verwijder het model hier wanneer je wilt.',
+  'device.consentRuntime':
+    'De app bewaart ook zijn chatengine op dit apparaat ({size}), zodat het model offline blijft werken nadat de app is bijgewerkt. Hij wordt samen met het laatste model verwijderd.',
   'device.consentLicence': 'Door het te downloaden ga je akkoord met de licentie van het model:',
   'device.licenceLabel': 'De licentie:',
   'device.nonCommercial':

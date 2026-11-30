@@ -480,6 +480,8 @@ const it: Catalog = {
   'device.consentTitle': 'Scaricare {model}?',
   'device.consentText':
     'Verranno scaricati circa {size} da {hosts} (i file del modello e la sua libreria) e tenuti su questo dispositivo, in questo browser: con una connessione a consumo costa dati. Dopo, questo modello risponde sul dispositivo: ciò che gli scrivi non viene inviato da nessuna parte. L’app invia comunque ciò che hai attivato: modelli di altri fornitori, i tuoi server MCP, la ricerca web. Puoi eliminare il modello qui in qualsiasi momento.',
+  'device.consentRuntime':
+    'L’app conserva anche il suo motore di chat su questo dispositivo ({size}), così il modello continua a funzionare offline dopo un aggiornamento dell’app. Viene eliminato con l’ultimo modello.',
   'device.consentLicence': 'Scaricandolo accetti la licenza del modello:',
   'device.licenceLabel': 'La sua licenza:',
   'device.nonCommercial':

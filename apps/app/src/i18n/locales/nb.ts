@@ -470,6 +470,8 @@ const nb: Catalog = {
   'device.consentTitle': 'Laste ned {model}?',
   'device.consentText':
     'Omtrent {size} lastes ned fra {hosts} (modellens filer og biblioteket) og lagres på denne enheten, i denne nettleseren - på en målt tilkobling koster det data. Deretter svarer denne modellen på enheten: det du skriver til den, sendes ingen steder. Appen sender fortsatt det du har slått på - andre leverandørers modeller, MCP-serverne dine, nettsøk. Slett modellen her når som helst.',
+  'device.consentRuntime':
+    'Appen beholder også chatmotoren sin på denne enheten ({size}), slik at modellen fortsatt virker uten nett etter at appen er oppdatert. Den slettes sammen med den siste modellen.',
   'device.consentLicence': 'Ved å laste den ned godtar du modellens lisens:',
   'device.licenceLabel': 'Lisensen:',
   'device.nonCommercial':

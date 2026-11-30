@@ -545,35 +545,35 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     // With connect-src open to https, what stands between the page and an arbitrary host is the
     // code: no `fetch` but these, no XMLHttpRequest, WebSocket, EventSource or beacon at all.
     const callers = sources.filter((s) => /(^|[^.\w])fetch\(/.test(s.code)).map((s) => s.path)
-    // `on-device/gate.ts`: the fetch of "Chat on this device"'s worker - CLOSED until the person agreed to
-    // one download, then GET / HEAD of that model's own files only (`tests/on-device.test.ts`, with
+    // `device-chat/gate.ts`: the fetch of "Chat on this device"'s worker - CLOSED until the person agreed to
+    // one download, then GET / HEAD of that model's own files only (`tests/device-chat.test.ts`, with
     // mutation checks); the worker and the page's side of it call no `fetch` themselves.
-    assert.deepEqual(callers.sort(), ['on-device/gate.ts', 'providers/http.ts', 'pwa/sw.ts'])
+    assert.deepEqual(callers.sort(), ['device-chat/gate.ts', 'providers/http.ts', 'pwa/sw.ts'])
     assert.match(
-      read('on-device/gate.ts'),
+      read('device-chat/gate.ts'),
       /if \(!allowed\) throw new DownloadGateError\('closed'\)/,
     )
-    // And the worker of search by meaning and speech to text on the device (`ondevice/`), which
+    // And the worker of search by meaning and speech to text on the device (`device-models/`), which
     // downloads a model's files: it takes its real fetch
     // ONCE (`network`), before anything else, and hands it to `downloadModel` alone - the guards
-    // of tests/ondevice.test.ts (the person's yes, the catalogue's pinned Hugging Face addresses,
+    // of tests/device-models.test.ts (the person's yes, the catalogue's pinned Hugging Face addresses,
     // where the answer landed, exactly the listed bytes and hash). The global fetch its runtime
     // sees is gated to the app's own /assets/, and transformers.js's `env.fetch` answers from the
     // cache or 404.
     const holders = sources.filter((s) => /\.fetch\.bind\(|globalThis\.fetch\b/.test(s.code))
     assert.deepEqual(holders.map((s) => s.path).sort(), [
-      'on-device/on-device.worker.ts',
-      'ondevice/ondevice.worker.ts',
+      'device-chat/device-chat.worker.ts',
+      'device-models/device-models.worker.ts',
     ])
     // "Chat on this device"'s worker: its real fetch goes straight into the consent gate, which is
     // its fetch from then on (above).
-    const chat = read('on-device/on-device.worker.ts')
+    const chat = read('device-chat/device-chat.worker.ts')
     assert.equal(chat.match(/\.fetch\.bind\(/g)?.length, 1)
     assert.match(
       chat,
       /const \{ fetch: guarded, gate \} = guardFetch\(self\.fetch\.bind\(self\)\)\nself\.fetch = guarded\n/,
     )
-    const worker = read('ondevice/ondevice.worker.ts')
+    const worker = read('device-models/device-models.worker.ts')
     assert.equal(worker.match(/const network = scope\.fetch\.bind\(scope\)/g)?.length, 1)
     assert.equal(worker.match(/\bnetwork\(/g)?.length, 1)
     assert.match(

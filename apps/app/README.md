@@ -223,7 +223,7 @@ removing the one never deletes the other's.
 - **Licences**: every row names its model's licence as the model's Hugging Face card says it -
   read for every model of the catalogue from Hugging Face's model API (`cardData.license`,
   `license_name`, `license_link`; the base model's card where the MLC build's names none), with
-  the date, in `tests/fixtures/on-device/licences.json` (`node scripts/webllm-licences.mjs`) -
+  the date, in `tests/fixtures/device-chat/licences.json` (`node scripts/webllm-licences.mjs`) -
   linked to the licence the card links, else to the card. A custom licence goes by its own name
   (Gemma Terms of Use, the Llama Community Licenses, Qwen Research License, LFM Open License
   v1.0), and a licence that forbids or limits commercial use says so in the row: Qwen2.5 3B and
@@ -247,6 +247,11 @@ removing the one never deletes the other's.
   (`agent-app-device-chat-webllm/…`, and the app's record of what was downloaded). A backup never
   carries them - nor "Chat on this device" itself: restored on another device, it would claim models
   that are not there; download them there again.
+- **Offline, after updates too**: the chat's engine (WebLLM, in the app's worker, 6 MB) is not
+  part of the installed app until you download a model. Then the service worker keeps it, in this
+  version and in every new version of the app while a model of this provider is on the device - so
+  after an update the chat still starts and answers with the network off. The consent says so, with
+  its size. Delete the last model (or remove the provider) and the service worker drops it too.
 - **Trust**: WebLLM's catalogue pins no hash of any file, so what is downloaded is mlc-ai's files
   as they are that day - the weights from its Hugging Face repositories' `main` branch, the model
   library from its GitHub repository's `main` branch; both can change. WebLLM can check hashes of

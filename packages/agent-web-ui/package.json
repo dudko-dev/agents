@@ -61,6 +61,16 @@
         "default": "./dist/canvas.cjs"
       }
     },
+    "./markdown": {
+      "import": {
+        "types": "./dist/markdown.d.ts",
+        "default": "./dist/markdown.js"
+      },
+      "require": {
+        "types": "./dist/markdown.d.cts",
+        "default": "./dist/markdown.cjs"
+      }
+    },
     "./locales": {
       "import": {
         "types": "./dist/locales/index.d.ts",

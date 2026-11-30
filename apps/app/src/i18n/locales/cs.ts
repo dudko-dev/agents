@@ -473,6 +473,8 @@ const cs: Catalog = {
   'device.consentTitle': 'Stáhnout {model}?',
   'device.consentText':
     'Stáhne se asi {size} z {hosts} (soubory modelu a jeho knihovna) a uloží se v tomto zařízení, v tomto prohlížeči - na měřeném připojení to stojí data. Pak tento model odpovídá v zařízení: co mu napíšete, se nikam neposílá. Aplikace dál posílá to, co jste zapnuli - modely jiných poskytovatelů, vaše servery MCP, hledání na webu. Model tu můžete kdykoli smazat.',
+  'device.consentRuntime':
+    'Aplikace v tomto zařízení uchovává také svůj chatovací engine ({size}), aby model fungoval offline i po aktualizaci aplikace. Smaže se spolu s posledním modelem.',
   'device.consentLicence': 'Stažením přijímáte licenci modelu:',
   'device.licenceLabel': 'Jeho licence:',
   'device.nonCommercial': 'Ne pro komerční použití: jeho licence dovoluje jen výzkum a hodnocení.',

@@ -7,7 +7,7 @@ import ts from 'typescript'
 // included. `tests/exports.test.ts` holds it to `tests/fixtures/exports.json`, recorded from the
 // package as it was before the UI logic moved to `@dudko.dev/agent-web-ui`.
 
-export const ENTRIES = ['index', 'mcp', 'pipeline', 'mcp-app-sandbox'] as const
+export const ENTRIES = ['index', 'mcp', 'pipeline', 'mcp-app-sandbox', 'markdown'] as const
 
 export interface EntryExports {
   esm: Record<string, string>

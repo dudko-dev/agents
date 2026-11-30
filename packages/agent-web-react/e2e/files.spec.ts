@@ -497,12 +497,14 @@ test('the files a run wrote are chips under the answer: open, preview, download,
   )
   await expect(answer.locator('.awr-filechip__meta').first()).toHaveText(/^Markdown · \d+ B$/)
 
-  // Markdown: rendered by the demo's renderer, and as source.
+  // Markdown: rendered by the package's renderer (`./markdown`, the demo's `markdownFileContent`),
+  // and as source.
   await answer.getByRole('button', { name: 'Open report.md' }).click()
-  await expect(answer.locator('.awr-fileview__rendered .md-h').first()).toHaveText(
+  await expect(answer.locator('.awr-fileview__rendered .awr-md h3')).toHaveText(
     'Support tickets, Q3',
   )
-  await expect(answer.locator('.awr-fileview__rendered strong:not(.md-h)')).toHaveText('9% fewer')
+  await expect(answer.locator('.awr-fileview__rendered .awr-md h4')).toHaveText('What changed')
+  await expect(answer.locator('.awr-fileview__rendered strong')).toHaveText('9% fewer')
   await answer.getByRole('button', { name: 'Source' }).click()
   await expect(answer.locator('.awr-source')).toContainText('# Support tickets, Q3')
 

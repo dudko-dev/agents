@@ -1,7 +1,7 @@
 import type { CatalogueRecord } from './catalogue.ts'
 
 /**
- * The guards of the on-device model's Web Worker (`on-device.worker.ts`), pure so that each is tested:
+ * The guards of the on-device model's Web Worker (`device-chat.worker.ts`), pure so that each is tested:
  *
  * - `guardFetch`: WebLLM fetches its files with the worker's global `fetch`. The worker replaces
  *   it with this one, CLOSED from the start: nothing at all leaves the worker until the page says

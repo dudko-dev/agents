@@ -480,6 +480,8 @@ const hu: Catalog = {
   'device.consentTitle': 'Letölti: {model}?',
   'device.consentText':
     'Körülbelül {size} töltődik le innen: {hosts} (a modell fájljai és könyvtára), és ezen az eszközön, ebben a böngészőben marad - forgalomkorlátos kapcsolaton ez adatot fogyaszt. Ezután ez a modell az eszközön válaszol: amit neki ír, sehová sem jut el. Az alkalmazás továbbra is elküldi, amit bekapcsolt - más szolgáltatók modelljeit, az MCP-szervereit, a webes keresést. A modellt itt bármikor törölheti.',
+  'device.consentRuntime':
+    'Az alkalmazás a csevegőmotorját is ezen az eszközön tartja ({size}), hogy a modell az alkalmazás frissítése után is működjön hálózat nélkül. Az utolsó modellel együtt törlődik.',
   'device.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
   'device.licenceLabel': 'A licence:',
   'device.nonCommercial':

@@ -1,5 +1,6 @@
 import { copyFileSync } from 'node:fs'
-import { defineConfig } from 'tsup'
+import { resolve } from 'node:path'
+import { defineConfig, type Options } from 'tsup'
 
 // React, react-dom and the core agent are peers — never bundled. Consumers
 // bring their own React and install @dudko.dev/agent-web (which in turn
@@ -18,6 +19,24 @@ const EXTERNAL = [
   'zod',
 ]
 
+// The `./markdown` entry's components need the main entry's file link and its context (the
+// transcript's ONE listing). Bundled into the entry, they would be a second copy - in CJS, where
+// tsup splits nothing, a second context the transcript never provides. So its imports of the main
+// entry (`src/markdown/*` → `../index.js`) are the package itself, imported: one copy on a page.
+const MAIN_ENTRY = resolve('src/index.ts')
+const MARKDOWN_DIR = resolve('src/markdown')
+const markdownImportsMain: NonNullable<Options['esbuildPlugins']>[number] = {
+  name: 'markdown-imports-main',
+  setup(build) {
+    build.onResolve({ filter: /^\.\.\/index\.js$/ }, (args) =>
+      args.importer.startsWith(MARKDOWN_DIR) &&
+      resolve(args.resolveDir, '../index.ts') === MAIN_ENTRY
+        ? { path: '@dudko.dev/agent-web-react', external: true }
+        : undefined,
+    )
+  },
+}
+
 export default defineConfig({
   // `mcp` is its own entry so that nothing in `index` can pull the core's MCP connector (and with
   // it the optional MCP SDK) into a host's build — see src/mcp.ts.
@@ -31,6 +50,9 @@ export default defineConfig({
     mcp: 'src/mcp.ts',
     pipeline: 'src/pipeline.ts',
     'mcp-app-sandbox': 'src/mcp-app-sandbox.ts',
+    // `markdown`: the answers' Markdown (`<Markdown>`, `markdownContent`, `markdownFileContent`,
+    // the ui package's parser re-exported) - nothing of it in `index`, whose size stays as it is.
+    markdown: 'src/markdown.ts',
   },
   format: ['esm', 'cjs'],
   dts: true,
@@ -38,6 +60,7 @@ export default defineConfig({
   clean: true,
   target: 'es2022',
   external: EXTERNAL,
+  esbuildPlugins: [markdownImportsMain],
   esbuildOptions(options) {
     // Emit the classic-free automatic JSX runtime so the bundle never assumes a
     // global `React` in scope.

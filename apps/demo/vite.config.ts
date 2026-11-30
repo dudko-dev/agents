@@ -199,6 +199,10 @@ export default defineConfig({
         replacement: at('../../packages/agent-web-react/dist/pipeline.css'),
       },
       {
+        find: '@dudko.dev/agent-web-react/markdown',
+        replacement: at('../../packages/agent-web-react/dist/markdown.js'),
+      },
+      {
         find: '@dudko.dev/agent-web-react/pipeline',
         replacement: at('../../packages/agent-web-react/dist/pipeline.js'),
       },

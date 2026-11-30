@@ -18,8 +18,8 @@ import {
   modelBytes,
   whisperLanguage,
   type DeviceModelId,
-} from '../../ondevice/models.ts'
-import { useDeviceModel } from '../../ondevice/client.ts'
+} from '../../device-models/models.ts'
+import { useDeviceModel } from '../../device-models/client.ts'
 import { DeviceModel } from './DeviceModel.tsx'
 import { Switch } from './Switch.tsx'
 

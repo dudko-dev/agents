@@ -476,6 +476,8 @@ const sv: Catalog = {
   'device.consentTitle': 'Ladda ner {model}?',
   'device.consentText':
     'Ungefär {size} laddas ner från {hosts} (modellens filer och dess bibliotek) och sparas på den här enheten, i den här webbläsaren - på en uppkoppling med datapott kostar det data. Sedan svarar den här modellen på enheten: det du skriver till den skickas ingenstans. Appen skickar fortfarande det du har slagit på - andra leverantörers modeller, dina MCP-servrar, webbsökning. Ta bort modellen här när du vill.',
+  'device.consentRuntime':
+    'Appen behåller också sin chattmotor på den här enheten ({size}), så att modellen fortsätter att fungera offline efter att appen har uppdaterats. Den raderas tillsammans med den sista modellen.',
   'device.consentLicence': 'Genom att ladda ner den godkänner du modellens licens:',
   'device.licenceLabel': 'Dess licens:',
   'device.nonCommercial':

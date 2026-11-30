@@ -10,8 +10,10 @@ package, five private apps and private examples (with their shared package):
   agent: the event → UI state reducer and its view types, the labels, the pure helpers of the
   composer and the transcript, voice, saved chats, the security cores of the sandboxed frame and of
   MCP Apps, the MCP Apps sandbox page for a server (`./mcp-app-sandbox`), the pipeline editor's
-  logic and the canvas's maths, the chat's labels in 33 languages (`./locales`, `./locales/<tag>`:
-  the app's translations, a chunk per language), and `styles.css` / `pipeline.css`. No React, no UI framework: the
+  logic and the canvas's maths, the answers' Markdown as a tree (`./markdown`: the parser the React
+  package's `./markdown` renderer draws, and the app and the demo use), the chat's labels in 33
+  languages (`./locales`, `./locales/<tag>`: the app's translations, a chunk per language), and
+  `styles.css` / `pipeline.css`. No React, no UI framework: the
   base for the React package and for other front ends (a web component, Vue / Angular / Svelte).
 - `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its
   `e2e/` drives the demo.
@@ -28,7 +30,7 @@ package, five private apps and private examples (with their shared package):
   ("Local server": Ollama, LM Studio, llama.cpp, vLLM - loopback http or any https), every call
   straight from the browser - no relay or proxy of any kind; or a chat model ON the device ("Chat
   on this device": WebLLM's catalogue on WebGPU in a worker, downloaded once after a consent -
-  `on-device/`, its licences on `/terms/`); keys in the core's encrypted vault; three model tiers picked from the
+  `device-chat/`, its licences on `/terms/`); keys in the core's encrypted vault; three model tiers picked from the
   provider's own listing - each role any model of any connected provider, "Auto across providers"
   picking each from all of them, helpers on other providers' models (`ask_model`), every call to
   its own provider with its own key; `run_js` and read-only SQLite (`run_sql`) for computing; a workspace of

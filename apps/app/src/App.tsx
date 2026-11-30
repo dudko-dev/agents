@@ -40,8 +40,8 @@ import {
   resolveSemantic,
   semanticOffOf,
 } from './models/embeddings.ts'
-import { useDeviceModel } from './ondevice/client.ts'
-import { DEVICE_EMBEDDING_KEY, DEVICE_EMBEDDING_MODEL } from './ondevice/models.ts'
+import { useDeviceModel } from './device-models/client.ts'
+import { DEVICE_EMBEDDING_KEY, DEVICE_EMBEDDING_MODEL } from './device-models/models.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'

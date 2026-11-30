@@ -467,6 +467,8 @@ const gn: Catalog = {
   'device.consentTitle': '¿Emboguejy {model}?',
   'device.consentText':
     'Oñemboguejýta {size} rupi {hosts}-gui (modelo ñongatuha ha ibiblioteca) ha opytáta ko mba’e’okápe, ko kundahárape - joaju ojepagávape ohepyme’ẽ dato. Upéi ko modelo ombohovái mba’e’okápe: ne remoñe’ẽva chupe noñemondói mamove. Aplicación omondo gueteri umi emyandýva - ambue me’ẽhára modelo, ne MCP servidor-kuéra, jeheka web-pe. Ikatu embogue modelo ko’ápe araka’e ehaguépe.',
+  'device.consentRuntime':
+    'Aplikasión oñongatu avei ko mba’e’okápe imotor chat-pegua ({size}), modelo omba’apo hag̃ua red’ỹre aplikasión oñembopyahu rire jepe. Oñemboguete pe modelo ipaha ndive.',
   'device.consentLicence': 'Emboguejývo, emoneĩ modelo licencia:',
   'device.licenceLabel': 'Ilicencia:',
   'device.nonCommercial': 'Ndaha’éi ñemu rehegua: ilicencia omoneĩ jeheka ha ñehesa’ỹijo añoite.',

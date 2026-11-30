@@ -2,6 +2,7 @@
 // `sw.js` at the app's root, with the build's plan put in place of `__APP_SHELL__`; registered by
 // register.ts in production builds only. The decisions are in sw-core.ts.
 import {
+  DEVICE_CHAT_DOWNLOADS_CACHE,
   DEVICE_MODELS_CACHE,
   assetTypeOk,
   cacheNameOf,
@@ -52,6 +53,20 @@ const deviceModelsKept = async (): Promise<boolean> => {
   }
 }
 
+/**
+ * Whether a chat model of "Chat on this device" is recorded as downloaded (its record has an
+ * entry): only looked at, never read. Removing the last model deletes its record, so the next
+ * install no longer keeps the chat's worker.
+ */
+const deviceChatKept = async (): Promise<boolean> => {
+  try {
+    if (!(await caches.has(DEVICE_CHAT_DOWNLOADS_CACHE))) return false
+    return (await (await caches.open(DEVICE_CHAT_DOWNLOADS_CACHE)).keys()).length > 0
+  } catch {
+    return false
+  }
+}
+
 /** One file of the app fetched fresh and kept - or false. */
 const keep = async (cache: Cache, url: string): Promise<boolean> => {
   const res = await fetch(url, { cache: 'no-cache' })
@@ -76,9 +91,10 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(CACHE)
       try {
         // With a model on the device, its runtime is part of the shell: a new version keeps it,
-        // and the model works offline after every update.
+        // and the model works offline after every update. The same for a chat model and the
+        // chat's worker.
         await Promise.all(
-          installList(plan, await deviceModelsKept()).map(async (url) => {
+          installList(plan, await deviceModelsKept(), await deviceChatKept()).map(async (url) => {
             if (!(await keep(cache, url)))
               throw new Error(`the app shell could not be cached: ${url}`)
           }),
@@ -97,9 +113,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('message', (event) => {
   const type = (event.data as { type?: string } | null)?.type
   if (type === 'skip-waiting') void self.skipWaiting()
-  // A model was downloaded (`ondevice/client.ts`): keep its runtime now, so it works offline from
+  // A model was downloaded (`device-models/client.ts`): keep its runtime now, so it works offline from
   // this moment - and say whether it is kept. Only the plan's own files, never a URL of the page's.
   const port = event.ports?.[0]
+  if (port && type === 'sync-device-chat') {
+    event.waitUntil(syncDeviceChat(port))
+    return
+  }
   if (!port || (type !== 'keep-ondevice' && type !== 'ondevice-kept')) return
   event.waitUntil(
     (async () => {
@@ -118,6 +138,35 @@ self.addEventListener('message', (event) => {
     })(),
   )
 })
+
+/**
+ * "Chat on this device" changed (`device-chat/offline.ts`: a download ended, a model was deleted,
+ * the provider removed): its record decides, not the message - with a chat model recorded, its
+ * worker's files are kept in this version's cache now (only the plan's own files, never a URL of
+ * the page's); with none, they are taken out of every cache of the app, so nothing is kept for a
+ * model the person removed. Answers whether they are kept.
+ */
+const syncDeviceChat = async (port: MessagePort): Promise<void> => {
+  let kept = false
+  try {
+    if (await deviceChatKept()) {
+      const cache = await caches.open(CACHE)
+      kept = true
+      for (const url of plan.deviceChat)
+        if (!(await cache.match(url, { ignoreVary: true })) && !(await keep(cache, url)))
+          kept = false
+      kept = kept && plan.deviceChat.length > 0
+    } else {
+      for (const own of ownCaches(await caches.keys(), plan.version)) {
+        const cache = await caches.open(own)
+        for (const url of plan.deviceChat) await cache.delete(url, { ignoreVary: true })
+      }
+    }
+  } catch {
+    kept = false
+  }
+  port.postMessage({ kept })
+}
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(

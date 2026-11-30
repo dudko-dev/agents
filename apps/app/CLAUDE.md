@@ -18,26 +18,28 @@ its own.
   browser's preflight; `REMOVED_PROVIDERS`, below).
 - **Models of the person's own: two providers, each with its own rules.** "Local server"
   (`local`: the person's own OpenAI-compatible server, called over HTTP from the page - its rules
-  are "Local server" under Conventions) and "Chat on this device" (`webllm`, `on-device/`: a model
+  are "Local server" under Conventions) and "Chat on this device" (`webllm`, `device-chat/`: a model
   IN this browser, below). Both are free, not cloud and prompted by default, and they share #177's
   ranking keys (`rank.ts`: `cloud` leads Smart, `native` leads every role) - nothing else is
   shared: never call one the other's name (`ON_DEVICE_PROVIDERS` is `['webllm']`, never `local`).
-  "Chat on this device" is NOT "Models on this device" (`ondevice/`, `od.*`, #178: search by
+  "Chat on this device" is NOT "Models on this device" (`device-models/`, `od.*`, #178: search by
   meaning and speech to text) - two features, kept apart on purpose: their own workers, keys
   (`device.*` / `od.*`) and caches (`STORAGE.deviceChatModels` / `STORAGE.deviceModels`, neither a
   prefix of the other: removing the chat provider never deletes search's or speech's models);
   "Delete everything" (`deleteAppCaches`) deletes both, a backup carries neither, and
-  `vite.config.ts` keeps both workers out of the shell (`LAZY_WORKER_ENTRY`; only #178's are in
-  `ShellPlan.ondevice`). Do not unify them in passing.
+  `vite.config.ts` keeps both workers out of the shell (`LAZY_WORKER_ENTRY`; #178's in
+  `ShellPlan.ondevice`, the chat's in `ShellPlan.deviceChat` - each kept only while its own
+  models are on the device). Do not unify them in passing.
   "Chat on this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm` 0.2.89, Apache-2.0,
   through `@browser-ai/web-llm`'s AI SDK model), on WebGPU, in a same-origin module worker of the
-  app's (`on-device/on-device.worker.ts`, LAZY - 6.2 MB, never in the shell: `LAZY_WORKER_ENTRY`).
+  app's (`device-chat/device-chat.worker.ts`, LAZY - 6.2 MB, never in the shell for everyone:
+  `LAZY_WORKER_ENTRY`; kept for offline use once a model is here, below).
   No key (`fields: []`, the vault holds `{}` as its credential); the model makes no request
   during a chat. Its listing is the models DOWNLOADED here, each by its exact id
-  (`on-device/cache.ts`, read from Cache Storage by the page without WebLLM): a run never
-  downloads. Every guard below has a test in `tests/on-device.test.ts` and a mutation check (the
-  PR lists them); `e2e/on-device.spec.ts` drives the screens (`DEVICE_RENDERS=<dir>` writes them).
-  - The WebGPU gate BEFORE anything is offered (`on-device/gpu.ts`: `navigator.gpu`,
+  (`device-chat/cache.ts`, read from Cache Storage by the page without WebLLM): a run never
+  downloads. Every guard below has a test in `tests/device-chat.test.ts` and a mutation check (the
+  PR lists them); `e2e/device-chat.spec.ts` drives the screens (`DEVICE_RENDERS=<dir>` writes them).
+  - The WebGPU gate BEFORE anything is offered (`device-chat/gpu.ts`: `navigator.gpu`,
     `requestAdapter()`, WebLLM's own minimum limits (`WEBLLM_MIN_LIMITS`, which WebLLM checks only
     after fetching a config and a library), `shader-f16`, `maxBufferSize`, `navigator.deviceMemory` -
     never the user agent; the test scans for it); per model `fitOf` (`catalogue.ts`): a 16-bit
@@ -59,7 +61,7 @@ its own.
     is GENERATED (`node scripts/webllm-licences.mjs`: `https://huggingface.co/api/models/<repo>
     ?expand[]=cardData` of the MLC repository, else of the `base_model` its card names, else of
     the base by the id - `BASES`; small JSON, never a model file), the record with its date and
-    source in `tests/fixtures/on-device/licences.json`; the test fails when the data, the record
+    source in `tests/fixtures/device-chat/licences.json`; the test fails when the data, the record
     and the catalogue disagree - run the script when the catalogue changes. `licenceOf` shows the
     card's licence by name (`LICENCE_NAMES`; a custom one by its `license_name` - a new id fails
     the test until it is named), linked to the card's `license_link` (a relative one is a file of
@@ -76,9 +78,9 @@ its own.
     ends. The browser's `Cache.add` makes its own request, so the worker's caches add through the
     guarded fetch too (`guardedCache`). A chat's load is `download: false`: a file missing is
     refused (`missing`), never fetched. The app config is the ONE record of the shipped catalogue
-    the page named, with the Cache API as its store (`appConfigFor`). `e2e/on-device.spec.ts`
+    the page named, with the Cache API as its store (`appConfigFor`). `e2e/device-chat.spec.ts`
     proves nothing reaches the hosts or starts the worker before the yes.
-  - ONE engine (`on-device/engine.ts`, the worker's `slot`): every load and call one after
+  - ONE engine (`device-chat/engine.ts`, the worker's `slot`): every load and call one after
     another (two engines are never built at once, a call never runs on a model being replaced, the
     gate is never opened by one load while another runs), a call for the model on the GPU uses it
     as it is (no reload when the same model plays several roles), and a downloaded model nobody
@@ -97,13 +99,28 @@ its own.
     first, in a step of its own, so a chunk that cannot load never keeps the models). After a
     download the page asks `navigator.storage.persist()` and says the answer (`device.kept` /
     `device.mayEvict`).
+  - OFFLINE ACROSS UPDATES (`device-chat/offline.ts`): the build names the chat worker's files in
+    the shell plan's `deviceChat` (`vite.config.ts`, `DEVICE_CHAT_WORKER_ENTRY` - still LAZY, never
+    `precache`); every install keeps them with the shell while a chat model's download is recorded
+    (`installList`; the service worker only LOOKS at `DEVICE_CHAT_DOWNLOADS_CACHE`, held equal to
+    `DEVICE_CACHES.downloads`). After every change of the models - a download ended
+    (`downloadModel`, after `markDownloaded`), a model deleted (`OnDeviceSetup`), the provider
+    removed (`forget`) - the page sends `sync-device-chat`, and the RECORD decides: kept in this
+    version's cache with a model, taken out of every cache of the app with none (nothing kept for
+    a model the person removed). The consent says it and its size (`device.consentRuntime`,
+    `CHAT_RUNTIME_BYTES`; the build fails when the files are more than 1 % away). Apart from #178's
+    `ondevice` / `keep-ondevice` (`DEVICE_MODELS_CACHE`): two lists, two records, two messages.
+    `e2e/device-chat.spec.ts` ("offline, after the app is updated": a download, a new `sw.js`
+    written where the server reads it - a new version, the old cache deleted -, the network off,
+    the chat answers from the cache; the model deleted, the worker leaves the cache) with two
+    mutation checks (the chat out of `installList`: no answer offline; the drop off: still kept).
   - Cache names: WebLLM's fixed `webllm/model|config|wasm` caches are `STORAGE.deviceChatModels` +
     name (`agent-app-device-chat-…`, and the app's `…downloads`): the worker's `caches` is
     `namespacedCaches` (set by the page's `init` message before anything runs; the demo's caches
     on the origin are never touched). Never in a backup: no cache is, and neither its connection
     (`checkKeys` and the backup's `keys()` leave it out) nor its model choices (`restoreModels`,
     the backup's `models()`) - restored, they would claim models another device downloaded.
-  - The model the core gets (`on-device/model.ts`): a spec-v4 proxy whose `provider` is `web-llm`,
+  - The model the core gets (`device-chat/model.ts`): a spec-v4 proxy whose `provider` is `web-llm`,
     so `contextWindowOf` reads the window WebLLM loads it with (4,096; 1,024 for `-1k` builds) from
     its `config`. Its listing says `tools: false`: a run with one of its models is prompted
     throughout (`runFacts().prompted`, the helpers' `toolMode` - #177's path, no other). With such
@@ -444,13 +461,13 @@ its own.
   concepts, at the size the request asks for -; the chat moved to another provider sends nothing to it, the key removed turns it
   off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
-- **Models on this device** (`src/ondevice/`, the owner's phase B of local models; checked
+- **Models on this device** (`src/device-models/`, the owner's phase B of local models; checked
   2026-11-30). Search by meaning and speech to text can run on the device: "On this device" in
   Settings → Memory's provider select and Settings → Voice's "Recognised by". transformers.js
   (`@huggingface/transformers` pinned EXACTLY at 4.3.2 - the settings below were checked on it;
   Apache-2.0; it carries `@huggingface/tokenizers`, Apache-2.0, and `@huggingface/jinja`, MIT) on
   onnxruntime-web (MIT; the app's own dependency, the same dev build transformers.js names) in a
-  worker of the app's own (`ondevice.worker.ts`, lazy - `LAZY_WORKER_ENTRY`, not in the shell).
+  worker of the app's own (`device-models.worker.ts`, lazy - `LAZY_WORKER_ENTRY`, not in the shell).
   Sizes - here, in the README and in Settings, as `formatBytes` says every size of the app: a kB
   is 1,024 bytes and a MB 1,048,576, as Chrome's and Firefox's storage pages count (`MB` in
   `models.ts`; Safari's settings count by thousands, about 5 % more) - of the build (2026-11-30):
@@ -474,7 +491,7 @@ its own.
   once on such a device only within 200 MB together - e5 and Whisper base are not); `whisperLanguage`
   (the app's language, else English - transformers.js has no detection; Settings says so, with the
   language and where to change it); `transcribeBoundMs` (a bound, not a measurement).
-  `download` (in the worker; THE guards - `tests/ondevice.test.ts`, each with a mutation check, 28
+  `download` (in the worker; THE guards - `tests/device-models.test.ts`, each with a mutation check, 28
   run 2026-11-30): `downloadModel` needs a `DownloadConsent` naming the model and the size shown
   (`consentHolds`) or throws before any request; every address checked before the first request
   (`isModelFileUrl`: https, huggingface.co, `/<owner>/<name>/resolve/<40-digit commit>/<path>`,
@@ -543,7 +560,7 @@ its own.
   model, no speech to text at all - `od.sttAbsent` says so). Floor 0.8 (`limits.ts`: one figure
   for e5 with the prefixes and without). Settings: `ui/settings/DeviceModel.tsx` (consent →
   progress / Stop → ready / Delete with its question; `od.*` in every catalog; fr-CA and es-419
-  word their own "Settings"). e2e: `e2e/ondevice.spec.ts` with TINY models made in the setup
+  word their own "Settings"). e2e: `e2e/device-models.spec.ts` with TINY models made in the setup
   (`e2e/tiny-models.ts`: ONNX written as protobuf by hand - a BERT whose words are concept vectors,
   a Whisper whose decoder is a bigram table; the tiny HF test models carry no licence, so none is
   committed or downloaded) served under the catalogue's addresses by `context.route`, run by the
@@ -667,10 +684,10 @@ its own.
   the app no longer offers - its vault entry, model list, roles and model choice - is removed
   when the app opens: `forgetRemovedProviders` in `state/vault.ts`, `migrateSettings`;
   `e2e/removed-provider.spec.ts`).
-- `src/on-device/` — "Chat on this device" (see Principles): `catalogue` + `catalogue-data` and
+- `src/device-chat/` — "Chat on this device" (see Principles): `catalogue` + `catalogue-data` and
   `licence-data` (generated), `gpu`, `gate` (the worker's guards), `engine` (the worker's one engine), `cache` (the page's
   reading, recording and deleting of the models' caches), `protocol`, `client` (the page's one
-  worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `on-device.worker`. UI:
+  worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `offline` (its worker kept by the service worker across updates), `device-chat.worker`. UI:
   `ui/OnDeviceSetup.tsx` (lazy; the connect screen of an `onDevice` provider in `App.tsx`, and
   Settings → Providers → its row's "Models on this device").
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
@@ -1050,19 +1067,28 @@ its own.
   with the app's upload, "Download all (.zip)" and "Delete all files", and an HTML file drawn by
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
-  `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto - or a workspace file (below) -, parses cached by content; `stream.ts` is the answer
-  WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
+  `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"); `src/app.css`.
+  The answers' Markdown is NOT the app's any more: `ChatScreen` draws it with the React package's
+  `<Markdown className="md">` (`@dudko.dev/agent-web-react/markdown`, aliased in `vite.config.ts`;
+  `isMarkdownPath` for a `.md` file's preview), on the ui package's parser
+  (`@dudko.dev/agent-web-ui/markdown`: `packages/agent-web-ui/src/markdown/` - `parse.ts`, a linear
+  scanner, elements only, links only http(s) / mailto - or a workspace file (below) -; `stream.ts`,
+  the answer WHILE IT IS WRITTEN - see "A streamed answer does not jump"; parses cached by content).
+  Its guards and their tests moved with it (that package's `tests/markdown*.test.ts`, the React
+  package's `tests/markdown.test.ts`); the app keeps its look (`.app .md` in `app.css`, which wins
+  over the package's `:where(.awr-md)` rules) and its e2e (`jitter`, `workspace-links`, …). A change
+  to the renderer is a change to those packages, made there.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
 - `src/knowledge/` — the search over the person's files and chats (see Principles).
-- `src/ondevice/` — the models on this device (see Principles, "Models on this device").
+- `src/device-models/` — the models on this device (see Principles, "Models on this device").
 - `vite.config.ts` — the app shell plan (entry, the chat route, the run_js, run_sql and search index workers'
   files from their own builds), and the worker output nothing loads left out (QuickJS's debug /
   asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers and the on-device
   models' (`LAZY_WORKER_ENTRY`) are NOT in the shell: megabytes of WebAssembly are fetched at first
   use and kept by the service worker's run-time cache of `/assets/` - the on-device one's files
-  are also named in the plan's `ondevice`, kept with the shell while a model is on the device.
+  are also named in the plan's `ondevice`, kept with the shell while a model is on the device, and
+  the chat's (`device-chat.worker`) in the plan's `deviceChat`, kept while a chat model is.
 - `tests/` — `node --test` over the pure modules (and real SQLite on Node).
 - `e2e/` — Playwright over the BUILT app (`vite preview` under `/app/`): every provider answered
   by `page.route` (`e2e/providers.ts`), never a real API; every spec uses `e2e/test.ts`.
@@ -1116,10 +1142,10 @@ pnpm nx typecheck app && pnpm nx format:check app
   The files phase changed nothing in it: the converters are same-origin module workers and
   WebAssembly (`'wasm-unsafe-eval'`), pictures are `data:` / `blob:` images, image generation
   calls the providers' hosts already listed, the archive is a `blob:` download, and the HTML
-  preview is `srcdoc` frames (below). The on-device model (`on-device/`) changed nothing either: its
+  preview is `srcdoc` frames (below). The on-device model (`device-chat/`) changed nothing either: its
   worker is same-origin, WebLLM fetches its files over `connect-src https:` and instantiates its
   model library as WebAssembly from bytes (`'wasm-unsafe-eval'`, no script loaded) - proved by
-  `e2e/on-device.spec.ts` under `test:e2e:site` (the real worker chunk, a recorded config and a
+  `e2e/device-chat.spec.ts` under `test:e2e:site` (the real worker chunk, a recorded config and a
   minimal WebAssembly module in place of the library; mutation: without `'wasm-unsafe-eval'` it
   fails). The search index is one more same-origin module worker
   (precached with the shell, like run_sql's): nothing changed in the header.
@@ -1163,7 +1189,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   the browser's answer to each thing tried (`settled`: its refusal, or the sink's hit), not a pause.
 - **A streamed answer does not jump.** While an answer is written its text is drawn a few
   characters at a time, and nothing already on the screen may change its kind, lose text, show
-  its markers or get shorter - each is a jump of everything under it. `ui/markdown/stream.ts`
+  its markers or get shorter - each is a jump of everything under it. The ui package's `src/markdown/stream.ts`
   has the rules (`settled`: the last line waits while it is only marker characters, a closing
   fence in the making (inside a code block a line of blanks too: it may be the fence's indent), or
   a table's header before its rule line; `parseInline`'s `tail`: emphasis
@@ -1174,8 +1200,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   one wraps in a column of its own width): columns sharing the width re-wrap each other's rows.
   A new construct in `parse.ts` needs its rule there. A fence is read at any indentation
   (`parse.ts` and `stream.ts` share the rule): a model writes a code block under a list item with
-  the item's indent (Gemini: 8 spaces), and the scanner has no indented code blocks. Guards: `tests/markdown-stream.test.ts`
-  (the long answer of `tests/helpers/long-answer.ts` written out in pieces of several sizes)
+  the item's indent (Gemini: 8 spaces), and the scanner has no indented code blocks. Guards: the ui package's `tests/markdown-stream.test.ts`
+  (the long answer of `tests/helpers/long-answer.ts` - a copy of this app's, keep the two the same -
+  written out in pieces of several sizes)
   and `e2e/jitter.spec.ts` - that answer streamed into the chat on phone screens
   (`e2e/stream.ts`: `paceStreams` hands the SDK the scripted answer in pieces over time,
   `recordFrames` / `jitterOf` look at every animation frame), asserting per frame, never on
@@ -1291,7 +1318,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   its name `awr.micListening`.
 - **A link to a workspace file opens it.** In the answers' Markdown a link whose destination is a
   workspace path is `{ t: 'file' }`, and a code span that is such a path, whole and closed, carries
-  `path` (`parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
+  `path` (the ui package's `src/markdown/parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
   and parentheses allowed, no `<` -, with an optional `"title"` / `'title'`, one line;
   percent-decoded BEFORE the React package's `workspacePathOf` - `%2e%2e`, `%2F%2Fhost`, `%5C`
   refused; `workspaceLinkPath` reads one destination the same way). The scanner stays LINEAR on
@@ -1301,7 +1328,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   most `TITLE_MAX`, all found from the lookups, and the `[`s before one `](` share one reading:
   reading from every `[` took 2 s for 100 KB, 7.6 s for 200 KB. A link's words hold no link of
   their own (`parseInline`'s `words`: no bare URL, no path - an address as words was an `<a href>`
-  inside the file's control). `Markdown.tsx` draws both with the React package's
+  inside the file's control). The React package's `<Markdown>` draws both with its
   `WorkspaceFileLink`: the words, link-styled, as a `<span role="button">` (never a `<button>` -
   one box, a long link jumped to the next line whole - and never an `<a href>`; nothing inside a
   link's words is a link or a control) only when the transcript's ONE listing has the file (no
@@ -1314,9 +1341,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   `awr.fileLinkOpen` (the words and the file's name; `awr.fileOpen` for a code span). Any other
   destination is what it was (http(s) / mailto a link, the rest the raw text). While streaming a
   link to a file is its words until its `)` - never its `](`, address or title -, while the address
-  starts with `/` or `<` (`'open'`). Guards: `tests/markdown.test.ts` ("links to workspace files";
+  starts with `/` or `<` (`'open'`). Guards: the ui package's `tests/markdown.test.ts` ("links to workspace files";
   the `time` block's links with a closing `)` - parsed and while written, in a list item - and the
-  three tests against the same text with its addresses broken), `tests/markdown-stream.test.ts`
+  three tests against the same text with its addresses broken), its `tests/markdown-stream.test.ts`
   (titles, `<…>` with parentheses, an address as words), `e2e/workspace-links.spec.ts` (no `<a>`
   in the answer, the long link's line boxes against its plain words at 320 / 390 / 1280 px, Space
   and Enter, a Markdown file's link opening a second dialog - Tab and Esc are its own) - each with

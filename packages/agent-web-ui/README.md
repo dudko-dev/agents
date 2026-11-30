@@ -54,13 +54,14 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
+| `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the renderer's helpers (see [Markdown](#markdown)) | nothing |
 | `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |
 | `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |
 | `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |
 | `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |
 
 Every entry is ESM and CommonJS with types. The main entry never mentions the core's
-`./mcp` subpath, the MCP SDK, the pipeline code or the MCP Apps frame - not in itself and not in a
+`./mcp` subpath, the MCP SDK, the pipeline code, the Markdown parser or the MCP Apps frame - not in itself and not in a
 chunk it loads - so a host that uses none of them carries none of them (`tests/entries.test.ts`
 reads the built files).
 
@@ -110,6 +111,52 @@ with several plural forms can say them. `mergeLabels(defaultLabels, overrides)` 
 groups key by key. The React package's `<AgentLabelsProvider>` / `useLabels` are this object in a
 React context; a web component or a Vue plugin can do the same with its own mechanism.
 
+## Markdown
+
+`./markdown` turns a model's Markdown into a small tree - blocks (`p`, `h`, `code`, `quote`, `hr`,
+`list`, `table`) of inline runs (`text`, `br`, `code`, `strong`, `em`, `del`, `link`, `file`) - that
+a renderer of any front end draws as elements, never as HTML. The React package's `<Markdown>`
+(`@dudko.dev/agent-web-react/markdown`) is one; a web component or a Vue / Svelte component draws
+the same tree the same way.
+
+```ts
+import {
+  parseMarkdownCached, // a finished text (cached by its text)
+  parseMarkdownStreaming, // a text still being written, given the parse of what it was before
+  emptyMarkdownStream,
+  markdownCellIsLong,
+  type MarkdownBlock,
+} from '@dudko.dev/agent-web-ui/markdown'
+
+let stream = emptyMarkdownStream()
+const blocksOf = (text: string, pending: boolean): MarkdownBlock[] =>
+  pending ? (stream = parseMarkdownStreaming(stream, text)).blocks : parseMarkdownCached(text)
+```
+
+What it reads: paragraphs with their line breaks, headings, lists (nested, at most 9 levels),
+fenced code (at any indentation), quotes, rules, GFM tables, `**bold**`, `*italic*`,
+`~~struck~~`, `` `code` ``, links and bare `http(s)` URLs. While an answer is written
+(`parseMarkdownStreaming`) nothing already drawn changes its kind or gets shorter: the last line
+waits while it is only markers, emphasis open at the end is drawn closed, a link is its words
+until its address is whole, and the finished blocks are kept as the same objects.
+
+It is a security boundary for a host - the text is the model's:
+
+- **Raw HTML is text**: `<script>`, `<img onerror>`, entities - the characters as written. There is
+  no node that is markup or carries an attribute.
+- **A link only to `http(s)` or `mailto`** (`safeHref`): anything else - `javascript:`, `data:`,
+  `vbscript:`, `file:`, `//host`, a relative address, and their obfuscated forms (entities, which
+  are never decoded, percent-encoding, blanks inside, case) - stays text.
+- **A link to a workspace file** is `{ t: 'file', path }` only when its destination,
+  percent-decoded first, is a workspace path by `workspacePathOf` (absolute, no `..` / `.` /
+  empty segment, no `//host`, no backslash or control character) - `%2e%2e`, `%2F%2Fhost`, `%5C`
+  are refused; a whole code span that is one carries `path`. A renderer draws it as a control that
+  opens the file in the page, never as `<a href>`. A link's words hold no link of their own.
+- **No picture** is loaded from an answer: `![a](…)` is its `!` and a link (or a file link).
+- **Linear on any text**: one pass for code spans, lookups for brackets and destinations, one
+  opener stack per kind of emphasis, list nesting bounded - long runs of `*`, `_`, `[`, backticks,
+  `>`, `|` or ever-deeper lists cost what plain text does (`tests/markdown.test.ts` times them).
+
 ## In your language
 
 The chat's labels come translated into 33 languages - the same 33 as the app at
@@ -157,8 +204,8 @@ const labels = mergeLabels(defaultLabels, await loadAgentLabels(navigator.langua
 
 ## Security boundaries
 
-Three parts of this package are security boundaries. Each guard has a `guard …` test here
-(`tests/files.test.ts`, `tests/apps*.test.ts`, `tests/app-prompts.test.ts`), the React package's
+Four parts of this package are security boundaries. Each guard has a `guard …` test here
+(`tests/files.test.ts`, `tests/apps*.test.ts`, `tests/app-prompts.test.ts`, `tests/markdown.test.ts`), the React package's
 browser tests run hostile pages and a hostile MCP App against them, and a change needs a mutation
 check.
 
@@ -174,6 +221,9 @@ check.
   binds to the first ancestor on an allowed host that sends `sandbox-resource-ready`, once, relays
   to exact origins only, and ignores a `sandbox`, `csp` or `permissions` the host sends: the
   header is the policy, and `frame-ancestors` names the hosts.
+- **The Markdown parser** (`./markdown`): raw HTML is text, links only to `http(s)` / `mailto`, a
+  file link only to a workspace path (decoded first), no picture, linear on any text - see
+  [Markdown](#markdown).
 
 ```ts
 // A Cloudflare Worker serving the sandbox page
@@ -193,6 +243,9 @@ How an app runs and what the two modes trade: the React package's
 - [`@dudko.dev/agent-web-react`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-react/README.md) - the hook, the context and the components; it
   imports this package (one copy on a page) and re-exports its names, and ships its stylesheets at
   `@dudko.dev/agent-web-react/styles.css` and `/pipeline.css`, copied from here.
+- [`apps/app`](https://github.com/dudko-dev/agents/tree/main/apps/app) and
+  [`apps/demo`](https://github.com/dudko-dev/agents/tree/main/apps/demo) draw their answers'
+  Markdown with `./markdown`, through the React package's `<Markdown>`.
 - [`apps/app-sandbox`](https://github.com/dudko-dev/agents/tree/main/apps/app-sandbox) - the demo's
   and the app's MCP Apps sandbox page on Cloudflare, `./mcp-app-sandbox` and nothing else.
 - A web component, Vue / Angular / Svelte bindings: built on this package, not on React.

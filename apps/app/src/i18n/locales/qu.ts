@@ -486,6 +486,8 @@ const qu: Catalog = {
   'device.consentTitle': '¿{model} uraykachiytachu munanki?',
   'device.consentText':
     'Yaqa {size} {hosts}-manta uraykachisqa kanqa (modeloq archivonkuna, bibliotecanpas), kay aparatopi, kay navegadorpi waqaychasqa - tupusqa tinkuypiqa datokunatam mikhun. Chaymanta kay modeloqa aparatopim kutichin: paypaq qillqasqaykiqa manam maymanpas kachasqachu. Aplicacionqa kachallanmi hap’ichisqaykita - huk quqkunaq modelonkunata, MCP servidoresniykita, web maskayta. Modelotaqa kaypi qulluyta atinki maykamapas.',
+  'device.consentRuntime':
+    'Aplicacionqa kay llamk’anapim chat motornintapas waqaychan ({size}), chaynapi modelo mana redwan llamk’ananpaq aplicación musuqyachisqa kaptinpas. Qhipa modelowan kuska pichasqa kanqa.',
   'device.consentLicence': 'Uraykachispaqa modeloq licencianta chaskinki:',
   'device.licenceLabel': 'Licencian:',
   'device.nonCommercial': 'Mana qhatuypaqchu: licencianqa maskaypaq, qhawarinapaqlla.',

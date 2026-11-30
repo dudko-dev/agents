@@ -471,6 +471,8 @@ const tr: Catalog = {
   'device.consentTitle': '{model} indirilsin mi?',
   'device.consentText':
     'Yaklaşık {size}, {hosts} adreslerinden indirilip (modelin dosyaları ve kitaplığı) bu cihazda, bu tarayıcıda saklanacak - kotalı bağlantıda veri harcar. Sonrasında bu model cihazda yanıt verir: ona yazdıklarınız hiçbir yere gönderilmez. Uygulama açtığınız şeyleri yine gönderir - diğer sağlayıcıların modelleri, MCP sunucularınız, web araması. Modeli burada istediğiniz zaman silebilirsiniz.',
+  'device.consentRuntime':
+    'Uygulama, sohbet motorunu da bu cihazda tutar ({size}); böylece model, uygulama güncellendikten sonra da çevrimdışı çalışmaya devam eder. Son modelle birlikte silinir.',
   'device.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
   'device.licenceLabel': 'Lisansı:',
   'device.nonCommercial':

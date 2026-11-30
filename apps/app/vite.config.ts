@@ -5,7 +5,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import { buildManifest } from './src/pwa/manifest.ts'
 import type { ShellPlan } from './src/pwa/sw-core.ts'
-import { RUNTIME_BYTES } from './src/ondevice/models.ts'
+import { RUNTIME_BYTES } from './src/device-models/models.ts'
+import { CHAT_RUNTIME_BYTES } from './src/device-chat/offline.ts'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
 
@@ -44,19 +45,28 @@ const WORKER_FILES = new Set<string>()
  * of the app shell: installing the app must not download megabytes for a tool most visits never
  * use. Each is fetched with the first PDF or the first trace, and kept then by the service
  * worker's run-time cache of `/assets/` (cache-first: sw-core.ts), so it works offline afterwards.
- * The worker of "Chat on this device" (`on-device/`, WebLLM: 6 MB of JavaScript) likewise: fetched
- * at a person's first download there, never with the shell (and not in `ShellPlan.ondevice`).
+ * The worker of "Chat on this device" (`device-chat/`, WebLLM: 6 MB of JavaScript) likewise: fetched
+ * at a person's first download there, never with the shell (its own `ShellPlan.deviceChat`, not
+ * `ShellPlan.ondevice`).
  */
 const LAZY_WORKER_ENTRY =
-  /\/src\/((tools\/docs|ondevice)\/[\w-]+|on-device\/on-device)\.worker\.ts$/
+  /\/src\/((tools\/docs|device-models)\/[\w-]+|device-chat\/device-chat)\.worker\.ts$/
 /**
  * The on-device models' worker files (its entry, its chunks - transformers.js, onnxruntime-web -
  * and their WebAssembly): not in the shell either, but named in the plan (`ShellPlan.ondevice`),
  * so the service worker keeps them once a model is on the device - at the download, and on every
  * later install while one is kept - and the model works offline, after an update too.
  */
-const ONDEVICE_WORKER_ENTRY = /\/src\/ondevice\/ondevice\.worker\.ts$/
+const ONDEVICE_WORKER_ENTRY = /\/src\/device-models\/device-models\.worker\.ts$/
 const ONDEVICE_FILES = new Set<string>()
+/**
+ * "Chat on this device"'s worker files (`device-chat.worker.ts`: WebLLM bundled, no WebAssembly of
+ * its own - the model library comes with the model): not in the shell, but named in the plan
+ * (`ShellPlan.deviceChat`), so the service worker keeps them while a chat model is on the device -
+ * at the download, and on every later install - and the chat works offline after an update too.
+ */
+const DEVICE_CHAT_WORKER_ENTRY = /\/src\/device-chat\/device-chat\.worker\.ts$/
+const DEVICE_CHAT_FILES = new Set<string>()
 /** Worker builds of their own that nothing starts (SQLite's Worker1): left out of the page's bundle. */
 const DEAD_WORKER_ENTRIES = new Set<string>()
 
@@ -107,6 +117,21 @@ const workerFiles = (): Plugin => ({
         ONDEVICE_FILES.add(f.fileName)
         for (const a of f.viteMetadata?.importedAssets ?? [])
           if (a.endsWith('.wasm') && bundle[a]) ONDEVICE_FILES.add(a)
+      }
+      return
+    }
+    // The chat's worker: named for the plan's `deviceChat`, not the shell.
+    if (
+      Object.values(bundle).some(
+        (f) =>
+          f.type === 'chunk' && f.isEntry && DEVICE_CHAT_WORKER_ENTRY.test(f.facadeModuleId ?? ''),
+      )
+    ) {
+      for (const f of Object.values(bundle)) {
+        if (f.type !== 'chunk' || DEAD_WORKER_ENTRIES.has(f.fileName)) continue
+        DEVICE_CHAT_FILES.add(f.fileName)
+        for (const a of f.viteMetadata?.importedAssets ?? [])
+          if (a.endsWith('.wasm') && bundle[a]) DEVICE_CHAT_FILES.add(a)
       }
       return
     }
@@ -209,7 +234,27 @@ const appShell = (): Plugin => ({
         .filter((f) => bundle[f])
         .sort()
         .map((f) => `${base}${f}`),
+      deviceChat: [...DEVICE_CHAT_FILES]
+        .filter((f) => bundle[f])
+        .sort()
+        .map((f) => `${base}${f}`),
     }
+    if (!plan.deviceChat.some((u) => /\/assets\/device-chat\.worker-[\w-]+\.js$/.test(u)))
+      throw new Error('app-shell: the chat on this device has no worker in the plan')
+    // The size the consent says is kept beside the model (`CHAT_RUNTIME_BYTES`), within 1 %.
+    const chatRuntime = [...DEVICE_CHAT_FILES].reduce((n, f) => {
+      const file = bundle[f]
+      if (!file) return n
+      if (file.type === 'chunk') return n + Buffer.byteLength(file.code)
+      return (
+        n +
+        (typeof file.source === 'string' ? Buffer.byteLength(file.source) : file.source.byteLength)
+      )
+    }, 0)
+    if (Math.abs(chatRuntime - CHAT_RUNTIME_BYTES) > CHAT_RUNTIME_BYTES / 100)
+      throw new Error(
+        `app-shell: the chat's worker is ${chatRuntime} bytes, CHAT_RUNTIME_BYTES says ${CHAT_RUNTIME_BYTES} (src/device-chat/offline.ts)`,
+      )
     if (!plan.ondevice.some((u) => u.endsWith('.wasm')))
       throw new Error('app-shell: the on-device runtime has no WebAssembly in the plan')
     // The size the consent says (`RUNTIME_BYTES`) is the size of these files, within 1 %.
@@ -224,7 +269,7 @@ const appShell = (): Plugin => ({
     }, 0)
     if (Math.abs(runtime - RUNTIME_BYTES) > RUNTIME_BYTES / 100)
       throw new Error(
-        `app-shell: the on-device runtime is ${runtime} bytes, RUNTIME_BYTES says ${RUNTIME_BYTES} (src/ondevice/models.ts)`,
+        `app-shell: the on-device runtime is ${runtime} bytes, RUNTIME_BYTES says ${RUNTIME_BYTES} (src/device-models/models.ts)`,
       )
     if (!sw.code.includes('__APP_SHELL__')) throw new Error('app-shell: no __APP_SHELL__ in sw.js')
     sw.code = sw.code.replaceAll('__APP_SHELL__', JSON.stringify(plan))
@@ -252,7 +297,7 @@ export default defineConfig({
     rollupOptions: {
       input: { main: at('index.html') },
       // The core imports WebLLM by name for its own local-model provider, which the app does not
-      // use: "On this device" runs WebLLM in its worker (`on-device/on-device.worker.ts`, a build
+      // use: "On this device" runs WebLLM in its worker (`device-chat/device-chat.worker.ts`, a build
       // of its own that bundles it, LAZY_WORKER_ENTRY). Left out of the PAGE's build, or the shell
       // would carry its 6 MB for nothing.
       external: ['@mlc-ai/web-llm', '@browser-ai/web-llm'],
@@ -267,13 +312,19 @@ export default defineConfig({
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),
       },
-      // The on-device models (`src/ondevice/`): transformers.js imports onnxruntime-web's WebGPU
+      // The on-device models (`src/device-models/`): transformers.js imports onnxruntime-web's WebGPU
       // build, whose WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on
       // Cloudflare. Its WebAssembly-only build instead (CPU; 13.6 MB, its factory bundled): the
       // file is the app's own, hashed under `/app/assets/`, never a CDN.
       {
         find: /^onnxruntime-web\/webgpu$/,
         replacement: fileURLToPath(import.meta.resolve('onnxruntime-web/wasm')),
+      },
+      // The `./markdown` entry (the answers' Markdown): its own file. Its import of the main entry
+      // is the alias below - the same module as the app's, one listing context.
+      {
+        find: '@dudko.dev/agent-web-react/markdown',
+        replacement: at('../../packages/agent-web-react/dist/markdown.js'),
       },
       // The `./mcp` entry (the elicitation queue the MCP manager hands the core): its own file.
       {
