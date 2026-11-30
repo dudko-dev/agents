@@ -318,6 +318,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: 'Obraz {name} ma więcej niż {mp} megapikseli, więc nie został dodany.',
   noAttachmentsWhileBusy:
     'Nie można dodawać plików, gdy asystent pracuje. Wyślij je z następną wiadomością.',
+  sendWhenReady: 'Zostanie wysłana, gdy asystent będzie gotowy',
+  sendWhenReadyButton: 'Wyślij, gdy asystent będzie gotowy',
+  cancelSendWhenReady: 'Nie wysyłaj',
+  notSentFailed: 'Nie wysłano: asystent nie mógł się uruchomić. Wiadomość nadal jest w polu.',
+  notSentUnavailable: 'Nie wysłano: asystent nie jest gotowy. Wiadomość nadal jest w polu.',
+  notSentDisabled: 'Nie wysłano: wysyłanie jest wyłączone. Wiadomość nadal jest w polu.',
   mediaImage: 'Obraz utworzony przez asystenta: {path}',
   mediaReferences: 'Wzór: {names}',
   mediaReferencesUnused: 'Nie użyto – ten model obrazów nie przyjmuje obrazów wzorcowych: {names}',

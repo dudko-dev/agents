@@ -281,6 +281,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} ka më shumë se {mp} megapiksel, prandaj nuk u shtua.',
   noAttachmentsWhileBusy:
     'Nuk mund të shtohen skedarë ndërsa asistenti punon. Dërgojini me mesazhin tuaj të ardhshëm.',
+  sendWhenReady: 'Do të dërgohet kur asistenti të jetë gati',
+  sendWhenReadyButton: 'Dërgo kur asistenti të jetë gati',
+  cancelSendWhenReady: 'Mos e dërgo',
+  notSentFailed: 'Nuk u dërgua: asistenti nuk mundi të niset. Mesazhi është ende në fushë.',
+  notSentUnavailable: 'Nuk u dërgua: asistenti nuk është gati. Mesazhi është ende në fushë.',
+  notSentDisabled: 'Nuk u dërgua: dërgimi është i çaktivizuar. Mesazhi është ende në fushë.',
   mediaImage: 'Figurë e krijuar nga asistenti: {path}',
   mediaReferences: 'Referencë: {names}',
   mediaReferencesUnused: 'Nuk u përdor – ky model figurash nuk merr figura reference: {names}',

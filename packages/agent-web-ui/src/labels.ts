@@ -214,6 +214,20 @@ export interface AgentLabels {
   steer: string
   /** Shown when files are attached while the agent works (they can't be added then). */
   noAttachmentsWhileBusy: string
+
+  // ── a send before the agent is ready ───────────────────────────────────────
+  /** A send made while the agent starts: remembered, made when the agent is ready (a notice). */
+  sendWhenReady: string
+  /** The send button's name while the agent starts (a click is remembered). */
+  sendWhenReadyButton: string
+  /** The remembered send's notice: the button that cancels it. */
+  cancelSendWhenReady: string
+  /** Nothing was sent: the agent could not start (its error is shown on its own). */
+  notSentFailed: string
+  /** Nothing was sent: there is no agent to take it (no model yet, say). */
+  notSentUnavailable: string
+  /** Nothing was sent: the composer is turned off. */
+  notSentDisabled: string
   /** A message waiting to reach the agent. */
   queuedWaiting: string
   /**
@@ -787,6 +801,12 @@ export const defaultLabels: AgentLabels = {
   steer: 'Send to the agent',
   noAttachmentsWhileBusy:
     'Files can’t be added while the agent is working — send them with your next message.',
+  sendWhenReady: 'Sends when the agent is ready',
+  sendWhenReadyButton: 'Send when the agent is ready',
+  cancelSendWhenReady: 'Don’t send',
+  notSentFailed: 'Not sent: the agent could not start. Your message is still here.',
+  notSentUnavailable: 'Not sent: the agent isn’t ready. Your message is still here.',
+  notSentDisabled: 'Not sent: sending is turned off. Your message is still here.',
   queuedWaiting: 'waiting for the agent’s next step',
   queuedForSession: (heldBy) =>
     heldBy === 'this-tab'

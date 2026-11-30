@@ -288,6 +288,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: 'Слика {name} има више од {mp} мегапиксела, па није додата.',
   noAttachmentsWhileBusy:
     'Датотеке се не могу додавати док асистент ради. Пошаљите их са следећом поруком.',
+  sendWhenReady: 'Послаће се када асистент буде спреман',
+  sendWhenReadyButton: 'Пошаљи када асистент буде спреман',
+  cancelSendWhenReady: 'Не шаљи',
+  notSentFailed: 'Није послато: асистент није могао да се покрене. Порука је још у пољу.',
+  notSentUnavailable: 'Није послато: асистент није спреман. Порука је још у пољу.',
+  notSentDisabled: 'Није послато: слање је искључено. Порука је још у пољу.',
   mediaImage: 'Слика коју је направио асистент: {path}',
   mediaReferences: 'Узор: {names}',
   mediaReferencesUnused: 'Није коришћено – овај модел слика не прима слике узора: {names}',

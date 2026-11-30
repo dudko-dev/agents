@@ -365,6 +365,33 @@ Labels: `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `
 `undelivered`, `sendUndelivered`, `discardUndelivered`, `stopSubagent`, `subagentStopped`.
 A replan caused by a message has `replan.byUser === true`.
 
+### A send before the agent is ready
+
+A send - Enter or the Send button - never does nothing in silence:
+
+- **the agent is starting** (`status === 'initializing'`: the first build, a rebuild after a
+  setting changed, a model loading on the device): the send is **remembered**. An info notice
+  says "Sends when the agent is ready"; its close button ("Don't send") cancels it. The text and
+  the chips stay in the box and stay editable, and when the agent is ready the composer sends
+  what is in the box THEN, by the same path as Enter (slash commands, attachments written to the
+  workspace, the long-text rule). An empty box by then sends nothing. One send waits at a time:
+  a second Enter keeps the notice and changes nothing. The Send button takes the click while the
+  agent starts (its spinner stays) and is named "Send when the agent is ready";
+- **the agent could not start** (`status === 'error'`) while a send waited: the wait ends,
+  nothing is sent, the text stays, and a notice says the message was not sent because the agent
+  could not start (the error itself is the error notice, as before);
+- **any other state** (no agent, nothing being built, `disabled`): the send is not remembered; a
+  notice says why it cannot go now, and the text stays.
+
+A run that goes on is steering's (above), decided first. The decision is the ui package's pure
+`notReadyIntent({ status, ready, disabled, hasContent })` (`'send' | 'wait' | 'refuse' |
+'ignore'`), `notReadyReason` and `waitingSendStep` (what a remembered send does as the status
+changes) - from `@dudko.dev/agent-web-ui`. The notices are the composer's notices row:
+`showNotices={false}` hides them (the send is still remembered).
+
+Labels: `sendWhenReady`, `sendWhenReadyButton`, `cancelSendWhenReady`, `notSentFailed`,
+`notSentUnavailable`, `notSentDisabled`.
+
 ## Several tabs
 
 An installed PWA window and a browser tab of the same site share the agent's IndexedDB: the vault,
@@ -2025,6 +2052,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
 - **Steering:** `placeholderBusy`, `steer`, `noAttachmentsWhileBusy`, `queuedWaiting`, `noteAt` *(map by
   `round` / `step` / `final`)*, `undelivered` *(fn: n)*, `sendUndelivered`, `discardUndelivered`,
   `stopSubagent`, `subagentStopped`.
+- **A send before the agent is ready:** `sendWhenReady`, `sendWhenReadyButton`,
+  `cancelSendWhenReady`, `notSentFailed`, `notSentUnavailable`, `notSentDisabled`.
 - **Other tabs:** `remoteRunning`, `remoteWaitingConsent`, `remoteGone`, `sessionBusy` *(fn: heldBy
   `'another-tab'` / `'this-tab'`)*, `queuedForSession` *(fn: heldBy; what was sent, queued while this
   tab's run waits for the session)*, `queuedForOtherTab` (what was sent to another tab's run, until

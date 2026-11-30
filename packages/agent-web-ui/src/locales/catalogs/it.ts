@@ -303,6 +303,14 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} supera i {mp} megapixel, quindi non è stato aggiunto.',
   noAttachmentsWhileBusy:
     'Non si possono aggiungere file mentre l’assistente lavora. Inviali con il prossimo messaggio.',
+  sendWhenReady: 'Verrà inviato quando l’assistente sarà pronto',
+  sendWhenReadyButton: 'Invia quando l’assistente sarà pronto',
+  cancelSendWhenReady: 'Non inviare',
+  notSentFailed:
+    'Non inviato: l’assistente non è riuscito ad avviarsi. Il messaggio è ancora nella casella.',
+  notSentUnavailable:
+    'Non inviato: l’assistente non è pronto. Il messaggio è ancora nella casella.',
+  notSentDisabled: 'Non inviato: l’invio è disattivato. Il messaggio è ancora nella casella.',
   mediaImage: 'Immagine creata dall’assistente: {path}',
   mediaReferences: 'Riferimento: {names}',
   mediaReferencesUnused:

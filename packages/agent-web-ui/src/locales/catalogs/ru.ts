@@ -315,6 +315,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: 'В изображении {name} больше {mp} мегапикселей, поэтому оно не добавлено.',
   noAttachmentsWhileBusy:
     'Нельзя добавлять файлы, пока ассистент работает. Отправьте их со следующим сообщением.',
+  sendWhenReady: 'Отправится, когда ассистент будет готов',
+  sendWhenReadyButton: 'Отправить, когда ассистент будет готов',
+  cancelSendWhenReady: 'Не отправлять',
+  notSentFailed: 'Не отправлено: ассистент не смог запуститься. Сообщение осталось в поле ввода.',
+  notSentUnavailable: 'Не отправлено: ассистент не готов. Сообщение осталось в поле ввода.',
+  notSentDisabled: 'Не отправлено: отправка выключена. Сообщение осталось в поле ввода.',
   mediaImage: 'Картинка, созданная ассистентом: {path}',
   mediaReferences: 'По образцу: {names}',
   mediaReferencesUnused:

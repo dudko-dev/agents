@@ -274,6 +274,13 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} oguereko hetave {mp} megapíxel-gui, upévare noñembojoapýi.',
   noAttachmentsWhileBusy:
     'Ndaikatúi oñembojoapy archivo pytyvõhára omba’apo aja. Emondo ne marandu oúvandi.',
+  sendWhenReady: 'Oñemondóta pytyvõhára oĩ porã vove',
+  sendWhenReadyButton: 'Emondo pytyvõhára oĩ porã vove',
+  cancelSendWhenReady: 'Ani emondo',
+  notSentFailed: 'Noñemondói: pytyvõhára ndaikatúi oñepyrũ. Ne marandu oĩ gueteri kuadro-pe.',
+  notSentUnavailable:
+    'Noñemondói: pytyvõhára ndoĩri gueteri porã. Ne marandu oĩ gueteri kuadro-pe.',
+  notSentDisabled: 'Noñemondói: mondo oñembogue. Ne marandu oĩ gueteri kuadro-pe.',
   mediaImage: 'Ta’ãnga pytyvõhára ojapova’ekue: {path}',
   mediaReferences: 'Ta’ãnga techaukarã: {names}',
   mediaReferencesUnused:

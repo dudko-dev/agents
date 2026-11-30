@@ -286,6 +286,15 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} hat mehr als {mp} Megapixel und wurde deshalb nicht hinzugefügt.',
   noAttachmentsWhileBusy:
     'Solange der Assistent arbeitet, können keine Dateien hinzugefügt werden. Senden Sie sie mit der nächsten Nachricht.',
+  sendWhenReady: 'Wird gesendet, sobald der Assistent bereit ist',
+  sendWhenReadyButton: 'Senden, sobald der Assistent bereit ist',
+  cancelSendWhenReady: 'Nicht senden',
+  notSentFailed:
+    'Nicht gesendet: Der Assistent konnte nicht starten. Ihre Nachricht ist noch im Eingabefeld.',
+  notSentUnavailable:
+    'Nicht gesendet: Der Assistent ist nicht bereit. Ihre Nachricht ist noch im Eingabefeld.',
+  notSentDisabled:
+    'Nicht gesendet: Das Senden ist ausgeschaltet. Ihre Nachricht ist noch im Eingabefeld.',
   mediaImage: 'Vom Assistenten erstelltes Bild: {path}',
   mediaReferences: 'Vorlage: {names}',
   mediaReferencesUnused: 'Nicht verwendet – dieses Bildmodell nimmt keine Vorlagenbilder: {names}',

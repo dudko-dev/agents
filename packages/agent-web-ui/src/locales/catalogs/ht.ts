@@ -271,6 +271,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} gen plis pase {mp} megapiksèl, kidonk li pa ajoute.',
   noAttachmentsWhileBusy:
     'Ou pa ka ajoute fichye pandan asistan an ap travay. Voye yo ak pwochen mesaj ou.',
+  sendWhenReady: 'L ap voye lè asistan an pare',
+  sendWhenReadyButton: 'Voye lè asistan an pare',
+  cancelSendWhenReady: 'Pa voye li',
+  notSentFailed: 'Pa voye: asistan an pa t kapab kòmanse. Mesaj ou a toujou nan bwat la.',
+  notSentUnavailable: 'Pa voye: asistan an poko pare. Mesaj ou a toujou nan bwat la.',
+  notSentDisabled: 'Pa voye: voye mesaj fèmen kounye a. Mesaj ou a toujou nan bwat la.',
   mediaImage: 'Imaj asistan an fè: {path}',
   mediaReferences: 'Referans: {names}',
   mediaReferencesUnused: 'Pa sèvi – modèl imaj sa a pa pran imaj referans: {names}',

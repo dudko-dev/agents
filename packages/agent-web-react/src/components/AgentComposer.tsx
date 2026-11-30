@@ -15,8 +15,11 @@ import {
   menuSections,
   micProblemText,
   noticesOf,
+  notReadyIntent,
+  notReadyReason,
   parseSlash,
   steerIntent,
+  waitingSendStep,
   voiceMessageName,
   withAttachments,
   type AttachmentOverLimit,
@@ -558,7 +561,20 @@ export const AgentComposer = ({
   const steerTo = following ? agent.sendRemote : agent.send
   const stopIt = following ? agent.stopRemote : agent.stop
   const ready = agent.isReady && !disabled
+  // The agent is starting: a send now is remembered and made when it is ready.
+  const starting = agent.status === 'initializing' && !disabled
   const caps = agent.agent?.capabilities
+  // A send made while the agent starts (one at a time; the number names its notice), and what was
+  // said of a send that could not go (never silent).
+  const [waiting, setWaiting] = useState<number | undefined>()
+  const [notSent, setNotSent] = useState<{ n: number; text: string } | undefined>()
+  const noteSeqRef = useRef(0)
+  const notSentText = (reason: ReturnType<typeof notReadyReason>) =>
+    reason === 'failed'
+      ? L.notSentFailed
+      : reason === 'disabled'
+        ? L.notSentDisabled
+        : L.notSentUnavailable
 
   // ── speech-to-text ──────────────────────────────────────────────────────────
   const stt = useSpeechToText({
@@ -1214,7 +1230,29 @@ export const AgentComposer = ({
       return
     }
     if (intent === 'ignore') return
-    if (!ready) return
+    const now = notReadyIntent({
+      status: agent.status,
+      ready: agent.isReady,
+      disabled,
+      hasContent: raw.length > 0 || pending.length > 0,
+    })
+    if (now === 'ignore') return
+    if (now === 'wait') {
+      // The text and the chips stay (and stay editable): what is in the box THEN is what goes.
+      if (waiting === undefined) setWaiting(++noteSeqRef.current)
+      setNotSent(undefined)
+      return
+    }
+    if (now === 'refuse') {
+      setWaiting(undefined)
+      setNotSent({
+        n: ++noteSeqRef.current,
+        text: notSentText(notReadyReason({ status: agent.status, disabled })),
+      })
+      return
+    }
+    setWaiting(undefined)
+    setNotSent(undefined)
     const parsed = parseSlash(raw)
     if (parsed) {
       const cmd = allCommands.find((c) => c.name === parsed.name)
@@ -1301,6 +1339,25 @@ export const AgentComposer = ({
     })
   }
 
+  // The remembered send: made (by the same path as Enter) once the agent is ready, or ended - in
+  // words - when it cannot be any more. The text stays in the box either way.
+  useEffect(() => {
+    if (waiting === undefined) return
+    const step = waitingSendStep({ status: agent.status, ready: agent.isReady, disabled })
+    if (step === 'wait') return
+    setWaiting(undefined)
+    if (step === 'send') {
+      submit()
+      return
+    }
+    setNotSent({
+      n: ++noteSeqRef.current,
+      text:
+        step === 'failed' ? L.notSentFailed : notSentText(disabled ? 'disabled' : 'unavailable'),
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [waiting, agent.status, agent.isReady, disabled])
+
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (paletteOpen) {
       if (e.key === 'ArrowDown') {
@@ -1358,6 +1415,19 @@ export const AgentComposer = ({
         ...(voiceNote
           ? [{ id: `voice:${voiceNote}`, tone: 'info' as const, text: voiceNote }]
           : []),
+        ...(waiting !== undefined
+          ? [
+              {
+                id: `wait:${waiting}`,
+                tone: 'info' as const,
+                text: L.sendWhenReady,
+                dismissLabel: L.cancelSendWhenReady,
+              },
+            ]
+          : []),
+        ...(notSent
+          ? [{ id: `notsent:${notSent.n}`, tone: 'warn' as const, text: notSent.text }]
+          : []),
       ].filter((n) => !dismissed.has(n.id))
     : []
 
@@ -1366,7 +1436,9 @@ export const AgentComposer = ({
   const thinkingLabel = thinking
     ? (thinkingOptions.find((o) => o.id === thinking.value)?.label ?? thinking.value)
     : undefined
-  const canSend = ready && !recordingOn && !saving && (text.trim().length > 0 || pending.length > 0)
+  // While the agent starts, a send is accepted (and remembered): the button takes the click.
+  const canSend =
+    (ready || starting) && !recordingOn && !saving && (text.trim().length > 0 || pending.length > 0)
   const counterShown =
     inputMax !== undefined && showInputCounter && inputCounterShown(text.length, inputMax)
   const canSteer = busy && steering && text.trim().length > 0
@@ -1434,9 +1506,12 @@ export const AgentComposer = ({
               <button
                 type="button"
                 className="awr-iconbtn"
-                aria-label={L.dismiss}
+                aria-label={('dismissLabel' in n && n.dismissLabel) || L.dismiss}
                 onClick={() => {
                   setDismissed((d) => new Set(d).add(n.id))
+                  // Dismissing the remembered send cancels it; the text stays in the box.
+                  if (n.id.startsWith('wait:')) setWaiting(undefined)
+                  if (n.id.startsWith('notsent:')) setNotSent(undefined)
                   if (n.id.startsWith('attach:')) setAttachError(undefined)
                   if (n.id.startsWith('rec:')) recorder.clear()
                   if (n.id.startsWith('voice:')) setVoiceNote(undefined)
@@ -1887,7 +1962,7 @@ export const AgentComposer = ({
             className="awr-sendbtn"
             onClick={submit}
             disabled={!canSend}
-            aria-label={L.send}
+            aria-label={starting ? L.sendWhenReadyButton : L.send}
           >
             {agent.status === 'initializing' ? <SpinnerIcon size={16} /> : <SendIcon size={16} />}
           </button>

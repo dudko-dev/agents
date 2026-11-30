@@ -296,6 +296,12 @@ export const catalog: AgentLabelCatalog = {
   tooManyPixels: '{name} are peste {mp} megapixeli, așa că nu a fost adăugat.',
   noAttachmentsWhileBusy:
     'Nu se pot adăuga fișiere cât timp asistentul lucrează. Trimiteți-le cu următorul mesaj.',
+  sendWhenReady: 'Se va trimite când asistentul este pregătit',
+  sendWhenReadyButton: 'Trimiteți când asistentul este pregătit',
+  cancelSendWhenReady: 'Nu trimiteți',
+  notSentFailed: 'Netrimis: asistentul nu a putut porni. Mesajul este încă în casetă.',
+  notSentUnavailable: 'Netrimis: asistentul nu este pregătit. Mesajul este încă în casetă.',
+  notSentDisabled: 'Netrimis: trimiterea este dezactivată. Mesajul este încă în casetă.',
   mediaImage: 'Imagine creată de asistent: {path}',
   mediaReferences: 'Referință: {names}',
   mediaReferencesUnused:
