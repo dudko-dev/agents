@@ -757,13 +757,19 @@ const flakyHeartbeat = (
   t: ICase,
   deps: IStepDeps,
   fail: () => boolean,
-  seen: { ok: number[]; refused: number[] } = { ok: [], refused: [] },
+  seen: { ok: number[]; refused: number[]; events?: string[] } = { ok: [], refused: [] },
 ): IStepDeps => ({
   ...deps,
   port: (sessionId) => {
     const port = deps.port(sessionId)
     return {
       ...port,
+      // The types of the events the store has written (the batch was answered).
+      appendEvents: async (...args: Parameters<typeof port.appendEvents>) => {
+        const answer = await port.appendEvents(...args)
+        seen.events?.push(...args[0].map((row) => row.type))
+        return answer
+      },
       heartbeat: async (...args: Parameters<typeof port.heartbeat>) => {
         const at = t.time.clock.now
         if (fail()) {
@@ -819,13 +825,19 @@ it('a store that answers no renew does lose the run - before a watcher could tak
   const open = holdTool()
   try {
     let failing = false
-    const seen = { ok: [] as number[], refused: [] as number[] }
+    const seen = { ok: [] as number[], refused: [] as number[], events: [] as string[] }
     const deps = flakyHeartbeat(t, depsOf(t), () => failing, seen)
     const run = runTurnPhase(deps, 's1', 1, 0).then(
       (r) => ({ ok: r }),
       (err: unknown) => ({ err: err as Error }),
     )
     await until('the tool call is in flight', () => writes('nu') === 1)
+    // Its events written before the clock moves. An event batch also writes the lease, and the
+    // core counts from it (steps.ts `createLeaseRenewer`); the writer flushes on a real-time timer
+    // that `advance` does not wait for, so a batch flushed later would write the lease at a later
+    // instant, and the last write would not be the heartbeat this test counts from. While the tool
+    // is held, the run pushes nothing more until it gives the run up.
+    await until('the tool call is written', () => seen.events.includes('step.tool-call'))
     // One renew answered (the last write the store confirmed), then none.
     await t.time.advance(Math.floor(TTL / 3) + 100)
     assert.ok(seen.ok.length > 0, 'a renew was answered')

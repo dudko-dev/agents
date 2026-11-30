@@ -679,6 +679,12 @@ it('a second delivery while the first is still in its planner call is told busy:
 // a whole renew interval at a time here: an event batch (flushed on its own timer, whenever the run
 // pushes an event) then lands at a renew's instant, never within a sixth of a TTL before the next
 // one - so it never stands for a renew, and every renew these two count is a heartbeat.
+// A batch still WRITES the lease when the last write is older than that, and the core then counts
+// from the batch (steps.ts `createLeaseRenewer`). Its flush timer is real time, which `advance` does
+// not wait for: a batch flushed after the clock moved on lands at a later renew's instant. A test
+// that measures from the last answered heartbeat therefore waits for the run's events to be written
+// before it moves the clock (`seen.events`). While a tool is held, the run pushes nothing more until
+// it gives the run up.
 
 // Firestore would not answer a heartbeat: contention that outlived the transaction's retries (it
 // names the project: the core and a client must not see that).
@@ -694,13 +700,19 @@ const flakyHeartbeat = (
   t: ICase,
   deps: IStepDeps,
   fail: () => boolean,
-  seen: { ok: number[]; refused: number[] },
+  seen: { ok: number[]; refused: number[]; events?: string[] },
 ): IStepDeps => ({
   ...deps,
   port: (sessionId) => {
     const port = deps.port(sessionId)
     return {
       ...port,
+      // The types of the events the store has written (the batch was answered).
+      appendEvents: async (...args: Parameters<typeof port.appendEvents>) => {
+        const answer = await port.appendEvents(...args)
+        seen.events?.push(...args[0].map((row) => row.type))
+        return answer
+      },
       heartbeat: async (...args: Parameters<typeof port.heartbeat>) => {
         const at = t.time.clock.now
         if (fail()) {
@@ -767,7 +779,7 @@ test(
     const open = holdTool()
     try {
       let failing = false
-      const seen = { ok: [] as number[], refused: [] as number[] }
+      const seen = { ok: [] as number[], refused: [] as number[], events: [] as string[] }
       const deps = flakyHeartbeat(t, depsOf(t), () => failing, seen)
       let ended = false
       const run = runTurnPhase(deps, 's1', 1, 0)
@@ -779,6 +791,9 @@ test(
           ended = true
         })
       await until('the tool call is in flight', () => writes('nu') === 1)
+      // Its events written before the clock moves: a batch flushed later would write the lease at a
+      // later renew's instant, and the last write would not be the heartbeat this test counts from.
+      await until('the tool call is written', () => seen.events.includes('step.tool-call'))
       // One renew answered (the last write the store confirmed), then none.
       await t.time.advance(THIRD)
       assert.equal(seen.ok.length, 1, 'a renew was answered')

@@ -56,9 +56,9 @@ jobs:
     env:
       DATABASE_URL: postgres://swarm:swarm@localhost:5432/swarm
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: '24'
           cache: pnpm
@@ -87,7 +87,7 @@ jobs:
           --health-timeout 3s
           --health-retries 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build (context = the repo root)
         run: |
           docker build -f examples/swarm/Dockerfile -t agent-swarm:ci .
@@ -125,7 +125,7 @@ jobs:
       CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/b50f3fbc45169a14b6d2d3f767b32fd96ef4a3fa/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
       CHART: examples/swarm/deploy/helm/agent-swarm
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install helm and kubeconform
         run: |
           mkdir -p "$RUNNER_TEMP/bin"
