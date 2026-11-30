@@ -75,6 +75,17 @@ const appOf = (page: Page) =>
   page.frameLocator(`iframe[title="${APP_TITLE}"]`).frameLocator('#proxy').frameLocator('#app')
 const row = (page: Page, name: string) => page.locator(`[data-mcp="${name}"]`)
 
+/**
+ * Say yes to an app's request as a person does: in view, then a click once it takes one (an
+ * app's "yes" is armed - 500 ms shown and still, `aria-disabled` until then - and Playwright
+ * checks "enabled" before it scrolls).
+ */
+const yes = async (button: Locator) => {
+  await button.scrollIntoViewIfNeeded()
+  await expect(button).toBeEnabled()
+  await button.click()
+}
+
 /** The frame keeps still (it grows as the app draws): what a click needs. */
 const settled = async (page: Page) => {
   const outer = page.locator(`iframe[title="${APP_TITLE}"]`)
@@ -194,7 +205,7 @@ test("a tool's app: drawn in the chat on the sandbox page's origin, under the si
   // The refusal is drawn and the frame grows: click once it keeps still.
   await settled(page)
   await app.getByRole('button', { name: 'Book this flight' }).click()
-  await page.locator('.awr-approval--app').getByRole('button', { name: 'Allow once' }).click()
+  await yes(page.locator('.awr-approval--app').getByRole('button', { name: 'Allow once' }))
   await expect(app.locator('#status')).toHaveText('ok: booked:SL 418')
   expect(server.calls.filter((c) => c.name === 'flights.book')).toHaveLength(1)
 })
@@ -258,4 +269,53 @@ test('apps off (the default): nothing declared to the server, no frame in the ch
   await ask(page)
   await expect(page.locator('.awr-frame--app')).toHaveCount(0)
   expect(asked).toEqual([])
+})
+
+test('an app\'s writes under each mode: Ask asks for both (and "Always allow" outlives the agent the app rebuilds), Auto asks for neither', async ({
+  page,
+  baseURL,
+}) => {
+  await serveSandbox(page, baseURL!)
+  server = await startLocalMcpServer({ cors: '*', appTools: true })
+  await mockGemini(page, script)
+  await open(page, server.url, true)
+  await ask(page)
+  const app = appOf(page)
+  await expect(app.locator('.f')).toHaveCount(3, { timeout: 15_000 })
+  await settled(page)
+  const ran = (name: string) => server!.calls.filter((c) => c.name === name).length
+  const card = page.locator('.awr-approval--app')
+  // Ask (the app's default): the write that is not destructive and the destructive one both ask.
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(card.locator('code')).toHaveText('flights.hold')
+  await yes(card.getByRole('button', { name: 'Always allow' }))
+  await expect(app.locator('#status')).toHaveText('ok: held:SL 418')
+  await settled(page)
+  await app.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(card.locator('code')).toHaveText('flights.cancel')
+  await card.getByRole('button', { name: 'Deny' }).click()
+  await expect(app.locator('#status')).toContainText('refused')
+  expect([ran('flights.hold'), ran('flights.cancel')]).toEqual([1, 0])
+  // To Settings and back: the chat (and its agent) is built again - "Always allow" is the page's.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(app.locator('.f')).toHaveCount(3, { timeout: 15_000 })
+  await settled(page)
+  await app.getByRole('button', { name: 'Hold a seat' }).click()
+  await expect(app.locator('#status')).toHaveText('ok: held:SL 418')
+  await expect(card).toHaveCount(0)
+  expect(ran('flights.hold')).toBe(2)
+
+  // Auto: the menu says nothing is asked - and nothing is, the destructive tool included.
+  await page.locator('.awr-mode').first().click()
+  const auto = page.locator('.awr-menu__item[role="menuitemradio"]').first()
+  await expect(auto).toContainText('Never ask: every tool runs, the assistant’s and an app’s')
+  await render(page, 'mcp-app-auto-menu', page.locator('.awr-menu--pop'))
+  await auto.click()
+  await expect(page.locator('.awr-mode--autopilot').first()).toBeVisible()
+  await settled(page)
+  await app.getByRole('button', { name: 'Cancel booking' }).click()
+  await expect(app.locator('#status')).toHaveText('ok: cancelled:TB-1')
+  await expect(card).toHaveCount(0)
+  expect(ran('flights.cancel')).toBe(1)
 })

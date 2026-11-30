@@ -322,6 +322,118 @@ its own.
   concepts, at the size the request asks for -; the chat moved to another provider sends nothing to it, the key removed turns it
   off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
+- **Models on this device** (`src/ondevice/`, the owner's phase B of local models; checked
+  2026-11-30). Search by meaning and speech to text can run on the device: "On this device" in
+  Settings → Memory's provider select and Settings → Voice's "Recognised by". transformers.js
+  (`@huggingface/transformers` pinned EXACTLY at 4.3.2 - the settings below were checked on it;
+  Apache-2.0; it carries `@huggingface/tokenizers`, Apache-2.0, and `@huggingface/jinja`, MIT) on
+  onnxruntime-web (MIT; the app's own dependency, the same dev build transformers.js names) in a
+  worker of the app's own (`ondevice.worker.ts`, lazy - `LAZY_WORKER_ENTRY`, not in the shell).
+  Sizes - here, in the README and in Settings, as `formatBytes` says every size of the app: a kB
+  is 1,024 bytes and a MB 1,048,576, as Chrome's and Firefox's storage pages count (`MB` in
+  `models.ts`; Safari's settings count by thousands, about 5 % more) - of the build (2026-11-30):
+  the worker 13.3 kB (6 kB gzip), transformers.js with the runtime's JS a chunk of 525 kB (146 kB
+  gzip), the WebAssembly 13.6 MB (3.5 MB gzip): 14.1 MB in all (`RUNTIME_BYTES`, what the consent
+  says; the build fails when its files are more than 1 % away from it) - fetched at the first use
+  only; nothing for a person who never chooses it. The models: e5 129.1 MB, Whisper base 76 MB,
+  small 240.2 MB (`modelBytes`); the 200 MB / 100 MB bounds of `deviceFit` / `fitTogether` are in
+  the same MB.
+  `models` (pure): the catalogue - multilingual-e5-small (Xenova's ONNX, 8-bit, 384 dimensions,
+  `query: ` / `passage: ` - `e5Input`, applied by the worker), Whisper base (default) and small
+  (onnx-community, 8-bit; never a `.en` model) - each with a PINNED commit and every file's size
+  AND SHA-256 (the HF API's `tree` at that commit: `size`, `lfs.oid` for the weights; for a small
+  git file the SHA-256 of the file as served, whose git blob id matched the tree's `oid`), the
+  licence; `E5_WINDOW` (what one e5 input may carry so the tokenizer cuts NOTHING: 1,000
+  characters AND 480 tokens by the core's estimate - measured with the pinned tokenizer over the
+  app's own catalogs, 1,000 characters are 261-464 tokens in its 30 languages, Chinese 691: the
+  estimate bounds that); `deviceFit` (said before the download: an iPhone warns for every model and
+  is not offered over 200 MB, nor a device of 2 GB or less; no WebAssembly with SIMD - iOS before
+  16.4, `SIMD_PROBE` -, Worker or Cache API: not offered) and `fitTogether` (two models resident at
+  once on such a device only within 200 MB together - e5 and Whisper base are not); `whisperLanguage`
+  (the app's language, else English - transformers.js has no detection; Settings says so, with the
+  language and where to change it); `transcribeBoundMs` (a bound, not a measurement).
+  `download` (in the worker; THE guards - `tests/ondevice.test.ts`, each with a mutation check, 28
+  run 2026-11-30): `downloadModel` needs a `DownloadConsent` naming the model and the size shown
+  (`consentHolds`) or throws before any request; every address checked before the first request
+  (`isModelFileUrl`: https, huggingface.co, `/<owner>/<name>/resolve/<40-digit commit>/<path>`,
+  plain segments - a catalogue entry of another shape stops it all); `credentials: 'omit'`, no
+  referrer, redirects followed and the answer must have LANDED on huggingface.co or `*.hf.co` over
+  https (`landedOnHub`; HF sends LFS files to `us.aws.cdn.hf.co`, its git files to its own
+  `/api/resolve-cache/`); the bytes counted as they arrive and refused past the listed size, then
+  EXACTLY the listed size and the pinned SHA-256 (`sha256.ts`: hashed as they arrive, no second
+  copy - checked against `node:crypto`); `content-length` never read (HF sends its JSON gzip / br,
+  checked 2026-11-30); a status other than 200 refused; a file put in the cache only once whole and
+  checked, so Stop keeps whole files only; the repository's other revisions cleared. The cache:
+  `STORAGE.deviceModels` (Cache Storage, not under the shell's prefix), keyed by `modelFileUrl` -
+  the PINNED commit's address, which the runtime is given too (`revision`), so a catalogue bump
+  finds nothing kept and downloads again; the vectors' key carries the commit too
+  (`device|multilingual-e5-small@<commit>|384`), so it embeds everything again. "Delete the
+  downloaded model" (asked first, `od.deleteAsk*`: it turns its feature off) deletes every revision
+  of the repository; "Delete everything" deletes the cache (`state/wipe.ts`); a backup never carries
+  it (`backup/` reads only `BackupSource`'s list and opens no cache - `tests/storage.test.ts`).
+  The worker's NETWORK: it takes its real `fetch` once, first (`network`), for `downloadModel`
+  alone; then replaces the global one with `gate.ts`' `assetsOnlyFetch` (GET of its own `/assets/`
+  only, else 404 with no request) BEFORE importing the runtime - transformers.js binds the global at
+  import, onnxruntime-web fetches its WebAssembly with it; and `env.fetch` is `runtimeFetch`, which
+  has no network at all: it answers from the cache the one probe transformers.js makes
+  (`Range: bytes=0-0` of `tokenizer_config.json` at `main` - 4.3.2 asks it whatever revision it is
+  given) and 404 to anything else. `allowRemoteModels` stays true only because it refuses to load
+  with remote and local both off; `allowLocalModels` false, `useWasmCache` false (else the factory
+  would be a `blob:` import - the CSP), `experimental_useCrossOriginStorage` false (its hash lookup
+  is the one global `fetch` call of transformers.js - pinned by the test), `remoteHost`
+  huggingface.co, `cacheKey` the app's, `wasmPaths` the app's own hashed
+  `ort-wasm-simd-threaded-*.wasm` (`?url` import) - and FAIL CLOSED: no `env.backends.onnx.wasm`, or
+  not ours after setting it, and nothing loads (never transformers.js's jsDelivr default); one
+  thread, device `wasm`; the pipelines built from their parts at the pinned revision. WebAssembly
+  only, not WebGPU: `vite.config.ts` aliases `onnxruntime-web/webgpu` to its `/wasm` bundle - the
+  WebGPU build's WebAssembly is 25.6 MiB, over Cloudflare's 25 MiB a static asset (its JSPI build,
+  16.8 MB, would need JSPI: Chrome only - a follow-up). No CSP change: the worker is same-origin,
+  `'wasm-unsafe-eval'` was there, HF is `https:`.
+  OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
+  `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
+  worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
+  them with the shell while a model is on the device (`installList`; the worker only LOOKS at the
+  models' cache - `DEVICE_MODELS_CACHE`, held equal to `STORAGE.deviceModels`). "It works offline"
+  (`od.offline`) is said only once the service worker confirmed it.
+  `client` (the page): a model's state from the cache alone (`caches.has` first - reading makes no
+  cache; a storage that THROWS leaves it `unknown`, never `missing` - which would turn Search by
+  meaning off and delete its vectors); the download (only `DeviceModel.tsx`'s confirm button calls
+  it, with the size it showed - pinned across `src/`; after the person's yes,
+  `navigator.storage.persist()`; before it the room the browser states, `od.noSpace`); a worker PER
+  JOB (download, embeddings, speech to text), stopped after `IDLE_MS` (2 minutes) without a call
+  (the download's at once) - its model's memory with it; Stop on a transcription and its bound
+  TERMINATE its worker; on an iPhone / 2 GB the two jobs take turns and each turn stops the other's
+  worker (`fitTogether`); another tab's change read again on `visibilitychange`. `adapters`: the
+  seams - `deviceEmbedder` (an `Embedder` with `local: true`: no per-minute bound, nothing counted
+  or charged - `service.ts`; batches of 8; every text in pieces within `E5_WINDOW`, its vector their
+  mean; failures `device-missing` / `device-failed`, `ks.semFail.device*` - never a provider's
+  sentence), `transcribeOnDeviceWith` (dictation) and `deviceTranscriptionModel` (the core's
+  `media.transcriptionModel` for voice messages, watched like a provider's: a failure throws
+  `[device too-long|unreadable|missing|timeout|failed]`, which `toUserError` says as `voice.*` /
+  `od.err*`): the recording decoded on the page to 16 kHz mono, 20 MB / 5 minutes, then to the
+  worker. The recording and the indexed text never leave the device; what the model makes goes on
+  like anything typed - the transcript into the message, the passages a search finds to the chat's
+  model (`od.consentWhat`, `od.sttNote`, `od.semNote` say so). The choice: `settings.semanticEngine`
+  (saved at turn-on like the provider; `resolveDeviceSemantic`: on while the model is here, unknown
+  while read or downloading, gone - `semanticOff` `device`, vectors deleted - once it is not; NEVER
+  a provider instead; `ks.semOffDevice` names deleted, cleared by the browser or another device - a
+  restored backup), `settings.sttEngine` + `deviceSttModel` (`use-voice.ts`: with the device and no
+  model, no speech to text at all - `od.sttAbsent` says so). Floor 0.8 (`limits.ts`: one figure
+  for e5 with the prefixes and without). Settings: `ui/settings/DeviceModel.tsx` (consent →
+  progress / Stop → ready / Delete with its question; `od.*` in every catalog; fr-CA and es-419
+  word their own "Settings"). e2e: `e2e/ondevice.spec.ts` with TINY models made in the setup
+  (`e2e/tiny-models.ts`: ONNX written as protobuf by hand - a BERT whose words are concept vectors,
+  a Whisper whose decoder is a bigram table; the tiny HF test models carry no licence, so none is
+  committed or downloaded) served under the catalogue's addresses by `context.route`, run by the
+  REAL runtime. The FIXTURE SEAM is the test's, not the app's: it rewrites, in the JavaScript the
+  test browser is served, each catalogue entry's size and SHA-256 to the tiny file's - the build has
+  no switch and no other catalogue. Seen there: nothing fetched before the yes, other bytes refused
+  and not kept, the files and the cache, a search found by meaning with nothing sent, dictation,
+  no request of the runtime after the download, Stop, delete (asked), "Delete everything", offline
+  after a reload with the service worker (a file embedded, a dictation), the wasm from
+  `/app/assets/` and no other host - and under `test:e2e:site`, zero CSP violations
+  (`ONDEVICE_RENDERS=<dir>` writes the renders, with the real catalogue's sizes). What no test here
+  sees: a real model's quality and speed, and iOS.
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
   free, open source, as is, no warranty) and two links - the site's `/terms/` (`TERMS_URL`) and
   the site's `/support/` (`SUPPORT_URL`: every way to give), each in a tab of its own, 40 px targets - at the
@@ -670,8 +782,14 @@ its own.
   apps are on and nothing else; `ChatScreen` passes it to `AgentChat` `mcpApps` with `appSandbox` =
   `APP_SANDBOX` (`mcp/app-sandbox.ts`: `https://agent-demo-apps.dudko.workers.dev/sandbox/v1`,
   `apps/app-sandbox` - another SITE, workers.dev; named in that file only). A tool an app asks to
-  run goes through the core's `approveAppToolCall` (the agent's mode, autopilot raised to
-  ask-writes; `CONSENT_RULES` never match a server's tool); a link or a message it offers waits
+  run goes through the core's `approveAppToolCall` (the agent's mode as it is: Auto asks nothing
+  for an app either - the owner's decision, 2026-11-30 -, Ask asks before a write;
+  `CONSENT_RULES` never match a server's tool; "Always allow" lives as long as the tab - the React
+  package's `useAgent`, not the agent, which the app rebuilds on every change - and a reload
+  forgets it; it is that app's on that connection of its server, so a server removed and
+  another added under the same name - names come from the host's first label - inherits nothing,
+  and Read only still refuses a write it was given; `mcp.appsNote` and `awr.mode.autopilotHint`
+  say it); a link or a message it offers waits
   for the person; full screen, downloads and `appSampling` are NOT offered (`tests/mcp.test.ts`).
   If the sandbox page does not answer, the package falls back to its opaque frame, whose `srcdoc`
   inherits this app's `script-src 'self'`: the app does not run, and the frame says why - nothing
@@ -709,11 +827,13 @@ its own.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
 - `src/knowledge/` — the search over the person's files and chats (see Principles).
+- `src/ondevice/` — the models on this device (see Principles, "Models on this device").
 - `vite.config.ts` — the app shell plan (entry, the chat route, the run_js, run_sql and search index workers'
   files from their own builds), and the worker output nothing loads left out (QuickJS's debug /
-  asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers
-  (`LAZY_WORKER_ENTRY`) are NOT in the shell: megabytes of WebAssembly are fetched at first use
-  and kept by the service worker's run-time cache of `/assets/`.
+  asyncify variants, SQLite's Worker1 and OPFS proxy). The two document workers and the on-device
+  models' (`LAZY_WORKER_ENTRY`) are NOT in the shell: megabytes of WebAssembly are fetched at first
+  use and kept by the service worker's run-time cache of `/assets/` - the on-device one's files
+  are also named in the plan's `ondevice`, kept with the shell while a model is on the device.
 - `tests/` — `node --test` over the pure modules (and real SQLite on Node).
 - `e2e/` — Playwright over the BUILT app (`vite preview` under `/app/`): every provider answered
   by `page.route` (`e2e/providers.ts`), never a real API; every spec uses `e2e/test.ts`.

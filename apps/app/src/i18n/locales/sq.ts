@@ -473,7 +473,7 @@ const sq: Catalog = {
     'Joaktive: asistenti nuk mund të kërkojë në skedarët dhe bisedat tuaja, dhe indeksi fshihet nga kjo pajisje. Aktivizojeni që të ndërtohet përsëri.',
   'ks.semTitle': 'Kërkim sipas kuptimit',
   'ks.semLead':
-    'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
+    'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, ose një model i shkarkuar në këtë pajisje, dhe është i fikur derisa ta ndizni.',
   'ks.semOn': 'Kërkim sipas kuptimit',
   'ks.semNoProvider':
     'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI, OpenRouter dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
@@ -489,6 +489,55 @@ const sq: Catalog = {
     'Kërkimi sipas kuptimit u fik vetë: {model} nuk është më në listën e modeleve të {provider}. Asgjë nuk u dërgua te një model tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur një model.',
   'ks.semOffUnsaved':
     'Kërkimi sipas kuptimit u fik vetë: nuk ishte ruajtur asnjë ofrues për të bërë vektorët. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
+  'ks.semOffDevice':
+    'Kërkimi sipas kuptimit u fik vetë: modeli i tij nuk është në këtë pajisje - u fshi, e pastroi shfletuesi ose kjo është një pajisje tjetër (kopja rezervë nuk e mbart). Asgjë nuk iu dërgua ndonjë ofruesi dhe vektorët u fshinë. Shkarkojeni përsëri modelin për ta ndezur.',
+  'od.title': 'Në këtë pajisje',
+  'od.unsupported': 'Ky shfletues nuk mund të ekzekutojë modele në pajisje.',
+  'od.tooBig':
+    'Ky model është shumë i madh për këtë pajisje: shfletuesi do ta mbyllte skedën ndërsa punon. Zgjidhni një më të vogël ose një ofrues.',
+  'od.downloading': 'Po shkarkohet: {loaded} nga {total}',
+  'od.stop': 'Ndalo',
+  'od.ready': 'U shkarkua: {size} në këtë pajisje.',
+  'od.delete': 'Fshi modelin e shkarkuar',
+  'od.stopped': 'U ndal. Skedarët që mbërritën të plotë ruhen: shkarkimi i ri vazhdon prej andej.',
+  'od.failed': 'Shkarkimi nuk përfundoi. Nuk ruhet asgjë e dëmtuar - provoni përsëri.',
+  'od.consentAsk': 'Të shkarkohet {model} në këtë pajisje?',
+  'od.consentWhat':
+    '{size} nga Hugging Face (huggingface.co), ruhen në këtë shfletues në këtë pajisje. Punon këtu: regjistrimet tuaja dhe teksti i skedarëve dhe bisedave tuaja nuk dërgohen askund për të. Ajo që prodhon vazhdon si gjithçka që shkruani: një transkriptim në mesazhin tuaj, pjesët që gjen një kërkim te modeli i bisedës. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
+  'od.license': 'Licenca: {license}.',
+  'od.heavy':
+    'Një model i madh për këtë pajisje: në një iPhone, ose në një pajisje me pak memorie, shfletuesi mund ta mbyllë skedën ndërsa punon. Provojeni fillimisht me diçka të shkurtër.',
+  'od.download': 'Shkarko ({size})',
+  'od.start': 'Shkarko modelin ({size})…',
+  'od.semNote':
+    'Tekstin e skedarëve dhe bisedave të indeksuara e kthen në vektorë {model} në këtë pajisje: për këtë nuk dërgohet asgjë dhe është falas. Ajo që gjen një kërkim shkon prapë te modeli i bisedës, si me çdo ofrues. Herën e parë zgjat pak.',
+  'od.first': 'Shkarkoni fillimisht modelin për ta ndezur.',
+  'od.sttModel': 'Modeli në këtë pajisje',
+  'od.sttNote':
+    'Zërin tuaj e kthen në tekst Whisper në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. Whisper merr gjuhën e aplikacionit ({language}) dhe nuk dallon tjetër: për të diktuar në një gjuhë tjetër, ndërroni gjuhën e aplikacionit ({where}) ose zgjidhni një ofrues. Whisper base është më i shpejtë; Whisper small gabon më pak (në rusisht rreth gjysma), por është tri herë më i madh në shkarkim dhe në punë.',
+  'od.messagesNote':
+    'Një mesazh zanor ruhet si skedar i hapësirës suaj të punës dhe transkriptohet në këtë pajisje para se asistenti të planifikojë përgjigjen: regjistrimi mbetet këtu, teksti i tij shkon te modeli i bisedës.',
+  'od.sttMissing': 'modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri)',
+  'od.sttFailed':
+    'modeli në këtë pajisje nuk mundi të punojë (ndoshta shfletuesit i mungon memoria)',
+  'od.sttTimeout': 'modeli në këtë pajisje zgjati shumë dhe u ndal',
+  'od.sttAbsent':
+    'Njohja e të folurit është vendosur në këtë pajisje, por {model} nuk është këtu - u fshi, e pastroi shfletuesi ose kjo është një pajisje tjetër. Shkarkojeni më poshtë ose zgjidhni një ofrues: deri atëherë nuk ka njohje të të folurit.',
+  'od.offline': 'Punon pa rrjet: modeli dhe mjedisi i tij i ekzekutimit ruhen këtu.',
+  'od.mayEvict':
+    'Shfletuesi mund ta heqë kur pajisjes i mbaron hapësira - dhe Safari, për një sajt që nuk është shtuar në Ekranin bazë, pas 7 ditësh pa vizitë. Mund të shkarkohet përsëri.',
+  'od.noSpace':
+    'Nuk ka hapësirë të mjaftueshme: shfletuesi i lë këtij sajti {free} dhe modeli kërkon {size}. Lironi hapësirë ose zgjidhni një ofrues.',
+  'od.deleteAskSearch':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Kërkimi sipas kuptimit fiket dhe vektorët e tij fshihen. Mund ta shkarkoni përsëri dhe ta ndizni.',
+  'od.deleteAskVoice':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Njohja e të folurit në këtë pajisje ndalon derisa ta shkarkoni përsëri - asnjë ofrues nuk e merr përsipër.',
+  'od.errMissing':
+    'Mesazhi zanor nuk u transkriptua dot: modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri).',
+  'od.errTimeout':
+    'Mesazhi zanor nuk u transkriptua dot: modeli në këtë pajisje zgjati shumë dhe u ndal.',
+  'od.errFailed':
+    'Mesazhi zanor nuk u transkriptua dot: modeli në këtë pajisje nuk mundi të punonte (ndoshta shfletuesit i mungon memoria).',
   'ks.semSends':
     'Kur është ndezur, teksti i skedarëve dhe bisedave të indeksuara dërgohet te {provider} ({model}) me çelësin tuaj, disa pjesë njëherësh, dhe kthehet në vektorë - lista numrash që përfaqësojnë kuptimin. Çdo kërkim dërgon edhe pyetjen e vet. Vektorët mbeten në këtë pajisje; një kopje rezervë nuk i përmban (bëhen përsëri nga teksti). Fikja i fshin.',
   'ks.semSwitchAsk':
@@ -515,6 +564,9 @@ const sq: Catalog = {
   'ks.semFail.unusable':
     'modeli dërgoi vektorë që nuk mund të ruhen (me madhësi tjetër nga ajo e kërkuar ose nga ato të ruajtura): zgjidhni një model tjetër embeddings.',
   'ks.semFail.failed': 'përgjigja e ofruesit nuk mund të përdorej.',
+  'ks.semFail.deviceMissing': 'modeli nuk është më në këtë pajisje.',
+  'ks.semFail.deviceFailed':
+    'modeli në këtë pajisje nuk mundi të punonte (ndoshta shfletuesit i mungon memoria).',
   'ks.semQueryFailed': 'Kërkimi i fundit nuk mundi të përdorte kuptimin dhe kërkoi vetëm me fjalë.',
   'ks.semSent': 'Dërguar nga kjo faqe deri tani: {tokens} tokenë.',
   'ks.semSentAbout': 'Dërguar nga kjo faqe deri tani: rreth {tokens} tokenë.',
@@ -600,7 +652,7 @@ const sq: Catalog = {
   'mcp.apps': 'Aplikacionet e këtij serveri',
   'mcp.appsFor': 'Aplikacionet e serverit {name}',
   'mcp.appsNote':
-    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Çdo mjet që dëshiron të ekzekutojë ju kërkohet më parë juve. Joaktiv si parazgjedhje.',
+    'Ndërfaqja e vetë një mjeti, e shfaqur në bisedë në një kornizë të izoluar në një sajt tjetër (agent-demo-apps.dudko.workers.dev): nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj. Mjetet e tij ndjekin lejen që keni zgjedhur për mjetet: nën Auto ekzekutohen pa pyetur, nën Pyet një ndryshim pret përgjigjen tuaj, nën Vetëm lexim refuzohet. Joaktiv si parazgjedhje.',
   'mcp.questionsNote':
     'Gjatë thirrjes së një mjeti, një server mund t’ju kërkojë të plotësoni një formular. Përgjigjja juaj shkon vetëm te ai server: kurrë te asistenti, dhe nuk ruhet.',
   'mcp.err.url':
@@ -722,6 +774,8 @@ const sq: Catalog = {
   'awr.appSandboxBroken':
     'Aplikacioni ringarkoi kornizën e vet, ndaj u ndal. Ringarkojeni që të fillojë nga e para.',
   'awr.appWaiting': 'ju pret',
+  'awr.appWaitingFocus': 'Shko te ajo që pret aplikacioni',
+  'awr.appPromptsLabel': 'Çfarë pret aplikacioni nga serveri “{server}”',
   'awr.appTag': 'aplikacion',
   'awr.appsCount': 'Aplikacione: {count}',
   'awr.appLoading': 'Po ngarkohet aplikacioni…',
@@ -733,6 +787,7 @@ const sq: Catalog = {
   'awr.appMenu': 'Menyja e aplikacionit',
   'awr.appReload': 'Ringarko aplikacionin',
   'awr.appOpenPanel': 'Hape në panel',
+  'awr.appTaller': 'Më e lartë se biseda - ky aplikacion lëviz brenda kornizës së vet.',
   'awr.appHide': 'Fshihe aplikacionin',
   'awr.appServedBy':
     'Shërbehet nga {server} si {uri}. Nuk mund ta lexojë këtë bisedë, çelësat apo skedarët tuaj.',
@@ -762,7 +817,8 @@ const sq: Catalog = {
   'awr.model': 'Modeli',
   'awr.toolConsent': 'Leje për mjetet',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Ekzekuto çdo mjet pa pyetur',
+  'awr.mode.autopilotHint':
+    'Mos pyet kurrë: ekzekutohet çdo mjet, i asistentit dhe i një aplikacioni; një rregull i vendosur për një mjet vlen ende',
   'awr.mode.askWrites': 'Pyet',
   'awr.mode.askWritesHint':
     'Mjetet që vetëm lexojnë menjëherë; pyet përpara gjithçkaje që ekzekuton kod ose ndryshon të dhëna',

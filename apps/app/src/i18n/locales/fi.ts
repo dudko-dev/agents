@@ -475,7 +475,7 @@ const fi: Catalog = {
     'Pois päältä: avustaja ei voi hakea tiedostoistasi ja keskusteluistasi, ja hakemisto on poistettu tältä laitteelta. Kytke päälle, niin se rakennetaan uudelleen.',
   'ks.semTitle': 'Haku merkityksen mukaan',
   'ks.semLead':
-    'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), ja se on pois päältä, kunnes kytket sen päälle.',
+    'Löytää myös sen, mitä tarkoitat, ei vain kirjoittamiasi sanoja: ”putkimiehen lasku” voi löytää muistiinpanon ”maksu putken korjauksesta”. Se tarvitsee yhdistetyn palveluntarjoajan, joka tekee upotuksia (embeddings), tai tälle laitteelle ladatun mallin, ja se on pois päältä, kunnes kytket sen päälle.',
   'ks.semOn': 'Haku merkityksen mukaan',
   'ks.semNoProvider':
     'Mikään yhdistetyistä palveluntarjoajista ei tee täällä upotuksia (Google, OpenAI, OpenRouter ja Qwen tekevät). Yhdistä jokin niistä, niin voit kytkeä tämän päälle; sanahaku toimii ennallaan.',
@@ -491,6 +491,54 @@ const fi: Catalog = {
     'Haku merkityksen mukaan kytkeytyi itse pois: {model} ei ole enää palveluntarjoajan {provider} mallien luettelossa. Mitään ei lähetetty toiselle mallille, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi mallin.',
   'ks.semOffUnsaved':
     'Haku merkityksen mukaan kytkeytyi itse pois: vektoreita tekevää palveluntarjoajaa ei ollut tallennettu. Mitään ei lähetetty toiselle palveluntarjoajalle, ja vektorit poistettiin. Kytke haku uudelleen päälle valitaksesi, kuka ne tekee.',
+  'ks.semOffDevice':
+    'Merkityshaku kytkeytyi itse pois: sen malli ei ole tällä laitteella - poistettu, selaimen tyhjentämä, tai tämä on toinen laite (varmuuskopio ei sisällä sitä). Tarjoajalle ei lähetetty mitään, ja vektorit poistettiin. Lataa malli uudelleen kytkeäksesi sen päälle.',
+  'od.title': 'Tällä laitteella',
+  'od.unsupported': 'Tämä selain ei pysty ajamaan malleja laitteella.',
+  'od.tooBig':
+    'Tämä malli on liian suuri tälle laitteelle: selain sulkisi välilehden mallin ollessa käynnissä. Valitse pienempi tai palveluntarjoaja.',
+  'od.downloading': 'Ladataan: {loaded} / {total}',
+  'od.stop': 'Pysäytä',
+  'od.ready': 'Ladattu: {size} tällä laitteella.',
+  'od.delete': 'Poista ladattu malli',
+  'od.stopped': 'Pysäytetty. Kokonaan saapuneet tiedostot säilyvät: uusi lataus jatkaa siitä.',
+  'od.failed': 'Lataus ei valmistunut. Mitään rikkinäistä ei säilytetä - yritä uudelleen.',
+  'od.consentAsk': 'Ladataanko {model} tälle laitteelle?',
+  'od.consentWhat':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä: tallenteitasi ja tiedostojesi ja keskustelujesi tekstiä ei lähetetä sitä varten minnekään. Se, mitä se tuottaa, kulkee eteenpäin kuten kaikki mitä kirjoitat: litterointi viestiisi, haun löytämät kohdat keskustelun mallille. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
+  'od.license': 'Lisenssi: {license}.',
+  'od.heavy':
+    'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
+  'od.download': 'Lataa ({size})',
+  'od.start': 'Lataa malli ({size})…',
+  'od.semNote':
+    '{model} muuttaa indeksoitujen tiedostojen ja keskustelujen tekstin vektoreiksi tällä laitteella: sitä varten ei lähetetä mitään, ja se on ilmaista. Haun löytämä menee silti keskustelun mallille, kuten minkä tahansa tarjoajan kanssa. Ensimmäisellä kerralla se kestää hetken.',
+  'od.first': 'Lataa ensin malli, jotta voit ottaa tämän käyttöön.',
+  'od.sttModel': 'Malli tällä laitteella',
+  'od.sttNote':
+    'Whisper muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. Whisper saa sovelluksen kielen ({language}) eikä tunnista muuta: sanellaksesi toisella kielellä vaihda sovelluksen kieli ({where}) tai valitse tarjoaja. Whisper base on nopeampi; Whisper small tekee vähemmän virheitä (venäjäksi noin puolet), mutta on kolme kertaa suurempi ladata ja ajaa.',
+  'od.messagesNote':
+    'Ääniviesti tallennetaan työtilasi tiedostoksi ja litteroidaan tällä laitteella ennen kuin avustaja suunnittelee vastauksensa: tallenne jää tänne, sen teksti menee keskustelun mallille.',
+  'od.sttMissing': 'malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni)',
+  'od.sttFailed': 'tämän laitteen mallia ei voitu ajaa (selaimelta voi puuttua muistia)',
+  'od.sttTimeout': 'tämän laitteen malli kesti liian kauan ja pysäytettiin',
+  'od.sttAbsent':
+    'Puheentunnistus on asetettu tälle laitteelle, mutta {model} ei ole täällä - poistettu, selaimen tyhjentämä, tai tämä on toinen laite. Lataa se alta tai valitse tarjoaja: siihen asti puheentunnistusta ei ole.',
+  'od.offline': 'Se toimii ilman verkkoa: malli ja sen suoritusympäristö säilytetään täällä.',
+  'od.mayEvict':
+    'Selain voi poistaa sen, kun laitteelta loppuu tila - ja Safari, jos sivustoa ei ole lisätty Koti-valikkoon, 7 päivän jälkeen ilman käyntiä. Sen voi ladata uudelleen.',
+  'od.noSpace':
+    'Tila ei riitä: selain jättää tälle sivustolle {free}, ja malli tarvitsee {size}. Vapauta tilaa tai valitse tarjoaja.',
+  'od.deleteAskSearch':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Merkityshaku kytkeytyy pois ja sen vektorit poistetaan. Voit ladata sen uudelleen ja kytkeä haun päälle.',
+  'od.deleteAskVoice':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Puheentunnistus tällä laitteella lakkaa, kunnes lataat sen uudelleen - mikään tarjoaja ei tule tilalle.',
+  'od.errMissing':
+    'Ääniviestiä ei voitu litteroida: malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni).',
+  'od.errTimeout':
+    'Ääniviestiä ei voitu litteroida: tämän laitteen malli kesti liian kauan ja pysäytettiin.',
+  'od.errFailed':
+    'Ääniviestiä ei voitu litteroida: tämän laitteen malli ei pystynyt toimimaan (selaimelta ehkä puuttuu muistia).',
   'ks.semSends':
     'Kun se on päällä, indeksoitujen tiedostojesi ja keskustelujesi teksti lähetetään avaimellasi palveluun {provider} ({model}) muutama osa kerrallaan ja muutetaan vektoreiksi - merkitystä kuvaaviksi lukujonoiksi. Jokainen haku lähettää myös hakunsa. Vektorit pysyvät tällä laitteella; varmuuskopio ei sisällä niitä (ne tehdään uudelleen tekstistä). Pois kytkeminen poistaa ne.',
   'ks.semSwitchAsk':
@@ -517,6 +565,9 @@ const fi: Catalog = {
   'ks.semFail.unusable':
     'malli lähetti vektoreita, joita ei voi tallentaa (eri kokoisia kuin pyydettiin tai kuin tallennetut): valitse toinen upotusmalli.',
   'ks.semFail.failed': 'palveluntarjoajan vastausta ei voitu käyttää.',
+  'ks.semFail.deviceMissing': 'malli ei ole enää tällä laitteella.',
+  'ks.semFail.deviceFailed':
+    'tämän laitteen malli ei pystynyt toimimaan (selaimelta ehkä puuttuu muistia).',
   'ks.semQueryFailed': 'Viimeisin haku ei voinut käyttää merkitystä, joten se haki vain sanoilla.',
   'ks.semSent': 'Tältä sivulta lähetetty tähän mennessä: {tokens} tokenia.',
   'ks.semSentAbout': 'Tältä sivulta lähetetty tähän mennessä: noin {tokens} tokenia.',
@@ -601,7 +652,7 @@ const fi: Catalog = {
   'mcp.apps': 'Tämän palvelimen sovellukset',
   'mcp.appsFor': 'Palvelimen {name} sovellukset',
   'mcp.appsNote':
-    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Jokaisesta työkalusta, jonka se haluaa ajaa, kysytään ensin sinulta. Oletuksena pois.',
+    'Työkalun oma käyttöliittymä, näytetään keskustelussa eristetyssä kehyksessä toisella sivustolla (agent-demo-apps.dudko.workers.dev): se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi. Sen työkalut noudattavat työkaluille valitsemaasi lupaa: Auto-tilassa ne ajetaan kysymättä, Kysy-tilassa muutos odottaa vastaustasi ja Vain luku -tilassa se torjutaan. Oletuksena pois.',
   'mcp.questionsNote':
     'Työkalukutsun aikana palvelin voi pyytää sinua täyttämään lomakkeen. Vastauksesi menee vain sille palvelimelle: ei koskaan avustajalle, eikä sitä säilytetä.',
   'mcp.err.url':
@@ -724,6 +775,8 @@ const fi: Catalog = {
   'awr.appSandboxBroken':
     'Sovellus latasi kehyksensä uudelleen, joten se pysäytettiin. Lataa se uudelleen aloittaaksesi alusta.',
   'awr.appWaiting': 'odottaa sinua',
+  'awr.appWaitingFocus': 'Siirry siihen, mitä sovellus odottaa',
+  'awr.appPromptsLabel': 'Mitä palvelimen ”{server}” sovellus odottaa',
   'awr.appTag': 'sovellus',
   'awr.appsCount': 'Sovelluksia: {count}',
   'awr.appLoading': 'Ladataan sovellusta…',
@@ -735,6 +788,7 @@ const fi: Catalog = {
   'awr.appMenu': 'Sovellusvalikko',
   'awr.appReload': 'Lataa sovellus uudelleen',
   'awr.appOpenPanel': 'Avaa paneelissa',
+  'awr.appTaller': 'Keskustelua korkeampi - tätä sovellusta vieritetään sen kehyksen sisällä.',
   'awr.appHide': 'Piilota sovellus',
   'awr.appServedBy':
     'Tarjoaa {server} nimellä {uri}. Se ei voi lukea tätä keskustelua, avaimiasi eikä tiedostojasi.',
@@ -763,7 +817,8 @@ const fi: Catalog = {
   'awr.model': 'Malli',
   'awr.toolConsent': 'Työkalujen lupa',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Aja kaikki työkalut kysymättä',
+  'awr.mode.autopilotHint':
+    'Älä koskaan kysy: kaikki työkalut ajetaan, avustajan ja sovelluksen; työkalulle asetettu sääntö on yhä voimassa',
   'awr.mode.askWrites': 'Kysy',
   'awr.mode.askWritesHint':
     'Vain lukevat työkalut heti; kysy ennen kaikkea, mikä ajaa koodia tai muuttaa tietoja',

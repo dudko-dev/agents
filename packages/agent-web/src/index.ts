@@ -1,9 +1,10 @@
 // ── Agent ──────────────────────────────────────────────────────────────────
-export { createAgent } from './agent/runner.js'
+export { appGrantKey, createAgent } from './agent/runner.js'
 export type {
   Agent,
   AppSamplingOptions,
   AppSamplingRequest,
+  AppToolCallOptions,
   AppToolCallRequest,
   CompactOptions,
   CompactResult,

@@ -308,7 +308,12 @@ interface IPlainTool {
   description: string
   input: Record<string, z.ZodType>
   output?: Record<string, z.ZodType>
-  annotations?: { readOnlyHint: boolean }
+  annotations?: {
+    readOnlyHint: boolean
+    destructiveHint?: boolean
+    idempotentHint?: boolean
+    openWorldHint?: boolean
+  }
   /** The tool's `_meta` (MCP Apps: `ui.resourceUri`, `ui.visibility`). */
   meta?: JsonObject
   run: (args: JsonObject) => IToolResult
@@ -511,6 +516,38 @@ export const startLocalMcpServer = async (
           run: () => {
             calls.push({ name: 'flights.refresh', args: {} })
             return flightsResult({ from: 'LIS', to: 'VIE', date: '2026-12-12' })
+          },
+        },
+        {
+          name: 'flights.hold',
+          description: 'Hold a seat for a while (for the app; changes data, not destructive)',
+          input: { flight: z.string() },
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: false,
+            idempotentHint: false,
+            openWorldHint: false,
+          },
+          meta: app(['app']),
+          run: (args) => {
+            calls.push({ name: 'flights.hold', args })
+            return { content: [{ type: 'text', text: `held:${String(args.flight)}` }] }
+          },
+        },
+        {
+          name: 'flights.cancel',
+          description: 'Cancel a booking (for the app; destructive)',
+          input: { booking: z.string() },
+          annotations: {
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: true,
+            openWorldHint: false,
+          },
+          meta: app(['app']),
+          run: (args) => {
+            calls.push({ name: 'flights.cancel', args })
+            return { content: [{ type: 'text', text: `cancelled:${String(args.booking)}` }] }
           },
         },
         {

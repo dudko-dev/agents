@@ -257,8 +257,9 @@ against its production build.
   transcript's `htmlPreview` / `renderFileContent` are a context of their own
   (`useTranscriptPreview`, read by an open dialog only: a host's new function each render would
   draw every link again - so is `ImageViewerProvider`'s value memoised); keys go to the TOPMOST
-  of the package's dialogs (`dialog-layers.ts`, `useDialogLayer`: the file dialog and the viewer;
-  a Markdown file in the preview links on, and the dialog below took Esc and Tab too);
+  of the package's dialogs (`dialog-layers.ts`, `useDialogLayer(active?)`: the file dialog, the
+  viewer, and an MCP App while it is full screen; a Markdown file in the preview links on, and the
+  dialog below took Esc and Tab too);
   `tests/named-files.test.ts`, `e2e/named-files.spec.ts` (the page's `links`: one listing, renders
   counted by React's Profiler, a deletion while open, an unreadable picture - each with a mutation
   check)), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
@@ -297,7 +298,14 @@ against its production build.
   `mcp.app` → `apps` → `message.apps`, the tool call tagged (`ToolCallView.app`, kept through
   `step.complete`); an app's consent request (`ApprovalView.app`) outlives `run.start` and
   `stopped`, and is NEVER mirrored onto a message; `useAgent` keeps its resolvers apart (a run
-  ending does not answer them). `<AgentChat mcpApps appPanel …>`, `<AgentComposer draft>` (an
+  ending does not answer them), and keeps an app's "Always allow" for the page's life
+  (`appToolGrants`, a module-level set by default, handed to the core's `approveAppToolCall`:
+  a rebuilt agent or a remounted chat keeps it; its keys are the core's `appGrantKey` - the
+  server's connection (`McpAppTool.serverId`, which `useMcpAppHost` passes), the tool, the app -
+  and a `'deny'` rule or Read-only is decided before it - `tests/app-grants.test.ts`). Consent for
+  an app's call is the agent's mode as it is: Auto asks nothing (the owner's decision,
+  2026-11-30). The request names the frame that asked (`AppToolCall.frame` →
+  `ApprovalView.app.frame`): two frames of one app each have their own prompts. `<AgentChat mcpApps appPanel …>`, `<AgentComposer draft>` (an
   accepted app message, never sent). The MCP hooks take `apps: true` and return `apps`
   (`mcpAppsRouter`, `./mcp` entry). **Security boundary**: every guard has a `guard …` test in
   `tests/apps.test.ts` AND in `e2e/apps.spec.ts` (the demo, a real MCP server with the test
@@ -310,10 +318,36 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   only with a handler (`MCP_APP_OPTIONAL_REQUESTS`; `hostCapabilities` says only what is on, never
   `sampling.tools`), and `ui/request-display-mode` grants `fullscreen` only to an app that declared
   it (`appDisplayModeAllowed`), right after the user acted in its frame (`appGestureOf`: the
-  frame's element focused + `navigator.userActivation`), never while it waits for the user (it goes
-  back inline then); no `pip`. Full screen is CSS on the same element (`awr-frame--fullscreen`,
+  frame's element focused + `navigator.userActivation`); no `pip`. An app's prompts are drawn
+  WHERE THE APP IS: inline in the transcript; in the panel / sheet / full screen in that chrome
+  (`<McpAppFrame renderPrompts>`: `.awr-frame__prompts`, a flex item above the well - never over
+  the frame, never inside it; `host.pendingFor(app)` / `isApprovalOfApp`), left out of the
+  transcript by `<AgentChat>` (`awayApps`; `onDisplayChange` tells it of full screen), the focus
+  moved to their REGION (never a button, and only from the app or from nowhere - never from the
+  message box), the "waiting for you" badge a button to them (or to this app's card, `data-app`).
+  Every "yes" to an app is an `ArmedButton` (`src/components/ArmedButton.tsx` over the pure
+  `src/prompt-arming.ts`: 500 ms shown, uncovered and still before a press counts, disarmed by a
+  move, a press from before the arming / a key repeat never counts) - in the transcript and the
+  chrome alike; the agent's own cards keep plain buttons. With `renderPrompts` a full-screen
+  app stays full screen while it waits; without it (a host's own frame) it goes back inline, as
+  before. Guards (box apart, pointer the host's, not twice, stays full screen, the arming, the
+  frame match): `tests/apps.test.ts`, `tests/app-prompts.test.ts` and `e2e/apps.spec.ts` /
+  `e2e/demo-server-app.spec.ts`; a change to any of them needs a mutation check (each test must
+  fail with its guard taken out).
+  The inline height (`appHeightCap`, `mcp-app.ts`): the app's whole wish up to three heights of the
+  chat body (rounded down to 100 px, at least `APP_MAX_HEIGHT` 800, at most 6000), told as
+  `containerDimensions.maxHeight` when it grows - while a frame is shown its cap never shrinks
+  (`nextAppHeightCap`: a keyboard or a rotation never gives a drawn app a scroller of its own);
+  over it, the app scrolls inside and the chrome
+  says so (`appTaller`, Open in panel, Full screen when allowed and declared). The chat's height
+  is the smaller of the transcript's box and the window (no ratchet in an unsized chat); size
+  reports are applied once per animation frame; an inline app's head is sticky (`overflow: clip`
+  on the frame) so the host's label stays in view. The transcript is the one scroller:
+  `e2e/apps.spec.ts` ("one scroller on a phone": a touch drag over the frame moves the chat, the
+  app's document does not scroll - the test app's Grow / Measure). Headless Chromium is not iOS:
+  check scroll chaining over a frame on a real iPhone (WebKit) before relying on it there. Full screen is CSS on the same element (`awr-frame--fullscreen`,
   fixed over `.awr-chat` or the viewport; the iframe is never re-parented - that would reload it),
-  a holder keeps its place, focus guards, Esc, Exit. Downloads: `appDownloadOf` (one file),
+  a holder keeps its place, focus guards, Esc (only while it is the topmost dialog layer), Exit. Downloads: `appDownloadOf` (one file),
   `appFileNameOf`, `appDownloadRefusal` (programs, scripts, HTML / SVG / XML by name and type),
   `resolveAppDownload` (a link read through `connection.readResource`, its type judged again),
   `saveAppFile` (octet-stream blob, `<a download>` on the click). Sampling: the core's

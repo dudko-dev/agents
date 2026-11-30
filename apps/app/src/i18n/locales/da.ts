@@ -469,7 +469,7 @@ const da: Catalog = {
     'Fra: assistenten kan ikke søge i dine filer og chats, og indekset er slettet fra denne enhed. Slå det til for at bygge det igen.',
   'ks.semTitle': 'Søgning efter betydning',
   'ks.semLead':
-    'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, og det er slået fra, til du slår det til.',
+    'Finder også det, du mener, ikke kun de ord, du skriver: “regningen fra VVS-manden” kan finde en note om “betaling for reparation af røret”. Det kræver en tilsluttet udbyder, der laver embeddings, eller en model hentet til denne enhed, og det er slået fra, til du slår det til.',
   'ks.semOn': 'Søgning efter betydning',
   'ks.semNoProvider':
     'Ingen af dine tilsluttede udbydere laver embeddings her (Google, OpenAI, OpenRouter og Qwen gør). Tilslut en af dem for at slå det til; søgning efter ord virker som før.',
@@ -485,6 +485,54 @@ const da: Catalog = {
     'Søgning efter betydning slog sig selv fra: {model} er ikke længere på listen over modeller hos {provider}. Intet blev sendt til en anden model, og vektorerne blev slettet. Slå den til igen for at vælge en model.',
   'ks.semOffUnsaved':
     'Søgning efter betydning slog sig selv fra: der var ikke gemt nogen udbyder til at lave vektorerne. Intet blev sendt til en anden udbyder, og vektorerne blev slettet. Slå den til igen for at vælge, hvem der laver dem.',
+  'ks.semOffDevice':
+    'Søgning efter betydning slog sig selv fra: dens model er ikke på denne enhed - slettet, ryddet af browseren, eller det er en anden enhed (en sikkerhedskopi har den ikke med). Intet blev sendt til en udbyder, og vektorerne blev slettet. Hent modellen igen for at slå den til.',
+  'od.title': 'På denne enhed',
+  'od.unsupported': 'Denne browser kan ikke køre modeller på enheden.',
+  'od.tooBig':
+    'Denne model er for stor til denne enhed: browseren ville lukke fanen, mens den kører. Vælg en mindre eller en udbyder.',
+  'od.downloading': 'Henter: {loaded} af {total}',
+  'od.stop': 'Stop',
+  'od.ready': 'Hentet: {size} på denne enhed.',
+  'od.delete': 'Slet den hentede model',
+  'od.stopped': 'Stoppet. Filerne, der kom hele, er gemt: en ny hentning fortsætter derfra.',
+  'od.failed': 'Hentningen blev ikke færdig. Intet ødelagt er gemt - prøv igen.',
+  'od.consentAsk': 'Hent {model} til denne enhed?',
+  'od.consentWhat':
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her: dine optagelser og teksten i dine filer og chats sendes ingen steder hen for den. Det, den laver, går videre som alt, hvad du skriver: en transskription ind i din besked, de passager en søgning finder til chattens model. Dens afviklingsmiljø ({runtime}) kommer fra dette websted.',
+  'od.license': 'Licens: {license}.',
+  'od.heavy':
+    'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
+  'od.download': 'Hent ({size})',
+  'od.start': 'Hent modellen ({size})…',
+  'od.semNote':
+    'Teksten i de indekserede filer og chats gøres til vektorer af {model} på denne enhed: intet sendes for det, og det er gratis. Det, en søgning finder, går stadig til chattens model, som med enhver udbyder. Første gang tager det et stykke tid.',
+  'od.first': 'Hent først modellen for at slå det til.',
+  'od.sttModel': 'Model på denne enhed',
+  'od.sttNote':
+    'Din stemme gøres til tekst af Whisper på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. Whisper får appens sprog ({language}) og genkender ikke andre: vil du diktere på et andet sprog, så skift appens sprog ({where}) eller vælg en udbyder. Whisper base er hurtigere; Whisper small laver færre fejl (på russisk omkring halvt så mange), men er tre gange så stor at hente og at køre.',
+  'od.messagesNote':
+    'En talebesked gemmes som en fil i dit arbejdsområde og transskriberes på denne enhed, før assistenten planlægger sit svar: optagelsen bliver her, dens tekst går til chattens model.',
+  'od.sttMissing': 'modellen er ikke på denne enhed (hent den under Indstillinger → Stemme)',
+  'od.sttFailed': 'modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse)',
+  'od.sttTimeout': 'modellen på denne enhed tog for lang tid og blev stoppet',
+  'od.sttAbsent':
+    'Talegenkendelse er sat til denne enhed, men {model} er her ikke - slettet, ryddet af browseren, eller det er en anden enhed. Hent den herunder, eller vælg en udbyder: indtil da er der ingen talegenkendelse.',
+  'od.offline': 'Den virker offline: modellen og dens afviklingsmiljø gemmes her.',
+  'od.mayEvict':
+    'Browseren kan fjerne den, når enheden mangler plads - og Safari, for et websted der ikke er føjet til hjemmeskærmen, efter 7 dage uden besøg. Den kan hentes igen.',
+  'od.noSpace':
+    'Ikke plads nok: browseren giver dette websted {free}, og modellen kræver {size}. Frigør plads, eller vælg en udbyder.',
+  'od.deleteAskSearch':
+    'Slet {model} ({size}) fra denne enhed? Søgning efter betydning slås fra, og dens vektorer slettes. Du kan hente den igen og slå den til.',
+  'od.deleteAskVoice':
+    'Slet {model} ({size}) fra denne enhed? Talegenkendelse på denne enhed stopper, til du henter den igen - ingen udbyder tager over.',
+  'od.errMissing':
+    'Talebeskeden kunne ikke transskriberes: modellen er ikke på denne enhed (hent den under Indstillinger → Stemme).',
+  'od.errTimeout':
+    'Talebeskeden kunne ikke transskriberes: modellen på denne enhed tog for lang tid og blev stoppet.',
+  'od.errFailed':
+    'Talebeskeden kunne ikke transskriberes: modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse).',
   'ks.semSends':
     'Når det er slået til, sendes teksten fra dine indekserede filer og chats til {provider} ({model}) med din nøgle, nogle dele ad gangen, og laves om til vektorer - lister af tal, der står for betydningen. Hver søgning sender også sin forespørgsel. Vektorerne bliver på denne enhed; en backup indeholder dem ikke (de laves igen ud fra teksten). Slår du det fra, slettes de.',
   'ks.semSwitchAsk':
@@ -509,6 +557,9 @@ const da: Catalog = {
   'ks.semFail.unusable':
     'modellen sendte vektorer, der ikke kan gemmes (en anden størrelse end den bedte om eller end de gemte): vælg en anden embedding-model.',
   'ks.semFail.failed': 'udbyderens svar kunne ikke bruges.',
+  'ks.semFail.deviceMissing': 'modellen er ikke længere på denne enhed.',
+  'ks.semFail.deviceFailed':
+    'modellen på denne enhed kunne ikke køre (browseren mangler måske hukommelse).',
   'ks.semQueryFailed': 'Den seneste søgning kunne ikke bruge betydning og søgte kun efter ord.',
   'ks.semSent': 'Sendt fra denne side indtil nu: {tokens} tokens.',
   'ks.semSentAbout': 'Sendt fra denne side indtil nu: omkring {tokens} tokens.',
@@ -593,7 +644,7 @@ const da: Catalog = {
   'mcp.apps': 'Apps fra denne server',
   'mcp.appsFor': 'Apps fra serveren {name}',
   'mcp.appsNote':
-    'Et værktøjs egen brugerflade, vist i chatten i en afskærmet ramme på et andet websted (agent-demo-apps.dudko.workers.dev): den kan ikke læse denne chat, dine nøgler eller dine filer. Hvert værktøj, den vil køre, bliver du spurgt om først. Slået fra som standard.',
+    'Et værktøjs egen brugerflade, vist i chatten i en afskærmet ramme på et andet websted (agent-demo-apps.dudko.workers.dev): den kan ikke læse denne chat, dine nøgler eller dine filer. Dens værktøjer følger den tilladelse, du har valgt for værktøjer: under Auto kører de uden at spørge, under Spørg venter en ændring på dit svar, og under Kun læsning bliver den afvist. Slået fra som standard.',
   'mcp.questionsNote':
     'Under et værktøjskald kan en server bede dig udfylde en formular. Dit svar går kun til den server: aldrig til assistenten, og det gemmes ikke.',
   'mcp.err.url':
@@ -714,6 +765,8 @@ const da: Catalog = {
   'awr.appSandboxBroken':
     'Appen genindlæste sin ramme og blev derfor stoppet. Genindlæs den for at starte forfra.',
   'awr.appWaiting': 'venter på dig',
+  'awr.appWaitingFocus': 'Gå til det, appen venter på',
+  'awr.appPromptsLabel': 'Det, appen fra serveren “{server}” venter på',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Indlæser appen…',
@@ -724,6 +777,7 @@ const da: Catalog = {
   'awr.appMenu': 'Appmenu',
   'awr.appReload': 'Genindlæs appen',
   'awr.appOpenPanel': 'Åbn i panelet',
+  'awr.appTaller': 'Højere end chatten - denne app ruller inde i sin ramme.',
   'awr.appHide': 'Skjul appen',
   'awr.appServedBy':
     'Leveret af {server} som {uri}. Den kan ikke læse denne chat, dine nøgler eller dine filer.',
@@ -752,7 +806,8 @@ const da: Catalog = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Tilladelse til værktøjer',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Kør alle værktøjer uden at spørge',
+  'awr.mode.autopilotHint':
+    'Spørg aldrig: alle værktøjer kører, assistentens og en apps; en regel sat for et værktøj gælder stadig',
   'awr.mode.askWrites': 'Spørg',
   'awr.mode.askWritesHint':
     'Værktøjer, der kun læser, med det samme; spørg før alt, der kører kode eller ændrer data',

@@ -144,6 +144,28 @@ export type SemanticResolution =
   | { kind: 'save'; provider: ProviderId; modelId: string }
   | { kind: 'gone'; reason: 'provider' | 'model'; provider: ProviderId; model?: string }
   | { kind: 'gone'; reason: 'unsaved' }
+  /** On, with the model downloaded to this device (`ondevice/`) - saved when it was turned on. */
+  | { kind: 'device' }
+  /** On with the device, but its model is no longer on this device: it is to be turned OFF. */
+  | { kind: 'gone'; reason: 'device' }
+
+/**
+ * Search by meaning on THIS device (`settings.semanticEngine` `device`, saved at turn-on): on while
+ * the model's files are all here; not known while they are read (or a download runs - nothing
+ * sent either way); gone once they are not - deleted here or in another tab - so it turns itself
+ * off, never over to a provider.
+ */
+export const resolveDeviceSemantic = (input: {
+  on: boolean
+  state: 'unknown' | 'missing' | 'downloading' | 'ready' | 'failed' | 'stopped'
+}): SemanticResolution =>
+  !input.on
+    ? { kind: 'off' }
+    : input.state === 'ready'
+      ? { kind: 'device' }
+      : input.state === 'unknown' || input.state === 'downloading'
+        ? { kind: 'unknown' }
+        : { kind: 'gone', reason: 'device' }
 
 export const resolveSemantic = (input: {
   on: boolean
@@ -190,6 +212,6 @@ export const resolveSemantic = (input: {
 
 /** Why it turned itself off, as the settings keep it for Settings to say (`semanticOff`). */
 export const semanticOffOf = (gone: Extract<SemanticResolution, { kind: 'gone' }>): SemanticOff =>
-  gone.reason === 'unsaved'
-    ? { reason: 'unsaved' }
+  gone.reason === 'unsaved' || gone.reason === 'device'
+    ? { reason: gone.reason }
     : { reason: gone.reason, provider: gone.provider, ...(gone.model ? { model: gone.model } : {}) }

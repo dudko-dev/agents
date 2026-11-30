@@ -462,7 +462,7 @@ const ht: Catalog = {
     'Etenn: asistan an pa ka chèche nan fichye ak chat ou yo, e yo efase endèks la sou aparèy sa a. Limen l pou yo bati l ankò.',
   'ks.semTitle': 'Rechèch pa sans',
   'ks.semLead':
-    'Li jwenn sa ou vle di tou, pa sèlman mo ou tape yo: “fakti plonbye a” ka jwenn yon nòt sou “peman pou reparasyon tiyo a”. Li bezwen yon founisè ki konekte ki fè embeddings, epi li fèmen jiskaske ou limen l.',
+    'Li jwenn sa ou vle di tou, pa sèlman mo ou tape yo: “fakti plonbye a” ka jwenn yon nòt sou “peman pou reparasyon tiyo a”. Li bezwen yon founisè ki konekte ki fè embeddings, oswa yon modèl ki telechaje sou aparèy sa a, epi li fèmen jiskaske ou limen l.',
   'ks.semOn': 'Rechèch pa sans',
   'ks.semNoProvider':
     'Okenn nan founisè ki konekte yo pa fè embeddings isit la (Google, OpenAI, OpenRouter ak Qwen fè l). Konekte youn ladan yo pou limen sa; rechèch pa mo mache jan l ye a.',
@@ -478,6 +478,54 @@ const ht: Catalog = {
     'Rechèch pa sans fèmen poukont li: {model} pa nan lis modèl {provider} yo ankò. Yo pa voye anyen bay yon lòt modèl, epi yo efase vektè yo. Limen l ankò pou w chwazi yon modèl.',
   'ks.semOffUnsaved':
     'Rechèch pa sans fèmen poukont li: pa t gen okenn founisè ki te anrejistre pou fè vektè yo. Yo pa voye anyen bay yon lòt founisè, epi yo efase vektè yo. Limen l ankò pou w chwazi kiyès ki fè yo.',
+  'ks.semOffDevice':
+    'Rechèch pa sans fèmen poukont li: modèl li pa sou aparèy sa a - yo efase l, navigatè a netwaye l, oswa se yon lòt aparèy (yon sovgad pa pote l). Yo pa voye anyen bay okenn founisè, epi yo efase vektè yo. Telechaje modèl la ankò pou limen l.',
+  'od.title': 'Sou aparèy sa a',
+  'od.unsupported': 'Navigatè sa a pa ka fè modèl yo mache sou aparèy la.',
+  'od.tooBig':
+    'Modèl sa a twò gwo pou aparèy sa a: navigatè a ta fèmen onglè a pandan l ap mache. Chwazi yon pi piti, oswa yon founisè.',
+  'od.downloading': 'Ap telechaje: {loaded} sou {total}',
+  'od.stop': 'Kanpe',
+  'od.ready': 'Telechaje: {size} sou aparèy sa a.',
+  'od.delete': 'Efase modèl ki telechaje a',
+  'od.stopped': 'Kanpe. Fichye ki te rive antye yo rete: si ou telechaje ankò, l ap kontinye la.',
+  'od.failed': 'Telechajman an pa fini. Yo pa kenbe anyen ki kase - eseye ankò.',
+  'od.consentAsk': 'Telechaje {model} sou aparèy sa a?',
+  'od.consentWhat':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la: anrejistreman ou yo ak tèks fichye ak chat ou yo pa voye okenn kote pou li. Sa li fè kontinye wout li tankou tout sa ou ekri: yon transkripsyon nan mesaj ou, pasaj yon rechèch jwenn yo ale bay modèl chat la. Motè li ({runtime}) soti nan sit sa a.',
+  'od.license': 'Lisans: {license}.',
+  'od.heavy':
+    'Yon gwo modèl pou aparèy sa a: sou yon iPhone, oswa yon aparèy ki gen ti memwa, navigatè a ka fèmen onglè a pandan l ap mache. Eseye l sou yon bagay kout anvan.',
+  'od.download': 'Telechaje ({size})',
+  'od.start': 'Telechaje modèl la ({size})…',
+  'od.semNote':
+    '{model} sou aparèy sa a fè tèks fichye ak chat ki endekse yo tounen vektè: yo pa voye anyen pou sa, epi li gratis. Sa yon rechèch jwenn toujou ale bay modèl chat la, tankou ak nenpòt founisè. Premye fwa a li pran yon ti tan.',
+  'od.first': 'Telechaje modèl la anvan pou w ka limen sa a.',
+  'od.sttModel': 'Modèl sou aparèy sa a',
+  'od.sttNote':
+    'Whisper sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. Whisper resevwa lang aplikasyon an ({language}) epi li pa rekonèt yon lòt: pou dikte nan yon lòt lang, chanje lang aplikasyon an ({where}) oswa chwazi yon founisè. Whisper base pi rapid; Whisper small fè mwens erè (an ris anviwon mwatye), men li twa fwa pi gwo pou telechaje ak pou travay.',
+  'od.messagesNote':
+    'Yon mesaj vokal rete kòm yon fichye nan espas travay ou epi yo transkri l sou aparèy sa a anvan asistan an planifye repons li: anrejistreman an rete isit la, tèks li ale bay modèl chat la.',
+  'od.sttMissing': 'modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa)',
+  'od.sttFailed': 'modèl ki sou aparèy sa a pa t ka mache (petèt navigatè a manke memwa)',
+  'od.sttTimeout': 'modèl ki sou aparèy sa a pran twòp tan epi yo kanpe l',
+  'od.sttAbsent':
+    'Rekonesans vwa mete sou aparèy sa a, men {model} pa la - yo efase l, navigatè a netwaye l, oswa se yon lòt aparèy. Telechaje l anba a, oswa chwazi yon founisè: jiska lè sa a pa gen rekonesans vwa.',
+  'od.offline': 'Li mache san entènèt: modèl la ak motè li rete isit la.',
+  'od.mayEvict':
+    'Navigatè a ka retire l lè aparèy la manke espas - epi Safari, pou yon sit ki pa sou ekran Akèy la, apre 7 jou san vizit. Ou ka telechaje l ankò.',
+  'od.noSpace':
+    'Pa gen ase plas: navigatè a kite {free} pou sit sa a, epi modèl la bezwen {size}. Libere plas, oswa chwazi yon founisè.',
+  'od.deleteAskSearch':
+    'Efase {model} ({size}) sou aparèy sa a? Rechèch pa sans ap fèmen epi y ap efase vektè li yo. Ou ka telechaje l ankò epi limen l.',
+  'od.deleteAskVoice':
+    'Efase {model} ({size}) sou aparèy sa a? Rekonesans vwa sou aparèy sa a ap kanpe jiskaske ou telechaje l ankò - okenn founisè pa pran plas li.',
+  'od.errMissing':
+    'Yo pa t ka transkri mesaj vokal la: modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa).',
+  'od.errTimeout':
+    'Yo pa t ka transkri mesaj vokal la: modèl ki sou aparèy sa a pran twòp tan epi yo kanpe l.',
+  'od.errFailed':
+    'Yo pa t ka transkri mesaj vokal la: modèl ki sou aparèy sa a pa t ka mache (petèt navigatè a manke memwa).',
   'ks.semSends':
     'Lè l limen, tèks fichye ak chat ou ki endekse yo voye bay {provider} ({model}) ak kle ou, kèk pati alafwa, epi yo tounen vektè - lis chif ki reprezante sans lan. Chak rechèch voye demann li tou. Vektè yo rete sou aparèy sa a; yon backup pa pote yo (yo refè yo ak tèks la). Fèmen l efase yo.',
   'ks.semSwitchAsk':
@@ -502,6 +550,9 @@ const ht: Catalog = {
   'ks.semFail.unusable':
     'modèl la voye vektè ki pa ka kenbe (yon lòt gwosè pase sa yo te mande a, oswa pase sa ki deja kenbe yo): chwazi yon lòt modèl embeddings.',
   'ks.semFail.failed': 'yo pa t ka itilize repons founisè a.',
+  'ks.semFail.deviceMissing': 'modèl la pa sou aparèy sa a ankò.',
+  'ks.semFail.deviceFailed':
+    'modèl ki sou aparèy sa a pa t ka mache (petèt navigatè a manke memwa).',
   'ks.semQueryFailed': 'Dènye rechèch la pa t ka itilize sans, kidonk li chèche pa mo sèlman.',
   'ks.semSent': 'Voye depi paj sa a jiska prezan: {tokens} token.',
   'ks.semSentAbout': 'Voye depi paj sa a jiska prezan: anviwon {tokens} token.',
@@ -584,7 +635,7 @@ const ht: Catalog = {
   'mcp.apps': 'Aplikasyon sèvè sa a',
   'mcp.appsFor': 'Aplikasyon sèvè {name}',
   'mcp.appsNote':
-    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Chak zouti li vle lanse, y ap mande w anvan. Fèmen pa defo.',
+    'Pwòp entèfas yon zouti, ki parèt nan chat la nan yon ankadreman izole sou yon lòt sit (agent-demo-apps.dudko.workers.dev): li pa ka li chat sa a, kle ou yo ni fichye ou yo. Zouti li yo swiv pèmisyon ou chwazi pou zouti yo: anba Oto yo lanse san mande, anba Mande yon chanjman ap tann repons ou, anba Lekti sèlman yo refize l. Fèmen pa defo.',
   'mcp.questionsNote':
     'Pandan yon apèl zouti, yon sèvè ka mande w ranpli yon fòm. Repons ou ale sèlman bay sèvè sa a: janm bay asistan an, e yo pa kenbe l.',
   'mcp.err.url':
@@ -706,6 +757,8 @@ const ht: Catalog = {
   'awr.appSandboxBroken':
     'Aplikasyon an te rechaje ankadreman l, kidonk yo kanpe l. Rechaje l pou l rekòmanse.',
   'awr.appWaiting': 'ap tann ou',
+  'awr.appWaitingFocus': 'Ale nan sa aplikasyon an ap tann',
+  'awr.appPromptsLabel': 'Sa aplikasyon sèvè “{server}” ap tann',
   'awr.appTag': 'aplikasyon',
   'awr.appsCount': 'Aplikasyon: {count}',
   'awr.appLoading': 'Aplikasyon an ap chaje…',
@@ -716,6 +769,7 @@ const ht: Catalog = {
   'awr.appMenu': 'Meni aplikasyon',
   'awr.appReload': 'Rechaje aplikasyon an',
   'awr.appOpenPanel': 'Louvri nan panno a',
+  'awr.appTaller': 'Pi wo pase chat la - aplikasyon sa a defile andedan ankadreman li.',
   'awr.appHide': 'Kache aplikasyon an',
   'awr.appServedBy': '{server} bay li kòm {uri}. Li pa ka li chat sa a, kle ou yo ni fichye ou yo.',
   'awr.appInPanel': 'louvri nan panno a',
@@ -742,7 +796,8 @@ const ht: Catalog = {
   'awr.model': 'Modèl',
   'awr.toolConsent': 'Pèmisyon pou zouti yo',
   'awr.mode.autopilot': 'Oto',
-  'awr.mode.autopilotHint': 'Lanse tout zouti san mande',
+  'awr.mode.autopilotHint':
+    'Pa janm mande: tout zouti lanse, pa asistan an ak pa yon aplikasyon; yon règ ou mete pou yon zouti toujou aplike',
   'awr.mode.askWrites': 'Mande',
   'awr.mode.askWritesHint':
     'Zouti ki li sèlman ale touswit; mande anvan tout sa ki lanse kòd oswa ki chanje done',

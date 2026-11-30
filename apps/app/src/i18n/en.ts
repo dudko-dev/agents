@@ -494,7 +494,7 @@ export const en = {
     'Off: the assistant cannot search your files and chats, and the index is deleted from this device. Turn it on to build it again.',
   'ks.semTitle': 'Search by meaning',
   'ks.semLead':
-    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, and it is off until you turn it on.',
+    'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, or a model downloaded to this device, and it is off until you turn it on.',
   'ks.semOn': 'Search by meaning',
   'ks.semNoProvider':
     'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen do). Connect one of them to turn this on; search by words works as it is.',
@@ -510,6 +510,55 @@ export const en = {
     'Search by meaning turned itself off: {model} is no longer in the list of models of {provider}. Nothing was sent to another model, and the vectors were deleted. Turn it on again to choose a model.',
   'ks.semOffUnsaved':
     'Search by meaning turned itself off: no provider was saved to make the vectors. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
+  'ks.semOffDevice':
+    'Search by meaning turned itself off: its model is not on this device - deleted, cleared by the browser, or this is another device (a backup does not carry it). Nothing was sent to a provider, and the vectors were deleted. Download the model again to turn it back on.',
+  'od.title': 'On this device',
+  'od.unsupported': 'This browser cannot run models on the device.',
+  'od.tooBig':
+    'This model is too big for this device: the browser would close the tab while it runs. Choose a smaller one, or a provider.',
+  'od.downloading': 'Downloading: {loaded} of {total}',
+  'od.stop': 'Stop',
+  'od.ready': 'Downloaded: {size} on this device.',
+  'od.delete': 'Delete the downloaded model',
+  'od.stopped':
+    'Stopped. The files that arrived whole are kept: downloading again goes on from there.',
+  'od.failed': 'The download did not finish. Nothing broken is kept - try again.',
+  'od.consentAsk': 'Download {model} to this device?',
+  'od.consentWhat':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: your recordings and the text of your files and chats are not sent anywhere for it. What it makes goes on like anything you write: a transcript into your message, the passages a search finds to the chat’s model. Its runtime ({runtime}) comes from this site.',
+  'od.license': 'Licence: {license}.',
+  'od.heavy':
+    'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
+  'od.download': 'Download ({size})',
+  'od.start': 'Download the model ({size})…',
+  'od.semNote':
+    'The text of the indexed files and chats is turned into vectors by {model} on this device: nothing is sent to make them, and it is free. What a search finds still goes to the chat’s model, as with any provider. The first time it takes a while.',
+  'od.first': 'Download the model first to turn this on.',
+  'od.sttModel': 'Model on this device',
+  'od.sttNote':
+    'Your voice is turned into text by Whisper on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. Whisper is told the app’s language ({language}) and does not detect another: to dictate in another language, switch the app’s language ({where}) or choose a provider. Whisper base is quicker; Whisper small makes fewer mistakes (in Russian about half as many) but is three times the download and the work.',
+  'od.messagesNote':
+    'A voice message is kept as a file of your workspace and transcribed on this device before the assistant plans its answer: the recording stays here, its text goes to the chat’s model.',
+  'od.sttMissing': 'the model is not on this device (download it in Settings → Voice)',
+  'od.sttFailed': 'the model on this device could not run (the browser may be short of memory)',
+  'od.sttTimeout': 'the model on this device took too long and was stopped',
+  'od.sttAbsent':
+    'Speech to text is set to run on this device, but {model} is not here - deleted, cleared by the browser, or this is another device. Download it below, or choose a provider: until then there is no speech to text.',
+  'od.offline': 'It works offline: the model and its runtime are kept here.',
+  'od.mayEvict':
+    'The browser may remove it when the device runs short of space - and Safari, for a site not added to the Home Screen, after 7 days without a visit. It can be downloaded again.',
+  'od.noSpace':
+    'Not enough room: the browser leaves this site {free}, and the model needs {size}. Free some space, or choose a provider.',
+  'od.deleteAskSearch':
+    'Delete {model} ({size}) from this device? Search by meaning turns off and its vectors are deleted. You can download it again and turn it back on.',
+  'od.deleteAskVoice':
+    'Delete {model} ({size}) from this device? Speech to text on this device stops until you download it again - no provider takes over.',
+  'od.errMissing':
+    'The voice message could not be transcribed: the model is not on this device (download it in Settings → Voice).',
+  'od.errTimeout':
+    'The voice message could not be transcribed: the model on this device took too long and was stopped.',
+  'od.errFailed':
+    'The voice message could not be transcribed: the model on this device could not run (the browser may be short of memory).',
   'ks.semSends':
     'On, the text of your indexed files and chats is sent to {provider} ({model}) with your key, a few parts at a time, and turned into vectors - lists of numbers that stand for the meaning. Each search sends its query too. The vectors stay on this device; a backup does not carry them (they are made again from the text). Off deletes them.',
   'ks.semSwitchAsk':
@@ -535,6 +584,9 @@ export const en = {
   'ks.semFail.unusable':
     'the model sent vectors that cannot be kept (another size than asked for, or than the ones kept): choose another embedding model.',
   'ks.semFail.failed': 'the provider’s answer could not be used.',
+  'ks.semFail.deviceMissing': 'the model is not on this device any more.',
+  'ks.semFail.deviceFailed':
+    'the model on this device could not run (the browser may be short of memory).',
   'ks.semQueryFailed': 'The last search could not use meaning, so it searched by words only.',
   'ks.semSent': 'Sent from this page so far: {tokens} tokens.',
   'ks.semSentAbout': 'Sent from this page so far: about {tokens} tokens.',
@@ -619,7 +671,7 @@ export const en = {
   'mcp.apps': 'Apps from this server',
   'mcp.appsFor': 'Apps of the server {name}',
   'mcp.appsNote':
-    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Every tool it wants to run is asked of you first. Off by default.',
+    'A tool’s own interface, shown in the chat in a sandboxed frame on another site (agent-demo-apps.dudko.workers.dev): it cannot read this chat, your keys or your files. Its tools follow the permission you chose for tools: under Auto they run without asking, under Ask a change waits for your answer, under Read only it is refused. Off by default.',
   'mcp.questionsNote':
     'During a tool call a server may ask you to fill in a form. Your answer goes to that server only: never to the assistant, and it is not kept.',
   'mcp.err.url':
@@ -744,6 +796,8 @@ export const en = {
   'awr.appSandboxBroken':
     'The app reloaded its frame, so it was stopped. Reload it to start again.',
   'awr.appWaiting': 'waiting for you',
+  'awr.appWaitingFocus': 'Go to what the app is waiting for',
+  'awr.appPromptsLabel': 'What the app from the server “{server}” is waiting for',
   'awr.appTag': 'app',
   'awr.appsCount': 'Apps: {count}',
   'awr.appLoading': 'Loading the app…',
@@ -754,6 +808,7 @@ export const en = {
   'awr.appMenu': 'App menu',
   'awr.appReload': 'Reload the app',
   'awr.appOpenPanel': 'Open in the panel',
+  'awr.appTaller': 'Taller than the chat - this app scrolls inside its frame.',
   'awr.appHide': 'Hide the app',
   'awr.appServedBy':
     'Served by {server} as {uri}. It cannot read this chat, your keys or your files.',
@@ -782,7 +837,8 @@ export const en = {
   'awr.model': 'Model',
   'awr.toolConsent': 'Permission to run tools',
   'awr.mode.autopilot': 'Auto',
-  'awr.mode.autopilotHint': 'Run every tool without asking',
+  'awr.mode.autopilotHint':
+    'Never ask: every tool runs, the assistant’s and an app’s; a rule set for a tool still applies',
   'awr.mode.askWrites': 'Ask',
   'awr.mode.askWritesHint':
     'Run tools that only read; ask before anything that runs code or changes data',

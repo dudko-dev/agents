@@ -230,6 +230,12 @@ export interface McpAppTool {
   visibility: McpAppVisibility[]
   /** The app it declares, if any. */
   resourceUri?: string
+  /**
+   * The server's identity on THIS connection - opaque, never its address: what an app's "always
+   * allow" is kept under (`AppToolCallRequest.serverId`). Another connection has another one: the
+   * server removed and added again, reconnected, or another server given the same name.
+   */
+  serverId: string
 }
 
 /**
@@ -1167,6 +1173,17 @@ const connectAndList = async (
  * Servers connect concurrently; tools, catalogue, and results merge in the
  * caller's declaration order, so the outcome is deterministic.
  */
+let mcpServerSeq = 0
+/** A connection's identity for one server: random where WebCrypto is, else unique in the page. */
+const newMcpServerId = (): string => {
+  mcpServerSeq += 1
+  const random =
+    typeof globalThis.crypto?.randomUUID === 'function'
+      ? globalThis.crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+  return `mcp-${mcpServerSeq}-${random}`
+}
+
 export const connectMcpHttp = async (
   servers: Record<string, McpHttpServerConfig>,
   opts: ConnectMcpOptions = {},
@@ -1212,6 +1229,19 @@ export const connectMcpHttp = async (
   )
   const appsOn = [...appsModes.values()].includes('on')
   const appToolsOf = new Map<string, Map<string, McpAppTool>>()
+  // Per server, this connection's identity (`McpAppTool.serverId`): opaque, made here, so that
+  // an app's "always allow" never passes to another connection under the same name.
+  const serverIds = new Map<string, string>(
+    Object.keys(servers).map((name) => [name, newMcpServerId()]),
+  )
+  const serverIdOf = (name: string): string => {
+    let id = serverIds.get(name)
+    if (!id) {
+      id = newMcpServerId()
+      serverIds.set(name, id)
+    }
+    return id
+  }
   const appResources = new Map<string, Map<string, Promise<McpAppResource>>>()
   let appEventSeq = 0
 
@@ -1357,6 +1387,7 @@ export const connectMcpHttp = async (
             readOnly: t.annotations?.readOnlyHint === true,
             visibility: ui.visibility,
             ...(ui.resourceUri ? { resourceUri: ui.resourceUri } : {}),
+            serverId: serverIdOf(name),
           })
         }
         log('info', `[mcp] ${name}: tool "${t.name}" is for its app only; not mounted`)
@@ -1389,6 +1420,7 @@ export const connectMcpHttp = async (
           readOnly,
           visibility: ui.visibility,
           ...(appUri ? { resourceUri: appUri } : {}),
+          serverId: serverIdOf(name),
         })
       }
       // Compiled on the first call, as the SDK does, and once per mount.

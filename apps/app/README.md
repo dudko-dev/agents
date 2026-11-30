@@ -425,6 +425,58 @@ Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
   too - waiting in the new tab (the assistant says to reload or close the other tabs) until it
   does; then it goes on by itself.
 
+## Models on this device
+
+Search by meaning and speech to text (dictation, voice messages) can run **on this device**
+instead of at a provider: Settings → Memory, "Provider" → **On this device**, and Settings →
+Voice, "Recognised by" → **On this device**. Your recordings and the text of your files and chats
+are not sent anywhere to make it work, and it costs nothing; what the model makes goes on like
+anything you write - a transcript into your message, the passages a search finds to the chat's
+model. Nothing is downloaded until you ask: Settings first shows the size, that it comes from
+Hugging Face (huggingface.co), that it is kept in this browser, what stays and what goes, the
+licence, whether the browser has room for it - only **Download** starts it. A progress bar with
+**Stop** (the files that arrived whole stay, the next download goes on from there), then
+"Downloaded" with **Delete the downloaded model** (asked first: it turns its feature off).
+
+| Model | For | Download | Licence |
+| --- | --- | --- | --- |
+| [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (8-bit) | Search by meaning | 129 MB | MIT |
+| [Whisper base](https://huggingface.co/openai/whisper-base) (8-bit, the default) | Speech to text | 76 MB | Apache-2.0 |
+| [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
+
+Every file comes from a pinned commit of its repository and is kept only at exactly its listed
+size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
+site, at the first use: 14.1 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
+transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - nothing of it for
+anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
+Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so
+there the same files read about 5 % larger. Both models are multilingual. Whisper small makes about
+half the mistakes of base in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on
+FLEURS) for three times the download and the work. The app tells Whisper the app's language and
+Whisper detects no other: to dictate in another language, switch the app's language (Settings →
+App and data) or choose a provider; for a language Whisper does not know it assumes English. A
+long text is embedded in pieces that the model reads whole (it reads 512 tokens), its vector their
+mean.
+
+They run in workers of the app (never on the page's thread) on the CPU, through WebAssembly - not
+WebGPU: onnxruntime-web's WebGPU build is a 25.6 MiB file, over what the site's host serves as one
+file, and the app loads code from its own address only. A model's worker stops after two minutes
+without work (its memory freed); **Stop** on a dictation stops its model at once. After the
+download it works offline: the app's service worker keeps the runtime, on this version and every
+later one while a model is on the device (Settings says "It works offline" once it is kept). A
+model that is on the device is chosen by you and never swapped: deleted while in use, Search by
+meaning turns itself off and says why, and dictation loses its mic - no provider takes over. The
+files are kept in the browser's Cache Storage (`agent-app-device-models`); **Delete everything on
+this device** removes them; a backup does not carry them (they can be downloaded again - a backup
+restored on another device says the model is not there).
+
+On an iPhone the browser closes a tab that takes too much memory, without a warning and at a
+limit it does not publish: Settings warns before the download of any model there, and does not
+offer Whisper small (over 200 MB) at all - nor on a device that says it has 2 GB of memory or
+less; there the two models never run at the same time. An iPhone before iOS 16.4 (no WebAssembly
+SIMD) is not offered a model at all. Safari may also delete a site's storage after 7 days without
+a visit unless it is on the Home Screen. Not tried on an iPhone yet.
+
 ## MCP servers
 
 Settings → MCP servers: an address (Streamable HTTP), a name (the prefix of its tools:
