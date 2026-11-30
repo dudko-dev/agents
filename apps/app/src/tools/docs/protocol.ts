@@ -53,6 +53,8 @@ export type ScanPage =
       mediaType: string
       width: number
       height: number
+      /** The page drew more pictures than are composed (`SCAN_LIMITS.maxDraws`): its largest. */
+      largestOnly?: true
     }
   | {
       kind: 'page'

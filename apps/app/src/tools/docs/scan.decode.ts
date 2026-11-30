@@ -1,12 +1,14 @@
 // A scanned page's pictures as pixels, with the decoders' work bounded BEFORE they run. The
 // pictures come from `@dudko.dev/pdf-to-md-core`'s WebAssembly as the PDF stores them (its raw
-// `extractImages`: lossless filters undone, CCITT / JBIG2 / JPEG / JPEG 2000 still encoded), so the
-// pixels a decoder would make are known from the PDF's own numbers first - CCITT's /Columns and
-// /Rows (what its decoder fills, whatever /Width and /Height say), a JPEG's or a JPEG 2000's own
-// header. A black-and-white or gray picture is then decoded here (the converter's codecs) and
-// scaled down by area averaging straight from its samples - a 600 dpi page is never 35 MP of RGBA
-// in memory; anything else (colour, a mask, JPEG 2000) is the converter's file, decoded by the
-// browser. Pure but for the WebAssembly; the worker draws (`scan.worker.ts`).
+// `extractImages`: lossless filters undone - only after `scan.check.ts` measured what each
+// inflates to -, CCITT / JBIG2 / JPEG / JPEG 2000 still encoded), so what a decoder would make is
+// known from the streams' own numbers first: CCITT's /Columns and /Rows (what its decoder fills,
+// whatever /Width and /Height say), a JBIG2 stream's segment headers, a JPEG's frame header, a
+// JPEG 2000's boxes and SIZ. A black-and-white or gray picture is then decoded here (the
+// converter's codecs) and scaled down by area averaging straight from its samples - a 600 dpi
+// page is never 35 MP of RGBA in memory; anything else (colour, a picture with a mask, JPEG 2000)
+// is the converter's file, decoded by the browser. Pure but for the WebAssembly; the worker draws
+// (`scan.worker.ts`).
 import { init } from '@dudko.dev/pdf-to-md-core'
 import { extractImages, initCodecs, type Codecs } from '@dudko.dev/pdf-to-md-core/images'
 import {
@@ -38,7 +40,13 @@ const u16 = (b: Uint8Array, i: number) => (b[i] << 8) | b[i + 1]
 const u32 = (b: Uint8Array, i: number) =>
   ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3]
 
-/** A JPEG's size from its frame header (SOFn), or undefined. */
+/**
+ * Pixels counted as the browser holds them: four samples a pixel (RGBA). A gray, RGB or CMYK
+ * picture is its pixels; one of more than four components counts once per four.
+ */
+const perPixel = (components: number) => Math.max(1, Math.ceil(components / 4))
+
+/** A JPEG's pixels from its frame header (SOFn), or undefined (none, or a size of 0). */
 export const jpegPixels = (b: Uint8Array): number | undefined => {
   if (b[0] !== 0xff || b[1] !== 0xd8) return undefined
   for (let i = 2; i + 9 < b.length;) {
@@ -54,29 +62,217 @@ export const jpegPixels = (b: Uint8Array): number | undefined => {
     }
     const length = u16(b, i + 2)
     // SOF0-15 but DHT (C4), JPG (C8) and DAC (CC).
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)
-      return u16(b, i + 5) * u16(b, i + 7) * Math.max(1, b[i + 9])
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      const height = u16(b, i + 5)
+      const width = u16(b, i + 7)
+      // A height of 0 is given later (a DNL marker): the size is not known before decoding.
+      if (height === 0 || width === 0) return undefined
+      return width * height * perPixel(b[i + 9])
+    }
     if (marker === 0xda || length < 2) return undefined
     i += 2 + length
   }
   return undefined
 }
 
-/** A JPEG 2000's samples from its codestream's SIZ (inside a JP2 file or bare), or undefined. */
+/** The SIZ right at `at` (SOC then SIZ): the image's size and components, or undefined. */
+const sizAt = (b: Uint8Array, at: number) => {
+  if (at + 42 > b.length) return undefined
+  if (b[at] !== 0xff || b[at + 1] !== 0x4f || b[at + 2] !== 0xff || b[at + 3] !== 0x51)
+    return undefined
+  const s = at + 4
+  // Lsiz, Rsiz, then Xsiz, Ysiz, XOsiz, YOsiz, four tile fields, Csiz.
+  const width = u32(b, s + 4) - u32(b, s + 12)
+  const height = u32(b, s + 8) - u32(b, s + 16)
+  const components = u16(b, s + 36)
+  if (!(width > 0 && height > 0 && components > 0)) return undefined
+  return { width, height, components }
+}
+
+/**
+ * A JPEG 2000's pixels, or undefined. A bare codestream: its SIZ at the start. A JP2 file: its
+ * boxes walked - the signature, ONE `jp2c` box whose contents start with SOC + SIZ, and the
+ * `ihdr` of its `jp2h` header saying the same size and components; anything else is not read
+ * (a SIZ found anywhere else - inside an XML box, say - is somebody's, not the decoder's).
+ */
 export const jpxPixels = (b: Uint8Array): number | undefined => {
-  // The codestream starts with SOC (FF4F) then SIZ (FF51); a JP2 file has it in its jp2c box.
-  const end = Math.min(b.length - 42, 1 << 20)
-  for (let i = 0; i < end; i++) {
-    if (b[i] === 0xff && b[i + 1] === 0x4f && b[i + 2] === 0xff && b[i + 3] === 0x51) {
-      const s = i + 4
-      // Lsiz, Rsiz, then Xsiz, Ysiz, XOsiz, YOsiz, four tile fields, Csiz.
-      const x = u32(b, s + 4) - u32(b, s + 12)
-      const y = u32(b, s + 8) - u32(b, s + 16)
-      const components = u16(b, s + 36)
-      return x > 0 && y > 0 ? x * y * Math.max(1, components) : undefined
+  const pixels = (s: { width: number; height: number; components: number }) =>
+    s.width * s.height * perPixel(s.components)
+  const bare = sizAt(b, 0)
+  if (bare) return pixels(bare)
+  // The JP2 signature box: 0000000C 'jP  ' 0D0A870A.
+  if (u32(b, 0) !== 12 || u32(b, 4) !== 0x6a502020 || u32(b, 8) !== 0x0d0a870a) return undefined
+  let ihdr: { width: number; height: number; components: number } | undefined
+  let siz: ReturnType<typeof sizAt>
+  let codestreams = 0
+  // Each box is at least its 8-byte header long: the walk ends.
+  for (let at = 12; at + 8 <= b.length;) {
+    let length = u32(b, at)
+    const type = u32(b, at + 4)
+    let head = 8
+    if (length === 1) {
+      if (at + 16 > b.length || u32(b, at + 8) !== 0) return undefined
+      length = u32(b, at + 12)
+      head = 16
+    } else if (length === 0) length = b.length - at
+    if (length < head || at + length > b.length) return undefined
+    if (type === 0x6a703268 /* jp2h */) {
+      // Its first box is ihdr: HEIGHT, WIDTH, NC.
+      const h = at + head
+      if (u32(b, h + 4) !== 0x69686472 || h + 18 > at + length) return undefined
+      ihdr = { height: u32(b, h + 8), width: u32(b, h + 12), components: u16(b, h + 16) }
+    } else if (type === 0x6a703263 /* jp2c */) {
+      codestreams++
+      siz = sizAt(b, at + head)
     }
+    at += length
   }
-  return undefined
+  if (codestreams !== 1 || !siz || !ihdr) return undefined
+  if (ihdr.width !== siz.width || ihdr.height !== siz.height || ihdr.components !== siz.components)
+    return undefined
+  return pixels(siz)
+}
+
+/** What a JBIG2 stream may make, refused past it: the bounds of `jbig2Pixels`. */
+export const JBIG2_LIMITS = {
+  /** Symbols a symbol dictionary exports or defines. */
+  maxSymbols: 65_536,
+  /** Symbols a text region places. */
+  maxInstances: 1 << 20,
+  /** All its regions together, as times the picture's /Width x /Height. */
+  regionsPerPage: 16,
+  /** Segments of one stream (globals and the image's). */
+  maxSegments: 65_536,
+} as const
+
+/**
+ * What JBIG2's decoder will allocate, read from the segment headers of the image's stream and its
+ * `/JBIG2Globals` BEFORE it runs - for the converter's decoder fills the page its stream
+ * describes, whatever `/Width` and `/Height` say (a 64 x 64 picture whose page said 46000 x 46000
+ * took it 37 s). Every size it has a number for - the page, each region, a halftone grid, a
+ * pattern dictionary - must fit the picture's `/Width` x `/Height`, which is then what it counts;
+ * all regions together at most `regionsPerPage` times that; the symbols and instances counted.
+ * Undefined: refused - a page of unknown height, a segment of unknown length, one cut short, too
+ * large, or a header that does not parse. (A symbol's own size is coded inside the arithmetic
+ * data, not in a header: past the counts, it is not known before decoding.)
+ */
+export const jbig2Pixels = (
+  data: Uint8Array,
+  globals: Uint8Array | undefined,
+  width: number,
+  height: number,
+): number | undefined => {
+  const area = width * height
+  if (!(area > 0)) return undefined
+  let pageW = width
+  let pageH = height
+  let regions = 0
+  let segments = 0
+  const walk = (b: Uint8Array): boolean => {
+    for (let at = 0; at < b.length;) {
+      if (++segments > JBIG2_LIMITS.maxSegments) return false
+      if (at + 6 > b.length) return false
+      const number = u32(b, at)
+      const flags = b[at + 4]
+      const type = flags & 0x3f
+      const pageWide = (flags & 0x40) !== 0
+      let p = at + 5
+      // Referred-to segments: a count of 0-4 in the top 3 bits, or 7 and a 29-bit count.
+      let count = b[p] >> 5
+      if (count === 7) {
+        if (p + 4 > b.length) return false
+        count = u32(b, p) & 0x1fffffff
+        p += 4 + Math.ceil((count + 1) / 8)
+      } else if (count > 4) return false
+      else p += 1
+      p += count * (number <= 256 ? 1 : number <= 65536 ? 2 : 4)
+      p += pageWide ? 4 : 1
+      if (p + 4 > b.length) return false
+      const length = u32(b, p)
+      p += 4
+      // A segment past the stream's end - an unknown length (0xffffffff, an immediate generic
+      // region read to its end marker) is one - is not measured.
+      if (p + length > b.length) return false
+      const d = p
+      const regionArea = () => {
+        if (length < 17) return false
+        // An unknown height (0xffffffff) is larger than any page.
+        const w = u32(b, d)
+        const h = u32(b, d + 4)
+        if (w > pageW || h > pageH) return false
+        regions += w * h
+        return regions <= JBIG2_LIMITS.regionsPerPage * area
+      }
+      switch (type) {
+        case 48: {
+          // Page information: its size is what the decoder allocates and fills; an unknown
+          // height (0xffffffff, a striped page) is larger than any picture.
+          if (length < 19) return false
+          const w = u32(b, d)
+          const h = u32(b, d + 4)
+          if (w > width || h > height) return false
+          pageW = w
+          pageH = h
+          break
+        }
+        case 0: {
+          // Symbol dictionary: its flags, the AT pixels, then the exported and new counts.
+          if (length < 2) return false
+          const f = u16(b, d)
+          const huffman = (f & 1) !== 0
+          const refAgg = (f & 2) !== 0
+          const template = (f >> 10) & 3
+          const refTemplate = (f >> 12) & 1
+          let q = d + 2 + (huffman ? 0 : template === 0 ? 8 : 2)
+          q += refAgg && refTemplate === 0 ? 4 : 0
+          if (q + 8 > d + length) return false
+          if (u32(b, q) > JBIG2_LIMITS.maxSymbols || u32(b, q + 4) > JBIG2_LIMITS.maxSymbols)
+            return false
+          break
+        }
+        case 4:
+        case 6:
+        case 7: {
+          // Text region: the region, its flags, maybe Huffman flags and refinement AT, instances.
+          if (!regionArea() || length < 19) return false
+          const f = u16(b, d + 17)
+          let q = d + 19 + ((f & 1) !== 0 ? 2 : 0)
+          q += (f & 2) !== 0 && (f & 0x8000) === 0 ? 4 : 0
+          if (q + 4 > d + length || u32(b, q) > JBIG2_LIMITS.maxInstances) return false
+          break
+        }
+        case 16: {
+          // Pattern dictionary: GRAYMAX + 1 patterns of HDPW x HDPH.
+          if (length < 7) return false
+          const patterns = (u32(b, d + 3) + 1) * b[d + 1] * b[d + 2]
+          if (patterns > area) return false
+          break
+        }
+        case 20:
+        case 22:
+        case 23: {
+          // Halftone region: the region, and its grid HGW x HGH.
+          if (!regionArea() || length < 38) return false
+          if (u32(b, d + 18) * u32(b, d + 22) > area) return false
+          break
+        }
+        case 36:
+        case 38:
+        case 39:
+        case 40:
+        case 42:
+        case 43:
+          // Generic and refinement regions: the region is what is decoded.
+          if (!regionArea()) return false
+          break
+      }
+      at = p + length
+    }
+    return true
+  }
+  if (globals && !walk(globals)) return undefined
+  if (!walk(data)) return undefined
+  return area
 }
 
 /** CCITT's grid: /Columns (default 1728) by /Rows (default: the picture's height). */
@@ -91,6 +287,8 @@ const pixelsOf = (p: Pick<RawMask, 'codec' | 'width' | 'height' | 'data' | 'deco
       const [c, r] = ccittGrid(p)
       return c * r
     }
+    case 'jbig2':
+      return jbig2Pixels(p.data, p.decodeParms?.jbig2Globals, p.width, p.height) ?? Infinity
     case 'jpeg':
       return jpegPixels(p.data) ?? Infinity
     case 'jpx':
@@ -102,7 +300,8 @@ const pixelsOf = (p: Pick<RawMask, 'codec' | 'width' | 'height' | 'data' | 'deco
 
 /**
  * The pixels decoding this picture would make, its masks included, from the PDF's own numbers
- * and the encoded streams' headers - never from a decoder. Infinity: a header that cannot be read.
+ * and the encoded streams' headers - never from a decoder. Infinity: a header that cannot be
+ * read, or a stream that asks for more than its picture.
  */
 export const decodedPixels = (image: RawImage): number => {
   let n = pixelsOf(image)
@@ -127,7 +326,7 @@ interface Samples {
   invert: boolean
 }
 
-/** Whether this picture is read here (black and white, or gray, with no mask). */
+/** Whether this picture is read here (black and white, or gray, with no mask of its own). */
 export const readsHere = (image: RawImage): boolean => {
   if (image.softMask || image.stencilMask) return false
   if (image.codec === 'ccitt' || image.codec === 'jbig2')

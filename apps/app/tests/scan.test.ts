@@ -20,7 +20,7 @@ import {
   scanPlan,
 } from '../src/tools/docs/scan.ts'
 import { inlineWorker, makePdf, makeScanPdf, streamWorker } from './helpers/files.ts'
-import { fakeEncoder, scanWorkerOnNode, type EncodeCall } from './helpers/scan.ts'
+import { fakeEncoder, onePagePdf, scanWorkerOnNode, type EncodeCall } from './helpers/scan.ts'
 
 /**
  * A scanned PDF read as pictures: which pages (the cap), at what size (the bounds per page), the
@@ -431,6 +431,22 @@ describe('a scanned PDF attached to a message', () => {
     })
     assert.equal(early.held.size, 0)
   })
+  test('a page that draws more pictures than are composed goes as its largest, and the note says so', async () => {
+    const { convert } = setup()
+    const draws = Array.from(
+      { length: SCAN_LIMITS.maxDraws + 1 },
+      (_, i) => `q 59.5 0 0 84.2 ${(i % 10) * 59.5} ${Math.floor(i / 10) * 4} cm /Im0 Do Q`,
+    ).join('\n')
+    const pdf = onePagePdf(draws, '/XObject << /Im0 5 0 R >>', [
+      [
+        '<< /Type /XObject /Subtype /Image /Width 200 /Height 280 /ColorSpace /DeviceGray /BitsPerComponent 8 >>',
+        new Uint8Array(200 * 280).fill(128),
+      ],
+    ])
+    const out = await convert(file(pdf))
+    assert.equal(out.images?.length, 1)
+    assert.match(out.text, /Page 1 draws more pictures than this app puts together/)
+  })
   test('pages that could not be read are named; a scan with none readable is refused in words', async () => {
     const { convert } = setup()
     const out = await convert(file(makeScanPdf([page(), { blank: true }])))
@@ -448,6 +464,24 @@ describe('a scanned PDF attached to a message', () => {
       '["a.pdf" is a scanned PDF of 1 page: pictures of pages, with no text in them (this app has no text recognition). Page 1 is attached to this message as a picture (a-page-1.jpg, one per page, in order): read the text from them.]',
     )
     assert.equal(pageList([1, 2, 3, 5, 7, 8]), '1-3, 5, 7-8')
+  })
+  test('a page sent as its largest picture only (it draws more than are composed) is said', () => {
+    const plan = scanPlan(result({ pageCount: 3 }))
+    const note = scanNote(
+      'a.pdf',
+      plan,
+      { sent: [1, 2, 3], unread: [], partial: [2], notReached: [], stopped: false },
+      'a',
+    )
+    assert.match(
+      note,
+      /Page 2 draws more pictures than this app puts together \(over 512\): only the largest picture of it is attached, so parts of that page may be missing - say so to the user if the answer needs them\./,
+    )
+    // None: no such sentence.
+    assert.doesNotMatch(
+      scanNote('a.pdf', plan, { sent: [1, 2, 3], unread: [], notReached: [], stopped: false }, 'a'),
+      /largest picture/,
+    )
   })
 })
 

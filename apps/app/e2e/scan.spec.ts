@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test'
-import { mkdirSync, readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { makeScanPdf, type ScanPdfPage } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
 import {
@@ -20,7 +20,8 @@ import {
  * (the page's picture out of the PDF, made smaller by the browser's own decoder and an
  * OffscreenCanvas), the real composer and agent - only the providers' answers are scripted. The
  * scan is made here: a page of text drawn on a canvas, its pixels put into a PDF as a picture.
- * `SCAN_RENDERS=<dir>` writes the attachment's renders at 1280, 390 and 320 px.
+ * `SCAN_RENDERS=<dir>` writes the attachment's renders at 1280, 390 and 320 px, and the pages of
+ * the scanners' fixtures as the model gets them.
  */
 
 const send = async (page: Page, text: string) => {
@@ -190,13 +191,13 @@ test.describe('a scanned PDF', () => {
     }
   })
 
-  test('scans as scanners write them - CCITT G4, JBIG2, JPEG 2000, pages turned by /Rotate, a page in strips: every page goes upright, at its size', async ({
+  test('scans as scanners write them - CCITT G4 (BlackIs1 too), JBIG2, JPEG 2000, pages turned by /Rotate, a page in strips, stencil masks over a picture and of two inks: every page goes upright, at its size', async ({
     page,
   }) => {
     const { calls } = await mockGemini(
       page,
       script((c) =>
-        c.images.filter((t) => t === 'image/jpeg').length === 6 ? 'I read six pages.' : 'No.',
+        c.images.filter((t) => t === 'image/jpeg').length === 9 ? 'I read nine pages.' : 'No.',
       ),
     )
     await page.emulateMedia({ colorScheme: 'dark' })
@@ -209,6 +210,9 @@ test.describe('a scanned PDF', () => {
       ['jpx', 1],
       ['rotate', 2],
       ['multi-strip', 1],
+      ['ccitt-blackis1', 1],
+      ['stencil-over-picture', 1],
+      ['two-inks', 1],
     ]
     let expected = 0
     for (const [name, pages] of scans) {
@@ -230,20 +234,22 @@ test.describe('a scanned PDF', () => {
     }
     await page.setViewportSize({ width: 1280, height: 800 })
     await send(page, 'Read them')
-    await expect(answer(page)).toHaveText('I read six pages.')
+    await expect(answer(page)).toHaveText('I read nine pages.')
     const c = calls.find((x) => x.inline.some((p) => p.mimeType === 'image/jpeg'))!
     const pictures = c.inline.filter((p) => p.mimeType === 'image/jpeg')
-    expect(pictures).toHaveLength(6)
+    expect(pictures).toHaveLength(9)
+    // The pages as the model gets them.
+    if (dir)
+      pictures.forEach((p, i) =>
+        writeFileSync(`${dir}/scan-codecs-page-${i + 1}.jpg`, Buffer.from(p.data, 'base64')),
+      )
     const sizes = pictures.map((p) => jpegSize(p.data))
     // A4 at 200 dpi within 1.15 MP; the JPEG 2000 page is a 100 dpi one, sent as it is.
     expect(sizes.map((s) => `${s.width}x${s.height}`).sort()).toEqual([
       '827x1170',
-      '901x1275',
-      '901x1275',
-      '901x1275',
-      '901x1275',
-      '901x1275',
+      ...Array.from({ length: 8 }, () => '901x1275'),
     ])
+    const boxes: [number, number][] = []
     for (const p of pictures) {
       // Upright: the black square top left, the other corners white - read in the browser.
       const corners = await page.evaluate(async (data) => {
@@ -260,16 +266,34 @@ test.describe('a scanned PDF', () => {
           for (let i = 0; i < data.length; i += 4) sum += data[i]
           return sum / (w * h)
         }
+        const box = ctx.getImageData(0.65 * bitmap.width, 0.66 * bitmap.height, 50, 50).data
+        let red = 0
+        let green = 0
+        for (let i = 0; i < box.length; i += 4) {
+          red += box[i]
+          green += box[i + 1]
+        }
         return [
           mean(0.085, 0.06, 0.15, 0.1),
           mean(0.9, 0.04, 0.97, 0.07),
           mean(0.9, 0.95, 0.97, 0.98),
           mean(0.01, 0.97, 0.08, 1),
+          red / (box.length / 4),
+          green / (box.length / 4),
         ]
       }, p.data)
       expect(corners[0]).toBeLessThan(40)
-      for (const v of corners.slice(1)) expect(v).toBeGreaterThan(240)
+      for (const v of corners.slice(1, 4)) expect(v).toBeGreaterThan(240)
+      boxes.push([corners[4], corners[5]])
     }
+    // The lower right of each page: white on seven; the gray photo under the stencil's text (it
+    // shows through where the mask does not paint); the second ink's red block over the first.
+    const sorted = boxes.sort((a, b) => a[1] - b[1])
+    expect(sorted[0][0]).toBeGreaterThan(200)
+    expect(sorted[0][1]).toBeLessThan(40)
+    expect(Math.abs(sorted[1][0] - 120)).toBeLessThan(20)
+    expect(Math.abs(sorted[1][1] - 120)).toBeLessThan(20)
+    for (const [r, g] of sorted.slice(2)) expect(Math.min(r, g)).toBeGreaterThan(240)
     // A text page of 1-bit made gray: well within the page budget.
     for (const p of pictures) expect(Buffer.from(p.data, 'base64').length).toBeLessThan(800 * 1024)
   })

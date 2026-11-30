@@ -175,6 +175,7 @@ export const createAttachConverter =
     const outcome = {
       sent: sent.map((p) => p.page),
       unread: read.filter((p) => !p.ok).map((p) => p.page),
+      partial: sent.filter((p) => p.ok && p.largestOnly).map((p) => p.page),
       notReached: plan.pages.filter((p) => !pages.some((r) => r.page === p)),
       stopped: end === 'stopped',
     }

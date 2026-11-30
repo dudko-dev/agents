@@ -24,11 +24,20 @@ export const SCAN_LIMITS = {
   maxDimension: 1568,
   maxPixels: 1_150_000,
   /**
-   * A page's picture is decoded only up to this many pixels (~4 bytes a pixel: 160 MB in the
-   * worker at most, one page at a time). An A4 page scanned at 600 dpi is 35 MP; past this is a
-   * poster, a decompression bomb or a mistake - the page is skipped and said.
+   * A page's pictures are decoded only up to this many pixels in all (~4 bytes a pixel: 160 MB in
+   * the worker at most, one page at a time), counted from the streams' own headers before any
+   * decoder runs (`scan.decode.ts`), and their lossless filters inflate at most 8 bytes a pixel
+   * of it, measured before the converter is handed the file (`scan.check.ts`). An A4 page
+   * scanned at 600 dpi is 35 MP, in colour too; past this is a poster, a decompression bomb or a
+   * mistake - the page is skipped and said.
    */
   maxSourcePixels: 40_000_000,
+  /**
+   * Pictures one page may draw and be composed of (a page in strips is a few dozen at most):
+   * past it - or past `maxSourcePixels` of drawn sizes and the page together - only its largest
+   * picture is sent, and the note says so.
+   */
+  maxDraws: 512,
   /** One page as encoded (JPEG): 20 of them stay under the message's 20 MB. */
   maxPageBytes: 800 * 1024,
   /** The JPEG quality of a page, and the one tried once more when a page is over `maxPageBytes`. */
@@ -147,6 +156,8 @@ export interface ScanOutcome {
   sent: number[]
   /** A page with no picture, too large to decode, or one that failed. */
   unread: number[]
+  /** Pages sent as their largest picture only: they draw more than `SCAN_LIMITS.maxDraws`. */
+  partial?: number[]
   /** Planned pages not reached: the person stopped it, or a page took too long. */
   notReached: number[]
   stopped: boolean
@@ -176,6 +187,11 @@ export const scanNote = (
       `Page${outcome.sent.length === 1 ? '' : 's'} ${pageList(outcome.sent)} ${outcome.sent.length === 1 ? 'is' : 'are'} attached to this message as ${outcome.sent.length === 1 ? 'a picture' : 'pictures'} (${outcome.sent.length === 1 ? first : `${first} … ${last}`}, one per page, in order): read the text from them.`,
     )
   }
+  const partial = outcome.partial ?? []
+  if (partial.length > 0)
+    lines.push(
+      `Page${partial.length === 1 ? '' : 's'} ${pageList(partial)} ${partial.length === 1 ? 'draws' : 'draw'} more pictures than this app puts together (over ${SCAN_LIMITS.maxDraws}): only the largest picture of ${partial.length === 1 ? 'it' : 'each'} is attached, so parts of ${partial.length === 1 ? 'that page' : 'those pages'} may be missing - say so to the user if the answer needs them.`,
+    )
   if (outcome.unread.length > 0)
     lines.push(
       `Page${outcome.unread.length === 1 ? '' : 's'} ${pageList(outcome.unread)} could not be read as a picture.`,

@@ -137,14 +137,19 @@ export interface RenderedPage {
 
 /**
  * An encoder that DRAWS the page the way the worker does - white, then each picture by its
- * matrix - into gray samples handed to `onPage`, and answers short "JPEG" bytes.
+ * matrix, a stencil mask in its fill colour over what is below - into gray samples handed to
+ * `onPage`, and answers short "JPEG" bytes.
  */
 export const renderEncoder =
   (onPage: (page: RenderedPage) => void): PageEncoder =>
   async (page) => {
     const out = new Uint8Array(page.width * page.height).fill(255)
-    for (const { source, matrix } of page.draws) {
+    for (const { source, matrix, fill } of page.draws) {
       const src = grayOf(source)
+      // A stencil mask: its fill colour (as gray) where it paints, what is below where it does not.
+      const mask = source.kind === 'gray' && source.mask
+      const [red, green, blue] = fill ?? [0, 0, 0]
+      const ink = Math.round(0.299 * red + 0.587 * green + 0.114 * blue)
       // The file may decode larger than the PDF says: it is drawn at the PDF's size.
       const sx = src.width / source.width
       const sy = src.height / source.height
@@ -156,8 +161,15 @@ export const renderEncoder =
           const py = y + 0.5 - f
           const i = Math.floor(((d * px - c * py) / det) * sx)
           const j = Math.floor(((-b * px + a * py) / det) * sy)
-          if (i >= 0 && j >= 0 && i < src.width && j < src.height)
-            out[y * page.width + x] = src.data[j * src.width + i]
+          if (i >= 0 && j >= 0 && i < src.width && j < src.height) {
+            const v = src.data[j * src.width + i]
+            const at = y * page.width + x
+            if (!mask) out[at] = v
+            else {
+              const alpha = 1 - v / 255
+              out[at] = Math.round(out[at] * (1 - alpha) + ink * alpha)
+            }
+          }
         }
     }
     onPage({ data: out, width: page.width, height: page.height })
@@ -174,4 +186,94 @@ export const meanIn = (p: RenderedPage, x0: number, y0: number, x1: number, y1: 
       n++
     }
   return sum / n
+}
+
+/** A PDF object for `pdfOfObjects`: a dictionary, and the bytes of its stream if it is one. */
+export type PdfObject = [string, (Uint8Array | string)?]
+
+/**
+ * A PDF with a classic xref of `objects` (object 1 is the catalog; `/Length` is written for each
+ * stream) - one the converter reads as well as the layout reader. `junk` goes before object 1.
+ */
+export const pdfOfObjects = (objects: PdfObject[], junk: Uint8Array | string = ''): Uint8Array => {
+  const bytes = (v: Uint8Array | string) => (typeof v === 'string' ? Buffer.from(v, 'latin1') : v)
+  const parts: Uint8Array[] = [Buffer.from('%PDF-1.5\n%\xe2\xe3\xcf\xd3\n', 'latin1'), bytes(junk)]
+  let length = parts.reduce((n, p) => n + p.length, 0)
+  const offsets: number[] = []
+  const push = (b: Uint8Array) => {
+    parts.push(b)
+    length += b.length
+  }
+  objects.forEach(([dict, data], i) => {
+    offsets.push(length)
+    if (data === undefined) push(bytes(`${i + 1} 0 obj\n${dict}\nendobj\n`))
+    else {
+      const body = bytes(data)
+      const head = `${dict.slice(0, dict.lastIndexOf('>>'))} /Length ${body.length} >>`
+      push(bytes(`${i + 1} 0 obj\n${head}\nstream\n`))
+      push(body)
+      push(bytes('\nendstream\nendobj\n'))
+    }
+  })
+  const xref = length
+  push(
+    bytes(
+      `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` +
+        offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('') +
+        `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`,
+    ),
+  )
+  return new Uint8Array(Buffer.concat(parts))
+}
+
+/**
+ * One page of 595 x 842 pt (objects 1-4: catalog, pages, page, content) drawing `content` with
+ * `resources`; `more` are objects 5 on.
+ */
+export const onePagePdf = (
+  content: Uint8Array | string,
+  resources: string,
+  more: PdfObject[],
+  options: { page?: string; contentDict?: string; media?: string; junk?: string } = {},
+): Uint8Array =>
+  pdfOfObjects(
+    [
+      ['<< /Type /Catalog /Pages 2 0 R >>'],
+      ['<< /Type /Pages /Kids [3 0 R] /Count 1 >>'],
+      [
+        `<< /Type /Page /Parent 2 0 R /MediaBox [${options.media ?? '0 0 595 842'}] /Resources << ${resources} >> /Contents 4 0 R ${options.page ?? ''} >>`,
+      ],
+      [options.contentDict ?? '<< >>', content],
+      ...more,
+    ],
+    options.junk,
+  )
+
+/** JBIG2 segments (`jbig2Pixels`' input): a header with a one-byte page association, then data. */
+export const jbig2Segment = (number: number, type: number, data: Uint8Array): Uint8Array => {
+  const head = Buffer.alloc(11)
+  head.writeUInt32BE(number, 0)
+  head[4] = type
+  head[5] = 0
+  head[6] = 1
+  head.writeUInt32BE(data.length, 7)
+  return new Uint8Array(Buffer.concat([head, data]))
+}
+
+/** A JBIG2 page information segment's data: width, height, resolutions, flags, striping. */
+export const jbig2PageInfo = (width: number, height: number): Uint8Array => {
+  const b = Buffer.alloc(19)
+  b.writeUInt32BE(width >>> 0, 0)
+  b.writeUInt32BE(height >>> 0, 4)
+  return new Uint8Array(b)
+}
+
+/** A JBIG2 generic region's data: its region info, template 0, the AT pixels, `coded` bytes. */
+export const jbig2Generic = (width: number, height: number, coded = new Uint8Array(16)) => {
+  const b = Buffer.alloc(17)
+  b.writeUInt32BE(width >>> 0, 0)
+  b.writeUInt32BE(height >>> 0, 4)
+  return new Uint8Array(
+    Buffer.concat([b, Buffer.from([0, 3, 0xff, 0xfd, 0xff, 2, 0xfe, 0xfe, 0xfe]), coded]),
+  )
 }

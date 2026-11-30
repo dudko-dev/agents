@@ -10,6 +10,9 @@ written the ways office scanners and fax software write a black-and-white page:
 | `jbig2-generic.pdf` | JBIG2Decode: one immediate lossless generic region, arithmetic-coded, template 0 |
 | `flate-1bit-decode.pdf` | 1-bit FlateDecode stored with 1 for black, `/Decode [1 0]` |
 | `imagemask.pdf` | `/ImageMask true`: a stencil painted in black (`0 g`) |
+| `stencil-over-picture.pdf` | a gray picture (a "photo" lower right), the text painted over it by a full-page stencil mask: the photo shows where the mask does not paint |
+| `two-inks.pdf` | two full-page CCITT stencils: the text in black, then a red block (`1 0 0 rg`) - the second must not wipe out the first |
+| `ccitt-blackis1.pdf` | CCITT G4 with `/BlackIs1 true` and `/Decode [1 0]`: upright only if both are taken as the filter means them |
 | `flate-gray8.pdf` | 8-bit gray FlateDecode at 100 dpi |
 | `jpx.pdf` | JPXDecode (JPEG 2000), gray, lossy, 100 dpi |
 | `rotate.pdf` | two pages stored sideways: page 1 inherits `/Rotate 90` from its `/Pages`, page 2 has `/Rotate 270`; object streams and an xref stream |
@@ -26,7 +29,11 @@ It needs Python 3.10+ and Pillow built with libtiff and OpenJPEG. CCITT G4 is li
 JPEG 2000 is OpenJPEG's; the JBIG2 stream is coded by the script itself (the MQ arithmetic coder of
 ITU-T T.88 Annex E - `jbig2enc` was not available; the tests decode it with
 `@dudko.dev/pdf-to-md-core`'s JBIG2 decoder, which is the check that it is right). The text is drawn
-with Pillow's bundled default font.
+with Pillow's bundled default font (Aileron Regular, as Pillow's `ImageFont.load_default` names
+it). The output is byte for byte the same with Pillow 13.0.0. The hostile inputs that need no
+picture - JBIG2 segment headers, a JPEG 2000 with a fake SIZ, a page drawing one picture 1,200
+times, Flate / LZW / RunLength bombs - are built by `tests/scan-codecs.test.ts` itself
+(`tests/helpers/scan.ts`).
 
 Licence: the script and the files it writes are part of this repository, under its MIT licence.
 No third-party stream or document is in them.

@@ -336,6 +336,49 @@ def main() -> None:
         f'/Width {w} /Height {h} /ImageMask true /BitsPerComponent 1 /Filter /FlateDecode',
         zlib.compress(packed(bits), 9), content=f'0 g q {PAGE_PT[0]} 0 0 {PAGE_PT[1]} 0 0 cm /Im0 Do Q')
 
+    # A stencil over a picture: a gray "photo" on a white page, the text painted over it in black
+    # by a stencil mask - where the mask does not paint, the photo shows (what office scanners'
+    # "compact" PDFs write: a background picture, the text as a mask on top).
+    photo = Image.new('L', A4_100, 255)
+    ImageDraw.Draw(photo).rectangle(
+        [round(0.6 * A4_100[0]), round(0.62 * A4_100[1]), round(0.88 * A4_100[0]), round(0.84 * A4_100[1])],
+        fill=120)
+    pdf = Pdf()
+    catalog, pages = pdf.add(''), pdf.add('')
+    bg = image_obj(pdf, f'/Width {photo.width} /Height {photo.height} /ColorSpace /DeviceGray '
+                   f'/BitsPerComponent 8 /Filter /FlateDecode', zlib.compress(photo.tobytes(), 9))
+    mk = image_obj(pdf, f'/Width {w} /Height {h} /ImageMask true /BitsPerComponent 1 '
+                   f'/Filter /FlateDecode', zlib.compress(packed(bits), 9))
+    full = f'{PAGE_PT[0]} 0 0 {PAGE_PT[1]} 0 0 cm'
+    contents = pdf.add('<<  >>', f'q {full} /Bg Do Q 0 g q {full} /Mk Do Q'.encode())
+    page = pdf.add(f'<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 {PAGE_PT[0]} {PAGE_PT[1]}] '
+                   f'/Resources << /XObject << /Bg {bg} 0 R /Mk {mk} 0 R >> >> /Contents {contents} 0 R >>')
+    pdf.set(catalog, f'<< /Type /Catalog /Pages {pages} 0 R >>')
+    pdf.set(pages, f'<< /Type /Pages /Kids [{page} 0 R] /Count 1 >>')
+    files['stencil-over-picture.pdf'] = pdf.write(catalog)
+
+    # Two full-page stencils of two inks: the text in black, then a red block (a stamp) - the
+    # second must not wipe out the first.
+    stamp = Image.new('1', (w, h), 1)
+    ImageDraw.Draw(stamp).rectangle([round(0.6 * w), round(0.62 * h), round(0.88 * w), round(0.84 * h)], fill=0)
+    pdf = Pdf()
+    catalog, pages = pdf.add(''), pdf.add('')
+    ink1 = image_obj(pdf, f'/Width {w} /Height {h} /ImageMask true /BitsPerComponent 1 '
+                     f'/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {w} /Rows {h} >>', g4(bits))
+    ink2 = image_obj(pdf, f'/Width {w} /Height {h} /ImageMask true /BitsPerComponent 1 '
+                     f'/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {w} /Rows {h} >>', g4(stamp))
+    contents = pdf.add('<<  >>', f'0 g q {full} /K1 Do Q 1 0 0 rg q {full} /K2 Do Q'.encode())
+    page = pdf.add(f'<< /Type /Page /Parent {pages} 0 R /MediaBox [0 0 {PAGE_PT[0]} {PAGE_PT[1]}] '
+                   f'/Resources << /XObject << /K1 {ink1} 0 R /K2 {ink2} 0 R >> >> /Contents {contents} 0 R >>')
+    pdf.set(catalog, f'<< /Type /Catalog /Pages {pages} 0 R >>')
+    pdf.set(pages, f'<< /Type /Pages /Kids [{page} 0 R] /Count 1 >>')
+    files['two-inks.pdf'] = pdf.write(catalog)
+
+    # CCITT with /BlackIs1 true: the filter gives 1 for black, which /Decode [1 0] paints black.
+    files['ccitt-blackis1.pdf'] = one_page_pdf(
+        f'/Width {w} /Height {h} /ColorSpace /DeviceGray /BitsPerComponent 1 /Decode [1 0] '
+        f'/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns {w} /Rows {h} /BlackIs1 true >>', g4(bits))
+
     # 8-bit gray Flate at 100 dpi (a "grayscale" scan setting).
     gray = page_gray(A4_100)
     files['flate-gray8.pdf'] = one_page_pdf(

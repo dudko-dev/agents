@@ -4,8 +4,10 @@
 // picture stored sideways and drawn turned stands up), and the result is sized as the composer
 // sends a picture (`fitSize`). Only turns by quarters and flips are followed - what scanners
 // write -; anything else, or a page whose drawing could not be read, falls back to its largest
-// picture filling the page, turned by /Rotate.
-import { IDENTITY, apply, multiply, type Matrix, type PageLayout } from './scan.layout.ts'
+// picture filling the page, turned by /Rotate. So does a page that draws more than `maxDraws`
+// pictures, or pictures whose drawn sizes add up past `maxDrawnPixels` (one picture drawn 1,200
+// times is 1,200 draws): it is said (`largestOnly`), never composed at any cost.
+import { IDENTITY, apply, multiply, type Matrix, type PageLayout, type Rgb } from './scan.layout.ts'
 import { fitSize, pagePicture, type PagePicture } from './scan.ts'
 
 /** One picture on the page: its unit square (PDF's image space) → the page's pixels. */
@@ -15,12 +17,22 @@ export interface Placement {
   /** Its size on the page in its own orientation, in pixels: what it is scaled down to first. */
   width: number
   height: number
+  /** The fill colour it was drawn with (what a stencil mask paints); absent: black. */
+  fill?: Rgb
 }
 
 export interface PagePlan {
   width: number
   height: number
   placements: Placement[]
+  /** The page drew more than is composed: only its largest picture is on it. */
+  largestOnly?: true
+}
+
+/** How much one page may compose: draws, and their drawn pixels with the page's own. */
+export interface PlaceBounds {
+  maxDraws: number
+  maxDrawnPixels: number
 }
 
 /** User space → the page as shown: y down, from the box's top left, turned by /Rotate. */
@@ -55,7 +67,7 @@ const plan = (
   const quarter = layout.rotate === 90 || layout.rotate === 270
   const pageW = quarter ? y1 - y0 : x1 - x0
   const pageH = quarter ? x1 - x0 : y1 - y0
-  const drawn: { id: string; m: Matrix }[] = []
+  const drawn: { id: string; m: Matrix; fill?: Rgb }[] = []
   let scale = 0
   let [bx0, by0, bx1, by1] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const draw of layout.draws) {
@@ -79,7 +91,7 @@ const plan = (
       bx1 = Math.max(bx1, x)
       by1 = Math.max(by1, y)
     }
-    drawn.push({ id: draw.id, m })
+    drawn.push({ id: draw.id, m, ...(draw.fill ? { fill: draw.fill } : {}) })
   }
   if (drawn.length === 0) return undefined
   // What the pictures cover, on the page.
@@ -99,7 +111,7 @@ const plan = (
   const toPixels: Matrix = [kx, 0, 0, ky, -bx0 * kx, -by0 * ky]
   return {
     ...size,
-    placements: drawn.map(({ id, m }) => {
+    placements: drawn.map(({ id, m, fill }) => {
       const pic = pictures.get(id)!
       const matrix = multiply(m, toPixels)
       // Never larger than the picture is.
@@ -110,6 +122,7 @@ const plan = (
         matrix,
         width: Math.max(1, Math.min(pic.width, Math.round(w))),
         height: Math.max(1, Math.min(pic.height, Math.round(h))),
+        ...(fill ? { fill } : {}),
       }
     }),
   }
@@ -126,19 +139,28 @@ export const placePage = <P extends PagePicture & { id: string }>(
   page: number,
   maxDimension: number,
   maxPixels: number,
+  bounds: PlaceBounds = { maxDraws: Infinity, maxDrawnPixels: Infinity },
 ): PagePlan | undefined => {
   const onPage = pictures.filter(
     (p) => p.format !== 'svg' && p.refs.some((r) => r.page === page && r.source !== 'vector'),
   )
   const byId = new Map(onPage.map((p) => [p.id, p]))
+  let over = false
   if (layout && !layout.incomplete) {
-    const placed = plan(layout, byId, maxDimension, maxPixels)
-    if (placed) return placed
+    const draws = layout.draws.filter((d) => byId.has(d.id))
+    // Counted before anything is placed: a page of 10,000 draws is not planned 10,000 times.
+    over = draws.length > bounds.maxDraws
+    const placed = over ? undefined : plan({ ...layout, draws }, byId, maxDimension, maxPixels)
+    if (placed) {
+      const drawnPixels = placed.placements.reduce((n, p) => n + p.width * p.height, 0)
+      if (drawnPixels + placed.width * placed.height <= bounds.maxDrawnPixels) return placed
+      over = true
+    }
   }
   const largest = pagePicture(onPage, page)
   if (!largest) return undefined
   const only = new Map([[largest.id, largest]])
-  return plan(
+  const fallback = plan(
     {
       rotate: layout?.rotate ?? 0,
       box: [0, 0, largest.width, largest.height],
@@ -149,6 +171,7 @@ export const placePage = <P extends PagePicture & { id: string }>(
     maxDimension,
     maxPixels,
   )
+  return fallback && over ? { ...fallback, largestOnly: true } : fallback
 }
 
 /** A placement's matrix for a source of `width` x `height` pixels, row 0 at the top. */
