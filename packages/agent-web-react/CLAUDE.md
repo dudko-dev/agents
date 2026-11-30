@@ -524,7 +524,36 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   run against the scripted endpoint, a reload, a phone (touch pan and pinch through CDP).
   `overlay.spec.ts`: a side panel on a phone (chats, files) closes on a tap on the shaded chat beside
   it (`.awr-chat__scrim`), on Esc and on its × (the wide case - no shade, Esc leaves the panels - is
-  in `apps/app/e2e/overlay.spec.ts`: the demo's chat column is narrow even on a wide screen).
+  in `apps/app/e2e/overlay.spec.ts`: the demo's chat column is narrow even on a wide screen); its
+  head on a phone (320 / 390): "New chat" and the × 44 px targets nothing covers
+  (`elementFromPoint`), the × in the head row and the only one, rows and their × a gap apart, the
+  head still while 60 chats scroll and over what a host adds under the list (a block in an
+  `.awr-chat__slot` - whose own `.awr-panel__head` is NOT made a header bar), a row the focus moves
+  to clear of the head, the 60th opens, the focus into the panel (named) with the chat `inert`
+  and back to the opener; Files: 30 files and a long text's preview - half the panel, not as tall
+  as its text and not squeezed -, the head still; a wide chat (880 px, the demo's one column) has
+  no ×, nor 1280. The narrow panels (`styles.css`, `.awr-chat--narrow > .awr-chat__sidebar` /
+  `.awr-chat__files`): `min(88%, 360px)`, a flex column that scrolls by itself
+  (`overscroll-behavior: contain`, `scroll-padding-top` for the sticky head); the panel's wrapper
+  (`.awr-history` / `.awr-filespanel` anywhere in the aside, never inside `.awr-chat__slot`)
+  `display: contents` so its `.awr-panel__head` is `position: sticky` over the WHOLE panel (a
+  header bar: 56 px+, on `--awr-bg`, a bottom line, the title at the chat's size, 44 px controls)
+  and its items `flex-shrink: 0` (the file preview, a scroller, was squeezed by the rows); rows
+  and their × 44 px, 8 px apart. The rules are scoped with `:where(...)` to the panel's own
+  wrapper. `slots.sidebar` is drawn inside `.awr-chat__slot` (`display: contents` everywhere: its
+  layout as before). The × is `AgentChat`'s `PanelClose`, handed to the panel as `headerEnd`
+  (`ChatHistoryList` / `FilesPanel` props); it counts itself while drawn (`onDrawn`), and only a
+  host's own `components.HistoryList` / `FilesPanel` that does not draw it gets a corner ×
+  (`.awr-chat__closeside--corner`) - no `:has()`. `.awr-chat:not(.awr-chat--narrow)
+  .awr-chat__closeside` hides it on a wide chat (`.awr-iconbtn`, later in the sheet, showed it).
+  An open overlay (a layout effect): reads the focus, sets `inert` on `.awr-chat__main`, focuses
+  the aside (`tabIndex={-1}`, `aria-label` L.history / L.files); on close removes `inert` and
+  focuses the OPENER - the header button it was opened with (`openerRef`: Safari does not focus a
+  clicked button), else what had the focus only if it is a button - never a text field (iOS would
+  raise the keyboard). Not while an MCP App is full screen (`fullApps`, a dialog layer over
+  everything, inside `.awr-chat__main` when inline): an overlay under it (a wide chat with a panel
+  open turned narrow) takes neither the focus nor `inert` until the app is back -
+  `demo-server-app.spec.ts` ("a side panel under a full-screen app").
   `enterprise.spec.ts` is the one spec that does NOT use the demo: enterprise-managed MCP
   authorization (ID-JAG) has no screen there and the hooks take no `authProvider`, so it drives the
   core on a test-only page (`fixtures/enterprise-page.ts`, bundled with esbuild and served on

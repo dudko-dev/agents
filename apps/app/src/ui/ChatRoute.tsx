@@ -1,5 +1,5 @@
 import '../zod-config.ts'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
@@ -14,6 +14,7 @@ import { isFrozen } from '../state/other-tabs.ts'
 import { approvalModeToSave, type PictureChoice } from '../state/settings.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
+import { refitViewport } from '../pwa/viewport.ts'
 import { applyMoves } from '../files/moves.ts'
 import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
@@ -196,6 +197,11 @@ export default function ChatRoute(props: {
     },
     [watchedRun, files],
   )
+
+  // The window fitted to the chat as it appears (before its first paint) and as it goes (once it
+  // is out of the page): no resize tells `watchViewport` that the chat came or left.
+  useLayoutEffect(() => refitViewport(), [])
+  useEffect(() => () => refitViewport(), [])
 
   // The manifest's "New chat" shortcut: /app/?action=new-chat.
   useEffect(() => {

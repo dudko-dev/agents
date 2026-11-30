@@ -998,10 +998,30 @@ pnpm nx typecheck app && pnpm nx format:check app
   empty band below the composer), `html:has(.app)` and its `body` are `overflow: hidden;
   overscroll-behavior: none`, every edge has its `env(safe-area-inset-*)` (the chat's top on
   `.app`, the composer's bottom, the sides of header / transcript / composer / side panels /
-  pages). `src/pwa/viewport.ts` (`watchViewport`, pure `appHeightOf`): while an on-screen
-  keyboard covers the page the app gets the visible height as `--app-height` and the window is
-  put back at 0, so the header stays and the composer sits on the keyboard (a pinch-zoom is
-  not a keyboard; the pages are left to the browser). `index.html`:
+  pages). `src/pwa/viewport.ts` (`watchViewport`, pure `appHeightOf`) gives the chat the height
+  it is really shown in as `--app-height`: (1) while an on-screen keyboard covers the page, the
+  visible height (a pinch-zoom is not a keyboard), so the header stays and the composer sits on
+  the keyboard; (2) with the page drawn BELOW the status bar (no top inset: a copy added with
+  `black`) and `100dvh` taller than the window, the window (`innerHeight`) - the cause we READ
+  from the report (an iPhone with a Dynamic Island: the Chats panel's head a little under the
+  status bar), not one measured: installed, `100dvh` is the whole screen, the window shorter by
+  the bar, so the document hung below the window, the bottom of the composer was cut off and iOS
+  panned the page to show it - the header and a side panel's head that much under the bar. Drawn
+  UNDER the bar (a top inset: a copy added while the style was `black-translucent`) `100dvh` is
+  the screen and right, and is kept, whatever `innerHeight` says. `100dvh` and the top inset are
+  read from `.viewport-probe` (app.css), on `visualViewport` and `window` resize / scroll and when
+  the chat route appears and goes (`refitViewport` from `ChatRoute`: no resize says so). The
+  window put back at 0 whenever it moved while the chat is shown (`windowMovedOf`) is only the
+  backstop; the pages (start screen, settings) are left to the browser - no fit, no reset. The
+  side panels on a phone are the React package's (a header bar with 44 px targets, sticky while
+  the panel scrolls - also over the workspace's own parts: the package's narrow rules make the
+  `.awr-filespanel` inside `.workspace` step aside); the app adds only its insets (left / right,
+  the bottom on the aside) and 44 px workspace buttons on a narrow chat. Guard:
+  `e2e/side-panels.spec.ts` (an iPhone's insets, 320 / 390, 60 chats, 30 files and an HTML
+  preview, the focus never back in the message box; the window in both states - inset 59 and
+  the document the window, inset 0 and `100dvh` the screen - the footer within the window and
+  the header under the inset, fitted as the chat comes back from Settings, the pan put back, the
+  pages still scrolling; each with a mutation check). `index.html`:
   `apple-mobile-web-app-status-bar-style` is `black` - the app starts under the status bar, not
   beneath it (iOS reads it when the app is ADDED to the Home Screen: an installed copy keeps the
   old value until it is added again). Never `100vh`. Guards: `tests/viewport.test.ts`,
@@ -1009,7 +1029,8 @@ pnpm nx typecheck app && pnpm nx format:check app
   upright and on its side; a keyboard as the visual viewport reports it), and every run of
   `e2e/jitter.spec.ts` (the document did not scroll in any frame and cannot be scrolled). What
   no test here sees: iOS itself (WebKit is not in the sandbox, `display-mode: standalone` cannot
-  be emulated) - a change is checked on a device.
+  be emulated) - a change is to be checked on a device (the owner's iPhone): no session here
+  can say it was.
 - **Several tabs.** What crosses, and what each tab does (`storage.ts`, `SharedScope`):
   - Chats and the agent's memory: the React package (`useChatHistory` on `STORAGE.chats`,
     `useAgent` on the memory's `STORAGE.core`: the core's session lock - a second run of a chat

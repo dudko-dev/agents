@@ -1513,7 +1513,33 @@ model's context intact.
 The sidebar sits beside a wide panel and overlays a narrow one (under
 `narrowWidth`, default 760 px), where it starts closed. There the chat beside an open
 panel is shaded (`--awr-scrim`), and a tap on it, Esc or the × closes the panel - the
-files panel too.
+files panel too. On a narrow chat (a phone) a side panel is `min(88%, 360px)` wide (a strip of the
+shaded chat stays beside it), its head is a header bar - as tall as the chat's header row, on
+`--awr-bg` with a line under it, the title at the chat's size, "New chat" and the × in that row,
+each a 44 px target - that stays on top while the panel scrolls under it (the panel scrolls by
+itself, never the page: `overscroll-behavior: contain`; a row the focus moves to is scrolled clear
+of the header, `scroll-padding-top`); each chat row and its delete × are 44 px targets too, a gap
+apart. The × is on a narrow chat only: a wide chat's panels lie beside the transcript and have none.
+
+Opening a panel on a narrow chat moves the focus into it (the panel, named "Chats" / "Files") and
+makes the chat behind the shade `inert` - Tab and a screen reader stay in the panel; closing it
+gives the focus back to the button that opened it. Never to a text field: in Safari a tapped button
+does not take the focus, so what had it may be the message box, and focusing that again would raise
+the iPhone's keyboard over the chat just opened - the panel remembers the button it was opened with
+instead, and gives the focus to nothing when it was opened some other way from a text field. An
+MCP App shown full screen lies over everything, the side panels too: a panel cannot be opened over
+it, and one that becomes an overlay under it (a wide chat turned narrow) neither takes the focus nor
+makes the chat - where the app is - inert until the app is back in its place.
+
+The × is handed to the panel as `headerEnd`: a panel of your own (`components.HistoryList` /
+`FilesPanel`) that draws it gets it in its head row; one that does not gets it in its corner - one ×
+either way. On a narrow chat the panel's own wrapper - `.awr-history` / `.awr-filespanel`, also
+inside a component of your own - is `display: contents`, so its header sticks over the whole panel
+(and over what your component draws around it): a box style you give that wrapper through
+`className` (a padding, a border, a background) does not show on a narrow chat. What `slots.sidebar`
+holds is drawn in a `.awr-chat__slot` wrapper that is `display: contents` everywhere: it lays out
+as the panel's flex column's items, as on a wide chat, and the narrow panel's rules (the header bar,
+the 44 px rows) leave it alone.
 
 ```ts
 const store = new ChatHistoryStore({ dbName: 'my-app-chats' }) // or { memory: true }
@@ -1533,7 +1559,8 @@ one: the store closes its connection on `versionchange` and opens a new, empty d
 use. See [Several tabs](#several-tabs).
 
 `<ChatHistoryList>` (the sidebar, usable on its own) also takes `renderChat(chat, active, fallback)`
-to draw a row yourself and `formatTime(ms)` for the timestamps.
+to draw a row yourself, `formatTime(ms)` for the timestamps and `headerEnd` (a node at the end of
+its header row, after "New chat").
 
 ## Workspace (virtual file system)
 
@@ -1562,7 +1589,8 @@ riding a dinosaur").
 
 `<FilesPanel>` (usable on its own) props: `allowUpload` / `allowDelete` (both default true),
 `uploadDir` (where uploads go, default `/uploads`), `onOpen(file)` (a row was clicked, in addition to
-the preview) and `renderFile(file, fallback)` to draw a row yourself. A picture's preview opens the
+the preview), `renderFile(file, fallback)` to draw a row yourself and `headerEnd` (a node at the
+end of its header row). A picture's preview opens the
 [image viewer](#pictures-open-in-the-page-the-image-viewer) when clicked (inside `<AgentChat>` it
 follows `imageViewer` / `renderImageViewer`).
 
