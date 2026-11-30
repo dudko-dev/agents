@@ -69,3 +69,14 @@ test('the site presents every published package: the docs overview and the landi
     )
   }
 })
+
+test('the root README lists every published package', () => {
+  const root = read('README.md')
+  for (const p of published) {
+    assert.ok(root.includes(`(packages/${p.dir})`), `${p.name}: not in the root README's table`)
+    assert.ok(
+      root.includes(`(${SITE}${p.route})`),
+      `${p.name}: the root README does not link its docs page`,
+    )
+  }
+})

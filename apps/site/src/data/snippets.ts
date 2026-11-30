@@ -1,4 +1,4 @@
-// The quick starts of the Node, browser and React READMEs, shortened. Keep them runnable: they are what a visitor
+// The quick starts of the packages' READMEs, shortened. Keep them runnable: they are what a visitor
 // copies first.
 export const SNIPPETS = [
   {
@@ -73,5 +73,97 @@ export function Assistant() {
     </AgentProvider>
   )
 }`,
+  },
+  {
+    id: 'element',
+    label: 'Any page',
+    lang: 'html',
+    code: `<dd-agent-chat chat-title="Assistant" style="height: 520px"></dd-agent-chat>
+
+<script type="module">
+  import '@dudko.dev/agent-web-element' // defines <dd-agent-chat>
+  import { VaultCredentialStore } from '@dudko.dev/agent-web'
+
+  // Until config is set, the element draws nothing.
+  document.querySelector('dd-agent-chat').config = {
+    model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' },
+    credentials: new VaultCredentialStore(), // the encrypted vault
+  }
+</script>`,
+  },
+  {
+    id: 'vue',
+    label: 'Vue',
+    lang: 'vue',
+    code: `<script setup lang="ts">
+import { ref } from 'vue'
+import { VaultCredentialStore } from '@dudko.dev/agent-web'
+import { useAgent } from '@dudko.dev/agent-web-vue'
+
+const { messages, isReady, isRunning, run, stop } = useAgent({
+  model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' },
+  credentials: new VaultCredentialStore(),
+})
+const draft = ref('')
+const send = () => (run(draft.value), (draft.value = ''))
+</script>
+
+<template>
+  <p v-for="m in messages" :key="m.id" :class="m.role">{{ m.content }}</p>
+  <form @submit.prevent="send">
+    <input v-model="draft" aria-label="Message" />
+    <button v-if="isRunning" type="button" @click="stop">Stop</button>
+    <button v-else :disabled="!isReady">Send</button>
+  </form>
+</template>`,
+  },
+  {
+    id: 'angular',
+    label: 'Angular',
+    lang: 'ts',
+    code: `import { Component } from '@angular/core'
+import { VaultCredentialStore } from '@dudko.dev/agent-web'
+import { injectAgent } from '@dudko.dev/agent-web-angular'
+
+@Component({
+  selector: 'app-assistant',
+  standalone: true,
+  template: \`
+    @for (m of agent.messages(); track m.id) {
+      <p [class]="m.role">{{ m.content }}</p>
+    }
+    <input #box (keydown.enter)="agent.run(box.value); box.value = ''" />
+  \`,
+})
+export class AssistantComponent {
+  readonly agent = injectAgent({
+    model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' },
+    credentials: new VaultCredentialStore(),
+  })
+}`,
+  },
+  {
+    id: 'svelte',
+    label: 'Svelte',
+    lang: 'svelte',
+    code: `<script>
+  import { VaultCredentialStore } from '@dudko.dev/agent-web'
+  import { createAgent } from '@dudko.dev/agent-web-svelte'
+
+  const agent = createAgent({
+    model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' },
+    credentials: new VaultCredentialStore(),
+  })
+  const { messages } = agent
+  let text = $state('')
+</script>
+
+{#each $messages as m (m.id)}
+  <p class={m.role}>{m.content}</p>
+{/each}
+<form onsubmit={(e) => (e.preventDefault(), agent.run(text), (text = ''))}>
+  <input bind:value={text} />
+  <button disabled={!$agent.isReady}>Send</button>
+</form>`,
   },
 ] as const
