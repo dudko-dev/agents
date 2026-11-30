@@ -293,6 +293,8 @@ test('off: a server with apps is used as before - every tool mounted, no `_meta`
         'wx__flights_admin',
         'wx__flights_bad',
         'wx__flights_book',
+        'wx__flights_cancel',
+        'wx__flights_hold',
         'wx__flights_refresh',
         'wx__flights_search',
       ],
@@ -817,7 +819,7 @@ const gateRig = async (config: Partial<BrowserAgentConfig>) => {
   }
 }
 
-test("agent: autopilot asks nothing for an app either - a write and a destructive call go through", async () => {
+test('agent: autopilot asks nothing for an app either - a write and a destructive call go through', async () => {
   const rig = await gateRig({ toolApproval: { mode: 'autopilot' } })
   const events: AgentEvent[] = []
   // A read-only tool, a write and a destructive one (the request carries no more than
@@ -874,7 +876,7 @@ test('agent: guard - ask-writes still asks before an app writes', async () => {
   await assert.rejects(rig.agent.approveAppToolCall(bookCall()), ToolDeniedError)
 })
 
-test("agent: an app's \"always allow\" in the host's set outlives the agent", async () => {
+test('agent: an app\'s "always allow" in the host\'s set outlives the agent', async () => {
   const remembered = new Set<string>()
   const first = await gateRig({ toolApproval: { mode: 'ask-writes' } })
   first.answer(() => ({ approved: true, remember: true }))

@@ -103,7 +103,7 @@ export const ES_LABELS: AgentLabels = {
   modes: {
     autopilot: {
       label: 'Auto',
-      hint: 'Piloto automático: ejecutar todas las herramientas sin preguntar',
+      hint: 'No preguntar nunca: se ejecuta cualquier herramienta, del asistente y de una app. Las reglas por herramienta siguen valiendo',
     },
     'ask-writes': {
       label: 'Preguntar',
@@ -444,6 +444,8 @@ export const ES_LABELS: AgentLabels = {
   },
   appSandboxBroken: 'La app recargó su marco, así que se detuvo. Recárguela para empezar de nuevo.',
   appWaiting: 'le espera',
+  appWaitingFocus: 'Ir a lo que la app espera',
+  appPromptsLabel: (server) => `Lo que espera la app del servidor «${server}»`,
   appTag: 'app',
   appsCount: (n) => count(n, 'app', 'apps'),
   appLoading: 'Cargando la app…',
@@ -455,6 +457,7 @@ export const ES_LABELS: AgentLabels = {
   appMenu: 'Menú de la app',
   appReload: 'Recargar la app',
   appOpenPanel: 'Abrir en el panel',
+  appTaller: 'Más alta que el chat: esta app se desplaza dentro de su marco.',
   appHide: 'Ocultar la app',
   appServedBy: (server, uri) =>
     `La sirve ${server} como ${uri}. No puede leer este chat, sus claves ni sus archivos.`,
@@ -603,12 +606,16 @@ export const DE_LABELS: AgentLabels = {
   recording: (elapsed) => `Aufnahme ${elapsed}`,
   recordingDone: 'Aufnahme anhängen',
   recordingCancel: 'Aufnahme verwerfen',
-  recordingLimit: 'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
+  recordingLimit:
+    'Die Aufnahme hat ihre Höchstdauer erreicht und wurde beendet; sie ist angehängt.',
   model: 'Modell',
   thinking: 'Nachdenken',
   toolConsent: 'Tool-Freigabe',
   modes: {
-    autopilot: { label: 'Auto', hint: 'Autopilot – alle Tools ohne Rückfrage ausführen' },
+    autopilot: {
+      label: 'Auto',
+      hint: 'Nie fragen: Jedes Tool läuft, das des Assistenten wie das einer App. Regeln für einzelne Tools gelten weiter',
+    },
     'ask-writes': {
       label: 'Fragen',
       hint: 'Lesende Tools laufen ohne Rückfrage; vor allem, was etwas ändern kann, wird gefragt',
@@ -949,6 +956,8 @@ export const DE_LABELS: AgentLabels = {
   appSandboxBroken:
     'Die App hat ihren Rahmen neu geladen und wurde deshalb angehalten. Laden Sie sie neu, um von vorn zu beginnen.',
   appWaiting: 'wartet auf Sie',
+  appWaitingFocus: 'Zu dem, worauf die App wartet',
+  appPromptsLabel: (server) => `Worauf die App vom Server „${server}“ wartet`,
   appTag: 'App',
   appsCount: (n) => count(n, 'App', 'Apps'),
   appLoading: 'Die App wird geladen…',
@@ -960,6 +969,7 @@ export const DE_LABELS: AgentLabels = {
   appMenu: 'App-Menü',
   appReload: 'App neu laden',
   appOpenPanel: 'Im Seitenbereich öffnen',
+  appTaller: 'Höher als der Chat - diese App scrollt in ihrem Rahmen.',
   appHide: 'App ausblenden',
   appServedBy: (server, uri) =>
     `Bereitgestellt von ${server} als ${uri}. Sie kann diesen Chat, Ihre Schlüssel und Ihre Dateien nicht lesen.`,
