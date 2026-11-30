@@ -737,6 +737,32 @@ const pl: Catalog = {
   'mcp.perm.kept':
     'Narzędzia, których serwer teraz nie podaje, a które mają zapisane uprawnienie: {count}. Ich „Zawsze pytaj” i „Zablokuj” znów obowiązują, jeśli je poda; „Zawsze zezwalaj” znika razem z narzędziem.',
   'mcp.perm.forget': 'Zapomnij je',
+  'mcp.perm.custom': 'Niestandardowe',
+  'mcp.perm.forGroup': 'Uprawnienie dla każdego narzędzia w grupie „{group}”',
+  'mcp.perm.forAll': 'Uprawnienie dla każdego narzędzia serwera {name}',
+  'mcp.perm.warnMany':
+    'Narzędzia tutaj, które mogą usuwać lub zmieniać dane na serwerze: {count}. Z „Zawsze zezwalaj” działają bez pytania, w każdym trybie.',
+  'mcp.perm.batchFull':
+    'Serwer przechowuje najwyżej {max} własnych uprawnień, a tak byłoby ich {count}. Nic nie zmieniono: wybierz dla mniejszej grupy albo najpierw przywróć część narzędzi do „Według trybu”.',
+  'mcp.perm.batchNotListed':
+    'Serwer nie podaje teraz niektórych z tych narzędzi. Nic nie zmieniono: odśwież jego narzędzia i spróbuj ponownie.',
+  'mcp.perm.batchBadName':
+    'Dla nazw niektórych z tych narzędzi nie można zapisać uprawnienia. Nic nie zmieniono.',
+  'mcp.groupsNote':
+    'Każde narzędzie jest tylko w jednej grupie, pierwszej pasującej: „Tylko dla aplikacji”, „Zmieniają lub usuwają dane” (z interfejsem lub bez), „Interaktywne”, „Tylko odczyt”. Dlatego „Zawsze zezwalaj” dla „Interaktywne” lub „Tylko odczyt” nigdy nie obejmuje narzędzia, które zapisuje. Uprawnienie grupy ustawia się każdemu jej narzędziu; narzędzie zmienione osobno sprawia, że grupa jest „Niestandardowe”, a to, które serwer doda później, zaczyna od „Według trybu”.',
+  'mcp.group.all': 'Wszystkie narzędzia',
+  'mcp.group.app': 'Tylko dla aplikacji',
+  'mcp.group.write': 'Zmieniają lub usuwają dane',
+  'mcp.group.interactive': 'Interaktywne',
+  'mcp.group.read': 'Tylko odczyt',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Narzędzia w tej grupie',
+  'mcp.group.shown': 'Pasujące: {shown} z {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Znajdź narzędzie po nazwie',
+  'mcp.filterNote':
+    'Filtr tylko zawęża listę: uprawnienie grupy i „Wszystkie narzędzia” nadal ustawiają się każdemu narzędziu grupy lub serwera, widocznemu czy nie.',
   'mcp.now.assistant': 'Teraz, dla asystenta: {what}',
   'mcp.now.app': 'Teraz, dla jego aplikacji: {what}',
   'mcp.effect.runs': 'działa bez pytania',
@@ -771,6 +797,8 @@ const pl: Catalog = {
   'mcp.err.status': 'Serwer odpowiedział błędem ({status}).',
   'mcp.err.timeout': 'Serwer nie odpowiedział na czas.',
   'mcp.err.failed': 'Nie udało się połączyć: to nie odpowiada jak serwer MCP.',
+  'mcp.err.notSaved':
+    'Przeglądarka tego nie zapisała: jej pamięć dla tej witryny jest pełna lub niedostępna. Nic nie zmieniono.',
   'mcp.err.oauth': 'Logowanie nie zostało ukończone. Spróbuj ponownie.',
   'pwa.install': 'Zainstaluj aplikację',
   'pwa.installShort': 'Zainstaluj',

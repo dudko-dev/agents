@@ -725,6 +725,32 @@ const nb: Catalog = {
   'mcp.perm.kept':
     'Verktøy serveren ikke lister nå, men som har en tillatelse: {count}. «Spør alltid» og «Blokker» gjelder igjen hvis den lister dem; en «Tillat alltid» forsvinner med verktøyet sitt.',
   'mcp.perm.forget': 'Glem dem',
+  'mcp.perm.custom': 'Tilpasset',
+  'mcp.perm.forGroup': 'Tillatelse for hvert verktøy i «{group}»',
+  'mcp.perm.forAll': 'Tillatelse for hvert verktøy på serveren {name}',
+  'mcp.perm.warnMany':
+    'Verktøy her som kan slette eller endre data på serveren: {count}. Med «Tillat alltid» kjører de uten å spørre, i alle moduser.',
+  'mcp.perm.batchFull':
+    'En server beholder høyst {max} egne tillatelser, og dette ville gi {count}. Ingenting ble endret: velg for en mindre gruppe, eller sett først noen verktøy tilbake til «Etter modus».',
+  'mcp.perm.batchNotListed':
+    'Serveren viser ikke noen av disse verktøyene nå. Ingenting ble endret: oppdater verktøyene, og prøv igjen.',
+  'mcp.perm.batchBadName':
+    'Det kan ikke lagres en tillatelse for navnene til noen av disse verktøyene. Ingenting ble endret.',
+  'mcp.groupsNote':
+    'Hvert verktøy er bare i én gruppe, den første som passer: «Bare for appen», «Endrer eller sletter data» (med grensesnitt eller uten), «Interaktive», «Skrivebeskyttet». Så «Tillat alltid» på «Interaktive» eller «Skrivebeskyttet» dekker aldri et verktøy som skriver. En gruppes tillatelse settes på hvert av verktøyene i den; et verktøy endret for seg gjør gruppen «Tilpasset», og et som serveren legger til senere, starter «Etter modus».',
+  'mcp.group.all': 'Alle verktøy',
+  'mcp.group.app': 'Bare for appen',
+  'mcp.group.write': 'Endrer eller sletter data',
+  'mcp.group.interactive': 'Interaktive',
+  'mcp.group.read': 'Skrivebeskyttet',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Verktøy i denne gruppen',
+  'mcp.group.shown': 'Treff: {shown} av {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Finn et verktøy etter navn',
+  'mcp.filterNote':
+    'Filteret gjør bare listen kortere: en gruppes tillatelse og «Alle verktøy» settes fortsatt på hvert verktøy i gruppen eller på serveren, vist eller ikke.',
   'mcp.now.assistant': 'Nå, for assistenten: {what}',
   'mcp.now.app': 'Nå, for appen dens: {what}',
   'mcp.effect.runs': 'kjører uten å spørre',
@@ -757,6 +783,8 @@ const nb: Catalog = {
   'mcp.err.status': 'Serveren svarte med en feil ({status}).',
   'mcp.err.timeout': 'Serveren svarte ikke i tide.',
   'mcp.err.failed': 'Kunne ikke koble til: dette svarer ikke som en MCP-server.',
+  'mcp.err.notSaved':
+    'Nettleseren lagret ikke dette: lagringsplassen for dette nettstedet er full eller utilgjengelig. Ingenting ble endret.',
   'mcp.err.oauth': 'Påloggingen ble ikke fullført. Prøv igjen.',
   'pwa.install': 'Installer appen',
   'pwa.installShort': 'Installer',

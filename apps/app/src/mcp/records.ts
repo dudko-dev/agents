@@ -17,13 +17,21 @@ export const readRecords = (): McpServerRecord[] => {
   }
 }
 
-export const writeRecords = (records: McpServerRecord[]): void => {
+/**
+ * Store the list - whole or not at all (`setItem` writes the value or throws). True when it was
+ * stored; false when this tab may not write any more (frozen) or the browser refused it (its
+ * storage for the site full - `QuotaExceededError` -, or none in a private window): the stored
+ * list is then the one before, and a caller that must not lose the change says so
+ * (`McpManager.commit`).
+ */
+export const writeRecords = (records: McpServerRecord[]): boolean => {
   // This tab is going away (the device wiped or restored): nothing of its list comes back.
-  if (isFrozen()) return
+  if (isFrozen()) return false
   try {
     localStorage.setItem(KEY, JSON.stringify(records))
+    return true
   } catch {
-    /* private mode: the list lasts for this visit */
+    return false
   }
 }
 

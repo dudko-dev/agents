@@ -730,6 +730,32 @@ const sq: Catalog = {
   'mcp.perm.kept':
     'Mjete që serveri nuk i liston tani dhe që ruajnë një leje: {count}. «Pyet gjithmonë» dhe «Blloko» e tyre vlejnë sërish nëse i liston; një «Lejo gjithmonë» ikën bashkë me mjetin e vet.',
   'mcp.perm.forget': 'Harroji',
+  'mcp.perm.custom': 'I personalizuar',
+  'mcp.perm.forGroup': 'Leje për çdo mjet te «{group}»',
+  'mcp.perm.forAll': 'Leje për çdo mjet të serverit {name}',
+  'mcp.perm.warnMany':
+    'Mjete këtu që mund të fshijnë ose ndryshojnë të dhëna në server: {count}. Me «Lejo gjithmonë» ekzekutohen pa pyetur, në çdo mënyrë.',
+  'mcp.perm.batchFull':
+    'Një server mban më së shumti {max} leje të vetat, dhe kjo do t’i bënte {count}. Asgjë nuk ndryshoi: zgjidhni për një grup më të vogël, ose kthejini më parë disa mjete te «Sipas mënyrës».',
+  'mcp.perm.batchNotListed':
+    'Serveri nuk i rendit tani disa nga këto mjete. Asgjë nuk ndryshoi: rifreskoni mjetet e tij dhe provoni përsëri.',
+  'mcp.perm.batchBadName':
+    'Nuk mund të ruhet leje për emrat e disa prej këtyre mjeteve. Asgjë nuk ndryshoi.',
+  'mcp.groupsNote':
+    'Çdo mjet është vetëm në një grup, të parin që i përshtatet: «Vetëm për aplikacionin», «Ndryshojnë ose fshijnë të dhëna» (me ndërfaqe ose pa), «Ndërvepruese», «Vetëm lexim». Ndaj «Lejo gjithmonë» te «Ndërvepruese» ose «Vetëm lexim» nuk mbulon kurrë një mjet që shkruan. Leja e një grupi vendoset te secili prej mjeteve të tij; një mjet i ndryshuar më vete e bën grupin «I personalizuar», dhe një që serveri shton më vonë nis me «Sipas mënyrës».',
+  'mcp.group.all': 'Të gjitha mjetet',
+  'mcp.group.app': 'Vetëm për aplikacionin',
+  'mcp.group.write': 'Ndryshojnë ose fshijnë të dhëna',
+  'mcp.group.interactive': 'Ndërvepruese',
+  'mcp.group.read': 'Vetëm lexim',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Mjetet e këtij grupi',
+  'mcp.group.shown': 'Përputhen: {shown} nga {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Gjeni një mjet sipas emrit',
+  'mcp.filterNote':
+    'Filtri vetëm e ngushton listën: leja e një grupi, dhe «Të gjitha mjetet», vendosen ende te çdo mjet i grupit ose i serverit, i shfaqur apo jo.',
   'mcp.now.assistant': 'Tani, për asistentin: {what}',
   'mcp.now.app': 'Tani, për aplikacionin e tij: {what}',
   'mcp.effect.runs': 'ekzekutohet pa pyetur',
@@ -763,6 +789,8 @@ const sq: Catalog = {
   'mcp.err.status': 'Serveri u përgjigj me një gabim ({status}).',
   'mcp.err.timeout': 'Serveri nuk u përgjigj në kohë.',
   'mcp.err.failed': 'Lidhja nuk u arrit: kjo nuk përgjigjet si server MCP.',
+  'mcp.err.notSaved':
+    'Shfletuesi nuk e ruajti këtë: hapësira e tij për këtë sajt është plot ose nuk është e disponueshme. Asgjë nuk ndryshoi.',
   'mcp.err.oauth': 'Hyrja nuk u përfundua. Provoni sërish.',
   'pwa.install': 'Instaloni aplikacionin',
   'pwa.installShort': 'Instalo',

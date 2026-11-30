@@ -885,8 +885,11 @@ its own.
   key and the header at rest and in React; a wrong passphrase writes nothing).
 - `src/mcp/` — the person's MCP servers. `servers` (pure: `checkServerUrl` - https, or http on
   loopback only; no userinfo -, names that can start a tool name and never hold `__`, header
-  names / values, `parseRecords`: the stored list is checked AGAIN when read), `records` (the
-  list in `localStorage`: no secret in it), `oauth-return` (the only MCP code in the first
+  names / values, `parseRecords`: the stored list is checked AGAIN when read; `MCP_LIMITS.
+  maxToolPermissions` 1,024 a server - also the backup's `McpSchema` refine -, with the stored
+  list's measured worst case beside it), `records` (the list in `localStorage`: no secret in it;
+  `writeRecords` writes it whole or not at all and answers whether it was stored - false when
+  frozen or when `setItem` throws, `QuotaExceededError` included), `oauth-return` (the only MCP code in the first
   script: an OAuth answer is taken out of the address before anything else runs, and only for a
   sign-in the app started minutes ago), `fetch` (`createServerFetch`: every request of a
   connection - to that server's origin, with OAuth also its authorization server over https;
@@ -928,15 +931,47 @@ its own.
   app's own: no grant set, no card wrapper). `setToolPermission` refuses, with the reason the row
   shows, a tool the server does not list now and a choice the list could not keep
   (`toolPermissionProblem`: the very checks `parseToolPermissions` applies on every read - the
-  name, the cap). Stored, synced and backed up with the record (`parseToolPermissions` on every
+  name, the cap). A write the browser refuses changes NOTHING: the manager takes a list only once
+  it is stored (`commit`), so a tool's, a group's or "Forget them"'s change is refused in words
+  (`mcp.err.notSaved`) with the stored list and this tab's as before - never a change that holds in
+  this tab until the next `sync` drops it without a word; a new server likewise (`add`: its header
+  values taken back out of the vault), a restore's MCP part fails whole (`restore.ts`). The
+  switches (on, skills, apps) and Remove keep their old way (the tab's list as changed; the next
+  read of the list puts the stored one back). GROUPS on the card (the owner's request of 2026-11-30): `toolGroup` puts each
+  listed tool in exactly ONE of `TOOL_GROUPS`, the first that fits, the risk first - `app` (not
+  `mounted`: the assistant is never offered it; with a server's apps off the core mounts an
+  app-only tool, and it is in the group of what it does), `write` (not read-only, with an
+  interface too - never `interactive`: a group's "Always allow" must not cover a write unless the
+  person chose the write group), `interactive` (read-only with `app`), `read`; a picker per group
+  and one for "All tools", with a tool's choices and "Custom" (`pickerValue`: the tools under it
+  differ - a disabled option, shown, never chosen; `choiceCounts` for its line, `effectCounts`
+  for what happens now). A picker's choice is ONE write, `setToolPermissions(id, Map)`: every
+  tool one the server lists now (`mcp.perm.batchNotListed`), every choice one the list can keep
+  and the record within the cap AFTER all of it (`toolPermissionsProblem`: `mcp.perm.batchBadName`,
+  `mcp.perm.batchFull` with the count) - else refused WHOLE, nothing written; `sync` first, one
+  `writeRecords`, `withToolPermissions` (data keys, "By mode" removes). The card leaves a name that
+  cannot keep a choice out of the batch (its row says so; the group then stays "Custom").
+  "Always allow" over a set warns first with `allowWarningCount` (the tools that may delete data
+  it covers; none when each is "Always allow" already). Nothing of a group is stored, so a tool
+  listed later starts "By mode" and its group shows "Custom". On the card (`McpSection.tsx`): a
+  group over `OPEN_UP_TO` (15) starts closed - the header with its picker is outside the
+  `<details>`, so it works closed -, its rows drawn only while open and `ROWS_AT_ONCE` (16) a frame,
+  `ToolRow` memoized; over `FILTER_FROM` (20) tools a name filter narrows the ROWS of each group
+  and nothing else (`mcp.filterNote` says the pickers set the whole group or server). Measured
+  with 300 tools at 390 px on a CPU slowed 4x: no task over ~60 ms opening a group or setting all
+  300, except clearing the filter (~100 ms); no `content-visibility` on the rows (it was slower,
+  and its remembered width held the card wide at 320 px). Stored, synced and backed up with the record (`parseToolPermissions` on every
   read, `McpSchema` in a backup: absent = none; a restored server brings its choices, and the
   result says how many "Always allow" came back - `bk.res.mcpAllow`; a server already here keeps
   its own). Every tool of a listing - the app-only ones too - comes from the core's
   `ConnectedMcp.listed` (with `destructive` - never for a read-only tool -, `title`, `app`,
   `appCallable`), never from `catalog`, which holds the mounted ones only. Guards:
   `tests/mcp-permissions.test.ts`, `tests/mcp-manager.test.ts` (the manager over a real server:
-  by record id, the prune, the refusals, the app router) - each with a mutation check -,
-  `e2e/mcp-permissions.spec.ts`, `e2e/mcp-apps.spec.ts` (an app's Blocked call never reaches the
+  by record id, the prune, the refusals, the app router, a group's batch - one write, refused
+  whole, followed in another tab without a reconnect) - each with a mutation check -,
+  `e2e/mcp-permissions.spec.ts` (also the groups: membership, a group's and "All tools"' choice,
+  "Custom", the warning's count, the agent's rules after them, a tool added later, 300 tools and
+  the filter; `MCP_RENDERS=<dir>` writes the renders), `e2e/mcp-apps.spec.ts` (an app's Blocked call never reaches the
   server and "Always ask" asks for a read under Auto, no "Always allow" on the card; an app's
   "Always allow", then "Always ask": asked again)),
   `use-mcp` (loads the manager's chunk only when there is a server - one added in

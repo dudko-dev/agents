@@ -748,6 +748,32 @@ const es: Catalog = {
   'mcp.perm.kept':
     'Herramientas que el servidor no lista ahora y que conservan un permiso: {count}. Su «Preguntar siempre» y «Bloquear» vuelven a valer si las lista; un «Permitir siempre» se va con su herramienta.',
   'mcp.perm.forget': 'Olvidarlos',
+  'mcp.perm.custom': 'Personalizado',
+  'mcp.perm.forGroup': 'Permiso para cada herramienta de «{group}»',
+  'mcp.perm.forAll': 'Permiso para cada herramienta del servidor {name}',
+  'mcp.perm.warnMany':
+    'Herramientas de aquí que pueden borrar o cambiar datos en el servidor: {count}. Con «Permitir siempre» se ejecutan sin preguntar, en cualquier modo.',
+  'mcp.perm.batchFull':
+    'Un servidor guarda como máximo {max} permisos propios, y esto daría {count}. No se ha cambiado nada: elige para un grupo más pequeño o vuelve primero algunas herramientas a «Según el modo».',
+  'mcp.perm.batchNotListed':
+    'El servidor no lista ahora algunas de estas herramientas. No se ha cambiado nada: actualiza sus herramientas y vuelve a intentarlo.',
+  'mcp.perm.batchBadName':
+    'No se puede guardar un permiso para los nombres de algunas de estas herramientas. No se ha cambiado nada.',
+  'mcp.groupsNote':
+    'Cada herramienta está en un solo grupo, el primero que le corresponde: «Solo para la app», «Cambian o borran datos» (con interfaz o sin ella), «Interactivas», «Solo lectura». Por eso «Permitir siempre» en «Interactivas» o «Solo lectura» nunca cubre una herramienta que escribe. El permiso de un grupo se pone en cada una de sus herramientas; una herramienta cambiada por separado deja el grupo en «Personalizado», y una que el servidor añada después empieza «Según el modo».',
+  'mcp.group.all': 'Todas las herramientas',
+  'mcp.group.app': 'Solo para la app',
+  'mcp.group.write': 'Cambian o borran datos',
+  'mcp.group.interactive': 'Interactivas',
+  'mcp.group.read': 'Solo lectura',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Herramientas de este grupo',
+  'mcp.group.shown': 'Coinciden: {shown} de {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Buscar una herramienta por nombre',
+  'mcp.filterNote':
+    'El filtro solo acorta la lista: el permiso de un grupo, y «Todas las herramientas», se siguen poniendo en cada herramienta del grupo o del servidor, se muestre o no.',
   'mcp.now.assistant': 'Ahora, para el asistente: {what}',
   'mcp.now.app': 'Ahora, para su app: {what}',
   'mcp.effect.runs': 'se ejecuta sin preguntar',
@@ -781,6 +807,8 @@ const es: Catalog = {
   'mcp.err.status': 'El servidor respondió con un error ({status}).',
   'mcp.err.timeout': 'El servidor no respondió a tiempo.',
   'mcp.err.failed': 'No se pudo conectar: esto no responde como un servidor MCP.',
+  'mcp.err.notSaved':
+    'El navegador no lo ha guardado: su almacenamiento para este sitio está lleno o no está disponible. No se ha cambiado nada.',
   'mcp.err.oauth': 'El inicio de sesión no se completó. Inténtalo de nuevo.',
   'pwa.install': 'Instalar la aplicación',
   'pwa.installShort': 'Instalar',

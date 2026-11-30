@@ -38,8 +38,9 @@ export interface McpServerRecord {
    * tool's OWN name on the server - absent = "By mode" (no rule). Filed under this record, so it
    * goes with the record's id: a server removed and another added under the same name inherits
    * nothing. Turned into the agent's rules by `mcp/permissions.ts` (exact `server__tool` names,
-   * this server's listed tools only); a choice for a tool the server no longer lists is dropped
-   * at the next listing (`pruneToolPermissions`).
+   * this server's listed tools only); a tool the server no longer lists loses its "Always allow"
+   * at the next listing and keeps its "Always ask" / "Block" (`pruneToolPermissions`). Per tool
+   * only: a group's choice on the card is written on each of its tools, never as a group.
    */
   toolPermissions: Record<string, McpToolPermission>
 }
@@ -54,8 +55,19 @@ export const MCP_LIMITS = {
   maxHeaderValueChars: 4096,
   maxUrlChars: 2048,
   maxNameChars: 24,
-  /** Tool permissions kept per server, and the length of a tool's name (MCP's 128). */
-  maxToolPermissions: 256,
+  /**
+   * Tool permissions kept per server - so that "All tools" covers a server of hundreds (the
+   * owner's decision of 2026-11-30; 256 before) - and the length of a tool's name (MCP's 128).
+   * The stored list at its worst (`records.ts` writes it as JSON to `localStorage`; measured
+   * 2026-11-30): 12 servers x 1,024 choices of 128-character names, every other field at its cap,
+   * is 1,741,237 UTF-16 code units with names MCP allows (letters, digits, `_-.`), 3,263,933 with
+   * names of quotes (2 in JSON), 9,293,277 with names of lone surrogates (6 in JSON: a hostile
+   * server). Chromium 153 takes 5,242,880 units per origin (one more throws QuotaExceededError):
+   * the first two fit (33 % and 62 %), the third does not - a write that fails is refused in
+   * words and the list stays as stored (`writeRecords` answers false; `McpManager.commit`).
+   * The backup's `McpSchema` refines on this same constant.
+   */
+  maxToolPermissions: 1024,
   maxToolNameChars: 128,
   /** Connecting and listing the tools, per server. */
   connectTimeoutMs: 20_000,
@@ -251,6 +263,68 @@ export const toolPermissionProblem = (
   if (!Object.hasOwn(choices, name) && Object.keys(choices).length >= MCP_LIMITS.maxToolPermissions)
     return { key: 'mcp.perm.full', params: { max: MCP_LIMITS.maxToolPermissions } }
   return undefined
+}
+
+/**
+ * Several tools' choices at once - a group's picker, or "All tools" (Settings → MCP servers) -, by
+ * each tool's own name: `undefined` = "By mode".
+ */
+export type ToolPermissionChanges = ReadonlyMap<string, McpToolPermission | undefined>
+
+/**
+ * Why this batch of choices cannot be kept - the checks `toolPermissionProblem` applies to one
+ * choice, applied to each of them (the name, the value) and to what the record would hold after
+ * ALL of them (the cap) -, or `undefined`. A batch is kept or refused whole: never part of it.
+ * Setting tools back to "By mode" is always possible.
+ */
+export const toolPermissionsProblem = (
+  choices: Readonly<Record<string, McpToolPermission>>,
+  changes: ToolPermissionChanges,
+): McpProblem | undefined => {
+  for (const [name, permission] of changes) {
+    if (permission === undefined) continue
+    if (!isToolPermission(permission) || !isStorableToolName(name))
+      return { key: 'mcp.perm.batchBadName' }
+  }
+  const after = new Set(Object.keys(choices))
+  for (const [name, permission] of changes) {
+    if (permission === undefined) after.delete(name)
+    else after.add(name)
+  }
+  if (after.size > MCP_LIMITS.maxToolPermissions)
+    return {
+      key: 'mcp.perm.batchFull',
+      params: { max: MCP_LIMITS.maxToolPermissions, count: after.size },
+    }
+  return undefined
+}
+
+/**
+ * The choices with the changes made: the others as they were, a choice set back to "By mode"
+ * gone, a new one after them - each defined as data (a tool named `__proto__` is a key of its
+ * own, never the prototype).
+ */
+export const withToolPermissions = (
+  choices: Readonly<Record<string, McpToolPermission>>,
+  changes: ToolPermissionChanges,
+): Record<string, McpToolPermission> => {
+  const next: Record<string, McpToolPermission> = {}
+  const put = (name: string, value: McpToolPermission) =>
+    Object.defineProperty(next, name, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    })
+  for (const [name, value] of Object.entries(choices)) {
+    if (!changes.has(name)) put(name, value)
+    else {
+      const changed = changes.get(name)
+      if (changed) put(name, changed)
+    }
+  }
+  for (const [name, value] of changes) if (value && !Object.hasOwn(choices, name)) put(name, value)
+  return next
 }
 
 /**

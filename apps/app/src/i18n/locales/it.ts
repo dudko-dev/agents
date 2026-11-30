@@ -742,6 +742,32 @@ const it: Catalog = {
   'mcp.perm.kept':
     'Strumenti che il server ora non elenca e che conservano un permesso: {count}. Il loro «Chiedi sempre» e «Blocca» valgono di nuovo se li elenca; un «Consenti sempre» se ne va con il suo strumento.',
   'mcp.perm.forget': 'Dimenticali',
+  'mcp.perm.custom': 'Personalizzato',
+  'mcp.perm.forGroup': 'Autorizzazione per ogni strumento in «{group}»',
+  'mcp.perm.forAll': 'Autorizzazione per ogni strumento del server {name}',
+  'mcp.perm.warnMany':
+    'Strumenti qui che possono cancellare o modificare dati sul server: {count}. Con «Consenti sempre» vengono eseguiti senza chiedere, in ogni modalità.',
+  'mcp.perm.batchFull':
+    'Un server conserva al massimo {max} permessi propri, e così sarebbero {count}. Non è cambiato nulla: scegli per un gruppo più piccolo, o riporta prima alcuni strumenti a «Secondo la modalità».',
+  'mcp.perm.batchNotListed':
+    'Il server ora non elenca alcuni di questi strumenti. Non è cambiato nulla: aggiorna i suoi strumenti e riprova.',
+  'mcp.perm.batchBadName':
+    'Non si può conservare un’autorizzazione per i nomi di alcuni di questi strumenti. Non è cambiato nulla.',
+  'mcp.groupsNote':
+    'Ogni strumento è in un solo gruppo, il primo che gli si addice: «Solo per l’app», «Modificano o cancellano dati» (con interfaccia o senza), «Interattivi», «Sola lettura». Così «Consenti sempre» su «Interattivi» o «Sola lettura» non copre mai uno strumento che scrive. L’autorizzazione di un gruppo si imposta su ciascuno dei suoi strumenti; uno strumento cambiato da solo rende il gruppo «Personalizzato», e uno che il server aggiunge dopo parte da «Secondo la modalità».',
+  'mcp.group.all': 'Tutti gli strumenti',
+  'mcp.group.app': 'Solo per l’app',
+  'mcp.group.write': 'Modificano o cancellano dati',
+  'mcp.group.interactive': 'Interattivi',
+  'mcp.group.read': 'Sola lettura',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Gli strumenti di questo gruppo',
+  'mcp.group.shown': 'Corrispondono: {shown} su {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Trova uno strumento per nome',
+  'mcp.filterNote':
+    'Il filtro restringe solo l’elenco: l’autorizzazione di un gruppo, e «Tutti gli strumenti», si impostano comunque su ogni strumento del gruppo o del server, mostrato o no.',
   'mcp.now.assistant': 'Ora, per l’assistente: {what}',
   'mcp.now.app': 'Ora, per la sua app: {what}',
   'mcp.effect.runs': 'viene eseguito senza chiedere',
@@ -776,6 +802,8 @@ const it: Catalog = {
   'mcp.err.status': 'Il server ha risposto con un errore ({status}).',
   'mcp.err.timeout': 'Il server non ha risposto in tempo.',
   'mcp.err.failed': 'Impossibile connettersi: non risponde come un server MCP.',
+  'mcp.err.notSaved':
+    'Il browser non l’ha salvato: il suo spazio per questo sito è pieno o non disponibile. Non è cambiato nulla.',
   'mcp.err.oauth': 'L’accesso non è stato completato. Riprova.',
   'pwa.install': 'Installa l’app',
   'pwa.installShort': 'Installa',

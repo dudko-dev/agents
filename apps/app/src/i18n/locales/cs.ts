@@ -726,6 +726,32 @@ const cs: Catalog = {
   'mcp.perm.kept':
     'Nástroje, které server teď neuvádí, ale mají uložené oprávnění: {count}. Jejich „Vždy se ptát“ a „Blokovat“ platí znovu, pokud je uvede; „Vždy povolit“ zmizí se svým nástrojem.',
   'mcp.perm.forget': 'Zapomenout je',
+  'mcp.perm.custom': 'Vlastní',
+  'mcp.perm.forGroup': 'Oprávnění pro každý nástroj ve skupině „{group}“',
+  'mcp.perm.forAll': 'Oprávnění pro každý nástroj serveru {name}',
+  'mcp.perm.warnMany':
+    'Nástroje zde, které mohou na serveru mazat nebo měnit data: {count}. S „Vždy povolit“ se spustí bez ptaní v každém režimu.',
+  'mcp.perm.batchFull':
+    'Server si drží nejvýš {max} vlastních oprávnění a tímto by jich bylo {count}. Nic se nezměnilo: vyberte pro menší skupinu, nebo nejdřív vraťte některé nástroje na „Podle režimu“.',
+  'mcp.perm.batchNotListed':
+    'Server teď některé z těchto nástrojů neuvádí. Nic se nezměnilo: obnovte jeho nástroje a zkuste to znovu.',
+  'mcp.perm.batchBadName':
+    'Pro názvy některých z těchto nástrojů nelze oprávnění uložit. Nic se nezměnilo.',
+  'mcp.groupsNote':
+    'Každý nástroj je jen v jedné skupině, v první, která sedí: „Jen pro aplikaci“, „Mění nebo mažou data“ (s rozhraním i bez), „Interaktivní“, „Jen pro čtení“. „Vždy povolit“ u skupiny „Interaktivní“ nebo „Jen pro čtení“ proto nikdy nezahrne nástroj, který zapisuje. Oprávnění skupiny se nastaví každému jejímu nástroji; nástroj změněný samostatně udělá ze skupiny „Vlastní“ a ten, který server přidá později, začíná na „Podle režimu“.',
+  'mcp.group.all': 'Všechny nástroje',
+  'mcp.group.app': 'Jen pro aplikaci',
+  'mcp.group.write': 'Mění nebo mažou data',
+  'mcp.group.interactive': 'Interaktivní',
+  'mcp.group.read': 'Jen pro čtení',
+  'mcp.group.head': '{group} · {count}',
+  'mcp.group.list': 'Nástroje v této skupině',
+  'mcp.group.shown': 'Odpovídá: {shown} z {count}',
+  'mcp.group.choiceCount': '{choice}: {count}',
+  'mcp.group.effectCount': '{what} ({count})',
+  'mcp.filter': 'Najít nástroj podle názvu',
+  'mcp.filterNote':
+    'Filtr jen zužuje seznam: oprávnění skupiny i „Všechny nástroje“ se dál nastaví každému nástroji skupiny nebo serveru, ať je zobrazen, nebo ne.',
   'mcp.now.assistant': 'Nyní pro asistenta: {what}',
   'mcp.now.app': 'Nyní pro jeho aplikaci: {what}',
   'mcp.effect.runs': 'spustí se bez ptaní',
@@ -758,6 +784,8 @@ const cs: Catalog = {
   'mcp.err.status': 'Server odpověděl chybou ({status}).',
   'mcp.err.timeout': 'Server neodpověděl včas.',
   'mcp.err.failed': 'Připojení se nezdařilo: toto neodpovídá jako server MCP.',
+  'mcp.err.notSaved':
+    'Prohlížeč to neuložil: jeho úložiště pro tento web je plné nebo nedostupné. Nic se nezměnilo.',
   'mcp.err.oauth': 'Přihlášení nebylo dokončeno. Zkuste to znovu.',
   'pwa.install': 'Nainstalovat aplikaci',
   'pwa.installShort': 'Nainstalovat',

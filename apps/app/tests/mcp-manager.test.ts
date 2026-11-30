@@ -44,7 +44,8 @@ g.window = new EventTarget()
 interface TestServer {
   url: string
   calls: { name: string; args: unknown }[]
-  addTool: (name: string) => void
+  requests: { method: string }[]
+  addTool: (name: string, options?: { annotations?: Record<string, unknown> }) => void
   removeTool: (name: string) => void
   close: () => Promise<void>
 }
@@ -55,6 +56,25 @@ const { startLocalMcpServer } = (await import(SERVERS)) as {
 const { McpManager } = await import('../src/mcp/manager.ts')
 const { readRecords, writeRecords } = await import('../src/mcp/records.ts')
 const { MCP_LIMITS } = await import('../src/mcp/servers.ts')
+const { SHARED_KEYS, storageKey } = await import('../src/storage.ts')
+
+/** The list's key in Web Storage, and how many times this tab wrote it. */
+const LIST = storageKey(SHARED_KEYS.mcp)
+let listWrites = 0
+const setItem = local.setItem.bind(local)
+/** The browser refusing the list's write (its storage for the site full), while it is set. */
+let refuse: (() => Error) | undefined
+local.setItem = (key: string, value: string) => {
+  if (key === LIST && refuse) throw refuse()
+  if (key === LIST) listWrites += 1
+  setItem(key, value)
+}
+const quotaExceeded = () => new DOMException('The quota has been exceeded.', 'QuotaExceededError')
+/** Another tab wrote the list: what the browser tells this one (`storage`, on the window). */
+const otherTabWrote = () =>
+  (g.window as EventTarget).dispatchEvent(
+    Object.assign(new Event('storage'), { key: LIST, storageArea: local }),
+  )
 
 const opened: { close: () => Promise<void> }[] = []
 after(async () => {
@@ -205,6 +225,216 @@ describe('MCP manager: the person’s per-tool permissions, wired', () => {
     assert.equal(manager.setToolPermission(id, 'flights.refresh', undefined), undefined)
     await apps.callAppTool('docs', 'flights.refresh', {})
     assert.equal(server.calls.length, calls + 1)
+  })
+
+  test('guard: a group’s choice is ONE write, through the checks of one choice - and refused WHOLE', async () => {
+    const server = await serve()
+    server.addTool('notes_add', { annotations: { readOnlyHint: false, destructiveHint: false } })
+    const manager = managerOf()
+    const id = await add(manager, server.url)
+    const batch = (entries: [string, 'allow' | 'ask' | 'deny' | undefined][]) => new Map(entries)
+    // Three tools at once: one write of the list, the rules of all three, the model's set without
+    // the blocked one.
+    let writes = listWrites
+    const version = manager.getSnapshot().version
+    assert.equal(
+      manager.setToolPermissions(
+        id,
+        batch([
+          ['echo', 'allow'],
+          ['notes_add', 'allow'],
+          ['boom', 'deny'],
+        ]),
+      ),
+      undefined,
+    )
+    assert.equal(listWrites - writes, 1)
+    assert.deepEqual(readRecords()[0].toolPermissions, {
+      echo: 'allow',
+      notes_add: 'allow',
+      boom: 'deny',
+    })
+    assert.deepEqual(manager.getSnapshot().rules, {
+      docs__echo: 'allow',
+      docs__notes_add: 'allow',
+      docs__boom: 'deny',
+    })
+    assert.ok(!Object.hasOwn(manager.getSnapshot().tools, 'docs__boom'))
+    assert.ok(manager.getSnapshot().version > version)
+    // The same choices again: nothing to write.
+    writes = listWrites
+    assert.equal(manager.setToolPermissions(id, batch([['echo', 'allow']])), undefined)
+    assert.equal(listWrites, writes)
+    // One tool the server does not list now: none of it is written.
+    assert.deepEqual(
+      manager.setToolPermissions(
+        id,
+        batch([
+          ['secret', 'ask'],
+          ['not_there', 'ask'],
+        ]),
+      ),
+      { key: 'mcp.perm.batchNotListed' },
+    )
+    // Over the cap (kept "Block"s of tools it no longer lists): refused whole, nothing written -
+    // although two of the three would still fit.
+    server.addTool('extra_one')
+    server.addTool('extra_two')
+    await manager.refresh(id)
+    const kept = Object.fromEntries(
+      Array.from({ length: MCP_LIMITS.maxToolPermissions - 5 }, (_, i) => [`gone${i}`, 'deny']),
+    ) as Record<string, 'deny'>
+    writeRecords(
+      readRecords().map((r) => ({ ...r, toolPermissions: { ...r.toolPermissions, ...kept } })),
+    )
+    const stored = JSON.stringify(readRecords())
+    writes = listWrites
+    const three = batch([
+      ['secret', 'ask'],
+      ['extra_one', 'ask'],
+      ['extra_two', 'ask'],
+    ])
+    assert.deepEqual(manager.setToolPermissions(id, three), {
+      key: 'mcp.perm.batchFull',
+      params: { max: MCP_LIMITS.maxToolPermissions, count: MCP_LIMITS.maxToolPermissions + 1 },
+    })
+    assert.equal(listWrites, writes)
+    assert.equal(JSON.stringify(readRecords()), stored)
+    // "By mode" for one of them makes the room: then it is kept, in one write.
+    assert.equal(
+      manager.setToolPermissions(id, new Map([...three, ['echo', undefined]])),
+      undefined,
+    )
+    assert.equal(listWrites - writes, 1)
+    const after = readRecords()[0].toolPermissions
+    assert.equal(Object.keys(after).length, MCP_LIMITS.maxToolPermissions)
+    assert.equal(Object.hasOwn(after, 'echo'), false)
+    assert.deepEqual([after.secret, after.extra_one, after.extra_two], ['ask', 'ask', 'ask'])
+  })
+
+  test('guard: a group’s choice follows into another tab without reconnecting there; that tab’s own change is kept', async () => {
+    const server = await serve()
+    const manager = managerOf()
+    const id = await add(manager, server.url)
+    // Another tab of the app: its own manager over the same storage, connected by itself.
+    const other = new McpManager()
+    await other.start()
+    try {
+      const otherView = () => other.getSnapshot().servers.find((s) => s.record.id === id)!
+      assert.equal(otherView().status, 'connected')
+      const handshakes = () => server.requests.filter((r) => r.method === 'initialize').length
+      const before = handshakes()
+      const version = other.getSnapshot().version
+      assert.equal(
+        manager.setToolPermissions(
+          id,
+          new Map([
+            ['echo', 'deny'],
+            ['boom', 'deny'],
+          ] as const),
+        ),
+        undefined,
+      )
+      otherTabWrote()
+      // There: the rules of the batch, the blocked tools not offered - the same connection.
+      assert.deepEqual(other.getSnapshot().rules, { docs__echo: 'deny', docs__boom: 'deny' })
+      assert.ok(!Object.hasOwn(other.getSnapshot().tools, 'docs__echo'))
+      assert.ok(other.getSnapshot().version > version)
+      assert.equal(otherView().status, 'connected')
+      assert.equal(handshakes(), before)
+      // That tab chooses for one tool; this tab's next batch reads the list first and keeps it.
+      assert.equal(other.setToolPermission(id, 'secret', 'ask'), undefined)
+      assert.equal(manager.setToolPermissions(id, new Map([['echo', 'allow']])), undefined)
+      assert.deepEqual(readRecords()[0].toolPermissions, {
+        echo: 'allow',
+        boom: 'deny',
+        secret: 'ask',
+      })
+    } finally {
+      await (other as unknown as { close: (id: string) => Promise<void> }).close(id)
+    }
+  })
+
+  test('guard: a write the browser refuses (storage full) changes nothing - said in words, the list as stored, here too', async () => {
+    const server = await serve()
+    server.addTool('temp_gone')
+    const manager = managerOf()
+    const id = await add(manager, server.url)
+    assert.equal(manager.setToolPermission(id, 'echo', 'ask'), undefined)
+    assert.equal(manager.setToolPermission(id, 'temp_gone', 'deny'), undefined)
+    server.removeTool('temp_gone')
+    await manager.refresh(id)
+    const stored = JSON.stringify(readRecords())
+    const snapshot = () => {
+      const s = manager.getSnapshot()
+      return JSON.stringify({
+        rules: s.rules,
+        version: s.version,
+        record: viewOf(manager, id).record,
+      })
+    }
+    const before = snapshot()
+    const notSaved = { key: 'mcp.err.notSaved' }
+    for (const error of [quotaExceeded, () => new Error('SecurityError')]) {
+      refuse = error
+      try {
+        // A group's choice, a single tool's, and "Forget them": each refused in words.
+        assert.deepEqual(
+          manager.setToolPermissions(
+            id,
+            new Map([
+              ['echo', 'allow'],
+              ['boom', 'deny'],
+            ] as const),
+          ),
+          notSaved,
+        )
+        assert.deepEqual(manager.setToolPermission(id, 'secret', 'deny'), notSaved)
+        assert.deepEqual(manager.forgetUnlisted(id), notSaved)
+        // `writeRecords` answers false; the value stored is the one before.
+        assert.equal(writeRecords(readRecords()), false)
+        // Nothing half-done: the stored list is the one before, and so is this tab's - its
+        // rules, its agent's version, the record the card shows.
+        assert.equal(JSON.stringify(readRecords()), stored)
+        assert.equal(snapshot(), before)
+      } finally {
+        refuse = undefined
+      }
+    }
+    // Nothing waits to be lost: the next read of the list (a choice the tool holds already reads
+    // it and writes nothing) changes nothing either.
+    assert.equal(manager.setToolPermissions(id, new Map([['echo', 'ask']])), undefined)
+    assert.equal(snapshot(), before)
+    // Once the browser stores again, the same batch is taken.
+    assert.equal(
+      manager.setToolPermissions(
+        id,
+        new Map([
+          ['echo', 'allow'],
+          ['boom', 'deny'],
+        ] as const),
+      ),
+      undefined,
+    )
+    assert.deepEqual(readRecords()[0].toolPermissions, {
+      echo: 'allow',
+      temp_gone: 'deny',
+      boom: 'deny',
+    })
+  })
+
+  test('guard: a server the browser refuses to store is not added - said in words', async () => {
+    const server = await serve()
+    const manager = managerOf()
+    refuse = quotaExceeded
+    try {
+      const made = await manager.add({ name: 'docs', url: server.url, auth: 'none', headers: [] })
+      assert.deepEqual(made, { problem: { key: 'mcp.err.notSaved' } })
+    } finally {
+      refuse = undefined
+    }
+    assert.deepEqual(readRecords(), [])
+    assert.deepEqual(manager.getSnapshot().servers, [])
   })
 
   test('another tab changing a permission only: the agent is rebuilt, the server not reconnected', async () => {
