@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { describe, test } from 'node:test'
-import { parseInline, parseMarkdown, safeHref } from '../src/ui/markdown/parse.ts'
+import {
+  parseInline,
+  parseMarkdown,
+  safeHref,
+  workspaceLinkPath,
+} from '../src/ui/markdown/parse.ts'
+import { emptyStream, parseStreaming } from '../src/ui/markdown/stream.ts'
 
 /** The answers' Markdown: blocks and inline runs; links only where they are safe. */
 
@@ -179,12 +185,12 @@ describe('time', () => {
   const size = 256 * 1024
   const line = (unit: string, length: number) =>
     unit.repeat(Math.ceil(length / unit.length)).slice(0, length)
-  const best = (text: string) => {
-    parseMarkdown(text) // warm
+  const best = (text: string, parse: (text: string) => unknown = parseMarkdown) => {
+    parse(text) // warm
     let ms = Infinity
     for (let i = 0; i < 5; i++) {
       const started = performance.now()
-      parseMarkdown(text)
+      parse(text)
       ms = Math.min(ms, performance.now() - started)
     }
     return ms
@@ -218,4 +224,214 @@ describe('time', () => {
       assert.ok(ratio < 10, `${last}: ${ratio.toFixed(1)} times for 4 times the text, at best`)
     })
   }
+
+  // Links to files: every `[` of a line like these is followed by `](`, and its destination runs
+  // to the line's one `)` - read (sliced, matched, decoded) from each `[`, only for the path check
+  // to refuse it, the parse took 2 s for 100 KB and 7.6 s for 200 KB. The destination is refused
+  // from the lookups before anything of it is read. A parse that takes seconds fails at once.
+  const closed = (unit: string) => (length: number) => line(unit, length - 1) + ')'
+  const hostile: [string, (length: number) => string][] = [
+    ['[a](b', closed('[a](b')],
+    ['[a](%41', closed('[a](%41')],
+    ['[a](', closed('[a](')],
+    ['[a](/b', closed('[a](/b')],
+    ['[a](/%41', closed('[a](/%41')],
+    ['[a](</b', (length) => line('[a](</b', length - 2) + '>)'],
+    ['[a](/b "t', (length) => line('[a](/b "t', length - 2) + '")'],
+    ['- [a](%41 (a list item)', (length) => '- ' + line('[a](%41', length - 3) + ')'],
+  ]
+  const parses: [string, (text: string) => unknown][] = [
+    ['parsed', parseMarkdown],
+    ['while it is written', (text) => parseStreaming(emptyStream(), text)],
+  ]
+  for (const [name, make] of hostile) {
+    for (const [how, parse] of parses) {
+      test(`256 KB of ${JSON.stringify(name)} with a closing ")", ${how}: linear`, () => {
+        const text = make(size)
+        const started = performance.now()
+        parse(text)
+        const once = performance.now() - started
+        assert.ok(once < 2000, `${once.toFixed(0)} ms for one parse of 256 KB`)
+        let ratio = Infinity
+        let last = ''
+        for (let round = 0; round < 4 && ratio >= 10; round++) {
+          const ms = best(text, parse)
+          if (ms < 200) return
+          const quarter = best(make(size / 4), parse)
+          ratio = Math.min(ratio, ms / quarter)
+          last = `${ms.toFixed(1)} ms for 256 KB, ${quarter.toFixed(1)} ms for 64 KB`
+        }
+        assert.ok(ratio < 10, `${last}: ${ratio.toFixed(1)} times for 4 times the text, at best`)
+      })
+    }
+  }
+
+  // Destinations as long as one may be (encoded): bounded, so a reading from every `[` still
+  // grows linearly - but costs a second where the same text with its addresses broken (`](x/`:
+  // no file, refused at the first character) takes milliseconds. So these read the cost against
+  // that text - the same scan otherwise -, at best of a few rounds (noise only makes a
+  // measurement longer): about 1 when each address is read once, 8-30 when read from each `[`.
+  // Windows of 4,600 characters between gaps: a destination over 4,608 is refused unread.
+  const every = (unit: string, gap: string, length: number) =>
+    Array.from({ length: Math.ceil(length / 4600) }, () => line(unit, 4599)).join(gap)
+  for (const [name, link] of [
+    [
+      'many `[` before ONE `](`: its destination is read once, not once per `[`',
+      '['.repeat(size - 4005) + 'a](/' + '%41'.repeat(1333) + 'b)',
+    ],
+    [
+      'links side by side, each address running over the next ones: none of them is read',
+      every('[a](/%41', ' ', size),
+    ],
+    [
+      'links in <…> side by side, each address running over the next ones: none of them is read',
+      every('[a](</%E2%80%AE', '>', size),
+    ],
+  ]) {
+    test(name, () => {
+      const broken = link.replaceAll('](', '](x')
+      let ratio = Infinity
+      let last = ''
+      for (let round = 0; round < 4 && ratio >= 4; round++) {
+        const ms = best(link)
+        const plain = best(broken)
+        ratio = Math.min(ratio, ms / Math.max(plain, 1))
+        last = `${ms.toFixed(1)} ms, ${plain.toFixed(1)} ms with the addresses broken`
+      }
+      assert.ok(ratio < 4, `${last}: ${ratio.toFixed(1)} times, at best`)
+    })
+  }
+})
+
+describe('links to workspace files', () => {
+  const file = (path: string, words: string) => ({ t: 'file', path, c: [{ t: 'text', v: words }] })
+
+  test('a link whose destination is a workspace path is a file, not a link', () => {
+    assert.deepEqual(parseInline('See [the picture I made](/media/image-7c12.png).'), [
+      { t: 'text', v: 'See ' },
+      file('/media/image-7c12.png', 'the picture I made'),
+      { t: 'text', v: '.' },
+    ])
+    // Bare, in <...> (a name with a space), with a title, percent-encoded.
+    assert.deepEqual(parseInline('[n](</notes/my notes.md>)'), [file('/notes/my notes.md', 'n')])
+    assert.deepEqual(parseInline('[n](/notes/a.md "a title")'), [file('/notes/a.md', 'n')])
+    assert.deepEqual(parseInline('[n](/notes/my%20notes.md)'), [file('/notes/my notes.md', 'n')])
+    // Its words keep their emphasis.
+    assert.deepEqual(parseInline('[**a**](/a.md)'), [
+      { t: 'file', path: '/a.md', c: [{ t: 'strong', c: [{ t: 'text', v: 'a' }] }] },
+    ])
+    // An image's `!` stays text, as for any link.
+    assert.deepEqual(parseInline('![a](/media/a.png)'), [
+      { t: 'text', v: '!' },
+      file('/media/a.png', 'a'),
+    ])
+  })
+
+  test('decoded BEFORE the check: encoded tricks are no path, and never a link either', () => {
+    for (const dest of [
+      '/media/%2e%2e/secret',
+      '/media/%2E%2E/x',
+      '/%2e/a',
+      '%2F%2Fevil.example/a.png',
+      '/%2F/evil.example/a.png',
+      '/media%5Ca.png',
+      '/a%0Ab',
+      '/a%00b',
+      '//evil.example/a.png',
+      '/media/../x',
+      '/media/',
+      'media/a.png',
+      'javascript:alert(1)',
+      'JavaScript:/a.png',
+      'data:image/png;base64,AAAA',
+      'file:///etc/passwd',
+    ]) {
+      const runs = parseInline(`[x](${dest})`)
+      assert.ok(
+        runs.every((r) => r.t !== 'file' && r.t !== 'link'),
+        `${dest}: ${JSON.stringify(runs)}`,
+      )
+      assert.equal(workspaceLinkPath(dest), undefined, dest)
+    }
+    // A `%` that is no escape is a character of the name, as written.
+    assert.equal(workspaceLinkPath('/a%zz'), '/a%zz')
+  })
+
+  test('a title, and <…> with spaces or parentheses, as CommonMark reads them', () => {
+    assert.deepEqual(parseInline('[n](/notes/a.md "see (b)")'), [file('/notes/a.md', 'n')])
+    assert.deepEqual(parseInline("[n](/notes/a.md 'kept')"), [file('/notes/a.md', 'n')])
+    assert.deepEqual(parseInline('[r](</a (1).txt>)'), [file('/a (1).txt', 'r')])
+    assert.deepEqual(parseInline('[r](</a (1).txt>  "t" )'), [file('/a (1).txt', 'r')])
+    assert.equal(workspaceLinkPath('</attachments/report (1).pdf>'), '/attachments/report (1).pdf')
+    // A bare destination with a parenthesis is no file - the chips read it so too -, nor one
+    // over two lines, a title glued to the destination, one in `<…>` holding `<`, or one with no
+    // `)` at the end.
+    for (const link of [
+      '[r](/a(1).txt)',
+      '[r](</a.txt>"t")',
+      '[r](</a<b.txt>)',
+      '[r](/a.txt\n)',
+      '[r](</a\n.txt>)',
+      '[r](/a.txt\n"t")',
+      '[r](/a.txt "t"',
+      '[r](/a.txt',
+    ]) {
+      const runs = parseInline(link)
+      assert.ok(
+        runs.every((r) => r.t !== 'file'),
+        `${JSON.stringify(link)}: ${JSON.stringify(runs)}`,
+      )
+    }
+  })
+
+  test('a link with no words is text, as any link', () => {
+    assert.deepEqual(parseInline('[](/media/a.png)'), [{ t: 'text', v: '[](/media/a.png)' }])
+  })
+
+  test("a link's words hold no link of their own: no bare URL, no path", () => {
+    // Before, the words' URL was a link INSIDE the file's control (an <a href> in it).
+    assert.deepEqual(parseInline('[https://evil.example/login](/attachments/notes.txt)'), [
+      file('/attachments/notes.txt', 'https://evil.example/login'),
+    ])
+    assert.deepEqual(parseInline('[`/b.txt` and more](/a.txt)'), [
+      {
+        t: 'file',
+        path: '/a.txt',
+        c: [
+          { t: 'code', v: '/b.txt' },
+          { t: 'text', v: ' and more' },
+        ],
+      },
+    ])
+    // An http link's words too: no <a> inside an <a>.
+    assert.deepEqual(parseInline('[https://a.example](https://b.example)'), [
+      { t: 'link', href: 'https://b.example', c: [{ t: 'text', v: 'https://a.example' }] },
+    ])
+    // While it is written, a link whose address is not whole is its words - words, no link.
+    assert.deepEqual(parseInline('[https://evil.example](/a', 0, true), [
+      { t: 'text', v: 'https://evil.example' },
+    ])
+  })
+
+  test('http(s) and mailto links are what they were', () => {
+    assert.deepEqual(parseInline('[d](https://e.com/a.png)'), [
+      { t: 'link', href: 'https://e.com/a.png', c: [{ t: 'text', v: 'd' }] },
+    ])
+    assert.deepEqual(parseInline('[m](mailto:a@b.c)'), [
+      { t: 'link', href: 'mailto:a@b.c', c: [{ t: 'text', v: 'm' }] },
+    ])
+  })
+
+  test('a code span that is a workspace path, whole, carries it; other code does not', () => {
+    assert.deepEqual(parseInline('`/attachments/a.txt`'), [
+      { t: 'code', v: '/attachments/a.txt', path: '/attachments/a.txt' },
+    ])
+    for (const code of ['/a/../b', 'see /a.md', '//host/a', 'a.md', '/a\\b']) {
+      assert.deepEqual(parseInline(`\`${code}\``), [{ t: 'code', v: code }], code)
+    }
+    // In a fenced block it is code, nothing else.
+    assert.deepEqual(parseMarkdown('```\n[a](/a.md) `/a.md`\n```'), [
+      { t: 'code', lang: '', v: '[a](/a.md) `/a.md`' },
+    ])
+  })
 })

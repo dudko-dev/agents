@@ -420,9 +420,13 @@ const ptBR: Catalog = {
     'Também encontra o que você quer dizer, não só as palavras digitadas: “a nota do encanador” pode encontrar uma anotação sobre “pagamento do conserto do cano”. Precisa de um provedor conectado que faça embeddings, e fica desativada até você ativar.',
   'ks.semOn': 'Busca por significado',
   'ks.semNoProvider':
-    'Nenhum dos seus provedores conectados faz embeddings aqui (Google, OpenAI e Qwen fazem). Conecte um deles para ativar; a busca por palavras funciona como está.',
+    'Nenhum dos seus provedores conectados faz embeddings aqui (Google, OpenAI, OpenRouter e Qwen fazem). Conecte um deles para ativar; a busca por palavras funciona como está.',
   'ks.semModel': 'Modelo de embeddings',
   'ks.semNoModel': '{provider} não lista nenhum modelo de embeddings para esta chave.',
+  'ks.semNoAuto':
+    'Aqui nenhum modelo de {provider} é escolhido automaticamente (só seria um pago, feito para muitos idiomas, com espaço para uma parte longa): escolha um para ativar.',
+  'ks.semUnread':
+    'Os modelos de embeddings de {provider} não puderam ser lidos agora: nada é enviado até que sejam lidos. A busca por palavras funciona como está.',
   'ks.semOffProvider':
     'A busca por significado se desligou sozinha: {provider}, que fazia os vetores, não está mais conectado ou não consegue mais fazê-los. Nada foi enviado para outro provedor, e os vetores foram apagados. Ative-a de novo para escolher quem os faz.',
   'ks.semOffModel':
@@ -451,6 +455,8 @@ const ptBR: Catalog = {
   'ks.semFail.noBalance': 'a conta está sem saldo.',
   'ks.semFail.notOffered': 'este modelo não está disponível para esta chave.',
   'ks.semFail.network': 'o provedor não respondeu.',
+  'ks.semFail.unusable':
+    'o modelo enviou vetores que não podem ser guardados (de outro tamanho que o pedido ou que o dos já guardados): escolha outro modelo de embeddings.',
   'ks.semFail.failed': 'não foi possível usar a resposta do provedor.',
   'ks.semQueryFailed': 'A última busca não pôde usar o significado e buscou só por palavras.',
   'ks.semSent': 'Enviado desta página até agora: {tokens} tokens.',
@@ -812,6 +818,51 @@ const ptBR: Catalog = {
   'awr.convertedFrom': 'convertido de {name}',
   'awr.tooManyImages': '{names}: não adicionado - cabem no máximo {max} imagens em uma mensagem.',
   'awr.messageTooLarge': '{names}: não adicionado - a mensagem passaria de {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Texto colado · {count} caractere',
+    many: 'Texto colado · {count} caracteres',
+    other: 'Texto colado · {count} caracteres',
+  },
+  'awr.dictatedText': {
+    one: 'Texto ditado · {count} caractere',
+    many: 'Texto ditado · {count} caracteres',
+    other: 'Texto ditado · {count} caracteres',
+  },
+  'awr.inputLimit': {
+    one: 'Uma mensagem comporta até {count} caractere',
+    many: 'Uma mensagem comporta até {count} caracteres',
+    other: 'Uma mensagem comporta até {count} caracteres',
+  },
+  'awr.inputLimitReached': {
+    one: 'A mensagem está cheia: {count} caractere. Um texto colado mais longo é anexado como arquivo.',
+    many: 'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
+    other:
+      'A mensagem está cheia: {count} caracteres. Um texto colado mais longo é anexado como arquivo.',
+  },
+  'awr.longTextRefused': {
+    one: 'O texto é mais longo do que cabe em uma mensagem ({count} caractere) - não foi inserido.',
+    many: 'O texto é mais longo do que cabe em uma mensagem ({count} caracteres) - não foi inserido.',
+    other:
+      'O texto é mais longo do que cabe em uma mensagem ({count} caracteres) - não foi inserido.',
+  },
+  'awr.inputLimitFull': {
+    one: 'A mensagem está cheia: {count} caractere.',
+    many: 'A mensagem está cheia: {count} caracteres.',
+    other: 'A mensagem está cheia: {count} caracteres.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Texto colado anexado como arquivo: {count} caractere',
+    many: 'Texto colado anexado como arquivo: {count} caracteres',
+    other: 'Texto colado anexado como arquivo: {count} caracteres',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Texto ditado anexado como arquivo: {count} caractere',
+    many: 'Texto ditado anexado como arquivo: {count} caracteres',
+    other: 'Texto ditado anexado como arquivo: {count} caracteres',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: não foi possível salvar neste dispositivo, então a mensagem não foi enviada. Libere espaço ou remova o arquivo e envie de novo.',
   'awr.filesEmpty':
     'Ainda não há arquivos. Aqui aparece o que você anexa e o que o assistente escreve.',
   'awr.download': 'Baixar',
@@ -845,6 +896,7 @@ const ptBR: Catalog = {
   'awr.kind.text': 'Texto',
   'awr.kind.file': 'Arquivo',
   'awr.fileOpen': 'Abrir {name}',
+  'awr.fileLinkOpen': '{text} - abrir o arquivo {name}',
   'awr.fileDownload': 'Baixar {name}',
   'awr.fileGone': 'não está mais nos arquivos',
   'awr.fileNoPreview': 'Este tipo de arquivo não tem pré-visualização. Baixe para abrir.',

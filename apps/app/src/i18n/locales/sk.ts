@@ -414,9 +414,13 @@ const sk: Catalog = {
     'Nájde aj to, čo myslíte, nielen napísané slová: „faktúra od inštalatéra“ môže nájsť poznámku o „platbe za opravu potrubia“. Potrebuje pripojeného poskytovateľa, ktorý vytvára embeddingy, a je vypnuté, kým ho nezapnete.',
   'ks.semOn': 'Vyhľadávanie podľa významu',
   'ks.semNoProvider':
-    'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',
+    'Žiadny z pripojených poskytovateľov tu embeddingy nevytvára (Google, OpenAI, OpenRouter a Qwen áno). Pripojte jedného z nich, aby ste to mohli zapnúť; vyhľadávanie podľa slov funguje ďalej.',
   'ks.semModel': 'Model pre embeddingy',
   'ks.semNoModel': '{provider} pre tento kľúč neponúka žiadny model pre embeddingy.',
+  'ks.semNoAuto':
+    'Žiadny model od {provider} sa tu nevyberá automaticky (vybral by sa len platený model pre mnoho jazykov s miestom pre dlhú časť): vyberte jeden, aby ste to mohli zapnúť.',
+  'ks.semUnread':
+    'Modely pre embeddingy od {provider} sa teraz nepodarilo načítať: nič sa neposiela, kým sa nenačítajú. Vyhľadávanie podľa slov funguje ďalej.',
   'ks.semOffProvider':
     'Vyhľadávanie podľa významu sa samo vyplo: {provider}, ktorý vytváral vektory, už nie je pripojený alebo ich už nemôže vytvárať. Nič sa neodoslalo inému poskytovateľovi a vektory boli vymazané. Zapnite ho znova a vyberte, kto ich bude vytvárať.',
   'ks.semOffModel':
@@ -445,6 +449,8 @@ const sk: Catalog = {
   'ks.semFail.noBalance': 'na účte nezostal žiadny zostatok.',
   'ks.semFail.notOffered': 'tento model nie je pre tento kľúč dostupný.',
   'ks.semFail.network': 'poskytovateľ neodpovedal.',
+  'ks.semFail.unusable':
+    'model poslal vektory, ktoré sa nedajú uložiť (inej veľkosti, než bola požadovaná, alebo než majú uložené): zvoľte iný model pre embeddingy.',
   'ks.semFail.failed': 'odpoveď poskytovateľa sa nedala použiť.',
   'ks.semQueryFailed': 'Posledné hľadanie nemohlo použiť význam, a tak hľadalo len podľa slov.',
   'ks.semSent': 'Z tejto stránky zatiaľ odoslané: {tokens} tokenov.',
@@ -811,6 +817,57 @@ const sk: Catalog = {
   'awr.convertedFrom': 'prevedené z {name}',
   'awr.tooManyImages': '{names}: nepridané - do jednej správy sa zmestí najviac {max} obrázkov.',
   'awr.messageTooLarge': '{names}: nepridané - správa by mala viac ako {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Vložený text · {count} znak',
+    few: 'Vložený text · {count} znaky',
+    many: 'Vložený text · {count} znaku',
+    other: 'Vložený text · {count} znakov',
+  },
+  'awr.dictatedText': {
+    one: 'Nadiktovaný text · {count} znak',
+    few: 'Nadiktovaný text · {count} znaky',
+    many: 'Nadiktovaný text · {count} znaku',
+    other: 'Nadiktovaný text · {count} znakov',
+  },
+  'awr.inputLimit': {
+    one: 'Správa pojme najviac {count} znak',
+    few: 'Správa pojme najviac {count} znaky',
+    many: 'Správa pojme najviac {count} znaku',
+    other: 'Správa pojme najviac {count} znakov',
+  },
+  'awr.inputLimitReached': {
+    one: 'Správa je plná: {count} znak. Dlhší vložený text sa priloží ako súbor.',
+    few: 'Správa je plná: {count} znaky. Dlhší vložený text sa priloží ako súbor.',
+    many: 'Správa je plná: {count} znaku. Dlhší vložený text sa priloží ako súbor.',
+    other: 'Správa je plná: {count} znakov. Dlhší vložený text sa priloží ako súbor.',
+  },
+  'awr.longTextRefused': {
+    one: 'Text je dlhší, než správa pojme ({count} znak) - nebol vložený.',
+    few: 'Text je dlhší, než správa pojme ({count} znaky) - nebol vložený.',
+    many: 'Text je dlhší, než správa pojme ({count} znaku) - nebol vložený.',
+    other: 'Text je dlhší, než správa pojme ({count} znakov) - nebol vložený.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Správa je plná: {count} znak.',
+    few: 'Správa je plná: {count} znaky.',
+    many: 'Správa je plná: {count} znaku.',
+    other: 'Správa je plná: {count} znakov.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Vložený text priložený ako súbor: {count} znak',
+    few: 'Vložený text priložený ako súbor: {count} znaky',
+    many: 'Vložený text priložený ako súbor: {count} znaku',
+    other: 'Vložený text priložený ako súbor: {count} znakov',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Nadiktovaný text priložený ako súbor: {count} znak',
+    few: 'Nadiktovaný text priložený ako súbor: {count} znaky',
+    many: 'Nadiktovaný text priložený ako súbor: {count} znaku',
+    other: 'Nadiktovaný text priložený ako súbor: {count} znakov',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nepodarilo sa uložiť do tohto zariadenia, preto správa nebola odoslaná. Uvoľnite miesto alebo súbor odstráňte a odošlite znova.',
   'awr.filesEmpty':
     'Zatiaľ žiadne súbory. Objaví sa tu to, čo priložíte, a to, čo zapíše asistent.',
   'awr.download': 'Stiahnuť',
@@ -843,6 +900,7 @@ const sk: Catalog = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'Súbor',
   'awr.fileOpen': 'Otvoriť {name}',
+  'awr.fileLinkOpen': '{text} - otvoriť súbor {name}',
   'awr.fileDownload': 'Stiahnuť {name}',
   'awr.fileGone': 'v súboroch už nie je',
   'awr.fileNoPreview': 'Tento druh súboru nemá náhľad. Stiahnite ho a otvorte.',

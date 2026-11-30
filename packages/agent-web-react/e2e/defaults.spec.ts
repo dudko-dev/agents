@@ -92,7 +92,13 @@ test('a fresh profile without a key: everything is switched on, and what needs a
   await expect(page.getByText('Off: every step runs on the model chosen above.')).toBeVisible()
 
   // The chat's parts and auto-compact are on; the two switches that take something away are not.
-  for (const label of ['Thoughts', 'Tool calls', 'Token usage', 'Files panel']) {
+  for (const label of [
+    'Thoughts',
+    'Tool calls',
+    'Token usage',
+    'Files panel',
+    'Message limit (4,000 characters)',
+  ]) {
     await expect(page.getByLabel(label, { exact: true })).toBeChecked()
   }
   await expect(page.getByLabel('Saved chats (IndexedDB)')).toBeChecked()

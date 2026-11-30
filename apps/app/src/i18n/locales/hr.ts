@@ -417,9 +417,13 @@ const hr: Catalog = {
     'Pronalazi i ono što mislite, ne samo upisane riječi: „račun od vodoinstalatera“ može pronaći bilješku o „plaćanju popravka cijevi“. Treba povezani pružatelj koji izrađuje embeddinge, a isključeno je dok ga ne uključite.',
   'ks.semOn': 'Pretraživanje po značenju',
   'ks.semNoProvider':
-    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
+    'Nijedan od povezanih pružatelja ovdje ne izrađuje embeddinge (Google, OpenAI, OpenRouter i Qwen izrađuju). Povežite jednog od njih da biste ovo uključili; pretraživanje po riječima radi kao i dosad.',
   'ks.semModel': 'Model za embeddinge',
   'ks.semNoModel': '{provider} za ovaj ključ ne navodi nijedan model za embeddinge.',
+  'ks.semNoAuto':
+    'Ovdje se nijedan model pružatelja {provider} ne bira automatski (odabrao bi se samo plaćeni model napravljen za mnogo jezika, s mjestom za dugi dio): odaberite jedan da biste ovo uključili.',
+  'ks.semUnread':
+    'Modeli za embeddinge pružatelja {provider} trenutačno se nisu mogli pročitati: ništa se ne šalje dok se ne pročitaju. Pretraživanje po riječima radi kao i dosad.',
   'ks.semOffProvider':
     'Pretraživanje po značenju samo se isključilo: {provider}, koji je izrađivao vektore, više nije povezan ili ih više ne može izrađivati. Ništa nije poslano drugom pružatelju, a vektori su izbrisani. Ponovno ga uključite da biste odabrali tko ih izrađuje.',
   'ks.semOffModel':
@@ -449,6 +453,8 @@ const hr: Catalog = {
   'ks.semFail.noBalance': 'na računu nema više sredstava.',
   'ks.semFail.notOffered': 'ovaj model nije dostupan za ovaj ključ.',
   'ks.semFail.network': 'pružatelj nije odgovorio.',
+  'ks.semFail.unusable':
+    'model je poslao vektore koji se ne mogu spremiti (druge veličine od tražene ili od spremljenih): odaberite drugi model za embeddinge.',
   'ks.semFail.failed': 'odgovor pružatelja nije se mogao upotrijebiti.',
   'ks.semQueryFailed':
     'Posljednje pretraživanje nije moglo upotrijebiti značenje pa je tražilo samo po riječima.',
@@ -798,6 +804,49 @@ const hr: Catalog = {
   'awr.convertedFrom': 'pretvoreno iz {name}',
   'awr.tooManyImages': '{names}: nije dodano - u jednu poruku stane najviše {max} slika.',
   'awr.messageTooLarge': '{names}: nije dodano - poruka bi bila veća od {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Zalijepljeni tekst · {count} znak',
+    few: 'Zalijepljeni tekst · {count} znaka',
+    other: 'Zalijepljeni tekst · {count} znakova',
+  },
+  'awr.dictatedText': {
+    one: 'Izdiktirani tekst · {count} znak',
+    few: 'Izdiktirani tekst · {count} znaka',
+    other: 'Izdiktirani tekst · {count} znakova',
+  },
+  'awr.inputLimit': {
+    one: 'Poruka prima do {count} znaka',
+    few: 'Poruka prima do {count} znaka',
+    other: 'Poruka prima do {count} znakova',
+  },
+  'awr.inputLimitReached': {
+    one: 'Poruka je puna: {count} znak. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    few: 'Poruka je puna: {count} znaka. Duži zalijepljeni tekst prilaže se kao datoteka.',
+    other: 'Poruka je puna: {count} znakova. Duži zalijepljeni tekst prilaže se kao datoteka.',
+  },
+  'awr.longTextRefused': {
+    one: 'Tekst je duži nego što poruka prima ({count} znak) - nije umetnut.',
+    few: 'Tekst je duži nego što poruka prima ({count} znaka) - nije umetnut.',
+    other: 'Tekst je duži nego što poruka prima ({count} znakova) - nije umetnut.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Poruka je puna: {count} znak.',
+    few: 'Poruka je puna: {count} znaka.',
+    other: 'Poruka je puna: {count} znakova.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Zalijepljeni tekst priložen je kao datoteka: {count} znak',
+    few: 'Zalijepljeni tekst priložen je kao datoteka: {count} znaka',
+    other: 'Zalijepljeni tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Izdiktirani tekst priložen je kao datoteka: {count} znak',
+    few: 'Izdiktirani tekst priložen je kao datoteka: {count} znaka',
+    other: 'Izdiktirani tekst priložen je kao datoteka: {count} znakova',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nije se moglo spremiti na ovaj uređaj, pa poruka nije poslana. Oslobodite prostor ili uklonite datoteku pa pošaljite ponovno.',
   'awr.filesEmpty':
     'Još nema datoteka. Ovdje će se pojaviti ono što priložite i ono što zapiše asistent.',
   'awr.download': 'Preuzmi',
@@ -831,6 +880,7 @@ const hr: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Datoteka',
   'awr.fileOpen': 'Otvori {name}',
+  'awr.fileLinkOpen': '{text} - otvori datoteku {name}',
   'awr.fileDownload': 'Preuzmi {name}',
   'awr.fileGone': 'više nije među datotekama',
   'awr.fileNoPreview': 'Ova vrsta datoteke nema pregled. Preuzmite je da biste je otvorili.',

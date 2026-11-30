@@ -408,9 +408,13 @@ const nb: Catalog = {
     'Finner også det du mener, ikke bare ordene du skriver: «regningen fra rørleggeren» kan finne et notat om «betaling for reparasjon av røret». Det trenger en tilkoblet leverandør som lager embeddings, og det er av til du slår det på.',
   'ks.semOn': 'Søk etter betydning',
   'ks.semNoProvider':
-    'Ingen av de tilkoblede leverandørene lager embeddings her (Google, OpenAI og Qwen gjør det). Koble til en av dem for å slå dette på; søk etter ord virker som før.',
+    'Ingen av de tilkoblede leverandørene lager embeddings her (Google, OpenAI, OpenRouter og Qwen gjør det). Koble til en av dem for å slå dette på; søk etter ord virker som før.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': '{provider} viser ingen embedding-modell for denne nøkkelen.',
+  'ks.semNoAuto':
+    'Ingen modell fra {provider} velges automatisk her (bare en betalt modell laget for mange språk, med plass til en lang del, ville blitt valgt): velg en for å slå dette på.',
+  'ks.semUnread':
+    'Embedding-modellene fra {provider} kunne ikke leses akkurat nå: ingenting sendes før de er lest. Søk etter ord virker som før.',
   'ks.semOffProvider':
     'Søk etter betydning slo seg av selv: {provider}, som laget vektorene, er ikke lenger tilkoblet eller kan ikke lenger lage dem. Ingenting ble sendt til en annen leverandør, og vektorene ble slettet. Slå det på igjen for å velge hvem som lager dem.',
   'ks.semOffModel':
@@ -438,6 +442,8 @@ const nb: Catalog = {
   'ks.semFail.noBalance': 'kontoen har ingen saldo igjen.',
   'ks.semFail.notOffered': 'denne modellen er ikke tilgjengelig for denne nøkkelen.',
   'ks.semFail.network': 'leverandøren svarte ikke.',
+  'ks.semFail.unusable':
+    'modellen sendte vektorer som ikke kan lagres (en annen størrelse enn den som ble bedt om, eller enn de lagrede): velg en annen embedding-modell.',
   'ks.semFail.failed': 'leverandørens svar kunne ikke brukes.',
   'ks.semQueryFailed': 'Det siste søket kunne ikke bruke betydning og søkte bare etter ord.',
   'ks.semSent': 'Sendt fra denne siden så langt: {tokens} tokens.',
@@ -781,6 +787,41 @@ const nb: Catalog = {
   'awr.convertedFrom': 'konvertert fra {name}',
   'awr.tooManyImages': '{names}: ikke lagt til - én melding kan ha høyst {max} bilder.',
   'awr.messageTooLarge': '{names}: ikke lagt til - meldingen ville blitt større enn {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Innlimt tekst · {count} tegn',
+    other: 'Innlimt tekst · {count} tegn',
+  },
+  'awr.dictatedText': {
+    one: 'Diktert tekst · {count} tegn',
+    other: 'Diktert tekst · {count} tegn',
+  },
+  'awr.inputLimit': {
+    one: 'En melding rommer opptil {count} tegn',
+    other: 'En melding rommer opptil {count} tegn',
+  },
+  'awr.inputLimitReached': {
+    one: 'Meldingen er full: {count} tegn. En lengre innlimt tekst legges ved som en fil.',
+    other: 'Meldingen er full: {count} tegn. En lengre innlimt tekst legges ved som en fil.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksten er lengre enn en melding rommer ({count} tegn) - den ble ikke satt inn.',
+    other: 'Teksten er lengre enn en melding rommer ({count} tegn) - den ble ikke satt inn.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Meldingen er full: {count} tegn.',
+    other: 'Meldingen er full: {count} tegn.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Innlimt tekst lagt ved som fil: {count} tegn',
+    other: 'Innlimt tekst lagt ved som fil: {count} tegn',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Diktert tekst lagt ved som fil: {count} tegn',
+    other: 'Diktert tekst lagt ved som fil: {count} tegn',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: kunne ikke lagres på denne enheten, så meldingen ble ikke sendt. Frigjør plass eller fjern filen, og send på nytt.',
   'awr.filesEmpty': 'Ingen filer ennå. Det du legger ved og det assistenten skriver, vises her.',
   'awr.download': 'Last ned',
   'awr.delete': 'Slett',
@@ -812,6 +853,7 @@ const nb: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Fil',
   'awr.fileOpen': 'Åpne {name}',
+  'awr.fileLinkOpen': '{text} - åpne filen {name}',
   'awr.fileDownload': 'Last ned {name}',
   'awr.fileGone': 'finnes ikke lenger blant filene',
   'awr.fileNoPreview': 'Denne typen fil har ingen forhåndsvisning. Last den ned for å åpne den.',

@@ -420,9 +420,13 @@ const hu: Catalog = {
     'Azt is megtalálja, amire gondol, nem csak a beírt szavakat: „a vízszerelő számlája” megtalálhat egy jegyzetet a „csőjavítás kifizetéséről”. Olyan csatlakoztatott szolgáltató kell hozzá, amely embeddingeket készít, és ki van kapcsolva, amíg be nem kapcsolja.',
   'ks.semOn': 'Keresés jelentés szerint',
   'ks.semNoProvider':
-    'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
+    'Egyik csatlakoztatott szolgáltató sem készít itt embeddingeket (a Google, az OpenAI, az OpenRouter és a Qwen igen). Csatlakoztasson egyet közülük a bekapcsoláshoz; a szavas keresés ugyanúgy működik.',
   'ks.semModel': 'Embedding-modell',
   'ks.semNoModel': 'A(z) {provider} ehhez a kulcshoz nem kínál embedding-modellt.',
+  'ks.semNoAuto':
+    'Itt a(z) {provider} egyik modellje sem választódik ki automatikusan (csak egy fizetős, sok nyelvre készült, egy hosszú részt is befogadó modell lenne az): válasszon egyet a bekapcsoláshoz.',
+  'ks.semUnread':
+    'A(z) {provider} embedding-modelljeit most nem sikerült beolvasni: semmi sem megy el, amíg be nem olvasódnak. A szavas keresés ugyanúgy működik.',
   'ks.semOffProvider':
     'A jelentés szerinti keresés magától kikapcsolt: a(z) {provider}, amely a vektorokat készítette, már nincs csatlakoztatva, vagy már nem tudja elkészíteni őket. Semmi sem ment más szolgáltatóhoz, a vektorok pedig törlődtek. Kapcsolja be újra, hogy kiválassza, ki készítse őket.',
   'ks.semOffModel':
@@ -451,6 +455,8 @@ const hu: Catalog = {
   'ks.semFail.noBalance': 'a fiókon nincs több egyenleg.',
   'ks.semFail.notOffered': 'ez a modell nem érhető el ehhez a kulcshoz.',
   'ks.semFail.network': 'a szolgáltató nem válaszolt.',
+  'ks.semFail.unusable':
+    'a modell olyan vektorokat küldött, amelyeket nem lehet megtartani (más méretűek, mint a kért vagy a már tárolt méret): válasszon másik embedding-modellt.',
   'ks.semFail.failed': 'a szolgáltató válaszát nem lehetett használni.',
   'ks.semQueryFailed':
     'Az utolsó keresés nem tudta használni a jelentést, ezért csak szavakra keresett.',
@@ -802,6 +808,42 @@ const hu: Catalog = {
   'awr.convertedFrom': 'átalakítva ebből: {name}',
   'awr.tooManyImages': '{names}: nem lett hozzáadva - egy üzenetben legfeljebb {max} kép lehet.',
   'awr.messageTooLarge': '{names}: nem lett hozzáadva - az üzenet nagyobb lenne {mb} MB-nál.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Beillesztett szöveg · {count} karakter',
+    other: 'Beillesztett szöveg · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Diktált szöveg · {count} karakter',
+    other: 'Diktált szöveg · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Egy üzenetbe legfeljebb {count} karakter fér',
+    other: 'Egy üzenetbe legfeljebb {count} karakter fér',
+  },
+  'awr.inputLimitReached': {
+    one: 'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+    other:
+      'Az üzenet megtelt: {count} karakter. A hosszabb beillesztett szöveg fájlként csatolódik.',
+  },
+  'awr.longTextRefused': {
+    one: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+    other: 'A szöveg hosszabb, mint ami egy üzenetbe fér ({count} karakter) - nem került be.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Az üzenet megtelt: {count} karakter.',
+    other: 'Az üzenet megtelt: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+    other: 'A beillesztett szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'A diktált szöveg fájlként csatolva: {count} karakter',
+    other: 'A diktált szöveg fájlként csatolva: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nem sikerült menteni ezen az eszközön, ezért az üzenet nem lett elküldve. Szabadítson fel helyet, vagy távolítsa el a fájlt, majd küldje el újra.',
   'awr.filesEmpty':
     'Még nincsenek fájlok. Itt jelenik meg, amit csatol, és amit az asszisztens ír.',
   'awr.download': 'Letöltés',
@@ -834,6 +876,7 @@ const hu: Catalog = {
   'awr.kind.text': 'Szöveg',
   'awr.kind.file': 'Fájl',
   'awr.fileOpen': '{name} megnyitása',
+  'awr.fileLinkOpen': '{text} - a(z) {name} fájl megnyitása',
   'awr.fileDownload': '{name} letöltése',
   'awr.fileGone': 'már nincs a fájlok között',
   'awr.fileNoPreview': 'Ennek a fájltípusnak nincs előnézete. Töltse le a megnyitásához.',

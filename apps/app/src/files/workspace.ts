@@ -92,6 +92,15 @@ export class Workspace extends VirtualFileSystem {
     content: string | Uint8Array,
     opts: { mimeType?: string; encoding?: VirtualFile['encoding']; own?: boolean } = {},
   ): Promise<VirtualFileInfo> {
+    return (await this.placed(path, content, opts)).info
+  }
+
+  /** `place`, and whether it wrote a file: false - the very same file was there (`info`). */
+  async placed(
+    path: string,
+    content: string | Uint8Array,
+    opts: { mimeType?: string; encoding?: VirtualFile['encoding']; own?: boolean } = {},
+  ): Promise<{ info: VirtualFileInfo; created: boolean }> {
     const { own, ...rest } = opts
     const slash = path.lastIndexOf('/')
     const dir = path.slice(0, slash) || '/'
@@ -109,9 +118,13 @@ export class Workspace extends VirtualFileSystem {
     })
     const size = byteLength(content, rest.encoding)
     for (const info of inTheWay)
-      if (info.size === size && (await this.holds(info.path, content, rest.encoding))) return info
+      if (info.size === size && (await this.holds(info.path, content, rest.encoding)))
+        return { info, created: false }
     const target = `${dir === '/' ? '' : dir}/${name}`
-    return own ? super.write(target, content, rest) : this.write(target, content, rest)
+    const info = await (own
+      ? super.write(target, content, rest)
+      : this.write(target, content, rest))
+    return { info, created: true }
   }
 
   /** Whether the file at `path` is exactly `content`. */
@@ -129,18 +142,26 @@ export class Workspace extends VirtualFileSystem {
   }
 
   /**
-   * The workspace as the chat's composer writes to it: a message's attachments (`/attachments/…`)
-   * are PLACED (`place`), never written over another message's - and where one landed under
-   * another name than was asked is noted (`takeMoves`), because the composer tells the model the
-   * name it asked for. Everything else is this workspace: the same files, the same listeners.
-   * The agent's tools get the workspace itself: `fs_write` writes where it says, after asking.
+   * The workspace as the chat's composer writes to it. THIS layer names a message's attachments:
+   * the composer (the React package's `saveAttachments`) asks `saveAttachment` for
+   * `/attachments/<name>`, which PLACES it (`place`: never over another message's file - beside
+   * it, `-2`…, or the very same file already there, `created: false`) and answers where; the
+   * composer tells the model THAT path and, when the message cannot go (a write failed), deletes
+   * only what was created. No move is noted for it: the composer names the real path itself.
+   * Anything else written under `/attachments/` through this view is placed too, a move noted
+   * (`takeMoves`). Everything else is this workspace: the same files, the same listeners. The
+   * agent's tools get the workspace itself: `fs_write` writes where it says, after asking.
    */
-  forComposer(): Workspace {
+  forComposer(): Workspace & ComposerFiles {
     const base = this
-    const view = Object.create(this) as Workspace
+    const view = Object.create(this) as Workspace & ComposerFiles
     view.write = async function (path, content, opts = {}) {
       if (!path.startsWith('/attachments/')) return base.write(path, content, opts)
       return base.placeAttachment(path, content, opts)
+    }
+    view.saveAttachment = async (path, content, opts) => {
+      const { info, created } = await base.placed(path, content, opts)
+      return { path: info.path, created }
     }
     return view
   }
@@ -164,6 +185,18 @@ export class Workspace extends VirtualFileSystem {
     this.moves = []
     return moves
   }
+}
+
+/**
+ * What the React package's composer asks of the workspace it writes to (its `AttachmentFiles`
+ * `saveAttachment`): a host that names the attachments itself.
+ */
+export interface ComposerFiles {
+  saveAttachment(
+    path: string,
+    content: string,
+    opts: { mimeType: string; encoding: 'utf8' | 'base64' },
+  ): Promise<{ path: string; created: boolean }>
 }
 
 let workspace: Workspace | undefined

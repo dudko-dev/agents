@@ -409,9 +409,13 @@ const tr: Catalog = {
     'Yalnızca yazdığınız kelimeleri değil, ne demek istediğinizi de bulur: “tesisatçının faturası”, “boru tamiri için ödeme” hakkındaki bir notu bulabilir. Embedding yapan bağlı bir sağlayıcı gerekir ve siz açana kadar kapalıdır.',
   'ks.semOn': 'Anlama göre arama',
   'ks.semNoProvider':
-    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
+    'Bağlı sağlayıcılarınızın hiçbiri burada embedding yapmıyor (Google, OpenAI, OpenRouter ve Qwen yapıyor). Açmak için bunlardan birini bağlayın; kelimeyle arama olduğu gibi çalışır.',
   'ks.semModel': 'Embedding modeli',
   'ks.semNoModel': '{provider} bu anahtar için hiçbir embedding modeli listelemiyor.',
+  'ks.semNoAuto':
+    'Burada {provider} modellerinden hiçbiri otomatik seçilmez (yalnızca çok dil için yapılmış, uzun bir parçaya yer veren ücretli bir model seçilirdi): açmak için birini seçin.',
+  'ks.semUnread':
+    '{provider} embedding modelleri şu anda okunamadı: okunana kadar hiçbir şey gönderilmez. Kelimeyle arama olduğu gibi çalışır.',
   'ks.semOffProvider':
     'Anlama göre arama kendiliğinden kapandı: vektörleri yapan {provider} artık bağlı değil ya da artık onları yapamıyor. Başka bir sağlayıcıya hiçbir şey gönderilmedi ve vektörler silindi. Onları kimin yapacağını seçmek için yeniden açın.',
   'ks.semOffModel':
@@ -441,6 +445,8 @@ const tr: Catalog = {
   'ks.semFail.noBalance': 'hesapta bakiye kalmadı.',
   'ks.semFail.notOffered': 'bu model bu anahtar için kullanılamıyor.',
   'ks.semFail.network': 'sağlayıcı yanıt vermedi.',
+  'ks.semFail.unusable':
+    'model saklanamayan vektörler gönderdi (istenenden ya da saklananlardan farklı boyutta): başka bir embedding modeli seçin.',
   'ks.semFail.failed': 'sağlayıcının yanıtı kullanılamadı.',
   'ks.semQueryFailed': 'Son arama anlamı kullanamadı, bu yüzden yalnızca kelimeyle aradı.',
   'ks.semSent': 'Bu sayfadan şimdiye kadar gönderilen: {tokens} token.',
@@ -780,6 +786,41 @@ const tr: Catalog = {
   'awr.convertedFrom': '{name} dosyasından dönüştürüldü',
   'awr.tooManyImages': '{names}: eklenmedi - bir mesajda en fazla {max} görsel olabilir.',
   'awr.messageTooLarge': '{names}: eklenmedi - mesaj {mb} MB’ı aşardı.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Yapıştırılan metin · {count} karakter',
+    other: 'Yapıştırılan metin · {count} karakter',
+  },
+  'awr.dictatedText': {
+    one: 'Dikte edilen metin · {count} karakter',
+    other: 'Dikte edilen metin · {count} karakter',
+  },
+  'awr.inputLimit': {
+    one: 'Bir mesaj en fazla {count} karakter alır',
+    other: 'Bir mesaj en fazla {count} karakter alır',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+    other: 'Mesaj dolu: {count} karakter. Daha uzun yapıştırılan metin dosya olarak eklenir.',
+  },
+  'awr.longTextRefused': {
+    one: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+    other: 'Metin bir mesajın alabileceğinden uzun ({count} karakter) - eklenmedi.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesaj dolu: {count} karakter.',
+    other: 'Mesaj dolu: {count} karakter.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+    other: 'Yapıştırılan metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+    other: 'Dikte edilen metin dosya olarak eklendi: {count} karakter',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: bu cihaza kaydedilemedi, bu yüzden mesaj gönderilmedi. Yer açın ya da dosyayı kaldırın, sonra yeniden gönderin.',
   'awr.filesEmpty': 'Henüz dosya yok. Eklediğiniz ve asistanın yazdığı dosyalar burada görünür.',
   'awr.download': 'İndir',
   'awr.delete': 'Sil',
@@ -812,6 +853,7 @@ const tr: Catalog = {
   'awr.kind.text': 'Metin',
   'awr.kind.file': 'Dosya',
   'awr.fileOpen': '{name} dosyasını aç',
+  'awr.fileLinkOpen': '{text} - {name} dosyasını aç',
   'awr.fileDownload': '{name} dosyasını indir',
   'awr.fileGone': 'artık dosyalar arasında değil',
   'awr.fileNoPreview': 'Bu tür dosyanın önizlemesi yok. Açmak için indirin.',

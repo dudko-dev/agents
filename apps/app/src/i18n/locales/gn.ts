@@ -408,9 +408,13 @@ const gn: Catalog = {
     'Ojuhu avei pe reipotáva, ndaha’éi umi ñe’ẽ rehaipýva añónte: “factura plomero-gui” ikatu ojuhu peteĩ jehaipy “pago tubo mbopyahu rehegua”. Oikotevẽ peteĩ proveedor ojeikeva’ekue ojapóva embeddings, ha oñembogue reñemoñepyrũ peve.',
   'ks.semOn': 'Jeheka he’iséicha',
   'ks.semNoProvider':
-    'Ni peteĩ proveedor ojeikeva’ekue ndojapói embeddings ko’ápe (Google, OpenAI ha Qwen ojapo). Embojoaju peteĩ ijapytepekuéra emoñepyrũ hag̃ua; jeheka ñe’ẽ rupive omba’apo ojapo haguéicha.',
+    'Ni peteĩ proveedor ojeikeva’ekue ndojapói embeddings ko’ápe (Google, OpenAI, OpenRouter ha Qwen ojapo). Embojoaju peteĩ ijapytepekuéra emoñepyrũ hag̃ua; jeheka ñe’ẽ rupive omba’apo ojapo haguéicha.',
   'ks.semModel': 'Modelo embeddings',
   'ks.semNoModel': '{provider} ndohechaukái modelo embeddings ko clave-pe g̃uarã.',
+  'ks.semNoAuto':
+    'Ko’ápe ndojeporavói ijeheguiete mavave modelo {provider} mba’éva (ojeporavóta peteĩnte ojehepyme’ẽva, ojejapóva heta ñe’ẽme g̃uarã, oguerekóva tenda peteĩ párte puku g̃uarã): eiporavo peteĩ emyendy hag̃ua.',
+  'ks.semUnread':
+    'Modelo embeddings {provider} mba’éva ndaikatúi oñemoñe’ẽ ko’ag̃aite: ndojeguerahauka mba’eve oñemoñe’ẽ peve. Jeheka ñe’ẽ rupive omba’apo ojapo haguéicha.',
   'ks.semOffProvider':
     'Jeheka he’iséicha oñembogue ijeheguiete: {provider}, ojapóva umi vector, noñembojoajúi véima térã ndaikatúi véima ojapo. Mba’eve noñemondói ambue proveedor-pe, ha umi vector oñemboguepaite. Emyendy jey eiporavo hag̃ua máva ojapóta chupekuéra.',
   'ks.semOffModel':
@@ -439,6 +443,8 @@ const gn: Catalog = {
   'ks.semFail.noBalance': 'cuenta-pe ndopytavéi saldo.',
   'ks.semFail.notOffered': 'ko modelo ndaipóri ko clave-pe g̃uarã.',
   'ks.semFail.network': 'proveedor ndombohováii.',
+  'ks.semFail.unusable':
+    'modelo omondo vector ndaikatúiva oñeñongatu (tamaño ambue ojejeruréva térã oñeñongatúvagui): eiporavo ambue modelo embeddings.',
   'ks.semFail.failed': 'proveedor mbohovái ndaikatúi ojeporu.',
   'ks.semQueryFailed':
     'Jeheka ipahaguéva ndaikatúi oiporu he’iséva, upévare oheka ñe’ẽ rupive añónte.',
@@ -782,6 +788,42 @@ const gn: Catalog = {
   'awr.convertedFrom': 'oñembohasa {name}-gui',
   'awr.tooManyImages': '{names}: noñembojoapýi - peteĩ marandúpe ikatu oĩ {max} ta’ãnga añoite.',
   'awr.messageTooLarge': '{names}: noñembojoapýi - pe marandu ohasáta {mb} MB-gui.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Moñe’ẽrã oñembojáva · {count} tai',
+    other: 'Moñe’ẽrã oñembojáva · {count} tai',
+  },
+  'awr.dictatedText': {
+    one: 'Moñe’ẽrã oje’éva · {count} tai',
+    other: 'Moñe’ẽrã oje’éva · {count} tai',
+  },
+  'awr.inputLimit': {
+    one: 'Peteĩ marandúpe ikatu oĩ {count} tai añoite',
+    other: 'Peteĩ marandúpe ikatu oĩ {count} tai añoite',
+  },
+  'awr.inputLimitReached': {
+    one: 'Pe marandu henyhẽma: {count} tai. Moñe’ẽrã ipukuvéva oñembojáva oñembojoapy archivoramo.',
+    other:
+      'Pe marandu henyhẽma: {count} tai. Moñe’ẽrã ipukuvéva oñembojáva oñembojoapy archivoramo.',
+  },
+  'awr.longTextRefused': {
+    one: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
+    other: 'Pe moñe’ẽrã ipukuve peteĩ marandu oguerekokuaágui ({count} tai) - noñemoingéi.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Pe marandu henyhẽma: {count} tai.',
+    other: 'Pe marandu henyhẽma: {count} tai.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Moñe’ẽrã oñembojáva oñembojoapy archivoramo: {count} tai',
+    other: 'Moñe’ẽrã oñembojáva oñembojoapy archivoramo: {count} tai',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
+    other: 'Moñe’ẽrã oje’éva oñembojoapy archivoramo: {count} tai',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: ndaikatúi oñeñongatu ko dispositivo-pe, upévare pe marandu nooñemondói. Emosãso tenda térã enohẽ pe archivo, upéi emondo jey.',
   'awr.filesEmpty':
     'Ndaipóri gueteri archivo. Ko’ápe ojehecháta rembojoapýva ha pytyvõhára ohaíva.',
   'awr.download': 'Emboguejy',
@@ -815,6 +857,7 @@ const gn: Catalog = {
   'awr.kind.text': 'Moñe’ẽrã',
   'awr.kind.file': 'Archivo',
   'awr.fileOpen': 'Eipe’a {name} ehecha hag̃ua',
+  'awr.fileLinkOpen': '{text} - eipe’a marandurenda {name}',
   'awr.fileDownload': 'Emboguejy {name}',
   'awr.fileGone': 'noĩvéima archivokuéra apytépe',
   'awr.fileNoPreview': 'Ko’ãichagua archivo ndoguerekói jehecha ñepyrũ. Emboguejy eipe’a hag̃ua.',

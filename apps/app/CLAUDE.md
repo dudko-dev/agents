@@ -232,7 +232,7 @@ its own.
   **Search by meaning** (`settings.semanticSearch`, OFF unless turned on - absent or anything but
   `true` is off; only with `localSearch`, and turning the index off turns it off too): the index's
   chunks embedded by a connected provider's embedding model (`ProviderDef.embeddings`: Google,
-  OpenAI, Qwen - below), the person's key decrypted at each call, from the PAGE (`agent/embed.ts`,
+  OpenAI, OpenRouter, Qwen - below), the person's key decrypted at each call, from the PAGE (`agent/embed.ts`,
   `embedMany` through `providerFetch`, one request, no retry; a failure is an `EmbedError` kind,
   never the provider's text) - the worker never calls out and never sees a key. WHO embeds never
   changes by itself (`models/embeddings.ts`' `resolveSemantic`, pure, tested): turning it on SAVES
@@ -240,13 +240,15 @@ its own.
   they embed - the chat's provider, a new connection, a better default never move it
   (`resolveEmbeddingProvider` is only Settings' SUGGESTION while it is off). Another provider or
   model while on is a switch Settings asks first (`semantic-switch`: what is sent where, the
-  estimate of everything) and then everything is embedded again. The saved provider disconnected
-  or unable, or the saved model gone from its listing, or no provider saved at all (`unsaved`: a
-  record from before it was saved): it turns itself OFF (`semanticOff` in the settings says why -
+  estimate of everything) and then everything is embedded again. The saved provider disconnected,
+  or the saved model gone from its listing, or no provider saved at all (`unsaved`: a record from
+  before it was saved): it turns itself OFF (`semanticOff` in the settings says why -
   `semanticOffOf`, `ks.semOffProvider` / `semOffModel` / `semOffUnsaved` - shown until it is on
   again; the vectors deleted) - never a fallback. Not known yet - the vault unread or its read
   FAILED (`useConnections().failed`), the listing unread, a placeholder, of an older
-  `LISTING_SCHEMA`, or being read (Models → Refresh) - is `unknown`: nothing more sent AND nothing
+  `LISTING_SCHEMA`, or being read (Models → Refresh), its embedding models not read
+  (`embeddingsUnread`), or a connected provider this build cannot embed with (a tab of another
+  version) - is `unknown`: nothing more sent AND nothing
   cleared; a batch already out is not aborted (it is paid for). Known again with the SAME model
   (`chosenKey`, which a moment of not known does not forget) it carries on AS IT WAS: Stopped
   stays stopped until Resume, a failure until Try again, a quota wait waits the rest with its
@@ -316,8 +318,8 @@ its own.
   estimated tokens, the provider's dated price), the progress, the switch to confirm, why it turned
   itself off; without a provider that embeds, the switch is disabled and says why. Not in a backup (derived: the README says so), "Delete
   everything" deletes them with the index. Guards: `tests/semantic.test.ts` (+ mutation checks),
-  `e2e/semantic-search.spec.ts` (scripted Gemini and OpenAI embedding models - a toy embedding of
-  concepts -; the chat moved to another provider sends nothing to it, the key removed turns it
+  `e2e/semantic-search.spec.ts` and `e2e/openrouter-embeddings.spec.ts` (scripted Gemini, OpenAI and OpenRouter embedding models - a toy embedding of
+  concepts, at the size the request asks for -; the chat moved to another provider sends nothing to it, the key removed turns it
   off, an explicit switch asks and re-embeds, off deletes from a tab whose index never started;
   `SEMANTIC_RENDERS=<dir>` writes the Settings renders).
 - **What the app is, and its terms.** `ui/Onboarding.tsx`'s `LegalLinks`: one line (`legal.note`:
@@ -354,10 +356,15 @@ its own.
 - `src/files/` — `workspace` (`Workspace`: the core's `VirtualFileSystem` on `STORAGE.files`, plus
   `onWriteFailure` - a write that failed is said in the chat -, `place`: a NEW file of the
   person's never replaces another - a free name beside it, or the very file when the bytes are
-  the same -, and `forComposer`: the view the composer writes attachments through, which places
-  them and notes where one landed under another name), `moves` (`applyMoves`: the message that
-  goes names its attachments where they are - the composer tells the model the path it ASKED
-  for; `tests/collisions.test.ts`), `names`
+  the same -, and `forComposer`: the view the composer writes attachments through. THE APP names
+  a message's attachments, not the library: the view's `saveAttachment` (the React package's
+  `AttachmentFiles` seam) places each one (`placed`: `created: false` when the very file was
+  there) and answers its path, which the composer names to the model and, when a write fails and
+  nothing is sent, deletes only if it was created - the library's own `-2` naming
+  (`freeAttachmentPath`) is for a workspace without the seam and never runs here, so a file is
+  written once, under one name), `moves` (`applyMoves`: the message that goes names where the
+  files the APP writes after a send landed - `keepSentAttachments`' PDF and a long document's
+  whole text, placed through `placeAttachment`, which notes a move; `tests/collisions.test.ts`), `names`
   (`safeFileName`, `workspacePath`, `outputPath`: a name is one segment, a model's path cannot
   leave the workspace, an output has the extension of what was made; `freeName`: `report-2.pdf`),
   `limits`, `errors` (the size
@@ -367,6 +374,21 @@ its own.
   save of the attachment under `/attachments/` is the signal, through `Workspace.onWritten`. A
   PDF removed from the composer, or left in a draft, leaves nothing on the device; an image or
   file the chat model cannot read is refused in words; a scanned PDF: "Scanned PDFs" below),
+  The message box holds `FILE_LIMITS.maxMessageChars` (4,000: the composer's `longText`, set in
+  `ui/ChatScreen.tsx` with `excerptChars` 4,000): one character typed into a full box stops; any
+  longer text that would go over it - a paste, a drop, a keyboard's chip, an IME commit, a
+  dictation - is the whole text as a `pasted-<date-time>.txt` (`dictation-…`) attachment, never
+  cut (no `maxLength`), written by the composer under `/attachments/` when the message is SENT -
+  named by `forComposer`'s `saveAttachment` (placed, never over another file; indexed as any
+  `.txt`) - and the model gets its first 4,000 characters, a note and the path -
+  `fs_read` / `search_files` reach the rest. A write that fails (no room, over `maxFileBytes`)
+  sends nothing: said in words (`awr.attachmentSaveFailed`), the text and the chips stay. The same
+  bound applies to a text or Markdown file attached with "+"; a PDF's Markdown is the converter's
+  (`converted`: its own 40,000-character excerpt, `maxInlineChars`; `e2e/long-text.spec.ts` sends
+  one of about 6,800). Labels `awr.pastedText` / `awr.dictatedText` / `awr.inputLimit*` /
+  `awr.pastedAsFile` / `awr.dictatedAsFile` / `awr.longTextRefused` (plural by `count`),
+  `awr.inputCount` and `awr.attachmentSaveFailed`. `e2e/long-text.spec.ts`
+  (`LONGTEXT_RENDERS=<dir>` writes renders).
   `scan-reading` (`ScanReadings`: the reading in progress for `ChatScreen`'s line and its Stop), `zip` (a ZIP writer of our own: CRC-32,
   deflate by the browser's `CompressionStream` or stored, UTF-8 names; `zipEntryName` refuses
   `..`, absolute paths, backslashes, a name twice; caps in `ZIP_LIMITS`) and `export`
@@ -682,7 +704,7 @@ its own.
   `HtmlFilePreview` in place of the package's text preview; `SvgPicture`: an SVG file as an
   `<img>`, never as markup; `HtmlFilePreview`: `HTML_PREVIEW` (`{ scripts: false }`, what
   `ChatScreen` passes as `htmlPreview`) and the panel's frame - see "HTML preview"; `markdown/`: the answers' Markdown - a linear scanner,
-  elements only, links only http(s) / mailto, parses cached by content; `stream.ts` is the answer
+  elements only, links only http(s) / mailto - or a workspace file (below) -, parses cached by content; `stream.ts` is the answer
   WHILE IT IS WRITTEN - see "A streamed answer does not jump"); `src/app.css`.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
@@ -778,6 +800,9 @@ pnpm nx typecheck app && pnpm nx format:check app
   from the package's `e2e/files.spec.ts`; run under the real headers by `test:e2e:site`) and
   `tests/html-preview.test.ts` (the header, and that the app has no `scripts: true`, no frame or
   `srcdoc` of its own, no markup from a string). A change to either side needs a mutation check.
+  Writing such a guard: probe a frame only once it holds its `srcdoc` document (a new frame is
+  `about:blank` first - `framedFrame`), and prove "nothing reached the network" by waiting for
+  the browser's answer to each thing tried (`settled`: its refusal, or the sink's hit), not a pause.
 - **A streamed answer does not jump.** While an answer is written its text is drawn a few
   characters at a time, and nothing already on the screen may change its kind, lose text, show
   its markers or get shorter - each is a jump of everything under it. `ui/markdown/stream.ts`
@@ -894,6 +919,38 @@ pnpm nx typecheck app && pnpm nx format:check app
   the viewer, the download, a deletion afterwards; 320 / 390 / 1280 px without sideways scroll).
   The listening mic's fill is `--awr-danger`, its icon `--awr-danger-fg` (`var(--c-bg)`: 8:1);
   its name `awr.micListening`.
+- **A link to a workspace file opens it.** In the answers' Markdown a link whose destination is a
+  workspace path is `{ t: 'file' }`, and a code span that is such a path, whole and closed, carries
+  `path` (`parse.ts`: the destination bare - no space, `(`, `<` or `>` in it - or in `<…>` - spaces
+  and parentheses allowed, no `<` -, with an optional `"title"` / `'title'`, one line;
+  percent-decoded BEFORE the React package's `workspacePathOf` - `%2e%2e`, `%2F%2Fhost`, `%5C`
+  refused; `workspaceLinkPath` reads one destination the same way). The scanner stays LINEAR on
+  any text: a destination is read (sliced, decoded, checked) only when it can be one - a bare one
+  holds no `(` and a `<…>` one no `<`, so no character is read for more than two links -, at most
+  `DEST_MAX` (a 512-character path, each character written as `%E2%80%AE`) and with a title of at
+  most `TITLE_MAX`, all found from the lookups, and the `[`s before one `](` share one reading:
+  reading from every `[` took 2 s for 100 KB, 7.6 s for 200 KB. A link's words hold no link of
+  their own (`parseInline`'s `words`: no bare URL, no path - an address as words was an `<a href>`
+  inside the file's control). `Markdown.tsx` draws both with the React package's
+  `WorkspaceFileLink`: the words, link-styled, as a `<span role="button">` (never a `<button>` -
+  one box, a long link jumped to the next line whole - and never an `<a href>`; nothing inside a
+  link's words is a link or a control) only when the transcript's ONE listing has the file (no
+  listing per message), else the words as plain text - no brackets, no address. A click (Enter,
+  Space) opens it in the page: a picture in the viewer, anything else in the chips' preview in a
+  dialog - HTML only in the sandboxed frame with `HTML_PREVIEW`, a Markdown file as the answers'
+  Markdown (its links open further files, the dialog on top taking the keys), an SVG as the chips
+  draw it: `renderFileContent`'s `SvgPicture`, an `<img>` of the SVG, nothing in it runs (its source
+  one tab away). The dialog keeps what it opened (a file deleted meanwhile is said there). Named
+  `awr.fileLinkOpen` (the words and the file's name; `awr.fileOpen` for a code span). Any other
+  destination is what it was (http(s) / mailto a link, the rest the raw text). While streaming a
+  link to a file is its words until its `)` - never its `](`, address or title -, while the address
+  starts with `/` or `<` (`'open'`). Guards: `tests/markdown.test.ts` ("links to workspace files";
+  the `time` block's links with a closing `)` - parsed and while written, in a list item - and the
+  three tests against the same text with its addresses broken), `tests/markdown-stream.test.ts`
+  (titles, `<…>` with parentheses, an address as words), `e2e/workspace-links.spec.ts` (no `<a>`
+  in the answer, the long link's line boxes against its plain words at 320 / 390 / 1280 px, Space
+  and Enter, a Markdown file's link opening a second dialog - Tab and Esc are its own) - each with
+  a mutation check; `LINKS_RENDERS=<dir>` writes the renders.
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every catalog; `e2e/viewer.spec.ts` (also under the site's CSP).
@@ -969,7 +1026,7 @@ pnpm nx typecheck app && pnpm nx format:check app
     `VoiceInputError` (`providers/voice-error.ts`), marked `[provider <id> voice <reason>]` and said
     as `voice.notTranscript` / `voice.unreadable` / `voice.tooLong`. Which models: the listing's
     `architecture.input_modalities` has `audio` and the output has text (`ModelInfo.audio`, kept
-    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3 (4 with the embedding models); never a router -
+    with or without tools - never a tier: `isChat` is `tools`; `LISTING_SCHEMA` 3 (4 with Gemini's embedding models, 5 with OpenRouter's); never a router -
     no fixed price, the listing's `-1`). The default: a model whose listing BILLS audio
     (`pricing.audio` → `ModelInfo.audioPrice`) first - it hears it -, then priced before free, the
     cheapest AUDIO (not the text price), the newest. Checked live 2026-11-29 (one call each, through
@@ -1009,13 +1066,73 @@ pnpm nx typecheck app && pnpm nx format:check app
     $0.02 / $0.13 / $0.10 per million.
   - Qwen: `text-embedding-v4` / `-v3` (`dimensions` 768, 10 a request) at the key's region's
     `compatible-mode/v1/embeddings`. Preflight 200, `*`, on both hosts. ~$0.07 per million.
+  - OpenRouter (checked live 2026-11-30 by the owner's session - nothing is sent to openrouter.ai
+    from a session here; `tests/fixtures/openrouter-embeddings.json` is that day's answer, fields
+    only). Its embedding models: `GET /api/v1/models?output_modalities=embeddings` (200,
+    `Access-Control-Allow-Origin: *`; `/api/v1/models`' preflight 204, `authorization` allowed) -
+    42 models in the chat listing's own shape (`architecture.output_modalities: ["embeddings"]`,
+    `pricing.prompt` per token as a string - `"0"` and `:free` for the free ones -,
+    `context_length`, `top_provider.context_length`, `supported_parameters` EMPTY on every one),
+    two of them `:batch` (left out: the batch API only). NOT `GET /api/v1/embeddings/models` (the
+    same 40 models): a browser cannot read it - no `Access-Control-Allow-Origin` on its GET, 404 to
+    the preflight from the origin. `list/openrouter.ts` reads it BESIDE the chat listing (after the
+    key check; `EMBEDDINGS_LISTING_TIMEOUT_MS` 10 s, then aborted) and it never fails or holds up
+    the listing or a key's connection: any failure - the network, a status, a body that is not a
+    listing, a 200 with no model that outputs embeddings (an answer that ignored the query) - is
+    `Listing.embeddingsUnread`, and `modelsStore.putListing` then keeps the stored record's
+    embedding models (`keepEmbeddings`, `models/embeddings.ts`: same provider, current schema);
+    with none to keep (a first connection) it stays unread, which `resolveSemantic` reads as not
+    known (nothing sent, nothing cleared - never "the model is gone") and Settings says
+    (`ks.semUnread`, with "Refresh the list"). The model's zod schema is read FIELD BY FIELD
+    (`lenient`: a field that does not fit is unknown - only the id must hold): a model left out of a
+    listing would turn a choice of it off. `embedding: true`, `tools: false` (never a chat model:
+    every chat path filters on `isChat` = `tools`), the window the smaller of the two, `price.input`
+    per million (an empty or non-numeric price is unknown, never free; `LISTING_SCHEMA` 5).
+    `POST /api/v1/embeddings` is OpenAI-compatible (`{ model, input }` → `{ data: [{ embedding }],
+    usage: { prompt_tokens, cost } }`); preflight from the origin for `authorization,
+    content-type, http-referer, x-title`: 204, `*`. Sent by `@openrouter/ai-sdk-provider` 3.1.0's
+    `textEmbeddingModel` with NO `dimensions`: no model declares it (`supported_parameters` empty),
+    so every one gives its own size (`|native` in the key; bge-m3 1,024 numbers; a live call of
+    `openai/text-embedding-3-small` with `dimensions: 768` did shorten, but nothing says it holds
+    for the others or for every provider OpenRouter routes to). 32 a request (no documented bound).
+    The DEFAULT (`ProviderDef.embeddings.defaultable` = `openrouterDefaultable`; `pickEmbeddingModel`
+    takes it from those only, and with none Settings lists them all under "Choose a model…" and
+    says why, `ks.semNoAuto` - the switch waits for the person's choice): a model its maker's docs
+    call multilingual (read 2026-11-30: bge-m3, multilingual-e5-large, Qwen3-Embedding, Voyage 4 /
+    4-large, Cohere Embed 5, Gemini Embedding 2 - `MULTILINGUAL` in `openrouter.ts`, whole ids, so
+    never `gemini-embedding-2-preview`), NOT free (`:free` or priced 0: rate-limited, and served
+    under the free providers' own data policies), and a window that takes the longest part
+    (`EMBEDDING_LIMITS.chunkTokensWorst` 2,420 - the estimate of 2,000 characters at worst, pinned
+    to it by a test; so never multilingual-e5-large's 512). English-only models (sentence-
+    transformers, gte, e5-*-v2, bge-*-en), pplx-embed (not stated), Titan Text V2 ("optimized for
+    English"), Mistral's, OpenAI's, Nemotron's are not defaults (the person may pick any). Then a
+    priced model before one of unknown price, the cheapest, ties by id: on the recorded listing
+    `baai/bge-m3` ($0.01 per million, 8,194 tokens; tied with qwen3-embedding-8b). The cheapest
+    priced overall (0.004-0.005 per million: pplx-embed-v1-0.6b, gte-base, e5-base-v2, minilm,
+    bge-base-en) are never it. Similarity floors by the model behind it (`SEMANTIC_FLOORS`:
+    `openrouter|openai/text-embedding-3-…` 0.35, ada-002 0.8, Gemini 0.65, bge-m3 0.55, e5 0.8,
+    Qwen3-Embedding 0.5, any other the default 0.65 - each justified in `limits.ts`). Cost: the
+    listing's `pricing.prompt` (`ProviderDef.embeddings.price(id, model)`). Guards: the OpenRouter
+    blocks of `tests/semantic.test.ts`, `tests/listing.test.ts`, `tests/tabs.test.ts` (the store
+    keeps them), `e2e/openrouter-embeddings.spec.ts` (+ mutation checks).
+  A vector that cannot be kept stops the work (`EmbedFailureKind` `unusable`, `ks.semFail.unusable`,
+  until Try again): the embedder refuses an answer whose vectors are not of the size the key asks
+  for (`|768`), the worker counts a vector it cannot keep - not numbers, too long, another length
+  than those kept or the batch's first (`engine.storeVectors`: `unusable`, apart from `stale` - a
+  chunk that changed or went) -, and `embedLoop` stops on one, or on a batch of which nothing was
+  kept while no part changed: its chunks would stay pending and be sent, and paid for, again and
+  again.
+  A connected provider that cannot embed in THIS build is `unknown`, not `gone` (`resolveSemantic`):
+  only a tab of another version reads a choice that way, and gone it would turn the choice off for
+  every tab and delete the vectors. A KNOWN WINDOW, for one deploy: the build before OpenRouter
+  embedded does exactly that - a tab of it left open turns an OpenRouter choice off (`ks.semOffProvider`)
+  until the person turns it on again; nothing can change that build.
   Not offered: Anthropic, DeepSeek, Kimi - no embedding API (DeepSeek's package throws for one);
-  OpenRouter - its package has an embedding model and its API `/api/v1/embeddings`, but nothing
-  may be sent to openrouter.ai from here, so neither its listing of embedding models nor CORS could
-  be checked (its recorded listing keeps none) - a follow-up with a recorded listing; Cloudflare
-  Workers AI is a removed provider. A new one: `ProviderDef.embeddings` (`is`, `rank`,
-  `maxPerCall`, `dimensions`, `options`, `price` - dated -, `build` with `providerFetch`),
-  `withEmbeddings(...)`, a test in `tests/semantic.test.ts`.
+  Cloudflare Workers AI is a removed provider. A new one: `ProviderDef.embeddings` (`is`, `rank`,
+  `defaultable`, `maxPerCall`, `dimensions`, `options`, `price` - dated -, `build` with
+  `providerFetch`), `withEmbeddings(...)`, a test in `tests/semantic.test.ts`, its models' floor
+  in `SEMANTIC_FLOORS`, and every endpoint the browser calls - its listing too - checked for CORS
+  from the origin.
 - **Scanned PDFs: their pages as pictures** (there is no OCR). `tools/docs/scan.ts` (pure:
   `SCAN_LIMITS` - 20 pages a PDF, the composer's own `maxImages`, ~30k input tokens; a page at
   1568 px / 1.15 MP, the composer's picture bounds, so it sends the page as made; a page's picture

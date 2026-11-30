@@ -76,7 +76,7 @@ An everyday assistant that runs entirely in the browser, built on
   PDFs you attached and your past chats, with an index kept on this device only. Free, nothing
   sent to build it. **Search by meaning** (off until you turn it on) adds what you MEAN - "the
   invoice from the plumber" finds "payment for the pipe repair" - with embeddings from a provider
-  you connected (Google, OpenAI, Qwen). See "Search over your files and chats".
+  you connected (Google, OpenAI, OpenRouter, Qwen). See "Search over your files and chats".
 - **Your own skills**: Settings → Skills takes a Markdown file, a `.zip` or Anthropic's `.skill`
   archive (see "Skills"). The built-in ones can be switched off.
 - **Your own MCP servers**: Settings → MCP servers connects tool servers over Streamable HTTP -
@@ -134,6 +134,7 @@ nothing is switched or retried by itself.
 | Folders | `/attachments` (sent with a message), `/uploads` (the Files panel), `/media` (generated pictures), anything else the assistant wrote |
 | One file | at most 10 MB; a larger one, or one the browser has no room for, is refused in words |
 | An attached PDF | converted when attached, saved when the message is SENT: the PDF as it came, plus `name.md`; one removed before sending leaves nothing. A document over 40 000 characters is sent as its beginning (`name.excerpt.md`) with the path of the whole text |
+| A long paste | the message box holds 4,000 characters (a counter shows near the limit); a paste, dictation or anything a keyboard inserts that would go over it is not inserted and never cut - the whole text becomes `pasted-<date-time>.txt`, saved in `/attachments` when the message is sent (removed or left unsent, nothing is kept; when it cannot be saved, the message is not sent and stays in the box). The assistant gets its first 4,000 characters and the file's path and reads on in the file; an attached `.txt` / `.md` longer than that goes the same way |
 | Download all (.zip) | made in the browser: every file under its path; up to 512 MB of files together, otherwise said in words |
 | An HTML file | drawn in a sandboxed frame: static (its scripts never run), no network, no access to the app; "Source" shows its text |
 | A scanned PDF (no text) | its pages as pictures, when the chat model reads images: the first 20 pages (the rest are named to the model and to you), each the page's own picture out of the PDF made smaller in a worker (1568 px / 1.15 MP, JPEG, at most 800 KB; a page over 40 MP is not decoded), saved when sent as `name-page-N.jpg` next to the PDF and the note `name.scan.md`; the attachment says how many pages the assistant sees. "Reading the scan…: page 3 of 20" above the composer has Stop (the pages read so far go). With a model that reads no images nothing is read, and the attachment and the model are told. A text PDF with scanned pages: its text, and those pages as pictures. Not in the search over your files (no text) |
@@ -300,9 +301,24 @@ Stop stays a Stop, a failure waits for Try again, and a batch already sent is ke
 | Google AI | `gemini-embedding-001` (768 numbers each), or `gemini-embedding-2` | $0.15 / $0.20 per million tokens |
 | OpenAI | `text-embedding-3-small` (768), `-3-large`, `ada-002` | $0.02 / $0.13 / $0.10 per million tokens |
 | Qwen | `text-embedding-v4` / `-v3` (768), at your key's region | about $0.07 per million tokens |
+| OpenRouter | a paid multilingual model from its listing (on 2026-11-30: `baai/bge-m3`, 1,024 numbers each), never an English-only or a free one; every model at its own size | the model's price in OpenRouter's listing (bge-m3: $0.01 per million tokens), shown in Settings |
 
-Not offered: Anthropic, DeepSeek and Kimi have no embedding API; OpenRouter's embeddings could
-not be checked from here (its listing keeps no embedding model) - a follow-up.
+OpenRouter's embedding models are read beside its chat models, from the same listing
+(`/api/v1/models?output_modalities=embeddings`: 42 models on 2026-11-30, two of them for its batch
+API only and left out - its own `/api/v1/embeddings/models` cannot be read from a browser: it
+sends no CORS headers). If they cannot be read, OpenRouter still connects and chats; Settings says
+so, sends nothing for search by meaning, and keeps the ones read before. The app picks only a
+model whose maker documents it as multilingual (bge-m3, multilingual-e5-large, Qwen3 Embedding,
+Voyage 4 / 4-large, Cohere Embed 5, Gemini Embedding 2), so text in Russian or any other language
+is understood - never a free variant (rate-limited, and served under the free providers' own data
+policies) and never one whose window is too small for the index's longest part
+(multilingual-e5-large's 512 tokens); a priced one before one of unknown price, then the cheapest.
+No model is asked for a size: OpenRouter's listing declares that for none, so each gives its own
+(bge-m3 1,024 numbers; the largest the app takes, 4,096, is about 130 MB for 8,000 vectors). When
+no listed model fits that rule, Settings lists them all and asks you to choose. You may pick any
+listed model, English-only ones included.
+
+Not offered: Anthropic, DeepSeek and Kimi have no embedding API.
 
 - **What is sent**: only the parts of files and chats the index already holds, each cut at 2,000
   characters; at most 32 a request (Qwen 10), 20 requests and 30,000 tokens a minute, the queries

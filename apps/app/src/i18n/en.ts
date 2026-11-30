@@ -432,9 +432,13 @@ export const en = {
     'Also finds what you mean, not only the words you type: “the invoice from the plumber” can find a note about “payment for the pipe repair”. It needs a connected provider that makes embeddings, and it is off until you turn it on.',
   'ks.semOn': 'Search by meaning',
   'ks.semNoProvider':
-    'None of your connected providers makes embeddings here (Google, OpenAI and Qwen do). Connect one of them to turn this on; search by words works as it is.',
+    'None of your connected providers makes embeddings here (Google, OpenAI, OpenRouter and Qwen do). Connect one of them to turn this on; search by words works as it is.',
   'ks.semModel': 'Embedding model',
   'ks.semNoModel': '{provider} lists no embedding model for this key.',
+  'ks.semNoAuto':
+    'No model of {provider} is chosen automatically here (only a paid one made for many languages, with room for a long part, would be): choose one to turn this on.',
+  'ks.semUnread':
+    'The embedding models of {provider} could not be read just now: nothing is sent until they are. Search by words works as it is.',
   'ks.semOffProvider':
     'Search by meaning turned itself off: {provider}, which made the vectors, is no longer connected or can no longer make them. Nothing was sent to another provider, and the vectors were deleted. Turn it on again to choose who makes them.',
   'ks.semOffModel':
@@ -463,6 +467,8 @@ export const en = {
   'ks.semFail.noBalance': 'the account has no balance left.',
   'ks.semFail.notOffered': 'this model is not available to this key.',
   'ks.semFail.network': 'the provider did not answer.',
+  'ks.semFail.unusable':
+    'the model sent vectors that cannot be kept (another size than asked for, or than the ones kept): choose another embedding model.',
   'ks.semFail.failed': 'the provider’s answer could not be used.',
   'ks.semQueryFailed': 'The last search could not use meaning, so it searched by words only.',
   'ks.semSent': 'Sent from this page so far: {tokens} tokens.',
@@ -810,6 +816,41 @@ export const en = {
   'awr.convertedFrom': 'converted from {name}',
   'awr.tooManyImages': '{names}: not added - at most {max} pictures go in one message.',
   'awr.messageTooLarge': '{names}: not added - this message would be over {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Pasted text · {count} character',
+    other: 'Pasted text · {count} characters',
+  },
+  'awr.dictatedText': {
+    one: 'Dictated text · {count} character',
+    other: 'Dictated text · {count} characters',
+  },
+  'awr.inputLimit': {
+    one: 'A message holds up to {count} character',
+    other: 'A message holds up to {count} characters',
+  },
+  'awr.inputLimitReached': {
+    one: 'The message is full: {count} character. A longer paste is attached as a file.',
+    other: 'The message is full: {count} characters. A longer paste is attached as a file.',
+  },
+  'awr.longTextRefused': {
+    one: 'The text is longer than a message holds ({count} character) - it was not inserted.',
+    other: 'The text is longer than a message holds ({count} characters) - it was not inserted.',
+  },
+  'awr.inputLimitFull': {
+    one: 'The message is full: {count} character.',
+    other: 'The message is full: {count} characters.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Pasted text attached as a file: {count} character',
+    other: 'Pasted text attached as a file: {count} characters',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Dictated text attached as a file: {count} character',
+    other: 'Dictated text attached as a file: {count} characters',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: could not be saved on this device, so the message was not sent. Free some space or remove it, then send again.',
   'awr.filesEmpty': 'No files yet. What you attach and what the assistant writes appears here.',
   'awr.download': 'Download',
   'awr.delete': 'Delete',
@@ -841,6 +882,7 @@ export const en = {
   'awr.kind.text': 'Text',
   'awr.kind.file': 'File',
   'awr.fileOpen': 'Open {name}',
+  'awr.fileLinkOpen': '{text} - open the file {name}',
   'awr.fileDownload': 'Download {name}',
   'awr.fileGone': 'no longer in the files',
   'awr.fileNoPreview': 'This kind of file has no preview. Download it to open it.',

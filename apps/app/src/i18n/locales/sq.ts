@@ -410,9 +410,13 @@ const sq: Catalog = {
     'Gjen edhe atë që keni parasysh, jo vetëm fjalët që shkruani: “fatura nga hidrauliku” mund të gjejë një shënim për “pagesën për riparimin e tubit”. Duhet një ofrues i lidhur që bën embeddings, dhe është i fikur derisa ta ndizni.',
   'ks.semOn': 'Kërkim sipas kuptimit',
   'ks.semNoProvider':
-    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
+    'Asnjë nga ofruesit e lidhur nuk bën embeddings këtu (Google, OpenAI, OpenRouter dhe Qwen po). Lidhni njërin prej tyre për ta ndezur; kërkimi me fjalë punon si më parë.',
   'ks.semModel': 'Modeli i embeddings',
   'ks.semNoModel': '{provider} nuk liston asnjë model embeddings për këtë çelës.',
+  'ks.semNoAuto':
+    'Këtu asnjë model i {provider} nuk zgjidhet automatikisht (do të zgjidhej vetëm një me pagesë, i bërë për shumë gjuhë, me vend për një pjesë të gjatë): zgjidhni një për ta ndezur.',
+  'ks.semUnread':
+    'Modelet embeddings të {provider} nuk mund të lexoheshin tani: nuk dërgohet asgjë derisa të lexohen. Kërkimi me fjalë punon si më parë.',
   'ks.semOffProvider':
     'Kërkimi sipas kuptimit u fik vetë: {provider}, që bënte vektorët, nuk është më i lidhur ose nuk mund t’i bëjë më. Asgjë nuk u dërgua te një ofrues tjetër dhe vektorët u fshinë. Ndizeni përsëri për të zgjedhur kush i bën.',
   'ks.semOffModel':
@@ -442,6 +446,8 @@ const sq: Catalog = {
   'ks.semFail.noBalance': 'llogaria nuk ka më gjendje.',
   'ks.semFail.notOffered': 'ky model nuk është i disponueshëm për këtë çelës.',
   'ks.semFail.network': 'ofruesi nuk u përgjigj.',
+  'ks.semFail.unusable':
+    'modeli dërgoi vektorë që nuk mund të ruhen (me madhësi tjetër nga ajo e kërkuar ose nga ato të ruajtura): zgjidhni një model tjetër embeddings.',
   'ks.semFail.failed': 'përgjigja e ofruesit nuk mund të përdorej.',
   'ks.semQueryFailed': 'Kërkimi i fundit nuk mundi të përdorte kuptimin dhe kërkoi vetëm me fjalë.',
   'ks.semSent': 'Dërguar nga kjo faqe deri tani: {tokens} tokenë.',
@@ -789,6 +795,42 @@ const sq: Catalog = {
   'awr.convertedFrom': 'shndërruar nga {name}',
   'awr.tooManyImages': '{names}: nuk u shtua - në një mesazh hyjnë të shumtën {max} figura.',
   'awr.messageTooLarge': '{names}: nuk u shtua - mesazhi do të kalonte {mb} MB.',
+  'awr.inputCount': '{n} / {max}',
+  'awr.pastedText': {
+    one: 'Tekst i ngjitur · {count} karakter',
+    other: 'Tekst i ngjitur · {count} karaktere',
+  },
+  'awr.dictatedText': {
+    one: 'Tekst i diktuar · {count} karakter',
+    other: 'Tekst i diktuar · {count} karaktere',
+  },
+  'awr.inputLimit': {
+    one: 'Një mesazh mban deri në {count} karakter',
+    other: 'Një mesazh mban deri në {count} karaktere',
+  },
+  'awr.inputLimitReached': {
+    one: 'Mesazhi është plot: {count} karakter. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+    other:
+      'Mesazhi është plot: {count} karaktere. Një tekst i ngjitur më i gjatë bashkëngjitet si skedar.',
+  },
+  'awr.longTextRefused': {
+    one: 'Teksti është më i gjatë se sa mban një mesazh ({count} karakter) - nuk u fut.',
+    other: 'Teksti është më i gjatë se sa mban një mesazh ({count} karaktere) - nuk u fut.',
+  },
+  'awr.inputLimitFull': {
+    one: 'Mesazhi është plot: {count} karakter.',
+    other: 'Mesazhi është plot: {count} karaktere.',
+  },
+  'awr.pastedAsFile': {
+    one: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i ngjitur u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.dictatedAsFile': {
+    one: 'Teksti i diktuar u bashkëngjit si skedar: {count} karakter',
+    other: 'Teksti i diktuar u bashkëngjit si skedar: {count} karaktere',
+  },
+  'awr.attachmentSaveFailed':
+    '{names}: nuk u ruajt dot në këtë pajisje, ndaj mesazhi nuk u dërgua. Lironi hapësirë ose hiqeni skedarin dhe dërgojeni përsëri.',
   'awr.filesEmpty':
     'Ende nuk ka skedarë. Këtu shfaqet ajo që bashkëngjitni dhe ajo që shkruan asistenti.',
   'awr.download': 'Shkarko',
@@ -822,6 +864,7 @@ const sq: Catalog = {
   'awr.kind.text': 'Tekst',
   'awr.kind.file': 'Skedar',
   'awr.fileOpen': 'Hap {name}',
+  'awr.fileLinkOpen': '{text} - hap skedarin {name}',
   'awr.fileDownload': 'Shkarko {name}',
   'awr.fileGone': 'nuk është më te skedarët',
   'awr.fileNoPreview': 'Ky lloj skedari nuk ka parapamje. Shkarkojeni për ta hapur.',
