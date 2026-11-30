@@ -92,6 +92,12 @@ export const PAGES = [
     'useAgent for Vue 3: the in-browser agent as reactive state - the transcript, status, consent requests and questions - with run, stop, approve and deny, its lifecycle tied to the component; provideAgent / injectAgent, Markdown and the 33 languages.',
   ],
   [
+    'packages/agent-web-svelte/README.md',
+    'svelte/index',
+    'Svelte bindings',
+    'The browser agent as a Svelte store for Svelte 4 and 5: createAgent, $agent, the derived stores, the methods, the lifecycle and server rendering - headless, on the shared controller.',
+  ],
+  [
     'examples/README.md',
     'deploy/index',
     'Deploy the Node agent',

@@ -120,6 +120,30 @@ jobs:
           path: packages/agent-web-angular/test-results/
           retention-days: 7
 
+  e2e-svelte:
+    name: Browser (svelte)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter @dudko.dev/agent-web-svelte exec playwright install --with-deps chromium
+      # A Svelte 5 and a Svelte 4 component, compiled at test time, on a page served by the test.
+      - run: pnpm nx run @dudko.dev/agent-web-svelte:test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces-svelte
+          path: packages/agent-web-svelte/test-results/
+          retention-days: 7
+
   e2e-app:
     name: Browser (app)
     runs-on: ubuntu-latest
