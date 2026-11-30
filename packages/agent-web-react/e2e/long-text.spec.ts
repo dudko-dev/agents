@@ -1,4 +1,6 @@
-import { expect, test, type CDPSession, type Page } from '@playwright/test'
+import { expect, type CDPSession, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { mockGemini, plan } from './gemini.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 import type { ComposerPageApi, ComposerPageOptions, ComposerRun } from './fixtures/composer-page.ts'

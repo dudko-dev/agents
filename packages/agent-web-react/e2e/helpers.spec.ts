@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
 /**

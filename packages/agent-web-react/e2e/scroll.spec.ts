@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
 /**
@@ -57,13 +59,13 @@ const record = (page: Page) =>
     }
     const tick = () => {
       if (!state.on) return
-      const body = document.querySelector('.awr-chat__body')
+      const body = window.e2eDom.all('.awr-chat__body')[0] ?? null
       if (body)
         frames.push({
           gap: body.scrollHeight - body.scrollTop - body.clientHeight,
           scrollTop: body.scrollTop,
-          header: box(document.querySelector('.awr-chat__header')),
-          footer: box(document.querySelector('.awr-chat__footer')),
+          header: box(window.e2eDom.all('.awr-chat__header')[0] ?? null),
+          footer: box(window.e2eDom.all('.awr-chat__footer')[0] ?? null),
         })
       requestAnimationFrame(tick)
     }

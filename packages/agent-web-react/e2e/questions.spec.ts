@@ -1,4 +1,6 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, type BrowserContext, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
 /**
@@ -62,7 +64,7 @@ const toldModel = (calls: GeminiCall[]): string =>
 /** Everything of the page a person's words could be left in: the document and the storages. */
 const surfaceOf = (page: Page) =>
   page.evaluate(async () => {
-    const fields = [...document.querySelectorAll('input, textarea, select')].map(
+    const fields = [...window.e2eDom.all('input, textarea, select')].map(
       (el) => (el as HTMLInputElement).value,
     )
     // Every record of every IndexedDB database of the origin, as text.
@@ -92,8 +94,8 @@ const surfaceOf = (page: Page) =>
     }
     return {
       page: [
-        document.documentElement.outerHTML,
-        document.body.innerText,
+        window.e2eDom.html(),
+        window.e2eDom.text(),
         fields.join('\n'),
         JSON.stringify({ ...localStorage }),
         JSON.stringify({ ...sessionStorage }),

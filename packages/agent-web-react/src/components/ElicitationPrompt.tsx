@@ -16,7 +16,7 @@ import {
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type { McpElicitationResult } from '@dudko.dev/agent-web-ui'
 import type { ElicitationView } from '@dudko.dev/agent-web-ui'
-import { previewValue } from '@dudko.dev/agent-web-ui'
+import { previewValue, rootOf } from '@dudko.dev/agent-web-ui'
 import { AlertIcon, ExternalIcon, QuestionIcon, XIcon } from './icons.js'
 
 export interface ElicitationPromptProps {
@@ -277,7 +277,10 @@ const FormBody = ({ elicitation, answer, L }: CardProps) => {
     setIssues(outcome.issues)
     const first = fields.findIndex((f) => outcome.issues[f.name])
     if (first >= 0 && typeof document !== 'undefined') {
-      document.getElementById(fieldId(first))?.focus()
+      // In the form's own root: a field inside a shadow root is not the document's to find.
+      rootOf(e.currentTarget as Node)
+        .getElementById(fieldId(first))
+        ?.focus()
     }
   }
 

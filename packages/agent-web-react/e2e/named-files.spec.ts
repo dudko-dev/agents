@@ -1,4 +1,6 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 import type { NamedFilesPageApi, NamedFilesPageOptions } from './fixtures/named-files-page.ts'
 
@@ -180,7 +182,7 @@ test('a file deleted while its link`s dialog is open: said there, focus back, no
   await dialog.getByRole('button', { name: 'Close preview' }).click()
   await expect(dialog).toHaveCount(0)
   // Focus is back where the person was: the words, now plain words.
-  expect(await page.evaluate(() => document.activeElement?.textContent)).toBe('the notes')
+  expect(await page.evaluate(() => window.e2eDom.active()?.textContent)).toBe('the notes')
   // Written again: a link again - and the dialog stays closed until a click.
   await call(page, 'write', '/notes/n.md', 'again')
   await expect(notes).toHaveCount(1)
@@ -207,4 +209,46 @@ test('a picture that reads as nothing: said in words; a second click works', asy
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(photo).toBeFocused()
+})
+
+// The package's dialogs over each other (`dialog-layers.ts`): a file previewed from a link links
+// on, and the dialog opened from it - another file's preview, the image viewer - takes the keys
+// while it is open. Esc closes the one on top only; Tab stays in it (the one below does not pull
+// the focus back to itself); the focus goes back to the link in the one below. In the light DOM
+// and in a shadow root: both dialogs listen on the document and read the focus.
+test('guard dialog layers: a preview opened from a preview takes the keys; Esc and Tab are the top one’s', async ({
+  page,
+}) => {
+  await show(page, { answers: 1, links: true, nested: true })
+  const notes = answer(page, 0).getByRole('button', { name: 'the notes - open n.md' })
+  await notes.click()
+  const outer = page.getByRole('dialog', { name: 'n.md' })
+  const inner = outer.getByRole('button', { name: 'what I wrote - open w.md' })
+  await inner.click()
+  const top = page.getByRole('dialog', { name: 'w.md' })
+  await expect(top).toContainText('wrote')
+  const close = top.getByRole('button', { name: 'Close preview' })
+  await expect(close).toBeFocused()
+  const inTop = () =>
+    page.evaluate(
+      () =>
+        window.e2eDom.active()?.closest('[role="dialog"]')?.getAttribute('aria-label') ?? 'none',
+    )
+  for (const key of ['Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+    await page.keyboard.press(key)
+    expect(await inTop(), `after ${key}`).toBe('w.md')
+  }
+  await page.keyboard.press('Escape')
+  await expect(top).toHaveCount(0)
+  await expect(outer).toBeVisible()
+  await expect(inner).toBeFocused()
+  // The viewer over the preview: its Esc too.
+  await outer.getByRole('button', { name: 'the picture - open a.png' }).click()
+  await expect(page.locator('img.awr-viewer__img')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.locator('img.awr-viewer__img')).toHaveCount(0)
+  await expect(outer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(outer).toHaveCount(0)
+  await expect(notes).toBeFocused()
 })

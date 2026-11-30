@@ -1,4 +1,6 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
+// Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
+import { test } from './test.ts'
 
 // A side panel on a narrow chat lies over the transcript. A tap on the chat beside it (the
 // shade), Esc or the × closes it; before this the × was the only way out, and a tap beside the
@@ -119,7 +121,7 @@ const reachable = async (control: Locator) => {
   expect(
     await control.evaluate((node) => {
       const r = node.getBoundingClientRect()
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)
+      const hit = window.e2eDom.at(r.left + r.width / 2, r.top + r.height / 2)
       return hit !== null && (hit === node || node.contains(hit))
     }),
   ).toBe(true)
