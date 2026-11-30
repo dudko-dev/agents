@@ -117,6 +117,7 @@ export const COMPOSER_OPTION_KEYS = [
   'commands',
   'builtinCommands',
   'skillCommands',
+  'showCommands',
   'attachments',
   'convertFile',
   'convert',
