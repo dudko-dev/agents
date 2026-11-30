@@ -271,6 +271,11 @@ test.describe('phones', () => {
     const part = page.getByTestId('semantic-search')
     await expect(part.getByRole('switch')).toBeDisabled()
     await expect(page.getByTestId('semantic-unable')).toContainText('Google, OpenAI and Qwen do')
+    // The model on this device is still offered - picked by the person, never by itself.
+    await expect(part.getByTestId('semantic-provider')).toHaveValue('')
+    await part.getByTestId('semantic-provider').selectOption('device')
+    await expect(part.getByTestId('device-model-multilingual-e5-small')).toBeVisible()
+    await expect(part.getByRole('switch')).toBeDisabled()
     await page.setViewportSize({ width: 320, height: 800 })
     expect(await sidewaysScroll(page)).toBe(0)
     await render(page, 'semantic-unable-320')

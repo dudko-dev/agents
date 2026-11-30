@@ -422,12 +422,13 @@ const SemanticSearch = ({
                 : t('ks.semOffProvider', { provider: PROVIDERS[stopped.provider].label })}
         </p>
       )}
-      {unable && (
+      {/* No provider that embeds: said - and the model on this device is still offered below. */}
+      {able.length === 0 && (
         <p className="note" data-testid="semantic-unable">
           {t('ks.semNoProvider')}
         </p>
       )}
-      {!unable && able.length + (deviceOffered ? 1 : 0) > 1 && (
+      {!unable && (able.length > 1 || deviceOffered) && (
         <label className="field">
           <span className="field__label">{t('chat.provider')}</span>
           <select
@@ -446,6 +447,12 @@ const SemanticSearch = ({
                 {PROVIDERS[id].label}
               </option>
             ))}
+            {/* Nothing suggested (no provider embeds): no choice is made for the person. */}
+            {!embeds && (
+              <option value="" disabled>
+                —
+              </option>
+            )}
             {deviceOffered && <option value="device">{t('od.title')}</option>}
           </select>
         </label>
