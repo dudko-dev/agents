@@ -43,6 +43,7 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   dictate: t('awr.dictate'),
   dictateTitle: t('awr.dictateTitle'),
   stopDictation: t('awr.stopDictation'),
+  micListening: t('awr.micListening'),
   listening: t('awr.listening'),
   transcribing: t('awr.transcribing'),
   micDenied: t('awr.micDenied'),
@@ -335,6 +336,7 @@ export const agentLabelsOf = (t: Translate, locale: string): AgentLabelsOverride
   usageMedia: (_calls, made) =>
     made.imagesGenerated > 0 ? t('awr.usageMedia', { count: made.imagesGenerated }) : '',
   filesWritten: (count) => t('awr.filesWritten', { count }),
+  filesNamed: (count) => t('awr.filesNamed', { count }),
   filesCount: (count) => t('awr.filesCount', { count }),
   showInFiles: t('awr.showInFiles'),
   // HTML, Markdown, CSV and JSON are names, the same in every language.

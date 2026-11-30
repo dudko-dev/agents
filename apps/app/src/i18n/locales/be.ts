@@ -866,6 +866,7 @@ const be: Catalog = {
   'awr.imageZoom': 'Поўны памер',
   'awr.imageCount': '{index} з {total}',
   'awr.filesWritten': 'Файлаў створана ў гэтым адказе: {count}',
+  'awr.filesNamed': 'Файлы ў гэтым адказе: {count}',
   'awr.filesCount': 'Файлаў: {count}',
   'awr.showInFiles': 'Паказаць у файлах',
   'awr.kind.image': 'Малюнак',
@@ -896,6 +897,7 @@ const be: Catalog = {
   'awr.dictate': 'Дыктаваць',
   'awr.dictateTitle': 'Дыктоўка: скажыце, потым выпраўце словы перад адпраўкай',
   'awr.stopDictation': 'Спыніць дыктоўку',
+  'awr.micListening': 'Слухаю — націсніце, каб скончыць',
   'awr.listening': 'Слухаю… націсніце мікрафон яшчэ раз, каб скончыць',
   'awr.transcribing': 'Ператвараю ў тэкст…',
   'awr.micDenied':

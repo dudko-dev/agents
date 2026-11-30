@@ -18,6 +18,8 @@
   --awr-accent-fg: #ffffff;
   --awr-assistant-bg: #f3f4f6;
   --awr-danger: #dc2626;
+  /* Text and icons on a solid --awr-danger (the listening mic). */
+  --awr-danger-fg: #ffffff;
   --awr-warn: #b45309;
   --awr-ok: #16a34a;
   --awr-radius: 12px;
@@ -40,6 +42,7 @@
     --awr-accent: #6366f1;
     --awr-assistant-bg: #1a1e27;
     --awr-danger: #f87171;
+    --awr-danger-fg: #1c0606;
     --awr-warn: #fbbf24;
     --awr-ok: #4ade80;
     --awr-scrim: rgb(0 0 0 / 0.5);
@@ -54,6 +57,7 @@
   --awr-accent: #6366f1;
   --awr-assistant-bg: #1a1e27;
   --awr-danger: #f87171;
+  --awr-danger-fg: #1c0606;
   --awr-warn: #fbbf24;
   --awr-ok: #4ade80;
   --awr-scrim: rgb(0 0 0 / 0.5);
@@ -1101,10 +1105,84 @@
   font-style: italic;
   padding: 0 6px;
 }
-.awr-mic.is-on {
+/* The dictation mic. Idle: an icon button like the others. Listening: unmistakable - a solid
+   danger disc with the stop square (what a tap does now), a ring that pulses out of it
+   (transform / opacity only; a still ring with reduced motion) and the elapsed time beside it.
+   Finishing (the transcript on its way): calm - a quiet disc, a spinner, nothing moving but it.
+   The selectors carry `:hover`: on a touch screen the tapped button keeps `:hover`, and the
+   shared `.awr-iconbtn:hover:not(:disabled)` (more specific than `.awr-mic.is-on`) used to paint
+   the listening state back to a plain grey button - all that was left was a blink.
+   The time is OUT of the layout: over the input's end, left of the button, on the composer's
+   own colour - in the flow it took ~40 px from the input the moment dictation started (its text
+   re-wrapped under the person's eyes, on a 320 px phone a line more). */
+.awr-micbox {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.awr-mic__time {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 4px);
+  transform: translateY(-50%);
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--awr-bg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
   color: var(--awr-danger);
-  background: color-mix(in srgb, var(--awr-danger) 12%, transparent);
-  animation: awr-pulse 1.4s ease-in-out infinite;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.awr-iconbtn.awr-mic {
+  position: relative;
+}
+.awr-iconbtn.awr-mic.is-on,
+.awr-iconbtn.awr-mic.is-on:hover:not(:disabled) {
+  border-radius: 50%;
+  background: var(--awr-danger);
+  color: var(--awr-danger-fg);
+}
+.awr-iconbtn.awr-mic.is-on svg {
+  fill: currentColor;
+}
+.awr-iconbtn.awr-mic.is-on::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border: 2px solid var(--awr-danger);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: awr-mic-ring 1.6s ease-out infinite;
+}
+@keyframes awr-mic-ring {
+  from {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.3);
+    opacity: 0;
+  }
+}
+.awr-iconbtn.awr-mic.is-busy,
+.awr-iconbtn.awr-mic.is-busy:disabled {
+  border-radius: 50%;
+  background: var(--awr-subtle);
+  color: var(--awr-fg);
+  box-shadow: inset 0 0 0 2px var(--awr-border);
+  opacity: 1;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  .awr-iconbtn.awr-mic.is-on::after {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
 }
 @keyframes awr-pulse {
   50% {
@@ -1116,9 +1194,6 @@
   flex-wrap: wrap;
   gap: 6px;
   padding: 0 4px;
-}
-.awr-mic.is-busy {
-  color: var(--awr-muted);
 }
 /* A voice message being recorded: a strip above the input, the dot, the time, Cancel / Attach. */
 .awr-voicebtn.is-on {
@@ -2685,6 +2760,17 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+/* A named picture's thumbnail is the viewer's button (`NamedFileChips`): it fills the square. */
+.awr-filechip__thumb .awr-filechip__imgbtn {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+.awr-filechip__thumb .awr-filechip__imgbtn:focus-visible {
+  outline-offset: -2px;
 }
 .awr-filechip__text {
   flex: 1 1 auto;

@@ -826,6 +826,7 @@ const tr: Catalog = {
   'awr.imageZoom': 'Tam boyut',
   'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Bu yanıtta yazılan dosyalar: {count}',
+  'awr.filesNamed': 'Bu yanıttaki dosyalar: {count}',
   'awr.filesCount': 'Dosyalar: {count}',
   'awr.showInFiles': 'Dosyalar’da göster',
   'awr.kind.image': 'Resim',
@@ -855,6 +856,7 @@ const tr: Catalog = {
   'awr.dictate': 'Dikte et',
   'awr.dictateTitle': 'Dikte: konuşun, sonra göndermeden önce sözcükleri düzenleyin',
   'awr.stopDictation': 'Dikteyi durdur',
+  'awr.micListening': 'Dinleniyor — bitirmek için dokunun',
   'awr.listening': 'Dinleniyor… bitirmek için mikrofona yeniden dokunun',
   'awr.transcribing': 'Metne çevriliyor…',
   'awr.micDenied':

@@ -105,6 +105,8 @@ h1 {
   --awr-accent-fg: var(--c-on-accent);
   --awr-assistant-bg: var(--c-surface-2);
   --awr-danger: var(--c-danger);
+  /* On a solid --awr-danger (the listening mic): the page's near-black, 8:1 on #f87171. */
+  --awr-danger-fg: var(--c-bg);
   --awr-warn: var(--c-warn);
   --awr-ok: var(--c-ok);
   --awr-radius: var(--radius-md);

@@ -26,8 +26,9 @@ import { useReadAloud, type UseReadAloudReturn } from '../hooks/use-read-aloud.j
 import { speakableText, type SpeakText } from '../voice/speak.js'
 import { attachmentsText } from '../chat-history.js'
 import { formatClock } from '../composer.js'
-import { FileChips, type FileChipsProps } from './FileChips.js'
+import { FileChips, NamedFileChips, type FileChipsProps } from './FileChips.js'
 import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
+import { WorkspaceListingProvider } from './WorkspaceListing.js'
 import { GeneratedMedia, TranscriptBlock, mediaFamilyOf, useFileUrl } from './Media.js'
 import { StepList, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
@@ -83,6 +84,16 @@ export interface MessageListProps {
    * an `.html` file in a sandboxed frame) and download (default true). Needs `files`.
    */
   showFileChips?: boolean
+  /**
+   * The workspace files a finished answer NAMES without having written them - a path in an
+   * inline code span or a Markdown link (`pathsNamedIn`): an attachment, a picture of an earlier
+   * turn, a file a search found - as chips under it, after the written ones ("2 files in this
+   * answer"): only a path that is a file of `files` now, in the order named, at most 12; a
+   * picture opens in the image viewer. Default: `showFileChips` (a host that hides file chips
+   * gets no new ones). A file the answer wrote is left out only while its written chip is shown.
+   * Needs `files`.
+   */
+  showNamedFiles?: boolean
   /** The workspace generated and written files are read from (the core's `VirtualFileSystem`). */
   files?: VirtualFileSystem
   /** How an `.html` file is previewed (see `FileChips`); `false` shows HTML as source only. */
@@ -315,6 +326,7 @@ export const MessageList = ({
   showSubagents = true,
   showMedia = true,
   showFileChips = true,
+  showNamedFiles = showFileChips,
   files,
   htmlPreview,
   onShowFiles,
@@ -345,7 +357,12 @@ export const MessageList = ({
     return empty ? <div className="awr-messages__empty">{empty}</div> : null
   }
   return (
-    <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
+    <TranscriptContext
+      imageViewer={imageViewer}
+      renderImageViewer={renderImageViewer}
+      // One listing of the workspace for every answer's chips, not one per answer.
+      files={showFileChips || showNamedFiles ? files : undefined}
+    >
       <div className={['awr-messages', className].filter(Boolean).join(' ')}>
         {messages.map((m) => {
           const steps = m.steps ?? []
@@ -510,6 +527,24 @@ export const MessageList = ({
                     labels={labels}
                   />
                 ) : null}
+                {showNamedFiles && files && m.role === 'assistant' && !m.pending && m.content ? (
+                  <NamedFileChips
+                    text={m.content}
+                    files={files}
+                    // Left out: what has a chip of its own here - the written files while their
+                    // chips are shown, the media while they are.
+                    exclude={[
+                      ...(showFileChips ? (m.writtenFiles ?? []).map((f) => f.path) : []),
+                      ...(showMedia ? (m.media ?? []).map((x) => x.path) : []),
+                    ]}
+                    htmlPreview={htmlPreview}
+                    renderFile={
+                      renderFile ? (f, fallback) => renderFile(f, m, fallback) : undefined
+                    }
+                    renderFileContent={renderFileContent}
+                    labels={labels}
+                  />
+                ) : null}
                 {m.attachments?.length ? (
                   <div
                     className="awr-msg__attachments"
@@ -543,9 +578,26 @@ export const MessageList = ({
           return renderMessage ? <div key={m.id}>{renderMessage(m, node)}</div> : node
         })}
       </div>
-    </ImageViewerProvider>
+    </TranscriptContext>
   )
 }
+
+/** What the transcript's parts share: how a picture opens, and ONE listing of the workspace. */
+const TranscriptContext = ({
+  imageViewer,
+  renderImageViewer,
+  files,
+  children,
+}: {
+  imageViewer: boolean
+  renderImageViewer?: RenderImageViewer
+  files?: VirtualFileSystem
+  children: ReactNode
+}) => (
+  <ImageViewerProvider enabled={imageViewer} render={renderImageViewer}>
+    <WorkspaceListingProvider files={files}>{children}</WorkspaceListingProvider>
+  </ImageViewerProvider>
+)
 
 /** An answer's Listen button, and Pause / Resume / Stop while it is the one read. */
 const ReadAloudControl = ({

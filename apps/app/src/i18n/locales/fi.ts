@@ -835,6 +835,7 @@ const fi: Catalog = {
   'awr.imageZoom': 'Täysi koko',
   'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Tässä vastauksessa kirjoitetut tiedostot: {count}',
+  'awr.filesNamed': 'Tämän vastauksen tiedostot: {count}',
   'awr.filesCount': 'Tiedostot: {count}',
   'awr.showInFiles': 'Näytä tiedostoissa',
   'awr.kind.image': 'Kuva',
@@ -864,6 +865,7 @@ const fi: Catalog = {
   'awr.dictate': 'Sanele',
   'awr.dictateTitle': 'Sanelu: puhu ja muokkaa sanoja ennen lähettämistä',
   'awr.stopDictation': 'Lopeta sanelu',
+  'awr.micListening': 'Kuunnellaan — lopeta napauttamalla',
   'awr.listening': 'Kuunnellaan… lopeta napauttamalla mikrofonia uudelleen',
   'awr.transcribing': 'Litteroidaan…',
   'awr.micDenied':

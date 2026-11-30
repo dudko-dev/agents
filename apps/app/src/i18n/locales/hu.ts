@@ -849,6 +849,7 @@ const hu: Catalog = {
   'awr.imageZoom': 'Teljes méret',
   'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Ebben a válaszban írt fájlok: {count}',
+  'awr.filesNamed': 'Fájlok ebben a válaszban: {count}',
   'awr.filesCount': 'Fájlok: {count}',
   'awr.showInFiles': 'Megjelenítés a fájlok között',
   'awr.kind.image': 'Kép',
@@ -878,6 +879,7 @@ const hu: Catalog = {
   'awr.dictate': 'Diktálás',
   'awr.dictateTitle': 'Diktálás: beszéljen, majd küldés előtt javítsa a szavakat',
   'awr.stopDictation': 'Diktálás leállítása',
+  'awr.micListening': 'Figyelek — koppintson a befejezéshez',
   'awr.listening': 'Figyelek… a befejezéshez koppintson újra a mikrofonra',
   'awr.transcribing': 'Átírás…',
   'awr.micDenied':

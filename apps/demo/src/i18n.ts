@@ -81,6 +81,7 @@ export const ES_LABELS: AgentLabels = {
   dictate: 'Dictar (voz a texto)',
   dictateTitle: 'Dictar: voz a texto en el navegador',
   stopDictation: 'Detener el dictado',
+  micListening: 'Escuchando — toque para terminar',
   microphone: 'Micrófono',
   transcribing: 'Transcribiendo…',
   micDenied:
@@ -397,6 +398,7 @@ export const ES_LABELS: AgentLabels = {
   },
   questionDismiss: 'Descartar',
   filesWritten: (n) => `${count(n, 'archivo escrito', 'archivos escritos')} en este turno`,
+  filesNamed: (n) => `${count(n, 'archivo', 'archivos')} en esta respuesta`,
   filesCount: (n) => count(n, 'archivo', 'archivos'),
   showInFiles: 'Mostrar en Archivos',
   fileKinds: {
@@ -596,6 +598,7 @@ export const DE_LABELS: AgentLabels = {
   dictate: 'Diktieren (Sprache zu Text)',
   dictateTitle: 'Diktieren – Spracherkennung im Browser',
   stopDictation: 'Diktat beenden',
+  micListening: 'Hört zu — zum Beenden tippen',
   microphone: 'Mikrofon',
   transcribing: 'Wird transkribiert…',
   micDenied:
@@ -908,6 +911,7 @@ export const DE_LABELS: AgentLabels = {
   },
   questionDismiss: 'Schließen',
   filesWritten: (n) => `${count(n, 'Datei', 'Dateien')} in diesem Schritt geschrieben`,
+  filesNamed: (n) => `${count(n, 'Datei', 'Dateien')} in dieser Antwort`,
   filesCount: (n) => count(n, 'Datei', 'Dateien'),
   showInFiles: 'In Dateien anzeigen',
   fileKinds: {

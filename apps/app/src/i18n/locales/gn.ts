@@ -830,6 +830,7 @@ const gn: Catalog = {
   'awr.imageZoom': 'Tuichakue añetéva',
   'awr.imageCount': '{index} / {total}',
   'awr.filesWritten': 'Archivo ojehaíva ko mbohováipe: {count}',
+  'awr.filesNamed': 'Archivo ko mbohováipe: {count}',
   'awr.filesCount': 'Archivokuéra: {count}',
   'awr.showInFiles': 'Ehechauka Archivokuérape',
   'awr.kind.image': 'Ta’ãnga',
@@ -860,6 +861,7 @@ const gn: Catalog = {
   'awr.dictate': "Eñe'ẽ ehai hag̃ua",
   'awr.dictateTitle': "Ñe'ẽ jehai: eñe'ẽ, upéi emoĩporã ñe'ẽ remondo mboyve",
   'awr.stopDictation': "Ejoko ñe'ẽ jehai",
+  'awr.micListening': 'Ahendúhína — ejopy ndepaha hag̃ua',
   'awr.listening': 'Ahendúhína… ejopy jey micrófono ndepaha hag̃ua',
   'awr.transcribing': 'Ojehaihína…',
   'awr.micDenied':

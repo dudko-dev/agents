@@ -866,6 +866,7 @@ const it: Catalog = {
   'awr.imageZoom': 'Dimensioni reali',
   'awr.imageCount': '{index} di {total}',
   'awr.filesWritten': 'File scritti in questa risposta: {count}',
+  'awr.filesNamed': 'File in questa risposta: {count}',
   'awr.filesCount': 'File: {count}',
   'awr.showInFiles': 'Mostra nei file',
   'awr.kind.image': 'Immagine',
@@ -896,6 +897,7 @@ const it: Catalog = {
   'awr.dictate': 'Detta',
   'awr.dictateTitle': 'Dettatura: parlate, poi correggete le parole prima di inviare',
   'awr.stopDictation': 'Interrompi la dettatura',
+  'awr.micListening': 'In ascolto — toccate per finire',
   'awr.listening': 'In ascolto… toccate di nuovo il microfono per finire',
   'awr.transcribing': 'Trascrizione…',
   'awr.micDenied':

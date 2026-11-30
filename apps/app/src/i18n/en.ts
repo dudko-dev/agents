@@ -855,6 +855,7 @@ export const en = {
   'awr.imageZoom': 'Full size',
   'awr.imageCount': '{index} of {total}',
   'awr.filesWritten': 'Files written in this answer: {count}',
+  'awr.filesNamed': 'Files in this answer: {count}',
   'awr.filesCount': 'Files: {count}',
   'awr.showInFiles': 'Show in Files',
   'awr.kind.image': 'Picture',
@@ -884,6 +885,7 @@ export const en = {
   'awr.dictate': 'Dictate',
   'awr.dictateTitle': 'Dictate: speak, then edit the words before sending',
   'awr.stopDictation': 'Stop dictation',
+  'awr.micListening': 'Listening — tap to finish',
   'awr.listening': 'Listening… tap the microphone again to finish',
   'awr.transcribing': 'Transcribing…',
   'awr.micDenied':

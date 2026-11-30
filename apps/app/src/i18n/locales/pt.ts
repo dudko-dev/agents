@@ -868,6 +868,7 @@ const pt: Catalog = {
   'awr.imageZoom': 'Tamanho real',
   'awr.imageCount': '{index} de {total}',
   'awr.filesWritten': 'Ficheiros escritos nesta resposta: {count}',
+  'awr.filesNamed': 'Ficheiros nesta resposta: {count}',
   'awr.filesCount': 'Ficheiros: {count}',
   'awr.showInFiles': 'Mostrar em Ficheiros',
   'awr.kind.image': 'Imagem',
@@ -899,6 +900,7 @@ const pt: Catalog = {
   'awr.dictate': 'Ditar',
   'awr.dictateTitle': 'Ditado: fale e depois edite as palavras antes de enviar',
   'awr.stopDictation': 'Parar o ditado',
+  'awr.micListening': 'A ouvir — toque para terminar',
   'awr.listening': 'A ouvir… toque de novo no microfone para terminar',
   'awr.transcribing': 'A transcrever…',
   'awr.micDenied':
