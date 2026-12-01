@@ -7,7 +7,9 @@ import {
   curvePath,
   curvePoint,
   distanceToCurve,
+  distanceToRoute,
   edgeCurve,
+  estimateLabelSize,
   fitViewport,
   hitEdge,
   hitNode,
@@ -17,11 +19,17 @@ import {
   panBy,
   pinchViewport,
   readingOrder,
+  roundedPath,
+  routeEdges,
+  routeHitsRect,
   screenToWorld,
+  segmentHitsRect,
   snapPoint,
   snapTo,
   worldToScreen,
   zoomAt,
+  type EdgeRoute,
+  type RouteNode,
   type Viewport,
 } from '../dist/canvas.js'
 
@@ -247,4 +255,298 @@ test('the canvas layer imports nothing from the rest of the package, nor from th
       )
     }
   }
+})
+
+// ── Routing ──────────────────────────────────────────────────────────────────
+
+test('segmentHitsRect: through the inside only, not along or past an edge', () => {
+  const r = { x: 0, y: 0, width: 100, height: 50 }
+  assert.equal(segmentHitsRect({ x: -10, y: 25 }, { x: 110, y: 25 }, r), true)
+  assert.equal(segmentHitsRect({ x: 50, y: -10 }, { x: 50, y: 10 }, r), true)
+  assert.equal(segmentHitsRect({ x: -10, y: 60 }, { x: 110, y: 60 }, r), false)
+  assert.equal(segmentHitsRect({ x: 0, y: -10 }, { x: 0, y: 60 }, r), false, 'along its side')
+  assert.equal(segmentHitsRect({ x: 120, y: 0 }, { x: 200, y: 50 }, r), false)
+})
+
+test('roundedPath: straight runs, each corner a quarter curve', () => {
+  assert.equal(
+    roundedPath(
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 100 },
+      ],
+      10,
+    ),
+    'M 0 0 L 90 0 Q 100 0, 100 10 L 100 100',
+  )
+  // A short run takes a smaller corner.
+  assert.match(
+    roundedPath(
+      [
+        { x: 0, y: 0 },
+        { x: 8, y: 0 },
+        { x: 8, y: 50 },
+      ],
+      10,
+    ),
+    /L 4 0 Q 8 0, 8 4/,
+  )
+})
+
+// The cards as the pipeline editor draws them: 240 wide; 70 high with one output in the middle,
+// or a row per port (each route, then "any") under the header.
+interface Card {
+  id: string
+  x: number
+  y: number
+  routes?: string[]
+}
+interface Link {
+  id: string
+  from: string
+  to: string
+  route?: string
+  label?: string
+}
+const cardRect = (c: Card): RouteNode => {
+  const ports = c.routes ? c.routes.length + 1 : 1
+  return { id: c.id, x: c.x, y: c.y, width: 240, height: ports > 1 ? 77 + 26 * ports : 70 }
+}
+const route = (cards: Card[], links: Link[]) => {
+  const nodes = cards.map(cardRect)
+  const byId = new Map(cards.map((c) => [c.id, c]))
+  const rects = new Map(nodes.map((n) => [n.id, n]))
+  const routes = routeEdges(
+    nodes,
+    links.map((l) => {
+      const card = byId.get(l.from) as Card
+      const r = rects.get(l.from) as RouteNode
+      const ports = card.routes ? card.routes.length + 1 : 1
+      const index = l.route ? (card.routes as string[]).indexOf(l.route) : ports - 1
+      return {
+        id: l.id,
+        from: l.from,
+        to: l.to,
+        start: { x: r.x + r.width, y: r.y + (ports > 1 ? 85 + 26 * index : 35) },
+        end: inputAnchor(rects.get(l.to) as RouteNode),
+        label: estimateLabelSize(l.label ?? l.route),
+      }
+    }),
+  )
+  return { nodes, routes }
+}
+
+const square = (r: EdgeRoute) =>
+  r.points.every((p, i) => i === 0 || p.x === r.points[i - 1].x || p.y === r.points[i - 1].y)
+
+// The examples the demo's pipeline page had (now in the Studio's history), and the Studio's
+// flagship, the website generator: a 3x3 grid with the review and testing loops.
+const GRAPHS: Record<string, { cards: Card[]; links: Link[] }> = {
+  'review-loop': {
+    cards: [
+      { id: 'writer', x: 0, y: 40 },
+      { id: 'reviewer', x: 380, y: 0, routes: ['approved', 'revise'] },
+      { id: 'publisher', x: 760, y: 40 },
+    ],
+    links: [
+      { id: 'e0', from: 'writer', to: 'reviewer' },
+      { id: 'e1', from: 'reviewer', to: 'publisher', route: 'approved' },
+      { id: 'e2', from: 'reviewer', to: 'writer', label: 'otherwise' },
+    ],
+  },
+  research: {
+    cards: [
+      { id: 'planner', x: 0, y: 180 },
+      { id: 'advocate', x: 380, y: 0 },
+      { id: 'skeptic', x: 380, y: 180 },
+      { id: 'practitioner', x: 380, y: 360 },
+      { id: 'editor', x: 760, y: 180 },
+    ],
+    links: [
+      { id: 'e0', from: 'planner', to: 'advocate' },
+      { id: 'e1', from: 'planner', to: 'skeptic' },
+      { id: 'e2', from: 'planner', to: 'practitioner' },
+      { id: 'e3', from: 'advocate', to: 'editor' },
+      { id: 'e4', from: 'skeptic', to: 'editor' },
+      { id: 'e5', from: 'practitioner', to: 'editor' },
+    ],
+  },
+  router: {
+    cards: [
+      { id: 'triage', x: 0, y: 130, routes: ['billing', 'technical', 'other'] },
+      { id: 'billing', x: 400, y: 0 },
+      { id: 'technical', x: 400, y: 170 },
+      { id: 'general', x: 400, y: 340 },
+    ],
+    links: [
+      { id: 'e0', from: 'triage', to: 'billing', route: 'billing' },
+      { id: 'e1', from: 'triage', to: 'technical', route: 'technical' },
+      { id: 'e2', from: 'triage', to: 'general', label: 'otherwise' },
+    ],
+  },
+  website: {
+    cards: [
+      { id: 'idea', x: 0, y: 0 },
+      { id: 'elaboration', x: 300, y: 0 },
+      { id: 'design', x: 600, y: 0 },
+      { id: 'interfaces', x: 0, y: 230 },
+      { id: 'product', x: 300, y: 230 },
+      {
+        id: 'review',
+        x: 600,
+        y: 200,
+        routes: ['approved', 'fix-product', 'fix-design', 'fix-interfaces'],
+      },
+      { id: 'testing', x: 0, y: 580, routes: ['pass', 'fail'] },
+      { id: 'deploy', x: 300, y: 580 },
+      { id: 'verify', x: 600, y: 580 },
+    ],
+    links: [
+      { id: 'e1', from: 'idea', to: 'elaboration' },
+      { id: 'e2', from: 'elaboration', to: 'design' },
+      { id: 'e3', from: 'design', to: 'interfaces' },
+      { id: 'e4', from: 'interfaces', to: 'product' },
+      { id: 'e5', from: 'product', to: 'review' },
+      { id: 'e6', from: 'review', to: 'testing', route: 'approved' },
+      { id: 'e7', from: 'review', to: 'product', route: 'fix-product' },
+      { id: 'e8', from: 'review', to: 'design', route: 'fix-design' },
+      { id: 'e9', from: 'review', to: 'interfaces', route: 'fix-interfaces' },
+      { id: 'e10', from: 'testing', to: 'deploy', route: 'pass' },
+      { id: 'e11', from: 'testing', to: 'product', route: 'fail' },
+      { id: 'e12', from: 'deploy', to: 'verify' },
+    ],
+  },
+  'self-loop': {
+    cards: [
+      { id: 'a', x: 0, y: 0 },
+      { id: 'b', x: 300, y: 0, routes: ['again', 'done'] },
+      { id: 'c', x: 600, y: 0 },
+    ],
+    links: [
+      { id: 'e0', from: 'a', to: 'b' },
+      { id: 'e1', from: 'b', to: 'b', route: 'again' },
+      { id: 'e2', from: 'b', to: 'c', route: 'done' },
+      { id: 'e3', from: 'b', to: 'a' },
+    ],
+  },
+}
+
+for (const [name, { cards, links }] of Object.entries(GRAPHS)) {
+  test(`routeEdges, ${name}: no edge crosses a card it does not connect; loops are square; labels clear`, () => {
+    const { nodes, routes } = route(cards, links)
+    const rects = new Map(nodes.map((n) => [n.id, n]))
+    routes.forEach((r, i) => {
+      const link = links[i]
+      assert.equal(r.id, link.id)
+      for (const n of nodes) {
+        if (n.id === link.from || n.id === link.to) continue
+        assert.ok(!routeHitsRect(r, n), `${name}: ${link.from} -> ${link.to} crosses ${n.id}`)
+      }
+      const from = rects.get(link.from) as RouteNode
+      const to = rects.get(link.to) as RouteNode
+      if (to.x < from.x + from.width) {
+        assert.equal(r.kind, 'orthogonal', `${name}: ${link.from} -> ${link.to} is a loop back`)
+        assert.ok(square(r), `${name}: ${link.from} -> ${link.to} turns square`)
+        // It leaves its port to the right and enters its input from the left.
+        assert.ok(r.points[1].x > r.points[0].x)
+        const last = r.points[r.points.length - 1]
+        const before = r.points[r.points.length - 2]
+        assert.ok(before.x < last.x && before.y === last.y, 'into the input, level')
+        assert.match(r.path, /^M .* Q .* L [\d.-]+ [\d.-]+$/)
+      }
+      const size = estimateLabelSize(link.label ?? link.route)
+      const box = { x: r.label.x - size.width / 2, y: r.label.y - size.height / 2, ...size }
+      for (const n of nodes) {
+        const overlap =
+          box.x < n.x + n.width &&
+          n.x < box.x + box.width &&
+          box.y < n.y + n.height &&
+          n.y < box.y + box.height
+        assert.ok(!overlap, `${name}: the label of ${link.from} -> ${link.to} sits on ${n.id}`)
+      }
+    })
+  })
+}
+
+test('routeEdges: forward edges stay curves; a loop back gets a lane of its own, its label on it', () => {
+  const { routes } = route(GRAPHS['review-loop'].cards, GRAPHS['review-loop'].links)
+  assert.equal(routes[0].kind, 'curve')
+  assert.equal(routes[1].kind, 'curve')
+  assert.match(routes[0].path, /^M [\d. ]+ C /)
+  const loop = routes[2]
+  assert.equal(loop.kind, 'orthogonal')
+  // The lane: the longest level run, below both cards (the writer reaches 110, the reviewer 155).
+  const lane = loop.points.slice(1).reduce(
+    (best, p, i) => {
+      const a = loop.points[i]
+      return a.y === p.y && Math.abs(a.x - p.x) > best.length
+        ? { y: p.y, length: Math.abs(a.x - p.x) }
+        : best
+    },
+    { y: NaN, length: -1 },
+  )
+  assert.ok(lane.y > 155, `the lane runs below the cards (${lane.y})`)
+  assert.equal(loop.label.y, lane.y, 'the label sits on the lane')
+})
+
+test('routeEdges: parallel loops back never share a lane; a row wrap runs through the gap', () => {
+  const { routes } = route(GRAPHS.website.cards, GRAPHS.website.links)
+  const byId = new Map(routes.map((r) => [r.id, r]))
+  // The wrap from the end of the first row to the start of the second runs down between them.
+  const wrap = byId.get('e3') as EdgeRoute
+  assert.equal(wrap.kind, 'orthogonal')
+  const level = wrap.points.filter((p, i) => i > 0 && wrap.points[i - 1].y === p.y)
+  assert.ok(
+    level.some((p) => p.y > 70 && p.y < 200),
+    'its lane is between the rows (70 .. 200)',
+  )
+  // The inner level runs of the loops back (not the runs out of a port or into an input).
+  const lanes = ['e3', 'e6', 'e7', 'e8', 'e9'].flatMap((id) => {
+    const r = byId.get(id) as EdgeRoute
+    return r.points.slice(1).flatMap((p, i) => {
+      const a = r.points[i]
+      return i > 0 && i < r.points.length - 2 && a.y === p.y && a.x !== p.x
+        ? [{ id, y: p.y, x1: Math.min(a.x, p.x), x2: Math.max(a.x, p.x) }]
+        : []
+    })
+  })
+  assert.ok(lanes.length >= 5)
+  for (const a of lanes) {
+    for (const b of lanes) {
+      if (a.id >= b.id) continue
+      if (Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1) > 1) {
+        assert.ok(Math.abs(a.y - b.y) >= 10, `${a.id} and ${b.id} share a lane`)
+      }
+    }
+  }
+  // Their vertical runs beside the review card are apart too.
+  const exits = ['e6', 'e7', 'e8', 'e9'].map((id) => (byId.get(id) as EdgeRoute).points[1].x)
+  assert.equal(new Set(exits).size, 4)
+})
+
+test('distanceToRoute and hitEdge find an orthogonal route by any of its runs', () => {
+  const { routes } = route(GRAPHS['review-loop'].cards, GRAPHS['review-loop'].links)
+  const loop = routes[2]
+  const corner = loop.points[2]
+  near(distanceToRoute(loop, corner), 0, 1e-9)
+  near(distanceToRoute(loop, { x: corner.x, y: corner.y + 5 }), 5, 1e-9)
+  assert.equal(
+    hitEdge(
+      routes.map((r) => ({ id: r.id, route: r })),
+      { x: loop.label.x, y: loop.label.y + 3 },
+    ),
+    'e2',
+  )
+  assert.equal(
+    hitEdge([{ id: 'curve', curve: routes[0].curve as never }], routes[0].label),
+    'curve',
+  )
+})
+
+test('estimateLabelSize: a pill a little wider than its text; a bare handle without one', () => {
+  assert.deepEqual(estimateLabelSize(undefined), { width: 14, height: 14 })
+  const pill = estimateLabelSize('approved')
+  assert.equal(pill.height, 22)
+  assert.ok(pill.width > 60 && pill.width < 80)
 })

@@ -399,6 +399,11 @@ export const App = () => {
     },
     [game, playAgentTurn],
   )
+  // The issue is about the agent's pending move: once the board no longer waits for it (it moved
+  // after all - a retry typed in the chat, an engine move - or the game ended), the note goes.
+  useEffect(() => {
+    if (chessIssue && (game.turn !== agentColor || game.outcome)) setChessIssue(undefined)
+  }, [chessIssue, game.turn, game.outcome, agentColor])
   const onNewGame = () => {
     game.newGame()
     chessAgent.reset()

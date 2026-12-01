@@ -1,3 +1,9 @@
+# 0.0.4 / 2026-12-01
+
+### :tada: Enhancements
+- README: `data-awr-motion` on your `.awr-chat` root for the chat's motion (#237)
+- On ui 0.0.10
+
 # 0.0.3 / 2026-12-01
 
 ### :tada: Enhancements

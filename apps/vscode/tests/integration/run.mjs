@@ -29,6 +29,64 @@ await file(
   JSON.stringify({ 'files.exclude': { 'hidden/**': true } }, null, 2),
 )
 
+// Stage 4: a small TypeScript project for the language server's symbols (VS Code's own TypeScript
+// extension), and a folder on the deny list (`*.key` matches the folder's name) that implements and
+// calls into it - never shown, never indexed.
+await file(
+  'tsconfig.json',
+  JSON.stringify(
+    { compilerOptions: { strict: true, target: 'ES2022', module: 'ESNext' } },
+    null,
+    2,
+  ),
+)
+await file(
+  'src/shapes.ts',
+  [
+    'export interface Shape {',
+    '  area(): number',
+    '}',
+    '',
+    'export class Circle implements Shape {',
+    '  constructor(private readonly radius: number) {}',
+    '  area(): number {',
+    '    return Math.PI * this.radius * this.radius',
+    '  }',
+    '}',
+    '',
+    'export function totalArea(shapes: Shape[]): number {',
+    '  return shapes.reduce((sum, s) => sum + s.area(), 0)',
+    '}',
+    '',
+  ].join('\n'),
+)
+await file(
+  'src/report.ts',
+  [
+    "import { Circle, totalArea } from './shapes'",
+    '',
+    'export function report(): string {',
+    '  return `total ${totalArea([new Circle(1)])}`',
+    '}',
+    '',
+  ].join('\n'),
+)
+await file(
+  'secret.key/square.ts',
+  [
+    "import { totalArea, type Shape } from '../src/shapes'",
+    '',
+    'const SQUARE_SECRET = 4',
+    'export class Square implements Shape {',
+    '  area(): number {',
+    '    return SQUARE_SECRET',
+    '  }',
+    '}',
+    'export const leaked = () => totalArea([new Square()])',
+    '',
+  ].join('\n'),
+)
+
 // Stage 2: the project's conventions (a trusted workspace: `--disable-workspace-trust`), and git.
 await file('CLAUDE.md', 'Project rule from CLAUDE.md: name things in English.\n')
 await file(
