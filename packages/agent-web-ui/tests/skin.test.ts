@@ -102,8 +102,8 @@ const FILLS = [
   '--awr-glass-subtle-solid',
   '--awr-glass-assistant-solid',
 ]
-/** The least opacity of a translucent fill (contrast over black and white needs about this). */
-const MIN_FILL_ALPHA = 0.8
+/** Glass must look like glass: the main surface lets at least this much of the backdrop through. */
+const MAX_SURFACE_ALPHA = 0.6
 
 const color = (value: string | undefined, name: string): RgbaColor => {
   const c = value === undefined ? undefined : parseCssColor(value)
@@ -160,20 +160,31 @@ test('glass: the mapping gives the chat’s own tokens from the palette, the blu
   for (const token of Object.keys(mapping)) assert.equal(darkForced![token], undefined, token)
 })
 
-test('guard contrast: every text over every fill, over white AND black, is WCAG AA', () => {
+test('guard contrast: every text over every fill, over every part of the backdrop, is WCAG AA', () => {
   for (const [scheme, rule] of [
     ['light', lightPalette!],
     ['dark', darkForced!],
   ] as const) {
+    // The backdrop the chat paints behind its glass: the canvas, each tint over it, both tints.
+    const canvas = color(rule['--awr-glass-canvas'], 'canvas')
+    const t1 = color(rule['--awr-glass-tint-1'], 'tint-1')
+    const t2 = color(rule['--awr-glass-tint-2'], 'tint-2')
+    const backdrop = [
+      canvas,
+      compositeOver(t1, canvas),
+      compositeOver(t2, canvas),
+      compositeOver(t2, compositeOver(t1, canvas)),
+    ]
     for (const fill of FILLS) {
       const f = color(rule[fill], `${scheme} ${fill}`)
-      for (const text of TEXTS) {
-        const ratio = worstCaseContrast(color(rule[text], text), [f])
-        assert.ok(
-          ratio >= WCAG_AA_TEXT,
-          `${scheme}: ${text} over ${fill} is ${ratio.toFixed(2)}:1 at worst`,
-        )
-      }
+      for (const under of backdrop)
+        for (const text of TEXTS) {
+          const ratio = contrastRatio(color(rule[text], text), compositeOver(f, under))
+          assert.ok(
+            ratio >= WCAG_AA_TEXT,
+            `${scheme}: ${text} over ${fill} is ${ratio.toFixed(2)}:1 at worst`,
+          )
+        }
     }
     // Text on the solid colours: the send button, the stop button.
     for (const [fg, bg] of [
@@ -183,16 +194,8 @@ test('guard contrast: every text over every fill, over white AND black, is WCAG 
       const ratio = contrastRatio(color(rule[fg], fg), color(rule[bg], bg))
       assert.ok(ratio >= WCAG_AA_TEXT, `${scheme}: ${fg} on ${bg} is ${ratio.toFixed(2)}:1`)
     }
-    // Text straight on the backdrop (the transcript): the canvas and each tint over it.
-    const canvas = color(rule['--awr-glass-canvas'], 'canvas')
-    const t1 = color(rule['--awr-glass-tint-1'], 'tint-1')
-    const t2 = color(rule['--awr-glass-tint-2'], 'tint-2')
-    for (const under of [
-      canvas,
-      compositeOver(t1, canvas),
-      compositeOver(t2, canvas),
-      compositeOver(t2, compositeOver(t1, canvas)),
-    ])
+    // Text straight on the backdrop (the transcript).
+    for (const under of backdrop)
       for (const text of TEXTS) {
         const ratio = contrastRatio(color(rule[text], text), under)
         assert.ok(
@@ -203,12 +206,13 @@ test('guard contrast: every text over every fill, over white AND black, is WCAG 
   }
 })
 
-test('guard fill opacity: no translucent fill is clearer than the minimum', () => {
-  for (const rule of [lightPalette!, darkForced!])
-    for (const fill of FILLS) {
-      const { a } = color(rule[fill], fill)
-      assert.ok(a >= MIN_FILL_ALPHA, `${fill}: alpha ${a} < ${MIN_FILL_ALPHA}`)
-    }
+test('guard translucency: the glass surfaces let the backdrop through', () => {
+  for (const rule of [lightPalette!, darkForced!]) {
+    const { a } = color(rule['--awr-glass-fill'], 'fill')
+    assert.ok(a <= MAX_SURFACE_ALPHA, `--awr-glass-fill: alpha ${a} > ${MAX_SURFACE_ALPHA}`)
+    for (const fill of FILLS.filter((f) => !f.endsWith('-solid')))
+      assert.ok(color(rule[fill], fill).a < 1, `${fill} is opaque`)
+  }
 })
 
 test('guard fallbacks: no backdrop-filter, less transparency, more contrast, forced colours', () => {

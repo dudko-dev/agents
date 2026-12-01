@@ -4582,9 +4582,10 @@ details:is(
  * (`--awr-glass-backdrop`, the host's to replace), each with a blur of what is behind it, a
  * specular edge (an inset highlight) and a soft shadow, light and dark.
  *
- * - Readable over ANY page: every text colour of the skin holds WCAG AA over every fill of the
- *   skin composited over white AND over black (the worst cases) - which is why no fill is
- *   clearer than about 80% (`tests/skin.test.ts` computes it).
+ * - Clear and readable: the main surface lets about half of the backdrop through, and every text
+ *   colour of the skin holds WCAG AA over every fill composited over every part of the skin's own
+ *   backdrop (`tests/skin.test.ts` computes both). A host's own picture behind the chat
+ *   (`--awr-glass-backdrop`) is the host's to check.
  * - One layer of blur at a time: a blurred surface inside another one is not blurred (a menu in
  *   the message box gets the stronger fill instead). The header and the message box carry their
  *   blur on `::before` - a `backdrop-filter` on the element would become the containing block
@@ -4606,24 +4607,24 @@ details:is(
   --awr-glass-muted: #374151;
   --awr-glass-accent: #3730a3;
   --awr-glass-accent-fg: #ffffff;
-  --awr-glass-danger: #991b1b;
+  --awr-glass-danger: #7f1d1d;
   --awr-glass-danger-fg: #ffffff;
   --awr-glass-warn: #78350f;
   --awr-glass-ok: #14532d;
-  --awr-glass-fill: rgb(255 255 255 / 0.82);
-  --awr-glass-fill-strong: rgb(255 255 255 / 0.92);
+  --awr-glass-fill: rgb(255 255 255 / 0.5);
+  --awr-glass-fill-strong: rgb(255 255 255 / 0.7);
   --awr-glass-solid: #f8f9fc;
-  --awr-glass-subtle: rgb(238 241 247 / 0.86);
+  --awr-glass-subtle: rgb(238 241 247 / 0.55);
   --awr-glass-subtle-solid: #eef1f7;
-  --awr-glass-assistant: rgb(255 255 255 / 0.84);
+  --awr-glass-assistant: rgb(255 255 255 / 0.6);
   --awr-glass-assistant-solid: #ffffff;
   --awr-glass-canvas: #edf0f7;
-  --awr-glass-tint-1: rgb(167 139 250 / 0.26);
-  --awr-glass-tint-2: rgb(56 189 248 / 0.22);
+  --awr-glass-tint-1: rgb(167 139 250 / 0.55);
+  --awr-glass-tint-2: rgb(56 189 248 / 0.45);
   --awr-glass-line: rgb(15 23 42 / 0.12);
   --awr-glass-line-strong: #374151;
-  --awr-glass-highlight: rgb(255 255 255 / 0.9);
-  --awr-glass-edge: rgb(255 255 255 / 0.5);
+  --awr-glass-highlight: rgb(255 255 255 / 0.95);
+  --awr-glass-edge: rgb(255 255 255 / 0.7);
   --awr-glass-depth: 0 10px 32px rgb(30 41 59 / 0.12), 0 1px 2px rgb(30 41 59 / 0.08);
   --awr-glass-shade: rgb(15 23 42 / 0.22);
 }
@@ -4631,54 +4632,54 @@ details:is(
 @media (prefers-color-scheme: dark) {
   :where(.awr-chat, .awr-theme)[data-awr-skin='glass']:not([data-awr-theme='light']) {
     --awr-glass-fg: #f1f3f6;
-    --awr-glass-muted: #b8bec8;
+    --awr-glass-muted: #cdd2da;
     --awr-glass-accent: #c7d2fe;
     --awr-glass-accent-fg: #0b0e15;
-    --awr-glass-danger: #fca5a5;
+    --awr-glass-danger: #fecaca;
     --awr-glass-danger-fg: #1c0606;
     --awr-glass-warn: #fcd34d;
     --awr-glass-ok: #86efac;
-    --awr-glass-fill: rgb(22 25 34 / 0.8);
-    --awr-glass-fill-strong: rgb(22 25 34 / 0.92);
+    --awr-glass-fill: rgb(22 25 34 / 0.45);
+    --awr-glass-fill-strong: rgb(22 25 34 / 0.68);
     --awr-glass-solid: #161922;
-    --awr-glass-subtle: rgb(34 38 50 / 0.88);
+    --awr-glass-subtle: rgb(34 38 50 / 0.55);
     --awr-glass-subtle-solid: #222632;
-    --awr-glass-assistant: rgb(30 34 46 / 0.84);
+    --awr-glass-assistant: rgb(30 34 46 / 0.58);
     --awr-glass-assistant-solid: #1e222e;
     --awr-glass-canvas: #0b0e15;
-    --awr-glass-tint-1: rgb(99 102 241 / 0.3);
-    --awr-glass-tint-2: rgb(14 165 233 / 0.2);
+    --awr-glass-tint-1: rgb(99 102 241 / 0.42);
+    --awr-glass-tint-2: rgb(14 165 233 / 0.32);
     --awr-glass-line: rgb(255 255 255 / 0.1);
     --awr-glass-line-strong: #d1d5db;
-    --awr-glass-highlight: rgb(255 255 255 / 0.16);
-    --awr-glass-edge: rgb(255 255 255 / 0.08);
+    --awr-glass-highlight: rgb(255 255 255 / 0.22);
+    --awr-glass-edge: rgb(255 255 255 / 0.14);
     --awr-glass-depth: 0 10px 32px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.3);
     --awr-glass-shade: rgb(0 0 0 / 0.45);
   }
 }
 :where(.awr-chat, .awr-theme)[data-awr-skin='glass'][data-awr-theme='dark'] {
   --awr-glass-fg: #f1f3f6;
-  --awr-glass-muted: #b8bec8;
+  --awr-glass-muted: #cdd2da;
   --awr-glass-accent: #c7d2fe;
   --awr-glass-accent-fg: #0b0e15;
-  --awr-glass-danger: #fca5a5;
+  --awr-glass-danger: #fecaca;
   --awr-glass-danger-fg: #1c0606;
   --awr-glass-warn: #fcd34d;
   --awr-glass-ok: #86efac;
-  --awr-glass-fill: rgb(22 25 34 / 0.8);
-  --awr-glass-fill-strong: rgb(22 25 34 / 0.92);
+  --awr-glass-fill: rgb(22 25 34 / 0.45);
+  --awr-glass-fill-strong: rgb(22 25 34 / 0.68);
   --awr-glass-solid: #161922;
-  --awr-glass-subtle: rgb(34 38 50 / 0.88);
+  --awr-glass-subtle: rgb(34 38 50 / 0.55);
   --awr-glass-subtle-solid: #222632;
-  --awr-glass-assistant: rgb(30 34 46 / 0.84);
+  --awr-glass-assistant: rgb(30 34 46 / 0.58);
   --awr-glass-assistant-solid: #1e222e;
   --awr-glass-canvas: #0b0e15;
-  --awr-glass-tint-1: rgb(99 102 241 / 0.3);
-  --awr-glass-tint-2: rgb(14 165 233 / 0.2);
+  --awr-glass-tint-1: rgb(99 102 241 / 0.42);
+  --awr-glass-tint-2: rgb(14 165 233 / 0.32);
   --awr-glass-line: rgb(255 255 255 / 0.1);
   --awr-glass-line-strong: #d1d5db;
-  --awr-glass-highlight: rgb(255 255 255 / 0.16);
-  --awr-glass-edge: rgb(255 255 255 / 0.08);
+  --awr-glass-highlight: rgb(255 255 255 / 0.22);
+  --awr-glass-edge: rgb(255 255 255 / 0.14);
   --awr-glass-depth: 0 10px 32px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.3);
   --awr-glass-shade: rgb(0 0 0 / 0.45);
 }
@@ -4698,8 +4699,8 @@ details:is(
   --awr-assistant-bg: var(--awr-glass-assistant);
   --awr-scrim: var(--awr-glass-shade);
   --awr-radius: 18px;
-  --awr-glass-blur: 18px;
-  --awr-glass-saturate: 170%;
+  --awr-glass-blur: 22px;
+  --awr-glass-saturate: 180%;
   --awr-glass-surface: var(--awr-glass-fill);
   --awr-glass-surface-strong: var(--awr-glass-fill-strong);
   --awr-glass-filter: blur(var(--awr-glass-blur)) saturate(var(--awr-glass-saturate));

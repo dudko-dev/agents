@@ -50,7 +50,7 @@ test('skin: the attribute and the property switch the look in place; default is 
 
   // Dark, forced: the dark palette.
   await page.evaluate(() => ((document.getElementById('chat') as ChatElement).theme = 'dark'))
-  await expect.poll(() => tokenOf(root, '--awr-muted')).toBe('#b8bec8')
+  await expect.poll(() => tokenOf(root, '--awr-muted')).toBe('#cdd2da')
 
   // The property wins over the attribute: default, nothing of glass left.
   const defaultMuted = '#9aa1ab'

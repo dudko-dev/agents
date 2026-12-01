@@ -144,7 +144,7 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   fallbacks (`@supports`, `prefers-reduced-transparency`, `prefers-contrast: more`,
   `forced-colors`), which change only the mapping's tokens - a dark palette (two classes' weight)
   must never declare one. Guards: `tests/skin.test.ts` (contrast of every text over every fill
-  over white AND black, the minimum fill opacity, the fallbacks, one layer of blur, never a
+  over every part of the skin's own backdrop, the main surface's maximum opacity, the fallbacks, one layer of blur, never a
   `backdrop-filter` on the header / message box themselves - they hold fixed menus) each with a
   mutation check; the React package's `e2e/skin.spec.ts`, the element's `e2e/skin.spec.ts`.
 - `src/follow-scroll.ts` — `followsAfterScroll` / `followsAfterResize`: when the transcript keeps

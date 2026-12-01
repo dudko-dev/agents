@@ -346,7 +346,7 @@ export const adoptStyles = (doc: Document, tag: string): void => {
  * a dark theme forced). In a shadow root their `--awr-*` declarations move to the host.
  */
 const TOKEN_RULE =
-  /:where\(\.awr-chat, \.awr-theme\)(:not\(\[data-awr-theme='light'\]\)|\[data-awr-theme='dark'\])?\s*\{([^}]*)\}/g
+  /:where\(\.awr-chat, \.awr-theme\)(:not\(\[data-awr-theme='light'\]\)|\[data-awr-theme='dark'\])?\s*\{([^{}]*)\}/g
 
 /**
  * The chat's sheet for a shadow root: the same, but the theme tokens declared on the HOST, not on

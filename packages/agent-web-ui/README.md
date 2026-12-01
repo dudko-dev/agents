@@ -389,16 +389,19 @@ its `.awr-chat` / `.awr-theme` element. The pure half is exported: `AgentSkin`, 
 anything else is no skin), `skinAttribute` (the attribute for a skin - none for `default`), and the
 contrast maths a translucent skin is held to: `parseCssColor`, `compositeOver`,
 `relativeLuminance`, `contrastRatio`, `worstCaseContrast` (text over a stack of fills, composited
-over white AND black - the worst page that could be behind), `WCAG_AA_TEXT`.
+over a stack of fills), `WCAG_AA_TEXT`.
 
 **Glass.** The header, the message box, the side panels, menus, dialogs and the consent /
 question cards turn translucent (`backdrop-filter: blur() saturate()`), with a specular edge (an
 inset highlight) and a soft shadow, over a soft backdrop behind the chat; light and dark, by the
 theme. It is held to:
 
-- **Readable over any page.** Every text colour of the skin over every fill of the skin, composited
-  over white and over black, is WCAG AA (4.5:1) - so no fill is clearer than 80%. The tests compute
-  it from the sheet, and in a browser from the chat as drawn.
+- **Clear and readable.** The main surface lets half of the backdrop through (the tests hold it at
+  60% opacity or less), and every text colour of the skin over every fill of the skin, composited
+  over every part of the skin's own backdrop (its canvas and tints), is WCAG AA (4.5:1). The tests
+  compute it from the sheet, and in a browser from the chat as drawn. A host that puts its own
+  picture behind the chat (`--awr-glass-backdrop`) checks the contrast over that picture itself, or
+  raises the fills.
 - **One layer of blur.** A glass surface inside another one is not blurred (a menu inside the
   message box gets a stronger fill instead): phones pay for every blurred layer. The header and
   the message box carry their glass on a `::before` - a `backdrop-filter` on them would become the
@@ -411,8 +414,8 @@ theme. It is held to:
 | Token | Default | |
 | --- | --- | --- |
 | `--awr-glass-backdrop` | two soft radial tints over `--awr-glass-canvas` | What is behind the chat - your page's picture, or `transparent` to show the page |
-| `--awr-glass-blur` / `--awr-glass-saturate` | 18px / 170% | The blur of what is behind a surface |
-| `--awr-glass-fill` / `--awr-glass-fill-strong` | white 82% / 92% (dark: 80% / 92%) | A surface; one inside another |
+| `--awr-glass-blur` / `--awr-glass-saturate` | 22px / 180% | The blur of what is behind a surface |
+| `--awr-glass-fill` / `--awr-glass-fill-strong` | white 50% / 70% (dark: 45% / 68%) | A surface; one inside another |
 | `--awr-glass-solid` | an opaque tint | A surface where glass is off |
 | `--awr-glass-highlight` / `--awr-glass-edge` | | The specular top edge, the 1px rim |
 | `--awr-glass-depth` | a soft shadow | Under a lifted surface |

@@ -230,9 +230,11 @@ test('shadow: motion modes are the host’s - attributes, then the states (the p
 test('guard: parsing a sheet is linear - comment and motion-rule scans never backtrack', () => {
   const evil = '/*' + 'a/*'.repeat(200_000)
   const motion = ":where(.awr-chat, .awr-theme)[data-awr-motion='none']{{".repeat(50_000)
+  const tokens = ':where(.awr-chat, .awr-theme){{'.repeat(50_000)
   const started = performance.now()
   topLevelRules(evil)
   assert.throws(() => shadowChatCss(motion + evil))
+  assert.throws(() => shadowChatCss(tokens))
   assert.ok(performance.now() - started < 1000, 'a hostile sheet must parse in linear time')
 })
 
@@ -249,7 +251,7 @@ test('shadow: skins are the host’s - by its custom states, by its attributes w
   // theme's base tokens do not undo them.
   const light = css.indexOf(':host(:state(skin-glass)) {')
   assert.ok(light > css.lastIndexOf(':host(:state(dark)) {'), 'after the theme')
-  assert.match(css.slice(light), /--awr-glass-fill: rgb\(255 255 255 \/ 0\.82\)/)
+  assert.match(css.slice(light), /--awr-glass-fill: rgb\(255 255 255 \/ 0\.5\)/)
   assert.match(
     css,
     /:host\(:state\(skin-glass\):state\(dark\)\) \{[^}]*--awr-glass-fill: rgb\(22 25 34/,
