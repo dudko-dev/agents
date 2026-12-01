@@ -70,7 +70,12 @@ The README is the manual; this file is the why.
   site's rule is the person's "always"). ONE card, built from real values (`cardName`). Typing
   into a secret field (`page/dom.ts` `isSecretTarget`: the ui package's `isSecretField` + names)
   is `<tool>_secret@<site>`, asked every time, the field named; the page agent refuses it without
-  `allowSecret` naming that field. The act carries the element the card showed (`expect`) and the
+  `allowSecret` naming that field. `page_run_js` (code the model wrote, run with the person's login
+  through DevTools' `Runtime.evaluate`, `cdp_evaluate`) is the kind `code`: asked EVERY time with
+  the whole code on the card, whatever the site's rule and the mode (Read-only refuses it), on the
+  document the card was about (`sameDocument`); what it returns and prints is fenced as page text.
+  It exists because the owner asked for it; the Web Store's remote-code rule is a grey zone here -
+  `chrome.userScripts` is the fallback if a review objects. The act carries the element the card showed (`expect`) and the
   page agent refuses a changed one. A site not granted fails BEFORE any card (`noAccessMessage`;
   the panel's bar offers "Allow on <site>").
 - **Informed consent.** The card reads as text: the tab tools' words (`tabCallSummary` through the
@@ -136,8 +141,9 @@ data mark, `readOnly` and the consent rules (`tests/tools.test.ts`); no key in t
 (`tests/manifest.test.ts`); in a browser, consent before a close and the extension's own page
 refused after an Allow (`e2e/extension.spec.ts`). Stage 2: the site rules and the consent decision
 (`tests/site-rules.test.ts`); the page tools' card, gate names, secret fields, no-consent channel,
-no access before a card, the fence, pictures once and never in the output, coordinates
-(`tests/page-tools.test.ts`); the page handlers' target / incognito / grant / DevTools checks, the
+no access before a card, the fence, pictures once and never in the output, coordinates,
+`page_run_js` asked every time / refused in Read-only / nothing run after a refusal or with DevTools
+off (`tests/page-tools.test.ts`); the page handlers' target / incognito / grant / DevTools checks, the
 second judgement after a capture, navigation targets, buffers and caps, the context script's
 injection (`tests/page-handlers.test.ts`); the DOM rules - secret fields, names never from a
 field's content, values never read (`tests/page-dom.test.ts`); the page context

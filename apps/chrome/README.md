@@ -72,6 +72,7 @@ Pages (on a site you allowed - see "Page access"):
 | `page_enable_semantics` | a Flutter web app: turn on its accessibility tree ("Enable accessibility"), so the snapshot has refs | **yes** |
 | `page_click_at` / `page_type_text` / `page_press_key` / `page_scroll_at` | canvas pages: real mouse and keyboard at the picture's pixels (DevTools); each answers with a new picture | **yes** (scrolling: by the site's rule) |
 | `devtools_console` / `devtools_network` / `devtools_accessibility` | the page's console, its requests (no query strings), Chrome's full accessibility tree (DevTools) | by the site's rule |
+| `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
 
 "Asks first" is the chat's consent card (Allow once / Deny). The chat's mode switch can change it
 for the conversation: Ask (the default), Auto, or Read-only. Closing a tab or a window asks every

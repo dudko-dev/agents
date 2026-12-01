@@ -77,6 +77,11 @@ test('guard: pageConsent - deny refuses all; reads follow the rule; actions ask 
     // A password / card / code field: asked every time, even on an allowed site in Auto.
     [{ rule: 'allow', kind: 'secret', mode: 'autopilot' }, 'ask'],
     [{ rule: 'allow', kind: 'secret', mode: 'read-only' }, 'deny'],
+    // Code the model wrote, run in the page: asked every time, like a secret field.
+    [{ rule: 'allow', kind: 'code', mode: 'autopilot' }, 'ask'],
+    [{ rule: 'ask', kind: 'code', mode: 'autopilot' }, 'ask'],
+    [{ rule: 'allow', kind: 'code', mode: 'read-only' }, 'deny'],
+    [{ rule: 'deny', kind: 'code', mode: 'autopilot' }, 'deny'],
   ]
   for (const [input, want] of table) assert.equal(pageConsent(input), want, JSON.stringify(input))
 })
