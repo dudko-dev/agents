@@ -4,6 +4,7 @@
 // `--awr-*` tokens to the editor's colours).
 import '@dudko.dev/agent-web-element'
 import { createBridgeFetch } from '../bridge.ts'
+import { MODE_HINTS, MODE_LABELS, WORK_MODES, isWorkMode, type WorkMode } from '../mode-names.ts'
 import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol.ts'
 
 interface VsCodeApi {
@@ -20,6 +21,7 @@ interface ChatElement extends HTMLElement {
   lang: string
   theme?: string
   pageContext?: { extra: () => Record<string, string> } | undefined
+  composer?: unknown
 }
 
 const vscode = acquireVsCodeApi()
@@ -32,6 +34,58 @@ const themeOf = (body: HTMLElement): 'light' | 'dark' =>
     : 'dark'
 
 let chat: ChatElement | undefined
+/** The chat's mode as the host last said (the picker shows it; a pick goes to the host). */
+let mode: WorkMode = 'write'
+let picker: HTMLSelectElement | undefined
+
+const pickMode = (next: WorkMode): void => {
+  mode = next
+  if (picker) picker.value = next
+  vscode.postMessage({ type: 'mode', mode: next })
+}
+
+/** The header: the mode picker (the host decides what each mode may do). */
+const header = (): HTMLElement => {
+  const bar = document.createElement('div')
+  bar.className = 'mode-bar'
+  const label = document.createElement('label')
+  label.htmlFor = 'mode'
+  label.textContent = 'Mode'
+  const select = document.createElement('select')
+  select.id = 'mode'
+  for (const m of WORK_MODES) {
+    const option = document.createElement('option')
+    option.value = m
+    option.textContent = MODE_LABELS[m]
+    option.title = MODE_HINTS[m]
+    select.append(option)
+  }
+  select.value = mode
+  select.title = MODE_HINTS[mode]
+  select.addEventListener('change', () => {
+    if (isWorkMode(select.value)) {
+      select.title = MODE_HINTS[select.value]
+      pickMode(select.value)
+    }
+  })
+  picker = select
+  bar.append(label, select)
+  return bar
+}
+
+/** `/mode <name>`: the same pick from the message box. */
+const modeCommand = {
+  name: 'mode',
+  description: `Switch the mode: ${WORK_MODES.join(' | ')}`,
+  group: 'Agent',
+  run: (args: string) => {
+    const want = args.trim().toLowerCase()
+    const found = WORK_MODES.find(
+      (m) => m === want || MODE_LABELS[m].toLowerCase() === want || m.split('-')[0] === want,
+    )
+    if (found) pickMode(found)
+  },
+}
 /** The editor's context the host sent last (empty: nothing is shared). */
 let editorContext: Record<string, string> = {}
 const sharing = () => ({ extra: () => editorContext })
@@ -49,13 +103,14 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   // What the person is looking at in the editor, as the host gives it (each piece a switch of the
   // settings, all off by default): the chat's "Sharing" chip shows it before a message goes.
   el.pageContext = sharing()
+  el.composer = { commands: [modeCommand] }
   if (sessionId) el.session = sessionId
   el.addEventListener('dd-agent-session', (event) => {
     const id = (event as CustomEvent<{ sessionId?: string }>).detail?.sessionId
     vscode.postMessage({ type: 'session', sessionId: id ?? null })
   })
   el.backend = BRIDGE_BASE_URL
-  document.getElementById('root')!.append(el)
+  document.getElementById('root')!.append(header(), el)
   chat = el
   new MutationObserver(() => {
     chat?.setAttribute('theme', themeOf(document.body))
@@ -71,6 +126,12 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
     editorContext = message.context
     // A new object: the chat draws the chip again.
     if (chat) chat.pageContext = sharing()
+  } else if (message.type === 'mode') {
+    mode = message.mode
+    if (picker) {
+      picker.value = mode
+      picker.title = MODE_HINTS[mode]
+    }
   } else if (message.type === 'new-chat') {
     if (chat) chat.session = undefined
   } else bridge.receive(message)

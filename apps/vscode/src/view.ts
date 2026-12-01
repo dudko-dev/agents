@@ -3,6 +3,7 @@
 // this host (`view-channel.ts`, `bridge.ts`), which serves it the local gateway.
 import * as vscode from 'vscode'
 import type { FetchHandler } from './bridge.ts'
+import type { WorkMode } from './mode-names.ts'
 import type { HostMessage } from './protocol.ts'
 import { createViewChannel, webviewHtml } from './view-channel.ts'
 
@@ -24,6 +25,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly handler: FetchHandler,
     private readonly onCommand: (command: 'setApiKey' | 'openSettings') => void,
     private readonly editorContext?: () => Record<string, string>,
+    private readonly modes?: { get: () => WorkMode; set: (mode: WorkMode) => void },
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -38,6 +40,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       setSession: (id) => void this.context.workspaceState.update(SESSION_STATE, id),
       onCommand: this.onCommand,
       ...(this.editorContext ? { context: this.editorContext } : {}),
+      ...(this.modes ? { mode: this.modes.get, setMode: this.modes.set } : {}),
     })
     this.#channels.add(channel)
     view.webview.html = webviewHtml({
@@ -65,6 +68,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   /** The editor's context changed: the chat's "Sharing" chip shows the new one. */
   postContext(context: Record<string, string>): void {
     void this.#view?.webview.postMessage({ type: 'context', context } satisfies HostMessage)
+  }
+
+  /** The chat's mode changed (a command, the picker of another view): the picker shows it. */
+  postMode(mode: WorkMode): void {
+    void this.#view?.webview.postMessage({ type: 'mode', mode } satisfies HostMessage)
   }
 
   dispose(): void {

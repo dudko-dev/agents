@@ -229,26 +229,48 @@ const GITS = [
 
 test('rule mapping: Claude Code names, git commands, our names; the rest ignored', () => {
   assert.deepEqual(mapPermissionRule('Read(./secrets/**)'), {
-    tools: ['read_file', 'open_file', 'search_text', 'list_files'],
+    tools: [
+      'read_file',
+      'open_file',
+      'search_text',
+      'list_files',
+      'find_symbol',
+      'find_references',
+      'go_to_definition',
+    ],
     kind: 'read',
     pathPattern: 'secrets/**',
   })
   assert.deepEqual(mapPermissionRule('Bash(git commit:*)'), {
     tools: ['git_commit'],
+    commandPattern: 'git commit:*',
     kind: 'other',
   })
-  assert.deepEqual(mapPermissionRule('Bash(git push)'), { tools: ['git_push'], kind: 'other' })
+  assert.deepEqual(mapPermissionRule('Bash(git push)'), {
+    tools: ['git_push'],
+    commandPattern: 'git push',
+    kind: 'other',
+  })
   assert.deepEqual(mapPermissionRule('git_stash'), { tools: ['git_stash'], kind: 'other' })
-  for (const ignored of [
-    'Bash(rm -rf /)',
-    'Bash(gitk)',
-    'WebFetch',
-    'mcp__x__y',
-    'Read(~/x)',
-    'Edit(//etc/x)',
-    'Edit(../x)',
-    'Bash(git frobnicate)',
-  ]) {
+  assert.deepEqual(mapPermissionRule('run_command'), { tools: ['run_command'], kind: 'other' })
+  // Stage 3: a shell command's rule names command lines (refused / always asked).
+  assert.deepEqual(mapPermissionRule('Bash(rm -rf /)'), {
+    tools: [],
+    commandPattern: 'rm -rf /',
+    kind: 'other',
+  })
+  assert.deepEqual(mapPermissionRule('Bash(gitk)'), {
+    tools: [],
+    commandPattern: 'gitk',
+    kind: 'other',
+  })
+  // A git command with no tool of its own: still a command line refused.
+  assert.deepEqual(mapPermissionRule('Bash(git frobnicate)'), {
+    tools: [],
+    commandPattern: 'git frobnicate',
+    kind: 'other',
+  })
+  for (const ignored of ['WebFetch', 'mcp__x__y', 'Read(~/x)', 'Edit(//etc/x)', 'Edit(../x)']) {
     assert.ok('ignored' in mapPermissionRule(ignored), ignored)
   }
 })
@@ -264,17 +286,25 @@ test('guard: an Edit / Write / MultiEdit rule covers EVERY write tool (create, e
 })
 
 test('guard: a Bash / Bash(git:*) rule covers EVERY git tool; Bash(git <sub>) its tool', () => {
-  for (const all of [
-    'Bash',
-    'Bash(*)',
-    'Bash(git:*)',
-    'Bash(git *)',
-    'Bash(git)',
-    'Bash(git -C sub push:*)',
-  ]) {
-    assert.deepEqual(mapPermissionRule(all), { tools: GITS, kind: 'other' }, all)
+  // Every shell command: every git tool AND every command tool, every command line.
+  for (const all of ['Bash', 'Bash(*)', 'Bash(:*)']) {
+    assert.deepEqual(
+      mapPermissionRule(all),
+      { tools: [...GITS, 'run_command', 'run_tests'], commandPattern: '*', kind: 'other' },
+      all,
+    )
+    const out = composePermissions([], [settings('p', { deny: [all] })])
+    for (const t of [...GITS, 'run_command', 'run_tests'])
+      assert.equal(out.rules[t], 'deny', `${all} → ${t}`)
+    assert.deepEqual(out.commandDeny, ['*'])
+  }
+  for (const all of ['Bash(git:*)', 'Bash(git *)', 'Bash(git)', 'Bash(git -C sub push:*)']) {
+    const m = mapPermissionRule(all)
+    assert.ok('tools' in m && m.tools.join() === GITS.join(), all)
     const out = composePermissions([], [settings('p', { deny: [all] })])
     for (const t of GITS) assert.equal(out.rules[t], 'deny', `${all} → ${t}`)
+    // The same words refused as a command line too.
+    assert.deepEqual(out.commandDeny, [all.slice(5, -1)])
   }
   for (const [rule, tool] of [
     ['Bash(git add:*)', 'git_stage'],
@@ -287,8 +317,32 @@ test('guard: a Bash / Bash(git:*) rule covers EVERY git tool; Bash(git <sub>) it
     ['Bash(git push --force:*)', 'git_push'],
     ['Bash(git status)', 'git_status'],
   ] as const) {
-    assert.deepEqual(mapPermissionRule(rule), { tools: [tool], kind: 'other' }, rule)
+    assert.deepEqual(
+      mapPermissionRule(rule),
+      { tools: [tool], commandPattern: rule.slice(5, -1), kind: 'other' },
+      rule,
+    )
   }
+})
+
+test('guard: Bash(…) rules name command lines - deny refused, ask always asked; allow never applied', () => {
+  const out = composePermissions(
+    [settings('~/.claude/settings.json', { deny: ['Bash(curl:*)'], allow: ['Bash(npm test)'] })],
+    [
+      settings('.claude/settings.json', {
+        deny: ['Bash(rm -rf:*)', 'Bash(git push:*)'],
+        ask: ['Bash(npm publish:*)'],
+        allow: ['Bash(make:*)'],
+      }),
+    ],
+  )
+  assert.deepEqual(out.commandDeny, ['curl:*', 'rm -rf:*', 'git push:*'])
+  assert.deepEqual(out.commandAsk, ['npm publish:*'])
+  // A command is always asked: no rule, from any file, makes it run unasked.
+  assert.equal(out.rules.run_command, 'ask')
+  assert.equal(out.rules.run_tests, 'ask')
+  assert.ok(Object.values(out.rules).every((p) => p !== 'allow'))
+  assert.equal(out.ignored.filter((i) => i.includes(ALLOW_IGNORED)).length, 2)
 })
 
 test('guard: an allow is NEVER applied - from the project or the person - for a write or a git change', () => {
@@ -344,8 +398,12 @@ test('guard: git_push is at least ask; hooks and env are ignored, listed', () =>
   assert.ok(out.ignored.some((i) => /"model" - not read/.test(i)))
   const denied = composePermissions([], [settings('p', { deny: ['Bash(git push)'] })])
   assert.equal(denied.rules.git_push, 'deny')
-  // With nothing at all, push is still an explicit ask.
-  assert.deepEqual(composePermissions([], []).rules, { git_push: 'ask' })
+  // With nothing at all, push and the commands are still an explicit ask.
+  assert.deepEqual(composePermissions([], []).rules, {
+    git_push: 'ask',
+    run_command: 'ask',
+    run_tests: 'ask',
+  })
 })
 
 test('guard: path rules - only deny names a path; read deny and write deny lists', () => {

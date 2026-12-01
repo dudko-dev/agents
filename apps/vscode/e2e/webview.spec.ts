@@ -8,7 +8,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createAgentRunner } from '../src/agent-runner.ts'
 import { createLocalGateway } from '../src/gateway.ts'
+import type { WorkMode } from '../src/mode-names.ts'
 import { BRIDGE_BASE_URL, type HostMessage } from '../src/protocol.ts'
+import { runProcess, shellOf } from '../src/tools/process.ts'
 import { createViewChannel, webviewHtml } from '../src/view-channel.ts'
 import { fsHost, tempDir } from '../tests/helpers/fs-host.ts'
 import { readFileScript, scriptedModel } from '../tests/helpers/scripted-model.ts'
@@ -69,6 +71,7 @@ const openView = async (
   page: Page,
   gateway: ReturnType<typeof createLocalGateway>,
   context?: () => Record<string, string>,
+  modes?: { get: () => WorkMode; set: (m: WorkMode) => void },
 ) => {
   const commands: string[] = []
   let chain = Promise.resolve()
@@ -85,6 +88,7 @@ const openView = async (
     setSession: (id) => void (session = id),
     onCommand: (c) => void commands.push(c),
     ...(context ? { context } : {}),
+    ...(modes ? { mode: modes.get, setMode: modes.set } : {}),
   })
   await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
   await page.goto(`${origin}/view.html`)
@@ -235,6 +239,103 @@ test('the editor context: the "Sharing" chip shows it; an approval is answered i
   // The context went with the message: the host's values, in the planner's prompt.
   expect(plannerPrompts[0]).toContain('src/main.ts')
   expect(plannerPrompts[0]).toContain('1:8')
+  gateway.close()
+  await runner.dispose()
+})
+
+test("the mode picker: the host's mode shown; a pick and `/mode` go to the host", async ({
+  page,
+}) => {
+  session = undefined
+  const { gateway, runner } = await workspaceAgent()
+  let mode: WorkMode = 'review'
+  const picks: WorkMode[] = []
+  const { channel } = await openView(page, gateway, undefined, {
+    get: () => mode,
+    set: (m) => {
+      picks.push(m)
+      mode = m
+    },
+  })
+  const picker = page.getByRole('combobox', { name: 'Mode' })
+  await expect(picker).toHaveValue('review')
+  await picker.selectOption({ label: 'Study the project' })
+  await expect.poll(() => picks).toEqual(['study'])
+  // The message box's command.
+  const box = page.locator('dd-agent-chat').getByRole('textbox')
+  await box.fill('/mode fix')
+  await box.press('Enter')
+  await expect.poll(() => picks).toEqual(['study', 'fix-test'])
+  await expect(picker).toHaveValue('fix-test')
+  // The host changes it (a command): the picker follows; an unknown mode from it is dropped.
+  await page.evaluate(() => window.postMessage({ type: 'mode', mode: 'write' }, '*'))
+  await expect(picker).toHaveValue('write')
+  await page.evaluate(() => window.postMessage({ type: 'mode', mode: 'autopilot' }, '*'))
+  await page.waitForTimeout(100)
+  await expect(picker).toHaveValue('write')
+  channel.dispose()
+  gateway.close()
+  await runner.dispose()
+})
+
+test('a command is asked on its card with the exact line, allowed with its button, and run', async ({
+  page,
+}) => {
+  session = undefined
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(root, { recursive: true })
+  const line = 'echo ran > ran.txt && echo "done $((2+3))"'
+  const { model } = scriptedModel((call) => {
+    if (call.stage === 'planner')
+      return { text: planJson([{ id: 's1', description: 'Run it', tools: ['run_command'] }]) }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer') return { text: 'Ran it.' }
+    if (call.toolResults.length === 0)
+      return { toolCalls: [{ name: 'run_command', input: { command: line } }] }
+    return { text: 'ok' }
+  })
+  let ran = 0
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'x', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 2,
+    }),
+    key: async () => undefined,
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    commands: {
+      run: (plan, signal) => {
+        ran += 1
+        return runProcess({
+          shell: plan.shell,
+          commandLine: plan.commandLine,
+          cwd: plan.cwd,
+          timeoutMs: plan.timeoutMs,
+          ...(signal ? { signal } : {}),
+        })
+      },
+    },
+    commandSettings: () => ({ shell: shellOf(''), timeoutSeconds: 30, allowed: [] }),
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  await openView(page, gateway)
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await box.fill('Run the thing')
+  await box.press('Enter')
+  const allow = chat.getByRole('button', { name: 'Allow once' })
+  await expect(allow).toBeVisible()
+  // The card shows the exact line.
+  await expect(chat.getByText(line, { exact: false }).first()).toBeVisible()
+  expect(ran).toBe(0)
+  await allow.click()
+  await expect(chat.getByText('Ran it.')).toBeVisible()
+  expect(ran).toBe(1)
+  expect(await readFile(path.join(root, 'ran.txt'), 'utf8')).toBe('ran\n')
   gateway.close()
   await runner.dispose()
 })

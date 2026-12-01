@@ -5,11 +5,13 @@
 > and the shared rules; this file is about this project only. The README is the user's manual and
 > lists the guards.
 
-"Agent by dudko.dev" for VS Code. STAGE 2: reads, and - in a trusted workspace - writes files and
-uses git, every change asked in the chat (a file change shown in VS Code's diff first); a project's
-conventions (instructions, skills, `.claude` permissions) and, on request, the editor's context.
-No terminal commands yet. Private: never published (npm, the Marketplace, Open VSX) - no
-`vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
+"Agent by dudko.dev" for VS Code. STAGE 3: reads, and - in a trusted workspace - writes files, uses
+git and runs commands and tests, every change and every command asked in the chat (a file change
+shown in VS Code's diff first, a command as its exact line); the Problems panel and the code's
+symbols / references / definitions (read-only); the chat's modes (Write code, Fix a failing test,
+Review, Study the project); a project's conventions (instructions, skills, `.claude` permissions)
+and, on request, the editor's context. No MCP yet. Private: never published (npm, the Marketplace,
+Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
 
 ## Principles
 
@@ -60,20 +62,46 @@ No terminal commands yet. Private: never published (npm, the Marketplace, Open V
   ignores them otherwise): repository text is DATA under `INSTRUCTIONS_PREAMBLE` / `SKILL_PREAMBLE`,
   `| `-quoted, invisible characters removed, capped; read through the reading guard; skills without
   links, their files cleaned and under the note too; `composePermissions` only NARROWS: deny / ask
-  apply and are read widely (`Edit` / `Write` → every write tool, `Bash` / `Bash(git:*)` → every
-  git tool), an `allow` from ANY file is never applied, `git_push` at least 'ask', hooks NEVER run
-  and `env` is never read (all listed as ignored).
+  apply and are read widely (`Edit` / `Write` → every write tool, `Bash` → every git and command
+  tool, `Bash(git:*)` → every git tool, every `Bash(…)` → the command lines it names), an `allow`
+  from ANY file is never applied, `git_push` / `run_command` / `run_tests` at least 'ask', hooks
+  NEVER run and `env` is never read (all listed as ignored).
 - **Security boundary: the editor's context** (`src/editor-context.ts`): every switch off by
   default and application-scoped; nothing of a file outside the workspace or on the deny list; the
   webview only names the keys of a message, the runner takes the host's values (`allowedContext`).
   A new key goes into `CONTEXT_KEYS` and `protocol.ts`'s `CONTEXT_MESSAGE_KEYS` (a test compares).
+- **Security boundary: commands** (`src/tools/process.ts`, `command-policy.ts`, `command-tools.ts`,
+  the command branch of `createApprovalHandler`): `planCommand` is the ONE place a command is
+  checked - one plain line (no control / invisible / bidi character: the card shows exactly what
+  runs), the `Bash(…)` deny rules read WIDELY (`commandWords`: quotes out, cut at every operator),
+  no `git push` in any form, never `.claude/settings`, the folder through the reading guard; the
+  handler plans it, refuses without asking, holds the plan per CALL (`CommandStore`), and the tool
+  runs only a held plan that plans again the same (`samePlan`); `run_command` / `run_tests` are a
+  forced rule 'ask' (no "always allow"), mounted only trusted + `ask-writes` + a `CommandHost`; the
+  ONE way to skip the card is the person's exact list (`dudkoAgent.terminal.allowedCommands`,
+  application-scoped, `exactlyAllowed`), and a project's `Bash(…)` ask still asks. The process: the
+  shell the person chose with the line as one argument, its own process group (Stop / timeout /
+  Ctrl+C / closing its terminal end the tree), stdin closed, VS Code's variables out; the output
+  cleaned, capped, under `COMMAND_NOTE`. The integration suite waits for the card BEFORE anything
+  else (as for a diff) - keep that pattern.
+- **Security boundary: modes** (`src/modes.ts`, `agentConfig`): a mode only filters the tools that
+  were mounted (`keeps`), its approval is the stricter of its own and the trust / setting's, the
+  rules are the same in every mode; Review mounts nothing that writes or runs (core 'read-only'),
+  Study writes `.md` only (`markdownOnly` in `planChange`). A new mode or tool: `tests/modes.test.ts`
+  checks the subset. Names live in `mode-names.ts` (pure: the webview bundles it).
+- **Code tools** (`src/tools/code-tools.ts`): read-only, every place a provider names through the
+  reading guard (outside / link / deny list: left out), review comments plain text
+  (`MarkdownString.appendText`) at a guarded file. VS Code's stable API cannot read another
+  extension's test results (`testObserver` is proposed): `run_tests` runs a command - do not reach
+  for the proposed API.
 - **Settings a workspace must not set** (base URLs - they would send the key elsewhere -, the deny
-  list, the approval mode, the editor-context switches) are `"scope": "application"` and in
+  list, the approval mode, the editor-context switches, the shell, the timeout, the commands that run
+  unasked) are `"scope": "application"` and in
   `capabilities.untrustedWorkspaces.restrictedConfigurations`.
 - **Keys only in SecretStorage** (`src/keys.ts`): never a setting, the webview, an event, a log.
 - **The test seam**: `activate()` returns `testing` (a scripted model, the gateway's handler) ONLY
   in `ExtensionMode.Test`. Nothing else switches on a test.
-- Stage 3+ (terminal commands, MCP) adds more tools that act: each goes through the same gate
+- Stage 4+ (MCP, more of the code index) adds more tools that act: each goes through the same gate
   (not read-only → asked), is mounted only in a trusted workspace, and gets its own guard tests and
   the integration suite's case.
 
@@ -87,5 +115,6 @@ cd apps/vscode && pnpm package                         # dist/agent.vsix, local 
 ```
 
 `test` needs `rg` on PATH (or `RG_PATH`) for the listing and search tests and `git` for the git
-tools' tests; without them those skip. The integration suite needs `git` (its workspace is a
+tools' tests; without them those skip. The process and command tests run real child processes
+through `/bin/sh` (skipped on Windows). The integration suite needs `git` (its workspace is a
 repository) and runs with `--disable-workspace-trust` (a trusted workspace).

@@ -3,7 +3,8 @@
 // (`keys.ts`), the commands - and what only VS Code knows: Workspace Trust (a project's
 // conventions, the write and git tools only when the workspace is trusted), the project's files
 // read for its conventions (`conventions.ts`), the diff review and the WorkspaceEdit
-// (`vscode-host.ts`), git (`vscode-git.ts`), the editor's context (`editor-context.ts`).
+// (`vscode-host.ts`), git (`vscode-git.ts`), the editor's context (`editor-context.ts`), the
+// commands' terminals, the code's symbols and problems, review comments, the chat's mode.
 import os from 'node:os'
 import path from 'node:path'
 import * as vscode from 'vscode'
@@ -25,12 +26,26 @@ import {
 } from './conventions.ts'
 import { CONTEXT_SWITCH_KEYS, editorContextOf, type ContextSwitches } from './editor-context.ts'
 import { createLocalGateway } from './gateway.ts'
+import {
+  DEFAULT_WORK_MODE,
+  MODE_HINTS,
+  MODE_LABELS,
+  WORK_MODES,
+  isWorkMode,
+  type WorkMode,
+} from './mode-names.ts'
+import { COMMAND_LIMITS } from './tools/command-policy.ts'
+import type { CommandSettings } from './tools/command-tools.ts'
+import { shellOf } from './tools/process.ts'
 import { createKeyStore } from './keys.ts'
 import { PROVIDERS, PROVIDER_LABELS, isProvider, type AgentSettings } from './providers.ts'
 import { ChatViewProvider, VIEW_ID } from './view.ts'
 import {
   createReviewer,
+  createVscodeCodeHost,
+  createVscodeCommandHost,
   createVscodeHost,
+  createVscodeReviewHost,
   createVscodeWriteHost,
   editorSnapshot,
 } from './vscode-host.ts'
@@ -40,6 +55,22 @@ const approvalMode = (): ApprovalMode =>
   vscode.workspace.getConfiguration('dudkoAgent').get<string>('approval.mode') === 'read-only'
     ? 'read-only'
     : 'ask-writes'
+
+/** `dudkoAgent.terminal.*` (user settings only: a workspace cannot choose the shell or the list). */
+const commandSettings = (): CommandSettings => {
+  const c = vscode.workspace.getConfiguration('dudkoAgent.terminal')
+  const seconds = Number(c.get<number>('timeoutSeconds'))
+  return {
+    shell: shellOf(c.get<string>('shell')),
+    timeoutSeconds: Math.min(
+      Math.max(Number.isFinite(seconds) ? Math.round(seconds) : COMMAND_LIMITS.timeoutDefault, 1),
+      COMMAND_LIMITS.timeoutMax,
+    ),
+    allowed: (c.get<unknown[]>('allowedCommands') ?? []).filter(
+      (x): x is string => typeof x === 'string',
+    ),
+  }
+}
 
 const contextSwitches = (): ContextSwitches => {
   const c = vscode.workspace.getConfiguration('dudkoAgent')
@@ -89,6 +120,10 @@ const readSettings = (): AgentSettings => {
 export interface TestApi {
   setModel(model: AgentModel | undefined): void
   handle(request: Request): Promise<Response>
+  /** The chat's mode, as the picker sets it. */
+  setMode(mode: WorkMode): Promise<void>
+  /** The review findings shown as comments now. */
+  reviewComments(): { fsPath: string; line: number; body: string }[]
 }
 
 export const activate = (context: vscode.ExtensionContext): { testing?: TestApi } => {
@@ -97,6 +132,13 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   let override: AgentModel | undefined
   const host = createVscodeHost()
   const reviewer = createReviewer()
+  const commands = createVscodeCommandHost()
+  const reviewComments = createVscodeReviewHost()
+  const MODE_STATE = 'dudkoAgent.mode'
+  const workMode = (): WorkMode => {
+    const m = context.workspaceState.get<string>(MODE_STATE)
+    return isWorkMode(m) ? m : DEFAULT_WORK_MODE
+  }
   let report: ConventionsReport | undefined
 
   /** The project's conventions, read in a trusted workspace when the agent is built. */
@@ -182,13 +224,18 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       rules: {},
       readDeny: [],
       writeDeny: [],
+      commandDeny: [],
+      commandAsk: [],
       ignored: [],
     }
     return {
       instructions: renderInstructions(files),
       facts,
       skills: loaded.skills,
-      permissions: permissions ?? { ...empty, rules: { git_push: 'ask' } },
+      permissions: permissions ?? {
+        ...empty,
+        rules: { git_push: 'ask', run_command: 'ask', run_tests: 'ask' },
+      },
       switches,
       nested: (folder, relative, seen) =>
         nestedInstructions(host.folders(), folder, relative, host.denyPatterns(), switches, seen),
@@ -207,6 +254,11 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     write: createVscodeWriteHost(),
     review: (change) => reviewer.review(change),
     git: createVscodeGitHost(),
+    commands,
+    commandSettings,
+    code: createVscodeCodeHost(),
+    reviewComments,
+    workMode,
     conventions: loadConventions,
     editorContext: currentContext,
     sandboxRoot: vscode.Uri.joinPath(context.globalStorageUri, 'runs').fsPath,
@@ -255,11 +307,36 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   const openSettings = () =>
     void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:dudko-dev.agent')
 
-  const view = new ChatViewProvider(
+  let view: ChatViewProvider | undefined
+  /** The chat's mode: kept per workspace; the next turn's agent is built for it. */
+  const setMode = async (mode: WorkMode): Promise<void> => {
+    if (mode === workMode()) {
+      view?.postMode(mode)
+      return
+    }
+    await context.workspaceState.update(MODE_STATE, mode)
+    runner.invalidate()
+    view?.postMode(mode)
+  }
+  const chooseMode = async (): Promise<void> => {
+    const now = workMode()
+    const picked = await vscode.window.showQuickPick(
+      WORK_MODES.map((m) => ({
+        label: MODE_LABELS[m],
+        description: m === now ? 'now' : '',
+        detail: MODE_HINTS[m],
+        mode: m,
+      })),
+      { title: "Agent: the chat's mode" },
+    )
+    if (picked) await setMode(picked.mode)
+  }
+  view = new ChatViewProvider(
     context,
     gateway.handle,
     (command) => (command === 'setApiKey' ? void setApiKey() : openSettings()),
     currentContext,
+    { get: workMode, set: (m) => void setMode(m) },
   )
   let contextTimer: ReturnType<typeof setTimeout> | undefined
   const contextChanged = () => {
@@ -299,6 +376,19 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
         lines.push('', '## Ignored (never applied)')
         lines.push(...(perms.ignored.length ? perms.ignored.map((i) => `- ${i}`) : ['- nothing']))
       }
+      lines.push('', '## Commands (run_command, run_tests)')
+      lines.push('- every command is asked, on a card with its exact line (no "always allow")')
+      for (const p of perms?.commandDeny ?? []) lines.push(`- refused: Bash(${p})`)
+      for (const p of perms?.commandAsk ?? [])
+        lines.push(`- always asked, even if on your own list: Bash(${p})`)
+      const allowed = commandSettings().allowed
+      lines.push(
+        allowed.length
+          ? `- run unasked (your own exact list, dudkoAgent.terminal.allowedCommands): ${allowed.map((a) => `\`${a}\``).join(', ')}`
+          : '- run unasked: none (dudkoAgent.terminal.allowedCommands is empty)',
+      )
+      lines.push(`- shell: ${commandSettings().shell.label}`)
+      lines.push('', `Mode: ${MODE_LABELS[workMode()]}`)
       lines.push('', `Editor facts from .vscode/settings.json: ${r.facts ? 'yes' : 'none'}`)
     }
     const doc = await vscode.workspace.openTextDocument({
@@ -310,7 +400,16 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
 
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider(VIEW_ID, view),
-    vscode.commands.registerCommand('dudkoAgent.newChat', () => view.newChat()),
+    vscode.commands.registerCommand('dudkoAgent.newChat', () => {
+      reviewComments.clear()
+      return view.newChat()
+    }),
+    vscode.commands.registerCommand('dudkoAgent.chooseMode', chooseMode),
+    vscode.commands.registerCommand('dudkoAgent.stopCommand', () => {
+      const n = commands.stopAll()
+      if (n === 0) void vscode.window.showInformationMessage('Agent: no command is running.')
+    }),
+    vscode.commands.registerCommand('dudkoAgent.clearReviewComments', () => reviewComments.clear()),
     vscode.commands.registerCommand('dudkoAgent.setApiKey', setApiKey),
     vscode.commands.registerCommand('dudkoAgent.clearApiKey', clearApiKey),
     vscode.commands.registerCommand('dudkoAgent.openSettings', openSettings),
@@ -325,6 +424,8 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     vscode.workspace.onDidGrantWorkspaceTrust(() => runner.invalidate()),
     vscode.workspace.onDidChangeWorkspaceFolders(() => runner.invalidate()),
     reviewer,
+    commands,
+    reviewComments,
     // A convention file changed: read again on the next turn.
     ...[
       '**/{CLAUDE.md,AGENTS.md,GEMINI.md,.cursorrules}',
@@ -364,6 +465,8 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
         runner.invalidate()
       },
       handle: gateway.handle,
+      setMode,
+      reviewComments: () => reviewComments.shown(),
     },
   }
 }
