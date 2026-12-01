@@ -31,12 +31,13 @@ import './browser.css'
  * - Settings → Browser (page access per site, DevTools, the microphone, what is shared) and the
  *   site bar above the composer ("Allow on <site>").
  *
+ * - the models on this device (search by meaning, speech to text), their runtime bundled;
+ * - the MCP sign-in through Chrome's own flow (`chrome.identity.launchWebAuthFlow`).
+ *
  * And turns off what an extension must not carry: the PWA (Chrome updates the extension), "Chat on
- * this device" (WebLLM downloads each model's library - code), the models on this device
- * (transformers.js + onnxruntime-web: 14 MB of runtime for two optional features), PDF → Markdown
- * and raster → SVG (licensed to the app ONLY at agent.dudko.dev/app/), and the MCP sign-in by OAuth
- * (the authorization server cannot send the browser back to an extension page). No worker of
- * those is named here, so none is in the build (`tests/manifest.test.ts` checks `dist/`).
+ * this device" (WebLLM downloads each model's library - code), PDF → Markdown and raster → SVG
+ * (licensed to the app ONLY at agent.dudko.dev/app/). No worker of those is named here, so none
+ * is in the build (`tests/manifest.test.ts` checks `dist/`).
  */
 
 /** A full-page picture's size, for zooming into it. */
@@ -83,18 +84,37 @@ export const CHAT_LABELS = {
     'Chrome has not let the extension use the microphone. Open Settings → Browser → Microphone and press “Allow the microphone…”: a tab opens where Chrome asks. Then try again here.',
 } as const
 
+/** The path of the MCP sign-in's redirect URI: `https://<id>.chromiumapp.org/mcp`. */
+export const OAUTH_REDIRECT_PATH = 'mcp'
+
 export const host: AppHost = {
   name: 'chrome',
   features: {
     pwa: false,
     deviceChat: false,
-    deviceModels: false,
+    deviceModels: true,
     docTools: false,
-    mcpOAuth: false,
+    mcpOAuth: true,
     // Chrome's side panel names the extension above the page: the bars show the mark alone.
     brand: false,
   },
-  workers: {},
+  // Models on this device (search by meaning, speech to text): the app's worker, transformers.js
+  // and onnxruntime-web's WebAssembly bundled into the extension (the worker sets `wasmPaths` to
+  // that file and fails closed without it; only the models' weights are downloaded - data). The
+  // converters and WebLLM are named nowhere here: not in the build.
+  workers: {
+    onDeviceModels: () =>
+      new Worker(
+        new URL('../../../app/src/device-models/device-models.worker.ts', import.meta.url),
+        { type: 'module' },
+      ),
+  },
+  // The MCP sign-in: Chrome's own flow (`identity`), back to this extension's chromiumapp.org
+  // address - an extension page cannot be an authorization server's redirect target.
+  oauth: {
+    redirectUrl: () => chrome.identity.getRedirectURL(OAUTH_REDIRECT_PATH),
+    launch: (url) => chrome.identity.launchWebAuthFlow({ url, interactive: true }),
+  },
   useRunTools,
   usePageContext,
   settingsTab: { label: 'Browser', Component: BrowserTab },

@@ -20,6 +20,7 @@ test('minimal permissions: no site at install - sites are asked for at run time'
   assert.deepEqual([...manifest.permissions].sort(), [
     'activeTab',
     'debugger',
+    'identity',
     'scripting',
     'sidePanel',
     'storage',
@@ -100,29 +101,45 @@ test('no code from the network: no remote import, no import left to an import ma
   }
 })
 
-test('left out: PDF → Markdown and raster → SVG (licensed to agent.dudko.dev/app/ only), WebLLM, the on-device runtime (mutation: the web app’s dist → fails)', () => {
+test('no remote code by address: no script, module or WebAssembly URL on the network, no code CDN (mutation: transformers.js\u2019 jsDelivr default left in → fails)', () => {
+  // A URL a runtime could load code from: any http(s) address of a .wasm or .mjs file, and any
+  // address on a host that serves packages' code. Documentation links (github.com, huggingface.co
+  // pages) are text, not code: the hosts below are what is refused, whatever the path.
+  const CODE_URL = /https?:\/\/[^\s"'`)]+\.(?:wasm|mjs)\b/
+  const CODE_HOST =
+    /https?:\/\/(?:cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|esm\.sh|cdn\.skypack\.dev|ga\.jspm\.io|raw\.githubusercontent\.com)\b/
+  for (const f of filesOf('.').filter((name) => /\.(m?js|html)$/.test(name))) {
+    const code = readFileSync(join(DIST, f), 'utf8')
+    assert.doesNotMatch(code, CODE_URL, f)
+    assert.doesNotMatch(code, CODE_HOST, f)
+  }
+})
+
+test('left out: PDF → Markdown and raster → SVG (licensed to agent.dudko.dev/app/ only) and WebLLM; in: the on-device models\u2019 runtime, bundled (mutation: the web app\u2019s dist → fails)', () => {
   const files = filesOf('app')
-  // The only WebAssembly: run_sql's SQLite and run_js's QuickJS.
+  // The WebAssembly: run_sql's SQLite, run_js's QuickJS and onnxruntime-web's (the models on this
+  // device) - every one a file of the package.
   assert.deepEqual(
     files
       .filter((f) => f.endsWith('.wasm'))
       .map((f) => f.replace(/-[\w-]{8}\.wasm$/, '.wasm'))
       .sort(),
-    ['app/assets/emscripten-module.wasm', 'app/assets/sqlite3.wasm'],
+    [
+      'app/assets/emscripten-module.wasm',
+      'app/assets/ort-wasm-simd-threaded.wasm',
+      'app/assets/sqlite3.wasm',
+    ],
   )
+  assert.ok(files.some((f) => /device-models\.worker-[\w-]+\.js$/.test(f)))
   for (const f of files) {
     assert.doesNotMatch(
       f,
-      /(pdf|scan|vectorize|device-chat|device-models)\.worker|pdf_to_md|vectorize_core|transformers|ort-wasm/i,
+      /(pdf|scan|vectorize|device-chat)\.worker|pdf_to_md|vectorize_core|catalogue|OnDeviceSetup/i,
       f,
     )
     if (!/\.(js|wasm)$/.test(f)) continue
     const code = readFileSync(join(DIST, f), 'latin1')
-    assert.doesNotMatch(
-      code,
-      /pdf_to_md|vectorize_core|MLCEngine|tvmjs|InferenceSession|onnxruntime/,
-      f,
-    )
+    assert.doesNotMatch(code, /pdf_to_md|vectorize_core|MLCEngine|tvmjs|binary-mlc-llm-libs/, f)
   }
 })
 

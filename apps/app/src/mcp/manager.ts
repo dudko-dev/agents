@@ -22,7 +22,14 @@ import {
 import type { McpAppsConnectionLike } from '@dudko.dev/agent-web-react'
 import { STORAGE, mcpHeadersRef, onOtherTabChange } from '../storage.ts'
 import { connectProblem, createServerFetch, newTrace, type FetchTrace } from './fetch.ts'
-import { clearPending, takeOAuthReturn, writePending, type OAuthReturn } from './oauth-return.ts'
+import {
+  clearPending,
+  hostedOAuthReturn,
+  takeOAuthReturn,
+  writePending,
+  type OAuthReturn,
+} from './oauth-return.ts'
+import { host } from '#app-host'
 import { onRecordsChange, readRecords, writeRecords } from './records.ts'
 import { CONSENT_RULES } from '../agent/consent.ts'
 import {
@@ -365,7 +372,9 @@ export class McpManager {
     const clientMetadataUrl = clientMetadataUrlFor(window.location.origin, base)
     return new BrowserOAuthProvider({
       serverUrl: record.url,
-      redirectUrl: oauthRedirectUrl(window.location.origin, base),
+      // A host with its own flow (the Chrome extension: chrome.identity's chromiumapp.org
+      // address) names the redirect; else the app's own address.
+      redirectUrl: host.oauth?.redirectUrl() ?? oauthRedirectUrl(window.location.origin, base),
       clientName: 'Agent (agent.dudko.dev)',
       storage: new VaultOAuthStorage({ dbName: STORAGE.core }),
       ...(clientMetadataUrl ? { clientMetadataUrl } : {}),
@@ -806,6 +815,25 @@ export class McpManager {
     // An authorization page is https (or this machine): nothing else is navigated to.
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopback(url))) {
       this.setView(id, { status: 'error', tools: [], problem: { key: 'mcp.err.oauth' } })
+      return
+    }
+    // The host's own flow (an extension page cannot be sent back to): the answer is checked
+    // (`hostedOAuthReturn`) and finished here, without a page load.
+    const hosted = host.oauth
+    if (hosted) {
+      void (async () => {
+        const returned = await hosted.launch(url.href).catch(() => undefined)
+        const callback = hostedOAuthReturn(returned, hosted.redirectUrl(), url.href)
+        if (!callback) {
+          this.setView(id, {
+            status: 'needs-authorization',
+            tools: [],
+            problem: { key: 'mcp.err.oauth' },
+          })
+          return
+        }
+        await this.finishSignIn({ serverId: id, callback })
+      })()
       return
     }
     writePending(id)

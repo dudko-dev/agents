@@ -29,8 +29,10 @@ describe('the host seam (src/host/)', () => {
       Object.values(host.features),
       Object.keys(host.features).map(() => true),
     )
-    for (const name of ['pdf', 'scan', 'vectorize', 'onDeviceChat', 'onDeviceModels'] as const)
+    for (const name of ['pdf', 'scan', 'vectorize', 'onDeviceModels'] as const)
       assert.equal(typeof host.workers[name], 'function', name)
+    for (const name of ['load', 'Setup', 'worker'] as const)
+      assert.equal(typeof host.deviceChat?.[name], 'function', name)
     assert.equal(host.settingsTab, undefined)
     assert.equal(host.ChatBar, undefined)
     assert.equal(host.chatLabels, undefined)
@@ -46,6 +48,20 @@ describe('the host seam (src/host/)', () => {
       const rel = relative(src, path).replaceAll('\\', '/')
       if (rel === 'host/web.ts') continue
       const code = readFileSync(path, 'utf8')
+      // "Chat on this device" - its modules and its screen, the catalogue (model libraries'
+      // addresses) with them - is reached through the host only: no import of it outside its
+      // own folder and the web host.
+      // (`host/types.ts` names their types only.)
+      if (
+        !rel.startsWith('device-chat/') &&
+        !['ui/OnDeviceSetup.tsx', 'host/types.ts'].includes(rel)
+      )
+        for (const m of code.matchAll(/(?:import\(|from)\s*['"]([^'"]+)['"]/g))
+          assert.doesNotMatch(
+            m[1],
+            /device-chat\/|OnDeviceSetup/,
+            `${rel} imports ${m[1]} (mutation: a direct import in webllm.ts → fails)`,
+          )
       for (const m of code.matchAll(/new URL\(\s*['"]([^'"]+)['"]/g))
         assert.doesNotMatch(m[1], workers, `${rel} names ${m[1]}`)
     }

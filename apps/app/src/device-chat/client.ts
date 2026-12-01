@@ -36,7 +36,7 @@ const failAll = (message: string, failure: LoadFailure) => {
 const start = (): Worker => {
   if (worker) return worker
   // Named by the host (`src/host/web.ts`): a host without "Chat on this device" has no worker.
-  const make = host.workers.onDeviceChat
+  const make = host.deviceChat?.worker
   if (!make) throw new Error('Chat on this device is not part of this build')
   const w = make()
   w.onmessage = (e: MessageEvent<FromWorker>) => {

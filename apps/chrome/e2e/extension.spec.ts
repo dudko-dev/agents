@@ -256,9 +256,15 @@ test('Settings → Browser: the DevTools switch, what is shared, the microphone 
   const opened = ext.context.waitForEvent('page')
   await panel.getByRole('button', { name: 'Allow the microphone…' }).click()
   expect((await opened).url()).toBe(ext.url('mic.html'))
-  // MCP servers: no OAuth sign-in in the extension (no address to come back to).
+  // MCP servers: the sign-in by OAuth is offered (Chrome's own flow, `identity`).
   await panel.getByRole('tab', { name: 'MCP servers' }).click()
-  await expect(panel.getByText('OAuth', { exact: false })).toHaveCount(0)
+  await panel.getByRole('button', { name: 'Add a server' }).click()
+  await expect(panel.getByRole('radio', { name: 'Sign in (OAuth)' })).toBeVisible()
+  // Memory: search by meaning may run on this device (the runtime is in the package).
+  await panel.getByRole('tab', { name: 'Memory' }).click()
+  await expect(panel.getByTestId('semantic-provider').locator('option[value="device"]')).toHaveText(
+    'On this device',
+  )
 })
 
 test('a follow-up keeps the conversation and its tools: the second turn is planned with the first one and the browser’s catalogue', async () => {

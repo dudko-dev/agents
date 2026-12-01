@@ -23,14 +23,18 @@ export const host: AppHost = {
       new Worker(new URL('../tools/docs/vectorize.worker.ts', import.meta.url), {
         type: 'module',
       }),
-    onDeviceChat: () =>
-      new Worker(new URL('../device-chat/device-chat.worker.ts', import.meta.url), {
-        type: 'module',
-        name: 'on-device-model',
-      }),
     onDeviceModels: () =>
       new Worker(new URL('../device-models/device-models.worker.ts', import.meta.url), {
         type: 'module',
+      }),
+  },
+  deviceChat: {
+    load: () => import('../device-chat/index.ts'),
+    Setup: () => import('../ui/OnDeviceSetup.tsx'),
+    worker: () =>
+      new Worker(new URL('../device-chat/device-chat.worker.ts', import.meta.url), {
+        type: 'module',
+        name: 'on-device-model',
       }),
   },
   useRunTools: () => undefined,

@@ -56,7 +56,10 @@ import { useOnline } from './ui/use-online.ts'
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
 /** "Chat on this device": the catalogue, the consent, the download - a chunk of its own. */
-const OnDeviceSetup = lazy(() => import('./ui/OnDeviceSetup.tsx'))
+// Through the host (`AppHost.deviceChat`): a host without it has no such screen in its build.
+const OnDeviceSetup = lazy(() =>
+  host.deviceChat ? host.deviceChat.Setup() : Promise.reject(new Error('not in this build')),
+)
 /** A new copy of the app starts here: "Restore from a backup" (the backup chunk, on demand). */
 const RestoreStart = lazy(() =>
   import('./ui/settings/BackupSection.tsx').then((m) => ({ default: m.RestoreStart })),

@@ -11,6 +11,7 @@ import {
 } from '../src/mcp/fetch.ts'
 import {
   PENDING_TTL_MS,
+  hostedOAuthReturn,
   oauthCallbackOf,
   pendingOf,
   withoutOAuthParams,
@@ -523,6 +524,56 @@ describe('the way back from a sign-in', () => {
     // Anywhere else the page's address is not in the document: it registers itself instead.
     assert.equal(clientMetadataUrlFor('http://127.0.0.1:4174', '/app/'), undefined)
     assert.equal(clientMetadataUrlFor('https://preview.example.dev', '/app/'), undefined)
+  })
+})
+
+describe("a host's own sign-in flow (the Chrome extension: chrome.identity)", () => {
+  const redirect = 'https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/mcp'
+  const asked = 'https://as.example.com/authorize?client_id=c&state=s-123&redirect_uri=x'
+  test('the redirect URI exactly, with the state that was sent: the answer is taken (mutations: no origin check / no path check / no state check → fail)', () => {
+    assert.deepEqual(hostedOAuthReturn(`${redirect}?code=abc&state=s-123`, redirect, asked), {
+      code: 'abc',
+      state: 's-123',
+      iss: undefined,
+      error: undefined,
+      errorDescription: undefined,
+    })
+    // A refusal at the server comes back the same way, and is said as one.
+    assert.equal(
+      hostedOAuthReturn(`${redirect}?error=access_denied&state=s-123`, redirect, asked)?.error,
+      'access_denied',
+    )
+    for (const [returned, why] of [
+      [undefined, 'nothing came back (closed, cancelled)'],
+      ['not a url', 'not an address'],
+      [`https://evil.example/mcp?code=abc&state=s-123`, 'another site'],
+      [`https://other.chromiumapp.org/mcp?code=abc&state=s-123`, "another extension's address"],
+      [`http://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/mcp?code=abc&state=s-123`, 'http'],
+      [`${redirect}/x?code=abc&state=s-123`, 'another path'],
+      [
+        `https://abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/?code=abc&state=s-123`,
+        'the root',
+      ],
+      [
+        `https://u:p@abcdefghijklmnopabcdefghijklmnop.chromiumapp.org/mcp?code=abc&state=s-123`,
+        'credentials',
+      ],
+      [`${redirect}?code=abc&state=other`, 'another state'],
+      [`${redirect}?code=abc`, 'no state'],
+      [`${redirect}?state=s-123`, 'no answer'],
+    ] as const)
+      assert.equal(hostedOAuthReturn(returned, redirect, asked), undefined, why)
+    // An authorization request without a state is never completed this way.
+    assert.equal(
+      hostedOAuthReturn(`${redirect}?code=abc`, redirect, 'https://as.example.com/authorize'),
+      undefined,
+    )
+  })
+  test('the manager sends a hosted sign-in through the check, never straight to the code exchange', () => {
+    const src = readFileSync(new URL('../src/mcp/manager.ts', import.meta.url), 'utf8')
+    assert.match(src, /hosted\.launch\(url\.href\)/)
+    assert.match(src, /hostedOAuthReturn\(returned, hosted\.redirectUrl\(\), url\.href\)/)
+    assert.equal(src.match(/finishSignIn\(/g)?.length, 3, 'its definition, the load, the host')
   })
 })
 

@@ -40,8 +40,9 @@ export interface AppHostFeatures {
    */
   docTools: boolean
   /**
-   * Signing in to an MCP server (OAuth): the authorization server sends the browser back to the
-   * app's address. An extension page cannot be such an address yet.
+   * Signing in to an MCP server (OAuth). On the web the authorization server sends the page back
+   * to the app's address; a host whose page cannot be such an address brings its own flow
+   * (`AppHost.oauth`) - without one this is off.
    */
   mcpOAuth: boolean
   /** The word "Agent" beside the mark in the bars: off where the host draws its own title. */
@@ -53,8 +54,20 @@ export interface AppHostWorkers {
   pdf?: () => Worker
   scan?: () => Worker
   vectorize?: () => Worker
-  onDeviceChat?: () => Worker
   onDeviceModels?: () => Worker
+}
+
+/**
+ * "Chat on this device" (WebLLM): its modules, its setup screen and its worker - named only by a
+ * host that offers it (`src/host/web.ts`), so another host's build has none of them, the
+ * catalogue (the model libraries' addresses) included.
+ */
+export interface HostDeviceChat {
+  /** Its modules (caches, catalogue, model, the worker's client): a lazy chunk. */
+  load: () => Promise<typeof import('../device-chat/index.ts')>
+  /** Its setup screen (the catalogue, the consent, the download): a lazy chunk. */
+  Setup: () => Promise<typeof import('../ui/OnDeviceSetup.tsx')>
+  worker: () => Worker
 }
 
 /** What the host's tools may read of the run, at the moment of a call. */
@@ -76,6 +89,20 @@ export interface HostRunTools {
   maxStepsPerTask?: number
 }
 
+/**
+ * A host's own way through an OAuth sign-in, for a page that cannot be the redirect target (an
+ * extension page): Chrome's `chrome.identity.launchWebAuthFlow` with its
+ * `https://<id>.chromiumapp.org/` address. The app checks what comes back
+ * (`mcp/oauth-return.ts`' `hostedOAuthReturn`: that address exactly, the state it sent) before
+ * the core checks it again and exchanges the code.
+ */
+export interface HostOAuth {
+  /** The redirect URI registered with the authorization server and sent with the request. */
+  redirectUrl: () => string
+  /** Opens the authorization page (from the person's click); resolves with the address it was sent back to. */
+  launch: (authorizationUrl: string) => Promise<string | undefined>
+}
+
 /** A tab of Settings the host adds (after Providers). */
 export interface HostSettingsTab {
   /** Its name on the tab. */
@@ -87,6 +114,8 @@ export interface AppHost {
   name: string
   features: AppHostFeatures
   workers: AppHostWorkers
+  /** "Chat on this device" (see `HostDeviceChat`); none: not offered, not in the build. */
+  deviceChat?: HostDeviceChat
   /** A React hook: the host's part of the agent (always called, in the agent's hook). */
   useRunTools: (context: HostRunContext) => HostRunTools | undefined
   /** A React hook: what goes with each message as quoted data (the chat's `pageContext`). */
@@ -99,4 +128,6 @@ export interface AppHost {
    * true only of the host - e.g. how to allow the microphone where the browser shows no prompt.
    */
   chatLabels?: AgentLabelsOverride
+  /** The sign-in to MCP servers through the host (see `HostOAuth`); none: the page's address. */
+  oauth?: HostOAuth
 }

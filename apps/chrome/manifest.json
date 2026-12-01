@@ -11,7 +11,8 @@
     "tabs",
     "scripting",
     "activeTab",
-    "debugger"
+    "debugger",
+    "identity"
   ],
   "optional_host_permissions": [
     "https://*/*",

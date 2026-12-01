@@ -44,7 +44,7 @@ export const PROVIDER_ORDER: ProviderId[] = (
     'local',
     'webllm',
   ] satisfies ProviderId[]
-).filter((id) => id !== 'webllm' || host.features.deviceChat)
+).filter((id) => id !== 'webllm' || (host.features.deviceChat && host.deviceChat !== undefined))
 
 /** Read a provider's models with a credential (= check the key). Throws a ProviderError. */
 export const listModels = (
