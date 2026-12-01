@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Agent by dudko.dev</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+    <script type="module" src="sidepanel.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <img class="bar__logo" src="icons/icon-32.png" alt="" width="20" height="20" />
+      <span class="bar__title">Agent</span>
+      <button id="settings-toggle" class="bar__button" type="button" aria-expanded="false" aria-controls="settings">
+        Settings
+      </button>
+    </header>
+    <form id="settings" class="settings" hidden autocomplete="off">
+      <label class="field">
+        <span>Provider</span>
+        <select id="provider" name="provider"></select>
+      </label>
+      <label class="field">
+        <span>Model</span>
+        <input id="model" name="model" list="model-suggestions" spellcheck="false" required />
+        <datalist id="model-suggestions"></datalist>
+      </label>
+      <label class="field">
+        <span>API key</span>
+        <input id="api-key" name="apiKey" type="password" spellcheck="false" />
+      </label>
+      <p class="hint">
+        <span id="key-state"></span>
+        <a id="key-link" target="_blank" rel="noopener noreferrer">Get a key</a>
+      </p>
+      <p class="hint">
+        The key is stored encrypted on this device and sent only to the provider you picked.
+      </p>
+      <div class="actions">
+        <button type="submit" class="primary">Save</button>
+        <button type="button" id="forget-key">Remove key</button>
+      </div>
+      <p id="status" class="status" role="status"></p>
+    </form>
+    <main class="chat-area">
+      <p id="setup-note" class="setup-note" hidden>
+        Add an API key in Settings to start: Google, Anthropic, OpenAI or OpenRouter.
+      </p>
+      <dd-agent-chat id="chat" chat-title="Agent" hidden></dd-agent-chat>
+    </main>
+  </body>
+</html>

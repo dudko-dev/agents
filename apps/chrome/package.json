@@ -1,0 +1,43 @@
+{
+  "name": "chrome",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Agent by dudko.dev: the in-browser agent in Chrome's side panel, with tools for the browser's tabs and windows. An unpacked extension, built locally; never published.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "icons": "node scripts/icons.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" playwright.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" playwright.config.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.111",
+    "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/openai": "^4.0.125",
+    "@ai-sdk/openai-compatible": "^3.0.96",
+    "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-element": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/chrome": "^0.1.32",
+    "@types/node": "^22.9.0",
+    "ai": "^7.0.184",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3"
+  },
+  "nx": {
+    "targets": {
+      "test:e2e": {
+        "dependsOn": [
+          "build"
+        ]
+      }
+    }
+  }
+}

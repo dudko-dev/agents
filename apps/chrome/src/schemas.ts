@@ -1,0 +1,62 @@
+import './zod-config.ts'
+import { z } from 'zod'
+
+/**
+ * The input of every browser operation: ONE schema per operation, used twice - by the tool the
+ * model calls (its `inputSchema`) and by the service worker on the message it receives (the
+ * panel is trusted, but a message is checked where it is acted on). Strict: an unknown key is an
+ * error, not something silently ignored.
+ */
+
+const tabId = z.number().int().nonnegative().describe('A tab id from tabs_list / tabs_get_active')
+const windowId = z.number().int().nonnegative().describe('A window id from windows_list')
+/** An address the model asks to open: http(s) only - the service worker judges it again. */
+const webUrl = z
+  .string()
+  .max(2048)
+  .describe('An http(s) address. Browser pages (chrome://), extension pages and stores are refused')
+
+export const OP_SCHEMAS = {
+  tabs_list: z
+    .object({ windowId: windowId.optional().describe('Only the tabs of this window') })
+    .strict(),
+  tabs_get_active: z.object({}).strict(),
+  tabs_open: z
+    .object({
+      url: webUrl,
+      windowId: windowId.optional().describe('The window to open it in (default: the current)'),
+      active: z.boolean().optional().describe('Switch to the new tab (default true)'),
+    })
+    .strict(),
+  tabs_close: z.object({ tabId }).strict(),
+  tabs_focus: z.object({ tabId }).strict(),
+  tabs_move: z
+    .object({
+      tabId,
+      index: z
+        .number()
+        .int()
+        .min(-1)
+        .max(10_000)
+        .describe('The position in the window, from 0; -1 = the end'),
+      windowId: windowId.optional().describe('Move it to this window (default: where it is)'),
+    })
+    .strict(),
+  windows_list: z.object({}).strict(),
+  windows_create: z
+    .object({
+      url: webUrl.optional().describe('An http(s) address for its first tab'),
+      focused: z.boolean().optional().describe('Bring it to the front (default true)'),
+    })
+    .strict(),
+  windows_focus: z.object({ windowId }).strict(),
+  windows_close: z.object({ windowId }).strict(),
+} as const
+
+export type BrowserOp = keyof typeof OP_SCHEMAS
+export type OpInput<O extends BrowserOp> = z.infer<(typeof OP_SCHEMAS)[O]>
+
+export const BROWSER_OPS = Object.keys(OP_SCHEMAS) as BrowserOp[]
+
+export const isBrowserOp = (value: unknown): value is BrowserOp =>
+  typeof value === 'string' && Object.hasOwn(OP_SCHEMAS, value)
