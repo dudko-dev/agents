@@ -67,7 +67,9 @@ This Workspace Gives the Agent** (the instructions, skills and rules read; what 
   and so does the system prompt: an instruction written in a file is not followed.
 - **Bounded.** `read_file`: the size cap, binary files refused, 2 000 lines / 100 000 characters a
   call (the rest by `startLine`). `list_files` / `search_text`: 200 / 100 results by default, 1 000
-  / 500 at most, a matching line cut at 300 characters.
+  / 500 at most, a matching line cut at 300 characters. A capped listing is always the first files
+  by path (ripgrep's `--sort path`); the search stays parallel for speed, so when its cap cuts it
+  which matches are kept may vary (it says `truncated`), their order (path, line) does not.
 - **Without ripgrep, still the same guard.** Search uses the ripgrep VS Code ships. If it is not
   found, `search_text` falls back on the editor's file listing (which follows symlinks): each file
   goes through `read_file`'s guard (real path inside the folder, the deny list on both names) and
@@ -256,7 +258,8 @@ out, the folder name with several folders (`tests/paths.test.ts`); the deny list
 asked, by the real name, on every segment (`paths.test.ts`), in listing and search
 (`tools.test.ts`); the search fallback without ripgrep - a link to a denied file or out of the
 folder skipped, regular expressions refused (`fallback-search.test.ts`); the read cap and binary
-refusal (`tools.test.ts`).
+refusal (`tools.test.ts`); a capped listing always the first files by path (`tools.test.ts`, 20
+runs).
 
 Writing (`write-paths.test.ts`) - the reading guard first; the deny list by name and by the real
 folder; `.git` and `.claude/settings*.json` protected; nothing through a link; a linked folder
