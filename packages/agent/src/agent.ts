@@ -45,6 +45,7 @@ import {
   createAskUserTool,
 } from './ask-user.ts'
 import { ASK_USER_TOOL, resolveAskUser } from './ask-user-shared.ts'
+import { resolvePageContextConfig } from './page-context-shared.ts'
 import type {
   AgentEvent,
   AskUserHandler,
@@ -261,6 +262,8 @@ export const createAgent = async (
   // for one call) and which may park the run. Only when somebody can answer: the host's handler,
   // or (a subagent the host defined, run in-process) the run that called it.
   const askUserSettings = resolveAskUser(config.askUser)
+  // A wrong config.pageContext is said at once, not at the first run with a context.
+  resolvePageContextConfig(config.pageContext)
   const askUserRoute = askUserSettings ? askUserRouteOf(config) : undefined
   const askUserOwn = askUserSettings?.onQuestion
     ? {

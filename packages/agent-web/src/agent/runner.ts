@@ -1,3 +1,13 @@
+import {
+  cleanPageContext,
+  pageContextKeys,
+  pageContextNote,
+  renderPageContext,
+  resolvePageContextConfig,
+  withPageContextNote,
+  type CleanPageContext,
+  type PageContext,
+} from '../page-context-shared.js'
 import type { LanguageModel, ToolSet } from 'ai'
 import { resolveCaching } from '../caching.js'
 import type { BrowserAgentConfig } from '../config.js'
@@ -206,6 +216,15 @@ export interface RunOptions {
    * `capabilities.files`).
    */
   files?: RunFile[]
+  /**
+   * What the user is looking at, given by the host (a flat record of strings, numbers,
+   * booleans): `{ path: '/docs', title: 'Docs' }`. Cleaned and capped (`config.pageContext`),
+   * shown to the planner, the executor and the synthesizer in the USER prompt, fenced and
+   * labelled as data the page supplied - never instructions, never a policy input. The session
+   * memory keeps one short line of it (`(page: <title or path>)`), never the values. Ignored on
+   * resume (the checkpoint's context wins, like its goal). See docs/capabilities.md, "Page context".
+   */
+  context?: PageContext
 }
 
 export interface RunResult {
@@ -238,6 +257,11 @@ export interface RunResult {
    * failed run has it too: what it did before it ended.
    */
   actionRecord?: string
+  /**
+   * The one short line the session memory kept of the run's page context, `(page: <title or
+   * path>)`. Absent without a context, or when it had neither a title nor a path.
+   */
+  pageNote?: string
 }
 
 export interface CompactOptions {
@@ -520,6 +544,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   // (a subagent the host defined, run in-process) the run that called it, or (a helper the model
   // started) its caller. Checked here: a value that is not usable is a configuration error.
   const askUserSettings = resolveAskUser(config.askUser)
+  // config.pageContext checked here: a wrong value is a configuration error, said at once.
+  const pageContextConfig = resolvePageContextConfig(config.pageContext)
   const askUserRoute = askUserRouteOf(config)
   const askUserOn = seed
     ? seed.askUser !== undefined
@@ -1027,6 +1053,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       skills: [],
     }
     if (!text) return result
+    // The page context in force: a resume keeps the checkpoint's (like its goal), a fresh run
+    // takes the one it was given, cleaned and capped; a message's replaces it when delivered.
+    // Only the stage prompts read it - never approval, egress, tool choice or the sandbox.
+    let pageContext: CleanPageContext | undefined = resumed
+      ? resumed.pageContext
+      : cleanPageContext(opts.context, pageContextConfig)
+    const pageNote = pageContextNote(pageContext)
+    if (pageNote) result.pageNote = pageNote
 
     const state = async (): Promise<string | undefined> =>
       config.describeState ? config.describeState() : undefined
@@ -1255,7 +1289,21 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           ...(m.origin ? { origin: m.origin } : {}),
         })
         log.info(`message from the user (delivered at ${at}):`, m.text)
-        void remember({ role: 'user', content: neutralizeActionRecords(m.text) })
+        // A context sent with the message replaces the run's: only the latest one is shown.
+        const sent = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+        if (sent) {
+          pageContext = sent
+          emit({
+            type: 'page.context',
+            keys: pageContextKeys(sent),
+            at: 'message',
+            ...(sent.dropped ? { dropped: sent.dropped } : {}),
+          })
+        }
+        void remember({
+          role: 'user',
+          content: withPageContextNote(neutralizeActionRecords(m.text), sent),
+        })
       }
       return taken.map((m) => m.text)
     }
@@ -1282,6 +1330,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           }
         : {}),
     })
+    if (!resumed && pageContext) {
+      emit({
+        type: 'page.context',
+        keys: pageContextKeys(pageContext),
+        at: 'run',
+        ...(pageContext.dropped ? { dropped: pageContext.dropped } : {}),
+      })
+    }
     // From here a `send` is announced as it comes (and anything sent earlier, now).
     port?.attach(emit)
     let images = [...(opts.images ?? []), ...(opts.files ?? [])]
@@ -1429,6 +1485,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         ? { attachmentsNote: NO_ATTACHMENT_NOTE }
         : {}),
       userUpdates: () => userUpdates.map((u) => u.text),
+      pageContext: () => renderPageContext(pageContext),
       ...(port ? { takeRoundUpdates: () => deliver('round') } : {}),
     }
     // Memory is text: an image is remembered by its name, not its pixels.
@@ -1438,7 +1495,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         // Only the runner writes a "[done: ...]": the user's own look-alike is made harmless.
         content: images.length
           ? `${neutralizeActionRecords(text)}\n[attached: ${images.map((f, i) => f.name ?? `${attachmentKind(f)} ${i + 1}`).join(', ')}]`
-          : neutralizeActionRecords(text),
+          : withPageContextNote(neutralizeActionRecords(text), pageContext),
       })
     log.info('run:', text, images.length ? `(+${images.length} image(s))` : '')
 
@@ -1573,6 +1630,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         discovered: [...discovered],
         attachments: images.length,
         ...(userUpdates.length ? { userUpdates: userUpdates.map((u) => ({ ...u })) } : {}),
+        ...(pageContext ? { pageContext } : {}),
         ...(escalationCount ? { escalations: escalationCount } : {}),
         ...(spawnRun && !seed && spawnRun.root.spawned
           ? { subagentsSpawned: spawnRun.root.spawned }

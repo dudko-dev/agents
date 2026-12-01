@@ -79,6 +79,7 @@ export const createPlan = async (
       mode,
       history: ctx.history,
       ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
+      ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),
       skills: skillIndex,
       searchMode: ctx.strategy === 'search',
       ...(ctx.sandbox ? { sandbox: ctx.sandbox.planner } : {}),

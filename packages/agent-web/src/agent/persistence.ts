@@ -1,3 +1,4 @@
+import type { CleanPageContext } from '../page-context-shared.js'
 import type { IPlan, IPlanStep, IStepResult, IUsage } from './loop-types.js'
 
 /**
@@ -71,6 +72,11 @@ export interface RunSnapshot {
    * correction the user had already made.
    */
   userUpdates?: { text: string; reconciled: boolean }[]
+  /**
+   * The page context in force (cleaned and capped: the latest one the run was given), so that a
+   * resume prompts as the run did. Absent without one.
+   */
+  pageContext?: CleanPageContext
   /** Escalations so far (counts against `escalation.maxPerRun` on resume). */
   escalations?: number
   /** Helpers the model started so far (counts against `subagents.dynamic.maxChildren` on resume). */

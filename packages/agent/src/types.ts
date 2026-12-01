@@ -1,6 +1,7 @@
 import type { FetchLike, OAuthClientProvider } from '@modelcontextprotocol/client'
 import type { LanguageModel, ToolSet } from 'ai'
 import type { RunControl } from './control.ts'
+import type { CleanPageContext, PageContext, PageContextConfig } from './page-context-shared.ts'
 import type { IDecisionConfig, IDecisionEvent, IDecisionModel } from './decision.ts'
 import type { PipelineEvent } from './pipeline-engine.ts'
 import type { IEgressPolicy } from './safe-fetch.ts'
@@ -635,6 +636,11 @@ export interface IAgentConfig {
   // the run until the answer comes. The question and options are the MODEL's text, cleaned: show
   // them as plain text. See the README, "Asking the user".
   askUser?: boolean | IAskUserConfig
+  // How much of a page context (`run({ context })`, `control.send(text, { context })`) the agent
+  // takes: `maxChars` (keys and values together, default 2000), `include` / `exclude` (exact key
+  // names). The context itself is off until the host passes one; this only narrows it. It is
+  // UNTRUSTED data in the user prompt, never a policy input. See the README, "Page context".
+  pageContext?: PageContextConfig
   // 'auto' switches to 'search' above this many tools. Default 40.
   toolSearchThreshold?: number
   // Default connect + tools/list timeout for every MCP server (each server
@@ -1011,6 +1017,10 @@ type AgentEventBody =
     }
   // A message sent with RunControl.send is waiting for the next boundary.
   | { type: 'message.queued'; id: string; text: string }
+  // A page context reached the run: with the run ('run') or with a message sent while it went
+  // ('message', when that message is delivered). The KEYS only, never the values; `dropped` =
+  // entries the caps, the cleaning or config.pageContext left out.
+  | { type: 'page.context'; keys: string[]; at: 'run' | 'message'; dropped?: number }
   // The message reached the model. 'round' = between tool-calling rounds inside a step, so
   // the rest of that step can act on it (the replanner weighs it at the end of the step);
   // 'step' = at a step boundary, where it forces the replanner to look at the plan;
@@ -1137,6 +1147,12 @@ export interface IAgentRunOptions {
   // An id that is not pending is refused; an item left unanswered parks the run again. Needs
   // persistence.journal. See the README, "Parking a run".
   answers?: Record<string, ParkAnswer>
+  // What the user is looking at, given by the host (a flat record of strings, numbers, booleans):
+  // `{ path: '/docs', title: 'Docs' }`. Cleaned and capped (config.pageContext), shown to the
+  // planner, the executor and the synthesizer in the USER prompt, fenced and labelled as data
+  // the page supplied - never instructions, never a policy input. Ignored on resume (the
+  // snapshot's context wins, like its input). See the README, "Page context".
+  context?: PageContext
 }
 
 // The answer to a parked 'tool' item: the result the tool would have returned, or its failure.
@@ -1199,6 +1215,10 @@ export interface IAgentRunResult {
   // history you pass to the next run: `withActionRecord(result.text, result.actionRecord)`. A run
   // that throws (a stop, a failure) carries it on the error: `actionRecordOf(err)`.
   actionRecord?: string
+  // The one short line a conversation keeps of the run's page context, `(page: <title or path>)`:
+  // keep it under the user's turn in the history you pass to the next run (the values themselves
+  // are not kept). Absent without a context, or when it had neither a title nor a path.
+  pageNote?: string
   // Set when the run PARKED instead of finishing (persistence.journal): `text` is '' and the
   // run waits for `parked.items`. Resume it with `resumeFromRunId` and `answers`.
   parked?: IParkedRun
@@ -1248,6 +1268,9 @@ export interface IRunSnapshot {
   // replanner has already weighed each. A resumed run keeps them: otherwise it would forget a
   // correction the user had already made.
   userUpdates?: { text: string; reconciled: boolean }[]
+  // The page context in force (cleaned and capped: the latest one the run was given), so that a
+  // resume prompts as the run did. Absent without one.
+  pageContext?: CleanPageContext
   // Escalations so far (counts against escalation.maxPerRun on resume).
   escalations?: number
   // Helpers the model started so far (counts against subagents.dynamic.maxChildren on resume).

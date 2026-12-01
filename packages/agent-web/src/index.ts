@@ -13,7 +13,28 @@ export type {
 } from './agent/runner.js'
 // Steer a run while it goes: send a message, stop one subagent.
 export { createRunControl } from './agent/control.js'
-export type { RunControl, SubagentInfo } from './agent/control.js'
+export type { RunControl, RunControlSendOptions, SubagentInfo } from './agent/control.js'
+export {
+  cleanPageContext,
+  PAGE_CONTEXT_CLIPPED,
+  PAGE_CONTEXT_DEFAULT_MAX_CHARS,
+  PAGE_CONTEXT_HEADING,
+  PAGE_CONTEXT_MAX_CHARS_LIMIT,
+  PAGE_CONTEXT_MAX_ENTRIES,
+  PAGE_CONTEXT_MAX_KEY_CHARS,
+  PAGE_CONTEXT_MAX_VALUE_CHARS,
+  PAGE_CONTEXT_PREAMBLE,
+  pageContextKeys,
+  pageContextNote,
+  renderPageContext,
+  withPageContextNote,
+} from './page-context-shared.js'
+export type {
+  CleanPageContext,
+  PageContext,
+  PageContextConfig,
+  PageContextValue,
+} from './page-context-shared.js'
 export type {
   EscalationConfig,
   EscalationReason,

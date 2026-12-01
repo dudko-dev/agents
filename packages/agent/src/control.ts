@@ -1,3 +1,4 @@
+import { copyPageContext, type PageContext } from './page-context-shared.ts'
 import type { AgentEvent } from './types.ts'
 
 /**
@@ -42,8 +43,11 @@ export interface RunControl {
    * Accepted does not mean delivered: a message that arrives after the last boundary
    * (while the answer is being written) comes back in `RunResult.undelivered`, so the
    * host can send it next.
+   *
+   * `options.context`: what the user is looking at as they send it (see `run({ context })`); it
+   * replaces the run's context when the message is delivered.
    */
-  send(text: string): boolean
+  send(text: string, options?: RunControlSendOptions): boolean
   /**
    * Messages sent and not yet delivered. Once the run is over: the ones it never got to show
    * the model (the same list as `RunResult.undelivered`, which a run that threw cannot return).
@@ -59,9 +63,16 @@ export interface RunControl {
   stopSubagent(id: string): boolean
 }
 
+export interface RunControlSendOptions {
+  /** The page context sent with the message: replaces the run's when the message is delivered. */
+  context?: PageContext
+}
+
 export interface QueuedMessage {
   id: string
   text: string
+  /** The page context sent with it, as given (the run cleans it against its config). */
+  context?: PageContext
 }
 
 /** What the runner and the subagent tool use; deliberately not part of the public surface. */
@@ -101,10 +112,15 @@ export const createRunControl = (): RunControl => {
   const children = new Map<string, { info: SubagentInfo; stop: () => void }>()
 
   const control: RunControl = {
-    send(text) {
+    send(text, options) {
       const clean = typeof text === 'string' ? text.trim() : ''
       if (!clean || ended) return false
-      const message = { id: `msg-${(seq += 1)}`, text: clean }
+      const context = copyPageContext(options?.context)
+      const message: QueuedMessage = {
+        id: `msg-${(seq += 1)}`,
+        text: clean,
+        ...(context ? { context } : {}),
+      }
       queue.push(message)
       emit?.({ type: 'message.queued', id: message.id, text: message.text })
       return true

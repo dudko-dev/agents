@@ -148,6 +148,7 @@ export const executeStep = async (
     activeSkills: active.length ? renderActiveSkills(active) : undefined,
     searchMode: searchMode && Boolean(ctx.tools[FIND_TOOLS_NAME]),
     updates: ctx.userUpdates?.(),
+    ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),
     ...(ctx.learning?.nudge ? { learning: { fetch: Boolean(ctx.tools[WEB_FETCH_TOOL]) } } : {}),
     ...(ctx.sandbox ? { sandbox: ctx.sandbox.executor } : {}),
     ...(ctx.subagents ? { subagents: SPAWN_EXECUTOR_NOTE } : {}),

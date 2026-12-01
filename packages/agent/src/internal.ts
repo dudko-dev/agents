@@ -1,3 +1,4 @@
+import type { CleanPageContext } from './page-context-shared.ts'
 import type { LanguageModel, ToolSet } from 'ai'
 import type { IApprovalController } from './approval.ts'
 import type { IAskUserChannel } from './ask-user.ts'
@@ -71,6 +72,9 @@ export interface IRunState {
   // What the user said while the run was going (RunControl.send), oldest first, and whether
   // the replanner has weighed each. Reconciled ones always precede the unreconciled ones.
   userUpdates: { text: string; reconciled: boolean }[]
+  // The page context in force (run({ context }), replaced by a message's): only the stage PROMPTS
+  // read it - never approval, egress, tool choice or the sandbox.
+  pageContext?: CleanPageContext
   // Escalations made so far in the run (escalation.maxPerRun).
   escalations?: number
   // The writes of the step in flight, set only while that step may be escalated: the tool wrapper

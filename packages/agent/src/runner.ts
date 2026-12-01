@@ -1,3 +1,9 @@
+import {
+  cleanPageContext,
+  pageContextKeys,
+  pageContextNote,
+  resolvePageContextConfig,
+} from './page-context-shared.ts'
 import { randomUUID } from 'node:crypto'
 import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -548,6 +554,7 @@ const runAgentLoopInner = async (
     return stop?.kind === 'fatal' ? stop.error : undefined
   }
   const compaction = resolveCompaction(ctx.config.compaction)
+  const pageContextConfig = resolvePageContextConfig(ctx.config.pageContext)
   const limits = resolveLimits(ctx.config)
   const maxToolCalls = ctx.config.maxToolCalls
 
@@ -583,7 +590,17 @@ const runAgentLoopInner = async (
         }
       : {}),
     clock: createWaitClock(),
+    // The page context in force: a resume keeps the snapshot's (like its input), a fresh run
+    // takes the one it was given, cleaned and capped. Never a policy input: only the prompts read it.
+    ...(() => {
+      const pageContext = resumed
+        ? resumed.pageContext
+        : cleanPageContext(options.context, pageContextConfig)
+      return pageContext ? { pageContext } : {}
+    })(),
   }
+  // The line a conversation keeps of the context the run was asked with.
+  const pageNote = pageContextNote(state.pageContext)
 
   // proxiedCtx must be in scope BEFORE callPersistence so the persistence
   // error log carries the runId tag (the proxy attaches it; ctx.emit alone
@@ -617,6 +634,14 @@ const runAgentLoopInner = async (
   if (!resumed && options.files?.length) {
     input = await attachRunFiles(ctx.media, input, options.files, signal)
   }
+  if (!resumed && state.pageContext) {
+    proxiedCtx.emit({
+      type: 'page.context',
+      keys: pageContextKeys(state.pageContext),
+      at: 'run',
+      ...(state.pageContext.dropped ? { dropped: state.pageContext.dropped } : {}),
+    })
+  }
   // From here a `send` is announced as it comes (and anything sent earlier, now).
   port?.attach(proxiedCtx.emit)
   // Take what the user sent since the last boundary and hand it to the model: recorded (a
@@ -629,6 +654,17 @@ const runAgentLoopInner = async (
     for (const m of taken) {
       state.userUpdates.push({ text: m.text, reconciled: false })
       proxiedCtx.emit({ type: 'message.delivered', id: m.id, text: m.text, at })
+      // A context sent with the message replaces the run's: only the latest one is shown.
+      const pageContext = m.context ? cleanPageContext(m.context, pageContextConfig) : undefined
+      if (pageContext) {
+        state.pageContext = pageContext
+        proxiedCtx.emit({
+          type: 'page.context',
+          keys: pageContextKeys(pageContext),
+          at: 'message',
+          ...(pageContext.dropped ? { dropped: pageContext.dropped } : {}),
+        })
+      }
     }
     return taken.map((m) => m.text)
   }
@@ -905,6 +941,7 @@ const runAgentLoopInner = async (
     ...(state.activeSkills.length ? { activeSkills: [...state.activeSkills] } : {}),
     ...(state.toolCalls ? { toolCallCount: state.toolCalls } : {}),
     ...(state.userUpdates.length ? { userUpdates: state.userUpdates.map((u) => ({ ...u })) } : {}),
+    ...(state.pageContext ? { pageContext: state.pageContext } : {}),
     ...(state.escalations ? { escalations: state.escalations } : {}),
     ...(state.subagentsSpawned ? { subagentsSpawned: state.subagentsSpawned } : {}),
     // The run's own count only: a routed subagent's questions are its caller's.
@@ -1045,6 +1082,7 @@ const runAgentLoopInner = async (
       trace: [...base.trace],
       iterations: base.iterations,
       usage: totalUsage,
+      ...(pageNote ? { pageNote } : {}),
       parked,
     }
   }
@@ -1484,6 +1522,7 @@ const runAgentLoopInner = async (
     iterations,
     usage: totalUsage,
     ...(compactedHistory ? { compactedHistory } : {}),
+    ...(pageNote ? { pageNote } : {}),
   }
 }
 

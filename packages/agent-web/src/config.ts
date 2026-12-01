@@ -1,3 +1,4 @@
+import type { PageContextConfig } from './page-context-shared.js'
 import type { EscalationConfig, IStepResult, ModelTier } from './agent/loop-types.js'
 import type { RunPersistence } from './agent/persistence.js'
 import type { PromptCachingSetting } from './caching.js'
@@ -191,6 +192,14 @@ export interface BrowserAgentConfig {
    * "Asking the user".
    */
   askUser?: boolean | AskUserConfig
+  /**
+   * How much of a page context (`run(goal, { context })`, `control.send(text, { context })`) the
+   * agent takes: `maxChars` (keys and values together, default 2000), `include` / `exclude`
+   * (exact key names). The context itself is off until the host passes one; this only narrows
+   * it. It is UNTRUSTED data in the user prompt, never a policy input. See
+   * docs/capabilities.md, "Page context".
+   */
+  pageContext?: PageContextConfig
   /**
    * MCP Apps asking this agent's model for a completion (`Agent.sampleForApp`, the app's
    * `sampling/createMessage`): the caps - `maxTokens` per request (1024), `maxRequestsPerMinute`

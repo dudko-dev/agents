@@ -58,6 +58,7 @@ export const synthesizeAnswer = async (
     findings,
     activeSkills: active.length ? renderActiveSkills(active) : undefined,
     updates: ctx.userUpdates?.(),
+    ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),
     ...(ctx.sandbox ? { sandbox: ctx.sandbox.synthesizer } : {}),
     ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
     ...(options.direct ? { direct: true as const, history: ctx.history } : {}),

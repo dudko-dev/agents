@@ -325,6 +325,12 @@ type AgentEventBody =
   /** `origin: 'another-tab'`: another tab of the site sent it (the session relay), not this host. */
   | { type: 'message.queued'; id: string; text: string; origin?: 'another-tab' }
   /**
+   * A page context reached the run: with the run (`run`) or with a message sent while it went
+   * (`message`, when that message is delivered). The KEYS only, never the values; `dropped` =
+   * entries the caps, the cleaning or `config.pageContext` left out.
+   */
+  | { type: 'page.context'; keys: string[]; at: 'run' | 'message'; dropped?: number }
+  /**
    * The message reached the model. `round` = between tool-calling rounds inside a step, so
    * the rest of that step can act on it (the replanner weighs it at the end of the step);
    * `step` = at a step boundary, where it forces the replanner to look at the plan;

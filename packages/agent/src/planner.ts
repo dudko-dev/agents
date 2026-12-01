@@ -225,7 +225,7 @@ const streamPlanOnce = async (
     model: stageModel(ctx, 'planner', ctx.plannerModel),
     schema: planSchemaFor(ctx),
     ...call,
-    prompt: buildPlannerUserPrompt(input, history),
+    prompt: buildPlannerUserPrompt(input, history, ctx.run?.pageContext),
     abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
   })
 
