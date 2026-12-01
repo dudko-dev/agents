@@ -21,12 +21,12 @@ const run = async (path: unknown) => {
   return t.execute({ path }, { toolCallId: 'c1', messages: [] })
 }
 
-test("the paths are the site's pages: the app, the demo, the editor, the docs, the terms, /support/", () => {
+test("the paths are the site's pages: the app, the demo, the Studio, the docs, the terms, /support/", () => {
   for (const path of [
     '/',
     '/app/',
     '/demo/',
-    '/pipeline/',
+    '/studio/',
     '/docs/',
     '/docs/react/chat/',
     '/docs/deploy/cloudflare/',
@@ -44,9 +44,9 @@ test("the paths are the site's pages: the app, the demo, the editor, the docs, t
 })
 
 test('guard: a listed path opens as a URL on agent.dudko.dev; the tool performs nothing else', async () => {
-  assert.equal(sitePageUrl('/pipeline/'), 'https://agent.dudko.dev/pipeline/')
+  assert.equal(sitePageUrl('/studio/'), 'https://agent.dudko.dev/studio/')
   assert.equal(sitePageUrl('/'), 'https://agent.dudko.dev/')
-  assert.deepEqual(await run('/pipeline/'), { url: 'https://agent.dudko.dev/pipeline/' })
+  assert.deepEqual(await run('/studio/'), { url: 'https://agent.dudko.dev/studio/' })
   assert.equal(SITE_ORIGIN, 'https://agent.dudko.dev')
 })
 
@@ -81,15 +81,17 @@ test('guard: a docs page may carry a #anchor of lower-case letters, digits and d
 test('guard: every other kind of path is refused - no host, scheme, climb, query or lookalike', async () => {
   for (const path of [
     '',
-    'pipeline',
-    'pipeline/',
-    '/pipeline',
-    '/Pipeline/',
-    '/pipeline/?x=1',
-    '/pipeline/index.html',
-    '/pipeline//',
+    'studio',
+    'studio/',
+    '/studio',
+    '/Studio/',
+    '/studio/?x=1',
+    // The pipeline editor's old address: moved to /studio/ (the site's _redirects), not a page.
+    '/pipeline/',
+    '/studio/index.html',
+    '/studio//',
     '//evil.example/',
-    '//agent.dudko.dev/pipeline/',
+    '//agent.dudko.dev/studio/',
     '\\\\evil.example\\',
     '/\\evil.example/',
     '/docs/../mcp/demo',
@@ -102,15 +104,15 @@ test('guard: every other kind of path is refused - no host, scheme, climb, query
     '/sitemap-index.xml',
     '/manifest.webmanifest',
     '/@evil.example/',
-    '/pipeline/@evil.example',
-    'https://agent.dudko.dev/pipeline/',
+    '/studio/@evil.example',
+    'https://agent.dudko.dev/studio/',
     'https://evil.example/',
     'javascript:alert(1)',
     'data:text/html,x',
-    '/pipeline/\u0000',
-    '/pipeline/\n',
-    ' /pipeline/',
-    '/pipeline/ ',
+    '/studio/\u0000',
+    '/studio/\n',
+    ' /studio/',
+    '/studio/ ',
     '/app/‮',
     '/nope/',
   ]) {

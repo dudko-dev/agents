@@ -76,10 +76,10 @@ export const SUPPORT_LINK_HOSTS = [
 export const APPS = [
   { path: '/app/', html: 'apps/app/index.html' },
   { path: '/demo/', html: 'apps/demo/index.html' },
-  { path: '/pipeline/', html: 'apps/demo/pipeline/index.html' },
+  { path: '/studio/', html: 'apps/studio/index.html' },
 ] as const
 
-export const TERMS_UPDATED = '2026-11-30'
+export const TERMS_UPDATED = '2026-12-01'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =
   'Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page.'

@@ -53,7 +53,7 @@ test("the site's pages: from apps/site's own sources, each path once and of a pa
   const site = k.siteOf(read)
   const paths = site.pages.map((p: { path: string }) => p.path)
   assert.equal(new Set(paths).size, paths.length)
-  for (const p of ['/', '/app/', '/demo/', '/pipeline/', '/docs/', '/terms/', '/support/']) {
+  for (const p of ['/', '/app/', '/demo/', '/studio/', '/docs/', '/terms/', '/support/']) {
     assert.ok(paths.includes(p), p)
   }
   // A page file whose name is not a path, or a page twice, fails the build.

@@ -1,6 +1,14 @@
+// The pipelines the Studio offers to start from (its "Start from an example" chooser): the ones the
+// demo's pipeline page had - a writer and a reviewer in a loop, research from three angles, a
+// router - and one whose node uses a tool (the workspace files). Each is the engine's definition;
+// `exampleDocument` makes it a document of the definition format, as any version is.
 import type { PipelineDefinition } from '@dudko.dev/agent-web-react/pipeline'
+import {
+  definitionToDocument,
+  pipelineNameOf,
+  type PipelineDocument,
+} from '@dudko.dev/agent-web-ui/pipeline-format'
 
-/** The pipelines the page offers to start from. The first one is loaded on a first visit. */
 export interface PipelineExample {
   id: string
   label: string
@@ -157,6 +165,35 @@ export const EXAMPLES: PipelineExample[] = [
       ],
     },
   },
+  {
+    id: 'notes',
+    label: 'Research to a file (a node with tools)',
+    request: 'What is a pipeline of agents, and when is one better than a single agent?',
+    definition: {
+      version: 1,
+      name: 'Research to a file',
+      entry: 'researcher',
+      nodes: [
+        {
+          id: 'researcher',
+          name: 'Researcher',
+          instructions:
+            'Answer the request in a few short paragraphs: the facts that matter, no filler.',
+          position: { x: 0, y: 40 },
+        },
+        {
+          id: 'archivist',
+          name: 'Archivist',
+          instructions:
+            'Save the text you were given as a Markdown file under /notes/ with fs_write (a short file name from its subject), then reply with the path you wrote and one line on what is in it.',
+          tools: ['files'],
+          position: { x: 380, y: 40 },
+        },
+      ],
+      edges: [{ id: 'e0', from: 'researcher', to: 'archivist' }],
+    },
+  },
 ]
 
-export const STARTER = EXAMPLES[0]
+export const exampleDocument = (e: PipelineExample): PipelineDocument =>
+  definitionToDocument(e.definition, { name: pipelineNameOf(e.definition.name ?? e.id) })

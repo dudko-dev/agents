@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Pipeline Studio at agent.dudko.dev/studio/: the pipelines of an executor (examples/pipelines) - drawn in the canvas editor, saved as versions, run on the executor and watched live.",
+  "description": "Pipeline Studio at agent.dudko.dev/studio/: pipelines drawn in the canvas editor, saved as versions and run in the browser on your own key (the default) or on an executor (examples/pipelines), watched live.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -15,7 +15,15 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" vite.config.ts playwright.config.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.111",
+    "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/openai": "^4.0.125",
+    "@ai-sdk/openai-compatible": "^3.0.96",
+    "@browser-ai/web-llm": "^3.0.4",
     "@dudko.dev/agent-web": "workspace:*",
+    "@mlc-ai/web-llm": "^0.2.89",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.0.184",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -24,11 +32,13 @@
   "devDependencies": {
     "@dudko.dev/agent-web-react": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
+    "@dudko.dev/test-servers": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "fake-indexeddb": "^6.2.8",
     "pipelines": "workspace:*",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",

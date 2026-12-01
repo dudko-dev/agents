@@ -4,7 +4,9 @@
 // `--awr-*` tokens to the editor's colours).
 import '@dudko.dev/agent-web-element'
 import { createBridgeFetch } from '../bridge.ts'
+import { MODE_HINTS, MODE_LABELS, WORK_MODES, isWorkMode, type WorkMode } from '../mode-names.ts'
 import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol.ts'
+import { testRunView } from '../test-run.ts'
 
 interface VsCodeApi {
   postMessage(message: WebviewMessage): void
@@ -20,6 +22,8 @@ interface ChatElement extends HTMLElement {
   lang: string
   theme?: string
   pageContext?: { extra: () => Record<string, string> } | undefined
+  composer?: unknown
+  renderToolCard?: (call: { name: string; status: string; output?: unknown }) => Node | undefined
 }
 
 const vscode = acquireVsCodeApi()
@@ -32,6 +36,94 @@ const themeOf = (body: HTMLElement): 'light' | 'dark' =>
     : 'dark'
 
 let chat: ChatElement | undefined
+/** The chat's mode as the host last said (the picker shows it; a pick goes to the host). */
+let mode: WorkMode = 'write'
+let picker: HTMLSelectElement | undefined
+
+const pickMode = (next: WorkMode): void => {
+  mode = next
+  if (picker) picker.value = next
+  vscode.postMessage({ type: 'mode', mode: next })
+}
+
+/** The header: the mode picker (the host decides what each mode may do). */
+const header = (): HTMLElement => {
+  const bar = document.createElement('div')
+  bar.className = 'mode-bar'
+  const label = document.createElement('label')
+  label.htmlFor = 'mode'
+  label.textContent = 'Mode'
+  const select = document.createElement('select')
+  select.id = 'mode'
+  for (const m of WORK_MODES) {
+    const option = document.createElement('option')
+    option.value = m
+    option.textContent = MODE_LABELS[m]
+    option.title = MODE_HINTS[m]
+    select.append(option)
+  }
+  select.value = mode
+  select.title = MODE_HINTS[mode]
+  select.addEventListener('change', () => {
+    if (isWorkMode(select.value)) {
+      select.title = MODE_HINTS[select.value]
+      pickMode(select.value)
+    }
+  })
+  picker = select
+  bar.append(label, select)
+  return bar
+}
+
+/** `/mode <name>`: the same pick from the message box. */
+const modeCommand = {
+  name: 'mode',
+  description: `Switch the mode: ${WORK_MODES.join(' | ')}`,
+  group: 'Agent',
+  run: (args: string) => {
+    const want = args.trim().toLowerCase()
+    const found = WORK_MODES.find(
+      (m) => m === want || MODE_LABELS[m].toLowerCase() === want || m.split('-')[0] === want,
+    )
+    if (found) pickMode(found)
+  },
+}
+/**
+ * A test run under the answer: passed or failed, the counts, the first failure places - from the
+ * tool's result, as text (`textContent`: the output is data, never markup). The chat's own
+ * `awr-memory` card classes, so it follows the theme inside the chat's shadow root.
+ */
+const testRunCard = (output: unknown): Node | undefined => {
+  const view = testRunView(output)
+  if (!view) return undefined
+  const card = document.createElement('div')
+  card.className = 'awr-memory awr-testrun'
+  card.dataset.state = view.state
+  const body = document.createElement('div')
+  body.className = 'awr-memory__body'
+  const label = document.createElement('span')
+  label.className = 'awr-memory__label'
+  label.textContent = 'Test run'
+  const head = document.createElement('span')
+  head.className = 'awr-memory__text'
+  head.textContent = `${view.state === 'passed' ? '✓' : '✗'} ${view.state[0]!.toUpperCase()}${view.state.slice(1)}${view.summary ? ` - ${view.summary}` : ''}`
+  body.append(label, head)
+  for (const place of view.failures) {
+    const line = document.createElement('code')
+    line.className = 'awr-memory__label'
+    line.textContent = place
+    body.append(line)
+  }
+  if (view.more) {
+    const more = document.createElement('span')
+    more.className = 'awr-memory__label'
+    more.textContent = `and ${view.more} more`
+    body.append(more)
+  }
+  card.append(body)
+  return card
+}
+
 /** The editor's context the host sent last (empty: nothing is shared). */
 let editorContext: Record<string, string> = {}
 const sharing = () => ({ extra: () => editorContext })
@@ -49,13 +141,16 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   // What the person is looking at in the editor, as the host gives it (each piece a switch of the
   // settings, all off by default): the chat's "Sharing" chip shows it before a message goes.
   el.pageContext = sharing()
+  el.composer = { commands: [modeCommand] }
+  el.renderToolCard = (call) =>
+    call.name === 'run_tests' && call.status === 'done' ? testRunCard(call.output) : undefined
   if (sessionId) el.session = sessionId
   el.addEventListener('dd-agent-session', (event) => {
     const id = (event as CustomEvent<{ sessionId?: string }>).detail?.sessionId
     vscode.postMessage({ type: 'session', sessionId: id ?? null })
   })
   el.backend = BRIDGE_BASE_URL
-  document.getElementById('root')!.append(el)
+  document.getElementById('root')!.append(header(), el)
   chat = el
   new MutationObserver(() => {
     chat?.setAttribute('theme', themeOf(document.body))
@@ -71,6 +166,12 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
     editorContext = message.context
     // A new object: the chat draws the chip again.
     if (chat) chat.pageContext = sharing()
+  } else if (message.type === 'mode') {
+    mode = message.mode
+    if (picker) {
+      picker.value = mode
+      picker.title = MODE_HINTS[mode]
+    }
   } else if (message.type === 'new-chat') {
     if (chat) chat.session = undefined
   } else bridge.receive(message)

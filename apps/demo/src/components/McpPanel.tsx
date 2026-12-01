@@ -11,7 +11,7 @@ export interface McpPanelProps {
   mcp: UseMcpServersReturn
   /**
    * The demo's synthetic 185-tool catalogue (shows tool search). A page that has no use for it
-   * (the pipeline editor) leaves both out, and the switch is not drawn.
+   * leaves both out, and the switch is not drawn.
    */
   mockCatalog?: boolean
   onMockCatalog?: (on: boolean) => void

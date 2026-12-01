@@ -268,7 +268,7 @@ test('open_site_page: the bot opens a page of the site - its result in the strea
       tool: 'open_site_page',
       callId: expect.stringMatching(/^\d+:\d+:\d+$/),
       ok: true,
-      output: { url: 'https://agent.dudko.dev/pipeline/' },
+      output: { url: 'https://agent.dudko.dev/studio/' },
       live: true,
     },
   ])

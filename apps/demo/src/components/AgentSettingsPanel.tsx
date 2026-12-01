@@ -392,7 +392,7 @@ export const AgentSettingsPanel = ({
           </Cap>
           <Cap
             label="Use a decision model (gemini-decision-1)"
-            title="On when a Google key is saved. When a step fails or reports a blocker, the loop asks whether to carry on, finish or revise the plan. With this on, the question goes first to Google's small decision model: it answers with one option and a probability, in a fraction of the time. Its answer is used only when the probability is at least 0.8; otherwise - and whenever a new plan is needed - the ordinary replanner call runs as ever. The chat says which happened. On the pipeline page it also picks a node's route. Never used for consent or web access."
+            title="On when a Google key is saved. When a step fails or reports a blocker, the loop asks whether to carry on, finish or revise the plan. With this on, the question goes first to Google's small decision model: it answers with one option and a probability, in a fraction of the time. Its answer is used only when the probability is at least 0.8; otherwise - and whenever a new plan is needed - the ordinary replanner call runs as ever. The chat says which happened. Never used for consent or web access."
             checked={settings.decision}
             onChange={(decision) => update({ decision })}
             on={decisionOn}

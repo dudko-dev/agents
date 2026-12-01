@@ -545,7 +545,7 @@ this package's own code.
 | `PipelineLabelsProvider`, `defaultPipelineLabels`, `usePipelineLabels` | Every string of the editor (its own labels object, not `AgentLabels`). |
 
 The full guide, with every prop, state field and label: [docs/pipeline.md](docs/pipeline.md).
-Live: <https://agent.dudko.dev/pipeline/>.
+Live, in Pipeline Studio: <https://agent.dudko.dev/studio/>.
 
 ## The `useMcp` hook — connect a remote MCP server
 
@@ -1209,11 +1209,12 @@ from one place.
 talks to are started on loopback by [`e2e/servers.ts`](e2e/servers.ts), CORS
 headers included — so the test also pins the deployment requirement that the
 challenge header be exposed;
-- the pipeline editor at `/pipeline/` ([`e2e/pipeline.spec.ts`](e2e/pipeline.spec.ts)): a node
+- the pipeline editor is tested in its home, Pipeline Studio
+  ([`apps/studio/e2e/editor.spec.ts`](../../apps/studio/e2e/editor.spec.ts)): a node
   added, dragged and connected with the mouse and with the keyboard alone, a three-node
-  pipeline run for real against the scripted endpoint (nodes light up in order, the route is
+  pipeline run for real against a scripted endpoint (nodes light up in order, the route is
   taken, the loop runs once, the result is shown), stop and a failing node, import / export /
-  copy as code, the definition surviving a reload, the vault shared with the demo, and a phone:
+  copy as code, the definition surviving a reload, and a phone:
   no sideways scroll, the inspector as a bottom sheet, one finger panning and two zooming the
   canvas while the page stays put.
 
@@ -1241,8 +1242,8 @@ pnpm --filter demo dev
 The demo aliases `@dudko.dev/agent-web-react` to this package's built `dist`, so rebuild the
 library after changing its source.
 
-The same Vite project has a second page, the pipeline editor (`apps/demo/pipeline/index.html`),
-served at `/pipeline/`: <http://localhost:5173/pipeline/> in dev.
+The pipeline editor's page is Pipeline Studio (`apps/studio`, served at `/studio/`), a Vite
+project of its own: `pnpm --filter studio dev` (<http://localhost:5175/studio/>).
 
 ## License
 

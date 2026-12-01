@@ -283,7 +283,8 @@ h3 {
 }
 
 .st-field input,
-.st-field select {
+.st-field select,
+.st-field textarea {
   width: 100%;
   min-width: 0;
   min-height: 38px;
@@ -427,9 +428,14 @@ h3 {
   max-height: calc(100dvh - 90px);
 }
 
+.st-side__head > h2 {
+  margin-right: auto;
+}
+
 .st-side__head {
   display: flex;
   align-items: center;
+  gap: 6px;
   justify-content: space-between;
   padding: 10px 12px;
   border-bottom: 1px solid var(--c-border);
@@ -739,6 +745,421 @@ h3 {
     margin-top: 4vh;
     padding: 18px;
   }
+}
+
+/* ── The mode: where pipelines run (always in the header) ─────────────────── */
+
+.st-header {
+  flex-wrap: wrap;
+}
+
+.st-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.st-mode__label {
+  font-size: 0.8rem;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+.st-mode__btn {
+  appearance: none;
+  border: 1px solid var(--c-border-strong);
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 5px 12px;
+  min-height: 34px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.st-mode__btn:first-of-type {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.st-mode__btn:last-of-type {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin-left: -9px;
+}
+
+.st-mode__btn.is-active {
+  background: var(--c-accent-soft);
+  border-color: var(--c-accent);
+  color: var(--c-text);
+  position: relative;
+}
+
+.st-mode__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.st-mode__short {
+  display: none;
+}
+
+.st-conn {
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+/* ── The in-browser mode ──────────────────────────────────────────────────── */
+
+.st-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.st-col > .st-side {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.st-small {
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.st-model.st-card {
+  margin: 0;
+  max-width: none;
+  padding: 14px 16px;
+  gap: 12px;
+  /* One column that never grows past the panel: a long host name in the note wraps, it does not
+     push the fields into the right padding. */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.st-model:not([open]) {
+  gap: 0;
+}
+
+.st-model__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.st-model__body > .st-small {
+  padding-top: 10px;
+  border-top: 1px solid var(--c-border);
+  line-height: 1.5;
+}
+
+.st-btn--danger {
+  color: var(--c-danger);
+}
+
+.st-model__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.st-model__title {
+  flex: none;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.st-model__state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--c-warn);
+}
+
+.st-model__state.is-ok {
+  color: var(--c-ok);
+}
+
+.st-model__key {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--c-ok);
+}
+
+.st-model__keyform {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+.st-model__keyform .st-field {
+  width: 100%;
+}
+
+.st-examples {
+  display: grid;
+  gap: 8px;
+}
+
+.st-example {
+  appearance: none;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.st-example:hover {
+  border-color: var(--c-accent);
+}
+
+.st-example__name {
+  font-weight: 600;
+}
+
+.st-cap__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.st-cap__list:empty {
+  display: none;
+}
+
+.st-cap__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.st-cap__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+.st-cap__status {
+  color: var(--c-text-muted);
+}
+
+.st-cap__status--connected {
+  color: var(--c-ok);
+}
+
+.st-cap__status--error {
+  color: var(--c-danger);
+}
+
+.st-cap__error {
+  flex-basis: 100%;
+}
+
+.st-cap__state {
+  color: var(--c-text-muted);
+}
+
+.st-welcome {
+  width: 100%;
+  max-width: 52rem;
+  margin: 4vh auto 0;
+  display: grid;
+  gap: 14px;
+}
+
+.st-welcome > h2 {
+  margin: 0;
+}
+
+.st-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.st-way {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.st-way.is-current {
+  border-color: var(--c-accent);
+}
+
+.st-way p {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: 0.9rem;
+}
+
+.st-way__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-way__head h3 {
+  margin: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+  color: var(--c-text);
+}
+
+.st-way__actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+a.st-btn {
+  text-decoration: none;
+}
+
+.st-chip--interrupted {
+  color: var(--c-warn);
+}
+
+@media (max-width: 760px) {
+  .st-ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-welcome {
+    margin-top: 0;
+  }
+  /* The editor on a phone: the canvas gets the room it needs, the page scrolls past it. */
+  .st-editor {
+    height: auto;
+    min-height: 0;
+  }
+  .st-editor .awr-pipeline__stage {
+    flex: none;
+    min-height: 55vh;
+  }
+  /* The request takes its own row; Run / Stop and the results toggle the row below. */
+  .st-app .awr-pipeline--narrow .awr-pipeline__run {
+    flex-wrap: wrap;
+  }
+  .st-app .awr-pipeline--narrow .awr-pipeline__run-input {
+    flex: 1 1 100%;
+  }
+  .st-app .awr-pipeline--narrow .awr-pipeline__run-btn {
+    flex: 1 1 auto;
+  }
+  /* A phone opens on the two ways, before the model and the list. */
+  .st-layout:has(.st-welcome) > .st-main {
+    order: -1;
+  }
+  .st-col > .st-side {
+    max-height: 32dvh;
+  }
+}
+
+@media (max-width: 460px) {
+  .st-mode__long {
+    display: none;
+  }
+  .st-mode__short {
+    display: inline;
+  }
+}
+
+@media (max-width: 360px) {
+  /* The toolbar stays one row (the issues chip beside the tools, not on a line of its own): on the
+     narrowest phones only, where six 44 px controls do not fit; from 361 px on they are 44 px. */
+  .st-app .awr-pipeline--narrow .awr-pipeline__toolbar {
+    flex-wrap: nowrap;
+  }
+  /* Copy as code waits for a wider screen there: seven controls do not fit a 320 px row. */
+  .st-app .awr-pipeline--narrow [data-tool='code'] {
+    display: none;
+  }
+  .st-app .awr-pipeline--narrow .awr-ptool,
+  .st-app .awr-pipeline--narrow .awr-pissues-chip,
+  .st-app .awr-pipeline--narrow .awr-pbtn--icon {
+    min-width: 38px;
+    padding: 0 6px;
+  }
+}
+
+@media (max-width: 360px) {
+  .st-mode__label {
+    display: none;
+  }
+}
+
+/* Answers in Markdown (the React package's ./markdown renderer) inside the editor's results. */
+.awr-md {
+  overflow-wrap: anywhere;
+}
+
+.awr-md > :first-child {
+  margin-top: 0;
+}
+
+.awr-md > :last-child {
+  margin-bottom: 0;
+}
+
+.awr-md :where(h1, h2, h3, h4) {
+  margin: 0.8em 0 0.4em;
+  font-size: 1em;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--c-text);
+}
+
+.awr-md :where(p, ul, ol, pre, blockquote, table) {
+  margin: 0.5em 0;
+}
+
+.awr-md :where(ul, ol) {
+  padding-left: 1.3em;
+}
+
+.awr-md code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.awr-md pre {
+  overflow-x: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--c-code-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,100 @@
+name: Bug report
+description: Something in a package, an app or an example does not work as documented.
+title: '[Bug]: '
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug.
+
+        **A security vulnerability?** Do not open a public issue - report it privately
+        (see [SECURITY.md](https://github.com/dudko-dev/agents/blob/main/SECURITY.md)).
+
+        **Never paste API keys, tokens, cookies or personal data** into logs or screenshots.
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before you start
+      options:
+        - label: I searched the [existing issues](https://github.com/dudko-dev/agents/issues?q=is%3Aissue) and this is not a duplicate.
+          required: true
+        - label: I can reproduce it on the latest published version of the package.
+          required: false
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      description: The package, app or example the bug is in.
+      options:
+        - '@dudko.dev/agent (Node)'
+        - '@dudko.dev/agent-web (browser core)'
+        - '@dudko.dev/agent-web-ui'
+        - '@dudko.dev/agent-web-react'
+        - '@dudko.dev/agent-web-element (<dd-agent-chat>)'
+        - '@dudko.dev/agent-web-vue'
+        - '@dudko.dev/agent-web-angular'
+        - '@dudko.dev/agent-web-svelte'
+        - 'App (agent.dudko.dev/app)'
+        - 'Pipeline Studio / pipelines executor'
+        - 'Chrome extension'
+        - 'VS Code extension'
+        - 'Site / docs / demo / support chat'
+        - 'Swarm example (Temporal, Cloudflare, Google Cloud, AWS)'
+        - 'Other / not sure'
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The package version (`npm ls @dudko.dev/<package>`) or the commit, for an app or example.
+      placeholder: 0.0.65
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected to see instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: The smallest config or code that shows the bug. A link to a minimal repository is best.
+      placeholder: |
+        1. Create the agent with ...
+        2. Send ...
+        3. See ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: What is relevant - runtime and version, browser, OS, framework, model provider and model.
+      placeholder: |
+        - Node 22.11 / Chrome 131 / Safari 18
+        - macOS 15, Windows 11, Ubuntu 24.04
+        - React 19 / Vue 3.5 / Angular 19 / Svelte 5
+        - Provider and model: Anthropic, claude-...
+      render: markdown
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and events
+      description: Error messages, stack traces, the agent's events. Remove keys and personal data first.
+      render: shell
+    validations:
+      required: false

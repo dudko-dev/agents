@@ -47,14 +47,21 @@ package, six private apps and private examples (with their shared package):
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback
   only. Not in `.github/scripts/release-plan.mjs`'s list, and must stay out of it.
-- `apps/demo` — the Vite demo of the React package (private, never published). One project, two
-  pages: the demo (`/demo/`) and the pipeline editor (`/pipeline/`).
+- `apps/demo` — the Vite demo of the React package (private, never published), at `/demo/`. The
+  pipeline editor page it had (`/pipeline/`) is Pipeline Studio now; `/pipeline/` redirects there.
 - `apps/studio` — `studio` (private, never published): Pipeline Studio at
-  https://agent.dudko.dev/studio/, the front end of `examples/pipelines` - a Vite + React page on
-  the React package's canvas editor: connect to an executor (its URL; the operator token in the
+  https://agent.dudko.dev/studio/ - a Vite + React page on the React package's canvas editor with
+  two modes (a switch in the header). IN THIS BROWSER (the default): pipelines, versions and runs
+  in IndexedDB (`agent-studio-local`), runs executed in the page by the core's engine through
+  `usePipeline` on the person's own provider key (the core's vault) or a model ON the device
+  (WebLLM, after a "Download and load"; the CSP's only addition for it is 'wasm-unsafe-eval'),
+  node tools (the workspace files on a device VFS), the person's own MCP servers (`useMcpServers`,
+  OAuth back to /studio/) and skills, the examples the demo's /pipeline/ page had - nothing sent to
+  an executor. Its `e2e/editor.spec.ts` is the editor's browser test (moved from the React package).
+  ON AN EXECUTOR (the front end of `examples/pipelines`): connect (its URL; the operator token in the
   core's vault, database `agent-studio`), pipelines and versions, Save version (the ui package's
   `pipeline-format`), runs started and watched live (the executor's SSE through the ui package's
-  `pipelineStateReducer`), retry of a failed node, cancel. No model runs in the page. Its CSP is
+  `pipelineStateReducer`), retry of a failed node, cancel - no model runs in the page there. Its CSP is
   `/studio/*` in the site's `_headers` (its preview server sends the same; its e2e fails on a
   violation). Its own `CLAUDE.md` has the rules.
 - `apps/app` — `app` (private, never published): the everyday agent at https://agent.dudko.dev/app/,
@@ -92,19 +99,22 @@ package, six private apps and private examples (with their shared package):
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the
-  built demo mounted under `/demo/`, the pipeline editor under `/pipeline/`, the app under
-  `/app/` and Pipeline Studio under `/studio/` (`scripts/assemble.mjs` copies them from
-  `apps/demo/dist`, `apps/app/dist` and `apps/studio/dist` and adds `/pipeline/` and `/app/` to the
-  sitemap - not `/studio/`, a `noindex` tool page). The header links `/studio/` on wide screens
-  only (`nav__wide`, like GitHub); the footer does not. The docs pages are **generated** from the packages' READMEs
+  built demo mounted under `/demo/`, the app under `/app/` and Pipeline Studio under `/studio/`
+  (`scripts/assemble.mjs` copies them from `apps/demo/dist`, `apps/app/dist` and
+  `apps/studio/dist` and adds `/demo/` and `/app/` to the sitemap - not `/studio/`, a `noindex`
+  tool page). The pipeline editor that was at `/pipeline/` (published: the header, the sitemap) is
+  the Studio: `public/_redirects` answers `/pipeline/` (and `/pipeline`, `/pipeline/*`) with a 301 to
+  `/studio/` (Cloudflare's static assets read it; `e2e/serve.mjs` too; `tests/redirects.test.ts`,
+  `e2e/redirects.spec.ts`; `assemble.mjs` refuses a build without the rules or with a page at
+  `/pipeline/`). The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
   and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
   (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
   Dark theme only; colours, type and motion come from `src/styles/tokens.css`.
-  The link-preview cards (`public/og.png`, `public/og/demo.png`, `public/og/pipeline.png`) are
+  The link-preview cards (`public/og.png`, `public/og/demo.png`) are
   rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
   (Chromium and the Inter font; not part of the Cloudflare build) - run it after a visible change
-  to the demo or the editor and commit the PNGs.
+  to the demo and commit the PNGs.
   `/terms/` (`src/pages/terms.astro`) is the terms of use - a free open-source project (commercial use of the code allowed by MIT), as is,
   no warranty or liability, your keys and providers, the model's output, data on the device, and
   the two converters the app uses (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: PolyForm
@@ -175,7 +185,7 @@ package, six private apps and private examples (with their shared package):
   Locally the demo's `vite dev` / `vite preview` serve the same page under the other loopback name.
 - `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
   "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
-  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 2: the Node
+  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 3: the Node
   agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
   (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`) and, ONLY in a
   trusted workspace (Workspace Trust; Restricted Mode = the core's `read-only` mode, nothing
@@ -184,7 +194,14 @@ package, six private apps and private examples (with their shared package):
   as approved) and
   git through the built-in git extension (status / diff / log / blame free; stage / commit / branch
   / stash asked; push asked AND confirmed in a modal, every time) - every change asked in the chat
-  (the core's `ask-writes`, answered through the local gateway's `answers` route); the project's
+  (the core's `ask-writes`, answered through the local gateway's `answers` route); commands
+  (`run_command`, `run_tests`: trusted + `ask-writes` only, EVERY call asked on a card with the exact
+  line, folder, shell and timeout - no "always allow", only the person's own exact list in a user
+  setting skips it; the `Bash(…)` deny rules read widely, no `git push`; a terminal the person sees,
+  the process its own group - Stop / timeout end the tree; the output capped, as data); the
+  Problems panel and the code's symbols / references / definitions (read-only, through the reading
+  guard); modes (Write code, Fix a failing test, Review - findings as VS Code comments, nothing that
+  writes -, Study the project) that only ever take tools away; the project's
   conventions (CLAUDE.md / AGENTS.md / Copilot / Cursor / GEMINI.md instructions as quoted data
   under a preamble, `.claude/skills` / `.agents/skills` / `~/.claude/skills`, `.claude/settings*.json`
   permissions mapped onto approval rules that only NARROW - deny / ask, never an allow -, hooks never run, `.vscode/settings.json`

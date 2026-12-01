@@ -51,11 +51,19 @@
 
 # Pipeline Studio (/studio/, apps/studio): its own scripts and styles only. It connects to the
 # executor whose address the person types (examples/pipelines: any https host, or this machine),
-# with an operator token from the browser's vault - so no inline script may run, nothing may be
-# framed or frame it. apps/studio's preview server sends this same policy (its vite.config.ts reads
+# with an operator token from the browser's vault, and - in its in-browser mode (the default) - to
+# the model provider the person picked (Google, Anthropic, OpenAI, OpenRouter: https) or their own
+# model server (https, or this machine), straight from the page with their own key. Those are all
+# inside `https:` and loopback - and so are the person's own MCP servers (a node's tools; called
+# from the page, OAuth sends the person back to /studio/) and the hosts WebLLM downloads a model
+# from (huggingface.co, raw.githubusercontent.com) when the person runs a model ON the device.
+# One addition for that: 'wasm-unsafe-eval' in script-src - WebLLM compiles the model's
+# WebAssembly (WebAssembly.instantiate) in the page; it is not `eval` of JavaScript, and no script
+# from elsewhere may run. WebLLM runs in the page itself (no worker: no worker-src), nothing is
+# framed (no frame-src). So no inline script may run, nothing may be framed or frame it. apps/studio's preview server sends this same policy (its vite.config.ts reads
 # it from here) and its browser tests fail on a violation.
 /studio/*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
 
 /studio/assets/*
   Cache-Control: public, max-age=31536000, immutable

@@ -881,6 +881,13 @@
 .awr-approval__summary {
   max-height: 240px;
   overflow: auto;
+  word-break: normal;
+}
+/* A word of a summary (a command's `--short`) wraps as a whole; inside it only as the last resort. */
+.awr-approval__word {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 .awr-approval__actions {
   display: flex;

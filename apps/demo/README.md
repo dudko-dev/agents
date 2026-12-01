@@ -14,12 +14,11 @@ Phi-3.5 Vision for images), Chrome's built-in Gemini Nano (no download), and
 transformers.js (SmolVLM 256M and Gemma 4 E2B, images). Each provider and
 runtime is fetched the first time you pick one of its models.
 
-A second page, the **pipeline editor** (`pipeline/index.html`, `src/pipeline/`), is built by the
-same project and served at `/pipeline/`: a graph of agents drawn on a canvas
-(`@dudko.dev/agent-web-react/pipeline`), run in the browser. It imports the demo's own modules
-for the model list, the key entry, the MCP panel and the model state (`src/use-model.ts`), and it
-is the same origin - so a key saved on one page, the chosen model and the connected MCP servers
-are there on the other.
+The pipeline editor that used to be a second page here (`/pipeline/`) is
+[Pipeline Studio](../studio/README.md) now (`/studio/`; the old address redirects there): the same
+editor, run in the browser on your own key by default, with versions, run history, node tools,
+MCP servers, skills and models on the device - and an executor of your own as the second way. The
+demo's header links it.
 
 Three tabs, sharing one "Agent settings" panel:
 
@@ -116,10 +115,6 @@ else follows the defaults of the day, so new defaults reach a returning visitor.
 before that (the whole object) are read once: a field that differs from the default of that
 time is your choice and is kept; a field equal to it follows the new default. **Reset settings**
 forgets every choice.
-
-On the pipeline page the loop settings, the model tiers and the decision model (it picks a
-node's route) apply to every node; web, code, helpers, search and media go to the nodes that
-tick them in the inspector.
 
 The chat itself shows every tool call with its cost, tokens by kind per answer
 and in total, thoughts, subagents and consent prompts; the composer has

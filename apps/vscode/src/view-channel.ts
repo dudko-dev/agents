@@ -1,6 +1,7 @@
 // The chat view's page and its channel to the host, without `vscode`: `view.ts` wires them to a
 // `WebviewView`; the browser test (`e2e/webview.spec.ts`) to a Playwright page - the same code.
 import { createHostBridge, type FetchHandler } from './bridge.ts'
+import type { WorkMode } from './mode-names.ts'
 import { webviewMessageOf, type HostMessage } from './protocol.ts'
 
 /** The page's policy: our scripts (by nonce) and styles, images inline; nothing to connect to. */
@@ -56,6 +57,9 @@ export interface ViewChannelOptions {
   onCommand: (command: 'setApiKey' | 'openSettings') => void
   /** The editor's context now (sent after `init`, and again by `view.ts` on a change). */
   context?: () => Record<string, string>
+  /** The chat's mode now, and the person's pick of another (`modes.ts`). */
+  mode?: () => WorkMode
+  setMode?: (mode: WorkMode) => void
 }
 
 /** One view's channel: every message checked (`webviewMessageOf`), the fetches bridged. */
@@ -70,6 +74,7 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           const sessionId = o.session()
           o.post({ type: 'init', lang: o.lang(), ...(sessionId ? { sessionId } : {}) })
           if (o.context) o.post({ type: 'context', context: o.context() })
+          if (o.mode) o.post({ type: 'mode', mode: o.mode() })
           return
         }
         case 'session':
@@ -77,6 +82,9 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           return
         case 'command':
           o.onCommand(message.command)
+          return
+        case 'mode':
+          o.setMode?.(message.mode)
           return
         default:
           bridge.receive(message)

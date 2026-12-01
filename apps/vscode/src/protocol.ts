@@ -8,6 +8,7 @@
 // Pure: no `vscode`, no DOM, no Node - both sides import it (the webview's bundle and the host's).
 // Each side checks what it RECEIVES (`webviewMessageOf` in the host, `hostMessageOf` in the
 // webview): a message is plain data of a known shape and within bounds, or it is dropped.
+import { isWorkMode, type WorkMode } from './mode-names.ts'
 
 /** The gateway's base URL as the webview sees it: `.invalid` never resolves (RFC 2606). */
 export const BRIDGE_BASE_URL = 'https://agent.vscode.invalid'
@@ -46,6 +47,8 @@ export type WebviewMessage =
   /** The chat's gateway session changed (kept by the host, handed back when the view reloads). */
   | { type: 'session'; sessionId: string | null }
   | { type: 'command'; command: 'setApiKey' | 'openSettings' }
+  /** The person picked the chat's mode (the header's picker, `/mode`). */
+  | { type: 'mode'; mode: WorkMode }
 
 /**
  * The keys an editor context may carry (`editor-context.ts` decides which, by the switches; the
@@ -71,6 +74,8 @@ export type HostMessage =
   | { type: 'context'; context: Record<string, string> }
   /** Start a new chat: the webview forgets its session. */
   | { type: 'new-chat' }
+  /** The chat's mode now (the picker shows it). */
+  | { type: 'mode'; mode: WorkMode }
   | { type: 'response'; id: string; status: number; headers: HeaderList }
   | { type: 'chunk'; id: string; data: string }
   | { type: 'end'; id: string }
@@ -151,6 +156,8 @@ export const webviewMessageOf = (raw: unknown): WebviewMessage | undefined => {
       return raw.command === 'setApiKey' || raw.command === 'openSettings'
         ? { type: 'command', command: raw.command }
         : undefined
+    case 'mode':
+      return isWorkMode(raw.mode) ? { type: 'mode', mode: raw.mode } : undefined
     default:
       return undefined
   }
@@ -170,6 +177,8 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
     }
     case 'new-chat':
       return { type: 'new-chat' }
+    case 'mode':
+      return isWorkMode(raw.mode) ? { type: 'mode', mode: raw.mode } : undefined
     case 'context': {
       if (!isRecord(raw.context)) return undefined
       const context: Record<string, string> = {}

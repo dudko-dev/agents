@@ -10,11 +10,37 @@ body {
 
 #root {
   height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The mode picker above the chat. */
+.mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-descriptionForeground);
+}
+
+.mode-bar select {
+  flex: 1;
+  min-width: 0;
+  color: var(--vscode-dropdown-foreground);
+  background: var(--vscode-dropdown-background);
+  border: 1px solid var(--vscode-dropdown-border, transparent);
+  border-radius: 2px;
+  padding: 2px 4px;
+  font: inherit;
 }
 
 dd-agent-chat {
   display: block;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   --awr-bg: var(--vscode-sideBar-background);
   --awr-fg: var(--vscode-foreground);
   --awr-muted: var(--vscode-descriptionForeground);

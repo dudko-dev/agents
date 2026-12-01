@@ -24,7 +24,7 @@ function Editor({ model, credentials, fileTools }) {
 }
 ```
 
-Try it: <https://agent.dudko.dev/pipeline/>.
+Try it in Pipeline Studio: <https://agent.dudko.dev/studio/>.
 
 - [What is in the entry](#what-is-in-the-entry)
 - [`PipelineEditor`](#pipelineeditor)

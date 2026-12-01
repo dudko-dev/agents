@@ -45,8 +45,14 @@ const watchPolicy = (page: Page): string[] => {
   return violations
 }
 
-const connect = async (page: Page) => {
+// The Studio opens in this browser: the executor is one switch away.
+const toExecutor = async (page: Page) => {
   await page.goto('./')
+  await page.getByRole('button', { name: 'Your executor', exact: true }).click()
+}
+
+const connect = async (page: Page) => {
+  await toExecutor(page)
   await page.getByLabel('Executor URL').fill(EXECUTOR())
   await page.getByLabel('Operator token').fill(TOKEN())
   await page.getByRole('button', { name: 'Connect' }).click()
@@ -79,7 +85,7 @@ test('a wrong token is refused; the right one connects and is kept for the next 
   page,
 }) => {
   const violations = watchPolicy(page)
-  await page.goto('./')
+  await toExecutor(page)
   await page.getByLabel('Executor URL').fill(EXECUTOR())
   await page.getByLabel('Operator token').fill('not-the-token-0123456789')
   await page.getByRole('button', { name: 'Connect' }).click()
@@ -286,7 +292,7 @@ for (const width of [390, 320]) {
 
 test('phone width: no sideways scroll on any screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto('./')
+  await toExecutor(page)
   await noSidewaysScroll(page)
   await connect(page)
   await noSidewaysScroll(page)

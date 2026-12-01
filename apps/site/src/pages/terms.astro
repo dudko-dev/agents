@@ -24,7 +24,7 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
       <p class="terms__date">Last updated: <time datetime={TERMS_UPDATED}>{updated}</time></p>
       <p class="terms__lead">
         This site (agent.dudko.dev), its documentation, the app at <a href="/app/">/app/</a>, the
-        demo, the pipeline editor, the demo MCP server at <code>/mcp/demo</code> and the packages{' '}
+        demo, Pipeline Studio at <a href="/studio/">/studio/</a>, the demo MCP server at <code>/mcp/demo</code> and the packages{' '}
         <code>@dudko.dev/agent</code>, <code>@dudko.dev/agent-web</code> and{' '}
         <code>@dudko.dev/agent-web-react</code> are a free, open-source project of{' '}
         <a href="https://dudko.dev">Siarhei Dudko</a> ("we"). By using them you accept these terms.
@@ -174,6 +174,26 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         >) allows commercial use only below a revenue threshold. A model
         on your device answers there; it is small, and makes mistakes more often than the models of
         the providers.
+      </p>
+      <p>
+        Pipeline Studio can run its pipelines on a model on your device the same way (WebLLM, the
+        same two packages, the same hosts), and downloads nothing until you press "Download and
+        load". Its list: Qwen3.5 0.8B, 2B and 4B (<a
+          href="https://huggingface.co/Qwen/Qwen3.5-0.8B/blob/main/LICENSE"
+          rel="noopener">Apache License 2.0</a
+        >), Gemma 3 1B (<a href="https://ai.google.dev/gemma/terms" rel="noopener"
+          >Gemma Terms of Use</a
+        >, with Google's{' '}
+        <a href="https://ai.google.dev/gemma/prohibited_use_policy" rel="noopener"
+          >Prohibited Use Policy</a
+        >) and Llama 3.2 1B and 3B Instruct (<a
+          href="https://www.llama.com/llama3_2/license/"
+          rel="noopener">Llama 3.2 Community License</a
+        >, with Meta's{' '}
+        <a href="https://www.llama.com/llama3_2/use-policy/" rel="noopener"
+          >Acceptable Use Policy</a
+        >); the Studio links each one's licence beside it. The same applies: a model is not part of
+        this project and comes under its own licence, which you accept by downloading it.
       </p>
 
       <h2>Your keys, your providers</h2>

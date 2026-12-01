@@ -1,8 +1,64 @@
 # Pipeline Studio
 
-`studio` (private, never published): the front end of the
-[pipelines executor](../../examples/pipelines/README.md), at https://agent.dudko.dev/studio/. A Vite
-+ React page on the React package's canvas editor (`@dudko.dev/agent-web-react/pipeline`):
+`studio` (private, never published): pipelines of AI agents at https://agent.dudko.dev/studio/ -
+drawn on the React package's canvas editor (`@dudko.dev/agent-web-react/pipeline`), saved as
+versions of the [definition format](../../packages/agent-web-ui/README.md#the-pipeline-definition-format),
+run and watched live. A Vite + React page with **two ways to work**, chosen with the switch in the
+header (always visible; the choice is kept in localStorage, `agent-studio:mode`). With no choice
+stored yet, a Studio whose vault holds an executor connection (someone who connected before the
+two modes existed) opens on the executor; anyone else opens in this browser. A stored choice always
+wins after that (`initialMode` in `src/mode.ts`).
+
+## In this browser (the default)
+
+The Studio opens straight into work - no executor, no account:
+
+- **The first screen** explains the two ways and starts a pipeline: empty, or from an example
+  (**Start from an example** opens a small chooser; **Example** above the list does the same later):
+  a writer and a reviewer in a loop, research from three angles (fan-out and fan-in), a router with
+  three branches - the pipelines the demo's old /pipeline/ page had (that address redirects here
+  now) - and research written to a file (a node with a tool). The canvas, saved or not, is kept
+  across a reload.
+- **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
+  (`agent-studio-local`, `src/local-store.ts`). Save version writes the canvas as the next version
+  (v1, v2, ...) after the format's validator passed it (a secret VALUE is refused, as an executor
+  refuses it); a version never changes after.
+- **The model**: Google Gemini, Anthropic, OpenAI, OpenRouter with your own key, or your own
+  OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM: http on this machine, or https).
+  The key is kept in the core's encrypted vault (`VaultCredentialStore`, database `agent-studio`,
+  ref `provider:<id>` - never the executor's record) and sent to that provider only, straight from
+  the page (`src/local-models.ts`). A node's Model field can name another provider's model whose
+  key is saved (`<provider>:<model>`). Or a model **on this device** (WebLLM on WebGPU: Qwen3.5,
+  Gemma 3, Llama 3.2): downloaded from the model hosts once you press **Download and load**, kept
+  in the browser's cache, then no call leaves the device; its licence is linked beside it.
+- **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
+  workspace kept on this device; the Files panel lists and deletes them), your own **MCP servers**
+  (Streamable HTTP, added in the MCP panel - none, a bearer token for this visit, or OAuth, which
+  brings you back to /studio/; the server must allow this origin), and your own **skills** (a name,
+  when to use it, its instructions - kept in this browser) (`src/capabilities.tsx`). Answers are
+  rendered as Markdown.
+- **Run** from the editor's run bar: the version on the canvas (an unsaved canvas is saved first)
+  runs IN the page - the core's pipeline engine through the React package's `usePipeline`, one real
+  agent per node. The canvas is live (node statuses, the edges that fired, each node's activity,
+  the answer). **Stop** cancels it.
+- **Runs** are kept on the device (the last 50 of each pipeline), each with its final canvas, its
+  node visits and its answer. A failed, cancelled or interrupted run has **Run again**.
+- **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.
+
+Nothing leaves the device except the calls to the model provider you picked; nothing is sent to an
+executor in this mode - not even with a saved executor connection in the vault (`src/mode.ts`,
+`executorStartup`; the executor's component is not mounted).
+
+What the in-browser engine does not do (the executor does): a run lives as long as the page (a
+reload or a closed tab ends it; it is shown as **Interrupted**), and **Run again** starts the whole
+pipeline over - there is no resume at the node that failed. A node has no secrets here (there is
+no secrets store in the browser). Copying pipelines
+between this browser and an executor is not built yet: a version's JSON (Export JSON in the
+editor's toolbar) can be imported into the other.
+
+## On your executor
+
+The [pipelines executor](../../examples/pipelines/README.md) you deploy with your own keys:
 
 - **Connect** to an executor - its URL (https anywhere, or http on this machine) and an operator
   token. The token is kept in the core's encrypted vault (`IndexedDBVault`, its own database
@@ -26,7 +82,8 @@
 - **Runs**: the pipeline's runs; a run's panel shows its canvas live, every node visit (status,
   route, answer, error), **Retry** the node a failed run failed at, **Cancel** a running one.
 
-Nothing runs in the page: no model, no key of a provider. It talks to the executor only.
+In this mode nothing runs in the page: no model, no key of a provider. It talks to the executor
+only, and only once you connect.
 
 ## Develop
 
@@ -35,15 +92,20 @@ pnpm nx build @dudko.dev/agent-web-react     # the editor (and the core, the ui 
 pnpm --filter studio dev                     # http://localhost:5175/studio/
 ```
 
-and an executor on `localhost:8787` ([run it locally](../../examples/pipelines/README.md#run-it-locally);
+The in-browser mode needs nothing else (a provider key, or a model server on this machine). For
+the executor mode, an executor on `localhost:8787` ([run it locally](../../examples/pipelines/README.md#run-it-locally);
 its `.dev.vars.example` allows this origin).
 
 ## On the site
 
 `pnpm nx build site` builds it (`site` depends on `studio`) and `apps/site/scripts/assemble.mjs`
 copies `dist` to `/studio/`. `apps/site/public/_headers` gives `/studio/*` its
-Content-Security-Policy: scripts and styles of its own only, connections to any https host (the
-executor is the person's) and to loopback, no frames either way, no forms, no inline script. The
+Content-Security-Policy: scripts and styles of its own only, plus `'wasm-unsafe-eval'` - the one
+widening, for WebLLM, which compiles a model's WebAssembly in the page; connections to any https
+host (the executor, the model provider, the person's MCP servers and the model hosts are the
+person's - the in-browser mode calls them straight from the page) and to loopback (a local
+executor, a model or MCP server on this machine), no worker, no frames either way, no forms, no
+inline script. `tests/csp.test.ts` pins it. The
 preview server sends the same policy (`vite.config.ts` reads it from `_headers`), so the browser
 tests run under it. The page is `noindex` and not in the sitemap.
 
@@ -54,11 +116,29 @@ pnpm nx run-many -t typecheck format:check build test -p studio
 pnpm nx test:e2e studio      # Playwright over the built page against a local executor
 ```
 
-`tests/` (`node --test`): the event fold, the event follow (drops, the run's end, a refused token)
-and the token's binding to its address. `e2e/` (Playwright): `global-setup.ts` starts the
+`tests/` (`node --test`): the CSP of /studio/* (`csp.test.ts`), the event fold, the event follow (drops, the run's end, a refused token),
+the token's binding to its address, the mode (in this browser by default; no executor contacted
+in it), the local store on `fake-indexeddb` (versions, a refused secret value, runs capped, a run a
+closed page left running marked interrupted) and the model choice (what is stored, the node model
+ids, the key refs, the server address rule). `e2e/` (Playwright): `global-setup.ts` starts the
 executor under `wrangler dev` with the agent package's scripted model (examples/pipelines'
 harness; its CORS allows the preview's origin only); the spec connects (a wrong token refused, the
 token kept in the vault, not in localStorage; another address in localStorage is never sent the
 saved token), saves versions (a secret value refused), runs from
 the editor and watches it, retries a failed node, cancels a run, and checks every screen at 390 px
-for sideways scroll - failing on any CSP violation.
+for sideways scroll - failing on any CSP violation. `e2e/local.spec.ts` covers the in-browser mode
+against a scripted Gemini (`e2e/gemini.ts`, `page.route`: the real provider SDK, only the HTTP
+answers scripted, no real key): the first screen and the switch, nothing sent to an executor with a
+saved connection, an example saved as versions (a secret value refused), a run watched live, its
+history, a reload that keeps it all, Delete (a No keeps it), a returning executor user opening on
+the executor, a cancel and Run again, the Model panel's fields inside its padding on both sides
+(1280 / 390 / 320 px), and 390 / 320 px with no sideways scroll. Every CSP violation is also caught as the page sees it (`e2e/policy.ts`: the
+`securitypolicyviolation` event - zod's hidden `eval` probe, caught in a try block, is one; the
+Studio turns zod `jitless` first thing, `src/zod-config.ts`). `e2e/capabilities.spec.ts`: the example
+chooser (every example), a run whose node writes a workspace file by a scripted tool call, a real
+MCP server on loopback (`@dudko.dev/test-servers`, loaded by name in `e2e/servers.ts`) connected,
+ticked on one node and its tool called, a skill added and kept, a device model offered with nothing
+downloaded. `e2e/editor.spec.ts` is the editor's own browser test (moved here from the React
+package with the demo's /pipeline/ page): mouse, keyboard, a real run with a route and a loop, stop
+and a failing node, import / export / copy as code, the canvas across a reload, and a phone (bottom
+sheet, 44 px controls, touch pan and pinch).

@@ -111,15 +111,16 @@ export const siteSkill = (k: IKnowledge = KNOWLEDGE): ISkill =>
   defineSkill({
     name: 'site',
     description:
-      "The project's website agent.dudko.dev and its parts: the app (an everyday AI assistant in the browser), the live demo, the pipeline editor, the docs, the terms of use, the support page - what each is, for whom, its link; opening one of them for the visitor.",
+      "The project's website agent.dudko.dev and its parts: the app (an everyday AI assistant in the browser), the live demo, Pipeline Studio, the docs, the terms of use, the support page - what each is, for whom, its link; opening one of them for the visitor.",
     content: [
       `The site ${k.site.origin} - its pages (path: title - what it is):`,
       ...k.site.pages.map((p) => `- ${p.path}: ${p.title} - ${p.about}`),
       '',
       'For whom: the app (/app/) is for anyone who wants an AI assistant in the browser on their',
       'own API key or a model on their device - no account, nothing stored but on their device;',
-      'the demo (/demo/) and the pipeline editor (/pipeline/) are for developers trying the',
-      'libraries; the docs (/docs/...) for developers using them; /support/ for whoever wants to',
+      'the demo (/demo/) is for developers trying the libraries; Pipeline Studio (/studio/) for',
+      'drawing pipelines of agents and running them in the browser or on an executor of their own;',
+      'the docs (/docs/...) for developers using them; /support/ for whoever wants to',
       'support the project.',
       '',
       `Link a page as ${k.site.origin}<path> (only the paths above). When the visitor asks to OPEN,`,
