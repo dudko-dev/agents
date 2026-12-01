@@ -119,6 +119,14 @@ export interface PipelineEditorProps {
   readOnly?: boolean
   /** Change it when another document is loaded: the canvas fits it. */
   fitKey?: string | number
+  /**
+   * The smallest zoom the canvas fits to by itself (when it opens, on `fitKey`, when its box
+   * changes). Default: 0.7 in the narrow layout (a wide graph is shown from its entry, readable),
+   * the canvas's minimum otherwise. `0` fits the whole graph on every width.
+   */
+  autoFitMinZoom?: number
+  /** The smallest zoom of the canvas (default 0.25): lower lets a wide graph fit a phone whole. */
+  minZoom?: number
   /** Under this width the inspector is a bottom sheet and the toolbar is icons (default 760). */
   narrowWidth?: number
   /** Replace the node card. */
@@ -858,7 +866,8 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
           readOnly={readOnly}
           fitKey={`${props.fitKey ?? ''}:${loads}`}
           // A phone shows a wide graph from its entry, readable; Fit shows all of it.
-          autoFitMinZoom={narrow ? 0.7 : undefined}
+          autoFitMinZoom={props.autoFitMinZoom ?? (narrow ? 0.7 : undefined)}
+          {...(props.minZoom !== undefined ? { minZoom: props.minZoom } : {})}
           labels={L.canvas}
           renderNode={(canvasNode, nodeState) => {
             const node = def.nodes.find((n) => n.id === canvasNode.id) as PipelineNode

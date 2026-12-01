@@ -201,6 +201,57 @@ test('a running run is cancelled from its panel', async ({ page }) => {
   await expect(page.locator('.st-run__title')).toContainText('Cancelled', { timeout: 30_000 })
 })
 
+// Every node card of the canvas inside the canvas's box: the graph was fitted.
+const graphFits = async (page: Page, canvas: string) => {
+  await expect(async () => {
+    const r = await page.evaluate((sel) => {
+      const box = document.querySelector(sel)!.getBoundingClientRect()
+      const cards = [...document.querySelectorAll(`${sel} [data-awr-node]`)].map((n) =>
+        n.getBoundingClientRect(),
+      )
+      return {
+        cards: cards.length,
+        outside: cards.filter(
+          (c) =>
+            c.left < box.left - 1 ||
+            c.right > box.right + 1 ||
+            c.top < box.top - 1 ||
+            c.bottom > box.bottom + 1,
+        ).length,
+      }
+    }, canvas)
+    expect(r.cards).toBeGreaterThan(0)
+    expect(r.outside).toBe(0)
+  }).toPass({ timeout: 15_000 })
+}
+
+for (const width of [390, 320]) {
+  test(`phone width ${width}: the canvas opens on the whole graph (editor and run)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const wide = doc(
+      'wide-flow',
+      [{ id: 'one' }, { id: 'two' }, { id: 'three' }, { id: 'four' }],
+      [
+        ['one', 'two'],
+        ['two', 'three'],
+        ['three', 'four'],
+      ],
+    )
+    await api('POST', '/v1/pipelines', wide)
+    await connect(page)
+    await page.getByRole('button', { name: /^wide-flow/ }).click()
+    await graphFits(page, '.st-editor .awr-pipeline__canvas')
+    const runId = (await api('POST', '/v1/pipelines/wide-flow/versions/1/runs', { input: 'go' }))
+      .run.runId as string
+    await page.getByRole('tab', { name: 'Runs' }).click()
+    await page.getByRole('button', { name: runId.slice(0, 8) }).click()
+    await graphFits(page, '.st-run__canvas .awr-pipeline__canvas')
+    await noSidewaysScroll(page)
+  })
+}
+
 test('phone width: no sideways scroll on any screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('./')

@@ -371,6 +371,9 @@ const RunPanel = ({
               value={definition}
               onChange={() => {}}
               readOnly
+              // The whole graph on every width: a phone opens on all of it, not on the entry alone.
+              autoFitMinZoom={0}
+              minZoom={0.15}
               controller={controller}
               showToolbar={false}
               showRunBar={false}
@@ -819,6 +822,9 @@ export const App = () => {
                   <PipelineEditor
                     value={definition}
                     onChange={setDefinition}
+                    // The whole graph on every width: a phone opens on all of it, not on the entry alone.
+                    autoFitMinZoom={0}
+                    minZoom={0.15}
                     controller={editorController}
                     tools={toolOptions}
                     mcpServers={serverOptions}
