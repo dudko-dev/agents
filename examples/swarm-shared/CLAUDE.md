@@ -68,6 +68,12 @@ with the same session semantics. **Private, never published** (not in
   its throw drops the context, never the message. `takeTurn` gives the turn the LATEST context
   of its batch (`ITurnInput.context`); every port passes it to `agent.run({ context })`. Every
   guard has a test there and a mutation check.
+- **Extra CORS headers** (`IGatewayDeps.corsAllowHeaders`): request headers a platform's own checks
+  read (e.g. `admit`'s captcha token) are added to the PREFLIGHT's `access-control-allow-headers`
+  only, after the API's own (`authorization`, `content-type`, `last-event-id`); nothing more by
+  default. They widen nothing else: the origin still has to be listed (exactly, with credentials),
+  a foreign origin gets no CORS headers at all. Lowercase header names only - anything else throws
+  when the handler is created. `tests/visitor.test.ts` pins all three (mutation-checked).
 - The handler never rejects: every failure is an answer (a 500 says only `internal error`, the log
   has the rest). An event stream ends on the body's `cancel` (the client is gone), the request's
   `signal`, or `closeStreams()`; a frame waits until the reader took the one before it

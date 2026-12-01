@@ -11,8 +11,9 @@
     "preview": "astro preview",
     "og-cards": "node scripts/og-cards.mjs",
     "typecheck": "node scripts/sync-docs.mjs && astro check",
-    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"scripts/*.mjs\" \"e2e/*.{ts,mjs}\" playwright.config.ts astro.config.mjs",
-    "format": "prettier --write \"src/**/*.{ts,css}\" \"scripts/*.mjs\" \"e2e/*.{ts,mjs}\" playwright.config.ts astro.config.mjs",
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"scripts/*.mjs\" \"e2e/*.{ts,mjs}\" \"tests/*.ts\" playwright.config.ts astro.config.mjs",
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"scripts/*.mjs\" \"e2e/*.{ts,mjs}\" \"tests/*.ts\" playwright.config.ts astro.config.mjs",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

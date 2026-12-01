@@ -212,7 +212,9 @@ token naming another session gets that `404` too, from the Worker, before any ob
 session's object checks the owner again for a stream (the Worker forwards it there).
 
 **From the browser.** `CORS_ORIGINS` must name the site's origins exactly (`*` is refused in this
-mode); the answers allow credentials for those origins. A `fetch` sends the token in its
+mode); the answers allow credentials for those origins, and the preflight allows the request
+headers `authorization`, `content-type` and `last-event-id` (a Worker built on this one adds the
+ones its own checks read with `corsAllowHeaders` - [below](#building-on-it-another-worker-on-this-runtime)). A `fetch` sends the token in its
 `Authorization` header (or `credentials: 'include'` for the cookie). An `EventSource` sends no
 header: open the stream with `new EventSource(url, { withCredentials: true })` (the cookie), or put
 a token in the URL - `.../events?access_token=<token>` - or read the stream with `fetch`. A URL
@@ -279,10 +281,16 @@ package's `./worker` entry (`src/worker.ts`) has what it needs:
   `turnConfig(sessionId, config)` (a turn's config: tools that act for that session) and
   `createAgent` (a wrap around the core's, e.g. a gate that decides before the agent runs).
   Called at the top of the Worker's module, before any request.
-- `createSwarmFetch({ backend?, admit? })` - this Worker's `fetch` as a factory: `backend` wraps
-  the gateway's backend, `admit` is swarm-shared's admission hook (`IGatewayDeps.admit`: run after
-  the credential, the session's owner and the visitors' buckets, before the backend - a captcha, a
-  daily budget, a cap per session; a thrown `HttpError` answers, any other error is a 503).
+- `createSwarmFetch({ backend?, admit?, corsAllowHeaders? })` - this Worker's `fetch` as a
+  factory: `backend` wraps the gateway's backend (a check that needs the session - its turns so
+  far - runs there), `admit` is swarm-shared's admission hook (`IGatewayDeps.admit`: run after the
+  credential, the session's owner and the visitors' buckets, before the backend - a captcha, a
+  daily budget, a cap per session; a thrown `HttpError` answers, any other error is a 503), and
+  `corsAllowHeaders` (`IGatewayDeps.corsAllowHeaders`) lists the request headers those checks read
+  (e.g. a captcha token in `cf-turnstile-response`), allowed by CORS's preflight besides the API's
+  own (`authorization`, `content-type`, `last-event-id`): without it a browser on a listed origin
+  refuses to send such a header cross-origin and the request never reaches the Worker. Lowercase
+  header names; anything else refuses to start.
 - The classes are the package's own: `export { SessionDO, LimiterDO, TurnWorkflow } from
   'swarm-cloudflare'` in the Worker's entry, bound in its `wrangler.jsonc` as here.
 

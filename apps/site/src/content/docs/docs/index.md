@@ -54,7 +54,7 @@ Model providers are optional peer dependencies: install only the ones you use, f
   notebook protect, and what they do not.
 - **[Deploy](/docs/deploy/)** — running the Node agent for many conversations: one process, or a
   swarm of workers behind one HTTP API on Temporal and Postgres, on Cloudflare, on Google Cloud or
-  on AWS.
+  on AWS - and [a public support chat](/docs/deploy/support/) built on the Cloudflare one.
 - **[Chat components](/docs/react/chat/)** — the drop-in chat and every part of it. The web
   component is the same chat for a page without React.
 - **[Live demo](/demo/)** — the React package running in your browser, with your own key or a

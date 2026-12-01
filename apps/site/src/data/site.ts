@@ -67,6 +67,18 @@ export const SUPPORT_LINK_HOSTS = [
   'www.buymeacoffee.com/dudko.dev',
 ] as const
 
+/**
+ * The pages of the site that Astro does not build: other projects' builds mounted by
+ * scripts/assemble.mjs, each with the page its title and description come from. With the pages of
+ * src/pages and the docs, the support chat's list of pages its bot may open
+ * (SupportChat.astro, examples/support-cloudflare's scripts/knowledge.mjs).
+ */
+export const APPS = [
+  { path: '/app/', html: 'apps/app/index.html' },
+  { path: '/demo/', html: 'apps/demo/index.html' },
+  { path: '/pipeline/', html: 'apps/demo/pipeline/index.html' },
+] as const
+
 export const TERMS_UPDATED = '2026-11-30'
 export const TITLE = 'Planning AI agents for Node and the browser'
 export const DESCRIPTION =

@@ -1,4 +1,4 @@
-// The agent's three skills (the core's skills: an index in the prompt, the instructions loaded when
+// The agent's four skills (the core's skills: an index in the prompt, the instructions loaded when
 // one applies, its files read on demand with read_skill_file):
 //
 //   library-usage   the project's docs, cut into sections (knowledge.generated.json, built from
@@ -7,6 +7,9 @@
 //   sponsorship     the ways to support the project (the same file: the site's DONATE list,
 //                   checked against .github/FUNDING.yml)
 //   contact-author  when and how to use the contact_author tool
+//   site            the site's pages (what each is, for whom, its link), the terms of use in
+//                   short, and when to open a page with open_site_page (the same file: generated
+//                   from apps/site's own sources)
 import { defineSkill, type ISkill } from '@dudko.dev/agent'
 import knowledge from './knowledge.generated.json' with { type: 'json' }
 
@@ -17,9 +20,16 @@ export interface IKnowledge {
     page: string
     repo: string
   }
+  site: {
+    origin: string
+    pages: { path: string; title: string; about: string }[]
+    terms: {
+      path: string
+      updated: string
+      sections: { title: string; anchor?: string; text: string }[]
+    }
+  }
   files: { path: string; content: string }[]
-  // The site's pages (the page context's `path` is checked against them: page-context.ts).
-  sitePages: { path: string; title: string }[]
 }
 
 export const KNOWLEDGE = knowledge as IKnowledge
@@ -97,4 +107,35 @@ export const contactSkill = (): ISkill =>
     ].join('\n'),
   })
 
-export const SKILLS: ISkill[] = [librarySkill(), sponsorshipSkill(), contactSkill()]
+export const siteSkill = (k: IKnowledge = KNOWLEDGE): ISkill =>
+  defineSkill({
+    name: 'site',
+    description:
+      "The project's website agent.dudko.dev and its parts: the app (an everyday AI assistant in the browser), the live demo, the pipeline editor, the docs, the terms of use, the support page - what each is, for whom, its link; opening one of them for the visitor.",
+    content: [
+      `The site ${k.site.origin} - its pages (path: title - what it is):`,
+      ...k.site.pages.map((p) => `- ${p.path}: ${p.title} - ${p.about}`),
+      '',
+      'For whom: the app (/app/) is for anyone who wants an AI assistant in the browser on their',
+      'own API key or a model on their device - no account, nothing stored but on their device;',
+      'the demo (/demo/) and the pipeline editor (/pipeline/) are for developers trying the',
+      'libraries; the docs (/docs/...) for developers using them; /support/ for whoever wants to',
+      'support the project.',
+      '',
+      `Link a page as ${k.site.origin}<path> (only the paths above). When the visitor asks to OPEN,`,
+      'go to or be shown a page, call open_site_page with its exact path (a docs page may end in',
+      '#anchor, a heading of it) - their browser goes there and this chat stays open; then say in',
+      'one sentence what is opening. Never open a page the visitor did not ask for. If the tool',
+      'answers not_opened, give the link instead.',
+      '',
+      `The terms of use (${k.site.origin}${k.site.terms.path}, last updated ${k.site.terms.updated}) in short:`,
+      ...k.site.terms.sections.map(
+        (s) => `- ${s.title}${s.anchor ? ` (#${s.anchor})` : ''}: ${s.text}`,
+      ),
+      '',
+      'This is a summary, not legal advice: for anything that matters, point to the terms page',
+      'itself, and do not interpret them for a particular case.',
+    ].join('\n'),
+  })
+
+export const SKILLS: ISkill[] = [librarySkill(), sponsorshipSkill(), contactSkill(), siteSkill()]

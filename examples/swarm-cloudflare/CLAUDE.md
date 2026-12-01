@@ -38,7 +38,7 @@ keep it out). No version bumps, no CHANGELOG.
   a visitor's token bound to another session never wakes an object), the visitors' rate buckets in
   `LimiterDO` (`durableRateLimiter`).
 - `src/worker.ts` - the `./worker` entry for a Worker built on this one (examples/
-  support-cloudflare): `createSwarmFetch({ backend?, admit? })` (index.ts is it with nothing
+  support-cloudflare): `createSwarmFetch({ backend?, admit?, corsAllowHeaders? })` (index.ts is it with nothing
   changed), `useAgentSetup` (runtime.ts: the agent's setup from a factory instead of the env), and
   the helpers such a Worker needs. `IAgentSetup.turnConfig` / `createAgent` are applied in
   `steps.ts` / `runtime.ts`. `tests/worker.test.ts` and the last test of `tests/steps.test.ts`

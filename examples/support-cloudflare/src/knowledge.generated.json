@@ -112,112 +112,208 @@
   "page": "https://agent.dudko.dev/support/",
   "repo": "https://github.com/dudko-dev/agents"
  },
- "sitePages": [
-  {
-   "path": "/",
-   "title": "Home"
-  },
-  {
-   "path": "/license/",
-   "title": "License"
-  },
-  {
-   "path": "/support/",
-   "title": "Support the project"
-  },
-  {
+ "site": {
+  "origin": "https://agent.dudko.dev",
+  "pages": [
+   {
+    "path": "/",
+    "title": "Planning AI agents for Node and the browser · dudko.dev",
+    "about": "Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page."
+   },
+   {
+    "path": "/license/",
+    "title": "License · dudko.dev agents",
+    "about": "The agent packages and this site's source are open source under the MIT License. The full text of the licence."
+   },
+   {
+    "path": "/support/",
+    "title": "Support the project · dudko.dev agents",
+    "about": "The agents, the app and the demo are free and open source, with no ads. If they help you, you can support the project: a donation, a star on GitHub, a bug report."
+   },
+   {
+    "path": "/terms/",
+    "title": "Terms of use · dudko.dev agents",
+    "about": "Terms of use of agent.dudko.dev, its app and demos: a free open-source project, provided as is, without warranty or liability. Your keys, your providers."
+   },
+   {
+    "path": "/app/",
+    "title": "Agent · dudko.dev",
+    "about": "A calm AI assistant that runs in your browser on your own API key - Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. Models picked for you, exact answers from small programs and SQL, nothing stored anywhere but your device."
+   },
+   {
+    "path": "/demo/",
+    "title": "Live demo · dudko.dev agents",
+    "about": "Try a planning AI agent in your browser tab, on your own key or a local model: it edits a sticky-notes board, calls your MCP servers and plays chess with you."
+   },
+   {
+    "path": "/pipeline/",
+    "title": "Pipeline editor · dudko.dev agents",
+    "about": "Draw a graph of AI agents on a canvas: nodes with their own models and tools, routes and loops between them. Run it in your browser, then copy it as code."
+   },
+   {
+    "path": "/docs/",
+    "title": "Docs: Overview",
+    "about": "What the dudko.dev agent packages are, how they relate, and which one to start with."
+   },
+   {
+    "path": "/docs/node/",
+    "title": "Docs: Node agent",
+    "about": "A tool-using planning agent for Node: plan, execute, replan and synthesize over MCP servers, with a REPL CLI, persistence and OpenTelemetry."
+   },
+   {
+    "path": "/docs/browser/",
+    "title": "Docs: Browser agent",
+    "about": "The same planning loop running fully in the browser: bring-your-own-key cloud providers or local WebGPU models, an encrypted key vault and HTTP MCP."
+   },
+   {
+    "path": "/docs/browser/capabilities/",
+    "title": "Docs: Capabilities",
+    "about": "Thinking, token limits, compaction, prompt caching, skills, tool consent, large MCP catalogues, subagents, steering, learning, egress and the event reference."
+   },
+   {
+    "path": "/docs/browser/providers/",
+    "title": "Docs: Providers",
+    "about": "Every model provider the browser agent supports, which ones allow direct calls from a page, and when to use a proxy."
+   },
+   {
+    "path": "/docs/browser/security/",
+    "title": "Docs: Security",
+    "about": "The threat model of the browser key vault, of the web_fetch egress tool and of the learning notebook: what is protected and what is not."
+   },
+   {
+    "path": "/docs/browser/design/",
+    "title": "Docs: Design",
+    "about": "The architecture of the browser agent and the reasoning behind each decision."
+   },
+   {
+    "path": "/docs/react/",
+    "title": "Docs: React bindings",
+    "about": "The useAgent hook, a context provider and a drop-in chat for the browser agent."
+   },
+   {
+    "path": "/docs/react/chat/",
+    "title": "Docs: Chat components",
+    "about": "The AgentChat panel and its parts: transcript, composer, steering, the notebook, attachments, saved chats, the workspace and every label."
+   },
+   {
+    "path": "/docs/react/pipeline/",
+    "title": "Docs: Pipeline editor",
+    "about": "A canvas editor for graphs of agents: the PipelineEditor component, the usePipeline hook and its pure reducer, the canvas, the editing helpers and every label."
+   },
+   {
+    "path": "/docs/ui/",
+    "title": "Docs: Framework-free UI logic",
+    "about": "The part of the React bindings that needs no React: the headless reducer from agent events to UI state, every UI string, the pure helpers, voice, saved chats, the sandboxed frame and MCP Apps security cores, the sandbox page for a server and the stylesheets - for any front end."
+   },
+   {
+    "path": "/docs/angular/",
+    "title": "Docs: Angular bindings",
+    "about": "injectAgent for Angular: the in-browser agent’s chat state as signals plus its methods - run, stop, steer, consent, questions - tied to the component’s life. Headless, zone-less friendly, safe for server rendering."
+   },
+   {
+    "path": "/docs/element/",
+    "title": "Docs: Web component",
+    "about": "The chat as a standard web component: one <dd-agent-chat> tag for a page on Vue, Angular, Svelte, Solid, Astro or plain HTML - properties, attributes, slots, events, styles and what is inside."
+   },
+   {
+    "path": "/docs/vue/",
+    "title": "Docs: Vue 3 bindings",
+    "about": "useAgent for Vue 3: the in-browser agent as reactive state - the transcript, status, consent requests and questions - with run, stop, approve and deny, its lifecycle tied to the component; provideAgent / injectAgent, Markdown and the 33 languages."
+   },
+   {
+    "path": "/docs/svelte/",
+    "title": "Docs: Svelte bindings",
+    "about": "The browser agent as a Svelte store for Svelte 4 and 5: createAgent, $agent, the derived stores, the methods, the lifecycle and server rendering - headless, on the shared controller."
+   },
+   {
+    "path": "/docs/deploy/",
+    "title": "Docs: Deploy the Node agent",
+    "about": "Which deployment of the Node agent to pick: one process, or a swarm on self-hosted Temporal and Postgres, on Cloudflare Durable Objects and Workflows, on Google Cloud Firestore, Cloud Tasks and Cloud Run, or on AWS DynamoDB, SQS and Lambda, the HTTP API the four swarms share, and a public support chat built on one."
+   },
+   {
+    "path": "/docs/deploy/temporal/",
+    "title": "Docs: Swarm on Temporal + Postgres",
+    "about": "A reference deployment of the Node agent as a horizontally scaled swarm on self-hosted Temporal and Postgres: the architecture, the HTTP API, parking, Docker Compose, the Helm chart and every variable."
+   },
+   {
+    "path": "/docs/deploy/cloudflare/",
+    "title": "Docs: Swarm on Cloudflare",
+    "about": "The same swarm on Cloudflare: a Durable Object per session and a Workflow instance per turn, with the same HTTP API, its limits, its configuration and how to deploy it."
+   },
+   {
+    "path": "/docs/deploy/gcp/",
+    "title": "Docs: Swarm on Google Cloud",
+    "about": "The same swarm on Google Cloud: Firestore for a session, a Cloud Task per attempt of a turn, Cloud Run or Firebase Functions to run it, with the same HTTP API, its limits, its configuration, Terraform to deploy it and what was only tested on emulators."
+   },
+   {
+    "path": "/docs/deploy/aws/",
+    "title": "Docs: Swarm on AWS",
+    "about": "The same swarm on AWS: DynamoDB for a session, an SQS message per attempt of a turn, Lambda or ECS Fargate to run it, with the same HTTP API, the limits of DynamoDB, SQS and Lambda, its configuration, Terraform to deploy it and what was only tested on stand-ins."
+   },
+   {
+    "path": "/docs/deploy/support/",
+    "title": "Docs: Support chat on Cloudflare",
+    "about": "A public support chat built on the Cloudflare swarm without forking it: an agent of its own with three skills and one tool, the swarm gateway’s visitor auth, Turnstile, a classifier, exact budgets, the guards of a public endpoint, the site’s widget and the owner’s deploy steps."
+   }
+  ],
+  "terms": {
    "path": "/terms/",
-   "title": "Terms of use"
-  },
-  {
-   "path": "/demo/",
-   "title": "Demo"
-  },
-  {
-   "path": "/pipeline/",
-   "title": "Pipeline editor"
-  },
-  {
-   "path": "/app/",
-   "title": "App"
-  },
-  {
-   "path": "/docs/node/",
-   "title": "Node agent"
-  },
-  {
-   "path": "/docs/browser/",
-   "title": "Browser agent"
-  },
-  {
-   "path": "/docs/browser/capabilities/",
-   "title": "Capabilities"
-  },
-  {
-   "path": "/docs/browser/providers/",
-   "title": "Providers"
-  },
-  {
-   "path": "/docs/browser/security/",
-   "title": "Security"
-  },
-  {
-   "path": "/docs/browser/design/",
-   "title": "Design"
-  },
-  {
-   "path": "/docs/react/",
-   "title": "React bindings"
-  },
-  {
-   "path": "/docs/react/chat/",
-   "title": "Chat components"
-  },
-  {
-   "path": "/docs/react/pipeline/",
-   "title": "Pipeline editor"
-  },
-  {
-   "path": "/docs/ui/",
-   "title": "Framework-free UI logic"
-  },
-  {
-   "path": "/docs/angular/",
-   "title": "Angular bindings"
-  },
-  {
-   "path": "/docs/element/",
-   "title": "Web component"
-  },
-  {
-   "path": "/docs/vue/",
-   "title": "Vue 3 bindings"
-  },
-  {
-   "path": "/docs/svelte/",
-   "title": "Svelte bindings"
-  },
-  {
-   "path": "/docs/deploy/",
-   "title": "Deploy the Node agent"
-  },
-  {
-   "path": "/docs/deploy/temporal/",
-   "title": "Swarm on Temporal + Postgres"
-  },
-  {
-   "path": "/docs/deploy/cloudflare/",
-   "title": "Swarm on Cloudflare"
-  },
-  {
-   "path": "/docs/deploy/gcp/",
-   "title": "Swarm on Google Cloud"
-  },
-  {
-   "path": "/docs/deploy/aws/",
-   "title": "Swarm on AWS"
+   "updated": "2026-11-30",
+   "sections": [
+    {
+     "title": "Free, and open source",
+     "text": "We sell nothing here. There are no accounts, plans, payments or ads, and no contract for a service: we promise no support, availability, response time or continued existence of any page or feature."
+    },
+    {
+     "title": "As is, without warranty",
+     "text": "Everything is provided \"as is\" and \"as available\", without warranty of any kind, express or implied, including merchantability, fitness for a particular purpose, non-infringement, accuracy, security, and operation without interruption or error. Pages and features may change, break or stop at any time, without notice."
+    },
+    {
+     "title": "No liability",
+     "text": "To the fullest extent the applicable law allows, the author and the contributors are not liable for any loss or damage of any kind - direct, indirect, incidental, special, consequential or punitive - arising from the use of, or the inability to use, the site, the app, the demos, the demo MCP server or the packages. This includes lost or leaked data, lost profit, charges from model providers, and …"
+    },
+    {
+     "title": "Components under their own licences",
+     "anchor": "components",
+     "text": "The app turns PDF files into Markdown with @dudko.dev/pdf-to-md-core and pictures into SVG with @dudko.dev/vectorize-core. Both run in your browser as parts of the app (the demo uses the first one too). They are not part of the libraries: @dudko.dev/agent, @dudko.dev/agent-web and @dudko.dev/agent-web-react neither contain nor depend on them, and a project built on the libraries brings whatever c…"
+    },
+    {
+     "title": "Models on your device",
+     "anchor": "local-models",
+     "text": "The app can also run a chat model on your device (\"Chat on this device\"), with @mlc-ai/web-llm (WebLLM, under the Apache License 2.0) and its AI SDK adapter @browser-ai/web-llm (Apache License 2.0). Nothing is downloaded until you confirm a model: its files come from Hugging Face (huggingface.co and its CDN) and its model library from GitHub (raw.githubusercontent.com), and they are kept in your …"
+    },
+    {
+     "title": "Your keys, your providers",
+     "text": "The app and the demo call AI model providers (such as Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Alibaba Cloud Model Studio and Moonshot AI) straight from your browser, with API keys you supply. Your use of a provider is between you and that provider: its terms, prices and data policies apply. You pay it for what is used with your key, including what an agent spends for you - planning, tool…"
+    },
+    {
+     "title": "What a model makes",
+     "text": "Models make mistakes. An answer, file, piece of code, picture or search result can be wrong, incomplete, out of date or offensive. Check it before you rely on it; it is not professional advice - medical, legal, financial or any other. An agent can also act: write and delete files in its workspace, run code in its sandbox, call the MCP servers you connect. You choose what it may do (its consent mo…"
+    },
+    {
+     "title": "Your data",
+     "text": "The app keeps your keys (encrypted), chats, files, memory and settings in your browser, on your device. We run no server that receives them, and nothing of them is sent to us. What you send to a model goes to that model's provider. Clearing the browser's data, or \"Delete everything on this device\", removes them for good - the models you downloaded to run on the device too; backups are yours to ma…"
+    },
+    {
+     "title": "The demo MCP server",
+     "text": "/mcp/demo is a public demonstration with limits against abuse. Do not send it personal or confidential data. It may be limited, changed or switched off at any time."
+    },
+    {
+     "title": "Fair use",
+     "text": "Do not use the site, the app or the demo server to break the law, to harm others, or to attack, overload or probe them. A provider's own usage policy applies to what you ask its models."
+    },
+    {
+     "title": "Support the project",
+     "anchor": "support",
+     "text": "The project is free. If it helps you, you can support it - every way is on Support the project. A donation is a voluntary gift: it buys no service, support, priority, feature or warranty, and it does not change these terms."
+    },
+    {
+     "title": "Changes and contact",
+     "text": "These terms may change; the date at the top says when they last did. Using the site after a change means you accept the new terms. Questions and reports: the project's issues on GitHub."
+    }
+   ]
   }
- ],
+ },
  "files": [
   {
    "path": "agent-web-angular/01-overview.md",
@@ -413,7 +509,7 @@
   },
   {
    "path": "agent-web-element/03-install.md",
-   "content": "## Install\n\n```bash\nnpm install @dudko.dev/agent-web-element @dudko.dev/agent-web\n# and the model providers you use, e.g.\nnpm install @ai-sdk/google\n```\n\n```ts\nimport '@dudko.dev/agent-web-element' // defines <dd-agent-chat>\n```\n\nThat import also puts the chat's stylesheet into the document. Nothing else to load.\n\n### Without a bundler\n\n`dist/browser/agent-web-element.js` is the element for a `<script type=\"module\">` (a CDN or a\ndownload): React, the React package and the UI package are in it; the core is not - map it with an\nimport map, to the core's own browser build, the same URL your page imports it from (one core on\nthe page; with `backend` only, the core is never loaded and the map needs no entry for it):\n\n```html\n<script type=\"importmap\">\n  {\n    \"imports\": {\n      \"@dudko.dev/agent-web\": \"https://cdn.jsdelivr.net/npm/@dudko.dev/agent-web/dist/agent-web.js\",\n      \"@ai-sdk/google\": \"https://cdn.jsdelivr.net/npm/@ai-sdk/google/+esm\"\n    }\n  }\n</script>\n<script type=\"module\" src=\"https://cdn.jsdelivr.net/npm/@dudko.dev/agent-web-element/dist/browser/agent-web-element.js\"></script>\n\n<dd-agent-chat id=\"chat\" chat-title=\"Assistant\" style=\"height: 600px\"></dd-agent-chat>\n\n<script type=\"module\">\n  import { VaultCredentialStore } from '@dudko.dev/agent-web'\n\n  const credentials = new VaultCredentialStore() // keys encrypted at rest, in IndexedDB\n  // once, e.g. from a settings form: await credentials.setApiKey('google', key)\n\n  const chat = document.getElementById('chat')\n  chat.config = {\n    model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' },\n    credentials,\n  }\n  chat.addEventListener('dd-agent-run-end', (e) => console.log(e.detail.result?.final))\n</script>\n```\n\nA language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.\n\nSizes (2026-11-30, element 0.0.4 + the core loaded only when needed): `dist/browser/agent-web-element.js`\nis **608 KiB minified, 181 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's\nstylesheet 17 KiB); one chunk beside it (4 KiB gzip: what turns a language into labels) loads with\nit; a language is 5-7 KiB gzip (a variant, `es-419` say, also its base), fetched only when asked\nfor. The npm build (`dist/index.js` and its chunk: React, react-dom and the React package, not\nminified - your bundler minifies) is 1.1 MiB, 208 KiB gzip; `@dudko.dev/agent-web-ui` is imported,\nnot in it, and the core is not imported by the element at all - the ui package imports it\ndynamically, when an agent is built in the page (never with `backend`). The core's own browser\nbuild is 352 KiB gzip.\n"
+   "content": "## Install\n\n```bash\nnpm install @dudko.dev/agent-web-element @dudko.dev/agent-web\n# and the model providers you use, e.g.\nnpm install @ai-sdk/google\n```\n\n```ts\nimport '@dudko.dev/agent-web-element' // defines <dd-agent-chat>\n```\n\nThat import also puts the chat's stylesheet into the document. Nothing else to load.\n\n### Without a bundler\n\n`dist/browser/agent-web-element.js` is the element for a `<script type=\"module\">` (a CDN or a\ndownload): React, the React package and the UI package are in it; the core is not - map it with an\nimport map, to the core's own browser build, the same URL your page imports it from (one core on\nthe page; with `backend` only, the core is never loaded and the map needs no entry for it):\n\n```html\n<script type=\"importmap\">\n  {\n    \"imports\": {\n      \"@dudko.dev/agent-web\": \"https://cdn.jsdelivr.net/npm/@dudko.dev/agent-web/dist/agent-web.js\",\n      \"@ai-sdk/google\": \"https://cdn.jsdelivr.net/npm/@ai-sdk/google/+esm\"\n    }\n  }\n</script>\n<script type=\"module\" src=\"https://cdn.jsdelivr.net/npm/@dudko.dev/agent-web-element/dist/browser/agent-web-element.js\"></script>\n\n<dd-agent-chat id=\"chat\" chat-title=\"Assistant\" style=\"height: 600px\"></dd-agent-chat>\n\n<script type=\"module\">\n  import { VaultCredentialStore } from '@dudko.dev/agent-web'\n\n  const credentials = new VaultCredentialStore() // keys encrypted at rest, in IndexedDB\n  // once, e.g. from a settings form: await credentials.setApiKey('google', key)\n\n  const chat = document.getElementById('chat')\n  chat.config = {\n    model: { providerType: 'google', model: 'gemini-3.5-flash', credentialRef: 'google' },\n    credentials,\n  }\n  chat.addEventListener('dd-agent-run-end', (e) => console.log(e.detail.result?.final))\n</script>\n```\n\nA language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.\n\nSizes (measured 2026-11-30, element 0.0.5 on agent-web-ui 0.0.4 and agent-web-react 0.0.48;\ngzip at the default level): `dist/browser/agent-web-element.js` is **609 KiB minified, 182 KiB\ngzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one chunk\nbeside it (4 KiB gzip: what turns a language into labels) loads with it; a language is 5-7 KiB gzip\n(a variant, `es-419` say, also its base), fetched only when asked for. The npm build\n(`dist/index.js` and its chunk: React, react-dom and the React package, not minified - your bundler\nminifies) is 1.1 MiB, 209 KiB gzip; `@dudko.dev/agent-web-ui` is imported, not in it. Neither build\nimports the core statically: the only import of `@dudko.dev/agent-web` is the ui package's dynamic\none, taken when an agent is built in the page. So a chat with `backend` fetches **nothing of the\ncore** - these 182 KiB gzip (plus a language, if asked for) are the whole chat, and the import map\nneeds no entry for the core. The core's own browser build (`dist/agent-web.js`), fetched only for\nan agent in the page, is 354 KiB gzip more.\n"
   },
   {
    "path": "agent-web-element/04-how-a-page-uses-it.md",
@@ -433,7 +529,7 @@
   },
   {
    "path": "agent-web-element/08-events.md",
-   "content": "## Events\n\nEvery event is a `CustomEvent` that bubbles and is `composed` (a listener on the element, on any\nancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENTS`.\n\n| Event | `detail` |\n| --- | --- |\n| `dd-agent-ready` | `{ agent }` - the agent was built (again after a new `config`); with `backend` once, `agent` undefined (it is on the server) |\n| `dd-agent-message` | `{ text, attachments, steering }` - the person sent a message (`attachments`: the files' names; `steering`: said to a run under way) |\n| `dd-agent-run-start` | `{ goal, runId? }` |\n| `dd-agent-run-end` | `{ result?, stopped, error? }` - `result` is the core's `RunResult` (`result.final` is the answer); a run the chat started itself (its \"Send now\" of undelivered messages) ends without `result` |\n| `dd-agent-error` | `{ error, phase, code? }` - `phase: 'build'` when the agent could not be built from `config` |\n| `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |\n| `dd-agent-event` | `{ event }` - every event of the core, as it comes |\n| `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`; with `session-persist=\"browser\"` also when another tab started or dropped one and this element followed) |\n"
+   "content": "## Events\n\nEvery event is a `CustomEvent` that bubbles and is `composed` (a listener on the element, on any\nancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENTS`.\n\n| Event | `detail` |\n| --- | --- |\n| `dd-agent-ready` | `{ agent }` - the agent was built (again after a new `config`); with `backend` once, `agent` undefined (it is on the server) |\n| `dd-agent-message` | `{ text, attachments, steering }` - the person sent a message (`attachments`: the files' names; `steering`: said to a run under way) |\n| `dd-agent-run-start` | `{ goal, runId? }` |\n| `dd-agent-run-end` | `{ result?, stopped, error? }` - `result` is the core's `RunResult` (`result.final` is the answer); a run the chat started itself (its \"Send now\" of undelivered messages) ends without `result` |\n| `dd-agent-error` | `{ error, phase, code? }` - `phase: 'build'` when the agent could not be built from `config` |\n| `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |\n| `dd-agent-event` | `{ event }` - every event of the core, as it comes |\n| `dd-agent-tool-result` | `{ tool, callId, ok, output, live }` - a tool call of the agent ended (its name, its result - or the error when `ok` is false). `live`: a call of a run started from THIS element, as it happens; with `backend`, false for the calls of the session's replay (a reload, `session` set) and of a turn another tab or client started - so a page acts on what its visitor's own message caused once, not again on every reload. `callId`: with `backend` the event's cursor on the gateway's stream, else a number the element counts; act on one id once. A helper's calls are not told |\n| `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`; with `session-persist=\"browser\"` also when another tab started or dropped one and this element followed) |\n"
   },
   {
    "path": "agent-web-element/09-an-agent-on-a-server-backend.md",
@@ -452,20 +548,24 @@
    "content": "## Another tag name\n\n```ts\nimport { defineAgentChat } from '@dudko.dev/agent-web-element/element' // defines nothing itself\ndefineAgentChat('support-chat')\n```\n\nA tag that is already defined is never redefined (`defineAgentChat` returns the class it has, and\nwarns when that is not this element). `@dudko.dev/agent-web-element` itself defines\n`dd-agent-chat` the same way, so a page that defined it first keeps its own.\n"
   },
   {
-   "path": "agent-web-element/13-security.md",
+   "path": "agent-web-element/13-what-element-exports.md",
+   "content": "## What `./element` exports\n\n`@dudko.dev/agent-web-element/element` defines no tag; besides the class and `defineAgentChat` it\nexports the pure parts the element is made of (each also what the attribute of the same name\naccepts), for a page or a wrapper that wants the same rules:\n\n| Export | What |\n| --- | --- |\n| `AgentChatElement`, `defineAgentChat(tag, { shadow? })`, `AGENT_CHAT_TAG`, `SLOT_NAMES`, `OBSERVED_ATTRIBUTES`, `LIGHT_DOM_ATTRIBUTE` | The element, its definition under a name, its tag, slots and attributes |\n| `AGENT_EVENTS`, `elementEventsOf`, `AgentElementEventMap` and the details (`ReadyDetail`, `SessionDetail`, `MessageDetail`, `RunStartDetail`, `RunEndDetail`, `ErrorDetail`, `ApprovalRequestedDetail`, `EventDetail`) | The [events](#events) |\n| `parseTheme`, `parseLang`, `parseSwitch`, `parseText`, `parseCredentials` | An attribute's text to a value (`undefined` for anything not one of the known shapes) |\n| `parseBackend(value, base?)` | `backend`: an `http(s)` URL (relative ones against `base`), never one with credentials in it |\n| `parseSessionId(value)` | `session`: `[A-Za-z0-9_-]{1,64}` |\n| `parseSessionPersist(value)`, `SessionPersist` | `session-persist`: `'tab'` \\| `'browser'` |\n| `sessionOfStorageChange({ key, newValue }, key)` | With `session-persist=\"browser\"`: what another tab's `storage` event means for the session kept under `key` - `undefined` (another key), or `{ sessionId }` to be on now (`sessionId` `undefined`: none - removed, cleared, or not a session id) |\n| `CHAT_OPTION_KEYS`, `COMPOSER_OPTION_KEYS`, `pickOptions`, `chatPropsOf` | Which keys `options` / `composer` take, and the chat's props from the element's inputs (with `backend`: text only, no saved chats, no consent chip, no context meter, no \"Always allow\" unless turned on) |\n| `CHAT_CSS`, `elementCss`, `shadowChatCss`, `shadowCss`, `ICON_SHAPES`, `RESET_TAGS`, `splitSelectors`, `topLevelRules` | The stylesheets of both modes and what they are built from |\n| `ChatHistoryStore` | The ui package's saved chats, the very class the chat checks for |\n| Types: `ElementInputs`, `ElementTheme`, `ElementAgentOptions`, `ElementRemote`, `HostContent`, `RenderToolCard`, `DefineAgentChatOptions` | |\n"
+  },
+  {
+   "path": "agent-web-element/14-security.md",
    "content": "## Security\n\nThe element adds no new way in. Attributes are text (a theme or a language that is not one of the\nknown shapes is ignored); strings you give (`emptyState`, a tool card) are drawn as text, never as\nHTML; React render props are not taken from `options`. Everything else is the React package's\nchat, unchanged: untrusted HTML only in its sandboxed frame (`sandbox`, never\n`allow-same-origin`), MCP Apps in theirs, consent asked in the chat. The browser tests check the\nsandboxed HTML preview when the element draws it. See the React package's\n[docs](https://agent.dudko.dev/docs/react/chat/).\n"
   },
   {
-   "path": "agent-web-element/14-browser-tests.md",
+   "path": "agent-web-element/15-browser-tests.md",
    "content": "## Browser tests\n\n`pnpm nx test:e2e @dudko.dev/agent-web-element` (Playwright, Chromium) runs plain HTML pages served\non loopback by the test itself (`e2e/page-server.ts`: an import map, the element's browser build,\nthe core's) against a scripted Gemini (the React package's `e2e/gemini.ts`): a run with a Markdown\nanswer and its events, an error, consent and the sandboxed preview, Russian, attributes, slots,\nremoval and return, a move, two elements, property changes, another tag name, a hostile page's CSS,\nnothing leaking out, no sideways scroll at 390 and 320 px - every test twice: as the element ships\n(in a shadow root, where the hostile page adds class, id and `!important` rules) and with\n`light-dom`. `ELEMENT_RENDERS=<dir>` writes renders of both.\n"
   },
   {
-   "path": "agent-web-element/15-license.md",
+   "path": "agent-web-element/16-license.md",
    "content": "## License\n\nMIT\n"
   },
   {
    "path": "agent-web-element/INDEX.md",
-   "content": "# @dudko.dev/agent-web-element: <dd-agent-chat>, the chat as a web component\n\nSource: https://github.com/dudko-dev/agents/blob/main/packages/agent-web-element/README.md\n\nSections (read one by its path):\n\n- agent-web-element/01-overview.md: Overview\n- agent-web-element/02-the-family.md: The family\n- agent-web-element/03-install.md: Install\n- agent-web-element/04-how-a-page-uses-it.md: How a page uses it\n- agent-web-element/05-properties.md: Properties\n- agent-web-element/06-attributes.md: Attributes\n- agent-web-element/07-slots.md: Slots\n- agent-web-element/08-events.md: Events\n- agent-web-element/09-an-agent-on-a-server-backend.md: An agent on a server: `backend`\n- agent-web-element/10-shadow-dom-or-the-light-dom.md: Shadow DOM, or the light DOM\n- agent-web-element/11-lifecycle.md: Lifecycle\n- agent-web-element/12-another-tag-name.md: Another tag name\n- agent-web-element/13-security.md: Security\n- agent-web-element/14-browser-tests.md: Browser tests\n- agent-web-element/15-license.md: License\n"
+   "content": "# @dudko.dev/agent-web-element: <dd-agent-chat>, the chat as a web component\n\nSource: https://github.com/dudko-dev/agents/blob/main/packages/agent-web-element/README.md\n\nSections (read one by its path):\n\n- agent-web-element/01-overview.md: Overview\n- agent-web-element/02-the-family.md: The family\n- agent-web-element/03-install.md: Install\n- agent-web-element/04-how-a-page-uses-it.md: How a page uses it\n- agent-web-element/05-properties.md: Properties\n- agent-web-element/06-attributes.md: Attributes\n- agent-web-element/07-slots.md: Slots\n- agent-web-element/08-events.md: Events\n- agent-web-element/09-an-agent-on-a-server-backend.md: An agent on a server: `backend`\n- agent-web-element/10-shadow-dom-or-the-light-dom.md: Shadow DOM, or the light DOM\n- agent-web-element/11-lifecycle.md: Lifecycle\n- agent-web-element/12-another-tag-name.md: Another tag name\n- agent-web-element/13-what-element-exports.md: What `./element` exports\n- agent-web-element/14-security.md: Security\n- agent-web-element/15-browser-tests.md: Browser tests\n- agent-web-element/16-license.md: License\n"
   },
   {
    "path": "agent-web-providers/01-overview.md",
@@ -473,7 +573,7 @@
   },
   {
    "path": "agent-web-providers/02-supported-providers.md",
-   "content": "## Supported providers\n\n| `providerType` | Peer package | Needs key | `baseURL` | Notes |\n| --- | --- | --- | --- | --- |\n| `openai` | `@ai-sdk/openai` | yes | optional | Direct BYOK works (CORS since 2026). |\n| `anthropic` | `@ai-sdk/anthropic` | yes | optional | Browser-access header injected for you. |\n| `google` | `@ai-sdk/google` | yes | optional | Gemini; the most reliable **direct** BYOK path. |\n| `openai-compatible` | `@ai-sdk/openai-compatible` | yes | **required** | vLLM, Ollama, LM Studio, LocalAI, your proxy… |\n| `xai` | `@ai-sdk/xai` | yes | optional | Direct BYOK works. |\n| `deepseek` | `@ai-sdk/deepseek` | yes | optional | Direct BYOK works; the Flash line reads images. |\n| `gateway` | *(ships in `ai`)* | Vercel key | optional | Vercel AI Gateway — recommended for shared keys. |\n| `web-llm` | `@browser-ai/web-llm` | **no** | — | Local WebGPU model; resolved via `createWebLLMModel`. |\n\nPassing a **direct** `LanguageModel` bypasses the registry entirely — use this\nfor Chrome/Edge built-in AI (`@browser-ai/core`, `browserAI()`),\n`@browser-ai/transformers-js`, or any other AI SDK provider. These also answer a\nbrowser directly with the user's key (checked October 2026): Moonshot Kimi\n(`@ai-sdk/moonshotai`; images, no PDFs), Groq (`@ai-sdk/groq`), Mistral\n(`@ai-sdk/mistral`; images), OpenRouter (`@openrouter/ai-sdk-provider`) and\nCerebras (`@ai-sdk/cerebras` — its error answers lack CORS, so a bad key reads\nas a network error).\n\n### Deliberately excluded (Node-only)\n\n`amazon-bedrock` (SigV4 signing), `google-vertex` (ADC via `google-auth-library`),\nand `cloudflare` (`workers-ai-provider`, Worker bindings / `process.env`) are not\nbrowser-safe. Gemini is covered by `google`; anything else can be reached through\n`openai-compatible` or `gateway` pointed at your own endpoint. Azure folds into\n`openai-compatible`.\n"
+   "content": "## Supported providers\n\n| `providerType` | Peer package | Needs key | `baseURL` | Notes |\n| --- | --- | --- | --- | --- |\n| `openai` | `@ai-sdk/openai` | yes | optional | Direct BYOK works (CORS since 2026). |\n| `anthropic` | `@ai-sdk/anthropic` | yes | optional | Browser-access header injected for you. |\n| `google` | `@ai-sdk/google` | yes | optional | Gemini; the most reliable **direct** BYOK path. |\n| `openai-compatible` | `@ai-sdk/openai-compatible` | yes | **required** | vLLM, Ollama, LM Studio, LocalAI, your proxy… |\n| `xai` | `@ai-sdk/xai` | yes | optional | Direct BYOK works. |\n| `deepseek` | `@ai-sdk/deepseek` | yes | optional | Direct BYOK works; the Flash line reads images. |\n| `gateway` | *(ships in `ai`)* | Vercel key | optional | Vercel AI Gateway — recommended for shared keys. |\n| `web-llm` | `@browser-ai/web-llm` | **no** | — | Local WebGPU model; resolved via `createWebLLMModel`. |\n\nPassing a **direct** `LanguageModel` bypasses the registry entirely — use this\nfor Chrome/Edge built-in AI (`@browser-ai/core`, `browserAI()`),\n`@browser-ai/transformers-js`, or any other AI SDK provider. These also answer a\nbrowser directly with the user's key (checked October 2026): Moonshot Kimi\n(`@ai-sdk/moonshotai`; images, no PDFs), Groq (`@ai-sdk/groq`), Mistral\n(`@ai-sdk/mistral`; images), OpenRouter (`@openrouter/ai-sdk-provider`) and\nCerebras (`@ai-sdk/cerebras` — its error answers lack CORS, so a bad key reads\nas a network error).\n\n### Your own model\n\n- **A server with an OpenAI-compatible API** (Ollama, LM Studio, llama.cpp's\n  `llama-server`, vLLM, LocalAI, your proxy): `providerType: 'openai-compatible'`\n  with its `baseURL` (Ollama `http://localhost:11434/v1`, LM Studio\n  `http://localhost:1234/v1`, `llama-server` `http://localhost:8080/v1`). The spec\n  needs a key; for a server without one, build the model yourself and pass it\n  directly:\n\n  ```ts\n  import { createOpenAICompatible } from '@ai-sdk/openai-compatible'\n\n  const local = createOpenAICompatible({ name: 'local', baseURL: 'http://localhost:11434/v1' })\n  const agent = await createAgent({ model: local('qwen3:8b') })\n  ```\n\n  The server must allow your page's origin (CORS): Ollama through `OLLAMA_ORIGINS`,\n  LM Studio with \"Enable CORS\". And the model has to call tools - a small one that\n  cannot is the usual reason a run goes nowhere (`toolMode` and the prompted\n  fallback help the smallest).\n- **Any other AI SDK provider**: its model, passed directly (below). The list is\n  the AI SDK's own: [ai-sdk.dev/providers](https://ai-sdk.dev/providers).\n- **Your own code**: an object that implements the AI SDK's language model\n  interface ([writing a custom provider](https://ai-sdk.dev/providers/community-providers/custom-providers)).\n\n### Deliberately excluded (Node-only)\n\n`amazon-bedrock` (SigV4 signing), `google-vertex` (ADC via `google-auth-library`),\nand `cloudflare` (`workers-ai-provider`, Worker bindings / `process.env`) are not\nbrowser-safe. Gemini is covered by `google`; anything else can be reached through\n`openai-compatible` or `gateway` pointed at your own endpoint. Azure folds into\n`openai-compatible`.\n"
   },
   {
    "path": "agent-web-providers/03-the-elephant-api-keys-in-a-browser-cors.md",
@@ -689,7 +789,7 @@
   },
   {
    "path": "agent-web-react/06-an-agent-on-a-server-useremoteagent.md",
-   "content": "## An agent on a server — `useRemoteAgent`\n\nThe chat can talk to an agent that runs on a SERVER - the swarm's gateway\n([`examples/swarm`](https://github.com/dudko-dev/agents/tree/main/examples/swarm): Temporal +\nPostgres, Cloudflare, Google Cloud or AWS, one HTTP API) - instead of building one in the page. No\nmodel, key or tool in the browser: a support widget on a public site.\n\n```tsx\nimport { AgentChat, useRemoteAgent } from '@dudko.dev/agent-web-react'\n\nfunction SupportChat() {\n  const agent = useRemoteAgent({\n    baseUrl: 'https://support.example.com/agent',\n    headers: async () => ({ authorization: `Bearer ${await visitorToken()}` }), // or credentials: 'include'\n    sessionId: sessionStorage.getItem('support-chat') ?? undefined,\n    onSessionId: (id) =>\n      id ? sessionStorage.setItem('support-chat', id) : sessionStorage.removeItem('support-chat'),\n  })\n  return <AgentChat controller={agent} textOnly showApprovalMode={false} allowRemember={false} />\n}\n```\n\nIt returns what `useAgent` returns - the same snapshot and methods, so `<AgentChat>` draws it\nunchanged - from `@dudko.dev/agent-web-ui/controller`'s `createRemoteAgentController`: messages go\nto `POST /sessions` / `/sessions/:id/messages`, the turn streams in from\n`GET /sessions/:id/events` (SSE, resumed with `Last-Event-ID` after a drop), a parked approval is\nanswered through `POST /sessions/:id/answers/:requestId`, Stop is `POST /sessions/:id/stop`.\n`<RemoteAgentProvider>` shares it with a subtree. Options (`baseUrl`, `sessionId`, `headers`,\n`credentials`, `onSessionId`, `onEvent`, `maxEvents`, `reconnect`, `fetch`), what each method does\nthere and what is not available: [docs/chat.md](docs/chat.md#an-agent-on-a-server-the-swarms-gateway).\n"
+   "content": "## An agent on a server — `useRemoteAgent`\n\nThe chat can talk to an agent that runs on a SERVER - the swarm's gateway\n([`examples/swarm`](https://github.com/dudko-dev/agents/tree/main/examples/swarm): Temporal +\nPostgres, Cloudflare, Google Cloud or AWS, one HTTP API) - instead of building one in the page. No\nmodel, key or tool in the browser: a support widget on a public site.\n\n```tsx\nimport { AgentChat, useRemoteAgent } from '@dudko.dev/agent-web-react'\n\nfunction SupportChat() {\n  const agent = useRemoteAgent({\n    baseUrl: 'https://support.example.com/agent',\n    headers: async () => ({ authorization: `Bearer ${await visitorToken()}` }), // or credentials: 'include'\n    sessionId: sessionStorage.getItem('support-chat') ?? undefined,\n    onSessionId: (id) =>\n      id ? sessionStorage.setItem('support-chat', id) : sessionStorage.removeItem('support-chat'),\n  })\n  return <AgentChat controller={agent} textOnly showApprovalMode={false} allowRemember={false} />\n}\n```\n\nIt returns what `useAgent` returns - the same snapshot and methods, so `<AgentChat>` draws it\nunchanged - from `@dudko.dev/agent-web-ui/controller`'s `createRemoteAgentController`: messages go\nto `POST /sessions` / `/sessions/:id/messages`, the turn streams in from\n`GET /sessions/:id/events` (SSE, resumed with `Last-Event-ID` after a drop), a parked approval is\nanswered through `POST /sessions/:id/answers/:requestId`, Stop is `POST /sessions/:id/stop`.\n`<RemoteAgentProvider>` shares it with a subtree. Options (`baseUrl`, `sessionId`, `headers`,\n`credentials`, `onSessionId`, `onEvent`, `maxEvents`, `reconnect`, `fetch`), what each method does\nthere and what is not available: [docs/chat.md](docs/chat.md#an-agent-on-a-server-the-swarms-gateway).\n\n**What is loaded.** `<AgentChat>`, `useRemoteAgent` and `<RemoteAgentProvider>` import no value of\nthe core: what the chat needs of it is the ui package's copies, and the core itself is loaded by the\nui package with a dynamic `import()` only when `useAgent` builds an agent in the page. So a page\nwhose chat is on a server gets nothing of the in-browser agent from your bundler - no AI SDK, no\nzod - as long as it does not use the core's names itself (this package re-exports some, e.g.\n`createAgent`: a bundler drops them unless they are used; the package has no side effects but its\nCSS). `@dudko.dev/agent-web` stays a peer to install. The support chat of agent.dudko.dev (the web\ncomponent, React inside) is 182 KiB gzip on its first open this way -\n[`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/#the-core-loaded-when-needed) has the\ndetails.\n"
   },
   {
    "path": "agent-web-react/07-local-webgpu-model-no-key-offline.md",
@@ -829,7 +929,7 @@
   },
   {
    "path": "agent-web-ui/04-entries.md",
-   "content": "## Entries\n\n| Import | What | Imports |\n| --- | --- | --- |\n| `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame | the core, dynamically (saved chats, other tabs) |\n| `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | nothing |\n| `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |\n| `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |\n| `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |\n| `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core, dynamically, when an agent is built in the page |\n| `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |\n| `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |\n| `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |\n| `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |\n| `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |\n\nThe main entry also carries the DOM-root helpers a front end needs when its chat may live in a\nshadow root (a web component): `rootOf`, `activeElementOf`, `deepActiveElement`, `nothingFocused`,\n`isEventInside`, `eventTargetOf`, `deepElementFromPoint`, `composedContains`, `shadowRootsAround`,\n`listenScrollAround`, `portalHostOf`. From the document, everything inside a shadow root is its\nhost (the focus, a click's target, the element under a point); these ask the component's own root,\nand in the light DOM answer exactly what the `document` call does.\n\nEvery entry is ESM and CommonJS with types. The main entry never mentions the core's\n`./mcp` subpath, the MCP SDK, the pipeline code, the Markdown parser, the controller (the core's\n`createAgent`) or the MCP Apps frame - not in itself and not in a\nchunk it loads - so a host that uses none of them carries none of them (`tests/entries.test.ts`\nreads the built files).\n\n### The core, loaded when needed\n\nNo entry but `./pipeline` imports the core statically. A bundler that keeps one export of the core\nkeeps all of its top-level code - the AI SDK, zod, the providers -, so the few values the chat\nneeds of it (which media types are pictures, which text, the mark of a replayed write, the check of\nan MCP App's origins; `fileKindOf` and `mediaFamilyOf` answer with them) are copies here, held to\nthe core's own by the tests. The rest goes through\n`loadAgentCore()` - a dynamic `import('@dudko.dev/agent-web')`, the same module every time: the\ncontroller when it builds an agent (`createAgent`, the run's control, another tab's run), the\nchat history when it announces a write, `followOtherTabs` / `listenToOtherTabs` when there is a\ndatabase to follow (pass `loadAgentCore` instead of the core's module: the follow starts once it\nresolves). `agentCoreIfLoaded()` answers without importing.\n\n[The rest of this section: https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md#entries]\n"
+   "content": "## Entries\n\n| Import | What | Imports |\n| --- | --- | --- |\n| `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame | the core, dynamically (saved chats, other tabs) |\n| `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | nothing |\n| `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |\n| `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |\n| `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |\n| `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core, dynamically, when an agent is built in the page |\n| `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |\n| `@dudko.dev/agent-web-ui/locales` | the chat's labels in your language, loaded on demand: `loadAgentLabels(tag)`, the list of tags, `labelsFromCatalog` | nothing |\n| `@dudko.dev/agent-web-ui/locales/<tag>` | one language's labels (`labels`) and its catalog (`catalog`) | nothing |\n| `@dudko.dev/agent-web-ui/styles.css` | the chat's stylesheet | - |\n| `@dudko.dev/agent-web-ui/pipeline.css` | the pipeline editor's stylesheet (stands on its own) | - |\n\nThe main entry also carries the DOM-root helpers a front end needs when its chat may live in a\nshadow root (a web component): `rootOf`, `activeElementOf`, `deepActiveElement`, `nothingFocused`,\n`isEventInside`, `eventTargetOf`, `deepElementFromPoint`, `composedContains`, `shadowRootsAround`,\n`listenScrollAround`, `portalHostOf`. From the document, everything inside a shadow root is its\nhost (the focus, a click's target, the element under a point); these ask the component's own root,\nand in the light DOM answer exactly what the `document` call does.\n\nEvery entry is ESM and CommonJS with types. The main entry never mentions the core's\n`./mcp` subpath, the MCP SDK, the pipeline code, the Markdown parser, the controller (the core's\n`createAgent`) or the MCP Apps frame - not in itself and not in a\nchunk it loads - so a host that uses none of them carries none of them (`tests/entries.test.ts`\nreads the built files).\n\n### The core, loaded when needed\n\nNo entry but `./pipeline` imports the core statically. A bundler that keeps one export of the core\nkeeps all of its top-level code - the AI SDK, zod, the providers -, so the few values the chat\nneeds of it (which media types are pictures, which text, the mark of a replayed write, the check of\nan MCP App's origins; `fileKindOf` and `mediaFamilyOf` answer with them) are copies here, held to\nthe core's own by the tests. The rest goes through\n`loadAgentCore()` - a dynamic `import('@dudko.dev/agent-web')`, the same module every time: the\ncontroller when it builds an agent (`createAgent`, the run's control, another tab's run), the\nchat history when it announces a write, `followOtherTabs` / `listenToOtherTabs` when there is a\ndatabase to follow (pass `loadAgentCore` instead of the core's module: the follow starts once it\nresolves). `agentCoreIfLoaded()` answers without importing; `AgentCoreModule` is the module's type.\n\n[The rest of this section: https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md#entries]\n"
   },
   {
    "path": "agent-web-ui/05-the-reducer-is-the-seam.md",
@@ -925,7 +1025,7 @@
   },
   {
    "path": "agent-web/04-quick-start-cloud-model-bring-your-own-key.md",
-   "content": "## Quick start — cloud model, bring-your-own-key\n\nKeys are stored **encrypted at rest** (WebCrypto, IndexedDB) and referenced by\nid — never inlined into config. See [security](docs/security.md).\n\n```ts\nimport {\n  createAgent,\n  defineTool,\n  VaultCredentialStore,\n} from '@dudko.dev/agent-web'\nimport { z } from 'zod'\n\n// 1. Store the user's key once (e.g. from a settings form). Encrypted at rest. (A settings page\n//    that only stores keys can import it from '@dudko.dev/agent-web/secrets': no agent loaded.)\nconst credentials = new VaultCredentialStore()\nawait credentials.setApiKey('openai', userProvidedKey)\n\n// 2. Tools = your app's actions.\nconst tools = {\n  add_text: defineTool({\n    description: 'Add a text block to the page.',\n    inputSchema: z.object({ text: z.string(), x: z.number().optional() }),\n    execute: async ({ text, x }) => addTextBlock(text, x), // your code\n  }),\n}\n\n// 3. Create the agent. The key is fetched from the vault at build time.\nconst agent = await createAgent({\n  model: { providerType: 'openai', model: 'gpt-4o-mini', credentialRef: 'openai' },\n  credentials,\n  tools,\n  describeState: () => serializeMyCanvas(), // optional grounding\n})\n\n// 4. Run. Every step is a typed event.\nconst result = await agent.run('Add a centered title and a totals line', {\n  onEvent: (e) => {\n    if (e.type === 'plan.created') console.log('plan:', e.plan.steps)\n    if (e.type === 'step.tool-call') console.log('tool:', e.name, e.input)\n    if (e.type === 'final') console.log('done:', e.text)\n  },\n})\nconsole.log(result.final, `— ${result.applied} changes`)\n```\n\n> **Direct browser calls & CORS:** as of October 2026 Google, OpenAI, xAI and\n> DeepSeek send CORS headers, so a user's own key works straight from the page;\n> Anthropic works too (a required header is injected for you). Kimi, Groq,\n> Mistral and OpenRouter do as well (build their AI SDK models yourself and pass\n> them as `model`). See [docs/providers.md](docs/providers.md).\n"
+   "content": "## Quick start — cloud model, bring-your-own-key\n\nKeys are stored **encrypted at rest** (WebCrypto, IndexedDB) and referenced by\nid — never inlined into config. See [security](docs/security.md).\n\n```ts\nimport {\n  createAgent,\n  defineTool,\n  VaultCredentialStore,\n} from '@dudko.dev/agent-web'\nimport { z } from 'zod'\n\n// 1. Store the user's key once (e.g. from a settings form). Encrypted at rest. (A settings page\n//    that only stores keys can import it from '@dudko.dev/agent-web/secrets': no agent loaded.)\nconst credentials = new VaultCredentialStore()\nawait credentials.setApiKey('openai', userProvidedKey)\n\n// 2. Tools = your app's actions.\nconst tools = {\n  add_text: defineTool({\n    description: 'Add a text block to the page.',\n    inputSchema: z.object({ text: z.string(), x: z.number().optional() }),\n    execute: async ({ text, x }) => addTextBlock(text, x), // your code\n  }),\n}\n\n// 3. Create the agent. The key is fetched from the vault at build time.\nconst agent = await createAgent({\n  model: { providerType: 'openai', model: 'gpt-4o-mini', credentialRef: 'openai' },\n  credentials,\n  tools,\n  describeState: () => serializeMyCanvas(), // optional grounding\n})\n\n// 4. Run. Every step is a typed event.\nconst result = await agent.run('Add a centered title and a totals line', {\n  onEvent: (e) => {\n    if (e.type === 'plan.created') console.log('plan:', e.plan.steps)\n    if (e.type === 'step.tool-call') console.log('tool:', e.name, e.input)\n    if (e.type === 'final') console.log('done:', e.text)\n  },\n})\nconsole.log(result.final, `— ${result.applied} changes`)\n```\n\n> **Direct browser calls & CORS:** as of October 2026 Google, OpenAI, xAI and\n> DeepSeek send CORS headers, so a user's own key works straight from the page;\n> Anthropic works too (a required header is injected for you). Kimi, Groq,\n> Mistral and OpenRouter do as well (build their AI SDK models yourself and pass\n> them as `model`). Your own server (Ollama, LM Studio, vLLM...) or model: see\n> \"Your own model\" there. See [docs/providers.md](docs/providers.md).\n"
   },
   {
    "path": "agent-web/05-quick-start-local-webgpu-model-no-key-offline.md",
@@ -989,7 +1089,7 @@
   },
   {
    "path": "agent/03-install.md",
-   "content": "## Install\n\n```bash\nnpm install @dudko.dev/agent\n```\n\nRequires Node.js **22.6+**.\n\nProvider SDKs are **optional peer dependencies** — install only the one(s) you actually use:\n\n```bash\n# pick one (or more) per project\nnpm install @ai-sdk/openai\nnpm install @ai-sdk/anthropic\nnpm install @ai-sdk/google\nnpm install @ai-sdk/openai-compatible\nnpm install @ai-sdk/xai\nnpm install @ai-sdk/azure\nnpm install @ai-sdk/amazon-bedrock\nnpm install @ai-sdk/google-vertex\nnpm install @ai-sdk/deepseek\nnpm install workers-ai-provider          # cloudflare\n# gateway: no extra install — ships inside `ai`\n```\n\nSetting `providerType` to a value whose SDK isn't installed throws a clear `\"Provider package \"@ai-sdk/X\" is not installed\"` error at `createAgent` time. Or build the model yourself and pass the object as `model`: the agent then imports no provider package at all (see [Your own model object](#your-own-model-object)).\n"
+   "content": "## Install\n\n```bash\nnpm install @dudko.dev/agent\n```\n\nRequires Node.js **22.6+**.\n\nProvider SDKs are **optional peer dependencies** — install only the one(s) you actually use:\n\n```bash\n# pick one (or more) per project\nnpm install @ai-sdk/openai\nnpm install @ai-sdk/anthropic\nnpm install @ai-sdk/google\nnpm install @ai-sdk/openai-compatible\nnpm install @ai-sdk/xai\nnpm install @ai-sdk/azure\nnpm install @ai-sdk/amazon-bedrock\nnpm install @ai-sdk/google-vertex\nnpm install @ai-sdk/deepseek\nnpm install workers-ai-provider          # cloudflare\n# gateway: no extra install — ships inside `ai`\n```\n\nSetting `providerType` to a value whose SDK isn't installed throws a clear `\"Provider package \"@ai-sdk/X\" is not installed\"` error at `createAgent` time. Or build the model yourself and pass the object as `model`: the agent then imports no provider package at all (see [Your own model object](#your-own-model-object)).\n\n### Your own model\n\nThree ways, from the simplest:\n\n1. **A server with an OpenAI-compatible API** - Ollama, LM Studio, llama.cpp's `llama-server`, vLLM,\n   LocalAI or your own proxy. `providerType: 'openai-compatible'` plus its address; `apiKey` only if\n   the server asks for one.\n\n   ```ts\n   const agent = await createAgent({\n     clientName: 'my-app',\n     providerType: 'openai-compatible',\n     baseURL: 'http://localhost:11434/v1', // Ollama; LM Studio :1234/v1, llama-server :8080/v1, vLLM :8000/v1\n     model: 'qwen3:8b', // the model's name on that server\n     mcpServers: {},\n   })\n   ```\n\n   The model has to call tools: a small one that cannot is the usual reason a run goes nowhere.\n\n[The rest of this section: https://github.com/dudko-dev/agents/blob/main/packages/agent/README.md#install]\n"
   },
   {
    "path": "agent/04-quick-start.md",
@@ -1125,7 +1225,7 @@
   },
   {
    "path": "examples/01-overview.md",
-   "content": "# Deploying the Node agent\n\n[`@dudko.dev/agent`](../packages/agent/README.md) is a library: one `createAgent`, one `agent.run`\nper request. How it is deployed depends on how many processes run it and on where a conversation\nlives between two requests. This repository has five answers that exist today: the package inside\none process of your own, and four reference deployments of it as a **swarm** - many workers\nbehind one HTTP API - each on a different platform.\n\nThe four swarms are **examples**, not packages: private in the workspace, never published to npm.\nRead them, run them, copy what you need.\n"
+   "content": "# Deploying the Node agent\n\n[`@dudko.dev/agent`](../packages/agent/README.md) is a library: one `createAgent`, one `agent.run`\nper request. How it is deployed depends on how many processes run it and on where a conversation\nlives between two requests. This repository has five answers that exist today: the package inside\none process of your own, and four reference deployments of it as a **swarm** - many workers\nbehind one HTTP API - each on a different platform.\n\nThe four swarms are **examples**, not packages: private in the workspace, never published to npm.\nRead them, run them, copy what you need. A fifth example is built on one of them:\n[a public support chat](#built-on-a-swarm-a-public-support-chat) - an agent of its own on the\nCloudflare swarm, without forking it.\n"
   },
   {
    "path": "examples/02-which-one.md",
@@ -1133,15 +1233,19 @@
   },
   {
    "path": "examples/03-what-the-four-swarms-share.md",
-   "content": "## What the four swarms share\n\nAll four run the same code for everything that does not depend on the platform:\n[`swarm-shared`](swarm-shared) holds the session's logic, the ids, the answer checks, the event\ncursor and the HTTP API itself, as a fetch-style handler (`(request: Request) => Promise<Response>`).\nA client written against one swarm talks to the other three without a change.\n\n- **Sessions.** A session is one conversation. `POST /sessions` starts one (with an optional first\n  message), `POST /sessions/:id/messages` adds a message, `GET /sessions/:id` reads its state,\n  `POST /sessions/:id/stop` stops the running turn (and, with `{ \"end\": true }`, ends the session).\n- **Turns.** A turn is one `agent.run` on the messages that arrived. Messages sent while a turn\n  runs wait and become the next turn, together. A turn whose worker dies is resumed elsewhere\n  from its last checkpoint, under the next attempt.\n- **Events over SSE.** `GET /sessions/:id/events` streams every\n  [event of the agent](../packages/agent/README.md#streaming-events), in order, with `turn.started`\n  and `turn.ended` around each turn. Each frame has a cursor (`<turn>:<attempt>:<seq>`): a client\n  that reconnects with `Last-Event-ID` (or `?after=`) gets what it missed, then the live stream.\n  Delivery is at-least-once.\n- **Parking on a person's answer.** A tool call that asks for approval (`AGENT_TOOL_APPROVAL`,\n  `AGENT_TOOL_RULES`), or a tool whose result comes from outside, parks the turn: it holds no\n  worker while it waits and goes on, as the same run, when\n  `POST /sessions/:id/answers/:requestId` has brought every answer - minutes or days later.\n- **Subagents and pipelines.** `SUBAGENTS` and `PIPELINES` name static subagents and graphs of\n  agents as tools of the session's agent. A call parks the turn and runs as a child of its own (a\n  child workflow on Temporal, a Workflow instance on Cloudflare, tasks of its own on Google Cloud,\n  messages of its own on AWS)\n  with its own event stream; its outcome answers the call.\n- **Auth.** Every route but `/healthz` and `/readyz` needs `Authorization: Bearer <token>`, one of\n  `GATEWAY_TOKENS`. It is one shared secret for the whole API: put your own authentication and\n  tenancy in front before serving several users.\n\nThe full reference - every route, body and status code, the stream's frames, the answer checks - is\n[the HTTP API](swarm/README.md#the-http-api) of the Temporal swarm; the\n[Cloudflare](swarm-cloudflare/README.md#the-http-api),\n[Google Cloud](swarm-gcp/README.md#the-http-api) and [AWS](swarm-aws/README.md#the-http-api)\npages list the differences of their platforms.\n"
+   "content": "## What the four swarms share\n\nAll four run the same code for everything that does not depend on the platform:\n[`swarm-shared`](swarm-shared) holds the session's logic, the ids, the answer checks, the event\ncursor and the HTTP API itself, as a fetch-style handler (`(request: Request) => Promise<Response>`).\nA client written against one swarm talks to the other three without a change.\n\n- **Sessions.** A session is one conversation. `POST /sessions` starts one (with an optional first\n  message), `POST /sessions/:id/messages` adds a message, `GET /sessions/:id` reads its state,\n  `POST /sessions/:id/stop` stops the running turn (and, with `{ \"end\": true }`, ends the session).\n- **Turns.** A turn is one `agent.run` on the messages that arrived. Messages sent while a turn\n  runs wait and become the next turn, together. A turn whose worker dies is resumed elsewhere\n  from its last checkpoint, under the next attempt.\n- **Events over SSE.** `GET /sessions/:id/events` streams every\n  [event of the agent](../packages/agent/README.md#streaming-events), in order, with `turn.started`\n  and `turn.ended` around each turn. Each frame has a cursor (`<turn>:<attempt>:<seq>`): a client\n  that reconnects with `Last-Event-ID` (or `?after=`) gets what it missed, then the live stream.\n  Delivery is at-least-once.\n- **Parking on a person's answer.** A tool call that asks for approval (`AGENT_TOOL_APPROVAL`,\n  `AGENT_TOOL_RULES`), or a tool whose result comes from outside, parks the turn: it holds no\n  worker while it waits and goes on, as the same run, when\n  `POST /sessions/:id/answers/:requestId` has brought every answer - minutes or days later.\n- **Subagents and pipelines.** `SUBAGENTS` and `PIPELINES` name static subagents and graphs of\n  agents as tools of the session's agent. A call parks the turn and runs as a child of its own (a\n  child workflow on Temporal, a Workflow instance on Cloudflare, tasks of its own on Google Cloud,\n  messages of its own on AWS)\n  with its own event stream; its outcome answers the call.\n- **Auth.** Every route but `/healthz` and `/readyz` needs `Authorization: Bearer <token>`, one of\n  `GATEWAY_TOKENS`. It is one shared secret for the whole API: put your own authentication and\n  tenancy in front before serving several users. The shared gateway also has a **visitor** mode\n  (`GATEWAY_AUTH=visitor`) for a chat on a public site - per-user tokens signed by your backend\n  or an anonymous cookie, every session its visitor's, credentialed CORS for exact origins, and\n  per-visitor, per-address, per-network and all-visitors limits; it is wired in on Cloudflare\n  ([visitors](swarm-cloudflare/README.md#visitors-a-chat-widget-on-a-public-site)).\n- **Browser clients.** The packages' remote chat talks to this API: `createRemoteAgentController`\n  ([`@dudko.dev/agent-web-ui`](../packages/agent-web-ui/README.md)), `useRemoteAgent`\n  ([React](../packages/agent-web-react/README.md)) and `<dd-agent-chat backend=\"...\">`\n  ([the web component](../packages/agent-web-element/README.md)) - the chat in the page, the\n  model and its key on the server.\n\nThe full reference - every route, body and status code, the stream's frames, the answer checks - is\n[the HTTP API](swarm/README.md#the-http-api) of the Temporal swarm; the\n[Cloudflare](swarm-cloudflare/README.md#the-http-api),\n[Google Cloud](swarm-gcp/README.md#the-http-api) and [AWS](swarm-aws/README.md#the-http-api)\npages list the differences of their platforms.\n"
   },
   {
-   "path": "examples/04-try-a-swarm.md",
+   "path": "examples/04-built-on-a-swarm-a-public-support-chat.md",
+   "content": "## Built on a swarm: a public support chat\n\n[The support chat of agent.dudko.dev](support-cloudflare/README.md)\n([`examples/support-cloudflare`](support-cloudflare)) is a Worker of its own on the Cloudflare\nswarm's runtime, taken as it is through its `./worker` entry (`useAgentSetup`, `createSwarmFetch`\nwith the gateway's `admit` hook) - the same Durable Objects and turn Workflow, re-exported, with no\nfork. Pick it as the model for a chat that anyone on a public site may talk to:\n\n- **What it adds** is an agent of its own (three skills over the project's READMEs and docs, one\n  tool that e-mails the author) and the guards of a public endpoint: text only, Turnstile before a\n  session's first message, a classifier in front of the agent, exact daily budgets, links only to\n  the project's hosts, no internal error text to a visitor, a screened and capped e-mail.\n- **Visitors** are the swarm gateway's visitor mode: an anonymous `__Host-` cookie, every session\n  its visitor's, credentialed CORS for the site's origin only.\n- **In the page** it is `<dd-agent-chat backend=\"...\">`: the site's round button opens it, and it\n  loads nothing of the in-browser agent's core.\n- **Shipped as** `wrangler.jsonc`, built by Cloudflare's Workers Builds from this repository. Its\n  tests run in Node and in `wrangler dev` with a scripted model; nothing here deploys it.\n"
+  },
+  {
+   "path": "examples/05-try-a-swarm.md",
    "content": "## Try a swarm\n\nAll four need an API key of a provider the example installs (OpenAI, Anthropic, Google, or any\nOpenAI-compatible server), and all four answer the same requests.\n\nOn Temporal + Postgres, with Docker and Compose v2 (the gateway on `localhost:8080`):\n\n```bash\ncd examples/swarm\ncp .env.example .env          # set GATEWAY_TOKENS and AGENT_API_KEY / AGENT_MODEL; never commit .env\ndocker compose up --build --scale worker=3\n```\n\n`compose.yaml` runs the Temporal dev server, which keeps everything in memory: it is for trying the\nswarm out. Production points `TEMPORAL_ADDRESS` at a real Temporal cluster; on Kubernetes there is\n[the Helm chart](swarm/README.md#kubernetes-the-helm-chart).\n\nOn Cloudflare, locally in `wrangler dev` - no account, nothing deployed (the Worker on\n`localhost:8787`):\n\n```bash\npnpm install && pnpm nx run-many -t build -p @dudko.dev/agent,swarm-shared\ncd examples/swarm-cloudflare\ncp .dev.vars.example .dev.vars      # set GATEWAY_TOKENS and AGENT_API_KEY; never commit it\nnpx wrangler dev\n```\n\n[Deploying](swarm-cloudflare/README.md#deploying) it to your account is a few `wrangler` commands.\n\nOn Google Cloud, locally on emulators - no Google account, no credentials, nothing deployed. The\nFirestore emulator is a Java program, so this needs Java 21 (the gateway on `localhost:8080`, the\nworker on `localhost:8081`):\n\n```bash\npnpm install && pnpm nx run-many -t build -p @dudko.dev/agent,swarm-shared\ncd examples/swarm-gcp\npnpm emulator:install               # once: the Firestore emulator's jar (137 MB, checksum pinned)\ncp .env.example .env                # set GATEWAY_TOKENS and AGENT_API_KEY; never commit it\npnpm dev                            # the emulator, the tasks stand-in, the gateway and the worker\n```\n\nNothing is kept when it stops: the emulator holds its data in memory.\n[Deploying](swarm-gcp/README.md#deploying) it to a project is Terraform and a container image, by\nhand.\n\nOn AWS, locally on stand-ins - no AWS account, no credentials, nothing deployed. DynamoDB Local is\na Java program, so this needs Java 21 too (the gateway on `localhost:8080`):\n\n```bash\npnpm install && pnpm nx run-many -t build -p @dudko.dev/agent,swarm-shared\ncd examples/swarm-aws\npnpm dynamodb:install               # once: DynamoDB Local's archive (43 MB, checksum pinned)\ncp .env.example .env                # set GATEWAY_TOKENS and AGENT_API_KEY; never commit it\npnpm dev                            # DynamoDB Local, the SQS stand-in, the gateway and the worker\n```\n\nNothing is kept when it stops: DynamoDB Local runs in memory.\n[Deploying](swarm-aws/README.md#deploying) it to an account is Terraform and a zip of the\nfunctions (or an image), by hand.\n\nThen talk to any of them (port `8080`, or `8787` for `wrangler dev`):\n\n```bash\nTOKEN=...   # one of GATEWAY_TOKENS\nS=$(curl -s -X POST localhost:8080/sessions -H \"authorization: Bearer $TOKEN\" \\\n      -H 'content-type: application/json' -d '{\"message\":\"What is 2+2?\"}' | jq -r .sessionId)\ncurl -N localhost:8080/sessions/$S/events -H \"authorization: Bearer $TOKEN\"     # the stream\ncurl -s -X POST localhost:8080/sessions/$S/messages -H \"authorization: Bearer $TOKEN\" \\\n      -H 'content-type: application/json' -d '{\"text\":\"And times 3?\"}'\n```\n"
   },
   {
    "path": "examples/INDEX.md",
-   "content": "# The examples: deploying the agent as a swarm\n\nSource: https://github.com/dudko-dev/agents/blob/main/examples/README.md\n\nSections (read one by its path):\n\n- examples/01-overview.md: Overview\n- examples/02-which-one.md: Which one\n- examples/03-what-the-four-swarms-share.md: What the four swarms share\n- examples/04-try-a-swarm.md: Try a swarm\n"
+   "content": "# The examples: deploying the agent as a swarm\n\nSource: https://github.com/dudko-dev/agents/blob/main/examples/README.md\n\nSections (read one by its path):\n\n- examples/01-overview.md: Overview\n- examples/02-which-one.md: Which one\n- examples/03-what-the-four-swarms-share.md: What the four swarms share\n- examples/04-built-on-a-swarm-a-public-support-chat.md: Built on a swarm: a public support chat\n- examples/05-try-a-swarm.md: Try a swarm\n"
   },
   {
    "path": "swarm-aws/01-overview.md",
@@ -1233,7 +1337,7 @@
   },
   {
    "path": "swarm-cloudflare/06-building-on-it-another-worker-on-this-runtime.md",
-   "content": "## Building on it: another Worker on this runtime\n\nA Worker with its own agent and its own checks can take this runtime as it is - no fork. The\npackage's `./worker` entry (`src/worker.ts`) has what it needs:\n\n- `useAgentSetup((env) => setup)` - the agent the steps build, instead of the one `AGENT_*` and\n  `MCP_SERVERS` describe: its `config`, and two optional hooks of `IAgentSetup` -\n  `turnConfig(sessionId, config)` (a turn's config: tools that act for that session) and\n  `createAgent` (a wrap around the core's, e.g. a gate that decides before the agent runs).\n  Called at the top of the Worker's module, before any request.\n- `createSwarmFetch({ backend?, admit? })` - this Worker's `fetch` as a factory: `backend` wraps\n  the gateway's backend, `admit` is swarm-shared's admission hook (`IGatewayDeps.admit`: run after\n  the credential, the session's owner and the visitors' buckets, before the backend - a captcha, a\n  daily budget, a cap per session; a thrown `HttpError` answers, any other error is a 503).\n- The classes are the package's own: `export { SessionDO, LimiterDO, TurnWorkflow } from\n  'swarm-cloudflare'` in the Worker's entry, bound in its `wrangler.jsonc` as here.\n\n[`examples/support-cloudflare`](../support-cloudflare/README.md) is one: the support chat of\nagent.dudko.dev.\n"
+   "content": "## Building on it: another Worker on this runtime\n\nA Worker with its own agent and its own checks can take this runtime as it is - no fork. The\npackage's `./worker` entry (`src/worker.ts`) has what it needs:\n\n- `useAgentSetup((env) => setup)` - the agent the steps build, instead of the one `AGENT_*` and\n  `MCP_SERVERS` describe: its `config`, and two optional hooks of `IAgentSetup` -\n  `turnConfig(sessionId, config)` (a turn's config: tools that act for that session) and\n  `createAgent` (a wrap around the core's, e.g. a gate that decides before the agent runs).\n  Called at the top of the Worker's module, before any request.\n- `createSwarmFetch({ backend?, admit?, corsAllowHeaders? })` - this Worker's `fetch` as a\n  factory: `backend` wraps the gateway's backend (a check that needs the session - its turns so\n  far - runs there), `admit` is swarm-shared's admission hook (`IGatewayDeps.admit`: run after the\n  credential, the session's owner and the visitors' buckets, before the backend - a captcha, a\n  daily budget, a cap per session; a thrown `HttpError` answers, any other error is a 503), and\n  `corsAllowHeaders` (`IGatewayDeps.corsAllowHeaders`) lists the request headers those checks read\n  (e.g. a captcha token in `cf-turnstile-response`), allowed by CORS's preflight besides the API's\n  own (`authorization`, `content-type`, `last-event-id`): without it a browser on a listed origin\n  refuses to send such a header cross-origin and the request never reaches the Worker. Lowercase\n  header names; anything else refuses to start.\n- The classes are the package's own: `export { SessionDO, LimiterDO, TurnWorkflow } from\n  'swarm-cloudflare'` in the Worker's entry, bound in its `wrangler.jsonc` as here.\n\n[`examples/support-cloudflare`](../support-cloudflare/README.md) is one: the support chat of\nagent.dudko.dev.\n"
   },
   {
    "path": "swarm-cloudflare/07-turns-parking-children-pipelines.md",

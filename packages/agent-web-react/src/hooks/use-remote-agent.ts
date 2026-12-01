@@ -61,7 +61,7 @@ export const useRemoteAgent = (options: UseRemoteAgentOptions): UseAgentReturn =
             : o.headers,
         fetch: (...args) => (latest.current.fetch ?? globalThis.fetch)(...args),
         onSessionId: (id) => latest.current.onSessionId?.(id),
-        onEvent: (event) => latest.current.onEvent?.(event),
+        onEvent: (event, info) => latest.current.onEvent?.(event, info),
       }))
     },
     initial,
