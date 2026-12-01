@@ -120,6 +120,16 @@ export const useExitGhosts = (root: RefObject<HTMLElement | null>, enabled = tru
         inner.removeAttribute('id')
         inner.removeAttribute('role')
       }
+      // What the person typed never outlives its field: the copy only animates away, empty.
+      for (const field of [ghost, ...ghost.querySelectorAll('input, textarea')]) {
+        if (field instanceof HTMLInputElement) {
+          field.removeAttribute('value')
+          field.value = ''
+        } else if (field instanceof HTMLTextAreaElement) {
+          field.textContent = ''
+          field.value = ''
+        }
+      }
       return ghost
     }
     const observer = new MutationObserver((records) => {

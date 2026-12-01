@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 import { startLocalMcpServer, type ILocalMcpServer } from '@dudko.dev/test-servers'
 import {
   APP_TITLE,

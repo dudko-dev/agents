@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 import { SKILL_MARKERS, startLocalMcpServer, type ILocalMcpServer } from '@dudko.dev/test-servers'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 import { startServers, type ILocalServers } from './servers.ts'

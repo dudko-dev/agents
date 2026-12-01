@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 
 // One header across the services of this origin - the site, the docs, the demo, the app and
 // Pipeline Studio: the "service bar" (tokens.css, `--svc-bar-*`) is in the same place, of the same

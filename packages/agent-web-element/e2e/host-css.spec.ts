@@ -1,4 +1,4 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from './test.ts'
 import { mockGemini } from '../../agent-web-react/e2e/gemini.ts'
 import { answers, expectNoSidewaysScroll, hostileCss, lightDom, openPage, send } from './helpers.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'

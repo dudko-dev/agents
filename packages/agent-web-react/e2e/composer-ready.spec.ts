@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 import type { ReadyPageApi, ReadyRun } from './fixtures/ready-page.ts'
 

@@ -14,6 +14,9 @@ export const STUDIO_PORT = Number(process.env.STUDIO_E2E_PORT) || 4176
 const ORIGIN = `http://127.0.0.1:${STUDIO_PORT}`
 
 export default defineConfig({
+  // One retry on CI: a test that passes the second time is reported as flaky (to be fixed),
+  // never a red build - what fails twice is a failure.
+  retries: process.env.CI ? 1 : 0,
   testDir: './e2e',
   testMatch: /.*\.spec\.ts$/,
   globalSetup: './e2e/global-setup.ts',

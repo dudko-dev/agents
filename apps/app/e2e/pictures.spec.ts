@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test'
 import { discPng } from '../tests/helpers/files.ts'
 import { expect, test } from './test.ts'
 import {
+  atRest,
   connectGoogle,
   mockGemini,
   plan,
@@ -227,6 +228,8 @@ for (const width of [390, 320]) {
     await send(page, 'Make me a picture of a fox')
     const q = card(page)
     await expect(q).toBeVisible()
+    // Measured at rest: while the card comes in, its scale leaves a target a hair under 40 px.
+    await atRest(page)
     expect(await sidewaysScroll(page)).toBe(0)
     const box = (await q.boundingBox())!
     expect(box.x).toBeGreaterThanOrEqual(0)

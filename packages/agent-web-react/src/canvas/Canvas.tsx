@@ -21,10 +21,10 @@ import type {
 import {
   centerOn,
   curvePath,
-  curvePoint,
   DEFAULT_MAX_ZOOM,
   DEFAULT_MIN_ZOOM,
   edgeCurve,
+  estimateLabelSize,
   fitViewport,
   hitNode,
   IDENTITY_VIEWPORT,
@@ -34,10 +34,11 @@ import {
   panBy,
   pinchViewport,
   readingOrder,
+  routeEdges,
   screenToWorld,
   snapPoint,
   zoomAt,
-  type Curve,
+  type EdgeRoute,
   type Point,
   type Rect,
   type Size,
@@ -890,21 +891,31 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
     },
     [measured, rectOf],
   )
+  // Every edge is routed with the others (`routeEdges`): forward edges are curves, loops back and
+  // row wraps run through lanes of their own around the cards.
   const drawn = useMemo(() => {
-    const out: { edge: CanvasEdge; curve: Curve; path: string; middle: Point }[] = []
+    const routed: { edge: CanvasEdge; from: CanvasNode; to: CanvasNode }[] = []
     for (const edge of edges) {
       const from = nodeById.get(edge.from)
       const to = nodeById.get(edge.to)
-      if (!from || !to) continue
-      const a = rectOf(from)
-      const b = rectOf(to)
-      const curve = edgeCurve(portPoint(from, edge.fromPort), inputAnchor(b), {
-        clearance: Math.max(a.height, b.height) / 2 + 44,
-      })
-      out.push({ edge, curve, path: curvePath(curve), middle: curvePoint(curve, 0.5) })
+      if (from && to) routed.push({ edge, from, to })
     }
-    return out
-  }, [edges, nodeById, rectOf, portPoint])
+    const routes = routeEdges(
+      ordered.map((n) => ({ id: n.id, ...rectOf(n) })),
+      routed.map(({ edge, from, to }) => ({
+        id: edge.id,
+        from: edge.from,
+        to: edge.to,
+        start: portPoint(from, edge.fromPort),
+        end: inputAnchor(rectOf(to)),
+        label: estimateLabelSize(edge.label),
+      })),
+    )
+    return routed.map(({ edge }, i) => {
+      const route: EdgeRoute = routes[i]
+      return { edge, route, path: route.path, middle: route.label }
+    })
+  }, [edges, nodeById, ordered, rectOf, portPoint])
 
   const outgoing = useMemo(() => {
     const map = new Map<string, typeof drawn>()

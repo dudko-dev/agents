@@ -1,4 +1,7 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from './test.ts'
+
+// What moves is what this spec tests: the page animates here (every other spec runs still).
+test.use({ motion: true })
 
 // Motion is built into the chat (the ui package's styles.css, "Motion"): a side panel slides in
 // and out, softly, by default; `data-awr-motion="none"` (`<AgentChat motion="none">`) turns it

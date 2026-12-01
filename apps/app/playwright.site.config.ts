@@ -10,6 +10,9 @@ const PORT = Number(process.env.APP_SITE_E2E_PORT) || 4190
 const ORIGIN = `http://127.0.0.1:${PORT}`
 
 export default defineConfig({
+  // One retry on CI: a test that passes the second time is reported as flaky (to be fixed),
+  // never a red build - what fails twice is a failure.
+  retries: process.env.CI ? 1 : 0,
   ...base,
   use: { ...base.use, baseURL: `${ORIGIN}/app/` },
   webServer: {
