@@ -1,0 +1,146 @@
+// The messages between the webview and the host: what each side accepts. A message out of shape
+// is dropped, never half-taken.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  BRIDGE_BASE_URL,
+  BRIDGE_LIMITS,
+  bridgePathOf,
+  hostMessageOf,
+  webviewMessageOf,
+} from '../src/protocol.ts'
+
+const fetchMsg = (over: Record<string, unknown> = {}) => ({
+  type: 'fetch',
+  id: 'r1',
+  method: 'POST',
+  path: '/sessions',
+  headers: [['content-type', 'application/json']],
+  body: '{"message":"hi"}',
+  ...over,
+})
+
+test('a fetch message in shape is taken, header names lower-cased', () => {
+  assert.deepEqual(
+    webviewMessageOf(fetchMsg({ headers: [['Content-Type', 'application/json']] })),
+    {
+      type: 'fetch',
+      id: 'r1',
+      method: 'POST',
+      path: '/sessions',
+      headers: [['content-type', 'application/json']],
+      body: '{"message":"hi"}',
+    },
+  )
+  assert.deepEqual(
+    webviewMessageOf(
+      fetchMsg({ method: 'GET', path: '/sessions/abc-1/events?after=1:1:3', body: undefined }),
+    ),
+    {
+      type: 'fetch',
+      id: 'r1',
+      method: 'GET',
+      path: '/sessions/abc-1/events?after=1:1:3',
+      headers: [['content-type', 'application/json']],
+    },
+  )
+})
+
+test('guard: a fetch reaches only the gateway routes - no other path, scheme or traversal', () => {
+  for (const path of [
+    '/',
+    '/etc/passwd',
+    '//evil.example/sessions',
+    'https://evil.example/sessions',
+    '/sessions/../admin',
+    '/sessions/./x',
+    '/sessions/a\\b',
+    '/sessions/a b',
+    '/sessionsX',
+    `/sessions/${'a'.repeat(BRIDGE_LIMITS.urlChars)}`,
+  ]) {
+    assert.equal(webviewMessageOf(fetchMsg({ path })), undefined, path)
+  }
+  assert.equal(bridgePathOf('https://evil.example/sessions'), undefined)
+  assert.equal(bridgePathOf(`${BRIDGE_BASE_URL}.evil.example/sessions`), undefined)
+  assert.equal(bridgePathOf(`${BRIDGE_BASE_URL}/sessions/x`), '/sessions/x')
+})
+
+test('guard: only GET and POST; a GET has no body; the body is a bounded string', () => {
+  assert.equal(webviewMessageOf(fetchMsg({ method: 'DELETE' })), undefined)
+  assert.equal(webviewMessageOf(fetchMsg({ method: 'GET' })), undefined)
+  assert.equal(webviewMessageOf(fetchMsg({ body: { not: 'a string' } })), undefined)
+  assert.equal(
+    webviewMessageOf(fetchMsg({ body: 'x'.repeat(BRIDGE_LIMITS.bodyChars + 1) })),
+    undefined,
+  )
+  assert.ok(webviewMessageOf(fetchMsg({ body: 'x'.repeat(BRIDGE_LIMITS.bodyChars) })))
+})
+
+test('guard: headers are pairs of bounded strings, no line breaks, at most a few', () => {
+  assert.equal(webviewMessageOf(fetchMsg({ headers: [['x-a', 'b\r\nset-cookie: 1']] })), undefined)
+  assert.equal(webviewMessageOf(fetchMsg({ headers: [['bad name', 'v']] })), undefined)
+  assert.equal(webviewMessageOf(fetchMsg({ headers: [['a', 'b', 'c']] })), undefined)
+  assert.equal(webviewMessageOf(fetchMsg({ headers: { a: 'b' } })), undefined)
+  const many = Array.from({ length: BRIDGE_LIMITS.headers + 1 }, (_, i) => [`h${i}`, 'v'])
+  assert.equal(webviewMessageOf(fetchMsg({ headers: many })), undefined)
+  assert.equal(
+    webviewMessageOf(fetchMsg({ headers: [['a', 'v'.repeat(BRIDGE_LIMITS.headerChars + 1)]] })),
+    undefined,
+  )
+})
+
+test('guard: ids, session ids and commands are from a closed set', () => {
+  assert.equal(webviewMessageOf(fetchMsg({ id: '../x' })), undefined)
+  assert.equal(webviewMessageOf(fetchMsg({ id: '' })), undefined)
+  assert.deepEqual(webviewMessageOf({ type: 'abort', id: 'r9' }), { type: 'abort', id: 'r9' })
+  assert.equal(webviewMessageOf({ type: 'abort', id: 7 }), undefined)
+  assert.deepEqual(webviewMessageOf({ type: 'session', sessionId: null }), {
+    type: 'session',
+    sessionId: null,
+  })
+  assert.equal(webviewMessageOf({ type: 'session', sessionId: 'a/b' }), undefined)
+  assert.deepEqual(webviewMessageOf({ type: 'command', command: 'setApiKey' }), {
+    type: 'command',
+    command: 'setApiKey',
+  })
+  assert.equal(
+    webviewMessageOf({ type: 'command', command: 'workbench.action.terminal.new' }),
+    undefined,
+  )
+  for (const raw of [null, 'ready', [], { type: 'eval' }, { type: 1 }]) {
+    assert.equal(webviewMessageOf(raw), undefined)
+  }
+  assert.deepEqual(webviewMessageOf({ type: 'ready', extra: 1 }), { type: 'ready' })
+})
+
+test('host messages: checked the same way on the webview side', () => {
+  assert.deepEqual(hostMessageOf({ type: 'init', lang: 'de', sessionId: 's-1' }), {
+    type: 'init',
+    lang: 'de',
+    sessionId: 's-1',
+  })
+  assert.equal(hostMessageOf({ type: 'init', lang: 'de', sessionId: '<x>' }), undefined)
+  assert.equal(hostMessageOf({ type: 'response', id: 'r1', status: 99, headers: [] }), undefined)
+  assert.equal(hostMessageOf({ type: 'response', id: 'r1', status: 200.5, headers: [] }), undefined)
+  assert.deepEqual(
+    hostMessageOf({ type: 'response', id: 'r1', status: 200, headers: [['A', 'b']] }),
+    {
+      type: 'response',
+      id: 'r1',
+      status: 200,
+      headers: [['a', 'b']],
+    },
+  )
+  assert.equal(
+    hostMessageOf({ type: 'chunk', id: 'r1', data: 'x'.repeat(BRIDGE_LIMITS.chunkChars + 1) }),
+    undefined,
+  )
+  assert.equal(hostMessageOf({ type: 'fail', id: 'r1', message: 'm'.repeat(900) })?.type, 'fail')
+  assert.equal(
+    (hostMessageOf({ type: 'fail', id: 'r1', message: 'm'.repeat(900) }) as { message: string })
+      .message.length,
+    500,
+  )
+  assert.deepEqual(hostMessageOf({ type: 'new-chat' }), { type: 'new-chat' })
+})

@@ -198,6 +198,24 @@ test('lang="ru": the chat in Russian; a label of the page’s own over it', asyn
   await expect(chat.getByRole('button', { name: 'Senden' })).toBeVisible()
   await page.evaluate(() => document.getElementById('chat')!.removeAttribute('lang'))
   await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  // English named outright, after another language: drawn in English (not left waiting).
+  await page.evaluate(() => document.getElementById('chat')!.setAttribute('lang', 'de'))
+  await expect(chat.getByRole('button', { name: 'Senden' })).toBeVisible()
+  await page.evaluate(() => document.getElementById('chat')!.setAttribute('lang', 'en-GB'))
+  await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+})
+
+test('lang="en" from the start: the chat is drawn (English needs nothing loaded)', async ({
+  page,
+}) => {
+  await mockGemini(page, answers('Hello!'))
+  await openPage(page, site, 'en.html', {
+    body: '<dd-agent-chat id="chat" lang="en"></dd-agent-chat>',
+  })
+  const chat = page.locator('#chat')
+  await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  await send(chat, 'hi')
+  await expect(chat.locator('.awr-msg--assistant .awr-md')).toHaveText('Hello!')
 })
 
 test('attributes: theme, placeholder, chat-title, markdown="off"', async ({ page }) => {

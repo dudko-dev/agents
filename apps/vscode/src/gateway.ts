@@ -1,0 +1,362 @@
+// The swarm gateway's HTTP API (examples/swarm-shared; what `<dd-agent-chat backend>` and the ui
+// package's `createRemoteAgentController` speak), served IN the extension host as a fetch-style
+// handler - nothing listens on a port. One agent in this process, sessions in memory: a session
+// is a conversation (its turns and their events), a turn is one `agent.run`.
+//
+//   POST /sessions                         { message?, id? } -> 201 { sessionId, messageId? }
+//   POST /sessions/:id/messages            { text, id? }     -> 202 { messageId }
+//   POST /sessions/:id/answers/:requestId  -> 404 (nothing parks in this version: no approvals)
+//   POST /sessions/:id/stop                { end? }          -> 202 { stopping: true }
+//   GET  /sessions/:id/events              SSE: `id: <turn>:<attempt>:<seq>`,
+//                                          `data: {"cursor","turn","event"}`; Last-Event-ID / ?after=
+//   GET  /sessions/:id                     -> 200 { sessionId, status, turn }
+//
+// A turn is framed by the swarm's markers: `turn.started` (cursor `<turn>:0:0`, `input`,
+// `messageIds`) and `turn.ended` (cursor `<turn>:2147483647:0`, `status`: completed | stopped |
+// failed, `text`, `usage`, `error`), the agent's events between them (`<turn>:<attempt>:<n>`).
+
+/** One turn of a conversation, as the agent's `history` takes it. */
+export interface ConversationTurn {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface TurnInput {
+  sessionId: string
+  /** 1, 2, … within the session. */
+  turn: number
+  /** The person's messages of this turn, joined. */
+  input: string
+  /** The conversation before this turn. */
+  history: ConversationTurn[]
+  signal: AbortSignal
+  /** An event of the agent (`AgentEvent`): logged and streamed. */
+  emit: (event: { type: string; attempt?: number; [key: string]: unknown }) => void
+}
+
+export interface TurnOutput {
+  text: string
+  runId?: string
+  usage?: unknown
+  /** What goes into the history as the assistant's turn (default `text`). */
+  historyText?: string
+}
+
+/** Runs one turn (the agent): resolves with the answer, rejects on failure or stop. */
+export type TurnRunner = (turn: TurnInput) => Promise<TurnOutput>
+
+export const GATEWAY_LIMITS = {
+  /** Sessions kept; past it the oldest idle one is forgotten (its id answers 404). */
+  sessions: 32,
+  /** Events kept per session; past it the oldest go (a replay starts later). */
+  events: 20_000,
+  /** Characters of one message. */
+  messageChars: 100_000,
+  /** Messages waiting for their turn. */
+  queue: 16,
+  /** Turns kept in the history given to the agent (the agent compacts it further). */
+  historyTurns: 40,
+} as const
+
+interface Cursor {
+  turn: number
+  attempt: number
+  seq: number
+}
+interface Entry {
+  cursor: Cursor
+  frame: string
+}
+interface Stream {
+  controller: ReadableStreamDefaultController<Uint8Array>
+  closed: boolean
+}
+interface Session {
+  id: string
+  log: Entry[]
+  turn: number
+  running?: { controller: AbortController; turn: number } | undefined
+  queue: { id: string; text: string }[]
+  history: ConversationTurn[]
+  ended: boolean
+  streams: Set<Stream>
+  touched: number
+}
+
+const LAST_ATTEMPT = 2147483647
+const ID = /^[A-Za-z0-9_-]{1,128}$/
+
+const json = (status: number, body: unknown): Response =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  })
+const problem = (status: number, code: string, message: string): Response =>
+  json(status, { error: { code, message } })
+
+const cursorText = (c: Cursor): string => `${c.turn}:${c.attempt}:${c.seq}`
+const isAfter = (a: Cursor, b: Cursor): boolean =>
+  (a.turn - b.turn || a.attempt - b.attempt || a.seq - b.seq) > 0
+const parseCursor = (raw: string | null): Cursor | undefined => {
+  const m = raw ? /^(\d{1,10}):(\d{1,10}):(\d{1,10})$/.exec(raw.trim()) : null
+  return m ? { turn: Number(m[1]), attempt: Number(m[2]), seq: Number(m[3]) } : undefined
+}
+
+/**
+ * An event as JSON: an `Error` (the core's `error` event carries one) as `{ name, message }`,
+ * which the ui package's reducer reads; a value JSON cannot hold (a function, a bigint) dropped.
+ */
+export const eventJson = (event: unknown): string =>
+  JSON.stringify(event, (_key, value: unknown) => {
+    if (value instanceof Error) return { name: value.name, message: value.message }
+    if (typeof value === 'bigint') return value.toString()
+    if (typeof value === 'function' || typeof value === 'symbol') return undefined
+    return value
+  })
+
+const errorText = (err: unknown): string =>
+  (err instanceof Error ? err.message : String(err)).slice(0, 2000) || 'the turn failed'
+
+export interface LocalGateway {
+  handle: (request: Request) => Promise<Response>
+  /** Stop every turn and close every stream. */
+  close: () => void
+  /** Sessions held (for tests). */
+  sessionIds: () => string[]
+}
+
+export interface LocalGatewayOptions {
+  runTurn: TurnRunner
+  /** Makes a session id (default `crypto.randomUUID()`). */
+  newId?: () => string
+}
+
+export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway => {
+  const sessions = new Map<string, Session>()
+  const encoder = new TextEncoder()
+  const newId = options.newId ?? (() => crypto.randomUUID())
+  let closed = false
+  let clock = 0
+
+  const append = (s: Session, cursor: Cursor, event: unknown): void => {
+    const id = cursorText(cursor)
+    const frame = `id: ${id}\ndata: {"cursor":"${id}","turn":${cursor.turn},"event":${eventJson(event)}}\n\n`
+    s.log.push({ cursor, frame })
+    if (s.log.length > GATEWAY_LIMITS.events) s.log.splice(0, s.log.length - GATEWAY_LIMITS.events)
+    const bytes = encoder.encode(frame)
+    for (const st of s.streams) {
+      if (st.closed) continue
+      try {
+        st.controller.enqueue(bytes)
+      } catch {
+        st.closed = true
+        s.streams.delete(st)
+      }
+    }
+  }
+
+  const startNext = (s: Session): void => {
+    if (closed || s.running || s.ended || s.queue.length === 0) return
+    const messages = s.queue.splice(0)
+    const input = messages.map((m) => m.text).join('\n\n')
+    s.turn += 1
+    const turn = s.turn
+    const controller = new AbortController()
+    s.running = { controller, turn }
+    s.touched = ++clock
+    append(
+      s,
+      { turn, attempt: 0, seq: 0 },
+      { type: 'turn.started', turn, input, messageIds: messages.map((m) => m.id) },
+    )
+    let seq = 0
+    const history = s.history.slice(-GATEWAY_LIMITS.historyTurns)
+    const emit: TurnInput['emit'] = (event) => {
+      if (s.running?.turn !== turn) return
+      seq += 1
+      const attempt = typeof event.attempt === 'number' && event.attempt > 0 ? event.attempt : 1
+      append(s, { turn, attempt, seq }, event)
+    }
+    const end = (body: Record<string, unknown>) => {
+      append(s, { turn, attempt: LAST_ATTEMPT, seq: 0 }, { type: 'turn.ended', turn, ...body })
+      s.running = undefined
+      s.touched = ++clock
+      queueMicrotask(() => startNext(s))
+    }
+    Promise.resolve()
+      .then(() =>
+        options.runTurn({ sessionId: s.id, turn, input, history, signal: controller.signal, emit }),
+      )
+      .then(
+        (out) => {
+          if (controller.signal.aborted) return end({ status: 'stopped' })
+          s.history.push(
+            { role: 'user', content: input },
+            { role: 'assistant', content: out.historyText ?? out.text },
+          )
+          end({
+            status: 'completed',
+            text: out.text,
+            ...(out.runId ? { runId: out.runId } : {}),
+            ...(out.usage !== undefined ? { usage: out.usage } : {}),
+          })
+        },
+        (err: unknown) => {
+          if (controller.signal.aborted) return end({ status: 'stopped' })
+          end({ status: 'failed', error: errorText(err) })
+        },
+      )
+  }
+
+  const forgetOldest = (): void => {
+    if (sessions.size < GATEWAY_LIMITS.sessions) return
+    const idle = [...sessions.values()]
+      .filter((s) => !s.running)
+      .sort((a, b) => a.touched - b.touched)
+    const victim = idle[0]
+    if (!victim) return
+    for (const st of victim.streams) closeStream(st)
+    sessions.delete(victim.id)
+  }
+
+  const closeStream = (st: Stream): void => {
+    if (st.closed) return
+    st.closed = true
+    try {
+      st.controller.close()
+    } catch {
+      /* closed */
+    }
+  }
+
+  const enqueue = (s: Session, text: unknown, rawId: unknown): Response | { id: string } => {
+    if (s.ended) return problem(409, 'session_ended', 'the session has ended')
+    if (typeof text !== 'string' || !text.trim()) {
+      return problem(400, 'invalid_message', '"text" must be a non-empty string')
+    }
+    if (text.length > GATEWAY_LIMITS.messageChars) {
+      return problem(413, 'message_too_long', 'the message is too long')
+    }
+    if (s.queue.length >= GATEWAY_LIMITS.queue) {
+      return problem(429, 'queue_full', 'too many messages are waiting')
+    }
+    const id = typeof rawId === 'string' && ID.test(rawId) ? rawId : newId()
+    s.queue.push({ id, text })
+    queueMicrotask(() => startNext(s))
+    return { id }
+  }
+
+  const events = (s: Session, request: Request, url: URL): Response => {
+    const from =
+      parseCursor(request.headers.get('last-event-id')) ??
+      parseCursor(url.searchParams.get('after'))
+    let stream: Stream | undefined
+    const body = new ReadableStream<Uint8Array>({
+      start: (controller) => {
+        stream = { controller, closed: false }
+        s.streams.add(stream)
+        controller.enqueue(encoder.encode('retry: 1000\n\n'))
+        for (const entry of s.log) {
+          if (!from || isAfter(entry.cursor, from)) controller.enqueue(encoder.encode(entry.frame))
+        }
+      },
+      cancel: () => {
+        if (!stream) return
+        stream.closed = true
+        s.streams.delete(stream)
+      },
+    })
+    request.signal.addEventListener('abort', () => {
+      if (!stream) return
+      closeStream(stream)
+      s.streams.delete(stream)
+    })
+    return new Response(body, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' },
+    })
+  }
+
+  const route = async (request: Request): Promise<Response> => {
+    if (closed) return problem(503, 'closed', 'the agent is shutting down')
+    const url = new URL(request.url)
+    const path = url.pathname
+    let body: Record<string, unknown> = {}
+    if (request.method === 'POST') {
+      const text = await request.text()
+      if (text) {
+        try {
+          const parsed = JSON.parse(text) as unknown
+          if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+            body = parsed as Record<string, unknown>
+          } else return problem(400, 'invalid_json', 'the body is not a JSON object')
+        } catch {
+          return problem(400, 'invalid_json', 'the body is not JSON')
+        }
+      }
+    } else if (request.method !== 'GET') {
+      return problem(405, 'method_not_allowed', 'GET or POST')
+    }
+
+    if (request.method === 'POST' && path === '/sessions') {
+      forgetOldest()
+      const id = newId()
+      const s: Session = {
+        id,
+        log: [],
+        turn: 0,
+        queue: [],
+        history: [],
+        ended: false,
+        streams: new Set(),
+        touched: ++clock,
+      }
+      sessions.set(id, s)
+      if (body.message !== undefined) {
+        const queued = enqueue(s, body.message, body.id)
+        if (queued instanceof Response) {
+          sessions.delete(id)
+          return queued
+        }
+        return json(201, { sessionId: id, messageId: queued.id })
+      }
+      return json(201, { sessionId: id })
+    }
+    const m = /^\/sessions\/([^/]+)(?:\/(messages|stop|events|answers)(?:\/([^/]+))?)?$/.exec(path)
+    const s = m ? sessions.get(decodeURIComponent(m[1]!)) : undefined
+    if (!m || !s) return problem(404, 'not_found', 'no such session')
+    const what = m[2]
+    if (request.method === 'POST' && what === 'messages' && !m[3]) {
+      const queued = enqueue(s, body.text, body.id)
+      return queued instanceof Response ? queued : json(202, { messageId: queued.id })
+    }
+    if (request.method === 'POST' && what === 'answers' && m[3]) {
+      return problem(404, 'not_found', 'nothing waits for an answer')
+    }
+    if (request.method === 'POST' && what === 'stop' && !m[3]) {
+      s.queue = []
+      s.running?.controller.abort(new Error('stopped by the user'))
+      if (body.end === true) s.ended = true
+      return json(202, { stopping: true })
+    }
+    if (request.method === 'GET' && what === 'events' && !m[3]) return events(s, request, url)
+    if (request.method === 'GET' && what === undefined) {
+      return json(200, { sessionId: s.id, status: s.running ? 'running' : 'idle', turn: s.turn })
+    }
+    return problem(404, 'not_found', 'no such route')
+  }
+
+  return {
+    handle: (request) => route(request).catch(() => problem(500, 'internal', 'the request failed')),
+    close: () => {
+      closed = true
+      for (const s of sessions.values()) {
+        s.queue = []
+        s.running?.controller.abort(new Error('the agent is shutting down'))
+        for (const st of s.streams) closeStream(st)
+        s.streams.clear()
+      }
+    },
+    sessionIds: () => [...sessions.keys()],
+  }
+}

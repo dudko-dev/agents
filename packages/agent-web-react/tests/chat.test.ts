@@ -897,3 +897,46 @@ test('docs/chat.md lists every label key (a new label must be documented)', () =
   const missing = Object.keys(defaultLabels).filter((k) => !doc.includes(`\`${k}\``))
   assert.deepEqual(missing, [], `label keys missing from docs/chat.md: ${missing.join(', ')}`)
 })
+
+test('StepList: the step row never reads "undefined" - 1-based with a total, 0-based without one (the Node core)', () => {
+  const row = (fields: Record<string, unknown>) => {
+    const s = {
+      id: 'a',
+      step: { id: 'a', description: 'Step a' },
+      text: '',
+      reasoning: '',
+      toolCalls: [],
+      status: 'done',
+      blocked: false,
+      ...fields,
+    } as unknown as StepView
+    const out = html(createElement(StepList, { steps: [s] }))
+    return /class="awr-step__index">([^<]*)</.exec(out)?.[1]
+  }
+  // The browser core: a 1-based index and the plan's length.
+  assert.equal(row({ index: 2, total: 3 }), '2/3')
+  // The Node core over a gateway: a 0-based index, no total - its position.
+  assert.equal(row({ index: 0 }), '1')
+  assert.equal(row({ index: 4 }), '5')
+  // Broken or missing fields: never "undefined" / "NaN" / "0/…".
+  assert.equal(row({}), undefined)
+  assert.equal(row({ index: 'x', total: 2 }), undefined)
+  assert.equal(row({ index: 2, total: null }), '2')
+  assert.equal(row({ index: 0, total: 3 }), undefined)
+  for (const fields of [{}, { index: 0 }, { index: 1, total: undefined }, { index: NaN }]) {
+    const s = {
+      id: 'a',
+      step: { id: 'a', description: 'd' },
+      text: '',
+      reasoning: '',
+      toolCalls: [],
+      status: 'done',
+      blocked: false,
+      ...fields,
+    }
+    assert.doesNotMatch(
+      html(createElement(StepList, { steps: [s as unknown as StepView] })),
+      /undefined|NaN/,
+    )
+  }
+})

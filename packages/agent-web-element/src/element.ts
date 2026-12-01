@@ -173,6 +173,7 @@ export class AgentChatElement extends Base {
   #backend: string | undefined
   #backendHeaders: RemoteAgentHeaders | undefined
   #backendCredentials: RequestCredentials | undefined
+  #backendFetch: typeof fetch | undefined
   // The gateway session: `undefined` - not set (the attribute, then `session-storage`, decide);
   // `null` - none (forgotten, or a new chat).
   #session: string | null | undefined
@@ -402,6 +403,21 @@ export class AgentChatElement extends Base {
       typeof value === 'function' || (typeof value === 'object' && value !== null)
         ? value
         : undefined
+    this.#update()
+  }
+
+  /**
+   * The `fetch` the chat reaches the gateway with (default the page's own): a function with
+   * `fetch`'s signature - one that carries each request over another channel (a VS Code webview's
+   * `postMessage` to its extension host, a worker, a test double). It gets the full URL under
+   * `backend`, the method, the headers and the body, and answers a `Response` (the events as a
+   * streamed `text/event-stream` body). A property only; anything but a function is ignored.
+   */
+  get backendFetch(): typeof fetch | undefined {
+    return this.#backendFetch
+  }
+  set backendFetch(value: typeof fetch | undefined) {
+    this.#backendFetch = typeof value === 'function' ? value : undefined
     this.#update()
   }
 
@@ -729,11 +745,14 @@ export class AgentChatElement extends Base {
 
   #loadLang(): void {
     const lang = parseLang(this.getAttribute('lang'))
-    this.#langWanted = lang
+    // English is the labels the chat has: nothing to load, nothing to wait for (`#render` waits
+    // while `#langWanted` is set and not loaded - an `en` left here drew nothing, ever).
     if (!lang || /^en(-|$)/i.test(lang)) {
+      this.#langWanted = undefined
       this.#langLabels = undefined
       return
     }
+    this.#langWanted = lang
     if (this.#langLabels?.lang === lang) return
     void loadAgentLabels(lang).then(
       (labels) => {
@@ -807,6 +826,7 @@ export class AgentChatElement extends Base {
                 ...(session ? { sessionId: session } : {}),
                 ...(this.#backendHeaders !== undefined ? { headers: this.#backendHeaders } : {}),
                 ...(this.backendCredentials ? { credentials: this.backendCredentials } : {}),
+                ...(this.#backendFetch !== undefined ? { fetch: this.#backendFetch } : {}),
                 onSessionId: (id: string | undefined) => this.#sessionChanged(id),
               },
             }

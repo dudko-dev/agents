@@ -1,0 +1,111 @@
+// The stages' settings → the models, and the keys in the secret storage.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { cleanKey, createKeyStore, secretNameOf } from '../src/keys.ts'
+import {
+  SettingsError,
+  buildModel,
+  checkBaseUrl,
+  providersOf,
+  resolveStages,
+  type AgentSettings,
+} from '../src/providers.ts'
+
+const s = (over: Partial<AgentSettings> = {}): AgentSettings => ({
+  model: { provider: 'anthropic', id: 'claude-x', baseUrl: '' },
+  planner: { provider: '', id: '', baseUrl: '' },
+  synthesizer: { provider: '', id: '', baseUrl: '' },
+  maxIterations: 6,
+  ...over,
+})
+
+test('the planner and the synthesizer inherit the executor what they leave empty', () => {
+  const stages = resolveStages(s())
+  assert.deepEqual(stages.planner, { provider: 'anthropic', modelId: 'claude-x' })
+  assert.deepEqual(stages.synthesizer, { provider: 'anthropic', modelId: 'claude-x' })
+  const mixed = resolveStages(
+    s({
+      planner: { provider: '', id: 'claude-big', baseUrl: '' },
+      synthesizer: { provider: 'openai', id: 'gpt-x', baseUrl: '' },
+    }),
+  )
+  assert.equal(mixed.planner.modelId, 'claude-big')
+  assert.deepEqual(mixed.synthesizer, { provider: 'openai', modelId: 'gpt-x' })
+  assert.deepEqual(providersOf(mixed), ['anthropic', 'openai'])
+})
+
+test('another provider needs its own model id; an OpenAI-compatible server its base URL', () => {
+  assert.throws(
+    () => resolveStages(s({ planner: { provider: 'google', id: '', baseUrl: '' } })),
+    /dudkoAgent\.planner\.id/,
+  )
+  assert.throws(
+    () => resolveStages(s({ model: { provider: 'anthropic', id: ' ', baseUrl: '' } })),
+    /dudkoAgent\.model\.id/,
+  )
+  assert.throws(
+    () => resolveStages(s({ model: { provider: 'nope', id: 'x', baseUrl: '' } })),
+    SettingsError,
+  )
+  assert.throws(
+    () => resolveStages(s({ model: { provider: 'openai-compatible', id: 'llama', baseUrl: '' } })),
+    /dudkoAgent\.model\.baseUrl/,
+  )
+  const local = resolveStages(
+    s({
+      model: { provider: 'openai-compatible', id: 'llama', baseUrl: 'http://localhost:11434/v1/' },
+    }),
+  )
+  assert.equal(local.executor.baseURL, 'http://localhost:11434/v1')
+  // The same provider inherits the base URL too.
+  assert.equal(local.planner.baseURL, 'http://localhost:11434/v1')
+})
+
+test('guard: a base URL is https, or http on this machine only, without credentials', () => {
+  assert.equal(checkBaseUrl('https://openrouter.ai/api/v1', 'x'), 'https://openrouter.ai/api/v1')
+  assert.equal(checkBaseUrl('http://127.0.0.1:8080/v1', 'x'), 'http://127.0.0.1:8080/v1')
+  assert.equal(checkBaseUrl('http://[::1]:8080', 'x'), 'http://[::1]:8080')
+  assert.equal(checkBaseUrl('  ', 'x'), undefined)
+  assert.throws(
+    () => checkBaseUrl('http://example.com/v1', 'dudkoAgent.model.baseUrl'),
+    /https:\/\//,
+  )
+  assert.throws(() => checkBaseUrl('http://localhost.evil.example', 'x'), /https:\/\//)
+  assert.throws(() => checkBaseUrl('https://user:pw@example.com', 'x'), /credentials/)
+  assert.throws(() => checkBaseUrl('file:///etc/passwd', 'x'), /https:\/\//)
+  assert.throws(() => checkBaseUrl('not a url', 'x'), /not a URL/)
+})
+
+test('every provider builds a model object (nothing is called)', () => {
+  for (const provider of ['anthropic', 'openai', 'google', 'deepseek', 'xai'] as const) {
+    const m = buildModel({ provider, modelId: 'm' }, 'k') as { modelId: string }
+    assert.equal(m.modelId, 'm')
+  }
+  const c = buildModel(
+    { provider: 'openai-compatible', modelId: 'llama', baseURL: 'http://localhost:1/v1' },
+    undefined,
+  ) as {
+    modelId: string
+  }
+  assert.equal(c.modelId, 'llama')
+})
+
+test('keys: one secret per provider, cleaned; a key with whitespace inside is refused', async () => {
+  const store = new Map<string, string>()
+  const secrets = {
+    get: async (k: string) => store.get(k),
+    store: async (k: string, v: string) => void store.set(k, v),
+    delete: async (k: string) => void store.delete(k),
+  }
+  const keys = createKeyStore(secrets)
+  await keys.set('openai', '  sk-abc  ')
+  assert.equal(store.get(secretNameOf('openai')), 'sk-abc')
+  assert.equal(await keys.get('openai'), 'sk-abc')
+  assert.equal(await keys.has('anthropic'), false)
+  await assert.rejects(keys.set('openai', 'two words'), /single word/)
+  await assert.rejects(keys.set('evil' as never, 'k'), /unknown provider/)
+  await keys.remove('openai')
+  assert.equal(await keys.get('openai'), undefined)
+  assert.equal(cleanKey('x'.repeat(5000)), undefined)
+  assert.equal(cleanKey(undefined), undefined)
+})
