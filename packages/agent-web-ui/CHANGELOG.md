@@ -1,3 +1,9 @@
+# 0.0.8 / 2026-12-01
+
+### :tada: Enhancements
+- The approval request's `summary` kept on the UI state (#226)
+- The activity line and the pipeline node's step position read both cores' `step.start` (1-based with `total`; an older server's 0-based index shown as its position, never "0/undefined"); the pipeline label `activityStepAt` for a step with no total (#228)
+
 # 0.0.7 / 2026-12-01
 
 ### :tada: Enhancements
