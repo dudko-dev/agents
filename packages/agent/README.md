@@ -87,6 +87,33 @@ npm install workers-ai-provider          # cloudflare
 
 Setting `providerType` to a value whose SDK isn't installed throws a clear `"Provider package "@ai-sdk/X" is not installed"` error at `createAgent` time. Or build the model yourself and pass the object as `model`: the agent then imports no provider package at all (see [Your own model object](#your-own-model-object)).
 
+### Your own model
+
+Three ways, from the simplest:
+
+1. **A server with an OpenAI-compatible API** - Ollama, LM Studio, llama.cpp's `llama-server`, vLLM,
+   LocalAI or your own proxy. `providerType: 'openai-compatible'` plus its address; `apiKey` only if
+   the server asks for one.
+
+   ```ts
+   const agent = await createAgent({
+     clientName: 'my-app',
+     providerType: 'openai-compatible',
+     baseURL: 'http://localhost:11434/v1', // Ollama; LM Studio :1234/v1, llama-server :8080/v1, vLLM :8000/v1
+     model: 'qwen3:8b', // the model's name on that server
+     mcpServers: {},
+   })
+   ```
+
+   The model has to call tools: a small one that cannot is the usual reason a run goes nowhere.
+
+2. **Any other AI SDK provider** - build its model and pass the object as `model` (see
+   [Your own model object](#your-own-model-object)). The list of providers is the AI SDK's own:
+   [ai-sdk.dev/providers](https://ai-sdk.dev/providers).
+3. **A model of your own code** - an object that implements the AI SDK's language model interface
+   ([writing a custom provider](https://ai-sdk.dev/providers/community-providers/custom-providers)),
+   passed the same way.
+
 ## Quick start
 
 ```ts
