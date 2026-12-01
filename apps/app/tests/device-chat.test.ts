@@ -1284,7 +1284,8 @@ describe('offline across updates: the chat’s worker kept while a chat model is
     )
     assert.match(
       read('providers/webllm.ts'),
-      /await deleteAllDeviceModels\(pageCaches\(\)\)\s+(\/\/[^\n]*\n\s+)*void \(await import\('\.\.\/device-chat\/offline\.ts'\)\)\.syncChatRuntimeOffline\(\)/,
+      // (Its modules come through the host: `AppHost.deviceChat.load`.)
+      /await deleteAllDeviceModels\(pageCaches\(\)\)\s+(\/\/[^\n]*\n\s+)*void syncChatRuntimeOffline\(\)/,
     )
   })
 

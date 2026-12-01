@@ -1,3 +1,4 @@
+import { host } from '#app-host'
 import { modelsStore } from '../models/store.ts'
 import { DATABASES, STORAGE, tellOtherTabs } from '../storage.ts'
 import { freeze } from './other-tabs.ts'
@@ -74,7 +75,9 @@ export const deleteEverything = async (): Promise<void> => {
   }
   await Promise.all(DATABASES.map(deleteDatabase))
   await deleteAppCaches(typeof caches === 'undefined' ? undefined : caches, async () => {
-    ;(await import('../device-chat/client.ts')).stopWorker()
+    // "Chat on this device"'s worker, where the host has it (`AppHost.deviceChat`).
+    const load = host.deviceChat?.load
+    if (load) (await load()).stopWorker()
   })
   try {
     const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL)

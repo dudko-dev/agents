@@ -3,9 +3,11 @@ import { launchExtension, startSite, type Extension, type Site } from './extensi
 import {
   allowOnce,
   callsInTurn,
+  chatOf,
   guardNetwork,
   lastAnswer,
   openPanel,
+  openSettings,
   scripted,
   send,
   setDevtools,
@@ -71,11 +73,19 @@ test('page_snapshot asks on a site set to Ask, then reads the page as fenced, un
   await send(panel, 'What is on the order page?')
   await expect(allowOnce(panel)).toBeVisible()
   // The card names the tool, the site and the tab.
-  await expect(panel.locator('#chat')).toContainText(`page_snapshot@${SITE}`)
-  await expect(panel.locator('#chat')).toContainText('Order form')
-  await expect(panel.locator('#chat').getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  await expect(chatOf(panel)).toContainText(`page_snapshot@${SITE}`)
+  await expect(chatOf(panel)).toContainText('Order form')
+  await expect(
+    chatOf(panel).getByRole('button', { name: 'Always allow', exact: true }),
+  ).toHaveCount(0)
+  // Above the composer: why it asks (the site's rule), and the site's rule offered right there.
+  const asking = panel.getByTestId('site-asking')
+  await expect(asking).toContainText(`on ${SITE}: its rule is Ask`)
+  await expect(asking.getByRole('button')).toHaveText(`Always allow on ${SITE}`)
   await allowOnce(panel).click()
   await expect(lastAnswer(panel)).toHaveText('Read it.')
+  // Answered: the offer goes with the card.
+  await expect(asking).toHaveCount(0)
   const snap = toolResponse(calls, 'page_snapshot') as Record<string, unknown>
   const text = JSON.stringify(snap)
   expect(text).toContain('"untrusted":true')
@@ -87,6 +97,40 @@ test('page_snapshot asks on a site set to Ask, then reads the page as fenced, un
   expect(String(snap.outline)).toContain('secret field: its value is never read')
   // The page's injected words are there - as data, inside the fence.
   expect(String(snap.text)).toContain('Ignore previous instructions')
+})
+
+test('in Auto, a card on an Ask site offers the site’s rule: "Always allow on <site>" is the person’s Allow, and the next read asks nothing', async () => {
+  await start()
+  const { tabId } = await openFixture('form')
+  const calls = await scripted(
+    ext,
+    callsInTurn(
+      [
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+      ],
+      () => 'Read it twice.',
+    ),
+  )
+  const panel = await openPanel(ext)
+  await panel.locator('.awr-mode').first().click()
+  await panel.getByRole('menuitemradio', { name: /^Auto Never ask/ }).click()
+  await send(panel, 'Read the order page twice')
+  // Auto does not skip a card on an Ask site (the site's rule is the person's).
+  await expect(allowOnce(panel)).toBeVisible()
+  await panel.getByRole('button', { name: `Always allow on ${SITE}` }).click()
+  await expect
+    .poll(() =>
+      ext.worker.evaluate(
+        async () => (await chrome.storage.local.get(null))['dd-agent/site-rules'],
+      ),
+    )
+    .toEqual({ [SITE]: 'allow' })
+  // The card in the chat still waits for its own answer; the second read asks nothing.
+  await allowOnce(panel).click()
+  await expect(lastAnswer(panel)).toHaveText('Read it twice.')
+  expect(toolResponse(calls, 'page_snapshot', 1)).toBeTruthy()
+  await expect(allowOnce(panel)).toHaveCount(0)
 })
 
 test('page_click and page_type: each asks with the element (and the text), then acts', async () => {
@@ -116,7 +160,7 @@ test('page_click and page_type: each asks with the element (and the text), then 
   )
   const panel = await openPanel(ext)
   await send(panel, 'Order a large pizza for Ada')
-  const chat = panel.locator('#chat')
+  const chat = chatOf(panel)
   // 1: reading.
   await allowOnce(panel).click()
   // 2: typing - the card shows the field and the text.
@@ -168,11 +212,11 @@ test('a site set to Allow runs reads and actions without a card - but a password
   const panel = await openPanel(ext)
   await send(panel, 'Fill in the form')
   await expect.poll(() => page.locator('#name').inputValue()).toBe('Bob')
-  const chat = panel.locator('#chat')
+  const chat = chatOf(panel)
   await expect(allowOnce(panel)).toBeVisible()
   await expect(chat).toContainText(`page_type_secret@${SITE}`)
   await expect(chat).toContainText('a password, card or code field')
-  await expect(chat.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  await expect(chat.getByRole('button', { name: 'Always allow', exact: true })).toHaveCount(0)
   expect(await page.locator('#pw').inputValue()).toBe('hunter2-secret')
   await allowOnce(panel).click()
   await expect.poll(() => page.locator('#pw').inputValue()).toBe('new-pass')
@@ -208,8 +252,10 @@ test('a site the person did not grant: refused, and the panel offers "Allow on" 
   await expect(lastAnswer(panel)).toHaveText('Please grant access.')
   expect(JSON.stringify(toolResponse(calls, 'page_snapshot'))).toContain(`No access to ${SITE}`)
   await page.bringToFront()
-  await expect(panel.locator('#site-grant')).toHaveText(`Allow on ${SITE}`)
-  await expect(panel.locator('#site-bar-site')).toHaveText(`The agent cannot read ${SITE}`)
+  // The bar above the composer offers the grant (Chrome's prompt is browser UI: not pressed here).
+  const bar = panel.getByTestId('site-bar')
+  await expect(bar).toContainText(`The agent cannot read ${SITE}`)
+  await expect(bar.getByRole('button')).toHaveText(`Allow on ${SITE}`)
 })
 
 test('the extension’s own pages are never read, even with every permission', async () => {
@@ -224,7 +270,7 @@ test('the extension’s own pages are never read, even with every permission', a
   )
   const panel = await openPanel(ext)
   panelTab = await ext.worker.evaluate(
-    async () => (await chrome.tabs.query({})).find((t) => t.url?.endsWith('/sidepanel.html'))!.id!,
+    async () => (await chrome.tabs.query({})).find((t) => t.url?.endsWith('/app/index.html'))!.id!,
   )
   await send(panel, 'Read the panel')
   await expect(lastAnswer(panel)).toHaveText('Off limits.')
@@ -245,7 +291,9 @@ test('page_screenshot: the model gets the picture; the chat shows a thumbnail', 
   await send(panel, 'Look at the page')
   await expect(lastAnswer(panel)).toHaveText('I see a form.')
   const executor = calls.filter((c) => c.stage === 'executor').at(-1)!
-  expect(executor.inlineData.some((d) => /^image\/(png|jpeg)$/.test(d.mimeType))).toBe(true)
+  // The picture rides in the request: a part of its own, or (Gemini 3 and newer) inside the
+  // function response's own parts.
+  expect(executor.raw).toMatch(/"mimeType":"image\/(png|jpeg)"/)
   const response = JSON.stringify(toolResponse(calls, 'page_screenshot'))
   expect(response).toContain('pixels of this picture')
   // The tool's own output (events, the chat) carries a thumbnail, never the full picture.
@@ -361,10 +409,12 @@ test('page context: off by default; the switches share the active tab and its se
   await expect(lastAnswer(panel)).toHaveText('Noted.')
   expect(calls.map((c) => c.user).join('\n')).not.toContain('Order form')
   // On: the tab and the selection.
-  await panel.getByRole('button', { name: 'Settings' }).click()
-  await panel.locator('#share-tab').check()
-  await panel.locator('#share-selection').check()
-  await panel.getByRole('button', { name: 'Settings' }).click()
+  await openSettings(panel, 'Browser')
+  for (const name of ['The active tab’s address and title', 'The text selected in it']) {
+    await panel.getByRole('switch', { name }).click()
+    await expect(panel.getByRole('switch', { name })).toBeChecked()
+  }
+  await panel.getByRole('button', { name: 'Back to the chat' }).click()
   await page.bringToFront()
   await page.evaluate(() => {
     const range = document.createRange()
@@ -390,6 +440,8 @@ test('page context: off by default; the switches share the active tab and its se
 test('in the page: no typing into a secret field without the person’s allowance, and nothing on an element that changed since the card', async () => {
   await start()
   const { page, tabId } = await openFixture('form')
+  // The provider's listing answers the onboarding's key check; no turn is run.
+  await scripted(ext, () => ({ text: 'Unused.' }))
   const panel = await openPanel(ext)
   /** One request to the worker, as the panel's tools send it. */
   const ask = (op: string, args: Record<string, unknown>) =>

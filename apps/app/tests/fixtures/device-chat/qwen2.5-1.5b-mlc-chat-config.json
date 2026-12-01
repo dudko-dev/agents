@@ -9,7 +9,7 @@
     "num_attention_heads": 12,
     "num_hidden_layers": 28,
     "num_key_value_heads": 2,
-    "rms_norm_eps": 1e-06,
+    "rms_norm_eps": 1e-6,
     "rope_theta": 1000000.0,
     "vocab_size": 151936,
     "tie_word_embeddings": true,
@@ -32,12 +32,7 @@
   "frequency_penalty": 0.0,
   "repetition_penalty": 1.1,
   "top_p": 0.8,
-  "tokenizer_files": [
-    "tokenizer.json",
-    "vocab.json",
-    "merges.txt",
-    "tokenizer_config.json"
-  ],
+  "tokenizer_files": ["tokenizer.json", "vocab.json", "merges.txt", "tokenizer_config.json"],
   "tokenizer_info": {
     "token_postproc_method": "byte_level",
     "prepend_space_in_encode": false,
@@ -59,26 +54,15 @@
       "tool": "{tool_message}"
     },
     "messages": [],
-    "seps": [
-      "<|im_end|>\n"
-    ],
+    "seps": ["<|im_end|>\n"],
     "role_content_sep": "\n",
     "role_empty_sep": "\n",
-    "stop_str": [
-      "<|endoftext|>",
-      "<|im_end|>"
-    ],
-    "stop_token_ids": [
-      151643,
-      151645
-    ],
+    "stop_str": ["<|endoftext|>", "<|im_end|>"],
+    "stop_token_ids": [151643, 151645],
     "function_string": "",
     "use_function_calling": false
   },
   "pad_token_id": 151643,
   "bos_token_id": 151643,
-  "eos_token_id": [
-    151645,
-    151643
-  ]
+  "eos_token_id": [151645, 151643]
 }

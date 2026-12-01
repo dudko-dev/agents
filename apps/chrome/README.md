@@ -1,11 +1,12 @@
 # Agent by dudko.dev — the Chrome extension
 
-The in-browser agent of [`@dudko.dev/agent-web`](../../packages/agent-web) in Chrome's **side
-panel**, with **your own key**, and tools for the browser's **tabs and windows** and the **pages**
-you allow it on: it reads a page (its text and its elements, or a picture of it), acts on it
-(click, type, pick, scroll, navigate) in any tab - background ones included -, and works canvas
-apps (Flutter web, games, design tools) by pictures and real mouse and keyboard input. Everything
-runs in your browser: the model is called straight from the side panel with your key, nothing goes
+[The app](../app) (https://agent.dudko.dev/app/) in Chrome's **side panel** - its providers with
+**your own keys**, models per role, images, web search, voice, memory, skills, MCP servers, chats
+and files - plus tools for the browser's **tabs and windows** and the **pages** you allow it on:
+it reads a page (its text and its elements, or a picture of it), acts on it (click, type, pick,
+scroll, navigate) in any tab - background ones included -, and works canvas apps (Flutter web,
+games, design tools) by pictures and real mouse and keyboard input. Everything runs in your
+browser: each model is called straight from the side panel with its provider's key, nothing goes
 through a server of ours.
 
 Stage 1 was the panel, the chat, the key, and tabs / windows; **stage 2** (this) is pages - reading,
@@ -24,10 +25,16 @@ pnpm nx build chrome          # → apps/chrome/dist (builds the packages it use
 
 1. Open `chrome://extensions` and turn on **Developer mode** (top right).
 2. **Load unpacked** → pick `apps/chrome/dist`.
-3. Click the extension's toolbar button (pin it from the puzzle-piece menu): the side panel opens.
-4. In **Settings**, pick a provider, a model and paste your API key → **Save**.
-5. Open a page and press **Allow on <site>** in the bar above the chat: Chrome asks you to let the
-   extension read and change that site. Only then can the agent read or act there.
+3. Click the extension's toolbar button (pin it from the puzzle-piece menu): the side panel opens
+   on the app's first screen.
+4. Connect a provider with your API key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen,
+   Kimi, or your own OpenAI-compatible server) - more later in **Settings → Providers**.
+5. Open a page and press **Allow on <site>** in the bar above the message box: Chrome asks you to
+   let the extension read and change that site. Only then can the agent read or act there.
+
+The extension keeps its own data (its own origin): the keys, chats, files and settings of the app
+at agent.dudko.dev are not here, and the other way round. A key stored by an earlier build of the
+extension (its own settings form) is not read: connect the provider again.
 
 After a rebuild, press the reload button on the extension's card in `chrome://extensions`.
 Chrome 116 or newer (the side panel API).
@@ -40,6 +47,44 @@ attaches `agent-chrome.zip` (the built `dist/`, `manifest.json` at its root, no 
 `chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer dashboard.
 Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`. The store listing's privacy
 policy is https://agent.dudko.dev/privacy/ - keep it true to what the extension does.
+
+## The side panel is the app
+
+The panel is a build of `apps/app` with this extension's **host** (`src/app-host/`, through the
+app's host seam - `apps/app/src/host/`): the same screens, settings and agent, nothing copied.
+The host adds:
+
+- the browser's tools (below) with their consent rules, which the app puts over its own -
+  closing a tab or a window asks every time, in any mode;
+- **Settings → Browser**: page access per site (Allow / Ask / Deny, Remove), DevTools access,
+  the microphone, and what is shared with each message;
+- the site bar above the message box ("Allow on <site>", or the site's rule);
+- the page context (the active tab, its selection, the focus).
+
+And leaves out what an extension must not or need not carry:
+
+| Left out | Why |
+| --- | --- |
+| Chat on this device (WebLLM) | it downloads each model's library - WebAssembly, i.e. code - from GitHub at the first download; an extension runs no remote code |
+| PDF → Markdown, a scan's pages as pictures, raster → SVG | `@dudko.dev/pdf-to-md-core` / `@dudko.dev/vectorize-core` are licensed to the app ONLY at https://agent.dudko.dev/app/ (the site's `/terms/`): their workers are not in the build at all; a PDF is attached as a file |
+| The PWA (service worker, install) | Chrome installs and updates the extension |
+| MCP Apps (a server's interactive views) | their sandbox page answers the site's address only; an app falls back to the chat's opaque frame and says it cannot run |
+
+Two of the app's features work differently here:
+
+- **Models on this device** (search by meaning, speech to text - Settings → Memory and → Voice):
+  their runtime - transformers.js and onnxruntime-web's WebAssembly - is in the package; only the
+  models' weights are downloaded, from Hugging Face at pinned commits and checked by size and
+  SHA-256, after your yes. No code is fetched (`wasmPaths` is the extension's own file, and
+  transformers.js' CDN default is cut out of the build).
+- **Signing in to an MCP server (OAuth)** goes through Chrome's own sign-in window
+  (`chrome.identity.launchWebAuthFlow`, the `identity` permission): the authorization server
+  sends you back to `https://<extension id>.chromiumapp.org/mcp`, an address only this extension
+  receives. The answer is taken only from that address and only with the `state` of the request
+  the extension opened; the tokens are kept in the extension's vault.
+
+Chrome's side panel names the extension above the page, so the bars show the mark without the
+word "Agent". The packed extension (`pack:store`) is about 6.3 MB.
 
 ## What it can do
 
@@ -75,20 +120,22 @@ Pages (on a site you allowed - see "Page access"):
 | `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
 
 "Asks first" is the chat's consent card (Allow once / Deny). The chat's mode switch can change it
-for the conversation: Ask (the default), Auto, or Read-only. Closing a tab or a window asks every
+for the conversation (Ask before changes - the default -, Ask always, Auto, Read only); the rules
+above still hold in each. Closing a tab or a window asks every
 time, in any mode, and its card has no "Always allow". The title (and for a window the number of
 tabs) on the card is checked against the real tab before anything is closed or moved: if it
 differs, nothing happens.
 
-Providers: Google (Gemini), Anthropic (Claude), OpenAI, OpenRouter - each with your key, any model
-id the provider serves (a few are suggested). Pictures reach Google, Anthropic and OpenAI models;
-OpenRouter goes through an OpenAI-compatible adapter that cannot carry a picture in a tool result,
-so there the agent is told it cannot see it and works from snapshots.
+The app's own tools are there too (files, `run_js`, `run_sql`, memory, web search when on, images,
+your MCP servers' tools). A page's picture reaches the model when every role of the run is on
+Google, Anthropic or OpenAI (their adapters carry a picture in a tool result); with OpenRouter,
+DeepSeek, Qwen, Kimi or a local server in a role the agent is told it cannot see it and works from
+snapshots.
 
 ## Page access
 
 - **Sites are granted one by one, by you.** The extension asks for no site at install. "Allow on
-  <site>" (the bar above the chat, or Settings → Page access) asks Chrome for that site
+  <site>" (the bar above the message box) asks Chrome for that site
   (`https://<site>/*` and `http://<site>/*`, optional host permissions); Remove gives it back.
 - **Each site has a rule**: **Allow** (no cards on that site), **Ask** (the default: a card before
   every read and every action) or **Deny** (nothing, reading included). The rule is yours: no tool
@@ -102,7 +149,7 @@ so there the agent is told it cannot see it and works from snapshots.
 - **The card shows what is real**: before it asks, the agent reads the tab's title and site and the
   element's role and name from the page; the action then runs only if the element is still that
   one (a page that renames "Add to cart" to "Delete account" after the card gets nothing).
-- **DevTools access** (Settings → Page access → Turn DevTools access on; off by default): Chrome
+- **DevTools access** (Settings → Browser → DevTools access; off by default): Chrome
   grants the `debugger` permission at install only - it refuses to let an extension ask for it
   later -, so the extension holds it and uses it only while this switch is on: pictures of background tabs and whole pages, the console, the network,
   the full accessibility tree, and real mouse / keyboard input for canvas apps. **While the agent
@@ -125,11 +172,11 @@ next snapshot lists its `flt-semantics` buttons and fields with refs - then the 
 
 ## Microphone (dictation)
 
-Chrome cannot show its microphone prompt in a side panel. Settings → Microphone → **Allow the
-microphone…** opens a tab of the extension (`mic.html`) where Chrome asks once; the stream is
-stopped at once and nothing is recorded there. Then the composer's microphone works in the panel.
+Chrome cannot show its microphone prompt in a side panel. Settings → Browser → Microphone →
+**Allow the microphone…** opens a tab of the extension (`mic.html`) where Chrome asks once; the stream is
+stopped at once and nothing is recorded there. Then the composer's microphone (dictation, voice messages - Settings → Voice) works in the panel.
 
-## Page context (Settings → Share with each message)
+## Page context (Settings → Browser → Share with each message)
 
 Three switches, all **off** by default; what is on is shown in the "Sharing: …" chip above the
 message box and goes with each message as quoted data (the core's `context`):
@@ -144,10 +191,11 @@ site whose rule is Deny.
 
 ## Security
 
-- **Permissions**: `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab` at install - no site,
-  no `<all_urls>`, no content script in the manifest; `tabs` lets it read the titles and addresses
-  of your tabs. Asked for at run time, on your click: each site (`optional_host_permissions`) and
-  DevTools (`debugger`, `optional_permissions`).
+- **Permissions**: `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`, `debugger` and
+  `identity` at install (Chrome refuses to let an extension ask for `debugger` later; it is used
+  only while your DevTools switch is on; `identity` only for an MCP server's sign-in you start) - no site, no `<all_urls>`, no content script in the manifest; `tabs` lets
+  it read the titles and addresses of your tabs. Asked for at run time, on your click: each site
+  (`optional_host_permissions`).
 - **Never a target**: browser pages (`chrome://`, `edge://`, `about:`, `devtools://`,
   `view-source:`, `file:`, …), any extension's pages (this one's included) and the extension stores
   (Chrome Web Store, Edge Add-ons). They are listed, marked `protected`, and every action on them
@@ -160,22 +208,28 @@ site whose rule is Deny.
   result carries the note, the system prompt says it, and nothing a page says changes a rule, a
   permission or what is asked. The page agent runs in the extension's isolated world (the page's
   scripts cannot see it or its refs).
-- **Your key**: kept by the core's vault (IndexedDB, encrypted with a non-extractable AES-GCM key)
-  under `provider:<id>`; never in `chrome.storage`, never in a log. Only the provider and the model
-  id are in `chrome.storage.local`. Every provider call refuses redirects (a key in a header never
-  follows a 3xx).
-- **No remote code**: everything - the chat, the core, the providers' SDKs - is bundled
-  (`script-src 'self'`; no `unsafe-eval`: zod runs `jitless`).
-- **Who may ask the service worker**: only this extension's `sidepanel.html`; the arguments are
-  checked again there against the same schemas.
+- **Your keys**: the app's - the core's vault (IndexedDB, encrypted with a non-extractable AES-GCM
+  key); never in `chrome.storage`, Web Storage or a log. Every provider call refuses redirects (a
+  key in a header never follows a 3xx). `chrome.storage.local` holds the site rules and the
+  switches only.
+- **No remote code**: everything - the app, the core, the providers' SDKs, SQLite, QuickJS and
+  onnxruntime-web - is in the package (`script-src 'self' 'wasm-unsafe-eval'`: their WebAssembly
+  is compiled from the package's own files; no `unsafe-eval`: zod runs `jitless`).
+  `tests/manifest.test.ts` reads `dist/` for any import from the network, any address of a
+  script, module or WebAssembly file or of a code CDN, and the code of the features left out.
+- **Who may ask the service worker**: only this extension's side panel page (`app/index.html`);
+  the arguments are checked again there against the same schemas.
 
 ## How it is built
 
 ```
+../app/                         the side panel: the app, built into dist/app/ with this host
 src/
-  sidepanel.html / .css / .ts   the panel: settings form + <dd-agent-chat>
-  providers.ts                  the four providers, the model built with your key
-  settings.ts                   provider + model in chrome.storage.local (never the key)
+  app-host/index.ts             the app's host: the tools, the page context, the Browser tab, the bar
+  app-host/browser.ts           what the panel knows of the browser (rules, grants, switches, tab)
+  app-host/BrowserTab.tsx       Settings → Browser
+  app-host/SiteBar.tsx          "Allow on <site>" above the message box
+  mic.html / mic.ts / mic.css   the microphone page (a tab: a side panel cannot prompt)
   tools.ts                      the agent's tab / window tools: one message each to the service worker
   page-tools.ts                 the page tools: the target read, the site rule, the card, the call
   site-rules.ts                 per-site rules (allow / ask / deny) and the consent decision
@@ -192,21 +246,24 @@ src/
   guard.ts                      what may never be a target
 manifest.json                   copied into dist/
 public/icons/                   rendered from the site's mark (pnpm --filter chrome icons)
-scripts/build.mjs               esbuild → dist/
+scripts/build.mjs               esbuild → dist/ (worker, page scripts, mic page) + the app → dist/app/
 ```
 
 ## Tests
 
 ```bash
-pnpm nx test chrome       # node --test: guard, protocol, handlers on a fake chrome API, tools, site rules, page tools, settings, manifest + dist
+pnpm nx test chrome       # node --test: guard, protocol, handlers on a fake chrome API, tools, site rules, page tools, manifest + dist
 pnpm nx test:e2e chrome   # Playwright: the unpacked extension in Chromium
 ```
 
 The browser test loads `dist/` into a persistent Chromium context (`--load-extension`; Chromium's
 new headless mode - the headless shell cannot load extensions), opens
-`chrome-extension://<id>/sidepanel.html` directly, saves a dummy key through the form, and drives
-the chat against a scripted Gemini (the React package's `e2e/gemini.ts`, served by the context's
-routes): listing tabs, closing one after the consent card, and refusing the extension's own page.
+`chrome-extension://<id>/app/index.html` directly at the panel's size (400 x 800), connects Google
+with a dummy key through the app's onboarding, and drives the chat against a scripted Gemini (the
+app's `e2e/providers.ts`, served by the context's routes): no error and no PWA in the panel,
+listing tabs, closing one after the consent card (in Auto too), refusing the extension's own page,
+and Settings → Browser (DevTools, sharing, the microphone page). `CHROME_RENDERS=<dir>` writes
+the panel's renders.
 Every other request is aborted and fails the test - no real model, no real key.
 
 `e2e/pages.spec.ts` drives the page tools against local pages (`e2e/pages/`): a form (reading,

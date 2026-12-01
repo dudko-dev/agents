@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   CHANNEL,
   isPanelSender,
+  PANEL_PATH,
   MAX_ERROR_CHARS,
   parseRequest,
   parseResponse,
@@ -136,17 +137,23 @@ test('parseResponse: only the two shapes pass; errors are clipped', () => {
   assert.equal(!long.ok && long.error.length, MAX_ERROR_CHARS)
 })
 
-test('only this extension’s side panel page is a sender', () => {
-  const panel = `chrome-extension://${ID}/sidepanel.html`
+test('only this extension’s side panel page is a sender: the app at /app/index.html (mutation: the old /sidepanel.html, or any path → fails)', () => {
+  const panel = `chrome-extension://${ID}/app/index.html`
+  assert.equal(PANEL_PATH, '/app/index.html')
   assert.equal(isPanelSender({ id: ID, url: panel }, ID), true)
   assert.equal(isPanelSender({ id: ID, url: `${panel}?x=1` }, ID), true)
   for (const sender of [
     {},
     { id: ID },
     { id: 'otherextensionidotherextensionid', url: panel },
-    { id: ID, url: 'https://evil.example/sidepanel.html' },
+    { id: ID, url: 'https://evil.example/app/index.html' },
+    { id: ID, url: `chrome-extension://${ID}/sidepanel.html` },
     { id: ID, url: `chrome-extension://${ID}/other.html` },
-    { id: ID, url: `chrome-extension://otherextensionidotherextensionid/sidepanel.html` },
+    { id: ID, url: `chrome-extension://${ID}/mic.html` },
+    { id: ID, url: `chrome-extension://${ID}/app/` },
+    { id: ID, url: `chrome-extension://${ID}/app/assets/sql.worker-abc.js` },
+    { id: ID, url: `chrome-extension://${ID}/app/index.html/x` },
+    { id: ID, url: `chrome-extension://otherextensionidotherextensionid/app/index.html` },
     { id: ID, url: 'not a url' },
   ])
     assert.equal(isPanelSender(sender, ID), false, JSON.stringify(sender))

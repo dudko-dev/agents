@@ -76,10 +76,16 @@ export interface SenderLike {
 }
 
 /**
+ * The side panel's page: the app (`apps/app`, built into `dist/app/` with this extension's host -
+ * `src/app-host/`). The manifest's `side_panel.default_path` names the same file.
+ */
+export const PANEL_PATH = '/app/index.html'
+
+/**
  * Only this extension's side panel page may ask: the same extension id, and the page's address is
- * `chrome-extension://<id>/sidepanel.html` (no content script exists, and a web page cannot send
+ * `chrome-extension://<id>/app/index.html` (no content script exists, and a web page cannot send
  * to the extension without `externally_connectable`, which the manifest does not declare - this
- * is the second wall).
+ * is the second wall). The app's other files (its workers) are not the page: refused.
  */
 export const isPanelSender = (sender: SenderLike, extensionId: string): boolean => {
   if (!sender.id || sender.id !== extensionId || !sender.url) return false
@@ -92,7 +98,7 @@ export const isPanelSender = (sender: SenderLike, extensionId: string): boolean 
   return (
     url.protocol === 'chrome-extension:' &&
     url.hostname === extensionId &&
-    url.pathname === '/sidepanel.html'
+    url.pathname === PANEL_PATH
   )
 }
 

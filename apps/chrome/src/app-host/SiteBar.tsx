@@ -1,0 +1,68 @@
+import { useSyncExternalStore } from 'react'
+import { isSiteRule, ruleFor, SITE_RULE_VALUES } from '../site-rules.ts'
+import { RULE_LABEL } from './BrowserTab.tsx'
+import { activeRule, getSnapshot, grant, setRule, subscribe } from './browser.ts'
+
+/**
+ * Above the composer:
+ *
+ * - while a page tool's card waits because a site's rule is Ask (every read and action on that
+ *   site is asked, in every chat mode - Auto too), why, and "Always allow on <site>": the site's
+ *   rule set to Allow by the person's own click (the card in the chat still waits for its answer);
+ * - else the active tab's site - "Allow on <site>" while the agent cannot read it (Chrome asks;
+ *   the click is the gesture it needs), or its rule. Nothing for a browser page, an extension page
+ *   or the stores (`guard.ts`).
+ */
+export const SiteBar = () => {
+  const s = useSyncExternalStore(subscribe, getSnapshot)
+  const asking = s.asking
+  if (asking && ruleFor(s.rules, `https://${asking}/`) === 'ask')
+    return (
+      <div
+        className="browser-bar"
+        role="group"
+        aria-label="Why the agent asks"
+        data-testid="site-asking"
+      >
+        <span className="browser-bar__site">
+          The agent asks before each read and action on {asking}: its rule is Ask.
+        </span>
+        <button
+          type="button"
+          className="btn btn--small"
+          onClick={() => void setRule(asking, 'allow')}
+        >
+          Always allow on {asking}
+        </button>
+      </div>
+    )
+  const site = s.site
+  if (!site) return null
+  return (
+    <div className="browser-bar" role="group" aria-label="This tab’s site" data-testid="site-bar">
+      <span className="browser-bar__site">
+        {s.siteGranted ? `Agent on ${site}` : `The agent cannot read ${site}`}
+      </span>
+      {s.siteGranted ? (
+        <select
+          className="select select--compact"
+          aria-label="Rule for this site"
+          value={activeRule(s)}
+          onChange={(e) => {
+            if (isSiteRule(e.target.value)) void setRule(site, e.target.value)
+          }}
+        >
+          {SITE_RULE_VALUES.map((r) => (
+            <option key={r} value={r}>
+              {RULE_LABEL[r]}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <button type="button" className="btn btn--small" onClick={() => void grant(site)}>
+          Allow on {site}
+        </button>
+      )}
+    </div>
+  )
+}

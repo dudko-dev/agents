@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import type { AgentLabelsOverride } from '@dudko.dev/agent-web-react'
+import { host } from '#app-host'
 import { agentLabelsOf, loadChatLabels } from './agent-labels.ts'
 import { loadCatalog } from './catalogs.ts'
 import { detectLocale, type Locale } from './detect.ts'
@@ -75,7 +76,11 @@ export const I18nProvider = ({
     setOnDeviceName(translate('prov.webllmName'))
     return translate
   }, [state])
-  const labels = useMemo(() => agentLabelsOf(t, state.chat), [t, state.chat])
+  // The host's own wording over them (`AppHost.chatLabels`: none on the web).
+  const labels = useMemo(
+    () => ({ ...agentLabelsOf(t, state.chat), ...host.chatLabels }),
+    [t, state.chat],
+  )
   const show = useCallback(
     async (language: 'auto' | Locale) => {
       const locale = language === 'auto' ? detected : language

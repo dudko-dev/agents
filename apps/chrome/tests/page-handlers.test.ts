@@ -319,7 +319,7 @@ test('through the worker: page operations are answered only for the panel, with 
   const ID = 'abcdefghijklmnopabcdefghijklmnop'
   const page = fakePage({ tabs: ALL, granted: SITES })
   const handle = createMessageHandler(twoWindows(), ID, page)
-  const panel = { id: ID, url: `chrome-extension://${ID}/sidepanel.html` }
+  const panel = { id: ID, url: `chrome-extension://${ID}/app/index.html` }
   assert.deepEqual(await handle(request('page_back', { tabId: WEB.id!, doc: 'doc01' }), panel), {
     ok: true,
     result: { back: 1 },

@@ -20,6 +20,7 @@ import { InstallSection } from './Install.tsx'
 import { ErrorText } from './KeyForm.tsx'
 import { LanguageSelect } from './LanguageSelect.tsx'
 import { LegalLinks } from './Onboarding.tsx'
+import { host } from '#app-host'
 import { Switch } from './settings/Switch.tsx'
 import { TIER_TEXT, fallbackText } from './TiersScreen.tsx'
 import type { SemanticSettings } from './settings/MemorySection.tsx'
@@ -603,7 +604,8 @@ export const SettingsScreen = ({
 }) => {
   const { t } = useI18n()
   const [backingUp, setBackingUp] = useState(false)
-  const tabs = visibleTabs(connected)
+  const hostTab = host.settingsTab
+  const tabs = visibleTabs(connected, Boolean(hostTab))
   // A tab that is not shown (Web search, after the last provider that searches was removed) is
   // the first one.
   const tab = tabs.includes(asked) ? asked : tabs[0]
@@ -621,7 +623,7 @@ export const SettingsScreen = ({
             className="tabs__tab"
             onClick={() => onTab(id)}
           >
-            {t(TAB_LABEL[id])}
+            {id === 'host' ? hostTab?.label : t(TAB_LABEL[id])}
           </button>
         ))}
       </div>
@@ -653,6 +655,7 @@ export const SettingsScreen = ({
             </ul>
           </section>
         )}
+        {tab === 'host' && hostTab && <hostTab.Component />}
         {tab === 'models' && (
           <section className="settings__section" aria-labelledby="set-models">
             <h2 id="set-models" className="section-title">

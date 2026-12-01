@@ -87,6 +87,38 @@ export const clearPending = (serverId?: string): void => {
   }
 }
 
+/**
+ * What a host's own sign-in flow came back with (`AppHost.oauth`), checked before anything of it
+ * is used: an address that is the redirect URI exactly (its origin and path - never another
+ * site, never another path of it), an answer in it, and the `state` of the authorization request
+ * that was opened (none sent, or another one: refused - a code meant for another flow is never
+ * exchanged). Pure. The core checks the state again (`finishMcpOAuth`).
+ */
+export const hostedOAuthReturn = (
+  returned: string | undefined,
+  redirectUrl: string,
+  authorizationUrl: string,
+): OAuthCallback | undefined => {
+  if (!returned) return undefined
+  let back: URL
+  let expected: URL
+  let asked: URL
+  try {
+    back = new URL(returned)
+    expected = new URL(redirectUrl)
+    asked = new URL(authorizationUrl)
+  } catch {
+    return undefined
+  }
+  if (back.protocol !== 'https:' || back.origin !== expected.origin) return undefined
+  if (back.pathname !== expected.pathname || back.username || back.password) return undefined
+  const state = asked.searchParams.get('state')
+  if (!state) return undefined
+  const callback = oauthCallbackOf(back.href)
+  if (!callback || callback.state !== state) return undefined
+  return callback
+}
+
 let taken: OAuthReturn | undefined
 let looked = false
 

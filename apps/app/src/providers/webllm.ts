@@ -2,6 +2,7 @@ import type { Found } from '../models/families.ts'
 import { ProviderError } from './errors.ts'
 import type { ProviderDef } from './def.ts'
 import { CHAT_ONLY } from './types.ts'
+import { host } from '#app-host'
 
 /**
  * "Chat on this device": a chat model of WebLLM's catalogue (`@mlc-ai/web-llm`, Apache-2.0) running on
@@ -52,6 +53,16 @@ export const setOnDeviceName = (name: string): void => {
   onDeviceName = name
 }
 
+/**
+ * Its modules, through the host (`AppHost.deviceChat`: the web app's; a host without it - the
+ * Chrome extension - has none of them in its build, and never offers this provider).
+ */
+const deviceChat = () => {
+  const load = host.deviceChat?.load
+  if (!load) throw new ProviderError('no-models')
+  return load()
+}
+
 export const webllm: ProviderDef = {
   id: 'webllm',
   get label() {
@@ -63,15 +74,12 @@ export const webllm: ProviderDef = {
   onDevice: true,
   capabilities: CHAT_ONLY,
   list: async (_credential, _fetch, now = Date.now()) => {
-    const [{ downloadedModels, pageCaches }, { deviceModels }] = await Promise.all([
-      import('../device-chat/cache.ts'),
-      import('../device-chat/catalogue.ts'),
-    ])
+    const { downloadedModels, pageCaches, deviceModels } = await deviceChat()
     const models = deviceModels(await downloadedModels(pageCaches()))
     if (models.length === 0) throw new ProviderError('no-models')
     return { provider: 'webllm', models, fetchedAt: now }
   },
-  chat: async (modelId) => (await import('../device-chat/model.ts')).createDeviceModel(modelId),
+  chat: async (modelId) => (await deviceChat()).createDeviceModel(modelId),
   classify: (m) => onDeviceClass(m.id),
   // Every model of its listing chats (the catalogue is WebLLM's chat models); none has native
   // tool calls - `tools: false` is what makes a run with one prompted.
@@ -79,13 +87,11 @@ export const webllm: ProviderDef = {
   // Nothing is "not available to a key" here: a missing file is the worker's `missing`.
   isUnavailable: () => false,
   forget: async () => {
-    const [{ deleteAllDeviceModels, pageCaches }, { stopWorker }] = await Promise.all([
-      import('../device-chat/cache.ts'),
-      import('../device-chat/client.ts'),
-    ])
+    const { deleteAllDeviceModels, pageCaches, stopWorker, syncChatRuntimeOffline } =
+      await deviceChat()
     stopWorker()
     await deleteAllDeviceModels(pageCaches())
     // No model left: the service worker takes the chat's worker out of its caches.
-    void (await import('../device-chat/offline.ts')).syncChatRuntimeOffline()
+    void syncChatRuntimeOffline()
   },
 }

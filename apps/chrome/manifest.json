@@ -11,7 +11,8 @@
     "tabs",
     "scripting",
     "activeTab",
-    "debugger"
+    "debugger",
+    "identity"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -22,7 +23,7 @@
     "type": "module"
   },
   "side_panel": {
-    "default_path": "sidepanel.html"
+    "default_path": "app/index.html"
   },
   "action": {
     "default_title": "Open the agent",
@@ -38,6 +39,6 @@
     "128": "icons/icon-128.png"
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'none'"
   }
 }

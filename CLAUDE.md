@@ -105,7 +105,9 @@ package, six private apps and private examples (with their shared package):
   request - transformers.js in a worker, as for speech to text (Whisper) -, the vectors on the
   device); a model menu in the
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
-  languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
+  languages. A host seam (`src/host/`, the module `#app-host`: the web app's by default) lets
+  `apps/chrome` build the same app into its side panel with tools of its own and features off.
+  Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards, the host seam).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the
   built demo mounted under `/demo/`, the app under `/app/` and Pipeline Studio under `/studio/`
   (`scripts/assemble.mjs` copies them from `apps/demo/dist`, `apps/app/dist` and
@@ -179,22 +181,32 @@ package, six private apps and private examples (with their shared package):
   page at phone width for sideways scroll before pushing.
 - `apps/chrome` — `chrome` (private, NEVER published - not to npm, not to the Chrome Web Store; not
   in `release-plan.mjs`, and must stay out of it): the Manifest V3 extension "Agent by dudko.dev" -
-  the in-browser agent in Chrome's side panel (`<dd-agent-chat>` + the core, built in the panel),
-  the person's own key in the core's vault (Google, Anthropic, OpenAI, OpenRouter; the SDKs
-  bundled - an extension runs no remote code, and has no import map for the core's registry, so
-  the panel builds its models itself), and tools for the browser's tabs and windows, each a thin
-  wrapper over `chrome.tabs` / `chrome.windows` in the service worker, reached by a message
-  (`src/protocol.ts`); and (stage 2) PAGES: a snapshot with element refs and pictures through a page
-  agent injected by `chrome.scripting` into the extension's isolated world, actions by ref (click,
-  type, select, scroll, navigate) in any tab, DevTools (`chrome.debugger`: console, network, the
-  accessibility tree, full-page pictures, trusted input for canvas apps - Flutter web's semantics
-  turned on), and the page context (the active tab, selection, focus; three switches, off). At
-  install `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab` - no host permission; each SITE
-  and DevTools are asked at run time on the person's click (optional permissions); per-site rules
-  (allow / ask / deny), a card before every action on an Ask site naming the tab and the element,
-  password / card / code fields asked every time; page content is untrusted data. `chrome://`,
-  extension pages and the stores are never targets (`src/guard.ts`). esbuild into `dist/` (load
-  unpacked); `test:e2e` loads it into Chromium against local pages (a form, a canvas game, a
+  THE APP (`apps/app`) in Chrome's side panel: `scripts/build.mjs` runs the app's Vite with the
+  extension's host (`APP_HOST` → `src/app-host/`, the app's host seam `apps/app/src/host/`) into
+  `dist/app/` (`side_panel.default_path` `app/index.html`) - the app's providers, models per role,
+  images, web search, voice, memory, skills, MCP servers, chats and files, in the extension's own
+  storage (its origin: nothing shared with agent.dudko.dev); without the PWA, "Chat on this
+  device" (WebLLM downloads model code) and the two licensed converters (neither in the build at
+  all); with the models on this device bundled (onnxruntime's WebAssembly in the package) and the
+  MCP sign-in through `chrome.identity.launchWebAuthFlow`. The host adds tools for the browser's tabs
+  and windows, each a thin wrapper over `chrome.tabs` / `chrome.windows` in the service worker,
+  reached by a message (`src/protocol.ts`; the worker answers `app/index.html` only), with consent
+  rules over the app's (closing asks every time); and PAGES: a snapshot with element refs and
+  pictures through a page agent injected by `chrome.scripting` into the extension's isolated
+  world, actions by ref (click, type, select, scroll, navigate) in any tab, DevTools
+  (`chrome.debugger`: console, network, the accessibility tree, full-page pictures, trusted input
+  for canvas apps - Flutter web's semantics turned on), and the page context (the active tab,
+  selection, focus; three switches, off); Settings → Browser (page access per site, DevTools, the
+  microphone - `mic.html`, a side panel cannot prompt -, sharing) and a bar above the composer
+  ("Allow on <site>"; while a card waits on an Ask site, "Always allow on <site>"). At install
+  `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`, `debugger` (used only behind the
+  person's DevTools switch), `identity` (the MCP sign-in) - no host permission; each SITE is asked at run time on the person's
+  click (optional host permissions); per-site rules (allow / ask / deny), a card before every
+  action on an Ask site naming the tab and the element, password / card / code fields asked every
+  time; page content is untrusted data. `chrome://`, extension pages and the stores are never
+  targets (`src/guard.ts`). CSP `script-src 'self' 'wasm-unsafe-eval'` (the app's SQLite and
+  QuickJS). esbuild + the app's Vite into `dist/` (load unpacked); `test:e2e` loads it into
+  Chromium and drives the app in the panel page against local pages (a form, a canvas game, a
   Flutter stand-in). WebMCP next; its own `CLAUDE.md` has the rules.
 - `apps/worker` — the Cloudflare Worker of the site, for `/mcp/*` only: the public demo MCP server at
   `/mcp/demo` (the demo's "Try the demo server"). Stateless, both protocol revisions, abuse limits
@@ -353,7 +365,7 @@ pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on plain HTML pages
 pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a JIT Angular page
 pnpm nx test:e2e site        # Playwright, the site's support chat over the built site
-pnpm nx test:e2e chrome      # Playwright, the unpacked extension in Chromium (tabs, pages, canvas)
+pnpm nx test:e2e chrome      # Playwright, the unpacked extension in Chromium (the app in the panel, tabs, pages, canvas)
 pnpm nx test:e2e vscode      # Playwright, the VS Code extension's webview page
 pnpm nx test:e2e studio      # Playwright, Pipeline Studio against a local executor (wrangler dev)
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web

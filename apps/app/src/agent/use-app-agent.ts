@@ -14,6 +14,7 @@ import {
   type ToolPermission,
 } from '@dudko.dev/agent-web'
 import { useAgent } from '@dudko.dev/agent-web-react'
+import { host } from '#app-host'
 import { getWorkspace } from '../files/workspace.ts'
 import { TIERS } from '../models/families.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
@@ -40,8 +41,9 @@ import type { ModelFailure } from './use-unavailable.ts'
 import { createDocTools } from '../tools/docs/tools.ts'
 import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
+import { seesToolPictures, withHostInstruction, withHostRules } from '../host/merge.ts'
 import type { PictureChoice } from '../state/settings.ts'
-import { describeContext, systemInstruction } from './instructions.ts'
+import { describeContext, systemInstruction, withoutConverters } from './instructions.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -301,19 +303,18 @@ export const useAppAgent = (options: {
       files,
     }),
   )
-  const [tools] = useState(() => ({
-    ...createFileTools(files),
-    ...sql.tools,
-    ...createDocTools({
-      files,
-      pdfWorker: () =>
-        new Worker(new URL('../tools/docs/pdf.worker.ts', import.meta.url), { type: 'module' }),
-      vectorizeWorker: () =>
-        new Worker(new URL('../tools/docs/vectorize.worker.ts', import.meta.url), {
-          type: 'module',
-        }),
-    }),
-  }))
+  // PDF → Markdown and raster → SVG only where the host names their workers (`src/host/`: the
+  // web app; their licence covers agent.dudko.dev/app/ only).
+  const [tools] = useState(() => {
+    const { pdf, vectorize } = host.workers
+    return {
+      ...createFileTools(files),
+      ...sql.tools,
+      ...(pdf && vectorize
+        ? createDocTools({ files, pdfWorker: pdf, vectorizeWorker: vectorize })
+        : {}),
+    }
+  })
   const [memory] = useState(() => new IndexedDBStore({ dbName: STORAGE.core }))
   // The assistant's notes: its two tools, on the app's one store (`memory/`).
   const [memoryTools] = useState(() => createMemoryTools(getFactsStore()))
@@ -336,6 +337,17 @@ export const useAppAgent = (options: {
     }),
   )
 
+  // The host's part of the run (`src/host/`: the browser's tabs and pages in the Chrome
+  // extension; nothing on the web): its tools, their consent rules, a paragraph of the
+  // instruction. They read the chat's mode and the roles' providers at each call.
+  const modeRef = useRef<ToolApprovalMode>(options.approvalMode)
+  const picksRef = useRef(picks)
+  picksRef.current = picks
+  const hosted = host.useRunTools({
+    mode: () => modeRef.current,
+    seesPictures: () => seesToolPictures(picksRef.current),
+  })
+
   // What the person added - skills, MCP servers' tools, the facts of the memory - is part of the
   // agent's config, and a change of it rebuilds the agent. Never under a run: a server that
   // connects, a skill saved in another window, or a fact the assistant saves while it works is
@@ -354,13 +366,18 @@ export const useAppAgent = (options: {
   // The picture rule of the setting, for the image model in use - one fixed sentence: the
   // instruction changes only when the setting or the model does (a rebuild), never between runs.
   const imageName = ready?.image ? (image?.label ?? image?.modelId) : undefined
-  const instruction = systemInstruction(
+  const appInstruction = systemInstruction(
     options.pictures,
     imageName,
     Boolean(searching),
     Boolean(image?.references),
     extras.facts?.list,
     extras.localSearch,
+  )
+  // Without the converters (a host that names no worker for them) neither tool is named.
+  const instruction = withHostInstruction(
+    host.workers.pdf && host.workers.vectorize ? appInstruction : withoutConverters(appInstruction),
+    hosted?.instruction,
   )
   // The window every step fits (the smallest of the three) and whether a picture can be read
   // (the AND of the three).
@@ -416,6 +433,8 @@ export const useAppAgent = (options: {
       // app's own tools, which are spread last.
       tools: {
         ...extras.mcp.tools,
+        // The host's (tabs_*, page_*, …): never a name of the app's own, which are spread after.
+        ...hosted?.tools,
         ...tools,
         ...(helperTool ? { [HELPER_TOOL]: helperTool } : {}),
         // The run's own: never among the helpers' (`helperTool` gets `tools` and the MCP ones).
@@ -483,15 +502,22 @@ export const useAppAgent = (options: {
       // The mode decides, but for the tools that only add a file to the workspace (consent.ts).
       // And the person's choices per MCP tool (Settings → MCP servers): exact `server__tool`
       // names only, never a built-in's (`agentRules`). A helper's calls pass this same gate.
+      // The host's rules last: they win for its own tools (closing a tab asks every time).
       toolApproval: {
         mode: options.approvalMode,
-        rules: agentRules(extras.mcp.rules, [
-          ...Object.keys(tools),
-          HELPER_TOOL,
-          ...Object.keys(memoryTools),
-          ...Object.keys(knowledgeTools),
-        ]),
+        rules: withHostRules(
+          agentRules(extras.mcp.rules, [
+            ...Object.keys(tools),
+            ...Object.keys(hosted?.tools ?? {}),
+            HELPER_TOOL,
+            ...Object.keys(memoryTools),
+            ...Object.keys(knowledgeTools),
+          ]),
+          hosted?.rules,
+        ),
       },
+      // Work on a page takes several calls a step (read, act, read again): the host may say so.
+      ...(hosted?.maxStepsPerTask ? { maxStepsPerTask: hosted.maxStepsPerTask } : {}),
       // The model may ask the person ONE closed question with buttons (the core's ask_user; the
       // chat's card, `useAgent` answers it): what the instruction uses for "generate or draw?".
       // At most 3 a run, each waits five minutes (the core's defaults).
@@ -511,6 +537,7 @@ export const useAppAgent = (options: {
       memoryTools,
       learning,
       knowledgeTools,
+      hosted,
     ],
   )
 
@@ -518,6 +545,7 @@ export const useAppAgent = (options: {
     deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey],
   })
   session.current = agent.sessionId
+  modeRef.current = agent.approvalMode as ToolApprovalMode
   // Another tab deleted everything or restored a backup: this tab starts again, and its run (a
   // run of THIS tab's: `stop` never reaches another tab's) is stopped first, so that it writes
   // nothing more (`state/other-tabs.ts`).

@@ -6,7 +6,7 @@ import {
   DESTRUCTIVE_RULES,
   FOCUS_RULES,
   MAX_STEPS_PER_TASK,
-  panelAgentConfig,
+  panelRunTools,
   SYSTEM_PROMPT,
   tabCallSummary,
   TOOL_RULES,
@@ -32,7 +32,7 @@ const wired = () => {
   const sent: BrowserRequest[] = []
   const tools = createBrowserTools(async (m) => {
     sent.push(m)
-    return handle(m, { id: ID, url: `chrome-extension://${ID}/sidepanel.html` })
+    return handle(m, { id: ID, url: `chrome-extension://${ID}/app/index.html` })
   })
   return { api, sent, tools: tools as unknown as Record<string, Executable> }
 }
@@ -67,13 +67,11 @@ test('closing asks every time: an explicit ask rule (no "Always allow"), in the 
   // The page tools pass the outer gate only because they ask inside; nothing else is allowed.
   for (const name of Object.keys(PAGE_TOOL_RULES)) assert.match(name, /^(page|devtools)_/)
   const { tools } = wired()
-  const model = { fake: true } as unknown as Parameters<typeof panelAgentConfig>[0]
-  const config = panelAgentConfig(model, tools as never)
-  assert.deepEqual(config.toolApproval, { mode: 'ask-writes', rules: TOOL_RULES })
-  assert.equal(config.model, model)
-  assert.equal(config.tools, tools)
-  assert.equal(config.systemPrompt, SYSTEM_PROMPT)
-  assert.equal(config.maxStepsPerTask, MAX_STEPS_PER_TASK)
+  const part = panelRunTools(tools as never)
+  assert.deepEqual(part.rules, TOOL_RULES)
+  assert.equal(part.tools, tools)
+  assert.equal(part.instruction, SYSTEM_PROMPT)
+  assert.equal(part.maxStepsPerTask, MAX_STEPS_PER_TASK)
 })
 
 test('the destructive tools ask for what the card shows, and say where to read it', () => {

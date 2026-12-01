@@ -27,7 +27,7 @@ import type { SemanticOff } from '../../state/settings.ts'
 import { getLessonsStore, useLessons } from '../../memory/lesson-store.ts'
 import { LESSON_LIMITS, lessonSources } from '../../memory/lessons.ts'
 import { getFactsStore, useFacts, type FactResult } from '../../memory/store.ts'
-import { useDeviceModel } from '../../device-models/client.ts'
+import { deviceModelsBuilt, useDeviceModel } from '../../device-models/client.ts'
 import { DEVICE_EMBEDDING_MODEL, browserAbility, deviceFit } from '../../device-models/models.ts'
 import { Dialog } from '../Dialog.tsx'
 import { DeviceModel } from './DeviceModel.tsx'
@@ -351,7 +351,8 @@ const SemanticSearch = ({
   }, [on])
   const able = connected.filter(canEmbed)
   // The model on this device is offered beside the providers where the browser can run it.
-  const deviceOffered = deviceFit(DEVICE_EMBEDDING_MODEL, browserAbility()) !== 'unsupported'
+  const deviceOffered =
+    deviceModelsBuilt() && deviceFit(DEVICE_EMBEDDING_MODEL, browserAbility()) !== 'unsupported'
   const deviceStatus = useDeviceModel(DEVICE_EMBEDDING_MODEL)
   const embeds = draft?.provider ?? semantic.provider
   const onDevice = embeds === 'device'

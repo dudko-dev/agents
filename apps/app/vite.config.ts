@@ -33,6 +33,52 @@ const appVersion = (() => {
 const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
 
 /**
+ * The host the app is built for (`src/host/types.ts`): the web app's own (`src/host/web.ts`,
+ * through `package.json`'s `imports`) unless `APP_HOST` names another module by its absolute
+ * path - the Chrome extension's side panel builds the app with its host
+ * (`apps/chrome/scripts/build.mjs`). Such a build has no PWA (no service worker, no web app
+ * manifest) and only the workers its host names.
+ */
+const hostModule = process.env.APP_HOST
+if (hostModule !== undefined && !/^(\/|[A-Za-z]:[\\/])/.test(hostModule))
+  throw new Error(`APP_HOST must be an absolute path, got ${JSON.stringify(hostModule)}`)
+
+/**
+ * A host's build: the page without the PWA's links (there is no manifest to fetch), and the worker
+ * builds nothing starts left out (`appShell` does that for the web app's).
+ */
+const hostPage = (): Plugin => ({
+  name: 'app-host-page',
+  enforce: 'post',
+  apply: 'build',
+  generateBundle(_options, bundle: Rolldown.OutputBundle) {
+    for (const name of DEAD_WORKER_ENTRIES) delete bundle[name]
+  },
+  // (and the first paint's bar without the word "Agent": a host such as Chrome's side panel names
+  // it above the page - `AppHost.features.brand`)
+  transformIndexHtml: (html) =>
+    html
+      .replace(/\s*<link rel="manifest"[^>]*>/, '')
+      .replace(/\s*<link rel="canonical"[^>]*>/, '')
+      .replace(/(<div class="svc-shell__bar">[\s\S]*?<\/svg>)<span>Agent<\/span>/, '$1'),
+})
+
+/**
+ * A host's build (an extension runs no remote code): transformers.js's DEFAULT for onnxruntime-web's
+ * files - its WebAssembly and its JS factory from jsDelivr, used only when `wasmPaths` is unset -
+ * is cut out of the bundle. The device-models worker sets `wasmPaths` to the app's own file and
+ * fails closed without it anyway; with this the address is not even in the package
+ * (`apps/chrome/tests/manifest.test.ts` refuses any CDN address in `dist/`).
+ */
+const CDN_DEFAULT = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@'
+const noCdn = (): Plugin => ({
+  name: 'app-host-no-cdn',
+  apply: 'build',
+  renderChunk: (code) =>
+    code.includes(CDN_DEFAULT) ? code.replaceAll(CDN_DEFAULT, 'about:blank#no-cdn/') : null,
+})
+
+/**
  * What the Web Workers (run_sql's SQLite, run_js's QuickJS, the search index of the person's files
  * and chats) need to start, by file name - read from their own builds, which Vite runs before the
  * page's bundle is written - so the service worker can precache them: a tab left open across a
@@ -303,11 +349,13 @@ export default defineConfig({
       external: ['@mlc-ai/web-llm', '@browser-ai/web-llm'],
     },
   },
-  plugins: [react(), appShell(), devManifest()],
+  plugins: hostModule ? [react(), hostPage()] : [react(), appShell(), devManifest()],
   resolve: {
     // The React package's dist sits outside this app: one copy of each (two Reacts break hooks).
-    dedupe: ['react', 'react-dom', '@dudko.dev/agent-web', 'ai', 'zod'],
+    // A host module outside the app (`APP_HOST`) resolves them from here too.
+    dedupe: ['react', 'react-dom', '@dudko.dev/agent-web', '@dudko.dev/agent-web-ui', 'ai', 'zod'],
     alias: [
+      ...(hostModule ? [{ find: /^#app-host$/, replacement: hostModule }] : []),
       {
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),
@@ -340,7 +388,7 @@ export default defineConfig({
   // run_js's sandbox, run_sql's database, the two document converters and the search index are
   // module Web Workers (same origin, no eval) that import the core / SQLite / the converters / the
   // app's own index.
-  worker: { format: 'es', plugins: () => [workerFiles()] },
+  worker: { format: 'es', plugins: () => [workerFiles(), ...(hostModule ? [noCdn()] : [])] },
   // All ship WebAssembly found next to their JS (`new URL(…, import.meta.url)`): not pre-bundled.
   optimizeDeps: {
     exclude: [

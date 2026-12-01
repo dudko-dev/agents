@@ -1,4 +1,5 @@
 import type { LanguageModel } from 'ai'
+import { host } from '#app-host'
 import { anthropic } from './anthropic.ts'
 import { deepseek } from './deepseek.ts'
 import type { ProviderDef } from './def.ts'
@@ -27,18 +28,23 @@ export const PROVIDERS: Record<ProviderId, ProviderDef> = {
   webllm,
 }
 
-/** The order of the picker. */
-export const PROVIDER_ORDER: ProviderId[] = [
-  'google',
-  'anthropic',
-  'openai',
-  'openrouter',
-  'deepseek',
-  'qwen',
-  'kimi',
-  'local',
-  'webllm',
-]
+/**
+ * The order of the picker - the providers this build offers: "Chat on this device" only where its
+ * host has it (`AppHost.features.deviceChat`).
+ */
+export const PROVIDER_ORDER: ProviderId[] = (
+  [
+    'google',
+    'anthropic',
+    'openai',
+    'openrouter',
+    'deepseek',
+    'qwen',
+    'kimi',
+    'local',
+    'webllm',
+  ] satisfies ProviderId[]
+).filter((id) => id !== 'webllm' || (host.features.deviceChat && host.deviceChat !== undefined))
 
 /** Read a provider's models with a credential (= check the key). Throws a ProviderError. */
 export const listModels = (

@@ -52,12 +52,23 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
 
       <h2 id="chrome">The Chrome extension</h2>
       <p>
-        <strong>Kept on your device.</strong> Your API key, encrypted in the extension's IndexedDB
-        with a key the browser does not let out (WebCrypto AES-GCM, non-extractable); never in
-        <code>chrome.storage</code> or a log. In <code>chrome.storage.local</code>: the provider and
-        the model you picked, your rule for each site (allow, ask, deny) and the page-context
-        switches. Your chats are saved in the extension's IndexedDB (the Chats panel) until you delete
-        them.
+        The extension's side panel is <a href="/app/">the app</a>, built into the extension, with
+        tools for your browser added. It keeps its own data, apart from the app on this site: what
+        you set up in one is not in the other.
+      </p>
+      <p>
+        <strong>Kept on your device, in the extension's storage.</strong> Your API keys (and the
+        header values of MCP servers you add), encrypted in the extension's IndexedDB with a key the
+        browser does not let out (WebCrypto AES-GCM, non-extractable); never in
+        <code>chrome.storage</code>, Web Storage or a log. The sign-ins to MCP servers that use OAuth
+        (their tokens, encrypted the same way). In IndexedDB too: your chats (until you
+        delete them), the files of the workspace, the assistant's memory (its notes and lessons,
+        while Memory is on), your own skills, the providers' model lists and the search index of
+        your files and chats. The models you download for search by meaning or speech to text are
+        kept in the extension's cache. The app's settings and the list of your MCP servers (their addresses,
+        never a secret) are in the extension's Web Storage. In <code>chrome.storage.local</code>:
+        your rule for each site (allow, ask, deny), the page-context switches and the DevTools
+        switch.
       </p>
       <p>
         <strong>Read only when the agent needs it, and only where you allowed it.</strong> The titles
@@ -72,10 +83,17 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         acted on.
       </p>
       <p>
-        <strong>Where it goes.</strong> Only to the model provider you chose, as part of your
-        request, so the agent can do what you asked. On a site set to Ask (the default) every action
-        on the page is shown to you first and done only after you allow it; typing into a secret
-        field is asked every time, and closing a tab or a window is always asked.
+        <strong>Where it goes.</strong> Only to the services you set up, each as part of a request
+        you made: your messages and what the agent read for them to the model providers you
+        connected (each with its own key); with web search turned on (off by default), the search
+        query to that provider's search; with dictation or voice messages, your recording to the
+        speech-to-text provider you chose; to an MCP server you added, the calls the agent makes to
+        its tools; when you sign in to such a server, Chrome's sign-in window opens that server's
+        page and sends the answer back to this extension only. A model for search by meaning or
+        speech to text, when you choose to download one, comes from Hugging Face; your text and
+        recordings then stay on the device. Nothing goes to us. On a site set to Ask (the default) every action on the page
+        is shown to you first and done only after you allow it; typing into a secret field is asked
+        every time, and closing a tab or a window is always asked.
       </p>
       <p>
         <strong>Limited use.</strong> The use of information received from Chrome APIs adheres to
@@ -123,7 +141,8 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
 
       <h2>Deleting your data</h2>
       <p>
-        Removing the Chrome extension deletes everything it stored. In VS Code, "Agent: Remove API
+        Removing the Chrome extension deletes everything it stored; Settings → App and data →
+        "Delete everything on this device" in its side panel deletes the app's part of it there. In VS Code, "Agent: Remove API
         Key…" deletes a key and "Agent: Clear Code Index" the index; uninstalling removes the rest.
         What a model provider received is kept under its own policy - ask that provider.
       </p>

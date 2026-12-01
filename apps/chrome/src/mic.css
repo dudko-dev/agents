@@ -1,0 +1,44 @@
+/* The microphone page (mic.html): a tab of the extension, asked once. The app's colours (dark). */
+:root {
+  color-scheme: dark;
+  --bg: #04070e;
+  --fg: #e8ecf3;
+  --line: #2a3650;
+  --accent: #2f9fe0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 15px;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.mic {
+  max-width: 34rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  line-height: 1.5;
+}
+
+.mic h1 {
+  font-size: 1.4rem;
+}
+
+.mic button {
+  font: inherit;
+  min-height: 40px;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent);
+  color: #04070e;
+  font-weight: 600;
+  cursor: pointer;
+}

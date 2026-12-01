@@ -1,5 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { host } from '#app-host'
 import '@dudko.dev/agent-web-react/styles.css'
 import './app.css'
 import { App } from './App.tsx'
@@ -23,7 +24,8 @@ const signedIn = captureOAuthReturn()
 const replaced = takeReplacedNote()
 followReplacements()
 reloadOnStaleChunks()
-registerServiceWorker()
+// The PWA's service worker: the web app's only (an extension's files are its own shell).
+if (host.features.pwa) registerServiceWorker()
 watchViewport()
 
 const boot = async () => {

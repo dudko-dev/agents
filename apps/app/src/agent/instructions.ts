@@ -125,6 +125,21 @@ export const systemInstruction = (
   return `${head}${rules.map((r) => `${r}\n`).join('')}${DATA_LINE}${memory ? `\n\n${memory}` : ''}`
 }
 
+/** The sentence of the PDF converter, and the one of the tracer, in the instruction. */
+const PDF_SENTENCE =
+  'An attached PDF reaches you as Markdown text, saved next to the PDF as a .md file. For a PDF in the workspace that has none, use pdf_to_markdown. A scanned PDF has no text to read: say so, and never guess what it says.'
+const NO_PDF_SENTENCE =
+  'There is no PDF reader here: an attached PDF is a file you cannot read. Say so, and never guess what it says.'
+const TRACE_SENTENCE = 'vectorize_image traces a picture into an SVG file. '
+
+/**
+ * The instruction for a host without the document converters (`AppHost.workers`: the Chrome
+ * extension - their licence covers agent.dudko.dev/app/ only): no `pdf_to_markdown`, no
+ * `vectorize_image`, so neither is named; a PDF cannot be read, and the model says so.
+ */
+export const withoutConverters = (instruction: string): string =>
+  instruction.replace(PDF_SENTENCE, NO_PDF_SENTENCE).replace(TRACE_SENTENCE, '')
+
 /** The per-run context (the user prompt's state block): today's date and time, and the UI language. */
 export const describeContext = (now: Date, locale: string, language: string): string => {
   const when = new Intl.DateTimeFormat('en-GB', {

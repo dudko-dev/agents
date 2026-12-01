@@ -1,16 +1,24 @@
 import { expect, type Page } from '@playwright/test'
 import {
+  connectGoogle,
   mockGemini,
-  plan,
   type GeminiCall,
   type GeminiReply,
-} from '../../../packages/agent-web-react/e2e/gemini.ts'
+} from '../../app/e2e/providers.ts'
 import type { Extension, Site } from './extension.ts'
 
-/** Helpers shared by the specs: the panel with a key, sending, a scripted model. */
+/**
+ * Helpers shared by the specs: the side panel (the app, at `app/index.html`) with a provider
+ * connected, sending, a scripted model. Gemini is the app's own scripted stand-in
+ * (`apps/app/e2e/providers.ts`: the model listing too, which the app reads when a key is
+ * connected), on the CONTEXT's routes.
+ */
 
-/** A dummy key for the scripted API - never a real one. */
-export const TEST_KEY = 'AIza-test-key-not-real-0000000000000'
+/** The panel's size in Chrome's side panel (its default width, a laptop's height). */
+export const PANEL_SIZE = { width: 400, height: 800 }
+
+/** The key `connectGoogle` types - a dummy, never a real one. */
+export const TEST_KEY = 'AIza-test-key'
 
 /** Abort and record every request that is not the extension's, the site's or the scripted API. */
 export const guardNetwork = async (ext: Extension, site: Site, leaked: string[]): Promise<void> => {
@@ -26,28 +34,42 @@ export const guardNetwork = async (ext: Extension, site: Site, leaked: string[])
   )
 }
 
-/** The panel with a Google key saved through its form. */
-export const openPanel = async (ext: Extension): Promise<Page> => {
+/** The panel page, as Chrome's side panel shows it (opened as a tab of its own here). */
+export const panelPage = async (ext: Extension): Promise<Page> => {
   const panel = await ext.context.newPage()
-  await panel.goto(ext.url('sidepanel.html'))
-  await expect(panel.locator('#settings')).toBeVisible()
-  await expect(panel.locator('#chat')).toBeHidden()
-  await panel.locator('#provider').selectOption('google')
-  await panel.locator('#model').fill('gemini-2.5-flash')
-  await panel.locator('#api-key').fill(TEST_KEY)
-  await panel.getByRole('button', { name: 'Save' }).click()
-  await expect(panel.locator('#settings')).toBeHidden()
-  await expect(panel.locator('#chat')).toBeVisible()
+  await panel.setViewportSize(PANEL_SIZE)
+  await panel.goto(ext.url('app/index.html'))
   return panel
 }
 
-export const send = async (panel: Page, text: string): Promise<void> => {
-  const chat = panel.locator('#chat')
-  await chat.getByRole('textbox').first().fill(text)
-  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+/** The panel with Google connected (a dummy key) through the app's own onboarding, on the chat. */
+export const openPanel = async (ext: Extension): Promise<Page> => {
+  const panel = await panelPage(ext)
+  await expect(
+    panel.getByRole('heading', { name: 'Your assistant, in this browser' }),
+  ).toBeVisible()
+  await connectGoogle(panel)
+  await panel.getByRole('button', { name: 'Start chatting' }).click()
+  await expect(panel.getByRole('textbox', { name: 'Message' })).toBeVisible()
+  return panel
 }
 
-export const lastAnswer = (panel: Page) => panel.locator('#chat .awr-msg--assistant .awr-md').last()
+/** The chat (the React package's `AgentChat`, the app's `.chat`). */
+export const chatOf = (panel: Page) => panel.locator('.chat')
+
+export const send = async (panel: Page, text: string): Promise<void> => {
+  await panel.getByRole('textbox', { name: 'Message' }).fill(text)
+  await panel.getByRole('button', { name: 'Send', exact: true }).click()
+}
+
+export const lastAnswer = (panel: Page) =>
+  panel.locator('.awr-msg--assistant .awr-msg__bubble').last()
+
+/** Settings, on a tab ("Browser" is the extension's). */
+export const openSettings = async (panel: Page, tab?: string): Promise<void> => {
+  await panel.getByRole('button', { name: 'Settings' }).first().click()
+  if (tab) await panel.getByRole('tab', { name: tab }).click()
+}
 
 /**
  * What a tool answered the model: a tool with its own model output (the page tools) answers
@@ -75,7 +97,21 @@ export const callsInTurn =
     final: (c: GeminiCall) => string,
   ) =>
   (c: GeminiCall): GeminiReply => {
-    if (c.stage === 'planner' || c.stage === 'replanner') return plan('Work on the page')
+    // The app's catalogue with the browser's tools is over the core's tool-search threshold: the
+    // executor starts a step with the tools its plan suggests (and `find_tools`), as with a real
+    // planner, which sees the condensed catalogue.
+    if (c.stage === 'planner' || c.stage === 'replanner')
+      return {
+        text: JSON.stringify({
+          thought: 'On it.',
+          steps: [
+            {
+              description: 'Work on the page',
+              suggestedTools: [...new Set(steps.map((s) => s.name))],
+            },
+          ],
+        }),
+      }
     if (c.stage === 'executor') {
       const step = steps[c.functionResponses.length]
       if (!step) return { text: 'Done.' }
@@ -88,8 +124,18 @@ export const callsInTurn =
     return { text: final(c) }
   }
 
-export const scripted = (ext: Extension, reply: (c: GeminiCall) => GeminiReply) =>
-  mockGemini(ext.context as unknown as Page, reply)
+/** The executor calls `name(args)` once, then answers `done`; the synthesizer answers `final`. */
+export const callsTool = (
+  name: string,
+  args: Record<string, unknown>,
+  final: (c: GeminiCall) => string,
+) => callsInTurn([{ name, args: () => args }], final)
+
+/** Gemini scripted on the context's routes: the calls it was sent. */
+export const scripted = async (
+  ext: Extension,
+  reply: (c: GeminiCall) => GeminiReply,
+): Promise<GeminiCall[]> => (await mockGemini(ext.context as unknown as Page, reply)).calls
 
 /** The response the model got for its call of `name` (the n-th, from 0). */
 export const toolResponse = (calls: GeminiCall[], name: string, n = 0): unknown => {
@@ -106,12 +152,12 @@ export const toolResponse = (calls: GeminiCall[], name: string, n = 0): unknown 
   return all[n]
 }
 
-/** Set the person's rule for a site (as the panel's settings do). */
-/** The person's DevTools switch (`dd-agent/devtools`), as the panel's button sets it. */
+/** The person's DevTools switch (`dd-agent/devtools`), as Settings → Browser sets it. */
 export const setDevtools = async (ext: Extension, on: boolean) => {
   await ext.worker.evaluate((v) => chrome.storage.local.set({ 'dd-agent/devtools': v }), on)
 }
 
+/** Set the person's rule for a site (as Settings → Browser does). */
 export const setSiteRule = async (ext: Extension, site: string, rule: 'allow' | 'ask' | 'deny') => {
   await ext.worker.evaluate(
     async ([s, r]) => {
@@ -124,5 +170,4 @@ export const setSiteRule = async (ext: Extension, site: string, rule: 'allow' | 
 }
 
 /** The chat's consent card buttons. */
-export const allowOnce = (panel: Page) =>
-  panel.locator('#chat').getByRole('button', { name: 'Allow once' })
+export const allowOnce = (panel: Page) => chatOf(panel).getByRole('button', { name: 'Allow once' })

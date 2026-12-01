@@ -29,7 +29,12 @@ import {
 import { useMcp } from '../../mcp/use-mcp.ts'
 import { RevealButton } from '../KeyForm.tsx'
 import { Switch } from './Switch.tsx'
+import { host } from '#app-host'
 
+/**
+ * How a server is signed in to. OAuth only where the host has an address the authorization server
+ * can send the browser back to (`AppHost.features.mcpOAuth`: not an extension's page yet).
+ */
 const AUTHS: { value: McpAuth; label: 'mcp.authNone' | 'mcp.authHeaders' | 'mcp.authOauth' }[] = [
   { value: 'none', label: 'mcp.authNone' },
   { value: 'headers', label: 'mcp.authHeaders' },
@@ -125,7 +130,7 @@ const AddForm = ({ manager, onDone }: { manager: McpManager; onDone: () => void 
       <fieldset className="field choice">
         <legend>{t('mcp.auth')}</legend>
         <div className="choice__options">
-          {AUTHS.map((a) => (
+          {AUTHS.filter((a) => a.value !== 'oauth' || host.features.mcpOAuth).map((a) => (
             <label key={a.value} className="choice__option">
               <input
                 type="radio"

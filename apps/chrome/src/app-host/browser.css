@@ -1,0 +1,26 @@
+/* The extension's part of the app's look: the site bar above the composer. The app's tokens. */
+.browser-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+  padding: 6px 6px 6px 14px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-size: 0.875rem;
+}
+
+.browser-bar__site {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.browser-bar .btn,
+.browser-bar .select {
+  flex: none;
+}

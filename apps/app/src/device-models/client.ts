@@ -1,3 +1,4 @@
+import { host } from '#app-host'
 import { useEffect, useSyncExternalStore } from 'react'
 import { STORAGE } from '../storage.ts'
 import type { DownloadConsent } from './download.ts'
@@ -81,11 +82,19 @@ export interface ClientEnv {
 }
 
 const browserEnv: ClientEnv = {
-  makeWorker: () =>
-    new Worker(new URL('./device-models.worker.ts', import.meta.url), { type: 'module' }),
+  // Named by the host (`src/host/web.ts`): a host without models on this device has no worker
+  // (and `browserAbility` says so: nothing is offered).
+  makeWorker: () => {
+    const make = host.workers.onDeviceModels
+    if (!make) throw new Error('Models on this device are not part of this build')
+    return make()
+  },
   ability: browserAbility,
 }
 let env: ClientEnv = browserEnv
+
+/** Whether this build can run models on the device at all (its host names the worker). */
+export const deviceModelsBuilt = (): boolean => host.workers.onDeviceModels !== undefined
 
 const initial = (id: DeviceModelId): DeviceModelStatus => ({
   state: 'unknown',

@@ -1,3 +1,4 @@
+import { host } from '#app-host'
 import { STORAGE } from '../storage.ts'
 import { markDownloaded, pageCaches } from './cache.ts'
 import { syncChatRuntimeOffline } from './offline.ts'
@@ -34,10 +35,10 @@ const failAll = (message: string, failure: LoadFailure) => {
 
 const start = (): Worker => {
   if (worker) return worker
-  const w = new Worker(new URL('./device-chat.worker.ts', import.meta.url), {
-    type: 'module',
-    name: 'on-device-model',
-  })
+  // Named by the host (`src/host/web.ts`): a host without "Chat on this device" has no worker.
+  const make = host.deviceChat?.worker
+  if (!make) throw new Error('Chat on this device is not part of this build')
+  const w = make()
   w.onmessage = (e: MessageEvent<FromWorker>) => {
     const m = e.data
     if (m && typeof m === 'object' && 'id' in m) listeners.get(m.id)?.(m)

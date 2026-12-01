@@ -168,6 +168,48 @@ its own.
 - **The app composes, the libraries do.** Agent logic stays in the core, UI in the React package
   (`AgentChat` configured by props, labels, slots). What the app cannot do through their public
   API is a proposal for them, not a patch in `node_modules` or a copy here.
+- **The host seam (`src/host/`): where the app runs.** The app imports its host through ONE
+  module id, `#app-host` (`package.json`'s `imports` for Node and TypeScript - also `tsconfig`'s
+  `paths` -, Vite resolves the same; `src/host/web.ts` by default). `APP_HOST=<absolute path>`
+  at build time aliases it to another module (`vite.config.ts`): the Chrome extension builds the
+  app into its side panel with `apps/chrome/src/app-host/index.ts` (and `APP_BASE=./`). Such a
+  build has no PWA (no `appShell`: no `sw.js`, no web app manifest - `hostPage` drops its link
+  and the dead worker builds). `AppHost` (`types.ts`): `features` (`pwa`, `deviceChat`,
+  `deviceModels`, `docTools`, `mcpOAuth`, `brand`), `workers` (pdf, scan, vectorize,
+  onDeviceModels), `deviceChat` ("Chat on this device": `load` - its modules, one lazy chunk,
+  `device-chat/index.ts` -, `Setup` - its screen -, `worker`), `oauth` (a host's own sign-in flow
+  for MCP: `redirectUrl`, `launch` - the extension's `chrome.identity`; what comes back is taken
+  only by `mcp/oauth-return.ts`' `hostedOAuthReturn`: the redirect URI's origin and path exactly,
+  https, no credentials, the `state` of the request opened - `tests/mcp.test.ts` with mutation
+  checks; the manager then finishes it as a page load would, `finishSignIn`), `useRunTools` (a hook: extra tools, their consent rules, a
+  paragraph of the instruction, `maxStepsPerTask`), `usePageContext` (the chat's `pageContext`),
+  `settingsTab` (a tab after Providers - `SettingsTab` `host`), `ChatBar` (above the composer),
+  `chatLabels` (the chat's labels the host words otherwise, over every language's). The rules:
+  - The web host changes NOTHING for agent.dudko.dev: every feature on, every worker, nothing
+    added (`tests/host.test.ts`).
+  - The workers of the licensed converters and of the on-device models are named in
+    `src/host/web.ts` ONLY - a module that names a worker's URL is what makes Vite build it, so a
+    host without them ships none of their code (`tests/host.test.ts` scans `src/` for those URLs;
+    mutation: one back in `ChatScreen` fails it; the extension's `tests/manifest.test.ts` reads its
+    `dist/`). A feature reads its worker from the host (`device-chat/client.ts`,
+    `device-models/client.ts` - `deviceModelsBuilt()` for Settings -, `ChatScreen`'s
+    `convertFile`, `use-app-agent`'s doc tools) and is not offered without it
+    (`PROVIDER_ORDER` leaves `webllm` out without `deviceChat`). "Chat on this device" is reached
+    through `host.deviceChat` only (`providers/webllm.ts`, `state/wipe.ts`, `App.tsx`'s
+    `OnDeviceSetup`): no module outside `device-chat/` imports it (`tests/host.test.ts`), so a host
+    without it has none of it - nor the catalogue's library addresses - in its build.
+  - A host's consent rules go OVER the app's (`host/merge.ts`' `withHostRules`, the one call in
+    `use-app-agent.ts` - `tests/consent.test.ts` pins it): for the host's own tool names the
+    host decides (the extension's `tabs_close` / `windows_close` ask every time). Its tools are
+    spread after the MCP tools and before the app's own (no name of the app's is ever the
+    host's), are never a helper's (`ask_model`), and read the chat's mode and whether every role
+    gets a picture in a tool result (`seesToolPictures`: Google, Anthropic, OpenAI) at each call.
+    Its paragraph follows the instruction (`withHostInstruction`, run-stable).
+  - Without the converters the instruction names neither `pdf_to_markdown` nor
+    `vectorize_image` (`withoutConverters`; a PDF is said to be unreadable there) and a PDF is
+    attached as a file.
+  - A host only adds or turns off; it never replaces the app's settings, providers, vault or
+    consent gate. What a host needs of the app is a change of the seam, with its test here.
 - **Tiers from the provider's own listing.** `src/models/tiers.ts` is pure and unit-tested on
   recorded-shape fixtures (`tests/fixtures/`, fields only, no key). Only the listing and the
   user's choices are stored; the picks are recomputed, so a better table helps old installs.
@@ -609,6 +651,9 @@ its own.
   holds typed text (`hasUnsavedInput`). `ui/ScreenHead.tsx` is the sticky header of those screens
   (Back, title, Close - Close only when a provider is connected); `e2e/settings-close.spec.ts`; the chat itself is `ui/ChatRoute.tsx`, a lazy chunk (core, `ai`, zod, the React
   package's chat) loaded after onboarding and precached.
+- `src/host/` — the host seam (see Principles): `types.ts` (`AppHost`), `web.ts` (the web app's
+  host: every feature, every worker), `merge.ts` (`withHostRules`, `withHostInstruction`,
+  `seesToolPictures`).
 - `src/storage.ts` — the namespace (see above), incl. the `files` database (the workspace; its
   own, so clearing files never touches keys), the `knowledge` database (the search index of the
   files and chats, opened in its worker only: it can be built again, never in a backup), the `memory` database (the notes), the `lessons` database (the lessons' file system), and
@@ -1110,7 +1155,7 @@ pnpm nx typecheck app && pnpm nx format:check app
 
 - Prettier as the root (`src/**/*.{ts,tsx,css}`, `tests`, `e2e`, the configs).
 - Imports with `.ts` / `.tsx` extensions (Vite and Node's type stripping both read them).
-- Settings is tabs (`SETTINGS_TABS`: Providers, Models, Images, Web search - only when a
+- Settings is tabs (`SETTINGS_TABS`: Providers, the host's tab - only where it has one (the extension's Browser) -, Models, Images, Web search - only when a
   connected provider can search -, Voice, Memory, Skills, MCP servers, App and data); Memory,
   Skills, MCP, Backup and Voice are lazy chunks, precached (the MCP connector is not: ~70 KB gzipped,
   fetched on demand). In Settings every control is at least 40 px tall.
