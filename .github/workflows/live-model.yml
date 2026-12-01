@@ -82,30 +82,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The weights are restored everywhere but saved only outside a pull request's run: a cache a
-      # pull request wrote is never what the release's gate runs on.
-      - name: Restore the model weights
-        id: cache
-        uses: actions/cache/restore@v6
-        with:
-          path: .live-model
-          key: live-model-${{ env.MODEL_FILE }}
-
+      # No cache for the weights: this job also runs as the release's gate and by hand on any ref,
+      # so nothing it saves may be what another run loads. The pinned file is fetched each time.
       - name: Fetch the model
-        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p .live-model
           curl -fsSL -o ".live-model/$MODEL_FILE" \
             "https://huggingface.co/$MODEL_REPO/resolve/main/$MODEL_FILE?download=true"
           ls -la .live-model
-
-      - name: Save the model weights
-        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
-        uses: actions/cache/save@v6
-        with:
-          path: .live-model
-          key: live-model-${{ env.MODEL_FILE }}
 
       - name: Start the model server
         run: |
