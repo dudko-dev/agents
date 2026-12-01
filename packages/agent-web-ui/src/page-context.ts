@@ -9,7 +9,9 @@
  * address can carry tokens, a selection or a field can hold anything they typed. So:
  * - a form field's VALUE is read only with `focus: { includeValues: true }`, and NEVER for a
  *   password, a hidden field, an `autocomplete` `cc-*` (a card) or `one-time-code` field
- *   (`isSecretField`);
+ *   (`isSecretField`); anything editable (`isEditableElement`: an input, a textarea, a select,
+ *   contenteditable - inherited too - or an editable role) is a field: its content is its value,
+ *   never its label;
  * - the location only with `geolocation` on - the browser's own permission prompt, only when a
  *   message is sent (never in a preview), rounded (`precision`, default 2 decimals: about 1 km),
  *   cached for `maxAgeMs`, and after a refusal never asked again for the page's life;
@@ -231,8 +233,26 @@ const roleOf = (el: PageContextElement): string => {
     if (type === 'search') return 'searchbox'
     return 'textbox'
   }
-  if (el.isContentEditable) return 'textbox'
+  if (tag !== 'textarea' && tag !== 'select' && isEditableElement(el)) return 'textbox'
   return IMPLICIT_ROLE[tag] ?? tag
+}
+
+// The roles of an element a person types or picks a value in.
+const EDITABLE_ROLES = new Set(['textbox', 'searchbox', 'combobox', 'spinbutton'])
+
+/**
+ * A FIELD: an element whose content is what the person typed or picked - an input of any kind, a
+ * textarea, a select, anything editable (`isContentEditable`, inherited by the nodes inside an
+ * editable region) or with an editable role. Its content is its VALUE: never its label.
+ */
+export const isEditableElement = (el: PageContextElement): boolean => {
+  const tag = el.tagName.toLowerCase()
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return true
+  if (el.isContentEditable === true) return true
+  const ce = el.getAttribute('contenteditable')
+  if (ce !== null && ce.toLowerCase() !== 'false') return true
+  const role = (el.getAttribute('role') ?? '').toLowerCase().split(/\s+/)[0] ?? ''
+  return EDITABLE_ROLES.has(role)
 }
 
 const nameOf = (el: PageContextElement, env: PageContextEnv): string => {
@@ -248,12 +268,10 @@ const nameOf = (el: PageContextElement, env: PageContextEnv): string => {
   }
   const label = el.labels && el.labels.length ? (el.labels[0]?.textContent ?? '') : ''
   if (label.trim()) return label
-  const tag = el.tagName.toLowerCase()
-  const isField = tag === 'input' || tag === 'textarea' || tag === 'select'
   const placeholder = el.getAttribute('placeholder') ?? el.getAttribute('title')
   if (placeholder) return placeholder
-  // A field's own text is its value: never its name.
-  return isField ? '' : (el.textContent ?? '')
+  // A field's own content is its value: never its name.
+  return isEditableElement(el) ? '' : (el.textContent ?? '')
 }
 
 /** The focused element, as entries (`focus.*`). Nothing for the page's body. */
@@ -268,11 +286,14 @@ export const focusEntries = (
   const out: Record<string, string> = { 'focus.role': roleOf(el) }
   const name = clip(oneLine(nameOf(el, env)), 120)
   if (name) out['focus.label'] = name
-  const isField = tag === 'input' || tag === 'textarea' || tag === 'select'
-  out['focus.type'] =
-    isField && tag === 'input' ? `input:${(el.type ?? 'text').toLowerCase()}` : tag
-  if (includeValues && isField && !isSecretField(el) && typeof el.value === 'string' && el.value) {
-    out['focus.value'] = clip(el.value, PAGE_CONTEXT_VALUE_MAX)
+  out['focus.type'] = tag === 'input' ? `input:${(el.type ?? 'text').toLowerCase()}` : tag
+  // The value: only with includeValues, only of a field, never of a secret one. A form control's
+  // is its `value`; an editable region's (contenteditable, role=textbox, ...) is its text.
+  if (includeValues && isEditableElement(el) && !isSecretField(el)) {
+    const isControl = tag === 'input' || tag === 'textarea' || tag === 'select'
+    const raw = isControl ? el.value : el.textContent
+    const value = typeof raw === 'string' ? raw.trim() : ''
+    if (value) out['focus.value'] = clip(value, PAGE_CONTEXT_VALUE_MAX)
   }
   return out
 }

@@ -420,7 +420,7 @@ field, the selection, the location - into the model's USER prompt. Treat it as U
   |---|---|---|
   | `url`, `referrer` | tokens or personal data in a query string or fragment | origin and path only, never the query or the fragment |
   | `path`, `title`, `headings` | what the user is reading (a private document's name) | off by default; the chip shows it before it goes |
-  | `focus` | which field the user is in | role, accessible name, type; a field's VALUE only with `includeValues`, and NEVER for a password, hidden, `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
+  | `focus` | which field the user is in | role, accessible name, type; a field (an input, textarea, select, anything `contenteditable` - inherited too - or with an editable role) is named by its label, never its content; its VALUE (an editable region's text counts) only with `includeValues`, and NEVER for a password, hidden, `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
   | `selection` | anything selected - a password manager's fill, a private note | capped (500 by default); read outside the chat only |
   | `geolocation` | where the user is | the browser's own permission prompt, asked only when a message is sent (never for the chip), rounded (2 decimals, about 1 km, by default), cached, never asked again after a refusal |
   | `viewport`, `scroll`, `time`, `colorScheme`, `device` | a fingerprint's ingredients | off by default |

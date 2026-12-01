@@ -5,6 +5,7 @@ import {
   capPageContext,
   createPageContextCollector,
   focusEntries,
+  isEditableElement,
   isSecretField,
   PAGE_CONTEXT_ASK_ON_SEND,
   PAGE_CONTEXT_SELECTION_MAX,
@@ -176,6 +177,63 @@ test('guard focus value: a field never names itself by its own value', () => {
   const field = el('textarea', {}, { value: 'private draft', textContent: 'private draft' })
   assert.equal(focusOf(field)['focus.label'], undefined)
   assert.ok(!JSON.stringify(focusOf(field)).includes('private'))
+})
+
+// An editable region is a FIELD: its typed text is its value, never its label.
+for (const [name, field] of [
+  [
+    'contenteditable',
+    el(
+      'div',
+      { contenteditable: 'true' },
+      { isContentEditable: true, textContent: 'my private draft' },
+    ),
+  ],
+  [
+    'a node inside a contenteditable (inherited)',
+    el('p', {}, { isContentEditable: true, textContent: 'my private draft' }),
+  ],
+  [
+    'contenteditable="" (attribute only)',
+    el('div', { contenteditable: '' }, { textContent: 'my private draft' }),
+  ],
+  ['role=textbox', el('div', { role: 'textbox' }, { textContent: 'my private draft' })],
+  ['role=searchbox', el('div', { role: 'searchbox' }, { textContent: 'my private draft' })],
+  ['role=combobox', el('div', { role: 'combobox' }, { textContent: 'my private draft' })],
+  ['role=spinbutton', el('div', { role: 'spinbutton' }, { textContent: 'my private draft' })],
+] as const) {
+  test(`guard focus: a ${name} is a field - its text never its label, its value only with includeValues`, () => {
+    assert.equal(isEditableElement(field), true)
+    const off = focusOf(field)
+    assert.equal(off['focus.label'], undefined)
+    assert.ok(!JSON.stringify(off).includes('private'), JSON.stringify(off))
+    assert.equal(focusOf(field, true)['focus.value'], 'my private draft')
+  })
+}
+
+test('guard focus: an editable region is named by its accessible name, never its content', () => {
+  const field = el(
+    'div',
+    { contenteditable: 'true', 'aria-label': 'Reply' },
+    { isContentEditable: true, textContent: 'my private draft' },
+  )
+  assert.deepEqual(focusOf(field), {
+    'focus.role': 'textbox',
+    'focus.label': 'Reply',
+    'focus.type': 'div',
+  })
+  // contenteditable="false" and a plain button are not fields: a button names itself by its text.
+  assert.equal(isEditableElement(el('div', { contenteditable: 'false' })), false)
+  assert.equal(focusOf(el('button', {}, { textContent: 'Pay now' }))['focus.label'], 'Pay now')
+})
+
+test('guard focus: a secret editable region never gives its value', () => {
+  const field = el(
+    'div',
+    { role: 'textbox', autocomplete: 'one-time-code' },
+    { textContent: '123456' },
+  )
+  assert.ok(!JSON.stringify(focusOf(field, true)).includes('123456'))
 })
 
 for (const [name, field] of [

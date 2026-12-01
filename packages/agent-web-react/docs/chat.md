@@ -1789,7 +1789,7 @@ turns it on, collector by collector: nothing is read and nothing is sent without
 | `title` | `title` | the document's title |
 | `language` | `language` | `<html lang>` |
 | `referrer` | `referrer` | the page before, origin and path only |
-| `focus` (`true` or `{ includeValues }`) | `focus.role`, `focus.label`, `focus.type`, `focus.value` | the focused element OUTSIDE the chat: its role, accessible name, type; a field's value only with `includeValues`, and NEVER for a password, a hidden field, an `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
+| `focus` (`true` or `{ includeValues }`) | `focus.role`, `focus.label`, `focus.type`, `focus.value` | the focused element OUTSIDE the chat: its role, accessible name, type; a field (an input, a textarea, a select, anything `contenteditable` - inherited too - or with the role `textbox` / `searchbox` / `combobox` / `spinbutton`) is named by its label, never by its content; its value (an editable region's text counts) only with `includeValues`, and NEVER for a password, a hidden field, an `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
 | `selection` (`true` or `{ maxChars }`) | `selection` | the text selected outside the chat (default 500 characters) |
 | `geolocation` (`true` or `{ precision, maxAgeMs, timeoutMs }`) | `geo.latitude`, `geo.longitude`, `geo.accuracy` | `navigator.geolocation`: the browser's own permission prompt, asked only when a message is SENT (never for the chip), rounded to `precision` decimals (default 2: about a kilometre - the accuracy never better than that), reused for `maxAgeMs` (default 10 minutes); after a refusal never asked again |
 | `viewport` | `viewport` | the window's size, `390x844` |
