@@ -1,4 +1,4 @@
-# Agent by dudko.dev — VS Code extension (stage 3)
+# Agent by dudko.dev — VS Code extension (stage 4)
 
 An agent inside VS Code that works on your project with you: **bring your own key, any provider**,
 a transparent plan you can follow step by step. It runs the Node agent of this monorepo
@@ -21,6 +21,14 @@ read what the editor knows. A mode picker in the chat's header (and `/mode`) swi
 **Write code**, **Fix a failing test**, **Review** (findings shown as comments in the editor; it
 changes nothing) and **Study the project**.
 
+**Stage 4: it finds the right code fast in a big repository.** The language servers' symbols as
+tools - a file's outline (`document_symbols`), implementations (`find_implementations`), who calls
+what (`call_hierarchy`), on top of `find_symbol`, `find_references` and `go_to_definition` - and,
+**only if you turn it on**, a local **code index** searched by meaning (`search_code_semantic`):
+the workspace's source files chunked by symbol and embedded by the provider you choose, the vectors
+kept on this computer, updated as files change. In **Write code** and **Study the project** the
+agent looks for code in that order: symbols, then the index, then ripgrep.
+
 Private: never published to npm, the Marketplace or Open VSX (`private: true`; not in
 `.github/scripts/release-plan.mjs`). Build the `.vsix` and install it yourself (below).
 
@@ -36,7 +44,8 @@ Private: never published to npm, the Marketplace or Open VSX (`private: true`; n
 | Git | Through VS Code's built-in git extension. `git_status`, `git_diff` (the working tree, the staged changes, or the branch's changes since it left its base - `branch: true`, or `base: main`), `git_log`, `git_blame` run without asking; `git_stage` (a folder: its changed files, each listed on the card; refused whole if one is on the deny list), `git_commit` (the card shows the message as text and what is staged), `git_branch`, `git_stash` are asked; `git_push` is asked **every** time (no "always allow" answers it, whatever a settings file says) **and** confirmed once more in a modal dialog; it never forces. Trusted workspaces only (a repository's own config can run commands). A workspace folder inside a larger repository (a package of a monorepo) uses that repository, shown only as far as the folder goes. |
 | Commands | `run_command`: one command line, run in the workspace (or a folder of it) through the shell you chose - in a terminal of its own that you see, its output and exit code read back. Trusted workspaces, `ask-writes` only; **every** command asked on a card with its exact line, the folder, the shell and the timeout (below). Ctrl+C in its terminal, closing it, the chat's Stop or **Agent: Stop the Running Command** end it and everything it started. |
 | Tests | `run_tests`: the project's test command (from its `package.json`, Makefile, …), narrowed to a file or a test when the model can - asked like any command; the result says `passed`, the counts the runner printed (vitest, jest, node:test, pytest, mocha, cargo), and lists the places of the failures it names (`file:line`, inside the workspace only). The chat shows it under the answer: passed or failed, the counts, the first five places. |
-| Problems and code | `get_problems` (the Problems panel: errors and warnings of the language servers and linters), `find_symbol` (workspace symbols), `find_references`, `go_to_definition` (at a file, a line and the symbol's name) - the editor's own providers, read-only, run without asking. Every place they name goes through the reading guard: a file outside the workspace or on the deny list is left out. |
+| Problems and code | `get_problems` (the Problems panel: errors and warnings of the language servers and linters), `find_symbol` (workspace symbols), `document_symbols` (a file's outline: classes, functions, methods with their lines, nested), `find_references`, `go_to_definition`, `find_implementations` (at a file, a line and the symbol's name), `call_hierarchy` (who calls a function - `incoming` - or what it calls - `outgoing` - where the language server offers it) - the editor's own providers (`vscode.execute*Provider`), read-only, run without asking. Every place they name goes through the reading guard: a file outside the workspace or on the deny list is left out (counted as `hidden`). |
+| Code index | **Off by default** (`dudkoAgent.codeIndex.enabled`). On, in a trusted workspace and after you allow it once: the workspace's source files chunked by symbol (the language server's outline; lines where there is none), embedded by OpenAI, Google or an OpenAI-compatible server with your key, the vectors in the extension's storage, updated on save / create / rename / delete. `search_code_semantic` (a query in words, `k` results) returns `file:start-end` ranges with a snippet, best first. Progress and size in the status bar (click: rebuild, clear, settings); **Agent: Rebuild Code Index**, **Agent: Clear Code Index**. Without an index (off, not allowed, a provider without embeddings…) the tool says why and answers from the workspace symbols and ripgrep instead. Below: what is sent. |
 | Modes | A picker above the chat, **Agent: Choose the Chat's Mode…** in the view's title bar, or `/mode <name>` in the message box: **Write code** (default), **Fix a failing test**, **Review**, **Study the project** (below). Kept per workspace. |
 | Review comments | In **Review**, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
 | Conventions | In a trusted workspace: the repository's instruction files, its skills, its `.claude` permissions and a few facts of `.vscode/settings.json` (below). **Agent: Show What This Workspace Gives the Agent** lists what was read, applied - and ignored. |
@@ -62,12 +71,45 @@ Private: never published to npm, the Marketplace or Open VSX (`private: true`; n
 | `dudkoAgent.conventions.projectSkills` / `.userSkills` | `true` | `.claude/skills`, `.agents/skills`; your `~/.claude/skills` |
 | `dudkoAgent.conventions.claudeSettings` | `true` | `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json` permissions as approval rules |
 | `dudkoAgent.conventions.editorFacts` | `true` | The workspace's formatter, indentation, excludes - as facts |
+| `dudkoAgent.codeIndex.enabled` | `false` | Build the code index (asked once before anything is sent). **User setting only** |
+| `dudkoAgent.codeIndex.provider` | (the chat's) | `openai`, `google`, `openai-compatible`; empty: the chat's provider - Anthropic, DeepSeek and xAI have no embeddings model, so pick one here. **User setting only** |
+| `dudkoAgent.codeIndex.model` | `text-embedding-3-small` / `gemini-embedding-001` | The embeddings model (required for an OpenAI-compatible server). **User setting only** |
+| `dudkoAgent.codeIndex.baseUrl` | (the chat's, same provider) | `https://`, or `http://` on localhost. **User setting only** |
+| `dudkoAgent.codeIndex.maxFileKb` | `256` | The largest file indexed |
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
 
 Commands: **Agent: New Chat**, **Set API Key…**, **Remove API Key…**, **Open Settings**, **Show What
 This Workspace Gives the Agent** (the instructions, skills and rules read; what was ignored; the
 commands refused, always asked and run unasked), **Choose the Chat's Mode…**, **Stop the Running
-Command**, **Clear Review Comments**.
+Command**, **Clear Review Comments**, **Rebuild Code Index**, **Clear Code Index**.
+
+## The code index: what is sent, and where
+
+Opt-in: `dudkoAgent.codeIndex.enabled` is off by default and is a user setting only (a workspace
+cannot turn it on or point it elsewhere). The first time it would build - and again for another
+embeddings model - a dialog asks you, naming the provider and the model. Only a **trusted**
+workspace is indexed.
+
+- **What is sent**: the text of the workspace's source files, in chunks (a function, a class, a
+  method, or about 50 lines), each with its file path and symbol name, to the **embeddings provider
+  you configured** - with your key for it, from SecretStorage, to that provider's own endpoint (or
+  your `baseUrl`). Your search queries go there too, to be embedded. Nothing else is sent anywhere,
+  no other network request is made.
+- **What is never sent**: files on the deny list (`dudkoAgent.files.deny`, by the name asked and
+  by the real path) and a project's `Read(…)` deny rules; files `.gitignore`, `files.exclude` or
+  `search.exclude` leave out; links that lead out of the folder; dependency and build folders
+  (`node_modules`, `dist`, `build`, `out`, `target`, `vendor`, `.venv`, …); generated files
+  (minified, source maps, lockfiles, `*.generated.*`, protobuf output, snapshots); binary files (by
+  name, and any file with a NUL byte); files over `maxFileKb`; more than 20 000 files or 100 000
+  chunks.
+- **Where it is kept**: the vectors and the chunks' places (no code text) in the extension's global
+  storage, one folder per workspace - not in the workspace. **Agent: Clear Code Index** deletes it.
+- **Kept up to date** by a file watcher: a saved, created or deleted file (a rename re-uses its
+  vectors: nothing is sent again), unchanged files never re-sent (by a hash of their bytes); a
+  branch switch (hundreds of files at once) is a whole pass, which sends only what changed.
+- **Answers are guarded again**: every hit goes through the reading guard before it is shown, so a
+  file denied after it was indexed never appears; the snippet is read from the file now, capped, as
+  data.
 
 ## What reaches a model, and what never does
 
@@ -273,6 +315,8 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
                                                         process the extension's own)
                                                       → code tools (VS Code's providers, the
                                                         Problems panel, the comments API)
+                                                      → code index (src/index/: chunks, vectors
+                                                        in globalStorage, the embeddings provider)
 ```
 
 - **The chat is the element's "agent on a server" mode.** `<dd-agent-chat backend>` speaks the
@@ -347,7 +391,10 @@ Never `vsce publish` / `ovsx publish`: this extension is not published anywhere.
   process (`process.test.ts`, real child processes), the command line's checks
   (`command-policy.test.ts`), the command tools on a real folder (`command-tools.test.ts`), the
   command's consent end to end (`commands-consent.test.ts`), the code tools (`code-tools.test.ts`),
-  the modes (`modes.test.ts`).
+  the modes (`modes.test.ts`); stage 4: the chunking (`index-chunk.test.ts`), what the index never
+  takes (`index-filter.test.ts`), the index on real folders with a fake embedder - build, ranking,
+  incremental updates, renames, saving and loading (`code-index.test.ts`), its consent and life
+  (`index-manager.test.ts`), the search tool and its fallback (`semantic-tools.test.ts`).
 - `e2e/webview.spec.ts` (Playwright): the built webview page under its real HTML and policy, VS
   Code's API stood in for, the host's side in the test - a message typed into the chat becomes a
   turn; the host's context shows in the **Sharing** chip and goes with a message; an edit is asked
@@ -365,7 +412,12 @@ Never `vsce publish` / `ovsx publish`: this extension is not published anywhere.
   project's `Bash(rm:*)` deny refusing a compound line; **Agent: Stop the Running Command** ending a
   long one; the Problems panel and symbols / references (a test provider AND VS Code's own
   TypeScript server) with the `.env`'s left out; Review mode: no tool that writes, a finding shown as
-  a comment; the hook never ran; the `.env` untouched. The model is set through `activate()`'s `testing` seam, returned ONLY in
+  a comment; stage 4: a fixture TypeScript project read by VS Code's own TypeScript server - a
+  file's outline, implementations, a definition, the incoming calls - with a denied folder that
+  implements and calls into it left out; the code index turned on with a fake embedder: built,
+  nothing of the deny list or the ignored / excluded files sent, searched by meaning through a turn,
+  a new file indexed by the watcher and a deleted one dropped, cleared; the hook never ran; the
+  `.env` untouched. The model is set through `activate()`'s `testing` seam, returned ONLY in
   `ExtensionMode.Test`. Linux needs a display: `xvfb-run -a`.
 
 No test calls a real model or the network (the integration suite downloads VS Code once).
@@ -455,7 +507,20 @@ git change. The `mode` message (`protocol.test.ts`): known modes only, both ways
 Code (`code-tools.test.ts`) - every code tool read-only; the problems, symbols, references and
 definitions of a file outside the workspace, through a link or on the deny list left out; the model's
 place guarded; a duplicate place once; review comments only at a guarded file, cleaned, at most 100.
-Git: a diff base is a plain ref (no option, range or reflog) (`git-tools.test.ts`).
+Git: a diff base is a plain ref (no option, range or reflog) (`git-tools.test.ts`). Stage 4: an
+outline, implementations and the call hierarchy - a denied, linked or outside place left out, the
+outline of a denied file refused before the editor is asked (`code-tools.test.ts`).
+
+Code index - what is sent (`code-index.test.ts`, `index-filter.test.ts`): the deny list first,
+dependency / build folders, generated and binary files (by name and by a NUL), the size cap, a link
+out or to a denied file, a file the listing ignores - none ever reaches the embedder, in a build or
+an update, even through a listing that ignores the filter; a file denied later leaves at its next
+sync. Consent (`index-manager.test.ts`): off by default, untrusted, a provider without embeddings,
+no key, declined - nothing sent; a consent counts for its own model only; the chat's base URL is not
+taken for another provider, and an embeddings base URL is `https://` or loopback. The search
+(`semantic-tools.test.ts`): read-only; every hit through the reading guard again - a denied file,
+one outside or through a link never shown, even when the index holds it; the fallback's symbols and
+matches guarded too.
 
 The bridge - gateway paths only, header line breaks, gateway-only fetch, the in-flight cap
 (`protocol.test.ts`, `bridge.test.ts`); base URLs - https or loopback http, no credentials
