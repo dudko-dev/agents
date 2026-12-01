@@ -38,6 +38,14 @@ import {
   isEventInside,
   listenScrollAround,
 } from '@dudko.dev/agent-web-ui'
+import {
+  createPageContextCollector,
+  pageContextRows,
+  trackPageFocus,
+  withoutAskOnSend,
+  type PageContextCollector,
+  type PageContextOptions,
+} from '@dudko.dev/agent-web-ui'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useSpeechToText, type SpeechRecognizerLike } from '../hooks/use-speech-to-text.js'
 import { useAudioRecorder } from '../hooks/use-audio-recorder.js'
@@ -274,6 +282,17 @@ export interface AgentComposerProps {
   longText?: false | { maxInputChars: number; excerptChars?: number; readTool?: string }
   /** The counter under the box from 90% of `longText.maxInputChars` on (default true). */
   showInputCounter?: boolean
+  /**
+   * What the person is looking at, read when a message is sent and passed with it (ALL collectors
+   * off by default; see docs/chat.md, "Page context"). Without it the agent's own
+   * (`useAgent(config, { pageContext })`, `useRemoteAgent({ pageContext })`) is used.
+   */
+  pageContext?: PageContextOptions
+  /**
+   * The "Sharing: …" chip over the box (default true): it opens to exactly what the next message
+   * shares, with a switch to send this one without it. Shown only while something is shared.
+   */
+  showPageContext?: boolean
   disabled?: boolean
   className?: string
 }
@@ -482,6 +501,8 @@ export const AgentComposer = ({
   draft,
   longText = false,
   showInputCounter = true,
+  pageContext,
+  showPageContext = true,
   disabled = false,
   className,
 }: AgentComposerProps) => {
@@ -537,6 +558,36 @@ export const AgentComposer = ({
   const [attachError, setAttachError] = useState<string | undefined>()
   const [dragging, setDragging] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+
+  // ── the page context: read at send, shown in the chip ─────────────────────────
+  // The composer's own collector when the host gives `pageContext`, else the agent's.
+  const pageContextRef = useRef(pageContext)
+  pageContextRef.current = pageContext
+  const ownCollector = useMemo(() => createPageContextCollector(() => pageContextRef.current), [])
+  const collector: PageContextCollector | undefined = pageContext
+    ? ownCollector
+    : agent.pageContextCollector?.()
+  // The composer has the focus when a message goes: the focus and the selection are read OUTSIDE
+  // the chat (the chat's element, else the composer's).
+  useEffect(() => {
+    const el = rootRef.current
+    if (!collector || !el || typeof document === 'undefined') return
+    const chat = (el.closest('.awr-chat') as Node | null) ?? el
+    const tracker = trackPageFocus(document, (n) => composedContains(chat, n as Node))
+    collector.setTracker(tracker)
+    return () => {
+      collector.setTracker(undefined)
+      tracker.stop()
+    }
+  }, [collector])
+  // Per message: the person may send this one without it (back on after each send).
+  const [shareContext, setShareContext] = useState(true)
+  const [contextOpen, setContextOpen] = useState(false)
+  // Read again when the chip is drawn after a change (typing, focus, opening it).
+  const [, setContextTick] = useState(0)
+  const contextPreview = showPageContext ? collector?.preview() : undefined
+  const contextRows = pageContextRows(contextPreview, L.pageContextAskedOnSend)
+  const contextChipId = useId()
   const modelRef = useRef<HTMLSpanElement>(null)
   const modeRef = useRef<HTMLSpanElement>(null)
   const modelChipRef = useRef<HTMLButtonElement>(null)
@@ -1257,7 +1308,13 @@ export const AgentComposer = ({
     const intent = steerIntent({ raw, busy, steering, hasAttachments: pending.length > 0 })
     if (intent === 'steer') {
       // If the run ended a moment ago `send` refuses: the text stays, nothing is lost.
-      if (steerTo(raw)) setText('')
+      const steerContext = shareContext ? (withoutAskOnSend(collector?.preview()) ?? false) : false
+      const said = following ? steerTo(raw) : agent.send(raw, { context: steerContext })
+      if (said) {
+        setText('')
+        setShareContext(true)
+        setContextOpen(false)
+      }
       return
     }
     if (intent === 'attachments') {
@@ -1366,7 +1423,15 @@ export const AgentComposer = ({
     // The transcript shows the attachments as chips / thumbnails / players, not in the text; a
     // message of attachments only is them alone, with no text (`label: ''`).
     const label = shown
+    // Read now - the location may ask the browser (its own prompt). Not shared: `false`, so the
+    // agent does not read it either.
+    const sharing = shareContext
+    setShareContext(true)
+    setContextOpen(false)
+    const context =
+      sharing && collector ? ((await collector.collect({ ask: true })) ?? false) : false
     void agent.run(full, {
+      context,
       ...(full !== label ? { label } : {}),
       images: items.filter((a) => a.kind === 'image' && a.dataUrl).map(toModel),
       files: items.filter((a) => (a.kind === 'pdf' || a.kind === 'file') && a.dataUrl).map(toModel),
@@ -1654,6 +1719,45 @@ export const AgentComposer = ({
           >
             <CheckIcon size={16} />
           </button>
+        </div>
+      )}
+
+      {contextRows.length > 0 && (
+        <div className={`awr-pagectx${shareContext ? '' : ' is-off'}`}>
+          <button
+            type="button"
+            className="awr-chip awr-pagectx__chip"
+            aria-expanded={contextOpen}
+            aria-controls={contextChipId}
+            onClick={() => {
+              setContextOpen((o) => !o)
+              setContextTick((n) => n + 1)
+            }}
+          >
+            {shareContext
+              ? `${L.pageContextSharing}: ${contextRows.map((r) => r.key).join(', ')}`
+              : L.pageContextNotSharing}
+          </button>
+          {contextOpen && (
+            <div className="awr-pagectx__details" id={contextChipId}>
+              <dl className="awr-pagectx__list">
+                {contextRows.map((r) => (
+                  <Fragment key={r.key}>
+                    <dt>{r.key}</dt>
+                    <dd>{r.value}</dd>
+                  </Fragment>
+                ))}
+              </dl>
+              <label className="awr-pagectx__off">
+                <input
+                  type="checkbox"
+                  checked={!shareContext}
+                  onChange={(e) => setShareContext(!e.target.checked)}
+                />{' '}
+                {L.pageContextDontShare}
+              </label>
+            </div>
+          )}
         </div>
       )}
 

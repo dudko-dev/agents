@@ -226,17 +226,25 @@ every render, tells it to rebuild when `deps` change, reads its snapshot through
 `useSyncExternalStore` and disposes it on unmount (StrictMode's second mount gets a new one). A
 front end of another framework wraps the same controller (see that package's README).
 
+Option `pageContext` (every collector OFF unless switched on): what the person is looking at -
+the address, the title, the focused field, the selection, the location, … - read when a message
+is sent and passed to the core as `run(goal, { context })`; untrusted data in the user prompt,
+never a policy input. `<AgentChat pageContext showPageContext>` and `<AgentComposer>` take the
+same (the chip "Sharing: …" opens to exactly what goes, with "Don't share with this message").
+See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
+
 `useAgent(config, options)` returns the full [`AgentUiState`](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/src/types.ts) plus:
 
 | Field | Description |
 | --- | --- |
-| `run(goal, { images, files, attachments, label })` | Start a run (with attachments); resolves with the `RunResult`. When the conversation is running in another tab it waits for that run (`sessionBusy`), then goes with that turn in its memory |
+| `run(goal, { images, files, attachments, label, context })` | Start a run (with attachments; `context`: a page context you collected, `false` for none - absent, it is read now from the `pageContext` option); resolves with the `RunResult`. When the conversation is running in another tab it waits for that run (`sessionBusy`), then goes with that turn in its memory |
 | `stop()` | Abort this tab's in-flight run (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
 | `stopRemote()`, `sendRemote(text)` | Stop / write to the conversation's run in another tab (`remote?.running`). A text waits in `queued` (`sentTo: 'another-tab'`, "waiting for the other tab to pick it up") until that tab answers - with no time limit: a tab the browser froze answers when it wakes. Taken, that run's own entry takes its place; refused, or that run ended without it, it comes back as `undelivered`. `<AgentComposer>` uses them while it follows such a run |
 | `agent` | the core `Agent` itself (or `undefined` until built): `agent.usage` / `agent.sessionUsage()` (tokens spent, counted live; core ≥ 0.0.32), `agent.listLearnedSkills()`, `agent.capabilities` |
 | `forgetSkill(name)` | delete one of the agent's own lessons from its notebook |
+| `previewPageContext()`, `pageContextCollector()` | What the next message would share (the `pageContext` option, read without asking anything), and the collector behind it - see [Page context](docs/chat.md#page-context-what-the-person-is-looking-at) |
 | `sendUndelivered()` / `discardUndelivered()` | send, or drop, what a stopped run never showed the agent |
-| `send(text)`, `stopSubagent(id)` | Say something to the running agent (shown to the model at its next boundary; the replanner re-checks the plan) / stop one subagent. `queued`, `notes` and `undelivered` show where a message is — see [docs/chat.md](docs/chat.md#talking-to-the-agent-while-it-works). `send` is this tab's run only; another tab's is `sendRemote` |
+| `send(text, { context? })`, `stopSubagent(id)` | Say something to the running agent (shown to the model at its next boundary; the replanner re-checks the plan; with the page context of that moment) / stop one subagent. `queued`, `notes` and `undelivered` show where a message is — see [docs/chat.md](docs/chat.md#talking-to-the-agent-while-it-works). `send` is this tab's run only; another tab's is `sendRemote` |
 | `remote`, `sessionBusy` | several tabs: `remote` (`{ running, runId?, ended? }`) - the run in view is another tab's, followed live (its steps, answer and usage fill the rest of the state; `isRunning` is true meanwhile; its consent requests are shown, never answered here); `sessionBusy` (`{ heldBy, goal? }`) - this tab's run waits for the conversation's other run (its goal shown as queued; a stop of the wait gives it back to the composer). See [docs/chat.md](docs/chat.md#several-tabs) |
 | `reset()` | Clear the whole conversation (and the agent's memory of it) |
 | `reload()` | Rebuild the agent (e.g. after storing a new key) |
