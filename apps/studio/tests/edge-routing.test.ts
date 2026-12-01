@@ -130,7 +130,7 @@ for (const example of EXAMPLES) {
 test('the website generator: the review and testing loops run through lanes of their own', () => {
   const site = EXAMPLES.find((e) => e.id === 'website') as (typeof EXAMPLES)[number]
   const { routes, edges } = draw(site.definition)
-  const back = routes.filter((r, i) => ['e7', 'e8', 'e9', 'e3', 'e6'].includes(edges[i].id))
+  const back = routes.filter((_, i) => ['e7', 'e8', 'e9', 'e3', 'e6'].includes(edges[i].id))
   assert.equal(back.length, 5)
   for (const r of back) assert.equal(r.kind, 'orthogonal')
   // No two lanes on top of each other: every horizontal run of one is apart from the others'
