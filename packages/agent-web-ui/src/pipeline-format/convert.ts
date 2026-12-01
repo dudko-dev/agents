@@ -123,6 +123,36 @@ export const definitionToDocument = (
   return doc
 }
 
+// JSON with every object's keys sorted: two values that differ only in key order are one string.
+const stableJson = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(stableJson).join(',')}]`
+  if (v !== null && typeof v === 'object') {
+    const o = v as Record<string, unknown>
+    return `{${Object.keys(o)
+      .filter((k) => o[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson(o[k])}`)
+      .join(',')}}`
+  }
+  return JSON.stringify(v)
+}
+
+/**
+ * A (valid) document as the editor would save it back: through the engine's definition and back,
+ * with itself as the base. What the format does not tell apart is made the same here - the order
+ * of keys, a `title` equal to the `name`, an edge's default id.
+ */
+export const canonicalPipelineDocument = (doc: PipelineDocument): PipelineDocument =>
+  definitionToDocument(documentToDefinition(doc), { name: doc.name, base: doc })
+
+/**
+ * Whether two (valid) documents are the same pipeline: equal once both are canonical
+ * (`canonicalPipelineDocument`) and their keys are sorted. An editor's "unsaved changes" check:
+ * a version as it was stored and as the canvas gives it back compare equal.
+ */
+export const pipelineDocumentsEqual = (a: PipelineDocument, b: PipelineDocument): boolean =>
+  stableJson(canonicalPipelineDocument(a)) === stableJson(canonicalPipelineDocument(b))
+
 /** A new, empty-but-valid document: one node. */
 export const emptyPipelineDocument = (name = 'pipeline'): PipelineDocument => ({
   format: PIPELINE_FORMAT,

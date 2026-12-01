@@ -15,6 +15,7 @@ import {
   documentToDefinition,
   emptyPipelineDocument,
   PIPELINE_NAME_PATTERN,
+  pipelineDocumentsEqual,
   validatePipelineDocument,
   type PipelineDocument,
   type PipelineFormatIssue,
@@ -566,7 +567,9 @@ export const App = () => {
     [definition, name, loaded],
   )
   const dirty = Boolean(
-    docNow && (!loaded?.version || JSON.stringify(docNow) !== JSON.stringify(loaded.doc)),
+    // Compared as the same pipeline, not as the same bytes: a version stored by another tool (keys
+    // in another order, a title equal to its name) opens as saved.
+    docNow && (!loaded?.version || !pipelineDocumentsEqual(docNow, loaded.doc)),
   )
   const localIssues = useMemo(() => {
     if (!docNow) return []

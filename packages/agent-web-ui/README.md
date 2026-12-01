@@ -329,6 +329,11 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
 - `definitionToDocument(def, { base })` keeps from the loaded document what the engine has no field
   for (the name, the description, each node's secrets); `documentToDefinition` copies only what the
   engine reads. A document round-trips through both unchanged.
+- `pipelineDocumentsEqual(a, b)` is an editor's "unsaved changes" check: the same pipeline whatever
+  the order of keys, a `title` equal to the `name` or an edge's default id
+  (`canonicalPipelineDocument(doc)` is the document as an editor would save it back). Compare with
+  it, not with `JSON.stringify` - a version stored by hand or by another tool would always look
+  changed.
 
 ## Labels
 

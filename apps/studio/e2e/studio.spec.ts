@@ -142,6 +142,38 @@ test('draw, save versions, run from the editor and watch it live', async ({ page
   expect(violations).toEqual([])
 })
 
+test('a version stored by another tool opens as saved (keys in any order, a title equal to its name)', async ({
+  page,
+}) => {
+  await api('POST', '/v1/pipelines', {
+    schemaVersion: 1,
+    format: 'agent-pipeline',
+    name: 'by-hand',
+    title: 'by-hand',
+    description: 'Written by hand, keys in their own order.',
+    entry: 'plan',
+    nodes: [
+      { position: { y: 0, x: 0 }, instructions: 'NODE=plan', id: 'plan', name: 'Plan' },
+      {
+        id: 'check',
+        position: { x: 300, y: 0 },
+        routes: [{ description: 'fine', label: 'approve' }, { label: 'revise' }],
+        join: 'any',
+      },
+    ],
+    edges: [
+      { to: 'check', from: 'plan', id: 'a' },
+      { id: 'b', from: 'check', to: 'plan', when: { label: 'revise', kind: 'route' } },
+    ],
+  })
+  await connect(page)
+  await page.getByRole('button', { name: /^by-hand/ }).click()
+  await expect(page.getByLabel('Pipeline id')).toHaveValue('by-hand')
+  await expect(page.locator('.awr-pipeline')).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled()
+})
+
 test('a new pipeline: named, saved as v1; an edit saved as v2', async ({ page }) => {
   await connect(page)
   await page.getByRole('button', { name: 'New', exact: true }).click()

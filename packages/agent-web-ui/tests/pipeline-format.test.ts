@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
+  canonicalPipelineDocument,
+  pipelineDocumentsEqual,
   definitionToDocument,
   documentToDefinition,
   emptyPipelineDocument,
@@ -178,6 +180,87 @@ test('round trip: document -> engine -> document is the same document', () => {
     const doc = valid(make())
     const def = documentToDefinition(doc)
     assert.deepEqual(definitionToDocument(def, { base: doc }), doc)
+  }
+})
+
+// Documents as people and tools write them: keys in any order, a title equal to the name, routes
+// and conditions with their keys swapped (the Studio's e2e and renders save these).
+const samples = (): PipelineDocument[] => [
+  valid(fullDocument()),
+  valid(minimalDocument()),
+  valid({
+    format: PIPELINE_FORMAT,
+    schemaVersion: PIPELINE_SCHEMA_VERSION,
+    name: 'research-brief',
+    title: 'Research brief',
+    description: 'Plan, research two angles, write and review.',
+    entry: 'plan',
+    nodes: [
+      { id: 'plan', name: 'Plan', instructions: 'NODE=plan', position: { x: 0, y: 120 } },
+      {
+        id: 'writer',
+        name: 'Writer',
+        instructions: 'NODE=writer',
+        position: { x: 600, y: 120 },
+        join: 'all',
+      },
+      {
+        position: { y: 120, x: 900 },
+        routes: [{ description: 'good', label: 'approve' }, { label: 'revise' }],
+        instructions: 'NODE=reviewer',
+        id: 'reviewer',
+      },
+    ],
+    edges: [
+      { from: 'plan', to: 'writer', id: 'e1' },
+      { id: 'e2', from: 'writer', to: 'reviewer' },
+      { when: { label: 'revise', kind: 'route' }, to: 'writer', from: 'reviewer', id: 'e3' },
+    ],
+  }),
+  valid({
+    schemaVersion: PIPELINE_SCHEMA_VERSION,
+    format: PIPELINE_FORMAT,
+    name: 'review',
+    title: 'review',
+    entry: 'a',
+    limits: { maxRuns: 9, maxNodeVisits: 2 },
+    nodes: [{ instructions: 'NODE=a', id: 'a', tools: ['word_count'] }, { id: 'b' }],
+    edges: [
+      { id: 'ab', from: 'a', to: 'b', when: { caseSensitive: true, text: 'ok', kind: 'contains' } },
+    ],
+  }),
+]
+
+test('guard: every sample opens unchanged - what the editor gives back equals what was stored', () => {
+  for (const doc of samples()) {
+    // What an editor does: open the definition, save it back with the stored document as base.
+    const def = documentToDefinition(doc)
+    const back = definitionToDocument(def, { name: doc.name, base: doc })
+    assert.ok(pipelineDocumentsEqual(back, doc), doc.name)
+    assert.deepEqual(documentToDefinition(back), def, `${doc.name}: definition round trip`)
+    // Canonical is a fixed point, byte for byte.
+    const c = canonicalPipelineDocument(doc)
+    assert.equal(JSON.stringify(canonicalPipelineDocument(c)), JSON.stringify(c))
+  }
+})
+
+test('guard: a real change is still a change', () => {
+  const doc = samples()[2]!
+  const edit = (f: (d: any) => void) => {
+    const d = JSON.parse(JSON.stringify(doc))
+    f(d)
+    return valid(d)
+  }
+  for (const [what, changed] of [
+    ['a moved node', edit((d) => (d.nodes[0].position.x += 20))],
+    ['new instructions', edit((d) => (d.nodes[0].instructions = 'NODE=plan!'))],
+    ['a route label', edit((d) => (d.nodes[2].routes[0].label = 'accept'))],
+    ['a description', edit((d) => (d.description = 'other'))],
+    ['the title', edit((d) => (d.title = 'Another'))],
+    ['nodes reordered', edit((d) => d.nodes.reverse())],
+    ['an edge removed', edit((d) => d.edges.pop())],
+  ] as const) {
+    assert.equal(pipelineDocumentsEqual(changed, doc), false, what)
   }
 })
 
