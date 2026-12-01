@@ -657,16 +657,16 @@ test('the bot opens a page: this tab goes there, the panel open again on it; its
   expect(net.elsewhere).toEqual([])
 })
 
-test('the bot opens the pipeline editor: the tab goes there (a build without the chat)', async ({
+test('the bot opens Pipeline Studio: the tab goes there (a build without the chat)', async ({
   page,
 }) => {
-  const editor = `${origin()}/pipeline/`
-  await fake(page, gateway({ 'Open the pipeline editor': editor }))
+  const studio = `${origin()}/studio/`
+  await fake(page, gateway({ 'Open Pipeline Studio': studio }))
   await page.goto('/terms/')
   await fab(page).click()
-  await ask(page, 'Open the pipeline editor')
-  await page.waitForURL(editor)
-  await expect(page).toHaveTitle(/Pipeline editor/)
+  await ask(page, 'Open Pipeline Studio')
+  await page.waitForURL(studio)
+  await expect(page).toHaveTitle(/Pipeline Studio/)
 })
 
 test('guard: another origin, a path not in the list, or a replayed call - the page stays', async ({
@@ -674,10 +674,11 @@ test('guard: another origin, a path not in the list, or a replayed call - the pa
 }) => {
   const o = origin()
   const bad = {
-    'Open another site': 'https://evil.example/pipeline/',
-    'Open a lookalike': `${o}.evil.example/pipeline/`,
+    'Open another site': 'https://evil.example/studio/',
+    'Open a lookalike': `${o}.evil.example/studio/`,
     'Open the MCP server': `${o}/mcp/demo`,
-    'Open with a query': `${o}/pipeline/?x=1`,
+    'Open with a query': `${o}/studio/?x=1`,
+    'Open the old editor address': `${o}/pipeline/`,
     'Open a climb': `${o}/docs/../mcp/demo`,
     'Open an anchor of the app': `${o}/app/#settings`,
   }

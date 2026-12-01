@@ -1,0 +1,10 @@
+# Cloudflare's static assets read this file (as they read _headers). The pipeline editor that was
+# at /pipeline/ is Pipeline Studio now (/studio/: the same editor, in the browser by default, with
+# versions, run history and an executor as the second way). The old address was published (the
+# header, the sitemap, links elsewhere): it answers with a permanent redirect, not a 404.
+# scripts/assemble.mjs refuses a build without these rules or with a page at /pipeline/;
+# tests/redirects.test.ts and e2e/redirects.spec.ts check them.
+/pipeline/ /studio/ 301
+/pipeline /studio/ 301
+/pipeline/index.html /studio/ 301
+/pipeline/* /studio/ 301

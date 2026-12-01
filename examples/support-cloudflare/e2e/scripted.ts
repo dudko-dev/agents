@@ -120,7 +120,7 @@ export const script = (r: IMessagesRequest): Reply => {
   }
   // "open the editor" asks for a page of the site; "open the server" for a path that is not one.
   if (r.tools.includes('open_site_page') && r.toolResults === 0 && topicOf(r.user) === 'site') {
-    const path = /open the server/i.test(visitorText(r)) ? '/mcp/demo' : '/pipeline/'
+    const path = /open the server/i.test(visitorText(r)) ? '/mcp/demo' : '/studio/'
     return { tool: { name: 'open_site_page', input: { path } } }
   }
   return { text: 'Done.' }

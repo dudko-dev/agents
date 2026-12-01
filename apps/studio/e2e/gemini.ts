@@ -13,17 +13,26 @@ export interface GeminiCall {
   /** The key the call carried (`x-goog-api-key`). */
   key: string
   model: string
+  /** The functions offered to the model on this call. */
+  tools: string[]
+  /** Function responses already in the conversation (where the tool loop is). */
+  functionResponses: { name: string; response: unknown }[]
 }
 
-export type GeminiReply = ({ text: string } | { error: { status: number; message: string } }) & {
+export type GeminiReply = (
+  | { text: string }
+  | { call: { name: string; args: Record<string, unknown> } }
+  | { error: { status: number; message: string } }
+) & {
   /** Hold the answer this long (a slow model, to act mid-run). */
   delayMs?: number
 }
 
-type Part = { text?: string }
+type Part = { text?: string; functionResponse?: { name: string; response: unknown } }
 type Body = {
   systemInstruction?: { parts?: Part[] }
   contents?: { role: string; parts?: Part[] }[]
+  tools?: { functionDeclarations?: { name: string }[] }[]
 }
 
 const stageOf = (system: string): GeminiCall['stage'] => {
@@ -55,6 +64,10 @@ export const mockGemini = async (
         .join('\n'),
       key: req.headers()['x-goog-api-key'] ?? '',
       model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
+      tools: (body.tools ?? []).flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)),
+      functionResponses: (body.contents ?? []).flatMap((c) =>
+        (c.parts ?? []).flatMap((p) => (p.functionResponse ? [p.functionResponse] : [])),
+      ),
     }
     calls.push(call)
     const reply = script(call)
@@ -72,7 +85,10 @@ export const mockGemini = async (
     const chunk = {
       candidates: [
         {
-          content: { role: 'model', parts: [{ text: reply.text }] },
+          content: {
+            role: 'model',
+            parts: 'text' in reply ? [{ text: reply.text }] : [{ functionCall: reply.call }],
+          },
           finishReason: 'STOP',
           index: 0,
         },

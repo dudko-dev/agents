@@ -8,7 +8,20 @@
 // (a reload marks it interrupted), and a failed run is run again from the start, not resumed at
 // the node that failed.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { VaultCredentialStore, type ModelInput } from '@dudko.dev/agent-web'
+import {
+  VaultCredentialStore,
+  VirtualFileSystem,
+  type ModelInput,
+  type Skill,
+} from '@dudko.dev/agent-web'
+import {
+  createFileTools,
+  useWebLLMModel,
+  type AgentToolSet,
+  type UseWebLLMModelReturn,
+} from '@dudko.dev/agent-web-react'
+import { useMcpServers } from '@dudko.dev/agent-web-react/mcp'
+import { Markdown } from '@dudko.dev/agent-web-react/markdown'
 import {
   nodeResolver,
   PipelineEditor,
@@ -41,6 +54,7 @@ import {
 import {
   buildModel,
   choiceLabel,
+  DEVICE_MODELS,
   credentialRef,
   nodeModelId,
   parseNodeModel,
@@ -52,7 +66,10 @@ import {
   type LocalProvider,
   type ModelChoice,
 } from './local-models.ts'
-import { EXAMPLE, EXAMPLE_REQUEST } from './examples.ts'
+import { EXAMPLES, exampleDocument, type PipelineExample } from './examples.ts'
+import { createDeviceModel } from './device-model.ts'
+import { FilesPanel, McpPanel, readSkills, saveSkills, SkillsPanel } from './capabilities.tsx'
+import { studioClientMetadataUrl } from './oauth-client.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
 
 type Tab = 'editor' | 'runs'
@@ -62,6 +79,44 @@ const errorText = (err: unknown): string => (err instanceof Error ? err.message 
 const EMPTY: PipelineDefinition = documentToDefinition(
   emptyPipelineDocument('empty'),
 ) as PipelineDefinition
+
+// ── The draft: the canvas as it is, across a reload ──────────────────────────
+
+const DRAFT_KEY = 'agent-studio:draft'
+
+interface Draft {
+  name: string
+  definition: PipelineDefinition
+  input?: string
+  /** The saved pipeline and version it was opened from. */
+  selected?: string
+  version?: number
+}
+
+const readDraft = (): Draft | undefined => {
+  try {
+    const d = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null
+    if (
+      d &&
+      typeof d.name === 'string' &&
+      Array.isArray(d.definition?.nodes) &&
+      Array.isArray(d.definition?.edges)
+    )
+      return d
+  } catch {
+    // private mode, or not JSON
+  }
+  return undefined
+}
+
+const writeDraft = (d: Draft | undefined): void => {
+  try {
+    if (d) localStorage.setItem(DRAFT_KEY, JSON.stringify(d))
+    else localStorage.removeItem(DRAFT_KEY)
+  } catch {
+    // private mode
+  }
+}
 
 const NO_MODEL = 'No model yet: pick a provider in the Model panel and save your key.'
 
@@ -98,6 +153,7 @@ const ModelPanel = ({
   onRemoveKey,
   ready,
   disabled,
+  device,
 }: {
   choice: ModelChoice
   onChoice: (c: ModelChoice) => void
@@ -106,6 +162,8 @@ const ModelPanel = ({
   onRemoveKey: (p: LocalProvider) => Promise<void>
   ready: boolean
   disabled: boolean
+  /** The model on this device (WebLLM): loaded only when the person asks. */
+  device: UseWebLLMModelReturn
 }) => {
   const info = providerInfo(choice.provider)
   const [key, setKey] = useState('')
@@ -132,7 +190,11 @@ const ModelPanel = ({
       <summary className="st-model__summary">
         <span className="st-model__title">Model</span>
         <span className={`st-model__state${ready ? ' is-ok' : ''}`} data-testid="model-state">
-          {ready ? `${choiceLabel(choice)} ✓` : 'add a key'}
+          {ready
+            ? `${choiceLabel(choice)} ✓`
+            : choice.provider === 'device'
+              ? 'not loaded'
+              : 'add a key'}
         </span>
       </summary>
       <div className="st-model__body">
@@ -179,23 +241,73 @@ const ModelPanel = ({
             ) : null}
           </label>
         ) : null}
-        <label className="st-field">
-          <span>Model id</span>
-          <input
-            name="model-id"
-            list="st-model-ids"
-            spellCheck={false}
-            value={choice.model}
-            disabled={disabled}
-            onChange={(e) => onChoice({ ...choice, model: e.target.value.trim() })}
-          />
-          <datalist id="st-model-ids">
-            {info.models.map((m) => (
-              <option key={m} value={m} />
-            ))}
-          </datalist>
-        </label>
-        {hasKey ? (
+        {choice.provider === 'device' ? (
+          <label className="st-field">
+            <span>Model</span>
+            <select
+              name="device-model"
+              value={choice.model}
+              disabled={disabled || device.loading}
+              onChange={(e) => onChoice({ ...choice, model: e.target.value })}
+            >
+              {DEVICE_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          <label className="st-field">
+            <span>Model id</span>
+            <input
+              name="model-id"
+              list="st-model-ids"
+              spellCheck={false}
+              value={choice.model}
+              disabled={disabled}
+              onChange={(e) => onChoice({ ...choice, model: e.target.value.trim() })}
+            />
+            <datalist id="st-model-ids">
+              {info.models.map((m) => (
+                <option key={m} value={m} />
+              ))}
+            </datalist>
+          </label>
+        )}
+        {choice.provider === 'device' ? (
+          <div className="st-model__keyform" data-testid="device-model">
+            {!device.supported ? (
+              <small className="st-error">
+                This browser has no WebGPU: a model cannot run on this device here.
+              </small>
+            ) : device.ready ? (
+              <p className="st-model__key">
+                <span>Loaded ✓</span>
+                <button
+                  type="button"
+                  className="st-link"
+                  disabled={disabled}
+                  onClick={() => void device.unload()}
+                >
+                  Unload
+                </button>
+              </p>
+            ) : (
+              <button
+                type="button"
+                className="st-btn st-btn--small"
+                disabled={disabled || device.loading}
+                onClick={() => void device.load()}
+              >
+                {device.loading
+                  ? `Loading… ${Math.round(device.progress * 100)}%`
+                  : 'Download and load'}
+              </button>
+            )}
+            {device.error ? <small className="st-error">{device.error}</small> : null}
+          </div>
+        ) : hasKey ? (
           <p className="st-model__key">
             <span>Key saved ✓</span>
             <button
@@ -233,18 +345,35 @@ const ModelPanel = ({
             </button>
           </form>
         )}
-        <p className="st-muted st-small">
-          Your key ({info.keyHint}) stays in this browser, encrypted in its vault, and goes only to{' '}
-          {/* A host name breaks at its dots, not inside a word. */}
-          {info.host.split('.').map((part, i) => (
-            <span key={i}>
-              {i ? '.' : ''}
-              {i ? <wbr /> : null}
-              {part}
-            </span>
-          ))}
-          . Nothing else leaves this device.
-        </p>
+        {choice.provider === 'device' ? (
+          <p className="st-muted st-small">
+            Licence:{' '}
+            {(() => {
+              const l = DEVICE_MODELS.find((m) => m.id === choice.model)?.licence
+              return l ? (
+                <a href={l.url} rel="noopener" target="_blank">
+                  {l.name}
+                </a>
+              ) : null
+            })()}
+            , which you accept by downloading it. Downloaded once from the model hosts and kept in
+            the browser’s cache; then it runs here, on your GPU, and no call leaves this device. A
+            small model follows instructions less well than a cloud one.
+          </p>
+        ) : (
+          <p className="st-muted st-small">
+            Your key ({info.keyHint}) stays in this browser, encrypted in its vault, and goes only
+            to {/* A host name breaks at its dots, not inside a word. */}
+            {info.host.split('.').map((part, i) => (
+              <span key={i}>
+                {i ? '.' : ''}
+                {i ? <wbr /> : null}
+                {part}
+              </span>
+            ))}
+            . Nothing else leaves this device.
+          </p>
+        )}
       </div>
     </details>
   )
@@ -252,14 +381,43 @@ const ModelPanel = ({
 
 // ── The first screen: the two ways ───────────────────────────────────────────
 
+/** The examples, to start a pipeline from one: a small list of choices. */
+const ExampleChooser = ({
+  onPick,
+  onClose,
+}: {
+  onPick: (e: PipelineExample) => void
+  onClose?: () => void
+}) => (
+  <div className="st-examples" role="group" aria-label="Examples">
+    {EXAMPLES.map((e) => (
+      <button key={e.id} type="button" className="st-example" onClick={() => onPick(e)}>
+        <span className="st-example__name">{e.label}</span>
+        <span className="st-muted st-small">
+          {e.definition.nodes.length} nodes · “{e.request}”
+        </span>
+      </button>
+    ))}
+    {onClose ? (
+      <button type="button" className="st-btn st-btn--ghost st-btn--small" onClick={onClose}>
+        Back
+      </button>
+    ) : null}
+  </div>
+)
+
 const Welcome = ({
   onNew,
   onExample,
   onExecutor,
+  choosing,
+  onChoosing,
 }: {
   onNew: () => void
-  onExample: () => void
+  onExample: (e: PipelineExample) => void
   onExecutor: () => void
+  choosing: boolean
+  onChoosing: (open: boolean) => void
 }) => (
   <div className="st-welcome" data-testid="welcome">
     <h2>Two ways to work</h2>
@@ -275,13 +433,19 @@ const Welcome = ({
           except the calls to that provider.
         </p>
         <div className="st-way__actions">
-          <button type="button" className="st-btn st-btn--primary" onClick={onExample}>
+          <button
+            type="button"
+            className="st-btn st-btn--primary"
+            aria-expanded={choosing}
+            onClick={() => onChoosing(!choosing)}
+          >
             Start from an example
           </button>
           <button type="button" className="st-btn" onClick={onNew}>
             New pipeline
           </button>
         </div>
+        {choosing ? <ExampleChooser onPick={onExample} /> : null}
       </section>
       <section className="st-way" aria-labelledby="way-executor">
         <div className="st-way__head">
@@ -474,6 +638,8 @@ export const LocalStudio = ({
   // A new canvas (an example, an empty one) is fitted once; typing its id does not refit it.
   const [started, setStarted] = useState(0)
   const [, setTick] = useState(0)
+  // The example chooser is open (on the first screen, or over the editor from the list's head).
+  const [choosing, setChoosing] = useState(false)
 
   // Which providers have a key: asked of the vault, the keys themselves not kept here.
   useEffect(() => {
@@ -489,14 +655,29 @@ export const LocalStudio = ({
   }, [keys, keyVersion])
 
   const info = providerInfo(choice.provider)
+  // A model on this device: nothing is downloaded until the person asks (Download and load).
+  const deviceChoice = DEVICE_MODELS.find((m) => m.id === choice.model) ?? DEVICE_MODELS[0]!
+  const device = useWebLLMModel(deviceChoice.id, {
+    create: createDeviceModel,
+    contextWindowTokens: deviceChoice.contextWindow,
+  })
+  const onDevice = choice.provider === 'device'
   const ready =
     Boolean(choice.model) &&
-    (choice.provider === 'compatible'
-      ? Boolean(choice.baseURL) && !serverUrlProblem(choice.baseURL ?? '')
-      : keyed.has(choice.provider))
+    (onDevice
+      ? device.ready
+      : choice.provider === 'compatible'
+        ? Boolean(choice.baseURL) && !serverUrlProblem(choice.baseURL ?? '')
+        : keyed.has(choice.provider))
 
   // The default model, built from the choice and its key whenever either changes.
   useEffect(() => {
+    if (onDevice) {
+      setDefaultModel(() =>
+        device.ready ? (device.model as LanguageModel | undefined) : undefined,
+      )
+      return
+    }
     if (!ready) {
       setDefaultModel(undefined)
       return
@@ -512,7 +693,7 @@ export const LocalStudio = ({
     return () => {
       alive = false
     }
-  }, [ready, choice, keys, keyVersion])
+  }, [ready, choice, keys, keyVersion, onDevice, device.ready, device.model])
 
   const saveKey = async (p: LocalProvider, key: string) => {
     await keys.setApiKey(credentialRef(p), key)
@@ -594,7 +775,10 @@ export const LocalStudio = ({
     setInput(request)
   }
   const newPipeline = () => start(emptyPipelineDocument('new-pipeline'))
-  const fromExample = () => start(EXAMPLE, EXAMPLE_REQUEST)
+  const fromExample = (e: PipelineExample) => {
+    setChoosing(false)
+    start(exampleDocument(e), e.request)
+  }
 
   // The document of what is on the canvas.
   const docNow = useMemo(
@@ -642,6 +826,46 @@ export const LocalStudio = ({
   }
 
   // A pipeline, all its versions and its runs - after the person confirms.
+  // ── The canvas survives a reload ───────────────────────────────────────────
+  // What is on the canvas, saved or not, is kept in localStorage (a draft: not a version) and put
+  // back when the page opens - on top of the version it was opened from, if any.
+  const restored = useRef(false)
+  useEffect(() => {
+    if (!listed || restored.current) return
+    restored.current = true
+    const draft = readDraft()
+    if (!draft) return
+    void (async () => {
+      if (draft.selected && draft.version !== undefined) await open(draft.selected, draft.version)
+      else setLoaded(undefined)
+      setDefinition(draft.definition)
+      setName(draft.name)
+      if (draft.input !== undefined) setInput(draft.input)
+    })()
+  }, [listed, open])
+  const draftNow = useRef<Draft | undefined>(undefined)
+  draftNow.current = definition
+    ? {
+        name,
+        definition,
+        input,
+        ...(selected ? { selected } : {}),
+        ...(loaded?.version !== undefined ? { version: loaded.version } : {}),
+      }
+    : undefined
+  useEffect(() => {
+    if (!restored.current) return
+    // Dragging a node changes the definition on every frame; the disk hears about it once.
+    const timer = setTimeout(() => writeDraft(draftNow.current), 250)
+    return () => clearTimeout(timer)
+  }, [definition, name, input, selected, loaded])
+  useEffect(() => {
+    // A reload right after an edit must not lose it.
+    const flush = () => restored.current && writeDraft(draftNow.current)
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  }, [])
+
   const removePipeline = async () => {
     if (!selected || pipeline.isRunning) return
     if (
@@ -665,10 +889,75 @@ export const LocalStudio = ({
     }
   }
 
+  // ── What a node may use besides its model ──────────────────────────────────
+  // The workspace on this device, and its fs_* tools for a node that ticks "Workspace files".
+  const workspace = useMemo(
+    () => new VirtualFileSystem({ dbName: 'agent-studio-files', namespace: 'studio' }),
+    [],
+  )
+  const fileTools = useMemo(() => createFileTools(workspace) as AgentToolSet, [workspace])
+  const toolRegistry = useMemo<Record<string, AgentToolSet>>(
+    () => ({ files: fileTools }),
+    [fileTools],
+  )
+  // The person's own MCP servers: their list under the Studio's own key (not the demo's or the
+  // app's, on the same origin), OAuth back to this page.
+  const mcp = useMcpServers({
+    clientName: 'agent-studio',
+    storageKey: 'agent-studio:mcp-servers',
+    ...(studioClientMetadataUrl() ? { clientMetadataUrl: studioClientMetadataUrl() } : {}),
+  })
+  const connectedKey = mcp.servers
+    .filter((s) => s.status === 'connected')
+    .map((s) => s.name)
+    .join('|')
+  const mcpRegistry = useMemo(
+    () =>
+      Object.fromEntries(
+        connectedKey
+          .split('|')
+          .filter(Boolean)
+          .map((name) => [
+            name,
+            {
+              tools: Object.fromEntries(
+                Object.entries(mcp.tools).filter(([tool]) => tool.startsWith(`${name}__`)),
+              ) as AgentToolSet,
+            },
+          ]),
+      ),
+    [connectedKey, mcp.tools],
+  )
+  const [skills, setSkillsState] = useState<Skill[]>(readSkills)
+  const setSkills = (next: Skill[]) => {
+    setSkillsState(next)
+    saveSkills(next)
+  }
+  const skillRegistry = useMemo(() => Object.fromEntries(skills.map((s) => [s.name, s])), [skills])
+  const editorOptions = useMemo(
+    () => ({
+      tools: [
+        {
+          id: 'files',
+          label: 'Workspace files',
+          description: 'Read and write the files of the workspace on this device (fs_* tools).',
+        },
+      ] as PipelineOption[],
+      mcpServers: connectedKey
+        .split('|')
+        .filter(Boolean)
+        .map((id) => ({ id })) as PipelineOption[],
+      skills: skills.map((s) => ({ id: s.name, description: s.description })) as PipelineOption[],
+    }),
+    [connectedKey, skills],
+  )
+
   // ── Running, in this page ──────────────────────────────────────────────────
   const modelOptions = useMemo<PipelineOption[]>(
     () =>
-      PROVIDERS.filter((p) => p.id !== 'compatible' && keyed.has(p.id)).flatMap((p) =>
+      PROVIDERS.filter(
+        (p) => p.id !== 'compatible' && p.id !== 'device' && keyed.has(p.id),
+      ).flatMap((p) =>
         p.models.map((m) => ({ id: nodeModelId(p.id, m), label: `${p.label}: ${m}` })),
       ),
     [keyed],
@@ -689,12 +978,16 @@ export const LocalStudio = ({
       }
       const model = (defaultModel ?? models[node.model as string]) as ModelInput
       return nodeResolver({
-        // Nobody is asked: a node here has no tools, only its model.
+        // Nobody is asked: the tools a node can name are the workspace on this device and the
+        // person's own MCP servers, ticked node by node in the inspector.
         base: { model, toolApproval: { mode: 'autopilot' } },
         models,
+        tools: toolRegistry,
+        mcpServers: mcpRegistry,
+        skills: skillRegistry,
       })(node)
     },
-    [defaultModel, keys],
+    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry],
   )
   const pipeline = usePipeline(definition ?? EMPTY, { resolveNode })
 
@@ -812,9 +1105,23 @@ export const LocalStudio = ({
   let work: ReactNode
   if (!definition) {
     work = listed ? (
-      <Welcome onNew={newPipeline} onExample={fromExample} onExecutor={onExecutor} />
+      <Welcome
+        onNew={newPipeline}
+        onExample={fromExample}
+        onExecutor={onExecutor}
+        choosing={choosing}
+        onChoosing={setChoosing}
+      />
     ) : (
       <p className="st-muted st-pad">Opening…</p>
+    )
+  } else if (choosing) {
+    // Over the editor: what is on the canvas stays until an example is picked.
+    work = (
+      <div className="st-welcome">
+        <h2>Start from an example</h2>
+        <ExampleChooser onPick={fromExample} onClose={() => setChoosing(false)} />
+      </div>
     )
   } else {
     work = (
@@ -911,12 +1218,15 @@ export const LocalStudio = ({
               minZoom={0.15}
               controller={editorController}
               models={modelOptions}
+              renderContent={(text) => <Markdown text={text} />}
+              tools={editorOptions.tools}
+              mcpServers={editorOptions.mcpServers}
+              skills={editorOptions.skills}
               selection={selection}
               onSelectionChange={setSelection}
               input={input}
               onInputChange={setInput}
               fitKey={`${selected ?? `new-${started}`}:${loaded?.version ?? 0}`}
-              showCode={false}
               theme="dark"
             />
           </div>
@@ -984,7 +1294,11 @@ export const LocalStudio = ({
           onRemoveKey={removeKey}
           ready={ready}
           disabled={running}
+          device={device}
         />
+        <McpPanel mcp={mcp} />
+        <SkillsPanel skills={skills} onChange={setSkills} />
+        <FilesPanel vfs={workspace} />
         <aside className="st-side" aria-label="Pipelines">
           <div className="st-side__head">
             <h2>Pipelines</h2>
@@ -995,6 +1309,14 @@ export const LocalStudio = ({
               disabled={running}
             >
               New
+            </button>
+            <button
+              type="button"
+              className="st-btn st-btn--small st-btn--ghost"
+              onClick={() => setChoosing(true)}
+              disabled={running}
+            >
+              Example
             </button>
           </div>
           <ul className="st-list">

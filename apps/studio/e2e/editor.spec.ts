@@ -2,52 +2,56 @@ import { expect, test, type Page } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
 /**
- * The pipeline editor at /pipeline/, in a real page: the canvas under a real mouse and a real
- * keyboard, and a pipeline run for real - the core's `createPipeline`, one real agent per node,
- * the real `@ai-sdk/google` provider - with only Gemini's HTTP answers scripted.
+ * The pipeline editor in a real page - Pipeline Studio's in-browser mode, the editor's home since
+ * the demo's /pipeline/ page moved here (these tests moved with it from the React package): the
+ * canvas under a real mouse, a real keyboard and real touches, and a pipeline run for real - the
+ * core's `createPipeline`, one real agent per node, the real `@ai-sdk/google` provider - with only
+ * Gemini's HTTP answers scripted.
  */
 
-// The page is served at the site's root, not under the demo's base (see `pipelinePage` in
-// apps/demo/vite.config.ts).
-const PIPELINE = '/pipeline/'
-
-const node = (page: Page, id: string) => page.locator(`.awr-canvas__node[data-awr-node="${id}"]`)
+const node = (page: Page, id: string) =>
+  page.locator(`.st-editor .awr-canvas__node[data-awr-node="${id}"]`)
 const card = (page: Page, id: string) => node(page, id).locator('.awr-pnode')
-const edges = (page: Page) => page.locator('button.awr-canvas__edge-handle')
+const edges = (page: Page) => page.locator('.st-editor button.awr-canvas__edge-handle')
 
-/** The definition as the page saved it. */
+/** The definition on the canvas, as the Studio keeps it across a reload (its draft). */
 const saved = (page: Page) =>
   page.evaluate(
     () =>
-      JSON.parse(localStorage.getItem('agent-web-demo:pipeline') ?? 'null') as {
-        nodes: { id: string; name?: string; position?: { x: number; y: number } }[]
-        edges: { id?: string; from: string; to: string; when?: { kind: string } }[]
-      } | null,
+      (
+        JSON.parse(localStorage.getItem('agent-studio:draft') ?? 'null') as {
+          definition: {
+            nodes: { id: string; name?: string; position?: { x: number; y: number } }[]
+            edges: { id?: string; from: string; to: string; when?: { kind: string } }[]
+          }
+        } | null
+      )?.definition,
   )
 
+/** The Studio on the first example (a writer and a reviewer in a loop, then the publisher). */
 const open = async (page: Page) => {
-  await page.goto(PIPELINE)
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start from an example' }).click()
+  await page
+    .getByRole('group', { name: 'Examples' })
+    .getByRole('button', { name: /Writer and reviewer/ })
+    .click()
   await expect(node(page, 'writer')).toBeVisible()
 }
 
-test('the page loads: one heading, a proper head, the starter pipeline on the canvas', async ({
+/** A (fake) Gemini key in the Model panel. */
+const saveKey = async (page: Page) => {
+  const panel = page.locator('.st-model').first()
+  await panel.getByLabel('API key').fill('AIza-test-key')
+  await panel.getByRole('button', { name: 'Save key' }).click()
+  await expect(page.getByTestId('model-state')).toContainText('✓')
+}
+
+test('the example opens whole: three nodes, the routes as ports, the loop a warning', async ({
   page,
 }) => {
   await open(page)
-  await expect(page).toHaveTitle('Pipeline editor · dudko.dev agents')
-  await expect(page.locator('h1')).toHaveCount(1)
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    'href',
-    'https://agent.dudko.dev/pipeline/',
-  )
-  // Its own card (apps/site/public/og/pipeline.png), with the size and the alt text previews read.
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-    'content',
-    'https://agent.dudko.dev/og/pipeline.png',
-  )
-  await expect(page.locator('meta[property="og:image:width"]')).toHaveAttribute('content', '1200')
-  await expect(page.locator('meta[property="og:image:alt"]')).toHaveAttribute('content', /\S/)
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(3)
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(3)
   await expect(edges(page)).toHaveCount(3)
   await expect(card(page, 'writer').locator('.awr-pnode__entry')).toHaveText('entry')
   // The reviewer's routes are its output ports; the loop back is an edge like any other.
@@ -57,21 +61,6 @@ test('the page loads: one heading, a proper head, the starter pipeline on the ca
   ).toBeVisible()
   // The loop is allowed, and said: a warning, not an error.
   await expect(page.locator('[data-tool="issues"]')).toContainText('1 warning')
-  // Back to the demo and to the docs.
-  await expect(page.getByRole('link', { name: 'Demo' })).toHaveAttribute('href', '/demo/')
-  await expect(page.getByRole('link', { name: 'Docs' })).toHaveAttribute(
-    'href',
-    '/docs/react/pipeline/',
-  )
-  // The other examples load, and the canvas shows them whole.
-  await page.getByLabel('Example').selectOption('research')
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(5)
-  await expect(edges(page)).toHaveCount(6)
-  await page.getByLabel('Example').selectOption('router')
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(4)
-  for (const id of ['triage', 'billing', 'technical', 'general']) {
-    await expect(node(page, id)).toBeInViewport()
-  }
 })
 
 test('with the mouse: add a node, drag it, connect it by dragging from its port, edit and delete', async ({
@@ -79,7 +68,7 @@ test('with the mouse: add a node, drag it, connect it by dragging from its port,
 }) => {
   await open(page)
   await page.getByRole('button', { name: 'Add node' }).click()
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(4)
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(4)
   const added = node(page, 'agent')
   await expect(added).toBeVisible()
   await expect(card(page, 'agent').locator('.awr-pnode__name')).toHaveText('Agent 4')
@@ -145,7 +134,7 @@ test('with the mouse: add a node, drag it, connect it by dragging from its port,
   await page.getByLabel('Name', { exact: true }).fill('Fact checker')
   await expect(card(page, 'agent').locator('.awr-pnode__name')).toHaveText('Fact checker')
   await page.getByRole('toolbar').getByRole('button', { name: 'Delete' }).click()
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(3)
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(3)
   await expect(edges(page)).toHaveCount(3)
 })
 
@@ -217,32 +206,20 @@ test('with the keyboard: add a node, move it, connect it, open it, delete it', a
   // Delete on the node removes it, and the connection into it.
   await added.focus()
   await page.keyboard.press('Delete')
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(3)
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(3)
   await expect(edges(page)).toHaveCount(3)
   // The focus is not lost to the page: it stays on the canvas.
   await expect(page.locator('.awr-canvas')).toBeFocused()
 })
 
-test('the definition survives a reload, and so does the choice between an example and your own', async ({
-  page,
-}) => {
+test('the canvas survives a reload, saved or not', async ({ page }) => {
   await open(page)
   await page.getByRole('button', { name: 'Add node' }).click()
   await page.getByLabel('Name', { exact: true }).fill('Fact checker')
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(4)
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(4)
   // Straight away: the save is delayed while typing, but leaving the page must not lose it.
   await page.reload()
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(4)
-  await expect(card(page, 'agent').locator('.awr-pnode__name')).toHaveText('Fact checker')
-  await expect(page.getByLabel('Example')).toHaveValue('mine')
-
-  // Another example does not throw the visitor's own pipeline away.
-  await page.getByLabel('Example').selectOption('router')
-  await expect(node(page, 'triage')).toBeVisible()
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(4)
-  await page.reload()
-  await expect(node(page, 'triage')).toBeVisible()
-  await page.getByLabel('Example').selectOption('mine')
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(4)
   await expect(card(page, 'agent').locator('.awr-pnode__name')).toHaveText('Fact checker')
 })
 
@@ -287,9 +264,7 @@ test('a run lights the nodes up in order, takes the route, loops once and shows 
   })
 
   await open(page)
-  await page.getByPlaceholder('AIza…').fill('AIza-test-key')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.settings__summary-status').first()).toHaveText('key stored ✓')
+  await saveKey(page)
 
   await page.getByRole('textbox', { name: 'Request' }).fill('A release note for v2')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
@@ -352,9 +327,7 @@ test('a run can be stopped, and a node that fails says why', async ({ page }) =>
     return { text: 'ok' }
   })
   await open(page)
-  await page.getByPlaceholder('AIza…').fill('AIza-test-key')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.settings__summary-status').first()).toHaveText('key stored ✓')
+  await saveKey(page)
 
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(card(page, 'writer')).toHaveAttribute('data-status', 'running')
@@ -397,7 +370,7 @@ test('import, export and copy as code', async ({ page }) => {
       }),
     ),
   })
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(2)
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(2)
   await expect(node(page, 'a')).toBeInViewport()
   await expect(node(page, 'b')).toBeInViewport()
   await expect(
@@ -412,7 +385,7 @@ test('import, export and copy as code', async ({ page }) => {
     buffer: Buffer.from('{"hello": "world"}'),
   })
   await expect(page.locator('.awr-pipeline__notice')).toContainText('Could not import')
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(2)
+  await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(2)
 
   // An invalid definition is flagged; the issue leads to what it is about.
   await node(page, 'b').click({ position: { x: 30, y: 12 } })
@@ -442,126 +415,6 @@ test('import, export and copy as code', async ({ page }) => {
   await expect(dialog).toHaveCount(0)
 })
 
-test('the keys, the model and the MCP servers are the demo’s: one origin, one vault', async ({
-  page,
-}) => {
-  // A key saved in the demo...
-  await page.goto('/demo/')
-  await page.getByPlaceholder('AIza…').fill('AIza-test-key')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.getByRole('button', { name: 'Send' })).toBeVisible()
-  // ...and the way from the demo to the editor.
-  await page.getByRole('link', { name: 'Pipeline' }).click()
-  await expect(page).toHaveURL(/\/pipeline\/$/)
-  // ...is the key here: the model is ready, nothing to enter.
-  await expect(page.locator('.settings__summary-status').first()).toHaveText('key stored ✓')
-  // A node may name any model whose key is in the vault.
-  await node(page, 'writer').click({ position: { x: 30, y: 12 } })
-  const models = page.getByLabel('Model', { exact: true }).last()
-  await expect(models.locator('option').first()).toHaveText('default model')
-  expect(await models.locator('option').count()).toBeGreaterThan(1)
-  // The model chosen here is the model chosen there.
-  await page.locator('.settings__summary').first().click()
-  await page.locator('.settings select').first().selectOption('google-pro')
-  await page.getByRole('link', { name: 'Demo' }).click()
-  await expect(page).toHaveURL(/\/demo\/$/)
-  await expect(page.locator('.settings__summary-value').first()).toContainText('Pro')
-})
-
-test('a node gets the capabilities it ticks - and the tiers and the decision model of the demo - and no other node does', async ({
-  page,
-}) => {
-  const calls = await mockGemini(
-    page,
-    (c: GeminiCall): GeminiReply => {
-      if (c.system.includes('Router of one step')) {
-        return { text: JSON.stringify({ route: 'ROUTER-MODEL-WAS-ASKED' }) }
-      }
-      if (c.stage === 'planner') {
-        return {
-          text: JSON.stringify({
-            thought: 'One hard step.',
-            steps: [{ description: 'Work it out', complexity: 'high' }],
-          }),
-        }
-      }
-      if (c.stage === 'synthesizer') return { text: 'An answer.' }
-      return { text: 'Worked on it.' }
-    },
-    // The route is a closed question: the decision model answers it.
-    {
-      decide: (q) => ({
-        choice: q.options.includes('second') ? 'second' : q.options[0],
-        confidence: 0.97,
-      }),
-    },
-  )
-  await open(page)
-  await page.getByPlaceholder('AIza…').fill('AIza-test-key')
-  await page.getByRole('button', { name: 'Save' }).click()
-  await expect(page.locator('.settings__summary-status').first()).toHaveText('key stored ✓')
-
-  await page.locator('.awr-pipeline input[type=file]').setInputFiles({
-    name: 'caps.json',
-    mimeType: 'application/json',
-    buffer: Buffer.from(
-      JSON.stringify({
-        version: 1,
-        name: 'Capabilities',
-        entry: 'a',
-        nodes: [
-          {
-            id: 'a',
-            name: 'Coder',
-            instructions: 'NODE-A works with code.',
-            tools: ['code', 'web'],
-            routes: [
-              { label: 'second', description: 'Hand over to the second node' },
-              { label: 'stop', description: 'Nothing more to do' },
-            ],
-          },
-          { id: 'b', name: 'Plain', instructions: 'NODE-B only writes.' },
-        ],
-        edges: [{ from: 'a', to: 'b', when: { kind: 'route', label: 'second' } }],
-      }),
-    ),
-  })
-  await expect(page.locator('.awr-canvas__node')).toHaveCount(2)
-
-  // The inspector offers the capabilities as things a node can tick, and says what each is.
-  await node(page, 'a').click({ position: { x: 30, y: 12 } })
-  await expect(page.getByLabel('Run code')).toBeChecked()
-  await expect(page.getByLabel('Web pages')).toBeChecked()
-  await expect(page.getByLabel('Helpers')).not.toBeChecked()
-  await expect(page.getByLabel('Media')).not.toBeChecked()
-
-  await page.getByRole('textbox', { name: 'Request' }).fill('Do the thing')
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 30_000 })
-  await expect(page.locator('.awr-pvisit__name')).toHaveText(['Coder', 'Plain'])
-
-  const executorOf = (marker: string) =>
-    calls.filter((c) => c.stage === 'executor' && c.system.includes(marker))
-  const a = executorOf('NODE-A')
-  const b = executorOf('NODE-B')
-  expect(a.length).toBeGreaterThan(0)
-  expect(b.length).toBeGreaterThan(0)
-  // The ticked node has run_js and web_fetch; nobody has what nobody ticked.
-  expect(a[0].tools).toEqual(expect.arrayContaining(['run_js', 'web_fetch']))
-  expect(a[0].tools).not.toContain('spawn_subagent')
-  expect(a[0].tools).not.toContain('generate_image')
-  for (const tool of ['run_js', 'web_fetch', 'spawn_subagent', 'generate_image', 'web_search']) {
-    expect(b[0].tools).not.toContain(tool)
-  }
-  // Model tiers reach every node: the step rated hard ran on the provider's strongest model.
-  expect(a[0].model).toBe('gemini-3.1-pro-preview')
-  expect(b[0].model).toBe('gemini-3.1-pro-preview')
-  // The route was the decision model's: the router call of the language model never ran.
-  expect(calls.decisions.some((d) => d.options.includes('second'))).toBe(true)
-  expect(calls.filter((c) => c.system.includes('Router of one step'))).toHaveLength(0)
-  await expect(page.locator('.awr-pvisit__route')).toHaveText(['route: second'])
-})
-
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
 
@@ -579,11 +432,8 @@ test.describe('on a phone', () => {
     await open(page)
     await noSidewaysScroll(page)
     await expect(page.locator('.awr-pipeline')).toHaveClass(/awr-pipeline--narrow/)
-    // A graph wider than a phone is shown from its entry at a readable size, not whole and tiny...
-    await expect(node(page, 'writer')).toBeInViewport({ ratio: 0.99 })
-    expect((await node(page, 'writer').boundingBox())!.width).toBeGreaterThan(160)
-    await expect(node(page, 'publisher')).not.toBeInViewport()
-    // ...and Fit shows all of it.
+    // The Studio opens the whole graph on a phone (its canvas fits all of it), and Fit keeps it so.
+    await page.locator('.st-editor').scrollIntoViewIfNeeded()
     await page.getByRole('button', { name: 'Fit' }).tap()
     for (const id of ['writer', 'reviewer', 'publisher']) {
       await expect(node(page, id)).toBeInViewport({ ratio: 0.99 })
@@ -595,7 +445,6 @@ test.describe('on a phone', () => {
       page.getByRole('button', { name: 'Fit' }),
       page.getByRole('button', { name: 'Run', exact: true }),
       page.getByRole('textbox', { name: 'Request' }),
-      page.getByLabel('Example'),
     ]) {
       const box = (await control.boundingBox())!
       expect(
@@ -615,12 +464,14 @@ test.describe('on a phone', () => {
     expect((await sheet.boundingBox())!.height).toBeLessThan(60)
     await sheet.getByRole('button', { name: 'Show details' }).tap()
     await expect(sheet).toHaveClass(/is-open/)
-    await expect(page.getByLabel('Instructions')).toBeVisible()
+    await expect(page.getByLabel('Instructions', { exact: true })).toBeVisible()
     // It slides up: wait for it to arrive.
     await expect.poll(async () => (await sheet.boundingBox())!.height).toBeGreaterThan(200)
     const opened = (await sheet.boundingBox())!
-    expect(opened.x).toBeLessThanOrEqual(13)
-    expect(opened.width).toBeGreaterThan(360)
+    // The sheet spans the editor, edge to edge.
+    const editor = (await page.locator('.st-editor .awr-pipeline').boundingBox())!
+    expect(Math.abs(opened.x - editor.x)).toBeLessThanOrEqual(2)
+    expect(opened.width).toBeGreaterThanOrEqual(editor.width - 4)
     await noSidewaysScroll(page)
     await sheet.getByRole('button', { name: 'Hide details' }).tap()
     await expect(sheet).not.toHaveClass(/is-open/)
@@ -640,7 +491,10 @@ test.describe('on a phone', () => {
     page,
   }) => {
     await open(page)
-    const canvas = page.locator('.awr-canvas')
+    const canvas = page.locator('.st-editor .awr-canvas')
+    await canvas.scrollIntoViewIfNeeded()
+    // The page scrolls past the panels above the editor; the gestures on the canvas must not move it.
+    const scrolled = await page.evaluate(() => window.scrollY)
     expect(await canvas.evaluate((el) => getComputedStyle(el).touchAction)).toBe('none')
     const box = (await canvas.boundingBox())!
     const start = (await node(page, 'writer').boundingBox())!
@@ -659,7 +513,7 @@ test.describe('on a phone', () => {
     const panned = (await node(page, 'writer').boundingBox())!
     expect(panned.x - start.x).toBeGreaterThan(40)
     expect(panned.y - start.y).toBeGreaterThan(60)
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled)
 
     // Two fingers moving apart: the canvas zooms in, the page's own zoom stays 1.
     const cy = box.y + box.height / 2
@@ -677,13 +531,7 @@ test.describe('on a phone', () => {
     const zoomed = (await node(page, 'writer').boundingBox())!
     expect(zoomed.width).toBeGreaterThan(panned.width * 1.5)
     expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1)
-    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0])
-    await noSidewaysScroll(page)
-  })
-
-  test('the demo and its new link fit a phone too', async ({ page }) => {
-    await page.goto('/demo/')
-    await expect(page.getByRole('link', { name: 'Pipeline' })).toBeVisible()
+    expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, scrolled])
     await noSidewaysScroll(page)
   })
 })

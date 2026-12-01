@@ -62,8 +62,8 @@ export interface DemoSettings {
    */
   media: boolean
   /**
-   * The decision model (Google's `gemini-decision-1`) answers the replanner's continue / finish
-   * and a pipeline node's route. On when possible: needs a Google key in the vault.
+   * The decision model (Google's `gemini-decision-1`) answers the replanner's continue /
+   * finish. On when possible: needs a Google key in the vault.
    */
   decision: boolean
   /**

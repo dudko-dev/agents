@@ -19,7 +19,10 @@
     "@ai-sdk/google": "^4.0.128",
     "@ai-sdk/openai": "^4.0.125",
     "@ai-sdk/openai-compatible": "^3.0.96",
+    "@browser-ai/web-llm": "^3.0.4",
     "@dudko.dev/agent-web": "workspace:*",
+    "@mlc-ai/web-llm": "^0.2.89",
+    "@modelcontextprotocol/client": "^2.4.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "ai": "^7.0.184",
     "react": "^19.3.1",
@@ -29,6 +32,7 @@
   "devDependencies": {
     "@dudko.dev/agent-web-react": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
+    "@dudko.dev/test-servers": "workspace:*",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.3",

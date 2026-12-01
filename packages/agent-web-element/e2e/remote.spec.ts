@@ -127,7 +127,7 @@ test('dd-agent-tool-result: live for a call of a message sent here, not for its 
       tool: 'open_site_page',
       callId: expect.stringMatching(/^1:1:\d+$/),
       ok: true,
-      output: { url: 'https://agent.dudko.dev/pipeline/' },
+      output: { url: 'https://agent.dudko.dev/studio/' },
       live: true,
     },
   ])

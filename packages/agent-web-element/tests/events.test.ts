@@ -75,7 +75,7 @@ test('step.tool-result → tool-result: the tool, its output, ok, and live / the
     type: 'step.tool-result',
     step,
     name: 'open_site_page',
-    output: { url: 'https://agent.dudko.dev/pipeline/' },
+    output: { url: 'https://agent.dudko.dev/studio/' },
     ok: true,
   } as never
   assert.deepEqual(elementEventsOf(event, { live: true, id: '3:1:7' })[1], {
@@ -84,7 +84,7 @@ test('step.tool-result → tool-result: the tool, its output, ok, and live / the
       tool: 'open_site_page',
       callId: '3:1:7',
       ok: true,
-      output: { url: 'https://agent.dudko.dev/pipeline/' },
+      output: { url: 'https://agent.dudko.dev/studio/' },
       live: true,
     },
   })

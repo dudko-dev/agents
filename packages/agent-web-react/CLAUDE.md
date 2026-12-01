@@ -626,8 +626,10 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   390 / 320 px - its counter ("1/2") one line beside a long description that wraps (`flex: none`,
   `nowrap`; Safari broke it at the slash), and a tool call's row (name, input, cost) wraps its cost
   to the next line instead of taking the transcript sideways (`.awr-tool__row` `flex-wrap`, the input
-  `flex: 1 1 0`; it overflowed a 320 px side panel). `pipeline.spec.ts`: the pipeline editor at `/pipeline/` - mouse, keyboard, a real
-  run against the scripted endpoint, a reload, a phone (touch pan and pinch through CDP).
+  `flex: 1 1 0`; it overflowed a 320 px side panel). The pipeline editor's browser tests live with
+  its page, Pipeline Studio (`apps/studio/e2e/editor.spec.ts`: mouse, keyboard, a real run against
+  a scripted endpoint, a reload, a phone - touch pan and pinch through CDP): a change to the editor
+  runs them through `pnpm affected` (`studio` depends on this package).
   `overlay.spec.ts`: a side panel on a phone (chats, files) closes on a tap on the shaded chat beside
   it (`.awr-chat__scrim`), on Esc and on its × (the wide case - no shade, Esc leaves the panels - is
   in `apps/app/e2e/overlay.spec.ts`: the demo's chat column is narrow even on a wide screen); its
@@ -666,11 +668,8 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   loopback by `page-server.ts` while the test runs - never built into the demo or the site) against
   `@dudko.dev/test-servers`. Keep test pages there; do not add hidden routes to the demo.
 - `apps/demo/` (monorepo root) — the Vite + React demo (aliases the library to this package's `dist`).
-  One Vite project, two pages: the demo (`index.html`, served at `/demo/`) and the pipeline editor
-  (`pipeline/index.html`, `src/pipeline/`, served at `/pipeline/`). They share source - the model
-  state (`use-model.ts`), `Settings`, `McpPanel`, `models.ts`, `cloud.ts` - and one origin, so the
-  key vault, the chosen model and the MCP server list are the same on both. Change the shared
-  modules with both pages in mind.
+  One page, served at `/demo/`. The pipeline editor's page is Pipeline Studio (`apps/studio`, at
+  `/studio/`; the old `/pipeline/` redirects there).
 
 ## Commands
 

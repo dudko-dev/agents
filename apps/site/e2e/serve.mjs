@@ -1,6 +1,7 @@
 // The BUILT site (apps/site/dist), served as Cloudflare serves it, for the site's own browser
-// tests (e2e/support-chat.spec.ts): files by path (a directory's index.html), and the headers of
-// public/_headers applied rule by rule. Every CSP gets `report-uri /__csp-report` for the tests
+// tests (e2e/support-chat.spec.ts): files by path (a directory's index.html), the rules of
+// public/_redirects (exact paths and a trailing `*`), and the headers of public/_headers applied
+// rule by rule. Every CSP gets `report-uri /__csp-report` for the tests
 // only (`GET /__csp-reports` lists what was reported); the policy is otherwise the one deployed.
 // A copy of apps/app/e2e/serve-site.mjs (the apps import nothing of each other).
 // `node e2e/serve.mjs <port>`.
@@ -42,6 +43,22 @@ const headersFor = (path) => {
   return out
 }
 
+/** `_redirects`: `from to status` per line, `*` at the end of `from` matches the rest. */
+const redirects = existsSync(join(SITE, '_redirects'))
+  ? readFileSync(join(SITE, '_redirects'), 'utf8')
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'))
+      .map((line) => {
+        const [from, to, status] = line.split(/\s+/)
+        return { from, to, status: Number(status) || 302 }
+      })
+  : []
+const redirectFor = (path) =>
+  redirects.find((r) =>
+    r.from.endsWith('*') ? path.startsWith(r.from.slice(0, -1)) : path === r.from,
+  )
+
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -78,6 +95,14 @@ createServer((req, res) => {
     if (req.method === 'DELETE') reports.length = 0
     res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(reports))
     return
+  }
+  const moved = redirectFor(url.pathname)
+  if (moved) {
+    res.writeHead(moved.status, {
+      location: moved.to,
+      ...Object.fromEntries(headersFor(url.pathname)),
+    })
+    return res.end()
   }
   const path = normalize(decodeURIComponent(url.pathname))
   let file = join(SITE, path)

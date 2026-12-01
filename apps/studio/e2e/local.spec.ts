@@ -5,6 +5,7 @@
 // reload - under the site's Content-Security-Policy, with nothing sent to an executor.
 import { expect, test, type Page } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { recordViolations } from './policy.ts'
 
 const EXECUTOR = () => process.env.EXECUTOR_URL as string
 const TOKEN = () => process.env.EXECUTOR_TOKEN as string
@@ -33,13 +34,19 @@ const card = (page: Page, id: string) =>
 /** The example in the list of pipelines. */
 const listed = (page: Page) =>
   page.getByRole('complementary', { name: 'Pipelines' }).getByRole('button', {
-    name: /Draft and review/,
+    name: /Write, review, publish/,
   })
+
+/** "Start from an example", then the one named. */
+const startExample = async (page: Page, name: RegExp) => {
+  await page.getByRole('button', { name: 'Start from an example' }).click()
+  await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
+}
 
 const nodeOf = (c: GeminiCall): string | undefined => {
   if (c.system.includes('Write the text the request asks for')) return 'writer'
   if (c.system.includes('Review the text against the request')) return 'reviewer'
-  if (c.system.includes('Give the approved text its final form')) return 'editor'
+  if (c.system.includes('Format the approved text for publication')) return 'publisher'
   return undefined
 }
 
@@ -96,6 +103,20 @@ test('the first screen: this browser by default, the two ways, the mode always s
   await page.getByRole('button', { name: 'This browser', exact: true }).click()
   await expect(page.getByTestId('welcome')).toBeVisible()
   expect(violations).toEqual([])
+})
+
+test('no CSP violation at all: the first screen, an example, a run (a hidden eval probe too)', async ({
+  page,
+}) => {
+  const violations = await recordViolations(page)
+  await mockGemini(page, scripted())
+  await page.goto('./')
+  await expect(page.getByTestId('welcome')).toBeVisible()
+  await startExample(page, /Writer and reviewer/)
+  await addKey(page)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+  expect(await violations()).toEqual([])
 })
 
 test('guard: in this browser nothing is sent to an executor, not even with a saved connection', async ({
@@ -157,8 +178,8 @@ test('create from the example, save a version, run in the browser and watch it; 
   const violations = watchPolicy(page)
   const calls = await mockGemini(page, scripted())
   await page.goto('./')
-  await page.getByRole('button', { name: 'Start from an example' }).click()
-  await expect(page.getByLabel('Pipeline id')).toHaveValue('draft-and-review')
+  await startExample(page, /Writer and reviewer/)
+  await expect(page.getByLabel('Pipeline id')).toHaveValue('write-review-publish')
   await expect(card(page, 'writer')).toBeVisible()
   // Run before a key: said, nothing sent.
   await page.getByRole('button', { name: 'Run', exact: true }).click()
@@ -166,7 +187,9 @@ test('create from the example, save a version, run in the browser and watch it; 
   expect(calls).toEqual([])
   await addKey(page)
   await page.getByRole('button', { name: 'Save version' }).click()
-  await expect(page.locator('.st-notice')).toHaveText('Saved draft-and-review v1 in this browser.')
+  await expect(page.locator('.st-notice')).toHaveText(
+    'Saved write-review-publish v1 in this browser.',
+  )
   await expect(listed(page)).toBeVisible()
   // Run v1 from the editor's run bar (the request is the example's).
   await page.getByRole('button', { name: 'Run', exact: true }).click()
@@ -174,8 +197,8 @@ test('create from the example, save a version, run in the browser and watch it; 
     /Run [0-9a-f]{8} started on v1 in this browser/,
   )
   await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
-  await expect(page.locator('.awr-pipeline')).toContainText('editor says ok')
-  await expect(card(page, 'editor')).toHaveAttribute('data-status', 'done')
+  await expect(page.locator('.awr-pipeline')).toContainText('publisher says ok')
+  await expect(card(page, 'publisher')).toHaveAttribute('data-status', 'done')
   // Every call went to the provider with the person's key; none to anywhere else.
   expect(calls.length).toBeGreaterThan(3)
   expect(new Set(calls.map((c) => c.key))).toEqual(new Set([FAKE_KEY]))
@@ -187,13 +210,13 @@ test('create from the example, save a version, run in the browser and watch it; 
   const row = page.locator('.st-table tbody tr').first()
   await expect(row).toContainText('Done')
   await row.getByRole('button').click()
-  await expect(page.getByTestId('run-answer')).toHaveText('editor says ok')
+  await expect(page.getByTestId('run-answer')).toHaveText('publisher says ok')
   await expect(page.locator('.st-visit[data-node="reviewer"]')).toContainText('route: approved')
 
   // A reload: the pipeline, its version and its run are still on the device.
   await page.reload()
   await listed(page).click()
-  await expect(page.getByLabel('Pipeline id')).toHaveValue('draft-and-review')
+  await expect(page.getByLabel('Pipeline id')).toHaveValue('write-review-publish')
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled()
   await page.getByRole('tab', { name: 'Runs' }).click()
   await expect(page.locator('.st-table tbody tr').first()).toContainText('Done')
@@ -201,25 +224,27 @@ test('create from the example, save a version, run in the browser and watch it; 
 
   // An edit is a new version; the first stays as it was.
   await page.getByRole('tab', { name: 'Editor' }).click()
-  await card(page, 'editor').click()
+  await card(page, 'publisher').click()
   const instructions = page.locator('.awr-pipeline__inspector textarea').first()
   await instructions.fill(`Use sk-${'FAKE'.repeat(6)} for it.`)
   await page.getByRole('button', { name: 'Save version' }).click()
   await expect(page.locator('.st-issues')).toContainText('secret value')
   await instructions.fill('Give it a title.')
   await page.getByRole('button', { name: 'Save version' }).click()
-  await expect(page.locator('.st-notice')).toHaveText('Saved draft-and-review v2 in this browser.')
+  await expect(page.locator('.st-notice')).toHaveText(
+    'Saved write-review-publish v2 in this browser.',
+  )
   await expect(page.getByLabel('Version')).toHaveValue('2')
   await page.getByLabel('Version').selectOption('1')
-  await card(page, 'editor').click()
-  await expect(instructions).toHaveValue(/final form/)
+  await card(page, 'publisher').click()
+  await expect(instructions).toHaveValue(/Format the approved text/)
 
   // Delete: asked first - a No keeps it, a Yes removes it, its versions and its runs.
   page.once('dialog', (d) => void d.dismiss())
   await page.getByRole('button', { name: 'Delete pipeline' }).click()
   await expect(listed(page)).toBeVisible()
   page.once('dialog', (d) => {
-    expect(d.message()).toContain('draft-and-review')
+    expect(d.message()).toContain('write-review-publish')
     void d.accept()
   })
   await page.getByRole('button', { name: 'Delete pipeline' }).click()
@@ -235,7 +260,7 @@ test('a run is cancelled from the run bar, then run again from its panel', async
   let slow = true
   await mockGemini(page, scripted({ slow: () => slow }))
   await page.goto('./')
-  await page.getByRole('button', { name: 'Start from an example' }).click()
+  await startExample(page, /Writer and reviewer/)
   await addKey(page)
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(card(page, 'writer')).toHaveAttribute('data-status', 'running')
@@ -301,9 +326,20 @@ for (const width of [390, 320]) {
     await page.goto('./')
     await expect(page.getByTestId('welcome')).toBeVisible()
     await noSidewaysScroll(page)
-    await page.getByRole('button', { name: 'Start from an example' }).click()
+    await startExample(page, /Writer and reviewer/)
     await expect(card(page, 'writer')).toBeVisible()
     await noSidewaysScroll(page)
+    // The editor's toolbar is one row, every control inside it (none cut off at the edge).
+    const outside = await page.evaluate(() => {
+      const bar = document
+        .querySelector('.st-editor .awr-pipeline__toolbar')!
+        .getBoundingClientRect()
+      return [...document.querySelectorAll('.st-editor .awr-pipeline__toolbar button')]
+        .map((b) => b.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+        .filter((r) => r.right > bar.right + 0.5 || r.top > bar.top + 20).length
+    })
+    expect(outside).toBe(0)
     await addKey(page)
     await page.getByRole('button', { name: 'Run', exact: true }).click()
     await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })

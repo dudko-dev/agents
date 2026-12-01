@@ -2,22 +2,22 @@
 //
 //   scripts/og-card.html  the card: layout and type, colours from src/styles/tokens.css, the logo
 //                         from src/assets/mark.svg
-//   apps/site/dist        for /demo/ and /pipeline/: a strip of the page itself, as the built site
+//   apps/site/dist        for /demo/: a strip of the page itself, as the built site
 //                         serves it, rendered by a real browser
 //
 //   pnpm nx build site && pnpm --filter site og-cards [--out <dir>]
 //
-// Writes public/og.png (the landing page, the licence and the docs), public/og/demo.png and
-// public/og/pipeline.png: 1200×630 PNGs. Run it by hand when a card's words, the logo, the tokens
-// or the look of those two pages change, and commit the PNGs. It is not part of the build on
+// Writes public/og.png (the landing page, the licence and the docs) and public/og/demo.png:
+// 1200×630 PNGs. Run it by hand when a card's words, the logo, the tokens or the look of the demo
+// change, and commit the PNGs. It is not part of the build on
 // purpose: it needs Chromium and the Inter font, which the Cloudflare build has neither of, and a
 // build must not depend on a browser. Platforms cache a card by its URL for days: after changing
 // one, ask the owner to re-scrape it (or give the file a new name).
 //
-// The two pages are shown in use. A dummy key is saved and the model's answers are scripted here,
+// The demo is shown in use. A dummy key is saved and the model's answers are scripted here,
 // by intercepting the page's requests to the Gemini API - no key, no network, the same picture on
 // every run. Everything else is the real built page: the agent loop, its tools, the sticky-notes
-// board, the pipeline canvas and its run. Any other request leaving the page is refused.
+// board. Any other request leaving the page is refused.
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, extname, join, resolve } from 'node:path'
@@ -215,71 +215,6 @@ const shootDemo = async (browser, origin) => {
   return shot
 }
 
-/** /pipeline/: the starter pipeline mid-run - writer and reviewer done twice, publisher at work. */
-const shootPipeline = async (browser, origin) => {
-  // Wide enough for the canvas to show the graph at full size, loop and all.
-  const page = await browser.newPage({
-    viewport: { width: 1440, height: 900 },
-    deviceScaleFactor: 2,
-    reducedMotion: 'reduce',
-  })
-  let reviews = 0
-  let release
-  const publishing = new Promise((r) => (release = r))
-  const ANSWERS = {
-    writer: ['Draft one.', 'Draft two, with the notes taken in.'],
-    reviewer: ['Too thin: say what changed.', 'Ready.'],
-    publisher: ['# Pipelines\n\nDraft two, published.'],
-  }
-  const visits = {}
-  await scriptGemini(page, async (c) => {
-    // The small call that picks the reviewer's route: revise first, approved the second time.
-    if (c.system.includes('Router of one step')) {
-      reviews++
-      return JSON.stringify({ route: reviews === 1 ? 'revise' : 'approved' })
-    }
-    const who = c.system.includes('Write the text the request asks for')
-      ? 'writer'
-      : c.system.includes('Review the text against the request')
-        ? 'reviewer'
-        : c.system.includes('Format the approved text for publication')
-          ? 'publisher'
-          : undefined
-    if (!who) return 'ok'
-    if (c.stage === 'planner') {
-      visits[who] = (visits[who] ?? 0) + 1
-      // Hold the publisher at work: the shot is taken while it runs.
-      if (who === 'publisher') await publishing
-      return plan('Do the work')
-    }
-    if (c.stage === 'replanner') return JSON.stringify({ decision: 'finish', reason: 'done' })
-    if (c.stage === 'synthesizer') return ANSWERS[who][(visits[who] ?? 1) - 1] ?? 'Done.'
-    return 'Worked on it.'
-  })
-  await page.goto(`${origin}/pipeline/`)
-  await saveKey(page)
-  await page
-    .getByRole('textbox', { name: 'Request' })
-    .fill('A release note for v2: pipelines, a graph of agents with conditions and loops')
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await page
-    .locator('.awr-canvas__node[data-awr-node="publisher"] .awr-pnode[data-status="running"]')
-    .waitFor({ timeout: RUN_TIMEOUT })
-  await page.evaluate(() => document.fonts.ready)
-  await page.mouse.move(0, 0)
-  // The editor from its toolbar to the bottom of the canvas, margins included.
-  const editor = await page.locator('.awr-pipeline').boundingBox()
-  const stage = await page.locator('.awr-pipeline__stage').boundingBox()
-  const top = editor.y - 8
-  const shot = await page.screenshot({
-    clip: { x: 0, y: top, width: 1440, height: stage.y + stage.height + 10 - top },
-    animations: 'disabled',
-  })
-  release()
-  await page.close()
-  return shot
-}
-
 // ---------- the cards ----------
 
 const CARDS = [
@@ -293,18 +228,9 @@ const CARDS = [
     shoot: shootDemo,
     scale: 0.94,
   },
-  {
-    file: 'og/pipeline.png',
-    layout: 'page',
-    title: 'Pipeline editor',
-    line: 'Draw a graph of agents, then run it in your browser.',
-    url: 'agent.dudko.dev/pipeline',
-    shoot: shootPipeline,
-    scale: 0.9,
-  },
 ]
 
-if (!existsSync(join(dist, 'demo/index.html')) || !existsSync(join(dist, 'pipeline/index.html'))) {
+if (!existsSync(join(dist, 'demo/index.html'))) {
   throw new Error(`the site is not built (${dist}): run \`pnpm nx build site\` first`)
 }
 

@@ -54,7 +54,7 @@
           "{workspaceRoot}/apps/site/scripts/sync-docs.mjs",
           "{workspaceRoot}/apps/app/index.html",
           "{workspaceRoot}/apps/demo/index.html",
-          "{workspaceRoot}/apps/demo/pipeline/index.html",
+          "{workspaceRoot}/apps/studio/index.html",
           "{workspaceRoot}/.github/FUNDING.yml"
         ]
       },
