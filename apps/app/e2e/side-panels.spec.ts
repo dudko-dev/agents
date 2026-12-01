@@ -406,6 +406,8 @@ test.describe('the window of an installed iPhone app', () => {
     expect(header.top).toBeGreaterThanOrEqual(INSETS.top)
 
     await page.getByRole('button', { name: 'Show chats' }).click()
+    // The panel at rest (it slides in): what is reachable is read where it stays.
+    await atRest(page)
     await page.evaluate(() => window.scrollTo(0, 25))
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     await reachable(head(sidebar(page)).getByRole('button', { name: 'New chat' }))
