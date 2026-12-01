@@ -2,7 +2,7 @@
 // from (the demo's pipeline page had them), the workspace files (a scripted tool call writes one),
 // the person's own MCP server (a real one on loopback: @dudko.dev/test-servers), the person's own
 // skills - under the site's Content-Security-Policy, with a scripted Gemini (no real key).
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 import { importDefinition, RESEARCH_TO_FILE } from './fixtures.ts'

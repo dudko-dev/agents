@@ -1,4 +1,4 @@
-import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page } from './test.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
 /**

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 import { mockGemini, plan, type GeminiCall } from '../../agent-web-react/e2e/gemini.ts'
 import { startPageServer, type IPageServer } from './page-server.ts'
 

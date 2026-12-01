@@ -1,5 +1,11 @@
-import { test as base } from '@playwright/test'
+import { test as playwright } from '@playwright/test'
 import { domHelpers, shadowBoot } from './shadow.ts'
+import { motionFixtures, type MotionOption } from './still.ts'
+
+export * from '@playwright/test'
+
+/** The page runs still unless a spec asks for `motion` (`still.ts`). */
+const base = playwright.extend<MotionOption>(motionFixtures)
 
 /**
  * `test` of the specs that run in both projects: the light DOM (`chromium`) and the chat inside

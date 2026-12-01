@@ -1,4 +1,8 @@
-import { expect, test as base } from '@playwright/test'
+import { expect, test as playwright } from '@playwright/test'
+import { motionFixtures, type MotionOption } from '../../../packages/agent-web-react/e2e/still.ts'
+
+/** The page runs still unless a spec asks for `motion` (`still.ts` of the React package). */
+const base = playwright.extend<MotionOption>(motionFixtures)
 
 /** What broke a Content-Security-Policy during a test, by whose document it was. */
 export interface CspSeen {
