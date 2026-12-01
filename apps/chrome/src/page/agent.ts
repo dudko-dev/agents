@@ -14,6 +14,7 @@ import {
   type ElementLike,
 } from './dom.ts'
 import type { PageCommand, PageReply } from './commands.ts'
+import { newDocTag, refProblem, refText } from './refs.ts'
 
 /**
  * The page agent: injected into a tab by the service worker (`chrome.scripting.executeScript`
@@ -37,11 +38,14 @@ declare global {
 const refOf = new WeakMap<Element, string>()
 const byRef = new Map<string, WeakRef<Element>>()
 let nextRef = 1
+// This document's tag: this world (and so this script) is new for every document the tab shows,
+// so a ref of an earlier document - whose numbers start at e1 again here - is told apart and refused.
+const DOC = newDocTag((b) => crypto.getRandomValues(b))
 
 const refFor = (el: Element): string => {
   let ref = refOf.get(el)
   if (!ref) {
-    ref = `e${nextRef++}`
+    ref = refText(nextRef++, DOC)
     refOf.set(el, ref)
     byRef.set(ref, new WeakRef(el))
   }
@@ -49,6 +53,8 @@ const refFor = (el: Element): string => {
 }
 
 const elementOf = (ref: string): Element => {
+  const problem = refProblem(ref, DOC)
+  if (problem) throw new Error(problem)
   const el = byRef.get(ref)?.deref()
   if (!el || !el.isConnected)
     throw new Error(`${ref} is stale or unknown: take a new page_snapshot and use its refs`)
@@ -189,6 +195,7 @@ const snapshot = (maxChars: number) => {
     truncated = true
   }
   return {
+    doc: DOC,
     url: location.href,
     title: document.title,
     viewport: {
@@ -371,8 +378,11 @@ const run = async (cmd: PageCommand): Promise<PageReply> => {
       return scrollPage(cmd.direction, cmd.ref)
     case 'wait':
       return waitForText(cmd.text, cmd.timeoutMs)
+    case 'doc':
+      return { doc: DOC }
     case 'viewport':
       return {
+        doc: DOC,
         width: innerWidth,
         height: innerHeight,
         devicePixelRatio,

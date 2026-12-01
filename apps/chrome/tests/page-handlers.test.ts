@@ -35,7 +35,10 @@ test('guard: no page work on a browser page, a store, incognito or a tab leaving
       /off limits/,
     )
     await assert.rejects(h.page_capture({ tabId, fullPage: false }), /off limits/)
-    await assert.rejects(h.cdp_input({ tabId, input: { type: 'text', text: 'x' } }), /off limits/)
+    await assert.rejects(
+      h.cdp_input({ tabId, doc: 'doc01', input: { type: 'text', text: 'x' } }),
+      /off limits/,
+    )
     await assert.rejects(h.cdp_console({ tabId }), /off limits/)
   }
   assert.deepEqual(
@@ -106,15 +109,18 @@ test('guard: page_navigate never opens a browser, extension or store page, and l
     'file:///etc/passwd',
     'https://u:p@shop.example/',
   ])
-    await assert.rejects(h.page_navigate({ tabId: WEB.id!, url }), /off limits/, url)
+    await assert.rejects(h.page_navigate({ tabId: WEB.id!, doc: 'doc01', url }), /off limits/, url)
   await assert.rejects(
-    h.page_navigate({ tabId: SETTINGS.id!, url: 'https://a.example/' }),
+    h.page_navigate({ tabId: SETTINGS.id!, doc: 'doc01', url: 'https://a.example/' }),
     /off limits/,
   )
-  assert.deepEqual(await h.page_navigate({ tabId: WEB.id!, url: 'https://a.example/x?t=1' }), {
-    navigating: 1,
-    to: 'https://a.example/x',
-  })
+  assert.deepEqual(
+    await h.page_navigate({ tabId: WEB.id!, doc: 'doc01', url: 'https://a.example/x?t=1' }),
+    {
+      navigating: 1,
+      to: 'https://a.example/x',
+    },
+  )
   assert.equal(api.calls.filter((c) => c.startsWith('tabs.update')).length, 1)
 })
 
@@ -123,7 +129,7 @@ test('guard: DevTools work needs the debugger permission: refused, never attache
   const h = createPageHandlers(api)
   await assert.rejects(h.cdp_console({ tabId: WEB.id! }), new RegExp(NO_DEBUGGER.slice(0, 20)))
   await assert.rejects(
-    h.cdp_input({ tabId: WEB.id!, input: { type: 'key', key: 'Enter' } }),
+    h.cdp_input({ tabId: WEB.id!, doc: 'doc01', input: { type: 'key', key: 'Enter' } }),
     /DevTools access is off/,
   )
   await assert.rejects(h.page_capture({ tabId: WEB.id!, fullPage: true }), /DevTools access is off/)
@@ -198,6 +204,7 @@ test('trusted input through DevTools: mouse, keys and text, then a picture', asy
   const h = createPageHandlers(api)
   const out = (await h.cdp_input({
     tabId: BACKGROUND.id!,
+    doc: 'doc01',
     input: { type: 'click', x: 10, y: 20, button: 'left', clickCount: 2 },
   })) as { picture: { dataUrl: string; viewport: unknown } }
   assert.deepEqual(
@@ -208,9 +215,9 @@ test('trusted input through DevTools: mouse, keys and text, then a picture', asy
   )
   assert.equal(out.picture.dataUrl, 'data:image/png;base64,BBBB')
   assert.deepEqual(out.picture.viewport, { width: 800, height: 600 })
-  await h.cdp_input({ tabId: BACKGROUND.id!, input: { type: 'text', text: 'hello' } })
+  await h.cdp_input({ tabId: BACKGROUND.id!, doc: 'doc01', input: { type: 'text', text: 'hello' } })
   assert.ok(api.sentCommands.some((c) => c.method === 'Input.insertText'))
-  await h.cdp_input({ tabId: BACKGROUND.id!, input: { type: 'key', key: 'Enter' } })
+  await h.cdp_input({ tabId: BACKGROUND.id!, doc: 'doc01', input: { type: 'key', key: 'Enter' } })
   const keys = api.sentCommands.filter((c) => c.method === 'Input.dispatchKeyEvent')
   assert.deepEqual(
     keys.map((k) => (k.params as { type: string }).type),
@@ -299,24 +306,93 @@ test('through the worker: page operations are answered only for the panel, with 
   const page = fakePage({ tabs: ALL, granted: SITES })
   const handle = createMessageHandler(twoWindows(), ID, page)
   const panel = { id: ID, url: `chrome-extension://${ID}/sidepanel.html` }
-  assert.deepEqual(await handle(request('page_back', { tabId: WEB.id! }), panel), {
+  assert.deepEqual(await handle(request('page_back', { tabId: WEB.id!, doc: 'doc01' }), panel), {
     ok: true,
     result: { back: 1 },
   })
   assert.deepEqual(
-    await handle(request('page_back', { tabId: WEB.id! }), {
+    await handle(request('page_back', { tabId: WEB.id!, doc: 'doc01' }), {
       id: ID,
       url: 'https://shop.example/',
     }),
     { ok: false, error: 'not allowed from this sender' },
   )
-  const bad = await handle(request('page_act', { tabId: 1, ref: 'e1', action: 'click' }), panel)
+  const bad = await handle(
+    request('page_act', { tabId: 1, ref: 'e1-doc01', action: 'click' }),
+    panel,
+  )
   assert.equal(bad?.ok, false)
   assert.match(String((bad as { error?: string }).error), /invalid arguments/)
   // Without the page APIs (the tab tools' tests) a page operation refuses.
   const noPages = createMessageHandler(twoWindows(), ID)
-  assert.deepEqual(await noPages(request('page_back', { tabId: 1 }), panel), {
+  assert.deepEqual(await noPages(request('page_back', { tabId: 1, doc: 'doc01' }), panel), {
     ok: false,
     error: 'pages are not available here',
   })
+})
+
+test('guard: an action runs only on the document the card named - a page that navigated since gets nothing', async () => {
+  const api = fakePage({ tabs: ALL, granted: SITES, debuggerOn: true })
+  const h = createPageHandlers(api)
+  // The card was about doc01; the tab now shows doc02.
+  api.docs.set(WEB.id!, 'doc02')
+  api.docs.set(BACKGROUND.id!, 'doc02')
+  await assert.rejects(
+    h.cdp_input({ tabId: BACKGROUND.id!, doc: 'doc01', input: { type: 'key', key: 'Enter' } }),
+    /changed since the person was asked/,
+  )
+  await assert.rejects(h.page_back({ tabId: WEB.id!, doc: 'doc01' }), /changed since/)
+  await assert.rejects(
+    h.page_navigate({ tabId: WEB.id!, doc: 'doc01', url: 'https://shop.example/x' }),
+    /changed since/,
+  )
+  assert.equal(api.sentCommands.filter((c) => c.method.startsWith('Input.')).length, 0)
+  assert.ok(!api.calls.some((c) => c === 'tabs.goBack' || c.startsWith('tabs.update')))
+  // The same document: it runs.
+  await h.page_back({ tabId: WEB.id!, doc: 'doc02' })
+  assert.ok(api.calls.includes('tabs.goBack'))
+})
+
+test('guard: page_navigate and page_back need the site granted, like every page action', async () => {
+  const api = fakePage({ tabs: ALL, granted: ['docs.example'] })
+  const h = createPageHandlers(api)
+  await assert.rejects(h.page_back({ tabId: WEB.id!, doc: 'doc01' }), /No access to shop\.example/)
+  await assert.rejects(
+    h.page_navigate({ tabId: WEB.id!, doc: 'doc01', url: 'https://docs.example/' }),
+    /No access to shop\.example/,
+  )
+  assert.ok(!api.calls.some((c) => c === 'tabs.goBack' || c.startsWith('tabs.update')))
+})
+
+test('guard: a picture says which document it is of, and one taken while the page changed is refused', async () => {
+  const api = fakePage({ tabs: ALL, granted: SITES })
+  const shot = (await createPageHandlers(api).page_capture({
+    tabId: WEB.id!,
+    fullPage: false,
+  })) as { doc: string }
+  assert.equal(shot.doc, 'doc01')
+  // The page changes between the viewport read and the capture.
+  const moving = fakePage({ tabs: ALL, granted: SITES })
+  moving.tabs.captureVisibleTab = async () => {
+    moving.docs.set(WEB.id!, 'doc02')
+    return 'data:image/png;base64,AAAA'
+  }
+  await assert.rejects(
+    createPageHandlers(moving).page_capture({ tabId: WEB.id!, fullPage: false }),
+    /changed since/,
+  )
+})
+
+test('page_target names the document the tab shows (with access only)', async () => {
+  const api = fakePage({ tabs: ALL, granted: SITES })
+  api.docs.set(WEB.id!, 'abc12')
+  assert.equal(
+    ((await createPageHandlers(api).page_target({ tabId: WEB.id! })) as { doc: string }).doc,
+    'abc12',
+  )
+  const none = fakePage({ tabs: ALL, granted: [] })
+  assert.equal(
+    ((await createPageHandlers(none).page_target({ tabId: WEB.id! })) as { doc?: string }).doc,
+    undefined,
+  )
 })

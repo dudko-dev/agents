@@ -8,6 +8,7 @@ import {
   contextOn,
   contextScriptNeeded,
   parseContextSwitches,
+  reportsAfter,
   type ContextReport,
 } from '../src/page-context.ts'
 
@@ -102,4 +103,39 @@ test('guard: a report is taken only from this extension, a tab’s top frame, a 
     { ...report(), channel: 'dd-agent/browser' },
   ])
     assert.equal(acceptReport(bad, sender, ID), undefined, JSON.stringify(bad))
+})
+
+test('guard: a report is about the page it came from - dropped when its tab navigates, reloads or closes, and when the active tab changes', () => {
+  const report = (selection: string): ContextReport => ({
+    channel: CONTEXT_CHANNEL,
+    v: 1 as const,
+    selection,
+    focus: { role: '', label: '', type: '' },
+  })
+  const fresh = () =>
+    new Map([
+      [1, report('one')],
+      [2, report('two')],
+    ])
+  // A title or favicon change is the same page: kept.
+  assert.equal(
+    reportsAfter(fresh(), { kind: 'updated', tabId: 1, change: { status: 'complete' } }).size,
+    2,
+  )
+  assert.deepEqual(
+    [
+      ...reportsAfter(fresh(), {
+        kind: 'updated',
+        tabId: 1,
+        change: { url: 'https://b.example/' },
+      }).keys(),
+    ],
+    [2],
+  )
+  assert.deepEqual(
+    [...reportsAfter(fresh(), { kind: 'updated', tabId: 2, change: { status: 'loading' } }).keys()],
+    [1],
+  )
+  assert.deepEqual([...reportsAfter(fresh(), { kind: 'removed', tabId: 1 }).keys()], [2])
+  assert.equal(reportsAfter(fresh(), { kind: 'activated', tabId: 2 }).size, 0)
 })

@@ -110,3 +110,20 @@ test('canvas pages: coverage of the largest canvas in the view, and when a page 
   assert.equal(isCanvasDominant(0.3, 0, 10), false)
   assert.equal(isCanvasDominant(0.9, 0, 5000), false) // a page with text around a chart
 })
+
+test('guard: a ref names its document - a ref of an earlier page is refused, never looked up', async () => {
+  const { refProblem, refText, newDocTag, DOC_TAG, REF_PATTERN } =
+    await import('../src/page/refs.ts')
+  assert.equal(refText(12, 'k3f9q'), 'e12-k3f9q')
+  assert.equal(refProblem('e12-k3f9q', 'k3f9q'), undefined)
+  // The same number on the page shown now is another element: refused as a ref of another page.
+  assert.match(
+    String(refProblem('e12-aaaaa', 'k3f9q')),
+    /no longer shows .* take a new page_snapshot/,
+  )
+  for (const bad of ['e12', 'e0-k3f9q', 'e12-K3F9Q', 'x12-k3f9q', 'e12-k3f9qq'])
+    assert.match(String(refProblem(bad, 'k3f9q')), /not a ref/, bad)
+  const tag = newDocTag((b) => b.set([0, 50, 100, 150, 200]))
+  assert.match(tag, DOC_TAG)
+  assert.ok(REF_PATTERN.test(refText(1, tag)))
+})

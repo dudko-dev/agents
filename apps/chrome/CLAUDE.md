@@ -75,6 +75,13 @@ The README is the manual; this file is the why.
 - **The key.** The core's `VaultCredentialStore` under `provider:<id>` (`credentialRefOf`), only
   there; `chrome.storage.local` holds `{ provider, model }` under `dd-agent/settings`
   (`parseSettings` drops anything else). Every provider call: `redirect: 'error'`.
+- **The same page, right before acting.** `page_target` names the document (`doc`); every action
+  without a ref (`cdp_input`, `page_navigate`, `page_back`) carries it and the worker checks it
+  again right before acting (`sameDocument`): a tab that navigated since the card gets nothing; a
+  tab capture is refused if the document changed while it was drawn. `page_navigate` is judged by
+  the DESTINATION's rule too (its `deny` refuses; an `allow` on the current site never covers
+  another one - asked under `page_navigate@<destination>`, the site on the card). A site not
+  granted fails before any card for every action.
 - **Messages are checked where they are acted on.** The worker answers only this extension's
   `sidepanel.html` (`isPanelSender`), a known operation (`Object.hasOwn`), the protocol version,
   and arguments that pass the operation's STRICT zod schema - the same object the tool hands the
@@ -83,14 +90,18 @@ The README is the manual; this file is the why.
   `chrome.scripting.executeScript({ files })` into the EXTENSION's isolated world on first use,
   called with `runPageCommand` (`page/commands.ts`: serialized by Chrome - it must stand alone).
   Refs are per document (a WeakMap and WeakRefs): an element keeps its ref, a ref never points at
-  another element, a gone one is "stale". A secret field's value is never read. Canvas pages
+  another element, a gone one is "stale". Each document gets a tag (`page/refs.ts`: a new isolated
+  world per document, so the numbers start at e1 again) carried in every ref (`e12-k3f9q`): a ref of
+  an earlier document is refused as such (`refProblem`), never looked up. A secret field's value is never read. Canvas pages
   (`canvasCoverage`, `isCanvasDominant`) and Flutter (`flutter-view`, `flt-semantics-placeholder`,
   `flt-semantics`) are detected and said in the snapshot.
 - **Pictures** (`pictures.ts`, `page-tools.ts`). A capture is fitted to 1568 px, held by id and
   attached ONCE by the tool's `toModelOutput` as a file part (the core's shape); the tool's output
   (events, the chat, the journal) carries the numbers and a small JPEG thumbnail, never the bytes.
   Coordinates are pixels of the tab's LAST visible picture (`toCss`: refused outside it, mapped to
-  CSS px through the picture / viewport ratio - DPR and zoom fold into it). OpenRouter (the
+  CSS px through the picture / viewport ratio - DPR and zoom fold into it) OF THE DOCUMENT IT SHOWS
+  NOW: a picture carries its document's tag, a coordinate action on another document is refused,
+  and page_navigate / page_back drop the tab's picture. OpenRouter (the
   OpenAI-compatible adapter) gets no bytes and is told so.
 - **DevTools** (`page-handlers.ts`): only with the `debugger` permission AND the site granted;
   attached per tab, detached by Chrome's Cancel (`onDetach`), the panel's `pagehide`, and after
@@ -101,7 +112,8 @@ The README is the manual; this file is the why.
   (`dd-agent/page-context`); the element's `pageContext.extra` returns only what is on, nothing
   for a protected page or a `deny` site, the address without query / fragment, the focus without a
   value; a content script's report is taken only from this extension, a top frame, a readable page,
-  in the strict shape (`acceptReport`).
+  in the strict shape (`acceptReport`), and kept only for the page it came from (`reportsAfter`:
+  dropped when the tab navigates, reloads or closes, and when the active tab changes).
 
 ## Guards (each with a test and a mutation check - list them in the PR when you touch one)
 

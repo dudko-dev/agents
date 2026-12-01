@@ -1,5 +1,6 @@
 import './zod-config.ts'
 import { z } from 'zod'
+import { DOC_TAG, REF_PATTERN } from './page/refs.ts'
 
 /**
  * The service worker's operations on PAGES (stage 2), each with a STRICT schema, checked where
@@ -11,8 +12,10 @@ import { z } from 'zod'
 const tabId = z.number().int().nonnegative().describe('A tab id from tabs_list / tabs_get_active')
 export const ref = z
   .string()
-  .regex(/^e[1-9][0-9]{0,6}$/)
-  .describe('An element ref from page_snapshot, like "e12"')
+  .regex(REF_PATTERN)
+  .describe('An element ref from page_snapshot, like "e12-k3f9q" (valid for that page only)')
+/** The document the consent card named (`dom.ts` `DOC_TAG`): checked again right before acting. */
+export const doc = z.string().regex(DOC_TAG)
 const webUrl = z
   .string()
   .max(2048)
@@ -71,13 +74,14 @@ export const PAGE_OP_SCHEMAS = {
       timeoutMs: z.number().int().min(100).max(15_000),
     })
     .strict(),
-  page_navigate: z.object({ tabId, url: webUrl }).strict(),
-  page_back: z.object({ tabId }).strict(),
+  page_navigate: z.object({ tabId, doc, url: webUrl }).strict(),
+  page_back: z.object({ tabId, doc }).strict(),
   page_semantics: z.object({ tabId }).strict(),
   page_capture: z.object({ tabId, fullPage: z.boolean() }).strict(),
   cdp_input: z
     .object({
       tabId,
+      doc,
       input: z.discriminatedUnion('type', [
         z
           .object({

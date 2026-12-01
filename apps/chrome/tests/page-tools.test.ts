@@ -49,6 +49,8 @@ const setup = (opts: {
   const asked: { name: string; input: Record<string, unknown>; readOnly: boolean }[] = []
   // The card's words (`approve`'s summarizer), one per question.
   const summaries: (string | undefined)[] = []
+  // The document the tab shows (the page agent's tag): a test changes it to stand for a navigation.
+  const page = { doc: 'doc01' }
   const send = async (m: BrowserRequest) => {
     sent.push(m)
     const args = m.args as Record<string, unknown>
@@ -64,6 +66,7 @@ const setup = (opts: {
           title: 'Checkout',
           active: true,
           access: opts.access ?? true,
+          ...((opts.access ?? true) ? { doc: page.doc } : {}),
           ...(args.ref ? { element: opts.element ?? BUTTON } : {}),
         },
       }
@@ -81,6 +84,7 @@ const setup = (opts: {
       return {
         ok: true,
         result: {
+          doc: page.doc,
           dataUrl: 'data:image/png;base64,AAAA',
           viewport: { width: 1000, height: 500 },
           fullPage: false,
@@ -93,6 +97,7 @@ const setup = (opts: {
         result: {
           done: 'click',
           picture: {
+            doc: page.doc,
             dataUrl: 'data:image/png;base64,BBBB',
             viewport: { width: 1000, height: 500 },
           },
@@ -139,7 +144,7 @@ const setup = (opts: {
     },
   }
   const ops = () => sent.map((m) => m.op)
-  return { tools, sent, asked, summaries, options, ops }
+  return { tools, sent, asked, summaries, options, ops, page }
 }
 
 test('every page tool passes the outer gate and asks inside; reads are read-only', () => {
@@ -399,4 +404,89 @@ test('the card reads as text: the action, the tab, the real element and the type
     ),
     'Type into the page\nASKED EVERY TIME: a password, card or one-time-code field\nTab: Login — shop.example\nSecret field: textbox “Password” - a password, card or code field\nInto: textbox “Password”\nText: “s3cret”',
   )
+})
+
+test('guard: a coordinate action needs a picture of the document the tab shows NOW; the act names that document', async () => {
+  const { tools, sent, options, page, ops } = setup({ rules: { 'shop.example': 'allow' } })
+  await tools.page_screenshot.execute({ tabId: 3 }, options)
+  await tools.page_click_at.execute({ tabId: 3, x: 10, y: 10 }, options)
+  assert.equal((sent.at(-1)?.args as { doc?: string }).doc, 'doc01')
+  // The tab navigated (another document): the picture is of the old page - refused, nothing sent.
+  page.doc = 'doc02'
+  const before = ops().filter((o) => o === 'cdp_input').length
+  await assert.rejects(
+    tools.page_click_at.execute({ tabId: 3, x: 10, y: 10 }, options),
+    /changed since its last picture/,
+  )
+  await assert.rejects(
+    tools.page_scroll_at.execute({ tabId: 3, x: 10, y: 10, direction: 'down' }, options),
+    /page_screenshot first/,
+  )
+  assert.equal(ops().filter((o) => o === 'cdp_input').length, before)
+  // Keys and text carry the document the card named, for the worker to check right before acting.
+  await tools.page_press_key.execute({ tabId: 3, key: 'Enter' }, options)
+  assert.equal((sent.at(-1)?.args as { doc?: string }).doc, 'doc02')
+})
+
+test("guard: page_navigate and page_back drop the tab's picture: coordinates need a new one", async () => {
+  for (const leave of ['page_navigate', 'page_back'] as const) {
+    const { tools, options } = setup({ rules: { 'shop.example': 'allow' } })
+    await tools.page_screenshot.execute({ tabId: 3 }, options)
+    if (leave === 'page_navigate')
+      await tools.page_navigate.execute({ tabId: 3, url: 'https://shop.example/next' }, options)
+    else await tools.page_back.execute({ tabId: 3 }, options)
+    await assert.rejects(
+      tools.page_click_at.execute({ tabId: 3, x: 10, y: 10 }, options),
+      /page_screenshot first/,
+      leave,
+    )
+  }
+})
+
+test('guard: page_navigate is judged by the DESTINATION site too - Deny there refuses, an Allow here covers no other site', async () => {
+  // Deny at the destination: refused, no card, nothing sent.
+  const deny = setup({ rules: { 'shop.example': 'allow', 'evil.example': 'deny' } })
+  await assert.rejects(
+    deny.tools.page_navigate.execute({ tabId: 3, url: 'https://evil.example/x' }, deny.options),
+    /does not allow the agent on evil\.example/,
+  )
+  assert.deepEqual(deny.asked, [])
+  assert.ok(!deny.ops().includes('page_navigate'))
+  // Allow here, no rule there (ask): asked, under the destination's name, the site on the card.
+  const other = setup({ rules: { 'shop.example': 'allow' } })
+  await other.tools.page_navigate.execute(
+    { tabId: 3, url: 'https://other.example/' },
+    other.options,
+  )
+  assert.equal(other.asked[0]?.name, 'page_navigate@other.example')
+  assert.equal(other.asked[0]?.input.site, 'other.example')
+  assert.match(String(other.summaries[0]), /Another site: other\.example/)
+  // Allow on both: no card.
+  const both = setup({ rules: { 'shop.example': 'allow', 'docs.example': 'allow' } })
+  await both.tools.page_navigate.execute({ tabId: 3, url: 'https://docs.example/' }, both.options)
+  assert.deepEqual(both.asked, [])
+  // The same site, allowed: no card; the act names the document.
+  const same = setup({ rules: { 'shop.example': 'allow' } })
+  await same.tools.page_navigate.execute({ tabId: 3, url: 'https://shop.example/b' }, same.options)
+  assert.deepEqual(same.asked, [])
+  assert.equal((same.sent.at(-1)?.args as { doc?: string }).doc, 'doc01')
+  // Not a web address: refused before anything.
+  await assert.rejects(
+    same.tools.page_navigate.execute({ tabId: 3, url: 'chrome://settings' }, same.options),
+    /only http\(s\)/,
+  )
+})
+
+test('guard: a site not granted fails BEFORE any card, for every action', async () => {
+  const { tools, asked, options, ops } = setup({ access: false })
+  for (const [name, args] of [
+    ['page_click', { tabId: 3, ref: 'e1-doc01' }],
+    ['page_type', { tabId: 3, ref: 'e1-doc01', text: 'x' }],
+    ['page_select', { tabId: 3, ref: 'e1-doc01', option: 'A' }],
+    ['page_navigate', { tabId: 3, url: 'https://shop.example/x' }],
+    ['page_back', { tabId: 3 }],
+  ] as const)
+    await assert.rejects(tools[name].execute(args, options), /No access to shop\.example/, name)
+  assert.deepEqual(asked, [])
+  assert.deepEqual(new Set(ops()), new Set(['page_target']))
 })

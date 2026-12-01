@@ -25,6 +25,8 @@ export type PageCommand =
   | { cmd: 'scroll'; direction: string; ref?: string }
   | { cmd: 'wait'; text?: string; timeoutMs: number }
   | { cmd: 'viewport' }
+  /** This document's tag (`dom.ts` `DOC_TAG`): which document the tab shows now. */
+  | { cmd: 'doc' }
   | { cmd: 'semantics' }
 
 export type PageReply = Record<string, unknown>

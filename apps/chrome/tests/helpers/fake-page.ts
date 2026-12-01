@@ -18,6 +18,8 @@ export interface FakePage extends PageChromeLike {
   detachFromChrome: (tabId: number) => void
   sentCommands: { tabId: number; method: string; params?: object }[]
   registered: Set<string>
+  /** The document tag each tab shows (`page/refs.ts`); change it to stand for a navigation. */
+  docs: Map<number, string>
 }
 
 export const fakePage = (opts: {
@@ -33,6 +35,7 @@ export const fakePage = (opts: {
   const injected = new Set<number>()
   const attached = new Set<number>()
   const registered = new Set<string>()
+  const docs = new Map<number, string>()
   const sentCommands: FakePage['sentCommands'] = []
   const onEvent: ((s: { tabId?: number }, m: string, p?: unknown) => void)[] = []
   const onDetach: ((s: { tabId?: number }, r: string) => void)[] = []
@@ -49,6 +52,7 @@ export const fakePage = (opts: {
     injected,
     attached,
     registered,
+    docs,
     sentCommands,
     emit: (tabId, method, params) => onEvent.forEach((cb) => cb({ tabId }, method, params)),
     detachFromChrome: (tabId) => {
@@ -85,7 +89,11 @@ export const fakePage = (opts: {
         const cmd = (inj.args?.[0] ?? {}) as Record<string, unknown>
         calls.push(`page ${String(cmd.cmd)}`)
         if (!injected.has(tabId)) return [{ result: { __missing: true } }]
-        return [{ result: opts.pageAgent?.(tabId, cmd) ?? { ok: true } }]
+        const answer = opts.pageAgent?.(tabId, cmd) as Record<string, unknown> | undefined
+        // The document tag, as the page agent says it, unless the test's agent says otherwise.
+        if (cmd.cmd === 'doc' || cmd.cmd === 'viewport')
+          return [{ result: { doc: docs.get(tabId) ?? 'doc01', ...(answer ?? {}) } }]
+        return [{ result: answer ?? { ok: true } }]
       },
       registerContentScripts: async (scripts) => {
         calls.push('register')

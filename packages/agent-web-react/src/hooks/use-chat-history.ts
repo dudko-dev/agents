@@ -225,23 +225,24 @@ export const useChatHistory = (
   useEffect(() => {
     if (!enabled) return
     let active = true
+    const begun = () => agentRef.current.isRunning || agentRef.current.messages.length > 0
+    // A fresh chat at once, before the list is read: a message sent meanwhile (the composer takes
+    // a send as soon as it shows) begins a chat of its own id - never the agent's default
+    // session, which an earlier such chat may hold (a save would merge the two).
+    if (!begun()) newChat()
     void (async () => {
       const list = await store.list().catch(() => [] as ChatSummary[])
       if (!active) return
       setChats(list)
-      // The person may have sent a message while the list was read (the composer takes a send
-      // as soon as it shows): that conversation is the open chat now. Opening the latest one or a
-      // fresh one over it would stop its run and wipe what it shows (`loadChat`).
-      const begun = () => agentRef.current.isRunning || agentRef.current.messages.length > 0
-      if (!begun()) {
-        if (options.resumeLatest !== false && list[0]) {
-          const id = list[0].id
-          await serially(async () => {
-            const record = await store.get(id).catch(() => undefined)
-            // Read while a message was sent: kept, not replaced.
-            if (record && !begun()) show(record)
-          })
-        } else newChat()
+      // A message sent while the list was read: that conversation is the open chat now. Opening
+      // the latest one over it would stop its run and wipe what it shows (`loadChat`).
+      if (!begun() && options.resumeLatest !== false && list[0]) {
+        const id = list[0].id
+        await serially(async () => {
+          const record = await store.get(id).catch(() => undefined)
+          // Read while a message was sent: kept, not replaced.
+          if (record && !begun()) show(record)
+        })
       }
       if (!active) return
       setLoading(false)

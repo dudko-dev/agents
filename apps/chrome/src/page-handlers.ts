@@ -256,6 +256,24 @@ export const createPageHandlers = (api: PageChromeLike) => {
     return reply
   }
 
+  /** The tag of the document the tab shows now (the page agent's, `page/refs.ts`). */
+  const docOf = async (tabId: number): Promise<string> => {
+    const doc = (await page(tabId, { cmd: 'doc' })).doc
+    if (typeof doc !== 'string') throw new PageError('the page did not answer')
+    return doc
+  }
+
+  /**
+   * Right before acting: the tab still shows the document the person was asked about - a page
+   * that navigated (or reloaded) since is another page, and the action is refused, nothing done.
+   */
+  const sameDocument = async (tabId: number, doc: string): Promise<void> => {
+    if ((await docOf(tabId)) !== doc)
+      throw new PageError(
+        `The page in tab ${tabId} changed since the person was asked (it navigated or reloaded): nothing was done. Take a new page_snapshot or page_screenshot`,
+      )
+  }
+
   const debuggerGranted = async () =>
     Boolean(api.debugger) && (await api.permissions.contains({ permissions: ['debugger'] }))
 
@@ -321,6 +339,7 @@ export const createPageHandlers = (api: PageChromeLike) => {
       'Chrome did not draw the tab (a background tab may not be drawn): focus it with tabs_focus and try again',
     )
     return {
+      doc: await docOf(tabId),
       dataUrl: `data:image/png;base64,${shot.data}`,
       viewport: { width: view.clientWidth, height: view.clientHeight },
       fullPage,
@@ -340,9 +359,14 @@ export const createPageHandlers = (api: PageChromeLike) => {
         active: tab.active,
         access,
       }
-      if (!ref) return base
-      if (!access) throw new PageError(noAccessMessage(site))
-      return { ...base, element: await page(tabId, { cmd: 'describe', ref }) }
+      if (!access) {
+        if (ref) throw new PageError(noAccessMessage(site))
+        return base
+      }
+      // The document the card names: an action is checked against it again right before it runs.
+      const withDoc = { ...base, doc: await docOf(tabId) }
+      if (!ref) return withDoc
+      return { ...withDoc, element: await page(tabId, { cmd: 'describe', ref }) }
     },
     page_focused: async ({ tabId }) => {
       await granted(tabId)
@@ -364,15 +388,17 @@ export const createPageHandlers = (api: PageChromeLike) => {
       await granted(tabId)
       return page(tabId, { cmd: 'wait', ...(text ? { text } : {}), timeoutMs })
     },
-    page_navigate: async ({ tabId, url }) => {
-      await target(tabId)
+    page_navigate: async ({ tabId, doc, url }) => {
+      await granted(tabId)
       const reason = tabProtectedReason({ url })
       if (reason) throw new PageError(`That address is off limits: ${reason}`)
+      await sameDocument(tabId, doc)
       await api.tabs.update(tabId, { url })
       return { navigating: tabId, to: addressWithoutQuery(url) }
     },
-    page_back: async ({ tabId }) => {
-      await target(tabId)
+    page_back: async ({ tabId, doc }) => {
+      await granted(tabId)
+      await sameDocument(tabId, doc)
       await api.tabs.goBack(tabId)
       return { back: tabId }
     },
@@ -403,10 +429,16 @@ export const createPageHandlers = (api: PageChromeLike) => {
       }
       // The tab may have changed between the two reads: judge it again before the picture leaves.
       await granted(tabId)
-      return { dataUrl, viewport, fullPage: false, via: 'tab' }
+      // The page agent's tag at the viewport read: the document this picture is of - still the
+      // one shown after the capture, or the picture may be of the next page.
+      await sameDocument(tabId, String(viewport.doc))
+      return { doc: viewport.doc, dataUrl, viewport, fullPage: false, via: 'tab' }
     },
-    cdp_input: async ({ tabId, input }) => {
+    cdp_input: async ({ tabId, doc, input }) => {
       await attach(tabId)
+      // The point and the keys were asked about on THIS document: a page that navigated since
+      // gets nothing (its layout, its fields are another page's).
+      await sameDocument(tabId, doc)
       if (input.type === 'click') {
         const base = { x: input.x, y: input.y, button: input.button }
         await cdp(tabId, 'Input.dispatchMouseEvent', {

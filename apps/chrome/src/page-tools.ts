@@ -14,6 +14,7 @@ import {
   pageConsent,
   pageGateName,
   ruleFor,
+  siteOf,
   type PageCallKind,
   type SiteRules,
 } from './site-rules.ts'
@@ -245,6 +246,8 @@ const randomNonce = (): string => {
 
 /** What the panel keeps of the last picture of each tab (for coordinates and zoom). */
 export interface TabPicture {
+  /** The document it is a picture of (`page/refs.ts`): coordinates mean nothing on another. */
+  doc?: string
   geometry: PictureGeometry | null
   ratio: number
   bitmap: ImageBitmap
@@ -290,6 +293,8 @@ interface Target {
   url: string
   title: string
   access: boolean
+  /** The document the tab shows (with access): what the card names, checked again before acting. */
+  doc?: string
   element?: { element: string; role: string; name: string; secret: boolean; editable: boolean }
 }
 
@@ -324,6 +329,7 @@ const CARD_ACTION: Record<string, string> = {
 /** The card's lines, by the key the call's input object uses. */
 const CARD_LINE: Record<string, string> = {
   secretField: 'Secret field',
+  site: 'Another site',
   click: 'Element',
   into: 'Into',
   text: 'Text',
@@ -375,33 +381,41 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     return id
   }
 
-  /** Ask (or not) as the site's rule and the call's kind say; the card shows `card`. */
+  /**
+   * Ask (or not) as the site's rule and the call's kind say; the card shows `card`. `destination`:
+   * a call that takes the tab to another address is judged by THAT site's rule too - its `deny`
+   * refuses, and an `allow` on the site the tab is on never covers another site.
+   */
   const consent = async (
     options: unknown,
     tool: string,
     target: Target,
     kind: PageCallKind,
     card: Record<string, unknown>,
+    destination?: string,
   ): Promise<void> => {
-    const decision = pageConsent({
-      rule: ruleFor(deps.rules(), target.url),
-      kind,
-      mode: deps.mode(),
-    })
-    if (decision === 'deny')
+    const mode = deps.mode()
+    const sites = [target.url, ...(destination !== undefined ? [destination] : [])]
+    const decisions = sites.map((url) => ({
+      url,
+      rule: ruleFor(deps.rules(), url),
+      decision: pageConsent({ rule: ruleFor(deps.rules(), url), kind, mode }),
+    }))
+    const refused = decisions.find((d) => d.decision === 'deny')
+    if (refused)
       throw new PageToolError(
-        ruleFor(deps.rules(), target.url) === 'deny'
-          ? `The person does not allow the agent on ${target.site} (their site rule): nothing was done`
+        refused.rule === 'deny'
+          ? `The person does not allow the agent on ${siteOf(refused.url) ?? refused.url} (their site rule): nothing was done`
           : `The chat is in read-only mode: no action on pages. Nothing was done`,
       )
-    if (decision === 'allow') return
+    if (decisions.every((d) => d.decision === 'allow')) return
     const ctx = toolRunContextOf(options)
     if (!ctx)
       throw new PageToolError("this call needs the person's consent, and nobody can be asked here")
+    const destSite = destination !== undefined ? siteOf(destination) : undefined
+    const gateSite = destSite && destSite !== target.site ? destSite : target.site
     const gateName =
-      kind === 'secret'
-        ? pageGateName(`${tool}_secret`, target.site)
-        : pageGateName(tool, target.site)
+      kind === 'secret' ? pageGateName(`${tool}_secret`, gateSite) : pageGateName(tool, gateSite)
     const shown = { tab: tabLabel(target), ...card }
     await ctx.approve(gateName, shown, kind === 'read', () => pageCardSummary(tool, shown, kind))
   }
@@ -423,7 +437,13 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
   /** A picture's result: the numbers for the model, the thumbnail for the chat, the bytes held. */
   const pictureResult = async (
     tabId: number,
-    capture: { dataUrl: string; viewport?: unknown; fullPage?: unknown; via?: unknown },
+    capture: {
+      dataUrl: string
+      viewport?: unknown
+      fullPage?: unknown
+      via?: unknown
+      doc?: unknown
+    },
   ): Promise<Record<string, unknown>> => {
     const prepared = await deps.prepare(capture.dataUrl)
     const vp = capture.viewport as { width?: number; height?: number } | undefined
@@ -436,7 +456,12 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
             viewport: { width: vp.width, height: vp.height },
           }
     pictures.get(tabId)?.bitmap.close?.()
-    pictures.set(tabId, { geometry, ratio: prepared.ratio, bitmap: prepared.bitmap })
+    pictures.set(tabId, {
+      ...(typeof capture.doc === 'string' ? { doc: capture.doc } : {}),
+      geometry,
+      ratio: prepared.ratio,
+      bitmap: prepared.bitmap,
+    })
     const seen = deps.seesPictures()
     return {
       picture: {
@@ -559,6 +584,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       },
       page_click: async ({ tabId, ref: r }: { tabId: number; ref: string }, options) => {
         const t = await targetOf(tabId, r)
+        needAccess(t)
         const element = t.element!
         await consent(options, 'page_click', t, 'act', { click: cardName(element) })
         return call(deps.send, 'page_act', {
@@ -579,6 +605,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
         options,
       ) => {
         const t = await targetOf(tabId, r)
+        needAccess(t)
         const element = t.element!
         const kind: PageCallKind = element.secret ? 'secret' : 'act'
         await consent(options, 'page_type', t, kind, {
@@ -605,6 +632,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
         options,
       ) => {
         const t = await targetOf(tabId, r)
+        needAccess(t)
         const element = t.element!
         await consent(options, 'page_select', t, 'act', { in: cardName(element), pick: option })
         return call(deps.send, 'page_act', {
@@ -617,13 +645,31 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       },
       page_navigate: async ({ tabId, url }: { tabId: number; url: string }, options) => {
         const t = await targetOf(tabId)
-        await consent(options, 'page_navigate', t, 'act', { open: url })
-        return call(deps.send, 'page_navigate', { tabId, url })
+        needAccess(t)
+        const to = siteOf(url)
+        if (!to || !/^https?:/i.test(url.trim()))
+          throw new PageToolError(
+            `That address is off limits: only http(s) pages. Nothing was done`,
+          )
+        await consent(
+          options,
+          'page_navigate',
+          t,
+          'act',
+          { open: url, ...(to !== t.site ? { site: to } : {}) },
+          url,
+        )
+        const done = await call(deps.send, 'page_navigate', { tabId, doc: t.doc, url })
+        dropPicture(tabId)
+        return done
       },
       page_back: async ({ tabId }: { tabId: number }, options) => {
         const t = await targetOf(tabId)
+        needAccess(t)
         await consent(options, 'page_back', t, 'act', { go: 'back one page' })
-        return call(deps.send, 'page_back', { tabId })
+        const done = await call(deps.send, 'page_back', { tabId, doc: t.doc })
+        dropPicture(tabId)
+        return done
       },
       page_enable_semantics: async ({ tabId }: { tabId: number }, options) => {
         const t = await targetOf(tabId)
@@ -649,13 +695,13 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
         },
         options,
       ) => {
-        const css = cssPoint(tabId, x, y)
         const t = await targetOf(tabId)
         needAccess(t)
+        const css = cssPoint(tabId, t.doc, x, y)
         await consent(options, 'page_click_at', t, 'act', {
           click: `${double ? 'double ' : ''}${button ?? 'left'} at (${x}, ${y}) of the last picture`,
         })
-        return inputResult(tabId, {
+        return inputResult(tabId, t.doc, {
           type: 'click',
           ...css,
           button: button ?? 'left',
@@ -680,21 +726,21 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
             : 'what has the focus (a canvas draws its own fields)',
           text,
         })
-        return inputResult(tabId, { type: 'text', text })
+        return inputResult(tabId, t.doc, { type: 'text', text })
       },
       page_press_key: async ({ tabId, key }: { tabId: number; key: string }, options) => {
         const t = await targetOf(tabId)
         needAccess(t)
         await consent(options, 'page_press_key', t, 'act', { press: key })
-        return inputResult(tabId, { type: 'key', key })
+        return inputResult(tabId, t.doc, { type: 'key', key })
       },
       page_scroll_at: async (
         { tabId, x, y, direction }: { tabId: number; x: number; y: number; direction: string },
         options,
       ) => {
-        const css = cssPoint(tabId, x, y)
         const t = await targetOf(tabId)
         needAccess(t)
+        const css = cssPoint(tabId, t.doc, x, y)
         await consent(options, 'page_scroll_at', t, 'read', {
           scroll: `${direction} at (${x}, ${y})`,
         })
@@ -705,7 +751,12 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
           left: [-step, 0],
           right: [step, 0],
         }[direction] ?? [0, step]
-        return inputResult(tabId, { type: 'wheel', ...css, deltaX: delta[0], deltaY: delta[1] })
+        return inputResult(tabId, t.doc, {
+          type: 'wheel',
+          ...css,
+          deltaX: delta[0],
+          deltaY: delta[1],
+        })
       },
       devtools_console: async ({ tabId }: { tabId: number }, options) =>
         devtools('devtools_console', 'cdp_console', tabId, options),
@@ -715,19 +766,38 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
         devtools('devtools_accessibility', 'cdp_accessibility', tabId, options),
     }
 
-  /** A point of the last picture of the tab, in CSS px. */
-  const cssPoint = (tabId: number, x: number, y: number) => {
-    const last = pictures.get(tabId)
-    if (!last?.geometry)
-      throw new PageToolError(
-        `No picture of the visible part of tab ${tabId} yet: call page_screenshot first`,
-      )
-    return toCss(last.geometry, x, y)
+  /** The tab left its page: its last picture is of another page and is dropped. */
+  const dropPicture = (tabId: number) => {
+    pictures.get(tabId)?.bitmap.close?.()
+    pictures.delete(tabId)
   }
 
-  const inputResult = async (tabId: number, input: Record<string, unknown>) => {
-    const answer = await call(deps.send, 'cdp_input', { tabId, input })
-    const after = answer.picture as { dataUrl: string } | undefined
+  /**
+   * A point of the last picture of the tab, in CSS px - only a picture of the document the tab
+   * shows NOW (`doc`): a picture of an earlier page says nothing about this one's layout.
+   */
+  const cssPoint = (tabId: number, doc: string | undefined, x: number, y: number) => {
+    const last = pictures.get(tabId)
+    if (last && (!doc || last.doc !== doc)) dropPicture(tabId)
+    const now = pictures.get(tabId)
+    if (!now?.geometry)
+      throw new PageToolError(
+        last
+          ? `The page in tab ${tabId} changed since its last picture (it navigated or reloaded): call page_screenshot again before acting by coordinates. Nothing was done`
+          : `No picture of the visible part of tab ${tabId} yet: call page_screenshot first`,
+      )
+    return toCss(now.geometry, x, y)
+  }
+
+  const inputResult = async (
+    tabId: number,
+    doc: string | undefined,
+    input: Record<string, unknown>,
+  ) => {
+    const answer = await call(deps.send, 'cdp_input', { tabId, doc, input })
+    const after = answer.picture as { dataUrl: string; doc?: string } | undefined
+    // The input may have taken the tab to another page: the picture after it is of that one.
+    if (!after) dropPicture(tabId)
     return { done: answer.done, ...(after ? { after: await pictureResult(tabId, after) } : {}) }
   }
 

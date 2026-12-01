@@ -51,7 +51,7 @@ Pages (on a site you allowed - see "Page access"):
 
 | Tool | What it does | Asks first? |
 | --- | --- | --- |
-| `page_snapshot` | a page's text and an outline of its elements (role, name, state), each with a ref (`[ref=e12]`) for the actions; says when the page draws on a canvas, and whether a Flutter app's accessibility tree is off | by the site's rule |
+| `page_snapshot` | a page's text and an outline of its elements (role, name, state), each with a ref (`[ref=e12-k3f9q]`: valid on that page only - after a navigation or a reload it is refused) for the actions; says when the page draws on a canvas, and whether a Flutter app's accessibility tree is off | by the site's rule |
 | `page_screenshot` | a picture of the visible part of a tab, which the model sees (`fullPage`: the whole page, DevTools) | by the site's rule |
 | `page_zoom` | a part of the last picture, enlarged (small text, icons) - no new picture | no |
 | `page_wait` | until a text appears (up to 15 s), or for some seconds | by the site's rule |
@@ -59,7 +59,7 @@ Pages (on a site you allowed - see "Page access"):
 | `page_click` | click an element by its ref (the card names it: `button “Pay”`) | **yes** (unless the site is Allow) |
 | `page_type` | type into a field by its ref (the card shows the field and the text) | **yes**; a password, card or code field **every time** |
 | `page_select` | pick an option of a `<select>` | **yes** |
-| `page_navigate` / `page_back` | open an address in the tab / go back | **yes** |
+| `page_navigate` / `page_back` | open an address in the tab / go back | **yes**; another site's rule counts too (Deny there refuses, Allow here does not cover it) |
 | `page_enable_semantics` | a Flutter web app: turn on its accessibility tree ("Enable accessibility"), so the snapshot has refs | **yes** |
 | `page_click_at` / `page_type_text` / `page_press_key` / `page_scroll_at` | canvas pages: real mouse and keyboard at the picture's pixels (DevTools); each answers with a new picture | **yes** (scrolling: by the site's rule) |
 | `devtools_console` / `devtools_network` / `devtools_accessibility` | the page's console, its requests (no query strings), Chrome's full accessibility tree (DevTools) | by the site's rule |

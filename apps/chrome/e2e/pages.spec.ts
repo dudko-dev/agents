@@ -52,7 +52,7 @@ const openFixture = async (name: string): Promise<{ page: Page; tabId: number }>
 const refIn = (snapshot: unknown, element: string): string => {
   const outline = String((snapshot as { outline?: string }).outline ?? '')
   const line = outline.split('\n').find((l) => l.includes(`- ${element}`))
-  const ref = line && /\[ref=(e\d+)\]/.exec(line)?.[1]
+  const ref = line && /\[ref=(e\d+-[a-z0-9]{5})\]/.exec(line)?.[1]
   if (!ref) throw new Error(`no ${element} in:\n${outline}`)
   return ref
 }
@@ -418,6 +418,27 @@ test('in the page: no typing into a secret field without the person’s allowanc
   expect(clicked.error).toContain('is now button "Delete account"')
   await expect(page.locator('#result')).toHaveText('Nothing yet')
   // A ref the page agent never gave is unknown.
-  const unknown = await ask('page_act', { tabId, ref: 'e999', action: 'click', expect: 'button' })
+  const doc = add.split('-')[1]
+  const unknown = await ask('page_act', {
+    tabId,
+    ref: `e999-${doc}`,
+    action: 'click',
+    expect: 'button',
+  })
   expect(unknown.error).toContain('stale or unknown')
+  // The tab reloads: a new document. Its snapshot numbers its elements from e1 again - an old
+  // ref is refused as a ref of another page, never matched to the new page's element.
+  await page.reload()
+  const again = await ask('page_snapshot', { tabId, maxChars: 8000 })
+  const addNow = refIn(again.result, 'button "Add to cart"')
+  expect(addNow.split('-')[0]).toBe(add.split('-')[0])
+  expect(addNow).not.toBe(add)
+  const old = await ask('page_act', {
+    tabId,
+    ref: add,
+    action: 'click',
+    expect: 'button "Add to cart"',
+  })
+  expect(old.error).toContain('no longer shows')
+  await expect(page.locator('#result')).toHaveText('Nothing yet')
 })

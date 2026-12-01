@@ -624,7 +624,9 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   unsure, so the scripted replanner or route decides). A spec that needs a capability OFF
   switches it off in the panel: the demo's defaults are all on. `steps.spec.ts`: a step's row at
   390 / 320 px - its counter ("1/2") one line beside a long description that wraps (`flex: none`,
-  `nowrap`; Safari broke it at the slash). `pipeline.spec.ts`: the pipeline editor at `/pipeline/` - mouse, keyboard, a real
+  `nowrap`; Safari broke it at the slash), and a tool call's row (name, input, cost) wraps its cost
+  to the next line instead of taking the transcript sideways (`.awr-tool__row` `flex-wrap`, the input
+  `flex: 1 1 0`; it overflowed a 320 px side panel). `pipeline.spec.ts`: the pipeline editor at `/pipeline/` - mouse, keyboard, a real
   run against the scripted endpoint, a reload, a phone (touch pan and pinch through CDP).
   `overlay.spec.ts`: a side panel on a phone (chats, files) closes on a tap on the shaded chat beside
   it (`.awr-chat__scrim`), on Esc and on its × (the wide case - no shade, Esc leaves the panels - is

@@ -120,3 +120,26 @@ export const contextEntries = (opts: {
   }
   return out
 }
+
+/** What the panel hears of the tabs, for the reports it keeps. */
+export type TabEvent =
+  | { kind: 'updated'; tabId: number; change: { url?: string; status?: string } }
+  | { kind: 'activated'; tabId: number }
+  | { kind: 'removed'; tabId: number }
+
+/**
+ * The reports kept after a tab event: a tab that navigates (a new address, or a load starting -
+ * a reload) loses its report, which was about the page it left; a change of the active tab drops
+ * every report (each tab's script reports again when its page is shown: `visibilitychange`); a
+ * closed tab's goes. A report is only ever about the page it came from.
+ */
+export const reportsAfter = (
+  reports: Map<number, ContextReport>,
+  event: TabEvent,
+): Map<number, ContextReport> => {
+  if (event.kind === 'activated') reports.clear()
+  else if (event.kind === 'removed') reports.delete(event.tabId)
+  else if (event.change.url !== undefined || event.change.status === 'loading')
+    reports.delete(event.tabId)
+  return reports
+}

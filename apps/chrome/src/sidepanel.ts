@@ -34,6 +34,7 @@ import {
   contextScriptNeeded,
   CONTEXT_KEY,
   parseContextSwitches,
+  reportsAfter,
   type ActiveTabState,
   type ContextReport,
   type ContextSwitches,
@@ -328,11 +329,15 @@ chrome.runtime.onMessage.addListener((message, sender) => {
   return false
 })
 
-chrome.tabs.onActivated.addListener(() => void refreshActiveTab())
-chrome.tabs.onUpdated.addListener((tabId) => {
+chrome.tabs.onActivated.addListener(({ tabId }) => {
+  reportsAfter(reports, { kind: 'activated', tabId })
+  void refreshActiveTab()
+})
+chrome.tabs.onUpdated.addListener((tabId, change) => {
+  reportsAfter(reports, { kind: 'updated', tabId, change })
   if (tabId === activeTab?.id) void refreshActiveTab()
 })
-chrome.tabs.onRemoved.addListener((tabId) => reports.delete(tabId))
+chrome.tabs.onRemoved.addListener((tabId) => reportsAfter(reports, { kind: 'removed', tabId }))
 chrome.windows.onFocusChanged.addListener(() => void refreshActiveTab())
 chrome.permissions.onAdded.addListener(() => void render())
 chrome.permissions.onRemoved.addListener(() => void render())
