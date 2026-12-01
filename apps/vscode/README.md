@@ -51,6 +51,11 @@ Private: never published to npm, the Marketplace or Open VSX (`private: true`; n
 - **Bounded.** `read_file`: the size cap, binary files refused, 2 000 lines / 100 000 characters a
   call (the rest by `startLine`). `list_files` / `search_text`: 200 / 100 results by default, 1 000
   / 500 at most, a matching line cut at 300 characters.
+- **Without ripgrep, still the same guard.** Search uses the ripgrep VS Code ships. If it is not
+  found, `search_text` falls back on the editor's file listing (which follows symlinks): each file
+  goes through `read_file`'s guard (real path inside the folder, the deny list on both names) and
+  is skipped when refused, and the search is plain text only - a regular expression is refused,
+  so a model's pattern never runs on the extension host's thread.
 
 **Workspace Trust.** The extension declares `untrustedWorkspaces: limited`: in Restricted Mode it
 runs, and - as everywhere in this version - only reads. A later stage that writes or runs commands
@@ -130,7 +135,8 @@ No test calls a real model or the network (the integration suite downloads VS Co
 
 Path containment - absolute, Windows / UNC / `~` / URI, `..`, NUL, length, a symlink out, the
 folder name with several folders (`tests/paths.test.ts`); the deny list - by the name asked, by
-the real name, on every segment (`paths.test.ts`), in listing and search (`tools.test.ts`); the
+the real name, on every segment (`paths.test.ts`), in listing and search (`tools.test.ts`); the search fallback without ripgrep - a link to a denied
+file or out of the folder skipped, regular expressions refused (`fallback-search.test.ts`); the
 read cap and binary refusal (`tools.test.ts`); read-only mode - a tool that may write is denied
 (`turn.test.ts`); the bridge - gateway paths only, header line breaks, gateway-only fetch, the
 in-flight cap (`protocol.test.ts`, `bridge.test.ts`); base URLs - https or loopback http, no

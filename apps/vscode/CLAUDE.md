@@ -23,7 +23,8 @@ Marketplace, Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `relea
   and its test in `tests/protocol.test.ts`.
 - **No `vscode` import outside `extension.ts`, `view.ts` and `vscode-host.ts`**: everything else is
   tested in Node (`tests/`), the webview page in Chromium (`e2e/`, the same `view-channel.ts`).
-- **Security boundary: the workspace tools** (`src/tools/paths.ts`, `workspace-tools.ts`):
+- **Security boundary: the workspace tools** (`src/tools/paths.ts`, `workspace-tools.ts`,
+  `fallback-search.ts` - search without ripgrep: the same guard per file, plain text only):
   workspace-relative paths only, no `..`, the REAL path inside the folder (symlinks), the deny list
   on the asked AND the real path and in listing / search, bounded results, the data note on every
   result with the workspace's text, every tool `markReadOnly`, the agent in `toolApproval.mode:

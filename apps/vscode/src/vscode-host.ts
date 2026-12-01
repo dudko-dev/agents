@@ -3,10 +3,10 @@
 // honoured by ripgrep, `files.exclude` / `search.exclude` passed as excluded globs), a fallback on
 // `workspace.findFiles` when that binary is not found, and opening a file at a line.
 import { existsSync } from 'node:fs'
-import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import * as vscode from 'vscode'
-import { DEFAULT_DENY, type WorkspaceFolder } from './tools/paths.ts'
+import { FALLBACK_REGEX_REFUSED, fallbackSearch } from './tools/fallback-search.ts'
+import { DEFAULT_DENY, PathRefusedError, type WorkspaceFolder } from './tools/paths.ts'
 import { rgListFiles, rgSearch } from './tools/ripgrep.ts'
 import type { ListRequest, SearchRequest, WorkspaceHost } from './tools/workspace-tools.ts'
 
@@ -113,30 +113,11 @@ export const createVscodeHost = (): WorkspaceHost => {
           req.accept,
         )
       }
-      // Without ripgrep: the files findFiles gives, read one by one (bounded).
+      // Without ripgrep: the files findFiles gives (it follows symlinks), each through the same
+      // guard as read_file, literal text only (`fallback-search.ts`).
+      if (req.isRegex) throw new PathRefusedError(FALLBACK_REGEX_REFUSED)
       const { files } = await fallbackList(folder, req, fallbackSearchFiles)
-      const flags = req.caseSensitive ? 'g' : 'gi'
-      const re = new RegExp(
-        req.isRegex ? req.query : req.query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-        flags,
-      )
-      const matches: { path: string; line: number; text: string }[] = []
-      for (const rel of files) {
-        if (req.signal?.aborted) break
-        const abs = path.join(folder.path, rel)
-        const info = await stat(abs).catch(() => undefined)
-        if (!info?.isFile() || info.size > 2 * 1024 * 1024) continue
-        const bytes = await readFile(abs).catch(() => undefined)
-        if (!bytes || bytes.subarray(0, 8192).includes(0)) continue
-        const lines = bytes.toString('utf8').split(/\r?\n/)
-        for (let i = 0; i < lines.length; i += 1) {
-          re.lastIndex = 0
-          if (!re.test(lines[i]!)) continue
-          if (matches.length >= req.max) return { matches, truncated: true }
-          matches.push({ path: rel, line: i + 1, text: lines[i]!.slice(0, req.lineChars) })
-        }
-      }
-      return { matches, truncated: false }
+      return fallbackSearch(folder, files, req)
     },
     openFile: async (realPath, line) => {
       const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(realPath))
