@@ -5,6 +5,7 @@
 // reload - under the site's Content-Security-Policy, with nothing sent to an executor.
 import { expect, test, type Page } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { recordViolations } from './policy.ts'
 
 const EXECUTOR = () => process.env.EXECUTOR_URL as string
 const TOKEN = () => process.env.EXECUTOR_TOKEN as string
@@ -102,6 +103,20 @@ test('the first screen: this browser by default, the two ways, the mode always s
   await page.getByRole('button', { name: 'This browser', exact: true }).click()
   await expect(page.getByTestId('welcome')).toBeVisible()
   expect(violations).toEqual([])
+})
+
+test('no CSP violation at all: the first screen, an example, a run (a hidden eval probe too)', async ({
+  page,
+}) => {
+  const violations = await recordViolations(page)
+  await mockGemini(page, scripted())
+  await page.goto('./')
+  await expect(page.getByTestId('welcome')).toBeVisible()
+  await startExample(page, /Writer and reviewer/)
+  await addKey(page)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+  expect(await violations()).toEqual([])
 })
 
 test('guard: in this browser nothing is sent to an executor, not even with a saved connection', async ({

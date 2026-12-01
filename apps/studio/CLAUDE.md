@@ -56,6 +56,9 @@
   model's WebAssembly in the page). Its `connect-src` (any https host and loopback) covers the
   providers, the person's MCP servers, an executor and the model hosts. `tests/csp.test.ts` pins
   the policy (a guard: a mutation check for any change).
+  zod probes for `eval` (a violation even when caught): `src/zod-config.ts` turns it `jitless`,
+  imported FIRST by `main.tsx` - keep it first; the e2e "no CSP violation at all" records the
+  page's own `securitypolicyviolation` events (`e2e/policy.ts`) and fails on the probe.
 - Dark only, the site's tokens (copied into `src/studio.css`); phone first - every screen at 390 px
   with no sideways scroll (the e2e checks).
 - The e2e scripts models with `page.route` (`e2e/gemini.ts`), never a real key.

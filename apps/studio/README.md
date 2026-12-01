@@ -132,7 +132,9 @@ answers scripted, no real key): the first screen and the switch, nothing sent to
 saved connection, an example saved as versions (a secret value refused), a run watched live, its
 history, a reload that keeps it all, Delete (a No keeps it), a returning executor user opening on
 the executor, a cancel and Run again, the Model panel's fields inside its padding on both sides
-(1280 / 390 / 320 px), and 390 / 320 px with no sideways scroll. `e2e/capabilities.spec.ts`: the example
+(1280 / 390 / 320 px), and 390 / 320 px with no sideways scroll. Every CSP violation is also caught as the page sees it (`e2e/policy.ts`: the
+`securitypolicyviolation` event - zod's hidden `eval` probe, caught in a try block, is one; the
+Studio turns zod `jitless` first thing, `src/zod-config.ts`). `e2e/capabilities.spec.ts`: the example
 chooser (every example), a run whose node writes a workspace file by a scripted tool call, a real
 MCP server on loopback (`@dudko.dev/test-servers`, loaded by name in `e2e/servers.ts`) connected,
 ticked on one node and its tool called, a skill added and kept, a device model offered with nothing

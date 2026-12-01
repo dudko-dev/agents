@@ -1,3 +1,5 @@
+// First: zod must not probe for eval under the page's CSP (zod-config.ts).
+import './zod-config.ts'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@dudko.dev/agent-web-react/pipeline.css'
