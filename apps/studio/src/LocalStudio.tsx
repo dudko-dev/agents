@@ -135,107 +135,117 @@ const ModelPanel = ({
           {ready ? `${choiceLabel(choice)} ✓` : 'add a key'}
         </span>
       </summary>
-      <label className="st-field">
-        <span>Provider</span>
-        <select
-          name="provider"
-          value={choice.provider}
-          disabled={disabled}
-          onChange={(e) => {
-            const p = providerInfo(e.target.value as LocalProvider)
-            onChoice({
-              provider: p.id,
-              model: p.models[0] ?? '',
-              ...(p.id === 'compatible'
-                ? { baseURL: choice.baseURL ?? 'http://localhost:11434/v1' }
-                : {}),
-            })
-            setKey('')
-          }}
-        >
-          {PROVIDERS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {choice.provider === 'compatible' ? (
+      <div className="st-model__body">
         <label className="st-field">
-          <span>Server address</span>
-          <input
-            name="server-url"
-            type="url"
-            inputMode="url"
-            spellCheck={false}
-            value={choice.baseURL ?? ''}
+          <span>Provider</span>
+          <select
+            name="provider"
+            value={choice.provider}
             disabled={disabled}
-            aria-invalid={Boolean(serverProblem)}
-            onChange={(e) => onChoice({ ...choice, baseURL: e.target.value.trim() })}
-          />
-          {serverProblem && choice.baseURL ? (
-            <small className="st-error">{serverProblem}</small>
-          ) : null}
-        </label>
-      ) : null}
-      <label className="st-field">
-        <span>Model id</span>
-        <input
-          name="model-id"
-          list="st-model-ids"
-          spellCheck={false}
-          value={choice.model}
-          disabled={disabled}
-          onChange={(e) => onChoice({ ...choice, model: e.target.value.trim() })}
-        />
-        <datalist id="st-model-ids">
-          {info.models.map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
-      </label>
-      {hasKey ? (
-        <p className="st-model__key">
-          <span>Key saved ✓</span>
-          <button
-            type="button"
-            className="st-link"
-            disabled={disabled}
-            onClick={() => void onRemoveKey(choice.provider)}
+            onChange={(e) => {
+              const p = providerInfo(e.target.value as LocalProvider)
+              onChoice({
+                provider: p.id,
+                model: p.models[0] ?? '',
+                ...(p.id === 'compatible'
+                  ? { baseURL: choice.baseURL ?? 'http://localhost:11434/v1' }
+                  : {}),
+              })
+              setKey('')
+            }}
           >
-            Remove key
-          </button>
-        </p>
-      ) : (
-        <form
-          className="st-model__keyform"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!key.trim()) return
-            void onSaveKey(choice.provider, key.trim()).then(() => setKey(''))
-          }}
-        >
+            {PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        {choice.provider === 'compatible' ? (
           <label className="st-field">
-            <span>API key{info.keyRequired ? '' : ' (if your server asks for one)'}</span>
+            <span>Server address</span>
             <input
-              name="api-key"
-              type="password"
-              autoComplete="off"
+              name="server-url"
+              type="url"
+              inputMode="url"
               spellCheck={false}
-              placeholder={info.placeholder}
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
+              value={choice.baseURL ?? ''}
+              disabled={disabled}
+              aria-invalid={Boolean(serverProblem)}
+              onChange={(e) => onChoice({ ...choice, baseURL: e.target.value.trim() })}
             />
+            {serverProblem && choice.baseURL ? (
+              <small className="st-error">{serverProblem}</small>
+            ) : null}
           </label>
-          <button type="submit" className="st-btn st-btn--small" disabled={!key.trim()}>
-            Save key
-          </button>
-        </form>
-      )}
-      <p className="st-muted st-small">
-        Your key ({info.keyHint}) stays in this browser, encrypted in its vault, and goes only to{' '}
-        {info.host}. Nothing else leaves this device.
-      </p>
+        ) : null}
+        <label className="st-field">
+          <span>Model id</span>
+          <input
+            name="model-id"
+            list="st-model-ids"
+            spellCheck={false}
+            value={choice.model}
+            disabled={disabled}
+            onChange={(e) => onChoice({ ...choice, model: e.target.value.trim() })}
+          />
+          <datalist id="st-model-ids">
+            {info.models.map((m) => (
+              <option key={m} value={m} />
+            ))}
+          </datalist>
+        </label>
+        {hasKey ? (
+          <p className="st-model__key">
+            <span>Key saved ✓</span>
+            <button
+              type="button"
+              className="st-link"
+              disabled={disabled}
+              onClick={() => void onRemoveKey(choice.provider)}
+            >
+              Remove key
+            </button>
+          </p>
+        ) : (
+          <form
+            className="st-model__keyform"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!key.trim()) return
+              void onSaveKey(choice.provider, key.trim()).then(() => setKey(''))
+            }}
+          >
+            <label className="st-field">
+              <span>API key{info.keyRequired ? '' : ' (if your server asks for one)'}</span>
+              <input
+                name="api-key"
+                type="password"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={info.placeholder}
+                value={key}
+                onChange={(e) => setKey(e.target.value)}
+              />
+            </label>
+            <button type="submit" className="st-btn st-btn--small" disabled={!key.trim()}>
+              Save key
+            </button>
+          </form>
+        )}
+        <p className="st-muted st-small">
+          Your key ({info.keyHint}) stays in this browser, encrypted in its vault, and goes only to{' '}
+          {/* A host name breaks at its dots, not inside a word. */}
+          {info.host.split('.').map((part, i) => (
+            <span key={i}>
+              {i ? '.' : ''}
+              {i ? <wbr /> : null}
+              {part}
+            </span>
+          ))}
+          . Nothing else leaves this device.
+        </p>
+      </div>
     </details>
   )
 }
@@ -631,6 +641,30 @@ export const LocalStudio = ({
     }
   }
 
+  // A pipeline, all its versions and its runs - after the person confirms.
+  const removePipeline = async () => {
+    if (!selected || pipeline.isRunning) return
+    if (
+      !window.confirm(`Delete “${selected}”, every version of it and its runs from this browser?`)
+    )
+      return
+    try {
+      await store.remove(selected)
+      setSelected(undefined)
+      setVersions([])
+      setRuns([])
+      setOpenRun(undefined)
+      setLoaded(undefined)
+      setDefinition(undefined)
+      setIssues([])
+      setError(undefined)
+      setNotice(undefined)
+      await refreshPipelines()
+    } catch (err) {
+      setError(errorText(err))
+    }
+  }
+
   // ── Running, in this page ──────────────────────────────────────────────────
   const modelOptions = useMemo<PipelineOption[]>(
     () =>
@@ -843,6 +877,16 @@ export const LocalStudio = ({
           >
             {saving ? 'Saving…' : dirty ? 'Save version' : 'Saved'}
           </button>
+          {selected ? (
+            <button
+              type="button"
+              className="st-btn st-btn--ghost st-btn--danger"
+              onClick={() => void removePipeline()}
+              disabled={running}
+            >
+              Delete pipeline
+            </button>
+          ) : null}
         </div>
         {notice ? (
           <p className="st-notice" role="status">

@@ -8,7 +8,8 @@
 ## Rules
 
 - **Two modes, one mounted at a time** (`src/App.tsx`, the switch in the header, `src/mode.ts`):
-  `local` (the default: anything stored but `executor` is local) mounts `LocalStudio.tsx`,
+  `local` (the default: anything stored but `executor` is local; with nothing stored, a saved
+  executor connection in the vault opens `executor` - `initialMode`) mounts `LocalStudio.tsx`,
   `executor` mounts `ExecutorStudio.tsx`. **In the local mode nothing goes to an executor** -
   not even with a saved connection in the vault: the executor's component is not mounted, and
   `executorStartup` answers `none` there (security boundary - `tests/mode.test.ts` and the e2e

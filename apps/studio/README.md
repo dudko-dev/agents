@@ -4,7 +4,10 @@
 drawn on the React package's canvas editor (`@dudko.dev/agent-web-react/pipeline`), saved as
 versions of the [definition format](../../packages/agent-web-ui/README.md#the-pipeline-definition-format),
 run and watched live. A Vite + React page with **two ways to work**, chosen with the switch in the
-header (always visible; the choice is kept in localStorage, `agent-studio:mode`):
+header (always visible; the choice is kept in localStorage, `agent-studio:mode`). With no choice
+stored yet, a Studio whose vault holds an executor connection (someone who connected before the
+two modes existed) opens on the executor; anyone else opens in this browser. A stored choice always
+wins after that (`initialMode` in `src/mode.ts`).
 
 ## In this browser (the default)
 
@@ -28,6 +31,7 @@ The Studio opens straight into work - no executor, no account:
   the answer). **Stop** cancels it.
 - **Runs** are kept on the device (the last 50 of each pipeline), each with its final canvas, its
   node visits and its answer. A failed, cancelled or interrupted run has **Run again**.
+- **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.
 
 Nothing leaves the device except the calls to the model provider you picked; nothing is sent to an
 executor in this mode - not even with a saved executor connection in the vault (`src/mode.ts`,
@@ -112,5 +116,6 @@ for sideways scroll - failing on any CSP violation. `e2e/local.spec.ts` covers t
 against a scripted Gemini (`e2e/gemini.ts`, `page.route`: the real provider SDK, only the HTTP
 answers scripted, no real key): the first screen and the switch, nothing sent to an executor with a
 saved connection, the example saved as versions (a secret value refused), a run watched live, its
-history, a reload that keeps it all, a cancel and Run again, and 390 / 320 px with no sideways
-scroll.
+history, a reload that keeps it all, Delete (a No keeps it), a returning executor user opening on
+the executor, a cancel and Run again, the Model panel's fields inside its padding on both sides
+(1280 / 390 / 320 px), and 390 / 320 px with no sideways scroll.

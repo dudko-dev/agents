@@ -4,10 +4,11 @@
 // person deployed (examples/pipelines), reached with its operator token. Only the current mode's
 // component is mounted: in the in-browser mode nothing of the executor's runs, so nothing is sent
 // to an executor (not even with a saved connection in the vault) until the person switches.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ExecutorStudio } from './ExecutorStudio.tsx'
 import { LocalStudio } from './LocalStudio.tsx'
-import { readMode, saveMode, type StudioMode } from './mode.ts'
+import { initialMode, readStoredMode, saveMode, type StudioMode } from './mode.ts'
+import { readConnection } from './settings.ts'
 import { SITE } from './ui.tsx'
 
 const MODES: { id: StudioMode; label: string; short: string; title: string }[] = [
@@ -26,7 +27,25 @@ const MODES: { id: StudioMode; label: string; short: string; title: string }[] =
 ]
 
 export const App = () => {
-  const [mode, setModeState] = useState<StudioMode>(readMode)
+  // A stored choice is known at once; without one, the vault is asked whether an executor
+  // connection was saved before (the person worked on one) - nothing is mounted until then.
+  const [mode, setModeState] = useState<StudioMode | undefined>(() => {
+    const stored = readStoredMode()
+    return stored === undefined ? undefined : initialMode(stored, false)
+  })
+  useEffect(() => {
+    if (mode !== undefined) return
+    let alive = true
+    void readConnection().then((saved) => {
+      if (!alive) return
+      const m = initialMode(undefined, saved !== undefined)
+      saveMode(m)
+      setModeState(m)
+    })
+    return () => {
+      alive = false
+    }
+  }, [mode])
   const [busy, setBusy] = useState(false)
   const setMode = (m: StudioMode) => {
     if (busy || m === mode) return
@@ -34,7 +53,7 @@ export const App = () => {
     setModeState(m)
   }
   return (
-    <div className="st-app" data-mode={mode}>
+    <div className="st-app" data-mode={mode ?? 'opening'}>
       <header className="st-header">
         <a className="st-brand" href={SITE}>
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="22" height="22" />
@@ -66,7 +85,9 @@ export const App = () => {
         </div>
       </header>
       <main className="st-body">
-        {mode === 'local' ? (
+        {mode === undefined ? (
+          <p className="st-muted st-pad">Opening…</p>
+        ) : mode === 'local' ? (
           <LocalStudio onExecutor={() => setMode('executor')} onBusyChange={setBusy} />
         ) : (
           <ExecutorStudio mode={mode} />

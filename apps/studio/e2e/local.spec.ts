@@ -30,6 +30,12 @@ const noSidewaysScroll = async (page: Page) => {
 const card = (page: Page, id: string) =>
   page.locator(`.st-editor .awr-canvas__node[data-awr-node="${id}"] .awr-pnode`)
 
+/** The example in the list of pipelines. */
+const listed = (page: Page) =>
+  page.getByRole('complementary', { name: 'Pipelines' }).getByRole('button', {
+    name: /Draft and review/,
+  })
+
 const nodeOf = (c: GeminiCall): string | undefined => {
   if (c.system.includes('Write the text the request asks for')) return 'writer'
   if (c.system.includes('Review the text against the request')) return 'reviewer'
@@ -122,6 +128,29 @@ test('guard: in this browser nothing is sent to an executor, not even with a sav
   expect(sent.length).toBeGreaterThan(0)
 })
 
+test('a returning executor user (a saved connection, no mode stored yet) opens on the executor', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Your executor', exact: true }).click()
+  await page.getByLabel('Executor URL').fill(EXECUTOR())
+  await page.getByLabel('Operator token').fill(TOKEN())
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByTestId('executor-connection')).toBeVisible()
+  // As a Studio from before the two modes left it: the connection in the vault, no mode stored.
+  await page.evaluate(() => localStorage.removeItem('agent-studio:mode'))
+  await page.reload()
+  await expect(page.getByTestId('executor-connection')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Your executor', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  // The choice is stored now, and wins from here on.
+  await page.getByRole('button', { name: 'This browser', exact: true }).click()
+  await page.reload()
+  await expect(page.getByTestId('welcome')).toBeVisible()
+})
+
 test('create from the example, save a version, run in the browser and watch it; a reload keeps it', async ({
   page,
 }) => {
@@ -138,7 +167,7 @@ test('create from the example, save a version, run in the browser and watch it; 
   await addKey(page)
   await page.getByRole('button', { name: 'Save version' }).click()
   await expect(page.locator('.st-notice')).toHaveText('Saved draft-and-review v1 in this browser.')
-  await expect(page.getByRole('button', { name: /Draft and review/ })).toBeVisible()
+  await expect(listed(page)).toBeVisible()
   // Run v1 from the editor's run bar (the request is the example's).
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.locator('.st-notice')).toHaveText(
@@ -163,7 +192,7 @@ test('create from the example, save a version, run in the browser and watch it; 
 
   // A reload: the pipeline, its version and its run are still on the device.
   await page.reload()
-  await page.getByRole('button', { name: /Draft and review/ }).click()
+  await listed(page).click()
   await expect(page.getByLabel('Pipeline id')).toHaveValue('draft-and-review')
   await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled()
   await page.getByRole('tab', { name: 'Runs' }).click()
@@ -184,6 +213,21 @@ test('create from the example, save a version, run in the browser and watch it; 
   await page.getByLabel('Version').selectOption('1')
   await card(page, 'editor').click()
   await expect(instructions).toHaveValue(/final form/)
+
+  // Delete: asked first - a No keeps it, a Yes removes it, its versions and its runs.
+  page.once('dialog', (d) => void d.dismiss())
+  await page.getByRole('button', { name: 'Delete pipeline' }).click()
+  await expect(listed(page)).toBeVisible()
+  page.once('dialog', (d) => {
+    expect(d.message()).toContain('draft-and-review')
+    void d.accept()
+  })
+  await page.getByRole('button', { name: 'Delete pipeline' }).click()
+  await expect(page.getByTestId('welcome')).toBeVisible()
+  await expect(listed(page)).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByTestId('welcome')).toBeVisible()
+  await expect(listed(page)).toHaveCount(0)
   expect(violations).toEqual([])
 })
 
@@ -211,6 +255,42 @@ test('a run is cancelled from the run bar, then run again from its panel', async
   await expect(page.locator('.st-table tbody tr')).toHaveCount(2)
   await expect(page.locator('.st-table tbody tr').first()).toContainText('Done')
 })
+
+// Every field of the Model panel inside the panel's padding, on both sides, at every width.
+const panelFieldsInside = async (page: Page) => {
+  const r = await page.evaluate(() => {
+    const panel = document.querySelector('.st-model')!
+    const box = panel.getBoundingClientRect()
+    const cs = getComputedStyle(panel)
+    const inner = {
+      left: box.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft),
+      right: box.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight),
+    }
+    const parts = [...panel.querySelectorAll('summary, input, select, button, p')]
+    return {
+      padding: [parseFloat(cs.paddingLeft), parseFloat(cs.paddingRight)],
+      outside: parts
+        .map((e) => ({ tag: e.tagName, r: e.getBoundingClientRect() }))
+        .filter((e) => e.r.width > 0)
+        .filter((e) => e.r.left < inner.left - 0.5 || e.r.right > inner.right + 0.5)
+        .map((e) => `${e.tag} ${Math.round(e.r.left)}-${Math.round(e.r.right)}`),
+    }
+  })
+  expect(r.padding[0]).toBeGreaterThanOrEqual(12)
+  expect(r.padding[0]).toBe(r.padding[1])
+  expect(r.outside).toEqual([])
+}
+
+for (const width of [1280, 390, 320]) {
+  test(`width ${width}: the Model panel keeps its padding on both sides`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('./')
+    await expect(page.getByTestId('welcome')).toBeVisible()
+    await panelFieldsInside(page)
+    await page.getByLabel('Provider').selectOption('compatible')
+    await panelFieldsInside(page)
+  })
+}
 
 for (const width of [390, 320]) {
   test(`phone width ${width}: no sideways scroll on the first screen, the editor and the runs`, async ({

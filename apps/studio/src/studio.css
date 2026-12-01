@@ -791,8 +791,34 @@ h3 {
 .st-model.st-card {
   margin: 0;
   max-width: none;
-  padding: 12px;
-  gap: 10px;
+  padding: 14px 16px;
+  gap: 12px;
+  /* One column that never grows past the panel: a long host name in the note wraps, it does not
+     push the fields into the right padding. */
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.st-model:not([open]) {
+  gap: 0;
+}
+
+.st-model__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  padding-top: 4px;
+}
+
+.st-model__body > .st-small {
+  padding-top: 10px;
+  border-top: 1px solid var(--c-border);
+  line-height: 1.5;
+}
+
+.st-btn--danger {
+  color: var(--c-danger);
 }
 
 .st-model__summary {
@@ -831,7 +857,7 @@ h3 {
 
 .st-model__keyform {
   display: grid;
-  gap: 8px;
+  gap: 12px;
   justify-items: start;
 }
 
@@ -915,6 +941,25 @@ a.st-btn {
   .st-welcome {
     margin-top: 0;
   }
+  /* The editor on a phone: the canvas gets the room it needs, the page scrolls past it. */
+  .st-editor {
+    height: auto;
+    min-height: 0;
+  }
+  .st-editor .awr-pipeline__stage {
+    flex: none;
+    min-height: 55vh;
+  }
+  /* The request takes its own row; Run / Stop and the results toggle the row below. */
+  .st-app .awr-pipeline--narrow .awr-pipeline__run {
+    flex-wrap: wrap;
+  }
+  .st-app .awr-pipeline--narrow .awr-pipeline__run-input {
+    flex: 1 1 100%;
+  }
+  .st-app .awr-pipeline--narrow .awr-pipeline__run-btn {
+    flex: 1 1 auto;
+  }
   /* A phone opens on the two ways, before the model and the list. */
   .st-layout:has(.st-welcome) > .st-main {
     order: -1;
@@ -930,6 +975,19 @@ a.st-btn {
   }
   .st-mode__short {
     display: inline;
+  }
+}
+
+@media (max-width: 420px) {
+  /* The toolbar stays one row (the issues chip beside the tools, not on a line of its own). */
+  .st-app .awr-pipeline--narrow .awr-pipeline__toolbar {
+    flex-wrap: nowrap;
+  }
+  .st-app .awr-pipeline--narrow .awr-ptool,
+  .st-app .awr-pipeline--narrow .awr-pissues-chip,
+  .st-app .awr-pipeline--narrow .awr-pbtn--icon {
+    min-width: 38px;
+    padding: 0 6px;
   }
 }
 

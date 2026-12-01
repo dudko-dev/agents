@@ -2,7 +2,7 @@
 // goes to an executor until the person switches to the executor mode.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { executorStartup, parseMode } from '../src/mode.ts'
+import { executorStartup, initialMode, parseMode } from '../src/mode.ts'
 
 const saved = { url: 'https://executor.example.dev', token: 'tok-0123456789abcdef' }
 
@@ -33,4 +33,16 @@ test('in the executor mode the binding decides, as before', () => {
     url: 'https://other.example',
   })
   assert.deepEqual(executorStartup('executor', undefined, saved.url), { kind: 'none' })
+})
+
+test('the opening mode: a stored choice wins; with none, a saved executor connection opens there', () => {
+  // A first visit: this browser.
+  assert.equal(initialMode(undefined, false), 'local')
+  // Someone who connected before the two modes existed: their executor, as before.
+  assert.equal(initialMode(undefined, true), 'executor')
+  // Once a choice is stored it wins, whatever the vault holds.
+  assert.equal(initialMode('local', true), 'local')
+  assert.equal(initialMode('executor', false), 'executor')
+  assert.equal(initialMode('garbage', true), 'local')
+  assert.equal(initialMode('', true), 'local')
 })

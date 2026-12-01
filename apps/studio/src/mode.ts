@@ -12,13 +12,22 @@ export const MODE_KEY = 'agent-studio:mode'
 export const parseMode = (raw: string | null | undefined): StudioMode =>
   raw === 'executor' ? 'executor' : 'local'
 
-export const readMode = (): StudioMode => {
+/** The stored choice as it is, or undefined when none was made yet. */
+export const readStoredMode = (): string | undefined => {
   try {
-    return parseMode(localStorage.getItem(MODE_KEY))
+    return localStorage.getItem(MODE_KEY) ?? undefined
   } catch {
-    return 'local'
+    return undefined
   }
 }
+
+/**
+ * The mode the Studio opens in. A stored choice always wins. With none yet (a first visit, or a
+ * Studio from before the two modes), a connection saved in the vault means the person works on
+ * their executor: it opens there, as it did. Otherwise: in this browser.
+ */
+export const initialMode = (stored: string | undefined, hasSavedConnection: boolean): StudioMode =>
+  stored !== undefined ? parseMode(stored) : hasSavedConnection ? 'executor' : 'local'
 
 export const saveMode = (mode: StudioMode): void => {
   try {
