@@ -1,3 +1,8 @@
+# 0.0.5 / 2026-11-30
+
+### :tada: Enhancements
+- A chat on a server loads nothing of the core: the few values the reducer, the file kinds, the media and MCP Apps' origin check took from the core at run time are copies here (`core-copies.ts`, held to the core's by a test), and the rest - `createAgent`, `createRunControl`, `watchSession`, the other-tabs helpers - is a cached dynamic import (`loadAgentCore`, `agentCoreIfLoaded`) taken only when an agent is built in the page. `mediaFamilyOf` moved here from the React package (#214)
+
 # 0.0.4 / 2026-11-30
 
 ### :tada: Enhancements
