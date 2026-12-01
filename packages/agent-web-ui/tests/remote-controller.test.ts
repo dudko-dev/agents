@@ -102,6 +102,58 @@ test('remote: a session given is replayed from its stream - the transcript comes
   chat.dispose()
 })
 
+test('remote: guard - onEvent says live only for a turn of a message sent here, never for a replay or another client', async () => {
+  const gw = createScriptedGateway({ script: true })
+  type Told = { type: string; live: boolean; id?: string }
+  const toldA: Told[] = []
+  const a = make(gw, {
+    onEvent: (e, info) => toldA.push({ type: e.type, live: info.live, id: info.id }),
+  }).chat
+  await a.run('one')
+  // Every event of the turn A started is live, with its cursor on the stream.
+  const ofOne = toldA.filter((t) => t.type !== 'error')
+  assert.ok(ofOne.some((t) => t.type === 'final'))
+  assert.ok(
+    ofOne.every((t) => t.live),
+    JSON.stringify(ofOne),
+  )
+  assert.ok(ofOne.every((t) => /^\d+:\d+:\d+$/.test(t.id ?? '')))
+  // A second client on the same session (another tab): its turn is live there, not in A.
+  const toldB: Told[] = []
+  const b = make(gw, {
+    sessionId: 'session-1',
+    onEvent: (e, info) => toldB.push({ type: e.type, live: info.live }),
+  }).chat
+  // B's replay of A's turn: not live.
+  await until(() => toldB.some((t) => t.type === 'final'), 'the replay in B')
+  assert.ok(
+    toldB.every((t) => !t.live),
+    JSON.stringify(toldB),
+  )
+  const before = toldA.length
+  toldB.length = 0
+  await b.run('two')
+  await until(() => toldA.slice(before).some((t) => t.type === 'final'), "B's turn in A")
+  assert.ok(toldB.filter((t) => t.type === 'final').every((t) => t.live))
+  assert.ok(toldB.some((t) => t.type === 'final'))
+  const inA = toldA.slice(before)
+  assert.ok(inA.length > 0 && inA.every((t) => !t.live), JSON.stringify(inA))
+  a.dispose()
+  b.dispose()
+  // A reload (a new controller on the session): everything replayed, nothing live.
+  const toldC: Told[] = []
+  const c = make(gw, {
+    sessionId: 'session-1',
+    onEvent: (e, info) => toldC.push({ type: e.type, live: info.live }),
+  }).chat
+  await until(() => toldC.filter((t) => t.type === 'final').length === 2, 'the replay in C')
+  assert.ok(
+    toldC.every((t) => !t.live),
+    JSON.stringify(toldC),
+  )
+  c.dispose()
+})
+
 test('remote: a dropped stream is opened again with Last-Event-ID - nothing missed, nothing twice', async () => {
   const gw = createScriptedGateway()
   const sid = gw.createSession()

@@ -311,6 +311,17 @@ answered through `POST /sessions/:id/answers/:requestId`, Stop is `POST /session
 `credentials`, `onSessionId`, `onEvent`, `maxEvents`, `reconnect`, `fetch`), what each method does
 there and what is not available: [docs/chat.md](docs/chat.md#an-agent-on-a-server-the-swarms-gateway).
 
+**What is loaded.** `<AgentChat>`, `useRemoteAgent` and `<RemoteAgentProvider>` import no value of
+the core: what the chat needs of it is the ui package's copies, and the core itself is loaded by the
+ui package with a dynamic `import()` only when `useAgent` builds an agent in the page. So a page
+whose chat is on a server gets nothing of the in-browser agent from your bundler - no AI SDK, no
+zod - as long as it does not use the core's names itself (this package re-exports some, e.g.
+`createAgent`: a bundler drops them unless they are used; the package has no side effects but its
+CSS). `@dudko.dev/agent-web` stays a peer to install. The support chat of agent.dudko.dev (the web
+component, React inside) is 182 KiB gzip on its first open this way -
+[`@dudko.dev/agent-web-ui`](https://agent.dudko.dev/docs/ui/#the-core-loaded-when-needed) has the
+details.
+
 ## Local WebGPU model (no key, offline)
 
 ```tsx

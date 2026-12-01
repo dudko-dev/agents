@@ -16,6 +16,7 @@ import { tool } from 'ai'
 import { z } from 'zod'
 import { agentSetupFromEnv } from '../src/agent-config.ts'
 import { runtimeConfig } from '../src/config.ts'
+import type { ISql } from '../src/sql.ts'
 import { latestRunOfTurn, loadRun } from '../src/store.ts'
 import { runTurnPhase, TurnRefused, type ISessionPort, type IStepDeps } from '../src/steps.ts'
 import {
@@ -465,6 +466,7 @@ const flakyHeartbeat = (
   deps: IStepDeps,
   fail: () => boolean,
   seen: { ok: number[]; refused: number[] },
+  error: () => Error = unanswered,
 ): IStepDeps => {
   const port = deps.port('s1')
   return {
@@ -475,7 +477,7 @@ const flakyHeartbeat = (
           const at = t.time.clock.now
           if (fail()) {
             seen.refused.push(at)
-            throw unanswered()
+            throw error()
           }
           const answer = await port.heartbeat(...args)
           seen.ok.push(at)
@@ -578,6 +580,62 @@ test('an object that answers no renew does lose the run - within one TTL of the 
     open()
   }
 })
+
+// A run that gave up holds nothing: the step's last event batch (the one its catch flushes, with the
+// `lease.lost` event in it) is still written - nothing of the attempt is lost - but it no longer
+// renews the lease. If it did, the object would write `until` = its clock + TTL once more, and a
+// newer attempt would wait up to a TTL longer for a run nobody holds. Two ways to give up: a renew
+// that failed outright (at once, well inside the TTL: the step's own flag keeps the batch off the
+// lease), and renews the object did not answer (given up later; the object, whose lease ran out
+// by then, refuses the batch's renew too).
+for (const c of [
+  { name: 'a renew that failed', error: () => new Error('boom'), rounds: 1 },
+  { name: 'renews the object did not answer', error: unanswered, rounds: 4 },
+]) {
+  test(`after the give-up (${c.name}) the last event batch is written but does not move the lease`, async (tc) => {
+    const t = await session(tc, 'note: xi', THIRD)
+    written.length = 0
+    const open = holdTool()
+    try {
+      let failing = false
+      const seen = { ok: [] as number[], refused: [] as number[] }
+      const deps = flakyHeartbeat(t, depsOf(t, QUIET), () => failing, seen, c.error)
+      let ended = false
+      const run = runTurnPhase(deps, 's1', 1, 0)
+        .then(
+          (r) => ({ ok: r }),
+          (err: unknown) => ({ err: err as Error }),
+        )
+        .finally(() => {
+          ended = true
+        })
+      await until('the tool call is in flight', () => writes('xi') === 1)
+      await t.time.advance(THIRD)
+      assert.equal(seen.ok.length, 1, 'a renew was answered')
+      const leaseRow = (): { until: number } | undefined =>
+        (sqlOf(t) as ISql).exec<{ until: number }>('SELECT until FROM lease').toArray()[0]
+      const before = leaseRow()
+      assert.ok(before, 'the run holds its lease')
+      failing = true
+      for (let i = 0; i < c.rounds && !ended; i++) await t.time.advance(THIRD)
+      await until('the step gave the run up', () => ended)
+      const lost = await run
+      assert.ok('err' in lost, 'the step gave the run up')
+      assert.ok(seen.refused.length > 0, 'a renew failed')
+      // The lease is where the holder's last write left it - not the object's clock + TTL at the
+      // give-up.
+      assert.deepEqual(leaseRow(), before, 'the batch after the give-up did not write the lease')
+      // ... and its events are in the log all the same.
+      const types = (sqlOf(t) as ISql)
+        .exec<{ type: string }>('SELECT type FROM events WHERE turn = 1')
+        .toArray()
+        .map((r) => r.type)
+      assert.ok(types.includes('lease.lost'), `the give-up's batch was written: ${types.join(',')}`)
+    } finally {
+      open()
+    }
+  })
+}
 
 test('a Worker built on this one: the turn config is its session own (turnConfig), and the agent its createAgent', async (tc) => {
   const t = await session(tc, 'note: gamma')

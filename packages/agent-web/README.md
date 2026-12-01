@@ -167,7 +167,8 @@ console.log(result.final, `— ${result.applied} changes`)
 > DeepSeek send CORS headers, so a user's own key works straight from the page;
 > Anthropic works too (a required header is injected for you). Kimi, Groq,
 > Mistral and OpenRouter do as well (build their AI SDK models yourself and pass
-> them as `model`). See [docs/providers.md](docs/providers.md).
+> them as `model`). Your own server (Ollama, LM Studio, vLLM...) or model: see
+> "Your own model" there. See [docs/providers.md](docs/providers.md).
 
 ## Quick start — local WebGPU model (no key, offline)
 
