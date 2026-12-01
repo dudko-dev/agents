@@ -1,0 +1,48 @@
+{
+  "name": "studio",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Pipeline Studio at agent.dudko.dev/studio/: the pipelines of an executor (examples/pipelines) - drawn in the canvas editor, saved as versions, run on the executor and watched live.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "playwright test --trace off",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" vite.config.ts playwright.config.ts",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" vite.config.ts playwright.config.ts"
+  },
+  "dependencies": {
+    "@dudko.dev/agent-web": "workspace:*",
+    "ai": "^7.0.184",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@dudko.dev/agent-web-react": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.9.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "pipelines": "workspace:*",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.0"
+  },
+  "nx": {
+    "targets": {
+      "test:e2e": {
+        "dependsOn": [
+          "build",
+          "^build"
+        ],
+        "cache": false
+      }
+    }
+  }
+}

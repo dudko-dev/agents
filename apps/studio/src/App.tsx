@@ -1,0 +1,859 @@
+// Pipeline Studio: the pipelines of an executor (examples/pipelines) - drawn in the React package's
+// canvas editor, saved as versions of the definition format, run on the executor, watched live
+// (its event stream drives the canvas through the ui package's reducer), a failed node retried,
+// a run cancelled. The executor's address and operator token are the person's (settings.ts).
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  PipelineEditor,
+  type PipelineController,
+  type PipelineDefinition,
+  type PipelineOption,
+  type PipelineSelection,
+} from '@dudko.dev/agent-web-react/pipeline'
+import {
+  definitionToDocument,
+  documentToDefinition,
+  emptyPipelineDocument,
+  PIPELINE_NAME_PATTERN,
+  validatePipelineDocument,
+  type PipelineDocument,
+  type PipelineFormatIssue,
+} from '@dudko.dev/agent-web-ui/pipeline-format'
+import {
+  createExecutorClient,
+  ExecutorError,
+  executorUrlProblem,
+  type Capabilities,
+  type ExecutorClient,
+  type PipelineSummary,
+  type RunRecord,
+  type VersionSummary,
+  type VisitView,
+} from './executor.ts'
+import { emptyFold, foldEvent, type RunEvent, type RunFold } from './run-fold.ts'
+import { forgetToken, readExecutorUrl, readToken, saveExecutorUrl, saveToken } from './settings.ts'
+
+const SITE = 'https://agent.dudko.dev/'
+
+type Tab = 'editor' | 'runs'
+
+const errorText = (err: unknown): string =>
+  err instanceof ExecutorError
+    ? err.status === 401
+      ? 'The executor refused the operator token.'
+      : err.message
+    : err instanceof Error
+      ? err.message
+      : String(err)
+
+const timeOf = (ms?: number): string =>
+  ms ? new Date(ms).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'medium' }) : ''
+
+const STATUS_WORD: Record<string, string> = {
+  queued: 'Queued',
+  running: 'Running',
+  cancelling: 'Cancelling',
+  done: 'Done',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  stopped: 'Stopped',
+  pending: 'Pending',
+}
+
+const Status = ({ status }: { status: string }) => (
+  <span className={`st-chip st-chip--${status}`}>{STATUS_WORD[status] ?? status}</span>
+)
+
+const Issues = ({ issues, title }: { issues: PipelineFormatIssue[]; title: string }) =>
+  issues.length ? (
+    <div className="st-issues" role="alert">
+      <strong>{title}</strong>
+      <ul>
+        {issues.slice(0, 12).map((i, n) => (
+          <li key={n}>
+            <code>{i.path || '/'}</code> {i.message}
+          </li>
+        ))}
+      </ul>
+    </div>
+  ) : null
+
+// ── The connection ───────────────────────────────────────────────────────────
+
+const Connection = ({
+  url: initialUrl,
+  token: initialToken,
+  onConnect,
+  error,
+  busy,
+}: {
+  url: string
+  token: string
+  onConnect: (url: string, token: string, remember: boolean) => void
+  error?: string
+  busy: boolean
+}) => {
+  const [url, setUrl] = useState(initialUrl)
+  const [token, setToken] = useState(initialToken)
+  const [remember, setRemember] = useState(true)
+  const problem = url ? executorUrlProblem(url) : 'required'
+  return (
+    <form
+      className="st-card st-connect"
+      aria-label="Executor"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!problem && token) onConnect(url.trim(), token.trim(), remember)
+      }}
+    >
+      <h2>Connect to an executor</h2>
+      <p className="st-muted">
+        The Studio edits and runs pipelines on an executor you deploy with your own keys (
+        <a href={`${SITE}docs/deploy/pipelines/`}>examples/pipelines</a>). Nothing runs in this
+        page: it talks to that executor only.
+      </p>
+      <label className="st-field">
+        <span>Executor URL</span>
+        <input
+          name="executor-url"
+          type="url"
+          inputMode="url"
+          autoComplete="url"
+          spellCheck={false}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          aria-invalid={Boolean(url && problem)}
+        />
+        {url && problem ? <small className="st-error">{problem}</small> : null}
+      </label>
+      <label className="st-field">
+        <span>Operator token</span>
+        <input
+          name="operator-token"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+        />
+      </label>
+      <label className="st-check">
+        <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
+        <span>Keep the token on this device (encrypted in the browser’s vault)</span>
+      </label>
+      {error ? (
+        <p className="st-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <button
+        className="st-btn st-btn--primary"
+        type="submit"
+        disabled={busy || !!problem || !token}
+      >
+        {busy ? 'Connecting…' : 'Connect'}
+      </button>
+    </form>
+  )
+}
+
+// ── A run, live ──────────────────────────────────────────────────────────────
+
+const useRunFollow = (client: ExecutorClient | undefined, runId: string | undefined) => {
+  const [fold, setFold] = useState<RunFold>(emptyFold)
+  const [view, setView] = useState<{ run: RunRecord; visits: VisitView[] }>()
+  const [epoch, setEpoch] = useState(0)
+  const foldRef = useRef(fold)
+  foldRef.current = fold
+  useEffect(() => {
+    setFold(emptyFold())
+    setView(undefined)
+  }, [runId])
+  useEffect(() => {
+    if (!client || !runId) return
+    let alive = true
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const refresh = () => {
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        client.run(runId).then(
+          (v) => alive && setView(v),
+          () => {},
+        )
+      }, 150)
+    }
+    refresh()
+    const stop = client.follow(
+      runId,
+      foldRef.current.seq,
+      (e: RunEvent) => {
+        if (!alive) return
+        setFold((f) => foldEvent(f, e))
+        if (
+          e.type.startsWith('run.') ||
+          e.type === 'pipeline.node.finished' ||
+          e.type === 'pipeline.node.failed'
+        )
+          refresh()
+      },
+      refresh,
+    )
+    return () => {
+      alive = false
+      clearTimeout(timer)
+      stop()
+    }
+  }, [client, runId, epoch])
+  return { fold, view, refollow: () => setEpoch((n) => n + 1) }
+}
+
+const controllerOf = (
+  fold: RunFold,
+  run: (input: string) => Promise<unknown>,
+  stop: () => void,
+): PipelineController => ({
+  ...fold.state,
+  run,
+  stop,
+  isRunning: fold.state.status === 'running',
+})
+
+const RunPanel = ({
+  client,
+  runId,
+  definition,
+  onBack,
+}: {
+  client: ExecutorClient
+  runId: string
+  definition: PipelineDefinition | undefined
+  onBack: () => void
+}) => {
+  const { fold, view, refollow } = useRunFollow(client, runId)
+  const [error, setError] = useState<string>()
+  const [busy, setBusy] = useState(false)
+  const run = view?.run
+  const act = async (fn: () => Promise<unknown>) => {
+    setBusy(true)
+    setError(undefined)
+    try {
+      await fn()
+      refollow()
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const controller = useMemo(
+    () =>
+      controllerOf(
+        fold,
+        async () => undefined,
+        () => void act(() => client.cancel(runId)),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [fold, client, runId],
+  )
+  const failed = run?.status === 'failed' ? run.failedNode : undefined
+  return (
+    <section className="st-run" aria-label={`Run ${runId}`}>
+      <header className="st-run__head">
+        <button type="button" className="st-btn st-btn--ghost" onClick={onBack}>
+          ← Runs
+        </button>
+        <div className="st-run__title">
+          <code title={runId}>{runId.slice(0, 8)}</code>
+          {run ? (
+            <>
+              <span className="st-muted">
+                {run.pipeline} · v{run.version}
+                {run.attempt > 1 ? ` · attempt ${run.attempt}` : ''}
+              </span>
+              <Status status={run.status} />
+            </>
+          ) : null}
+        </div>
+        <div className="st-run__actions">
+          {run && (run.status === 'running' || run.status === 'queued') ? (
+            <button
+              type="button"
+              className="st-btn"
+              disabled={busy}
+              onClick={() => void act(() => client.cancel(runId))}
+            >
+              Cancel run
+            </button>
+          ) : null}
+          {failed ? (
+            <button
+              type="button"
+              className="st-btn st-btn--primary"
+              disabled={busy}
+              onClick={() => void act(() => client.retry(runId, failed.nodeId))}
+            >
+              Retry “{failed.nodeId}”
+            </button>
+          ) : null}
+        </div>
+      </header>
+      {error ? (
+        <p className="st-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      {run?.error ? <p className="st-error st-run__error">{run.error}</p> : null}
+      <div className="st-run__body">
+        <div className="st-run__canvas">
+          {definition ? (
+            <PipelineEditor
+              value={definition}
+              onChange={() => {}}
+              readOnly
+              controller={controller}
+              showToolbar={false}
+              showRunBar={false}
+              showInspector={false}
+              showIssues={false}
+              showResults={false}
+              fitKey={runId}
+              theme="dark"
+            />
+          ) : (
+            <p className="st-muted st-pad">Loading the version…</p>
+          )}
+        </div>
+        <div className="st-run__side">
+          {run?.input ? (
+            <div className="st-block">
+              <h3>Request</h3>
+              <p className="st-text">{run.input}</p>
+            </div>
+          ) : null}
+          <div className="st-block">
+            <h3>Nodes</h3>
+            <ul className="st-visits">
+              {(view?.visits ?? []).map((v) => (
+                <li key={`${v.nodeId}.${v.visit}`} className="st-visit" data-node={v.nodeId}>
+                  <div className="st-visit__head">
+                    <strong>{v.nodeId}</strong>
+                    {v.visit > 1 ? <span className="st-muted">visit {v.visit}</span> : null}
+                    <Status status={v.status} />
+                  </div>
+                  {v.route ? <span className="st-muted">route: {v.route}</span> : null}
+                  {v.error ? <p className="st-error">{v.error}</p> : null}
+                  {v.text ? <p className="st-text st-text--clip">{v.text}</p> : null}
+                </li>
+              ))}
+              {view && !view.visits.length ? (
+                <li className="st-muted">No node has run yet.</li>
+              ) : null}
+            </ul>
+          </div>
+          {run?.status === 'done' && run.text ? (
+            <div className="st-block">
+              <h3>Answer</h3>
+              <p className="st-text" data-testid="run-answer">
+                {run.text}
+              </p>
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+// ── The Studio ───────────────────────────────────────────────────────────────
+
+export const App = () => {
+  const [url, setUrl] = useState(readExecutorUrl)
+  const [token, setToken] = useState<string>()
+  const [client, setClient] = useState<ExecutorClient>()
+  const [caps, setCaps] = useState<Capabilities>()
+  const [connectError, setConnectError] = useState<string>()
+  const [connecting, setConnecting] = useState(false)
+  const [showConnection, setShowConnection] = useState(false)
+
+  const [pipelines, setPipelines] = useState<PipelineSummary[]>([])
+  const [selected, setSelected] = useState<string>()
+  const [versions, setVersions] = useState<VersionSummary[]>([])
+  const [loaded, setLoaded] = useState<{ doc: PipelineDocument; version?: number }>()
+  const [definition, setDefinition] = useState<PipelineDefinition>()
+  const [name, setName] = useState('')
+  const [selection, setSelection] = useState<PipelineSelection>(null)
+  const [tab, setTab] = useState<Tab>('editor')
+  const [runs, setRuns] = useState<RunRecord[]>([])
+  const [openRun, setOpenRun] = useState<string>()
+  const [openRunDef, setOpenRunDef] = useState<PipelineDefinition>()
+  const [editorRun, setEditorRun] = useState<string>()
+  const [notice, setNotice] = useState<string>()
+  const [issues, setIssues] = useState<PipelineFormatIssue[]>([])
+  const [warnings, setWarnings] = useState<PipelineFormatIssue[]>([])
+  const [error, setError] = useState<string>()
+  const [saving, setSaving] = useState(false)
+
+  const connect = useCallback(async (u: string, t: string, remember: boolean) => {
+    setConnecting(true)
+    setConnectError(undefined)
+    try {
+      const c = createExecutorClient({ url: u, token: t })
+      const capabilities = await c.capabilities()
+      saveExecutorUrl(u)
+      if (remember) await saveToken(t)
+      else await forgetToken()
+      setUrl(u)
+      setToken(t)
+      setCaps(capabilities)
+      setClient(() => c)
+      setShowConnection(false)
+    } catch (err) {
+      setConnectError(errorText(err))
+    } finally {
+      setConnecting(false)
+    }
+  }, [])
+
+  // The token kept in the vault: connect with it at once.
+  useEffect(() => {
+    let alive = true
+    void readToken().then((t) => {
+      if (!alive) return
+      setToken(t)
+      if (t) void connect(readExecutorUrl(), t, true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [connect])
+
+  const refreshPipelines = useCallback(async () => {
+    if (!client) return
+    try {
+      setPipelines(await client.pipelines())
+    } catch (err) {
+      setError(errorText(err))
+    }
+  }, [client])
+
+  useEffect(() => {
+    void refreshPipelines()
+  }, [refreshPipelines])
+
+  const loadDoc = (doc: PipelineDocument, version?: number) => {
+    setLoaded({ doc, ...(version !== undefined ? { version } : {}) })
+    setDefinition(documentToDefinition(doc) as PipelineDefinition)
+    setName(doc.name)
+    setIssues([])
+    setWarnings([])
+    setSelection(null)
+    setEditorRun(undefined)
+  }
+
+  const open = useCallback(
+    async (pipeline: string, version?: number) => {
+      if (!client) return
+      setError(undefined)
+      setNotice(undefined)
+      try {
+        const p = await client.pipeline(pipeline)
+        setSelected(pipeline)
+        setVersions(p.versions)
+        const v = await client.version(pipeline, version ?? p.latestVersion)
+        loadDoc(v.document, v.version)
+        setRuns(await client.runs(pipeline))
+        setOpenRun(undefined)
+      } catch (err) {
+        setError(errorText(err))
+      }
+    },
+    [client],
+  )
+
+  const newPipeline = () => {
+    setSelected(undefined)
+    setVersions([])
+    setRuns([])
+    setOpenRun(undefined)
+    setTab('editor')
+    loadDoc(emptyPipelineDocument('new-pipeline'))
+    setLoaded(undefined)
+  }
+
+  // The document of what is on the canvas.
+  const docNow = useMemo(
+    () =>
+      definition
+        ? definitionToDocument(definition, {
+            name,
+            ...(loaded ? { base: loaded.doc } : {}),
+          })
+        : undefined,
+    [definition, name, loaded],
+  )
+  const dirty = Boolean(
+    docNow && (!loaded?.version || JSON.stringify(docNow) !== JSON.stringify(loaded.doc)),
+  )
+  const localIssues = useMemo(() => {
+    if (!docNow) return []
+    const v = validatePipelineDocument(docNow)
+    return v.ok ? [] : v.errors
+  }, [docNow])
+
+  const save = async (): Promise<{ name: string; version: number } | undefined> => {
+    if (!client || !docNow) return undefined
+    if (localIssues.length) {
+      setIssues(localIssues)
+      return undefined
+    }
+    setSaving(true)
+    setError(undefined)
+    setIssues([])
+    try {
+      const r = await client.save(docNow)
+      setWarnings(r.warnings)
+      setNotice(`Saved ${r.name} v${r.version}.`)
+      setLoaded({ doc: docNow, version: r.version })
+      setSelected(r.name)
+      const p = await client.pipeline(r.name)
+      setVersions(p.versions)
+      await refreshPipelines()
+      return r
+    } catch (err) {
+      if (err instanceof ExecutorError && err.issues.length) setIssues(err.issues)
+      setError(errorText(err))
+      return undefined
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const startRun = async (input: string) => {
+    if (!client) return undefined
+    setError(undefined)
+    let target =
+      loaded?.version !== undefined && !dirty
+        ? { name: loaded.doc.name, version: loaded.version }
+        : undefined
+    if (!target) target = await save()
+    if (!target) return undefined
+    try {
+      const r = await client.startRun(target.name, target.version, input)
+      setEditorRun(r.run.runId)
+      setRuns(await client.runs(target.name))
+      setNotice(`Run ${r.run.runId.slice(0, 8)} started on v${target.version}.`)
+      return r.run
+    } catch (err) {
+      if (err instanceof ExecutorError && err.issues.length) setIssues(err.issues)
+      setError(errorText(err))
+      return undefined
+    }
+  }
+
+  const editorFollow = useRunFollow(client, editorRun)
+  const editorController = useMemo(
+    () =>
+      controllerOf(editorFollow.fold, startRun, () => {
+        if (client && editorRun) void client.cancel(editorRun).catch(() => {})
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [editorFollow.fold, client, editorRun, loaded, dirty, docNow],
+  )
+
+  const openRunPanel = async (run: RunRecord) => {
+    if (!client) return
+    setOpenRun(run.runId)
+    setOpenRunDef(undefined)
+    try {
+      const v = await client.version(run.pipeline, run.version)
+      setOpenRunDef(documentToDefinition(v.document) as PipelineDefinition)
+    } catch (err) {
+      setError(errorText(err))
+    }
+  }
+
+  useEffect(() => {
+    if (!client || !selected || tab !== 'runs') return
+    let alive = true
+    const tick = () =>
+      client.runs(selected).then(
+        (r) => alive && setRuns(r),
+        () => {},
+      )
+    void tick()
+    const t = setInterval(tick, 3000)
+    return () => {
+      alive = false
+      clearInterval(t)
+    }
+  }, [client, selected, tab])
+
+  const toolOptions: PipelineOption[] = useMemo(
+    () => (caps?.tools ?? []).map((id) => ({ id })),
+    [caps],
+  )
+  const serverOptions: PipelineOption[] = useMemo(
+    () => (caps?.mcpServers ?? []).map((id) => ({ id })),
+    [caps],
+  )
+
+  // The selected node's secret names (the canvas has no field for them: the document does).
+  const selectedNode =
+    selection?.kind === 'node' ? docNow?.nodes.find((n) => n.id === selection.id) : undefined
+  const setSecrets = (text: string) => {
+    if (!selectedNode || !docNow) return
+    const names = text
+      .split(/[\s,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean)
+    const base = loaded?.doc ?? docNow
+    const nodes = base.nodes.some((n) => n.id === selectedNode.id)
+      ? base.nodes.map((n) => (n.id === selectedNode.id ? { ...n, secrets: names } : n))
+      : [...base.nodes, { id: selectedNode.id, secrets: names }]
+    setLoaded({ ...(loaded ?? {}), doc: { ...base, nodes } })
+  }
+
+  let main: ReactNode
+  if (!client || showConnection) {
+    main = (
+      <Connection
+        url={url}
+        token={token ?? ''}
+        onConnect={(u, t, r) => void connect(u, t, r)}
+        busy={connecting}
+        {...(connectError ? { error: connectError } : {})}
+      />
+    )
+  } else {
+    main = (
+      <div className="st-layout">
+        <aside className="st-side" aria-label="Pipelines">
+          <div className="st-side__head">
+            <h2>Pipelines</h2>
+            <button type="button" className="st-btn st-btn--small" onClick={newPipeline}>
+              New
+            </button>
+          </div>
+          <ul className="st-list">
+            {pipelines.map((p) => (
+              <li key={p.name}>
+                <button
+                  type="button"
+                  className={`st-item${selected === p.name ? ' is-active' : ''}`}
+                  onClick={() => void open(p.name)}
+                  aria-current={selected === p.name ? 'true' : undefined}
+                >
+                  <span className="st-item__name">{p.title ?? p.name}</span>
+                  <span className="st-muted">
+                    {p.name} · v{p.latestVersion}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {!pipelines.length ? (
+              <li className="st-muted st-pad">No pipelines yet: draw one and save it.</li>
+            ) : null}
+          </ul>
+        </aside>
+        <section className="st-main">
+          {definition ? (
+            <>
+              <div className="st-bar">
+                <label className="st-field st-field--inline">
+                  <span>Pipeline id</span>
+                  <input
+                    name="pipeline-name"
+                    value={name}
+                    spellCheck={false}
+                    onChange={(e) => setName(e.target.value)}
+                    readOnly={Boolean(selected)}
+                    aria-invalid={!PIPELINE_NAME_PATTERN.test(name)}
+                  />
+                </label>
+                {versions.length ? (
+                  <label className="st-field st-field--inline">
+                    <span>Version</span>
+                    <select
+                      name="version"
+                      value={loaded?.version ?? ''}
+                      onChange={(e) => selected && void open(selected, Number(e.target.value))}
+                    >
+                      {versions.map((v) => (
+                        <option key={v.version} value={v.version}>
+                          v{v.version} · {timeOf(v.createdAt)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+                <div className="st-tabs" role="tablist">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'editor'}
+                    className={`st-tab${tab === 'editor' ? ' is-active' : ''}`}
+                    onClick={() => setTab('editor')}
+                  >
+                    Editor
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === 'runs'}
+                    className={`st-tab${tab === 'runs' ? ' is-active' : ''}`}
+                    onClick={() => setTab('runs')}
+                    disabled={!selected}
+                  >
+                    Runs
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="st-btn st-btn--primary"
+                  onClick={() => void save()}
+                  disabled={saving || !dirty}
+                >
+                  {saving ? 'Saving…' : dirty ? 'Save version' : 'Saved'}
+                </button>
+              </div>
+              {notice ? (
+                <p className="st-notice" role="status">
+                  {notice}
+                </p>
+              ) : null}
+              {error ? (
+                <p className="st-error" role="alert">
+                  {error}
+                </p>
+              ) : null}
+              <Issues issues={issues} title="The definition is not valid" />
+              {tab === 'editor' && localIssues.length && !issues.length ? (
+                <Issues issues={localIssues} title="Before saving" />
+              ) : null}
+              <Issues issues={warnings} title="Saved, but this executor cannot run it yet" />
+              {tab === 'editor' ? (
+                <div className="st-editor">
+                  <PipelineEditor
+                    value={definition}
+                    onChange={setDefinition}
+                    controller={editorController}
+                    tools={toolOptions}
+                    mcpServers={serverOptions}
+                    selection={selection}
+                    onSelectionChange={setSelection}
+                    fitKey={`${selected ?? 'new'}:${loaded?.version ?? 0}`}
+                    showCode={false}
+                    theme="dark"
+                    slots={{
+                      inspectorFooter: selectedNode ? (
+                        <label className="st-field st-secrets">
+                          <span>Secrets (names only)</span>
+                          <input
+                            name="node-secrets"
+                            spellCheck={false}
+                            placeholder="GITHUB_TOKEN, SEARCH_KEY"
+                            defaultValue={(selectedNode.secrets ?? []).join(', ')}
+                            key={selectedNode.id}
+                            onBlur={(e) => setSecrets(e.target.value)}
+                          />
+                          <small className="st-muted">
+                            The executor resolves the names; a value never goes into the definition.
+                          </small>
+                        </label>
+                      ) : undefined,
+                    }}
+                  />
+                </div>
+              ) : openRun ? (
+                <RunPanel
+                  client={client}
+                  runId={openRun}
+                  definition={openRunDef}
+                  onBack={() => setOpenRun(undefined)}
+                />
+              ) : (
+                <div className="st-runs">
+                  <table className="st-table">
+                    <thead>
+                      <tr>
+                        <th>Run</th>
+                        <th>Version</th>
+                        <th>Status</th>
+                        <th className="st-hide-narrow">Started</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {runs.map((r) => (
+                        <tr key={r.runId}>
+                          <td>
+                            <button
+                              type="button"
+                              className="st-link"
+                              onClick={() => void openRunPanel(r)}
+                            >
+                              {r.runId.slice(0, 8)}
+                            </button>
+                          </td>
+                          <td>v{r.version}</td>
+                          <td>
+                            <Status status={r.status} />
+                          </td>
+                          <td className="st-hide-narrow">{timeOf(r.createdAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!runs.length ? (
+                    <p className="st-muted st-pad">
+                      No runs yet: start one from the editor’s Run bar.
+                    </p>
+                  ) : null}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="st-empty">
+              <h2>Pick a pipeline, or draw a new one</h2>
+              <p className="st-muted">
+                A saved pipeline is a versioned definition on the executor; every save is a new
+                version, and a run names the version it ran.
+              </p>
+              <button type="button" className="st-btn st-btn--primary" onClick={newPipeline}>
+                New pipeline
+              </button>
+            </div>
+          )}
+        </section>
+      </div>
+    )
+  }
+
+  return (
+    <div className="st-app">
+      <header className="st-header">
+        <a className="st-brand" href={SITE}>
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="22" height="22" />
+          <span>
+            Pipeline <b>Studio</b>
+          </span>
+        </a>
+        {client ? (
+          <div className="st-conn">
+            <span className="st-dot" aria-hidden="true" />
+            <span className="st-conn__url" title={url}>
+              {url.replace(/^https?:\/\//, '')}
+            </span>
+            <button
+              type="button"
+              className="st-btn st-btn--small st-btn--ghost"
+              onClick={() => setShowConnection((v) => !v)}
+            >
+              {showConnection ? 'Close' : 'Executor'}
+            </button>
+          </div>
+        ) : null}
+      </header>
+      <main className="st-body">{main}</main>
+    </div>
+  )
+}
