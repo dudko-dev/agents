@@ -619,6 +619,10 @@ export const LocalStudio = ({
 
   const [pipelines, setPipelines] = useState<LocalPipeline[]>([])
   const [listed, setListed] = useState(false)
+  // With no draft to put back, the first screen is the welcome whatever the list holds: shown at
+  // once rather than after the list is read (on a phone it is above the column - an "Opening…"
+  // first moved the whole column down when it came: a layout shift of 0.7).
+  const [draftAtStart] = useState(() => readDraft() !== undefined)
   const [selected, setSelected] = useState<string>()
   const [versions, setVersions] = useState<LocalVersionSummary[]>([])
   const [loaded, setLoaded] = useState<{ doc: PipelineDocument; version?: number }>()
@@ -1104,17 +1108,18 @@ export const LocalStudio = ({
 
   let work: ReactNode
   if (!definition) {
-    work = listed ? (
-      <Welcome
-        onNew={newPipeline}
-        onExample={fromExample}
-        onExecutor={onExecutor}
-        choosing={choosing}
-        onChoosing={setChoosing}
-      />
-    ) : (
-      <p className="st-muted st-pad">Opening…</p>
-    )
+    work =
+      listed || !draftAtStart ? (
+        <Welcome
+          onNew={newPipeline}
+          onExample={fromExample}
+          onExecutor={onExecutor}
+          choosing={choosing}
+          onChoosing={setChoosing}
+        />
+      ) : (
+        <p className="st-muted st-pad">Opening…</p>
+      )
   } else if (choosing) {
     // Over the editor: what is on the canvas stays until an example is picked.
     work = (

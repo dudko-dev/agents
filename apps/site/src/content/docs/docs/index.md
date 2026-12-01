@@ -1,6 +1,6 @@
 ---
 title: Overview
-description: What the dudko.dev agent packages are, how they relate, and which one to start with.
+description: What the dudko.dev agent packages are, how they relate and which one to start with - the Node agent, the browser agent or the chat for your framework.
 ---
 
 One planning loop, **plan → execute → replan → answer**, in two agents and the packages that put

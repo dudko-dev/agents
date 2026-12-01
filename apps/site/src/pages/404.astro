@@ -1,0 +1,29 @@
+---
+// The page every unknown path gets, with a real 404 status (Cloudflare's static assets serve
+// dist/404.html for a path with no file - and without it they would answer 200 with the home
+// page). It replaces Starlight's own 404 (disable404Route in astro.config.mjs), which carried a
+// canonical to /404/, an address that does not exist. noindex and no canonical: the one page of
+// the site that must stay out of search.
+import Base from '../layouts/Base.astro'
+---
+
+<Base
+  title="Page not found · dudko.dev agents"
+  description="This address is not a page of agent.dudko.dev. The documentation, the app, the live demo and Pipeline Studio are one click away from here."
+  path="/404/"
+  noindex
+>
+  <section class="section">
+    <div class="wrap wrap--narrow notfound">
+      <h1>Page not found</h1>
+      <p>There is no page at this address. It may have moved, or the link has a typo.</p>
+      <ul>
+        <li><a href="/">The home page</a>: what the agents are and how to start.</li>
+        <li><a href="/docs/">The documentation</a>, with search.</li>
+        <li><a href="/app/" data-astro-reload>The app</a>: the agent in your browser.</li>
+        <li><a href="/demo/" data-astro-reload>The live demo</a></li>
+        <li><a href="/studio/" data-astro-reload>Pipeline Studio</a></li>
+      </ul>
+    </div>
+  </section>
+</Base>
