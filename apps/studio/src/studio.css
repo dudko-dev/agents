@@ -1217,6 +1217,7 @@ a.st-btn {
   html {
     scrollbar-gutter: stable;
   }
+}
 
 /* The static description in index.html: what the Studio is, in the HTML for crawlers and link
    previews, and the first thing a visitor sees for the moment before React replaces it. */

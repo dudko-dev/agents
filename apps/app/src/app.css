@@ -1866,6 +1866,7 @@ h1 {
   html {
     scrollbar-gutter: stable;
   }
+}
 
 /* The static description in index.html: what the app is, in the HTML for crawlers and link
    previews, and the first thing a visitor sees for the moment before React replaces it. */

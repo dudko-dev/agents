@@ -1281,6 +1281,7 @@ a:hover {
     /* The room the other services keep: a standard scrollbar's, not the thin one of the panes. */
     scrollbar-width: auto;
   }
+}
 
 /* The static description in index.html: what the demo is, in the HTML for crawlers and link
    previews, and the first thing a visitor sees for the moment before React replaces it. */
