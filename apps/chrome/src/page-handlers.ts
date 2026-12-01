@@ -30,6 +30,10 @@ export const MAX_BUFFERED = 200
 export const MAX_RETURNED = 60
 export const MAX_AX_LINES = 400
 const MAX_LINE_CHARS = 300
+/** What `page_run_js` returns of the value or the exception, at most. */
+export const MAX_RESULT_CHARS = 4000
+/** How long code run by `page_run_js` may take. */
+export const EVALUATE_TIMEOUT_MS = 10_000
 export const PAGE_AGENT_FILE = 'page-agent.js'
 export const CONTEXT_SCRIPT_FILE = 'page-context.js'
 export const CONTEXT_SCRIPT_ID = 'dd-agent-page-context'
@@ -307,6 +311,14 @@ export const createPageHandlers = (api: PageChromeLike) => {
   const cdp = <T>(tabId: number, method: string, params?: object): Promise<T> =>
     api.debugger!.sendCommand({ tabId }, method, params) as Promise<T>
 
+  /** The console and Chrome's log of the tab, buffered from now on. */
+  const watchConsole = async (tabId: number, s: Session): Promise<void> => {
+    if (s.consoleOn) return
+    s.consoleOn = true
+    await cdp(tabId, 'Runtime.enable')
+    await cdp(tabId, 'Log.enable')
+  }
+
   const withTimeout = <T>(p: Promise<T>, ms: number, what: string): Promise<T> => {
     let timer: ReturnType<typeof setTimeout> | undefined
     return Promise.race([
@@ -494,13 +506,55 @@ export const createPageHandlers = (api: PageChromeLike) => {
       await granted(tabId)
       return { done: input.type, picture: await cdpCapture(tabId, false) }
     },
+    cdp_evaluate: async ({ tabId, doc, expression }) => {
+      const s = await attach(tabId)
+      // Asked about on THIS document: a page that navigated since gets nothing.
+      await sameDocument(tabId, doc)
+      await watchConsole(tabId, s)
+      const before = s.console.length
+      const answer = await withTimeout(
+        cdp<{
+          result?: { type?: string; value?: unknown; description?: string }
+          exceptionDetails?: { text?: string; exception?: { description?: string } }
+        }>(tabId, 'Runtime.evaluate', {
+          expression,
+          // `let`, top-level `await`, a value returned by the last expression - as the console.
+          replMode: true,
+          awaitPromise: true,
+          returnByValue: true,
+          timeout: EVALUATE_TIMEOUT_MS,
+        }),
+        EVALUATE_TIMEOUT_MS + 2000,
+        `The code did not finish in ${EVALUATE_TIMEOUT_MS / 1000} s`,
+      )
+      // What the run printed reaches the buffer as events: let them arrive.
+      await new Promise((r) => setTimeout(r, 100))
+      const printed = s.console.slice(Math.max(before, s.console.length - MAX_RETURNED))
+      const r = answer.result ?? {}
+      const thrown = answer.exceptionDetails
+      return {
+        ...(thrown
+          ? {
+              exception: clipLine(
+                thrown.exception?.description ?? thrown.text ?? 'exception',
+                MAX_RESULT_CHARS,
+              ),
+            }
+          : {
+              type: r.type ?? 'undefined',
+              value: clipLine(
+                r.value === undefined
+                  ? (r.description ?? String(r.value))
+                  : JSON.stringify(r.value),
+                MAX_RESULT_CHARS,
+              ),
+            }),
+        printed,
+      }
+    },
     cdp_console: async ({ tabId }) => {
       const s = await attach(tabId)
-      if (!s.consoleOn) {
-        s.consoleOn = true
-        await cdp(tabId, 'Runtime.enable')
-        await cdp(tabId, 'Log.enable')
-      }
+      await watchConsole(tabId, s)
       return {
         since:
           'DevTools attached to this tab (earlier messages are not kept by Chrome for an extension)',

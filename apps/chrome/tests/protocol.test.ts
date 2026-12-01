@@ -50,6 +50,7 @@ test('parseRequest accepts a valid request of every operation', () => {
       input: { type: 'click', x: 10, y: 20, button: 'left', clickCount: 1 },
     },
     cdp_console: { tabId: 1 },
+    cdp_evaluate: { tabId: 1, doc: 'doc01', expression: 'console.log(1)' },
     cdp_network: { tabId: 1 },
     cdp_accessibility: { tabId: 1 },
     debugger_state: {},

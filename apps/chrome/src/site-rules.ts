@@ -63,15 +63,18 @@ export const ruleFor = (rules: SiteRules, address: string | undefined): SiteRule
   return Object.hasOwn(rules, site) ? rules[site] : 'ask'
 }
 
-/** What a page tool does: reads a page, acts on it, or types into a secret field. */
-export type PageCallKind = 'read' | 'act' | 'secret'
+/**
+ * What a page tool does: reads a page, acts on it, types into a secret field, or runs code the
+ * model wrote in the page (`code`: DevTools, with the person's login on that site).
+ */
+export type PageCallKind = 'read' | 'act' | 'secret' | 'code'
 
 /**
  * Whether a call on a page runs, is asked, or is refused:
  *  - the site's rule `deny` refuses everything, reading included;
- *  - typing into a password / card / one-time-code field is asked EVERY time (the card names the
- *    field), whatever the site's rule and the chat's mode - except the read-only mode, which
- *    refuses it like every action;
+ *  - typing into a password / card / one-time-code field, and running code in the page, are asked
+ *    EVERY time (the card names the field / shows the whole code), whatever the site's rule and
+ *    the chat's mode - except the read-only mode, which refuses them like every action;
  *  - an action is refused in the chat's read-only mode, runs on a site set to `allow`, and is
  *    asked on any other (`ask`, the default) - the chat's Auto mode does not skip it: only the
  *    person's rule for the site does;
@@ -85,7 +88,7 @@ export const pageConsent = (opts: {
   if (opts.rule === 'deny') return 'deny'
   if (opts.kind === 'read') return opts.rule === 'allow' ? 'allow' : 'ask'
   if (opts.mode === 'read-only') return 'deny'
-  if (opts.kind === 'secret') return 'ask'
+  if (opts.kind === 'secret' || opts.kind === 'code') return 'ask'
   return opts.rule === 'allow' ? 'allow' : 'ask'
 }
 
