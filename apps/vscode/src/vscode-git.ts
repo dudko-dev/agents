@@ -117,6 +117,21 @@ const repoOf = (api: GitApi, r: ApiRepository): GitRepo => {
     },
     // The whole diff; the tool keeps the sections of the path asked for (and filters the rest).
     diff: ({ staged }) => r.diff(staged),
+    // `base` is checked by the tool (`checkRef`: no option, no range) before it gets here.
+    diffBase: (base) => run(api.git.path, ['diff', `${base}...HEAD`], root),
+    defaultBase: async () => {
+      for (const ref of ['origin/HEAD', 'origin/main', 'main', 'origin/master', 'master']) {
+        const ok = await run(
+          api.git.path,
+          ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`],
+          root,
+        )
+          .then(() => true)
+          .catch(() => false)
+        if (ok) return ref
+      }
+      return undefined
+    },
     log: async ({ max, path: p }) =>
       (await r.log({ maxEntries: max, ...(p ? { path: path.join(root, p) } : {}) })).map((c) => ({
         hash: c.hash,

@@ -165,3 +165,14 @@ test('guard: a context message - known keys, string values, bounded; anything el
   // The webview never sends one.
   assert.equal(webviewMessageOf({ type: 'context', context: {} }), undefined)
 })
+
+test('guard: a mode message - one of the known modes, both ways; anything else dropped', () => {
+  for (const mode of ['write', 'fix-test', 'review', 'study']) {
+    assert.deepEqual(webviewMessageOf({ type: 'mode', mode }), { type: 'mode', mode })
+    assert.deepEqual(hostMessageOf({ type: 'mode', mode }), { type: 'mode', mode })
+  }
+  for (const mode of ['autopilot', 'WRITE', '', null, 1, { x: 1 }, 'write ']) {
+    assert.equal(webviewMessageOf({ type: 'mode', mode }), undefined, String(mode))
+    assert.equal(hostMessageOf({ type: 'mode', mode }), undefined, String(mode))
+  }
+})

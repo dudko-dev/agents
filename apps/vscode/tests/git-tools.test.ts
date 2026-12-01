@@ -7,6 +7,7 @@ import test from 'node:test'
 import { isReadOnlyTool } from '@dudko.dev/agent'
 import {
   checkBranchName,
+  checkRef,
   createGitTools,
   filterPatch,
   gitPathFilter,
@@ -298,5 +299,52 @@ test(
     assert.deepEqual(await tools.git_stage!.execute!({ paths: ['src'] }, opts), {
       staged: ['src/a.ts'],
     })
+  },
+)
+
+test('guard: a diff base is a plain ref - no option, no range, no reflog', () => {
+  for (const ok of ['main', 'origin/main', 'HEAD~3', 'v1.2.0', 'feature/x-y', 'abc123^'])
+    assert.equal(checkRef(ok), ok)
+  for (const bad of [
+    '--output=/tmp/x',
+    '-p',
+    'a..b',
+    'main...HEAD',
+    'x@{1}',
+    'a b',
+    'a;rm',
+    '.hidden',
+    'x.lock',
+    '',
+    'a//b',
+  ]) {
+    assert.throws(() => checkRef(bad), /not a branch or commit/, bad)
+  }
+})
+
+test(
+  'git_diff of the branch: its changes since it left the base, the deny list left out',
+  { skip: NO_GIT },
+  async () => {
+    const { root, tools } = await repo()
+    git(root, 'checkout', '-q', '-b', 'feature')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'feature work')
+    const out = (await tools.git_diff!.execute!({ branch: true }, opts)) as {
+      base: string
+      diff: string
+      hidden?: number
+    }
+    assert.equal(out.base, 'main')
+    assert.match(out.diff, /\+two/)
+    assert.match(out.diff, /src\/new\.ts/)
+    assert.doesNotMatch(out.diff, /secret/)
+    assert.equal(out.hidden, 1)
+    const named = (await tools.git_diff!.execute!({ base: 'main' }, opts)) as { diff: string }
+    assert.match(named.diff, /\+two/)
+    assert.match(
+      JSON.stringify(await tools.git_diff!.execute!({ base: '--output=/tmp/x' }, opts)),
+      /not a branch or commit/,
+    )
   },
 )

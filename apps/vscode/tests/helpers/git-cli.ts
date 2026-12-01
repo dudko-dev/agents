@@ -64,6 +64,18 @@ export const cliRepo = (root: string, log: string[] = []): GitRepo => ({
     return { ...(branch ? { branch } : {}), entries }
   },
   diff: async ({ staged }) => git(root, 'diff', ...(staged ? ['--cached'] : [])),
+  diffBase: async (base) => git(root, 'diff', `${base}...HEAD`),
+  defaultBase: async () => {
+    for (const ref of ['origin/HEAD', 'origin/main', 'main', 'origin/master', 'master']) {
+      try {
+        git(root, 'rev-parse', '--verify', '--quiet', `${ref}^{commit}`)
+        return ref
+      } catch {
+        // Not there.
+      }
+    }
+    return undefined
+  },
   log: async ({ max, path: p }) =>
     git(root, 'log', `-n${max}`, '--format=%H%x1f%an%x1f%aI%x1f%s', ...(p ? ['--', p] : []))
       .split('\n')

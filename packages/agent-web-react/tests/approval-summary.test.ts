@@ -24,8 +24,17 @@ test('the card shows a summary as text in place of the input; without one, the i
   const withSummary = card(
     approval({ summary: 'Commit to main:\n\nFix the retries\n\n<b>Body</b> line' }),
   )
-  assert.match(withSummary, /class="awr-approval__input awr-approval__summary">Commit to main:\n/)
-  assert.ok(withSummary.includes('&lt;b&gt;Body&lt;/b&gt; line'), 'escaped, never markup')
+  assert.match(
+    withSummary,
+    /class="awr-approval__input awr-approval__summary"><span class="awr-approval__word">Commit<\/span> <span class="awr-approval__word">to<\/span> <span class="awr-approval__word">main:<\/span>\n\n/,
+  )
+  // The text is the summary's, character for character (the spans add none).
+  const text = withSummary
+    .replace(/^[\s\S]*?awr-approval__summary">/, '')
+    .replace(/<\/pre>[\s\S]*$/, '')
+    .replace(/<[^>]+>/g, '')
+  assert.equal(text, 'Commit to main:\n\nFix the retries\n\n&lt;b&gt;Body&lt;/b&gt; line')
+  assert.ok(!withSummary.includes('<b>'), 'escaped, never markup')
   assert.ok(!withSummary.includes('{&quot;message'), 'the raw input is not shown beside it')
   const plain = card(approval())
   assert.ok(!plain.includes('awr-approval__summary'))

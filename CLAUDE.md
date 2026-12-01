@@ -178,7 +178,7 @@ package, six private apps and private examples (with their shared package):
   Locally the demo's `vite dev` / `vite preview` serve the same page under the other loopback name.
 - `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
   "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
-  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 2: the Node
+  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 3: the Node
   agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
   (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`) and, ONLY in a
   trusted workspace (Workspace Trust; Restricted Mode = the core's `read-only` mode, nothing
@@ -187,7 +187,14 @@ package, six private apps and private examples (with their shared package):
   as approved) and
   git through the built-in git extension (status / diff / log / blame free; stage / commit / branch
   / stash asked; push asked AND confirmed in a modal, every time) - every change asked in the chat
-  (the core's `ask-writes`, answered through the local gateway's `answers` route); the project's
+  (the core's `ask-writes`, answered through the local gateway's `answers` route); commands
+  (`run_command`, `run_tests`: trusted + `ask-writes` only, EVERY call asked on a card with the exact
+  line, folder, shell and timeout - no "always allow", only the person's own exact list in a user
+  setting skips it; the `Bash(…)` deny rules read widely, no `git push`; a terminal the person sees,
+  the process its own group - Stop / timeout end the tree; the output capped, as data); the
+  Problems panel and the code's symbols / references / definitions (read-only, through the reading
+  guard); modes (Write code, Fix a failing test, Review - findings as VS Code comments, nothing that
+  writes -, Study the project) that only ever take tools away; the project's
   conventions (CLAUDE.md / AGENTS.md / Copilot / Cursor / GEMINI.md instructions as quoted data
   under a preamble, `.claude/skills` / `.agents/skills` / `~/.claude/skills`, `.claude/settings*.json`
   permissions mapped onto approval rules that only NARROW - deny / ask, never an allow -, hooks never run, `.vscode/settings.json`

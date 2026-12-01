@@ -8,7 +8,9 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createAgentRunner } from '../src/agent-runner.ts'
 import { createLocalGateway } from '../src/gateway.ts'
+import type { WorkMode } from '../src/mode-names.ts'
 import { BRIDGE_BASE_URL, type HostMessage } from '../src/protocol.ts'
+import { runProcess, shellOf } from '../src/tools/process.ts'
 import { createViewChannel, webviewHtml } from '../src/view-channel.ts'
 import { fsHost, tempDir } from '../tests/helpers/fs-host.ts'
 import { readFileScript, scriptedModel } from '../tests/helpers/scripted-model.ts'
@@ -69,6 +71,7 @@ const openView = async (
   page: Page,
   gateway: ReturnType<typeof createLocalGateway>,
   context?: () => Record<string, string>,
+  modes?: { get: () => WorkMode; set: (m: WorkMode) => void },
 ) => {
   const commands: string[] = []
   let chain = Promise.resolve()
@@ -85,6 +88,7 @@ const openView = async (
     setSession: (id) => void (session = id),
     onCommand: (c) => void commands.push(c),
     ...(context ? { context } : {}),
+    ...(modes ? { mode: modes.get, setMode: modes.set } : {}),
   })
   await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
   await page.goto(`${origin}/view.html`)
@@ -235,6 +239,176 @@ test('the editor context: the "Sharing" chip shows it; an approval is answered i
   // The context went with the message: the host's values, in the planner's prompt.
   expect(plannerPrompts[0]).toContain('src/main.ts')
   expect(plannerPrompts[0]).toContain('1:8')
+  gateway.close()
+  await runner.dispose()
+})
+
+test("the mode picker: the host's mode shown; a pick and `/mode` go to the host", async ({
+  page,
+}) => {
+  session = undefined
+  const { gateway, runner } = await workspaceAgent()
+  let mode: WorkMode = 'review'
+  const picks: WorkMode[] = []
+  const { channel } = await openView(page, gateway, undefined, {
+    get: () => mode,
+    set: (m) => {
+      picks.push(m)
+      mode = m
+    },
+  })
+  const picker = page.getByRole('combobox', { name: 'Mode' })
+  await expect(picker).toHaveValue('review')
+  await picker.selectOption({ label: 'Study the project' })
+  await expect.poll(() => picks).toEqual(['study'])
+  // The message box's command.
+  const box = page.locator('dd-agent-chat').getByRole('textbox')
+  await box.fill('/mode fix')
+  await box.press('Enter')
+  await expect.poll(() => picks).toEqual(['study', 'fix-test'])
+  await expect(picker).toHaveValue('fix-test')
+  // The host changes it (a command): the picker follows; an unknown mode from it is dropped.
+  await page.evaluate(() => window.postMessage({ type: 'mode', mode: 'write' }, '*'))
+  await expect(picker).toHaveValue('write')
+  await page.evaluate(() => window.postMessage({ type: 'mode', mode: 'autopilot' }, '*'))
+  await page.waitForTimeout(100)
+  await expect(picker).toHaveValue('write')
+  channel.dispose()
+  gateway.close()
+  await runner.dispose()
+})
+
+test('a command is asked on its card with the exact line, allowed with its button, and run', async ({
+  page,
+}) => {
+  session = undefined
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(root, { recursive: true })
+  const line = 'echo ran > ran.txt && echo "done $((2+3))"'
+  const { model } = scriptedModel((call) => {
+    if (call.stage === 'planner')
+      return { text: planJson([{ id: 's1', description: 'Run it', tools: ['run_command'] }]) }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer') return { text: 'Ran it.' }
+    if (call.toolResults.length === 0)
+      return { toolCalls: [{ name: 'run_command', input: { command: line } }] }
+    return { text: 'ok' }
+  })
+  let ran = 0
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'x', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 2,
+    }),
+    key: async () => undefined,
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    commands: {
+      run: (plan, signal) => {
+        ran += 1
+        return runProcess({
+          shell: plan.shell,
+          commandLine: plan.commandLine,
+          cwd: plan.cwd,
+          timeoutMs: plan.timeoutMs,
+          ...(signal ? { signal } : {}),
+        })
+      },
+    },
+    commandSettings: () => ({ shell: shellOf(''), timeoutSeconds: 30, allowed: [] }),
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  await openView(page, gateway)
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await box.fill('Run the thing')
+  await box.press('Enter')
+  const allow = chat.getByRole('button', { name: 'Allow once' })
+  await expect(allow).toBeVisible()
+  // The card shows the exact line.
+  await expect(chat.getByText(line, { exact: false }).first()).toBeVisible()
+  expect(ran).toBe(0)
+  await allow.click()
+  await expect(chat.getByText('Ran it.')).toBeVisible()
+  expect(ran).toBe(1)
+  expect(await readFile(path.join(root, 'ran.txt'), 'utf8')).toBe('ran\n')
+  gateway.close()
+  await runner.dispose()
+})
+
+test('a test run: its card wraps the line at spaces; the result under the answer shows the counts and the failures', async ({
+  page,
+}) => {
+  session = undefined
+  await page.setViewportSize({ width: 320, height: 700 })
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  await writeFile(path.join(root, 'src', 'retry.test.ts'), 'a\nb\nc\nd\ne\nf\ng\nh\ni\n')
+  const line = 'npx vitest run src/retry.test.ts --reporter=default && git status --short'
+  const { model } = scriptedModel((call) => {
+    if (call.stage === 'planner')
+      return { text: planJson([{ id: 's1', description: 'Run the test', tools: ['run_tests'] }]) }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer') return { text: 'One test fails.' }
+    if (call.toolResults.length === 0)
+      return { toolCalls: [{ name: 'run_tests', input: { command: line } }] }
+    return { text: 'ok' }
+  })
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'x', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 2,
+    }),
+    key: async () => undefined,
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    commands: {
+      run: async () => ({
+        exitCode: 1,
+        output: [
+          ' FAIL  src/retry.test.ts > backoff > doubles',
+          'AssertionError: expected 750 to be 1000',
+          ' ❯ src/retry.test.ts:9:24',
+          '      Tests  1 failed | 4 passed (5)',
+          '<b>not markup</b>',
+        ].join('\n'),
+      }),
+    },
+    commandSettings: () => ({ shell: shellOf(''), timeoutSeconds: 30, allowed: [] }),
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  await openView(page, gateway)
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await box.fill('Run the retry test')
+  await box.press('Enter')
+  const allow = chat.getByRole('button', { name: 'Allow once' })
+  await expect(allow).toBeVisible()
+  // Each word of the card is drawn whole on one line (no break after `--`), at every width.
+  const words = chat.locator('.awr-approval__word')
+  await expect(words.filter({ hasText: /^--short$/ })).toHaveCount(1)
+  for (let width = 260; width <= 420; width += 6) {
+    await page.setViewportSize({ width, height: 700 })
+    const split = await words.evaluateAll((spans) =>
+      spans.filter((s) => s.getClientRects().length > 1).map((s) => s.textContent),
+    )
+    expect(split, `at ${width}px`).toEqual([])
+  }
+  await allow.click()
+  await expect(chat.getByText('One test fails.')).toBeVisible()
+  const card = chat.locator('.awr-testrun')
+  await expect(card).toHaveAttribute('data-state', 'failed')
+  await expect(card).toContainText('Failed - 1 failed · 4 passed')
+  await expect(card).toContainText('src/retry.test.ts:9')
+  expect(await card.locator('b').count()).toBe(0)
   gateway.close()
   await runner.dispose()
 })

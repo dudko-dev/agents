@@ -3,7 +3,9 @@
 // honoured by ripgrep, `files.exclude` / `search.exclude` passed as excluded globs), a fallback on
 // `workspace.findFiles` when that binary is not found, and opening a file at a line. Also the
 // write tools' `WriteHost` (one WorkspaceEdit per change), the review (VS Code's diff view, the
-// proposal on a writable in-memory file system) and the editor's snapshot for its context.
+// proposal on a writable in-memory file system), the editor's snapshot for its context, the
+// commands' terminals, the code's problems / symbols / references / definitions, and the review
+// findings as comments.
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import * as vscode from 'vscode'
@@ -13,6 +15,9 @@ import { rgListFiles, rgSearch } from './tools/ripgrep.ts'
 import type { ListRequest, SearchRequest, WorkspaceHost } from './tools/workspace-tools.ts'
 import type { FileChange, Review, WriteHost } from './tools/write-tools.ts'
 import type { EditorSnapshot } from './editor-context.ts'
+import type { CodeHost, EditorLocation, ReviewHost, Severity } from './tools/code-tools.ts'
+import type { CommandHost } from './tools/command-tools.ts'
+import { runProcess } from './tools/process.ts'
 
 /**
  * VS Code's own ripgrep: `@vscode/ripgrep/bin/rg` (up to 1.10x) or, since,
@@ -389,4 +394,206 @@ export const editorSnapshot = (): EditorSnapshot => {
     }
   }
   return snapshot
+}
+
+// ── commands: a terminal the person sees, the process the extension's own ───────────────────
+
+export interface VscodeCommandHost extends CommandHost, vscode.Disposable {
+  /** Stop every command running now (the "Agent: Stop the Running Command" command). */
+  stopAll(): number
+}
+
+/** Agent terminals kept open for the person to read (the oldest closed beyond this). */
+const KEPT_TERMINALS = 5
+
+/**
+ * Each command in a terminal of its own (a pseudoterminal: the output mirrored as it comes, the
+ * exit code at the end). The process is the extension's (`runProcess`): its own process group,
+ * so Ctrl+C in the terminal, closing it, the chat's Stop or the timeout end the whole tree.
+ */
+export const createVscodeCommandHost = (): VscodeCommandHost => {
+  const running = new Set<AbortController>()
+  const terminals: vscode.Terminal[] = []
+  return {
+    run: async (plan, signal) => {
+      const stop = new AbortController()
+      running.add(stop)
+      const onAbort = () => stop.abort()
+      if (signal?.aborted) stop.abort()
+      else signal?.addEventListener('abort', onAbort, { once: true })
+      const write = new vscode.EventEmitter<string>()
+      const closed = new vscode.EventEmitter<number | void>()
+      let opened!: () => void
+      const ready = new Promise<void>((r) => (opened = r))
+      const pty: vscode.Pseudoterminal = {
+        onDidWrite: write.event,
+        onDidClose: closed.event,
+        open: () => opened(),
+        // The person closed the terminal, or pressed Ctrl+C in it: the command stops.
+        close: () => stop.abort(),
+        handleInput: (data) => {
+          if (data.includes('\x03')) stop.abort()
+        },
+      }
+      const name = `Agent: ${plan.commandLine.length > 40 ? `${plan.commandLine.slice(0, 39)}…` : plan.commandLine}`
+      const terminal = vscode.window.createTerminal({
+        name,
+        pty,
+        iconPath: new vscode.ThemeIcon('terminal'),
+        isTransient: true,
+      })
+      terminals.push(terminal)
+      while (terminals.length > KEPT_TERMINALS) terminals.shift()?.dispose()
+      terminal.show(true)
+      // What is written before the terminal opens is lost: wait for it (briefly - the output is
+      // captured for the model either way).
+      await Promise.race([ready, new Promise((r) => setTimeout(r, 1500))])
+      const toTerminal = (text: string) => text.replace(/\r?\n/g, '\r\n')
+      write.fire(
+        `\x1b[2m$ ${plan.commandLine}\r\n(in ${plan.cwdDisplay}, through ${plan.shell.label}; Ctrl+C stops it)\x1b[0m\r\n`,
+      )
+      try {
+        const result = await runProcess({
+          shell: plan.shell,
+          commandLine: plan.commandLine,
+          cwd: plan.cwd,
+          timeoutMs: plan.timeoutMs,
+          signal: stop.signal,
+          onData: (chunk) => write.fire(toTerminal(chunk)),
+        })
+        const end = result.error
+          ? result.error
+          : result.timedOut
+            ? `stopped after ${Math.round(plan.timeoutMs / 1000)} s`
+            : result.stopped
+              ? 'stopped'
+              : `exit code ${result.exitCode}`
+        write.fire(`\r\n\x1b[2m[${end}]\x1b[0m\r\n`)
+        return result
+      } finally {
+        running.delete(stop)
+        signal?.removeEventListener('abort', onAbort)
+      }
+    },
+    stopAll: () => {
+      const n = running.size
+      for (const s of running) s.abort()
+      return n
+    },
+    dispose: () => {
+      for (const s of running) s.abort()
+      for (const t of terminals.splice(0)) t.dispose()
+    },
+  }
+}
+
+// ── the code: problems, symbols, references, definitions; review comments ────────────────────
+
+const severityOf = (s: vscode.DiagnosticSeverity): Severity =>
+  (['error', 'warning', 'info', 'hint'] as const)[s] ?? 'info'
+
+export const createVscodeCodeHost = (): CodeHost => {
+  const at = (loc: vscode.Location | vscode.LocationLink): EditorLocation | undefined => {
+    const uri = 'targetUri' in loc ? loc.targetUri : loc.uri
+    const range = 'targetUri' in loc ? (loc.targetSelectionRange ?? loc.targetRange) : loc.range
+    if (uri.scheme !== 'file') return undefined
+    return { fsPath: uri.fsPath, line: range.start.line + 1, column: range.start.character + 1 }
+  }
+  const locations = (found: (vscode.Location | vscode.LocationLink)[] | undefined) =>
+    (found ?? []).map(at).filter((l): l is EditorLocation => !!l)
+  return {
+    problems: () =>
+      vscode.languages
+        .getDiagnostics()
+        .filter(([uri]) => uri.scheme === 'file')
+        .flatMap(([uri, list]) =>
+          list.map((d) => ({
+            fsPath: uri.fsPath,
+            line: d.range.start.line + 1,
+            column: d.range.start.character + 1,
+            severity: severityOf(d.severity),
+            message: d.message,
+            ...(d.source ? { source: d.source } : {}),
+          })),
+        ),
+    workspaceSymbols: async (query) => {
+      const found =
+        (await vscode.commands.executeCommand<vscode.SymbolInformation[]>(
+          'vscode.executeWorkspaceSymbolProvider',
+          query,
+        )) ?? []
+      return found
+        .filter((s) => s.location.uri.scheme === 'file')
+        .map((s) => ({
+          name: s.name,
+          kind: vscode.SymbolKind[s.kind] ?? 'Symbol',
+          ...(s.containerName ? { container: s.containerName } : {}),
+          location: at(s.location)!,
+        }))
+    },
+    references: async (fsPath, line, column) =>
+      locations(
+        await vscode.commands.executeCommand<vscode.Location[]>(
+          'vscode.executeReferenceProvider',
+          vscode.Uri.file(fsPath),
+          new vscode.Position(line - 1, column - 1),
+        ),
+      ),
+    definitions: async (fsPath, line, column) =>
+      locations(
+        await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>(
+          'vscode.executeDefinitionProvider',
+          vscode.Uri.file(fsPath),
+          new vscode.Position(line - 1, column - 1),
+        ),
+      ),
+  }
+}
+
+export interface VscodeReviewHost extends ReviewHost, vscode.Disposable {
+  /** Take every finding down ("Agent: Clear Review Comments", a new chat). */
+  clear(): void
+  /** The findings shown now (the integration suite reads them). */
+  shown(): { fsPath: string; line: number; body: string }[]
+}
+
+/** Review findings as VS Code comments: read-only threads at their lines, no reply box. */
+export const createVscodeReviewHost = (): VscodeReviewHost => {
+  const controller = vscode.comments.createCommentController('dudkoAgent.review', 'Agent review')
+  const threads: vscode.CommentThread[] = []
+  return {
+    add: async (c) => {
+      const uri = vscode.Uri.file(c.realPath)
+      const line = Math.max(0, c.line - 1)
+      // Plain text: the model's words are never rendered as Markdown (no links, no images).
+      const body = new vscode.MarkdownString()
+      body.appendText(c.message)
+      const thread = controller.createCommentThread(uri, new vscode.Range(line, 0, line, 0), [
+        {
+          body,
+          mode: vscode.CommentMode.Preview,
+          author: { name: `Agent · ${c.severity}` },
+        },
+      ])
+      thread.canReply = false
+      thread.label = `Agent review: ${c.severity}`
+      thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
+      threads.push(thread)
+    },
+    clear: () => {
+      for (const t of threads.splice(0)) t.dispose()
+    },
+    shown: () =>
+      threads.map((t) => ({
+        fsPath: t.uri.fsPath,
+        line: (t.range?.start.line ?? 0) + 1,
+        body: t.comments
+          .map((c) => (typeof c.body === 'string' ? c.body : c.body.value))
+          .join('\n'),
+      })),
+    dispose: () => {
+      for (const t of threads.splice(0)) t.dispose()
+      controller.dispose()
+    },
+  }
 }

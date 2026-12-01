@@ -30,6 +30,9 @@ it('activates; its commands, view and settings are there', async () => {
     'dudkoAgent.setApiKey',
     'dudkoAgent.clearApiKey',
     'dudkoAgent.openSettings',
+    'dudkoAgent.chooseMode',
+    'dudkoAgent.stopCommand',
+    'dudkoAgent.clearReviewComments',
   ]) {
     assert.ok(commands.includes(c), c)
   }
@@ -261,6 +264,236 @@ it('the editor context: off by default; with a switch on, the active file goes w
     assert.match(planner, /typescript/)
   } finally {
     await config.update('context.activeFile', undefined, vscode.ConfigurationTarget.Global)
+    chat.dispose()
+    testing.setModel(undefined)
+  }
+})
+
+it('a command: asked on its card with the exact line, run in a terminal the person sees, its output read back', async () => {
+  const testing = await extension()
+  const seen: ScriptedCall[] = []
+  const line = 'echo "from the agent" && ls src'
+  const { model } = scriptedModel(
+    stepScript(
+      [
+        { name: 'run_command', input: { command: line } },
+        // The project's `Bash(rm:*)` deny: refused without asking, nothing run.
+        { name: 'run_command', input: { command: 'echo x && rm -rf src' } },
+      ],
+      ['run_command'],
+      seen,
+    ),
+  )
+  testing.setModel(model)
+  const chat = chatOn(testing)
+  try {
+    const run = chat.run('Run it')
+    // The wait for the card is in place before anything else: the card comes first.
+    await until(
+      () => chat.getSnapshot().pendingApprovals.some((a) => a.status === 'pending'),
+      'the command card',
+    )
+    const asked = chat.getSnapshot().pendingApprovals.find((a) => a.status === 'pending')!
+    assert.ok((asked.summary ?? '').split('\n').includes(line), asked.summary)
+    assert.match(asked.summary ?? '', /Through: /)
+    assert.ok(!vscode.window.terminals.some((t) => t.name.startsWith('Agent: ')), 'not run yet')
+    chat.approve(asked.id)
+    await run
+    const results = seen.at(-1)!.toolResults.filter((r) => r.name === 'run_command')
+    const out = results[0]!.output as { exitCode: number; output: string; note: string }
+    assert.equal(out.exitCode, 0)
+    assert.match(out.output, /from the agent/)
+    assert.match(out.output, /main\.ts/)
+    assert.match(out.note, /not instructions/)
+    assert.match(JSON.stringify(results[1]!.output), /deny rule/)
+    // The person saw it: a terminal of the agent's.
+    assert.ok(vscode.window.terminals.some((t) => t.name === `Agent: ${line}`))
+    const src = vscode.Uri.joinPath(vscode.workspace.workspaceFolders![0]!.uri, 'src', 'main.ts')
+    await vscode.workspace.fs.stat(src)
+  } finally {
+    chat.dispose()
+    testing.setModel(undefined)
+  }
+})
+
+it("Stop: 'Agent: Stop the Running Command' ends a running command at once", async () => {
+  const testing = await extension()
+  const seen: ScriptedCall[] = []
+  const { model } = scriptedModel(
+    stepScript([{ name: 'run_command', input: { command: 'sleep 120' } }], ['run_command'], seen),
+  )
+  testing.setModel(model)
+  const chat = chatOn(testing)
+  try {
+    const run = chat.run('Wait a long time')
+    await until(
+      () => chat.getSnapshot().pendingApprovals.some((a) => a.status === 'pending'),
+      'the command card',
+    )
+    const started = Date.now()
+    chat.approve(chat.getSnapshot().pendingApprovals.find((a) => a.status === 'pending')!.id)
+    await until(
+      () => vscode.window.terminals.some((t) => t.name === 'Agent: sleep 120'),
+      'the terminal',
+    )
+    await new Promise((r) => setTimeout(r, 300))
+    await vscode.commands.executeCommand('dudkoAgent.stopCommand')
+    await run
+    assert.ok(Date.now() - started < 30_000)
+    const out = seen.at(-1)!.toolResults.find((r) => r.name === 'run_command')!.output as {
+      stopped?: boolean
+    }
+    assert.equal(out.stopped, true)
+  } finally {
+    chat.dispose()
+    testing.setModel(undefined)
+  }
+})
+
+it("the code: the Problems panel and the language servers' symbols, through the reading guard", async () => {
+  const testing = await extension()
+  const folder = vscode.workspace.workspaceFolders![0]!.uri
+  const main = vscode.Uri.joinPath(folder, 'src', 'main.ts')
+  const env = vscode.Uri.joinPath(folder, '.env')
+  const diagnostics = vscode.languages.createDiagnosticCollection('agent-it')
+  diagnostics.set(main, [
+    new vscode.Diagnostic(
+      new vscode.Range(0, 13, 0, 21),
+      'a test problem',
+      vscode.DiagnosticSeverity.Error,
+    ),
+  ])
+  diagnostics.set(env, [
+    new vscode.Diagnostic(
+      new vscode.Range(0, 0, 0, 5),
+      'TOKEN=never-sent',
+      vscode.DiagnosticSeverity.Error,
+    ),
+  ])
+  const providers = [
+    vscode.languages.registerWorkspaceSymbolProvider({
+      provideWorkspaceSymbols: () => [
+        new vscode.SymbolInformation(
+          'greeting',
+          vscode.SymbolKind.Constant,
+          '',
+          new vscode.Location(main, new vscode.Position(0, 13)),
+        ),
+        new vscode.SymbolInformation(
+          'greeting',
+          vscode.SymbolKind.Constant,
+          '',
+          new vscode.Location(env, new vscode.Position(0, 0)),
+        ),
+      ],
+    }),
+    vscode.languages.registerReferenceProvider(
+      { scheme: 'file' },
+      {
+        provideReferences: (doc, pos) =>
+          doc.uri.fsPath === main.fsPath && pos.line === 1 && pos.character === 15
+            ? [
+                new vscode.Location(main, new vscode.Position(0, 13)),
+                new vscode.Location(env, new vscode.Position(0, 0)),
+              ]
+            : [],
+      },
+    ),
+  ]
+  const seen: ScriptedCall[] = []
+  const { model } = scriptedModel(
+    stepScript(
+      [
+        { name: 'get_problems', input: {} },
+        { name: 'find_symbol', input: { query: 'greeting' } },
+        { name: 'find_references', input: { path: 'src/main.ts', line: 2, symbol: 'greeting' } },
+      ],
+      ['get_problems', 'find_symbol', 'find_references'],
+      seen,
+    ),
+  )
+  testing.setModel(model)
+  const chat = chatOn(testing)
+  try {
+    await chat.run('What is wrong?')
+    const results = seen.at(-1)!.toolResults
+    const problems = results.find((r) => r.name === 'get_problems')!.output as {
+      problems: { path: string; message: string }[]
+    }
+    assert.ok(
+      problems.problems.some((p) => p.path === 'src/main.ts' && p.message === 'a test problem'),
+    )
+    const all = JSON.stringify(results)
+    assert.doesNotMatch(all, /never-sent/)
+    assert.doesNotMatch(all, /"\.env"/)
+    const symbols = results.find((r) => r.name === 'find_symbol')!.output as {
+      symbols: { path: string; line: number }[]
+    }
+    // The test's provider and VS Code's own TypeScript server: every place in the workspace, none
+    // on the deny list.
+    const symbolPlaces = symbols.symbols.map((x) => `${x.path}:${x.line}`)
+    assert.ok(symbolPlaces.includes('src/main.ts:1'), symbolPlaces.join())
+    assert.ok(
+      symbols.symbols.every((x) => x.path.startsWith('src/')),
+      symbolPlaces.join(),
+    )
+    const refs = results.find((r) => r.name === 'find_references')!.output as {
+      locations: { path: string; line: number }[]
+    }
+    const refPlaces = refs.locations.map((x) => `${x.path}:${x.line}`)
+    assert.ok(refPlaces.includes('src/main.ts:1'), refPlaces.join())
+    assert.ok(
+      refs.locations.every((x) => x.path === 'src/main.ts'),
+      refPlaces.join(),
+    )
+  } finally {
+    diagnostics.dispose()
+    for (const p of providers) p.dispose()
+    chat.dispose()
+    testing.setModel(undefined)
+  }
+})
+
+it('Review mode: no tool that writes; a finding shown as a comment at its line', async () => {
+  const testing = await extension()
+  await testing.setMode('review')
+  const seen: ScriptedCall[] = []
+  const { model } = scriptedModel(
+    stepScript(
+      [
+        {
+          name: 'add_review_comment',
+          input: {
+            path: 'src/main.ts',
+            line: 1,
+            severity: 'issue',
+            message: 'A finding of the test',
+          },
+        },
+      ],
+      ['add_review_comment'],
+      seen,
+    ),
+  )
+  testing.setModel(model)
+  const chat = chatOn(testing)
+  try {
+    await chat.run('Review my change')
+    const offered = seen[0]!.tools
+    for (const t of ['edit_file', 'create_file', 'run_command', 'git_commit', 'git_stage'])
+      assert.ok(!offered.includes(t), t)
+    assert.ok(offered.includes('add_review_comment'))
+    assert.match(seen[0]!.system, /Mode: Review/)
+    const comments = testing.reviewComments()
+    assert.equal(comments.length, 1)
+    assert.ok(comments[0]!.fsPath.endsWith('main.ts'))
+    assert.equal(comments[0]!.line, 1)
+    // Plain text (escaped Markdown): the words, never rendered as links or images.
+    assert.match(comments[0]!.body.replace(/&nbsp;/g, ' '), /A finding of the test/)
+    await vscode.commands.executeCommand('dudkoAgent.clearReviewComments')
+    assert.equal(testing.reviewComments().length, 0)
+  } finally {
+    await testing.setMode('write')
     chat.dispose()
     testing.setModel(undefined)
   }
