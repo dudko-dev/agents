@@ -131,13 +131,15 @@ test("guard: the loader's own policy - its scripts only, no connection, framed b
 
 test('the loader page runs only its own two scripts', () => {
   const html = source('index.html')
-  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)]
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)]
+  // Every opening tag, in any case, is one of those two.
+  assert.equal((html.match(/<script\b/gi) ?? []).length, scripts.length)
   assert.deepEqual(
     scripts.map((m) => m[1]!.trim()),
     ['src="protocol.js"', 'src="loader.js"'],
   )
   for (const m of scripts) assert.equal(m[2]!.trim(), '', 'no inline script')
-  assert.doesNotMatch(html, /\bstyle=|<style/)
+  assert.doesNotMatch(html, /\bstyle=|<style/i)
 })
 
 // ── The protocol ─────────────────────────────────────────────────────────────────────────
