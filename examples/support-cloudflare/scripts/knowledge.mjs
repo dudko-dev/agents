@@ -164,7 +164,40 @@ export const build = (read = (p) => readFileSync(join(REPO, p), 'utf8')) => {
     throw new Error(`knowledge: ${total} characters, over TOTAL_MAX ${TOTAL_MAX}`)
   }
   files.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
-  return { docs, files, sponsorship: sponsorshipOf(read), total }
+  return { docs, files, sponsorship: sponsorshipOf(read), sitePages: sitePagesOf(read), total }
+}
+
+// The site's own pages (path, title): the pages of apps/site/src/pages and the apps it mounts, and
+// every docs page of apps/site/scripts/sync-docs.mjs's PAGES. What the chat's page context may name
+// (`path`): a path not on this list is dropped, and a known one's title is the SITE's, never the
+// one the page sent (src/page-context.ts).
+const STATIC_PAGES = [
+  ['/', 'Home', 'apps/site/src/pages/index.astro'],
+  ['/license/', 'License', 'apps/site/src/pages/license.astro'],
+  ['/support/', 'Support the project', 'apps/site/src/pages/support.astro'],
+  ['/terms/', 'Terms of use', 'apps/site/src/pages/terms.astro'],
+  ['/demo/', 'Demo', 'apps/demo/index.html'],
+  ['/pipeline/', 'Pipeline editor', 'apps/demo/pipeline/index.html'],
+  ['/app/', 'App', 'apps/app/index.html'],
+]
+export const sitePagesOf = (read) => {
+  const pages = []
+  for (const [path, title, file] of STATIC_PAGES) {
+    // Each must still be there: a page removed from the site must leave this list too.
+    read(file)
+    pages.push({ path, title })
+  }
+  const sync = read('apps/site/scripts/sync-docs.mjs')
+  const block = /export const PAGES = \[([\s\S]*?)\]\.map\(/.exec(sync)?.[1]
+  if (!block) throw new Error('knowledge: PAGES not found in apps/site/scripts/sync-docs.mjs')
+  let docs = 0
+  for (const m of block.matchAll(/\[\s*'([^']+)',\s*'([^']+)',\s*'([^']+)',/g)) {
+    const route = m[2].replace(/\/?index$/, '')
+    pages.push({ path: `/docs/${route}/`.replace(/\/+$/, '/'), title: m[3] })
+    docs += 1
+  }
+  if (docs === 0) throw new Error('knowledge: no docs page parsed from sync-docs.mjs')
+  return pages
 }
 
 // The ways to support the project: the site's DONATE list (label, address, note) and FUNDING.yml
@@ -197,7 +230,7 @@ export const sponsorshipOf = (read) => {
 }
 
 export const serialize = (k) =>
-  `${JSON.stringify({ docs: k.docs, sponsorship: k.sponsorship, files: k.files }, null, 1)}\n`
+  `${JSON.stringify({ docs: k.docs, sponsorship: k.sponsorship, sitePages: k.sitePages, files: k.files }, null, 1)}\n`
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = serialize(build())

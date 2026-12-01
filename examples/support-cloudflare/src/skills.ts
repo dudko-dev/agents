@@ -18,6 +18,8 @@ export interface IKnowledge {
     repo: string
   }
   files: { path: string; content: string }[]
+  // The site's pages (the page context's `path` is checked against them: page-context.ts).
+  sitePages: { path: string; title: string }[]
 }
 
 export const KNOWLEDGE = knowledge as IKnowledge

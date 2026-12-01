@@ -377,6 +377,24 @@ test('the first message goes to the support Worker with the Turnstile token; no 
   expect(net.corsRefused).toEqual([])
 })
 
+test('a message carries the page the visitor is on: its path and title, nothing else', async ({
+  page,
+}) => {
+  const net = await fake(page)
+  await page.goto('/docs/browser/providers/')
+  await fab(page).click()
+  const box = page.locator('#support-panel dd-agent-chat textarea')
+  await box.fill('Which provider here works from a page?')
+  await box.press('Enter')
+  await expect.poll(() => net.backend.length).toBeGreaterThan(0)
+  const body = JSON.parse(net.backend[0]!.postData() ?? '{}') as {
+    context?: Record<string, unknown>
+  }
+  expect(Object.keys(body.context ?? {}).sort()).toEqual(['path', 'title'])
+  expect(body.context?.path).toBe('/docs/browser/providers/')
+  expect(String(body.context?.title)).toContain('Providers')
+})
+
 test('a challenge Cloudflare asks: shown instead of the chat until the visitor answers', async ({
   page,
 }) => {

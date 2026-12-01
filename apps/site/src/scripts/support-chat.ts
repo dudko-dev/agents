@@ -80,6 +80,9 @@ export const mountSupportChat = (root: HTMLElement): void => {
   chat.setAttribute('theme', 'dark')
   chat.setAttribute('placeholder', 'Ask about the libraries…')
   chat.setAttribute('link-hosts', root.dataset.linkHosts ?? '')
+  // The page the visitor is on - its path and title only (the Worker allows those two keys and
+  // keeps a path only when it is one of the site's pages, with the site's own title).
+  chat.setAttribute('page-context', 'path title')
   // The panel has its own header (title and ×): the chat's is replaced by nothing.
   const noHeader = document.createElement('span')
   noHeader.slot = 'header'

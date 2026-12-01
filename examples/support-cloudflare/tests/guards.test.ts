@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { HttpError } from 'swarm-shared'
-import { BODY_MAX_BYTES, checkWrite, writeRouteOf } from '../src/guards.ts'
+import { BODY_MAX_BYTES, checkWrite, CONTEXT_VALUE_MAX, writeRouteOf } from '../src/guards.ts'
 
 const req = (body: string, type = 'application/json', path = '/sessions') =>
   new Request(`https://support.example${path}`, {
@@ -159,4 +159,31 @@ test('guard: bad JSON, not an object, control characters, invalid UTF-8 are 400'
   await refused(checkWrite(bad, 'create', 2000), 400)
   // Tabs and new lines are text.
   await checkWrite(req(JSON.stringify({ message: 'a\tb\nc\r\nd' })), 'create', 2000)
+})
+
+test('guard: a page context passes only as { path, title } of short strings', async () => {
+  const ok = await checkWrite(
+    req('{"message":"hi","context":{"path":"/docs/browser/providers/","title":"Providers"}}'),
+    'create',
+    2000,
+  )
+  assert.ok(ok instanceof Request)
+  for (const context of [
+    '{"selection":"x"}',
+    '{"path":{"a":1}}',
+    '{"path":3}',
+    '"/docs/"',
+    '["/docs/"]',
+    `{"title":"${'t'.repeat(CONTEXT_VALUE_MAX + 1)}"}`,
+  ]) {
+    await refused(
+      checkWrite(req(`{"message":"hi","context":${context}}`), 'create', 2000),
+      415,
+      'text_only',
+    )
+  }
+  await refused(
+    checkWrite(req('{"message":"hi","context":{"title":"a\\u0007b"}}'), 'create', 2000),
+    400,
+  )
 })

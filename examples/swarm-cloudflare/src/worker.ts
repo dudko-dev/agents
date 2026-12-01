@@ -24,6 +24,10 @@ export interface ISwarmFetchOptions {
   admit?: (env: Env) => IGatewayDeps['admit']
   // Request headers the admission reads (e.g. a captcha token): allowed by CORS's preflight.
   corsAllowHeaders?: IGatewayDeps['corsAllowHeaders']
+  // The page-context keys a message may carry, in place of CONTEXT_KEYS (a Worker that decides
+  // them in code), and swarm-shared's check of a message's context (IGatewayDeps.checkContext).
+  contextKeys?: string[]
+  checkContext?: (env: Env) => IGatewayDeps['checkContext']
 }
 
 export type SwarmFetch = (request: Request, env: Env) => Promise<Response>
@@ -44,8 +48,11 @@ export const createSwarmFetch = (options: ISwarmFetchOptions = {}): SwarmFetch =
       }
       const base = createDurableBackend(ports, sessionOf(env))
       const admit = options.admit?.(env)
+      const checkContext = options.checkContext?.(env)
       g = createWorkerGateway({
-        config: apiOf(env),
+        config: options.contextKeys
+          ? { ...apiOf(env), contextKeys: [...options.contextKeys] }
+          : apiOf(env),
         backend: options.backend ? options.backend(base, env) : base,
         forward: (sessionId, request) =>
           env.SESSION.get(env.SESSION.idFromName(sessionId)).fetch(request),
@@ -57,6 +64,7 @@ export const createSwarmFetch = (options: ISwarmFetchOptions = {}): SwarmFetch =
         clientIp: cloudflareClientIp,
         ...(admit ? { admit } : {}),
         ...(options.corsAllowHeaders ? { corsAllowHeaders: options.corsAllowHeaders } : {}),
+        ...(checkContext ? { checkContext } : {}),
       })
       gateways.set(env, g)
     }
