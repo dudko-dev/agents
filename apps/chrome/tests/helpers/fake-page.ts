@@ -132,6 +132,16 @@ export const fakePage = (opts: {
           if (method === 'Page.getLayoutMetrics')
             return { cssVisualViewport: { clientWidth: 800, clientHeight: 600 } }
           if (method === 'Page.captureScreenshot') return { data: 'BBBB' }
+          if (method === 'Runtime.evaluate') {
+            // What the page prints while the code runs arrives as an event, as Chrome sends it.
+            onEvent.forEach((cb) =>
+              cb({ tabId }, 'Runtime.consoleAPICalled', {
+                type: 'log',
+                args: [{ type: 'string', value: 'printed' }],
+              }),
+            )
+            return { result: { type: 'number', value: 2 } }
+          }
           if (method === 'Accessibility.getFullAXTree')
             return {
               nodes: [

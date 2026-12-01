@@ -7,7 +7,7 @@ import {
   type ToolApprovalMode,
 } from '@dudko.dev/agent-web'
 import { parseResponse, request } from './protocol.ts'
-import { KEYS, MAX_TYPED_CHARS, ref, type PageOp } from './page-schemas.ts'
+import { KEYS, MAX_CODE_CHARS, MAX_TYPED_CHARS, ref, type PageOp } from './page-schemas.ts'
 import { NO_DEBUGGER } from './page-handlers.ts'
 import { MAX_WAITING, toCss, type EncodedPicture, type PictureGeometry } from './pictures.ts'
 import {
@@ -205,6 +205,13 @@ export const PAGE_TOOL_SPECS = {
     input: z.object({ tabId }).strict(),
     promptHint: '{ tabId: number }',
   },
+  page_run_js: {
+    description:
+      "Run JavaScript in a page, as its DevTools console does (DevTools access): what it logs goes to the page's console and comes back in `printed`; the value of its last expression comes back in `value` (JSON, clipped), a thrown error in `exception`. Top-level await works. It runs with the person's login on that site, so the person is asked EVERY time and sees the whole code: keep it short and say in the chat what it does. Prefer the page tools for reading and acting; use this only when they cannot do it.",
+    kind: 'code',
+    input: z.object({ tabId, code: z.string().min(1).max(MAX_CODE_CHARS) }).strict(),
+    promptHint: '{ tabId: number, code: string }',
+  },
   devtools_network: {
     description:
       "The page's network requests (method, address without query, type, status) since DevTools started watching (DevTools access).",
@@ -322,6 +329,7 @@ const CARD_ACTION: Record<string, string> = {
   page_press_key: 'Press a key on the page',
   page_scroll_at: 'Scroll the page (mouse wheel)',
   devtools_console: 'Read the console (DevTools)',
+  page_run_js: 'Run JavaScript in the page (DevTools)',
   devtools_network: 'Read the network requests (DevTools)',
   devtools_accessibility: 'Read the accessibility tree (DevTools)',
 }
@@ -344,6 +352,7 @@ const CARD_LINE: Record<string, string> = {
   direction: 'Direction',
   scroll: 'Scroll',
   press: 'Key',
+  code: 'Code',
 }
 
 /**
@@ -359,11 +368,17 @@ export const pageCardSummary = (
 ): string => {
   const lines = [CARD_ACTION[tool] ?? tool]
   if (kind === 'secret') lines.push('ASKED EVERY TIME: a password, card or one-time-code field')
+  if (kind === 'code')
+    lines.push('ASKED EVERY TIME: code the agent wrote, run in this page with your login there')
   for (const [key, value] of Object.entries(card)) {
     if (value === undefined) continue
     const label = key === 'tab' ? 'Tab' : (CARD_LINE[key] ?? key)
     const text = String(value)
-    lines.push(`${label}: ${key === 'text' || key === 'pick' ? `“${text}”` : text}`)
+    lines.push(
+      key === 'code'
+        ? `${label}:\n${text}`
+        : `${label}: ${key === 'text' || key === 'pick' ? `“${text}”` : text}`,
+    )
   }
   return lines.join('\n')
 }
@@ -760,6 +775,34 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       },
       devtools_console: async ({ tabId }: { tabId: number }, options) =>
         devtools('devtools_console', 'cdp_console', tabId, options),
+      page_run_js: async ({ tabId, code }: { tabId: number; code: string }, options) => {
+        const state = await call(deps.send, 'debugger_state', {})
+        if (!state.granted) throw new PageToolError(NO_DEBUGGER)
+        const t = await targetOf(tabId)
+        needAccess(t)
+        await consent(options, 'page_run_js', t, 'code', { code })
+        const result = await call(deps.send, 'cdp_evaluate', {
+          tabId,
+          doc: t.doc,
+          expression: code,
+        })
+        // What the page gave back is the page's: fenced like its text.
+        const nonce = randomNonce()
+        const printed = Array.isArray(result.printed) ? result.printed : []
+        return {
+          ...result,
+          ...(typeof result.value === 'string'
+            ? { value: fencePageText(result.value, nonce) }
+            : {}),
+          ...(typeof result.exception === 'string'
+            ? { exception: fencePageText(result.exception, nonce) }
+            : {}),
+          printed: printed.map((p: { level?: unknown; text?: unknown }) => ({
+            level: String(p.level ?? 'log'),
+            text: fencePageText(String(p.text ?? ''), nonce),
+          })),
+        }
+      },
       devtools_network: async ({ tabId }: { tabId: number }, options) =>
         devtools('devtools_network', 'cdp_network', tabId, options),
       devtools_accessibility: async ({ tabId }: { tabId: number }, options) =>

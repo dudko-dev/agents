@@ -410,3 +410,44 @@ test('page_target names the document the tab shows (with access only)', async ()
     undefined,
   )
 })
+
+test('guard: cdp_evaluate (page_run_js) needs the switch and the site, runs only on the document asked about', async () => {
+  const off = createPageHandlers(
+    fakePage({ tabs: ALL, granted: SITES, debuggerOn: true, devtools: false }),
+  )
+  await assert.rejects(
+    off.cdp_evaluate({ tabId: WEB.id!, doc: 'doc01', expression: '1+1' }),
+    /DevTools access is off/,
+  )
+  const notGranted = fakePage({ tabs: ALL, granted: [], debuggerOn: true })
+  await assert.rejects(
+    createPageHandlers(notGranted).cdp_evaluate({
+      tabId: WEB.id!,
+      doc: 'doc01',
+      expression: '1+1',
+    }),
+    /No access to/,
+  )
+  assert.ok(!notGranted.sentCommands.some((c) => c.method === 'Runtime.evaluate'))
+  const api = fakePage({ tabs: ALL, granted: SITES, debuggerOn: true })
+  const h = createPageHandlers(api)
+  api.docs.set(WEB.id!, 'doc02')
+  await assert.rejects(
+    h.cdp_evaluate({ tabId: WEB.id!, doc: 'doc01', expression: '1+1' }),
+    /changed since the person was asked/,
+  )
+  assert.ok(!api.sentCommands.some((c) => c.method === 'Runtime.evaluate'))
+  const out = (await h.cdp_evaluate({ tabId: WEB.id!, doc: 'doc02', expression: '1+1' })) as {
+    type: string
+    value: string
+    printed: { text: string }[]
+  }
+  const run = api.sentCommands.find((c) => c.method === 'Runtime.evaluate')!
+  assert.equal((run.params as { expression: string }).expression, '1+1')
+  assert.equal(out.type, 'number')
+  assert.equal(out.value, '2')
+  assert.deepEqual(
+    out.printed.map((p) => p.text),
+    ['printed'],
+  )
+})

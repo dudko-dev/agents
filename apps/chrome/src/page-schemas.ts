@@ -25,6 +25,8 @@ const cssX = z.number().finite().min(-10_000).max(100_000)
 const cssY = z.number().finite().min(-10_000).max(100_000)
 
 export const MAX_TYPED_CHARS = 5000
+/** The most code `page_run_js` runs in one call. */
+export const MAX_CODE_CHARS = 8000
 export const KEYS = [
   'Enter',
   'Tab',
@@ -109,6 +111,9 @@ export const PAGE_OP_SCHEMAS = {
     })
     .strict(),
   cdp_console: z.object({ tabId }).strict(),
+  cdp_evaluate: z
+    .object({ tabId, doc, expression: z.string().min(1).max(MAX_CODE_CHARS) })
+    .strict(),
   cdp_network: z.object({ tabId }).strict(),
   cdp_accessibility: z.object({ tabId }).strict(),
   debugger_state: z.object({}).strict(),

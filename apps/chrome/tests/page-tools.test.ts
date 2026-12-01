@@ -255,6 +255,65 @@ test('guard: a password field is asked every time, naming the field - even on an
   assert.equal((sent.at(-1)?.args as { allowSecret?: string }).allowSecret, 'textbox "Password"')
 })
 
+test('guard: page_run_js is asked EVERY time with the whole code - even on an allowed site in Auto', async () => {
+  const code = 'console.log(document.title)\nreturn 1'
+  const { tools, asked, summaries, sent, options } = setup({
+    rules: { 'shop.example': 'allow' },
+    mode: 'autopilot',
+    answer: (op) =>
+      op === 'cdp_evaluate'
+        ? {
+            ok: true,
+            result: { type: 'number', value: '1', printed: [{ level: 'log', text: 'Checkout' }] },
+          }
+        : undefined,
+  })
+  const out = (await tools.page_run_js.execute({ tabId: 3, code }, options)) as Record<
+    string,
+    unknown
+  >
+  assert.equal(asked.length, 1)
+  assert.equal(asked[0].name, 'page_run_js@shop.example')
+  assert.equal(asked[0].readOnly, false)
+  assert.equal(asked[0].input.code, code)
+  assert.match(String(summaries[0]), /ASKED EVERY TIME: code the agent wrote/)
+  assert.match(String(summaries[0]), /Code:\nconsole\.log\(document\.title\)\nreturn 1/)
+  // Run on the document the card was about.
+  const run = sent.find((m) => m.op === 'cdp_evaluate')!
+  assert.deepEqual(run.args, { tabId: 3, doc: 'doc01', expression: code })
+  // What the page gave back is fenced as the page's.
+  assert.match(String(out.value), /1/)
+  assert.notEqual(out.value, '1')
+  assert.notEqual((out.printed as { text: string }[])[0].text, 'Checkout')
+})
+
+test('guard: page_run_js - Read-only refuses it, a refusal at the card runs nothing, DevTools off refuses before any card', async () => {
+  const ro = setup({ rules: { 'shop.example': 'allow' }, mode: 'read-only' })
+  await assert.rejects(
+    ro.tools.page_run_js.execute({ tabId: 3, code: '1' }, ro.options),
+    /read-only/,
+  )
+  assert.equal(ro.asked.length, 0)
+  assert.ok(!ro.ops().includes('cdp_evaluate'))
+  const no = setup({
+    approve: async () => {
+      throw new Error('The person declined')
+    },
+  })
+  await assert.rejects(no.tools.page_run_js.execute({ tabId: 3, code: '1' }, no.options))
+  assert.ok(!no.ops().includes('cdp_evaluate'))
+  const off = setup({
+    answer: (op) =>
+      op === 'debugger_state' ? { ok: true, result: { granted: false, attached: [] } } : undefined,
+  })
+  await assert.rejects(
+    off.tools.page_run_js.execute({ tabId: 3, code: '1' }, off.options),
+    /DevTools access is off/,
+  )
+  assert.equal(off.asked.length, 0)
+  assert.ok(!off.ops().includes('cdp_evaluate'))
+})
+
 test('guard: typing by keyboard into a focused secret field asks too', async () => {
   const { tools, asked, options } = setup({
     rules: { 'shop.example': 'allow' },
