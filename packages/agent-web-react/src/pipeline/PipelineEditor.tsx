@@ -27,7 +27,12 @@ import {
 } from '../components/icons.js'
 import { formatTokens } from '@dudko.dev/agent-web-ui'
 import { errMessage } from '@dudko.dev/agent-web-ui'
-import { pipelineToCode, type PipelineCodeTarget } from '@dudko.dev/agent-web-ui/pipeline'
+import {
+  pipelineIssueView,
+  pipelineToCode,
+  type PipelineCodeTarget,
+  type PipelineNote,
+} from '@dudko.dev/agent-web-ui/pipeline'
 import {
   addEdge,
   addNode,
@@ -393,30 +398,56 @@ export const PipelineResults = ({
 
 export interface PipelineIssuesProps {
   validation: PipelineValidation
+  /**
+   * Notes shown after the errors and warnings, as information (`pipelineIssueView`: a loop the
+   * limits bound). The editor moves the core's bounded-loop warning here.
+   */
+  notes?: PipelineNote[]
   /** An issue was picked: select what it is about. */
   onPick?: (issue: PipelineIssue) => void
   labels?: PipelineLabelsOverride
 }
 
-/** The definition's errors and warnings as a list; each one leads to its node or edge. */
-export const PipelineIssues = ({ validation, onPick, labels: over }: PipelineIssuesProps) => {
+/** The definition's errors, warnings and notes as a list; each one leads to its node or edge. */
+export const PipelineIssues = ({
+  validation,
+  notes = [],
+  onPick,
+  labels: over,
+}: PipelineIssuesProps) => {
   const L = usePipelineLabels(over)
   const rows = [
-    ...validation.errors.map((issue) => ({ issue, error: true })),
-    ...validation.warnings.map((issue) => ({ issue, error: false })),
+    ...validation.errors.map((issue) => ({
+      issue,
+      kind: 'error' as const,
+      label: L.issueError,
+      text: issue.message,
+    })),
+    ...validation.warnings.map((issue) => ({
+      issue,
+      kind: 'warning' as const,
+      label: L.issueWarning,
+      text: issue.message,
+    })),
+    ...notes.map((note) => ({
+      issue: note.issue,
+      kind: 'info' as const,
+      label: L.issueInfo,
+      text: L.loopBounded(note.maxNodeVisits, note.maxRuns),
+    })),
   ]
   if (rows.length === 0) return <p className="awr-pissues__none">{L.noIssues}</p>
   return (
     <ul className="awr-pissues">
-      {rows.map(({ issue, error }, index) => (
+      {rows.map(({ issue, kind, label, text }, index) => (
         <li key={index}>
           <button
             type="button"
-            className={`awr-pissue awr-pissue--${error ? 'error' : 'warning'}`}
+            className={`awr-pissue awr-pissue--${kind}`}
             onClick={() => onPick?.(issue)}
           >
-            <span className="awr-pissue__kind">{error ? L.issueError : L.issueWarning}</span>
-            <span className="awr-pissue__text">{issue.message}</span>
+            <span className="awr-pissue__kind">{label}</span>
+            <span className="awr-pissue__text">{text}</span>
           </button>
         </li>
       ))}
@@ -464,6 +495,8 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
   // first edit of a definition written by hand also writes those down.
   const def = useMemo(() => autoLayout(ensureEdgeIds(value)), [value])
   const validation = useMemo(() => validate(def), [validate, def])
+  // A loop the limits bound is a note, not a warning.
+  const issueView = useMemo(() => pipelineIssueView(def, validation), [def, validation])
   const invalid = useMemo(() => {
     const nodes = new Set<string>()
     const edges = new Set<string>()
@@ -719,7 +752,8 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
 
   const title = inspectorTitle(def, selection, L)
   const errorCount = validation.errors.length
-  const warningCount = validation.warnings.length
+  const warningCount = issueView.warnings.length
+  const noteCount = issueView.notes.length
   const hasRun = state.status !== 'idle'
   const resultsId = useId()
   const issuesId = useId()
@@ -830,7 +864,9 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
                       ]
                         .filter(Boolean)
                         .join(' · ')
-                    : L.noIssues}
+                    : noteCount
+                      ? `${L.noIssues} · ${L.notes(noteCount)}`
+                      : L.noIssues}
                 </span>
                 <span className="awr-pissues-chip__count" aria-hidden="true">
                   {errorCount + warningCount || ''}
@@ -839,7 +875,8 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
               {issuesOpen && (
                 <div id={issuesId} className="awr-pipeline__issues-panel">
                   <PipelineIssues
-                    validation={validation}
+                    validation={{ ...validation, warnings: issueView.warnings }}
+                    notes={issueView.notes}
                     onPick={pickIssue}
                     labels={props.labels}
                   />

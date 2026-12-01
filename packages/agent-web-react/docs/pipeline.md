@@ -99,7 +99,10 @@ What it draws:
   `matches`, `route`, `otherwise`, and its fields) or - with nothing selected - the pipeline (name,
   entry node, limits).
 - **The toolbar**: add node, delete, zoom, fit, import JSON, export JSON, copy as code, and the
-  validation chip - errors and warnings, each leading to its node or edge when picked.
+  validation chip - errors and warnings, each leading to its node or edge when picked. A loop is
+  not a warning when the limits bound it (`limits.maxNodeVisits` / `limits.maxRuns`, or the
+  engine's defaults): it is shown as information, "Has loops — bounded by N visits per node and M
+  node runs in total" (`pipelineIssueView`); only a loop without a finite bound stays a warning.
 - **The run bar and the results**: the final answer, and every node's output visit by visit.
 
 A definition without positions (written by hand, or by a model) is laid out in columns from the
@@ -113,6 +116,9 @@ Every part is exported, to compose your own editor:
 <PipelineInspector value={def} onChange={setDef} selection={selection} models={models} />
 <PipelineResults state={pipeline} definition={def} renderContent={(t) => <Markdown text={t} />} />
 <PipelineIssues validation={pipeline.validation} onPick={(issue) => select(issueTarget(issue, def))} />
+// or, as the editor shows it - a bounded loop as a note:
+const view = pipelineIssueView(def, validation)
+<PipelineIssues validation={{ ...validation, warnings: view.warnings }} notes={view.notes} />
 <PipelineCodeDialog definition={def} open={open} onClose={() => setOpen(false)} />
 <PipelineNodeCard node={node} view={pipelineNodeView(pipeline, node.id)} entry />
 ```
@@ -200,6 +206,7 @@ Pure functions from a definition to a new one. They keep the graph consistent an
 | `autoLayout(def, { columnGap?, rowGap?, all? })`                                 | Places the nodes that have no position, in columns from the entry.                                                                                                                                   |
 | `parsePipelineJson(text)`                                                        | Reads an imported definition: throws a plain message when it is not JSON or not a pipeline's shape; one that parses but does not validate comes back as it is, for the editor to show what is wrong. |
 | `issueTarget(issue, def)`                                                        | What a validation issue is about, as a selection.                                                                                                                                                    |
+| `pipelineIssueView(def, validation)`, `pipelineLoopBound(def)`                   | The check as the editor shows it: `{ errors, warnings, notes }` - the core's `cycle` warning becomes a note (`PipelineNote`: `maxNodeVisits`, `maxRuns`) when the loop has a finite bound.             |
 | `uniqueNodeId`, `uniqueEdgeId`, `slugifyId`, `nextNodePosition`, `emptyPipeline` | Small ones.                                                                                                                                                                                          |
 
 ## Copy as code
@@ -332,8 +339,8 @@ language; _(map)_ keys are objects, merged key by key.
 
 - **Toolbar:** `toolbar`, `addNode`, `deleteSelected`, `fit`, `zoomIn`, `zoomOut`, `importJson`,
   `exportJson`, `copyCode`, `newNodeName` _(fn: n)_, `importFailed` _(fn: reason)_.
-- **Validation:** `issues`, `noIssues`, `errors` _(fn: n)_, `warnings` _(fn: n)_, `issueError`,
-  `issueWarning`.
+- **Validation:** `issues`, `noIssues`, `errors` _(fn: n)_, `warnings` _(fn: n)_, `notes` _(fn: n)_,
+  `issueError`, `issueWarning`, `issueInfo`, `loopBounded` _(fn: maxNodeVisits, maxRuns)_.
 - **Canvas:** `emptyCanvas`, `nodeDescription` _(fn: status, visits)_, and `canvas` _(map)_ - the
   canvas's own `CanvasLabels`: `canvas` (its name), `help` (the keyboard instructions), `node`
   (what a node is called), `edge` _(fn: from, to, description)_, `port` _(fn: node, port)_,

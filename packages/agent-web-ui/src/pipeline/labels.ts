@@ -29,8 +29,13 @@ export interface PipelineLabels {
   noIssues: string
   errors: (n: number) => string
   warnings: (n: number) => string
+  /** Notes: information, nothing to fix (a loop the limits bound). */
+  notes: (n: number) => string
   issueError: string
   issueWarning: string
+  issueInfo: string
+  /** A loop the limits bound, as a note. */
+  loopBounded: (maxNodeVisits: number, maxRuns: number) => string
 
   // ── canvas ─────────────────────────────────────────────────────────────────
   /** The canvas's own strings (its name, its keyboard help, what a port and an edge are called). */
@@ -162,8 +167,12 @@ export const defaultPipelineLabels: PipelineLabels = {
   noIssues: 'No issues',
   errors: (n) => `${n} error${n === 1 ? '' : 's'}`,
   warnings: (n) => `${n} warning${n === 1 ? '' : 's'}`,
+  notes: (n) => `${n} note${n === 1 ? '' : 's'}`,
   issueError: 'Error',
   issueWarning: 'Warning',
+  issueInfo: 'Info',
+  loopBounded: (visits, runs) =>
+    `Has loops — bounded by ${visits} visit${visits === 1 ? '' : 's'} per node and ${runs} node run${runs === 1 ? '' : 's'} in total`,
 
   canvas: { ...defaultCanvasLabels, canvas: 'Pipeline canvas' },
   emptyCanvas: 'No nodes yet. Add one to start.',

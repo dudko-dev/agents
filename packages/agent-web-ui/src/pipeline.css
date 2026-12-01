@@ -629,6 +629,9 @@
 .awr-pissue--warning .awr-pissue__kind {
   color: var(--awr-warn);
 }
+.awr-pissue--info .awr-pissue__kind {
+  color: var(--awr-muted);
+}
 .awr-pissue__text {
   min-width: 0;
   overflow-wrap: anywhere;

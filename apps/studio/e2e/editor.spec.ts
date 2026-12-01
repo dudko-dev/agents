@@ -48,7 +48,7 @@ const saveKey = async (page: Page) => {
   await expect(page.getByTestId('model-state')).toContainText('✓')
 }
 
-test('the example opens whole: three nodes, the routes as ports, the loop a warning', async ({
+test('the example opens whole: three nodes, the routes as ports, the loop a note', async ({
   page,
 }) => {
   await open(page)
@@ -60,8 +60,15 @@ test('the example opens whole: three nodes, the routes as ports, the loop a warn
   await expect(
     page.getByRole('button', { name: 'Connection from Reviewer to Writer: otherwise' }),
   ).toBeVisible()
-  // The loop is allowed, and said: a warning, not an error.
-  await expect(page.locator('[data-tool="issues"]')).toContainText('1 warning')
+  // The loop is allowed, and said: bounded by the limits, it is information - not a warning.
+  const chip = page.locator('[data-tool="issues"]')
+  await expect(chip).toContainText('No issues · 1 note')
+  await expect(chip).not.toContainText('warning')
+  await chip.click()
+  await expect(page.locator('.awr-pissue--info')).toContainText(
+    'Has loops — bounded by 3 visits per node',
+  )
+  await expect(page.locator('.awr-pissue--warning')).toHaveCount(0)
 })
 
 test('with the mouse: add a node, drag it, connect it by dragging from its port, edit and delete', async ({

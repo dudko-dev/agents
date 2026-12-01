@@ -75,8 +75,8 @@ test('the example chooser: every example a card - the job, what you get, its nod
     await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(
       e.definition.nodes.length,
     )
-    // The editor's own check: no error (a loop is a warning).
-    await expect(page.locator('[data-tool="issues"]')).not.toContainText('error')
+    // The editor's own check: an example opens with no issue at all (a bounded loop is a note).
+    await expect(page.locator('[data-tool="issues"]')).toContainText('No issues')
     // The sample input fills the run bar, line breaks and all.
     await expect(page.getByRole('textbox', { name: 'Request' })).toHaveValue(e.request)
   }
