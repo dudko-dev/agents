@@ -87,7 +87,7 @@ this file is the why.
   `<RemoteAgentProvider>` instead of `<AgentProvider>` - no `config`, nothing of the agent in the
   page. `parseBackend` takes `http(s)` only, without credentials in the URL; `backendHeaders` is a
   property only (a token never in the markup); `session` / `session-storage` / `dd-agent-session`
-  keep the gateway session - `session-persist` (`tab`: `sessionStorage`, the default; `browser`:
+  keep the gateway session; `backendFetch` (a property only) is the `fetch` the gateway is reached with - `apps/vscode` carries every request over a webview's `postMessage` with it, `e2e/remote.spec.ts` tests it - `session-persist` (`tab`: `sessionStorage`, the default; `browser`:
   `localStorage`, and a `storage` listener while connected that switches the chat to another
   tab's session or to none, compared with the session the chat was last DRAWN on - the getter
   already reads the new value -, `sessionOfStorageChange` pure in `props.ts`); `chatPropsOf({ remote })` turns off what makes no sense there (text

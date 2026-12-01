@@ -165,6 +165,20 @@ package, six private apps and private examples (with their shared package):
   dudko.dev; the allowed hosts in `vars`), its own Workers Builds project.
   `pnpm nx build site` never builds it (`site` / `demo` do not depend on it; its test pins that).
   Locally the demo's `vite dev` / `vite preview` serve the same page under the other loopback name.
+- `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
+  "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
+  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 1, read-only:
+  the Node agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
+  (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`), the core's
+  `read-only` approval mode, three stages' models from the settings (`dudkoAgent.*`), the keys in
+  SecretStorage; the chat is `<dd-agent-chat>` in a webview in its `backend` mode, every request
+  carried by the element's `backendFetch` over `postMessage` to a local gateway IN the extension
+  host (the swarm gateway's HTTP API as a fetch handler; no port, `connect-src 'none'`). Path
+  containment, symlinks and the deny list are a security boundary (its `README.md`, "Guards").
+  esbuild bundles it (`dist/extension.cjs`, `dist/webview/`); `pnpm --filter agent package` makes
+  a local `.vsix`. `test` (Node), `test:e2e` (the webview page in Chromium), `test:integration`
+  (a real VS Code via `@vscode/test-electron`, needs a display: `xvfb-run -a`) - CI runs the last
+  two in `ci.yml`'s "VS Code extension" job. Its own `CLAUDE.md` has the rules.
 - `examples/swarm` — `swarm` (private, NEVER published; not in `release-plan.mjs`, and must stay
   out of it): a reference deployment of the Node agent as a horizontally scaled swarm on
   self-hosted Temporal + Postgres - a session workflow per conversation, one `agent.run` per turn as
@@ -265,16 +279,17 @@ pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on pla
 pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a JIT Angular page
 pnpm nx test:e2e site        # Playwright, the site's support chat over the built site
 pnpm nx test:e2e chrome      # Playwright, the unpacked extension in Chromium
+pnpm nx test:e2e vscode      # Playwright, the VS Code extension's webview page
 pnpm nx test:e2e studio      # Playwright, Pipeline Studio against a local executor (wrangler dev)
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `swarm`,
+`@dudko.dev/test-servers`, `demo`, `app`, `chrome`, `studio`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`,
 `swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio` and `site`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `studio`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -338,7 +353,7 @@ tool. Do not infer success from "the change looks right".
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
 - Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
-  under the site's headers, the site's support chat, the Chrome extension, Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
+  under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose

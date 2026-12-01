@@ -1,0 +1,262 @@
+{
+  "name": "agent",
+  "displayName": "Agent by dudko.dev",
+  "description": "An agent inside VS Code that reads your project with you: bring your own key, any provider, a transparent plan. Stage 1: read-only.",
+  "version": "0.0.1",
+  "publisher": "dudko-dev",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://agent.dudko.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dudko-dev/agents.git",
+    "directory": "apps/vscode"
+  },
+  "nx": {
+    "name": "vscode",
+    "targets": {
+      "test:e2e": {
+        "dependsOn": [
+          "build"
+        ],
+        "cache": false
+      },
+      "test:integration": {
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": false
+      }
+    }
+  },
+  "engines": {
+    "vscode": "^1.101.0",
+    "node": ">=22.6.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "agent",
+    "llm",
+    "mcp",
+    "byok"
+  ],
+  "main": "./dist/extension.cjs",
+  "activationEvents": [],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In Restricted Mode the agent only reads the workspace (as it does everywhere in this version), and the workspace's own settings cannot change the providers' addresses or the list of files never sent to a model.",
+      "restrictedConfigurations": [
+        "dudkoAgent.model.baseUrl",
+        "dudkoAgent.planner.baseUrl",
+        "dudkoAgent.synthesizer.baseUrl",
+        "dudkoAgent.files.deny"
+      ]
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "The agent reads files from disk; a virtual workspace has none."
+    }
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "dudkoAgent",
+          "title": "Agent",
+          "icon": "media/agent.svg"
+        }
+      ]
+    },
+    "views": {
+      "dudkoAgent": [
+        {
+          "type": "webview",
+          "id": "dudkoAgent.chat",
+          "name": "Chat"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "dudkoAgent.newChat",
+        "title": "New Chat",
+        "category": "Agent",
+        "icon": "$(add)"
+      },
+      {
+        "command": "dudkoAgent.setApiKey",
+        "title": "Set API Key…",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.clearApiKey",
+        "title": "Remove API Key…",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.openSettings",
+        "title": "Open Settings",
+        "category": "Agent",
+        "icon": "$(gear)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "dudkoAgent.newChat",
+          "when": "view == dudkoAgent.chat",
+          "group": "navigation@1"
+        },
+        {
+          "command": "dudkoAgent.openSettings",
+          "when": "view == dudkoAgent.chat",
+          "group": "navigation@2"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Agent",
+      "properties": {
+        "dudkoAgent.model.provider": {
+          "type": "string",
+          "enum": [
+            "anthropic",
+            "openai",
+            "google",
+            "deepseek",
+            "xai",
+            "openai-compatible"
+          ],
+          "default": "anthropic",
+          "markdownDescription": "The provider of the executor's model (the stage that calls the tools) - and of every stage that names no provider of its own. `openai-compatible` is any server with OpenAI's Chat Completions API (OpenRouter, Ollama, LM Studio, vLLM): set `#dudkoAgent.model.baseUrl#`. The key is kept in VS Code's secret storage: **Agent: Set API Key…**."
+        },
+        "dudkoAgent.model.id": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The executor's model id at that provider (e.g. `claude-sonnet-4-5`, `gpt-5-mini`, `gemini-2.5-flash`). Required."
+        },
+        "dudkoAgent.model.baseUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The API's base URL, for `openai-compatible` (required) or a proxy of another provider. `https://…`, or `http://` on this machine only (localhost / 127.0.0.1 / [::1]). A user setting only: a workspace cannot point your key elsewhere."
+        },
+        "dudkoAgent.planner.provider": {
+          "type": "string",
+          "enum": [
+            "",
+            "anthropic",
+            "openai",
+            "google",
+            "deepseek",
+            "xai",
+            "openai-compatible"
+          ],
+          "default": "",
+          "markdownDescription": "The planner's provider (it writes the plan and decides after each step). Empty: the executor's."
+        },
+        "dudkoAgent.planner.id": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The planner's model id. Empty: the executor's model (when the provider is the same)."
+        },
+        "dudkoAgent.planner.baseUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The planner's base URL (as `#dudkoAgent.model.baseUrl#`). Empty: the executor's when the provider is the same."
+        },
+        "dudkoAgent.synthesizer.provider": {
+          "type": "string",
+          "enum": [
+            "",
+            "anthropic",
+            "openai",
+            "google",
+            "deepseek",
+            "xai",
+            "openai-compatible"
+          ],
+          "default": "",
+          "markdownDescription": "The synthesizer's provider (it writes the answer). Empty: the executor's."
+        },
+        "dudkoAgent.synthesizer.id": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "The synthesizer's model id. Empty: the executor's model (when the provider is the same)."
+        },
+        "dudkoAgent.synthesizer.baseUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The synthesizer's base URL (as `#dudkoAgent.model.baseUrl#`). Empty: the executor's when the provider is the same."
+        },
+        "dudkoAgent.files.deny": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            ".env*",
+            "*.pem",
+            "*.key",
+            "id_*"
+          ],
+          "scope": "application",
+          "markdownDescription": "Files the agent never reads, lists or searches, so their content never reaches a model. A pattern without `/` matches a file or folder name anywhere (`.env*`); one with `/` matches the path from the workspace folder (`config/secrets/**`). A user setting only: a workspace cannot shorten it."
+        },
+        "dudkoAgent.files.maxReadKb": {
+          "type": "number",
+          "default": 512,
+          "minimum": 1,
+          "maximum": 4096,
+          "markdownDescription": "The largest file (KiB) `read_file` opens. Larger files are refused; the model can search them instead."
+        },
+        "dudkoAgent.maxIterations": {
+          "type": "number",
+          "default": 6,
+          "minimum": 1,
+          "maximum": 30,
+          "markdownDescription": "How many times the plan may be revised in one turn."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "test:integration": "node scripts/build.mjs --tests && node tests/integration/run.mjs",
+    "package": "node scripts/build.mjs && vsce package --no-dependencies --out dist/agent.vsix",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/*.ts\" \"scripts/*.mjs\" \"tests/integration/*.mjs\" \"media/*.css\" playwright.config.ts",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/*.ts\" \"scripts/*.mjs\" \"tests/integration/*.mjs\" \"media/*.css\" playwright.config.ts"
+  },
+  "devDependencies": {
+    "@ai-sdk/anthropic": "^4.0.111",
+    "@ai-sdk/deepseek": "^3.0.91",
+    "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/openai": "^4.0.125",
+    "@ai-sdk/openai-compatible": "^3.0.96",
+    "@ai-sdk/xai": "^5.0.52",
+    "@dudko.dev/agent": "workspace:*",
+    "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-element": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^22.9.0",
+    "@types/vscode": "1.101.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "ai": "^7.0.184",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "zod": "^4.6.7"
+  }
+}

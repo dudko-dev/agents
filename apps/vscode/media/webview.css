@@ -1,0 +1,32 @@
+/* The chat in VS Code's colours: the element's theme tokens set on the element (a rule on the
+   element wins over the chat's own :host defaults), from the editor's theme variables. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--vscode-sideBar-background);
+}
+
+#root {
+  height: 100%;
+}
+
+dd-agent-chat {
+  display: block;
+  height: 100%;
+  --awr-bg: var(--vscode-sideBar-background);
+  --awr-fg: var(--vscode-foreground);
+  --awr-muted: var(--vscode-descriptionForeground);
+  --awr-border: var(--vscode-widget-border, var(--vscode-panel-border));
+  --awr-subtle: var(--vscode-input-background);
+  --awr-accent: var(--vscode-button-background);
+  --awr-accent-fg: var(--vscode-button-foreground);
+  --awr-assistant-bg: var(--vscode-editor-inactiveSelectionBackground);
+  --awr-danger: var(--vscode-errorForeground);
+  --awr-warn: var(--vscode-editorWarning-foreground);
+  --awr-ok: var(--vscode-testing-iconPassed);
+  --awr-font: var(--vscode-font-family);
+  --awr-mono: var(--vscode-editor-font-family);
+  --awr-radius: 6px;
+}

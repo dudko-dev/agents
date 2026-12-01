@@ -1,0 +1,157 @@
+// The settings of the three stages (executor = `dudkoAgent.model.*`, `planner.*`,
+// `synthesizer.*`) → the models. Bring your own key: each provider's key is in VS Code's
+// SecretStorage (`keys.ts`), never in a setting. The models are built here (the AI SDK's provider
+// packages, bundled) and given to the agent as model objects, so nothing is imported at run time.
+import { createAnthropic } from '@ai-sdk/anthropic'
+import { createDeepSeek } from '@ai-sdk/deepseek'
+import { createGoogleGenerativeAI } from '@ai-sdk/google'
+import { createOpenAI } from '@ai-sdk/openai'
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { createXai } from '@ai-sdk/xai'
+import type { AgentModel } from '@dudko.dev/agent'
+
+export const PROVIDERS = [
+  'anthropic',
+  'openai',
+  'google',
+  'deepseek',
+  'xai',
+  'openai-compatible',
+] as const
+export type ProviderId = (typeof PROVIDERS)[number]
+
+export const PROVIDER_LABELS: Record<ProviderId, string> = {
+  anthropic: 'Anthropic',
+  openai: 'OpenAI',
+  google: 'Google (Gemini)',
+  deepseek: 'DeepSeek',
+  xai: 'xAI',
+  'openai-compatible': 'OpenAI-compatible server',
+}
+
+/** A provider whose key may be left empty (a local server). */
+export const keyOptional = (provider: ProviderId): boolean => provider === 'openai-compatible'
+
+export const isProvider = (v: unknown): v is ProviderId =>
+  typeof v === 'string' && (PROVIDERS as readonly string[]).includes(v)
+
+/** One stage's settings as read (empty strings = inherit). */
+export interface StageSetting {
+  provider: string
+  id: string
+  baseUrl: string
+}
+
+export interface AgentSettings {
+  model: StageSetting
+  planner: StageSetting
+  synthesizer: StageSetting
+  maxIterations: number
+}
+
+/** One stage, resolved. */
+export interface StageModel {
+  provider: ProviderId
+  modelId: string
+  baseURL?: string
+}
+
+export type Stage = 'executor' | 'planner' | 'synthesizer'
+
+/** A setting the person must fix; the message names it. */
+export class SettingsError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SettingsError'
+  }
+}
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/**
+ * A base URL: `https://` anywhere, `http://` only on this machine (a local model server). No
+ * credentials in it. `''` → undefined (the provider's own endpoint).
+ */
+export const checkBaseUrl = (raw: string, setting: string): string | undefined => {
+  const value = raw.trim()
+  if (!value) return undefined
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    throw new SettingsError(`${setting} is not a URL`)
+  }
+  if (url.username || url.password) throw new SettingsError(`${setting} must not carry credentials`)
+  if (url.protocol === 'https:') return value.replace(/\/+$/, '')
+  if (url.protocol === 'http:' && LOOPBACK.has(url.hostname)) return value.replace(/\/+$/, '')
+  throw new SettingsError(`${setting} must be https:// (or http:// on localhost)`)
+}
+
+/** The three stages: the planner and the synthesizer inherit what they leave empty. */
+export const resolveStages = (s: AgentSettings): Record<Stage, StageModel> => {
+  if (!isProvider(s.model.provider)) {
+    throw new SettingsError('dudkoAgent.model.provider is not a known provider')
+  }
+  if (!s.model.id.trim()) {
+    throw new SettingsError('Set the model: dudkoAgent.model.id (e.g. claude-sonnet-4-5)')
+  }
+  const executorBase = checkBaseUrl(s.model.baseUrl, 'dudkoAgent.model.baseUrl')
+  if (s.model.provider === 'openai-compatible' && !executorBase) {
+    throw new SettingsError('An OpenAI-compatible server needs dudkoAgent.model.baseUrl')
+  }
+  const executor: StageModel = {
+    provider: s.model.provider,
+    modelId: s.model.id.trim(),
+    ...(executorBase ? { baseURL: executorBase } : {}),
+  }
+  const inherit = (name: 'planner' | 'synthesizer', st: StageSetting): StageModel => {
+    const provider = st.provider.trim() || executor.provider
+    if (!isProvider(provider)) {
+      throw new SettingsError(`dudkoAgent.${name}.provider is not a known provider`)
+    }
+    const same = provider === executor.provider
+    const modelId = st.id.trim() || (same ? executor.modelId : '')
+    if (!modelId) throw new SettingsError(`Set dudkoAgent.${name}.id for the ${provider} provider`)
+    const baseURL =
+      checkBaseUrl(st.baseUrl, `dudkoAgent.${name}.baseUrl`) ??
+      (same ? executor.baseURL : undefined)
+    if (provider === 'openai-compatible' && !baseURL) {
+      throw new SettingsError(`An OpenAI-compatible server needs dudkoAgent.${name}.baseUrl`)
+    }
+    return { provider, modelId, ...(baseURL ? { baseURL } : {}) }
+  }
+  return {
+    executor,
+    planner: inherit('planner', s.planner),
+    synthesizer: inherit('synthesizer', s.synthesizer),
+  }
+}
+
+/** The providers the stages use (each needs its key, but `openai-compatible`). */
+export const providersOf = (stages: Record<Stage, StageModel>): ProviderId[] => [
+  ...new Set([stages.executor.provider, stages.planner.provider, stages.synthesizer.provider]),
+]
+
+/** A model object for one stage. */
+export const buildModel = (stage: StageModel, apiKey: string | undefined): AgentModel => {
+  const base = stage.baseURL ? { baseURL: stage.baseURL } : {}
+  const key = apiKey ? { apiKey } : {}
+  switch (stage.provider) {
+    case 'anthropic':
+      return createAnthropic({ ...base, ...key })(stage.modelId)
+    case 'openai':
+      return createOpenAI({ ...base, ...key })(stage.modelId)
+    case 'google':
+      return createGoogleGenerativeAI({ ...base, ...key })(stage.modelId)
+    case 'deepseek':
+      return createDeepSeek({ ...base, ...key })(stage.modelId)
+    case 'xai':
+      return createXai({ ...base, ...key })(stage.modelId)
+    case 'openai-compatible':
+      return createOpenAICompatible({
+        name: 'openai-compatible',
+        baseURL: stage.baseURL!,
+        ...key,
+      })(stage.modelId)
+  }
+}
