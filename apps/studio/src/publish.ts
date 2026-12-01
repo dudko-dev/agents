@@ -88,9 +88,9 @@ export const branchProblem = (branch: string): string | undefined => {
   return undefined
 }
 
-/** The branch a run publishes to unless the person says otherwise: `site/<run id>`. */
+/** The branch a run publishes to unless the person says otherwise: `site/<run id>` (its first 8). */
 export const defaultBranch = (runId: string | undefined): string => {
-  const id = (runId ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 40)
+  const id = (runId ?? '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 8)
   return `site/${id || Date.now().toString(36)}`
 }
 

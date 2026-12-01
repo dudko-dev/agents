@@ -102,7 +102,8 @@ test('the form: repositories and branches the APIs take', () => {
   assert.equal(branchProblem('site/run-1'), undefined)
   for (const bad of ['', '/x', 'x/', 'a..b', 'a//b', 'x.lock', 'a b', 'a/.b', '-x', 'x.'])
     assert.ok(branchProblem(bad), bad)
-  assert.equal(defaultBranch('3f2a-run_9!'), 'site/3f2a-run9')
+  assert.equal(defaultBranch('3f2a_c9!-e403-4798'), 'site/3f2ac9-e')
+  assert.equal(defaultBranch('5c73694f-e403-4798-a1bb-1fd21b387212'), 'site/5c73694f')
   assert.match(defaultBranch(undefined), /^site\/[a-z0-9]+$/)
 })
 

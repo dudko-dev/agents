@@ -3,7 +3,7 @@
 // a folder to write them to.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { runToDeploy } from './publish-site.ts'
 
 const RENDERS = process.env.STUDIO_RENDERS
@@ -35,7 +35,7 @@ const SITE: Record<string, string> = {
     ' this.querySelector(".count").textContent = `Component running: ${days} days to opening`; this.dataset.live = "yes" } })',
 }
 
-const shoot = async (page: Page, name: string) => {
+const shoot = async (page: Page, name: string, top?: Locator) => {
   mkdirSync(RENDERS!, { recursive: true })
   for (const [width, height] of [
     [1280, 800],
@@ -44,6 +44,18 @@ const shoot = async (page: Page, name: string) => {
   ] as const) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(300)
+    if (top) {
+      // The card's top just under the Studio's header.
+      await top.evaluate((el) => {
+        el.scrollIntoView({ block: 'start' })
+        const header = document.querySelector('header')
+        window.scrollBy(0, -((header?.getBoundingClientRect().height ?? 0) + 12))
+        for (let p = el.parentElement; p; p = p.parentElement)
+          if (p.scrollHeight > p.clientHeight + 4)
+            p.scrollTop -= (header?.getBoundingClientRect().height ?? 0) + 12
+      })
+      await page.waitForTimeout(150)
+    }
     await page.screenshot({ path: join(RENDERS!, `${name}-${width}.png`) })
   }
 }
@@ -52,14 +64,12 @@ test('render: the publish form on the Deploy card', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   const card = await runToDeploy(page, SITE)
   await card.getByRole('button', { name: 'GitHub', exact: true }).click()
-  await card.getByLabel('Repository').fill('brasa-roasters/website')
-  await card.getByLabel('Commit message').fill('Publish the Braga opening page')
-  await card.getByLabel('GitHub token').fill('github_pat_RENDER_FAKE')
+  await card.getByLabel('Repository', { exact: true }).fill('brasa-roasters/website')
+  await card.getByLabel('Commit message', { exact: true }).fill('Publish the Braga opening page')
+  await card.getByLabel('GitHub token', { exact: true }).fill('github_pat_RENDER_FAKE')
   await card.getByLabel('Open a pull request into the default branch').check()
   await card.getByLabel('Enable GitHub Pages for this branch').check()
-  await card.scrollIntoViewIfNeeded()
-  await card.evaluate((el) => el.scrollIntoView({ block: 'start' }))
-  await shoot(page, 'publish-form')
+  await shoot(page, 'publish-form', card)
 })
 
 test('render: the live preview with a running component', async ({ page }) => {

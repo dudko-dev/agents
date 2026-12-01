@@ -221,21 +221,24 @@ export const DeployCard = ({
               </button>
             </p>
           ) : (
-            <label className="st-field">
-              <span>{NAMES[provider]} token</span>
-              <input
-                name="publish-token"
-                type="password"
-                value={token}
-                autoComplete="off"
-                spellCheck={false}
-                onChange={(e) => setToken(e.target.value)}
-              />
-              <small className="st-muted">
+            <div className="st-field">
+              <label className="st-field">
+                <span>{NAMES[provider]} token</span>
+                <input
+                  name="publish-token"
+                  type="password"
+                  value={token}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-describedby="publish-token-help"
+                  onChange={(e) => setToken(e.target.value)}
+                />
+              </label>
+              <small id="publish-token-help" className="st-muted">
                 {TOKEN_HELP[provider]} Kept encrypted in this browser&apos;s vault, sent to {host}{' '}
                 only.
               </small>
-            </label>
+            </div>
           )}
           <label className="st-check">
             <input

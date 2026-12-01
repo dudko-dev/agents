@@ -72,12 +72,12 @@ test('GitHub: the card shows where and what, nothing is sent before Approve, the
   const card = await runToDeploy(page, PROBE_SITE)
   await card.getByRole('button', { name: 'GitHub', exact: true }).click()
   const form = card.getByTestId('publish-form')
-  await form.getByLabel('Repository').fill('acme/site')
-  const branch = form.getByLabel('Branch')
+  await form.getByLabel('Repository', { exact: true }).fill('acme/site')
+  const branch = form.getByLabel('Branch', { exact: true })
   await expect(branch).toHaveValue(/^site\/[A-Za-z0-9-]+$/)
   await branch.fill('site/launch')
-  await form.getByLabel('Commit message').fill('Launch the site')
-  await form.getByLabel('GitHub token').fill(GH_TOKEN)
+  await form.getByLabel('Commit message', { exact: true }).fill('Launch the site')
+  await form.getByLabel('GitHub token', { exact: true }).fill(GH_TOKEN)
   await form.getByLabel('Open a pull request into the default branch').check()
   await form.getByLabel('Enable GitHub Pages for this branch').check()
   // Before anything is sent: the repository, the branch and every file.
@@ -175,8 +175,8 @@ test('GitLab: one commits request with every file, a merge request; a saved toke
   let card = await runToDeploy(page, PROBE_SITE)
   await card.getByRole('button', { name: 'GitLab', exact: true }).click()
   let form = card.getByTestId('publish-form')
-  await form.getByLabel('Repository').fill('acme/site')
-  await form.getByLabel('GitLab token').fill(GL_TOKEN)
+  await form.getByLabel('Repository', { exact: true }).fill('acme/site')
+  await form.getByLabel('GitLab token', { exact: true }).fill(GL_TOKEN)
   await form.getByLabel('Open a merge request into the default branch').check()
   await expect(form.getByLabel('Enable GitHub Pages for this branch')).toHaveCount(0)
   expect(calls).toEqual([])
@@ -196,11 +196,13 @@ test('GitLab: one commits request with every file, a merge request; a saved toke
 
   // Next time: the form remembers the choice and the repository; the token is in the vault.
   const before = calls.length
-  card = await runToDeploy(page, PROBE_SITE)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  card = page.getByTestId('approval')
+  await expect(card).toBeVisible({ timeout: 60_000 })
   form = card.getByTestId('publish-form')
-  await expect(form.getByLabel('Repository')).toHaveValue('acme/site')
+  await expect(form.getByLabel('Repository', { exact: true })).toHaveValue('acme/site')
   await expect(form.getByTestId('publish-token-saved')).toContainText('sent to gitlab.com only')
-  await expect(form.getByLabel('GitLab token')).toHaveCount(0)
+  await expect(form.getByLabel('GitLab token', { exact: true })).toHaveCount(0)
   expect(calls.length).toBe(before)
   await card.getByRole('button', { name: 'Reject' }).click()
   await expect(page.locator('.st-error')).toContainText('Deploy was not approved')
@@ -214,7 +216,9 @@ test('publish form on the card at 390 and 320: everything reachable, no sideways
   await page.setViewportSize({ width: 320, height: 700 })
   const card = await runToDeploy(page, PROBE_SITE)
   await card.getByRole('button', { name: 'GitHub', exact: true }).click()
-  await card.getByLabel('Repository').fill('a-long-organisation-name/a-long-repository-name')
+  await card
+    .getByLabel('Repository', { exact: true })
+    .fill('a-long-organisation-name/a-long-repository-name')
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 760 })
     const { scroll, inner } = await page.evaluate(() => ({
