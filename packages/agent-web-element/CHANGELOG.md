@@ -1,3 +1,9 @@
+# 0.0.7 / 2026-12-01
+
+### :tada: Enhancements
+- `dd-agent-tool-result` (`{ tool, callId, ok, output, live }`): a tool call of the agent ended - so a page can act on what its visitor's own message caused (the site's support chat opens the page the bot named), once, and not again on a reload or for another tab's turn (#218)
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.50's; depends on `@dudko.dev/agent-web-ui` 0.0.6
+
 # 0.0.6 / 2026-11-30
 
 ### :tada: Enhancements

@@ -127,6 +127,17 @@ package, six private apps and private examples (with their shared package):
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.
+- `apps/chrome` — `chrome` (private, NEVER published - not to npm, not to the Chrome Web Store; not
+  in `release-plan.mjs`, and must stay out of it): the Manifest V3 extension "Agent by dudko.dev" -
+  the in-browser agent in Chrome's side panel (`<dd-agent-chat>` + the core, built in the panel),
+  the person's own key in the core's vault (Google, Anthropic, OpenAI, OpenRouter; the SDKs
+  bundled - an extension runs no remote code, and has no import map for the core's registry, so
+  the panel builds its models itself), and tools for the browser's tabs and windows, each a thin
+  wrapper over `chrome.tabs` / `chrome.windows` in the service worker, reached by a message
+  (`src/protocol.ts`). Permissions `sidePanel`, `storage`, `tabs` only - no host permission;
+  `chrome://`, extension pages and the stores are never targets (`src/guard.ts`); changing
+  actions ask through the consent gate. esbuild into `dist/` (load unpacked); `test:e2e` loads it
+  into Chromium. Stage 1 of a larger plan (pages, WebMCP); its own `CLAUDE.md` has the rules.
 - `apps/worker` — the Cloudflare Worker of the site, for `/mcp/*` only: the public demo MCP server at
   `/mcp/demo` (the demo's "Try the demo server"). Stateless, both protocol revisions, abuse limits
   in code; bundled to `apps/worker/dist/index.js`. The demo's `vite dev` / `vite preview` serve the
@@ -241,16 +252,17 @@ pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on plain HTML pages
 pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a JIT Angular page
 pnpm nx test:e2e site        # Playwright, the site's support chat over the built site
+pnpm nx test:e2e chrome      # Playwright, the unpacked extension in Chromium
 pnpm nx test:e2e vscode      # Playwright, the VS Code extension's webview page
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`, `swarm-shared`,
+`@dudko.dev/test-servers`, `demo`, `app`, `chrome`, `site`, `worker`, `app-sandbox`, `vscode`, `swarm`, `swarm-shared`,
 `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws` and `support-cloudflare` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `chrome`, `site` and `vscode`, `test:integration` in `vscode`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws` and `support-cloudflare` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -314,7 +326,7 @@ tool. Do not infer success from "the change looks right".
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
 - Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
-  under the site's headers, the site's support chat, the VS Code extension (its webview page and a real VS Code under xvfb); the demo and both app suites run in three Playwright shards each, and a pull request that
+  under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb); the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose

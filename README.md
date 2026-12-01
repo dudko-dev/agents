@@ -34,6 +34,7 @@ Each package keeps its own README, docs, CHANGELOG and version, and is published
 | [`apps/site`](apps/site) | [agent.dudko.dev](https://agent.dudko.dev): the landing page and the docs, generated from the packages' READMEs and `docs/` and the examples' READMEs, with the support chat on every page. |
 | [`apps/app`](apps/app) | [The app](https://agent.dudko.dev/app/): an in-browser AI assistant on these packages - bring your own key, models picked for you, everything on the device. |
 | [`apps/demo`](apps/demo) | [The demo](https://agent.dudko.dev/demo/) of the React package. |
+| [`apps/chrome`](apps/chrome) | Agent by dudko.dev, the Chrome extension: the in-browser agent in the side panel with your own key, and tools for the browser's tabs and windows (stage 1). Built and loaded unpacked; not in the Web Store. |
 | [`apps/worker`](apps/worker) | The Cloudflare Worker of agent.dudko.dev: the public demo MCP server at `/mcp/demo`; every other path is the static site. |
 | [`apps/app-sandbox`](apps/app-sandbox) | The Cloudflare Worker that serves the MCP Apps sandbox page on its own host. |
 | [`apps/vscode`](apps/vscode) | Agent by dudko.dev for VS Code (stage 1, read-only, not published): the Node agent in the extension host, `<dd-agent-chat>` in a webview, bring your own key - build the `.vsix` and install it locally. |
