@@ -1751,7 +1751,13 @@ What happens:
 - **`dispose`** (the hook's unmount) closes the stream and clears the reconnect timer.
 
 The gateway's CORS must allow the page's origin (`CORS_ORIGINS`); `authorization`, `content-type`
-and `last-event-id` are the headers it allows.
+and `last-event-id` are the headers it allows, plus the ones a deployment's own checks read and
+list (`corsAllowHeaders` of the swarm's gateway - e.g. a captcha token in `cf-turnstile-response`
+that `headers` sends while there is no session yet, as the support chat of agent.dudko.dev does).
+
+Nothing of the core is loaded for a chat on a server: the chat imports no value of it, and the ui
+package imports it (dynamically) only when `useAgent` builds an agent in the page - see
+[the ui package](https://agent.dudko.dev/docs/ui/#the-core-loaded-when-needed).
 
 ## Questions from the agent (ask_user)
 
