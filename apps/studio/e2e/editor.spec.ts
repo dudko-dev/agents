@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { importDefinition } from './fixtures.ts'
 
 /**
  * The pipeline editor in a real page - Pipeline Studio's in-browser mode, the editor's home since
@@ -28,15 +29,15 @@ const saved = (page: Page) =>
       )?.definition,
   )
 
-/** The Studio on the first example (a writer and a reviewer in a loop, then the publisher). */
+/** The Studio on the review loop (a writer and a reviewer in a loop, then the publisher). */
 const open = async (page: Page) => {
   await page.goto('./')
-  await page.getByRole('button', { name: 'Start from an example' }).click()
-  await page
-    .getByRole('group', { name: 'Examples' })
-    .getByRole('button', { name: /Writer and reviewer/ })
-    .click()
+  await importDefinition(page)
   await expect(node(page, 'writer')).toBeVisible()
+  // The run bar's request (an example would have filled it).
+  await page
+    .getByRole('textbox', { name: 'Request' })
+    .fill('A release note for v2: pipelines, a graph of agents with conditions and loops')
 }
 
 /** A (fake) Gemini key in the Model panel. */
@@ -47,7 +48,7 @@ const saveKey = async (page: Page) => {
   await expect(page.getByTestId('model-state')).toContainText('✓')
 }
 
-test('the example opens whole: three nodes, the routes as ports, the loop a warning', async ({
+test('the example opens whole: three nodes, the routes as ports, the loop a note', async ({
   page,
 }) => {
   await open(page)
@@ -59,8 +60,15 @@ test('the example opens whole: three nodes, the routes as ports, the loop a warn
   await expect(
     page.getByRole('button', { name: 'Connection from Reviewer to Writer: otherwise' }),
   ).toBeVisible()
-  // The loop is allowed, and said: a warning, not an error.
-  await expect(page.locator('[data-tool="issues"]')).toContainText('1 warning')
+  // The loop is allowed, and said: bounded by the limits, it is information - not a warning.
+  const chip = page.locator('[data-tool="issues"]')
+  await expect(chip).toContainText('No issues · 1 note')
+  await expect(chip).not.toContainText('warning')
+  await chip.click()
+  await expect(page.locator('.awr-pissue--info')).toContainText(
+    'Has loops — bounded by 3 visits per node',
+  )
+  await expect(page.locator('.awr-pissue--warning')).toHaveCount(0)
 })
 
 test('with the mouse: add a node, drag it, connect it by dragging from its port, edit and delete', async ({

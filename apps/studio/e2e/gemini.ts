@@ -17,6 +17,8 @@ export interface GeminiCall {
   tools: string[]
   /** Function responses already in the conversation (where the tool loop is). */
   functionResponses: { name: string; response: unknown }[]
+  /** An image model's call (responseModalities has IMAGE): answered with TINY_PNG. */
+  image: boolean
 }
 
 export type GeminiReply = (
@@ -33,6 +35,7 @@ type Body = {
   systemInstruction?: { parts?: Part[] }
   contents?: { role: string; parts?: Part[] }[]
   tools?: { functionDeclarations?: { name: string }[] }[]
+  generationConfig?: { responseModalities?: string[] }
 }
 
 const stageOf = (system: string): GeminiCall['stage'] => {
@@ -49,6 +52,8 @@ const USAGE = { promptTokenCount: 900, candidatesTokenCount: 30, totalTokenCount
 export const mockGemini = async (
   page: Page,
   script: (call: GeminiCall) => GeminiReply,
+  /** What an image model answers (base64 PNG): TINY_PNG unless given. */
+  imagePng: string = TINY_PNG,
 ): Promise<GeminiCall[]> => {
   const calls: GeminiCall[] = []
   await page.route('https://generativelanguage.googleapis.com/**', async (route: Route) => {
@@ -65,11 +70,35 @@ export const mockGemini = async (
       key: req.headers()['x-goog-api-key'] ?? '',
       model: /\/models\/([^:/?]+)/.exec(req.url())?.[1] ?? '',
       tools: (body.tools ?? []).flatMap((t) => (t.functionDeclarations ?? []).map((d) => d.name)),
+      image: (body.generationConfig?.responseModalities ?? []).includes('IMAGE'),
       functionResponses: (body.contents ?? []).flatMap((c) =>
         (c.parts ?? []).flatMap((p) => (p.functionResponse ? [p.functionResponse] : [])),
       ),
     }
     calls.push(call)
+    if (call.image) {
+      // An image model: one small picture, whatever the prompt.
+      const chunk = {
+        candidates: [
+          {
+            content: {
+              role: 'model',
+              parts: [{ inlineData: { mimeType: 'image/png', data: imagePng } }],
+            },
+            finishReason: 'STOP',
+            index: 0,
+          },
+        ],
+        usageMetadata: USAGE,
+      }
+      const streaming = req.url().includes(':streamGenerateContent')
+      await route.fulfill({
+        status: 200,
+        headers: { 'content-type': streaming ? 'text/event-stream' : 'application/json', ...CORS },
+        body: streaming ? `data: ${JSON.stringify(chunk)}\r\n\r\n` : JSON.stringify(chunk),
+      })
+      return
+    }
     const reply = script(call)
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs))
     if ('error' in reply) {
@@ -112,3 +141,7 @@ export const mockGemini = async (
 export const plan = (...steps: string[]): GeminiReply => ({
   text: JSON.stringify({ thought: 'On it.', steps: steps.map((description) => ({ description })) }),
 })
+
+/** A valid PNG, 48x48 of one colour: what the image model answers here (base64). */
+export const TINY_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAAOklEQVR42u3OQQ0AAAgEoGtkZKsZxRbOBxsBSPW8EiEhISEhISEhISEhISEhISEhISEhISEhISGhOwu8+x7ikHzBkQAAAABJRU5ErkJggg=='

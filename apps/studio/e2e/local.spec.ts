@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 import { recordViolations } from './policy.ts'
+import { importDefinition } from './fixtures.ts'
 
 const EXECUTOR = () => process.env.EXECUTOR_URL as string
 const TOKEN = () => process.env.EXECUTOR_TOKEN as string
@@ -37,10 +38,12 @@ const listed = (page: Page) =>
     name: /Write, review, publish/,
   })
 
-/** "Start from an example", then the one named. */
-const startExample = async (page: Page, name: RegExp) => {
-  await page.getByRole('button', { name: 'Start from an example' }).click()
-  await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
+/** The review loop on the canvas (Import JSON), named as the old example was. */
+const startExample = async (page: Page, _name?: RegExp) => {
+  void _name
+  await importDefinition(page)
+  await page.getByLabel('Pipeline id').fill('write-review-publish')
+  await page.getByRole('textbox', { name: 'Request' }).fill('A release note for v2')
 }
 
 const nodeOf = (c: GeminiCall): string | undefined => {
@@ -117,6 +120,32 @@ test('no CSP violation at all: the first screen, an example, a run (a hidden eva
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
   expect(await violations()).toEqual([])
+})
+
+test('the request keeps its line breaks: Enter is a new line, Ctrl+Enter runs', async ({
+  page,
+}) => {
+  await mockGemini(page, scripted())
+  await page.goto('./')
+  await startExample(page)
+  await addKey(page)
+  const request = page.getByRole('textbox', { name: 'Request' })
+  await expect(page.locator('.awr-pipeline__run-hint')).toContainText('Ctrl+Enter')
+  await request.fill('')
+  await request.pressSequentially('Ticket 1')
+  await request.press('Enter')
+  await request.pressSequentially('Ticket 2')
+  await expect(request).toHaveValue('Ticket 1\nTicket 2')
+  // Enter did not start a run.
+  await expect(page.locator('.awr-presults__status')).toHaveCount(0)
+  const oneLine = (await request.boundingBox())!.height
+  await request.press('Enter')
+  await request.pressSequentially('Ticket 3')
+  // It grows with its text.
+  expect((await request.boundingBox())!.height).toBeGreaterThan(oneLine)
+  await request.press('Control+Enter')
+  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+  await expect(request).toHaveValue('Ticket 1\nTicket 2\nTicket 3')
 })
 
 test('guard: in this browser nothing is sent to an executor, not even with a saved connection', async ({

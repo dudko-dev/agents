@@ -5,6 +5,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { importDefinition, RESEARCH_TO_FILE } from './fixtures.ts'
+import { EXAMPLES, exampleDocument } from '../src/examples.ts'
 
 const FAKE_KEY = 'AIza-e2e-not-a-real-key'
 const STUDIO_ORIGIN = `http://127.0.0.1:${Number(process.env.STUDIO_E2E_PORT) || 4176}`
@@ -28,6 +30,11 @@ const addKey = async (page: Page) => {
 }
 
 const startExample = async (page: Page, name: RegExp) => {
+  if (name.test('Research to a file')) {
+    await importDefinition(page, RESEARCH_TO_FILE, 'research-to-a-file.json')
+    await page.getByRole('textbox', { name: 'Request' }).fill('What is a pipeline of agents?')
+    return
+  }
   await page.getByRole('button', { name: 'Start from an example' }).click()
   await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
 }
@@ -47,24 +54,31 @@ const scripted =
     return { text: 'Worked on it.' }
   }
 
-test('the example chooser offers every example; each opens whole on the canvas', async ({
+test('the example chooser: every example a card - the job, what you get, its nodes - and each opens valid', async ({
   page,
 }) => {
   const violations = watchPolicy(page)
   await page.goto('./')
   await page.getByRole('button', { name: 'Start from an example' }).click()
   const chooser = page.getByRole('group', { name: 'Examples' })
-  await expect(chooser.getByRole('button')).toHaveCount(4)
-  for (const [name, id, nodes] of [
-    [/Writer and reviewer/, 'write-review-publish', 3],
-    [/Research \(fan-out/, 'research-from-three-angles', 5],
-    [/Router/, 'support-triage', 4],
-    [/Research to a file/, 'research-to-a-file', 2],
-  ] as const) {
-    if (!(await chooser.isVisible())) await page.getByRole('button', { name: 'Example' }).click()
-    await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
-    await expect(page.getByLabel('Pipeline id')).toHaveValue(id)
-    await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(nodes)
+  await expect(chooser.getByRole('button')).toHaveCount(EXAMPLES.length)
+  for (const e of EXAMPLES) {
+    if (!(await chooser.isVisible()))
+      await page.getByRole('button', { name: 'Example', exact: true }).click()
+    const cardButton = page
+      .getByRole('group', { name: 'Examples' })
+      .getByRole('button', { name: new RegExp(e.label) })
+    await expect(cardButton).toContainText(`${e.definition.nodes.length} nodes`)
+    await expect(cardButton).toContainText(e.deliverable.slice(0, 30))
+    await cardButton.click()
+    await expect(page.getByLabel('Pipeline id')).toHaveValue(exampleDocument(e).name)
+    await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(
+      e.definition.nodes.length,
+    )
+    // The editor's own check: an example opens with no issue at all (a bounded loop is a note).
+    await expect(page.locator('[data-tool="issues"]')).toContainText('No issues')
+    // The sample input fills the run bar, line breaks and all.
+    await expect(page.getByRole('textbox', { name: 'Request' })).toHaveValue(e.request)
   }
   expect(violations).toEqual([])
 })
@@ -92,8 +106,8 @@ test('an example whose node uses a tool: the scripted model writes a workspace f
   expect(offered('Answer the request in a few short paragraphs')).not.toContain('fs_write')
   // The tool ran: its result went back to the model, and the file is in the workspace.
   expect(calls.some((c) => c.functionResponses.some((r) => r.name === 'fs_write'))).toBeTruthy()
-  const files = page.locator('details.st-cap', { hasText: 'Files' })
-  await files.locator('summary').click()
+  const files = page.locator('details.st-cap[data-panel="Files"]')
+  await files.locator(':scope > summary').click()
   await files.getByRole('button', { name: 'Refresh' }).click()
   await expect(files.locator('[data-file="/notes/pipelines.md"]')).toBeVisible()
   expect(violations).toEqual([])
@@ -116,8 +130,8 @@ test.describe('an MCP server of your own', () => {
     await page.goto('./')
     await startExample(page, /Research to a file/)
     await addKey(page)
-    const panel = page.locator('details.st-cap', { hasText: 'MCP servers' })
-    await panel.locator('summary').click()
+    const panel = page.locator('details.st-cap[data-panel="MCP servers"]')
+    await panel.locator(':scope > summary').click()
     await panel.getByLabel('Server name').fill('local')
     await panel.getByLabel('Server URL').fill(server.url)
     await panel.getByRole('button', { name: 'Add server' }).click()
@@ -140,9 +154,9 @@ test.describe('an MCP server of your own', () => {
 
 test('a skill of your own: added, offered to a node, kept across a reload', async ({ page }) => {
   await page.goto('./')
-  await startExample(page, /Router/)
-  const panel = page.locator('details.st-cap', { hasText: 'Skills' })
-  await panel.locator('summary').click()
+  await startExample(page, /Support inbox triage/)
+  const panel = page.locator('details.st-cap[data-panel="Skills"]')
+  await panel.locator(':scope > summary').click()
   await panel.getByLabel('Skill name').fill('Not A Name')
   await panel.getByLabel('When to use it').fill('Our tone of voice.')
   await panel.getByLabel('Skill instructions').fill('Short sentences.')
@@ -150,13 +164,98 @@ test('a skill of your own: added, offered to a node, kept across a reload', asyn
   await expect(panel.locator('.st-error')).toContainText('invalid')
   await panel.getByLabel('Skill name').fill('house-style')
   await panel.getByRole('button', { name: 'Add skill' }).click()
-  await expect(panel.getByRole('list', { name: 'Skills' })).toContainText('house-style')
+  await expect(panel.getByRole('list', { name: 'Your skills' })).toContainText('house-style')
   await node(page, 'billing').click({ position: { x: 30, y: 12 } })
   await expect(page.getByRole('checkbox', { name: 'house-style' })).toBeVisible()
   await page.reload()
-  const again = page.locator('details.st-cap', { hasText: 'Skills' })
-  await again.locator('summary').click()
-  await expect(again.getByRole('list', { name: 'Skills' })).toContainText('house-style')
+  const again = page.locator('details.st-cap[data-panel="Skills"]')
+  await again.locator(':scope > summary').click()
+  await expect(again.getByRole('list', { name: 'Your skills' })).toContainText('house-style')
+})
+
+// One node that names a built-in skill: what its model is told shows whose version it got.
+const MOTION_NODE = {
+  version: 1,
+  name: 'Motion check',
+  entry: 'animator',
+  nodes: [
+    {
+      id: 'animator',
+      name: 'Animator',
+      instructions: 'Describe the motion of the page in the request, in three bullets, no filler.',
+      skills: ['site-motion'],
+      position: { x: 0, y: 0 },
+    },
+  ],
+  edges: [],
+}
+
+test('built-in skills: listed read-only; a duplicate edited replaces one for its nodes; Reset restores it', async ({
+  page,
+}) => {
+  const violations = watchPolicy(page)
+  const systems: string[] = []
+  await mockGemini(page, (c) => {
+    systems.push(c.system)
+    return scripted()(c)
+  })
+  await page.goto('./')
+  const panel = page.locator('details.st-cap[data-panel="Skills"]')
+  await panel.locator(':scope > summary').click()
+  await expect(panel.locator(':scope > summary')).toContainText('6 built-in')
+  const builtins = panel.getByRole('list', { name: 'Built-in skills' })
+  await expect(builtins.getByRole('listitem')).toHaveCount(6)
+  await expect(builtins.getByRole('listitem').filter({ hasText: 'Built-in' })).toHaveCount(6)
+  // Read-only: its text can be read, not changed in place.
+  await builtins.getByLabel('View site-motion').click()
+  await expect(builtins.getByLabel('site-motion instructions')).toContainText(
+    'IntersectionObserver',
+  )
+  // A skill of your own cannot take a built-in's name: only "Duplicate to edit" can.
+  await panel.getByLabel('Skill name').fill('site-motion')
+  await panel.getByLabel('When to use it').fill('Ours.')
+  await panel.getByLabel('Skill instructions').fill('Nothing moves.')
+  await panel.getByRole('button', { name: 'Add skill' }).click()
+  await expect(panel.locator('.st-error')).toContainText('Duplicate to edit')
+  await expect(panel.getByRole('list', { name: 'Your skills' }).getByRole('listitem')).toHaveCount(
+    0,
+  )
+  // Duplicate, edit, save: the copy replaces the built-in.
+  await panel.getByRole('button', { name: 'Duplicate site-motion to edit' }).click()
+  await expect(panel.getByLabel('Skill name')).toHaveValue('site-motion')
+  await expect(panel.getByLabel('Skill name')).toHaveAttribute('readonly', '')
+  await expect(panel.getByLabel('Skill instructions')).toHaveValue(/prefers-reduced-motion/)
+  await panel.getByLabel('When to use it').fill('Brasa house motion: nothing ever moves.')
+  await panel.getByLabel('Skill instructions').fill('# House motion\nNo animation at all.')
+  await panel.getByRole('button', { name: 'Save copy' }).click()
+  const item = builtins.getByRole('listitem').filter({ hasText: 'site-motion' })
+  await expect(item).toContainText('Your copy')
+  const stored = await page.evaluate(() => localStorage.getItem('agent-studio:skills'))
+  expect(JSON.parse(stored!)).toEqual([
+    expect.objectContaining({ name: 'site-motion', copyOf: 'site-motion' }),
+  ])
+  // A node that names it gets the copy.
+  await importDefinition(page, MOTION_NODE, 'motion-check.json')
+  await page.getByRole('textbox', { name: 'Request' }).fill('A landing page for a café.')
+  await addKey(page)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+  expect(systems.some((s) => s.includes('Brasa house motion: nothing ever moves.'))).toBe(true)
+  // Reset: the built-in again, for that node too.
+  await panel.getByRole('button', { name: 'Reset site-motion to the built-in' }).click()
+  await expect(item).toContainText('Built-in')
+  expect(await page.evaluate(() => localStorage.getItem('agent-studio:skills'))).toBe('[]')
+  systems.length = 0
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  // The second run: its calls in, then its end (the status still says the first one's at first).
+  await expect.poll(() => systems.length, { timeout: 60_000 }).toBeGreaterThan(0)
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeVisible({
+    timeout: 60_000,
+  })
+  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+  expect(systems.some((s) => s.includes('Brasa house motion'))).toBe(false)
+  expect(systems.some((s) => s.includes('- site-motion: Restrained, accessible motion'))).toBe(true)
+  expect(violations).toEqual([])
 })
 
 test('a model on this device is offered; nothing downloads until asked', async ({ page }) => {
