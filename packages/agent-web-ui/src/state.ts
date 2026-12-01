@@ -240,6 +240,10 @@ const patchStep = (steps: StepView[], id: string, fn: (s: StepView) => StepView)
  * A decided request about an MCP server's skill keeps who and what - not the server's text: the
  * preview was for the decision, and a saved conversation must not hold a server's instructions.
  */
+/** A tool's summary of a call (the core's `summary`): text, capped - shown as plain text. */
+const summaryOf = (summary: unknown): { summary?: string } =>
+  typeof summary === 'string' && summary.trim() ? { summary: summary.slice(0, 4000) } : {}
+
 const withoutSkillBody = (a: ApprovalView): ApprovalView => {
   if (!a.skill || a.skill.body === undefined) return a
   const { body: _body, ...skill } = a.skill
@@ -674,6 +678,7 @@ const applySubagent = (
                 },
                 ...(inner.skill ? { skill: inner.skill } : {}),
                 ...(inner.rule ? { rule: inner.rule } : {}),
+                ...summaryOf(inner.summary),
                 ...(ctx.remote ? { remote: true as const } : {}),
                 status: 'pending',
               },
@@ -1344,6 +1349,7 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
             ...(event.app ? { app: event.app } : {}),
             ...(event.skill ? { skill: event.skill } : {}),
             ...(event.rule ? { rule: event.rule } : {}),
+            ...summaryOf(event.summary),
             // Asked in the tab that runs the tool: shown here, answered there.
             ...(ctx.remote ? { remote: true as const } : {}),
             status: 'pending',

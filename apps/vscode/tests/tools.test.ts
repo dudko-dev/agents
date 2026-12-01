@@ -110,6 +110,29 @@ test('read_file: a long file is cut at the line and character caps, saying where
 })
 
 test(
+  'list_files: a capped listing is always the first files by path (ripgrep walks in parallel)',
+  { skip: NO_RG },
+  async () => {
+    const { root, call } = await project()
+    const names: string[] = []
+    for (let d = 0; d < 8; d += 1) {
+      await mkdir(path.join(root, 'many', `d${d}`), { recursive: true })
+      for (let f = 0; f < 25; f += 1) {
+        const rel = `many/d${d}/f${String(f).padStart(2, '0')}.txt`
+        await writeFile(path.join(root, ...rel.split('/')), 'x\n')
+        names.push(rel)
+      }
+    }
+    names.sort()
+    for (let i = 0; i < 20; i += 1) {
+      const r = await call('list_files', { glob: 'many/**', max: 7 })
+      assert.deepEqual(r.files, names.slice(0, 7), `run ${i + 1}`)
+      assert.equal(r.truncated, true)
+    }
+  },
+)
+
+test(
   'list_files: honours .gitignore, skips .git and the deny list, a glob narrows it',
   { skip: NO_RG },
   async () => {

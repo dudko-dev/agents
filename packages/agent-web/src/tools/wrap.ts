@@ -4,11 +4,13 @@ import type { RunControlPort } from '../agent/control.js'
 import type { AgentEvent, UsagePhase } from '../events.js'
 import { ToolBudgetError } from '../limits.js'
 import {
+  approvalSummaryOf,
   decideToolPermission,
   gateToolCall,
   isCodeExecutionTool,
   isReadOnlyTool,
   type ApprovalState,
+  type ApprovalSummarizer,
 } from './approval.js'
 import { recordWrite, replayOutput, replayedWrite, type IStepWrites } from '../tiers.js'
 import { promptHintOf } from './types.js'
@@ -218,6 +220,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
     readOnly: boolean,
     signal?: AbortSignal,
     codeExecution?: boolean,
+    toolCallId?: string,
+    summarize?: ApprovalSummarizer,
   ) =>
     gateToolCall(
       o.approval,
@@ -228,6 +232,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
         step: o.step(),
         ...(o.subagent ? { subagent: o.subagent } : {}),
         ...(codeExecution ? { codeExecution, mcpSkills: o.mcpSkills?.() ?? [] } : {}),
+        ...(toolCallId ? { toolCallId } : {}),
+        ...(summarize ? { summarize } : {}),
       },
       {
         requested: (req) =>
@@ -241,6 +247,7 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             ...(req.subagent ? { subagent: req.subagent } : {}),
             ...(req.mcpSkills ? { mcpSkills: req.mcpSkills } : {}),
             ...(req.rule ? { rule: req.rule } : {}),
+            ...(req.summary ? { summary: req.summary } : {}),
           }),
         resolved: (r) => o.emit({ type: 'tool.approval-resolved', ...r }),
         ...(o.clock ? { wait: o.clock.pause } : {}),
@@ -304,6 +311,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
           readOnly,
           (options as { abortSignal?: AbortSignal } | undefined)?.abortSignal,
           codeExecution,
+          (options as { toolCallId?: string } | undefined)?.toolCallId,
+          approvalSummaryOf(t),
         ).then(run)
       }
     }

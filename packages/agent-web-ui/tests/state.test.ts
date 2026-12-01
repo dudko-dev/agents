@@ -282,6 +282,18 @@ test('consent requests are tracked until resolved; policy denials are recorded t
     rule: 'add_*',
   })
   assert.equal(ruled.approvals[1].rule, 'add_*')
+  assert.equal(ruled.approvals[1].summary, undefined)
+  // The tool's own words about the call are kept as text, capped.
+  const summed = event(s, {
+    type: 'tool.approval-requested',
+    id: 'a3',
+    name: 'edit_file',
+    input: { path: 'a.ts' },
+    readOnly: false,
+    summary: `Edit a.ts: +1 -1 lines${'x'.repeat(5000)}`,
+  })
+  assert.ok(summed.approvals[1].summary?.startsWith('Edit a.ts: +1 -1 lines'))
+  assert.equal(summed.approvals[1].summary?.length, 4000)
   s = event(s, {
     type: 'tool.approval-resolved',
     id: 'a1',

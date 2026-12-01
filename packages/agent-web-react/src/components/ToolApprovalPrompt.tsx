@@ -189,8 +189,14 @@ export const ToolApprovalPrompt = ({
                 {a.readOnly && !app ? ` (${L.readOnlyTool})` : ''}
               </span>
             </div>
-            {previewValue(a.input, 300) && (
-              <pre className="awr-approval__input">{previewValue(a.input, 300)}</pre>
+            {a.summary ? (
+              // The tool's own words about the call (a write's path and line counts, a commit's
+              // message): plain text, in place of the raw input.
+              <pre className="awr-approval__input awr-approval__summary">{a.summary}</pre>
+            ) : (
+              previewValue(a.input, 300) && (
+                <pre className="awr-approval__input">{previewValue(a.input, 300)}</pre>
+              )
             )}
             {app && (
               <p className="awr-approval__from">{L.approvalFromApp(app.server, a.readOnly)}</p>

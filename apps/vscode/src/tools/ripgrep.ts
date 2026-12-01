@@ -108,17 +108,26 @@ export const rgListFiles = async (
 ): Promise<{ files: string[]; truncated: boolean }> => {
   const files: string[] = []
   let truncated = false
-  await runLines(o.rgPath, ['--files', ...commonArgs(o)], o.cwd, o.signal, (line) => {
-    const rel = line.replace(/\\/g, '/').replace(/^\.\//, '')
-    if (!accept(rel)) return true
-    if (files.length >= o.max) {
-      truncated = true
-      return false
-    }
-    files.push(rel)
-    return true
-  })
-  return { files: files.sort(), truncated }
+  // `--sort path`: ripgrep walks in parallel and prints files in no fixed order, and the walk stops
+  // at the cap - sorted, the files a capped listing keeps are always the first ones by path (one
+  // thread: a listing reads names only, so the cost is small).
+  await runLines(
+    o.rgPath,
+    ['--files', '--sort', 'path', ...commonArgs(o)],
+    o.cwd,
+    o.signal,
+    (line) => {
+      const rel = line.replace(/\\/g, '/').replace(/^\.\//, '')
+      if (!accept(rel)) return true
+      if (files.length >= o.max) {
+        truncated = true
+        return false
+      }
+      files.push(rel)
+      return true
+    },
+  )
+  return { files, truncated }
 }
 
 /** Matching lines under `cwd`, at most `max` `accept`ed. */
@@ -161,5 +170,8 @@ export const rgSearch = async (
     matches.push({ path: rel, line: msg.data.line_number, text: text.slice(0, o.lineChars) })
     return true
   })
+  // The search stays parallel (`--sort` would make it one thread over the whole tree): when the cap
+  // cuts it, WHICH matches are kept may vary (`truncated` says so); their order does not.
+  matches.sort((x, y) => (x.path === y.path ? x.line - y.line : x.path < y.path ? -1 : 1))
   return { matches, truncated }
 }

@@ -513,8 +513,12 @@ export {
   decideToolPermission,
   TOOL_APPROVAL_MODES,
   TOOL_APPROVAL_TIMEOUT_MS,
+  APPROVAL_SUMMARY_CHARS,
+  approvalSummaryOf,
+  withApprovalSummary,
 } from './tools/approval.js'
 export type {
+  ApprovalSummarizer,
   ToolApprovalApp,
   ToolApprovalConfig,
   ToolApprovalContext,
