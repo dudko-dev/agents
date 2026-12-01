@@ -11,8 +11,8 @@ const OG_IMAGE_ALT = 'dudko.dev agents: planning AI agents for Node and the brow
 
 // One site: the landing page (src/pages/index.astro), the documentation (Starlight, generated
 // from the packages' and the examples' own Markdown by scripts/sync-docs.mjs) and the demo, which is built by
-// apps/demo and copied under /demo/ by scripts/assemble.mjs - with the pipeline editor, a second
-// page of that project, under /pipeline/ - and the app (apps/app), copied under /app/.
+// apps/demo and copied under /demo/ by scripts/assemble.mjs, the app (apps/app), copied under
+// /app/, and Pipeline Studio (apps/studio), copied under /studio/.
 export default defineConfig({
   site: SITE,
   trailingSlash: 'always',
@@ -87,7 +87,6 @@ export default defineConfig({
         },
         { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },
         { label: 'Live demo', link: '/demo/', attrs: { 'data-astro-reload': '' } },
-        { label: 'Pipeline editor (live)', link: '/pipeline/', attrs: { 'data-astro-reload': '' } },
         { label: 'Pipeline Studio', link: '/studio/', attrs: { 'data-astro-reload': '' } },
         // /support/ must never get lost: the docs reach it from every page's sidebar.
         { label: 'Support the project', link: '/support/' },

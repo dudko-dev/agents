@@ -8,7 +8,64 @@
 // tests/local-models.test.ts.
 import type { LanguageModel } from 'ai'
 
-export type LocalProvider = 'google' | 'anthropic' | 'openai' | 'openrouter' | 'compatible'
+export type LocalProvider =
+  'google' | 'anthropic' | 'openai' | 'openrouter' | 'compatible' | 'device'
+
+/**
+ * Models that run ON this device (WebLLM on WebGPU): downloaded once from the model hosts, then no
+ * call leaves the device. Each loads with its own window (WebLLM's default is 4096).
+ */
+const APACHE = { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' }
+const GEMMA = { name: 'Gemma Terms of Use', url: 'https://ai.google.dev/gemma/terms' }
+const LLAMA = {
+  name: 'Llama 3.2 Community License',
+  url: 'https://www.llama.com/llama3_2/license/',
+}
+
+/** The licence of each is named beside it (apps/site's /terms/ lists them too). */
+export const DEVICE_MODELS: readonly {
+  id: string
+  label: string
+  contextWindow: number
+  licence: { name: string; url: string }
+}[] = [
+  {
+    id: 'Qwen3.5-0.8B-q4f16_1-MLC',
+    label: 'Qwen3.5 0.8B · ~0.6 GB',
+    contextWindow: 32_768,
+    licence: APACHE,
+  },
+  {
+    id: 'gemma3-1b-it-q4f16_1-MLC',
+    label: 'Gemma 3 1B · ~0.7 GB',
+    contextWindow: 8_192,
+    licence: GEMMA,
+  },
+  {
+    id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
+    label: 'Llama 3.2 1B · ~0.9 GB',
+    contextWindow: 16_384,
+    licence: LLAMA,
+  },
+  {
+    id: 'Qwen3.5-2B-q4f16_1-MLC',
+    label: 'Qwen3.5 2B · ~1.5 GB',
+    contextWindow: 32_768,
+    licence: APACHE,
+  },
+  {
+    id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
+    label: 'Llama 3.2 3B · ~2 GB',
+    contextWindow: 8_192,
+    licence: LLAMA,
+  },
+  {
+    id: 'Qwen3.5-4B-q4f16_1-MLC',
+    label: 'Qwen3.5 4B · ~2.7 GB',
+    contextWindow: 16_384,
+    licence: APACHE,
+  },
+]
 
 export interface ProviderInfo {
   id: LocalProvider
@@ -59,6 +116,15 @@ export const PROVIDERS: readonly ProviderInfo[] = [
     host: 'openrouter.ai',
     keyRequired: true,
     placeholder: 'sk-or-…',
+  },
+  {
+    id: 'device',
+    label: 'On this device (WebLLM)',
+    models: DEVICE_MODELS.map((m) => m.id),
+    keyHint: 'no key',
+    host: 'no provider: it runs on this device after one download',
+    keyRequired: false,
+    placeholder: '',
   },
   {
     id: 'compatible',
@@ -144,13 +210,20 @@ export const parseNodeModel = (
   if (at <= 0) return undefined
   const provider = id.slice(0, at) as LocalProvider
   const model = id.slice(at + 1)
-  if (!model || provider === 'compatible' || !PROVIDERS.some((p) => p.id === provider))
+  if (
+    !model ||
+    provider === 'compatible' ||
+    provider === 'device' ||
+    !PROVIDERS.some((p) => p.id === provider)
+  )
     return undefined
   return { provider, model }
 }
 
 export const choiceLabel = (c: ModelChoice): string =>
-  `${providerInfo(c.provider).label.replace('Your OpenAI-compatible server', 'Your server')} · ${c.model}`
+  `${providerInfo(c.provider)
+    .label.replace('Your OpenAI-compatible server', 'Your server')
+    .replace(' (WebLLM)', '')} · ${c.model}`
 
 export const buildModel = async (
   c: ModelChoice,
@@ -178,6 +251,9 @@ export const buildModel = async (
       const { createOpenRouter } = await import('@openrouter/ai-sdk-provider')
       return createOpenRouter({ apiKey }).chat(c.model) as LanguageModel
     }
+    case 'device':
+      // Loaded by the page (useWebLLMModel), after the person asks: never built here.
+      throw new Error('A model on this device is loaded from the Model panel.')
     case 'compatible': {
       const problem = c.baseURL ? serverUrlProblem(c.baseURL) : 'no address'
       if (problem || !c.baseURL) throw new Error(`The server's address: ${problem}`)

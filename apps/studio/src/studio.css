@@ -249,7 +249,8 @@ h3 {
 }
 
 .st-field input,
-.st-field select {
+.st-field select,
+.st-field textarea {
   width: 100%;
   min-width: 0;
   min-height: 38px;
@@ -393,9 +394,14 @@ h3 {
   max-height: calc(100dvh - 90px);
 }
 
+.st-side__head > h2 {
+  margin-right: auto;
+}
+
 .st-side__head {
   display: flex;
   align-items: center;
+  gap: 6px;
   justify-content: space-between;
   padding: 10px 12px;
   border-bottom: 1px solid var(--c-border);
@@ -831,6 +837,8 @@ h3 {
 }
 
 .st-model__title {
+  flex: none;
+  white-space: nowrap;
   font-weight: 600;
 }
 
@@ -863,6 +871,83 @@ h3 {
 
 .st-model__keyform .st-field {
   width: 100%;
+}
+
+.st-examples {
+  display: grid;
+  gap: 8px;
+}
+
+.st-example {
+  appearance: none;
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.st-example:hover {
+  border-color: var(--c-accent);
+}
+
+.st-example__name {
+  font-weight: 600;
+}
+
+.st-cap__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.st-cap__list:empty {
+  display: none;
+}
+
+.st-cap__list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 0.85rem;
+}
+
+.st-cap__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+}
+
+.st-cap__status {
+  color: var(--c-text-muted);
+}
+
+.st-cap__status--connected {
+  color: var(--c-ok);
+}
+
+.st-cap__status--error {
+  color: var(--c-danger);
+}
+
+.st-cap__error {
+  flex-basis: 100%;
+}
+
+.st-cap__state {
+  color: var(--c-text-muted);
 }
 
 .st-welcome {
@@ -978,10 +1063,15 @@ a.st-btn {
   }
 }
 
-@media (max-width: 420px) {
-  /* The toolbar stays one row (the issues chip beside the tools, not on a line of its own). */
+@media (max-width: 360px) {
+  /* The toolbar stays one row (the issues chip beside the tools, not on a line of its own): on the
+     narrowest phones only, where six 44 px controls do not fit; from 361 px on they are 44 px. */
   .st-app .awr-pipeline--narrow .awr-pipeline__toolbar {
     flex-wrap: nowrap;
+  }
+  /* Copy as code waits for a wider screen there: seven controls do not fit a 320 px row. */
+  .st-app .awr-pipeline--narrow [data-tool='code'] {
+    display: none;
   }
   .st-app .awr-pipeline--narrow .awr-ptool,
   .st-app .awr-pipeline--narrow .awr-pissues-chip,
@@ -995,6 +1085,47 @@ a.st-btn {
   .st-mode__label {
     display: none;
   }
+}
+
+/* Answers in Markdown (the React package's ./markdown renderer) inside the editor's results. */
+.awr-md {
+  overflow-wrap: anywhere;
+}
+
+.awr-md > :first-child {
+  margin-top: 0;
+}
+
+.awr-md > :last-child {
+  margin-bottom: 0;
+}
+
+.awr-md :where(h1, h2, h3, h4) {
+  margin: 0.8em 0 0.4em;
+  font-size: 1em;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--c-text);
+}
+
+.awr-md :where(p, ul, ol, pre, blockquote, table) {
+  margin: 0.5em 0;
+}
+
+.awr-md :where(ul, ol) {
+  padding-left: 1.3em;
+}
+
+.awr-md code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+
+.awr-md pre {
+  overflow-x: auto;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--c-code-bg);
 }
 
 @media (prefers-reduced-motion: reduce) {

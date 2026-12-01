@@ -6,9 +6,8 @@ import { buildCloudModel } from './cloud'
 import { engineFor } from './local-engines'
 import { isLocal, MODELS, type ModelOption } from './models'
 
-// The model a visitor chose, the key it needs and the model object built from the two. One hook
-// for every page of the demo (the chat tabs at /demo/, the pipeline editor at /pipeline/): they
-// are one origin, so the choice in localStorage and the keys in the IndexedDB vault are shared.
+// The model a visitor chose, the key it needs and the model object built from the two, for every
+// chat tab of the demo: the choice is in localStorage and the keys in the IndexedDB vault.
 
 const CUSTOM_MODEL_KEY = 'agent-web-demo:openrouter-model'
 const readCustomModelId = (fallback: string): string => {

@@ -12,8 +12,8 @@
 //                       `q-<turn>`); the answer resumes it as attempt 2: the step again, the
 //                       call (or its refusal), the answer, `turn.ended`
 //   contains "slow"     the turn starts a step and waits for a stop
-//   contains "open"     a step calls the tool `open_site_page` ({ path: '/pipeline/' }), whose
-//                       result is `{ url: 'https://agent.dudko.dev/pipeline/' }`, then the answer
+//   contains "open"     a step calls the tool `open_site_page` ({ path: '/studio/' }), whose
+//                       result is `{ url: 'https://agent.dudko.dev/studio/' }`, then the answer
 //   anything else       an answer streamed in three deltas: "You said: <text>"
 
 export interface GatewayCursor {
@@ -170,14 +170,14 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
       return
     }
     if (/open/i.test(text)) {
-      const input = { path: '/pipeline/' }
+      const input = { path: '/studio/' }
       emit(s, turn, 1, { type: 'step.start', step: STEP, index: 1, total: 1 })
       emit(s, turn, 1, { type: 'step.tool-call', step: STEP, name: 'open_site_page', input })
       emit(s, turn, 1, {
         type: 'step.tool-result',
         step: STEP,
         name: 'open_site_page',
-        output: { url: 'https://agent.dudko.dev/pipeline/' },
+        output: { url: 'https://agent.dudko.dev/studio/' },
         ok: true,
       })
     }

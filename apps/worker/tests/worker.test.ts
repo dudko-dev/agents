@@ -78,7 +78,7 @@ test('wrangler.jsonc: a Worker for /mcp/* only, in front of the same static site
   for (const path of [
     '/',
     '/demo/',
-    '/pipeline/',
+    '/studio/',
     '/docs/browser/',
     '/mcp',
     '/demo/mcp/demo',

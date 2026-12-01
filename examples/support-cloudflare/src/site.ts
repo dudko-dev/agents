@@ -37,15 +37,15 @@ export const sitePageUrl = (
 
 export const OPEN_RESULTS = {
   refused:
-    'not_opened: that is not a page of the site. Use one of the paths the skill "site" lists, e.g. /pipeline/.',
+    'not_opened: that is not a page of the site. Use one of the paths the skill "site" lists, e.g. /studio/.',
 } as const
 
 export const openSitePageTool = (paths: readonly string[] = SITE_PATHS) =>
   tool({
     description:
-      'Open a page of agent.dudko.dev for the visitor: their browser goes to it, in the same tab, and the chat stays open there. Only when the visitor asks to open, go to or be shown a page. `path` is exactly one of the paths the skill "site" lists (e.g. /pipeline/); a docs page may end in #anchor. Nothing else can be opened.',
+      'Open a page of agent.dudko.dev for the visitor: their browser goes to it, in the same tab, and the chat stays open there. Only when the visitor asks to open, go to or be shown a page. `path` is exactly one of the paths the skill "site" lists (e.g. /studio/); a docs page may end in #anchor. Nothing else can be opened.',
     inputSchema: z.object({
-      path: z.string().describe('A path of the site, e.g. /pipeline/ or /docs/react/chat/'),
+      path: z.string().describe('A path of the site, e.g. /studio/ or /docs/react/chat/'),
     }),
     execute: async ({ path }) => {
       const url = sitePageUrl(path, paths)

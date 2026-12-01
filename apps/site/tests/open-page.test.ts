@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { createPageOpener, pageToOpen } from '../src/scripts/open-page.ts'
 
 const ORIGIN = 'https://agent.dudko.dev'
-const PATHS = ['/', '/app/', '/pipeline/', '/docs/', '/docs/element/', '/terms/']
+const PATHS = ['/', '/app/', '/studio/', '/docs/', '/docs/element/', '/terms/']
 const result = (url: unknown, over: Record<string, unknown> = {}) => ({
   tool: 'open_site_page',
   callId: '1:1:3',
@@ -17,7 +17,7 @@ const result = (url: unknown, over: Record<string, unknown> = {}) => ({
 })
 
 test('a live, successful open_site_page of a listed page on this origin: its URL', () => {
-  assert.equal(pageToOpen(result(`${ORIGIN}/pipeline/`), ORIGIN, PATHS), `${ORIGIN}/pipeline/`)
+  assert.equal(pageToOpen(result(`${ORIGIN}/studio/`), ORIGIN, PATHS), `${ORIGIN}/studio/`)
   assert.equal(pageToOpen(result(`${ORIGIN}/`), ORIGIN, PATHS), `${ORIGIN}/`)
   assert.equal(
     pageToOpen(result(`${ORIGIN}/docs/element/#events`), ORIGIN, PATHS),
@@ -29,7 +29,7 @@ test('a live, successful open_site_page of a listed page on this origin: its URL
 })
 
 test('guard: only live (a replay, another tab: nothing), only ok, only open_site_page', () => {
-  const url = `${ORIGIN}/pipeline/`
+  const url = `${ORIGIN}/studio/`
   for (const over of [
     { live: false },
     { live: undefined },
@@ -51,16 +51,16 @@ test('guard: only live (a replay, another tab: nothing), only ok, only open_site
 
 test('guard: this origin exactly - no other host, scheme, port, user or lookalike', () => {
   for (const url of [
-    'https://evil.example/pipeline/',
-    'http://agent.dudko.dev/pipeline/',
-    'https://agent.dudko.dev:8443/pipeline/',
-    'https://agent.dudko.dev.evil.example/pipeline/',
-    'https://agent.dudko.dev@evil.example/pipeline/',
-    'https://user@agent.dudko.dev/pipeline/',
-    'https://AGENT.dudko.dev/pipeline/',
-    '//agent.dudko.dev/pipeline/',
-    '/pipeline/',
-    'javascript:alert(1)//https://agent.dudko.dev/pipeline/',
+    'https://evil.example/studio/',
+    'http://agent.dudko.dev/studio/',
+    'https://agent.dudko.dev:8443/studio/',
+    'https://agent.dudko.dev.evil.example/studio/',
+    'https://agent.dudko.dev@evil.example/studio/',
+    'https://user@agent.dudko.dev/studio/',
+    'https://AGENT.dudko.dev/studio/',
+    '//agent.dudko.dev/studio/',
+    '/studio/',
+    'javascript:alert(1)//https://agent.dudko.dev/studio/',
     'https://agent.dudko.dev',
   ]) {
     assert.equal(pageToOpen(result(url), ORIGIN, PATHS), undefined, url)
@@ -71,26 +71,26 @@ test('guard: a listed path exactly - no other path, query, climb, encoding or se
   for (const url of [
     `${ORIGIN}/mcp/demo`,
     `${ORIGIN}/llms.txt`,
-    `${ORIGIN}/pipeline`,
-    `${ORIGIN}/pipeline/?x=1`,
-    `${ORIGIN}/pipeline/index.html`,
+    `${ORIGIN}/studio`,
+    `${ORIGIN}/studio/?x=1`,
+    `${ORIGIN}/studio/index.html`,
     `${ORIGIN}//evil.example/`,
     `${ORIGIN}/docs/../mcp/demo`,
     `${ORIGIN}/docs/%2e%2e/`,
     `${ORIGIN}/\\evil.example/`,
-    `${ORIGIN}/Pipeline/`,
-    `${ORIGIN}/pipeline/\n`,
+    `${ORIGIN}/Studio/`,
+    `${ORIGIN}/studio/\n`,
     `${ORIGIN}/nope/`,
   ]) {
     assert.equal(pageToOpen(result(url), ORIGIN, PATHS), undefined, url)
   }
   // The list given decides.
-  assert.equal(pageToOpen(result(`${ORIGIN}/pipeline/`), ORIGIN, ['/app/']), undefined)
+  assert.equal(pageToOpen(result(`${ORIGIN}/studio/`), ORIGIN, ['/app/']), undefined)
 })
 
 test('guard: an #anchor only on a docs page, only [a-z0-9-]', () => {
   for (const url of [
-    `${ORIGIN}/pipeline/#x`,
+    `${ORIGIN}/studio/#x`,
     `${ORIGIN}/#x`,
     `${ORIGIN}/docs/#`,
     `${ORIGIN}/docs/#A`,
@@ -122,11 +122,11 @@ test('guard: the opener - each call id once, nothing after leaving, an anchor he
   // A refused one is not counted, and does not stop the next.
   assert.equal(open(result('https://evil.example/', { callId: '1:1:4' })), false)
   // Another page: leaves - and nothing after that, whatever its id.
-  assert.equal(open(result(`${ORIGIN}/pipeline/`, { callId: '1:1:5' })), true)
+  assert.equal(open(result(`${ORIGIN}/studio/`, { callId: '1:1:5' })), true)
   assert.equal(open(result(`${ORIGIN}/app/`, { callId: '1:1:6' })), false)
-  here = '/pipeline/'
+  here = '/studio/'
   assert.deepEqual(went, [
     [`${ORIGIN}/docs/#install`, false],
-    [`${ORIGIN}/pipeline/`, true],
+    [`${ORIGIN}/studio/`, true],
   ])
 })

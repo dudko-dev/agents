@@ -22,8 +22,16 @@
   `provider:<id>` - never `executor-connection`), sent to that provider only, straight from the
   page; the SDKs are literal dynamic imports in `src/local-models.ts` (one chunk each). Pipelines,
   versions and runs live in IndexedDB, database `agent-studio-local` (`src/local-store.ts`):
-  a version is written only after the format's validator passed it, and never changed. Nodes get no
-  tools, MCP servers, skills or secrets here. Say what the engine does not do (no resume at a
+  a version is written only after the format's validator passed it, and never changed. A node may
+  tick: "Workspace files" (`createFileTools` on the core's `VirtualFileSystem`, database
+  `agent-studio-files`), the person's own MCP servers (`useMcpServers` of the React package's
+  `./mcp`, list under `agent-studio:mcp-servers`, OAuth back to this page - the site's CIMD lists
+  `/studio/`), their skills (`agent-studio:skills`, each checked by the core's `defineSkill`) -
+  `src/capabilities.tsx`; never secrets (no store here). A model ON the device is WebLLM through the
+  React package's `useWebLLMModel` with `src/device-model.ts` (literal dynamic imports), loaded only
+  on "Download and load", each model's licence linked beside it (and on the site's /terms/). The
+  examples (`src/examples.ts`) are the demo's old /pipeline/ page's, plus one with a tool. The canvas
+  is kept across a reload (`agent-studio:draft`, a draft - not a version). Say what the engine does not do (no resume at a
   failed node: Run again starts over; a run ends with its page: Interrupted) rather than faking it.
 - **The operator token** lives in the core's vault (`src/settings.ts`, database `agent-studio`),
   goes out only as `Authorization: Bearer` to the executor's URL (`src/executor.ts`, `credentials:
@@ -43,13 +51,16 @@
   `pipeline-format` (`definitionToDocument`, `validatePipelineDocument`). A change to what those do
   is made there.
 - **The CSP** of `/studio/*` is in `apps/site/public/_headers`; `vite.config.ts` reads it for the
-  preview server, and the e2e fails on a violation. No inline script, no `eval`, no frame, no
-  worker, no wasm. Its `connect-src` (any https host and loopback) already covers the providers of
-  the local mode's picker and a model server on this machine; a provider on another scheme, or
-  WebLLM (wasm, workers), would need it widened - say so before doing it.
+  preview server, and the e2e fails on a violation. No inline script, no `eval` of JavaScript, no
+  frame, no worker. One widening, for WebLLM: `'wasm-unsafe-eval'` in script-src (it compiles the
+  model's WebAssembly in the page). Its `connect-src` (any https host and loopback) covers the
+  providers, the person's MCP servers, an executor and the model hosts. `tests/csp.test.ts` pins
+  the policy (a guard: a mutation check for any change).
 - Dark only, the site's tokens (copied into `src/studio.css`); phone first - every screen at 390 px
   with no sideways scroll (the e2e checks).
 - The e2e scripts models with `page.route` (`e2e/gemini.ts`), never a real key.
+- The pipeline editor's browser tests are here (`e2e/editor.spec.ts`, moved from the React package
+  with the demo's /pipeline/ page): a change to the editor in the React package runs them.
 - Its strings are English and its own (it is a tool page, not the chat): the editor's strings are
   the React package's `PipelineLabels`.
 

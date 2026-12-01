@@ -13,8 +13,12 @@ wins after that (`initialMode` in `src/mode.ts`).
 
 The Studio opens straight into work - no executor, no account:
 
-- **The first screen** explains the two ways and starts a pipeline: from the example (a writer,
-  a reviewer that may send it back once, an editor) or empty.
+- **The first screen** explains the two ways and starts a pipeline: empty, or from an example
+  (**Start from an example** opens a small chooser; **Example** above the list does the same later):
+  a writer and a reviewer in a loop, research from three angles (fan-out and fan-in), a router with
+  three branches - the pipelines the demo's old /pipeline/ page had (that address redirects here
+  now) - and research written to a file (a node with a tool). The canvas, saved or not, is kept
+  across a reload.
 - **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
   (`agent-studio-local`, `src/local-store.ts`). Save version writes the canvas as the next version
   (v1, v2, ...) after the format's validator passed it (a secret VALUE is refused, as an executor
@@ -24,7 +28,15 @@ The Studio opens straight into work - no executor, no account:
   The key is kept in the core's encrypted vault (`VaultCredentialStore`, database `agent-studio`,
   ref `provider:<id>` - never the executor's record) and sent to that provider only, straight from
   the page (`src/local-models.ts`). A node's Model field can name another provider's model whose
-  key is saved (`<provider>:<model>`).
+  key is saved (`<provider>:<model>`). Or a model **on this device** (WebLLM on WebGPU: Qwen3.5,
+  Gemma 3, Llama 3.2): downloaded from the model hosts once you press **Download and load**, kept
+  in the browser's cache, then no call leaves the device; its licence is linked beside it.
+- **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
+  workspace kept on this device; the Files panel lists and deletes them), your own **MCP servers**
+  (Streamable HTTP, added in the MCP panel - none, a bearer token for this visit, or OAuth, which
+  brings you back to /studio/; the server must allow this origin), and your own **skills** (a name,
+  when to use it, its instructions - kept in this browser) (`src/capabilities.tsx`). Answers are
+  rendered as Markdown.
 - **Run** from the editor's run bar: the version on the canvas (an unsaved canvas is saved first)
   runs IN the page - the core's pipeline engine through the React package's `usePipeline`, one real
   agent per node. The canvas is live (node statuses, the edges that fired, each node's activity,
@@ -39,8 +51,8 @@ executor in this mode - not even with a saved executor connection in the vault (
 
 What the in-browser engine does not do (the executor does): a run lives as long as the page (a
 reload or a closed tab ends it; it is shown as **Interrupted**), and **Run again** starts the whole
-pipeline over - there is no resume at the node that failed. Nodes have no tools, MCP servers,
-skills or secrets here (a node is its instructions, its routes and its model). Copying pipelines
+pipeline over - there is no resume at the node that failed. A node has no secrets here (there is
+no secrets store in the browser). Copying pipelines
 between this browser and an executor is not built yet: a version's JSON (Export JSON in the
 editor's toolbar) can be imported into the other.
 
@@ -88,10 +100,12 @@ its `.dev.vars.example` allows this origin).
 
 `pnpm nx build site` builds it (`site` depends on `studio`) and `apps/site/scripts/assemble.mjs`
 copies `dist` to `/studio/`. `apps/site/public/_headers` gives `/studio/*` its
-Content-Security-Policy: scripts and styles of its own only, connections to any https host (the
-executor and the model provider are the person's - the in-browser mode calls the provider straight
-from the page) and to loopback (a local executor, a model server on this machine), no frames either
-way, no forms, no inline script. The
+Content-Security-Policy: scripts and styles of its own only, plus `'wasm-unsafe-eval'` - the one
+widening, for WebLLM, which compiles a model's WebAssembly in the page; connections to any https
+host (the executor, the model provider, the person's MCP servers and the model hosts are the
+person's - the in-browser mode calls them straight from the page) and to loopback (a local
+executor, a model or MCP server on this machine), no worker, no frames either way, no forms, no
+inline script. `tests/csp.test.ts` pins it. The
 preview server sends the same policy (`vite.config.ts` reads it from `_headers`), so the browser
 tests run under it. The page is `noindex` and not in the sitemap.
 
@@ -102,7 +116,7 @@ pnpm nx run-many -t typecheck format:check build test -p studio
 pnpm nx test:e2e studio      # Playwright over the built page against a local executor
 ```
 
-`tests/` (`node --test`): the event fold, the event follow (drops, the run's end, a refused token),
+`tests/` (`node --test`): the CSP of /studio/* (`csp.test.ts`), the event fold, the event follow (drops, the run's end, a refused token),
 the token's binding to its address, the mode (in this browser by default; no executor contacted
 in it), the local store on `fake-indexeddb` (versions, a refused secret value, runs capped, a run a
 closed page left running marked interrupted) and the model choice (what is stored, the node model
@@ -115,7 +129,14 @@ the editor and watches it, retries a failed node, cancels a run, and checks ever
 for sideways scroll - failing on any CSP violation. `e2e/local.spec.ts` covers the in-browser mode
 against a scripted Gemini (`e2e/gemini.ts`, `page.route`: the real provider SDK, only the HTTP
 answers scripted, no real key): the first screen and the switch, nothing sent to an executor with a
-saved connection, the example saved as versions (a secret value refused), a run watched live, its
+saved connection, an example saved as versions (a secret value refused), a run watched live, its
 history, a reload that keeps it all, Delete (a No keeps it), a returning executor user opening on
 the executor, a cancel and Run again, the Model panel's fields inside its padding on both sides
-(1280 / 390 / 320 px), and 390 / 320 px with no sideways scroll.
+(1280 / 390 / 320 px), and 390 / 320 px with no sideways scroll. `e2e/capabilities.spec.ts`: the example
+chooser (every example), a run whose node writes a workspace file by a scripted tool call, a real
+MCP server on loopback (`@dudko.dev/test-servers`, loaded by name in `e2e/servers.ts`) connected,
+ticked on one node and its tool called, a skill added and kept, a device model offered with nothing
+downloaded. `e2e/editor.spec.ts` is the editor's own browser test (moved here from the React
+package with the demo's /pipeline/ page): mouse, keyboard, a real run with a route and a loop, stop
+and a failing node, import / export / copy as code, the canvas across a reload, and a phone (bottom
+sheet, 44 px controls, touch pan and pinch).

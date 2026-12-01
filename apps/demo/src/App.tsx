@@ -31,7 +31,7 @@ import { buildMockCatalog } from './mockCatalog'
 import { MODELS } from './models'
 import { useNotesBoard } from './notes'
 import { LABELS } from './i18n'
-import { PIPELINE_URL } from './links'
+import { STUDIO_URL } from './links'
 import markUrl from './mark.svg'
 import {
   enabledSkillsFor,
@@ -118,7 +118,7 @@ const useWideLayout = (): boolean => {
 }
 
 export const App = () => {
-  // The chosen model, its key and the model object: shared with the pipeline page (use-model.ts).
+  // The chosen model, its key and the model object (use-model.ts).
   const {
     modelId,
     setModelId,
@@ -518,7 +518,7 @@ export const App = () => {
         </nav>
 
         <nav className="app__links" aria-label="Project">
-          <a href={PIPELINE_URL}>Pipeline</a>
+          <a href={STUDIO_URL}>Studio</a>
           <a href="/docs/">Docs</a>
           <a href="https://github.com/dudko-dev/agents" target="_blank" rel="noreferrer">
             GitHub

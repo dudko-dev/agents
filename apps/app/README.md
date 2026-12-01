@@ -1014,7 +1014,7 @@ storage again when it hears one.
 ## One origin with the rest of the site (a decision, not an accident)
 
 The app is served at `agent.dudko.dev/app/`, the same origin as the landing page, the docs, the
-demo (`/demo/`) and the pipeline editor (`/pipeline/`). A browser separates storage by origin, not
+demo (`/demo/`) and Pipeline Studio (`/studio/`). A browser separates storage by origin, not
 by path: script on any page of this origin can open the app's IndexedDB and ask the browser to
 decrypt the vault (the non-extractable key stops copying the key material, not a same-origin
 `decrypt` call). The owner chose to keep one origin and accept that: the pages of this origin are

@@ -1,0 +1,173 @@
+// What a node of the in-browser mode can use besides its model - the examples the Studio starts
+// from (the demo's pipeline page had them), the workspace files (a scripted tool call writes one),
+// the person's own MCP server (a real one on loopback: @dudko.dev/test-servers), the person's own
+// skills - under the site's Content-Security-Policy, with a scripted Gemini (no real key).
+import { expect, test, type Page } from '@playwright/test'
+import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
+import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+
+const FAKE_KEY = 'AIza-e2e-not-a-real-key'
+const STUDIO_ORIGIN = `http://127.0.0.1:${Number(process.env.STUDIO_E2E_PORT) || 4176}`
+
+const watchPolicy = (page: Page): string[] => {
+  const violations: string[] = []
+  page.on('console', (m) => {
+    if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text())
+  })
+  return violations
+}
+
+const node = (page: Page, id: string) =>
+  page.locator(`.st-editor .awr-canvas__node[data-awr-node="${id}"]`)
+
+const addKey = async (page: Page) => {
+  const panel = page.locator('.st-model').first()
+  await panel.getByLabel('API key').fill(FAKE_KEY)
+  await panel.getByRole('button', { name: 'Save key' }).click()
+  await expect(page.getByTestId('model-state')).toContainText('✓')
+}
+
+const startExample = async (page: Page, name: RegExp) => {
+  await page.getByRole('button', { name: 'Start from an example' }).click()
+  await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
+}
+
+/** Each node plans one step and answers; the archivist calls `tool` once first, when offered. */
+const scripted =
+  (tool?: { name: string; args: Record<string, unknown> }) =>
+  (c: GeminiCall): GeminiReply => {
+    if (c.system.includes('Router of one step')) return { text: JSON.stringify({ route: '' }) }
+    const archivist = c.system.includes('Save the text you were given')
+    if (c.stage === 'planner') return plan('Do the work')
+    if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: '' }) }
+    if (c.stage === 'synthesizer') return { text: archivist ? 'Saved it.' : 'The facts.' }
+    if (archivist && tool && c.tools.includes(tool.name) && !c.functionResponses.length) {
+      return { call: tool }
+    }
+    return { text: 'Worked on it.' }
+  }
+
+test('the example chooser offers every example; each opens whole on the canvas', async ({
+  page,
+}) => {
+  const violations = watchPolicy(page)
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Start from an example' }).click()
+  const chooser = page.getByRole('group', { name: 'Examples' })
+  await expect(chooser.getByRole('button')).toHaveCount(4)
+  for (const [name, id, nodes] of [
+    [/Writer and reviewer/, 'write-review-publish', 3],
+    [/Research \(fan-out/, 'research-from-three-angles', 5],
+    [/Router/, 'support-triage', 4],
+    [/Research to a file/, 'research-to-a-file', 2],
+  ] as const) {
+    if (!(await chooser.isVisible())) await page.getByRole('button', { name: 'Example' }).click()
+    await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
+    await expect(page.getByLabel('Pipeline id')).toHaveValue(id)
+    await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(nodes)
+  }
+  expect(violations).toEqual([])
+})
+
+test('an example whose node uses a tool: the scripted model writes a workspace file', async ({
+  page,
+}) => {
+  const violations = watchPolicy(page)
+  const calls = await mockGemini(
+    page,
+    scripted({
+      name: 'fs_write',
+      args: { path: '/notes/pipelines.md', content: '# Pipelines\n\nA graph of agents.' },
+    }),
+  )
+  await page.goto('./')
+  await startExample(page, /Research to a file/)
+  await addKey(page)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+  // Only the node that ticked "Workspace files" was offered them.
+  const offered = (who: string) =>
+    calls.filter((c) => c.stage === 'executor' && c.system.includes(who)).flatMap((c) => c.tools)
+  expect(offered('Save the text you were given')).toContain('fs_write')
+  expect(offered('Answer the request in a few short paragraphs')).not.toContain('fs_write')
+  // The tool ran: its result went back to the model, and the file is in the workspace.
+  expect(calls.some((c) => c.functionResponses.some((r) => r.name === 'fs_write'))).toBeTruthy()
+  const files = page.locator('details.st-cap', { hasText: 'Files' })
+  await files.locator('summary').click()
+  await files.getByRole('button', { name: 'Refresh' }).click()
+  await expect(files.locator('[data-file="/notes/pipelines.md"]')).toBeVisible()
+  expect(violations).toEqual([])
+})
+
+test.describe('an MCP server of your own', () => {
+  let server: LocalMcpServer
+  test.beforeAll(async () => {
+    server = await startLocalMcpServer({ cors: STUDIO_ORIGIN })
+  })
+  test.afterAll(async () => {
+    await server?.close()
+  })
+
+  test('connected from the page, ticked on one node, its tool called by the run', async ({
+    page,
+  }) => {
+    const violations = watchPolicy(page)
+    await mockGemini(page, scripted({ name: 'local__echo', args: { text: 'from the studio' } }))
+    await page.goto('./')
+    await startExample(page, /Research to a file/)
+    await addKey(page)
+    const panel = page.locator('details.st-cap', { hasText: 'MCP servers' })
+    await panel.locator('summary').click()
+    await panel.getByLabel('Server name').fill('local')
+    await panel.getByLabel('Server URL').fill(server.url)
+    await panel.getByRole('button', { name: 'Add server' }).click()
+    await expect(panel.locator('[data-server="local"]')).toContainText('connected', {
+      timeout: 30_000,
+    })
+    // The archivist ticks the server in its inspector.
+    await node(page, 'archivist').click({ position: { x: 30, y: 12 } })
+    await page.getByRole('checkbox', { name: 'local' }).check()
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+    await expect.poll(() => server.calls.map((c) => c.name)).toContain('echo')
+    expect(server.calls.find((c) => c.name === 'echo')?.args).toEqual({ text: 'from the studio' })
+    // The list is the Studio's own (not the demo's on this origin), and survives a reload.
+    const stored = await page.evaluate(() => localStorage.getItem('agent-studio:mcp-servers'))
+    expect(stored).toContain(server.url)
+    expect(violations).toEqual([])
+  })
+})
+
+test('a skill of your own: added, offered to a node, kept across a reload', async ({ page }) => {
+  await page.goto('./')
+  await startExample(page, /Router/)
+  const panel = page.locator('details.st-cap', { hasText: 'Skills' })
+  await panel.locator('summary').click()
+  await panel.getByLabel('Skill name').fill('Not A Name')
+  await panel.getByLabel('When to use it').fill('Our tone of voice.')
+  await panel.getByLabel('Skill instructions').fill('Short sentences.')
+  await panel.getByRole('button', { name: 'Add skill' }).click()
+  await expect(panel.locator('.st-error')).toContainText('invalid')
+  await panel.getByLabel('Skill name').fill('house-style')
+  await panel.getByRole('button', { name: 'Add skill' }).click()
+  await expect(panel.getByRole('list', { name: 'Skills' })).toContainText('house-style')
+  await node(page, 'billing').click({ position: { x: 30, y: 12 } })
+  await expect(page.getByRole('checkbox', { name: 'house-style' })).toBeVisible()
+  await page.reload()
+  const again = page.locator('details.st-cap', { hasText: 'Skills' })
+  await again.locator('summary').click()
+  await expect(again.getByRole('list', { name: 'Skills' })).toContainText('house-style')
+})
+
+test('a model on this device is offered; nothing downloads until asked', async ({ page }) => {
+  const fetched: string[] = []
+  page.on('request', (r) => {
+    if (/huggingface|raw\.githubusercontent/.test(r.url())) fetched.push(r.url())
+  })
+  await page.goto('./')
+  await page.getByLabel('Provider').selectOption('device')
+  await expect(page.locator('select[name="device-model"]')).toHaveValue('Qwen3.5-0.8B-q4f16_1-MLC')
+  await expect(page.getByTestId('device-model')).toBeVisible()
+  await expect(page.getByTestId('model-state')).toHaveText('not loaded')
+  expect(fetched).toEqual([])
+})

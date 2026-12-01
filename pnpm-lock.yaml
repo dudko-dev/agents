@@ -336,9 +336,18 @@ importers:
       '@ai-sdk/openai-compatible':
         specifier: ^3.0.96
         version: 3.0.96(zod@4.6.7)
+      '@browser-ai/web-llm':
+        specifier: ^3.0.4
+        version: 3.0.4(@mlc-ai/web-llm@0.2.89)(ai@7.0.184(zod@4.6.7))
       '@dudko.dev/agent-web':
         specifier: workspace:*
         version: link:../../packages/agent-web
+      '@mlc-ai/web-llm':
+        specifier: ^0.2.89
+        version: 0.2.89
+      '@modelcontextprotocol/client':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@openrouter/ai-sdk-provider':
         specifier: ^3.1.0
         version: 3.1.0(ai@7.0.184(zod@4.6.7))(zod@4.6.7)
@@ -361,6 +370,9 @@ importers:
       '@dudko.dev/agent-web-ui':
         specifier: workspace:*
         version: link:../../packages/agent-web-ui
+      '@dudko.dev/test-servers':
+        specifier: workspace:*
+        version: link:../../packages/test-servers
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1

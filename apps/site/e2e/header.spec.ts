@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 // The site's header on the BUILT site: every page of the site in reach on every width - Pipeline
-// Studio included, on the narrowest phone too - each link at least 44 px tall, inside the bar,
+// Studio included (the pipeline editor that was /pipeline/ is the Studio now), on the narrowest
+// phone too - each link at least 44 px tall, inside the bar,
 // and no sideways scroll. The docs' sidebar links the Studio as well.
 
 const LINKS: [string, string][] = [
@@ -9,7 +10,6 @@ const LINKS: [string, string][] = [
   ['Studio', '/studio/'],
   ['Docs', '/docs/'],
   ['Demo', '/demo/'],
-  ['Pipeline', '/pipeline/'],
   ['Support the project', '/support/'],
 ]
 
