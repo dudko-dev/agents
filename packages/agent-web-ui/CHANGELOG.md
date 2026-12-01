@@ -1,3 +1,8 @@
+# 0.0.6 / 2026-12-01
+
+### :tada: Enhancements
+- The remote controller's `onEvent(event, { live, id })`: `live` is true only for a turn a message sent through this controller started, as it happens - never for a session's replay (a reload, `loadChat`, a `sessionId` given) nor for a turn another tab or client started - so a host acts on what its own message caused once; `id` is the event's cursor on the stream (#218)
+
 # 0.0.5 / 2026-11-30
 
 ### :tada: Enhancements
