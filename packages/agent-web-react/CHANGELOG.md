@@ -1,10 +1,11 @@
 # 0.0.52 / 2026-12-01
 
 ### :tada: Enhancements
+- `useChatHistory` keeps a conversation the person already started while the saved list loads (it was cleared, approval card and all), and opens a fresh chat with its own id - never the shared `'default'` session (#227)
 - The approval card shows a tool's `summary` as plain text (#226)
 - `StepList` and `PipelineNodeCard` never print "0/undefined" or "0/1", reading the ui package's step position (#228)
 - The composer holds a send while a picked file is still being read - a picture could be left out of the message (#228)
-- Depends on `@dudko.dev/agent-web-ui` 0.0.8
+- Depends on `@dudko.dev/agent-web-ui` 0.0.9
 
 # 0.0.51 / 2026-12-01
 
