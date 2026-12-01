@@ -329,7 +329,8 @@ language; *(map)* keys are objects, merged key by key.
 - **Node card:** `nodeStatus` *(map by status)*, `entry`, `defaultModel`, `skillsBadge` *(fn: n)*,
   `toolsBadge` *(fn: n)*, `mcpBadge` *(fn: n)*, `visits` *(fn: n)*, `anyOutput`,
   `activityPlanning`, `activityReplanning`, `activityAnswering`,
-  `activityStep` *(fn: index, total, step)*, `activityTool` *(fn: name)*,
+  `activityStep` *(fn: index, total, step)*, `activityStepAt` *(fn: index, step - a step whose
+  plan length is unknown: an older server's event)*, `activityTool` *(fn: name)*,
   `skippedBy` *(map by cap)*.
 - **Inspector:** `inspector`, `inspectorNode`, `inspectorEdge`, `inspectorPipeline`, `close`,
   `expand`, `collapse`, `fieldId`, `fieldIdHint`, `idTaken`, `idEmpty`, `fieldName`,

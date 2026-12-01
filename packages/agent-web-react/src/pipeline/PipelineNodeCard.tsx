@@ -33,7 +33,19 @@ export const activityText = (
   if (activity.phase === 'synthesize') return labels.activityAnswering
   if (activity.phase === 'replan') return labels.activityReplanning
   if (activity.step) {
-    return labels.activityStep(activity.stepIndex ?? 1, activity.stepTotal ?? 1, activity.step)
+    const { stepIndex: index, stepTotal: total, step } = activity
+    // Both cores' `step.start`: a 1-based `index` and the plan's `total` - "2/3". An event from an
+    // older Node core (a server not yet updated, or a log it wrote) has a 0-based `index` and no
+    // `total`: its position alone, "1" - never "0/1". A total that is not a count: the index alone.
+    // No index: the step alone.
+    const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n)
+    if (whole(index) && whole(total) && index >= 1 && total >= index) {
+      return labels.activityStep(index, total, step)
+    }
+    if (whole(index) && index >= 0 && total === undefined)
+      return labels.activityStepAt(index + 1, step)
+    if (whole(index) && index >= 1) return labels.activityStepAt(index, step)
+    return step
   }
   return labels.activityPlanning
 }

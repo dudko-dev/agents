@@ -53,6 +53,8 @@ export interface PipelineLabels {
   activityReplanning: string
   activityAnswering: string
   activityStep: (index: number, total: number, step: string) => string
+  /** A step whose plan length is not known (an older server's event): its 1-based place alone. */
+  activityStepAt: (index: number, step: string) => string
   activityTool: (name: string) => string
   skippedBy: Record<'maxRuns' | 'maxNodeVisits', string>
 
@@ -184,6 +186,7 @@ export const defaultPipelineLabels: PipelineLabels = {
   activityReplanning: 'checking the plan…',
   activityAnswering: 'writing the answer…',
   activityStep: (index, total, step) => `${index}/${total} ${step}`,
+  activityStepAt: (index, step) => `${index} ${step}`,
   activityTool: (name) => `tool: ${name}`,
   skippedBy: {
     maxNodeVisits: 'visit limit reached',

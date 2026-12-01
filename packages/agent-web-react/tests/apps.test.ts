@@ -210,7 +210,7 @@ const appEvent = (id = 'mcp-app-1'): AgentEvent => ({
 const runWithApp = (): AgentUiState => {
   let s = createInitialAgentState()
   s = event(s, { type: 'run.start', goal: 'Find a flight' })
-  s = event(s, { type: 'step.start', step, index: 0, total: 1 })
+  s = event(s, { type: 'step.start', step, index: 1, total: 1 })
   s = event(s, {
     type: 'step.tool-call',
     step,

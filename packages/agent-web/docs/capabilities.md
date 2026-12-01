@@ -3343,7 +3343,7 @@ neither.
 | `plan.step-added` | `step, index` — a step is coherent enough to show; the plan can still change |
 | `plan.created` | `plan` — the canonical plan |
 | `plan.revised` | `plan, reason` — the replanner replaced the remaining steps |
-| `step.start` | `step, index, total` - with [model tiers](#model-tiers-and-escalation) also `tier, model, tierReason: 'planned' \| 'default' \| 'fallback'`: the tier the step starts on and why |
+| `step.start` | `step, index, total` - `index` the step's 1-based number in the run (across revisions and resumes), `total` the steps done before it plus what the plan has left, this one included ("2/3"; the Node package's numbers too) - with [model tiers](#model-tiers-and-escalation) also `tier, model, tierReason: 'planned' \| 'default' \| 'fallback'`: the tier the step starts on and why |
 | `step.escalated` | `step, from, to, model, reason: 'blocked' \| 'empty-result' \| 'tool-arguments' \| 'output-cut' \| 'error'` - the step failed on tier `from` and is retried on the stronger tier `to` ([escalation](#model-tiers-and-escalation)) |
 | `step.text-delta` | `step, delta` |
 | `step.reasoning-delta` / `final.reasoning-delta` | `step, delta` / `delta` — the executor's / synthesizer's thoughts ([thinking](#thinking)) |

@@ -385,13 +385,24 @@ const runningStepId = (steps: StepView[]): string | undefined =>
   [...steps].reverse().find((s) => s.status === 'running')?.id
 
 /** Fold one of a subagent's own events into its compact view. */
+// The step's place in an activity line: "2/3" from both cores (a 1-based `index` and the plan's
+// `total`). An event from an older Node core (a server not yet updated, or a log it wrote) has a
+// 0-based `index` and no `total`: its position alone, "2" - never "0/undefined".
+const stepPlace = (index: unknown, total: unknown): string => {
+  const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n)
+  if (whole(index) && whole(total) && index >= 1 && total >= index) return `${index}/${total}`
+  if (whole(index) && index >= 0 && total === undefined) return String(index + 1)
+  if (whole(index) && index >= 1) return String(index)
+  return '?'
+}
+
 const applySubagentEvent = (view: SubagentView, event: AgentEvent): SubagentView => {
   switch (event.type) {
     case 'step.start':
       return {
         ...view,
         steps: view.steps + 1,
-        activity: `step ${event.index}/${event.total}: ${event.step.description}`,
+        activity: `step ${stepPlace(event.index, event.total)}: ${event.step.description}`,
         // Known only when the child runs with model tiers.
         ...(event.model !== undefined ? { model: event.model } : {}),
         ...(event.tier !== undefined ? { tier: event.tier } : {}),
