@@ -91,7 +91,7 @@ const script =
     return next ? { toolCalls: [next] } : { text: 'finished' }
   }
 
-const chain = (options: AgentRunnerOptions) => {
+const chain = (options: AgentRunnerOptions, answers?: number[]) => {
   const runner = createAgentRunner(options)
   const gateway = createLocalGateway({ runTurn: runner.runTurn })
   let webview: ReturnType<typeof createBridgeFetch>
@@ -105,7 +105,14 @@ const chain = (options: AgentRunnerOptions) => {
   })
   const chat: AgentController = createRemoteAgentController({
     baseUrl: BRIDGE_BASE_URL,
-    fetch: webview.fetch,
+    // `answers`: the gateway's status for each answer the chat sends.
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const res = await webview.fetch(input, init)
+      if (answers && /\/answers\//.test(String(input instanceof Request ? input.url : input))) {
+        answers.push(res.status)
+      }
+      return res
+    }) as typeof fetch,
   })
   return {
     chat,
@@ -558,6 +565,79 @@ test('guard: a change whose diff cannot be opened is refused - never written uns
   )
   assert.ok(!('edit_file' in config.tools!))
   await close()
+})
+
+// The card is in the chat before the diff is open (the core asks, then calls the handler, which
+// opens the diff): an answer given in between is kept, and counts only once the diff is open.
+// Main's CI lost it on a slow runner - the gateway said 404, the turn waited out its bound.
+test('an answer given while the diff is still opening is kept; it counts once the diff is open', async () => {
+  for (const opens of [true, false]) {
+    const { root, host } = await project()
+    const ed = editor()
+    let open!: () => void
+    const opening = new Promise<void>((r) => (open = r))
+    let openedBeforeWritten: boolean | undefined
+    const write: WriteHost = {
+      ...ed.write,
+      apply: async (change) => {
+        openedBeforeWritten = ed.reviews.length === 1 && !ed.reviews[0]!.closed
+        await ed.write.apply(change)
+      },
+    }
+    let asked = 0
+    const answers: number[] = []
+    const { model, calls } = scriptedModel(
+      script(
+        [{ name: 'edit_file', input: { path: 'src/main.ts', content: 'export const a = 5\n' } }],
+        ['edit_file'],
+      ),
+    )
+    const { chat, close } = chain(
+      {
+        settings,
+        key: async () => undefined,
+        host,
+        modelOverride: () => model,
+        trusted: () => true,
+        approvalMode: () => 'ask-writes',
+        write,
+        review: async (change) => {
+          asked += 1
+          await opening
+          if (!opens) throw new Error('no editor')
+          return ed.review(change)
+        },
+        // Long enough for a working gate; a lost answer fails here instead of waiting 10 minutes.
+        approvalTimeoutMs: 4000,
+      },
+      answers,
+    )
+    const run = chat.run('Set a to 5')
+    await until(() => pending(chat).length === 1 && asked === 1, 'the card, the diff opening')
+    chat.approve(pending(chat)[0]!.id)
+    // The answer is taken (202, not "nothing waits for that answer") before the diff opens.
+    await until(() => answers.length === 1, 'the answer sent')
+    assert.deepEqual(answers, [202])
+    assert.equal(await readFile(path.join(root, 'src', 'main.ts'), 'utf8'), 'export const a = 1\n')
+    open()
+    await run
+    const outputs = JSON.stringify(toolOutputs(calls, 'edit_file'))
+    if (opens) {
+      assert.equal(
+        await readFile(path.join(root, 'src', 'main.ts'), 'utf8'),
+        'export const a = 5\n',
+      )
+      assert.equal(openedBeforeWritten, true, 'written only with its diff open')
+      assert.doesNotMatch(outputs, /denied|no decision|not answered/i)
+    } else {
+      assert.equal(
+        await readFile(path.join(root, 'src', 'main.ts'), 'utf8'),
+        'export const a = 1\n',
+      )
+      assert.match(outputs, /diff could not be opened/)
+    }
+    await close()
+  }
 })
 
 test('guard: a second change to a file under review is refused; the first is written as shown', async () => {
