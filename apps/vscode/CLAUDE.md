@@ -1,7 +1,7 @@
 # apps/vscode — instructions for Claude
 
 > Lives in the `dudko-dev/agents` monorepo at `apps/vscode` (nx project `vscode`, package name
-> `agent` - the extension id is `dudko-dev.agent`). The root `CLAUDE.md` has the workspace commands
+> `dudko-agent` - the extension id is `dudko-dev.dudko-agent`). The root `CLAUDE.md` has the workspace commands
 > and the shared rules; this file is about this project only. The README is the user's manual and
 > lists the guards.
 

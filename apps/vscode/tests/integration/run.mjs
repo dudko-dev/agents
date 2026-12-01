@@ -1,6 +1,6 @@
 // Runs the integration suite (`dist-test/suite.cjs`, built by `node scripts/build.mjs --tests`)
 // inside a real VS Code, downloaded once by `@vscode/test-electron` into `.vscode-test/`, over a
-// fresh test workspace. Headless on Linux needs a display: `xvfb-run -a pnpm --filter agent-vscode
+// fresh test workspace. Headless on Linux needs a display: `xvfb-run -a pnpm --filter dudko-agent
 // test:integration` (CI does that). VS Code's version: `VSCODE_VERSION` (default `stable`).
 import { runTests } from '@vscode/test-electron'
 import { execFileSync } from 'node:child_process'

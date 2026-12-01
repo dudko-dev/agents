@@ -1,6 +1,6 @@
 name: Publish VS Code extension
 
-# Publishes apps/vscode ("Agent by dudko.dev", dudko-dev.agent) to the Visual Studio Marketplace
+# Publishes apps/vscode ("Agent by dudko.dev", dudko-dev.dudko-agent) to the Visual Studio Marketplace
 # through Trusted Publishing: no token is stored; vsce exchanges this job's GitHub OIDC token for a
 # short-lived Marketplace token. The Marketplace's policy for the dudko-dev publisher names this
 # repository, this workflow file name (`publish-vscode.yml`) and the `release` environment - rename
@@ -71,4 +71,4 @@ jobs:
           git push origin "$TAG"
           gh release create "$TAG" apps/vscode/dist/agent.vsix \
             --title "Agent by dudko.dev for VS Code $VERSION" \
-            --notes "Published to the Visual Studio Marketplace: https://marketplace.visualstudio.com/items?itemName=dudko-dev.agent"
+            --notes "Published to the Visual Studio Marketplace: https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent"

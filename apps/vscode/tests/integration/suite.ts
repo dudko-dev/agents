@@ -16,8 +16,8 @@ const tests: [string, () => Promise<void>][] = []
 const it = (name: string, body: () => Promise<void>) => void tests.push([name, body])
 
 const extension = async (): Promise<TestApi> => {
-  const ext = vscode.extensions.getExtension<{ testing?: TestApi }>('dudko-dev.agent')
-  assert.ok(ext, 'the extension is installed as dudko-dev.agent')
+  const ext = vscode.extensions.getExtension<{ testing?: TestApi }>('dudko-dev.dudko-agent')
+  assert.ok(ext, 'the extension is installed as dudko-dev.dudko-agent')
   const api = await ext.activate()
   assert.ok(api.testing, 'test mode exposes the seam')
   return api.testing

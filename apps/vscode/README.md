@@ -29,8 +29,8 @@ the workspace's source files chunked by symbol and embedded by the provider you 
 kept on this computer, updated as files change. In **Write code** and **Study the project** the
 agent looks for code in that order: symbols, then the index, then ripgrep.
 
-On the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.agent)
-(`dudko-dev.agent`); not on npm (`private: true`; not in `.github/scripts/release-plan.mjs`) and not
+On the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)
+(`dudko-dev.dudko-agent`); not on npm (`private: true`; not in `.github/scripts/release-plan.mjs`) and not
 yet on Open VSX. Or build the `.vsix` and install it yourself (below). Privacy:
 https://agent.dudko.dev/privacy/#vscode.
 

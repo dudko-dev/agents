@@ -335,7 +335,10 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   }
 
   const openSettings = () =>
-    void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:dudko-dev.agent')
+    void vscode.commands.executeCommand(
+      'workbench.action.openSettings',
+      '@ext:dudko-dev.dudko-agent',
+    )
 
   let view: ChatViewProvider | undefined
   /** The chat's mode: kept per workspace; the next turn's agent is built for it. */
