@@ -587,7 +587,6 @@ it('the outbox: drains of one session in one process never send an effect twice'
   ])
 })
 
-
 it('the outbox: an effect that fails is retried later, in order; a start that keeps failing fails its turn', async () => {
   const t = await testSwarm()
   t.queue.failNext(1)
