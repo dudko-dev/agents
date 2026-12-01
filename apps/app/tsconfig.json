@@ -20,7 +20,10 @@
     "erasableSyntaxOnly": true,
     "types": ["node", "vite/client"],
     "paths": {
-      "@dudko.dev/agent-web-react": ["../../packages/agent-web-react/dist/index.d.ts"]
+      "@dudko.dev/agent-web-react": ["../../packages/agent-web-react/dist/index.d.ts"],
+      // The host seam (`src/host/`): the web host here; a build for another host aliases it
+      // (`APP_HOST`, vite.config.ts).
+      "#app-host": ["./src/host/web.ts"]
     }
   },
   "include": ["src", "tests", "e2e", "vite.config.ts", "playwright.config.ts"]

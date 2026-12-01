@@ -3,8 +3,9 @@
 > Lives in the `dudko-dev/agents` monorepo at `apps/chrome`. The root `CLAUDE.md` has the workspace
 > commands (pnpm + nx) and the rules shared by all packages; this file is about this project only.
 
-"Agent by dudko.dev", a Manifest V3 Chrome extension: the in-browser agent in the side panel with
-the person's own key, and tools for the browser. Never published to npm; not in `.github/scripts/release-plan.mjs`. The Chrome Web Store
+"Agent by dudko.dev", a Manifest V3 Chrome extension: THE APP (`apps/app`) in the side panel - its
+providers with the person's own keys, models per role, images, web search, voice, memory, skills,
+MCP servers, chats and files -, and tools for the browser. Never published to npm; not in `.github/scripts/release-plan.mjs`. The Chrome Web Store
 upload is the owner's, by hand, with the zip `.github/workflows/package-chrome.yml` attaches to a
 `chrome-v<version>` release - nothing here uploads to the store. Its privacy policy is the site's
 `/privacy/` (`apps/site/src/pages/privacy.astro`): a change to what is stored, read or sent changes
@@ -13,24 +14,50 @@ The README is the manual; this file is the why.
 
 ## Principles
 
-- **The panel runs the agent; the service worker runs `chrome.*`.** The side panel builds the
-  chat (`<dd-agent-chat>` from `@dudko.dev/agent-web-element`, shadow DOM) and the agent; every
+- **The side panel is a build of the app, with a host; nothing of the app is copied.** The owner's
+  decision (2026-12-01), after the hand-made panel (`sidepanel.html` + `<dd-agent-chat>` + a
+  settings form of its own) fell short: settings pushed the chat down, two "Agent" headers, one
+  provider and model, none of the app's settings, no MCP or skills. `scripts/build.mjs` runs the
+  app's own Vite in `apps/app` with `APP_HOST=<abs path of src/app-host/index.ts>` and
+  `APP_BASE=./` into `dist/app/`; the manifest's `side_panel.default_path` is `app/index.html`.
+  The app imports its host through one module id (`#app-host`, `apps/app/src/host/types.ts` -
+  its rules are in `apps/app/CLAUDE.md`, "The host seam"). The host (`src/app-host/`) ADDS: the
+  tab / window / page tools with their rules (put OVER the app's - `withHostRules`), a paragraph
+  of the instruction, `maxStepsPerTask` 12, the page context, Settings → Browser
+  (`BrowserTab.tsx`: page access per site, DevTools, the microphone, the three page-context
+  switches), the bar above the composer (`SiteBar.tsx`: "Allow on <site>", the site's rule, and
+  while a card waits on an Ask site "Always allow on <site>"), and the chat's `micDenied` label
+  (no address bar in a side panel: it points to Settings → Browser → Microphone). It turns OFF:
+  the PWA, "Chat on this device" (WebLLM downloads model libraries - code), the models on this
+  device (transformers.js + onnxruntime: 14 MB for two optional features), the document
+  converters (licensed to agent.dudko.dev/app/ only) and MCP OAuth (no address to come back to;
+  `chrome.identity.launchWebAuthFlow` would be a new permission - the owner's call). The host
+  never duplicates an app setting: a change the extension needs in the app is made in the app
+  (or its seam), with the app's tests. The extension's storage is its own origin: nothing is
+  shared with agent.dudko.dev, and that is expected. pnpm strictness: the host imports only what
+  `package.json` declares (`react`, `@types/react` at the app's versions; `app` as a dev
+  dependency so nx builds what the app needs first) - one React in the build (the app's
+  `resolve.dedupe`). MCP Apps do not run here (their sandbox page answers the site's address).
+- **The panel runs the agent; the service worker runs `chrome.*`.** The side panel (the app)
+  builds the agent; every
   browser call is ONE message to the service worker (`protocol.ts`), which owns the `chrome.tabs`
   / `chrome.windows` calls (`handlers.ts`) and the page calls (`page-handlers.ts`:
   `chrome.scripting`, `captureVisibleTab`, `chrome.debugger`). This keeps the agent movable to an
   offscreen document later without touching the tools. The worker holds no key and no model; its
   only state is the DevTools sessions it attached (buffers of console / network, an idle detach).
-- **The composition is the app's, the work is the libraries'.** Chat, consent, vault, tool loop:
-  the element and the core. A change the extension needs in them is made THERE, with its tests and
+- **The composition is the app's, the work is the libraries'.** Screens, settings, chat, consent, vault, tool loop:
+  the app, the React package and the core. A change the extension needs in them is made THERE, with its tests and
   docs (a release follows separately) - never a patch or a copy here.
-- **No remote code.** Everything is bundled by esbuild (`scripts/build.mjs`): the element, the
-  core, the providers' SDKs. The core's registry imports providers by a variable specifier (meant
-  for an import map), which an extension page cannot map - so `providers.ts` builds the AI SDK
-  model itself with the key read from the vault (as `apps/app` does), and the config gets a model
-  object, never a spec. The core's optional peers the extension never configures (WebLLM,
-  QuickJS, MCP) are `external`; `tests/manifest.test.ts` lists every bare import left in `dist/`
-  and fails on a new one. zod runs `jitless` (`zod-config.ts`, imported first): the CSP refuses
-  eval.
+- **No remote code.** Everything is in the package: the app (Vite) with the core, the providers'
+  SDKs, SQLite and QuickJS (WebAssembly from the package's own files: the CSP is
+  `script-src 'self' 'wasm-unsafe-eval'`), the worker and the page scripts (esbuild). The app
+  builds its models itself (never the core's registry, which imports providers by a variable
+  specifier). `tests/manifest.test.ts` lists every bare import left in `dist/` (only the core's
+  unused optional peers) and fails on a new one, on any import from the network, and on any
+  file or code of the features left out (`pdf_to_md`, `vectorize_core`, WebLLM's `MLCEngine`,
+  onnxruntime's `InferenceSession`; the only WebAssembly is SQLite's and QuickJS's - mutation:
+  the web app's `dist` fails it). zod runs `jitless` (the app's `zod-config.ts`): the CSP
+  refuses eval.
 - **Minimal permissions.** At install `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`,
   `debugger` (Chrome cannot ask for it later: in `optional_permissions` it is dropped, and
   `permissions.request` refuses it) - no
@@ -56,7 +83,8 @@ The README is the manual; this file is the why.
   (`fencePageText`: the page cannot write the end marker). The system prompt says it too. Page
   content is never a policy input: rules, permissions and cards are decided from the tab's address
   (Chrome's) and the person's settings only.
-- **Consent.** `toolApproval: { mode: 'ask-writes', rules: TOOL_RULES }` (`panelAgentConfig`):
+- **Consent.** `TOOL_RULES` (`panelRunTools`), which the app puts over its own rules, in the
+  app's mode (`ask-writes` by default; the composer's switch):
   the three reading tools are `readOnly`; focusing runs without a card (`FOCUS_RULES`); everything
   else - open, close, move, create - asks; closing a tab or a window asks EVERY time, in any mode
   (`DESTRUCTIVE_RULES`, `'ask'`: the card then offers no "Always allow").
@@ -67,7 +95,10 @@ The README is the manual; this file is the why.
   read / act / secret - and the chat's mode: Read-only refuses actions, Auto never skips a card on an
   Ask site) and asks through the agent's own gate (`toolRunContextOf(options).approve`) under
   `<tool>@<site>`, which `PAGE_GATE_RULES` (`'*@*': 'ask'`) asks every time (no "Always allow": the
-  site's rule is the person's "always"). ONE card, built from real values (`cardName`). Typing
+  site's rule is the person's "always"). Auto never skips a card on an Ask site - kept, the
+  owner's rule; so while such a card waits the panel says why and offers the site's rule right
+  there ("Always allow on <site>", `PageToolDeps.onAsk` → `SiteBar.tsx`: the person's own click
+  sets the rule to Allow, the card still waits for its answer). ONE card, built from real values (`cardName`). Typing
   into a secret field (`page/dom.ts` `isSecretTarget`: the ui package's `isSecretField` + names)
   is `<tool>_secret@<site>`, asked every time, the field named; the page agent refuses it without
   `allowSecret` naming that field. The act carries the element the card showed (`expect`) and the
@@ -79,9 +110,10 @@ The README is the manual; this file is the why.
   `tabs_close` / `tabs_move` take the tab's `title`, `windows_close` its `tabCount` and
   `activeTitle`, as the lists returned them. The worker compares them with the real tab / window
   (titles clipped alike, `titleView`) and refuses, doing nothing, on a difference.
-- **The key.** The core's `VaultCredentialStore` under `provider:<id>` (`credentialRefOf`), only
-  there; `chrome.storage.local` holds `{ provider, model }` under `dd-agent/settings`
-  (`parseSettings` drops anything else). Every provider call: `redirect: 'error'`.
+- **The keys** are the app's (its vault, its `providerFetch`: `redirect: 'error'`); none in
+  `chrome.storage`, which holds the site rules, the page-context switches and the DevTools
+  switch only. A key of the hand-made panel (the core's default vault, `provider:<id>`) is not
+  read: the person connects the provider again.
 - **The same page, right before acting.** `page_target` names the document (`doc`); every action
   without a ref (`cdp_input`, `page_navigate`, `page_back`) carries it and the worker checks it
   again right before acting (`sameDocument`): a tab that navigated since the card gets nothing; a
@@ -90,7 +122,8 @@ The README is the manual; this file is the why.
   another one - asked under `page_navigate@<destination>`, the site on the card). A site not
   granted fails before any card for every action.
 - **Messages are checked where they are acted on.** The worker answers only this extension's
-  `sidepanel.html` (`isPanelSender`), a known operation (`Object.hasOwn`), the protocol version,
+  side panel page, `app/index.html` (`PANEL_PATH`, `isPanelSender` - not its workers, not
+  `mic.html`), a known operation (`Object.hasOwn`), the protocol version,
   and arguments that pass the operation's STRICT zod schema - the same object the tool hands the
   model (`schemas.ts`).
 - **The page agent** (`page/agent.ts`, built to `page-agent.js`, a classic script): injected with
@@ -111,15 +144,17 @@ The README is the manual; this file is the why.
   and page_navigate / page_back drop the tab's picture. OpenRouter (the
   OpenAI-compatible adapter) gets no bytes and is told so.
 - **Microphone**: a side panel cannot show Chrome's permission prompt; `mic.html` (a tab of the
-  extension, opened from Settings) asks once on a click and stops the stream at once.
+  extension, opened from Settings → Browser) asks once on a click and stops the stream at once;
+  the chat's `micDenied` says so (`CHAT_LABELS`, the host's `chatLabels`).
 - **DevTools** (`page-handlers.ts`): only with the `debugger` permission AND the person's switch on
   AND the site granted;
-  attached per tab, detached by Chrome's Cancel (`onDetach`), the panel's `pagehide`, and after
+  attached per tab, detached by Chrome's Cancel (`onDetach`), the panel's `pagehide`
+  (`app-host/browser.ts`), and after
   `DEBUGGER_IDLE_MS`. The tab is judged again before each command and before a picture leaves.
   Console / network buffered (`MAX_BUFFERED`), returned capped (`MAX_RETURNED`), addresses without
   their query.
 - **Page context** (`page-context.ts`, `page/context-script.ts`): three switches, all off
-  (`dd-agent/page-context`); the element's `pageContext.extra` returns only what is on, nothing
+  (`dd-agent/page-context`); the chat's `pageContext.extra` (the host's `usePageContext`) returns only what is on, nothing
   for a protected page or a `deny` site, the address without query / fragment, the focus without a
   value; a content script's report is taken only from this extension, a top frame, a readable page,
   in the strict shape (`acceptReport`), and kept only for the page it came from (`reportsAfter`:
@@ -131,13 +166,13 @@ The sender (id, origin, page), the version, the operation lookup, the strict sch
 (`tests/protocol.test.ts`, `tests/worker.test.ts`); every refusal of `guard.ts` - schemes, stores
 (case, trailing dot, the old path), credentials, `pendingUrl` (`tests/guard.test.ts`); each
 handler's target check, incognito, the list cap and the clipping (`tests/handlers.test.ts`); the
-data mark, `readOnly` and the consent rules (`tests/tools.test.ts`); no key in the settings
-(`tests/settings.test.ts`); the manifest's permissions and CSP, and no remote import in `dist/`
-(`tests/manifest.test.ts`); in a browser, consent before a close and the extension's own page
+data mark, `readOnly` and the consent rules (`tests/tools.test.ts`); the manifest's permissions
+and CSP, no remote import in `dist/`, the panel is the app, and nothing of the features left out
+in `dist/` (`tests/manifest.test.ts`); the host's rules over the app's (`apps/app/tests/host.test.ts`); in a browser, consent before a close and the extension's own page
 refused after an Allow (`e2e/extension.spec.ts`). Stage 2: the site rules and the consent decision
 (`tests/site-rules.test.ts`); the page tools' card, gate names, secret fields, no-consent channel,
-no access before a card, the fence, pictures once and never in the output, coordinates
-(`tests/page-tools.test.ts`); the page handlers' target / incognito / grant / DevTools checks, the
+no access before a card, the fence, pictures once and never in the output, coordinates, the
+Ask-site offer (`onAsk`: only for the site's rule, answered or refused) (`tests/page-tools.test.ts`); the page handlers' target / incognito / grant / DevTools checks, the
 second judgement after a capture, navigation targets, buffers and caps, the context script's
 injection (`tests/page-handlers.test.ts`); the DOM rules - secret fields, names never from a
 field's content, values never read (`tests/page-dom.test.ts`); the page context
@@ -155,8 +190,12 @@ changed element, a secret field without allowance, an unknown ref), canvas input
 - `e2e/` — Playwright: `launchPersistentContext` with `--load-extension=dist` in the NEW headless
   mode (the full Chromium; the headless shell cannot load extensions): `/opt/pw-browsers/chromium`
   when it is there, else `channel: 'chromium'` (CI). The panel page is opened as a tab
-  (`chrome-extension://<id>/sidepanel.html`); Gemini is scripted by the React package's
-  `e2e/gemini.ts` on the CONTEXT's routes; any other request is aborted and fails the test. A dummy
+  (`chrome-extension://<id>/app/index.html`) at the panel's size (400 x 800), Google connected
+  through the app's onboarding; Gemini is scripted by the app's `e2e/providers.ts` (the model
+  listing too) on the CONTEXT's routes; any other request is aborted and fails the test. Over 40
+  tools the core's tool search is on (the app's tools and the browser's): the scripted planner
+  names the step's tools (`suggestedTools`), as a real planner does from the catalogue.
+  `CHROME_RENDERS=<dir>` writes the panel's renders. A dummy
   key only. CI: the "Browser (chrome extension)" job of `ci.yml`. `e2e/pages.spec.ts` serves
   `e2e/pages/*.html` (a form, a canvas game, a Flutter stand-in) and loads a COPY of `dist/` whose
   manifest moves the optional permissions to install time (`launchExtension({ granted: true })`):
@@ -166,7 +205,7 @@ changed element, a secret field without allowance, an unknown ref), canvas input
 ## Commands
 
 ```bash
-pnpm nx build chrome        # esbuild → dist/ (load unpacked)
+pnpm nx build chrome        # esbuild + the app's Vite (APP_HOST) → dist/ (load unpacked)
 pnpm nx test chrome
 pnpm nx test:e2e chrome
 pnpm --filter chrome icons  # re-render public/icons from apps/site/public/favicon.svg

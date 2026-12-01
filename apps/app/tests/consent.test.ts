@@ -90,12 +90,14 @@ describe('consent: what runs without a card, and what still asks', () => {
   })
   test('the agent is built with these rules and nothing looser', () => {
     const source = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
-    // The mode, and the rules of `agentRules`: the person's MCP choices under CONSENT_RULES.
+    // The mode, and the rules of `agentRules`: the person's MCP choices under CONSENT_RULES -
+    // with the host's own rules over them (`withHostRules`: its tool names only; none on the web).
     assert.match(
       source,
-      /toolApproval: \{\s*mode: options\.approvalMode,\s*rules: agentRules\(extras\.mcp\.rules, \[/,
+      /toolApproval: \{\s*mode: options\.approvalMode,\s*rules: withHostRules\(\s*agentRules\(extras\.mcp\.rules, \[/,
     )
     assert.equal(source.match(/agentRules\(/g)?.length, 1)
+    assert.equal(source.match(/withHostRules\(/g)?.length, 1)
     assert.equal(source.match(/toolApproval/g)?.length, 1)
   })
 })

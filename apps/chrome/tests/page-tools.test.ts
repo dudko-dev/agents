@@ -44,6 +44,7 @@ const setup = (opts: {
   sees?: boolean
   approve?: (name: string, input: unknown) => Promise<void>
   answer?: (op: string, args: Record<string, unknown>) => unknown
+  onAsk?: PageToolDeps['onAsk']
 }) => {
   const sent: BrowserRequest[] = []
   const asked: { name: string; input: Record<string, unknown>; readOnly: boolean }[] = []
@@ -125,6 +126,7 @@ const setup = (opts: {
       picture: { bytes: new Uint8Array([9]), mediaType: 'image/png', width: 400, height: 400 },
       preview: 'data:image/jpeg;base64,Z',
     }),
+    ...(opts.onAsk ? { onAsk: opts.onAsk } : {}),
   }
   const tools = createPageTools(deps) as unknown as Record<string, Executable>
   const options = {
@@ -235,6 +237,39 @@ test('guard: the chat’s Auto mode does not skip a page action’s card; Read-o
   assert.ok(!ro.ops().includes('page_act'))
   // Reading still follows the site's rule.
   await ro.tools.page_snapshot.execute({ tabId: 3 }, ro.options)
+})
+
+test('a card on an Ask site tells the panel which site, until it is answered - never for a secret field or an allowed site (mutation: no onAsk call / no done → fails)', async () => {
+  const seen: string[] = []
+  const onAsk = (site: string) => {
+    seen.push(`ask ${site}`)
+    return () => seen.push(`done ${site}`)
+  }
+  const ask = setup({
+    mode: 'autopilot',
+    onAsk,
+    approve: async () => {
+      seen.push('card')
+    },
+  })
+  await ask.tools.page_snapshot.execute({ tabId: 3 }, ask.options)
+  assert.deepEqual(seen, ['ask shop.example', 'card', 'done shop.example'])
+  // Refused at the card: still answered.
+  seen.length = 0
+  const refused = setup({
+    onAsk,
+    approve: async () => {
+      throw new Error('denied by the person')
+    },
+  })
+  await assert.rejects(refused.tools.page_snapshot.execute({ tabId: 3 }, refused.options))
+  assert.deepEqual(seen, ['ask shop.example', 'done shop.example'])
+  // A secret field asks on every site: not the site's rule, nothing offered.
+  seen.length = 0
+  const secret = setup({ rules: { 'shop.example': 'allow' }, element: PASSWORD, onAsk })
+  await secret.tools.page_type.execute({ tabId: 3, ref: 'e2', text: 'x' }, secret.options)
+  assert.equal(secret.asked.length, 1)
+  assert.deepEqual(seen, [])
 })
 
 test('guard: a password field is asked every time, naming the field - even on an allowed site in Auto', async () => {

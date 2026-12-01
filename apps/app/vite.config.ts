@@ -33,6 +33,37 @@ const appVersion = (() => {
 const base = (process.env.APP_BASE ?? '/app/').replace(/\/*$/, '/')
 
 /**
+ * The host the app is built for (`src/host/types.ts`): the web app's own (`src/host/web.ts`,
+ * through `package.json`'s `imports`) unless `APP_HOST` names another module by its absolute
+ * path - the Chrome extension's side panel builds the app with its host
+ * (`apps/chrome/scripts/build.mjs`). Such a build has no PWA (no service worker, no web app
+ * manifest) and only the workers its host names.
+ */
+const hostModule = process.env.APP_HOST
+if (hostModule !== undefined && !/^(\/|[A-Za-z]:[\\/])/.test(hostModule))
+  throw new Error(`APP_HOST must be an absolute path, got ${JSON.stringify(hostModule)}`)
+
+/**
+ * A host's build: the page without the PWA's links (there is no manifest to fetch), and the worker
+ * builds nothing starts left out (`appShell` does that for the web app's).
+ */
+const hostPage = (): Plugin => ({
+  name: 'app-host-page',
+  enforce: 'post',
+  apply: 'build',
+  generateBundle(_options, bundle: Rolldown.OutputBundle) {
+    for (const name of DEAD_WORKER_ENTRIES) delete bundle[name]
+  },
+  // (and the first paint's bar without the word "Agent": a host such as Chrome's side panel names
+  // it above the page - `AppHost.features.brand`)
+  transformIndexHtml: (html) =>
+    html
+      .replace(/\s*<link rel="manifest"[^>]*>/, '')
+      .replace(/\s*<link rel="canonical"[^>]*>/, '')
+      .replace(/(<div class="svc-shell__bar">[\s\S]*?<\/svg>)<span>Agent<\/span>/, '$1'),
+})
+
+/**
  * What the Web Workers (run_sql's SQLite, run_js's QuickJS, the search index of the person's files
  * and chats) need to start, by file name - read from their own builds, which Vite runs before the
  * page's bundle is written - so the service worker can precache them: a tab left open across a
@@ -303,11 +334,13 @@ export default defineConfig({
       external: ['@mlc-ai/web-llm', '@browser-ai/web-llm'],
     },
   },
-  plugins: [react(), appShell(), devManifest()],
+  plugins: hostModule ? [react(), hostPage()] : [react(), appShell(), devManifest()],
   resolve: {
     // The React package's dist sits outside this app: one copy of each (two Reacts break hooks).
-    dedupe: ['react', 'react-dom', '@dudko.dev/agent-web', 'ai', 'zod'],
+    // A host module outside the app (`APP_HOST`) resolves them from here too.
+    dedupe: ['react', 'react-dom', '@dudko.dev/agent-web', '@dudko.dev/agent-web-ui', 'ai', 'zod'],
     alias: [
+      ...(hostModule ? [{ find: /^#app-host$/, replacement: hostModule }] : []),
       {
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),

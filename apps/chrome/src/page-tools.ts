@@ -269,6 +269,12 @@ export interface PageToolDeps {
     last: TabPicture,
     box: { x: number; y: number; width: number; height: number },
   ) => Promise<{ picture: EncodedPicture; preview: string }>
+  /**
+   * A card is about to be shown because the SITE's rule is Ask (not for a secret field, which asks
+   * on every site): the panel offers the person that site's rule beside it. The returned function
+   * is called when the card is answered. Informs only - it decides nothing.
+   */
+  onAsk?: (site: string) => () => void
 }
 
 export class PageToolError extends Error {
@@ -417,7 +423,14 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     const gateName =
       kind === 'secret' ? pageGateName(`${tool}_secret`, gateSite) : pageGateName(tool, gateSite)
     const shown = { tab: tabLabel(target), ...card }
-    await ctx.approve(gateName, shown, kind === 'read', () => pageCardSummary(tool, shown, kind))
+    const asked = decisions.find((d) => d.decision !== 'allow' && d.rule === 'ask')
+    const done =
+      kind !== 'secret' && asked ? deps.onAsk?.(siteOf(asked.url) ?? gateSite) : undefined
+    try {
+      await ctx.approve(gateName, shown, kind === 'read', () => pageCardSummary(tool, shown, kind))
+    } finally {
+      done?.()
+    }
   }
 
   const targetOf = async (tabId: number, elementRef?: string): Promise<Target> =>

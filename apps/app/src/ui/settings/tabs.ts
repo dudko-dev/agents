@@ -11,9 +11,12 @@ import type { ProviderId } from '../../providers/types.ts'
  * the device's voices works with any provider (none needed).
  * Memory - what the assistant keeps about the person - comes after Voice and before what the
  * person adds to it (skills, servers).
+ * `host` is the host's own tab (`AppHost.settingsTab`: the Chrome extension's "Browser"), right
+ * after Providers, and only where the host has one; its label is the host's.
  */
 export const SETTINGS_TABS = [
   'providers',
+  'host',
   'models',
   'images',
   'search',
@@ -25,7 +28,7 @@ export const SETTINGS_TABS = [
 ] as const
 export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
-export const TAB_LABEL: Record<SettingsTab, MessageKey> = {
+export const TAB_LABEL: Record<Exclude<SettingsTab, 'host'>, MessageKey> = {
   providers: 'set.providers',
   models: 'set.models',
   images: 'img.title',
@@ -37,6 +40,11 @@ export const TAB_LABEL: Record<SettingsTab, MessageKey> = {
   app: 'set.tabApp',
 }
 
-/** The tabs shown: Web search only when a connected provider can search. */
-export const visibleTabs = (connected: readonly ProviderId[]): SettingsTab[] =>
-  SETTINGS_TABS.filter((tab) => tab !== 'search' || connected.some(canSearch))
+/**
+ * The tabs shown: Web search only when a connected provider can search; the host's only when it
+ * has one.
+ */
+export const visibleTabs = (connected: readonly ProviderId[], hostTab = false): SettingsTab[] =>
+  SETTINGS_TABS.filter(
+    (tab) => (tab !== 'search' || connected.some(canSearch)) && (tab !== 'host' || hostTab),
+  )

@@ -1,0 +1,103 @@
+import '../zod-config.ts'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import type { AppHost, HostRunContext, HostRunTools } from '../../../app/src/host/types.ts'
+import { createPageTools } from '../page-tools.ts'
+import { preparePicture, zoomPicture } from '../pictures.ts'
+import { createBrowserTools, panelRunTools, sendToWorker } from '../tools.ts'
+import { BrowserTab } from './BrowserTab.tsx'
+import { SiteBar } from './SiteBar.tsx'
+import {
+  askingOn,
+  currentRules,
+  entries,
+  getSnapshot,
+  sharing,
+  start,
+  subscribe,
+} from './browser.ts'
+import './browser.css'
+
+/**
+ * The Chrome extension's host for the app (`apps/app/src/host/types.ts`): the app - its
+ * providers, models per role, images, web search, voice, memory, skills, MCP servers, chats and
+ * files - runs as the side panel (`dist/app/index.html`, built by `scripts/build.mjs` with
+ * `APP_HOST` naming this file), and this module adds the browser:
+ *
+ * - the tab / window tools and the page tools (`tools.ts`, `page-tools.ts`: each one message to
+ *   the service worker) with their consent rules, which the app puts OVER its own
+ *   (`withHostRules`: closing asks every time; the page tools ask inside, per site), a paragraph
+ *   of the instruction and 12 tool calls a step;
+ * - the page context (the active tab, its selection, the focus: three switches, off);
+ * - Settings → Browser (page access per site, DevTools, the microphone, what is shared) and the
+ *   site bar above the composer ("Allow on <site>").
+ *
+ * And turns off what an extension must not carry: the PWA (Chrome updates the extension), "Chat on
+ * this device" (WebLLM downloads each model's library - code), the models on this device
+ * (transformers.js + onnxruntime-web: 14 MB of runtime for two optional features), PDF → Markdown
+ * and raster → SVG (licensed to the app ONLY at agent.dudko.dev/app/), and the MCP sign-in by OAuth
+ * (the authorization server cannot send the browser back to an extension page). No worker of
+ * those is named here, so none is in the build (`tests/manifest.test.ts` checks `dist/`).
+ */
+
+/** A full-page picture's size, for zooming into it. */
+const fitOf = (last: { bitmap: ImageBitmap; ratio: number }) => ({
+  width: Math.round(last.bitmap.width / last.ratio),
+  height: Math.round(last.bitmap.height / last.ratio),
+})
+
+const useRunTools = (context: HostRunContext): HostRunTools => {
+  // The context's functions read the run's state at each call; the latest is kept.
+  const at = useRef(context)
+  at.current = context
+  const [part] = useState(() =>
+    panelRunTools({
+      ...createBrowserTools(sendToWorker),
+      ...createPageTools({
+        send: sendToWorker,
+        rules: currentRules,
+        mode: () => at.current.mode(),
+        seesPictures: () => at.current.seesPictures(),
+        prepare: preparePicture,
+        onAsk: askingOn,
+        zoom: (last, box) =>
+          zoomPicture(last.bitmap, last.geometry ?? fitOf(last), last.ratio, box),
+      }),
+    }),
+  )
+  useEffect(() => start(), [])
+  return part
+}
+
+const usePageContext = () => {
+  const on = useSyncExternalStore(subscribe, () => sharing(getSnapshot().switches))
+  return useMemo(() => (on ? { extra: entries } : undefined), [on])
+}
+
+/**
+ * The chat's words that are true only in the extension. A side panel has no address bar and
+ * cannot show Chrome's microphone prompt: the way to allow it is the extension's own page
+ * (Settings → Browser → Microphone, `mic.html`). English, like the Browser tab.
+ */
+export const CHAT_LABELS = {
+  micDenied:
+    'Chrome has not let the extension use the microphone. Open Settings → Browser → Microphone and press “Allow the microphone…”: a tab opens where Chrome asks. Then try again here.',
+} as const
+
+export const host: AppHost = {
+  name: 'chrome',
+  features: {
+    pwa: false,
+    deviceChat: false,
+    deviceModels: false,
+    docTools: false,
+    mcpOAuth: false,
+    // Chrome's side panel names the extension above the page: the bars show the mark alone.
+    brand: false,
+  },
+  workers: {},
+  useRunTools,
+  usePageContext,
+  settingsTab: { label: 'Browser', Component: BrowserTab },
+  ChatBar: SiteBar,
+  chatLabels: CHAT_LABELS,
+}

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { host } from '#app-host'
 import { useI18n } from '../i18n/react.tsx'
 import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -30,7 +31,7 @@ export const Page = ({
       <header className="page__bar">
         <span className="brand">
           <Mark size={22} />
-          <span>Agent</span>
+          {host.features.brand && <span>Agent</span>}
         </span>
         <span className="page__tools">
           <InstallButton install={install} />

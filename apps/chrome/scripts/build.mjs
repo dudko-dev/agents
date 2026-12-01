@@ -1,7 +1,9 @@
 import { build } from 'esbuild'
+import { execFileSync } from 'node:child_process'
 import {
   copyFileSync,
   cpSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   readdirSync,
@@ -12,14 +14,17 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * Builds the unpacked extension into `dist/`: the manifest, the side panel page, its stylesheet,
- * the icons and two bundles - `sidepanel.js` (the chat, the core, the providers' SDKs: every byte
- * of code is in the package, Manifest V3 runs no remote code) and `background.js` (the service
- * worker). Load `dist/` in chrome://extensions with "Load unpacked".
+ * Builds the unpacked extension into `dist/`: the manifest, the icons, the service worker
+ * (`background.js`), the microphone page, the two scripts injected into pages - and the side
+ * panel, which is THE APP (`apps/app`) built with this extension's host (`src/app-host/`) into
+ * `dist/app/`: Vite, run in the app's folder with `APP_HOST` naming the host module and a relative
+ * base. Every byte of code is in the package (Manifest V3 runs no remote code). Load `dist/` in
+ * chrome://extensions with "Load unpacked".
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url))
 const out = join(root, 'dist')
+const appRoot = join(root, '..', 'app')
 
 rmSync(out, { recursive: true, force: true })
 mkdirSync(out, { recursive: true })
@@ -32,29 +37,11 @@ const common = {
   minify: true,
   legalComments: 'linked',
   logLevel: 'warning',
-  // The core's code-sandbox chunk (never loaded here: the panel sets no `sandbox`) imports two
-  // shared chunks for their side effects, which the core's `sideEffects` list leaves out.
+  // The core's code-sandbox chunk (never loaded by these scripts) imports two shared chunks for
+  // their side effects, which the core's `sideEffects` list leaves out.
   logOverride: { 'ignored-bare-import': 'silent' },
   define: { 'process.env.NODE_ENV': '"production"' },
-  // Optional peers of the core that the extension does not use (on-device models, the code
-  // sandbox, MCP): left out. The core imports them only when its config asks for them, and the
-  // panel never does.
-  external: [
-    '@browser-ai/web-llm',
-    '@mlc-ai/web-llm',
-    'quickjs-emscripten',
-    '@modelcontextprotocol/client',
-    '@modelcontextprotocol/client/*',
-  ],
 }
-
-await build({
-  ...common,
-  entryPoints: { sidepanel: join(root, 'src/sidepanel.ts') },
-  outdir: out,
-  splitting: true,
-  chunkNames: 'chunks/[name]-[hash]',
-})
 
 // The microphone page: asks for the microphone once, in a tab (a side panel cannot prompt).
 await build({
@@ -86,10 +73,31 @@ await build({
 })
 
 copyFileSync(join(root, 'manifest.json'), join(out, 'manifest.json'))
-copyFileSync(join(root, 'src/sidepanel.html'), join(out, 'sidepanel.html'))
 copyFileSync(join(root, 'src/mic.html'), join(out, 'mic.html'))
-copyFileSync(join(root, 'src/sidepanel.css'), join(out, 'sidepanel.css'))
+copyFileSync(join(root, 'src/mic.css'), join(out, 'mic.css'))
 cpSync(join(root, 'public'), out, { recursive: true })
+
+// The side panel: the app, built for this host. Its own Vite (the app's dependency) in its own
+// folder, so it resolves every package as the app does - one React, one core
+// (`vite.config.ts`'s `dedupe`). No PWA, no source maps; the workers the host does not name are
+// not built at all (`tests/manifest.test.ts`).
+const vite = join(appRoot, 'node_modules', 'vite', 'bin', 'vite.js')
+if (!existsSync(vite)) throw new Error('apps/app has no vite: run `pnpm install`')
+execFileSync(
+  process.execPath,
+  [vite, 'build', '--outDir', join(out, 'app'), '--emptyOutDir', '--logLevel', 'warn'],
+  {
+    cwd: appRoot,
+    stdio: 'inherit',
+    env: {
+      ...process.env,
+      APP_HOST: join(root, 'src', 'app-host', 'index.ts'),
+      APP_BASE: './',
+    },
+  },
+)
+// The app's OAuth client metadata (the web app's sign-in to MCP servers): not used here.
+rmSync(join(out, 'app', 'oauth'), { recursive: true, force: true })
 
 const size = (dir) =>
   readdirSync(dir).reduce((sum, name) => {

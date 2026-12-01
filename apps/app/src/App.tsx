@@ -15,6 +15,7 @@ import {
   type RoleModel,
 } from './models/roles.ts'
 import { useListings, useModels } from './models/store.ts'
+import { host } from '#app-host'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen } from './nav.ts'
 import { PROVIDERS } from './providers/registry.ts'
 import type { Credential, ProviderId } from './providers/types.ts'
@@ -76,7 +77,7 @@ const StartSplash = () => (
     <header className="page__bar">
       <span className="brand">
         <Mark size={22} />
-        <span>Agent</span>
+        {host.features.brand && <span>Agent</span>}
       </span>
     </header>
     <Splash />

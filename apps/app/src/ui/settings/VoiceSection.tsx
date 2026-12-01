@@ -19,7 +19,7 @@ import {
   whisperLanguage,
   type DeviceModelId,
 } from '../../device-models/models.ts'
-import { useDeviceModel } from '../../device-models/client.ts'
+import { deviceModelsBuilt, useDeviceModel } from '../../device-models/client.ts'
 import { DeviceModel } from './DeviceModel.tsx'
 import { Switch } from './Switch.tsx'
 
@@ -136,7 +136,8 @@ export default function VoiceSection({
   const usesProvider = voice.readAloudEngine === 'provider' && Boolean(tts.provider)
   // Speech to text on this device (the downloaded Whisper), where the browser can run it.
   const ability = browserAbility()
-  const deviceOffered = DEVICE_STT_MODELS.some((id) => deviceFit(id, ability) !== 'unsupported')
+  const deviceOffered =
+    deviceModelsBuilt() && DEVICE_STT_MODELS.some((id) => deviceFit(id, ability) !== 'unsupported')
   // Chosen (here, or in a backup restored here): shown as chosen even where it cannot run, so the
   // person sees why there is no speech to text and can choose a provider.
   const onDevice = voice.sttEngine === 'device'

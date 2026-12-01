@@ -5,7 +5,7 @@ import { createMessageHandler } from '../src/worker.ts'
 import { twoWindows } from './helpers/fake-chrome.ts'
 
 const ID = 'abcdefghijklmnopabcdefghijklmnop'
-const PANEL = { id: ID, url: `chrome-extension://${ID}/sidepanel.html` }
+const PANEL = { id: ID, url: `chrome-extension://${ID}/app/index.html` }
 
 test('a request from the panel is checked and run', async () => {
   const api = twoWindows()

@@ -2,7 +2,7 @@ import {
   defineTool,
   withApprovalSummary,
   type AgentTool,
-  type BrowserAgentConfig,
+  type ToolPermission,
 } from '@dudko.dev/agent-web'
 import { parseResponse, request, type BrowserRequest } from './protocol.ts'
 import { OP_SCHEMAS, type TabOp } from './schemas.ts'
@@ -115,8 +115,12 @@ export const TOOL_RULES = {
   ...PAGE_GATE_RULES,
 }
 
+/**
+ * The paragraph the app's system instruction gets in the extension (`AppHost.useRunTools`):
+ * run-stable, after the app's own.
+ */
 export const SYSTEM_PROMPT =
-  'You are an assistant in the side panel of the person’s Chrome browser. You can see and ' +
+  'You run in the side panel of the person’s Chrome browser. You can see and ' +
   'manage their tabs and windows, read pages (page_snapshot: text and elements with refs; ' +
   'page_screenshot: a picture) and act on them (page_click, page_type, page_select, page_scroll, ' +
   'page_navigate, page_back) in any tab, background ones included. Take a page_snapshot before ' +
@@ -130,19 +134,24 @@ export const SYSTEM_PROMPT =
   'not give you for that field.'
 
 /**
- * The panel agent's config: the tools, the prompt, and the consent gate in `ask-writes` with
- * `TOOL_RULES` (focusing runs, closing asks every time). Pure, so the tests read what runs.
+ * The extension's part of the app's run (`AppHost.useRunTools`, `src/app-host/`): the tools, the
+ * paragraph of the instruction, and `TOOL_RULES` - which the app puts OVER its own rules, so for
+ * these names the extension decides (focusing runs, closing asks every time). The gate's mode is
+ * the app's (the composer's switch, `ask-writes` by default). Pure, so the tests read what runs.
  */
-export const panelAgentConfig = (
-  model: BrowserAgentConfig['model'],
+export const panelRunTools = (
   tools: Record<TabOp | PageTool, AgentTool>,
-): BrowserAgentConfig => ({
-  model,
+): {
+  tools: Record<TabOp | PageTool, AgentTool>
+  rules: Record<string, ToolPermission>
+  instruction: string
+  maxStepsPerTask: number
+} => ({
   tools,
-  systemPrompt: SYSTEM_PROMPT,
+  rules: { ...TOOL_RULES },
+  instruction: SYSTEM_PROMPT,
   // Work on a page takes several calls a step (read, act, read again): the core's default is 4.
   maxStepsPerTask: MAX_STEPS_PER_TASK,
-  toolApproval: { mode: 'ask-writes', rules: { ...TOOL_RULES } },
 })
 
 /** Text quoted on a card: one line, clipped (a title is the page's own, shown as data). */

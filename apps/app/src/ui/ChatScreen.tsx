@@ -56,6 +56,7 @@ import { toUserError } from '../providers/user-error.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { Translate } from '../i18n/format.ts'
 import type { useInstall } from '../pwa/use-install.ts'
+import { host } from '#app-host'
 import { InstallButton } from './Install.tsx'
 import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { HTML_PREVIEW } from './HtmlFilePreview.tsx'
@@ -595,20 +596,24 @@ export const ChatScreen = ({
   visionRef.current = picks ? runFacts(picks).images : undefined
   const [readings] = useState(() => new ScanReadings())
   useEffect(() => () => readings.stopAll(), [readings])
-  const convertFile = useMemo(
-    () =>
-      createAttachConverter({
-        held,
-        t,
-        readings,
-        readsImages: () => visionRef.current !== false,
-        pdfWorker: () =>
-          new Worker(new URL('../tools/docs/pdf.worker.ts', import.meta.url), { type: 'module' }),
-        scanWorker: () =>
-          new Worker(new URL('../tools/docs/scan.worker.ts', import.meta.url), { type: 'module' }),
-      }),
-    [held, t, readings],
-  )
+  // The two workers are the host's (`src/host/`): a host without them attaches a PDF as a file.
+  const convertFile = useMemo(() => {
+    const { pdf, scan } = host.workers
+    return pdf && scan
+      ? createAttachConverter({
+          held,
+          t,
+          readings,
+          readsImages: () => visionRef.current !== false,
+          pdfWorker: pdf,
+          scanWorker: scan,
+        })
+      : undefined
+  }, [held, t, readings])
+  // What goes with each message as quoted data, where the host has any (the Chrome extension:
+  // the active tab, its selection, the focus - each a switch, off by default).
+  const pageContext = host.usePageContext()
+  const HostBar = host.ChatBar
   // The model chip's menu: Auto, Auto across providers (with several providers), then each
   // provider's models under its name (the chat provider's first), then "All models…".
   const modelMenu = useMemo(
@@ -676,12 +681,15 @@ export const ChatScreen = ({
       theme="dark"
       labels={labels}
       history={chats}
+      // A host that draws its own title (Chrome's side panel names the extension) shows the mark
+      // alone: one "Agent" on the screen, not two.
       title={
         <span className="brand">
           <Mark size={20} />
-          <span>Agent</span>
+          {host.features.brand && <span>Agent</span>}
         </span>
       }
+      {...(pageContext ? { pageContext } : {})}
       emptyState={<EmptyState disabled={!agent.isReady} onPick={(text) => void run(text)} />}
       // The assistant writes Markdown; what a person typed stays as typed. A run that failed on
       // a model the key cannot use says so in the UI language instead of the core's error text.
@@ -795,8 +803,7 @@ export const ChatScreen = ({
           maxBytes: FILE_LIMITS.maxFileBytes,
           maxSourceBytes: FILE_LIMITS.maxSourceBytes,
         },
-        convertFile,
-        convert: 'always',
+        ...(convertFile ? { convertFile, convert: 'always' as const } : {}),
         // The box holds 4,000 characters; a longer paste is a .txt attachment of the WHOLE text,
         // saved in /attachments/ on send, and the model gets its beginning and the path (the
         // agent reads on with the core's fs_read over this workspace).
@@ -816,6 +823,7 @@ export const ChatScreen = ({
       slots={{
         footerStart: (
           <>
+            {HostBar && <HostBar />}
             <ScanReadingLine readings={readings} />
             <WriteProblem files={files} />
           </>

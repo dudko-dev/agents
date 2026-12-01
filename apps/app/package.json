@@ -3,6 +3,9 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "imports": {
+    "#app-host": "./src/host/web.ts"
+  },
   "description": "The in-browser AI agent app at agent.dudko.dev/app/: bring your own key, models picked for you, everything on the device.",
   "scripts": {
     "dev": "vite",
