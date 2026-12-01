@@ -1,3 +1,9 @@
+# 0.0.7 / 2026-12-01
+
+### :tada: Enhancements
+- Page context collectors (all off by default, each a switch): the address (url, path, title, language, referrer), what is in focus (role, accessible name; an editable element's text only with `includeValues`, never for password / hidden / card / one-time-code fields), the selection, geolocation (asked on send only, rounded, never again after a denial), viewport, scroll, headings in view, time zone, colour scheme, device type; `extra()` on top, then the core's caps. The controller's `pageContext` option, `previewPageContext`, `pageContextCollector`, `send(text, { context })`; the composer's "Sharing" labels in every language (#222)
+- `./pipeline-format`: the pipeline definition format (documents, `validatePipelineDocument`, conversion to and from the engine's definition), `canonicalPipelineDocument` and `pipelineDocumentsEqual` (two documents equal as pipelines, whatever their key order) (#224)
+
 # 0.0.6 / 2026-12-01
 
 ### :tada: Enhancements
