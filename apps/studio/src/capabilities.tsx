@@ -10,48 +10,12 @@ import { defineSkill, type Skill, type VirtualFileSystem } from '@dudko.dev/agen
 import { useVirtualFiles } from '@dudko.dev/agent-web-react'
 import type { UseMcpServersReturn } from '@dudko.dev/agent-web-react/mcp'
 import { serverUrlProblem } from './local-models.ts'
+import { BUILTIN_SKILLS, isBuiltinSkill } from './builtin-skills.ts'
+import type { StoredSkill } from './skills-store.ts'
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 // ── Skills ───────────────────────────────────────────────────────────────────
-
-export const SKILLS_KEY = 'agent-studio:skills'
-
-/** The stored skills, each checked by the core (`defineSkill`); a broken one is dropped. */
-export const parseSkills = (raw: string | null | undefined): Skill[] => {
-  try {
-    const list = JSON.parse(raw ?? '[]') as unknown
-    if (!Array.isArray(list)) return []
-    const out: Skill[] = []
-    for (const s of list) {
-      try {
-        const { name, description, content } = defineSkill(s as Skill)
-        if (!out.some((o) => o.name === name)) out.push({ name, description, content })
-      } catch {
-        // not a skill
-      }
-    }
-    return out
-  } catch {
-    return []
-  }
-}
-
-export const readSkills = (): Skill[] => {
-  try {
-    return parseSkills(localStorage.getItem(SKILLS_KEY))
-  } catch {
-    return []
-  }
-}
-
-export const saveSkills = (skills: Skill[]): void => {
-  try {
-    localStorage.setItem(SKILLS_KEY, JSON.stringify(skills))
-  } catch {
-    // private mode: kept for this visit
-  }
-}
 
 const Card = ({
   title,
@@ -64,7 +28,7 @@ const Card = ({
   ok?: boolean
   children: React.ReactNode
 }) => (
-  <details className="st-card st-model st-cap">
+  <details className="st-card st-model st-cap" data-panel={title}>
     <summary className="st-model__summary">
       <span className="st-model__title">{title}</span>
       <span className={`st-model__state st-cap__state${ok ? ' is-ok' : ''}`}>{state}</span>
@@ -77,17 +41,93 @@ export const SkillsPanel = ({
   skills,
   onChange,
 }: {
-  skills: Skill[]
-  onChange: (skills: Skill[]) => void
+  skills: StoredSkill[]
+  onChange: (skills: StoredSkill[]) => void
 }) => {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [content, setContent] = useState('')
   const [error, setError] = useState<string>()
+  // The built-in whose copy the form is editing, if any.
+  const [editing, setEditing] = useState<string>()
+  const own = skills.filter((s) => !isBuiltinSkill(s.name))
+  const copyOf = (builtin: string) => skills.find((s) => s.name === builtin && s.copyOf === builtin)
+  const edit = (skill: Skill) => {
+    setEditing(skill.name)
+    setName(skill.name)
+    setDescription(skill.description)
+    setContent(skill.content)
+    setError(undefined)
+  }
+  const clear = () => {
+    setEditing(undefined)
+    setName('')
+    setDescription('')
+    setContent('')
+    setError(undefined)
+  }
   return (
-    <Card title="Skills" state={skills.length ? `${skills.length}` : 'none'} ok={skills.length > 0}>
-      <ul className="st-cap__list" aria-label="Skills">
-        {skills.map((s) => (
+    <Card
+      title="Skills"
+      state={`${BUILTIN_SKILLS.length} built-in${own.length ? ` + ${own.length}` : ''}`}
+      ok
+    >
+      <h3 className="st-cap__heading">Built-in</h3>
+      <ul className="st-cap__list st-cap__list--skills" aria-label="Built-in skills">
+        {BUILTIN_SKILLS.map((b) => {
+          const copy = copyOf(b.name)
+          return (
+            <li key={b.name}>
+              <span className="st-cap__name">{b.name}</span>
+              <span className={`st-cap__badge${copy ? ' is-edited' : ''}`}>
+                {copy ? 'Your copy' : 'Built-in'}
+              </span>
+              <details className="st-cap__view">
+                <summary aria-label={`View ${b.name}`}>View</summary>
+                <p className="st-muted st-small">{(copy ?? b).description}</p>
+                <pre className="st-cap__text" tabIndex={0} aria-label={`${b.name} instructions`}>
+                  {(copy ?? b).content}
+                </pre>
+              </details>
+              {copy ? (
+                <>
+                  <button
+                    type="button"
+                    className="st-link"
+                    aria-label={`Edit your copy of ${b.name}`}
+                    onClick={() => edit(copy)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="st-link"
+                    aria-label={`Reset ${b.name} to the built-in`}
+                    onClick={() => {
+                      onChange(skills.filter((s) => s !== copy))
+                      if (editing === b.name) clear()
+                    }}
+                  >
+                    Reset
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="st-link"
+                  aria-label={`Duplicate ${b.name} to edit`}
+                  onClick={() => edit(b)}
+                >
+                  Duplicate to edit
+                </button>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      <h3 className="st-cap__heading">Yours</h3>
+      <ul className="st-cap__list" aria-label="Your skills">
+        {own.map((s) => (
           <li key={s.name}>
             <span className="st-cap__name">{s.name}</span>
             <button
@@ -103,25 +143,34 @@ export const SkillsPanel = ({
       </ul>
       <form
         className="st-model__keyform"
-        aria-label="Add a skill"
+        aria-label={editing ? `Your copy of ${editing}` : 'Add a skill'}
         onSubmit={(e) => {
           e.preventDefault()
           try {
             const skill = defineSkill({
-              name: name.trim(),
+              name: editing ?? name.trim(),
               description: description.trim(),
               content,
             })
-            onChange([...skills.filter((s) => s.name !== skill.name), skill])
-            setName('')
-            setDescription('')
-            setContent('')
-            setError(undefined)
+            if (!editing && isBuiltinSkill(skill.name)) {
+              throw new Error(
+                `"${skill.name}" is a built-in skill: use "Duplicate to edit" on it to change it.`,
+              )
+            }
+            const stored: StoredSkill = editing ? { ...skill, copyOf: editing } : skill
+            onChange([...skills.filter((s) => s.name !== skill.name), stored])
+            clear()
           } catch (err) {
             setError(errorText(err))
           }
         }}
       >
+        {editing ? (
+          <p className="st-small">
+            Your copy of <code>{editing}</code>: every node that names it uses your copy until you
+            reset it.
+          </p>
+        ) : null}
         <label className="st-field">
           <span>Skill name</span>
           <input
@@ -129,6 +178,7 @@ export const SkillsPanel = ({
             spellCheck={false}
             placeholder="house-style"
             value={name}
+            readOnly={Boolean(editing)}
             onChange={(e) => setName(e.target.value)}
           />
         </label>
@@ -144,19 +194,28 @@ export const SkillsPanel = ({
           <span>Skill instructions</span>
           <textarea
             name="skill-content"
-            rows={4}
+            rows={editing ? 10 : 4}
             value={content}
             onChange={(e) => setContent(e.target.value)}
           />
         </label>
         {error ? <small className="st-error">{error}</small> : null}
-        <button type="submit" className="st-btn st-btn--small" disabled={!name || !description}>
-          Add skill
-        </button>
+        <div className="st-cap__actions">
+          <button type="submit" className="st-btn st-btn--small" disabled={!name || !description}>
+            {editing ? 'Save copy' : 'Add skill'}
+          </button>
+          {editing ? (
+            <button type="button" className="st-btn st-btn--small st-btn--ghost" onClick={clear}>
+              Cancel
+            </button>
+          ) : null}
+        </div>
       </form>
       <p className="st-muted st-small">
-        Kept in this browser. A node uses a skill once you tick it in the node’s inspector; the
-        model reads its instructions when it picks it.
+        The built-in skills teach a site's design system, layout, motion, copy, art direction and
+        quality; the website example's nodes use them. Yours and your copies are kept in this
+        browser. A node uses a skill once you tick it in the node’s inspector; the model reads its
+        instructions when it picks it.
       </p>
     </Card>
   )

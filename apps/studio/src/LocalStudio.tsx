@@ -13,7 +13,6 @@ import {
   VirtualFileSystem,
   type AgentEvent,
   type ModelInput,
-  type Skill,
 } from '@dudko.dev/agent-web'
 import {
   createFileTools,
@@ -72,7 +71,8 @@ import {
 } from './local-models.ts'
 import { EXAMPLES, exampleDocument, type PipelineExample } from './examples.ts'
 import { createDeviceModel } from './device-model.ts'
-import { FilesPanel, McpPanel, readSkills, saveSkills, SkillsPanel } from './capabilities.tsx'
+import { FilesPanel, McpPanel, SkillsPanel } from './capabilities.tsx'
+import { effectiveSkills, readSkills, saveSkills, type StoredSkill } from './skills-store.ts'
 import { studioClientMetadataUrl } from './oauth-client.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
 import { SitePreview } from './SitePreview.tsx'
@@ -1019,11 +1019,13 @@ export const LocalStudio = ({
       ),
     [connectedKey, mcp.tools],
   )
-  const [skills, setSkillsState] = useState<Skill[]>(readSkills)
-  const setSkills = (next: Skill[]) => {
+  // The person's skills and copies (stored); what nodes get is the built-ins with those merged in.
+  const [storedSkills, setSkillsState] = useState<StoredSkill[]>(readSkills)
+  const setSkills = (next: StoredSkill[]) => {
     setSkillsState(next)
     saveSkills(next)
   }
+  const skills = useMemo(() => effectiveSkills(storedSkills), [storedSkills])
   const skillRegistry = useMemo(() => Object.fromEntries(skills.map((s) => [s.name, s])), [skills])
   const editorOptions = useMemo(
     () => ({
@@ -1431,6 +1433,7 @@ export const LocalStudio = ({
               onSelectionChange={setSelection}
               input={input}
               onInputChange={setInput}
+              multilineRequest
               fitKey={`${selected ?? `new-${started}`}:${loaded?.version ?? 0}`}
               theme="dark"
             />
@@ -1502,7 +1505,7 @@ export const LocalStudio = ({
           device={device}
         />
         <McpPanel mcp={mcp} />
-        <SkillsPanel skills={skills} onChange={setSkills} />
+        <SkillsPanel skills={storedSkills} onChange={setSkills} />
         <FilesPanel
           vfs={workspace}
           onPreview={setPreviewPath}

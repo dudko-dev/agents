@@ -122,6 +122,32 @@ test('no CSP violation at all: the first screen, an example, a run (a hidden eva
   expect(await violations()).toEqual([])
 })
 
+test('the request keeps its line breaks: Enter is a new line, Ctrl+Enter runs', async ({
+  page,
+}) => {
+  await mockGemini(page, scripted())
+  await page.goto('./')
+  await startExample(page)
+  await addKey(page)
+  const request = page.getByRole('textbox', { name: 'Request' })
+  await expect(page.locator('.awr-pipeline__run-hint')).toContainText('Ctrl+Enter')
+  await request.fill('')
+  await request.pressSequentially('Ticket 1')
+  await request.press('Enter')
+  await request.pressSequentially('Ticket 2')
+  await expect(request).toHaveValue('Ticket 1\nTicket 2')
+  // Enter did not start a run.
+  await expect(page.locator('.awr-presults__status')).toHaveCount(0)
+  const oneLine = (await request.boundingBox())!.height
+  await request.press('Enter')
+  await request.pressSequentially('Ticket 3')
+  // It grows with its text.
+  expect((await request.boundingBox())!.height).toBeGreaterThan(oneLine)
+  await request.press('Control+Enter')
+  await expect(page.locator('.awr-presults__status')).toHaveText('Finished', { timeout: 60_000 })
+  await expect(request).toHaveValue('Ticket 1\nTicket 2\nTicket 3')
+})
+
 test('guard: in this browser nothing is sent to an executor, not even with a saved connection', async ({
   page,
 }) => {

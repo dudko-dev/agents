@@ -108,8 +108,8 @@ test('the website chain: nine steps, a round of fixes, tests, your approval, the
 
   // The picture is in the Files panel, with a thumbnail.
   await page.getByRole('button', { name: '← Back' }).click()
-  const files = page.locator('details.st-cap', { hasText: 'Files' })
-  await files.locator('summary').click()
+  const files = page.locator('details.st-cap[data-panel="Files"]')
+  await files.locator(':scope > summary').click()
   await expect(files.locator('li[data-file^="/site/img/"] img.st-thumb').first()).toBeVisible()
   expect(await violations()).toEqual([])
 })

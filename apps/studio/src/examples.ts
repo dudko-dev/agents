@@ -8,6 +8,7 @@
 // folder of the node's `settings.imageFolder`), `search` (web_search through Gemini grounding),
 // `deploy` (asks the person, then publishes a folder: a .zip and a preview) - LocalStudio.tsx.
 import type { PipelineDefinition } from '@dudko.dev/agent-web-react/pipeline'
+import { SITE_SKILLS } from './builtin-skills.ts'
 import {
   definitionToDocument,
   pipelineNameOf,
@@ -56,16 +57,18 @@ const site: PipelineExample = {
       {
         id: 'elaboration',
         name: 'Elaboration',
-        instructions: `You are a content strategist. From the concept and the request, write the plan: 1) audience (2-3 bullets), 2) the sections of the page in order, each with its purpose and the content it needs, 3) the calls to action, 4) tone of voice (3 do's, 3 don'ts), 5) the images the page needs (hero + at least two), each with what it shows. Also decide the tech: plain HTML, CSS and native web components - say "Runtime dependencies: none" unless the plan truly needs one, and why. A numbered outline, no prose paragraphs.`,
-        position: { x: 0, y: 160 },
+        instructions: `You are a content strategist. From the concept and the request, write the plan: 1) audience (2-3 bullets), 2) the sections of the page in order, each with its purpose and the content it needs, 3) the calls to action, 4) tone of voice (3 do's, 3 don'ts), 5) the visual concept: the hero's metaphor of the headline in ONE sentence (site-hero-art-direction), and the images the page needs (hero + at least two), each with what it shows and how it carries that metaphor. Also decide the tech: plain HTML, CSS and native web components - say "Runtime dependencies: none" unless the plan truly needs one, and why. A numbered outline, no prose paragraphs.`,
+        skills: [...SITE_SKILLS.elaboration],
+        position: { x: 300, y: 0 },
       },
       {
         id: 'design',
         name: 'Design system',
         instructions:
-          "You are a design-system designer. Write /site/tokens.css with fs_write: CSS custom properties on :root - colours (background, surface, text, muted, accent, accent-text, border; every text/background pair at WCAG AA contrast, state the ratio in a comment next to each pair), a type scale (system font stack, sizes from --step--1 to --step-4 with clamp()), spacing (--space-1 … --space-6), radius and shadow. Then write /site/guidelines.md: how to use the tokens, do and don't, in 15 lines at most. If the reviewer sent design fixes, apply them and write both files again. Reply with the list of tokens you defined.",
+          "You are a design-system designer. Write /site/tokens.css with fs_write: CSS custom properties on :root - colours (background, surface, text, muted, accent, accent-text, border; every text/background pair at WCAG AA contrast, state the ratio in a comment next to each pair), a type scale (system font stack, sizes from --step--1 to --step-4 with clamp()), spacing (--space-1 … --space-6), radius and shadow. Then write /site/guidelines.md: how to use the tokens, do and don't, and the site's imagery style from the plan's metaphor - medium, palette (token names), texture, composition rules, and the image prompt template with its negative prompt (site-hero-art-direction) - in 30 lines at most. Follow the site-design-system skill. If the reviewer sent design fixes, apply them and write both files again. Reply with the list of tokens you defined.",
         tools: ['files'],
-        position: { x: 340, y: 0 },
+        skills: [...SITE_SKILLS.design],
+        position: { x: 600, y: 0 },
       },
       {
         id: 'interfaces',
@@ -73,42 +76,46 @@ const site: PipelineExample = {
         instructions:
           'You are a front-end engineer. Build a small library of native web components on the tokens (custom elements, no framework, no build step), one file each under /site/components/ with fs_write: site-header.js (logo text + nav), hero-banner.js (title, text, image, call to action), feature-card.js, site-footer.js. Progressive enhancement: each component upgrades markup that is already in the page and the page reads completely without JavaScript. Use only the tokens\' custom properties for colours and spacing. Then decide dependencies from the plan: by default none - write /site/DEPENDENCIES.md saying "Runtime dependencies: none" and why; if the plan needs a library, list each with its licence (MIT/Apache-2.0/BSD are fine for a commercial site; flag anything else), its last release and maintenance state (from what you know, or web_search if you have it - say which), and the alternative without it. End /site/DEPENDENCIES.md with two lines on how these components can be used from React or Vue later (custom elements work in both). Reply with the files you wrote.',
         tools: ['files', 'search'],
-        position: { x: 340, y: 160 },
+        skills: [...SITE_SKILLS.interfaces],
+        position: { x: 0, y: 230 },
       },
       {
         id: 'product',
         name: 'Product',
         instructions:
-          'You are the builder. Assemble /site/index.html and /site/styles.css with fs_write from the plan, the copy you write now (real, specific, in the brand\'s tone - no lorem ipsum, no placeholder brackets), the tokens and the components. index.html: <html lang>, charset and viewport metas, a <title> and a meta description, ONE h1, sections in the plan\'s order, the components\' markup filled with the real content, <link rel="stylesheet" href="tokens.css"> then styles.css, the component scripts with <script type="module" src="components/…"> at the end. Images: make the hero and at least two section images with generate_image (a precise prompt: subject, light, composition, no text in the image); if you have no generate_image tool, draw simple flat SVG illustrations in the brand colours yourself and write them to /site/img/*.svg. Reference images by relative paths (img/…) with real alt text. styles.css: mobile first, one breakpoint, only token values. If the reviewer or the tests sent fixes, apply every one and write the files again. Reply with what you wrote.',
+          'You are the builder. Assemble /site/index.html and /site/styles.css with fs_write from the plan, the copy you write now (real, specific, in the brand\'s tone - no lorem ipsum, no placeholder brackets), the tokens and the components. index.html: <html lang>, charset and viewport metas, a <title> and a meta description, ONE h1, sections in the plan\'s order, the components\' markup filled with the real content, <link rel="stylesheet" href="tokens.css"> then styles.css, the component scripts with <script type="module" src="components/…"> at the end. Images: from the prompt template in /site/guidelines.md (site-hero-art-direction) make the hero - two small variants first, pick the one that says the metaphor best, then that one at full size - and at least two section images with generate_image; if you have no generate_image tool, draw simple flat SVG illustrations in the brand colours yourself and write them to /site/img/*.svg. Reference images by relative paths (img/…) with real alt text. styles.css: mobile first, only token values, the motion of site-motion. Follow the skills you were given: layout, motion, copy and art direction. If the reviewer or the tests sent fixes, apply every one and write the files again. Reply with what you wrote.',
         tools: ['files', 'images'],
+        skills: [...SITE_SKILLS.product],
         settings: { imageFolder: '/site/img' },
-        position: { x: 680, y: 0 },
+        position: { x: 300, y: 230 },
       },
       {
         id: 'review',
         name: 'Review',
         instructions:
-          'You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan: every section and call to action present, the copy specific and in tone, the h1 and heading order, alt text that describes, the components used and the tokens respected. Route: approved when it is ready; fix-product for problems in the page, copy or images; fix-design for token or contrast problems; fix-interfaces for component problems. With any fix route, list the fixes concretely: file, what is wrong, what to write instead.',
+          "You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan and against your skills (design system, layout, motion, copy, hero art direction, quality): every section and call to action present, the copy specific and in tone, the hero showing the plan's metaphor in the imagery style of the guidelines, the h1 and heading order, alt text that describes, the components used, no raw values outside the tokens, phones at 320px. Route: approved when it is ready; fix-product for problems in the page, copy or images; fix-design for token or contrast problems; fix-interfaces for component problems. With any fix route, list the fixes concretely: file, what is wrong, what to write instead.",
         tools: ['files'],
+        skills: [...SITE_SKILLS.review],
         routes: [
           { label: 'approved', description: 'the site is ready for testing' },
           { label: 'fix-product', description: 'the page, its copy or its images need fixes' },
           { label: 'fix-design', description: 'the design tokens need fixes' },
           { label: 'fix-interfaces', description: 'the components need fixes' },
         ],
-        position: { x: 680, y: 160 },
+        position: { x: 600, y: 200 },
       },
       {
         id: 'testing',
         name: 'Testing',
         instructions:
-          'You are QA. Run the checks you can do by reading the files (fs_list, fs_read) and write /site/TEST-REPORT.md with fs_write, one line per check, PASS or FAIL with the evidence: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Route pass when everything passes, fail otherwise - then list the failures for the builder.',
+          'You are QA. Score the site against the rubric of the site-quality skill - the checks you can verify by reading the files (fs_list, fs_read), NOT CHECKED with the reason for the rest - and write /site/TEST-REPORT.md with fs_write in its report format, PASS or FAIL with the evidence. At the least: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Route pass when everything passes, fail otherwise - then list the failures for the builder.',
         tools: ['files'],
+        skills: [...SITE_SKILLS.testing],
         routes: [
           { label: 'pass', description: 'every check passed' },
           { label: 'fail', description: 'a check failed: the builder must fix it' },
         ],
-        position: { x: 1020, y: 0 },
+        position: { x: 0, y: 580 },
       },
       {
         id: 'deploy',
@@ -116,7 +123,7 @@ const site: PipelineExample = {
         instructions:
           'You are the release manager. Call the deploy tool ONCE with { "folder": "/site" }: a person is asked to approve it. Approved, it publishes the site as a .zip download and a preview in this browser. Pushing to GitHub or GitLab is not available yet (it needs a token scoped to one repository): say so. Reply with what was deployed, or that it was not approved.',
         tools: ['deploy'],
-        position: { x: 1020, y: 160 },
+        position: { x: 300, y: 580 },
       },
       {
         id: 'verify',
@@ -124,7 +131,7 @@ const site: PipelineExample = {
         instructions:
           'You are the release checker. List /site/ with fs_list and read index.html: confirm every file the report and the page name is present and index.html is complete. Write /site/SUMMARY.md with fs_write: what was built, the files, the test result, what to do next to put it online (any static host: upload the folder). Reply with that summary.',
         tools: ['files'],
-        position: { x: 1360, y: 80 },
+        position: { x: 600, y: 580 },
       },
     ],
     edges: [
@@ -170,7 +177,7 @@ const launch: PipelineExample = {
         id: 'positioning',
         name: 'Positioning',
         instructions: `You are a product marketer. From the request write the launch brief everyone after you works from: the one-sentence promise, the audience and their pain, three proof points (quote the input's numbers exactly, with their basis), the call to action, words to use and words to avoid. ${RULES}`,
-        position: { x: 0, y: 200 },
+        position: { x: 0, y: 220 },
       },
       {
         id: 'landing',
@@ -178,7 +185,7 @@ const launch: PipelineExample = {
         instructions:
           "You are a conversion copywriter. Write the feature's landing-page section from the brief: headline (max 8 words), subhead (max 20), three benefit blocks (title + 2 sentences), the proof line, the button label. Write it to /launch/landing.md with fs_write and reply with it.",
         tools: ['files'],
-        position: { x: 360, y: 0 },
+        position: { x: 300, y: 0 },
       },
       {
         id: 'social',
@@ -186,7 +193,7 @@ const launch: PipelineExample = {
         instructions:
           'You are a social media editor. Write three posts from the brief, each native to its network: X (max 280 characters, one hook, no hashtag soup - two at most), LinkedIn (120-180 words, a short story of the problem, the result, the link), Telegram channel (60-90 words, friendly, one emoji at most). Write them to /launch/social.md with fs_write under a heading each, with the character count of the X post.',
         tools: ['files'],
-        position: { x: 360, y: 130 },
+        position: { x: 300, y: 110 },
       },
       {
         id: 'email',
@@ -194,7 +201,7 @@ const launch: PipelineExample = {
         instructions:
           'You are an email marketer. Write the launch email to existing customers: 3 subject lines to A/B test (max 50 characters), the preheader, a body of 120-160 words with one call to action, and a P.S. Write it to /launch/email.md with fs_write.',
         tools: ['files'],
-        position: { x: 360, y: 260 },
+        position: { x: 300, y: 220 },
       },
       {
         id: 'changelog',
@@ -202,7 +209,7 @@ const launch: PipelineExample = {
         instructions:
           'You are a technical writer. Write the changelog entry: the date, a one-line title, what changed for the user in 3-5 bullets, the default settings, how to turn it on, known limits. Plain and exact. Write it to /launch/changelog.md with fs_write.',
         tools: ['files'],
-        position: { x: 360, y: 390 },
+        position: { x: 300, y: 330 },
       },
       {
         id: 'cover',
@@ -211,7 +218,7 @@ const launch: PipelineExample = {
           "You are an art director. Make ONE cover image for the launch posts with generate_image (16:9; an abstract, calm illustration of invoices getting paid - no text, no logos, no people's faces). If you have no generate_image tool, write a simple flat SVG cover (1200x675) in calm blues to /launch/img/cover.svg. Reply with the file path and its alt text.",
         tools: ['images', 'files'],
         settings: { imageFolder: '/launch/img' },
-        position: { x: 360, y: 520 },
+        position: { x: 300, y: 440 },
       },
       {
         id: 'editor',
@@ -220,7 +227,7 @@ const launch: PipelineExample = {
           "You are the launch editor. Read every file under /launch/ (fs_list, fs_read). Make them consistent: the same promise, numbers and call to action everywhere; fix any that disagree by writing the file again. Then write /launch/kit.md: a checklist of what to publish where and when on launch day (times in CET), each item linking its file, the cover image's path and alt text. Reply with the checklist.",
         tools: ['files'],
         join: 'all',
-        position: { x: 720, y: 260 },
+        position: { x: 600, y: 220 },
       },
     ],
     edges: [
@@ -257,7 +264,7 @@ const research: PipelineExample = {
         id: 'planner',
         name: 'Planner',
         instructions: `You are a research lead. Turn the question into a research plan for three researchers - MARKET (what tools exist for a team this size, what they include), COSTS (licence, set-up time, running cost per ticket, against today's cost of developer time), RISKS (quality, data protection under GDPR, client perception, lock-in). For each: 3-5 precise questions and what evidence would answer them. If the fact-checker sent gaps, plan only those. ${RULES}`,
-        position: { x: 0, y: 160 },
+        position: { x: 0, y: 180 },
       },
       {
         id: 'market',
@@ -265,7 +272,7 @@ const research: PipelineExample = {
         instructions:
           'You are a market analyst. Answer the MARKET questions of the plan. Use web_search if you have it and cite each source (title and link); if you cannot browse, say so at the top and answer from what you know, marked as such. Name tool categories rather than recommending one vendor. Bullets with the evidence for each.',
         tools: ['search'],
-        position: { x: 340, y: 0 },
+        position: { x: 300, y: 0 },
       },
       {
         id: 'costs',
@@ -273,7 +280,7 @@ const research: PipelineExample = {
         instructions:
           'You are a financial analyst. Answer the COSTS questions of the plan: build a simple monthly model (today: developer hours on tickets x a blended rate - state the rate you assume; with the AI desk: licence + remaining human hours + set-up amortised over 12 months). Use web_search for list prices if you have it (cite), otherwise mark prices as estimates. Show the arithmetic as a table, then three numbers: cost today, cost with the desk, break-even month.',
         tools: ['search'],
-        position: { x: 340, y: 160 },
+        position: { x: 300, y: 110 },
       },
       {
         id: 'risks',
@@ -281,7 +288,7 @@ const research: PipelineExample = {
         instructions:
           'You are a risk analyst. Answer the RISKS questions of the plan: for each risk its likelihood (low/medium/high), its impact, the mitigation and the early warning sign. Include GDPR (processor agreement, where data is stored) and what happens to client trust when the AI is wrong. Cite sources if you have web_search; mark judgement as judgement.',
         tools: ['search'],
-        position: { x: 340, y: 320 },
+        position: { x: 300, y: 220 },
       },
       {
         id: 'factcheck',
@@ -293,7 +300,7 @@ const research: PipelineExample = {
           { label: 'ok', description: 'the findings hold up' },
           { label: 'gaps', description: 'something important is missing or wrong' },
         ],
-        position: { x: 680, y: 160 },
+        position: { x: 600, y: 140 },
       },
       {
         id: 'writer',
@@ -301,7 +308,7 @@ const research: PipelineExample = {
         instructions:
           'You are the partner who decides. Write /report/memo.md with fs_write: a one-paragraph recommendation first (adopt / pilot / wait, and under what conditions), then the options compared, costs (the table), risks (top 5 with mitigations), a 90-day plan if adopting, and sources. Every estimate marked "(estimate)". Then write /report/chart.svg: a simple, accessible bar chart (SVG with <title> and <desc>, labelled axes) comparing the monthly cost today vs with the AI desk, from the cost numbers. Reply with the recommendation paragraph.',
         tools: ['files'],
-        position: { x: 1020, y: 160 },
+        position: { x: 600, y: 400 },
       },
     ],
     edges: [
@@ -348,7 +355,7 @@ const support: PipelineExample = {
           { label: 'refund', description: 'a refund or a cancellation' },
           { label: 'other', description: 'feature requests and how-to questions' },
         ],
-        position: { x: 0, y: 200 },
+        position: { x: 0, y: 95 },
       },
       {
         id: 'billing',
@@ -356,7 +363,7 @@ const support: PipelineExample = {
         instructions:
           "You are the billing specialist. For each billing ticket draft the reply in the company's tone: acknowledge, say exactly what you will do (a duplicate charge is refunded to the same card in 5-10 business days), what the customer needs to do (nothing, or what), and sign. Never promise what you cannot see in the ticket. Write all drafts to /support/replies.md (append under a heading per ticket number; read the file first if it exists).",
         tools: ['files'],
-        position: { x: 380, y: 0 },
+        position: { x: 300, y: 0 },
       },
       {
         id: 'bug',
@@ -364,7 +371,7 @@ const support: PipelineExample = {
         instructions:
           'You are the support engineer. For each bug ticket: draft the customer reply (acknowledge, a workaround if there is one, when they will hear back) to /support/replies.md, AND write a bug report to /support/bugs.md: title, steps to reproduce, expected vs actual, environment, severity, affected customers. Read the files first if they exist and append.',
         tools: ['files'],
-        position: { x: 380, y: 130 },
+        position: { x: 300, y: 110 },
       },
       {
         id: 'refund',
@@ -372,7 +379,7 @@ const support: PipelineExample = {
         instructions:
           'You are the account manager. For each refund or cancellation: draft the reply - confirm the cancellation, state the refund policy you assume (pro-rata for annual plans within 30 days; mark it as an assumption to confirm), the amount and timing, and a kind goodbye. Append to /support/replies.md (read it first if it exists).',
         tools: ['files'],
-        position: { x: 380, y: 260 },
+        position: { x: 300, y: 220 },
       },
       {
         id: 'other',
@@ -380,7 +387,7 @@ const support: PipelineExample = {
         instructions:
           'You are the product specialist. For feature requests: thank them, say honestly whether it is planned (you do not know: say it is logged for the team), offer a workaround. For how-to questions: answer in numbered steps. Append to /support/replies.md (read it first if it exists).',
         tools: ['files'],
-        position: { x: 380, y: 390 },
+        position: { x: 300, y: 330 },
       },
       {
         id: 'summary',
@@ -389,7 +396,7 @@ const support: PipelineExample = {
           'You are the support lead again. Read /support/replies.md and /support/bugs.md. Check every ticket has exactly one reply; draft any that is missing. Write /support/summary.md: a table (ticket, customer, category, urgency, owner, status, next step) and three lines for the team lead on what needs a decision today. Reply with the table.',
         tools: ['files'],
         join: 'any',
-        position: { x: 760, y: 200 },
+        position: { x: 600, y: 165 },
       },
     ],
     edges: [
@@ -451,23 +458,23 @@ Glossary: "site" = a research location (never "website"); "project" stays a proj
         name: 'Localization brief',
         instructions:
           'You are a localization manager. From the source write the brief for the translators: the text segments with their character limits, the glossary (term, meaning, rule per language), the tone, and anything that must not change (brand, numbers, version). A table, then the segments verbatim.',
-        position: { x: 0, y: 200 },
+        position: { x: 300, y: 0 },
       },
       {
         ...translator('ru', 'Russian', 'subtitle 30, description 4000'),
-        position: { x: 340, y: 40 },
+        position: { x: 0, y: 160 },
       },
       {
         ...translator('de', 'German', 'subtitle 30, description 4000'),
-        position: { x: 340, y: 200 },
+        position: { x: 300, y: 160 },
       },
       {
         ...translator('es', 'Spanish', 'subtitle 30, description 4000'),
-        position: { x: 340, y: 360 },
+        position: { x: 600, y: 160 },
       },
-      { ...checker('ru', 'Russian'), position: { x: 680, y: 40 } },
-      { ...checker('de', 'German'), position: { x: 680, y: 200 } },
-      { ...checker('es', 'Spanish'), position: { x: 680, y: 360 } },
+      { ...checker('ru', 'Russian'), position: { x: 0, y: 340 } },
+      { ...checker('de', 'German'), position: { x: 300, y: 340 } },
+      { ...checker('es', 'Spanish'), position: { x: 600, y: 340 } },
       {
         id: 'handoff',
         name: 'Hand-off',
@@ -475,7 +482,7 @@ Glossary: "site" = a research location (never "website"); "project" stays a proj
           'You are the localization manager. Read /localized/ru.md, de.md and es.md. Write /localized/README.md: per language the subtitle with its character count, the release notes, and a line on what the checker changed; then the upload checklist for the store. Reply with the checklist.',
         tools: ['files'],
         join: 'all',
-        position: { x: 1020, y: 200 },
+        position: { x: 300, y: 560 },
       },
     ],
     edges: [
@@ -521,7 +528,7 @@ Lead 3: Atelier Nord (fictional), Copenhagen - "an architecture practice of 8 pe
         id: 'qualify',
         name: 'Qualify',
         instructions: `You are a sales development lead. For each lead: the likely invoicing pain (team size, client type, project billing), fit score 1-5 with the reason, the decision maker's likely role, and one hook from their blurb. A table. ${RULES}`,
-        position: { x: 0, y: 120 },
+        position: { x: 0, y: 0 },
       },
       {
         id: 'research',
@@ -529,7 +536,7 @@ Lead 3: Atelier Nord (fictional), Copenhagen - "an architecture practice of 8 pe
         instructions:
           'You are an account researcher. For each lead write an account note: what they do, what they likely bill and how (retainers, milestones, tenders), the cash-flow risk that matters to them, and two questions to ask on a call. Use web_search if you have it and cite; these are fictional companies, so say when nothing is found and keep to the blurb. Write all notes to /sales/accounts.md with fs_write.',
         tools: ['files', 'search'],
-        position: { x: 340, y: 120 },
+        position: { x: 300, y: 0 },
       },
       {
         id: 'emails',
@@ -537,7 +544,7 @@ Lead 3: Atelier Nord (fictional), Copenhagen - "an architecture practice of 8 pe
         instructions:
           'You are a senior account executive. For each lead write a first email (subject max 6 words; 70-110 words; one specific line about THEM from the notes; one proof point; a soft ask for 15 minutes) and a follow-up for day 4 (40-60 words, adds one new reason, no guilt-tripping). No buzzwords, no "I hope this finds you well". Write them to /sales/emails.md with fs_write.',
         tools: ['files'],
-        position: { x: 680, y: 120 },
+        position: { x: 0, y: 160 },
       },
       {
         id: 'crm',
@@ -545,7 +552,7 @@ Lead 3: Atelier Nord (fictional), Copenhagen - "an architecture practice of 8 pe
         instructions:
           'You are a sales ops analyst. Read /sales/accounts.md and /sales/emails.md and write /sales/leads.csv with fs_write: a header row company,city,team_size,fit_score,decision_maker_role,hook,first_email_subject,follow_up_day,next_step - one row per lead, values quoted where they contain commas. Reply with the CSV.',
         tools: ['files'],
-        position: { x: 1020, y: 120 },
+        position: { x: 300, y: 160 },
       },
     ],
     edges: [
@@ -576,7 +583,7 @@ const explainer: PipelineExample = {
         id: 'story',
         name: 'Story',
         instructions: `You are a children's-book-trained UX writer. Write the explainer in exactly six pages. For each page: a title (max 5 words), the text (35-60 words, present tense, one feature per page shown through what Inês does and feels), and the illustration brief (what we see, the mood, the framing). End with one line for the last page's call to action. ${RULES}`,
-        position: { x: 0, y: 80 },
+        position: { x: 0, y: 0 },
       },
       {
         id: 'illustrator',
@@ -585,7 +592,7 @@ const explainer: PipelineExample = {
           'You are the illustrator. For each of the six pages make one illustration with generate_image, from its brief, in ONE consistent style (say it in every prompt: soft gouache, warm greens and ochres, the same Inês - short dark hair, yellow raincoat), no text in the images. If you have no generate_image tool, draw a simple flat SVG scene per page (800x600) and write them to /book/img/page-1.svg … page-6.svg. Reply with the six file paths and an alt text for each.',
         tools: ['images', 'files'],
         settings: { imageFolder: '/book/img' },
-        position: { x: 340, y: 80 },
+        position: { x: 300, y: 0 },
       },
       {
         id: 'layout',
@@ -593,7 +600,7 @@ const explainer: PipelineExample = {
         instructions:
           "You are a book designer. Build /book/index.html and /book/styles.css with fs_write: one <section> per page with its title (h2), text and image (img/…, the alt texts given), a cover with the h1, the last page's call to action as a link. Mobile first: a page fills the screen on a phone; two-column spread on a wide screen. No script. Reply with what you wrote.",
         tools: ['files'],
-        position: { x: 680, y: 80 },
+        position: { x: 600, y: 0 },
       },
     ],
     edges: [
@@ -624,7 +631,7 @@ Diogo: cupping classes, saturdays, 12 people max, 25 euros? Rui: 20 for the firs
         id: 'extract',
         name: 'Extract',
         instructions: `You are a chief of staff. From the transcript list, separately and with the line they come from: DECISIONS (what was decided, by whom), ACTIONS (what, owner, deadline as a date - infer from the meeting date 3 Feb; mark "inferred"), OPEN QUESTIONS, RISKS and BLOCKERS (with the date they bite). Nothing that was not said. ${RULES}`,
-        position: { x: 0, y: 80 },
+        position: { x: 0, y: 0 },
       },
       {
         id: 'plan',
@@ -632,7 +639,7 @@ Diogo: cupping classes, saturdays, 12 people max, 25 euros? Rui: 20 for the firs
         instructions:
           'You are a project manager. Turn the extraction into a plan: order the actions by deadline and dependency (what blocks what), flag every action without a clear owner or date, and add the decision each risk needs and by when. Write /meeting/plan.md with fs_write, and /meeting/tasks.csv with the header title,owner,due,depends_on,status,source_line - one row per action, status "todo".',
         tools: ['files'],
-        position: { x: 340, y: 80 },
+        position: { x: 300, y: 0 },
       },
       {
         id: 'followup',
@@ -640,7 +647,7 @@ Diogo: cupping classes, saturdays, 12 people max, 25 euros? Rui: 20 for the firs
         instructions:
           "You are the meeting owner's assistant. Write the follow-up email from Rui to the team: subject, three decisions, the action list (owner - task - date), the two risks to watch with their dates, the next sync. Under 200 words, friendly and firm. Write it to /meeting/follow-up.md with fs_write and reply with it.",
         tools: ['files'],
-        position: { x: 680, y: 80 },
+        position: { x: 600, y: 0 },
       },
     ],
     edges: [

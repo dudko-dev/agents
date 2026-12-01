@@ -24,6 +24,10 @@ The Studio opens straight into work - no executor, no account:
      generated images) → Review (routes fixes back to Product, Design system or Interfaces) →
      Testing (`TEST-REPORT.md`: HTML basics, links and images inside the site, alt text, the
      contrast of every token pair computed; fail routes back) → **Deploy, a human step** → Verification.
+     Its nodes use the built-in skills (below): Elaboration writes the concept and the hero's
+     metaphor, Design system keeps the imagery style and its prompt template in `guidelines.md`,
+     Product makes the hero and section art from that template, Review checks against all six,
+     Testing scores against `site-quality`'s rubric.
   2. **Product launch kit** (fan-out and fan-in): landing section, X / LinkedIn / Telegram posts,
      launch email, changelog, a cover image → an editor that makes them agree, `/launch/kit.md`.
   3. **Market research memo**: planner → market, costs and risks researchers (web search on a
@@ -38,6 +42,7 @@ The Studio opens straight into work - no executor, no account:
      picture book.
   8. **Meeting to action plan**: a transcript → decisions, owners, deadlines, risks → `tasks.csv` and
      the follow-up email.
+  Each example is laid out to read at **Fit** on a laptop (three columns, no edge over a card).
   The canvas, saved or not, is kept across a reload.
 - **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
   (`agent-studio-local`, `src/local-store.ts`). Save version writes the canvas as the next version
@@ -59,8 +64,24 @@ The Studio opens straight into work - no executor, no account:
   `web_search` through Google Search grounding, on a Google key), **Deploy** (the human step, below),
   your own **MCP servers**
   (Streamable HTTP, added in the MCP panel - none, a bearer token for this visit, or OAuth, which
-  brings you back to /studio/; the server must allow this origin), and your own **skills** (a name,
-  when to use it, its instructions - kept in this browser) (`src/capabilities.tsx`). Answers are
+  brings you back to /studio/; the server must allow this origin), and **skills**: six **built-in**
+  ones (`src/builtin-skills.ts`) - `site-design-system` (tokens by semantic role, light and dark,
+  contrast-checked pairs, no raw values, the nested radius rule), `site-layout-responsive` (mobile
+  first, 320 px with no sideways scroll, grid, a 60-75ch measure, 44 px targets, safe areas, sized
+  images), `site-motion` (transform and opacity only, token curves, one IntersectionObserver reveal
+  per section, a hero that never waits for JavaScript, reduced motion), `site-copy-and-structure`
+  (one offer and one action, the hero's blocks, section order, specific copy, fictional content
+  marked), `site-hero-art-direction` (the hero as the headline's metaphor, one imagery style with a
+  prompt template, crops, a legibility scrim, an anti-template pass, one signature moment) and
+  `site-quality` (WCAG 2.2 AA essentials, the head, performance basics, the PASS / FAIL rubric) -
+  distilled for an in-browser model from the author's own Claude Code skills
+  ([siarheidudko/claude](https://github.com/siarheidudko/claude/tree/main/skills):
+  landing-page-design, design-to-motion, website-best-practices, qa-accessibility-testing,
+  qa-nonfunctional-testing). The Skills panel lists them read-only (**View**); **Duplicate to edit**
+  makes your copy, which replaces the built-in for every node that names it, and **Reset** removes
+  the copy. A skill of your own cannot take a built-in's name any other way. Plus your own skills
+  (a name, when to use it, its instructions). Yours and your copies are kept in this browser
+  (`src/skills-store.ts`, `src/capabilities.tsx`). Answers are
   rendered as Markdown.
 - **Run** from the editor's run bar: the version on the canvas (an unsaved canvas is saved first)
   runs IN the page - the core's pipeline engine through the React package's `usePipeline`, one real
@@ -176,7 +197,9 @@ the executor, a cancel and Run again, the Model panel's fields inside its paddin
 Studio turns zod `jitless` first thing, `src/zod-config.ts`). `e2e/capabilities.spec.ts`: the example
 chooser (every example), a run whose node writes a workspace file by a scripted tool call, a real
 MCP server on loopback (`@dudko.dev/test-servers`, loaded by name in `e2e/servers.ts`) connected,
-ticked on one node and its tool called, a skill added and kept, a device model offered with nothing
+ticked on one node and its tool called, a skill added and kept, the built-in skills (a built-in
+name refused for a skill of your own, Duplicate to edit replacing one for a node's model, Reset
+restoring it), a device model offered with nothing
 downloaded. `e2e/editor.spec.ts` is the editor's own browser test (moved here from the React
 package with the demo's /pipeline/ page): mouse, keyboard, a real run with a route and a loop, stop
 and a failing node, import / export / copy as code, the canvas across a reload, and a phone (bottom

@@ -27,7 +27,11 @@
   `agent-studio-files`), the person's own MCP servers (`useMcpServers` of the React package's
   `./mcp`, list under `agent-studio:mcp-servers`, OAuth back to this page - the site's CIMD lists
   `/studio/`), their skills (`agent-studio:skills`, each checked by the core's `defineSkill`) -
-  `src/capabilities.tsx`; never secrets (no store here). A model ON the device is WebLLM through the
+  `src/capabilities.tsx`, `src/skills-store.ts`; the six **built-in skills** (`src/builtin-skills.ts`,
+  the website flagship's nodes name them) are read-only and replaced ONLY by the person's copy made
+  with "Duplicate to edit" (`copyOf` = its name): a stored skill with a built-in's name and no
+  such mark is dropped (`effectiveSkills`, `parseSkills`; `tests/builtin-skills.test.ts` pins it,
+  a mutation check for any change); never secrets (no store here). A model ON the device is WebLLM through the
   React package's `useWebLLMModel` with `src/device-model.ts` (literal dynamic imports), loaded only
   on "Download and load", each model's licence linked beside it (and on the site's /terms/). The
   examples (`src/examples.ts`) are business cases (fictional samples, a deliverable each; the website

@@ -100,6 +100,12 @@ export interface PipelineEditorProps {
   onSelectionChange?: (selection: PipelineSelection) => void
   /** The request in the run bar (optional control). */
   input?: string
+  /**
+   * The run bar's request as a multi-line field that grows with its text (up to a cap, then it
+   * scrolls): Enter is a new line, Ctrl+Enter / Cmd+Enter runs, and a hint says so. For requests
+   * with line breaks - a list, an inbox, a transcript. Default false: one line, Enter runs.
+   */
+  multilineRequest?: boolean
   onInputChange?: (input: string) => void
   /** Checks the definition (default: the core's `validatePipeline`). */
   validate?: (definition: PipelineDefinition) => PipelineValidation
@@ -433,6 +439,7 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
     showToolbar = true,
     showInspector = true,
     showRunBar = true,
+    multilineRequest = false,
     showResults = true,
     showIssues = true,
     showImport = true,
@@ -670,6 +677,15 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
   // ── Run ────────────────────────────────────────────────────────────────────
   const running = controller?.isRunning ?? false
   const canRun = Boolean(controller) && validation.ok && input.trim().length > 0
+  // A multi-line request grows with its text (CSS caps it; then it scrolls).
+  const requestRef = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = requestRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + 2}px`
+  }, [input, multilineRequest])
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!controller) return
@@ -953,15 +969,40 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
         <div className="awr-pipeline__dock">
           {showRunBar && (
             <form className="awr-pipeline__run" onSubmit={submit}>
-              <input
-                className="awr-pinput awr-pipeline__run-input"
-                value={input}
-                placeholder={L.runPlaceholder}
-                aria-label={L.runInput}
-                disabled={running}
-                enterKeyHint="go"
-                onChange={(e) => setInput(e.target.value)}
-              />
+              {multilineRequest ? (
+                <div className="awr-pipeline__run-field">
+                  <textarea
+                    ref={requestRef}
+                    className="awr-pinput awr-pipeline__run-input awr-pipeline__run-input--multi"
+                    value={input}
+                    rows={1}
+                    placeholder={L.runPlaceholder}
+                    aria-label={L.runInput}
+                    aria-describedby={`${resultsId}-hint`}
+                    disabled={running}
+                    onChange={(e) => setInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                        e.preventDefault()
+                        e.currentTarget.form?.requestSubmit()
+                      }
+                    }}
+                  />
+                  <small id={`${resultsId}-hint`} className="awr-pipeline__run-hint">
+                    {L.runHint}
+                  </small>
+                </div>
+              ) : (
+                <input
+                  className="awr-pinput awr-pipeline__run-input"
+                  value={input}
+                  placeholder={L.runPlaceholder}
+                  aria-label={L.runInput}
+                  disabled={running}
+                  enterKeyHint="go"
+                  onChange={(e) => setInput(e.target.value)}
+                />
+              )}
               {running ? (
                 <button type="submit" className="awr-pbtn awr-pbtn--stop awr-pipeline__run-btn">
                   <StopIcon size={15} />
