@@ -502,8 +502,9 @@ export const buildReplannerUserPrompt = (
   pageContext?: CleanPageContext,
 ): string =>
   [
-    `Original user request:\n${input}`,
-    pageContextSection(pageContext),
+    // On the request's own line: this list is not filtered, so an empty entry would add a line to
+    // the golden (off) requests.
+    `Original user request:\n${input}${pageContextSection(pageContext)}`,
     updates?.length ? `\n${renderUserUpdates(updates, newUpdates, REPLANNER_UPDATES_ADVICE)}` : '',
     '',
     `Current plan:\n${renderPlan(plan)}`,
