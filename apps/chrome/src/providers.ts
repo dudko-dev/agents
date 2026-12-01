@@ -31,8 +31,8 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     id: 'google',
     label: 'Google (Gemini)',
     keyUrl: 'https://aistudio.google.com/apikey',
-    defaultModel: 'gemini-2.5-flash',
-    suggestions: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.5-flash-lite'],
+    defaultModel: 'gemini-4-neon',
+    suggestions: ['gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-argon', 'gemini-4-carbon'],
     keyPlaceholder: 'AIza…',
   },
   anthropic: {
@@ -55,8 +55,8 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     id: 'openrouter',
     label: 'OpenRouter',
     keyUrl: 'https://openrouter.ai/keys',
-    defaultModel: 'google/gemini-2.5-flash',
-    suggestions: ['google/gemini-2.5-flash', 'openai/gpt-5-mini'],
+    defaultModel: 'google/gemini-4-neon',
+    suggestions: ['google/gemini-4-neon', 'google/gemini-4-hydrogen', 'openai/gpt-5-mini'],
     keyPlaceholder: 'sk-or-…',
   },
 }
