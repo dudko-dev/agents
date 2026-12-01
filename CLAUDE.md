@@ -59,7 +59,12 @@ package, six private apps and private examples (with their shared package):
   OAuth back to /studio/) and skills, the examples the demo's /pipeline/ page had - nothing sent to
   an executor; eight business-case examples (the flagship: a nine-step website generator with
   generated images, a review loop, tests and a HUMAN deploy step - the core's tool approval, `deploy`
-  always asked), a Preview of workspace pages that runs none of their scripts, and "Download .zip".
+  always asked - where it goes is chosen on its card: this browser, or a commit to the person's own
+  GitHub / GitLab repository straight from the page, the token in the vault and sent to the API's
+  host only, nothing sent before Approve), a LIVE Preview of a site (its scripts and components run
+  in a frame on the sandbox Worker's origin - `apps/app-sandbox`'s static `/site-preview/v1/`, the
+  Studio's one `frame-src` - with no connection at all; when that does not answer, a preview that
+  runs none of them), and "Download .zip".
   Its `e2e/editor.spec.ts` is the editor's browser test (moved from the React package).
   ON AN EXECUTOR (the front end of `examples/pipelines`): connect (its URL; the operator token in the
   core's vault, database `agent-studio`), pipelines and versions, Save version (the ui package's
@@ -202,6 +207,10 @@ package, six private apps and private examples (with their shared package):
   dudko.dev; the allowed hosts in `vars`), its own Workers Builds project.
   `pnpm nx build site` never builds it (`site` / `demo` do not depend on it; its test pins that).
   Locally the demo's `vite dev` / `vite preview` serve the same page under the other loopback name.
+  It also serves Pipeline Studio's live site preview (`/site-preview/v1/`) as STATIC ASSETS
+  (`public/`, its `_headers`): Cloudflare answers them without invoking the script - no
+  `run_worker_first`, no binding (`tests/site-preview.test.ts` pins it); Studio's `vite dev` /
+  `vite preview` serve the same files under the other loopback name.
 - `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
   "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
   Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 4: the Node
@@ -357,16 +366,18 @@ After **any** change to `.ts` / `.tsx`, run the four checks for the packages you
 everything that depends on them** (`pnpm affected`, or `pnpm check` when in doubt) with the Bash
 tool. Do not infer success from "the change looks right".
 
-## Before a push: run what CI runs
+## The loop: push, let the PR's CI test, fix at once
 
-A red CI round costs 20–30 minutes; a local run of the same suites costs less and catches the same
-failures. So before pushing a branch (and again after merging `main` into it):
+The pull request's CI is the test bench; the cost to avoid is a slow loop around it (push, red,
+nobody looks for an hour, hand-off, push again).
 
-- Run every suite CI runs for what the branch touches, after the last merge of `main`: `pnpm
-  affected` AND every affected browser suite in every config CI uses (the demo in Chromium and in
-  the shadow root, the app AND "the app under the site's headers", the element, the bindings, the
-  site, Studio, Chrome, VS Code). Not a subset, not "the ones I changed", not results from before
-  the last commit or merge.
+- Before a push run only the fast checks of what changed (typecheck, format, the unit tests of the
+  touched package) and the one or two specs you edited. Push, open the PR, let CI run the rest.
+  No full local browser runs: they take this small machine an hour and CI does them in parallel.
+- Watch the PR's checks. The moment one is red: read the failing job's log, run that one spec
+  locally, push the fix - minutes, not hours. A red check is never left waiting, and a small fix is
+  made by whoever drives the branch, never handed off and waited for.
+- A job that died before any test ran (install, checkout, runner) is re-run, not debugged.
 - Browser tests run STILL: every Playwright project's `e2e/test.ts` extends `@playwright/test`
   with `motionFixtures` (`packages/agent-web-react/e2e/still.ts`), an init script that makes every
   animation and transition take no time, in the document and in every shadow root. A spec imports
@@ -378,9 +389,6 @@ failures. So before pushing a branch (and again after merging `main` into it):
 - Playwright retries once on CI (`retries` in every config): a test that passes the second time is
   reported as flaky - fix it later, it does not hold up the work; one that fails twice is a
   failure. Something that does not affect what the product does or looks like never blocks a merge.
-- When CI is red anyway: read the failing job's log, reproduce, fix it in place and push. A small
-  fix is made directly by whoever drives the branch, not handed off and waited for. Do not re-run a
-  job unless it died before any test ran (install, checkout, runner).
 - Independent pull requests do not wait for each other: merge each as soon as it is green;
   resolve a conflict with `main` as soon as it appears.
 - The machine is small: one heavy job at a time (`flock` on a shared lock file around builds,
@@ -444,7 +452,7 @@ failures. So before pushing a branch (and again after merging `main` into it):
   change — a release is its own pull request that bumps the version of the package(s) to publish.
 - Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
   under the site's headers, the site's support chat, the Chrome extension, the VS Code extension (its webview page and a real VS Code under xvfb), Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
-  changes only `.md` files skips the browser tests); `release.yml` (after CI passes on `main`, publishes
+  changes only `.md` files skips the browser tests); `codeql.yml` (CodeQL's advanced setup: what it scans is `.github/codeql/codeql-config.yml` - the shipped sources, not tests, e2e, scripts or fixtures; GitHub's default setup must stay off for it); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
   run-time `workspace:` dependency is not on npm at the version its tarball will pin is held back
@@ -488,6 +496,8 @@ failures. So before pushing a branch (and again after merging `main` into it):
   `npx wrangler deploy --config apps/app-sandbox/wrangler.jsonc`, served at
   `agent-demo-apps.dudko.workers.dev` (no Custom Domain: see above). Never fold it into the site's Worker or `run_worker_first`: every
   site request would go through a script, and the page must be on ANOTHER origin than the site.
+  The same goes for its own static assets (Studio's site preview): keep them out of any
+  `run_worker_first`, so they stay free and never reach the script.
 - `autoupdate.yml` (weekly): `.github/scripts/autoupdate.mjs` runs `pnpm update -r --latest`
   (except `typescript` and `@types/node`), patch-bumps and changelogs the published packages whose
   own `dependencies` changed, opens a PR, merges it when CI is green and dispatches the release.

@@ -1,0 +1,16 @@
+# CodeQL looks at the code that runs for someone: the packages, the apps, the examples' servers
+# and the workflows. Tests, browser tests, build scripts, fixtures and generated files run only on
+# our own inputs, and only made noise there (a test's regex over a page we wrote).
+name: agents CodeQL config
+
+paths-ignore:
+  - '**/tests/**'
+  - '**/e2e/**'
+  - '**/test/**'
+  - '**/*.test.ts'
+  - '**/*.spec.ts'
+  - '**/scripts/**'
+  - '**/fixtures/**'
+  - '**/dist/**'
+  - '**/*.generated.*'
+  - packages/test-servers

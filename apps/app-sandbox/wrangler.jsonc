@@ -2,8 +2,9 @@
 // workers.dev is a public suffix, so a cookie an app sets there can never reach dudko.dev.
 // A SEPARATE Worker from the site's (root wrangler.jsonc), deployed by a Workers Builds project of
 // its own (README.md: `pnpm nx build app-sandbox`, then
-// `npx wrangler deploy --config apps/app-sandbox/wrangler.jsonc`). It serves
-// /sandbox/v1/<policy> and nothing else: no assets, no binding, no secret, no state.
+// `npx wrangler deploy --config apps/app-sandbox/wrangler.jsonc`). Its script serves
+// /sandbox/v1/<policy> and nothing else (no binding, no secret, no state); its static assets are
+// Pipeline Studio's site preview (/site-preview/v1/, public/).
 {
   "$schema": "../../node_modules/wrangler/config-schema.json",
   // Workers Builds wants the Worker's name in the dashboard to be this one.
@@ -14,6 +15,11 @@
   // could set cookies for all of dudko.dev). No route, no Custom Domain, no preview URLs.
   "workers_dev": true,
   "preview_urls": false,
+  // Pipeline Studio's site preview: static files (public/site-preview/v1/, headers in
+  // public/_headers). Cloudflare answers them without invoking the script - free, no request to the
+  // Worker. No binding, no run_worker_first (tests/site-preview.test.ts pins it): every other path
+  // still reaches the script, which answers /sandbox/v1/<policy> and 404 for the rest.
+  "assets": { "directory": "./public" },
   "vars": {
     // Who may frame the page and hand it an app: the site, and its Cloudflare previews
     // (`<version>-agents.dudko.workers.dev`). A `*` stands for ONE label fragment in the page's
