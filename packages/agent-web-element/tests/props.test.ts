@@ -101,6 +101,7 @@ test('chatPropsOf: the defaults - Markdown on, saved chats on, theme auto, the c
   assert.deepEqual(props, {
     theme: 'auto',
     motion: 'auto',
+    skin: 'default',
     renderContent: 'MD',
     renderFileContent: 'MDFILE',
     history: true,
@@ -263,4 +264,9 @@ test('chatPropsOf: pageContext reaches the chat only when given; showPageContext
 test('chatPropsOf: motion goes to the chat as given', () => {
   for (const motion of ['auto', 'reduced', 'none'] as const)
     assert.equal(chatPropsOf({ motion }, md).props.motion, motion)
+})
+
+test('chatPropsOf: the skin goes to the chat as given, a custom name too', () => {
+  for (const skin of ['default', 'glass', 'ocean'])
+    assert.equal(chatPropsOf({ skin }, md).props.skin, skin)
 })

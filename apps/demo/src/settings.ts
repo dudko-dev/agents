@@ -88,7 +88,13 @@ export interface DemoSettings {
   messageLimit: boolean
   /** The chat's labels: English is the library's own, the others come from `i18n.ts`. */
   lang: ChatLang
+  /** The chat's skin (`<AgentChat skin>`): the default look, or liquid glass. */
+  skin: ChatSkin
 }
+
+/** The skins the demo offers (the ui package's built-in ones). */
+export const CHAT_SKINS = ['default', 'glass'] as const
+export type ChatSkin = (typeof CHAT_SKINS)[number]
 
 /** The languages the chat's labels come in. */
 export const CHAT_LANGS = ['en', 'es', 'de'] as const
@@ -133,6 +139,7 @@ export const DEFAULT_SETTINGS: DemoSettings = {
   filesPanel: true,
   messageLimit: true,
   lang: 'en',
+  skin: 'default',
 }
 
 const KEY = 'agent-web-demo:settings'
@@ -170,6 +177,7 @@ const knownOnly = (value: unknown): Overrides => {
   // A language the demo no longer has (a stored 'ru'), or anything else that is not one of
   // ours, is not a choice the page can honour: it follows the default.
   if ('lang' in out && !(CHAT_LANGS as readonly unknown[]).includes(out.lang)) delete out.lang
+  if ('skin' in out && !(CHAT_SKINS as readonly unknown[]).includes(out.skin)) delete out.skin
   return out as Overrides
 }
 

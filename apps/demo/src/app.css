@@ -48,9 +48,11 @@
   }
 }
 
-/* The chat components read their own variables: the same palette, so the two never part. */
+/* The chat components read their own variables: the same palette, so the two never part. A skin
+   (`data-awr-skin`, the "Chat skin" setting) brings its own palette: this one is the default
+   look's only (`:where`, no weight added). */
 :root,
-:root :where(.awr-chat, .awr-theme) {
+:root :where(.awr-chat, .awr-theme):where(:not([data-awr-skin])) {
   --awr-bg: var(--panel);
   --awr-fg: var(--fg);
   --awr-muted: var(--muted);
@@ -1265,6 +1267,16 @@ a:hover {
 @media (max-width: 360px) {
   .app__badge {
     display: none;
+  }
+  /* Fonts differ between devices (CI's took it 7 px over): the row's gap shrinks too, and the
+   * links can never push the header past the screen. */
+  .app__header {
+    gap: 8px;
+    min-width: 0;
+  }
+  .app__links {
+    min-width: 0;
+    overflow: hidden;
   }
   .app__links a {
     padding: 7px 6px;

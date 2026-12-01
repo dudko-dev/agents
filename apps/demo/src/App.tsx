@@ -443,6 +443,8 @@ export const App = () => {
     showTotalUsage: settings.showUsage,
     // The site is dark only, and so is the demo.
     theme: 'dark',
+    // The "Chat skin" setting: the default look, or liquid glass - switched in place.
+    skin: settings.skin,
     labels,
     files: settings.filesPanel ? workspace : undefined,
     // What the media tools wrote is in the workspace whether its panel is shown or not (and the

@@ -346,7 +346,7 @@ export const adoptStyles = (doc: Document, tag: string): void => {
  * a dark theme forced). In a shadow root their `--awr-*` declarations move to the host.
  */
 const TOKEN_RULE =
-  /:where\(\.awr-chat, \.awr-theme\)(:not\(\[data-awr-theme='light'\]\)|\[data-awr-theme='dark'\])?\s*\{([^}]*)\}/g
+  /:where\(\.awr-chat, \.awr-theme\)(:not\(\[data-awr-theme='light'\]\)|\[data-awr-theme='dark'\])?\s*\{([^{}]*)\}/g
 
 /**
  * The chat's sheet for a shadow root: the same, but the theme tokens declared on the HOST, not on
@@ -357,7 +357,9 @@ const TOKEN_RULE =
  * (`:state(light)` / `:state(dark)`, set from the theme it draws). Throws when the chat's sheet
  * has not the three token rules it is written for (the build would ship a chat without colours).
  */
-export const shadowChatCss = (css: string): string => {
+export const shadowChatCss = (sheet: string): string => {
+  const skins = skinTokens(sheet)
+  const css = skins?.rest ?? sheet
   const tokens = { base: '', dark: '' }
   let found = 0
   const out = css.replace(TOKEN_RULE, (rule, variant: string | undefined, body: string) => {
@@ -379,6 +381,7 @@ export const shadowChatCss = (css: string): string => {
   })
   if (found !== 3 || !tokens.base || !tokens.dark)
     throw new Error(`the chat's sheet has ${found} token rules, not the 3 the element expects`)
+  if (!skins) throw new Error("the chat's sheet has not the skin tokens the element expects")
   const motion = shadowMotion(css, tokens.base)
   const withoutModes = cut(out, modeRules(out))
   const reducedSpan = reducedRule(withoutModes)
@@ -399,7 +402,94 @@ ${tokens.base}
 :host(:state(dark)) {
 ${tokens.dark}
 }
-${motion}`
+${motion}
+${hostSkinTokens(skins.block, 'state')}
+@supports not selector(:state(a)) {
+${hostSkinTokens(skins.block, 'attribute')}
+}
+`
+}
+
+/** The chat sheet's skins: their token rules between these markers (the "Skins" section). */
+const SKIN_START = '/* awr-skin-tokens:start */'
+const SKIN_END = '/* awr-skin-tokens:end */'
+const SKIN_HEAD = ":where(.awr-chat, .awr-theme)[data-awr-skin='"
+const SKIN_DARK = "[data-awr-theme='dark']"
+const SKIN_NOT_LIGHT = ":not([data-awr-theme='light'])"
+
+/** The skins' token block of the chat's sheet, and the sheet without it. */
+export const skinTokens = (css: string): { block: string; rest: string } | undefined => {
+  const start = css.indexOf(SKIN_START)
+  const end = start < 0 ? -1 : css.indexOf(SKIN_END, start)
+  if (end < 0) return undefined
+  return {
+    block: css.slice(start + SKIN_START.length, end),
+    rest: css.slice(0, start) + css.slice(end + SKIN_END.length),
+  }
+}
+
+/** A skin's token rule, for the host: by the element's custom states or by its attributes. */
+const hostSkinSelector = (
+  name: string,
+  variant: 'base' | 'dark' | 'not-light',
+  by: 'state' | 'attribute',
+): string => {
+  if (by === 'state') {
+    const extra =
+      variant === 'dark' ? ':state(dark)' : variant === 'not-light' ? ':not(:state(light))' : ''
+    return `:host(:state(skin-${name})${extra})`
+  }
+  const extra =
+    variant === 'dark'
+      ? ":is([theme='dark'], [data-awr-theme='dark'])"
+      : variant === 'not-light'
+        ? ":not([theme='light'], [data-awr-theme='light'])"
+        : ''
+  return `:host([skin='${name}']${extra}), :host([data-awr-skin='${name}']${extra})`
+}
+
+/**
+ * Skins in a shadow root: like the theme, their tokens are the HOST's - a page's rule on the
+ * element (`dd-agent-chat { --awr-glass-backdrop: … }`) wins, and the chat inherits them. Each
+ * token rule of the block (`:where(.awr-chat, .awr-theme)[data-awr-skin='<name>']`, optionally
+ * dark) becomes a rule on the host: by the element's custom states (`skin-<name>`, `dark`,
+ * `light` - set from the skin and the theme it draws, so the property wins), or - for a browser
+ * without custom states, under `@supports not selector(:state(…))` - by its attributes. The
+ * at-rules around them (the fallbacks' `@media` / `@supports`) stay as they are. Scanned with
+ * `indexOf`, never a backtracking pattern.
+ */
+export const hostSkinTokens = (block: string, by: 'state' | 'attribute'): string => {
+  let out = ''
+  let at = 0
+  for (;;) {
+    const head = block.indexOf(SKIN_HEAD, at)
+    if (head < 0) return out + block.slice(at)
+    const quote = block.indexOf("'", head + SKIN_HEAD.length)
+    if (quote < 0) return out + block.slice(at)
+    const name = block.slice(head + SKIN_HEAD.length, quote)
+    let next = quote + 2
+    if (block[quote + 1] !== ']' || !/^[a-z][a-z0-9-]{0,63}$/.test(name)) {
+      out += block.slice(at, quote + 1)
+      at = quote + 1
+      continue
+    }
+    let variant: 'base' | 'dark' | 'not-light' = 'base'
+    if (block.startsWith(SKIN_DARK, next)) {
+      variant = 'dark'
+      next += SKIN_DARK.length
+    } else if (block.startsWith(SKIN_NOT_LIGHT, next)) {
+      variant = 'not-light'
+      next += SKIN_NOT_LIGHT.length
+    }
+    const open = skipSpace(block, next)
+    if (block[open] !== '{') {
+      out += block.slice(at, next)
+      at = next
+      continue
+    }
+    out += `${block.slice(at, head)}${hostSkinSelector(name, variant, by)} `
+    at = open
+  }
 }
 
 /** The chat sheet's motion modes (`data-awr-motion` on its root), and the device's reduced motion. */

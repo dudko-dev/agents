@@ -21,6 +21,7 @@ export * from './image-resize.js'
 export * from './page-context.js'
 export * from './format.js'
 export * from './motion.js'
+export * from './skin.js'
 
 // ── Consent, questions, a server's questions ─────────────────────────────────
 export * from './approval-queue.js'

@@ -9,7 +9,9 @@ import {
   motionAttribute,
   nothingFocused,
   rootOf,
+  skinAttribute,
   type AgentMotion,
+  type AgentSkin,
 } from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
@@ -284,6 +286,13 @@ export interface AgentChatProps {
    * fade always; `'none'` - nothing moves. The `--awr-motion-*` tokens tune it.
    */
   motion?: AgentMotion
+  /**
+   * The chat's look as a whole (`data-awr-skin` on its root), switched at run time: `'default'`
+   * (the look it always had), `'glass'` (translucent, blurred surfaces over a soft backdrop; opaque
+   * where the device asks for less transparency or more contrast) or a name of your own whose
+   * `[data-awr-skin='name']` rules your CSS brings (the ui package's README, "Skins").
+   */
+  skin?: AgentSkin
   classNames?: AgentChatClassNames
   className?: string
   /** Inline styles on the root — handy for sizing (e.g. `{ height: 520 }`). */
@@ -488,6 +497,7 @@ const AgentChatInner = ({
   components = {},
   theme = 'auto',
   motion = 'auto',
+  skin = 'default',
   classNames = {},
   className,
   style,
@@ -647,6 +657,7 @@ const AgentChatInner = ({
   const filesShown = usePresence(Boolean(files) && filesOpen, filesRef, settled)
   const scrimShown = usePresence(overlayOpen, scrimRef, settled)
   const motionAttr = motionAttribute(motion)
+  const skinAttr = skinAttribute(skin)
   // Menus, dialogs, the app's sheet, cards and notices leave softly too (a ghost plays the exit).
   useExitGhosts(rootRef)
   // Saved chats open the latest one at first, and a server's session is replayed from its stream:
@@ -934,6 +945,7 @@ const AgentChatInner = ({
       style={style}
       data-awr-theme={theme === 'auto' ? undefined : theme}
       data-awr-motion={motionAttr}
+      data-awr-skin={skinAttr}
     >
       {scrimShown.shown && (
         <div
@@ -1133,6 +1145,7 @@ const AgentChatInner = ({
               className="awr-theme awr-apppanel"
               data-awr-theme={theme === 'auto' ? undefined : theme}
               data-awr-motion={motionAttr}
+              data-awr-skin={skinAttr}
             >
               {appPanelNode}
             </div>,

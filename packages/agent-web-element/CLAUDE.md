@@ -58,7 +58,12 @@ this file is the why.
     that has not exactly those three - `tests/styles.test.ts`) and declares them on `:host`, the
     device's dark scheme in its `@media`, then `:host([theme|data-awr-theme=…])`, then - last, so
     the property wins - `:host(:state(light|dark))`, the custom states the element sets from the
-    theme it draws (`#showTheme`, `ElementInternals.states`). `shadowCss`: the host a block of 560 px
+    theme it draws (`#showTheme`, `ElementInternals.states`). Skins the same way: the chat sheet's skin token
+    block (between `awr-skin-tokens:start` / `:end`) is cut out and appended LAST on the host
+    (`hostSkinTokens`), by the custom states (`skin-<name>` from `#showSkin`, with `dark` /
+    `light`), and by the `skin` / `data-awr-skin` / `theme` attributes only under `@supports not
+    selector(:state(a))` - in a browser with custom states a stale attribute never beats the
+    property; the skins' surface rules stay inside (the chat's root carries `data-awr-skin`). `shadowCss`: the host a block of 560 px
     (a page's rule on the element wins over `:host`), the inherited text properties reset on the
     root (they cross the boundary), `border-box` on the chat's parts only, the slots `contents`.
     A page's `* { all: revert }` matches the HOST (the page's element) and makes it inline: the
