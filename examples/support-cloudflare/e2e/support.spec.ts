@@ -40,7 +40,8 @@ test("the page the visitor is on reaches the model: a known path with the SITE's
   await ask(page, 'How do I install the Node agent?')
   await expect(page.locator(`${chat} .awr-md`).last()).toContainText('npm install')
   const seen = (await scriptedLog()).messages.slice(before).map((m) => m.user)
-  const withContext = seen.filter((u) => u.includes('PAGE CONTEXT'))
+  // (The scripted log keeps the end of each prompt: the quoted lines, not always the heading.)
+  const withContext = seen.filter((u) => u.includes('| path: '))
   expect(withContext.length).toBeGreaterThan(0)
   for (const u of withContext) {
     expect(u).toContain('| path: /')
@@ -54,7 +55,7 @@ test("the page the visitor is on reaches the model: a known path with the SITE's
   await expect.poll(async () => (await scriptedLog()).messages.length).toBeGreaterThan(after + 1)
   await expect(page.locator(`${chat} .awr-md`)).toHaveCount(2)
   const later = (await scriptedLog()).messages.slice(after).map((m) => m.user)
-  expect(later.some((u) => u.includes('PAGE CONTEXT'))).toBe(false)
+  expect(later.some((u) => u.includes('| path: '))).toBe(false)
   expect(later.some((u) => u.includes('/admin/secret'))).toBe(false)
 })
 
