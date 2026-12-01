@@ -638,3 +638,9 @@ test("guard: the person's voice reads only texts of its script; another script g
   assert.equal(voiceFor(voices, 'ru', 'samantha')?.voiceURI, 'milena')
   assert.equal(voiceFor(voices, undefined, 'samantha')?.voiceURI, 'samantha')
 })
+
+test('speakableText: tags out in one scan, no < or > left to join into a new one', () => {
+  assert.equal(speakableText('a <b>bold</b> <scr<i>ipt>x</scr</i>ipt> c'), 'a bold ipt xipt c.')
+  assert.equal(speakableText('1 < 2 > 0'), '1 2 0.')
+  assert.ok(!/[<>]/.test(speakableText('<<a>>b<</a>>')))
+})
