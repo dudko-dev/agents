@@ -388,18 +388,35 @@ test.describe('phone', () => {
     await expect.poll(() => sidebar.evaluate((n) => n.getAnimations().length)).toBe(0)
     expect((await blurOf(sidebar)).own).toMatch(/blur\(22px\)/)
     expect((await blurredLayers(page)).nested).toEqual([])
-    const { overflow, wide } = await page.evaluate(() => {
-      const width = document.documentElement.clientWidth
-      // What reaches past the right edge (named in the failure, so CI says which part it is).
-      const wide = [...document.querySelectorAll('body *')]
-        .filter((el) => el.getBoundingClientRect().right > width + 0.5)
-        .slice(0, 8)
-        .map(
-          (el) =>
-            `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')} ${Math.round(el.getBoundingClientRect().right)}`,
-        )
-      return { overflow: document.documentElement.scrollWidth - width, wide }
-    })
+    const measure = () =>
+      page.evaluate(() => {
+        const width = document.documentElement.clientWidth
+        const roots: (Document | ShadowRoot)[] = [document]
+        for (let i = 0; i < roots.length; i++)
+          for (const el of roots[i]!.querySelectorAll('*'))
+            if (el.shadowRoot) roots.push(el.shadowRoot)
+        // What reaches past the right edge - elements and the text in them (named in the failure).
+        const wide: string[] = []
+        for (const root of roots)
+          for (const el of root.querySelectorAll('*')) {
+            const r = el.getBoundingClientRect()
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            const t = range.getBoundingClientRect()
+            if (r.right > width + 0.5 || (el.childElementCount === 0 && t.right > width + 0.5))
+              wide.push(
+                `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')} ${Math.round(Math.max(r.right, t.right))}`,
+              )
+          }
+        return { overflow: document.documentElement.scrollWidth - width, wide: wide.slice(0, 8) }
+      })
+    const { overflow, wide } = await measure()
+    if (overflow > 0) {
+      // The same page in the default skin: is it the skin's, or the page's?
+      await setSkin(page, 'default')
+      const plain = await measure()
+      wide.push(`default skin: ${plain.overflow} ${plain.wide.join(' | ')}`)
+    }
     expect(overflow, wide.join(' | ')).toBeLessThanOrEqual(0)
   })
 })
