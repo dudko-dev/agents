@@ -1,3 +1,10 @@
+# 0.0.11 / 2026-12-01
+
+### :tada: Enhancements
+- `skin` attribute / property on `<dd-agent-chat>`; in a shadow root a skin's tokens reach the host through custom states (#247)
+- The sheet's token-rule scan and `cssIdent` are linear; the selector escape covers `\\` (#247, #249)
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.54's; on ui 0.0.11
+
 # 0.0.10 / 2026-12-01
 
 ### :tada: Enhancements

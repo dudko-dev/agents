@@ -1,3 +1,9 @@
+# 0.0.58 / 2026-12-01
+
+### :tada: Enhancements
+- `web_fetch`: a page is read in one linear pass (unclosed `<title>`, `<!--`, `<script>` or tags never rescan it) (#249)
+- `<think>` stripping, the history's runner marks, skill frontmatter, pipeline route labels, trailing `/` and `=` trimming: linear on any text (#249)
+
 # 0.0.57 / 2026-12-01
 
 ### :tada: Enhancements

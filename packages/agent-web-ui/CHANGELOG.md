@@ -1,3 +1,10 @@
+# 0.0.11 / 2026-12-01
+
+### :tada: Enhancements
+- Skins: `skin` (`'default' | 'glass' | <name>`, `data-awr-skin`), switched at run time; the first skin, `glass` (liquid glass), light and dark, opaque where the device asks for less transparency or more contrast; the default look untouched (#247)
+- Pipeline canvas: loop-backs and row wraps routed below / above the row, never across cards (#243)
+- New chat ids from `crypto.getRandomValues`; Markdown, number fields, pipeline flags and trailing-character trims linear on any text; speech text drops a `<` / `>` left by tag removal (#249)
+
 # 0.0.10 / 2026-12-01
 
 ### :tada: Enhancements
