@@ -1,3 +1,8 @@
+# 0.0.65 / 2026-12-01
+
+### :tada: Enhancements
+- Stale tool results: a picture or file in the conversation counts as ~1 600 tokens for the clearer, never its bytes as text - one screenshot no longer looked like 200k tokens and cleared the context every round (#227)
+
 # 0.0.64 / 2026-12-01
 
 ### :tada: Enhancements

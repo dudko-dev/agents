@@ -1,3 +1,9 @@
+# 0.0.57 / 2026-12-01
+
+### :tada: Enhancements
+- `agentRun.approve(toolName, input, readOnly, summarize?)`: a tool that asks inside (with what it really targets) gives the card its words, as `withApprovalSummary` does for a whole tool (#227)
+- Stale tool results: a picture or file in the conversation counts as ~1 600 tokens for the clearer, never its bytes as text - one screenshot no longer looked like 200k tokens and cleared the context every round (#227)
+
 # 0.0.56 / 2026-12-01
 
 ### :tada: Enhancements

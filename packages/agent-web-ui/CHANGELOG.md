@@ -1,3 +1,8 @@
+# 0.0.9 / 2026-12-01
+
+### :tada: Enhancements
+- styles.css: a tool row wraps on a narrow chat (a phone, a 320 px side panel) - the cost goes to the next line, the transcript no longer scrolls sideways (#227)
+
 # 0.0.8 / 2026-12-01
 
 ### :tada: Enhancements
