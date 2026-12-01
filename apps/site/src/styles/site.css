@@ -122,12 +122,16 @@ a:hover {
   flex: none;
   color: var(--c-accent);
 }
-/* A phone has room for four, closer together: the repository is also in the footer. */
+/* A phone has room for five, closer together: the repository is also in the footer. */
 @media (max-width: 30rem) {
   .nav__links .nav__wide {
     display: none;
   }
   .nav__support-text {
+    display: none;
+  }
+  /* The mark alone (the link keeps its name, aria-label): the words need the room. */
+  .nav__bar > .nav__brand > span:not(.nav__mark) {
     display: none;
   }
   .nav__bar {
@@ -136,7 +140,7 @@ a:hover {
   .nav__links {
     gap: 0;
   }
-  /* Five on a phone (four words and the heart): tighter, each still 44 px tall. */
+  /* Six on a phone (five words and the heart): tighter, each still 44 px tall. */
   .nav__links a {
     padding: 0 var(--space-1);
   }
@@ -144,10 +148,19 @@ a:hover {
     min-width: 2.5rem;
   }
 }
-/* The narrowest phones (320 px): the mark alone (the link keeps its name, aria-label). */
+/* The narrowest phones (320 px): the five words a little smaller and closer, each still 44 px
+   tall. */
 @media (max-width: 23.75rem) {
-  .nav__bar > .nav__brand > span:not(.nav__mark) {
-    display: none;
+  .nav__bar {
+    gap: var(--space-1);
+    padding-left: var(--space-2);
+  }
+  .nav__links a {
+    padding: 0 3px;
+    font-size: 0.8125rem;
+  }
+  .nav__links .nav__support {
+    min-width: 2rem;
   }
 }
 

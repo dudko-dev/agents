@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test'
+
+// The site's header on the BUILT site: every page of the site in reach on every width - Pipeline
+// Studio included, on the narrowest phone too - each link at least 44 px tall, inside the bar,
+// and no sideways scroll. The docs' sidebar links the Studio as well.
+
+const LINKS: [string, string][] = [
+  ['App', '/app/'],
+  ['Studio', '/studio/'],
+  ['Docs', '/docs/'],
+  ['Demo', '/demo/'],
+  ['Pipeline', '/pipeline/'],
+  ['Support the project', '/support/'],
+]
+
+for (const width of [320, 390, 1280]) {
+  test(`the header at ${width} px: every link in reach, inside the bar, no sideways scroll`, async ({
+    page,
+  }) => {
+    await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort())
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    const nav = page.getByRole('navigation', { name: 'Main' })
+    const bar = await page.locator('.nav__bar').boundingBox()
+    for (const [name, href] of LINKS) {
+      const link = nav.getByRole('link', { name, exact: true })
+      await expect(link, name).toBeVisible()
+      await expect(link).toHaveAttribute('href', href)
+      const box = (await link.boundingBox())!
+      expect(box.height, name).toBeGreaterThanOrEqual(44)
+      expect(box.x, name).toBeGreaterThanOrEqual(bar!.x)
+      expect(box.x + box.width, name).toBeLessThanOrEqual(bar!.x + bar!.width)
+    }
+    const { scroll, inner } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      inner: window.innerWidth,
+    }))
+    expect(scroll).toBeLessThanOrEqual(inner)
+  })
+}
+
+test('the docs sidebar links Pipeline Studio', async ({ page }) => {
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort())
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.goto('/docs/')
+  await expect(page.locator('nav.sidebar a[href="/studio/"]')).toHaveText(/Pipeline Studio/)
+})

@@ -3,8 +3,8 @@
 Pipelines drawn in an editor and executed by a server of your own. This example is that server:
 an HTTP service - the Worker `agent-pipelines` - that stores **pipeline definitions** with their
 versions, **runs** a version on request, shows every run's node states and events **live**,
-**retries** the node a run failed at and **cancels** a run. [Pipeline Studio](../../apps/studio)
-(`/studio/` on the site) is its front end: the canvas editor, the versions, the runs.
+**retries** the node a run failed at and **cancels** a run. [Pipeline Studio](https://agent.dudko.dev/studio/)
+([`apps/studio`](../../apps/studio)) is its front end: the canvas editor, the versions, the runs.
 
 It is an **example**, not a package: private in the workspace, never published. Each person who
 wants it deploys it to their own Cloudflare account, with their own model key. Nothing here deploys
