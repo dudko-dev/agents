@@ -343,6 +343,29 @@ After **any** change to `.ts` / `.tsx`, run the four checks for the packages you
 everything that depends on them** (`pnpm affected`, or `pnpm check` when in doubt) with the Bash
 tool. Do not infer success from "the change looks right".
 
+## Before a push: run what CI runs
+
+A red CI round costs 20–30 minutes; a local run of the same suites costs less and catches the same
+failures. So before pushing a branch (and again after merging `main` into it):
+
+- Run every suite CI runs for what the branch touches, after the last merge of `main`: `pnpm
+  affected` AND every affected browser suite in every config CI uses (the demo in Chromium and in
+  the shadow root, the app AND "the app under the site's headers", the element, the bindings, the
+  site, Studio, Chrome, VS Code). Not a subset, not "the ones I changed", not results from before
+  the last commit or merge.
+- A change that moves things on screen (animation, transitions, scroll, layout timing) runs the
+  affected browser suites twice with the CPU limited like a CI runner (`taskset -c 0,1`): a test that
+  measures mid-animation passes on a fast machine and fails on CI.
+- A test that measures a panel, card or menu measures it at rest (wait for its transition to end),
+  unless what it tests is the motion itself.
+- When CI is red anyway: read the failing job's log, reproduce, fix it in place and push. A small
+  fix is made directly by whoever drives the branch, not handed off and waited for. Do not re-run a
+  job unless it died before any test ran (install, checkout, runner).
+- Independent pull requests do not wait for each other: merge each as soon as it is green;
+  resolve a conflict with `main` as soon as it appears.
+- The machine is small: one heavy job at a time (`flock` on a shared lock file around builds,
+  Playwright and VS Code integration runs; nx `--parallel=1`).
+
 ## How the packages fit
 
 - `agent-web-react` and `demo` depend on `agent-web` through `workspace:*`: they always build and
