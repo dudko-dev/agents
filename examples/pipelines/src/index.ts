@@ -2,7 +2,7 @@
 // the catalog) and the attempts' Workflow. Local: `wrangler dev` (secrets from .dev.vars - copy
 // .dev.vars.example). Deploying is the owner's step (README, "Deploying"); nothing here deploys.
 import { errorMessage } from 'swarm-shared'
-import { createApiHandler, type IRunApiPort } from './api.ts'
+import { createApiHandler, type ICatalogPort, type IRunApiPort } from './api.ts'
 import { catalogOf } from './durable.ts'
 import { attemptInstanceOf, type Env } from './env.ts'
 import { configOf, engineIssues, logOf, resolversOf, runProblem } from './runtime.ts'
@@ -15,9 +15,18 @@ const handlers = new WeakMap<object, ReturnType<typeof createApiHandler>>()
 const handlerOf = (env: Env) => {
   let h = handlers.get(env)
   if (!h) {
+    const catalog = (): ICatalogPort => catalogOf(env) as unknown as ICatalogPort
     h = createApiHandler({
       config: () => configOf(env),
-      catalog: catalogOf(env) as unknown as Parameters<typeof createApiHandler>[0]['catalog'],
+      // A stub per call: an object's stub belongs to the request that made it.
+      catalog: {
+        save: (doc) => catalog().save(doc),
+        list: () => catalog().list(),
+        pipeline: (name) => catalog().pipeline(name),
+        version: (name, version) => catalog().version(name, version),
+        indexRun: (run) => catalog().indexRun(run),
+        runs: (o) => catalog().runs(o),
+      },
       run: (runId) => {
         const stub = env.RUN.get(env.RUN.idFromName(runId))
         return {
