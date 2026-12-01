@@ -162,6 +162,14 @@ a:hover {
   .nav__links .nav__support {
     min-width: 2rem;
   }
+  /* The words' width is the system font's: a wide one (DejaVu, as on CI's Linux) takes a second
+     row inside the bar instead of pushing a link past the screen. */
+  .nav__links {
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
 }
 
 /* buttons and links */
