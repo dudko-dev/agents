@@ -357,16 +357,18 @@ After **any** change to `.ts` / `.tsx`, run the four checks for the packages you
 everything that depends on them** (`pnpm affected`, or `pnpm check` when in doubt) with the Bash
 tool. Do not infer success from "the change looks right".
 
-## Before a push: run what CI runs
+## The loop: push, let the PR's CI test, fix at once
 
-A red CI round costs 20–30 minutes; a local run of the same suites costs less and catches the same
-failures. So before pushing a branch (and again after merging `main` into it):
+The pull request's CI is the test bench; the cost to avoid is a slow loop around it (push, red,
+nobody looks for an hour, hand-off, push again).
 
-- Run every suite CI runs for what the branch touches, after the last merge of `main`: `pnpm
-  affected` AND every affected browser suite in every config CI uses (the demo in Chromium and in
-  the shadow root, the app AND "the app under the site's headers", the element, the bindings, the
-  site, Studio, Chrome, VS Code). Not a subset, not "the ones I changed", not results from before
-  the last commit or merge.
+- Before a push run only the fast checks of what changed (typecheck, format, the unit tests of the
+  touched package) and the one or two specs you edited. Push, open the PR, let CI run the rest.
+  No full local browser runs: they take this small machine an hour and CI does them in parallel.
+- Watch the PR's checks. The moment one is red: read the failing job's log, run that one spec
+  locally, push the fix - minutes, not hours. A red check is never left waiting, and a small fix is
+  made by whoever drives the branch, never handed off and waited for.
+- A job that died before any test ran (install, checkout, runner) is re-run, not debugged.
 - Browser tests run STILL: every Playwright project's `e2e/test.ts` extends `@playwright/test`
   with `motionFixtures` (`packages/agent-web-react/e2e/still.ts`), an init script that makes every
   animation and transition take no time, in the document and in every shadow root. A spec imports
@@ -378,9 +380,6 @@ failures. So before pushing a branch (and again after merging `main` into it):
 - Playwright retries once on CI (`retries` in every config): a test that passes the second time is
   reported as flaky - fix it later, it does not hold up the work; one that fails twice is a
   failure. Something that does not affect what the product does or looks like never blocks a merge.
-- When CI is red anyway: read the failing job's log, reproduce, fix it in place and push. A small
-  fix is made directly by whoever drives the branch, not handed off and waited for. Do not re-run a
-  job unless it died before any test ran (install, checkout, runner).
 - Independent pull requests do not wait for each other: merge each as soon as it is green;
   resolve a conflict with `main` as soon as it appears.
 - The machine is small: one heavy job at a time (`flock` on a shared lock file around builds,
