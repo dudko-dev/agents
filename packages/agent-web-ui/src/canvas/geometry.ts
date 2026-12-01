@@ -269,16 +269,20 @@ export const distanceToCurve = (curve: Curve, point: Point, samples = 24): numbe
   return best
 }
 
-/** The id of the edge within `tolerance` of `point`, the nearest one when several are. */
+/**
+ * The id of the edge within `tolerance` of `point`, the nearest one when several are. An edge is
+ * given by its curve, or by its route (`routeEdges`).
+ */
 export const hitEdge = (
-  edges: { id: string; curve: Curve }[],
+  edges: ({ id: string; curve: Curve } | { id: string; route: EdgeRoute })[],
   point: Point,
   tolerance = 8,
 ): string | undefined => {
   let best: string | undefined
   let bestDistance = Infinity
   for (const edge of edges) {
-    const distance = distanceToCurve(edge.curve, point)
+    const distance =
+      'route' in edge ? distanceToRoute(edge.route, point) : distanceToCurve(edge.curve, point)
     if (distance <= tolerance && distance < bestDistance) {
       best = edge.id
       bestDistance = distance
@@ -301,3 +305,418 @@ export const readingOrder = <T extends Point & { id: string }>(nodes: T[], colum
       return ax - bx || a.node.y - b.node.y || a.index - b.index
     })
     .map(({ node }) => node.id)
+
+// ── Routing: every edge of a graph at once ───────────────────────────────────
+//
+// A forward edge (its target well to the right of its source) is the S curve above, as long as
+// that curve crosses no other card. Every other edge - a loop back (target to the left or above,
+// a node to itself), a wrap from the end of one row to the start of the next, a forward edge a
+// curve would draw across a card - is a rounded orthogonal path: out of the source's port to the
+// right, along a vertical channel beside the source, across on a horizontal LANE that no card
+// stands on, down or up a channel beside the target, and into its input from the left. Lanes are
+// chosen per graph, so parallel edges get lanes of their own and never lie on top of each other.
+
+/** A card the router must route around: its id and where it is (world). */
+export interface RouteNode extends Rect {
+  id: string
+}
+
+/** One edge to route: the ids of its ends and the points it leaves and enters at. */
+export interface RouteEdge {
+  id: string
+  from: string
+  to: string
+  /** Where it leaves (an output port, on the right side of `from`). */
+  start: Point
+  /** Where it arrives (the input, on the left side of `to`). */
+  end: Point
+  /** The size of its label, to place it clear of the cards (default: a small handle). */
+  label?: Size
+}
+
+/** How an edge is drawn. */
+export interface EdgeRoute {
+  id: string
+  /** `curve`: the forward S. `orthogonal`: straight runs with rounded corners, through a lane. */
+  kind: 'curve' | 'orthogonal'
+  /** The corners of an orthogonal route, start to end; for a curve, points along it. */
+  points: Point[]
+  /** The curve, for `kind: 'curve'`. */
+  curve?: Curve
+  /** The SVG path data. */
+  path: string
+  /** Where its label (or handle) is centred. */
+  label: Point
+}
+
+export interface RouteOptions {
+  /** How far a route runs out of a port before it turns (default 16). */
+  stub?: number
+  /** The distance between two parallel runs: lanes and channels (default 12). */
+  spacing?: number
+  /** The room kept between a lane and a card (default 14). */
+  clearance?: number
+  /** The radius of the rounded corners (default 10). */
+  radius?: number
+}
+
+/** The default size of an edge's handle when it has no label. */
+export const EDGE_HANDLE_SIZE: Size = { width: 14, height: 14 }
+
+/**
+ * A guess of the size of an edge's label pill (its text in a 22px-high pill), for placing it
+ * before it is measured. Generous: a little wider than the stylesheet draws it.
+ */
+export const estimateLabelSize = (text: string | undefined): Size =>
+  text ? { width: Math.min(text.length, 28) * 6.2 + 20, height: 22 } : EDGE_HANDLE_SIZE
+
+const inflate = (r: Rect, by: number): Rect => ({
+  x: r.x - by,
+  y: r.y - by,
+  width: r.width + by * 2,
+  height: r.height + by * 2,
+})
+
+const rectsOverlap = (a: Rect, b: Rect): boolean =>
+  a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+/** Does the straight segment from `a` to `b` pass through the inside of `rect`? */
+export const segmentHitsRect = (a: Point, b: Point, rect: Rect): boolean => {
+  // Liang-Barsky clipping against the open rectangle.
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  let t0 = 0
+  let t1 = 1
+  const sides: [number, number][] = [
+    [-dx, a.x - rect.x],
+    [dx, rect.x + rect.width - a.x],
+    [-dy, a.y - rect.y],
+    [dy, rect.y + rect.height - a.y],
+  ]
+  for (const [p, q] of sides) {
+    if (p === 0) {
+      if (q <= 0) return false
+      continue
+    }
+    const t = q / p
+    if (p < 0) {
+      if (t > t1) return false
+      if (t > t0) t0 = t
+    } else {
+      if (t < t0) return false
+      if (t < t1) t1 = t
+    }
+  }
+  return t1 - t0 > 1e-9
+}
+
+/** The points a route runs through: its corners, or (a curve) points along it. */
+const routePolyline = (route: Pick<EdgeRoute, 'kind' | 'points' | 'curve'>): Point[] =>
+  route.kind === 'curve' && route.curve
+    ? Array.from({ length: 33 }, (_, i) => curvePoint(route.curve as Curve, i / 32))
+    : route.points
+
+/** Does a route pass through `rect` (grown by `margin`)? */
+export const routeHitsRect = (
+  route: Pick<EdgeRoute, 'kind' | 'points' | 'curve'>,
+  rect: Rect,
+  margin = 0,
+): boolean => {
+  const box = inflate(rect, margin)
+  const line = routePolyline(route)
+  for (let i = 1; i < line.length; i++) if (segmentHitsRect(line[i - 1], line[i], box)) return true
+  return false
+}
+
+/** How far `point` is from a route. */
+export const distanceToRoute = (
+  route: Pick<EdgeRoute, 'kind' | 'points' | 'curve'>,
+  point: Point,
+): number => {
+  if (route.kind === 'curve' && route.curve) return distanceToCurve(route.curve, point)
+  let best = Infinity
+  for (let i = 1; i < route.points.length; i++) {
+    best = Math.min(best, distanceToSegment(point, route.points[i - 1], route.points[i]))
+  }
+  return best
+}
+
+/** The SVG path data of a polyline whose corners are rounded with `radius`. */
+export const roundedPath = (points: Point[], radius = 10): string => {
+  if (points.length === 0) return ''
+  const p = (pt: Point) => `${round(pt.x)} ${round(pt.y)}`
+  let d = `M ${p(points[0])}`
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1]
+    const c = points[i]
+    const b = points[i + 1]
+    const inLength = Math.hypot(c.x - a.x, c.y - a.y)
+    const outLength = Math.hypot(b.x - c.x, b.y - c.y)
+    const r = Math.min(radius, inLength / 2, outLength / 2)
+    if (r <= 0.01) {
+      d += ` L ${p(c)}`
+      continue
+    }
+    const before = { x: c.x - ((c.x - a.x) / inLength) * r, y: c.y - ((c.y - a.y) / inLength) * r }
+    const after = { x: c.x + ((b.x - c.x) / outLength) * r, y: c.y + ((b.y - c.y) / outLength) * r }
+    d += ` L ${p(before)} Q ${p(c)}, ${p(after)}`
+  }
+  return `${d} L ${p(points[points.length - 1])}`
+}
+
+// Drop corners that do not turn (and points that repeat): a straight run is one segment.
+const simplify = (points: Point[]): Point[] => {
+  const out: Point[] = []
+  for (const pt of points) {
+    const last = out[out.length - 1]
+    if (last && Math.abs(last.x - pt.x) < 0.01 && Math.abs(last.y - pt.y) < 0.01) continue
+    const before = out[out.length - 2]
+    if (
+      before &&
+      last &&
+      ((Math.abs(before.x - last.x) < 0.01 && Math.abs(last.x - pt.x) < 0.01) ||
+        (Math.abs(before.y - last.y) < 0.01 && Math.abs(last.y - pt.y) < 0.01))
+    ) {
+      out[out.length - 1] = pt
+      continue
+    }
+    out.push(pt)
+  }
+  return out
+}
+
+interface Run {
+  y: number
+  x1: number
+  x2: number
+}
+
+/**
+ * Route every edge of a graph. Forward edges stay curves; loops back, row wraps and edges a curve
+ * would draw across a card become orthogonal routes through lanes that no card stands on and no
+ * other route already uses. Labels are placed on the route, clear of the cards and of each other
+ * where there is room: an orthogonal route's on its lane.
+ */
+export const routeEdges = (
+  nodes: RouteNode[],
+  edges: RouteEdge[],
+  options: RouteOptions = {},
+): EdgeRoute[] => {
+  const stub = options.stub ?? 16
+  const spacing = options.spacing ?? 12
+  const clearance = options.clearance ?? 14
+  const radius = options.radius ?? 10
+  const byId = new Map(nodes.map((n) => [n.id, n]))
+  const others = (edge: RouteEdge) => nodes.filter((n) => n.id !== edge.from && n.id !== edge.to)
+
+  // 1. Which edges stay curves.
+  const curves = new Map<string, Curve>()
+  const orthogonal: RouteEdge[] = []
+  for (const edge of edges) {
+    if (edge.end.x - edge.start.x >= 40 && edge.from !== edge.to) {
+      const curve = edgeCurve(edge.start, edge.end)
+      const route = { kind: 'curve' as const, points: [], curve }
+      if (!others(edge).some((n) => routeHitsRect(route, n, 2))) {
+        curves.set(edge.id, curve)
+        continue
+      }
+    }
+    orthogonal.push(edge)
+  }
+
+  // 2. The vertical channels: beside each source (to its right) and each target (to its left),
+  // one per edge, the first nearest the card.
+  const exitX = new Map<string, number>()
+  const entryX = new Map<string, number>()
+  const assignChannels = (
+    key: (e: RouteEdge) => string,
+    at: (e: RouteEdge) => number,
+    side: 1 | -1,
+    into: Map<string, number>,
+  ) => {
+    const groups = new Map<string, RouteEdge[]>()
+    for (const e of orthogonal) groups.set(key(e), [...(groups.get(key(e)) ?? []), e])
+    for (const group of groups.values()) {
+      // The edge whose port is lowest goes outermost when they turn up, so channels do not cross
+      // the runs out of the ports above them; most loops turn up, the order suits both.
+      const sorted = [...group].sort(
+        (a, b) => (side === 1 ? a.start.y - b.start.y : a.end.y - b.end.y) || 0,
+      )
+      sorted.forEach((e, i) => into.set(e.id, at(e) + side * (stub + i * spacing)))
+    }
+  }
+  assignChannels(
+    (e) => e.from,
+    (e) => Math.max(e.start.x, (byId.get(e.from)?.x ?? 0) + (byId.get(e.from)?.width ?? 0)),
+    1,
+    exitX,
+  )
+  assignChannels(
+    (e) => e.to,
+    (e) => Math.min(e.end.x, byId.get(e.to)?.x ?? e.end.x),
+    -1,
+    entryX,
+  )
+
+  // 3. A lane for each, shortest spans first: the free height nearest the two ends.
+  const runs: Run[] = []
+  const lanes = new Map<string, Point[]>()
+  const order = [...orthogonal].sort(
+    (a, b) =>
+      Math.abs((exitX.get(a.id) ?? 0) - (entryX.get(a.id) ?? 0)) -
+      Math.abs((exitX.get(b.id) ?? 0) - (entryX.get(b.id) ?? 0)),
+  )
+  for (const edge of order) {
+    const xa = exitX.get(edge.id) as number
+    const xb = entryX.get(edge.id) as number
+    const left = Math.min(xa, xb)
+    const right = Math.max(xa, xb)
+    const solid = nodes.map((n) => inflate(n, clearance - 1))
+    const inSpan = nodes
+      .filter((n) => n.x < right + clearance && n.x + n.width > left - clearance)
+      .map((n) => inflate(n, clearance))
+      .sort((p, q) => p.y - q.y)
+    // The heights no card in the span stands on: above them all, the gaps, below them all.
+    const corridors: { from: number; to: number }[] = []
+    let reach = -Infinity
+    for (const r of inSpan) {
+      if (r.y > reach) corridors.push({ from: reach, to: r.y })
+      reach = Math.max(reach, r.y + r.height)
+    }
+    corridors.push({ from: reach, to: Infinity })
+    // The vertical distance a lane in each costs, at its best height in it; nearest first.
+    const travelAt = (y: number) => Math.abs(edge.start.y - y) + Math.abs(edge.end.y - y)
+    const ranked = corridors
+      .map((c) => {
+        const ideal = clamp((edge.start.y + edge.end.y) / 2, c.from, c.to)
+        return { ...c, cost: travelAt(ideal) }
+      })
+      .sort((p, q) => p.cost - q.cost)
+    let best: number | undefined
+    for (const c of ranked) {
+      // The heights to try in it: from its middle out in a gap, from its side out at an end.
+      const slots: number[] = []
+      if (Number.isFinite(c.from) && Number.isFinite(c.to)) {
+        const middle = (c.from + c.to) / 2
+        for (let k = 0; k * spacing <= (c.to - c.from) / 2; k++) {
+          slots.push(middle + k * spacing)
+          if (k > 0) slots.push(middle - k * spacing)
+        }
+      } else if (Number.isFinite(c.from)) {
+        for (let k = 0; k < 24; k++) slots.push(c.from + 4 + k * spacing)
+      } else {
+        for (let k = 0; k < 24; k++) slots.push(c.to - 4 - k * spacing)
+      }
+      for (const y of slots) {
+        if (!(y > c.from && y < c.to)) continue
+        const path = [
+          { x: xa, y: edge.start.y },
+          { x: xa, y },
+          { x: xb, y },
+          { x: xb, y: edge.end.y },
+        ]
+        let blocked = false
+        for (let i = 1; i < path.length && !blocked; i++) {
+          blocked = solid.some((r) => segmentHitsRect(path[i - 1], path[i], r))
+        }
+        // The runs out of the port and into the input may pass only their own cards.
+        if (!blocked) {
+          const rest = others(edge)
+          blocked =
+            rest.some((r) => segmentHitsRect(edge.start, path[0], r)) ||
+            rest.some((r) => segmentHitsRect(path[3], edge.end, r))
+        }
+        if (blocked) continue
+        if (runs.some((r) => Math.abs(r.y - y) < spacing - 0.5 && r.x1 < right && left < r.x2)) {
+          continue
+        }
+        best = y
+        break
+      }
+      if (best !== undefined) break
+    }
+    const bottom = Math.max(edge.start.y, edge.end.y, ...inSpan.map((n) => n.y + n.height))
+    // Nowhere free (a graph packed tight): the first lane below everything.
+    const y = best ?? bottom + spacing
+    runs.push({ y, x1: left, x2: right })
+    lanes.set(edge.id, [
+      edge.start,
+      { x: xa, y: edge.start.y },
+      { x: xa, y },
+      { x: xb, y },
+      { x: xb, y: edge.end.y },
+      edge.end,
+    ])
+  }
+
+  // 4. Labels: on the lane of an orthogonal route, along a curve otherwise; the first place,
+  // from the middle out, whose box is clear of every card and of the labels already placed.
+  const placed: Rect[] = []
+  const placeLabel = (candidates: Point[], size: Size): Point => {
+    const boxAt = (c: Point): Rect => ({
+      x: c.x - size.width / 2,
+      y: c.y - size.height / 2,
+      width: size.width,
+      height: size.height,
+    })
+    for (const c of candidates) {
+      const box = boxAt(c)
+      if (nodes.some((n) => rectsOverlap(box, inflate(n, 2)))) continue
+      if (placed.some((p) => rectsOverlap(box, p))) continue
+      placed.push(box)
+      return c
+    }
+    // Clear of the cards at least, when the labels must share.
+    const fallback =
+      candidates.find((c) => !nodes.some((n) => rectsOverlap(boxAt(c), n))) ?? candidates[0]
+    placed.push(boxAt(fallback))
+    return fallback
+  }
+  const fromMiddle = (steps: number): number[] => {
+    const ts = [0.5]
+    for (let i = 1; i < steps; i++) ts.push(0.5 - i / (steps * 2), 0.5 + i / (steps * 2))
+    return ts
+  }
+
+  return edges.map((edge): EdgeRoute => {
+    const size = edge.label ?? EDGE_HANDLE_SIZE
+    const curve = curves.get(edge.id)
+    if (curve) {
+      const label = placeLabel(
+        fromMiddle(10).map((t) => curvePoint(curve, t)),
+        size,
+      )
+      return {
+        id: edge.id,
+        kind: 'curve',
+        points: [curve.p0, curve.p3],
+        curve,
+        path: curvePath(curve),
+        label,
+      }
+    }
+    const points = simplify(lanes.get(edge.id) as Point[])
+    // The lane: the longest horizontal run.
+    let lane: [Point, Point] = [points[0], points[points.length - 1]]
+    let longest = -1
+    for (let i = 1; i < points.length; i++) {
+      const a = points[i - 1]
+      const b = points[i]
+      if (Math.abs(a.y - b.y) < 0.01 && Math.abs(a.x - b.x) > longest) {
+        longest = Math.abs(a.x - b.x)
+        lane = [a, b]
+      }
+    }
+    const label = placeLabel(
+      fromMiddle(12).map((t) => ({ x: lane[0].x + (lane[1].x - lane[0].x) * t, y: lane[0].y })),
+      size,
+    )
+    return {
+      id: edge.id,
+      kind: 'orthogonal',
+      points,
+      path: roundedPath(points, radius),
+      label,
+    }
+  })
+}

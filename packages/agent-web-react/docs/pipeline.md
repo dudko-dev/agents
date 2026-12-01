@@ -269,6 +269,14 @@ A node has one output port on its right side. Give it `ports: [{ id, label? }]` 
 `<CanvasPort id>` for each inside `renderNode` - the edge with that `fromPort` starts at the
 port's centre (the canvas measures it). Edges enter a node at the middle of its left side.
 
+Edges are routed together (`routeEdges`). A forward edge - its target to the right of its
+source - is a smooth curve. A loop back (the target to the left or above, a node to itself), a wrap
+from the end of one row to the start of the next, and a forward edge a curve would draw across a
+card are rounded orthogonal paths: out of the port to the right, along a channel beside the
+source, across on a lane no card stands on (between the rows, or above or below them), and into
+the input from the left. Parallel edges get channels and lanes of their own, a few pixels apart,
+and a label sits on its edge's lane, clear of the cards.
+
 A `ref` gives `fit()`, `zoomIn()`, `zoomOut()`, `center(nodeId)`, `reveal(nodeId)` (centre it only
 when it is out of view), `focus({ kind, id })`, `getViewport()` and `getSize()`.
 
@@ -278,7 +286,9 @@ the person pans or zooms; from then on the view is theirs.
 The maths is exported as plain functions, tested as they are: `screenToWorld`, `worldToScreen`,
 `panBy`, `zoomAt`, `pinchViewport`, `fitViewport`, `centerOn`, `boundsOf`, `isRectVisible`,
 `snapTo`, `snapPoint`, `rectContains`, `hitNode`, `hitEdge`, `distanceToCurve`, `inputAnchor`,
-`outputAnchor`, `edgeCurve`, `curvePath`, `curvePoint`, `readingOrder`.
+`outputAnchor`, `edgeCurve`, `curvePath`, `curvePoint`, `readingOrder`, and the router:
+`routeEdges(nodes, edges, options?)` (every edge's `{ kind, points, curve?, path, label }`),
+`roundedPath`, `distanceToRoute`, `routeHitsRect`, `segmentHitsRect`, `estimateLabelSize`.
 
 ## Keyboard, touch and screen readers
 
