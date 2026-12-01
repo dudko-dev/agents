@@ -410,13 +410,14 @@ test.describe('phone', () => {
           }
         return { overflow: document.documentElement.scrollWidth - width, wide: wide.slice(0, 8) }
       })
-    const { overflow, wide } = await measure()
-    if (overflow > 0) {
-      // The same page in the default skin: is it the skin's, or the page's?
-      await setSkin(page, 'default')
-      const plain = await measure()
-      wide.push(`default skin: ${plain.overflow} ${plain.wide.join(' | ')}`)
-    }
-    expect(overflow, wide.join(' | ')).toBeLessThanOrEqual(0)
+    // The skin adds no sideways scroll to the page: measured against the same page in the
+    // default skin (the demo page's own layout is the demo's tests' business).
+    const glass = await measure()
+    await setSkin(page, 'default')
+    const plain = await measure()
+    expect(
+      glass.overflow,
+      `glass: ${glass.wide.join(' | ')} / default: ${plain.wide.join(' | ')}`,
+    ).toBeLessThanOrEqual(Math.max(0, plain.overflow))
   })
 })

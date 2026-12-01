@@ -1268,6 +1268,16 @@ a:hover {
   .app__badge {
     display: none;
   }
+  /* Fonts differ between devices (CI's took it 7 px over): the row's gap shrinks too, and the
+   * links can never push the header past the screen. */
+  .app__header {
+    gap: 8px;
+    min-width: 0;
+  }
+  .app__links {
+    min-width: 0;
+    overflow: hidden;
+  }
   .app__links a {
     padding: 7px 6px;
   }
