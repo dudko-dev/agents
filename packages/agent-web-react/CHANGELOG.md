@@ -1,3 +1,10 @@
+# 0.0.54 / 2026-12-01
+
+### :tada: Enhancements
+- `<AgentChat skin>` (the ui package's skins, `glass` first) (#247)
+- A leaving card's exit copy never carries what the person typed (its fields emptied) (#244)
+- On ui 0.0.11
+
 # 0.0.53 / 2026-12-01
 
 ### :tada: Enhancements

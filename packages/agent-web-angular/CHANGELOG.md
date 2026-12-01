@@ -1,3 +1,9 @@
+# 0.0.5 / 2026-12-01
+
+### :tada: Enhancements
+- README: `skin` (`glass`) through the element (#247)
+- On ui 0.0.11
+
 # 0.0.4 / 2026-12-01
 
 ### :tada: Enhancements
