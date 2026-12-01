@@ -56,9 +56,10 @@ test('wrangler.jsonc: its own Worker on workers.dev only (never under dudko.dev)
   assert.equal(config.routes, undefined)
   assert.equal(config.route, undefined)
   assert.deepEqual(config.vars, { ALLOWED_HOST_ORIGINS: HOSTS })
-  // A script and nothing else: no assets, no binding, no secret, no compatibility layer.
+  // A script and the site preview's static files (tests/site-preview.test.ts pins those): no
+  // binding, no secret, no compatibility layer.
+  assert.deepEqual(config.assets, { directory: './public' })
   for (const key of [
-    'assets',
     'kv_namespaces',
     'd1_databases',
     'r2_buckets',

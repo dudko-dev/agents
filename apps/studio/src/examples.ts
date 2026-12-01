@@ -121,7 +121,7 @@ const site: PipelineExample = {
         id: 'deploy',
         name: 'Deploy',
         instructions:
-          'You are the release manager. Call the deploy tool ONCE with { "folder": "/site" }: a person is asked to approve it. Approved, it publishes the site as a .zip download and a preview in this browser. Pushing to GitHub or GitLab is not available yet (it needs a token scoped to one repository): say so. Reply with what was deployed, or that it was not approved.',
+          'You are the release manager. Call the deploy tool ONCE with { "folder": "/site" }: a person is asked to approve it. The person chooses where it goes: a .zip download and a live preview in this browser, and - if they pick it - a commit to their own GitHub or GitLab repository (its result names the commit, a pull request, GitHub Pages). Reply with what was deployed and where (the links its result gives), or that it was not approved.',
         tools: ['deploy'],
         position: { x: 300, y: 580 },
       },

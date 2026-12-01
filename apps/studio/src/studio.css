@@ -1368,3 +1368,61 @@ a.st-btn {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+/* The live preview's mark: the page runs (on another origin). */
+.st-live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--c-ok);
+  vertical-align: middle;
+}
+
+/* ── Publishing on the Deploy card: where the site goes, shown before anything is sent ──── */
+
+.st-publish {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-publish__targets {
+  justify-self: start;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.st-publish__token,
+.st-publish__summary p {
+  overflow-wrap: anywhere;
+}
+
+.st-publish__summary {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.st-publish__files {
+  margin: 0;
+  padding: 6px 10px 6px 26px;
+  max-height: 9.5rem;
+  overflow: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  background: var(--c-code-bg);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.st-error-text {
+  color: var(--c-danger);
+  font-size: 0.8rem;
+}
+
+.st-deployed a {
+  color: inherit;
+  overflow-wrap: anywhere;
+}

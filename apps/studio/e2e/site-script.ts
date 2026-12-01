@@ -85,7 +85,7 @@ export const scripted = () => {
         if (n === 0)
           return write(
             '/site/components/hero-banner.js',
-            'customElements.define("hero-banner", class extends HTMLElement {})',
+            'customElements.define("hero-banner", class extends HTMLElement { connectedCallback() { this.dataset.live = "yes" } })',
           )
         if (n === 1) return write('/site/DEPENDENCIES.md', 'Runtime dependencies: none.')
         break
@@ -102,7 +102,8 @@ export const scripted = () => {
           }
         // Where generate_image put the picture: its result names the path.
         const image =
-          /"(\/site\/img\/[^"]+)"/.exec(JSON.stringify(c.functionResponses[0]?.response))?.[1] ?? ''
+          /"(\/site\/img\/[^"\\]+)/.exec(JSON.stringify(c.functionResponses[0]?.response))?.[1] ??
+          ''
         const heading =
           visits.product === 1 ? 'Brasa Roasters' : 'Brasa Roasters Braga - opening 14 March'
         if (n === 1) return write('/site/index.html', page1(heading, image.replace('/site/', '')))

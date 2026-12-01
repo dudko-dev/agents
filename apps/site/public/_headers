@@ -56,18 +56,24 @@
 # model server (https, or this machine), straight from the page with their own key. Those are all
 # inside `https:` and loopback - and so are the person's own MCP servers (a node's tools; called
 # from the page, OAuth sends the person back to /studio/) and the hosts WebLLM downloads a model
-# from (huggingface.co, raw.githubusercontent.com) when the person runs a model ON the device.
+# from (huggingface.co, raw.githubusercontent.com) when the person runs a model ON the device -
+# and the GitHub / GitLab APIs a Deploy step publishes to (api.github.com, gitlab.com/api/v4, with
+# a token from the vault, sent to that host only: apps/studio/src/publish.ts).
 # One addition for that: 'wasm-unsafe-eval' in script-src - WebLLM compiles the model's
 # WebAssembly (WebAssembly.instantiate) in the page; it is not `eval` of JavaScript, and no script
-# from elsewhere may run. WebLLM runs in the page itself (no worker: no worker-src), nothing is
-# framed (no frame-src). The Preview pane's frame is an `srcdoc` document - written in the page,
-# not loaded from a URL - so it needs no frame-src (nothing may still be framed from anywhere), and it
-# INHERITS this policy: a script a model wrote into a page cannot run there (nor can it under the
-# frame's empty sandbox and the document's own policy, apps/studio/src/preview.ts). So no inline
-# script may run, nothing may be framed or frame it. apps/studio's preview server sends this same policy (its vite.config.ts reads
-# it from here) and its browser tests fail on a violation.
+# from elsewhere may run. WebLLM runs in the page itself (no worker: no worker-src).
+# frame-src is ONE origin: the LIVE site preview (apps/app-sandbox's static files on
+# agent-demo-apps.dudko.workers.dev - another site, holding nothing of this page's), where a built
+# site's scripts run under a policy of their own with no connection at all
+# (apps/studio/src/site-preview.ts). The fallback preview's frame is an `srcdoc` document - written
+# in the page, not loaded from a URL - which INHERITS this policy: a script a model wrote into a
+# page cannot run there (nor can it under the frame's empty sandbox and the document's own policy,
+# apps/studio/src/preview.ts). So no inline script may run, nothing else may be framed, nothing
+# may frame it. apps/studio's preview server sends this same policy (its vite.config.ts reads
+# it from here; on loopback frame-src names its own other loopback name) and its browser tests
+# fail on a violation.
 /studio/*
-  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; manifest-src 'self'; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https://agent-demo-apps.dudko.workers.dev; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'
 
 /studio/assets/*
   Cache-Control: public, max-age=31536000, immutable

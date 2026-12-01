@@ -1,0 +1,13 @@
+# The static assets of this Worker (Cloudflare's static assets answer them; the Worker script is
+# never invoked for them - no run_worker_first). Only the site preview of Pipeline Studio is here
+# (/site-preview/v1/: protocol.js, loader.js, sw.js). Its own policy: its scripts only, no
+# connection at all, framed by Pipeline Studio only. The pages of a previewed site are NOT these
+# assets: the service worker answers them with a policy of its own (protocol.js, sitePolicy).
+# apps/app-sandbox/tests/site-preview.test.ts pins this file.
+/site-preview/*
+  Content-Security-Policy: default-src 'self' blob: data:; script-src 'self' blob:; style-src 'self'; connect-src 'none'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors https://agent.dudko.dev
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cache-Control: no-cache
+  X-Robots-Tag: noindex, nofollow
+  Strict-Transport-Security: max-age=31536000

@@ -10,6 +10,21 @@ at `/sandbox/v1/<policy>`. The demo (https://agent.dudko.dev/demo/) and the app
 runs on an origin of its own - `agent-demo-apps.dudko.workers.dev`, never `agent.dudko.dev` - with storage
 of its own and a real `Origin` on its requests (the specification's "sandbox proxy").
 
+It also serves, as **static assets** (Cloudflare answers them without running the Worker - free,
+nothing of them passes through a script), Pipeline Studio's **site preview** at
+`/site-preview/v1/` (`public/`): the page Studio (https://agent.dudko.dev/studio/) frames to RUN a
+site its pipeline built - its scripts, its web components - on this origin instead of its own. The
+Studio posts the site's files as bytes (`postMessage`); the loader takes them from its parent on
+`https://agent.dudko.dev` with the nonce of its address only, deletes every earlier preview's
+files, keeps these in the visitor's Cache Storage under a random session and opens its
+`index.html`; the service worker (`sw.js`, scope `/site-preview/v1/`) answers that session's paths
+- so relative paths resolve - each with a policy it makes itself: `default-src 'self' blob: data:;
+script-src 'self' blob:; connect-src 'none'` (nothing the site runs reaches the network), no
+worker, frame, form or plugin, `frame-ancestors https://agent.dudko.dev`. The loader's own policy is
+`public/_headers`. It shares this origin with the MCP apps on purpose: both are untrusted content
+that holds no secret, kept off `agent.dudko.dev` (a site's script could reach an app's storage on
+this origin in the same browser, and the other way round - neither has anything of the person's).
+
 It is **not** the site's Worker (`apps/worker`, the root `wrangler.jsonc`): the site's requests
 never reach it, `pnpm nx build site` does not build it, and it is deployed by a Workers Builds
 project of its own (below).
@@ -35,6 +50,7 @@ free certificate covers `*.<domain>`), a route `*.<domain>/*` and a proxied `*` 
 | `…/<policy>?scheme=dark` (or `light`) | the same page and headers; the page and the app's frame declare that colour scheme (any other value: none) |
 | a `<policy>` the library would not write | 400 |
 | another method on that path | 405 |
+| `/site-preview/v1/` and its `protocol.js`, `loader.js`, `sw.js` | the static site preview (assets, no script) |
 | anything else (`/`, `/sandbox/v1`, `/robots.txt`, …) | 404 |
 | `ALLOWED_HOST_ORIGINS` missing or with an invalid entry | 503 |
 
@@ -60,8 +76,10 @@ Every answer: `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosnif
   (any Worker of the account on its workers.dev subdomain may frame the page; only the exact
   patterns may hand it an app). Change this if the site's Worker or the account's workers.dev
   subdomain is renamed.
-- No assets, no binding, no secret, no compatibility flag, no observability: nothing is stored or
-  logged.
+- `assets.directory: "./public"` - the site preview, static; no `run_worker_first`, no binding
+  (`tests/site-preview.test.ts` pins it). Its headers are `public/_headers`.
+- No binding, no secret, no compatibility flag, no observability: nothing is stored or logged by
+  the script.
 
 ## Set up on Cloudflare (once, by the owner)
 
@@ -92,6 +110,8 @@ Every answer: `X-Robots-Tag: noindex, nofollow`, `X-Content-Type-Options: nosnif
    curl -sI https://agent-demo-apps.dudko.workers.dev/sandbox/v1/eyJjIjpbXSwiciI6W119
    # 200, content-security-policy: default-src 'none'; … ; frame-ancestors https://agent.dudko.dev https://*.dudko.workers.dev
    curl -sI https://agent-demo-apps.dudko.workers.dev/        # 404
+   curl -sI https://agent-demo-apps.dudko.workers.dev/site-preview/v1/
+   # 200, content-security-policy: default-src 'self' blob: data:; … ; frame-ancestors https://agent.dudko.dev
    ```
 
    Then https://agent.dudko.dev/demo/ → MCP tab → connect a server whose tool comes with an app
@@ -108,5 +128,7 @@ pnpm nx run-many -t typecheck format:check build test -p app-sandbox
 npx wrangler dev --config apps/app-sandbox/wrangler.jsonc --local   # after the build; wrangler is not a dependency
 ```
 
+Locally Studio's `vite dev` / `vite preview` serve `public/site-preview/` the same way under the
+other loopback name (`apps/studio/vite.config.ts`), and its browser tests run against that.
 Locally and in the browser tests the demo does not use this Worker: `vite dev` / `vite preview`
 serve the same page with the same handler under the other loopback name (`apps/demo/vite.config.ts`).
