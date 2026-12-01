@@ -22,6 +22,11 @@ export type {
   ApproveOptions,
   RunGoalOptions,
 } from '@dudko.dev/agent-web-ui/controller'
+import { createPageContextCollector } from '@dudko.dev/agent-web-ui/controller'
+
+// What `pageContextCollector` answers before there is a controller: it shares nothing.
+const noPageContext = createPageContextCollector(() => undefined)
+
 export type { PendingQuestion } from '@dudko.dev/agent-web-ui'
 
 /**
@@ -250,7 +255,9 @@ export const createAgent = (
     run: async (goal, runOptions) => live()?.run(goal, runOptions),
     stop: () => live()?.stop(),
     stopRemote: () => live()?.stopRemote(),
-    send: (text) => live()?.send(text) ?? false,
+    send: (text, sendOptions) => live()?.send(text, sendOptions) ?? false,
+    previewPageContext: () => live()?.previewPageContext(),
+    pageContextCollector: () => live()?.pageContextCollector() ?? noPageContext,
     sendRemote: (text) => live()?.sendRemote(text) ?? false,
     stopSubagent: (id) => live()?.stopSubagent(id) ?? false,
     forgetSkill: async (name) => (await live()?.forgetSkill(name)) ?? false,

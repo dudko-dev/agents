@@ -28,6 +28,10 @@ import {
   type AgentControllerOptions,
   type AgentControllerSnapshot,
 } from '@dudko.dev/agent-web-ui/controller'
+import { createPageContextCollector } from '@dudko.dev/agent-web-ui/controller'
+
+// What `pageContextCollector` answers before there is a controller: it shares nothing.
+const noPageContext = createPageContextCollector(() => undefined)
 
 /** `useAgent`'s options: the controller's (`onEvent`, `autoStart`, `approvals`, …). */
 export type UseAgentOptions = AgentControllerOptions
@@ -147,7 +151,9 @@ export const useAgent = (
     run: async (goal, runOptions) => c()?.run(goal, runOptions),
     stop: () => c()?.stop(),
     stopRemote: () => c()?.stopRemote(),
-    send: (text) => c()?.send(text) ?? false,
+    send: (text, sendOptions) => c()?.send(text, sendOptions) ?? false,
+    previewPageContext: () => c()?.previewPageContext(),
+    pageContextCollector: () => c()?.pageContextCollector() ?? noPageContext,
     sendRemote: (text) => c()?.sendRemote(text) ?? false,
     stopSubagent: (id) => c()?.stopSubagent(id) ?? false,
     forgetSkill: async (name) => (await c()?.forgetSkill(name)) ?? false,

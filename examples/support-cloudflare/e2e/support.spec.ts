@@ -31,6 +31,33 @@ test('a visitor passes Turnstile, asks about the libraries and gets an answer; a
   expect(cookie?.httpOnly).toBe(true)
 })
 
+test("the page the visitor is on reaches the model: a known path with the SITE's title; an unknown one is dropped", async ({
+  page,
+}) => {
+  await openChat(page)
+  // The local page is "/" - the site's Home; its own <title> is not what the model reads.
+  const before = (await scriptedLog()).messages.length
+  await ask(page, 'How do I install the Node agent?')
+  await expect(page.locator(`${chat} .awr-md`).last()).toContainText('npm install')
+  const seen = (await scriptedLog()).messages.slice(before).map((m) => m.user)
+  const withContext = seen.filter((u) => u.includes('PAGE CONTEXT'))
+  expect(withContext.length).toBeGreaterThan(0)
+  for (const u of withContext) {
+    expect(u).toContain('| path: /')
+    expect(u).toContain('| title: Home')
+    expect(u).not.toContain('local demo')
+  }
+  // A path that is not one of the site's pages: the message goes, the context does not.
+  await page.evaluate(() => history.pushState({}, '', '/admin/secret'))
+  const after = (await scriptedLog()).messages.length
+  await ask(page, 'And how do I configure the browser agent?')
+  await expect.poll(async () => (await scriptedLog()).messages.length).toBeGreaterThan(after + 1)
+  await expect(page.locator(`${chat} .awr-md`)).toHaveCount(2)
+  const later = (await scriptedLog()).messages.slice(after).map((m) => m.user)
+  expect(later.some((u) => u.includes('PAGE CONTEXT'))).toBe(false)
+  expect(later.some((u) => u.includes('/admin/secret'))).toBe(false)
+})
+
 test('an off-topic message is refused with the fixed text - the agent never runs', async ({
   page,
 }) => {

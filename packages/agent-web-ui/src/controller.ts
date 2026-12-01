@@ -980,3 +980,13 @@ export const createAgentController = (
 
 // The agent on a server (the swarm's gateway): the same snapshot and methods, no agent here.
 export * from './remote-controller.js'
+
+// The page context's collector, for bindings that import this entry only (one that shares nothing
+// stands in before a controller exists).
+export {
+  createPageContextCollector,
+  trackPageFocus,
+  type PageContext,
+  type PageContextCollector,
+  type PageContextOptions,
+} from './page-context.js'
