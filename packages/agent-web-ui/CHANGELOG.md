@@ -1,3 +1,11 @@
+# 0.0.10 / 2026-12-01
+
+### :tada: Enhancements
+- Motion by default: `--awr-motion-*` tokens (durations, curves, distances) and the chat root's `data-awr-motion` (`auto` | `reduced` | `none`); side panels, menus, dialogs, the app sheet, cards and notices ease in and out, a live message rises in, restored history never animates; `prefers-reduced-motion` honoured; `./motion` helpers (`agentMotionOf`, `motionAttribute`, `enteringMessageIds`, `exitDurationMs`) (#237)
+- The remote controller's snapshot says `restoring` while a server session replays, so a chat shows a placeholder instead of the empty state (#237)
+- Approval card: words never break mid-word at 320 px; a test run's counts on the tool result (#231)
+- Pipeline validation: a loop bounded by the limits is a note, not a warning (#238)
+
 # 0.0.9 / 2026-12-01
 
 ### :tada: Enhancements

@@ -1,3 +1,10 @@
+# 0.0.53 / 2026-12-01
+
+### :tada: Enhancements
+- `<AgentChat motion>` (`auto` | `reduced` | `none`); panels, menus, dialogs, cards and notices animate in and out (exit ghosts); a saved chat shows a placeholder, then its messages - no empty-state flash (#237)
+- `PipelineEditor`'s `multilineRequest` and the `runHint` label: Ctrl/Cmd+Enter runs, Enter is a new line (#238)
+- On ui 0.0.10
+
 # 0.0.52 / 2026-12-01
 
 ### :tada: Enhancements
