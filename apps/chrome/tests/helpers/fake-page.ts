@@ -1,0 +1,180 @@
+import type { TabLike } from '../../src/handlers.ts'
+import type { PageChromeLike } from '../../src/page-handlers.ts'
+
+/**
+ * A stand-in for the page APIs the worker uses (`chrome.scripting`, `chrome.permissions`,
+ * `chrome.debugger`, the tab calls of pages): tabs in memory, granted sites and DevTools as sets,
+ * every call recorded. `pageAgent` answers the page agent's commands as a tab would.
+ */
+export interface FakePage extends PageChromeLike {
+  calls: string[]
+  tabs: PageChromeLike['tabs'] & { all: TabLike[] }
+  granted: Set<string>
+  debuggerOn: { value: boolean }
+  injected: Set<number>
+  attached: Set<number>
+  /** Fire a DevTools event, as Chrome does. */
+  emit: (tabId: number, method: string, params: unknown) => void
+  detachFromChrome: (tabId: number) => void
+  sentCommands: { tabId: number; method: string; params?: object }[]
+  registered: Set<string>
+}
+
+export const fakePage = (opts: {
+  tabs: TabLike[]
+  granted?: string[]
+  debuggerOn?: boolean
+  pageAgent?: (tabId: number, cmd: Record<string, unknown>) => unknown
+}): FakePage => {
+  const calls: string[] = []
+  const all = opts.tabs.map((t) => ({ ...t }))
+  const granted = new Set(opts.granted ?? [])
+  const debuggerOn = { value: opts.debuggerOn ?? false }
+  const injected = new Set<number>()
+  const attached = new Set<number>()
+  const registered = new Set<string>()
+  const sentCommands: FakePage['sentCommands'] = []
+  const onEvent: ((s: { tabId?: number }, m: string, p?: unknown) => void)[] = []
+  const onDetach: ((s: { tabId?: number }, r: string) => void)[] = []
+  const tab = (id: number) => {
+    const t = all.find((x) => x.id === id)
+    if (!t) throw new Error(`No tab with id: ${id}.`)
+    return t
+  }
+  const siteOfOrigin = (o: string) => o.replace(/^https?:\/\//, '').replace(/\/\*$/, '')
+  return {
+    calls,
+    granted,
+    debuggerOn,
+    injected,
+    attached,
+    registered,
+    sentCommands,
+    emit: (tabId, method, params) => onEvent.forEach((cb) => cb({ tabId }, method, params)),
+    detachFromChrome: (tabId) => {
+      attached.delete(tabId)
+      onDetach.forEach((cb) => cb({ tabId }, 'canceled_by_user'))
+    },
+    tabs: {
+      all,
+      get: async (id) => {
+        calls.push('tabs.get')
+        return { ...tab(id) }
+      },
+      update: async (id, { url }) => {
+        calls.push(`tabs.update ${url}`)
+        tab(id).url = url
+        return { ...tab(id) }
+      },
+      goBack: async () => {
+        calls.push('tabs.goBack')
+      },
+      captureVisibleTab: async () => {
+        calls.push('tabs.captureVisibleTab')
+        return 'data:image/png;base64,AAAA'
+      },
+    },
+    scripting: {
+      executeScript: async (inj) => {
+        const tabId = inj.target.tabId
+        if (inj.files) {
+          calls.push(`inject ${inj.files.join(',')}`)
+          injected.add(tabId)
+          return [{ result: undefined }]
+        }
+        const cmd = (inj.args?.[0] ?? {}) as Record<string, unknown>
+        calls.push(`page ${String(cmd.cmd)}`)
+        if (!injected.has(tabId)) return [{ result: { __missing: true } }]
+        return [{ result: opts.pageAgent?.(tabId, cmd) ?? { ok: true } }]
+      },
+      registerContentScripts: async (scripts) => {
+        calls.push('register')
+        for (const s of scripts) registered.add(s.id)
+      },
+      unregisterContentScripts: async (f) => {
+        calls.push('unregister')
+        for (const id of f?.ids ?? []) registered.delete(id)
+      },
+      getRegisteredContentScripts: async () => [...registered].map((id) => ({ id })),
+    },
+    permissions: {
+      contains: async ({ permissions, origins }) => {
+        if (permissions?.includes('debugger') && !debuggerOn.value) return false
+        return (origins ?? []).every((o) => granted.has(siteOfOrigin(o)))
+      },
+    },
+    get debugger() {
+      return {
+        attach: async ({ tabId }: { tabId: number }) => {
+          calls.push(`attach ${tabId}`)
+          attached.add(tabId)
+        },
+        detach: async ({ tabId }: { tabId: number }) => {
+          calls.push(`detach ${tabId}`)
+          attached.delete(tabId)
+        },
+        sendCommand: async ({ tabId }: { tabId: number }, method: string, params?: object) => {
+          sentCommands.push({ tabId, method, ...(params ? { params } : {}) })
+          if (method === 'Page.getLayoutMetrics')
+            return { cssVisualViewport: { clientWidth: 800, clientHeight: 600 } }
+          if (method === 'Page.captureScreenshot') return { data: 'BBBB' }
+          if (method === 'Accessibility.getFullAXTree')
+            return {
+              nodes: [
+                { nodeId: '1', role: { value: 'RootWebArea' }, name: { value: 'Page' } },
+                { nodeId: '2', parentId: '1', role: { value: 'button' }, name: { value: 'Go' } },
+                { nodeId: '3', parentId: '1', ignored: true, role: { value: 'generic' } },
+              ],
+            }
+          return {}
+        },
+        onEvent: { addListener: (cb: (typeof onEvent)[number]) => onEvent.push(cb) },
+        onDetach: { addListener: (cb: (typeof onDetach)[number]) => onDetach.push(cb) },
+      }
+    },
+    tabsQuery: async () => all.map((t) => ({ ...t })),
+  }
+}
+
+export const WEB: TabLike = {
+  id: 1,
+  windowId: 1,
+  index: 0,
+  active: true,
+  pinned: false,
+  title: 'Shop',
+  url: 'https://shop.example/cart',
+}
+export const BACKGROUND: TabLike = {
+  ...WEB,
+  id: 2,
+  index: 1,
+  active: false,
+  title: 'Docs',
+  url: 'https://docs.example/',
+}
+export const SETTINGS: TabLike = {
+  ...WEB,
+  id: 3,
+  index: 2,
+  active: false,
+  title: 'Settings',
+  url: 'chrome://settings',
+}
+export const STORE: TabLike = {
+  ...WEB,
+  id: 4,
+  index: 3,
+  active: false,
+  title: 'Store',
+  url: 'https://chromewebstore.google.com/detail/x',
+}
+export const INCOGNITO: TabLike = { ...WEB, id: 5, index: 0, incognito: true }
+export const LEAVING: TabLike = {
+  ...WEB,
+  id: 6,
+  index: 4,
+  active: false,
+  url: 'https://shop.example/',
+  pendingUrl: 'chrome://settings/',
+}

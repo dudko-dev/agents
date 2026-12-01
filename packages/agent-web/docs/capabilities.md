@@ -281,6 +281,8 @@ await agent.compact()           // manual: summarise the stored transcript now
   with a one-line stub ("… result cleared — call the tool again if you still
   need it"), keeping the newest `keepToolResults`. The calls stay, so the model
   knows what it did. Clearing is sticky, so the cached prefix doesn't flip back.
+  A picture or a file in a tool result (a host tool's `toModelOutput` content) counts
+  `MEDIA_PART_TOKENS` (1 600) in the loop's estimate, never its bytes as text.
 
 **What "fits" means.** The threshold is a share of the window (85% by default) and it is
 judged on the **whole context** of the next call: the fixed prompt (stage instructions, tool

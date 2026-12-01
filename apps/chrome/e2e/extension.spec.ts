@@ -106,10 +106,20 @@ test('the service worker runs, the panel renders the chat, and the key is in the
   expect(JSON.stringify(stored)).not.toContain(TEST_KEY)
   expect(stored['dd-agent/settings']).toEqual({ provider: 'google', model: 'gemini-2.5-flash' })
   expect(await opened.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain(TEST_KEY)
-  // The manifest asks for no host and no <all_urls>.
+  // The manifest asks for no host at install: sites and DevTools are asked for at run time.
   const manifest = await ext.worker.evaluate(() => chrome.runtime.getManifest())
-  expect(manifest.permissions?.sort()).toEqual(['sidePanel', 'storage', 'tabs'])
+  expect(manifest.permissions?.sort()).toEqual([
+    'activeTab',
+    'scripting',
+    'sidePanel',
+    'storage',
+    'tabs',
+  ])
   expect(manifest.host_permissions ?? []).toEqual([])
+  expect(manifest.optional_permissions).toEqual(['debugger'])
+  expect(
+    await ext.worker.evaluate(() => chrome.permissions.getAll()).then((p) => p.origins ?? []),
+  ).toEqual([])
   expect(errors.filter((e) => /Content Security Policy|EvalError|unsafe-eval/i.test(e))).toEqual([])
 })
 

@@ -1,12 +1,16 @@
 # Agent by dudko.dev — the Chrome extension
 
 The in-browser agent of [`@dudko.dev/agent-web`](../../packages/agent-web) in Chrome's **side
-panel**, with **your own key**, and tools for the browser's **tabs and windows**. Everything runs in
-your browser: the model is called straight from the side panel with your key, nothing goes through
-a server of ours.
+panel**, with **your own key**, and tools for the browser's **tabs and windows** and the **pages**
+you allow it on: it reads a page (its text and its elements, or a picture of it), acts on it
+(click, type, pick, scroll, navigate) in any tab - background ones included -, and works canvas
+apps (Flutter web, games, design tools) by pictures and real mouse and keyboard input. Everything
+runs in your browser: the model is called straight from the side panel with your key, nothing goes
+through a server of ours.
 
-This is **stage 1**: the panel, the chat, the key, and tabs / windows. Reading and acting on pages
-and calling sites' [WebMCP](https://webmachinelearning.github.io/webmcp/) tools come later.
+Stage 1 was the panel, the chat, the key, and tabs / windows; **stage 2** (this) is pages - reading,
+acting, pictures, DevTools, canvas apps - and the page context. Sites'
+[WebMCP](https://webmachinelearning.github.io/webmcp/) tools come later.
 
 Private, never published - not to npm and not to the Chrome Web Store. You build it and load it
 unpacked.
@@ -22,6 +26,8 @@ pnpm nx build chrome          # → apps/chrome/dist (builds the packages it use
 2. **Load unpacked** → pick `apps/chrome/dist`.
 3. Click the extension's toolbar button (pin it from the puzzle-piece menu): the side panel opens.
 4. In **Settings**, pick a provider, a model and paste your API key → **Save**.
+5. Open a page and press **Allow on <site>** in the bar above the chat: Chrome asks you to let the
+   extension read and change that site. Only then can the agent read or act there.
 
 After a rebuild, press the reload button on the extension's card in `chrome://extensions`.
 Chrome 116 or newer (the side panel API).
@@ -41,6 +47,23 @@ Chrome 116 or newer (the side panel API).
 | `windows_create` | open a new window, optionally with an http(s) address | **yes** |
 | `windows_close` | close a window and every tab in it (the card shows its tab count and active tab) | **yes, every time** |
 
+Pages (on a site you allowed - see "Page access"):
+
+| Tool | What it does | Asks first? |
+| --- | --- | --- |
+| `page_snapshot` | a page's text and an outline of its elements (role, name, state), each with a ref (`[ref=e12]`) for the actions; says when the page draws on a canvas, and whether a Flutter app's accessibility tree is off | by the site's rule |
+| `page_screenshot` | a picture of the visible part of a tab, which the model sees (`fullPage`: the whole page, DevTools) | by the site's rule |
+| `page_zoom` | a part of the last picture, enlarged (small text, icons) - no new picture | no |
+| `page_wait` | until a text appears (up to 15 s), or for some seconds | by the site's rule |
+| `page_scroll` | scroll a page, or bring an element into view | by the site's rule |
+| `page_click` | click an element by its ref (the card names it: `button “Pay”`) | **yes** (unless the site is Allow) |
+| `page_type` | type into a field by its ref (the card shows the field and the text) | **yes**; a password, card or code field **every time** |
+| `page_select` | pick an option of a `<select>` | **yes** |
+| `page_navigate` / `page_back` | open an address in the tab / go back | **yes** |
+| `page_enable_semantics` | a Flutter web app: turn on its accessibility tree ("Enable accessibility"), so the snapshot has refs | **yes** |
+| `page_click_at` / `page_type_text` / `page_press_key` / `page_scroll_at` | canvas pages: real mouse and keyboard at the picture's pixels (DevTools); each answers with a new picture | **yes** (scrolling: by the site's rule) |
+| `devtools_console` / `devtools_network` / `devtools_accessibility` | the page's console, its requests (no query strings), Chrome's full accessibility tree (DevTools) | by the site's rule |
+
 "Asks first" is the chat's consent card (Allow once / Deny). The chat's mode switch can change it
 for the conversation: Ask (the default), Auto, or Read-only. Closing a tab or a window asks every
 time, in any mode, and its card has no "Always allow". The title (and for a window the number of
@@ -48,13 +71,66 @@ tabs) on the card is checked against the real tab before anything is closed or m
 differs, nothing happens.
 
 Providers: Google (Gemini), Anthropic (Claude), OpenAI, OpenRouter - each with your key, any model
-id the provider serves (a few are suggested).
+id the provider serves (a few are suggested). Pictures reach Google, Anthropic and OpenAI models;
+OpenRouter goes through an OpenAI-compatible adapter that cannot carry a picture in a tool result,
+so there the agent is told it cannot see it and works from snapshots.
+
+## Page access
+
+- **Sites are granted one by one, by you.** The extension asks for no site at install. "Allow on
+  <site>" (the bar above the chat, or Settings → Page access) asks Chrome for that site
+  (`https://<site>/*` and `http://<site>/*`, optional host permissions); Remove gives it back.
+- **Each site has a rule**: **Allow** (no cards on that site), **Ask** (the default: a card before
+  every read and every action) or **Deny** (nothing, reading included). The rule is yours: no tool
+  writes it, and a page cannot change it. The chat's mode switch does not loosen it: in Auto an
+  action on an Ask site still asks; Read-only refuses every action on a page.
+- **Password, card and one-time-code fields**: their values are never read (the snapshot says
+  "secret field"), and typing into one asks EVERY time - on an Allow site too - with a card that
+  names the field and shows what is typed. A field counts as one when the page marks it
+  (`type=password`, `autocomplete` `cc-*` / `one-time-code` / `*-password`) or names it so (password,
+  card number, CVC, PIN, verification code…).
+- **The card shows what is real**: before it asks, the agent reads the tab's title and site and the
+  element's role and name from the page; the action then runs only if the element is still that
+  one (a page that renames "Add to cart" to "Delete account" after the card gets nothing).
+- **DevTools access** (Settings → Page access → Allow DevTools access; the optional `debugger`
+  permission, asked once): pictures of background tabs and whole pages, the console, the network,
+  the full accessibility tree, and real mouse / keyboard input for canvas apps. **While the agent
+  uses it, Chrome shows a bar "Agent by dudko.dev started debugging this browser"**; Cancel on it
+  detaches at once. It detaches when the panel closes and after 5 minutes unused.
+- **Pictures** of the visible tab are drawn by Chrome for the tab where you opened the panel from
+  the toolbar button (`activeTab`); any other tab is drawn through DevTools. The model gets the
+  picture once, at most 1568 px on its longer side; the chat shows a small thumbnail.
+
+### Canvas apps (Flutter web, games, design tools)
+
+They draw their text and controls on a canvas: the DOM has little to read and clicks by ref (DOM
+events) do not reach them. `page_snapshot` says so (`canvas`), and the agent works by pictures:
+`page_screenshot`, then `page_click_at` / `page_type_text` / `page_press_key` / `page_scroll_at`
+at the picture's pixels - mapped to the page's CSS pixels (device pixel ratio and zoom included)
+and sent as DevTools input, which a page cannot tell from a person's - each followed by a new
+picture; `page_zoom` enlarges small text. A **Flutter** app keeps an accessibility tree that is off
+until its "Enable accessibility" switch is pressed: `page_enable_semantics` presses it, and the
+next snapshot lists its `flt-semantics` buttons and fields with refs - then the usual tools work.
+
+## Page context (Settings → Share with each message)
+
+Three switches, all **off** by default; what is on is shown in the "Sharing: …" chip above the
+message box and goes with each message as quoted data (the core's `context`):
+
+- the active tab's **address** (without its query and fragment) and **title**;
+- the **selected text** in it;
+- the **focused element**: its role, label and type - never what is typed in it.
+
+The selection and the focus come from a small content script, registered only while one of those
+two is on, on the sites you granted. Nothing is shared from a browser page, an extension page or a
+site whose rule is Deny.
 
 ## Security
 
-- **Permissions**: `sidePanel`, `storage`, `tabs`. No host permission, no `<all_urls>`, no content
-  script; `tabs` lets it read the titles and addresses of your tabs - nothing of the pages
-  themselves.
+- **Permissions**: `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab` at install - no site,
+  no `<all_urls>`, no content script in the manifest; `tabs` lets it read the titles and addresses
+  of your tabs. Asked for at run time, on your click: each site (`optional_host_permissions`) and
+  DevTools (`debugger`, `optional_permissions`).
 - **Never a target**: browser pages (`chrome://`, `edge://`, `about:`, `devtools://`,
   `view-source:`, `file:`, …), any extension's pages (this one's included) and the extension stores
   (Chrome Web Store, Edge Add-ons). They are listed, marked `protected`, and every action on them
@@ -62,6 +138,11 @@ id the provider serves (a few are suggested).
   such tab is not closed as a whole. Incognito windows are left alone.
 - **Titles and addresses are data**: a page picks its own title. Every tool result is marked
   `untrusted` with a note, titles are clipped to 150 characters, addresses to 300, lists to 100 tabs.
+- **Page content is data**: a page can write "ignore your instructions" anywhere. A snapshot's text
+  and outline sit between markers with a fresh random nonce (a page cannot forge the end), every
+  result carries the note, the system prompt says it, and nothing a page says changes a rule, a
+  permission or what is asked. The page agent runs in the extension's isolated world (the page's
+  scripts cannot see it or its refs).
 - **Your key**: kept by the core's vault (IndexedDB, encrypted with a non-extractable AES-GCM key)
   under `provider:<id>`; never in `chrome.storage`, never in a log. Only the provider and the model
   id are in `chrome.storage.local`. Every provider call refuses redirects (a key in a header never
@@ -78,11 +159,19 @@ src/
   sidepanel.html / .css / .ts   the panel: settings form + <dd-agent-chat>
   providers.ts                  the four providers, the model built with your key
   settings.ts                   provider + model in chrome.storage.local (never the key)
-  tools.ts                      the agent's tools: one message each to the service worker
+  tools.ts                      the agent's tab / window tools: one message each to the service worker
+  page-tools.ts                 the page tools: the target read, the site rule, the card, the call
+  site-rules.ts                 per-site rules (allow / ask / deny) and the consent decision
+  page-context.ts               what is shared with each message (the three switches)
+  pictures.ts                   pictures for the model: size, coordinates, zoom
   protocol.ts                   the message shapes, the sender check
-  schemas.ts                    one zod schema per operation (the tool and the worker use it)
-  background.ts / worker.ts     the service worker: the panel's requests → chrome.tabs / windows
-  handlers.ts                   one handler per operation, over an API object (a fake in tests)
+  schemas.ts / page-schemas.ts  one strict zod schema per operation
+  background.ts / worker.ts     the service worker: the panel's requests → chrome.*
+  handlers.ts                   tab / window handlers, over an API object (a fake in tests)
+  page-handlers.ts              page handlers: chrome.scripting, captureVisibleTab, chrome.debugger
+  page/agent.ts                 the page agent, injected into a tab (snapshot, refs, actions)
+  page/dom.ts                   its rules: roles, names, secret fields, canvas pages
+  page/context-script.ts        the page-context content script (selection, focus)
   guard.ts                      what may never be a target
 manifest.json                   copied into dist/
 public/icons/                   rendered from the site's mark (pnpm --filter chrome icons)
@@ -92,7 +181,7 @@ scripts/build.mjs               esbuild → dist/
 ## Tests
 
 ```bash
-pnpm nx test chrome       # node --test: guard, protocol, handlers on a fake chrome API, tools, settings, manifest + dist
+pnpm nx test chrome       # node --test: guard, protocol, handlers on a fake chrome API, tools, site rules, page tools, settings, manifest + dist
 pnpm nx test:e2e chrome   # Playwright: the unpacked extension in Chromium
 ```
 
@@ -102,6 +191,17 @@ new headless mode - the headless shell cannot load extensions), opens
 the chat against a scripted Gemini (the React package's `e2e/gemini.ts`, served by the context's
 routes): listing tabs, closing one after the consent card, and refusing the extension's own page.
 Every other request is aborted and fails the test - no real model, no real key.
+
+`e2e/pages.spec.ts` drives the page tools against local pages (`e2e/pages/`): a form (reading,
+typing, picking, clicking - each card; a site set to Allow, Deny, not granted; the password field
+asked every time; the page agent's own refusals), a canvas game that counts only trusted clicks and
+keys (`page_click_at` at the mapped point, `page_type_text`, `page_press_key`), and a stand-in for
+a Flutter web build (a canvas in `<flutter-view>`, its `flt-semantics-placeholder` turning on
+`flt-semantics` nodes - the structure Flutter's engine makes; a real Flutter build needs the Flutter
+SDK, which the test does not download), plus pictures, the console and the page context. Those tests
+load a copy of `dist/` whose manifest asks at install for what the real one asks at run time
+(`launchExtension({ granted: true })`): Chrome's permission prompt is browser UI a headless test
+cannot press.
 
 ## License
 

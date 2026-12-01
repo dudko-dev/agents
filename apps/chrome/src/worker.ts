@@ -1,4 +1,5 @@
 import { createHandlers, runOp, type ChromeLike } from './handlers.ts'
+import type { PageChromeLike } from './page-handlers.ts'
 import {
   isOnChannel,
   isPanelSender,
@@ -11,8 +12,12 @@ import {
  * The service worker's message handler, apart from `chrome.runtime` so the tests drive it:
  * `undefined` = not ours (another channel: let other listeners answer), else the answer.
  */
-export const createMessageHandler = (api: ChromeLike, extensionId: string) => {
-  const handlers = createHandlers(api)
+export const createMessageHandler = (
+  api: ChromeLike,
+  extensionId: string,
+  page?: PageChromeLike,
+) => {
+  const handlers = createHandlers(api, page)
   return (message: unknown, sender: SenderLike): Promise<BrowserResponse> | undefined => {
     if (!isOnChannel(message)) return undefined
     if (!isPanelSender(sender, extensionId))

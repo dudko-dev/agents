@@ -180,3 +180,43 @@ test('createToolResultClearer: works by position, so repeated tool call ids are 
   assert.match(values[1], /cleared/)
   assert.equal(values[2], big)
 })
+
+test('createToolResultClearer: a picture counts as a picture, never its bytes as text', () => {
+  const infos: { beforeTokens: number }[] = []
+  // Far over a few thousand tokens as JSON text (a Uint8Array stringifies key by key) - and as base64.
+  const bytes = new Uint8Array(400_000).fill(137)
+  const base64 = 'iVBORw0KGgo'.repeat(40_000)
+  const shot = (id: string, data: unknown) =>
+    ({
+      role: 'tool',
+      content: [
+        {
+          type: 'tool-result',
+          toolCallId: id,
+          toolName: 'page_screenshot',
+          output: {
+            type: 'content',
+            value: [
+              { type: 'text', text: '{"width":1568}' },
+              { type: 'file', mediaType: 'image/png', data: { type: 'data', data } },
+            ],
+          },
+        },
+      ],
+    }) as never
+  const clear = createToolResultClearer({ triggerTokens: 5000, keep: 1 }, (i) => {
+    infos.push(i as { beforeTokens: number })
+  })
+  const round = [{ role: 'user', content: 'look' } as never, shot('a', bytes), shot('b', base64)]
+  // Two pictures, about 1 600 tokens each: under the trigger, nothing cleared.
+  assert.equal(clear(round), round)
+  assert.equal(infos.length, 0)
+  // A third crosses it: the oldest are cleared, and the estimate says thousands, not millions.
+  const more = [...round, shot('c', bytes), shot('d', bytes)]
+  clear(more)
+  assert.equal(infos.length, 1)
+  assert.ok(
+    infos[0].beforeTokens > 5000 && infos[0].beforeTokens < 10_000,
+    String(infos[0].beforeTokens),
+  )
+})

@@ -147,10 +147,18 @@ package, six private apps and private examples (with their shared package):
   bundled - an extension runs no remote code, and has no import map for the core's registry, so
   the panel builds its models itself), and tools for the browser's tabs and windows, each a thin
   wrapper over `chrome.tabs` / `chrome.windows` in the service worker, reached by a message
-  (`src/protocol.ts`). Permissions `sidePanel`, `storage`, `tabs` only - no host permission;
-  `chrome://`, extension pages and the stores are never targets (`src/guard.ts`); changing
-  actions ask through the consent gate. esbuild into `dist/` (load unpacked); `test:e2e` loads it
-  into Chromium. Stage 1 of a larger plan (pages, WebMCP); its own `CLAUDE.md` has the rules.
+  (`src/protocol.ts`); and (stage 2) PAGES: a snapshot with element refs and pictures through a page
+  agent injected by `chrome.scripting` into the extension's isolated world, actions by ref (click,
+  type, select, scroll, navigate) in any tab, DevTools (`chrome.debugger`: console, network, the
+  accessibility tree, full-page pictures, trusted input for canvas apps - Flutter web's semantics
+  turned on), and the page context (the active tab, selection, focus; three switches, off). At
+  install `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab` - no host permission; each SITE
+  and DevTools are asked at run time on the person's click (optional permissions); per-site rules
+  (allow / ask / deny), a card before every action on an Ask site naming the tab and the element,
+  password / card / code fields asked every time; page content is untrusted data. `chrome://`,
+  extension pages and the stores are never targets (`src/guard.ts`). esbuild into `dist/` (load
+  unpacked); `test:e2e` loads it into Chromium against local pages (a form, a canvas game, a
+  Flutter stand-in). WebMCP next; its own `CLAUDE.md` has the rules.
 - `apps/worker` — the Cloudflare Worker of the site, for `/mcp/*` only: the public demo MCP server at
   `/mcp/demo` (the demo's "Try the demo server"). Stateless, both protocol revisions, abuse limits
   in code; bundled to `apps/worker/dist/index.js`. The demo's `vite dev` / `vite preview` serve the
@@ -278,7 +286,7 @@ pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on plain HTML pages
 pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a JIT Angular page
 pnpm nx test:e2e site        # Playwright, the site's support chat over the built site
-pnpm nx test:e2e chrome      # Playwright, the unpacked extension in Chromium
+pnpm nx test:e2e chrome      # Playwright, the unpacked extension in Chromium (tabs, pages, canvas)
 pnpm nx test:e2e vscode      # Playwright, the VS Code extension's webview page
 pnpm nx test:e2e studio      # Playwright, Pipeline Studio against a local executor (wrangler dev)
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web

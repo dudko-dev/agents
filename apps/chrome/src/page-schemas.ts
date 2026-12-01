@@ -1,0 +1,115 @@
+import './zod-config.ts'
+import { z } from 'zod'
+
+/**
+ * The service worker's operations on PAGES (stage 2), each with a STRICT schema, checked where
+ * they are acted on (`protocol.ts`). The panel's page tools (`page-tools.ts`) send them after the
+ * consent gate; the model's own inputs are `PAGE_TOOL_INPUTS` - most are these, a few (the
+ * picture's coordinates) are mapped by the panel first.
+ */
+
+const tabId = z.number().int().nonnegative().describe('A tab id from tabs_list / tabs_get_active')
+export const ref = z
+  .string()
+  .regex(/^e[1-9][0-9]{0,6}$/)
+  .describe('An element ref from page_snapshot, like "e12"')
+const webUrl = z
+  .string()
+  .max(2048)
+  .describe('An http(s) address. Browser pages (chrome://), extension pages and stores are refused')
+/** Coordinates in CSS px of the viewport (the worker's); the model's are picture pixels. */
+const cssX = z.number().finite().min(-10_000).max(100_000)
+const cssY = z.number().finite().min(-10_000).max(100_000)
+
+export const MAX_TYPED_CHARS = 5000
+export const KEYS = [
+  'Enter',
+  'Tab',
+  'Escape',
+  'Backspace',
+  'Delete',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+  'Space',
+] as const
+
+export const PAGE_OP_SCHEMAS = {
+  /** The tab and, with a ref, the element: what a consent card shows. */
+  page_target: z.object({ tabId, ref: ref.optional() }).strict(),
+  page_focused: z.object({ tabId }).strict(),
+  page_snapshot: z.object({ tabId, maxChars: z.number().int().min(500).max(40_000) }).strict(),
+  page_act: z
+    .object({
+      tabId,
+      ref,
+      action: z.enum(['click', 'type', 'select']),
+      expect: z.string().max(400),
+      text: z.string().max(MAX_TYPED_CHARS).optional(),
+      clear: z.boolean().optional(),
+      submit: z.boolean().optional(),
+      option: z.string().max(400).optional(),
+      allowSecret: z.string().max(400).optional(),
+    })
+    .strict(),
+  page_scroll: z
+    .object({
+      tabId,
+      direction: z.enum(['up', 'down', 'left', 'right', 'top', 'bottom']),
+      ref: ref.optional(),
+    })
+    .strict(),
+  page_wait: z
+    .object({
+      tabId,
+      text: z.string().min(1).max(200).optional(),
+      timeoutMs: z.number().int().min(100).max(15_000),
+    })
+    .strict(),
+  page_navigate: z.object({ tabId, url: webUrl }).strict(),
+  page_back: z.object({ tabId }).strict(),
+  page_semantics: z.object({ tabId }).strict(),
+  page_capture: z.object({ tabId, fullPage: z.boolean() }).strict(),
+  cdp_input: z
+    .object({
+      tabId,
+      input: z.discriminatedUnion('type', [
+        z
+          .object({
+            type: z.literal('click'),
+            x: cssX,
+            y: cssY,
+            button: z.enum(['left', 'right', 'middle']),
+            clickCount: z.number().int().min(1).max(3),
+          })
+          .strict(),
+        z.object({ type: z.literal('key'), key: z.enum(KEYS) }).strict(),
+        z
+          .object({ type: z.literal('text'), text: z.string().min(1).max(MAX_TYPED_CHARS) })
+          .strict(),
+        z
+          .object({
+            type: z.literal('wheel'),
+            x: cssX,
+            y: cssY,
+            deltaX: z.number().finite().min(-20_000).max(20_000),
+            deltaY: z.number().finite().min(-20_000).max(20_000),
+          })
+          .strict(),
+      ]),
+    })
+    .strict(),
+  cdp_console: z.object({ tabId }).strict(),
+  cdp_network: z.object({ tabId }).strict(),
+  cdp_accessibility: z.object({ tabId }).strict(),
+  debugger_state: z.object({}).strict(),
+  debugger_detach: z.object({}).strict(),
+  context_script: z.object({ on: z.boolean() }).strict(),
+} as const
+
+export type PageOp = keyof typeof PAGE_OP_SCHEMAS

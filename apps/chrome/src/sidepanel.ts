@@ -1,6 +1,10 @@
 import './zod-config.ts'
 import '@dudko.dev/agent-web-element'
-import { VaultCredentialStore, type BrowserAgentConfig } from '@dudko.dev/agent-web'
+import {
+  VaultCredentialStore,
+  type BrowserAgentConfig,
+  type ToolApprovalMode,
+} from '@dudko.dev/agent-web'
 import {
   buildModel,
   credentialRefOf,
@@ -11,18 +15,52 @@ import {
 } from './providers.ts'
 import { cleanApiKey, cleanModelId, loadSettings, saveSettings, type Settings } from './settings.ts'
 import { createBrowserTools, panelAgentConfig, sendToWorker } from './tools.ts'
+import { createPageTools } from './page-tools.ts'
+import { preparePicture, zoomPicture } from './pictures.ts'
+import { protectedReason } from './guard.ts'
+import {
+  isSiteRule,
+  parseSiteRules,
+  ruleFor,
+  siteOf,
+  SITE_RULES_KEY,
+  type SiteRule,
+  type SiteRules,
+} from './site-rules.ts'
+import {
+  acceptReport,
+  contextEntries,
+  contextOn,
+  contextScriptNeeded,
+  CONTEXT_KEY,
+  parseContextSwitches,
+  type ActiveTabState,
+  type ContextReport,
+  type ContextSwitches,
+} from './page-context.ts'
+import { request } from './protocol.ts'
 
 /**
- * The side panel: a small settings form (provider, model, the person's own key) and the chat -
- * `<dd-agent-chat>` with the in-browser agent, the browser's tabs and windows as its tools, and
- * the consent gate in `ask-writes` (a card before anything that changes the browser).
+ * The side panel: a small settings form (provider, model, the person's own key; page access; what
+ * is shared with each message) and the chat - `<dd-agent-chat>` with the in-browser agent, the
+ * browser's tabs, windows and pages as its tools, and the consent gate in `ask-writes` (a card
+ * before anything that changes the browser; a card before every read and action on a page whose
+ * site's rule is "Ask").
  */
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T
 
+type ChatElement = HTMLElement & {
+  config?: BrowserAgentConfig
+  stop?: () => void
+  agent?: { toolApprovalMode?: ToolApprovalMode }
+  pageContext?: unknown
+}
+
 const credentials = new VaultCredentialStore()
-const chat = $<HTMLElement & { config?: BrowserAgentConfig; stop?: () => void }>('chat')
-const form = $<HTMLFormElement>('settings')
+const chat = $<ChatElement>('chat')
+const settingsBox = $<HTMLDivElement>('settings')
+const form = $<HTMLFormElement>('settings-form')
 const toggle = $<HTMLButtonElement>('settings-toggle')
 const providerSelect = $<HTMLSelectElement>('provider')
 const modelInput = $<HTMLInputElement>('model')
@@ -32,12 +70,50 @@ const keyState = $<HTMLSpanElement>('key-state')
 const keyLink = $<HTMLAnchorElement>('key-link')
 const status = $<HTMLParagraphElement>('status')
 const setupNote = $<HTMLParagraphElement>('setup-note')
+const siteBar = $<HTMLDivElement>('site-bar')
+const siteBarSite = $<HTMLSpanElement>('site-bar-site')
+const siteGrant = $<HTMLButtonElement>('site-grant')
+const siteRule = $<HTMLSelectElement>('site-rule')
+const siteList = $<HTMLUListElement>('site-list')
+const siteEmpty = $<HTMLParagraphElement>('site-empty')
+const devtoolsState = $<HTMLSpanElement>('devtools-state')
+const devtoolsToggle = $<HTMLButtonElement>('devtools-toggle')
+const shareBoxes = {
+  tab: $<HTMLInputElement>('share-tab'),
+  selection: $<HTMLInputElement>('share-selection'),
+  focus: $<HTMLInputElement>('share-focus'),
+}
 
-const tools = createBrowserTools(sendToWorker)
+let current: Settings | undefined
+let rules: SiteRules = {}
+let switches: ContextSwitches = parseContextSwitches(undefined)
+let activeTab: ActiveTabState | undefined
+const reports = new Map<number, ContextReport>()
+
+const tools = {
+  ...createBrowserTools(sendToWorker),
+  ...createPageTools({
+    send: sendToWorker,
+    rules: () => rules,
+    mode: () => chat.agent?.toolApprovalMode ?? 'ask-writes',
+    // OpenRouter goes through an OpenAI-compatible adapter, which turns a picture in a tool
+    // result into JSON text (the core's own rule for showing pictures).
+    seesPictures: () => current?.provider !== 'openrouter',
+    prepare: preparePicture,
+    zoom: (last, box) => zoomPicture(last.bitmap, last.geometry ?? fitOf(last), last.ratio, box),
+  }),
+}
+
+/** A full-page picture's size, for zooming into it. */
+const fitOf = (last: { bitmap: ImageBitmap; ratio: number }) => ({
+  width: Math.round(last.bitmap.width / last.ratio),
+  height: Math.round(last.bitmap.height / last.ratio),
+})
 
 const showSettings = (open: boolean): void => {
-  form.hidden = !open
+  settingsBox.hidden = !open
   toggle.setAttribute('aria-expanded', String(open))
+  if (open) void renderAccess()
 }
 
 const hasKey = async (provider: ProviderId): Promise<boolean> =>
@@ -62,6 +138,7 @@ const fillProvider = async (provider: ProviderId, model?: string): Promise<void>
 
 /** Build the agent for the settings (or show the note when there is no key). */
 const applySettings = async (settings: Settings): Promise<void> => {
+  current = settings
   const apiKey = await credentials.getApiKey(credentialRefOf(settings.provider))
   if (!apiKey) {
     // A run under way must not go on with a model built from a removed key: stop it, then drop
@@ -79,6 +156,201 @@ const applySettings = async (settings: Settings): Promise<void> => {
   chat.hidden = false
 }
 
+// ── page access: the site bar, the site list, DevTools ──────────────────────
+
+const originsOf = (site: string) => [`https://${site}/*`, `http://${site}/*`]
+
+const hasAccess = (site: string): Promise<boolean> =>
+  chrome.permissions.contains({ origins: originsOf(site) })
+
+const saveRules = async (next: SiteRules): Promise<void> => {
+  rules = parseSiteRules(next)
+  await chrome.storage.local.set({ [SITE_RULES_KEY]: rules })
+}
+
+const setRule = async (site: string, rule: SiteRule): Promise<void> => {
+  await saveRules({ ...rules, [site]: rule })
+  await render()
+}
+
+/** Ask Chrome for the site (a click in this panel: the gesture Chrome requires). */
+const grant = async (site: string): Promise<boolean> => {
+  const ok = await chrome.permissions.request({ origins: originsOf(site) })
+  if (ok && !Object.hasOwn(rules, site)) await saveRules({ ...rules, [site]: 'ask' })
+  if (ok && contextScriptNeeded(switches)) await syncContextScript()
+  await render()
+  return ok
+}
+
+const forget = async (site: string): Promise<void> => {
+  const next = { ...rules }
+  delete next[site]
+  await saveRules(next)
+  await chrome.permissions.remove({ origins: originsOf(site) }).catch(() => false)
+  await render()
+}
+
+const renderBar = async (): Promise<void> => {
+  const url = activeTab?.url
+  const site = siteOf(url)
+  if (!site || protectedReason(url)) {
+    siteBar.hidden = true
+    return
+  }
+  siteBar.hidden = false
+  const access = await hasAccess(site)
+  siteBarSite.textContent = access ? `Agent on ${site}` : `The agent cannot read ${site}`
+  siteGrant.hidden = access
+  siteGrant.textContent = `Allow on ${site}`
+  siteGrant.dataset.site = site
+  siteRule.value = ruleFor(rules, url)
+  siteRule.dataset.site = site
+  siteRule.disabled = !access
+}
+
+const renderAccess = async (): Promise<void> => {
+  const all = await chrome.permissions.getAll()
+  // The sites granted one by one (a pattern such as `https://*/*` names no site).
+  const listed = (all.origins ?? [])
+    .filter((o) => !o.includes('*.') && !/^\w+:\/\/\*\//.test(o))
+    .map((o) => siteOf(o.replace(/\/\*$/, '/')))
+    .filter(Boolean) as string[]
+  const sites = [...new Set([...Object.keys(rules), ...listed])].sort()
+  const granted = new Set<string>()
+  for (const site of sites) if (await hasAccess(site)) granted.add(site)
+  siteEmpty.hidden = sites.length > 0
+  siteList.replaceChildren(
+    ...sites.map((site) => {
+      const li = document.createElement('li')
+      const host = Object.assign(document.createElement('span'), {
+        className: 'site-list__host',
+        textContent: site,
+      })
+      const access = Object.assign(document.createElement('span'), {
+        className: 'site-list__access',
+        textContent: granted.has(site) ? '' : 'no access',
+      })
+      const select = document.createElement('select')
+      select.setAttribute('aria-label', `Rule for ${site}`)
+      for (const r of ['allow', 'ask', 'deny'] as const)
+        select.append(
+          Object.assign(document.createElement('option'), {
+            value: r,
+            textContent: r[0].toUpperCase() + r.slice(1),
+          }),
+        )
+      select.value = Object.hasOwn(rules, site) ? rules[site] : 'ask'
+      select.addEventListener('change', () => {
+        if (isSiteRule(select.value)) void setRule(site, select.value)
+      })
+      const remove = Object.assign(document.createElement('button'), {
+        type: 'button',
+        textContent: 'Remove',
+      })
+      remove.setAttribute('aria-label', `Remove ${site}`)
+      remove.addEventListener('click', () => void forget(site))
+      li.append(host, access, select, remove)
+      return li
+    }),
+  )
+  const debuggerOn = await chrome.permissions.contains({ permissions: ['debugger'] })
+  devtoolsState.textContent = debuggerOn ? 'on' : 'off'
+  devtoolsToggle.textContent = debuggerOn ? 'Turn DevTools access off' : 'Allow DevTools access'
+}
+
+const render = async (): Promise<void> => {
+  await renderBar()
+  if (!settingsBox.hidden) await renderAccess()
+}
+
+const refreshActiveTab = async (): Promise<void> => {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true })
+  activeTab =
+    tab?.id !== undefined && !tab.incognito
+      ? { id: tab.id, url: tab.url ?? tab.pendingUrl, title: tab.title }
+      : undefined
+  await renderBar()
+}
+
+siteGrant.addEventListener('click', () => {
+  const site = siteGrant.dataset.site
+  if (site) void grant(site)
+})
+
+siteRule.addEventListener('change', () => {
+  const site = siteRule.dataset.site
+  if (site && isSiteRule(siteRule.value)) void setRule(site, siteRule.value)
+})
+
+devtoolsToggle.addEventListener('click', () => {
+  void (async () => {
+    if (await chrome.permissions.contains({ permissions: ['debugger'] })) {
+      await chrome.runtime.sendMessage(request('debugger_detach', {})).catch(() => {})
+      await chrome.permissions.remove({ permissions: ['debugger'] })
+    } else {
+      await chrome.permissions.request({ permissions: ['debugger'] })
+    }
+    await renderAccess()
+  })()
+})
+
+// ── page context: what is shared with each message ──────────────────────────
+
+const applyContext = (): void => {
+  chat.pageContext = contextOn(switches)
+    ? { extra: () => contextEntries({ switches, rules, tab: activeTab, reports }) }
+    : undefined
+}
+
+const syncContextScript = async (): Promise<void> => {
+  await chrome.runtime
+    .sendMessage(request('context_script', { on: contextScriptNeeded(switches) }))
+    .catch(() => {})
+}
+
+for (const [key, box] of Object.entries(shareBoxes) as [
+  keyof ContextSwitches,
+  HTMLInputElement,
+][]) {
+  box.addEventListener('change', () => {
+    void (async () => {
+      switches = { ...switches, [key]: box.checked }
+      await chrome.storage.local.set({ [CONTEXT_KEY]: switches })
+      applyContext()
+      await syncContextScript()
+    })()
+  })
+}
+
+chrome.runtime.onMessage.addListener((message, sender) => {
+  const accepted = acceptReport(message, sender, chrome.runtime.id)
+  if (accepted) reports.set(accepted.tabId, accepted.report)
+  return false
+})
+
+chrome.tabs.onActivated.addListener(() => void refreshActiveTab())
+chrome.tabs.onUpdated.addListener((tabId) => {
+  if (tabId === activeTab?.id) void refreshActiveTab()
+})
+chrome.tabs.onRemoved.addListener((tabId) => reports.delete(tabId))
+chrome.windows.onFocusChanged.addListener(() => void refreshActiveTab())
+chrome.permissions.onAdded.addListener(() => void render())
+chrome.permissions.onRemoved.addListener(() => void render())
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return
+  if (changes[SITE_RULES_KEY]) {
+    rules = parseSiteRules(changes[SITE_RULES_KEY].newValue)
+    void render()
+  }
+})
+
+// DevTools stays attached only while the panel is open.
+addEventListener('pagehide', () => {
+  void chrome.runtime.sendMessage(request('debugger_detach', {})).catch(() => {})
+})
+
+// ── start ───────────────────────────────────────────────────────────────────
+
 const init = async (): Promise<void> => {
   providerSelect.replaceChildren(
     ...PROVIDER_IDS.map((id) =>
@@ -88,12 +360,22 @@ const init = async (): Promise<void> => {
       }),
     ),
   )
+  const stored = await chrome.storage.local.get([SITE_RULES_KEY, CONTEXT_KEY])
+  rules = parseSiteRules(stored[SITE_RULES_KEY])
+  switches = parseContextSwitches(stored[CONTEXT_KEY])
+  for (const [key, box] of Object.entries(shareBoxes) as [
+    keyof ContextSwitches,
+    HTMLInputElement,
+  ][])
+    box.checked = switches[key]
+  applyContext()
+  await refreshActiveTab()
   const settings = await loadSettings()
   await fillProvider(settings.provider, settings.model)
   await applySettings(settings)
 }
 
-toggle.addEventListener('click', () => showSettings(Boolean(form.hidden)))
+toggle.addEventListener('click', () => showSettings(Boolean(settingsBox.hidden)))
 
 providerSelect.addEventListener('change', () => {
   if (isProviderId(providerSelect.value)) void fillProvider(providerSelect.value)

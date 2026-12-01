@@ -69,9 +69,108 @@ body {
 .settings {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
   padding: 12px;
   border-bottom: 1px solid var(--line);
+  max-height: 75vh;
+  overflow: auto;
+}
+
+.settings__group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.settings__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+
+.site-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.site-list li {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.site-list__host {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.site-list__access {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.site-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+
+.site-bar[hidden],
+.site-bar__grant[hidden] {
+  display: none;
+}
+
+.site-bar__site {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.site-bar button,
+.site-bar select,
+.site-list select {
+  font: inherit;
+  color: inherit;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+
+.site-bar__grant {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #fff !important;
+  cursor: pointer;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 .settings[hidden],
