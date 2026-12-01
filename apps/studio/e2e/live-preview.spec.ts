@@ -3,7 +3,8 @@
 // Studio's preview server with the sandbox Worker's own files and headers), where its scripts run
 // - and nothing more: no request leaves it, it cannot read the Studio's storage, and a message
 // from a wrong origin is ignored on both sides. The fallback (nothing run) when it does not answer.
-import { expect, test, type Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { expect, test } from './test.ts'
 import { PROBE_SITE, runToDeploy } from './publish-site.ts'
 import { recordViolations } from './policy.ts'
 

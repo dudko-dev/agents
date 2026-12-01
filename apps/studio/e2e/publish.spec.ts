@@ -2,7 +2,8 @@
 // APIs are scripted with `page.route`, the tokens fake. The card shows the repository, the branch
 // and the files BEFORE anything is sent; nothing goes to an API until Approve; the token goes to
 // the API's host only and is kept in the vault, never in localStorage.
-import { expect, test, type Page, type Request } from '@playwright/test'
+import type { Page, Request } from '@playwright/test'
+import { expect, test } from './test.ts'
 import { PROBE_SITE, runToDeploy } from './publish-site.ts'
 import { recordViolations } from './policy.ts'
 

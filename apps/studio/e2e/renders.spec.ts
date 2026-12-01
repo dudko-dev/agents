@@ -3,7 +3,8 @@
 // a folder to write them to.
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import { expect, test } from './test.ts'
 import { runToDeploy } from './publish-site.ts'
 
 const RENDERS = process.env.STUDIO_RENDERS
