@@ -393,6 +393,13 @@ A send - Enter or the Send button - never does nothing in silence:
 - **any other state** (no agent, nothing being built, `disabled`): the send is not remembered; a
   notice says why it cannot go now, and the text stays.
 
+A send made while files just picked, dropped or pasted are still being READ into chips (a
+picture's bytes, its downscale, a host's `convertFile`) waits for those reads and then goes by the
+same path, with what the box holds then - the chips they added included. Sent at once, it went
+without the file the person had just picked: the chip came a moment after the message. A read
+that fails ends the wait the same way (its sentence is said as before). No notice and no label:
+the wait is as long as the read.
+
 A run that goes on is steering's (above), decided first. The decision is the ui package's pure
 `notReadyIntent({ status, ready, disabled, hasContent })` (`'send' | 'wait' | 'refuse' |
 'ignore'`), `notReadyReason` and `waitingSendStep` (what a remembered send does as the status

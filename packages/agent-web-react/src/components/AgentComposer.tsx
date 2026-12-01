@@ -552,6 +552,12 @@ export const AgentComposer = ({
     pendingRef.current = typeof next === 'function' ? next(pendingRef.current) : next
     setPendingState(pendingRef.current)
   }
+  // Files being read into chips (a picture's bytes, its downscale, a host's conversion): a send
+  // made meanwhile waits for them and goes with what they added - sent at once, it went without
+  // the file the person had just picked (the chip came a moment after the message).
+  const readingRef = useRef(0)
+  const [reading, setReading] = useState(0)
+  const [sendAfterReading, setSendAfterReading] = useState(false)
   const [menu, setMenu] = useState<Menu>(undefined)
   const [active, setActive] = useState(0)
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set())
@@ -835,6 +841,16 @@ export const AgentComposer = ({
       : L.tooLarge(name, Math.round(over.limit / 1024 / 1024))
 
   const addFiles = async (list: File[]) => {
+    readingRef.current += 1
+    setReading(readingRef.current)
+    try {
+      await readFiles(list)
+    } finally {
+      readingRef.current -= 1
+      setReading(readingRef.current)
+    }
+  }
+  const readFiles = async (list: File[]) => {
     let problem: string | undefined
     // Files the message has no room for: a picture past `maxImages`, anything past `maxTotalBytes`.
     const noRoom = { images: [] as string[], bytes: [] as string[] }
@@ -1327,6 +1343,11 @@ export const AgentComposer = ({
       return
     }
     if (intent === 'ignore') return
+    if (readingRef.current > 0) {
+      // Made once the files being read are chips (the effect below), with what the box holds then.
+      setSendAfterReading(true)
+      return
+    }
     const now = notReadyIntent({
       status: agent.status,
       ready: agent.isReady,
@@ -1367,6 +1388,14 @@ export const AgentComposer = ({
     if (!raw && pending.length === 0) return
     void send(raw, raw)
   }
+
+  useEffect(() => {
+    if (!sendAfterReading || reading > 0) return
+    setSendAfterReading(false)
+    submit()
+    // `submit` of THIS render: the chips the reads added are in `pending` now.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendAfterReading, reading])
 
   const send = async (goal: string, shown: string) => {
     if (stt.listening) stt.stop()
