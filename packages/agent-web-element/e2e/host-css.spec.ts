@@ -137,7 +137,8 @@ const chatAfterAnswer = async (browser: Browser, name: string, head: string): Pr
     // `display: block` said by the page: the element is the PAGE's, and a page's `* { all: revert }`
     // reaches it - in a shadow root it outweighs the host's own `:host { display: block }` (the
     // chat inside is untouched either way: that is what is compared).
-    body: `${PAGE_PARTS}<dd-agent-chat id="chat" chat-title="Support" theme="light"
+    // `motion="none"`: the chat at rest at once (a colour easing in would differ by timing).
+    body: `${PAGE_PARTS}<dd-agent-chat id="chat" chat-title="Support" theme="light" motion="none"
       style="display: block; width: 900px; height: 600px"></dd-agent-chat>`,
   })
   await send(page.locator('#chat'), 'Tell me something')

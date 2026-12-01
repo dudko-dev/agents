@@ -81,3 +81,61 @@ starlight-theme-select {
   font-size: var(--text-base);
   color: var(--c-text-faint);
 }
+
+/* The phone's menu (Starlight's sidebar, a popover): it eases in from just above and fades out,
+   instead of snapping. The tokens are the chat components' (tokens.css). */
+@media (max-width: 49.99rem) {
+  sl-sidebar-pane.sidebar-pane {
+    transition:
+      opacity var(--awr-motion-duration-exit) var(--awr-motion-ease-in),
+      transform var(--awr-motion-duration-exit) var(--awr-motion-ease-in),
+      overlay var(--awr-motion-duration-exit) allow-discrete,
+      display var(--awr-motion-duration-exit) allow-discrete;
+  }
+  sl-sidebar-pane.sidebar-pane:not(:popover-open) {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  sl-sidebar-pane.sidebar-pane:popover-open {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--awr-motion-duration-base);
+    transition-timing-function: var(--awr-motion-ease-out);
+  }
+  @starting-style {
+    sl-sidebar-pane.sidebar-pane:popover-open {
+      opacity: 0;
+      transform: translate3d(0, -8px, 0);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  sl-sidebar-pane.sidebar-pane,
+  sl-sidebar-pane.sidebar-pane:not(:popover-open) {
+    transform: none;
+  }
+}
+
+/* The header is the service bar (tokens.css): the same pill, height, offsets and mark as the
+   landing page, the demo, the app and Studio - a hop between them does not move it. The page
+   keeps the room above and below it (`--sl-nav-height`). */
+:root {
+  --sl-nav-height: calc(var(--svc-bar-height) + 2 * var(--svc-bar-top));
+}
+header.header {
+  inset-block-start: var(--svc-bar-top);
+  inset-inline: var(--svc-bar-inset);
+  width: auto;
+  height: var(--svc-bar-height);
+  box-sizing: border-box;
+  padding-block: 0;
+  padding-inline-start: var(--svc-bar-pad);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(11 16 26 / 0.72);
+  backdrop-filter: blur(14px);
+}
+header.header .site-title img {
+  width: var(--svc-bar-logo);
+  height: var(--svc-bar-logo);
+}

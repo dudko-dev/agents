@@ -588,7 +588,9 @@ test('phone width: chips and previews fit, and every new control is at least 40p
   const answer = page.locator('.awr-msg--assistant').last()
   await expect(answer.locator('.awr-filechip')).toHaveCount(2)
   const overflow = () =>
-    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+    page.evaluate(() =>
+      Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+    )
   const atLeast40 = async (selector: string) => {
     for (const box of await answer
       .locator(selector)

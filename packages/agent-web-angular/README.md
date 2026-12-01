@@ -337,7 +337,7 @@ export class HelpComponent {
 
 ## What it does not do
 
-- No components, no markup, no CSS. (`<dd-agent-chat>` has them.)
+- No components, no markup, no CSS. (`<dd-agent-chat>` has them.) Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion").
 - No logic of its own. Whatever the agent does in a view is the controller's, in
   `@dudko.dev/agent-web-ui`; a fix there reaches React, the web component and this package alike.
 - No `Observable`s. Need one? `toObservable(agent.state)` from `@angular/core/rxjs-interop`.

@@ -48,6 +48,20 @@ import iconShapes from 'virtual:awr-icon-geometry'
  *   page's tag rules do not undo them. A page sets the tokens as on any chat: on `.awr-chat`
  *   (`dd-agent-chat .awr-chat { --awr-accent: … }`).
  */
+/** Comments out, by `indexOf` (linear) - not a lazy `[\s\S]*?` pattern on input. */
+const stripComments = (text: string): string => {
+  let out = ''
+  let at = 0
+  for (;;) {
+    const open = text.indexOf('/*', at)
+    if (open < 0) return out + text.slice(at)
+    out += text.slice(at, open)
+    const close = text.indexOf('*/', open + 2)
+    if (close < 0) return out
+    at = close + 2
+  }
+}
+
 export const elementCss = (tag: string): string => {
   const t = cssIdent(tag)
   return `
@@ -279,7 +293,7 @@ export const splitSelectors = (list: string): string[] => {
 
 /** The top-level style rules of a sheet (at-rules and their blocks skipped), comments removed. */
 export const topLevelRules = (css: string): { prelude: string; body: string }[] => {
-  const text = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const text = stripComments(css)
   const rules: { prelude: string; body: string }[] = []
   let i = 0
   while (i < text.length) {
@@ -348,8 +362,7 @@ export const shadowChatCss = (css: string): string => {
   let found = 0
   const out = css.replace(TOKEN_RULE, (rule, variant: string | undefined, body: string) => {
     found += 1
-    const decls = body
-      .replace(/\/\*[\s\S]*?\*\//g, '')
+    const decls = stripComments(body)
       .split(';')
       .map((d) => d.trim())
       .filter(Boolean)
@@ -366,10 +379,14 @@ export const shadowChatCss = (css: string): string => {
   })
   if (found !== 3 || !tokens.base || !tokens.dark)
     throw new Error(`the chat's sheet has ${found} token rules, not the 3 the element expects`)
-  const at = out.indexOf('@media (prefers-color-scheme: dark)')
+  const motion = shadowMotion(css, tokens.base)
+  const withoutModes = cut(out, modeRules(out))
+  const reducedSpan = reducedRule(withoutModes)
+  const shadowed = reducedSpan ? cut(withoutModes, [reducedSpan]) : withoutModes
+  const at = shadowed.indexOf('@media (prefers-color-scheme: dark)')
   // The base tokens first, before the device's dark scheme.
   const base = `:host {\n${tokens.base}\n}\n`
-  return `${at < 0 ? base + out : out.slice(0, at) + base + out.slice(at)}
+  return `${at < 0 ? base + shadowed : shadowed.slice(0, at) + base + shadowed.slice(at)}
 :host([theme='light']), :host([data-awr-theme='light']) {
 ${tokens.base}
 }
@@ -381,6 +398,136 @@ ${tokens.base}
 }
 :host(:state(dark)) {
 ${tokens.dark}
+}
+${motion}`
+}
+
+/** The chat sheet's motion modes (`data-awr-motion` on its root), and the device's reduced motion. */
+const MODE_HEAD = ":where(.awr-chat, .awr-theme)[data-awr-motion='"
+const REDUCED_HEAD = '@media (prefers-reduced-motion: reduce) {'
+const REDUCED_SELECTOR = ":where(.awr-chat, .awr-theme):not([data-awr-motion='none'])"
+
+interface Span {
+  start: number
+  end: number
+  body: string
+}
+
+const isSpace = (c: string | undefined): boolean =>
+  c === ' ' || c === '\n' || c === '\t' || c === '\r' || c === '\f'
+const skipSpace = (css: string, at: number): number => {
+  let i = at
+  while (isSpace(css[i])) i++
+  return i
+}
+
+/**
+ * `{ body }` from `at` (after optional white space): the span up to the first `}`. Scanned with
+ * `indexOf`, never a regular expression - the sheet is input, and a backtracking pattern on it
+ * would be polynomial.
+ */
+const block = (css: string, at: number): { open: number; close: number } | undefined => {
+  const open = skipSpace(css, at)
+  if (css[open] !== '{') return undefined
+  const close = css.indexOf('}', open + 1)
+  return close < 0 ? undefined : { open, close }
+}
+
+/** Each `:where(.awr-chat, .awr-theme)[data-awr-motion='none' | 'reduced'] { … }` rule. */
+const modeRules = (css: string): (Span & { mode: string })[] => {
+  const found: (Span & { mode: string })[] = []
+  let from = 0
+  for (;;) {
+    const start = css.indexOf(MODE_HEAD, from)
+    if (start < 0) return found
+    const quote = css.indexOf("'", start + MODE_HEAD.length)
+    from = start + MODE_HEAD.length
+    if (quote < 0) return found
+    const mode = css.slice(start + MODE_HEAD.length, quote)
+    if ((mode !== 'none' && mode !== 'reduced') || css[quote + 1] !== ']') continue
+    const b = block(css, quote + 2)
+    if (!b) continue
+    found.push({ start, end: b.close + 1, body: css.slice(b.open + 1, b.close), mode })
+    from = b.close + 1
+  }
+}
+
+/** The device's reduced motion: `@media (prefers-reduced-motion: reduce) { <selector> { … } }`. */
+const reducedRule = (css: string): Span | undefined => {
+  let from = 0
+  for (;;) {
+    const start = css.indexOf(REDUCED_HEAD, from)
+    if (start < 0) return undefined
+    from = start + REDUCED_HEAD.length
+    const sel = skipSpace(css, from)
+    if (!css.startsWith(REDUCED_SELECTOR, sel)) continue
+    const b = block(css, sel + REDUCED_SELECTOR.length)
+    if (!b) continue
+    const end = skipSpace(css, b.close + 1)
+    if (css[end] !== '}') continue
+    return { start, end: end + 1, body: css.slice(b.open + 1, b.close) }
+  }
+}
+
+const cut = (css: string, spans: Span[]): string => {
+  let out = ''
+  let at = 0
+  for (const s of [...spans].sort((a, b) => a.start - b.start)) {
+    out += css.slice(at, s.start)
+    at = s.end
+  }
+  return out + css.slice(at)
+}
+
+const declarations = (body: string): string[] =>
+  stripComments(body)
+    .split(';')
+    .map((d) => d.trim())
+    .filter((d) => d.startsWith('--awr-'))
+
+/**
+ * Motion in a shadow root: like the theme, its tokens are the HOST's - the modes (`none`,
+ * `reduced`) as rules on the host's `motion` / `data-awr-motion` attributes and, last, on the
+ * element's custom states (`:state(motion-none)` …, from the `motion` it draws: the property wins),
+ * each state declaring every motion token, and the device's reduced motion after them for a host
+ * whose motion is not `none`. Throws when the chat's sheet lacks the rules it is written for.
+ */
+const shadowMotion = (css: string, baseTokens: string): string => {
+  const modes: Record<string, string[]> = {}
+  for (const { mode, body } of modeRules(css)) modes[mode] = declarations(body)
+  const reduced = reducedRule(css)?.body
+  if (!modes.none?.length || !modes.reduced?.length || !reduced)
+    throw new Error("the chat's sheet has not the motion rules the element expects")
+  const base = baseTokens
+    .split('\n')
+    .map((d) => d.trim().replace(/;$/, ''))
+    .filter((d) => d.startsWith('--awr-motion-'))
+  const merged = (over: string[]): string => {
+    const names = new Set(over.map((d) => d.slice(0, d.indexOf(':')).trim()))
+    return [...base.filter((d) => !names.has(d.slice(0, d.indexOf(':')).trim())), ...over]
+      .map((d) => `  ${d};`)
+      .join('\n')
+  }
+  const list = (decls: string[]): string => decls.map((d) => `  ${d};`).join('\n')
+  return `:host([motion='reduced']), :host([data-awr-motion='reduced']) {
+${list(modes.reduced)}
+}
+:host([motion='none']), :host([data-awr-motion='none']) {
+${list(modes.none)}
+}
+:host(:state(motion-auto)) {
+${merged([])}
+}
+:host(:state(motion-reduced)) {
+${merged(modes.reduced)}
+}
+:host(:state(motion-none)) {
+${merged(modes.none)}
+}
+@media (prefers-reduced-motion: reduce) {
+  :host(:not([motion='none'], [data-awr-motion='none'], :state(motion-none))) {
+${list(declarations(reduced))}
+  }
 }
 `
 }

@@ -102,6 +102,35 @@ test('remote: a session given is replayed from its stream - the transcript comes
   chat.dispose()
 })
 
+test('remote: guard - a session given is restoring until its replay is in: no empty view before the transcript', async () => {
+  const gw = createScriptedGateway({ script: true })
+  const first = make(gw).chat
+  await first.run('one')
+  first.dispose()
+  const { chat } = make(gw, { sessionId: 'session-1' })
+  // Every view a host draws, from the first one on.
+  const views = [chat.getSnapshot()]
+  chat.subscribe(() => views.push(chat.getSnapshot()))
+  assert.equal(views[0]!.restoring, true, 'the first view is a restore, not an empty chat')
+  await until(() => chat.getSnapshot().restoring === false, 'the replay to settle')
+  assert.deepEqual(texts(chat), ['user:one', 'assistant:You said: one'])
+  // An empty transcript is only ever shown while it says it is being restored.
+  const emptyShown = views.filter((v) => v.messages.length === 0 && !v.restoring)
+  assert.equal(emptyShown.length, 0, 'an empty, settled view came before the transcript')
+  chat.dispose()
+
+  // A session with nothing in it yet: the restore ends by itself (the stream is quiet).
+  const sid = gw.createSession()
+  const empty = make(gw, { sessionId: sid }).chat
+  assert.equal(empty.getSnapshot().restoring, true)
+  await until(() => empty.getSnapshot().restoring === false, 'a quiet stream to end the restore')
+  empty.dispose()
+  // Nothing given: nothing to restore.
+  const fresh = make(gw).chat
+  assert.equal(fresh.getSnapshot().restoring, false)
+  fresh.dispose()
+})
+
 test('remote: guard - onEvent says live only for a turn of a message sent here, never for a replay or another client', async () => {
   const gw = createScriptedGateway({ script: true })
   type Told = { type: string; live: boolean; id?: string }

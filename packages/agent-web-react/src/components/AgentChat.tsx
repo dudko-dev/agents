@@ -3,7 +3,14 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { VirtualFileSystem } from '@dudko.dev/agent-web'
-import { activeElementOf, ChatHistoryStore, nothingFocused, rootOf } from '@dudko.dev/agent-web-ui'
+import {
+  activeElementOf,
+  ChatHistoryStore,
+  motionAttribute,
+  nothingFocused,
+  rootOf,
+  type AgentMotion,
+} from '@dudko.dev/agent-web-ui'
 import { useOptionalAgentContext } from '../context.js'
 import type { UseAgentReturn } from '../hooks/use-agent.js'
 import { useFollowScroll } from '../hooks/use-follow-scroll.js'
@@ -32,6 +39,7 @@ import { decisionNote, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
 import { ToolApprovalPrompt, type ToolApprovalPromptProps } from './ToolApprovalPrompt.js'
 import { UsageBadge } from './UsageBadge.js'
+import { useExitGhosts, usePresence } from './presence.js'
 
 /** Places to put your own content in the panel. */
 export interface AgentChatSlots {
@@ -270,6 +278,12 @@ export interface AgentChatProps {
   labels?: AgentLabelsOverride
   /** Force a colour scheme (default 'auto' = follow the OS). */
   theme?: 'auto' | 'light' | 'dark'
+  /**
+   * How the chat moves (`data-awr-motion` on its root): `'auto'` (default) - soft transitions,
+   * a short fade with no movement when the device asks for reduced motion; `'reduced'` - that
+   * fade always; `'none'` - nothing moves. The `--awr-motion-*` tokens tune it.
+   */
+  motion?: AgentMotion
   classNames?: AgentChatClassNames
   className?: string
   /** Inline styles on the root — handy for sizing (e.g. `{ height: 520 }`). */
@@ -473,6 +487,7 @@ const AgentChatInner = ({
   renderImageViewer,
   components = {},
   theme = 'auto',
+  motion = 'auto',
   classNames = {},
   className,
   style,
@@ -522,6 +537,14 @@ const AgentChatInner = ({
     ro.observe(el)
     return () => ro.disconnect()
   }, [narrowWidth])
+  // What is on the screen at the first paint does not animate: a panel opened once the layout
+  // is known (a frame after the chat was measured) does (`usePresence`'s `appear`).
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    if (narrow === undefined || settled) return
+    const frame = requestAnimationFrame(() => setSettled(true))
+    return () => cancelAnimationFrame(frame)
+  }, [narrow, settled])
   const [historyChoice, setHistoryOpen] = useState<boolean | undefined>(defaultHistoryOpen)
   const historyOpen = historyChoice ?? narrow === false
   const [filesOpen, setFilesOpen] = useState(defaultFilesOpen)
@@ -618,6 +641,26 @@ const AgentChatInner = ({
   const sidebarRef = useRef<HTMLElement>(null)
   const filesRef = useRef<HTMLElement>(null)
   const mainRef = useRef<HTMLDivElement>(null)
+  const scrimRef = useRef<HTMLDivElement>(null)
+  // The side panels and the shade stay drawn while they close (their exit animation).
+  const historyShown = usePresence(Boolean(chats) && historyOpen, sidebarRef, settled)
+  const filesShown = usePresence(Boolean(files) && filesOpen, filesRef, settled)
+  const scrimShown = usePresence(overlayOpen, scrimRef, settled)
+  const motionAttr = motionAttribute(motion)
+  // Menus, dialogs, the app's sheet, cards and notices leave softly too (a ghost plays the exit).
+  useExitGhosts(rootRef)
+  // Saved chats open the latest one at first, and a server's session is replayed from its stream:
+  // until it is read (`loading`, `restoring`), the transcript is neither empty nor shown - the
+  // empty state would flash before the conversation.
+  const restoring =
+    (Boolean(chats?.loading) || agent.restoring === true) &&
+    agent.messages.length === 0 &&
+    !agent.isRunning
+  // Once a restore was shown, what replaces it fades in (`is-restored`: kept from then on).
+  const [restored, setRestored] = useState(false)
+  useEffect(() => {
+    if (restoring && !restored) setRestored(true)
+  }, [restoring, restored])
   // An app shown full screen lies over everything, the side panels too (a dialog layer of its
   // own, in the chat when it is an inline one): while one is, an open side panel neither takes
   // the focus nor makes the chat inert - the app stays usable -, and does both once it is back.
@@ -642,8 +685,18 @@ const AgentChatInner = ({
       const now = activeElementOf(root)
       // Only a focus the panel had (or lost with it) is given back.
       const lost = nothingFocused(doc) || (now !== null && panel.contains(now))
-      if (lost && opener?.isConnected && !panel.contains(opener))
-        opener.focus({ preventScroll: true })
+      if (!lost || !opener?.isConnected || panel.contains(opener)) return
+      opener.focus({ preventScroll: true })
+      // The panel stays drawn while it slides out (`usePresence`): React gives the focus back to
+      // it after this commit (it had the focus before) - and it turns `inert`. Once more, then.
+      queueMicrotask(() => {
+        const after = activeElementOf(root)
+        if (
+          opener.isConnected &&
+          (nothingFocused(doc) || (after !== null && panel.contains(after)))
+        )
+          opener.focus({ preventScroll: true })
+      })
     }
   }, [overlay])
 
@@ -880,18 +933,20 @@ const AgentChatInner = ({
       className={cx('awr-chat', narrow && 'awr-chat--narrow', className, classNames.root)}
       style={style}
       data-awr-theme={theme === 'auto' ? undefined : theme}
+      data-awr-motion={motionAttr}
     >
-      {overlayOpen && (
+      {scrimShown.shown && (
         <div
-          className={cx('awr-chat__scrim', classNames.scrim)}
+          ref={scrimRef}
+          className={cx('awr-chat__scrim', scrimShown.className, classNames.scrim)}
           aria-hidden="true"
-          onClick={closeOverlays}
+          onClick={scrimShown.closing ? undefined : closeOverlays}
         />
       )}
-      {chats && historyOpen && (
+      {chats && historyShown.shown && (
         <aside
           ref={sidebarRef}
-          className={cx('awr-chat__sidebar', classNames.sidebar)}
+          className={cx('awr-chat__sidebar', historyShown.className, classNames.sidebar)}
           tabIndex={narrow ? -1 : undefined}
           aria-label={narrow ? L.history : undefined}
         >
@@ -923,47 +978,61 @@ const AgentChatInner = ({
       <div ref={mainRef} className={cx('awr-chat__main', classNames.main)}>
         {header}
 
-        <div className={cx('awr-chat__body', classNames.body)} ref={bodyRef}>
+        <div
+          className={cx('awr-chat__body', restored && 'is-restored', classNames.body)}
+          ref={bodyRef}
+          aria-busy={restoring || undefined}
+        >
           {slots.beforeMessages}
-          <Messages
-            messages={agent.messages}
-            empty={emptyState ?? L.emptyState}
-            showActivity={showActivity}
-            showToolCalls={showToolCalls}
-            showUsage={showUsage}
-            showThoughts={showThoughts}
-            showNotes={showNotes}
-            showLearned={showLearned}
-            showTiers={showTiers}
-            showReplanFailed={showReplanFailed}
-            showDecisions={showDecisions}
-            showSearchResults={showSearchResults}
-            showSubagents={showSubagents}
-            showMedia={showMedia}
-            showFileChips={showFileChips}
-            showNamedFiles={showNamedFiles}
-            files={files}
-            htmlPreview={htmlPreview}
-            onShowFiles={files ? showFiles : undefined}
-            renderFile={renderFile}
-            renderFileContent={renderFileContent}
-            renderMedia={renderMedia}
-            renderSubagent={renderSubagent}
-            onStopSubagent={stoppableSubagents ? agent.stopSubagent : undefined}
-            activityOpen={activityOpen}
-            liveExtra={liveExtra}
-            renderContent={renderContent}
-            renderMessage={renderMessage}
-            renderAttachment={renderAttachment}
-            readAloud={readAloud}
-            renderToolCall={renderToolCall}
-            renderToolCard={renderToolCard}
-            showToolCards={showToolCards}
-            showApps={appsOn}
-            renderApp={appsOn ? drawApp : undefined}
-            imageViewer={imageViewer}
-            renderImageViewer={renderImageViewer}
-          />
+          {restoring ? (
+            // The saved chat is being read: no empty state in between (it flashed before the
+            // transcript), a quiet placeholder until the messages are in the state.
+            <div className="awr-messages__restoring" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+            </div>
+          ) : (
+            <Messages
+              messages={agent.messages}
+              empty={emptyState ?? L.emptyState}
+              showActivity={showActivity}
+              showToolCalls={showToolCalls}
+              showUsage={showUsage}
+              showThoughts={showThoughts}
+              showNotes={showNotes}
+              showLearned={showLearned}
+              showTiers={showTiers}
+              showReplanFailed={showReplanFailed}
+              showDecisions={showDecisions}
+              showSearchResults={showSearchResults}
+              showSubagents={showSubagents}
+              showMedia={showMedia}
+              showFileChips={showFileChips}
+              showNamedFiles={showNamedFiles}
+              files={files}
+              htmlPreview={htmlPreview}
+              onShowFiles={files ? showFiles : undefined}
+              renderFile={renderFile}
+              renderFileContent={renderFileContent}
+              renderMedia={renderMedia}
+              renderSubagent={renderSubagent}
+              onStopSubagent={stoppableSubagents ? agent.stopSubagent : undefined}
+              activityOpen={activityOpen}
+              liveExtra={liveExtra}
+              renderContent={renderContent}
+              renderMessage={renderMessage}
+              renderAttachment={renderAttachment}
+              readAloud={readAloud}
+              renderToolCall={renderToolCall}
+              renderToolCard={renderToolCard}
+              showToolCards={showToolCards}
+              showApps={appsOn}
+              renderApp={appsOn ? drawApp : undefined}
+              imageViewer={imageViewer}
+              renderImageViewer={renderImageViewer}
+            />
+          )}
           <Approvals
             approvals={
               awayApprovalIds.size > 0
@@ -1063,6 +1132,7 @@ const AgentChatInner = ({
             <div
               className="awr-theme awr-apppanel"
               data-awr-theme={theme === 'auto' ? undefined : theme}
+              data-awr-motion={motionAttr}
             >
               {appPanelNode}
             </div>,
@@ -1084,10 +1154,10 @@ const AgentChatInner = ({
           <aside className="awr-chat__apppanel">{appPanelNode}</aside>
         ))}
 
-      {files && filesOpen && (
+      {files && filesShown.shown && (
         <aside
           ref={filesRef}
-          className={cx('awr-chat__files', classNames.files)}
+          className={cx('awr-chat__files', filesShown.className, classNames.files)}
           tabIndex={narrow ? -1 : undefined}
           aria-label={narrow ? L.files : undefined}
         >

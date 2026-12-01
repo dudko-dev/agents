@@ -245,6 +245,38 @@ test('attributes: theme, placeholder, chat-title, markdown="off"', async ({ page
   await expect(chat.locator('.awr-chat')).not.toHaveAttribute('data-awr-theme', /.*/)
 })
 
+test('motion: the attribute and the property reach the chat; none makes every duration 0', async ({
+  page,
+}) => {
+  await mockGemini(page, answers('Hi'))
+  await openPage(page, site, 'motion.html', {
+    body: `<dd-agent-chat id="chat" motion="none"></dd-agent-chat>`,
+  })
+  const chat = page.locator('#chat')
+  const root = chat.locator('.awr-chat')
+  await expect(root).toHaveAttribute('data-awr-motion', 'none')
+  const base = () =>
+    root.evaluate((n) => getComputedStyle(n).getPropertyValue('--awr-motion-duration-base').trim())
+  expect(parseFloat(await base())).toBe(0)
+  // The default: soft motion, the attribute absent.
+  await page.evaluate(() => document.getElementById('chat')!.removeAttribute('motion'))
+  await expect(root).not.toHaveAttribute('data-awr-motion', /.*/)
+  expect(parseFloat(await base())).toBeGreaterThan(0)
+  // The property wins over the attribute; an unknown name is 'auto'.
+  await page.evaluate(() => {
+    const el = document.getElementById('chat') as HTMLElement & { motion?: string }
+    el.setAttribute('data-awr-motion', 'none')
+    el.motion = 'reduced'
+  })
+  await expect(root).toHaveAttribute('data-awr-motion', 'reduced')
+  await page.evaluate(() => {
+    const el = document.getElementById('chat') as HTMLElement & { motion?: string }
+    el.motion = 'wobbly'
+    el.setAttribute('data-awr-motion', 'wobbly')
+  })
+  await expect(root).not.toHaveAttribute('data-awr-motion', /.*/)
+})
+
 test('slots, emptyState and a tool card from the page: nodes as they are, strings as text', async ({
   page,
 }) => {

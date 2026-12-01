@@ -339,8 +339,8 @@ test.describe('MCP skills', () => {
       expect(sent(calls)).not.toContain(SKILL_MARKERS.generated)
       // On a phone the card fits too.
       await page.setViewportSize({ width: 390, height: 844 })
-      const overflow = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      const overflow = await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       )
       expect(overflow).toBe(0)
       await page.setViewportSize({ width: 1280, height: 720 })
@@ -374,8 +374,8 @@ test.describe('MCP skills', () => {
     const card = page.locator('.awr-approval--skill')
     await expect(card).toBeVisible({ timeout: 30_000 })
     await card.locator('details.awr-approval__preview summary').click()
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    const overflow = await page.evaluate(() =>
+      Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
     )
     expect(overflow).toBe(0)
     await card.getByRole('button', { name: 'Deny' }).click()

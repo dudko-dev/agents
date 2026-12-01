@@ -1,6 +1,6 @@
 import { devices, type Locator, type Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { connectGoogle, mockGemini, sidewaysScroll } from './providers.ts'
+import { atRest, connectGoogle, mockGemini, sidewaysScroll } from './providers.ts'
 
 /**
  * The side panels on a phone (Chats on the left, Files on the right) and the window they are in,
@@ -131,6 +131,7 @@ for (const width of [320, 390]) {
       await opener.click()
       const panel = sidebar(page)
       await expect(panel).toBeVisible()
+      await atRest(page)
       // The focus went into the panel, which is named; the chat behind it is inert.
       await expect(page.getByRole('complementary', { name: 'Chats' })).toBeFocused()
       expect(await mainInert(page)).toBe(true)
@@ -216,6 +217,7 @@ for (const width of [320, 390]) {
       await opener.evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })))
       const panel = sidebar(page)
       await expect(panel).toBeVisible()
+      await atRest(page)
       await expect(page.getByRole('complementary', { name: 'Chats' })).toBeFocused()
       // Tab stays out of the chat behind the shade.
       for (let i = 0; i < 4; i++) {
@@ -241,6 +243,7 @@ for (const width of [320, 390]) {
       await opener.click()
       const panel = files(page)
       await expect(panel).toBeVisible()
+      await atRest(page)
       await expect(page.getByRole('complementary', { name: 'Files' })).toBeFocused()
       // 30 files and an HTML page; its preview under the list, the workspace's buttons under it.
       await page.getByTestId('workspace-upload').setInputFiles([
@@ -403,6 +406,8 @@ test.describe('the window of an installed iPhone app', () => {
     expect(header.top).toBeGreaterThanOrEqual(INSETS.top)
 
     await page.getByRole('button', { name: 'Show chats' }).click()
+    // The panel at rest (it slides in): what is reachable is read where it stays.
+    await atRest(page)
     await page.evaluate(() => window.scrollTo(0, 25))
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
     await reachable(head(sidebar(page)).getByRole('button', { name: 'New chat' }))

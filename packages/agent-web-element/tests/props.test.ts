@@ -100,6 +100,7 @@ test('chatPropsOf: the defaults - Markdown on, saved chats on, theme auto, the c
   const { props, dropped } = chatPropsOf({}, md)
   assert.deepEqual(props, {
     theme: 'auto',
+    motion: 'auto',
     renderContent: 'MD',
     renderFileContent: 'MDFILE',
     history: true,
@@ -131,6 +132,7 @@ test('chatPropsOf: title, theme, files; the placeholder attribute wins over comp
   )
   assert.equal(props.title, 'Help')
   assert.equal(props.theme, 'dark')
+  assert.equal(props.motion, 'auto')
   assert.equal(props.files, files)
   assert.equal(props.showUsage, false)
   assert.equal(props.renderApp, undefined)
@@ -256,4 +258,9 @@ test('chatPropsOf: pageContext reaches the chat only when given; showPageContext
     chatPropsOf({ options: { showPageContext: false } }, md).props.showPageContext,
     false,
   )
+})
+
+test('chatPropsOf: motion goes to the chat as given', () => {
+  for (const motion of ['auto', 'reduced', 'none'] as const)
+    assert.equal(chatPropsOf({ motion }, md).props.motion, motion)
 })

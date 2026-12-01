@@ -186,3 +186,48 @@ test('shadow: the element’s own rules name the host or the chat’s parts, nev
   // The page's nodes moved into the chat keep their own box.
   assert.match(shadowCss(), /:not\(:where\(\.awr-element__node \*\)\)/)
 })
+
+test('shadow: motion modes are the host’s - attributes, then the states (the property wins)', () => {
+  const css = shadowChatCss(CHAT_CSS)
+  const body = (prelude: string): string => {
+    const rule = topLevelRules(css.replace(/@media[^{]*\{/g, '')).find((r) => r.prelude === prelude)
+    assert.ok(rule, prelude)
+    return rule.body
+  }
+  assert.match(
+    body(":host([motion='none']), :host([data-awr-motion='none'])"),
+    /--awr-motion-duration-base: 0ms/,
+  )
+  assert.match(
+    body(":host([motion='reduced']), :host([data-awr-motion='reduced'])"),
+    /--awr-motion-rise: 0px/,
+  )
+  // A state declares every motion token: `reduced` keeps the durations, `none` keeps the distances.
+  assert.match(
+    body(':host(:state(motion-reduced))'),
+    /--awr-motion-duration-base: 220ms[\s\S]*--awr-motion-rise: 0px/,
+  )
+  assert.match(
+    body(':host(:state(motion-none))'),
+    /--awr-motion-rise: 6px[\s\S]*--awr-motion-duration-base: 0ms/,
+  )
+  assert.match(body(':host(:state(motion-auto))'), /--awr-motion-duration-base: 220ms/)
+  assert.ok(css.indexOf(':host(:state(motion-none))') > css.indexOf(":host([motion='none'])"))
+  // The device's reduced motion, for a host whose motion is not none, after the states.
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\) \{\s*:host\(:not\(\[motion='none'\], \[data-awr-motion='none'\], :state\(motion-none\)\)\) \{[^}]*--awr-motion-rise: 0px/,
+  )
+  assert.ok(css.lastIndexOf('prefers-reduced-motion') > css.indexOf(':host(:state(motion-auto))'))
+  // Nothing of the modes is left on a part of the chat.
+  assert.doesNotMatch(css, /\.awr-theme\)\[data-awr-motion=/)
+})
+
+test('guard: parsing a sheet is linear - comment and motion-rule scans never backtrack', () => {
+  const evil = '/*' + 'a/*'.repeat(200_000)
+  const motion = ":where(.awr-chat, .awr-theme)[data-awr-motion='none']{{".repeat(50_000)
+  const started = performance.now()
+  topLevelRules(evil)
+  assert.throws(() => shadowChatCss(motion + evil))
+  assert.ok(performance.now() - started < 1000, 'a hostile sheet must parse in linear time')
+})
