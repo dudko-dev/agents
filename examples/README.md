@@ -127,6 +127,18 @@ checklist before a first `terraform apply`.
 None of the four is deployed by this repository: each README's deploying section is the owner's
 commands.
 
+### Pipelines drawn in an editor, run by a server
+
+[The pipelines executor](pipelines/README.md) ([`examples/pipelines`](pipelines)) is not a swarm
+of conversations but a server for **pipelines** - graphs of agents drawn in
+[Pipeline Studio](https://agent.dudko.dev/studio/) (`apps/studio`) and stored as versions of the
+pipeline definition format. It starts a version on request, streams every node's state, retries
+the node a run failed at (the nodes done before it are not run again; its agent resumes from the
+call journal) and cancels a run. It runs on the Cloudflare port's platform - a Durable Object per
+run, a Workflow instance per attempt, the core's graph engine as the scheduler - and reuses its
+agent setup; `wrangler dev` runs it locally with no account. Each person deploys it with their own
+keys.
+
 ## What the four swarms share
 
 All four run the same code for everything that does not depend on the platform:

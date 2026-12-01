@@ -198,6 +198,18 @@ the definition - `target: 'browser'` with `@dudko.dev/agent-web`, `target: 'node
 as variables for you to supply; a definition never carries a model or a key. Positions are left
 out unless `positions: true` (the runner ignores them).
 
+## Saving and running on a server
+
+The editor edits the engine's `PipelineDefinition`. To STORE a pipeline - versions on a server,
+a file to share - wrap it in the pipeline definition format of
+[`@dudko.dev/agent-web-ui/pipeline-format`](../../agent-web-ui/README.md#the-pipeline-definition-format):
+`definitionToDocument(definition, { base })` makes the document (a format and schema version, a
+stable name, edge ids, each node's secret NAMES), `validatePipelineDocument` checks it (and refuses
+a secret value), `documentToDefinition` gives the editor its `value` back. A run on a server feeds
+the same reducer: fold the server's `pipeline.*` and node events with `pipelineStateReducer` and
+pass the state as the editor's `controller`, as Pipeline Studio (`apps/studio`, against
+`examples/pipelines`) does.
+
 ## The canvas
 
 `Canvas` is the editor's lower layer, usable alone for any graph. It is controlled: nodes, edges

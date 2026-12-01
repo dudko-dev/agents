@@ -84,7 +84,9 @@ export type VisitBegin =
   | { kind: 'run'; runId: string; resume: boolean; token: number }
 
 export type VisitEnd =
-  ({ status: 'done' } & IVisitOutput) | { status: 'stopped' } | { status: 'error'; error: string }
+  | ({ status: 'done' } & IVisitOutput)
+  | { status: 'stopped' }
+  | { status: 'error'; error: string }
 
 export type RunOutcome =
   | { status: 'done'; text: string; usage: IUsageView; runs: number; stoppedBy?: string }
@@ -220,11 +222,9 @@ export class RunCore {
         const json = JSON.stringify(event)
         const seq = Number(
           this.sql
-            .exec<{ seq: number }>(
-              'INSERT INTO events (at, json) VALUES (?, ?) RETURNING seq',
-              at,
-              json,
-            )
+            .exec<{
+              seq: number
+            }>('INSERT INTO events (at, json) VALUES (?, ?) RETURNING seq', at, json)
             .one().seq,
         )
         rows.push({ seq, at, event })

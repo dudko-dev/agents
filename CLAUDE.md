@@ -11,7 +11,10 @@ package, five private apps and private examples (with their shared package):
   (`createRemoteAgentController`: the swarm's gateway, the same snapshot and methods), the
   security cores of the sandboxed frame and of
   MCP Apps, the MCP Apps sandbox page for a server (`./mcp-app-sandbox`), the pipeline editor's
-  logic and the canvas's maths, the answers' Markdown as a tree (`./markdown`: the parser the React
+  logic and the canvas's maths, the pipeline DEFINITION format (`./pipeline-format`: the versioned
+  JSON an editor writes and an executor reads - types, a validator that refuses secret values,
+  references by name, the JSON Schema, converters to and from the engine's definition; imports
+  nothing), the answers' Markdown as a tree (`./markdown`: the parser the React
   package's `./markdown` renderer draws, and the app and the demo use), the chat's labels in 33
   languages (`./locales`, `./locales/<tag>`: the app's translations, a chunk per language), and
   `styles.css` / `pipeline.css`. No React, no UI framework: the
@@ -46,6 +49,14 @@ package, five private apps and private examples (with their shared package):
   only. Not in `.github/scripts/release-plan.mjs`'s list, and must stay out of it.
 - `apps/demo` — the Vite demo of the React package (private, never published). One project, two
   pages: the demo (`/demo/`) and the pipeline editor (`/pipeline/`).
+- `apps/studio` — `studio` (private, never published): Pipeline Studio at
+  https://agent.dudko.dev/studio/, the front end of `examples/pipelines` - a Vite + React page on
+  the React package's canvas editor: connect to an executor (its URL; the operator token in the
+  core's vault, database `agent-studio`), pipelines and versions, Save version (the ui package's
+  `pipeline-format`), runs started and watched live (the executor's SSE through the ui package's
+  `pipelineStateReducer`), retry of a failed node, cancel. No model runs in the page. Its CSP is
+  `/studio/*` in the site's `_headers` (its preview server sends the same; its e2e fails on a
+  violation). Its own `CLAUDE.md` has the rules.
 - `apps/app` — `app` (private, never published): the everyday agent at https://agent.dudko.dev/app/,
   a Vite + React PWA on the React package and the core. Bring-your-own-key (Google, Anthropic,
   OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba Cloud Model Studio, Kimi
@@ -81,9 +92,11 @@ package, five private apps and private examples (with their shared package):
   composer (Auto, Auto across providers, or one model of any provider for everything); 33 UI
   languages. Its own `CLAUDE.md` has the rules (storage namespace, tiers, guards).
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the
-  built demo mounted under `/demo/`, the pipeline editor under `/pipeline/` and the app under
-  `/app/` (`scripts/assemble.mjs` copies them from `apps/demo/dist` and `apps/app/dist` and adds
-  `/pipeline/` and `/app/` to the sitemap). The docs pages are **generated** from the packages' READMEs
+  built demo mounted under `/demo/`, the pipeline editor under `/pipeline/`, the app under
+  `/app/` and Pipeline Studio under `/studio/` (`scripts/assemble.mjs` copies them from
+  `apps/demo/dist`, `apps/app/dist` and `apps/studio/dist` and adds `/pipeline/` and `/app/` to the
+  sitemap - not `/studio/`, a `noindex` tool page). The header links `/studio/` on wide screens
+  only (`nav__wide`, like GitHub); the footer does not. The docs pages are **generated** from the packages' READMEs
   and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
   (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
@@ -111,7 +124,7 @@ package, five private apps and private examples (with their shared package):
   `examples/support-cloudflare`), text only, Turnstile before a session's first message. The
   element, the core and Turnstile's script load on the FIRST OPEN only (`src/scripts/support-chat.ts`,
   a dynamic import) - never make that import static: every page would carry the chat. The site's
-  pages set no Content-Security-Policy (only `/app/*` has one); one added later must allow
+  pages set no Content-Security-Policy (only `/app/*` and `/studio/*` have one); one added later must allow
   `https://challenges.cloudflare.com` (script, frame) and `https://support.agent.dudko.dev`
   (connect) - `e2e/support-chat.spec.ts` checks it. `pnpm nx test:e2e site` (the built site
   under `public/_headers`, `e2e/serve.mjs`; the Worker and Turnstile are routes).
@@ -187,6 +200,19 @@ package, five private apps and private examples (with their shared package):
   `node:*`). Unlike `test-servers` it ships built JS (`build`: tsc -> `dist`, which `exports`
   names): the swarm's image copies it into `node_modules`, where Node strips no types. Its own
   `CLAUDE.md` has the rules.
+- `examples/pipelines` — `pipelines` (private, NEVER published; not in `release-plan.mjs`, and must
+  stay out of it): the pipelines executor, the Worker `agent-pipelines` - versioned pipeline
+  definitions (the ui package's `pipeline-format`, checked by its zod schema, the format's
+  validator and the core's engine check; a secret VALUE refused), runs started by API (operator
+  token on every route, CORS for exact origins), a Durable Object per run (the single writer: its
+  record, node visits, events, the agents' snapshots and call journal) and one for the catalog, a
+  Workflow instance per run attempt with the core's graph engine as the scheduler, live events
+  (SSE), retry of the node a run failed at (done visits answered from their records, the failed one
+  resumed from its journal), cancel; a run refused while a referenced name does not resolve (no
+  secrets store yet). Built on swarm-cloudflare's `./worker` (the agent setup, a node's config, the
+  log filter) and swarm-shared's HTTP plumbing. `build` is `wrangler deploy --dry-run` (offline);
+  `test:e2e` runs `wrangler dev` with a scripted model - CI runs it in `pipelines.yml`. Nothing
+  here deploys; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the rules.
 - `examples/support-cloudflare` — `support-cloudflare` (private, NEVER published; not in
   `release-plan.mjs`, and must stay out of it): the public support chat of agent.dudko.dev, the
   Worker `agent-support` - `swarm-cloudflare`'s runtime re-exported as it is (its `./worker`
@@ -217,15 +243,16 @@ pnpm nx test:e2e app         # Playwright over the built app
 pnpm nx test:e2e @dudko.dev/agent-web-element   # Playwright, the element on plain HTML pages
 pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, injectAgent in a JIT Angular page
 pnpm nx test:e2e site        # Playwright, the site's support chat over the built site
+pnpm nx test:e2e studio      # Playwright, Pipeline Studio against a local executor (wrangler dev)
 pnpm nx <target> <project>   # e.g. pnpm nx test @dudko.dev/agent-web
 ```
 
 Projects: `@dudko.dev/agent`, `@dudko.dev/agent-web`, `@dudko.dev/agent-web-ui`, `@dudko.dev/agent-web-react`,
 `@dudko.dev/agent-web-element`, `@dudko.dev/agent-web-vue`, `@dudko.dev/agent-web-angular`, `@dudko.dev/agent-web-svelte`,
-`@dudko.dev/test-servers`, `demo`, `app`, `site`, `worker`, `app-sandbox`, `swarm`, `swarm-shared`,
-`swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`.
+`@dudko.dev/test-servers`, `demo`, `app`, `studio`, `site`, `worker`, `app-sandbox`, `swarm`,
+`swarm-shared`, `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare`, `pipelines`.
 Targets come from each package's `scripts`: `typecheck`, `format:check`, `format`, `build`, `test`
-(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app` and `site`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws` and `support-cloudflare` - not part of `pnpm check`;
+(and `test:e2e` in the React package, the element, the Angular package, the Svelte package, `app`, `studio` and `site`, `test:integration` in `swarm`, `test:e2e` in `swarm-cloudflare`, `swarm-gcp`, `swarm-aws`, `support-cloudflare` and `pipelines` - not part of `pnpm check`;
 `@dudko.dev/test-servers` has no `build`).
 
 After **any** change to `.ts` / `.tsx`, run the four checks for the packages you touched **and
@@ -289,7 +316,7 @@ tool. Do not infer success from "the change looks right".
 - Versions are per package (`packages/*/package.json`). Do not bump them as part of a feature
   change — a release is its own pull request that bumps the version of the package(s) to publish.
 - Workflows: `ci.yml` (checks + browser tests: the demo, the element, the Angular and Svelte bindings, the app, the app
-  under the site's headers, the site's support chat; the demo and both app suites run in three Playwright shards each, and a pull request that
+  under the site's headers, the site's support chat, Pipeline Studio against a local executor; the demo and both app suites run in three Playwright shards each, and a pull request that
   changes only `.md` files skips the browser tests); `release.yml` (after CI passes on `main`, publishes
   every package whose version is not on npm yet — `.github/scripts/release-plan.mjs` decides — via
   npm Trusted Publishing, tags `<dir>-v<version>` and creates a GitHub release; a package whose
@@ -310,6 +337,9 @@ tool. Do not infer success from "the change looks right".
   `fmt` / `validate` - local only, no Google credentials, it never deploys); `swarm-aws.yml` (the AWS
   port's unit and end-to-end tests against DynamoDB Local, its image built without a push,
   Terraform's `fmt` / `validate` - local only, no AWS credentials, it never deploys);
+  `pipelines.yml` (the pipelines executor's end-to-end tests against `wrangler dev` with a scripted
+  model, on changes to it, the ui package's format, swarm-cloudflare, swarm-shared or
+  `packages/agent` - local only, no Cloudflare secret, it never deploys);
   `support-cloudflare.yml` (the support chat's Playwright tests against `wrangler dev`, with a
   scripted model - local only, no Cloudflare secret, it never deploys; a pull request of `.md`
   files only skips them); `swarm-image.yml`

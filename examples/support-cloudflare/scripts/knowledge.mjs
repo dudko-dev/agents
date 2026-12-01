@@ -80,6 +80,11 @@ export const SOURCES = [
   ['examples/swarm-cloudflare/README.md', 'swarm-cloudflare', 'The swarm on Cloudflare'],
   ['examples/swarm-gcp/README.md', 'swarm-gcp', 'The swarm on Google Cloud'],
   ['examples/swarm-aws/README.md', 'swarm-aws', 'The swarm on AWS'],
+  [
+    'examples/pipelines/README.md',
+    'pipelines',
+    "The pipelines executor (Pipeline Studio's server)",
+  ],
 ]
 
 const slug = (text) =>

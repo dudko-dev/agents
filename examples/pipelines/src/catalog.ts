@@ -162,11 +162,9 @@ export class CatalogCore {
 
   version(name: string, version: number): PipelineDocument | undefined {
     const r = this.sql
-      .exec<{ document: string }>(
-        'SELECT document FROM versions WHERE name = ? AND version = ?',
-        name,
-        version,
-      )
+      .exec<{
+        document: string
+      }>('SELECT document FROM versions WHERE name = ? AND version = ?', name, version)
       .toArray()[0]
     return r ? (JSON.parse(r.document) as PipelineDocument) : undefined
   }

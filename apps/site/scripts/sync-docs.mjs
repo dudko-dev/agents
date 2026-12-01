@@ -127,6 +127,12 @@ export const PAGES = [
     'Swarm on AWS',
     'The same swarm on AWS: DynamoDB for a session, an SQS message per attempt of a turn, Lambda or ECS Fargate to run it, with the same HTTP API, the limits of DynamoDB, SQS and Lambda, its configuration, Terraform to deploy it and what was only tested on stand-ins.',
   ],
+  [
+    'examples/pipelines/README.md',
+    'deploy/pipelines',
+    'Pipelines executor',
+    'Pipelines drawn in Pipeline Studio and executed by a server of your own: the definition format, versions, runs with live node states, retry of a failed node and cancel, on Cloudflare Durable Objects and Workflows - its HTTP API, its configuration and how to deploy it.',
+  ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 
 const routeOf = new Map(
