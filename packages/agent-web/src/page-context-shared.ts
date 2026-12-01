@@ -68,9 +68,11 @@ export const PAGE_CONTEXT_PREAMBLE =
 // A key: letters, digits and . _ : - only, so that a key can never read as a line of the prompt.
 const KEY = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/
 
-// Characters that have no place in a prompt: C0 / C1 controls (newline stays), zero-width and
-// bidirectional-override characters (text a reader of the logs would not see).
-const INVISIBLE = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F​-‏‪-‮⁠-⁩﻿]/g
+// Characters that have no place in a prompt: C0 / C1 controls (newline stays; NEL U+0085 is a
+// C1), the line and paragraph separators U+2028 / U+2029 (a value must not start a line of the
+// prompt the "| " quoting does not cover), zero-width and bidirectional-override characters (text
+// a reader of the logs would not see).
+const INVISIBLE = /[\u0000-\u0009\u000B-\u001F\u007F-\u009F\u2028\u2029​-‏‪-‮⁠-⁩﻿]/g
 
 /** A value as plain text: line ends normalised, tabs as spaces, invisible characters removed, trimmed. */
 export const cleanPageContextText = (raw: string): string =>
