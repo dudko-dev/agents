@@ -546,6 +546,48 @@ it('a pipeline call: a task that replays it; its visits settle into ONE log, in 
 
 // --- the outbox ---------------------------------------------------------------------------------
 
+// Two transitions of one session end while the first one's effects are still being sent: the second
+// drain must not read the rows the first has not deleted yet and send them again (SQS keeps both
+// copies). Each send is held until both transitions are in, so the drains overlap on any machine.
+it('the outbox: drains of one session in one process never send an effect twice', async () => {
+  const t = await testSwarm()
+  await started(t)
+  await t.swarm.turnOutcome('s1', 1, 0, parkedResult([pipelineCall('p')]))
+  const wp = pipelineWorkflowIdOf('s1', 'run-1', 'p')
+  const a = nodeInput(wp, 'a', 1)
+  const b = nodeInput(wp, 'b', 1)
+  await t.swarm.startNodeVisit('s1', wp, a)
+  await t.swarm.startNodeVisit('s1', wp, b)
+  const send = t.queue.send
+  let release!: () => void
+  const gate = new Promise<void>((r) => (release = r))
+  t.queue.send = async (task) => {
+    await gate
+    return send(task)
+  }
+  const both = Promise.all([
+    t.swarm.childOutcome('s1', b.workflowId, 0, {
+      status: 'completed',
+      runId: 'rb',
+      attempt: 1,
+      text: 'B',
+      usage: USAGE,
+    }),
+    t.swarm.childOutcome('s1', a.workflowId, 0, { status: 'failed', error: 'no' }),
+  ])
+  await until('both visits are in the log', async () =>
+    (await t.swarm.core.pipeline('s1', wp))?.settled.length === 2 ? true : undefined,
+  )
+  release()
+  await both
+  assert.deepEqual(taskNames(t, 'pipeline'), [
+    `pipeline-${wp}-0`,
+    `pipeline-${wp}-1`,
+    `pipeline-${wp}-2`,
+  ])
+})
+
+
 it('the outbox: an effect that fails is retried later, in order; a start that keeps failing fails its turn', async () => {
   const t = await testSwarm()
   t.queue.failNext(1)

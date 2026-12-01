@@ -294,7 +294,36 @@ export class Swarm {
 
   // Make the session's effects that are due, in order. Safe to run from several processes at once:
   // an effect made twice is two messages, and every message is safe to take twice.
-  async drain(sessionId: string): Promise<void> {
+  // One drain per session in this process at a time (examples/swarm-cloudflare's rule): a drain
+  // asked for while one runs makes that one go round once more, and waits for it. Two drains that
+  // overlapped read the same rows before either deleted them and sent each twice - SQS has no
+  // names to drop the copy by (Cloud Tasks does: examples/swarm-gcp's 409). Other processes may
+  // still drain at once - a copy stays possible, and every message is safe to receive twice - but
+  // one process never doubles its own sends.
+  private readonly draining = new Map<string, { run: Promise<void>; again: boolean }>()
+
+  drain(sessionId: string): Promise<void> {
+    const running = this.draining.get(sessionId)
+    if (running) {
+      running.again = true
+      return running.run
+    }
+    const entry = { run: Promise.resolve(), again: false }
+    entry.run = (async () => {
+      try {
+        do {
+          entry.again = false
+          await this.drainOnce(sessionId)
+        } while (entry.again)
+      } finally {
+        this.draining.delete(sessionId)
+      }
+    })()
+    this.draining.set(sessionId, entry)
+    return entry.run
+  }
+
+  private async drainOnce(sessionId: string): Promise<void> {
     const outbox = this.p.outbox(sessionId)
     for (;;) {
       // The ids are the effects' numbers, padded: the store's order is the order they were
