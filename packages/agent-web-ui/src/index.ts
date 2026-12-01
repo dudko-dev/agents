@@ -18,6 +18,7 @@ export * from './follow-scroll.js'
 export * from './dom-root.js'
 export * from './file-kinds.js'
 export * from './image-resize.js'
+export * from './page-context.js'
 export * from './format.js'
 
 // ── Consent, questions, a server's questions ─────────────────────────────────

@@ -298,6 +298,11 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     questionOther: t('questionOther'),
     questionOtherLabel: t('questionOtherLabel'),
     questionSkip: t('questionSkip'),
+    // ── the page context the composer shares (its chip) ──
+    pageContextSharing: t('pageContextSharing'),
+    pageContextNotSharing: t('pageContextNotSharing'),
+    pageContextDontShare: t('pageContextDontShare'),
+    pageContextAskedOnSend: t('pageContextAskedOnSend'),
     questionExpiresIn: (time) => t('questionExpiresIn', { time }),
     questionRemote: t('questionRemote'),
     questionAutomatic: (reason) => t('questionAutomatic', { reason }),

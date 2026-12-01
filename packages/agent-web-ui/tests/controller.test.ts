@@ -782,3 +782,59 @@ test('controller: guard - an MCP App’s request is not the run’s: a run’s e
   assert.equal(settled, 'allowed')
   c.dispose()
 })
+
+// ── the page context ─────────────────────────────────────────────────────
+
+test('controller: page context - off by default; collected at send from options.pageContext; false = not shared', async () => {
+  const off = plain('ok')
+  const a = createAgentController(base(off.model))
+  await ready(a)
+  await a.run('hello')
+  assert.ok(!off.calls.some((x) => x.user.includes('PAGE CONTEXT')), 'nothing without the option')
+  assert.equal(a.previewPageContext(), undefined)
+  a.dispose()
+
+  let page = '/first'
+  const on = plain('ok')
+  const b = createAgentController(base(on.model), {
+    pageContext: { extra: () => ({ path: page }) },
+  })
+  await ready(b)
+  assert.deepEqual(b.previewPageContext(), { path: '/first' })
+  page = '/second'
+  await b.run('hello')
+  assert.ok(
+    on.calls.some((x) => x.user.includes('| path: /second')),
+    'read at send, not before',
+  )
+  const before = on.calls.length
+  await b.run('again', { context: false })
+  assert.ok(
+    !on.calls.slice(before).some((x) => x.user.includes('PAGE CONTEXT')),
+    'the person turned it off for this message',
+  )
+  const given = on.calls.length
+  await b.run('given', { context: { title: 'From the composer' } })
+  assert.ok(on.calls.slice(given).some((x) => x.user.includes('| title: From the composer')))
+  b.dispose()
+})
+
+test('controller: page context - a send mid-run carries it (the core shows the latest)', async () => {
+  const note = noteTool()
+  const { model, calls } = noting('done', 1)
+  let page = '/a'
+  const c = createAgentController(base(model, { tools: { save_note: note.tool } }), {
+    pageContext: { extra: () => ({ path: page }) },
+  })
+  await ready(c)
+  note.hold()
+  const done = c.run('Note')
+  await until(() => note.written.length === 1, 'the held call')
+  page = '/b'
+  assert.equal(c.send('look here now'), true)
+  note.release()
+  await done
+  const synth = calls.filter((x) => stageOf(x) === 'synthesizer').at(-1)
+  assert.ok(synth?.user.includes('| path: /b'), synth?.user)
+  c.dispose()
+})

@@ -20,8 +20,15 @@ import type { AgentEvent, IUsage, RunResult } from '@dudko.dev/agent-web'
 import { agentStateReducer, createInitialAgentState, type AgentAction } from './state.js'
 import type { AgentUiState } from './types.js'
 import { errMessage } from './util.js'
+import {
+  createPageContextCollector,
+  withoutAskOnSend,
+  type PageContext,
+  type PageContextOptions,
+} from './page-context.js'
 import type {
   AgentController,
+  SendOptions,
   AgentControllerSnapshot,
   ApproveOptions,
   RunGoalOptions,
@@ -75,6 +82,12 @@ export interface RemoteAgentOptions {
    * gateway's `retry:` if larger) doubled up to `maxMs` (default 30 000); reset by a frame.
    */
   reconnect?: { minMs?: number; maxMs?: number }
+  /**
+   * What the person is looking at, read at send time and POSTed with each message as `context`
+   * (ALL collectors off by default: nothing is sent without them). The gateway keeps only the
+   * keys its operator allows (`contextKeys`) and checks them; see `page-context.ts`.
+   */
+  pageContext?: PageContextOptions
 }
 
 // ── the event stream ─────────────────────────────────────────────────────
@@ -254,6 +267,8 @@ interface TurnEntry {
  */
 export const createRemoteAgentController = (options: RemoteAgentOptions): AgentController => {
   const base = options.baseUrl.replace(/\/+$/, '')
+  // One collector for the chat: it keeps the location the person gave, and a refusal.
+  const pageContexts = createPageContextCollector(() => options.pageContext)
   const doFetch: typeof fetch = options.fetch ?? ((...args) => globalThis.fetch(...args))
   const minWait = Math.max(0, options.reconnect?.minMs ?? 1000)
   const maxWait = Math.max(minWait, options.reconnect?.maxMs ?? 30_000)
@@ -589,7 +604,12 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     waiting.push({ id, text })
     const ended = new Promise<RunResult | undefined>((resolve) => runs.set(id, resolve))
     try {
-      await sendMessage(id, text)
+      // Read at send time: the location may ask the browser now (its own prompt).
+      const context =
+        runOptions?.context === false
+          ? undefined
+          : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
+      await sendMessage(id, text, context)
     } catch (err) {
       runs.delete(id)
       waiting = waiting.filter((w) => w.id !== id)
@@ -604,11 +624,12 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   }
 
   // A message to the session: the first starts one; a session that has ended starts a new one.
-  const sendMessage = async (id: string, text: string): Promise<void> => {
+  const sendMessage = async (id: string, text: string, context?: PageContext): Promise<void> => {
     const sid = sessionId
+    const withContext = context && Object.keys(context).length ? { context } : {}
     if (sid) {
       try {
-        await post(`/sessions/${encodeURIComponent(sid)}/messages`, { text, id })
+        await post(`/sessions/${encodeURIComponent(sid)}/messages`, { text, id, ...withContext })
         return
       } catch (err) {
         const gone =
@@ -618,7 +639,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         forgetSession()
       }
     }
-    const made = (await post('/sessions', { message: text, id })) as { sessionId?: unknown }
+    const made = (await post('/sessions', { message: text, id, ...withContext })) as {
+      sessionId?: unknown
+    }
     if (disposed) return
     if (typeof made?.sessionId !== 'string')
       throw new Error('the agent’s server started no session')
@@ -630,19 +653,25 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     void openStream()
   }
 
-  const send = (text: string): boolean => {
+  const send = (text: string, sendOptions?: SendOptions): boolean => {
     const clean = typeof text === 'string' ? text.trim() : ''
     if (disposed || state.status !== 'running' || !clean || !sessionId) return false
     const id = newMessageId()
     waiting.push({ id, text: clean })
     fold(event({ type: 'message.queued', id, text: clean }))
-    void post(`/sessions/${encodeURIComponent(sessionId)}/messages`, { text: clean, id }).catch(
-      (err) => {
-        waiting = waiting.filter((w) => w.id !== id)
-        fold({ type: 'undelivered', texts: [...state.undelivered, clean], keepQueued: true })
-        sayError(err)
-      },
-    )
+    const context =
+      sendOptions?.context === false
+        ? undefined
+        : (sendOptions?.context ?? withoutAskOnSend(pageContexts.preview()))
+    void post(`/sessions/${encodeURIComponent(sessionId)}/messages`, {
+      text: clean,
+      id,
+      ...(context && Object.keys(context).length ? { context } : {}),
+    }).catch((err) => {
+      waiting = waiting.filter((w) => w.id !== id)
+      fold({ type: 'undelivered', texts: [...state.undelivered, clean], keepQueued: true })
+      sayError(err)
+    })
     return true
   }
 
@@ -742,6 +771,8 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     stop,
     stopRemote: () => {},
     send,
+    previewPageContext: () => pageContexts.preview(),
+    pageContextCollector: () => pageContexts,
     sendRemote: () => false,
     stopSubagent: () => false,
     forgetSkill: async () => false,
