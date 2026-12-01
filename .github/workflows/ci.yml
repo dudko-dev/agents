@@ -231,6 +231,35 @@ jobs:
           path: apps/site/test-results/
           retention-days: 7
 
+  e2e-studio:
+    name: Browser (studio)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm --filter studio exec playwright install --with-deps chromium
+      # Pipeline Studio, built, under the site's CSP for /studio/*, against examples/pipelines
+      # under `wrangler dev` with a scripted model (local only: no account, nothing deployed).
+      - run: pnpm nx run studio:test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-studio
+          path: apps/studio/test-results/
+          retention-days: 7
+
   e2e-angular:
     name: Browser (angular)
     needs: changes

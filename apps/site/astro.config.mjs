@@ -53,6 +53,7 @@ export default defineConfig({
             { label: 'Cloudflare', slug: 'docs/deploy/cloudflare' },
             { label: 'Google Cloud', slug: 'docs/deploy/gcp' },
             { label: 'AWS', slug: 'docs/deploy/aws' },
+            { label: 'Pipelines executor', slug: 'docs/deploy/pipelines' },
             { label: 'Support chat', slug: 'docs/deploy/support' },
           ],
         },
@@ -87,6 +88,7 @@ export default defineConfig({
         { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },
         { label: 'Live demo', link: '/demo/', attrs: { 'data-astro-reload': '' } },
         { label: 'Pipeline editor (live)', link: '/pipeline/', attrs: { 'data-astro-reload': '' } },
+        { label: 'Pipeline Studio', link: '/studio/', attrs: { 'data-astro-reload': '' } },
         // /support/ must never get lost: the docs reach it from every page's sidebar.
         { label: 'Support the project', link: '/support/' },
       ],

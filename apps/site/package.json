@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "agent.dudko.dev: the landing page and the documentation, with the demo mounted under /demo/ and the app under /app/.",
+  "description": "agent.dudko.dev: the landing page and the documentation, with the demo mounted under /demo/, the app under /app/ and Pipeline Studio under /studio/.",
   "scripts": {
     "sync": "node scripts/sync-docs.mjs",
     "dev": "node scripts/sync-docs.mjs && astro dev",
@@ -32,6 +32,7 @@
     "demo": "workspace:*",
     "playwright": "^1.65.1",
     "prettier": "^3.10.1",
+    "studio": "workspace:*",
     "typescript": "^6.0.3",
     "worker": "workspace:*"
   },

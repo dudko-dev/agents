@@ -293,9 +293,13 @@ package's `./worker` entry (`src/worker.ts`) has what it needs:
   header names; anything else refuses to start.
 - The classes are the package's own: `export { SessionDO, LimiterDO, TurnWorkflow } from
   'swarm-cloudflare'` in the Worker's entry, bound in its `wrangler.jsonc` as here.
+- For a Worker that runs agents without a session: `agentSetupFromEnv` (the agent's setup from
+  `AGENT_*` and `MCP_SERVERS`), `pipelineNodeConfig` / `needsCatalog` (a pipeline node's agent
+  config) and `safeLogger` / `redact` (the log filter).
 
 [`examples/support-cloudflare`](../support-cloudflare/README.md) is one: the support chat of
-agent.dudko.dev.
+agent.dudko.dev. [`examples/pipelines`](../pipelines/README.md) takes the agent's setup and the
+node config from here to run pipelines drawn in Pipeline Studio.
 
 ## Turns, parking, children, pipelines
 

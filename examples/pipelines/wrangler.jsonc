@@ -1,0 +1,42 @@
+// The pipelines executor on Cloudflare: one Worker (the HTTP API), a Durable Object per run and
+// one for the catalog, a Workflow instance per run attempt. Local: `wrangler dev` (secrets from
+// .dev.vars - copy .dev.vars.example). Deploying is the owner's step (README, "Deploying").
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agent-pipelines",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The Node core (@dudko.dev/agent) needs Node's APIs.
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      // One per run (idFromName(runId)): its record, node visits, events, snapshots, journal.
+      { "name": "RUN", "class_name": "RunDO" },
+      // One (idFromName("catalog")): the pipelines, their versions, the run index.
+      { "name": "CATALOG", "class_name": "CatalogDO" },
+    ],
+  },
+  // SQLite-backed objects. Never edit an applied migration: add the next tag.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RunDO", "CatalogDO"] }],
+  "workflows": [
+    // One instance per run attempt: run-<runId>-<attempt>. A visit is about three steps; raise the
+    // steps an instance may take for a long graph (README, "Limits"): "limits": { "steps": 10000 }
+    { "name": "agent-pipelines-attempt", "binding": "ATTEMPT", "class_name": "RunWorkflow" },
+  ],
+  // The non-secret settings (README, "Configuration", has every one). Secrets - OPERATOR_TOKENS,
+  // AGENT_API_KEY, and MCP_SERVERS when its headers carry a token - are Worker secrets
+  // (`wrangler secret put`), `.dev.vars` locally; never here.
+  "vars": {
+    "LOG_LEVEL": "info",
+    // The Studio's exact origin(s), comma-separated. Empty: no browser may call the executor.
+    "CORS_ORIGINS": "",
+    "AGENT_PROVIDER_TYPE": "openai",
+    "AGENT_MODEL": "gpt-5-mini",
+    "AGENT_TOOL_APPROVAL": "autopilot",
+    "NODE_MAX_ATTEMPTS": "2",
+  },
+  "observability": { "enabled": true },
+  // No workers.dev route and no previews by default: publish only what the owner chooses.
+  "workers_dev": false,
+  "preview_urls": false,
+}
