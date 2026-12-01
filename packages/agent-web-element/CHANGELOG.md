@@ -1,3 +1,10 @@
+# 0.0.8 / 2026-12-01
+
+### :tada: Enhancements
+- `pageContext` (property) and `page-context` (attribute: the collectors by name): the ui package's collectors, the "Sharing" chip (#222)
+- `backendFetch` (property): the `fetch` used to reach the gateway; with `lang="en"` (or `en-*`) the element drew nothing - fixed (#221)
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.51's; depends on `@dudko.dev/agent-web-ui` 0.0.7
+
 # 0.0.7 / 2026-12-01
 
 ### :tada: Enhancements

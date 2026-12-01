@@ -1,3 +1,11 @@
+# 0.0.51 / 2026-12-01
+
+### :tada: Enhancements
+- Page context: `useAgent` / `AgentChat` take `pageContext` (the ui package's collectors) and the composer shows a "Sharing" chip that opens to exactly what the next message sends, with a per-message "Don't share" (`showPageContext` to hide it) (#222)
+- `PipelineEditor`: `autoFitMinZoom` and `minZoom` - a graph fits a phone's canvas when it opens (#224)
+- The step row never reads "0/undefined" for a Node agent's steps (0-based, no total) (#221)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.7
+
 # 0.0.50 / 2026-12-01
 
 ### :tada: Enhancements
