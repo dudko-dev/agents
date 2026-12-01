@@ -105,6 +105,41 @@ test('a message goes to the gateway and its answer streams in; text only; the se
   expect(gw.requests.some((r) => r.path === '/sessions/session-1/messages')).toBe(true)
 })
 
+test('dd-agent-tool-result: live for a call of a message sent here, not for its replay after a reload', async ({
+  page,
+}) => {
+  // Recorded from the start of every load (the replay comes right after the element is set up).
+  await page.addInitScript(() => {
+    const w = window as unknown as { toolResults: unknown[] }
+    w.toolResults = []
+    document.addEventListener('dd-agent-tool-result', (e) =>
+      w.toolResults.push(JSON.parse(JSON.stringify((e as CustomEvent).detail))),
+    )
+  })
+  await openRemote(page, 'remote-tool.html')
+  const chat = page.locator('#chat')
+  await send(chat, 'open the editor')
+  await expect(chat.getByText('You said: open the editor')).toBeVisible()
+  const results = () =>
+    page.evaluate(() => (window as unknown as { toolResults: unknown[] }).toolResults)
+  await expect.poll(results).toEqual([
+    {
+      tool: 'open_site_page',
+      callId: expect.stringMatching(/^1:1:\d+$/),
+      ok: true,
+      output: { url: 'https://agent.dudko.dev/pipeline/' },
+      live: true,
+    },
+  ])
+  // A reload: the same call replayed from the session's log - told, but not live.
+  await page.reload()
+  await page.waitForFunction(() => (window as unknown as { configured?: boolean }).configured)
+  await expect(chat.getByText('You said: open the editor')).toBeVisible()
+  await expect
+    .poll(results)
+    .toEqual([expect.objectContaining({ tool: 'open_site_page', live: false })])
+})
+
 test('a parked approval: the card without "Always allow"; Allow once is posted to the gateway and the turn goes on', async ({
   page,
 }) => {

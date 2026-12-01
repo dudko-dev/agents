@@ -115,6 +115,15 @@ package, six private apps and private examples (with their shared package):
   `https://challenges.cloudflare.com` (script, frame) and `https://support.agent.dudko.dev`
   (connect) - `e2e/support-chat.spec.ts` checks it. `pnpm nx test:e2e site` (the built site
   under `public/_headers`, `e2e/serve.mjs`; the Worker and Turnstile are routes).
+  The bot may OPEN a page of the site (its `open_site_page` tool): the chat navigates this tab
+  (`location.assign`) on the element's `dd-agent-tool-result` - only a live result of the
+  visitor's own message in this tab, a URL of this origin exactly and a path of
+  `data-site-paths` (the site's pages, the docs, `APPS` in `src/data/site.ts`, built into the
+  component), once per call - and the panel is open again on the page it opened (sessionStorage).
+  The check is `src/scripts/open-page.ts` (a security boundary: `tests/open-page.test.ts`, `test`,
+  and the e2e; keep it AND the Worker's own check). A new page of the site, a changed title or
+  description, the terms or `APPS` change the support bot's knowledge: run
+  `pnpm --filter support-cloudflare knowledge` and commit it (its `build` fails otherwise).
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.
@@ -205,11 +214,12 @@ package, six private apps and private examples (with their shared package):
   `release-plan.mjs`, and must stay out of it): the public support chat of agent.dudko.dev, the
   Worker `agent-support` - `swarm-cloudflare`'s runtime re-exported as it is (its `./worker`
   entry: `useAgentSetup`, `createSwarmFetch`, the gateway's `admit` hook), an agent of its own
-  (three skills, one tool, `contact_author`), and the guards of a public endpoint (text only,
+  (four skills, two tools: `contact_author` and `open_site_page`), and the guards of a public endpoint (text only,
   Turnstile, a classifier, exact limits, links only to the project's, generic errors, a screened
-  and capped e-mail). Its knowledge is GENERATED from the packages' READMEs and docs and the
-  examples' READMEs (`src/knowledge.generated.json`, `scripts/knowledge.mjs`): its `build` fails
-  when they changed and the file did not - after editing one of those, run
+  and capped e-mail). Its knowledge is GENERATED from the packages' READMEs and docs, the
+  examples' READMEs and the site's own pages (`apps/site`'s pages, docs, `APPS`, terms - also
+  the only paths `open_site_page` opens) (`src/knowledge.generated.json`, `scripts/knowledge.mjs`):
+  its `build` fails when they changed and the file did not - after editing one of those, run
   `pnpm --filter support-cloudflare knowledge` and commit the file. `test:e2e` is Playwright
   against `wrangler dev` (local only); CI runs it in `support-cloudflare.yml`. Nothing here deploys
   or logs in to Cloudflare; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the

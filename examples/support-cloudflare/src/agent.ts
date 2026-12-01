@@ -1,10 +1,11 @@
 // The support agent, as the swarm runtime's steps build it (swarm-cloudflare's `useAgentSetup`):
-// one model, the three skills, the run-stable system prompt, and ONE tool of its own -
-// contact_author, made per turn for its session. Nothing else: no MCP server, no web_fetch
+// one model, the four skills, the run-stable system prompt, and TWO tools of its own -
+// contact_author, made per turn for its session, and open_site_page (site.ts: it returns the URL of
+// one of the site's pages, which the visitor's page opens; it reaches nothing). Nothing else: no MCP server, no web_fetch
 // (`egress`), no code (`sandbox`), no files, no subagents (static or dynamic), no question to the
 // visitor (`askUser`), no notebook (`learning`) - the core turns none of them on unasked, and
-// tests/agent.test.ts holds the agent's tool list to exactly contact_author + the two skill
-// readers. Before the agent runs, the classifier (gate.ts) decides whether it runs at all.
+// tests/agent.test.ts holds the agent's tool list to exactly contact_author + open_site_page
+// + the skill readers. Before the agent runs, the classifier (gate.ts) decides whether it runs at all.
 import type { IAgentConfig } from '@dudko.dev/agent'
 import type { IAgentSetup } from 'swarm-cloudflare/worker'
 import { classifyMessage, screenEmail } from './classifier.ts'
@@ -13,6 +14,7 @@ import { CONTACT_TOOL, contactAuthorTool, type IContactDeps } from './contact.ts
 import { gatedCreateAgent } from './gate.ts'
 import type { IModels } from './model.ts'
 import { SYSTEM_PROMPT } from './prompt.ts'
+import { OPEN_PAGE_TOOL, openSitePageTool } from './site.ts'
 import { SKILLS } from './skills.ts'
 
 // What a turn's tool reaches outside the agent (index.ts wires them to the bindings).
@@ -67,6 +69,7 @@ export const supportSetup = (
         send: ports.send,
         ...(ports.log ? { log: ports.log } : {}),
       }),
+      [OPEN_PAGE_TOOL]: openSitePageTool(),
     },
   }),
   createAgent: gatedCreateAgent({

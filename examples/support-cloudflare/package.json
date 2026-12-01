@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "A public support chat for agent.dudko.dev on Cloudflare: the swarm runtime (Durable Objects, Workflows) behind the swarm gateway's visitor auth, an agent that answers only about the project's libraries, sponsoring it and contacting its author, and the guards of a public endpoint. An example, never published.",
+  "description": "A public support chat for agent.dudko.dev on Cloudflare: the swarm runtime (Durable Objects, Workflows) behind the swarm gateway's visitor auth, an agent that answers only about the project's libraries, its site and apps (and opens a page of the site for the visitor), sponsoring it and contacting its author, and the guards of a public endpoint. An example, never published.",
   "license": "MIT",
   "scripts": {
     "knowledge": "node scripts/knowledge.mjs",
@@ -49,6 +49,12 @@
           "{workspaceRoot}/packages/*/docs/*.md",
           "{workspaceRoot}/examples/*/README.md",
           "{workspaceRoot}/apps/site/src/data/site.ts",
+          "{workspaceRoot}/apps/site/src/pages/*.astro",
+          "{workspaceRoot}/apps/site/src/content/docs/docs/index.md",
+          "{workspaceRoot}/apps/site/scripts/sync-docs.mjs",
+          "{workspaceRoot}/apps/app/index.html",
+          "{workspaceRoot}/apps/demo/index.html",
+          "{workspaceRoot}/apps/demo/pipeline/index.html",
           "{workspaceRoot}/.github/FUNDING.yml"
         ]
       },

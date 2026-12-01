@@ -108,7 +108,7 @@ the core's own by the tests. The rest goes through
 controller when it builds an agent (`createAgent`, the run's control, another tab's run), the
 chat history when it announces a write, `followOtherTabs` / `listenToOtherTabs` when there is a
 database to follow (pass `loadAgentCore` instead of the core's module: the follow starts once it
-resolves). `agentCoreIfLoaded()` answers without importing.
+resolves). `agentCoreIfLoaded()` answers without importing; `AgentCoreModule` is the module's type.
 
 So a chat whose agent is on a server (`createRemoteAgentController`, the element's `backend`)
 never loads the core: the support chat of agent.dudko.dev went from 1.35 MB (399 KB gzip) to
@@ -228,6 +228,20 @@ const chat = createRemoteAgentController({
 })
 ```
 
+The options (`RemoteAgentOptions`):
+
+| Option | What |
+| --- | --- |
+| `baseUrl` | The gateway's base URL (required) |
+| `sessionId` | A session to continue (below) |
+| `headers` | Headers for every request: an object, or a function called before each one, async allowed (`RemoteAgentHeaders`) - a visitor token, a captcha token while there is no session yet |
+| `credentials` | `fetch`'s `credentials` (default `'same-origin'`; `'include'` sends a cookie cross-site - the gateway's anonymous visitor cookie) |
+| `fetch` | The `fetch` to use (default the global one) |
+| `onSessionId` | Told every change of the session (started, forgotten, `reset()`) |
+| `onEvent` | Every event folded, the swarm's `turn.started` / `turn.ended` markers as they came (a `tool.approval-resolved` that only says the turn parked is not told) |
+| `maxEvents` | The raw event log kept in the snapshot (default 200; 0 = unbounded) |
+| `reconnect` | `{ minMs, maxMs }`: the stream's reconnect backoff (default 1 s, doubled up to 30 s) |
+
 - `run(text)` - the first message `POST /sessions`, the next ones `POST /sessions/:id/messages`
   (each with an id: a retried POST is harmless); shown at once, its turn takes its place. Resolves
   with the turn's result, `undefined` when it failed (the error said, the words back in
@@ -251,8 +265,20 @@ const chat = createRemoteAgentController({
   `approveAppToolCall` / `sampleForApp` (throw), `setApprovalMode`, `stopRemote`, `update` (do
   nothing). `reset()` forgets the session; `loadChat({ sessionId })` opens another; `reload()` opens
   the stream again now. `dispose()` closes the stream and clears the reconnect timer.
-- `createInitialRemoteSnapshot({ sessionId })` is its snapshot before one exists. `createSseParser`,
-  `parseRemoteCursor`, `remoteEventScope` and `remoteEventOf` are its pure parts.
+- `onEvent(event, { live, id })` - every event as the reducer took it. `live` is true only for a
+  turn that a message sent through THIS controller started, as it happens: never for the replay of
+  a session's log (a reload, `loadChat`, a `sessionId` given) nor for a turn another tab or client
+  started on the same session - so a host can act on what its own message caused (open a page the
+  agent named, say) without acting again on every reload. `id` is the event's cursor on the
+  stream (`<turn>:<attempt>:<seq>`); the controller's own events (a request that failed) are live,
+  without an id.
+- `createInitialRemoteSnapshot({ sessionId })` is its snapshot before one exists. `createSseParser`
+  (SSE text, fed chunk by chunk, to `RemoteFrame`s - `id`, `data` - and `retry:`), `parseRemoteCursor`
+  (`<turn>:<attempt>:<seq>`), `remoteEventScope` and `remoteEventOf` (a Node core event to the
+  shape the reducer folds) are its pure parts.
+- **Nothing of the core is loaded** for it: the `./controller` entry takes the core only through
+  `loadAgentCore()`, which this controller never calls - see
+  [The core, loaded when needed](#the-core-loaded-when-needed).
 
 The React package's `useRemoteAgent` / `<RemoteAgentProvider>` and the element's `backend`
 attribute are this controller.

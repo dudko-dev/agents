@@ -94,7 +94,9 @@ it out). No version bumps, no CHANGELOG.
   or a slower bucket (the limiter). A holder skips a renew only when its lease was WRITTEN less
   than TTL/6 before, and a renew the store did not answer stands only while the next renew still
   falls inside one TTL of the last write (`steps.ts` `renew`): it gives the run up before a
-  watcher may take it.
+  watcher may take it. A run that gave up holds nothing: from the core's `lease.lost` event on,
+  the attempt's batches carry no lease (its events are still written - `runOne`'s `gaveUp`), so
+  the counter a watcher waits on does not move again (`tests/steps.test.ts`).
 - **Fences** (security boundary - a change needs a test and a mutation check): a checkpoint writes
   at `attempt >=` the stored one, a resume at `>`, nothing below the run's `fence`; a resume
   raises the fence; a run with no plan is superseded; a journal append and an event batch carry

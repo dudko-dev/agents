@@ -104,7 +104,10 @@ bumps, no CHANGELOG.
   for the core's renew and for an event batch alike - a batch that only answered does not count),
   so a healthy holder writes at least every TTL/2; a renew the store did not answer (busy) stands
   on the last confirmed write only while the next renew still falls inside its TTL, then the error
-  goes to the core. `tests/lease.test.ts` (on the emulator) and `tests/steps.test.ts` pin them.
+  goes to the core. A run that gave up holds nothing: from the core's `lease.lost` event on, the
+  attempt's batches carry no lease (its events are still written - `runOne`'s `gaveUp`), and the
+  store refuses a renew once the lease ran out (`leaseRenewal`). `tests/lease.test.ts` (on the
+  emulator), `tests/store.test.ts` and `tests/steps.test.ts` pin them.
   examples/swarm-cloudflare's `createLeaseRenewer` is the same rule (a copy: its error classes, the
   shielding and the skip window differ - every batch answer there is a write); change both.
 - **Tests wait on what the code did, never on the clock.** A slow model is a call held at the gate,

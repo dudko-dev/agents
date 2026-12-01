@@ -21,6 +21,7 @@ test('names: dd-agent-*, as documented', () => {
     approvalRequested: 'dd-agent-approval-requested',
     event: 'dd-agent-event',
     session: 'dd-agent-session',
+    toolResult: 'dd-agent-tool-result',
   })
   assert.deepEqual(EVENT_INIT, { bubbles: true, composed: true, cancelable: false })
 })
@@ -66,6 +67,53 @@ test('approval: the request’s fields; a helper’s request lifted out of subag
     readOnly: false,
     subagent: { id: 's1', name: 'helper' },
   })
+})
+
+test('step.tool-result → tool-result: the tool, its output, ok, and live / the id as told', () => {
+  const step = { id: 's1', description: 'open' }
+  const event = {
+    type: 'step.tool-result',
+    step,
+    name: 'open_site_page',
+    output: { url: 'https://agent.dudko.dev/pipeline/' },
+    ok: true,
+  } as never
+  assert.deepEqual(elementEventsOf(event, { live: true, id: '3:1:7' })[1], {
+    name: 'dd-agent-tool-result',
+    detail: {
+      tool: 'open_site_page',
+      callId: '3:1:7',
+      ok: true,
+      output: { url: 'https://agent.dudko.dev/pipeline/' },
+      live: true,
+    },
+  })
+  // A replayed one says so.
+  const replayed = elementEventsOf(event, { live: false, id: '3:1:7' })[1]!
+  assert.equal((replayed.detail as { live: boolean }).live, false)
+  // A failed call: ok false, the error as output.
+  const failed = elementEventsOf(
+    { type: 'step.tool-result', step, name: 't', output: 'boom', ok: false } as never,
+    { live: true, id: 'local-1' },
+  )[1]!
+  assert.deepEqual(failed.detail, {
+    tool: 't',
+    callId: 'local-1',
+    ok: false,
+    output: 'boom',
+    live: true,
+  })
+  // A helper's call (wrapped in subagent.event) is not the run's.
+  const wrapped = elementEventsOf({
+    type: 'subagent.event',
+    id: 'h1',
+    name: 'helper',
+    event,
+  } as never)
+  assert.deepEqual(
+    wrapped.map((o) => o.name),
+    ['dd-agent-event'],
+  )
 })
 
 test('other events: the raw event only', () => {

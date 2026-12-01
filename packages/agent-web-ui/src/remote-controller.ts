@@ -65,9 +65,9 @@ export interface RemoteAgentOptions {
    * Every event, after the reducer folded it: the server agent's, a turn's start as the core's
    * `run.start` and its end as `final` / `stopped` / `error` (as a local run's), the swarm's
    * `turn.started` / `turn.ended` markers as they came. A run's `tool.approval-resolved` that only
-   * says it parked is not told.
+   * says it parked is not told. `info` says whether it is LIVE - see {@link RemoteEventInfo}.
    */
-  onEvent?: (event: AgentEvent) => void
+  onEvent?: (event: AgentEvent, info: RemoteEventInfo) => void
   /** Cap the retained raw event log (default 200; 0 = unbounded). */
   maxEvents?: number
   /**
@@ -75,6 +75,19 @@ export interface RemoteAgentOptions {
    * gateway's `retry:` if larger) doubled up to `maxMs` (default 30 000); reset by a frame.
    */
   reconnect?: { minMs?: number; maxMs?: number }
+}
+
+/**
+ * What `onEvent` is told with an event. `live`: the event belongs to a turn that a message sent
+ * THROUGH THIS CONTROLLER started (`run` / `send`), as it happens - not a turn replayed from the
+ * session's log (a reload, `loadChat`, a session given at start), nor one another tab or client
+ * started on the same session. An event of the controller's own (a request that failed) is live.
+ * `id`: the event's cursor on the gateway's stream (`<turn>:<attempt>:<seq>`), unique in the
+ * session; absent for the controller's own events.
+ */
+export interface RemoteEventInfo {
+  live: boolean
+  id?: string
 }
 
 // ── the event stream ─────────────────────────────────────────────────────
@@ -296,6 +309,11 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   let turnFinal = false
   // Messages sent here that no turn has taken yet (in order): shown as queued.
   let waiting: { id: string; text: string }[] = []
+  // The ids of the messages sent through this controller: a turn that takes one of them is live.
+  const sentHere = new Set<string>()
+  // The frame being folded, and whether its turn is live (else: the controller's own event).
+  let frameInfo: RemoteEventInfo | undefined
+  const turnIsOurs = (): boolean => turnIds.some((id) => sentHere.has(id))
   // `run` calls waiting for their turn's end, by message id.
   const runs = new Map<string, (result: RunResult | undefined) => void>()
 
@@ -321,7 +339,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   // end as `final` / `stopped` / `error`), and the swarm's markers as they came.
   const tell = (e: AgentEvent): void => {
     try {
-      options.onEvent?.(e)
+      options.onEvent?.(e, frameInfo ?? { live: true })
     } catch {
       /* a bad host handler must not break the stream */
     }
@@ -384,7 +402,20 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     }
     const raw = parsed?.event
     if (!raw || typeof raw !== 'object' || typeof raw.type !== 'string') return
+    try {
+      foldFrame(frame, raw)
+    } finally {
+      frameInfo = undefined
+    }
+  }
+  const foldFrame = (frame: RemoteFrame, raw: Record<string, unknown>): void => {
     const cursor = parseRemoteCursor(frame.id)
+    // Live while the turn in view is one of this controller's messages (taken again at its start).
+    const info = (): RemoteEventInfo => ({
+      live: turnIsOurs(),
+      ...(frame.id !== undefined ? { id: frame.id } : {}),
+    })
+    frameInfo = info()
     const attempt = cursor?.attempt ?? 0
     const shown = remoteEventOf(raw)
     if (raw.type === 'turn.started') {
@@ -393,6 +424,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         : []
       waiting = waiting.filter((w) => !ids.includes(w.id))
       turnIds = ids
+      frameInfo = info()
       turnFinal = false
       apply({ type: 'status', status: 'running' })
       turn = { number: cursor?.turn ?? 0, start: state, entries: [] }
@@ -587,6 +619,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     apply({ type: 'status', status: 'running' })
     apply({ type: 'submitted', goal: shown })
     waiting.push({ id, text })
+    sentHere.add(id)
     const ended = new Promise<RunResult | undefined>((resolve) => runs.set(id, resolve))
     try {
       await sendMessage(id, text)
@@ -635,6 +668,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     if (disposed || state.status !== 'running' || !clean || !sessionId) return false
     const id = newMessageId()
     waiting.push({ id, text: clean })
+    sentHere.add(id)
     fold(event({ type: 'message.queued', id, text: clean }))
     void post(`/sessions/${encodeURIComponent(sessionId)}/messages`, { text: clean, id }).catch(
       (err) => {

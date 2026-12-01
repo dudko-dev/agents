@@ -701,6 +701,7 @@ const flakyHeartbeat = (
   deps: IStepDeps,
   fail: () => boolean,
   seen: { ok: number[]; refused: number[]; events?: string[] },
+  error: () => Error = contention,
 ): IStepDeps => ({
   ...deps,
   port: (sessionId) => {
@@ -717,7 +718,7 @@ const flakyHeartbeat = (
         const at = t.time.clock.now
         if (fail()) {
           seen.refused.push(at)
-          throw contention()
+          throw error()
         }
         const answer = await port.heartbeat(...args)
         seen.ok.push(at)
@@ -817,6 +818,63 @@ test(
     }
   },
 )
+
+// A run that gave up holds nothing: the attempt's last event batch (the one its catch flushes, with
+// the `lease.lost` event in it) is still written - nothing of the attempt is lost - but it no longer
+// renews the lease. If it did, the store would write the lease once more, and another delivery
+// would wait up to a TTL longer for a run nobody holds. Two ways to give up: a renew that failed
+// outright (at once, well inside the TTL: the attempt's own flag keeps the batch off the lease),
+// and renews the store did not answer (given up later; the store, whose lease ran out by then,
+// refuses the batch's renew too).
+for (const c of [
+  { name: 'a renew that failed', error: () => new Error('boom'), rounds: 1 },
+  { name: 'renews the store did not answer', error: contention, rounds: 4 },
+]) {
+  test(
+    `after the give-up (${c.name}) the last event batch is written but does not move the lease`,
+    { skip: SKIP },
+    async (tc) => {
+      const t = await session(tc, 'note: xi', THIRD)
+      written.length = 0
+      const open = holdTool()
+      try {
+        let failing = false
+        const seen = { ok: [] as number[], refused: [] as number[], events: [] as string[] }
+        const deps = flakyHeartbeat(t, depsOf(t), () => failing, seen, c.error)
+        let ended = false
+        const run = runTurnPhase(deps, 's1', 1, 0)
+          .then(
+            (r) => ({ ok: r }),
+            (err: unknown) => ({ err: err as Error }),
+          )
+          .finally(() => {
+            ended = true
+          })
+        await until('the tool call is in flight', () => writes('xi') === 1)
+        await until('the tool call is written', () => seen.events.includes('step.tool-call'))
+        await t.time.advance(THIRD)
+        assert.equal(seen.ok.length, 1, 'a renew was answered')
+        const runId = (await latestRunOfTurn(t.paths, 's1', 1))!.runId
+        const leaseAt = async (): Promise<number | undefined> =>
+          ((await t.paths.lease('s1', runId).get()).data() as { at: number } | undefined)?.at
+        const before = await leaseAt()
+        assert.ok(before !== undefined, 'the run holds its lease')
+        failing = true
+        for (let i = 0; i < c.rounds && !ended; i++) await t.time.advance(THIRD)
+        await until('the attempt gave the run up', () => ended)
+        const lost = await run
+        assert.ok('err' in lost, 'the attempt gave the run up')
+        assert.ok(seen.refused.length > 0, 'a renew failed')
+        // The lease is where the holder's last write left it.
+        assert.equal(await leaseAt(), before, 'the batch after the give-up did not write the lease')
+        // ... and its events are in the log all the same.
+        assert.ok(seen.events.includes('lease.lost'), `written: ${seen.events.join(',')}`)
+      } finally {
+        open()
+      }
+    },
+  )
+}
 
 // Of the same class as H3: a limiter bucket Firestore could not serve refused the model call (the
 // core takes a throw of `beforeModelCall` as a refusal) - and a refusal fails the turn at once,

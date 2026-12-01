@@ -47,3 +47,24 @@ test("guard: the sponsorship links are the site's, and FUNDING.yml may not name 
     p === '.github/FUNDING.yml' ? `${read(p)}\ncustom: ["https://scam.example/give"]\n` : read(p)
   assert.throws(() => k.sponsorshipOf(extra), /scam\.example/)
 })
+
+test("the site's pages: from apps/site's own sources, each path once and of a page's shape", () => {
+  const read = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8')
+  const site = k.siteOf(read)
+  const paths = site.pages.map((p: { path: string }) => p.path)
+  assert.equal(new Set(paths).size, paths.length)
+  for (const p of ['/', '/app/', '/demo/', '/pipeline/', '/docs/', '/terms/', '/support/']) {
+    assert.ok(paths.includes(p), p)
+  }
+  // A page file whose name is not a path, or a page twice, fails the build.
+  const list = (dir: string) =>
+    dir === 'apps/site/src/pages' ? ['index.astro', 'Bad Name.astro'] : []
+  const withBad = (p: string) =>
+    p === 'apps/site/src/pages/Bad Name.astro' ? '<Base title="x" description="y">' : read(p)
+  assert.throws(() => k.siteOf(withBad, list), /not a page path/)
+  const twice = (dir: string) =>
+    dir === 'apps/site/src/pages' ? ['index.astro', 'demo.astro'] : []
+  const withDemo = (p: string) =>
+    p === 'apps/site/src/pages/demo.astro' ? '<Base title="x" description="y">' : read(p)
+  assert.throws(() => k.siteOf(withDemo, twice), /\/demo\/ twice/)
+})

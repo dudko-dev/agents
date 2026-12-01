@@ -396,7 +396,10 @@ export const leaseAcquire = (
   return true
 }
 
-// Still the holder (not revoked, not replaced): extend. False: the lease is lost.
+// Still the holder (not revoked, not replaced, and its lease has not run out): extend. False: the
+// lease is lost. A lease that ran out by the object's clock is not brought back by its old holder -
+// a newer attempt may take it from then on, and a holder that gave up (its last event batch, one
+// still in flight when it did) must not hold it a TTL longer.
 export const leaseRenew = (
   sql: ISql,
   runId: string,
@@ -406,10 +409,11 @@ export const leaseRenew = (
 ): boolean =>
   written(
     sql,
-    'UPDATE lease SET until = ? WHERE run_id = ? AND owner = ? AND revoked = 0',
+    'UPDATE lease SET until = ? WHERE run_id = ? AND owner = ? AND revoked = 0 AND until > ?',
     now + ttlMs,
     runId,
     owner,
+    now,
   ) > 0
 
 export const leaseRelease = (sql: ISql, runId: string, owner: string): void => {

@@ -38,7 +38,7 @@ keep it out). No version bumps, no CHANGELOG.
   a visitor's token bound to another session never wakes an object), the visitors' rate buckets in
   `LimiterDO` (`durableRateLimiter`).
 - `src/worker.ts` - the `./worker` entry for a Worker built on this one (examples/
-  support-cloudflare): `createSwarmFetch({ backend?, admit? })` (index.ts is it with nothing
+  support-cloudflare): `createSwarmFetch({ backend?, admit?, corsAllowHeaders? })` (index.ts is it with nothing
   changed), `useAgentSetup` (runtime.ts: the agent's setup from a factory instead of the env), and
   the helpers such a Worker needs. `IAgentSetup.turnConfig` / `createAgent` are applied in
   `steps.ts` / `runtime.ts`. `tests/worker.test.ts` and the last test of `tests/steps.test.ts`
@@ -79,7 +79,11 @@ keep it out). No version bumps, no CHANGELOG.
   or `overloaded`) stands on the last confirmed write (the take, a renew, a batch) only while the
   core's next renew still falls inside its TTL; then the error goes to the core, which gives the
   run up before a newer attempt may take it. "Not held" is never turned into "held"; any other
-  error goes to the core at once. If a batch ever answers held WITHOUT writing (a write skipped
+  error goes to the core at once. A run that gave up holds nothing: from the core's `lease.lost`
+  event on, the step's batches carry no lease (its events are still written - `runOne`'s
+  `gaveUp`), and the object refuses a renew once `until` ran out (store.ts `leaseRenew`) - a late
+  batch never holds the run a TTL longer; `tests/steps.test.ts` and `tests/store.test.ts` pin
+  both. If a batch ever answers held WITHOUT writing (a write skipped
   because the last one is recent), the skip window must shrink to examples/swarm-gcp's (TTL / 6 of
   the last write that wrote). A change here needs a test in `tests/lease.test.ts` or
   `tests/steps.test.ts` and a mutation check (answer held after the TTL ran out, turn not held into
