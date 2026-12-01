@@ -263,6 +263,9 @@ importers:
       prettier:
         specifier: ^3.10.1
         version: 3.10.1
+      studio:
+        specifier: workspace:*
+        version: link:../studio
       typescript:
         specifier: ^6.0.3
         version: 6.0.3

@@ -7,7 +7,9 @@ one process of your own, and four reference deployments of it as a **swarm** - m
 behind one HTTP API - each on a different platform.
 
 The four swarms are **examples**, not packages: private in the workspace, never published to npm.
-Read them, run them, copy what you need.
+Read them, run them, copy what you need. A fifth example is built on one of them:
+[a public support chat](#built-on-a-swarm-a-public-support-chat) - an agent of its own on the
+Cloudflare swarm, without forking it.
 
 ## Which one
 
@@ -168,13 +170,41 @@ A client written against one swarm talks to the other three without a change.
   with its own event stream; its outcome answers the call.
 - **Auth.** Every route but `/healthz` and `/readyz` needs `Authorization: Bearer <token>`, one of
   `GATEWAY_TOKENS`. It is one shared secret for the whole API: put your own authentication and
-  tenancy in front before serving several users.
+  tenancy in front before serving several users. The shared gateway also has a **visitor** mode
+  (`GATEWAY_AUTH=visitor`) for a chat on a public site - per-user tokens signed by your backend
+  or an anonymous cookie, every session its visitor's, credentialed CORS for exact origins, and
+  per-visitor, per-address, per-network and all-visitors limits; it is wired in on Cloudflare
+  ([visitors](swarm-cloudflare/README.md#visitors-a-chat-widget-on-a-public-site)).
+- **Browser clients.** The packages' remote chat talks to this API: `createRemoteAgentController`
+  ([`@dudko.dev/agent-web-ui`](../packages/agent-web-ui/README.md)), `useRemoteAgent`
+  ([React](../packages/agent-web-react/README.md)) and `<dd-agent-chat backend="...">`
+  ([the web component](../packages/agent-web-element/README.md)) - the chat in the page, the
+  model and its key on the server.
 
 The full reference - every route, body and status code, the stream's frames, the answer checks - is
 [the HTTP API](swarm/README.md#the-http-api) of the Temporal swarm; the
 [Cloudflare](swarm-cloudflare/README.md#the-http-api),
 [Google Cloud](swarm-gcp/README.md#the-http-api) and [AWS](swarm-aws/README.md#the-http-api)
 pages list the differences of their platforms.
+
+## Built on a swarm: a public support chat
+
+[The support chat of agent.dudko.dev](support-cloudflare/README.md)
+([`examples/support-cloudflare`](support-cloudflare)) is a Worker of its own on the Cloudflare
+swarm's runtime, taken as it is through its `./worker` entry (`useAgentSetup`, `createSwarmFetch`
+with the gateway's `admit` hook) - the same Durable Objects and turn Workflow, re-exported, with no
+fork. Pick it as the model for a chat that anyone on a public site may talk to:
+
+- **What it adds** is an agent of its own (three skills over the project's READMEs and docs, one
+  tool that e-mails the author) and the guards of a public endpoint: text only, Turnstile before a
+  session's first message, a classifier in front of the agent, exact daily budgets, links only to
+  the project's hosts, no internal error text to a visitor, a screened and capped e-mail.
+- **Visitors** are the swarm gateway's visitor mode: an anonymous `__Host-` cookie, every session
+  its visitor's, credentialed CORS for the site's origin only.
+- **In the page** it is `<dd-agent-chat backend="...">`: the site's round button opens it, and it
+  loads nothing of the in-browser agent's core.
+- **Shipped as** `wrangler.jsonc`, built by Cloudflare's Workers Builds from this repository. Its
+  tests run in Node and in `wrangler dev` with a scripted model; nothing here deploys it.
 
 ## Try a swarm
 

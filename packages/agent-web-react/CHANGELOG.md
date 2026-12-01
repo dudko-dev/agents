@@ -1,3 +1,15 @@
+# 0.0.50 / 2026-12-01
+
+### :tada: Enhancements
+- `useRemoteAgent`'s `onEvent` is passed the ui package's `{ live, id }` with each event (#218)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.6
+
+# 0.0.49 / 2026-11-30
+
+### :tada: Enhancements
+- A remote chat (`useRemoteAgent`) pulls nothing of the core into a page's bundle: the hooks load the core through the ui package's `loadAgentCore` when they need it; `Media` re-exports `mediaFamilyOf` from the ui package (#214)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.5
+
 # 0.0.48 / 2026-11-30
 
 ### :tada: Enhancements

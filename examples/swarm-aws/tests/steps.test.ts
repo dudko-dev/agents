@@ -758,6 +758,7 @@ const flakyHeartbeat = (
   deps: IStepDeps,
   fail: () => boolean,
   seen: { ok: number[]; refused: number[]; events?: string[] } = { ok: [], refused: [] },
+  error: () => Error = () => new StoreBusyError('dynamodb: throttled'),
 ): IStepDeps => ({
   ...deps,
   port: (sessionId) => {
@@ -774,7 +775,7 @@ const flakyHeartbeat = (
         const at = t.time.clock.now
         if (fail()) {
           seen.refused.push(at)
-          throw new StoreBusyError('dynamodb: throttled')
+          throw error()
         }
         const answer = await port.heartbeat(...args)
         seen.ok.push(at)
@@ -856,3 +857,52 @@ it('a store that answers no renew does lose the run - before a watcher could tak
     open()
   }
 })
+
+// A run that gave up holds nothing: the attempt's last event batch (the one its catch flushes, with
+// the `lease.lost` event in it) is still written - nothing of the attempt is lost - but it no longer
+// renews the lease. If it did, the lease's counter would move once more, and a delivery watching it
+// would start its TTL again: up to a TTL longer for a run nobody holds. Both ways to give up: a
+// renew that failed outright (at once), and renews the store did not answer (within one TTL).
+for (const c of [
+  { name: 'a renew that failed', error: () => new Error('boom') },
+  {
+    name: 'renews the store did not answer',
+    error: () => new StoreBusyError('dynamodb: throttled'),
+  },
+]) {
+  it(`after the give-up (${c.name}) the last event batch is written but does not move the lease`, async (tc) => {
+    const t = await session(tc, 'note: xi')
+    written.length = 0
+    const open = holdTool()
+    try {
+      let failing = false
+      const seen = { ok: [] as number[], refused: [] as number[], events: [] as string[] }
+      const deps = flakyHeartbeat(t, depsOf(t), () => failing, seen, c.error)
+      const run = runTurnPhase(deps, 's1', 1, 0).then(
+        (r) => ({ ok: r }),
+        (err: unknown) => ({ err: err as Error }),
+      )
+      await until('the tool call is in flight', () => writes('xi') === 1)
+      await until('the tool call is written', () => seen.events.includes('step.tool-call'))
+      await t.time.advance(Math.floor(TTL / 3) + 100)
+      assert.ok(seen.ok.length > 0, 'a renew was answered')
+      const runId = (await latestRunOfTurn(t.paths, 's1', 1))!.runId
+      const leaseOf = () => getItem<{ n: number; at: number }>(t.db, t.paths.lease('s1', runId))
+      const before = await leaseOf()
+      assert.ok(before, 'the run holds its lease')
+      failing = true
+      await t.time.advance(2 * TTL)
+      const lost = await run
+      assert.ok('err' in lost, 'the attempt gave the run up')
+      assert.ok(seen.refused.length > 0, 'a renew failed')
+      // The lease is where the holder's last write left it: its counter did not move.
+      const now = await leaseOf()
+      assert.equal(now?.n, before.n, 'the batch after the give-up did not write the lease')
+      assert.equal(now?.at, before.at)
+      // ... and its events are in the log all the same.
+      assert.ok(seen.events.includes('lease.lost'), `written: ${seen.events.join(',')}`)
+    } finally {
+      open()
+    }
+  })
+}

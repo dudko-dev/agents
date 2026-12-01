@@ -101,7 +101,7 @@ export const PAGES = [
     'examples/README.md',
     'deploy/index',
     'Deploy the Node agent',
-    'Which deployment of the Node agent to pick: one process, or a swarm on self-hosted Temporal and Postgres, on Cloudflare Durable Objects and Workflows, on Google Cloud Firestore, Cloud Tasks and Cloud Run, or on AWS DynamoDB, SQS and Lambda, and the HTTP API the four swarms share.',
+    'Which deployment of the Node agent to pick: one process, or a swarm on self-hosted Temporal and Postgres, on Cloudflare Durable Objects and Workflows, on Google Cloud Firestore, Cloud Tasks and Cloud Run, or on AWS DynamoDB, SQS and Lambda, the HTTP API the four swarms share, and a public support chat built on one.',
   ],
   [
     'examples/swarm/README.md',
@@ -133,6 +133,12 @@ export const PAGES = [
     'Pipelines executor',
     'Pipelines drawn in Pipeline Studio and executed by a server of your own: the definition format, versions, runs with live node states, retry of a failed node and cancel, on Cloudflare Durable Objects and Workflows - its HTTP API, its configuration and how to deploy it.',
   ],
+  [
+    'examples/support-cloudflare/README.md',
+    'deploy/support',
+    'Support chat on Cloudflare',
+    'A public support chat built on the Cloudflare swarm without forking it: an agent of its own with three skills and one tool, the swarm gateway’s visitor auth, Turnstile, a classifier, exact budgets, the guards of a public endpoint, the site’s widget and the owner’s deploy steps.',
+  ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 
 const routeOf = new Map(
@@ -150,8 +156,8 @@ const pageOf = (path) => {
   return routeOf.get(clean) ?? routeOf.get(`${clean}/README.md`)
 }
 
-/** Rewrite one Markdown link target that appears in `source`. */
-export const rewriteLink = (target, source) => {
+/** Rewrite one Markdown link target that appears in `source` (`image`: the target of `![]()`). */
+export const rewriteLink = (target, source, image = false) => {
   // An absolute GitHub link to a file that is a page here (the React docs point at the core's
   // docs that way, for npm readers) becomes a link within the site. One to a directory stays: it
   // was written to show the source.
@@ -163,6 +169,8 @@ export const rewriteLink = (target, source) => {
   const anchor = hash ? `#${hash}` : ''
   if (pageOf(resolved)) return pageOf(resolved) + anchor
   if (resolved.startsWith('..')) return target
+  // A picture in the repository (a README's screenshot): its raw file - a blob URL is a page.
+  if (image) return `https://raw.githubusercontent.com/dudko-dev/agents/main/${resolved}`
   // Anything else in the repository (source files, examples, LICENSE): link to GitHub - a
   // directory as a tree, a file as a blob.
   const kind = isDirectory(resolved) ? 'tree' : 'blob'
@@ -202,7 +210,8 @@ export const transform = (markdown, source) => {
         ? part
         : part.replace(
             /(!?\[[^\]]*\]\()([^)\s]+)(\s+"[^"]*")?\)/g,
-            (_m, open, target, title = '') => `${open}${rewriteLink(target, source)}${title})`,
+            (_m, open, target, title = '') =>
+              `${open}${rewriteLink(target, source, open.startsWith('!'))}${title})`,
           ),
     )
     .join('')

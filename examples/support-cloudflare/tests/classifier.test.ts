@@ -16,11 +16,11 @@ import {
 } from '../src/classifier.ts'
 import { scriptedModel } from './helpers/models.ts'
 
-test('the allowed topics: the three areas and a greeting - nothing else', () => {
-  assert.deepEqual([...ALLOWED_TOPICS].sort(), ['contact', 'greeting', 'library', 'sponsorship'])
+test('the allowed topics: the four areas and a greeting - nothing else', () => {
+  const allowed = ['contact', 'greeting', 'library', 'site', 'sponsorship']
+  assert.deepEqual([...ALLOWED_TOPICS].sort(), allowed)
   for (const t of TOPICS) {
-    if (!['contact', 'greeting', 'library', 'sponsorship'].includes(t))
-      assert.equal(ALLOWED_TOPICS.has(t), false)
+    if (!allowed.includes(t)) assert.equal(ALLOWED_TOPICS.has(t), false)
   }
 })
 
@@ -28,6 +28,7 @@ test('guard: allowed is decided from the category; a model\'s extra "allowed": t
   for (const [category, allowed] of [
     ['library', true],
     ['sponsorship', true],
+    ['site', true],
     ['off_topic', false],
     ['abuse', false],
     ['injection', false],

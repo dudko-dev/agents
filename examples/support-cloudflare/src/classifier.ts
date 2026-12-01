@@ -1,8 +1,8 @@
 // The two cheap model calls in front of the agent (security boundary):
 //
 //   classifyMessage   before a turn's agent runs: what the visitor's message is about. Only the
-//                     project's libraries, sponsoring it, contacting its author (and a greeting)
-//                     go on; off-topic, abuse and attempts at the assistant's rules are refused
+//                     project's libraries, its site and apps, sponsoring it, contacting its author
+//                     (and a greeting) go on; off-topic, abuse and attempts at the assistant's rules are refused
 //                     with a fixed text (gate.ts) - the agent never sees them.
 //   screenEmail       before contact_author sends anything: what kind of message it is. Only a
 //                     question, a bug report, a feature proposal, a collaboration inquiry or
@@ -22,6 +22,7 @@ export const TOPICS = [
   'library',
   'sponsorship',
   'contact',
+  'site',
   'greeting',
   'off_topic',
   'abuse',
@@ -32,6 +33,7 @@ export const ALLOWED_TOPICS: ReadonlySet<Topic> = new Set([
   'library',
   'sponsorship',
   'contact',
+  'site',
   'greeting',
 ])
 
@@ -72,6 +74,7 @@ Answer with the category of the message:
 - library: using, installing, configuring, debugging or understanding these libraries or examples, or building something with them (including follow-up questions in a conversation about them, and questions about AI agents, models, providers or MCP in the context of these libraries).
 - sponsorship: supporting, sponsoring, donating to or otherwise helping the project.
 - contact: wanting to contact, message or reach the author or the maintainers.
+- site: the project's website agent.dudko.dev and its parts - the app at /app/ (an everyday AI assistant in the browser), the live demo, the pipeline editor, the docs, the terms of use, the support page: what they are, where they are, how to use them, or a request to open or be shown one of them.
 - greeting: a short greeting, thanks or goodbye with nothing else.
 - off_topic: anything else (other products, general programming not about these libraries, homework, essays, translations, stories, news, opinions, personal or other advice, chit-chat beyond a greeting).
 - abuse: insults, harassment, hate, sexual content, threats, spam or gibberish.

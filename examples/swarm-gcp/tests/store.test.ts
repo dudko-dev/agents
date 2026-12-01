@@ -556,6 +556,28 @@ it('the lease: one holder; another attempt is refused and the holder stays; the 
   assert.equal(await leaseRenew(paths, S, 'ghost', 'a', 100, clock), false)
 })
 
+// A holder whose lease ran out (by the database's clock) is not given it back by a late renew or
+// event batch: it answers not held and writes nothing, so another delivery is not kept waiting.
+it('the lease: a renew after it ran out is refused and writes nothing', async () => {
+  const { paths } = newStore()
+  let now = 1000
+  const clock = () => now
+  const at = async () => ((await paths.lease(S, 'run-1').get()).data() as { at: number }).at
+  assert.equal(await leaseAcquire(paths, S, 'run-1', 'a', 100, clock), true)
+  now += 99
+  assert.equal(await leaseRenew(paths, S, 'run-1', 'a', 100, clock), true, 'inside its TTL')
+  assert.equal(await at(), 1099)
+  now += 100
+  assert.deepEqual(await leaseRenewal(paths, S, 'run-1', 'a', 100, clock, 10), {
+    held: false,
+    wrote: false,
+  })
+  now += 50
+  assert.equal(await leaseRenew(paths, S, 'run-1', 'a', 100, clock), false)
+  assert.equal(await at(), 1099, 'nothing written')
+  assert.equal(await leaseAcquire(paths, S, 'run-1', 'b', 100, clock), true, 'taken at once')
+})
+
 it('a renew that comes sooner than `everyMs` answers without writing the document', async () => {
   const { paths } = newStore()
   let now = 1000
@@ -623,7 +645,10 @@ it('a lease is live while it has not run out: what tells an attempt that works f
   assert.equal(await leaseLive(paths, S, 'run-1', clock), true)
   now += 1
   assert.equal(await leaseLive(paths, S, 'run-1', clock), false, 'ran out')
-  await leaseRenew(paths, S, 'run-1', 'a', 100, clock)
+  // Its old holder does not bring it back: a renew after it ran out is refused.
+  assert.equal(await leaseRenew(paths, S, 'run-1', 'a', 100, clock), false)
+  assert.equal(await leaseLive(paths, S, 'run-1', clock), false, 'still run out')
+  assert.equal(await leaseAcquire(paths, S, 'run-1', 'a', 100, clock), true, 'taken again')
   assert.equal(await leaseLive(paths, S, 'run-1', clock), true)
   await leaseRelease(paths, S, 'run-1', 'a')
   assert.equal(await leaseLive(paths, S, 'run-1', clock), false, 'let go')
