@@ -31,7 +31,8 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   the MCP Apps frame (its policy, its shell, the extension's JSON-RPC bridge) and the MCP Apps
   sandbox page a server serves on an origin of its own.
 - **The stylesheets** - `styles.css` (the chat) and `pipeline.css` (the pipeline editor): plain
-  CSS, `awr-` classes and `--awr-*` custom properties, light and dark.
+  CSS, `awr-` classes and `--awr-*` custom properties, light and dark, with soft motion built in
+  (see [Motion](#motion)).
 
 It ships no agent logic (the core does that) and draws nothing: a front end draws, this package
 says what to draw. `@dudko.dev/agent-web-react` is built on it and re-exports everything it used to
@@ -334,6 +335,39 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
   (`canonicalPipelineDocument(doc)` is the document as an editor would save it back). Compare with
   it, not with `JSON.stringify` - a version stored by hand or by another tool would always look
   changed.
+
+## Motion
+
+Soft motion is built into `styles.css` and on by default - the side panels slide in and out, menus,
+dialogs, consent and question cards and notices ease in, a message of a turn just begun rises in,
+the steps of the answer being written settle in, disclosures open and close by height, and a saved
+chat being read shows a placeholder (never the empty state) and fades in. Only `transform` and
+`opacity` move (and a disclosure's height, by the browser: nothing is measured by script), and
+nothing that is on the screen at the first paint animates.
+
+| `data-awr-motion` on the chat's root | |
+| --- | --- |
+| absent / `auto` (default) | Soft motion; a short fade with no movement when the device asks for reduced motion (`prefers-reduced-motion: reduce`) |
+| `reduced` | That fade, always: nothing travels |
+| `none` | Nothing moves: every duration 0 |
+
+A binding sets it from its option (`<AgentChat motion>`, `<dd-agent-chat motion>`); a front end of
+your own puts it on its `.awr-chat` / `.awr-theme` element. The pure half is exported:
+`AgentMotion`, `AGENT_MOTIONS`, `agentMotionOf` (an attribute's text, any case), `motionAttribute`
+(the attribute for a motion - none for `auto`), `enteringMessageIds` (which messages arrive live
+and may rise in: never the first drawing, a saved chat opened or a transcript replaced) and
+`exitDurationMs` (how long a closing element's animation runs, from its computed style - 0 means
+remove it now).
+
+| Token | Default | |
+| --- | --- | --- |
+| `--awr-motion-duration-fast` / `-base` / `-slow` | 150 / 220 / 320 ms | Small parts (menus, rows), cards and panels, sheets |
+| `--awr-motion-duration-exit` | 160 ms | What leaves goes faster than it came |
+| `--awr-motion-ease-out` / `-ease-in-out` / `-ease-in` | `cubic-bezier(…)` | Entering, opening / closing, leaving |
+| `--awr-motion-rise` / `-shift` / `-sheet` | 6px / 16px / 100% | How far a card rises, a wide side panel shifts, a narrow one slides |
+| `--awr-motion-scale` | 0.97 | A menu or a dialog grows from |
+
+Durations of 0 turn motion off the same way `none` does; distances of 0 make it `reduced`.
 
 ## Labels
 

@@ -316,3 +316,9 @@ a:hover {
 .footer__links a:hover {
   color: var(--c-text);
 }
+
+/* The header stays put while a page of the site gives way to the next (tokens.css: page
+   changes cross-fade); the docs and the apps have headers of their own and simply cross-fade. */
+.nav {
+  view-transition-name: site-nav;
+}

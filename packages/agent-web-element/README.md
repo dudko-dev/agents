@@ -194,6 +194,7 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 | `labels` | Any of the chat's words (`AgentLabelsOverride`), over the language's |
 | `lang` | The language of the labels (also the attribute): one of 33 (`loadAgentLabels` of `@dudko.dev/agent-web-ui/locales`; the nearest one, English for an unknown tag). Until a language has loaded the element draws nothing, so no English flashes first |
 | `theme` | `'auto'` (the device's scheme), `'light'`, `'dark'` |
+| `motion` | How the chat moves: `'auto'` (default: soft transitions - panels slide, menus and cards ease in, disclosures open by height; a short fade with no movement when the device asks for reduced motion), `'reduced'` (that fade always), `'none'` (nothing moves). The `--awr-motion-*` tokens tune it |
 | `chatTitle` | The title (text) |
 | `placeholder` | The message box's placeholder (text) |
 | `markdown` | Answers and `.md` files as Markdown - **true by default** (the React package's `markdownContent` / `markdownFileContent`); `false` draws them as plain text |
@@ -219,6 +220,7 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `chat-title` | The title. `title` works too - but it is also the browser's tooltip over the whole element |
 | `lang` | The language of the labels |
 | `theme` / `data-awr-theme` | `auto` \| `light` \| `dark` (anything else is `auto`) |
+| `motion` / `data-awr-motion` | `auto` \| `reduced` \| `none` (anything else is `auto`) |
 | `placeholder` | The message box's placeholder |
 | `markdown` | `markdown="off"` (or `false`, `no`, `0`) draws answers as plain text |
 | `link-hosts` | The same list, separated by blanks or commas: `link-hosts="example.com github.com/your-org"` |

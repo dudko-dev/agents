@@ -81,3 +81,37 @@ starlight-theme-select {
   font-size: var(--text-base);
   color: var(--c-text-faint);
 }
+
+/* The phone's menu (Starlight's sidebar, a popover): it eases in from just above and fades out,
+   instead of snapping. The tokens are the chat components' (tokens.css). */
+@media (max-width: 49.99rem) {
+  sl-sidebar-pane.sidebar-pane {
+    transition:
+      opacity var(--awr-motion-duration-exit) var(--awr-motion-ease-in),
+      transform var(--awr-motion-duration-exit) var(--awr-motion-ease-in),
+      overlay var(--awr-motion-duration-exit) allow-discrete,
+      display var(--awr-motion-duration-exit) allow-discrete;
+  }
+  sl-sidebar-pane.sidebar-pane:not(:popover-open) {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  sl-sidebar-pane.sidebar-pane:popover-open {
+    opacity: 1;
+    transform: none;
+    transition-duration: var(--awr-motion-duration-base);
+    transition-timing-function: var(--awr-motion-ease-out);
+  }
+  @starting-style {
+    sl-sidebar-pane.sidebar-pane:popover-open {
+      opacity: 0;
+      transform: translate3d(0, -8px, 0);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  sl-sidebar-pane.sidebar-pane,
+  sl-sidebar-pane.sidebar-pane:not(:popover-open) {
+    transform: none;
+  }
+}

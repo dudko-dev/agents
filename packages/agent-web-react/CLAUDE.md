@@ -318,6 +318,16 @@ against its production build.
   parser's in the ui package's `tests/markdown*.test.ts`; in a browser, the app's
   `e2e/workspace-links.spec.ts` / `e2e/jitter.spec.ts` and this package's `e2e/files.spec.ts` (a
   `.md` file's preview in the demo).
+- `src/components/presence.ts` — `usePresence(open, ref, appear)`: a part kept drawn while its
+  exit animation runs (`is-closing`, `inert`), removed at once when it has none
+  (`exitDurationMs`), and `is-entering` only when opened after the first paint (`AgentChat`'s
+  `settled`). Used for the side panels and the shade. A closing panel had the focus: React gives it
+  back to the still-attached panel after the commit, so the overlay's cleanup focuses the opener
+  again in a microtask (`e2e/overlay.spec.ts` "Esc gives the focus back"). `<AgentChat motion>`
+  sets `data-awr-motion`; while saved chats load (`chats.loading`, no messages) the transcript is
+  a placeholder (`.awr-messages__restoring`), never the empty state - `e2e/restore.spec.ts`
+  records the DOM from the first node (mutation-checked). Geometry read in an e2e right after a
+  panel opens waits for its entrance (`settled` in `e2e/overlay.spec.ts`).
 - `src/context.tsx` — `AgentProvider` + `useAgentContext`.
 - `src/components/` — `AgentChat` (panel: history sidebar, transcript,
   composer, files panel; slots / render props / components / theme),

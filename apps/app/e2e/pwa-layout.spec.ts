@@ -1,6 +1,6 @@
 import { devices, type Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
+import { atRest, connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 
 /**
  * The app as a window of its own on a phone: the chat fills the screen from the status bar to
@@ -190,10 +190,12 @@ test.describe('the phone on its side', () => {
     )
     // The saved chats (left) and the files (right): their content is inside the safe area.
     await page.getByRole('button', { name: 'Show chats' }).click()
+    await atRest(page)
     const chats = await box(page, '.awr-chat__sidebar .awr-panel__head')
     expect(chats.left).toBeGreaterThanOrEqual(SIDEWAYS.left)
     await page.locator('.awr-chat__sidebar .awr-chat__closeside').click()
     await page.getByRole('button', { name: 'Show files' }).click()
+    await atRest(page)
     const files = await box(page, '.awr-chat__files .awr-panel__head')
     expect(files.right).toBeLessThanOrEqual(width - SIDEWAYS.right)
     expect(await sidewaysScroll(page)).toBe(0)

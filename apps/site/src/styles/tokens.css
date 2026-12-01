@@ -74,6 +74,45 @@
   --dur-base: 500ms;
   --dur-reveal: 700ms;
   --rise: var(--space-8);
+  /* The chat components' motion tokens (@dudko.dev/agent-web-ui's styles.css), the same values:
+     the site's own transitions and the page changes use them too. */
+  --awr-motion-duration-fast: 150ms;
+  --awr-motion-duration-base: 220ms;
+  --awr-motion-duration-slow: 320ms;
+  --awr-motion-duration-exit: 160ms;
+  --awr-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --awr-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --awr-motion-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
 
   color-scheme: dark;
+}
+
+/* Page changes: the site, the docs, the demo, the editor, the app and Studio are one origin, and
+ * each opts in to cross-document view transitions - a hop between them cross-fades (the old page
+ * stays until the new one can paint, then gives way) instead of a blank frame and a hard switch.
+ * The same curves and durations as the chat components (`--awr-motion-*`); none with reduced
+ * motion. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: vt-page-out var(--awr-motion-duration-exit) var(--awr-motion-ease-in) both;
+}
+::view-transition-new(root) {
+  animation: vt-page-in var(--awr-motion-duration-base) var(--awr-motion-ease-out) both;
+}
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
 }

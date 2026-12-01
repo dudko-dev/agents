@@ -366,10 +366,12 @@ export const shadowChatCss = (css: string): string => {
   })
   if (found !== 3 || !tokens.base || !tokens.dark)
     throw new Error(`the chat's sheet has ${found} token rules, not the 3 the element expects`)
-  const at = out.indexOf('@media (prefers-color-scheme: dark)')
+  const motion = shadowMotion(css, tokens.base)
+  const shadowed = out.replace(MOTION_RULE, '').replace(REDUCED_MOTION_RULE, '')
+  const at = shadowed.indexOf('@media (prefers-color-scheme: dark)')
   // The base tokens first, before the device's dark scheme.
   const base = `:host {\n${tokens.base}\n}\n`
-  return `${at < 0 ? base + out : out.slice(0, at) + base + out.slice(at)}
+  return `${at < 0 ? base + shadowed : shadowed.slice(0, at) + base + shadowed.slice(at)}
 :host([theme='light']), :host([data-awr-theme='light']) {
 ${tokens.base}
 }
@@ -381,6 +383,66 @@ ${tokens.base}
 }
 :host(:state(dark)) {
 ${tokens.dark}
+}
+${motion}`
+}
+
+/** The chat sheet's motion modes (`data-awr-motion` on its root), and the device's reduced motion. */
+const MOTION_RULE =
+  /:where\(\.awr-chat, \.awr-theme\)\[data-awr-motion='(none|reduced)'\]\s*\{([^}]*)\}/g
+const REDUCED_MOTION_RULE =
+  /@media \(prefers-reduced-motion: reduce\) \{\s*:where\(\.awr-chat, \.awr-theme\):not\(\[data-awr-motion='none'\]\)\s*\{([^}]*)\}\s*\}/
+
+const declarations = (body: string): string[] =>
+  body
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split(';')
+    .map((d) => d.trim())
+    .filter((d) => d.startsWith('--awr-'))
+
+/**
+ * Motion in a shadow root: like the theme, its tokens are the HOST's - the modes (`none`,
+ * `reduced`) as rules on the host's `motion` / `data-awr-motion` attributes and, last, on the
+ * element's custom states (`:state(motion-none)` …, from the `motion` it draws: the property wins),
+ * each state declaring every motion token, and the device's reduced motion after them for a host
+ * whose motion is not `none`. Throws when the chat's sheet lacks the rules it is written for.
+ */
+const shadowMotion = (css: string, baseTokens: string): string => {
+  const modes: Record<string, string[]> = {}
+  for (const [, mode, body] of css.matchAll(MOTION_RULE)) modes[mode!] = declarations(body!)
+  const reduced = REDUCED_MOTION_RULE.exec(css)?.[1]
+  if (!modes.none?.length || !modes.reduced?.length || !reduced)
+    throw new Error("the chat's sheet has not the motion rules the element expects")
+  const base = baseTokens
+    .split('\n')
+    .map((d) => d.trim().replace(/;$/, ''))
+    .filter((d) => d.startsWith('--awr-motion-'))
+  const merged = (over: string[]): string => {
+    const names = new Set(over.map((d) => d.slice(0, d.indexOf(':')).trim()))
+    return [...base.filter((d) => !names.has(d.slice(0, d.indexOf(':')).trim())), ...over]
+      .map((d) => `  ${d};`)
+      .join('\n')
+  }
+  const list = (decls: string[]): string => decls.map((d) => `  ${d};`).join('\n')
+  return `:host([motion='reduced']), :host([data-awr-motion='reduced']) {
+${list(modes.reduced)}
+}
+:host([motion='none']), :host([data-awr-motion='none']) {
+${list(modes.none)}
+}
+:host(:state(motion-auto)) {
+${merged([])}
+}
+:host(:state(motion-reduced)) {
+${merged(modes.reduced)}
+}
+:host(:state(motion-none)) {
+${merged(modes.none)}
+}
+@media (prefers-reduced-motion: reduce) {
+  :host(:not([motion='none'], [data-awr-motion='none'], :state(motion-none))) {
+${list(declarations(reduced))}
+  }
 }
 `
 }

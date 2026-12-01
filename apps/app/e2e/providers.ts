@@ -901,3 +901,18 @@ export const mockOpenRouter = async (
   })
   return { ...chat, audio }
 }
+
+/**
+ * The page at rest: every finite animation and transition run to its end (the chat components
+ * move softly - a side panel slides in, a menu grows from 97 % - so a box read while one runs is
+ * not where it stays). Looping ones (a spinner) are left be.
+ */
+export const atRest = (page: Page): Promise<unknown> =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  )

@@ -113,6 +113,17 @@ const rect = (el: Locator) =>
     return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
   })
 
+/** The panel's entrance (it slides in: styles.css, "Motion") over - its geometry read at rest. */
+const settled = (panel: Locator) =>
+  panel.evaluate((node) =>
+    Promise.all(
+      node
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  )
+
 /** At least 44×44 and nothing over its centre (`elementFromPoint` finds it). */
 const reachable = async (control: Locator) => {
   const box = await rect(control)
@@ -150,6 +161,7 @@ for (const width of [320, 390]) {
       const panel = chat(page).locator('> .awr-chat__sidebar')
       const head = panel.locator('.awr-panel__head')
       await expect(panel).toBeVisible()
+      await settled(panel)
       await expect(page.getByRole('complementary', { name: 'Chats' })).toBeFocused()
       expect(await mainInert(page)).toBe(true)
 
@@ -216,6 +228,7 @@ for (const width of [320, 390]) {
       await page.getByRole('button', { name: 'Show chats' }).click()
       const panel = chat(page).locator('> .awr-chat__sidebar')
       await expect(panel).toBeVisible()
+      await settled(panel)
       const bar = await rect(panel.locator('> .awr-history > .awr-panel__head'))
       // What `slots.sidebar` holds (in its `.awr-chat__slot`, as <AgentChat> draws it): a tall
       // block, and a panel of the host's own with a head of the package's class.
@@ -258,6 +271,7 @@ for (const width of [320, 390]) {
       await opener.click()
       const panel = chat(page).locator('> .awr-chat__files')
       await expect(panel).toBeVisible()
+      await settled(panel)
       await expect(page.getByRole('complementary', { name: 'Files' })).toBeFocused()
       const head = panel.locator('.awr-panel__head')
       await reachable(head.getByRole('button', { name: 'Close' }))

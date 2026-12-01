@@ -2150,6 +2150,22 @@ shade beside an open side panel on a narrow chat; `transparent` hides it, a tap 
 `className` / `style`. Components used outside `<AgentChat>` get the theme
 tokens inside an element with class `awr-theme`.
 
+**Motion** — `motion="auto" | "reduced" | "none"` (`data-awr-motion` on the root; default
+`"auto"`). Built in and soft by default: the side panels slide in and out (over the chat on a
+narrow one, under a fading shade), menus and popovers, dialogs, consent / question cards and
+notices ease in, a message of a turn just begun rises in (never what is there at the first paint
+or a saved chat opened), each new step and tool call of the answer being written settles in,
+disclosures (the activity, a thought, a plan) open and close by height (the browser's
+`::details-content`; at once where that is not supported), and a saved chat being read shows a
+quiet placeholder - never the empty state - then fades in. Only `transform` and `opacity` move.
+`"reduced"` keeps a short fade and drops every movement - what `"auto"` does when the device asks
+for reduced motion (`prefers-reduced-motion`); `"none"` turns it all off. The tokens, on
+`.awr-chat` (or any ancestor): `--awr-motion-duration-fast` / `-base` / `-slow` (150 / 220 /
+320 ms), `--awr-motion-duration-exit` (160 ms: what leaves goes faster than it came; 0 for all of
+them turns motion off), `--awr-motion-ease-out` / `-ease-in-out` / `-ease-in`, and how far a part
+travels: `--awr-motion-rise` (6px), `--awr-motion-shift` (16px), `--awr-motion-sheet` (100%),
+`--awr-motion-scale` (0.97). A closing side panel stays drawn for its exit, `inert`.
+
 ## Inside a shadow root
 
 The chat works the same when it is mounted inside a shadow root - a web component's, as

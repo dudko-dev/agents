@@ -401,7 +401,7 @@ changing its kind or getting shorter. Every node kind and rule:
 
 ## What it does not do
 
-- **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`.
+- **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion").
 - **No logic of its own.** What the agent does in a view is the controller's
   (`@dudko.dev/agent-web-ui/controller`); a fix or a feature there reaches React, the web component
   and this package at once.
