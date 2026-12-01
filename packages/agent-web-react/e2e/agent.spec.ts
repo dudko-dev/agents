@@ -328,6 +328,28 @@ test('chess: a turn the agent fails keeps the board locked until it moves', asyn
   await expect(page.locator('.chess-note--issue')).toHaveCount(0)
 })
 
+test('chess: the failure note goes once the agent moves after all - a retry typed in the chat', async ({
+  page,
+}) => {
+  let quota = false
+  const black = blackPlays(['e5'])
+  await mockGemini(page, (c) =>
+    c.stage === 'executor' && !quota
+      ? { error: { status: 429, message: 'Resource has been exhausted (e.g. check quota).' } }
+      : black(c),
+  )
+  await openWithKey(page, 'Chess vs agent')
+  await playWhite(page, 'e2', 'e4')
+  await expect(page.locator('.chess-note--issue')).toBeVisible()
+
+  quota = true
+  // Not the Retry button: a message in the chat, whose turn makes the move.
+  await send(page, 'Retry')
+  await expect(page.locator('[data-square="e5"]')).toHaveAttribute('aria-label', / black /)
+  await expect(page.getByText('Your move (White).')).toBeVisible()
+  await expect(page.locator('.chess-note--issue')).toHaveCount(0)
+})
+
 test('a setting changed mid-run keeps the run going and applies to the next one', async ({
   page,
 }) => {
