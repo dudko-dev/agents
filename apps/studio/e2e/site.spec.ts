@@ -2,7 +2,8 @@
 // engine, the real provider SDK, real fs_write / fs_read / generate_image calls on the device's
 // workspace (the image model answers with a small PNG) - with one round of fixes (Review routes
 // fix-product, Product writes again), the tests passing, and the HUMAN step: Deploy asks the
-// person. Approved: the site is published - previewed (its image loaded, its scripts NOT run) and
+// person. Approved: the site is published - previewed LIVE on the other origin (its image loaded, its
+// component run) and
 // downloaded as a .zip with img/ in it. Rejected: the run stops at Deploy and says so.
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync } from 'node:fs'
@@ -67,19 +68,24 @@ test('the website chain: nine steps, a round of fixes, tests, your approval, the
   await expect(card(page, 'product').locator('.st-node__files')).toContainText('.png')
   await expect(card(page, 'testing').locator('.st-node__files')).toContainText('TEST-REPORT.md')
 
-  // Deployed: the preview, its image loaded, its scripts not run.
+  // Deployed: the LIVE preview, on the other origin - its image loaded from the site's own files,
+  // its component run, its inline script refused by the preview's policy.
   await expect(page.getByTestId('deployed')).toContainText('/site/')
   await page.getByTestId('deployed').getByRole('button', { name: 'Open preview' }).click()
   const frame = page.locator('iframe.st-preview__frame')
-  await expect(frame).toHaveAttribute('sandbox', '')
+  await expect(frame).toHaveAttribute('sandbox', 'allow-scripts allow-same-origin')
+  await expect(frame).toHaveAttribute('src', /^http:\/\/localhost:\d+\/site-preview\/v1\/#n=/)
+  await expect(page.getByTestId('preview-mode')).toHaveAttribute('data-mode', 'live')
   const inside = page.frameLocator('iframe.st-preview__frame')
   await expect(inside.locator('h1')).toHaveText('Brasa Roasters Braga - opening 14 March')
   await expect(inside.locator('h1')).toHaveCSS('color', 'rgb(184, 115, 58)')
-  await expect(inside.locator('#hero')).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await expect(inside.locator('#hero')).toHaveAttribute('src', /^img\/.+\.png$/)
   await expect
     .poll(() => inside.locator('#hero').evaluate((img: HTMLImageElement) => img.naturalWidth))
     .toBe(48)
+  await expect(inside.locator('hero-banner')).toHaveAttribute('data-live', 'yes')
   await expect(inside.locator('body')).not.toHaveAttribute('data-ran', 'yes')
+  await expect(frame).toHaveAttribute('data-state', 'shown')
   await page.getByRole('button', { name: 'Phone', exact: true }).click()
   await expect.poll(async () => (await frame.boundingBox())!.width).toBeLessThanOrEqual(390)
 

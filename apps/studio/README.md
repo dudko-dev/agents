@@ -89,23 +89,57 @@ The Studio opens straight into work - no executor, no account:
   the answer). **Stop** cancels it.
 - **Deploy is asked of you.** A node with the `deploy` tool stops on a card - "Deploy needs your
   approval" - through the core's tool-approval gate (`deploy` is `ask` on every node, whatever else;
-  `src/node-tools.ts`). Approved, the folder is published: a .zip to download and a preview here.
-  Rejected, the run stops at Deploy and says nothing was published. Pushing to GitHub or GitLab is
-  not there yet (it needs a token scoped to one repository). Each node's card lists the files it
-  wrote in the run.
-- **Preview** (`src/SitePreview.tsx`, `src/preview.ts`): a page of the workspace in an iframe that
-  runs NONE of it - an empty `sandbox` (no scripts, an opaque origin), a policy of the document's
-  own first in its head (no script, no connection), and the Studio's own policy, which an `srcdoc`
-  frame inherits. Its stylesheets and images come from the workspace, inlined (`<style>`, data:
-  URIs); nothing is fetched. A page of web components shows the markup they enhance (the examples
-  build pages that read without JavaScript); running the components themselves would need a frame
-  on another origin - not here yet. Desktop / phone width, **Download .zip** of the page's folder
-  (`src/zip.ts`: a stored ZIP written in the page, no dependency).
+  `src/node-tools.ts`). On the card you choose where it goes (`src/DeployCard.tsx`): **This
+  browser** (a .zip to download and the live preview here), **GitHub** or **GitLab** - your own
+  repository, straight from the page, no backend of ours (`src/publish.ts`):
+  - GitHub: the repository (`owner/name`), a branch (`site/<run id>` by default; an existing one
+    moves forward, never forced), a commit message, and optionally **Open a pull request** into the
+    default branch and **Enable GitHub Pages** for the branch's root. The Git Data API: a blob per
+    file, one tree, ONE commit, the branch's ref. A fine-grained personal access token limited to
+    that ONE repository: Contents - read and write (Pull requests and Pages - read and write for
+    those two). The repository must have a first commit (the Git Data API refuses an empty one).
+  - GitLab (gitlab.com): the project (`group/project`), the branch, the message, optionally a
+    merge request. The commits API: every file in ONE request (`create` or `update` each, from the
+    branch's tree). A project access token of that ONE project (Developer, scope `api`).
+  - The card shows the repository, the branch and every file BEFORE anything is sent; nothing goes
+    to an API until you press **Approve and publish to …** (the deploy tool publishes only what
+    that answer handed it, once - `PublishGate`). The token is kept in the core's encrypted vault
+    (`publish:github` / `publish:gitlab`, database `agent-studio`; **Replace** / **Forget** on the
+    card) and sent ONLY to `api.github.com` / `gitlab.com/api/v4` as `Authorization: Bearer`, with
+    no cookie, referrer or redirect followed; the form's repository and choices (never the token)
+    are remembered in localStorage (`agent-studio:publish`). The files go at the repository's root.
+  Rejected, the run stops at Deploy and says nothing was published. The deployed bar links the
+  commit, the pull / merge request and GitHub Pages; a failed push is said there (the folder is
+  still deployed here). Each node's card lists the files it wrote in the run.
+- **Preview** (`src/SitePreview.tsx`, `src/site-preview.ts`): the page RUNS - its scripts, its web
+  components - in a frame on ANOTHER origin: the site preview of
+  [`apps/app-sandbox`](../app-sandbox/README.md) (`https://agent-demo-apps.dudko.workers.dev/site-preview/v1/`,
+  static files Cloudflare serves without running a script - nothing of the site passes through
+  a backend). The Studio frames it (`sandbox="allow-scripts allow-same-origin"`, given ONLY to that
+  other origin, which holds nothing of yours: not this page's storage, the vault or the keys) and
+  posts it the folder's files as bytes (`postMessage`, to that origin only, with a fresh nonce in
+  the frame's address; the loader takes them from its parent on `https://agent.dudko.dev` with that
+  nonce only, and the Studio listens to that frame, that origin and that nonce only). The loader
+  clears every earlier preview's files, keeps these in Cache Storage under a random session, and
+  opens its `index.html`; its service worker (scoped to `/site-preview/v1/`) answers the session's
+  paths - so `img/hero.png` and `components/*.js` resolve - each with a policy made there:
+  `default-src 'self' blob: data:; script-src 'self' blob:; connect-src 'none'` (no fetch, XHR,
+  WebSocket or beacon to anywhere, its own files included), no worker, frame, form or plugin,
+  framed by the Studio only. An inline `<script>` does not run (only the site's own files). Desktop
+  / phone width, **Reload** (a new nonce, a new session), **Download .zip** of the page's folder
+  (`src/zip.ts`: a stored ZIP written in the page, no dependency). When the preview site does not
+  answer (offline, blocked, a browser without service workers in a frame), the pane falls back to
+  the page with NOTHING of it run (`src/preview.ts`: an empty `sandbox`, a policy of the document's
+  own, the Studio's own inherited by the `srcdoc` frame; its stylesheets and images inlined) and
+  says why. What the live frame does not stop: a link the person clicks (or the page's script)
+  can navigate the frame itself to another address - that is a navigation, not a connection.
 - **Runs** are kept on the device (the last 50 of each pipeline), each with its final canvas, its
   node visits and its answer. A failed, cancelled or interrupted run has **Run again**.
 - **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.
 
-Nothing leaves the device except the calls to the model provider you picked; nothing is sent to an
+Nothing leaves the device except the calls to the model provider you picked, the files a live
+Preview posts to the preview frame (another origin of this project's, kept in that browser), and
+a push you approve on the Deploy card (to the API of GitHub or GitLab only); nothing is sent to an
 executor in this mode - not even with a saved executor connection in the vault (`src/mode.ts`,
 `executorStartup`; the executor's component is not mounted).
 
@@ -164,8 +198,10 @@ Content-Security-Policy: scripts and styles of its own only, plus `'wasm-unsafe-
 widening, for WebLLM, which compiles a model's WebAssembly in the page; connections to any https
 host (the executor, the model provider, the person's MCP servers and the model hosts are the
 person's - the in-browser mode calls them straight from the page) and to loopback (a local
-executor, a model or MCP server on this machine), no worker, no frames either way, no forms, no
-inline script. `tests/csp.test.ts` pins it. The
+executor, a model or MCP server on this machine; GitHub's and GitLab's APIs for a push), no
+worker, ONE origin it may frame (`frame-src https://agent-demo-apps.dudko.workers.dev`, the live
+Preview; on loopback the preview server names its other loopback name instead), nothing may frame
+it, no forms, no inline script. `tests/csp.test.ts` pins it. The
 preview server sends the same policy (`vite.config.ts` reads it from `_headers`), so the browser
 tests run under it. The page is public: indexable, in the site's sitemap, with its own card
 (`/og/studio.png`), JSON-LD and a static description in `index.html` that React replaces.
@@ -201,7 +237,19 @@ MCP server on loopback (`@dudko.dev/test-servers`, loaded by name in `e2e/server
 ticked on one node and its tool called, a skill added and kept, the built-in skills (a built-in
 name refused for a skill of your own, Duplicate to edit replacing one for a node's model, Reset
 restoring it), a device model offered with nothing
-downloaded. `e2e/editor.spec.ts` is the editor's own browser test (moved here from the React
+downloaded. `tests/site-preview.test.ts` and `tests/publish.test.ts` pin the live Preview's half
+of the protocol (its origin, scripts only on another origin, which messages are believed) and the
+push (the token to the API's host only, refused before sending otherwise; nothing remote without
+an approved target, once; GitHub's and GitLab's calls against stand-ins); the loader's half is in
+`apps/app-sandbox/tests/site-preview.test.ts`. `e2e/live-preview.spec.ts`: a component runs in the
+preview, fetch / XHR to any URL fail and no request leaves, the Studio's localStorage and IndexedDB
+are out of reach, a forged message changes nothing, Reload is a new session with the old one gone,
+a page on a wrong origin can neither frame the loader nor (with its frame-ancestors taken away)
+hand it a site, and the fallback runs nothing. `e2e/publish.spec.ts`: GitHub (the card's files,
+repository and branch shown and NOTHING sent before Approve, then blobs, a tree, one commit, the
+ref, a pull request and Pages, the token only to api.github.com and not in localStorage) and GitLab
+(one commits request, a merge request, the saved token reused, a Rejection sends nothing) against
+`page.route` stand-ins, and the form at 390 / 320 px. `e2e/editor.spec.ts` is the editor's own browser test (moved here from the React
 package with the demo's /pipeline/ page): mouse, keyboard, a real run with a route and a loop, stop
 and a failing node, import / export / copy as code, the canvas across a reload, and a phone (bottom
 sheet, 44 px controls, touch pan and pinch).

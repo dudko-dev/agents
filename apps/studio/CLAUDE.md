@@ -40,7 +40,24 @@
   into `settings.imageFolder`), `search` -> the core's `search` (Gemini grounding, the Google key's
   vault ref), and **`deploy`, the human step** (`src/deploy.ts`): `toolApproval.rules.deploy = 'ask'`
   on EVERY node, merged last so nothing loosens it (security boundary: `tests/node-tools.test.ts`,
-  a mutation check for any change); a rejection stops the run. **The Preview runs nothing it shows**
+  a mutation check for any change); a rejection stops the run. The card (`src/DeployCard.tsx`)
+  chooses where it goes: this browser, or the person's GitHub / GitLab repository
+  (`src/publish.ts`: GitHub's Git Data API - blobs, a tree, ONE commit, the ref, a PR and Pages on
+  request; GitLab's commits API, every file in ONE request). Two more boundaries there (a test and
+  a mutation check for any change, `tests/publish.test.ts` + `e2e/publish.spec.ts`): **the token
+  goes to the API's host only** (`apiClient` builds every request and refuses any URL outside
+  `https://api.github.com` / `https://gitlab.com/api/v4` before sending; `credentials: 'omit'`,
+  `redirect: 'error'`; kept in the vault as `publish:github` / `publish:gitlab`, never in
+  localStorage) and **nothing is sent before Approve** (the card only collects; `PublishGate`
+  hands the deploy tool the approved target for that call, once; cleared on a new card or a
+  rejection). **The live Preview runs the site on ANOTHER origin only** (`src/site-preview.ts`,
+  `src/SitePreview.tsx`): `allow-scripts allow-same-origin` on a frame whose origin is the sandbox
+  Worker's site preview (`apps/app-sandbox/public/site-preview/v1/`; on loopback the OTHER loopback
+  name, served by `vite.config.ts` from those same files) - `liveFrameAllowed` refuses this page's
+  own origin; files go by `postMessage` to that origin only; only messages from that frame, that
+  origin and that nonce are read (`readLoaderMessage`). Security boundary: `tests/site-preview.test.ts`,
+  `e2e/live-preview.spec.ts`, the loader's half in `apps/app-sandbox/tests/site-preview.test.ts`; a
+  mutation check for any change. **The fallback Preview runs nothing it shows**
   (`src/preview.ts`: `PREVIEW_SANDBOX` empty, the document's own CSP, the inherited one; images and
   CSS inlined, nothing fetched) - `tests/preview.test.ts` and the e2e pin it; never add
   allow-scripts or allow-same-origin there. The canvas
@@ -65,7 +82,8 @@
   is made there.
 - **The CSP** of `/studio/*` is in `apps/site/public/_headers`; `vite.config.ts` reads it for the
   preview server, and the e2e fails on a violation. No inline script, no `eval` of JavaScript, no
-  frame, no worker. One widening, for WebLLM: `'wasm-unsafe-eval'` in script-src (it compiles the
+  worker; ONE frame source, the live Preview's origin (`frame-src
+  https://agent-demo-apps.dudko.workers.dev`; the preview server swaps in its other loopback name). One widening, for WebLLM: `'wasm-unsafe-eval'` in script-src (it compiles the
   model's WebAssembly in the page). Its `connect-src` (any https host and loopback) covers the
   providers, the person's MCP servers, an executor and the model hosts. `tests/csp.test.ts` pins
   the policy (a guard: a mutation check for any change).

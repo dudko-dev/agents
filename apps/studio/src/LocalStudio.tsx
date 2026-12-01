@@ -76,7 +76,9 @@ import { effectiveSkills, readSkills, saveSkills, type StoredSkill } from './ski
 import { studioClientMetadataUrl } from './oauth-client.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
 import { SitePreview } from './SitePreview.tsx'
-import { createDeployTools, type Deployment } from './deploy.ts'
+import { createDeployTools, deployFolder, type Deployment } from './deploy.ts'
+import { DeployCard } from './DeployCard.tsx'
+import { publish, PublishGate, tokenRef, type PublishTarget } from './publish.ts'
 import { configureNode } from './node-tools.ts'
 
 type Tab = 'editor' | 'runs'
@@ -919,8 +921,22 @@ export const LocalStudio = ({
   const fileTools = useMemo(() => createFileTools(workspace) as AgentToolSet, [workspace])
   // The deploy tool: the human step (deploy.ts). Every call is a question to the person (the
   // card below); approved, the folder is published - its .zip and its preview here.
+  // Where it goes besides this browser is the person's choice on that card, handed to the tool
+  // for the approved call only (publish.ts, PublishGate); the token is read from the vault there.
   const [deployment, setDeployment] = useState<Deployment>()
-  const deployTools = useMemo(() => createDeployTools(workspace, setDeployment), [workspace])
+  const gate = useMemo(() => new PublishGate(), [])
+  const deployTools = useMemo(
+    () =>
+      createDeployTools(workspace, setDeployment, {
+        gate,
+        publish: async (target, files) => {
+          const token = await keys.getApiKey(tokenRef(target.provider))
+          if (!token) throw new Error(`no ${target.provider} token is saved`)
+          return publish(target, token, files)
+        },
+      }),
+    [workspace, gate, keys],
+  )
   const toolRegistry = useMemo<Record<string, AgentToolSet>>(
     () => ({
       files: fileTools,
@@ -955,7 +971,8 @@ export const LocalStudio = ({
   // The question the deploy tool asks: one at a time, answered on the card.
   const [approval, setApproval] = useState<{
     folder: string
-    answer: (approved: boolean) => void
+    files?: string[]
+    answer: (approved: boolean, target?: PublishTarget) => void
   }>()
   const stopRef = useRef<() => void>(() => {})
   const onApproval = useCallback(
@@ -963,10 +980,14 @@ export const LocalStudio = ({
       new Promise<boolean>((resolve) => {
         const folder =
           (req.input as { folder?: unknown } | undefined)?.folder?.toString() ?? '(a folder)'
+        // Nothing approved before this answer: whatever an earlier card left is dropped.
+        gate.clear()
         setApproval({
           folder,
-          answer: (approved) => {
+          answer: (approved, target) => {
             setApproval(undefined)
+            if (approved) gate.approve(target)
+            else gate.clear()
             resolve(approved)
             if (!approved) {
               // Rejected: the run stops at this node, and says so.
@@ -976,8 +997,19 @@ export const LocalStudio = ({
             }
           },
         })
+        // The files the card lists (what a repository would get), read from the workspace.
+        const dir = deployFolder(folder)
+        void (dir ? workspace.list(dir) : Promise.resolve([]))
+          .then((list) =>
+            setApproval((a) =>
+              a && a.folder === folder
+                ? { ...a, files: list.map((f) => f.path.slice((dir ?? '').length)).sort() }
+                : a,
+            ),
+          )
+          .catch(() => setApproval((a) => (a ? { ...a, files: [] } : a)))
       }),
-    [],
+    [gate, workspace],
   )
   const nodeTools = useMemo(
     () => ({
@@ -1057,7 +1089,7 @@ export const LocalStudio = ({
           id: 'deploy',
           label: 'Deploy (asks you)',
           description:
-            'Publish a folder: a .zip and a preview here - only after you approve it on the card. Push to GitHub / GitLab: later.',
+            'Publish a folder: a .zip and a live preview here, and - if you choose it on the card - a commit to your GitHub or GitLab repository. Only after you approve it.',
         },
       ] as PipelineOption[],
       mcpServers: connectedKey
@@ -1348,31 +1380,14 @@ export const LocalStudio = ({
           ) : null}
         </div>
         {approval ? (
-          <div
-            className="st-approval"
-            role="alertdialog"
-            aria-label="Approve the deploy"
-            data-testid="approval"
-          >
-            <strong>Deploy needs your approval</strong>
-            <p>
-              The pipeline wants to publish <code>{approval.folder}</code>: its files become a .zip
-              to download and a preview in this browser. Nothing is pushed anywhere (GitHub /
-              GitLab: later). Look at it first in the Files panel's Preview if you like.
-            </p>
-            <div className="st-approval__actions">
-              <button
-                type="button"
-                className="st-btn st-btn--primary"
-                onClick={() => approval.answer(true)}
-              >
-                Approve and deploy
-              </button>
-              <button type="button" className="st-btn" onClick={() => approval.answer(false)}>
-                Reject
-              </button>
-            </div>
-          </div>
+          <DeployCard
+            folder={approval.folder}
+            files={approval.files}
+            runId={liveId}
+            keys={keys}
+            onApprove={(target) => approval.answer(true, target)}
+            onReject={() => approval.answer(false)}
+          />
         ) : null}
         {deployment ? (
           <div className="st-deployed" role="status" data-testid="deployed">
@@ -1386,6 +1401,45 @@ export const LocalStudio = ({
             >
               Open preview
             </button>
+            {deployment.published ? (
+              <span data-testid="published">
+                Pushed to {deployment.published.provider === 'github' ? 'GitHub' : 'GitLab'}{' '}
+                <code>{deployment.published.repo}</code>, branch{' '}
+                <code>{deployment.published.branch}</code>:{' '}
+                <a href={deployment.published.commitUrl} target="_blank" rel="noreferrer noopener">
+                  the commit
+                </a>
+                {deployment.published.pullRequestUrl ? (
+                  <>
+                    {', '}
+                    <a
+                      href={deployment.published.pullRequestUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      the {deployment.published.provider === 'github' ? 'pull' : 'merge'} request
+                    </a>
+                  </>
+                ) : null}
+                {deployment.published.pagesUrl ? (
+                  <>
+                    {', '}
+                    <a
+                      href={deployment.published.pagesUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      GitHub Pages
+                    </a>
+                  </>
+                ) : null}
+              </span>
+            ) : null}
+            {deployment.publishError ? (
+              <span className="st-error-text" role="alert" data-testid="publish-error">
+                Not pushed: {deployment.publishError}
+              </span>
+            ) : null}
           </div>
         ) : null}
         {notice ? (

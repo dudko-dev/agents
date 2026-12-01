@@ -59,7 +59,12 @@ package, six private apps and private examples (with their shared package):
   OAuth back to /studio/) and skills, the examples the demo's /pipeline/ page had - nothing sent to
   an executor; eight business-case examples (the flagship: a nine-step website generator with
   generated images, a review loop, tests and a HUMAN deploy step - the core's tool approval, `deploy`
-  always asked), a Preview of workspace pages that runs none of their scripts, and "Download .zip".
+  always asked - where it goes is chosen on its card: this browser, or a commit to the person's own
+  GitHub / GitLab repository straight from the page, the token in the vault and sent to the API's
+  host only, nothing sent before Approve), a LIVE Preview of a site (its scripts and components run
+  in a frame on the sandbox Worker's origin - `apps/app-sandbox`'s static `/site-preview/v1/`, the
+  Studio's one `frame-src` - with no connection at all; when that does not answer, a preview that
+  runs none of them), and "Download .zip".
   Its `e2e/editor.spec.ts` is the editor's browser test (moved from the React package).
   ON AN EXECUTOR (the front end of `examples/pipelines`): connect (its URL; the operator token in the
   core's vault, database `agent-studio`), pipelines and versions, Save version (the ui package's
@@ -202,6 +207,10 @@ package, six private apps and private examples (with their shared package):
   dudko.dev; the allowed hosts in `vars`), its own Workers Builds project.
   `pnpm nx build site` never builds it (`site` / `demo` do not depend on it; its test pins that).
   Locally the demo's `vite dev` / `vite preview` serve the same page under the other loopback name.
+  It also serves Pipeline Studio's live site preview (`/site-preview/v1/`) as STATIC ASSETS
+  (`public/`, its `_headers`): Cloudflare answers them without invoking the script - no
+  `run_worker_first`, no binding (`tests/site-preview.test.ts` pins it); Studio's `vite dev` /
+  `vite preview` serve the same files under the other loopback name.
 - `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
   "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
   Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 4: the Node
@@ -487,6 +496,8 @@ nobody looks for an hour, hand-off, push again).
   `npx wrangler deploy --config apps/app-sandbox/wrangler.jsonc`, served at
   `agent-demo-apps.dudko.workers.dev` (no Custom Domain: see above). Never fold it into the site's Worker or `run_worker_first`: every
   site request would go through a script, and the page must be on ANOTHER origin than the site.
+  The same goes for its own static assets (Studio's site preview): keep them out of any
+  `run_worker_first`, so they stay free and never reach the script.
 - `autoupdate.yml` (weekly): `.github/scripts/autoupdate.mjs` runs `pnpm update -r --latest`
   (except `typescript` and `@types/node`), patch-bumps and changelogs the published packages whose
   own `dependencies` changed, opens a PR, merges it when CI is green and dispatches the release.

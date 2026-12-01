@@ -21,11 +21,26 @@ from the site's (`apps/worker`): its own `wrangler.jsonc`, its own Workers Build
 - **One origin, one thing, never under dudko.dev.** `workers_dev: true` (its only address),
   `preview_urls: false`, no route, no Custom Domain; every other path is 404. A host under
   `dudko.dev` would let any app set cookies for every `dudko.dev` host (`Domain=dudko.dev`);
-  `workers.dev` is a public suffix, so cookies stop at `dudko.workers.dev`. Do not add routes,
-  assets or other pages: anything served on this host is same-origin with every app the demo
-  shows.
-- **Keeps nothing, says nothing.** No storage, no binding, no secret, no outbound request, no
-  `console`, no observability.
+  `workers.dev` is a public suffix, so cookies stop at `dudko.workers.dev`. Do not add routes or
+  other pages: anything served on this host is same-origin with every app the demo shows. The ONE
+  exception is Pipeline Studio's site preview (below) - untrusted content of the same kind (a
+  model's site, holding no secret), on purpose on this same throwaway origin.
+- **The site preview is static assets, never the script.** `public/site-preview/v1/` (`index.html`,
+  `protocol.js` - the guards -, `loader.js`, `sw.js`) and `public/_headers`, served by Cloudflare's
+  static assets (`"assets": { "directory": "./public" }`): free, the Worker is not invoked for
+  them. No `run_worker_first`, no assets binding, no `not_found_handling` (`tests/site-preview.test.ts`
+  pins it; every other path still reaches the script, which 404s it). Its rules: files taken ONLY
+  from the frame's parent on `https://agent.dudko.dev` with the nonce in the loader's address; every
+  earlier preview's cache deleted on each load; the service worker takes no message, fetches
+  nothing and answers a session's paths with headers it makes itself (`sitePolicy`: `connect-src
+  'none'`, `frame-ancestors https://agent.dudko.dev`), never the cached ones. A security boundary:
+  a test in `tests/site-preview.test.ts` for every guard and a mutation check for any change; the
+  browser half is `apps/studio/e2e/live-preview.spec.ts` (Studio's preview server serves these same
+  files under the other loopback name, swapping only the Studio origin). Plain classic scripts, no
+  build: what is in `public/` is what is deployed.
+- **Keeps nothing, says nothing.** No binding, no secret, no outbound request, no `console`, no
+  observability; the script stores nothing (the site preview keeps one preview's files in the
+  visitor's own Cache Storage, cleared on the next preview).
 - **The hosts are configuration.** `vars.ALLOWED_HOST_ORIGINS` in `wrangler.jsonc`; the test pins
   it. A new host of the demo (a renamed Worker, another domain) goes there, not in code.
 - **The tests run the code that is deployed**: the source and the bundle `main` names.
@@ -39,6 +54,11 @@ from the site's (`apps/worker`): its own `wrangler.jsonc`, its own Workers Build
 - `tests/worker.test.ts` — `wrangler.jsonc` pinned (name, workers.dev only - no route, no Custom Domain -, the
   hosts and what they admit), the site's build and config free of this Worker, and the handler on
   the source and on the bundle.
+- `public/` — the static assets: Pipeline Studio's site preview (`site-preview/v1/`) and its
+  `_headers`.
+- `tests/site-preview.test.ts` — the assets (nothing else on the host), the config (no
+  `run_worker_first`), the headers, and `protocol.js` / `sw.js` / `loader.js` run in Node contexts
+  against stand-ins of frames, caches and the service worker.
 - `wrangler.jsonc` — the deployment; `README.md` — what the owner sets up on Cloudflare.
 
 ## Commands
