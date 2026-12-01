@@ -2,7 +2,7 @@
 import { Code } from 'astro-expressive-code/components'
 import Base from '../layouts/Base.astro'
 import AgentRun from '../components/AgentRun.astro'
-import { DESCRIPTION, PACKAGES, REPO, TITLE } from '../data/site'
+import { DESCRIPTION, PACKAGES, REPO, SITE, TITLE } from '../data/site'
 import { SNIPPETS } from '../data/snippets'
 
 const loop = [
@@ -136,9 +136,18 @@ const softwareLd = {
   license: 'https://opensource.org/licenses/MIT',
   author: { '@type': 'Person', name: 'Siarhei Dudko', url: 'https://dudko.dev' },
 }
+// The site itself (no SearchAction: the docs' search is a client-side index, not a URL to query).
+const websiteLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'dudko.dev agents',
+  url: `${SITE}/`,
+  description: DESCRIPTION,
+  inLanguage: 'en',
+}
 ---
 
-<Base title={`${TITLE} · dudko.dev`} description={DESCRIPTION} path="/" jsonLd={[softwareLd, faqLd]}>
+<Base title={`${TITLE} · dudko.dev`} description={DESCRIPTION} path="/" jsonLd={[websiteLd, softwareLd, faqLd]}>
   <section class="hero">
     <div class="wrap hero__grid">
       <div class="hero__copy">

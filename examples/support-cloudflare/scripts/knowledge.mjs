@@ -277,8 +277,9 @@ export const siteOf = (read, list = listRepo) => {
     pages.push({ path, title: clean(title), about: short(clean(about)) })
   }
   // The site's own pages.
+  // 404.astro is the not-found page, not a page at an address.
   const astro = list('apps/site/src/pages')
-    .filter((f) => f.endsWith('.astro'))
+    .filter((f) => f.endsWith('.astro') && f !== '404.astro')
     .sort()
   for (const file of astro) {
     const name = file.slice(0, -'.astro'.length)

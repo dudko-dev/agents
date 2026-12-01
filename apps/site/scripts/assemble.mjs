@@ -55,8 +55,8 @@ if (
 }
 
 // Pipeline Studio: apps/studio/dist as a whole, under /studio/ (its own Vite project, base
-// /studio/; a dependency of this project, so nx builds it first). Not in the sitemap: the page is
-// a tool for an executor of one's own (`noindex`), not content.
+// /studio/; a dependency of this project, so nx builds it first). A public page like the app and
+// the demo: in the sitemap, indexable.
 const studioBuilt = resolve(here, '../../studio/dist')
 if (!existsSync(resolve(studioBuilt, 'index.html'))) {
   throw new Error(
@@ -71,7 +71,8 @@ for (const [, url] of studioPage.matchAll(/(?:src|href)="(\/studio\/[^"]+)"/g)) 
   if (!existsSync(resolve(dist, `.${url}`)))
     throw new Error(`the Studio's page names ${url}, which is not in the site`)
 }
-if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(studioPage)) {
+// A JSON-LD block is data, not a script: the browser never runs it, and CSP does not apply to it.
+if (/<script(?![^>]*\b(?:src=|type="application\/ld\+json"))[^>]*>/i.test(studioPage)) {
   throw new Error('the Studio page has an inline script: its Content-Security-Policy refuses it')
 }
 
@@ -88,18 +89,33 @@ for (const from of ['/pipeline/', '/pipeline']) {
   }
 }
 
-// The sitemap is written by Astro from its own pages. The demo and the app
-// are pages of the site that Astro did not build: add them. (A file for crawlers; nothing in the interface
-// links to it.)
+// The pages Astro did not build - the demo, the app and the Studio - are public pages of the site:
+// indexable, each with its own canonical. A `noindex` here would hide one from search.
+const MOUNTED = ['/demo/', '/app/', '/studio/']
+for (const path of MOUNTED) {
+  const page = readFileSync(resolve(dist, `.${path}index.html`), 'utf8')
+  if (/<meta[^>]+name="robots"[^>]+noindex/i.test(page)) {
+    throw new Error(`${path}index.html is noindex, but it is a public page of the site`)
+  }
+  if (!page.includes(`<link rel="canonical" href="${SITE}${path}"`)) {
+    throw new Error(`${path}index.html must carry its own canonical, ${SITE}${path}`)
+  }
+}
+
+// The sitemap is written by Astro from its own pages (sitemap-0.xml, under sitemap-index.xml); the
+// mounted pages are added to it. Then the same list as one /sitemap.xml, the well-known address
+// robots.txt names (sitemap-index.xml stays: it may already be submitted somewhere). Files for
+// crawlers; nothing in the interface links to them.
 const sitemap = resolve(dist, 'sitemap-0.xml')
 if (!existsSync(sitemap)) throw new Error('sitemap-0.xml is missing from the Astro build')
 let xml = readFileSync(sitemap, 'utf8')
 if (!xml.includes('</urlset>')) throw new Error('sitemap-0.xml has no </urlset> to add a page to')
-for (const path of ['/demo/', '/app/']) {
+for (const path of MOUNTED) {
   const loc = `<url><loc>${SITE}${path}</loc></url>`
   if (!xml.includes(loc)) xml = xml.replace('</urlset>', `${loc}</urlset>`)
 }
 writeFileSync(sitemap, xml)
+writeFileSync(resolve(dist, 'sitemap.xml'), xml)
 
 // The demo's OAuth client ID metadata document (CIMD, public/oauth/client.json): an authorization
 // server takes its address as the client's ID and sends the user back only to the addresses it

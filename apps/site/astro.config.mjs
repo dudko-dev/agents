@@ -5,9 +5,29 @@ import starlightLlmsTxt from 'starlight-llms-txt'
 const SITE = 'https://agent.dudko.dev'
 const DESCRIPTION =
   'Planning AI agents in TypeScript for Node and the browser: plan, execute, replan and answer over MCP tools, with React bindings and a live demo.'
-// The docs share the site's card (public/og.png, drawn by scripts/og-cards.mjs): a docs page's own
+// The docs' own card (public/og/docs.png, drawn by scripts/og-cards.mjs): a docs page's own
 // title and description are what a link preview shows next to it.
-const OG_IMAGE_ALT = 'dudko.dev agents: planning AI agents for Node and the browser'
+const OG_IMAGE_ALT =
+  'The documentation of dudko.dev agents: planning AI agents for Node and the browser'
+
+// llms.txt, after the summary: what an assistant needs to answer "what is this, who makes it, what
+// can I use here" - the same facts as the pages (the apps' descriptions are their index.html's).
+const LLMS_DETAILS = `Free and open source (MIT), by Siarhei Dudko (https://dudko.dev). The packages are on npm under @dudko.dev, the source is at https://github.com/dudko-dev/agents.
+
+## Apps on this site
+
+- [Agent](${SITE}/app/): a calm AI assistant in the browser on your own key - Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi - or a model on the device; what you do stays on your device.
+- [Live demo](${SITE}/demo/): a planning AI agent in a browser tab that edits a sticky-notes board, calls your MCP servers and plays chess.
+- [Pipeline Studio](${SITE}/studio/): draw pipelines of AI agents on a canvas, save versions and run them in the browser or on your own executor.
+
+## Start here
+
+- [Overview](${SITE}/docs/): which package to use.
+- [Node agent](${SITE}/docs/node/): @dudko.dev/agent, for servers and CLIs, over MCP servers.
+- [Browser agent](${SITE}/docs/browser/): @dudko.dev/agent-web, the same loop in a browser tab.
+- [React bindings](${SITE}/docs/react/): @dudko.dev/agent-web-react.
+- [Deploy](${SITE}/docs/deploy/): one process, or a swarm on Temporal, Cloudflare, Google Cloud or AWS.
+- [Terms of use](${SITE}/terms/) · [License](${SITE}/license/) · [Support the project](${SITE}/support/)`
 
 // One site: the landing page (src/pages/index.astro), the documentation (Starlight, generated
 // from the packages' and the examples' own Markdown by scripts/sync-docs.mjs) and the demo, which is built by
@@ -20,6 +40,8 @@ export default defineConfig({
     starlight({
       title: 'dudko.dev agents',
       description: DESCRIPTION,
+      // The site's own 404 (src/pages/404.astro): Starlight's carried a canonical to /404/.
+      disable404Route: true,
       logo: { src: './src/assets/mark.svg', alt: '' },
       favicon: '/favicon.svg',
       social: [
@@ -28,6 +50,8 @@ export default defineConfig({
       ],
       // Every docs page's footer brings the support chat (the round button; the chat loads on open).
       components: { Footer: './src/components/DocsFooter.astro' },
+      // Every docs page's JSON-LD (a TechArticle with its own title and description).
+      routeMiddleware: './src/route-data.ts',
       editLink: { baseUrl: 'https://github.com/dudko-dev/agents/edit/main/' },
       customCss: ['./src/styles/tokens.css', './src/styles/docs.css'],
       // Dark only: one code theme, so a visitor whose system is light never gets light-theme ink.
@@ -36,7 +60,10 @@ export default defineConfig({
         { tag: 'link', attrs: { rel: 'icon', href: '/favicon.ico', sizes: '32x32' } },
         { tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' } },
         { tag: 'link', attrs: { rel: 'manifest', href: '/manifest.webmanifest' } },
-        { tag: 'meta', attrs: { property: 'og:image', content: `${SITE}/og.png` } },
+        // Replaces Starlight's "en": Open Graph's locale is language_TERRITORY.
+        { tag: 'meta', attrs: { property: 'og:locale', content: 'en_US' } },
+        { tag: 'meta', attrs: { property: 'og:image', content: `${SITE}/og/docs.png` } },
+        { tag: 'meta', attrs: { property: 'og:image:type', content: 'image/png' } },
         { tag: 'meta', attrs: { property: 'og:image:width', content: '1200' } },
         { tag: 'meta', attrs: { property: 'og:image:height', content: '630' } },
         { tag: 'meta', attrs: { property: 'og:image:alt', content: OG_IMAGE_ALT } },
@@ -95,6 +122,7 @@ export default defineConfig({
         starlightLlmsTxt({
           projectName: 'dudko.dev agents',
           description: DESCRIPTION,
+          details: LLMS_DETAILS,
         }),
       ],
     }),
