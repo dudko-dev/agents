@@ -56,10 +56,17 @@ type ChatElement = HTMLElement & {
   stop?: () => void
   agent?: { toolApprovalMode?: ToolApprovalMode }
   pageContext?: unknown
+  labels?: Record<string, string>
 }
 
 const credentials = new VaultCredentialStore()
 const chat = $<ChatElement>('chat')
+// A side panel cannot show Chrome's microphone prompt: the chat's "blocked" notice says where the
+// extension asks for it instead (Settings → Microphone opens mic.html).
+chat.labels = {
+  micDenied:
+    'Chrome cannot ask for the microphone in this side panel. Open Settings → Microphone → "Allow the microphone…": a tab opens where Chrome asks once. Then try again.',
+}
 const settingsBox = $<HTMLDivElement>('settings')
 const form = $<HTMLFormElement>('settings-form')
 const toggle = $<HTMLButtonElement>('settings-toggle')
