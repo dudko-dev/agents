@@ -573,7 +573,12 @@ export const AgentComposer = ({
     const el = rootRef.current
     if (!collector || !el || typeof document === 'undefined') return
     const chat = (el.closest('.awr-chat') as Node | null) ?? el
-    const tracker = trackPageFocus(document, (n) => composedContains(chat, n as Node))
+    // Inside: the chat's nodes, and the nodes that hold it - in a shadow root the document's
+    // selection and focus are retargeted to the host, which is not the page's own content.
+    const tracker = trackPageFocus(
+      document,
+      (n) => !!n && (composedContains(chat, n as Node) || composedContains(n as Node, chat)),
+    )
     collector.setTracker(tracker)
     return () => {
       collector.setTracker(undefined)
