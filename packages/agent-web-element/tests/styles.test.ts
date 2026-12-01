@@ -222,3 +222,12 @@ test('shadow: motion modes are the host’s - attributes, then the states (the p
   // Nothing of the modes is left on a part of the chat.
   assert.doesNotMatch(css, /\.awr-theme\)\[data-awr-motion=/)
 })
+
+test('guard: parsing a sheet is linear - comment and motion-rule scans never backtrack', () => {
+  const evil = '/*' + 'a/*'.repeat(200_000)
+  const motion = ":where(.awr-chat, .awr-theme)[data-awr-motion='none']{{".repeat(50_000)
+  const started = performance.now()
+  topLevelRules(evil)
+  assert.throws(() => shadowChatCss(motion + evil))
+  assert.ok(performance.now() - started < 1000, 'a hostile sheet must parse in linear time')
+})
