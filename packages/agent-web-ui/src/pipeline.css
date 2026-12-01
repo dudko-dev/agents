@@ -629,6 +629,9 @@
 .awr-pissue--warning .awr-pissue__kind {
   color: var(--awr-warn);
 }
+.awr-pissue--info .awr-pissue__kind {
+  color: var(--awr-muted);
+}
 .awr-pissue__text {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -1076,6 +1079,29 @@
   flex: 1 1 0;
   min-height: 44px;
   padding-inline: 14px;
+}
+.awr-pipeline__run-field {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+.awr-pipeline__run-input--multi {
+  width: 100%;
+  font: inherit;
+  resize: none;
+  padding-block: 10px;
+  line-height: 1.45;
+  /* Grows with its text up to about eight lines, then scrolls inside itself. */
+  max-height: min(12em, 40vh);
+  overflow-y: auto;
+}
+.awr-pipeline__run-hint {
+  color: var(--awr-muted);
+  font-size: 12px;
+}
+.awr-pipeline__run:has(.awr-pipeline__run-field) {
+  align-items: flex-start;
 }
 .awr-pipeline__run-btn {
   min-height: 44px;

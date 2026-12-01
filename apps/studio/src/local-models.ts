@@ -266,3 +266,30 @@ export const buildModel = async (
     }
   }
 }
+
+/**
+ * The image model a node's "Generate images" uses: Google's (Gemini image) when a Google key is
+ * saved, else OpenAI's - each on the person's own key, called from the page. Undefined without one:
+ * the node is told it has no generate_image tool and draws SVG instead.
+ */
+export const IMAGE_MODELS = {
+  google: 'gemini-3.1-flash-image',
+  openai: 'gpt-image-1',
+} as const
+
+export const imageProviderFor = (
+  keyed: ReadonlySet<LocalProvider>,
+): 'google' | 'openai' | undefined =>
+  keyed.has('google') ? 'google' : keyed.has('openai') ? 'openai' : undefined
+
+export const buildImageModel = async (provider: 'google' | 'openai', apiKey: string) => {
+  if (provider === 'google') {
+    const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
+    return createGoogleGenerativeAI({ apiKey }).image(IMAGE_MODELS.google)
+  }
+  const { createOpenAI } = await import('@ai-sdk/openai')
+  return createOpenAI({ apiKey }).image(IMAGE_MODELS.openai)
+}
+
+/** The Gemini model that runs a node's web search (Google Search grounding, on a Google key). */
+export const SEARCH_MODEL = 'gemini-3.5-flash-lite'

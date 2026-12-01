@@ -85,6 +85,9 @@ export {
 } from '@dudko.dev/agent-web-ui/pipeline'
 export type { AutoLayoutOptions, PipelineSelection } from '@dudko.dev/agent-web-ui/pipeline'
 export { pipelineToCode } from '@dudko.dev/agent-web-ui/pipeline'
+// What the issues list shows: a loop the limits bound is a note, not a warning.
+export { pipelineIssueView, pipelineLoopBound } from '@dudko.dev/agent-web-ui/pipeline'
+export type { PipelineIssueView, PipelineNote } from '@dudko.dev/agent-web-ui/pipeline'
 export type { PipelineCodeOptions, PipelineCodeTarget } from '@dudko.dev/agent-web-ui/pipeline'
 
 // ── Labels (i18n) ────────────────────────────────────────────────────────────

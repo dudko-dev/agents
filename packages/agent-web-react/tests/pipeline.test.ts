@@ -11,7 +11,9 @@ import {
   inspectorTitle,
   PipelineEditor,
   PipelineInspector,
+  PipelineIssues,
   PipelineLabelsProvider,
+  pipelineIssueView,
   PipelineNodeCard,
   PipelineResults,
   pipelineStateReducer,
@@ -106,7 +108,7 @@ test('PipelineEditor draws the graph: cards, routes as ports, conditions on edge
   // Nothing selected: the inspector shows the pipeline. No controller: no run bar.
   assert.match(out, /awr-pipeline__inspector-kind">Pipeline</)
   assert.match(out, /value="Review loop"/)
-  assert.match(out, /1 warning/, 'the loop is reported, as a warning')
+  assert.match(out, /No issues · 1 note/, 'the loop is reported - bounded, as a note')
   assert.doesNotMatch(out, /awr-pipeline__run/)
 })
 
@@ -409,4 +411,24 @@ test('PipelineNodeCard: each status, a failure, a skip, repeated visits', () => 
   })
   assert.doesNotMatch(bare, /1\/1|undefined|NaN/)
   assert.match(bare, />Draft it</)
+})
+
+test('a loop the limits bound: a note in the chip and the list, not a warning', () => {
+  const def = { ...review, limits: { maxNodeVisits: 2, maxRuns: 9 } }
+  const markup = html(createElement(PipelineEditor, { value: def, onChange: () => {} }))
+  assert.match(markup, /No issues · 1 note/)
+  assert.doesNotMatch(markup, /warning/i)
+  assert.doesNotMatch(markup, /awr-pissues-chip--warning/)
+  const cycle = { code: 'cycle', message: 'the pipeline has a loop', nodeId: 'writer' }
+  const view = pipelineIssueView(def, { ok: true, errors: [], warnings: [cycle] })
+  const list = html(
+    createElement(PipelineIssues, {
+      validation: { ok: true, errors: [], warnings: view.warnings },
+      notes: view.notes,
+    }),
+  )
+  assert.match(list, /awr-pissue--info/)
+  assert.match(list, />Info</)
+  assert.match(list, /Has loops — bounded by 2 visits per node and 9 node runs in total/)
+  assert.doesNotMatch(list, /awr-pissue--warning/)
 })

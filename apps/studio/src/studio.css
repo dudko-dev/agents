@@ -903,6 +903,19 @@ h3 {
   font-weight: 600;
 }
 
+.st-example__question {
+  font-size: 0.9rem;
+}
+
+.st-example__meta {
+  font: 11px/1.5 var(--font-mono);
+  color: var(--c-text-muted);
+}
+
+.st-examples {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+}
+
 .st-cap__list {
   list-style: none;
   margin: 0;
@@ -928,6 +941,59 @@ h3 {
   min-width: 0;
   overflow-wrap: anywhere;
   font-family: var(--font-mono);
+}
+
+.st-cap__heading {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+}
+
+.st-cap__badge {
+  font: 11px/1.6 var(--font-mono);
+  padding: 0 6px;
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+  color: var(--c-text-muted);
+}
+
+.st-cap__badge.is-edited {
+  color: var(--c-ok);
+  border-color: currentColor;
+}
+
+.st-cap__view {
+  flex-basis: 100%;
+  order: 1;
+  min-width: 0;
+}
+
+.st-cap__view > summary {
+  cursor: pointer;
+  width: max-content;
+  color: var(--c-text-muted);
+  font-size: 0.8rem;
+}
+
+.st-cap__text {
+  margin: 4px 0 0;
+  max-height: 16rem;
+  overflow: auto;
+  padding: 8px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 var(--font-mono);
+}
+
+.st-cap__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .st-cap__status {
@@ -1039,14 +1105,16 @@ a.st-btn {
   .st-app .awr-pipeline--narrow .awr-pipeline__run {
     flex-wrap: wrap;
   }
-  .st-app .awr-pipeline--narrow .awr-pipeline__run-input {
+  .st-app .awr-pipeline--narrow .awr-pipeline__run-input,
+  .st-app .awr-pipeline--narrow .awr-pipeline__run-field {
     flex: 1 1 100%;
   }
   .st-app .awr-pipeline--narrow .awr-pipeline__run-btn {
     flex: 1 1 auto;
   }
   /* A phone opens on the two ways, before the model and the list. */
-  .st-layout:has(.st-welcome) > .st-main {
+  .st-layout:has(.st-welcome) > .st-main,
+  .st-layout:has(.st-preview) > .st-main {
     order: -1;
   }
   .st-col > .st-side {
@@ -1126,6 +1194,135 @@ a.st-btn {
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   background: var(--c-code-bg);
+}
+
+/* ── The human step and what a run produced ─────────────────────────────────── */
+
+.st-approval {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--c-warn);
+  border-radius: var(--radius-md);
+  background: rgb(251 191 36 / 0.08);
+}
+
+.st-approval p {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: 0.9rem;
+}
+
+.st-approval__actions,
+.st-deployed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-deployed {
+  padding: 8px 12px;
+  border: 1px solid var(--c-ok);
+  border-radius: var(--radius-sm);
+  color: var(--c-ok);
+  font-size: 0.9rem;
+}
+
+.st-node {
+  display: grid;
+}
+
+.st-node__files {
+  list-style: none;
+  margin: 0;
+  padding: 4px 10px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border: 1px solid var(--c-border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--c-surface);
+}
+
+.st-node__files li {
+  padding: 1px 6px;
+  border-radius: var(--radius-pill);
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+  font: 11px/1.5 var(--font-mono);
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-thumb {
+  width: 28px;
+  height: 28px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--c-border);
+  background: #fff;
+}
+
+/* ── The Preview pane: a page of the workspace in a frame that runs nothing ──── */
+
+.st-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.st-preview__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.st-preview__path {
+  flex: 1 1 8rem;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.st-preview__stage {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface-2);
+  min-width: 0;
+}
+
+.st-preview__frame {
+  display: block;
+  width: 100%;
+  height: 70vh;
+  min-height: 420px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  /* The page's own background shows; a page without one is white, as a browser shows it. */
+  background: #fff;
+}
+
+.st-preview__stage--phone .st-preview__frame {
+  width: min(390px, 100%);
+}
+
+@media (max-width: 760px) {
+  .st-preview__stage {
+    padding: 6px;
+  }
+  .st-preview__frame {
+    height: 72dvh;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
