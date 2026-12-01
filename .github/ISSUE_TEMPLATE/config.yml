@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/dudko-dev/agents/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: Documentation
+    url: https://agent.dudko.dev/docs/
+    about: Guides and API reference for every package.
+  - name: Ask a question in the support chat
+    url: https://agent.dudko.dev/
+    about: The chat on every page of the site answers questions about the libraries.

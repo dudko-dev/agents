@@ -1,0 +1,28 @@
+name: Documentation
+description: Something in the docs, a README or an example is missing, wrong or unclear.
+title: '[Docs]: '
+labels: ['documentation']
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: A link to the page or the file.
+      placeholder: https://agent.dudko.dev/docs/node/
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested change
+      description: Optional - the text or example you would expect to find.
+    validations:
+      required: false
