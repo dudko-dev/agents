@@ -96,10 +96,11 @@ test('with the mouse: add a node, drag it, connect it by dragging from its port,
   expect(moved.y % 20).toBe(0)
 
   // Drag from its output port onto the Writer: an edge.
-  const port = (await added.locator('[data-awr-port="out"]').boundingBox())!
-  const target = (await node(page, 'writer').boundingBox())!
-  await page.mouse.move(port.x + port.width / 2, port.y + port.height / 2)
+  // `hover()` waits until the port is still and is what the pointer hits (not a node under a
+  // layout that is still settling), then the drag starts exactly there.
+  await added.locator('[data-awr-port="out"]').hover()
   await page.mouse.down()
+  const target = (await node(page, 'writer').boundingBox())!
   await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 12 })
   await expect(page.locator('.awr-canvas__edge-draft')).toHaveCount(1)
   await page.mouse.up()
@@ -115,12 +116,9 @@ test('with the mouse: add a node, drag it, connect it by dragging from its port,
   ).toBeVisible()
 
   // Dragging from a route port makes an edge on that route.
-  const route = (await node(page, 'reviewer')
-    .locator('[data-awr-port="route:revise"]')
-    .boundingBox())!
-  const agent = (await added.boundingBox())!
-  await page.mouse.move(route.x + route.width / 2, route.y + route.height / 2)
+  await node(page, 'reviewer').locator('[data-awr-port="route:revise"]').hover()
   await page.mouse.down()
+  const agent = (await added.boundingBox())!
   await page.mouse.move(agent.x + agent.width / 2, agent.y + agent.height / 2, { steps: 12 })
   await page.mouse.up()
   await expect(
