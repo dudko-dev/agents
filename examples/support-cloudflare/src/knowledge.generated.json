@@ -285,7 +285,7 @@
     },
     {
      "title": "No liability",
-     "text": "To the fullest extent the applicable law allows, the author and the contributors are not liable for any loss or damage of any kind - direct, indirect, incidental, special, consequential or punitive - arising from the use of, or the inability to use, the site, the app, the demos, the demo MCP server or the packages. This includes lost or leaked data, lost profit, charges from model providers, and …"
+     "text": "To the fullest extent the applicable law allows, the author and the contributors are not liable for any loss or damage of any kind - direct, indirect, incidental, special, consequential or punitive - arising from the use of, or the inability to use, the site, the app, the demos, the demo MCP server, the support chat, the extensions or the packages. This includes lost or leaked data, lost profit, …"
     },
     {
      "title": "Components under their own licences",
@@ -299,11 +299,16 @@
     },
     {
      "title": "Your keys, your providers",
-     "text": "The app and the demo call AI model providers (such as Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Alibaba Cloud Model Studio and Moonshot AI) straight from your browser, with API keys you supply. Your use of a provider is between you and that provider: its terms, prices and data policies apply. You pay it for what is used with your key, including what an agent spends for you - planning, tool…"
+     "text": "The app, the demo and the extensions call AI model providers (such as Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Alibaba Cloud Model Studio and Moonshot AI) straight from your browser, with API keys you supply. Your use of a provider is between you and that provider: its terms, prices and data policies apply. You pay it for what is used with your key, including what an agent spends for you …"
     },
     {
      "title": "What a model makes",
      "text": "Models make mistakes. An answer, file, piece of code, picture or search result can be wrong, incomplete, out of date or offensive. Check it before you rely on it; it is not professional advice - medical, legal, financial or any other. An agent can also act: write and delete files in its workspace, run code in its sandbox, call the MCP servers you connect. You choose what it may do (its consent mo…"
+    },
+    {
+     "title": "An agent in your browser and your editor",
+     "anchor": "extensions",
+     "text": "The extensions act for you. In Chrome the agent can read the tabs and the pages you allow and click, type, navigate and close tabs there; in VS Code it can change and delete files, run commands and tests and use git, push included. Each action is done because you allowed it - on its card, or by a rule, mode or site setting you chose - and you are responsible for it and for what follows: a form se…"
     },
     {
      "title": "Your data",

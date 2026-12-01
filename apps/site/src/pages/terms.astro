@@ -26,7 +26,8 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
       <p class="terms__date">Last updated: <time datetime={TERMS_UPDATED}>{updated}</time></p>
       <p class="terms__lead">
         This site (agent.dudko.dev), its documentation, the app at <a href="/app/">/app/</a>, the
-        demo, Pipeline Studio at <a href="/studio/">/studio/</a>, the demo MCP server at <code>/mcp/demo</code> and the packages{' '}
+        demo, Pipeline Studio at <a href="/studio/">/studio/</a>, the demo MCP server at <code>/mcp/demo</code>, the
+        support chat, the Agent by dudko.dev extensions for Chrome and for VS Code and the packages{' '}
         <code>@dudko.dev/agent</code>, <code>@dudko.dev/agent-web</code> and{' '}
         <code>@dudko.dev/agent-web-react</code> are a free, open-source project of{' '}
         <a href="https://dudko.dev">Siarhei Dudko</a> ("we"). By using them you accept these terms.
@@ -64,7 +65,7 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         To the fullest extent the applicable law allows, the author and the contributors are not
         liable for any loss or damage of any kind - direct, indirect, incidental, special,
         consequential or punitive - arising from the use of, or the inability to use, the site, the
-        app, the demos, the demo MCP server or the packages. This includes lost or leaked data, lost
+        app, the demos, the demo MCP server, the support chat, the extensions or the packages. This includes lost or leaked data, lost
         profit, charges from model providers, and anything an AI model or an agent wrote, made or
         did. Where the law does not allow a limitation, the liability is limited as far as the law
         allows.
@@ -200,7 +201,7 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
 
       <h2>Your keys, your providers</h2>
       <p>
-        The app and the demo call AI model providers (such as Google, Anthropic, OpenAI, OpenRouter,
+        The app, the demo and the extensions call AI model providers (such as Google, Anthropic, OpenAI, OpenRouter,
         DeepSeek, Alibaba Cloud Model Studio and Moonshot AI) straight from your browser, with API
         keys you supply. Your use of a provider is between you and that provider: its terms, prices
         and data policies apply. You pay it for what is used with your key, including what an agent
@@ -219,6 +220,19 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         responsible for it.
       </p>
 
+      <h2 id="extensions">An agent in your browser and your editor</h2>
+      <p>
+        The extensions act for you. In Chrome the agent can read the tabs and the pages you allow
+        and click, type, navigate and close tabs there; in VS Code it can change and delete files,
+        run commands and tests and use git, push included. Each action is done because you allowed
+        it - on its card, or by a rule, mode or site setting you chose - and you are responsible for
+        it and for what follows: a form sent, a purchase, a message, a lost file, a broken build, a
+        pushed commit, an account or service affected. Read a card before you allow it, keep
+        backups and version control, and do not let an agent act where a mistake would cost more
+        than you can afford. A page or a file can carry text written to mislead an agent; the
+        extensions treat it as data, but no guard is perfect.
+      </p>
+
       <h2>Your data</h2>
       <p>
         The app keeps your keys (encrypted), chats, files, memory and settings in your browser, on
@@ -228,7 +242,8 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         the device too; backups are yours to make and keep. The
         site is served by Cloudflare, which processes technical data of each request (such as the IP
         address) to deliver and protect it. The site sets no cookies of its own and runs no
-        analytics.
+        analytics. What the extensions and the support chat keep and send is in the{' '}
+        <a href="/privacy/">privacy policy</a>.
       </p>
 
       <h2>The demo MCP server</h2>
