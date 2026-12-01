@@ -388,9 +388,18 @@ test.describe('phone', () => {
     await expect.poll(() => sidebar.evaluate((n) => n.getAnimations().length)).toBe(0)
     expect((await blurOf(sidebar)).own).toMatch(/blur\(22px\)/)
     expect((await blurredLayers(page)).nested).toEqual([])
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    )
-    expect(overflow).toBeLessThanOrEqual(0)
+    const { overflow, wide } = await page.evaluate(() => {
+      const width = document.documentElement.clientWidth
+      // What reaches past the right edge (named in the failure, so CI says which part it is).
+      const wide = [...document.querySelectorAll('body *')]
+        .filter((el) => el.getBoundingClientRect().right > width + 0.5)
+        .slice(0, 8)
+        .map(
+          (el) =>
+            `${el.tagName.toLowerCase()}.${String(el.className).split(' ').join('.')} ${Math.round(el.getBoundingClientRect().right)}`,
+        )
+      return { overflow: document.documentElement.scrollWidth - width, wide }
+    })
+    expect(overflow, wide.join(' | ')).toBeLessThanOrEqual(0)
   })
 })
