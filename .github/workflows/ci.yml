@@ -137,6 +137,36 @@ jobs:
             packages/agent-web-vue/test-results/
           retention-days: 7
 
+  e2e-chrome:
+    name: Browser (chrome extension)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The full Chromium build: an extension loads only in the new headless mode (the headless
+      # shell cannot), `channel: 'chromium'` in e2e/extension.ts.
+      - name: Install Chromium
+        run: pnpm --filter chrome exec playwright install --with-deps chromium
+      # The unpacked extension (apps/chrome/dist, built first by nx) in a persistent context: the
+      # side panel page, a key through its form, the chat and the tab tools against a scripted
+      # Gemini - every other request is aborted and fails the test.
+      - run: pnpm nx run chrome:test:e2e
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-chrome
+          path: apps/chrome/test-results/
+          retention-days: 7
+
   e2e-site-widget:
     name: Browser (site)
     needs: changes
