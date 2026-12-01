@@ -458,56 +458,61 @@ test('a docs page has it too; the app does not', async ({ page }) => {
 })
 
 for (const width of [320, 390]) {
-  test(`phone ${width} px: a full-screen sheet with its own ×, no sideways scroll`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 700 })
-    const net = await fake(page)
-    // The widget on screen (a challenge asked), to check it fits the sheet.
-    await page.addInitScript(() => ((window as any).__tsInteractive = true))
-    await page.goto('/')
-    let s = await noSidewaysScroll(page)
-    expect(s.scroll).toBeLessThanOrEqual(s.width)
-    await fab(page).click()
-    await expect(panel(page)).toBeVisible()
-    await expect(page.locator('.ts-stub')).toBeVisible()
-    // Measure the sheet at rest: while its rise (a translateY) runs, its parts sit on fractional
-    // pixels and a 44 px button measures 43.999.
-    await panel(page).evaluate((el) =>
-      Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
-    )
-    const p = (await panel(page).boundingBox())!
-    expect(p.x).toBeCloseTo(0, 0)
-    expect(p.y).toBeCloseTo(0, 0)
-    expect(p.width).toBeCloseTo(width, 0)
-    expect(p.height).toBeCloseTo(700, 0)
-    // The round button is under the sheet; the sheet's × is the way out.
-    await expect(fab(page)).toBeHidden()
-    const close = page.locator('.support__close')
-    const c = (await close.boundingBox())!
-    expect(c.width).toBeGreaterThanOrEqual(44)
-    expect(c.height).toBeGreaterThanOrEqual(44)
-    expect(c.x + c.width).toBeLessThanOrEqual(width)
-    // Nothing of the sheet goes past its edge, Turnstile included (compact at 320).
-    const over = await page.evaluate(() => {
-      const panel = document.getElementById('support-panel')!
-      const right = panel.getBoundingClientRect().right
-      return [...panel.querySelectorAll('*')]
-        .filter((el) => el.getBoundingClientRect().right > right + 0.5)
-        .map((el) => el.className || el.tagName)
+  // A phone: touch, overlay scrollbars - no scrollbar's room kept (a desktop keeps it on every
+  // service: tokens.css, `scrollbar-gutter`).
+  test.describe(`phone ${width} px`, () => {
+    test.use({ isMobile: true, hasTouch: true })
+    test(`phone ${width} px: a full-screen sheet with its own ×, no sideways scroll`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 })
+      const net = await fake(page)
+      // The widget on screen (a challenge asked), to check it fits the sheet.
+      await page.addInitScript(() => ((window as any).__tsInteractive = true))
+      await page.goto('/')
+      let s = await noSidewaysScroll(page)
+      expect(s.scroll).toBeLessThanOrEqual(s.width)
+      await fab(page).click()
+      await expect(panel(page)).toBeVisible()
+      await expect(page.locator('.ts-stub')).toBeVisible()
+      // Measure the sheet at rest: while its rise (a translateY) runs, its parts sit on fractional
+      // pixels and a 44 px button measures 43.999.
+      await panel(page).evaluate((el) =>
+        Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)),
+      )
+      const p = (await panel(page).boundingBox())!
+      expect(p.x).toBeCloseTo(0, 0)
+      expect(p.y).toBeCloseTo(0, 0)
+      expect(p.width).toBeCloseTo(width, 0)
+      expect(p.height).toBeCloseTo(700, 0)
+      // The round button is under the sheet; the sheet's × is the way out.
+      await expect(fab(page)).toBeHidden()
+      const close = page.locator('.support__close')
+      const c = (await close.boundingBox())!
+      expect(c.width).toBeGreaterThanOrEqual(44)
+      expect(c.height).toBeGreaterThanOrEqual(44)
+      expect(c.x + c.width).toBeLessThanOrEqual(width)
+      // Nothing of the sheet goes past its edge, Turnstile included (compact at 320).
+      const over = await page.evaluate(() => {
+        const panel = document.getElementById('support-panel')!
+        const right = panel.getBoundingClientRect().right
+        return [...panel.querySelectorAll('*')]
+          .filter((el) => el.getBoundingClientRect().right > right + 0.5)
+          .map((el) => el.className || el.tagName)
+      })
+      expect(over).toEqual([])
+      if (width === 320)
+        expect(await page.evaluate(() => (window as any).__turnstile.size)).toBe('compact')
+      s = await noSidewaysScroll(page)
+      expect(s.scroll).toBeLessThanOrEqual(s.width)
+      await close.click()
+      await expect(panel(page)).toBeHidden()
+      await expect(fab(page)).toBeFocused()
+      s = await noSidewaysScroll(page)
+      expect(s.scroll).toBeLessThanOrEqual(s.width)
+      expect(net.elsewhere).toEqual([])
+      expect(net.corsRefused).toEqual([])
     })
-    expect(over).toEqual([])
-    if (width === 320)
-      expect(await page.evaluate(() => (window as any).__turnstile.size)).toBe('compact')
-    s = await noSidewaysScroll(page)
-    expect(s.scroll).toBeLessThanOrEqual(s.width)
-    await close.click()
-    await expect(panel(page)).toBeHidden()
-    await expect(fab(page)).toBeFocused()
-    s = await noSidewaysScroll(page)
-    expect(s.scroll).toBeLessThanOrEqual(s.width)
-    expect(net.elsewhere).toEqual([])
-    expect(net.corsRefused).toEqual([])
   })
 }
 

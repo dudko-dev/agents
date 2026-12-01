@@ -10,6 +10,7 @@ import { createRemoteAgentController } from '@dudko.dev/agent-web-ui/controller'
 import type { TestApi } from '../../src/extension.ts'
 import { BRIDGE_BASE_URL } from '../../src/protocol.ts'
 import { planJson, scriptedModel, type ScriptedCall } from '../helpers/scripted-model.ts'
+import { fakeEmbedder } from '../helpers/index-fakes.ts'
 
 const tests: [string, () => Promise<void>][] = []
 const it = (name: string, body: () => Promise<void>) => void tests.push([name, body])
@@ -82,12 +83,16 @@ it('a turn on a scripted model lists, reads and opens a file of the workspace', 
     const listed = results.find((r) => r.name === 'list_files')!.output as { files: string[] }
     // VS Code's ripgrep: .gitignore'd `build/` and `files.exclude`'d `hidden/` are left out, and
     // so is the deny list's `.env`.
+    // (`secret.key/` is on the deny list by its folder's name.)
     assert.deepEqual(listed.files, [
       '.claude/settings.json',
       '.gitignore',
       '.vscode/settings.json',
       'CLAUDE.md',
       'src/main.ts',
+      'src/report.ts',
+      'src/shapes.ts',
+      'tsconfig.json',
     ])
     const read = results.find((r) => r.name === 'read_file')!.output as { content: string }
     assert.match(read.content, /hello from the test workspace/)
@@ -497,6 +502,207 @@ it('Review mode: no tool that writes; a finding shown as a comment at its line',
     chat.dispose()
     testing.setModel(undefined)
   }
+})
+
+/** Polls the editor until VS Code's TypeScript server answers (it starts lazily). */
+const settle = async <T>(ask: () => Thenable<T[] | undefined>, what: string): Promise<T[]> => {
+  const end = Date.now() + 60_000
+  for (;;) {
+    const got = (await ask()) ?? []
+    if (got.length) return got
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((r) => setTimeout(r, 250))
+  }
+}
+
+it("stage 4: a file's outline, implementations, definitions and the call hierarchy from VS Code's TypeScript server - nothing of the deny list", async () => {
+  const testing = await extension()
+  const folder = vscode.workspace.workspaceFolders![0]!.uri
+  const shapes = vscode.Uri.joinPath(folder, 'src', 'shapes.ts')
+  await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'secret.key', 'square.ts'))
+  await vscode.workspace.openTextDocument(vscode.Uri.joinPath(folder, 'src', 'report.ts'))
+  await settle(
+    () =>
+      vscode.commands.executeCommand<vscode.DocumentSymbol[]>(
+        'vscode.executeDocumentSymbolProvider',
+        shapes,
+      ),
+    'the outline',
+  )
+  // The language server sees the denied folder's Square too (the guard must leave it out).
+  const impls = await settle(
+    async () =>
+      (
+        (await vscode.commands.executeCommand<vscode.Location[]>(
+          'vscode.executeImplementationProvider',
+          shapes,
+          new vscode.Position(0, 18),
+        )) ?? []
+      ).filter((l) => l.uri.fsPath.includes('secret.key')),
+    'the implementations (the denied one too)',
+  )
+  assert.ok(impls.length > 0)
+  const seen: ScriptedCall[] = []
+  const { model } = scriptedModel(
+    stepScript(
+      [
+        { name: 'document_symbols', input: { path: 'src/shapes.ts' } },
+        {
+          name: 'find_implementations',
+          input: { path: 'src/shapes.ts', line: 1, symbol: 'Shape' },
+        },
+        {
+          name: 'go_to_definition',
+          input: { path: 'src/report.ts', line: 4, symbol: 'totalArea' },
+        },
+        {
+          name: 'call_hierarchy',
+          input: { path: 'src/shapes.ts', line: 12, symbol: 'totalArea', direction: 'incoming' },
+        },
+        { name: 'document_symbols', input: { path: 'secret.key/square.ts' } },
+      ],
+      ['document_symbols', 'find_implementations', 'go_to_definition', 'call_hierarchy'],
+      seen,
+    ),
+  )
+  testing.setModel(model)
+  const chat = chatOn(testing)
+  try {
+    await chat.run('How do the shapes fit together?')
+    const results = seen.at(-1)!.toolResults
+    const outline = results[0]!.output as {
+      symbols: { name: string; kind: string; line: number; depth: number; container?: string }[]
+    }
+    const names = outline.symbols.map((s) => `${s.kind}:${s.name}@${s.line}/${s.depth}`)
+    assert.ok(names.includes('Interface:Shape@1/0'), names.join())
+    assert.ok(names.includes('Class:Circle@5/0'), names.join())
+    assert.ok(names.includes('Function:totalArea@12/0'), names.join())
+    assert.ok(
+      outline.symbols.some((s) => s.name === 'area' && s.container === 'Circle' && s.depth === 1),
+      names.join(),
+    )
+    const impl = results[1]!.output as {
+      locations: { path: string; line: number }[]
+      hidden?: number
+    }
+    const implPlaces = impl.locations.map((l) => `${l.path}:${l.line}`)
+    assert.ok(implPlaces.includes('src/shapes.ts:5'), implPlaces.join())
+    assert.ok((impl.hidden ?? 0) >= 1, 'the denied Square is left out')
+    const def = results[2]!.output as { locations: { path: string; line: number }[] }
+    assert.deepEqual(
+      def.locations.map((l) => `${l.path}:${l.line}`),
+      ['src/shapes.ts:12'],
+    )
+    const calls = results[3]!.output as {
+      calls: { name: string; path: string; callLines: number[] }[]
+      hidden?: number
+    }
+    assert.ok(
+      calls.calls.some(
+        (c) => c.name === 'report' && c.path === 'src/report.ts' && c.callLines.includes(4),
+      ),
+      JSON.stringify(calls),
+    )
+    assert.ok((calls.hidden ?? 0) >= 1, 'the denied caller is left out')
+    assert.match(JSON.stringify(results[4]!.output), /deny list/)
+    // (The last call's refusal names the path it was asked for; nothing of the file is in it.)
+    const all = JSON.stringify(results.slice(0, 4))
+    assert.doesNotMatch(all, /secret\.key|SQUARE_SECRET|leaked|Square/)
+    assert.doesNotMatch(JSON.stringify(results[4]), /SQUARE_SECRET|leaked/)
+  } finally {
+    chat.dispose()
+    testing.setModel(undefined)
+  }
+})
+
+it('stage 4: the code index - opt-in, built with a fake embedder, searched by meaning, kept up to date, cleared; nothing of the deny list sent', async () => {
+  const testing = await extension()
+  const folder = vscode.workspace.workspaceFolders![0]!.uri
+  const config = vscode.workspace.getConfiguration('dudkoAgent.codeIndex')
+  assert.equal(config.get('enabled'), false, 'off by default')
+  assert.equal(testing.codeIndex().state, 'off')
+  const commands = await vscode.commands.getCommands(true)
+  for (const c of ['dudkoAgent.rebuildCodeIndex', 'dudkoAgent.clearCodeIndex'])
+    assert.ok(commands.includes(c), c)
+  const embedder = fakeEmbedder('fake:integration')
+  testing.setIndexEmbedder(embedder)
+  const billing = vscode.Uri.joinPath(folder, 'src', 'billing.ts')
+  try {
+    await config.update('enabled', true, vscode.ConfigurationTarget.Global)
+    await until(() => testing.codeIndex().state === 'ready', 'the index', 60_000)
+    const built = testing.codeIndex()
+    // The listing's text files (`.gitignore`d, `files.exclude`d and denied ones left out).
+    assert.ok(built.files >= 5, built.message)
+    const sent = embedder.sent.join('\n')
+    assert.doesNotMatch(
+      sent,
+      /never-sent|SQUARE_SECRET|excluded by files\.exclude|ignored by \.gitignore/,
+    )
+    assert.match(sent, /File: src\/shapes\.ts/)
+
+    const ask = async (query: string) => {
+      const seen: ScriptedCall[] = []
+      const { model } = scriptedModel(
+        stepScript(
+          [{ name: 'search_code_semantic', input: { query, k: 3 } }],
+          ['search_code_semantic'],
+          seen,
+        ),
+      )
+      testing.setModel(model)
+      const chat = chatOn(testing)
+      try {
+        await chat.run(`Where is ${query}?`)
+      } finally {
+        chat.dispose()
+      }
+      assert.ok(seen[0]!.tools.includes('search_code_semantic'))
+      return seen.at(-1)!.toolResults[0]!.output as {
+        results: { location: string; path: string; snippet: string }[]
+        fallback?: string
+      }
+    }
+    const circle = await ask('Math.PI times the radius of a circle')
+    assert.equal(circle.fallback, undefined)
+    assert.equal(circle.results[0]!.path, 'src/shapes.ts', JSON.stringify(circle))
+    assert.match(circle.results[0]!.location, /^src\/shapes\.ts:\d+-\d+$/)
+    assert.match(circle.results.map((r) => r.snippet).join('\n'), /Math\.PI/)
+
+    // A new file (written outside the chat) comes in by the watcher; deleted, it leaves.
+    await vscode.workspace.fs.writeFile(
+      billing,
+      Buffer.from(
+        'export function chargeInvoiceTotal(invoice: number): number {\n  return invoice\n}\n',
+      ),
+    )
+    await until(
+      () => testing.codeIndex().files === built.files + 1,
+      'the new file in the index',
+      20_000,
+    )
+    const invoice = await ask('charge the invoice total')
+    assert.equal(invoice.results[0]!.path, 'src/billing.ts', JSON.stringify(invoice))
+    await vscode.workspace.fs.delete(billing)
+    await until(
+      () => testing.codeIndex().files === built.files,
+      'the deleted file out of the index',
+      20_000,
+    )
+
+    await vscode.commands.executeCommand('dudkoAgent.clearCodeIndex')
+    assert.equal(testing.codeIndex().files, 0)
+    const after = await ask('the area of a circle')
+    assert.match(after.fallback ?? '', /cleared/)
+  } finally {
+    await config.update('enabled', undefined, vscode.ConfigurationTarget.Global)
+    testing.setIndexEmbedder(undefined)
+    testing.setModel(undefined)
+    await vscode.workspace.fs.delete(billing).then(
+      () => {},
+      () => {},
+    )
+  }
+  assert.doesNotMatch(embedder.sent.join('\n'), /never-sent|SQUARE_SECRET/)
 })
 
 it("the project's hooks never ran", async () => {

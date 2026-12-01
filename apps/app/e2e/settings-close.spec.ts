@@ -38,7 +38,10 @@ const header = (page: Page) =>
     })
     return {
       top: Math.round(top),
-      edgeToEdge: Math.round(left) === 0 && Math.round(right) === window.innerWidth,
+      // Edge to edge of the layout: a desktop keeps a scrollbar's room beside it (tokens).
+      edgeToEdge:
+        Math.round(left) === 0 &&
+        Math.round(right) === Math.round(document.documentElement.getBoundingClientRect().width),
       scrolled: Math.round(window.scrollY),
       buttons,
       // Nothing of the screen shows through: a solid background.

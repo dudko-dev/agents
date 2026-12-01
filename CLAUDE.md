@@ -124,7 +124,14 @@ package, six private apps and private examples (with their shared package):
   and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
   (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
-  Dark theme only; colours, type and motion come from `src/styles/tokens.css`.
+  Dark theme only; colours, type and motion come from `src/styles/tokens.css`. Its service bar
+  (`--svc-bar-*`: 12 px from the top, 12 / 20 px from the sides, 62 px, a 24 px mark 16 px in) is
+  the header of EVERY service - the site, the docs (Starlight's header restyled in `docs.css`), the
+  demo, the app, Studio - and the demo, the app and Studio draw it before their script runs (a
+  static shell in `index.html` between `<!-- shell:start -->` / `<!-- shell:end -->`, replaced by
+  React); a desktop (fine pointer, hover) keeps a scrollbar's room on every service
+  (`scrollbar-gutter: stable`). `e2e/service-bar.spec.ts` holds them equal at 1280 and 390 -
+  change the bar everywhere or nowhere. Width tests at phone widths run as phones (touch).
   The link-preview cards (`public/og.png` for the landing page, and `public/og/<part>.png` for
   the docs, the demo, the app, the Studio, support, the terms and the licence: a card per part)
   are rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
@@ -206,7 +213,7 @@ package, six private apps and private examples (with their shared package):
   `vite preview` serve the same files under the other loopback name.
 - `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
   "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
-  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 3: the Node
+  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 4: the Node
   agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
   (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`) and, ONLY in a
   trusted workspace (Workspace Trust; Restricted Mode = the core's `read-only` mode, nothing
@@ -220,8 +227,12 @@ package, six private apps and private examples (with their shared package):
   line, folder, shell and timeout - no "always allow", only the person's own exact list in a user
   setting skips it; the `Bash(…)` deny rules read widely, no `git push`; a terminal the person sees,
   the process its own group - Stop / timeout end the tree; the output capped, as data); the
-  Problems panel and the code's symbols / references / definitions (read-only, through the reading
-  guard); modes (Write code, Fix a failing test, Review - findings as VS Code comments, nothing that
+  Problems panel and the code's symbols / outline / references / definitions / implementations /
+  call hierarchy (read-only, through the reading guard); STAGE 4's code index (`search_code_semantic`:
+  OFF by default, trusted only, asked once per embeddings model - the source files chunked by symbol
+  and embedded by OpenAI / Google / an OpenAI-compatible server with the person's key, the vectors in
+  the extension's global storage, kept up to date by a file watcher; the deny list, ignored,
+  dependency, generated, binary and large files never sent; every hit guarded again); modes (Write code, Fix a failing test, Review - findings as VS Code comments, nothing that
   writes -, Study the project) that only ever take tools away; the project's
   conventions (CLAUDE.md / AGENTS.md / Copilot / Cursor / GEMINI.md instructions as quoted data
   under a preamble, `.claude/skills` / `.agents/skills` / `~/.claude/skills`, `.claude/settings*.json`

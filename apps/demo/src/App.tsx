@@ -490,13 +490,32 @@ export const App = () => {
 
   return (
     <div className="app">
-      <header className="app__header">
-        <a className="app__brand" href="/" aria-label="dudko.dev agents: home">
-          <img className="app__logo" src={markUrl} alt="" width="28" height="28" />
-          <span className="app__name">agents</span>
-          <span className="app__badge">demo</span>
-        </a>
+      {/* The service bar (brand, links) - the same pill as the site's; the views beside it in the
+          middle on a wide screen, under it on a phone. */}
+      <div className="app__top">
+        <header className="app__header">
+          <a className="app__brand" href="/" aria-label="dudko.dev agents: home">
+            <img className="app__logo" src={markUrl} alt="" width="28" height="28" />
+            <span className="app__name">agents</span>
+            <span className="app__badge">demo</span>
+          </a>
 
+          <nav className="app__links" aria-label="Project">
+            <a href={STUDIO_URL}>Studio</a>
+            <a href="/docs/">Docs</a>
+            <a href="https://github.com/dudko-dev/agents" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            <a
+              className="app__link--wide"
+              href="https://www.npmjs.com/package/@dudko.dev/agent-web-react"
+              target="_blank"
+              rel="noreferrer"
+            >
+              npm
+            </a>
+          </nav>
+        </header>
         <nav className="app__tabs" role="tablist" aria-label="Demo">
           {(
             [
@@ -516,23 +535,7 @@ export const App = () => {
             </button>
           ))}
         </nav>
-
-        <nav className="app__links" aria-label="Project">
-          <a href={STUDIO_URL}>Studio</a>
-          <a href="/docs/">Docs</a>
-          <a href="https://github.com/dudko-dev/agents" target="_blank" rel="noreferrer">
-            GitHub
-          </a>
-          <a
-            className="app__link--wide"
-            href="https://www.npmjs.com/package/@dudko.dev/agent-web-react"
-            target="_blank"
-            rel="noreferrer"
-          >
-            npm
-          </a>
-        </nav>
-      </header>
+      </div>
 
       <h1 className="app__sr">
         Live demo: an in-browser LLM agent that plans, calls tools, thinks, asks for consent,

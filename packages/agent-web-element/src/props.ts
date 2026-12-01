@@ -5,6 +5,8 @@
  */
 
 /** The colour schemes the chat knows (`<AgentChat theme>`). */
+import type { AgentMotion } from '@dudko.dev/agent-web-ui'
+
 export type ElementTheme = 'auto' | 'light' | 'dark'
 
 const THEMES: readonly ElementTheme[] = ['auto', 'light', 'dark']
@@ -285,6 +287,8 @@ export interface ElementInputs {
   placeholder?: string
   /** The `theme` property, else the `theme` attribute, else `data-awr-theme`. */
   theme?: ElementTheme
+  /** The `motion` property, else the `motion` attribute, else `data-awr-motion`. */
+  motion?: AgentMotion
   /** Markdown answers (default true). */
   markdown?: boolean
   /** `options` (only {@link CHAT_OPTION_KEYS} are read). */
@@ -310,7 +314,8 @@ export interface MarkdownRenderers<C, F> {
  * a tool card) are added by `chat.tsx`; labels are given to the chat's provider there.
  *
  * - `title` and `placeholder` are text (the chat draws them as text nodes).
- * - `theme` is one of the three names; default `'auto'`.
+ * - `theme` is one of the three names; default `'auto'`. So is `motion` (`'auto'`, `'reduced'`,
+ *   `'none'`).
  * - Markdown is ON unless `markdown` is false: then answers are plain text, as `<AgentChat>`'s own
  *   default.
  * - `history` defaults to `true` (saved chats in IndexedDB), as a chat on a page is expected to
@@ -337,6 +342,7 @@ export const chatPropsOf = <C, F>(
 
   if (inputs.title !== undefined) props.title = inputs.title
   props.theme = inputs.theme ?? 'auto'
+  props.motion = inputs.motion ?? 'auto'
   if (inputs.markdown !== false) {
     props.renderContent = markdown.renderContent
     props.renderFileContent = markdown.renderFileContent

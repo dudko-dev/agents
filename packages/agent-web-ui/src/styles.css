@@ -28,6 +28,21 @@
   --awr-sidebar-width: 240px;
   --awr-files-width: 300px;
   --awr-scrim: rgb(15 17 21 / 0.32);
+  /* Motion (the "Motion" section at the end): enter durations by size, a shorter exit, the
+     curves, and how far a part travels. Durations of 0 turn motion off - as `motion="none"`
+     (`data-awr-motion="none"`) does; `"reduced"`, and the device's reduced-motion setting, keep
+     a short fade and drop every movement. */
+  --awr-motion-duration-fast: 150ms;
+  --awr-motion-duration-base: 220ms;
+  --awr-motion-duration-slow: 320ms;
+  --awr-motion-duration-exit: 160ms;
+  --awr-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --awr-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --awr-motion-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --awr-motion-rise: 6px;
+  --awr-motion-shift: 16px;
+  --awr-motion-sheet: 100%;
+  --awr-motion-scale: 0.97;
   color: var(--awr-fg);
   font-family: var(--awr-font);
 }
@@ -643,7 +658,7 @@
 .awr-modelload__fill {
   height: 100%;
   background: var(--awr-accent);
-  transition: width 0.2s ease;
+  transition: width var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out);
 }
 
 /* ── Footer / composer ────────────────────────────────────────────────────── */
@@ -1027,7 +1042,7 @@
 .awr-context__fill {
   height: 100%;
   background: var(--awr-accent);
-  transition: width 0.2s ease;
+  transition: width var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out);
 }
 .awr-context__track.is-full .awr-context__fill {
   background: var(--awr-danger);
@@ -3329,7 +3344,7 @@
 }
 .awr-frame--app .awr-frame__iframe {
   height: 360px;
-  transition: height 0.15s ease;
+  transition: height var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
 }
 .awr-frame__state {
   flex: none;
@@ -3785,17 +3800,6 @@
   color: var(--awr-fg);
   font-family: var(--awr-font);
   font-size: 14px;
-  animation: awr-viewer-in 0.12s ease-out;
-}
-@keyframes awr-viewer-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .awr-viewer {
-    animation: none;
-  }
 }
 .awr-viewer__bar {
   flex: none;
@@ -4182,4 +4186,387 @@ button.awr-frame__state:focus-visible {
   align-items: center;
   gap: 4px;
   cursor: pointer;
+}
+
+/* ── Motion ───────────────────────────────────────────────────────────────── */
+/* Every part that comes, goes, opens or closes moves softly - by default, and only with
+ * `transform` and `opacity` (and a disclosure's height, by the browser: no script measures).
+ * The tokens are at the top of this sheet (`--awr-motion-*`); a host changes them like any other
+ * (`.awr-chat { --awr-motion-duration-base: 300ms }`), or picks a mode on the chat's root:
+ * `data-awr-motion="reduced"` (`<AgentChat motion="reduced">`): a short fade, nothing travels -
+ * also what the default does when the device asks for reduced motion; `"none"`: nothing moves
+ * (every duration 0). Nothing already on the screen at the first paint animates: an entering
+ * class (`is-entering`, `awr-msg--enter`) is given only to what arrives later, a closing one
+ * (`is-closing`) only to what a person closes. */
+:where(.awr-chat, .awr-theme)[data-awr-motion='none'] {
+  --awr-motion-duration-fast: 0ms;
+  --awr-motion-duration-base: 0ms;
+  --awr-motion-duration-slow: 0ms;
+  --awr-motion-duration-exit: 0ms;
+}
+:where(.awr-chat, .awr-theme)[data-awr-motion='reduced'] {
+  --awr-motion-rise: 0px;
+  --awr-motion-shift: 0px;
+  --awr-motion-sheet: 0%;
+  --awr-motion-scale: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.awr-chat, .awr-theme):not([data-awr-motion='none']) {
+    --awr-motion-rise: 0px;
+    --awr-motion-shift: 0px;
+    --awr-motion-sheet: 0%;
+    --awr-motion-scale: 1;
+  }
+}
+
+@keyframes awr-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes awr-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes awr-rise-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--awr-motion-rise, 6px), 0);
+  }
+}
+@keyframes awr-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--awr-motion-rise, 6px) / 2), 0)
+      scale(var(--awr-motion-scale, 0.97));
+  }
+}
+@keyframes awr-slide-in-start {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--awr-motion-shift, 16px) * -1), 0, 0);
+  }
+}
+@keyframes awr-slide-in-end {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--awr-motion-shift, 16px), 0, 0);
+  }
+}
+@keyframes awr-slide-out-start {
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--awr-motion-shift, 16px) * -1), 0, 0);
+  }
+}
+@keyframes awr-slide-out-end {
+  to {
+    opacity: 0;
+    transform: translate3d(var(--awr-motion-shift, 16px), 0, 0);
+  }
+}
+@keyframes awr-sheet-in-start {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--awr-motion-sheet, 100%) * -1), 0, 0);
+  }
+}
+@keyframes awr-sheet-in-end {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--awr-motion-sheet, 100%), 0, 0);
+  }
+}
+@keyframes awr-sheet-out-start {
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--awr-motion-sheet, 100%) * -1), 0, 0);
+  }
+}
+@keyframes awr-sheet-out-end {
+  to {
+    opacity: 0;
+    transform: translate3d(var(--awr-motion-sheet, 100%), 0, 0);
+  }
+}
+@keyframes awr-sheet-in-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, var(--awr-motion-sheet, 100%), 0);
+  }
+}
+
+/* The side panels: on a wide chat they fade in beside the transcript with a short shift; on a
+ * narrow one they slide over it from their edge, under a fading shade. Entering animations fill
+ * `backwards` only - a transform held after the end would become the containing block of the
+ * fixed menus inside. */
+.awr-chat > .awr-chat__sidebar.is-entering {
+  animation: awr-slide-in-start var(--awr-motion-duration-base, 220ms)
+    var(--awr-motion-ease-out, ease-out) backwards;
+}
+.awr-chat > .awr-chat__files.is-entering {
+  animation: awr-slide-in-end var(--awr-motion-duration-base, 220ms)
+    var(--awr-motion-ease-out, ease-out) backwards;
+}
+.awr-chat > .awr-chat__sidebar.is-closing {
+  animation: awr-slide-out-start var(--awr-motion-duration-exit, 160ms)
+    var(--awr-motion-ease-in, ease-in) forwards;
+}
+.awr-chat > .awr-chat__files.is-closing {
+  animation: awr-slide-out-end var(--awr-motion-duration-exit, 160ms)
+    var(--awr-motion-ease-in, ease-in) forwards;
+}
+.awr-chat--narrow > .awr-chat__sidebar.is-entering {
+  animation: awr-sheet-in-start var(--awr-motion-duration-slow, 320ms)
+    var(--awr-motion-ease-out, ease-out) backwards;
+}
+.awr-chat--narrow > .awr-chat__files.is-entering {
+  animation: awr-sheet-in-end var(--awr-motion-duration-slow, 320ms)
+    var(--awr-motion-ease-out, ease-out) backwards;
+}
+.awr-chat--narrow > .awr-chat__sidebar.is-closing {
+  animation: awr-sheet-out-start var(--awr-motion-duration-base, 220ms)
+    var(--awr-motion-ease-in, ease-in) forwards;
+}
+.awr-chat--narrow > .awr-chat__files.is-closing {
+  animation: awr-sheet-out-end var(--awr-motion-duration-base, 220ms)
+    var(--awr-motion-ease-in, ease-in) forwards;
+}
+.awr-chat > .awr-chat__scrim.is-entering {
+  animation: awr-fade-in var(--awr-motion-duration-slow, 320ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+.awr-chat > .awr-chat__scrim.is-closing {
+  animation: awr-fade-out var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-in, ease-in)
+    forwards;
+}
+/* A closing part takes no click: it is already gone for the person (and `inert`). */
+.awr-chat > .is-closing {
+  pointer-events: none;
+}
+
+/* Menus and popovers: the "/" palette, the chips' menus, an app frame's menu, the page context. */
+.awr-menu,
+.awr-frame__menu,
+.awr-pagectx__details {
+  animation: awr-pop-in var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+
+/* Dialogs over the chat: the picture viewer, a file's preview, an app's sheet. */
+.awr-viewer,
+.awr-filedialog,
+.awr-sheet__scrim {
+  animation: awr-fade-in var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+.awr-filedialog__panel {
+  animation: awr-pop-in var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+.awr-chat__appsheet {
+  animation: awr-sheet-in-up var(--awr-motion-duration-slow, 320ms)
+    var(--awr-motion-ease-out, ease-out) backwards;
+}
+
+/* What asks for the person: consent, the model's and a server's questions, an app's request, a
+ * notice, a message waiting to be delivered. They arrive while the chat is on the screen. */
+.awr-approval,
+.awr-question,
+.awr-elicit,
+.awr-elicit-outcome,
+.awr-question-outcome,
+.awr-notice,
+.awr-queued__item,
+.awr-tabnote {
+  animation: awr-rise-in var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+
+/* An MCP App's consent arms itself only once it is shown, uncovered and still (`ArmedButton`):
+ * it arrives with a fade alone - it never travels. */
+.awr-approval--app,
+.awr-frame__prompts .awr-approvals {
+  animation-name: awr-fade-in;
+}
+
+/* The transcript: a message of a turn just begun rises in (never one already there: the class
+ * is given only to what arrives live); in the answer being written, each new step and tool call
+ * settles in. The answer's text itself never animates - it is written in place. */
+.awr-msg--enter {
+  animation: awr-rise-in var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+.awr-msg.is-pending :is(.awr-step, .awr-tool, .awr-subagent) {
+  animation: awr-rise-in var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out)
+    backwards;
+}
+
+/* Leaving (`is-leaving`: a copy of a removed part plays its exit, then goes - the React package's
+ * `useExitGhosts`): a menu shrinks away, a dialog fades, the app's sheet slides down, a card or a
+ * notice folds away by height (only while it leaves). Shorter than the entry. */
+@keyframes awr-pop-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--awr-motion-rise, 6px) / 2), 0)
+      scale(var(--awr-motion-scale, 0.97));
+  }
+}
+@keyframes awr-sheet-out-down {
+  to {
+    opacity: 0;
+    transform: translate3d(0, var(--awr-motion-sheet, 100%), 0);
+  }
+}
+@keyframes awr-fold-out {
+  from {
+    height: var(--awr-leave-height, auto);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+  }
+}
+:where(.awr-chat, .awr-theme) .is-leaving {
+  pointer-events: none;
+}
+:is(.awr-menu, .awr-frame__menu, .awr-pagectx__details).is-leaving {
+  animation: awr-pop-out var(--awr-motion-duration-exit, 160ms) var(--awr-motion-ease-in, ease-in)
+    forwards;
+}
+:is(.awr-viewer, .awr-filedialog, .awr-sheet__scrim).is-leaving {
+  animation: awr-fade-out var(--awr-motion-duration-exit, 160ms) var(--awr-motion-ease-in, ease-in)
+    forwards;
+}
+.awr-chat__appsheet.is-leaving {
+  animation: awr-sheet-out-down var(--awr-motion-duration-base, 220ms)
+    var(--awr-motion-ease-in, ease-in) forwards;
+}
+:is(
+  .awr-approvals,
+  .awr-approval,
+  .awr-questions,
+  .awr-question,
+  .awr-elicits,
+  .awr-elicit,
+  .awr-elicit-outcome,
+  .awr-question-outcome,
+  .awr-notices,
+  .awr-notice,
+  .awr-queued__item
+).is-leaving {
+  overflow: hidden;
+  animation: awr-fold-out var(--awr-motion-duration-exit, 160ms)
+    var(--awr-motion-ease-in-out, ease-in-out) forwards;
+}
+
+/* The listening mic is a state, not a hover: it shows at once (its ring is what moves). */
+.awr-iconbtn.awr-mic {
+  transition: none;
+}
+
+/* A saved chat being read when the chat opens: a quiet placeholder (shown only if the read takes
+ * longer than a moment), never the empty state; the conversation then fades in over it. */
+.awr-messages__restoring {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0;
+  animation: awr-fade-in var(--awr-motion-duration-slow, 320ms) var(--awr-motion-ease-out, ease-out)
+    120ms backwards;
+}
+.awr-messages__restoring > span {
+  display: block;
+  height: 36px;
+  width: 62%;
+  border-radius: 14px;
+  background: var(--awr-subtle);
+}
+.awr-messages__restoring > span:first-child {
+  align-self: flex-end;
+  width: 46%;
+  background: color-mix(in srgb, var(--awr-accent) 10%, var(--awr-subtle));
+}
+.awr-messages__restoring > span:last-child {
+  width: 78%;
+  height: 72px;
+}
+@keyframes awr-restore-in {
+  from {
+    opacity: 0.35;
+  }
+}
+.awr-chat__body.is-restored .awr-messages {
+  animation: awr-restore-in var(--awr-motion-duration-base, 220ms)
+    var(--awr-motion-ease-out, ease-out) backwards;
+}
+
+/* Disclosures (the activity, a thought, an earlier attempt, a plan, a preview, a transcript)
+ * unfold by height, drawn by the browser (`interpolate-size`, `::details-content`), and close at once:
+ * where that is not supported they open at once, as before. */
+details:is(
+  .awr-activity,
+  .awr-activity__plan,
+  .awr-thought,
+  .awr-step__attempt,
+  .awr-approval__preview,
+  .awr-transcript
+) {
+  interpolate-size: allow-keywords;
+}
+details:is(
+    .awr-activity,
+    .awr-activity__plan,
+    .awr-thought,
+    .awr-step__attempt,
+    .awr-approval__preview,
+    .awr-transcript
+  )::details-content {
+  block-size: 0;
+  opacity: 0;
+  overflow-y: clip;
+  overflow-clip-margin: 4px;
+}
+details:is(
+    .awr-activity,
+    .awr-activity__plan,
+    .awr-thought,
+    .awr-step__attempt,
+    .awr-approval__preview,
+    .awr-transcript
+  )[open]::details-content {
+  block-size: auto;
+  opacity: 1;
+  /* Opening unfolds; closing is at once - a disclosure folding over many frames (the activity at
+     a run's end) moves what a person reads further down, frame by frame. */
+  transition:
+    block-size var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    opacity var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    content-visibility var(--awr-motion-duration-base, 220ms) allow-discrete;
+}
+
+/* Hover and press: colours ease instead of snapping. */
+:is(
+  .awr-btn,
+  .awr-iconbtn,
+  .awr-linkbtn,
+  .awr-chip,
+  .awr-tchip,
+  .awr-sendbtn,
+  .awr-menu__item,
+  .awr-history__item,
+  .awr-filelist__item,
+  .awr-frame__menuitem
+) {
+  transition:
+    background-color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
+    border-color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
+    color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
+    box-shadow var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
 }

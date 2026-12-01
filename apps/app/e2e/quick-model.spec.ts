@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import {
+  atRest,
   connectGoogle,
   mockAnthropic,
   mockGemini,
@@ -200,6 +201,7 @@ test('the menu by keyboard, and on a phone: reachable, inside the screen, rows t
     await chip(page).click()
     const menu = page.getByRole('menu')
     await expect(menu).toBeVisible()
+    await atRest(page)
     const box = (await menu.boundingBox())!
     expect(box.x, `${width}px left`).toBeGreaterThanOrEqual(0)
     expect(box.x + box.width, `${width}px right`).toBeLessThanOrEqual(width)

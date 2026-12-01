@@ -49,7 +49,8 @@ const send = async (page: Page, text: string) => {
   await page.getByRole('button', { name: 'Send' }).click()
 }
 
-const card = (page: Page) => page.locator('.awr-question:not(.awr-question--remote)')
+const card = (page: Page) =>
+  page.locator('.awr-question:not(.awr-question--remote):not([data-awr-ghost])')
 const answer = (page: Page) => page.locator('.awr-msg--assistant .awr-msg__bubble').last()
 
 /** What the tool told the model, as the next executor call carried it. */
@@ -346,8 +347,8 @@ for (const width of [390, 320]) {
     expect(await chat.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     expect(await q.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     if (width >= 390) {
-      const sideways = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      const sideways = await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       )
       expect(sideways).toBe(0)
     }

@@ -29,7 +29,31 @@
   --radius-pill: 999px;
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
   --dur-fast: 200ms;
+  /* The chat components' motion tokens (@dudko.dev/agent-web-ui's styles.css), the same values:
+     the site's own transitions and the page changes use them too. */
+  --awr-motion-duration-fast: 150ms;
+  --awr-motion-duration-base: 220ms;
+  --awr-motion-duration-slow: 320ms;
+  --awr-motion-duration-exit: 160ms;
+  --awr-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --awr-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --awr-motion-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  /* The service bar: ONE header geometry for the site, the docs, the demo, the app and Studio
+     (one origin), so a hop between them never moves or resizes it - a pill floating this far
+     from the top and the sides, this tall, the mark this big this far in. Each service keeps its
+     own items. */
+  --svc-bar-top: 12px;
+  --svc-bar-inset: 12px;
+  --svc-bar-height: 62px;
+  --svc-bar-pad: 16px;
+  --svc-bar-logo: 24px;
   color-scheme: dark;
+}
+/* The service bar's side inset on a wider screen. */
+@media (min-width: 40.0625rem) {
+  :root {
+    --svc-bar-inset: 20px;
+  }
 }
 
 /* The editor wears the same palette. */
@@ -108,17 +132,27 @@ h3 {
   min-height: 100dvh;
 }
 
+/* The service bar (the site's tokens): the same pill, height, offsets and mark as the site, the
+   docs, the demo and the app - a hop between them does not move it. */
 .st-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--c-border);
-  background: var(--c-bg);
+  height: var(--svc-bar-height);
+  margin: var(--svc-bar-top) var(--svc-bar-inset) 0;
+  padding: 0 8px 0 var(--svc-bar-pad);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(11 16 26 / 0.72);
+  backdrop-filter: blur(14px);
   position: sticky;
-  top: 0;
+  top: var(--svc-bar-top);
   z-index: 5;
+}
+.st-brand img {
+  width: var(--svc-bar-logo);
+  height: var(--svc-bar-logo);
 }
 
 .st-brand {
@@ -715,8 +749,10 @@ h3 {
 
 /* ── The mode: where pipelines run (always in the header) ─────────────────── */
 
+/* One row: the header is the service bar (62 px everywhere); the mode's label steps aside on a
+   phone (below), its buttons keep their short words there. */
 .st-header {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .st-mode {
@@ -1123,6 +1159,9 @@ a.st-btn {
 }
 
 @media (max-width: 460px) {
+  .st-mode__label {
+    display: none;
+  }
   .st-mode__long {
     display: none;
   }
@@ -1151,6 +1190,10 @@ a.st-btn {
 
 @media (max-width: 360px) {
   .st-mode__label {
+    display: none;
+  }
+  /* The mark alone on the narrowest phones (the link keeps its name): the mode needs the room. */
+  .st-brand > span {
     display: none;
   }
 }
@@ -1332,13 +1375,55 @@ a.st-btn {
   }
 }
 
+/* Page changes: the site, the docs, the demo, the editor, the app and Studio are one origin, and
+ * each opts in to cross-document view transitions - a hop between them cross-fades (the old page
+ * stays until the new one can paint, then gives way) instead of a blank frame and a hard switch.
+ * The same curves and durations as the chat components (`--awr-motion-*`); none with reduced
+ * motion. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: vt-page-out var(--awr-motion-duration-exit) var(--awr-motion-ease-in) both;
+}
+::view-transition-new(root) {
+  animation: vt-page-in var(--awr-motion-duration-base) var(--awr-motion-ease-out) both;
+}
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+/* A desktop with classic scrollbars: the scrollbar's room is kept on every service of this origin
+ * whether the page scrolls or not, so a hop between the site, the docs, the demo, the app and
+ * Studio never moves the header sideways by a scrollbar's width. Phones and overlay scrollbars
+ * take no room, and a window narrower than a tablet is laid out as a phone: nothing changes
+ * there. */
+@media (hover: hover) and (pointer: fine) and (min-width: 48rem) {
+  html {
+    scrollbar-gutter: stable;
+  }
+}
+
 /* The static description in index.html: what the Studio is, in the HTML for crawlers and link
    previews, and the first thing a visitor sees for the moment before React replaces it. */
 .st-intro {
   max-width: 40rem;
   margin: 0 auto;
   /* Padding, not a top margin: a margin would collapse into the body's and move it. */
-  padding: 12vh 16px 0;
+  /* Clear of the service bar the static shell draws over it. */
+  padding: max(12vh, calc(var(--svc-bar-top) + var(--svc-bar-height) + 24px)) 16px 0;
   color: var(--c-text-muted);
   line-height: 1.55;
 }

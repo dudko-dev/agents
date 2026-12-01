@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import type { IUsage, VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useLabels, type AgentLabels, type AgentLabelsOverride } from '../labels.js'
 import type {
@@ -9,7 +9,7 @@ import type {
   ToolCallView,
   WrittenFileView,
 } from '@dudko.dev/agent-web-ui'
-import { formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
+import { enteringMessageIds, formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
 import {
   BookIcon,
   BrainIcon,
@@ -304,6 +304,25 @@ const activitySummary = (
 }
 
 /**
+ * The messages that arrived live (a turn begun), which rise in (`awr-msg--enter`): never those
+ * drawn at the first render or a saved chat opened (`enteringMessageIds`). Once given, the class
+ * stays with its message - a later render never cuts its animation short or restarts it.
+ */
+const useEnteringMessages = (messages: readonly ChatMessage[]): ReadonlySet<string> => {
+  const seen = useRef<readonly string[] | undefined>(undefined)
+  const entered = useRef(new Set<string>())
+  const ids = messages.map((m) => m.id)
+  const before = seen.current
+  if (!before || before.length !== ids.length || before.some((id, i) => id !== ids[i])) {
+    const fresh = enteringMessageIds(before, messages)
+    for (const id of entered.current) if (!ids.includes(id)) entered.current.delete(id)
+    for (const id of fresh) entered.current.add(id)
+    seen.current = ids
+  }
+  return entered.current
+}
+
+/**
  * The chat transcript. User turns show their text and attachments (image
  * thumbnails, file chips); every assistant turn keeps its own activity — the
  * steps with each tool call (≈tokens, duration, returned images), thoughts,
@@ -353,6 +372,7 @@ export const MessageList = ({
 }: MessageListProps) => {
   const L = useLabels(labels)
   const reader = useReadAloud(readAloud?.speak, readAloud?.lang)
+  const entering = useEnteringMessages(messages)
   if (messages.length === 0) {
     return empty ? <div className="awr-messages__empty">{empty}</div> : null
   }
@@ -380,7 +400,7 @@ export const MessageList = ({
           const node = (
             <div
               key={m.id}
-              className={`awr-msg awr-msg--${m.role}${m.error ? ' awr-msg--error' : ''}${m.pending ? ' is-pending' : ''}`}
+              className={`awr-msg awr-msg--${m.role}${m.error ? ' awr-msg--error' : ''}${m.pending ? ' is-pending' : ''}${entering.has(m.id) ? ' awr-msg--enter' : ''}`}
             >
               <div className="awr-msg__col">
                 {m.role === 'assistant' && hasActivity && (

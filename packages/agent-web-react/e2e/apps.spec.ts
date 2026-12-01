@@ -88,7 +88,9 @@ const measure = async (app: ReturnType<typeof appOf>): Promise<[number, number]>
 }
 
 const sideways = (page: Parameters<typeof open>[0]) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  page.evaluate(() =>
+    Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  )
 
 test('an app renders inside the host’s frame, under the answer, with the host’s chrome outside it (the opaque frame)', async ({
   page,
@@ -880,7 +882,8 @@ for (const protocol of ['legacy', 'dual'] as const) {
     // One order: tool calls (here the app's), then the app's other requests, then questions.
     const kinds = await page
       .locator('.awr-chat__body')
-      .locator('.awr-approval, .awr-elicit')
+      // (A card answered a moment ago may still be leaving: its exit copy is not a request.)
+      .locator(':is(.awr-approval, .awr-elicit):not(.is-leaving)')
       .evaluateAll((els) =>
         els.map((el) =>
           el.classList.contains('awr-elicit')

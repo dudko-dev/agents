@@ -9,9 +9,12 @@
  */
 import type { BrowserAgentConfig, RunResult } from '@dudko.dev/agent-web'
 import {
+  AGENT_MOTIONS,
+  agentMotionOf,
   defaultLabels,
   mergeLabels,
   type AgentLabelsOverride,
+  type AgentMotion,
   type ChatMessage,
   type PageContextOptions,
   type ToolCallView,
@@ -113,6 +116,8 @@ export const OBSERVED_ATTRIBUTES = [
   'lang',
   'theme',
   'data-awr-theme',
+  'motion',
+  'data-awr-motion',
   'placeholder',
   'markdown',
   'link-hosts',
@@ -158,6 +163,7 @@ export class AgentChatElement extends Base {
   #agentOptions: ElementAgentOptions | undefined
   #labels: AgentLabelsOverride | undefined
   #theme: ElementTheme | undefined
+  #motion: AgentMotion | undefined
   #chatTitle: string | undefined
   #placeholder: string | undefined
   #markdown: boolean | undefined
@@ -246,6 +252,18 @@ export class AgentChatElement extends Base {
   }
   set theme(value: ElementTheme | undefined) {
     this.#theme = parseTheme(value)
+    this.#update()
+  }
+
+  /**
+   * How the chat moves: `'auto'` (soft; a short fade without movement when the device asks for
+   * reduced motion), `'reduced'` (that fade always) or `'none'`. Wins over the attributes.
+   */
+  get motion(): AgentMotion {
+    return this.#motion ?? this.#motionAttribute() ?? 'auto'
+  }
+  set motion(value: AgentMotion | undefined) {
+    this.#motion = agentMotionOf(value)
     this.#update()
   }
 
@@ -624,6 +642,21 @@ export class AgentChatElement extends Base {
     }
   }
 
+  /** The same for motion: `:host(:state(motion-none))` … (`shadowChatCss`). */
+  #showMotion(motion: AgentMotion): void {
+    if (!this.#inShadow) return
+    try {
+      this.#internals ??= this.attachInternals()
+      const states = this.#internals.states
+      for (const name of AGENT_MOTIONS) {
+        if (motion === name) states.add(`motion-${name}`)
+        else states.delete(`motion-${name}`)
+      }
+    } catch {
+      // No custom states in this browser: the `motion` / `data-awr-motion` attributes still apply.
+    }
+  }
+
   #baseUri(): string | undefined {
     return typeof document === 'undefined' ? undefined : (this.ownerDocument?.baseURI ?? undefined)
   }
@@ -708,6 +741,13 @@ export class AgentChatElement extends Base {
 
   #themeAttribute(): ElementTheme | undefined {
     return parseTheme(this.getAttribute('theme')) ?? parseTheme(this.getAttribute('data-awr-theme'))
+  }
+
+  #motionAttribute(): AgentMotion | undefined {
+    return (
+      agentMotionOf(this.getAttribute('motion')) ??
+      agentMotionOf(this.getAttribute('data-awr-motion'))
+    )
   }
 
   #titleAttribute(): string | undefined {
@@ -795,6 +835,7 @@ export class AgentChatElement extends Base {
         title: this.chatTitle,
         placeholder: this.placeholder,
         theme: this.theme,
+        motion: this.motion,
         markdown: this.markdown,
         options: this.#options,
         composer: this.#composer,
@@ -811,6 +852,7 @@ export class AgentChatElement extends Base {
     for (const key of dropped)
       this.#warnOnce(`option:${key}`, `<${this.localName}>: "${key}" is not taken (not data)`)
     this.#showTheme(this.theme)
+    this.#showMotion(this.motion)
     const lang = this.#langLabels?.labels
     const labels =
       lang || this.#labels ? mergeLabels(mergeLabels(defaultLabels, lang), this.#labels) : undefined

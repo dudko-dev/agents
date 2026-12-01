@@ -21,8 +21,33 @@
   --radius: 14px;
   --radius-sm: 9px;
   --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
+  /* The chat components' motion tokens (@dudko.dev/agent-web-ui's styles.css), the same values:
+     the site's own transitions and the page changes use them too. */
+  --awr-motion-duration-fast: 150ms;
+  --awr-motion-duration-base: 220ms;
+  --awr-motion-duration-slow: 320ms;
+  --awr-motion-duration-exit: 160ms;
+  --awr-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --awr-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --awr-motion-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  /* The service bar: ONE header geometry for the site, the docs, the demo, the app and Studio
+     (one origin), so a hop between them never moves or resizes it - a pill floating this far
+     from the top and the sides, this tall, the mark this big this far in. Each service keeps its
+     own items. */
+  --svc-bar-top: 12px;
+  --svc-bar-inset: 12px;
+  --svc-bar-height: 62px;
+  --svc-bar-pad: 16px;
+  --svc-bar-logo: 24px;
   color-scheme: dark;
 }
+/* The service bar's side inset on a wider screen. */
+@media (min-width: 40.0625rem) {
+  :root {
+    --svc-bar-inset: 20px;
+  }
+}
+
 /* The chat components read their own variables: the same palette, so the two never part. */
 :root,
 :root :where(.awr-chat, .awr-theme) {
@@ -98,17 +123,34 @@ a:hover {
   height: 100dvh;
   max-width: 1440px;
   margin: 0 auto;
-  padding: 12px 20px;
+  padding: var(--svc-bar-top) var(--svc-bar-inset);
   gap: 12px;
 }
 
-.app__header {
+.app__top {
   flex: none;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+}
+/* The service bar (the site's tokens): the same pill, height, offsets and mark as the site's, the
+   docs', the app's and Studio's - a hop between them does not move it. The views lie over its
+   middle on a wide screen. */
+.app__top > .app__header,
+.app__top > .app__tabs {
+  grid-area: 1 / 1;
+}
+.app__top > .app__tabs {
+  justify-self: center;
+  align-self: center;
+  z-index: 1;
+}
+.app__header {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 16px;
-  padding: 8px 10px 8px 16px;
+  box-sizing: border-box;
+  height: var(--svc-bar-height);
+  padding: 0 10px 0 var(--svc-bar-pad);
   border: 1px solid var(--border-strong);
   border-radius: 999px;
   background: rgb(11 16 26 / 0.8);
@@ -126,8 +168,8 @@ a:hover {
 }
 .app__logo {
   flex: none;
-  width: 28px;
-  height: 28px;
+  width: var(--svc-bar-logo);
+  height: var(--svc-bar-logo);
 }
 .app__badge {
   padding: 2px 8px;
@@ -217,19 +259,13 @@ a:hover {
   .app {
     height: auto;
     min-height: 100dvh;
-    padding: 10px 12px;
+    padding: var(--svc-bar-top) var(--svc-bar-inset);
   }
-  /* Brand and links on the first row, the views on a row of their own. */
-  .app__header {
-    grid-template-columns: 1fr auto;
-    border-radius: 22px;
-    padding: 10px 12px;
-    row-gap: 10px;
-  }
-  .app__tabs {
-    grid-column: 1 / -1;
-    grid-row: 2;
+  /* The bar (brand and links) as on a wide screen; the views on a row of their own under it. */
+  .app__top > .app__tabs {
+    grid-area: 2 / 1;
     justify-self: stretch;
+    margin-top: 10px;
   }
   .app__tab {
     flex: 1 0 auto;
@@ -1190,12 +1226,70 @@ a:hover {
   overflow-wrap: anywhere;
 }
 
+/* Page changes: the site, the docs, the demo, the editor, the app and Studio are one origin, and
+ * each opts in to cross-document view transitions - a hop between them cross-fades (the old page
+ * stays until the new one can paint, then gives way) instead of a blank frame and a hard switch.
+ * The same curves and durations as the chat components (`--awr-motion-*`); none with reduced
+ * motion. */
+@view-transition {
+  navigation: auto;
+}
+::view-transition-old(root) {
+  animation: vt-page-out var(--awr-motion-duration-exit) var(--awr-motion-ease-in) both;
+}
+::view-transition-new(root) {
+  animation: vt-page-in var(--awr-motion-duration-base) var(--awr-motion-ease-out) both;
+}
+@keyframes vt-page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes vt-page-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+}
+
+/* The narrowest phones (320 px): the brand's badge steps aside and the links come closer, so the
+ * header's first row fits - it took the page 6 px sideways. */
+@media (max-width: 360px) {
+  .app__badge {
+    display: none;
+  }
+  .app__links a {
+    padding: 7px 6px;
+  }
+  .app__tabs {
+    min-width: 0;
+  }
+}
+
+/* A desktop with classic scrollbars: the scrollbar's room is kept on every service of this origin
+ * whether the page scrolls or not, so a hop between the site, the docs, the demo, the app and
+ * Studio never moves the header sideways by a scrollbar's width. Phones and overlay scrollbars
+ * take no room, and a window narrower than a tablet is laid out as a phone: nothing changes
+ * there. */
+@media (hover: hover) and (pointer: fine) and (min-width: 48rem) {
+  html {
+    scrollbar-gutter: stable;
+    /* The room the other services keep: a standard scrollbar's, not the thin one of the panes. */
+    scrollbar-width: auto;
+  }
+}
+
 /* The static description in index.html: what the demo is, in the HTML for crawlers and link
    previews, and the first thing a visitor sees for the moment before React replaces it. */
 .demo-intro {
   max-width: 40rem;
   margin: 0 auto;
-  padding: 12vh 16px 0;
+  /* Clear of the service bar the static shell draws over it. */
+  padding: max(12vh, calc(var(--svc-bar-top) + var(--svc-bar-height) + 24px)) 16px 0;
   color: var(--muted);
   line-height: 1.55;
 }
