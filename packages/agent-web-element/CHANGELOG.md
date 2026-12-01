@@ -1,3 +1,10 @@
+# 0.0.10 / 2026-12-01
+
+### :tada: Enhancements
+- `motion` attribute / property on `<dd-agent-chat>` (the property wins); in a shadow root the motion modes live on the host (#237)
+- The sheet is scanned by `indexOf`, never a backtracking pattern (linear on hostile CSS) (#237)
+- On ui 0.0.10
+
 # 0.0.9 / 2026-12-01
 
 ### :tada: Enhancements
