@@ -48,7 +48,9 @@ No terminal commands yet. Private: never published (npm, the Marketplace, Open V
   `ask-writes` (git's read-only tools: trusted only - a repository's config can run commands);
   the core in `ask-writes` asks for the rest; a write is planned and its diff opened BEFORE the
   question (no diff → refused, no write tool without a `review`), a refused one denied without
-  asking; NO `allow` rule is ever passed on, in either mode; each acting tool gives the card its
+  asking; the handler waits for the answer from its FIRST line (the core shows the card before
+  it calls the handler: an answer given while the diff opens must not be lost to a 404), and
+  takes it only once the diff is open; NO `allow` rule is ever passed on, in either mode; each acting tool gives the card its
   words (`withApprovalSummary`: a write's path and line counts, a commit's message, the files a
   `git_stage` takes - exactly those are staged); the turn's
   answer comes only through `waitForAnswer` (AsyncLocalStorage scope). `git_push` is a rule 'ask'
