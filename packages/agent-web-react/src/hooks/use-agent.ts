@@ -1,3 +1,4 @@
+import { createPageContextCollector } from '@dudko.dev/agent-web-ui'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { DependencyList } from 'react'
 import type { Agent, BrowserAgentConfig } from '@dudko.dev/agent-web'
@@ -22,6 +23,9 @@ export type {
  * `watch`), plus `deps`. Each is read where it is used, so a new value takes effect without a
  * rebuild (`autoStart` rebuilds).
  */
+// What `pageContextCollector` answers before there is a controller: it shares nothing.
+const noPageContext = createPageContextCollector(() => undefined)
+
 export interface UseAgentOptions extends AgentControllerOptions {
   /**
    * Rebuild the agent when any of these values change — compared like a
@@ -167,7 +171,11 @@ export const useControllerStore = (
       run: async (goal, runOptions) => c()?.run(goal, runOptions),
       stop: () => c()?.stop(),
       stopRemote: () => c()?.stopRemote(),
-      send: (text) => c()?.send(text) ?? false,
+      send: (text, sendOptions) => c()?.send(text, sendOptions) ?? false,
+      previewPageContext: () => c()?.previewPageContext(),
+      // Before a controller exists: one that shares nothing (stable, so a chat's tracker effect
+      // runs once for it).
+      pageContextCollector: () => c()?.pageContextCollector() ?? noPageContext,
       sendRemote: (text) => c()?.sendRemote(text) ?? false,
       stopSubagent: (id) => c()?.stopSubagent(id) ?? false,
       forgetSkill: async (name) => (await c()?.forgetSkill(name)) ?? false,

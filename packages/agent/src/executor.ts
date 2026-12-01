@@ -399,6 +399,7 @@ const runOnce = async (
         view,
         run?.userUpdates.map((u) => u.text),
         attempt.earlier,
+        run?.pageContext,
       ),
       abortSignal: deadline.signal ?? new AbortController().signal,
     })

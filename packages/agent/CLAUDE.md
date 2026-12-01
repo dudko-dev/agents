@@ -140,6 +140,16 @@
     sibling's `src/memory/action-record.ts`, byte for byte - change both
     (`tests/action-record.test.ts` compares them and tests every rule). Every guard has a test and
     a mutation check.
+  - `page-context-shared.ts` (pure, no imports): the page context (`run({ context })`,
+    `control.send(text, { context })`, `config.pageContext`) - the config check, the cleaning and
+    caps (`cleanPageContext`: keys, values, entries, the total, include / exclude), the user-prompt
+    section (`renderPageContext`: heading, preamble, every line `| `-quoted), the memory line
+    (`pageContextNote`), the event keys. A COPY of the browser sibling's `src/page-context-shared.ts`
+    and of `examples/swarm-shared`'s, byte for byte: change all three (`tests/page-context-shared.test.ts`
+    compares them and tests every guard; `tests/page-context.test.ts` drives the loop: the user
+    prompt of planner / executor / replanner / synthesizer only, the keys-only event, the latest context, the
+    snapshot and resume, never a policy input, off = the same wire). `IRunState.pageContext`, read
+    by the prompts only. Every guard has a mutation check.
   - `control.ts` (`createRunControl`: send a message into a running loop, stop one
     subagent). The runner drains it at round / step / final boundaries; messages are
     recorded in `IRunState.userUpdates` and in run snapshots.

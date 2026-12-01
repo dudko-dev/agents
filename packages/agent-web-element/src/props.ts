@@ -32,6 +32,44 @@ export const parseSwitch = (value: string | null | undefined): boolean | undefin
   return undefined
 }
 
+/** The collectors the `page-context` attribute may switch on (each `true`; finer settings: the property). */
+export const PAGE_CONTEXT_SWITCHES = [
+  'url',
+  'path',
+  'title',
+  'language',
+  'referrer',
+  'focus',
+  'selection',
+  'geolocation',
+  'viewport',
+  'scroll',
+  'headings',
+  'time',
+  'colorScheme',
+  'device',
+] as const
+
+/**
+ * The `page-context` attribute: the collectors to switch on, separated by spaces or commas
+ * (`"path title selection"`). Unknown names are left out (and returned in `unknown`); an empty or
+ * absent attribute is `undefined` - nothing shared. A form field's value is never switched on
+ * from the markup (`focus` reads the element, not its value): that is the property's
+ * `{ collect: { focus: { includeValues: true } } }`.
+ */
+export const parsePageContextAttribute = (
+  value: string | null | undefined,
+): { options?: { collect: Record<string, true> }; unknown: string[] } => {
+  if (typeof value !== 'string') return { unknown: [] }
+  const collect: Record<string, true> = {}
+  const unknown: string[] = []
+  for (const name of value.split(/[\s,]+/).filter(Boolean)) {
+    if ((PAGE_CONTEXT_SWITCHES as readonly string[]).includes(name)) collect[name] = true
+    else unknown.push(name)
+  }
+  return Object.keys(collect).length ? { options: { collect }, unknown } : { unknown }
+}
+
 /**
  * The language the chat's labels are loaded in: the element's `lang` (an attribute, or the
  * built-in `lang` property, which reflects it); `undefined` when it has none (English, the
@@ -86,6 +124,7 @@ export const CHAT_OPTION_KEYS = [
   'showElicitation',
   'showQuestions',
   'showSkillPreview',
+  'showPageContext',
   'showOtherTabs',
   'defaultHistoryOpen',
   'defaultFilesOpen',
@@ -256,6 +295,8 @@ export interface ElementInputs {
   history?: unknown
   /** `files`: the core's `VirtualFileSystem` (the files panel, the chips, attachments). */
   files?: unknown
+  /** `pageContext` (the property), else the `page-context` attribute's switches. */
+  pageContext?: unknown
 }
 
 /** The Markdown renderers, given by the caller (the React package's `./markdown`). */
@@ -302,6 +343,9 @@ export const chatPropsOf = <C, F>(
   }
   props.history = inputs.history === undefined ? !inputs.remote : inputs.history
   if (inputs.files !== undefined) props.files = inputs.files
+  if (inputs.pageContext && typeof inputs.pageContext === 'object') {
+    props.pageContext = inputs.pageContext
+  }
 
   if (inputs.composer === false) props.composer = false
   else {

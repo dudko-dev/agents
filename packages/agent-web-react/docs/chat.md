@@ -66,6 +66,7 @@ function Assistant() {
 - [Workspace (virtual file system)](#workspace-virtual-file-system)
 - [Tool consent](#tool-consent)
 - [An agent on a server (the swarm's gateway)](#an-agent-on-a-server-the-swarms-gateway)
+- [Page context: what the person is looking at](#page-context-what-the-person-is-looking-at)
 - [Questions from the agent (ask_user)](#questions-from-the-agent-ask_user)
 - [Questions from MCP servers (elicitation)](#questions-from-mcp-servers-elicitation)
 - [Markdown answers](#markdown-answers)
@@ -139,6 +140,8 @@ page that can move is moved, header and composer with it. For a transcript of yo
 | `showElicitation` | `true` | a question an MCP server puts to the user, beside the consent cards (needs `elicitations` and `onElicitationAnswer`; see [below](#questions-from-mcp-servers-elicitation)) |
 | `textOnly` | `false` | a text-only chat: the composer's `textOnly` (no "+", no paste or drop of files and images on the panel either, no mic, no voice message); `composer.textOnly` wins when given |
 | `allowRemember` | the card's own | `false`: no "Always allow" on consent cards (`<ToolApprovalPrompt allowRemember>`) - for [an agent on a server](#an-agent-on-a-server-the-swarms-gateway), where every call is decided on its own |
+| `pageContext` | none | what the person is looking at, read when a message is sent and passed with it - every collector OFF unless switched on (see [Page context](#page-context-what-the-person-is-looking-at)); without it the agent's own (`useAgent(config, { pageContext })`) |
+| `showPageContext` | `true` | the composer's "Sharing: …" chip, shown while something is shared: it opens to exactly what the next message carries, with "Don't share with this message" |
 | `showSkillPreview` | `true` | in the consent card of an MCP server's skill, the collapsed preview of the text the agent would read (see [Tool consent](#tool-consent)) |
 | `showOtherTabs` | `true` | notes above the composer: the conversation runs in another tab of the site, it waits for an answer there, that tab closed mid-run, or this tab's run waits for it ([several tabs](#several-tabs)) |
 | `activityOpen` | `false` | keep finished answers' activity expanded |
@@ -1760,6 +1763,65 @@ Nothing of the core is loaded for a chat on a server: the chat imports no value 
 package imports it (dynamically) only when `useAgent` builds an agent in the page - see
 [the ui package](https://agent.dudko.dev/docs/ui/#the-core-loaded-when-needed).
 
+## Page context: what the person is looking at
+
+The agent can be told what the person is looking at - the page's address and title, the field
+they are in, what they selected, where they are - with each message. It is OFF unless the host
+turns it on, collector by collector: nothing is read and nothing is sent without a switch.
+
+```tsx
+<AgentChat
+  agent={agent}
+  pageContext={{
+    collect: { path: true, title: true, selection: true, focus: true },
+    extra: () => ({ plan: currentPlan }), // the host's own entries, merged on top
+    exclude: ['referrer'],
+    maxChars: 1500,
+  }}
+/>
+// or on the agent: useAgent(config, { pageContext: { collect: { url: true } } })
+// or for an agent on a server: useRemoteAgent({ baseUrl, pageContext: { collect: { path: true } } })
+```
+
+| Collector (`collect.*`) | Keys sent | What it reads |
+|---|---|---|
+| `url` | `url` | the address WITHOUT its query and fragment (they can carry tokens) |
+| `path` | `path` | the path |
+| `title` | `title` | the document's title |
+| `language` | `language` | `<html lang>` |
+| `referrer` | `referrer` | the page before, origin and path only |
+| `focus` (`true` or `{ includeValues }`) | `focus.role`, `focus.label`, `focus.type`, `focus.value` | the focused element OUTSIDE the chat: its role, accessible name, type; a field (an input, a textarea, a select, anything `contenteditable` - inherited too - or with the role `textbox` / `searchbox` / `combobox` / `spinbutton`) is named by its label, never by its content; its value (an editable region's text counts) only with `includeValues`, and NEVER for a password, a hidden field, an `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
+| `selection` (`true` or `{ maxChars }`) | `selection` | the text selected outside the chat (default 500 characters) |
+| `geolocation` (`true` or `{ precision, maxAgeMs, timeoutMs }`) | `geo.latitude`, `geo.longitude`, `geo.accuracy` | `navigator.geolocation`: the browser's own permission prompt, asked only when a message is SENT (never for the chip), rounded to `precision` decimals (default 2: about a kilometre - the accuracy never better than that), reused for `maxAgeMs` (default 10 minutes); after a refusal never asked again |
+| `viewport` | `viewport` | the window's size, `390x844` |
+| `scroll` | `scroll` | how far down the page is read |
+| `headings` | `headings` | the h1-h3 in view |
+| `time` | `timeZone`, `localTime` | the time zone and the local time |
+| `colorScheme` | `colorScheme` | `dark` / `light` |
+| `device` | `device` | `phone` / `tablet` / `desktop` |
+
+Read at SEND time: what goes is what the page shows then (a message typed while the agent works
+carries it too, the location only if already known). `include` / `exclude` (exact key names) and
+`maxChars` (keys and values together) narrow it; the agent's core cleans and caps it again
+(`config.pageContext`). The chip over the box says what will go ("Sharing: path, title"); it
+opens to the exact values, with **Don't share with this message** (back on after each send).
+`showPageContext={false}` hides it; the labels are `pageContextSharing`, `pageContextNotSharing`,
+`pageContextDontShare`, `pageContextAskedOnSend`.
+
+What the agent does with it is the core's: the latest context goes into the USER prompt of the
+planner, the executor, the replanner and the synthesizer, fenced and labelled as data the page supplied - never
+instructions, never an input of approval, egress, tool choice or the sandbox. It is UNTRUSTED: a
+page (or, on a public site, a visitor) writes every value, so a title or a selection can try to
+talk to the model; the core's `docs/security.md` says what each collector can leak. The session
+memory keeps one short line of it, `(page: <title or path>)`; events carry the keys, never the
+values. An agent on a server gets it as `context` of the message; the gateway keeps only the keys
+its operator allows (`contextKeys`).
+
+Headless: `createPageContextCollector(() => options)` (`collect({ ask })`, `preview()`,
+`setTracker(trackPageFocus(document, isInside))`) from `@dudko.dev/agent-web-ui`; the controller's
+`run(goal, { context })` / `send(text, { context })` take one you collected (`false`: none), and
+`previewPageContext()` / `pageContextCollector()` are what the chip reads.
+
 ## Questions from the agent (ask_user)
 
 With the core's `askUser` on, the agent's **model** may ask the person ONE closed question - 2 to 6
@@ -2227,6 +2289,9 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `questionSkip`, `questionExpiresIn` *(fn: time)*, `questionRemote` (another tab's question),
   `questionAutomatic` *(fn: reason)*, `questionReasons` *(map by `timeout` / `stopped` /
   `handler-error` / `invalid-answer` / `cannot-park`)*, `questionDismiss`.
+- **Page context (the composer's chip):** `pageContextSharing` ("Sharing", before the keys),
+  `pageContextNotSharing` (turned off for this message), `pageContextDontShare` (the switch),
+  `pageContextAskedOnSend` (in place of the location before a send).
 - **Questions from MCP servers:** `elicitationTitle` (the prompt's accessible name),
   `elicitationLead` *(fn: server)*, `elicitationLeadHelper` *(fn: server, role?)*, `elicitationDuring`,
   `elicitationCount` *(fn: index, total)*, `elicitationFrom` *(fn: server; the caption over the

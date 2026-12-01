@@ -2,6 +2,7 @@
 // examples/swarm-cloudflare (its Durable Objects and the turn's Workflow, re-exported here as they
 // are) under the swarm gateway's visitor auth, with this example's agent (agent.ts), admission
 // (admission.ts), request and answer filters (worker.ts) and counters (durable.ts).
+import { checkSupportContext, SUPPORT_CONTEXT_KEYS } from './page-context.ts'
 import { EmailMessage } from 'cloudflare:email'
 import {
   apiOf,
@@ -69,6 +70,9 @@ useAgentSetup((swarmEnv) => {
 })
 
 const swarmFetch = createSwarmFetch({
+  // The page the visitor is on: its path and title only, the path one of the site's pages.
+  contextKeys: [...SUPPORT_CONTEXT_KEYS],
+  checkContext: () => (context) => checkSupportContext(context),
   // The page on agent.dudko.dev sends Turnstile's token cross-origin: without this the browser's
   // preflight refuses the first message before the Worker sees it.
   corsAllowHeaders: [TURNSTILE_HEADER],

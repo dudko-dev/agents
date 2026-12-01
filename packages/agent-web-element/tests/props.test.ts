@@ -9,6 +9,7 @@ import {
   parseSessionId,
   parseSessionPersist,
   parseLang,
+  parsePageContextAttribute,
   parseSwitch,
   parseText,
   parseTheme,
@@ -229,4 +230,30 @@ test('composer: showCommands passes through', () => {
   assert.deepEqual(pickOptions({ showCommands: false }, COMPOSER_OPTION_KEYS).picked, {
     showCommands: false,
   })
+})
+
+test('guard parsePageContextAttribute: only the known switches, each true; empty = nothing shared', () => {
+  assert.deepEqual(parsePageContextAttribute('path title, selection'), {
+    options: { collect: { path: true, title: true, selection: true } },
+    unknown: [],
+  })
+  assert.deepEqual(parsePageContextAttribute('path includeValues focus.value __proto__'), {
+    options: { collect: { path: true } },
+    unknown: ['includeValues', 'focus.value', '__proto__'],
+  })
+  assert.deepEqual(parsePageContextAttribute(''), { unknown: [] })
+  assert.deepEqual(parsePageContextAttribute(null), { unknown: [] })
+  // `focus` from the markup reads the element, never a field's value.
+  assert.deepEqual(parsePageContextAttribute('focus').options, { collect: { focus: true } })
+})
+
+test('chatPropsOf: pageContext reaches the chat only when given; showPageContext is an option', () => {
+  const md = { renderContent: 'c', renderFileContent: 'f' }
+  assert.equal('pageContext' in chatPropsOf({}, md).props, false)
+  const pageContext = { collect: { path: true } }
+  assert.equal(chatPropsOf({ pageContext }, md).props.pageContext, pageContext)
+  assert.equal(
+    chatPropsOf({ options: { showPageContext: false } }, md).props.showPageContext,
+    false,
+  )
 })

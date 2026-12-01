@@ -8,10 +8,13 @@
 import { HttpError } from 'swarm-shared'
 
 export const BODY_MAX_BYTES = 8192
+// The page context's keys and the length of each value (a path, a title).
+const CONTEXT_FIELDS: ReadonlySet<string> = new Set(['path', 'title'])
+export const CONTEXT_VALUE_MAX = 300
 
 const FIELDS: Record<'create' | 'message', { text: string; allowed: ReadonlySet<string> }> = {
-  create: { text: 'message', allowed: new Set(['message', 'id']) },
-  message: { text: 'text', allowed: new Set(['text', 'id']) },
+  create: { text: 'message', allowed: new Set(['message', 'id', 'context']) },
+  message: { text: 'text', allowed: new Set(['text', 'id', 'context']) },
 }
 
 // data:<type>/<subtype>[;...], or data:;base64, / data:, - a file in a URL.
@@ -83,6 +86,20 @@ export const checkWrite = async (
   const fields = body as Record<string, unknown>
   if (fields.id !== undefined && typeof fields.id !== 'string') {
     throw new HttpError(400, 'invalid_id', '"id" must be a string')
+  }
+  // The page context: an object of short strings under the two keys the chat sends, nothing else
+  // (the gateway keeps path and title only, and checks the path against the site's pages).
+  if (fields.context !== undefined) {
+    const c = fields.context
+    // An array's keys are indexes, never path / title: refused below.
+    if (!c || typeof c !== 'object') throw textOnly()
+    for (const [k, v] of Object.entries(c)) {
+      if (!CONTEXT_FIELDS.has(k) || typeof v !== 'string' || v.length > CONTEXT_VALUE_MAX) {
+        throw textOnly()
+      }
+      if (CONTROL.test(v))
+        throw new HttpError(400, 'invalid_message', 'the context has control characters')
+    }
   }
   const text = fields[f.text]
   if (text !== undefined) {

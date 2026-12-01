@@ -95,6 +95,14 @@ behind every decision.
   byte for byte - change both (the server's `tests/action-record.test.ts` compares them and tests
   every rule; `tests/action-record.test.ts` here drives the loop). Every guard has a test and a
   mutation check. Docs: README (Memory), `docs/capabilities.md`, `docs/security.md`, `docs/design.md`.
+- `src/page-context-shared.ts` (pure, no imports) — the page context (`run(goal, { context })`,
+  `control.send(text, { context })`, `config.pageContext`): a COPY of the server's
+  `src/page-context-shared.ts`, byte for byte (its `tests/page-context-shared.test.ts` compares
+  them and tests every guard). The runner keeps the latest cleaned context (a checkpoint keeps it;
+  a resume uses the checkpoint's), renders it into the USER prompt of the planner, the executor
+  and the synthesizer (`ctx.pageContext`, `pageBlock` in `prompts.ts`), remembers one line
+  (`withPageContextNote`), emits `page.context` with the keys only. Never read by consent, egress,
+  tool choice or the sandbox. `tests/page-context.test.ts`; docs: capabilities, design, security.
 - `src/tools/approval.ts` (consent gate), `search.ts` (find_tools / large
   catalogues), `wrap.ts` (per-run tool wrapping: gate, call budget, output cap).
 - `src/tools/egress.ts` — `config.egress` / `web_fetch`: the browser sibling of the server's

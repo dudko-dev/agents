@@ -29,6 +29,10 @@ import {
   type AgentControllerOptions,
   type AgentControllerSnapshot,
 } from '@dudko.dev/agent-web-ui/controller'
+import { createPageContextCollector } from '@dudko.dev/agent-web-ui/controller'
+
+// What `pageContextCollector` answers before there is a controller: it shares nothing.
+const noPageContext = createPageContextCollector(() => undefined)
 
 /** The controller's options, plus the injector to use outside an injection context. */
 export interface InjectAgentOptions extends AgentControllerOptions {
@@ -85,6 +89,8 @@ const inertActions = (): AgentControllerActions => {
     stop: () => {},
     stopRemote: () => {},
     send: () => false,
+    previewPageContext: () => undefined,
+    pageContextCollector: () => noPageContext,
     sendRemote: () => false,
     stopSubagent: () => false,
     forgetSkill: async () => false,
@@ -109,6 +115,8 @@ const actionsOf = (c: AgentController): AgentControllerActions => ({
   stop: c.stop,
   stopRemote: c.stopRemote,
   send: c.send,
+  previewPageContext: c.previewPageContext,
+  pageContextCollector: c.pageContextCollector,
   sendRemote: c.sendRemote,
   stopSubagent: c.stopSubagent,
   forgetSkill: c.forgetSkill,

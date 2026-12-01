@@ -63,6 +63,7 @@ const streamOnce = async (
       history,
       view,
       ctx.run?.userUpdates.map((u) => u.text),
+      ctx.run?.pageContext,
     ),
     abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
   })

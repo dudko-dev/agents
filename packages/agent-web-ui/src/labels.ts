@@ -493,6 +493,14 @@ export interface AgentLabels {
   questionOtherLabel: string
   /** No answer: the agent goes on with its best judgment. */
   questionSkip: string
+  /** The composer's page-context chip: "Sharing: path, title" - what goes with the next message. */
+  pageContextSharing: string
+  /** The same chip when the person turned sharing off for this message. */
+  pageContextNotSharing: string
+  /** The switch under the chip's details: send this message without the page context. */
+  pageContextDontShare: string
+  /** In place of a value that is read only at send time (the location: the browser asks then). */
+  pageContextAskedOnSend: string
   /** "...in 4:05": when the agent stops waiting. */
   questionExpiresIn: (time: string) => string
   /** A question asked by the run in another tab: shown here, answered there. */
@@ -1024,6 +1032,10 @@ export const defaultLabels: AgentLabels = {
   questionOther: 'Other…',
   questionOtherLabel: 'Your answer',
   questionSkip: 'Skip',
+  pageContextSharing: 'Sharing',
+  pageContextNotSharing: 'Not shared with this message',
+  pageContextDontShare: 'Don’t share with this message',
+  pageContextAskedOnSend: 'asked when you send',
   questionExpiresIn: (time) => `If you do not answer, the agent decides by itself in ${time}`,
   questionRemote: 'Answered in the other tab, where the agent is running.',
   questionAutomatic: (reason) => `The agent went on without your answer: ${reason}.`,

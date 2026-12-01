@@ -74,6 +74,7 @@ export const createWorkerGateway = (o: {
   // swarm-shared's admission hook (IGatewayDeps.admit): a Worker built on this one's own checks.
   admit?: IGatewayDeps['admit']
   corsAllowHeaders?: IGatewayDeps['corsAllowHeaders']
+  checkContext?: IGatewayDeps['checkContext']
 }): IWorkerGateway => {
   const handler: IGatewayHandler = createGatewayHandler({
     config: o.config,
@@ -85,6 +86,7 @@ export const createWorkerGateway = (o: {
     ...(o.clientIp ? { clientIp: o.clientIp } : {}),
     ...(o.admit ? { admit: o.admit } : {}),
     ...(o.corsAllowHeaders ? { corsAllowHeaders: o.corsAllowHeaders } : {}),
+    ...(o.checkContext ? { checkContext: o.checkContext } : {}),
   })
   const authenticate = createAuthenticator(o.config)
   const credentials = o.config.auth.mode === 'visitor'

@@ -174,6 +174,11 @@ export interface AgentContext {
   /** Everything the user said while the run was going (`RunControl.send`), oldest first. */
   userUpdates?: () => string[]
   /**
+   * The page context in force, rendered for a user prompt ('' / absent without one). Only the
+   * stage PROMPTS read it - never approval, egress, tool choice or the sandbox.
+   */
+  pageContext?: () => string
+  /**
    * Take what the user said since the last boundary, for delivery INSIDE a step (between
    * tool-calling rounds): records it, announces it, and returns the texts.
    */

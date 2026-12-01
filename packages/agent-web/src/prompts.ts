@@ -34,6 +34,12 @@ export interface PromptParts {
 export interface PlannerPromptContext {
   goal: string
   state?: string
+  /**
+   * The page context (`run(goal, { context })`), rendered: fenced, labelled as data the page
+   * supplied, every line quoted. Absent without one. Put it in the USER prompt, never the system
+   * prompt (it changes per message, and the system prompt is kept stable for prompt caching).
+   */
+  pageContext?: string
   toolCatalog: string
   mode: ToolCallMode
   /** Prior session messages (oldest first), for resolving references to earlier turns. */
@@ -62,6 +68,12 @@ export interface PlannerPromptContext {
 export interface ExecutorPromptContext {
   goal: string
   state?: string
+  /**
+   * The page context (`run(goal, { context })`), rendered: fenced, labelled as data the page
+   * supplied, every line quoted. Absent without one. Put it in the USER prompt, never the system
+   * prompt (it changes per message, and the system prompt is kept stable for prompt caching).
+   */
+  pageContext?: string
   step: string
   index: number
   total: number
@@ -91,6 +103,12 @@ export interface ExecutorPromptContext {
 export interface ReplannerPromptContext {
   goal: string
   state?: string
+  /**
+   * The page context in force (`run(goal, { context })`, replaced by a message's `context` when
+   * it is delivered), rendered: fenced, labelled as data the page supplied, every line quoted.
+   * Absent without one. USER prompt only - never the system prompt.
+   */
+  pageContext?: string
   done: string[]
   remaining: string[]
   mode: ToolCallMode
@@ -105,6 +123,12 @@ export interface ReplannerPromptContext {
 export interface SynthesizerPromptContext {
   goal: string
   state?: string
+  /**
+   * The page context (`run(goal, { context })`), rendered: fenced, labelled as data the page
+   * supplied, every line quoted. Absent without one. Put it in the USER prompt, never the system
+   * prompt (it changes per message, and the system prompt is kept stable for prompt caching).
+   */
+  pageContext?: string
   done: string[]
   /** Excerpts of what the tools returned, for answering with real data. */
   findings?: string[]
@@ -309,6 +333,9 @@ const DIRECT_HISTORY_CHARS = 2000
 
 const noteLine = (note?: string): string => (note && note.trim() ? `\n${note.trim()}` : '')
 
+// The page context, after the goal; '' without one (the prompt is then what it always was).
+const pageBlock = (text?: string): string => (text ? `\n\n${text}` : '')
+
 export const defaultPrompts: Prompts = {
   planner: (ctx) => ({
     system:
@@ -321,7 +348,7 @@ export const defaultPrompts: Prompts = {
       section('ASKING THE USER', ctx.askUser) +
       section('SKILLS', ctx.skills) +
       `\n\nTOOLS:\n${ctx.toolCatalog}`,
-    prompt: `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}${historyBlock(ctx.history)}${stateBlock(ctx.state)}`,
+    prompt: `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}${pageBlock(ctx.pageContext)}${historyBlock(ctx.history)}${stateBlock(ctx.state)}`,
   }),
   executor: (ctx) => ({
     system:
@@ -336,6 +363,7 @@ export const defaultPrompts: Prompts = {
       section('ACTIVE SKILL INSTRUCTIONS', ctx.activeSkills),
     prompt: [
       `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
+      ctx.pageContext ?? '',
       stateBlock(ctx.state).trimStart(),
       ctx.mode === 'prompted' ? `TOOLS:\n${ctx.toolCatalog}` : '',
       updatesBlock(ctx.updates),
@@ -352,6 +380,7 @@ export const defaultPrompts: Prompts = {
       section('ACTIVE SKILL INSTRUCTIONS', ctx.activeSkills),
     prompt: [
       `GOAL: ${ctx.goal}`,
+      ctx.pageContext ?? '',
       stateBlock(ctx.state).trimStart(),
       updatesBlock(ctx.updates, ctx.newUpdates, REPLANNER_UPDATES_ADVICE),
       `Already done:\n${numbered(ctx.done, '(nothing yet)')}`,
@@ -369,6 +398,7 @@ export const defaultPrompts: Prompts = {
     prompt: ctx.direct
       ? [
           `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
+          ctx.pageContext ?? '',
           historyBlock(ctx.history, DIRECT_HISTORY_CHARS).trimStart(),
           stateBlock(ctx.state).trimStart(),
           updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
@@ -378,6 +408,7 @@ export const defaultPrompts: Prompts = {
           .join('\n\n')
       : [
           `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
+          ctx.pageContext ?? '',
           stateBlock(ctx.state).trimStart(),
           updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
           `What was done:\n${numbered(ctx.done, '(no changes)')}`,

@@ -13,6 +13,7 @@ import {
   mergeLabels,
   type AgentLabelsOverride,
   type ChatMessage,
+  type PageContextOptions,
   type ToolCallView,
 } from '@dudko.dev/agent-web-ui'
 import { loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
@@ -36,6 +37,7 @@ import {
   parseSessionId,
   parseSessionPersist,
   parseLang,
+  parsePageContextAttribute,
   parseSwitch,
   parseText,
   parseTheme,
@@ -53,8 +55,10 @@ export {
   CHAT_OPTION_KEYS,
   COMPOSER_OPTION_KEYS,
   chatPropsOf,
+  PAGE_CONTEXT_SWITCHES,
   parseBackend,
   parseCredentials,
+  parsePageContextAttribute,
   parseSessionId,
   parseSessionPersist,
   parseLang,
@@ -118,6 +122,7 @@ export const OBSERVED_ATTRIBUTES = [
   'session-storage',
   'session-persist',
   'text-only',
+  'page-context',
 ] as const
 
 /** A tool call drawn by the page: a DOM node, a string (drawn as TEXT, never as HTML), or nothing. */
@@ -178,6 +183,7 @@ export class AgentChatElement extends Base {
   // The `storage` listener while connected (another tab's change of the kept session).
   #storageListener: ((event: StorageEvent) => void) | undefined
   #textOnly: boolean | undefined
+  #pageContext: PageContextOptions | undefined
 
   // The labels of `lang`: loaded on demand; `undefined` while none is needed or loading.
   #langLabels: { lang: string; labels: AgentLabelsOverride } | undefined
@@ -466,6 +472,27 @@ export class AgentChatElement extends Base {
   }
   set textOnly(value: boolean | undefined) {
     this.#textOnly = typeof value === 'boolean' ? value : undefined
+    this.#update()
+  }
+
+  /**
+   * What the person is looking at, read when a message is sent and passed with it (every collector
+   * OFF unless switched on: `{ collect: { path: true, title: true }, extra, include, exclude,
+   * maxChars }`). Wins over the `page-context` attribute (its simple switches,
+   * `page-context="path title"`). With `backend` it goes to the server as the message's `context`.
+   */
+  get pageContext(): PageContextOptions | undefined {
+    if (this.#pageContext) return this.#pageContext
+    const parsed = parsePageContextAttribute(this.getAttribute('page-context'))
+    for (const name of parsed.unknown)
+      this.#warnOnce(
+        `page-context:${name}`,
+        `<${this.localName}>: page-context "${name}" is unknown`,
+      )
+    return parsed.options
+  }
+  set pageContext(value: PageContextOptions | undefined) {
+    this.#pageContext = value && typeof value === 'object' ? value : undefined
     this.#update()
   }
 
@@ -775,6 +802,7 @@ export class AgentChatElement extends Base {
         files: this.#files,
         remote: Boolean(backend),
         textOnly: this.#textOnly ?? parseSwitch(this.getAttribute('text-only')),
+        pageContext: this.pageContext,
       },
       { renderContent: this.#renderContent(), renderFileContent: markdownFileContent },
     )

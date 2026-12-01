@@ -463,6 +463,7 @@ starts - for `GATEWAY_TOKENS`, `AGENT_API_KEY` and `MCP_SERVERS`, and nothing el
 | `CORS_ORIGINS` | none | Allowed browser origins (exact), or `*` |
 | `GATEWAY_MAX_BODY_BYTES` | `65536` | |
 | `MESSAGE_MAX_CHARS` | `32000` | |
+| `CONTEXT_KEYS` | (none) | The page-context keys a message may carry (`context` of `POST /sessions/:id/messages`), comma-separated, exact names; every other key is dropped, and with none the context is ignored. Untrusted: shown to the model as data, never a policy input |
 | `SSE_MAX_CONNECTIONS` | `200` | Open event streams per instance (more: `503`) |
 | `SSE_KEEPALIVE_MS` / `SSE_BATCH` | `15000` / `500` | |
 | `SSE_POLL_MS` / `SSE_POLL_IDLE_MS` | `500` / `1000` | How often an open stream's newest key is asked for: while it moves, and once it has been quiet for five seconds |

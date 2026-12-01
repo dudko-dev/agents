@@ -288,7 +288,28 @@ export {
 export type { ISandboxConfig, ISandboxError, ISandboxLimits, ISandboxResult } from './sandbox.ts'
 // Steer a run while it goes: send a message, stop one subagent.
 export { createRunControl } from './control.ts'
-export type { RunControl, SubagentInfo } from './control.ts'
+export type { RunControl, RunControlSendOptions, SubagentInfo } from './control.ts'
+export {
+  cleanPageContext,
+  PAGE_CONTEXT_CLIPPED,
+  PAGE_CONTEXT_DEFAULT_MAX_CHARS,
+  PAGE_CONTEXT_HEADING,
+  PAGE_CONTEXT_MAX_CHARS_LIMIT,
+  PAGE_CONTEXT_MAX_ENTRIES,
+  PAGE_CONTEXT_MAX_KEY_CHARS,
+  PAGE_CONTEXT_MAX_VALUE_CHARS,
+  PAGE_CONTEXT_PREAMBLE,
+  pageContextKeys,
+  pageContextNote,
+  renderPageContext,
+  withPageContextNote,
+} from './page-context-shared.ts'
+export type {
+  CleanPageContext,
+  PageContext,
+  PageContextConfig,
+  PageContextValue,
+} from './page-context-shared.ts'
 // Pipelines: a graph of agents with conditions and loops, described in plain JSON.
 export { createPipeline, nodeResolver, pickPipelineRoute } from './pipeline.ts'
 export type {

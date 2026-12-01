@@ -94,6 +94,17 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   the element's `e2e/remote.spec.ts` serves the same file - keep its exports) - the parked skip,
   the attempt replacement, Last-Event-ID and dispose (no stream, no timer; the body cancelled, not only the fetch aborted - a host fetch may not tie the two) each with a mutation
   check. A change to the gateway's API (swarm-shared) is a change here.
+- `src/page-context.ts` — the page context's collectors (`createPageContextCollector`: every
+  collector a switch, ALL off; `collect({ ask })` at send - the location only then -, `preview()`
+  for the chip, never asking; `trackPageFocus`: the focus and the selection OUTSIDE the chat;
+  `isSecretField`: a password / hidden / `cc-*` / `one-time-code` / `*-password` field's value is
+  never read; an address without its query; the location rounded, cached, never asked again after
+  a refusal; `extra`, `include` / `exclude`, `capPageContext`). Read through an environment it is
+  given, so `tests/page-context.test.ts` tests every guard on a fake (each with a mutation check);
+  the controllers (`options.pageContext`, `run(goal, { context })`, `send(text, { context })`,
+  `previewPageContext`, `pageContextCollector`) send it - the remote one as the message's
+  `context`. A security boundary: the browser tests are the React package's and the element's
+  `e2e/page-context.spec.ts`.
 - `src/state.ts` — `agentStateReducer`, `createInitialAgentState`, `AgentAction`, the small
   selectors (`agentStatusOf`, `pendingApprovalsOf`, `subagentTree`, `lessonsOf`, …).
 - `src/types.ts` — `AgentUiState` and every view type (`StepView`, `ToolCallView`, `ChatMessage`,

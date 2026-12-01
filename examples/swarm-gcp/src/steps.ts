@@ -518,6 +518,8 @@ export interface IRunOne {
   config: IAgentConfig
   input: string
   history: IConversationTurn[]
+  // The page context of the turn's messages (agent.run({ context })): the session's turn only.
+  context?: Record<string, string | number | boolean>
   answers?: Record<string, IAnswer>
   started: Record<string, unknown>
   scope: StopScope
@@ -806,6 +808,7 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
             runId: intent.runId,
             input: o.input,
             history: o.history,
+            ...(o.context ? { context: o.context } : {}),
             signal: stop.signal,
             onEvent,
           },
@@ -902,6 +905,7 @@ export const runTurnPhase = async (
     input: input.input,
     history: input.history,
     ...(input.answers ? { answers: input.answers } : {}),
+    ...(input.context ? { context: input.context } : {}),
     started: {
       messageIds: input.messageIds,
       input: input.input,

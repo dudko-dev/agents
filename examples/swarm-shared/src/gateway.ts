@@ -25,6 +25,7 @@
 // a session belongs to the visitor who started it, and every route that names a session checks
 // that FIRST - before anything else of the session is read - answering a session of someone else
 // exactly as one that does not exist (404, the same body).
+import { cleanPageContext, PAGE_CONTEXT_DEFAULT_MAX_CHARS } from './page-context-shared.ts'
 import { answerProblem } from './answers.ts'
 import { formatCursor, parseCursor, type ICursor } from './cursor.ts'
 import {
@@ -83,6 +84,12 @@ export interface IApiConfig {
   corsOrigins: string[]
   maxBodyBytes: number
   messageMaxChars: number
+  // The page context a message may carry (`context` of POST /sessions and /sessions/:id/messages):
+  // the keys the operator allows, exact names - every other key is dropped. None (absent or empty)
+  // = no context at all: a message's `context` is ignored. The values are cleaned and capped as
+  // the core does (`contextMaxChars`, keys and values together, default 2000).
+  contextKeys?: string[]
+  contextMaxChars?: number
   // Per gateway instance: open streams (more: 503), the keep-alive comment of an idle stream, rows
   // per replay read.
   sse: { maxConnections: number; keepAliveMs: number; batch: number }
@@ -231,6 +238,37 @@ export const messageOf = (
   return { id, text, at: now }
 }
 
+// A message's page context as the turn gets it, or undefined. Untrusted (the page, or the visitor,
+// writes it): not an object = 400; the operator's `contextKeys` only (none = ignored), the core's
+// own cleaning and caps (`cleanPageContext`, the same file as the core's), then the platform's
+// check. Its keys are what the model is shown, never a policy input.
+export const contextOf = (
+  raw: unknown,
+  config: Pick<IApiConfig, 'contextKeys' | 'contextMaxChars'>,
+  check?: (context: PageContextRecord) => PageContextRecord | undefined,
+): PageContextRecord | undefined => {
+  if (raw === undefined || raw === null) return undefined
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new HttpError(400, 'invalid_context', '"context" must be an object')
+  }
+  const keys = config.contextKeys ?? []
+  if (keys.length === 0) return undefined
+  const clean = cleanPageContext(raw, {
+    include: keys,
+    maxChars: config.contextMaxChars ?? PAGE_CONTEXT_DEFAULT_MAX_CHARS,
+  })
+  if (!clean) return undefined
+  const record: PageContextRecord = Object.fromEntries(clean.entries)
+  const checked = check ? check(record) : record
+  if (!checked || typeof checked !== 'object') return undefined
+  // What the check returns is held to the same rules: it narrows, it never widens.
+  const again = cleanPageContext(checked, {
+    include: keys,
+    maxChars: config.contextMaxChars ?? PAGE_CONTEXT_DEFAULT_MAX_CHARS,
+  })
+  return again ? Object.fromEntries(again.entries) : undefined
+}
+
 const mapBackendError = (err: unknown): HttpError => {
   if (err instanceof HttpError) return err
   if (err instanceof SessionNotFoundError) return new HttpError(404, 'not_found', err.message)
@@ -287,6 +325,18 @@ export interface IGatewayDeps {
   // CORS's preflight besides the API's own: a browser on a listed origin sends them only then.
   // Lowercase header names; anything else refuses to start.
   corsAllowHeaders?: readonly string[]
+  // A platform's own check of a message's page context, after the allowlist and the caps (e.g. a
+  // path checked against the site's known pages): what it returns is what the turn gets
+  // (`undefined` = none). A throw drops the context (logged), never the message.
+  checkContext?: (context: PageContextRecord, o: IContextCheck) => PageContextRecord | undefined
+}
+
+export type PageContextRecord = Record<string, string | number | boolean>
+
+export interface IContextCheck {
+  principal: Principal
+  // The session it goes to; absent for a session being started.
+  sessionId?: string
 }
 
 export interface IAdmission {
@@ -465,6 +515,36 @@ export interface IGatewayHandler {
 
 export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
   const { config, backend, feed, log } = deps
+  // A message's page context (contextOf): the platform's check runs here, a throw of it logged and
+  // the context dropped - never the message.
+  const messageContext = (
+    body: Record<string, unknown>,
+    principal: Principal,
+    sessionId?: string,
+  ): PageContextRecord | undefined => {
+    const check = deps.checkContext
+    return contextOf(
+      body.context,
+      config,
+      check
+        ? (context) => {
+            try {
+              return check(context, {
+                principal,
+                ...(sessionId !== undefined ? { sessionId } : {}),
+              })
+            } catch (err) {
+              log.warn('page context check failed; the context is dropped', {
+                error: errorMessage(err),
+              })
+              return undefined
+            }
+          }
+        : undefined,
+    )
+  }
+  const withContext = (message: IUserMessage, context: PageContextRecord | undefined) =>
+    context ? { ...message, context } : message
   const now = deps.now ?? Date.now
   const storeName = deps.storeName ?? 'store'
   const authenticate = createAuthenticator(config, now)
@@ -710,7 +790,9 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       case 'create': {
         const body = objectBody(await readJson(request, config.maxBodyBytes), false)
         const first =
-          body.message !== undefined ? messageOf(body, 'message', maxChars(p), now()) : undefined
+          body.message !== undefined
+            ? withContext(messageOf(body, 'message', maxChars(p), now()), messageContext(body, p))
+            : undefined
         let sessionId: string = crypto.randomUUID()
         if (p.kind === 'visitor' && p.sessionId !== undefined) {
           // A session-bound token starts the session it names - once, and never one that is
@@ -736,7 +818,10 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       }
       case 'message': {
         const body = objectBody(await readJson(request, config.maxBodyBytes), true)
-        const message = messageOf(body, 'text', maxChars(p), now())
+        const message = withContext(
+          messageOf(body, 'text', maxChars(p), now()),
+          messageContext(body, p, r.sessionId),
+        )
         await backend.message(r.sessionId, message)
         return jsonResponse(202, { messageId: message.id }, cors)
       }

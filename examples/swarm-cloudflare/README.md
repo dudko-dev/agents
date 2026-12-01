@@ -435,6 +435,7 @@ fails the request with the variable's name in the log (`/readyz` answers `down`)
 | `CORS_ORIGINS` | none | Allowed browser origins (exact), or `*` (not with `visitor`) |
 | `GATEWAY_MAX_BODY_BYTES` | `65536` | |
 | `MESSAGE_MAX_CHARS` | `32000` | |
+| `CONTEXT_KEYS` | (none) | The page-context keys a message may carry (`context` of `POST /sessions/:id/messages`), comma-separated, exact names; every other key is dropped, and with none the context is ignored. Untrusted: shown to the model as data, never a policy input |
 | `SSE_MAX_CONNECTIONS` | `100` | Open event streams **per session** (more: `503`) |
 | `SSE_KEEPALIVE_MS` | `15000` | |
 | `SSE_BATCH` | `500` | Rows per replay read |

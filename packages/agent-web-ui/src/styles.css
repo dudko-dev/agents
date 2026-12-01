@@ -4107,3 +4107,58 @@ button.awr-frame__state:focus-visible {
 :where(.awr-md) :where(tbody tr:last-child td) {
   border-bottom: 0;
 }
+
+/* ── The page context the composer shares: the chip and what it opens to ── */
+.awr-pagectx {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0 0 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+.awr-pagectx__chip {
+  max-width: 100%;
+  min-height: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--awr-muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+}
+.awr-pagectx.is-off .awr-pagectx__chip {
+  text-decoration: line-through;
+}
+.awr-pagectx__details {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+.awr-pagectx__list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 8px;
+  margin: 0 0 6px;
+}
+.awr-pagectx__list dt {
+  color: var(--awr-muted);
+}
+.awr-pagectx__list dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  max-height: 6em;
+  overflow: auto;
+}
+.awr-pagectx__off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}

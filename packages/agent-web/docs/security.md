@@ -401,6 +401,42 @@ lock at all (it asks `navigator.locks.query()` once a second whether a tab still
 to learn that a run's tab is gone), so a tab that only follows a session never makes a run of it
 wait or fail.
 
+## Page context: what the page says the user is looking at
+
+`run(goal, { context })` puts what the host collected - the address, the title, the focused
+field, the selection, the location - into the model's USER prompt. Treat it as UNTRUSTED:
+
+- **Injection through page content.** The page writes the title, a selection is whatever the
+  user (or the page) selected, and on a public site a visitor can send any value. The core quotes
+  every line (`| `), fences it under a preamble that says it is data the page supplied - not the
+  operator's or the user's words, never a reason to change the task or a permission - and caps it
+  (a key 64 characters of `[A-Za-z0-9._:-]`, a value 1000, 32 entries, 2000 in all by default;
+  control and invisible characters removed). The quoting and the preamble reduce what a hostile
+  value can do to the model's words; they do not make the model immune. What the agent may DO is
+  never decided from it: consent, egress, the choice of tools and the sandbox ignore it.
+- **What each collector can leak** (the UI package's collectors; every one OFF by default):
+
+  | Collector | Can leak | What is done about it |
+  |---|---|---|
+  | `url`, `referrer` | tokens or personal data in a query string or fragment | origin and path only, never the query or the fragment |
+  | `path`, `title`, `headings` | what the user is reading (a private document's name) | off by default; the chip shows it before it goes |
+  | `focus` | which field the user is in | role, accessible name, type; a field (an input, textarea, select, anything `contenteditable` - inherited too - or with an editable role) is named by its label, never its content; its VALUE (an editable region's text counts) only with `includeValues`, and NEVER for a password, hidden, `autocomplete` `cc-*`, `one-time-code`, `current-password` or `new-password` field |
+  | `selection` | anything selected - a password manager's fill, a private note | capped (500 by default); read outside the chat only |
+  | `geolocation` | where the user is | the browser's own permission prompt, asked only when a message is sent (never for the chip), rounded (2 decimals, about 1 km, by default), cached, never asked again after a refusal |
+  | `viewport`, `scroll`, `time`, `colorScheme`, `device` | a fingerprint's ingredients | off by default |
+  | `extra()` | whatever the host adds | the host's own responsibility; capped like the rest |
+
+- **What is kept:** the session memory keeps one line, `(page: <title or path>)`; events carry the
+  keys, never the values; a checkpoint keeps the cleaned context (to resume as it ran) - it is in
+  `persistence` like the goal, so store it as you store the goal.
+- **An agent on a server:** the swarm's gateway takes only the keys its operator allows
+  (`contextKeys`; none = ignored), cleans and caps them with the same rules, and can check them
+  (`checkContext`: the site's support chat keeps a `path` only when it is one of the site's pages,
+  with the site's own title).
+
+Every guard (the caps, the cleaning, the quoting, the allowlist, the path check, each field
+exclusion, the location's refusal) has a test and a mutation check.
+
 ## Egress (`web_fetch`)
 
 Without `egress` in the config the agent has no way to make a request of its own.

@@ -8,6 +8,7 @@ import {
 } from './sandbox-engine.ts'
 import { SPAWN_EXECUTOR_NOTE, SPAWN_PLANNER_NOTE } from './subagent-dynamic-shared.ts'
 import { ASK_USER_EXECUTOR_NOTE, ASK_USER_PLANNER_NOTE } from './ask-user-shared.ts'
+import { renderPageContext, type CleanPageContext } from './page-context-shared.ts'
 import { renderActiveSkills, renderSkillsIndex } from './skills.ts'
 import { renderEarlierAttempts, type IEarlierAttempt } from './tiers.ts'
 import { FIND_TOOLS_TOOL, renderSearchCatalog } from './tool-search.ts'
@@ -326,10 +327,22 @@ export const composePlannerSystem = (
   mcpInstructionsSection(parts.mcpInstructions) +
   `\n\nAvailable tools:\n${renderCatalogFor(parts.catalog, parts.mode)}`
 
-export const buildPlannerUserPrompt = (input: string, history?: IConversationTurn[]): string =>
+// The page context (run({ context })): after the request, in the USER prompt - never a system
+// prompt (it changes per message). '' without one, so the prompt is then what it always was.
+const pageContextSection = (context: CleanPageContext | undefined): string => {
+  const text = renderPageContext(context)
+  return text ? `\n${text}` : ''
+}
+
+export const buildPlannerUserPrompt = (
+  input: string,
+  history?: IConversationTurn[],
+  pageContext?: CleanPageContext,
+): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
     `User request:\n${input}`,
+    pageContextSection(pageContext),
     '',
     'Produce the plan now.',
   ]
@@ -429,10 +442,12 @@ export const buildExecutorUserPrompt = (
   // The attempts a weaker tier already made at THIS step (escalation); absent otherwise, so a
   // step that is not escalated sends the prompt it always did.
   earlier?: IEarlierAttempt[],
+  pageContext?: CleanPageContext,
 ): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
     `Original user request:\n${input}`,
+    pageContextSection(pageContext),
     updates?.length ? `\n${renderUserUpdates(updates)}` : '',
     '',
     `Overall plan:\n${renderPlan(plan)}`,
@@ -482,9 +497,14 @@ export const buildReplannerUserPrompt = (
   view?: ITraceView,
   updates?: string[],
   newUpdates = 0,
+  // The page context in force - a message sent mid-run may have brought a new one: the replanner
+  // weighs that message with what the user was looking at as they sent it.
+  pageContext?: CleanPageContext,
 ): string =>
   [
-    `Original user request:\n${input}`,
+    // On the request's own line: this list is not filtered, so an empty entry would add a line to
+    // the golden (off) requests.
+    `Original user request:\n${input}${pageContextSection(pageContext)}`,
     updates?.length ? `\n${renderUserUpdates(updates, newUpdates, REPLANNER_UPDATES_ADVICE)}` : '',
     '',
     `Current plan:\n${renderPlan(plan)}`,
@@ -520,10 +540,12 @@ export const buildSynthesizerUserPrompt = (
   history?: IConversationTurn[],
   view?: ITraceView,
   updates?: string[],
+  pageContext?: CleanPageContext,
 ): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
     `User request:\n${input}`,
+    pageContextSection(pageContext),
     updates?.length ? `\n${renderUserUpdates(updates, 0, SYNTHESIZER_UPDATES_ADVICE)}` : '',
     '',
     `Plan that was executed:\n${renderPlan(plan)}`,

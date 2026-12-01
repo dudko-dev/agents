@@ -91,6 +91,7 @@ export const decideNextAction = async (
               view,
               ctx.run?.userUpdates.map((u) => u.text),
               newUpdates,
+              ctx.run?.pageContext,
             ),
             abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
           }).catch((err) => {

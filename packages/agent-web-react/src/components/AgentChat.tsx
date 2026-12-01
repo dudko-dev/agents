@@ -1,3 +1,4 @@
+import type { PageContextOptions } from '@dudko.dev/agent-web-ui'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ComponentType, CSSProperties, MouseEvent, ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -170,6 +171,14 @@ export interface AgentChatProps {
    * the agent would read (default true; `<ToolApprovalPrompt showSkillPreview>`).
    */
   showSkillPreview?: boolean
+  /**
+   * What the person is looking at, read when a message is sent and passed with it - the
+   * composer's `pageContext` (ALL collectors off by default; docs/chat.md, "Page context").
+   * Without it the agent's own (`useAgent(config, { pageContext })`) is used.
+   */
+  pageContext?: PageContextOptions
+  /** The composer's "Sharing: …" chip (default true; `<AgentComposer showPageContext>`). */
+  showPageContext?: boolean
   /**
    * Notes about the site's other tabs above the composer (default true): the conversation is
    * running in another tab (followed here live), that run waits for an answer there, that tab
@@ -432,6 +441,8 @@ const AgentChatInner = ({
   showElicitation = true,
   showQuestions = true,
   showSkillPreview = true,
+  pageContext,
+  showPageContext = true,
   textOnly = false,
   allowRemember,
   showOtherTabs = true,
@@ -1037,6 +1048,8 @@ const AgentChatInner = ({
               {...(appHost.draft ? { draft: appHost.draft } : {})}
               {...(placeholder ? { placeholder } : {})}
               {...(textOnly ? { textOnly } : {})}
+              {...(pageContext ? { pageContext } : {})}
+              {...(showPageContext ? {} : { showPageContext })}
               {...composer}
             />
           )}

@@ -1,3 +1,4 @@
+import { copyPageContext, type PageContext } from '../page-context-shared.js'
 import type { AgentEvent } from '../events.js'
 
 /**
@@ -42,8 +43,11 @@ export interface RunControl {
    * Accepted does not mean delivered: a message that arrives after the last boundary
    * (while the answer is being written) comes back in `RunResult.undelivered`, so the
    * host can send it next.
+   *
+   * `options.context`: what the user is looking at as they send it (see `run(goal, { context })`);
+   * it replaces the run's context when the message is delivered.
    */
-  send(text: string): boolean
+  send(text: string, options?: RunControlSendOptions): boolean
   /**
    * Messages sent and not yet delivered. Once the run is over: the ones it never got to show
    * the model (the same list as `RunResult.undelivered`, which a run that threw cannot return).
@@ -59,9 +63,16 @@ export interface RunControl {
   stopSubagent(id: string): boolean
 }
 
+export interface RunControlSendOptions {
+  /** The page context sent with the message: replaces the run's when the message is delivered. */
+  context?: PageContext
+}
+
 export interface QueuedMessage {
   id: string
   text: string
+  /** The page context sent with it, as given (the run cleans it against its config). */
+  context?: PageContext
   /** Set when another tab of the site sent it (the session relay), not this tab's host. */
   origin?: 'another-tab'
 }
@@ -111,20 +122,23 @@ export const createRunControl = (): RunControl => {
   let ended = false
   const children = new Map<string, { info: SubagentInfo; stop: () => void }>()
 
-  const queueMessage = (text: unknown, origin?: 'another-tab'): boolean => {
+  const queueMessage = (text: unknown, origin?: 'another-tab', raw?: unknown): boolean => {
     const clean = typeof text === 'string' ? text.trim() : ''
     if (!clean || ended) return false
+    // Another tab's message carries no context: the relay never sends one.
+    const context = origin ? undefined : copyPageContext(raw)
     const message: QueuedMessage = {
       id: `msg-${(seq += 1)}`,
       text: clean,
       ...(origin ? { origin } : {}),
+      ...(context ? { context } : {}),
     }
     queue.push(message)
     emit?.(queuedEvent(message))
     return true
   }
   const control: RunControl = {
-    send: (text) => queueMessage(text),
+    send: (text, options) => queueMessage(text, undefined, options?.context),
     pending: () => queue.map((m) => m.text),
     subagents: () =>
       [...children.values()].map((c) => c.info).sort((a, b) => a.startedAt - b.startedAt),

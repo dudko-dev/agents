@@ -7,6 +7,14 @@
 // Its own entry (`./controller`). It uses the core at run time (`createAgent`, `createRunControl`,
 // `watchSession`) only through `loadAgentCore` - a dynamic import, taken when an agent is built
 // here: the remote controller beside it, in the same entry, then carries nothing of the core.
+import {
+  createPageContextCollector,
+  withoutAskOnSend,
+  type PageContext,
+  type PageContextCollector,
+  type PageContextOptions,
+} from './page-context.js'
+
 import type {
   IUsage,
   Agent,
@@ -97,6 +105,13 @@ export interface AgentControllerOptions {
    * stopping it is explicit: `sendRemote` / `stopRemote`. Consent requests stay in that tab.
    */
   watch?: boolean
+  /**
+   * What the person is looking at, read at SEND time and passed with each message (the core's
+   * `run(goal, { context })` / `control.send(text, { context })`): which collectors (ALL off by
+   * default), the host's `extra`, `include` / `exclude`, `maxChars`. See `page-context.ts` and the
+   * React package's docs/chat.md, "Page context". Untrusted data for the agent, never policy.
+   */
+  pageContext?: PageContextOptions
 }
 
 export interface ApproveOptions {
@@ -117,6 +132,17 @@ export interface RunGoalOptions {
   files?: RunFile[]
   /** What the transcript shows as attached to this turn (thumbnails, chips). */
   attachments?: ChatAttachment[]
+  /**
+   * The page context for this message: given (the composer collected it), `false` (the person
+   * turned sharing off for this message), or absent - collected now from `options.pageContext`.
+   */
+  context?: PageContext | false
+}
+
+/** `send`'s options. */
+export interface SendOptions {
+  /** As `RunGoalOptions.context`; absent = collected now (the location only if already known). */
+  context?: PageContext | false
 }
 
 /**
@@ -198,7 +224,18 @@ export interface AgentControllerActions {
    * flight or the text is empty — then use `run`. Watch `queued` / `notes`. Only this tab's run:
    * for the conversation's run in another tab, `sendRemote`.
    */
-  send: (text: string) => boolean
+  send: (text: string, options?: SendOptions) => boolean
+  /**
+   * What the next message would share (`options.pageContext`), read now without asking anything:
+   * for the composer's chip. A location not known yet is `PAGE_CONTEXT_ASK_ON_SEND`. `undefined`
+   * when the host shares nothing.
+   */
+  previewPageContext: () => PageContext | undefined
+  /**
+   * The controller's page-context collector (`options.pageContext`): a chat gives it a focus
+   * tracker (`setTracker(trackPageFocus(...))`) so the focus and selection are read outside it.
+   */
+  pageContextCollector: () => PageContextCollector
   /** Stop ONE running subagent (`SubagentView.id`); the run and its siblings go on. */
   stopSubagent: (id: string) => boolean
   /**
@@ -353,6 +390,9 @@ export const createAgentController = (
 ): AgentController => {
   let config = initialConfig
   let options = initialOptions
+  // The page context's collectors: one per controller (it keeps the location the person gave, and
+  // a refusal), the switches read at every send.
+  const pageContexts = createPageContextCollector(() => options.pageContext)
   let disposed = false
 
   // ── the store ──
@@ -601,10 +641,16 @@ export const createAgentController = (
       })
     }
     try {
+      // Read at send time: the location may ask the browser now (its own prompt).
+      const context =
+        runOptions?.context === false
+          ? undefined
+          : (runOptions?.context ?? (await pageContexts.collect({ ask: true })))
       const result = await current.run(goal, {
         signal: controller.signal,
         control: runControl,
         sessionId,
+        ...(context && Object.keys(context).length ? { context } : {}),
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
         onEvent: (event) => {
@@ -676,7 +722,17 @@ export const createAgentController = (
     }
   }
 
-  const send = (text: string): boolean => control?.send(text) ?? false
+  const send = (text: string, sendOptions?: SendOptions): boolean => {
+    if (!control) return false
+    const context =
+      sendOptions?.context === false
+        ? undefined
+        : (sendOptions?.context ?? withoutAskOnSend(pageContexts.preview()))
+    return context && Object.keys(context).length
+      ? control.send(text, { context })
+      : control.send(text)
+  }
+  const previewPageContext = (): PageContext | undefined => pageContexts.preview()
   // Ids of what this tab sent to another tab's run, while it waits for that tab's answer.
   let remoteSends = 0
   const sendRemote = (text: string): boolean => {
@@ -902,6 +958,8 @@ export const createAgentController = (
     stop,
     stopRemote,
     send,
+    previewPageContext,
+    pageContextCollector: () => pageContexts,
     sendRemote,
     stopSubagent,
     forgetSkill,
@@ -922,3 +980,13 @@ export const createAgentController = (
 
 // The agent on a server (the swarm's gateway): the same snapshot and methods, no agent here.
 export * from './remote-controller.js'
+
+// The page context's collector, for bindings that import this entry only (one that shares nothing
+// stands in before a controller exists).
+export {
+  createPageContextCollector,
+  trackPageFocus,
+  type PageContext,
+  type PageContextCollector,
+  type PageContextOptions,
+} from './page-context.js'

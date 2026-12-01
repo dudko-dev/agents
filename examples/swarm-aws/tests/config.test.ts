@@ -502,3 +502,12 @@ test("a child's workflow id is what a message may carry - and nothing else is", 
     assert.doesNotMatch(bad, WORKFLOW_ID)
   }
 })
+
+test('apiConfig: CONTEXT_KEYS - none by default (a context is ignored), else the listed keys', () => {
+  const token = 'a-token-long-enough-for-the-minimum-0123456789'
+  assert.deepEqual(apiConfig({ GATEWAY_TOKENS: token }).contextKeys, [])
+  assert.deepEqual(apiConfig({ GATEWAY_TOKENS: token, CONTEXT_KEYS: 'path,title' }).contextKeys, [
+    'path',
+    'title',
+  ])
+})
