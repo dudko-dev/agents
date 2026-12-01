@@ -12,8 +12,8 @@ Stage 1 was the panel, the chat, the key, and tabs / windows; **stage 2** (this)
 acting, pictures, DevTools, canvas apps - and the page context. Sites'
 [WebMCP](https://webmachinelearning.github.io/webmcp/) tools come later.
 
-Private, never published - not to npm and not to the Chrome Web Store. You build it and load it
-unpacked.
+Not on npm. For the Chrome Web Store the owner uploads the zip by hand (see Publishing); or build
+it and load it unpacked. Privacy: https://agent.dudko.dev/privacy/#chrome.
 
 ## Build and load it
 
@@ -31,6 +31,15 @@ pnpm nx build chrome          # → apps/chrome/dist (builds the packages it use
 
 After a rebuild, press the reload button on the extension's card in `chrome://extensions`.
 Chrome 116 or newer (the side panel API).
+
+## Publishing
+
+The owner's, by hand: bump `version` in `manifest.json` (a PR of its own), merge, run the
+**Package Chrome extension** workflow (`.github/workflows/package-chrome.yml`) from `main`. It
+attaches `agent-chrome.zip` (the built `dist/`, `manifest.json` at its root, no source maps) to a
+`chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer dashboard.
+Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`. The store listing's privacy
+policy is https://agent.dudko.dev/privacy/ - keep it true to what the extension does.
 
 ## What it can do
 

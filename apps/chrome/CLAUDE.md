@@ -4,8 +4,11 @@
 > commands (pnpm + nx) and the rules shared by all packages; this file is about this project only.
 
 "Agent by dudko.dev", a Manifest V3 Chrome extension: the in-browser agent in the side panel with
-the person's own key, and tools for the browser. Private: never published to npm, never uploaded to
-the Chrome Web Store (the owner does that, if ever); not in `.github/scripts/release-plan.mjs`.
+the person's own key, and tools for the browser. Never published to npm; not in `.github/scripts/release-plan.mjs`. The Chrome Web Store
+upload is the owner's, by hand, with the zip `.github/workflows/package-chrome.yml` attaches to a
+`chrome-v<version>` release - nothing here uploads to the store. Its privacy policy is the site's
+`/privacy/` (`apps/site/src/pages/privacy.astro`): a change to what is stored, read or sent changes
+that page in the same PR.
 The README is the manual; this file is the why.
 
 ## Principles
@@ -160,6 +163,7 @@ pnpm nx build chrome        # esbuild → dist/ (load unpacked)
 pnpm nx test chrome
 pnpm nx test:e2e chrome
 pnpm --filter chrome icons  # re-render public/icons from apps/site/public/favicon.svg
+pnpm --filter chrome pack:store  # agent-chrome.zip from dist/ (the store's upload)
 ```
 
 ## Conventions

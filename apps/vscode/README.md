@@ -2,8 +2,8 @@
 
 An agent inside VS Code that works on your project with you: **bring your own key, any provider**,
 a transparent plan you can follow step by step. It runs the Node agent of this monorepo
-([`@dudko.dev/agent`](../../packages/agent)) in the extension host, and draws its chat with
-[`<dd-agent-chat>`](../../packages/agent-web-element) in a webview.
+([`@dudko.dev/agent`](https://github.com/dudko-dev/agents/tree/main/packages/agent)) in the extension host, and draws its chat with
+[`<dd-agent-chat>`](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-element) in a webview.
 
 **Stage 2: it changes your project, with you.** The agent reads, lists and searches the
 workspace's files, opens a file at a line - and, in a **trusted** workspace, creates, edits,
@@ -29,8 +29,10 @@ the workspace's source files chunked by symbol and embedded by the provider you 
 kept on this computer, updated as files change. In **Write code** and **Study the project** the
 agent looks for code in that order: symbols, then the index, then ripgrep.
 
-Private: never published to npm, the Marketplace or Open VSX (`private: true`; not in
-`.github/scripts/release-plan.mjs`). Build the `.vsix` and install it yourself (below).
+On the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.agent)
+(`dudko-dev.agent`); not on npm (`private: true`; not in `.github/scripts/release-plan.mjs`) and not
+yet on Open VSX. Or build the `.vsix` and install it yourself (below). Privacy:
+https://agent.dudko.dev/privacy/#vscode.
 
 ## What it does
 
@@ -374,7 +376,11 @@ cd apps/vscode && pnpm package      # builds, then dist/agent.vsix (vsce, --no-d
 code --install-extension dist/agent.vsix
 ```
 
-Never `vsce publish` / `ovsx publish`: this extension is not published anywhere.
+**Publishing** is the owner's, by hand: bump `version` here (a release PR of its own), merge, run
+the **Publish VS Code extension** workflow (`.github/workflows/publish-vscode.yml`) from `main`. It
+publishes through the Marketplace's Trusted Publishing (`vsce publish --oidc`: no token stored; the
+publisher's policy names that workflow and the `release` environment) and attaches the `.vsix` to a
+`vscode-v<version>` GitHub release. Never `vsce publish` from a machine.
 
 ## Tests
 

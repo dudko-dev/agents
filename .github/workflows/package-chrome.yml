@@ -1,0 +1,50 @@
+name: Package Chrome extension
+
+# Builds apps/chrome and attaches the zip the Chrome Web Store takes to a GitHub release tagged
+# `chrome-v<version>` (the manifest's own version). It uploads nothing to the store: the owner
+# uploads the zip in the developer dashboard (apps/chrome/README.md, "Publishing").
+#
+# By hand only, from main: bump `version` in apps/chrome/manifest.json (its own PR), merge, run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build the store zip
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm nx build chrome
+      - name: Zip
+        id: zip
+        working-directory: apps/chrome
+        run: |
+          set -euo pipefail
+          pnpm pack:store
+          VERSION=$(node -p "require('./manifest.json').version")
+          echo "version=$VERSION" >>"$GITHUB_OUTPUT"
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.zip.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="chrome-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" apps/chrome/agent-chrome.zip --clobber
+          else
+            gh release create "$TAG" apps/chrome/agent-chrome.zip --target "$GITHUB_SHA" \
+              --title "Agent by dudko.dev for Chrome $VERSION" \
+              --notes "The zip for the Chrome Web Store (load it unpacked to try it: unzip, chrome://extensions, Load unpacked)."
+          fi

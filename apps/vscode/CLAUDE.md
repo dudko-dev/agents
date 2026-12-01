@@ -11,8 +11,13 @@ shown in VS Code's diff first, a command as its exact line); the Problems panel 
 symbols / outline / references / definitions / implementations / call hierarchy (read-only); an
 opt-in code index searched by meaning (`search_code_semantic`); the chat's modes (Write code, Fix a failing test,
 Review, Study the project); a project's conventions (instructions, skills, `.claude` permissions)
-and, on request, the editor's context. No MCP yet. Private: never published (npm, the Marketplace,
-Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
+and, on request, the editor's context. No MCP yet. Published to the Visual Studio Marketplace ONLY by
+`.github/workflows/publish-vscode.yml` (by hand, from main, Trusted Publishing: the publisher's
+policy names that file and the `release` environment - rename neither); never from a machine, never
+to npm (`private: true`, not in `release-plan.mjs`), not yet to Open VSX. `version` is bumped only
+in a release PR of its own. The Marketplace page is this README: keep its links absolute.
+What it sends where is stated in the site's `/privacy/` (`apps/site/src/pages/privacy.astro`):
+change it with the code.
 
 ## Principles
 
@@ -145,7 +150,7 @@ Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
 pnpm nx run-many -t typecheck format:check build test -p vscode
 pnpm nx test:e2e vscode                                # Playwright over dist/webview
 cd apps/vscode && xvfb-run -a pnpm test:integration    # a real VS Code (downloaded to .vscode-test/)
-cd apps/vscode && pnpm package                         # dist/agent.vsix, local only
+cd apps/vscode && pnpm package                         # dist/agent.vsix (publishing: the workflow)
 ```
 
 `test` needs `rg` on PATH (or `RG_PATH`) for the listing and search tests and `git` for the git

@@ -3,6 +3,7 @@
 !dist/extension.cjs
 !dist/webview/**
 !media/agent.svg
+!media/icon.png
 !package.json
 !README.md
 !LICENSE
