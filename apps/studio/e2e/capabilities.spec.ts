@@ -5,6 +5,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { importDefinition, RESEARCH_TO_FILE } from './fixtures.ts'
+import { EXAMPLES, exampleDocument } from '../src/examples.ts'
 
 const FAKE_KEY = 'AIza-e2e-not-a-real-key'
 const STUDIO_ORIGIN = `http://127.0.0.1:${Number(process.env.STUDIO_E2E_PORT) || 4176}`
@@ -28,6 +30,11 @@ const addKey = async (page: Page) => {
 }
 
 const startExample = async (page: Page, name: RegExp) => {
+  if (name.test('Research to a file')) {
+    await importDefinition(page, RESEARCH_TO_FILE, 'research-to-a-file.json')
+    await page.getByRole('textbox', { name: 'Request' }).fill('What is a pipeline of agents?')
+    return
+  }
   await page.getByRole('button', { name: 'Start from an example' }).click()
   await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
 }
@@ -47,24 +54,38 @@ const scripted =
     return { text: 'Worked on it.' }
   }
 
-test('the example chooser offers every example; each opens whole on the canvas', async ({
+test('the example chooser: every example a card - the job, what you get, its nodes - and each opens valid', async ({
   page,
 }) => {
   const violations = watchPolicy(page)
   await page.goto('./')
   await page.getByRole('button', { name: 'Start from an example' }).click()
   const chooser = page.getByRole('group', { name: 'Examples' })
-  await expect(chooser.getByRole('button')).toHaveCount(4)
-  for (const [name, id, nodes] of [
-    [/Writer and reviewer/, 'write-review-publish', 3],
-    [/Research \(fan-out/, 'research-from-three-angles', 5],
-    [/Router/, 'support-triage', 4],
-    [/Research to a file/, 'research-to-a-file', 2],
-  ] as const) {
-    if (!(await chooser.isVisible())) await page.getByRole('button', { name: 'Example' }).click()
-    await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
-    await expect(page.getByLabel('Pipeline id')).toHaveValue(id)
-    await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(nodes)
+  await expect(chooser.getByRole('button')).toHaveCount(EXAMPLES.length)
+  for (const e of EXAMPLES) {
+    if (!(await chooser.isVisible()))
+      await page.getByRole('button', { name: 'Example', exact: true }).click()
+    const cardButton = page
+      .getByRole('group', { name: 'Examples' })
+      .getByRole('button', { name: new RegExp(e.label) })
+    await expect(cardButton).toContainText(`${e.definition.nodes.length} nodes`)
+    await expect(cardButton).toContainText(e.deliverable.slice(0, 30))
+    await cardButton.click()
+    await expect(page.getByLabel('Pipeline id')).toHaveValue(exampleDocument(e).name)
+    await expect(page.locator('.st-editor .awr-canvas__node')).toHaveCount(
+      e.definition.nodes.length,
+    )
+    // The editor's own check: no error (a loop is a warning).
+    await expect(page.locator('[data-tool="issues"]')).not.toContainText('error')
+    // The sample input fills the run bar (one line there).
+    await expect(page.getByRole('textbox', { name: 'Request' })).toHaveValue(
+      new RegExp(
+        e.request
+          .split('\n')[0]!
+          .slice(0, 40)
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      ),
+    )
   }
   expect(violations).toEqual([])
 })
@@ -140,7 +161,7 @@ test.describe('an MCP server of your own', () => {
 
 test('a skill of your own: added, offered to a node, kept across a reload', async ({ page }) => {
   await page.goto('./')
-  await startExample(page, /Router/)
+  await startExample(page, /Support inbox triage/)
   const panel = page.locator('details.st-cap', { hasText: 'Skills' })
   await panel.locator('summary').click()
   await panel.getByLabel('Skill name').fill('Not A Name')

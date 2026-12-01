@@ -5,7 +5,7 @@
 // never stored by the Studio) and their own skills (text kept in localStorage). A node gets one only
 // when it ticks it in the inspector. All of this runs in the in-browser mode only (LocalStudio):
 // none of it talks to an executor.
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { defineSkill, type Skill, type VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useVirtualFiles } from '@dudko.dev/agent-web-react'
 import type { UseMcpServersReturn } from '@dudko.dev/agent-web-react/mcp'
@@ -304,8 +304,41 @@ export const McpPanel = ({ mcp }: { mcp: UseMcpServersReturn }) => {
 
 // ── Workspace files ──────────────────────────────────────────────────────────
 
-export const FilesPanel = ({ vfs }: { vfs: VirtualFileSystem }) => {
+/** A picture of the workspace, small, beside its name (img-src allows data: URIs). */
+const Thumb = ({
+  path,
+  dataUrl,
+}: {
+  path: string
+  dataUrl: (path: string) => Promise<string | undefined>
+}) => {
+  const [src, setSrc] = useState<string>()
+  useEffect(() => {
+    let alive = true
+    void dataUrl(path).then((u) => alive && setSrc(u))
+    return () => {
+      alive = false
+    }
+  }, [path, dataUrl])
+  return src ? <img className="st-thumb" src={src} alt="" width={28} height={28} /> : null
+}
+
+export const FilesPanel = ({
+  vfs,
+  onPreview,
+  refreshKey,
+}: {
+  vfs: VirtualFileSystem
+  /** Open a page of the workspace in the Preview pane. */
+  onPreview?: (path: string) => void
+  /** Changes when the workspace may have: a run ended. */
+  refreshKey?: string | number
+}) => {
   const files = useVirtualFiles(vfs)
+  const refresh = files.refresh
+  useEffect(() => {
+    if (refreshKey !== undefined) void refresh()
+  }, [refreshKey, refresh])
   return (
     <Card
       title="Files"
@@ -315,10 +348,23 @@ export const FilesPanel = ({ vfs }: { vfs: VirtualFileSystem }) => {
       <ul className="st-cap__list" aria-label="Files">
         {files.files.map((f) => (
           <li key={f.path} data-file={f.path}>
+            {f.mimeType.startsWith('image/') ? (
+              <Thumb path={f.path} dataUrl={files.dataUrl} />
+            ) : null}
             <span className="st-cap__name" title={f.path}>
               {f.path}
             </span>
             <span className="st-muted st-small">{f.size} B</span>
+            {onPreview && /\.html?$/i.test(f.path) ? (
+              <button
+                type="button"
+                className="st-link"
+                aria-label={`Preview ${f.path}`}
+                onClick={() => onPreview(f.path)}
+              >
+                Preview
+              </button>
+            ) : null}
             <button
               type="button"
               className="st-link"

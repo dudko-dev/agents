@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
+import { importDefinition } from './fixtures.ts'
 
 /**
  * The pipeline editor in a real page - Pipeline Studio's in-browser mode, the editor's home since
@@ -28,15 +29,15 @@ const saved = (page: Page) =>
       )?.definition,
   )
 
-/** The Studio on the first example (a writer and a reviewer in a loop, then the publisher). */
+/** The Studio on the review loop (a writer and a reviewer in a loop, then the publisher). */
 const open = async (page: Page) => {
   await page.goto('./')
-  await page.getByRole('button', { name: 'Start from an example' }).click()
-  await page
-    .getByRole('group', { name: 'Examples' })
-    .getByRole('button', { name: /Writer and reviewer/ })
-    .click()
+  await importDefinition(page)
   await expect(node(page, 'writer')).toBeVisible()
+  // The run bar's request (an example would have filled it).
+  await page
+    .getByRole('textbox', { name: 'Request' })
+    .fill('A release note for v2: pipelines, a graph of agents with conditions and loops')
 }
 
 /** A (fake) Gemini key in the Model panel. */

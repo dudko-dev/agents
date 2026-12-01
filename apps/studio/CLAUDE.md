@@ -30,7 +30,16 @@
   `src/capabilities.tsx`; never secrets (no store here). A model ON the device is WebLLM through the
   React package's `useWebLLMModel` with `src/device-model.ts` (literal dynamic imports), loaded only
   on "Download and load", each model's licence linked beside it (and on the site's /terms/). The
-  examples (`src/examples.ts`) are the demo's old /pipeline/ page's, plus one with a tool. The canvas
+  examples (`src/examples.ts`) are business cases (fictional samples, a deliverable each; the website
+  generator is the nine-step chain); `tests/examples.test.ts` validates every graph. Node tools
+  beyond files (`src/node-tools.ts`, `configureNode`): `images` -> the core's `media` (generate_image
+  into `settings.imageFolder`), `search` -> the core's `search` (Gemini grounding, the Google key's
+  vault ref), and **`deploy`, the human step** (`src/deploy.ts`): `toolApproval.rules.deploy = 'ask'`
+  on EVERY node, merged last so nothing loosens it (security boundary: `tests/node-tools.test.ts`,
+  a mutation check for any change); a rejection stops the run. **The Preview runs nothing it shows**
+  (`src/preview.ts`: `PREVIEW_SANDBOX` empty, the document's own CSP, the inherited one; images and
+  CSS inlined, nothing fetched) - `tests/preview.test.ts` and the e2e pin it; never add
+  allow-scripts or allow-same-origin there. The canvas
   is kept across a reload (`agent-studio:draft`, a draft - not a version). Say what the engine does not do (no resume at a
   failed node: Run again starts over; a run ends with its page: Interrupted) rather than faking it.
 - **The operator token** lives in the core's vault (`src/settings.ts`, database `agent-studio`),

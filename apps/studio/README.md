@@ -14,11 +14,31 @@ wins after that (`initialMode` in `src/mode.ts`).
 The Studio opens straight into work - no executor, no account:
 
 - **The first screen** explains the two ways and starts a pipeline: empty, or from an example
-  (**Start from an example** opens a small chooser; **Example** above the list does the same later):
-  a writer and a reviewer in a loop, research from three angles (fan-out and fan-in), a router with
-  three branches - the pipelines the demo's old /pipeline/ page had (that address redirects here
-  now) - and research written to a file (a node with a tool). The canvas, saved or not, is kept
-  across a reload.
+  (**Start from an example** opens a chooser; **Example** above the list does the same later).
+  Each example is a job someone would pay for, with a realistic sample input (fictional companies)
+  and a deliverable a business uses; its card says the business question, **what you get** and its
+  node count (`src/examples.ts`):
+  1. **Website generator** (the flagship, nine steps): Idea → Elaboration → Design system
+     (`tokens.css`, `guidelines.md`) → Interfaces (native web components, `DEPENDENCIES.md` with
+     each dependency's licence and maintenance - by default none) → Product (the pages, with
+     generated images) → Review (routes fixes back to Product, Design system or Interfaces) →
+     Testing (`TEST-REPORT.md`: HTML basics, links and images inside the site, alt text, the
+     contrast of every token pair computed; fail routes back) → **Deploy, a human step** → Verification.
+  2. **Product launch kit** (fan-out and fan-in): landing section, X / LinkedIn / Telegram posts,
+     launch email, changelog, a cover image → an editor that makes them agree, `/launch/kit.md`.
+  3. **Market research memo**: planner → market, costs and risks researchers (web search on a
+     Google key; otherwise they say they cannot browse) → a fact-checker loop → a decision memo with
+     estimates marked, and an SVG chart.
+  4. **Support inbox triage**: five tickets → billing / bug / refund / product desks → drafted replies,
+     bug reports, a table for the team lead.
+  5. **Localization for launch**: ru, de, es in parallel, each back-translation checked with a revise
+     loop, glossary and character limits.
+  6. **Sales outreach**: three leads → account research → first emails and follow-ups → `leads.csv`.
+  7. **Illustrated onboarding explainer**: a six-page story → an illustration per page → an HTML
+     picture book.
+  8. **Meeting to action plan**: a transcript → decisions, owners, deadlines, risks → `tasks.csv` and
+     the follow-up email.
+  The canvas, saved or not, is kept across a reload.
 - **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
   (`agent-studio-local`, `src/local-store.ts`). Save version writes the canvas as the next version
   (v1, v2, ...) after the format's validator passed it (a secret VALUE is refused, as an executor
@@ -32,7 +52,12 @@ The Studio opens straight into work - no executor, no account:
   Gemma 3, Llama 3.2): downloaded from the model hosts once you press **Download and load**, kept
   in the browser's cache, then no call leaves the device; its licence is linked beside it.
 - **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
-  workspace kept on this device; the Files panel lists and deletes them), your own **MCP servers**
+  workspace kept on this device; the Files panel lists them - pictures with a thumbnail - opens an
+  HTML page in the **Preview** and deletes them), **Generate images** (the core's `generate_image`
+  on your Google - Gemini image - or OpenAI key, into the node's `settings.imageFolder`; without
+  such a key the node draws SVG itself, as its prompt says), **Web search** (the core's
+  `web_search` through Google Search grounding, on a Google key), **Deploy** (the human step, below),
+  your own **MCP servers**
   (Streamable HTTP, added in the MCP panel - none, a bearer token for this visit, or OAuth, which
   brings you back to /studio/; the server must allow this origin), and your own **skills** (a name,
   when to use it, its instructions - kept in this browser) (`src/capabilities.tsx`). Answers are
@@ -41,6 +66,20 @@ The Studio opens straight into work - no executor, no account:
   runs IN the page - the core's pipeline engine through the React package's `usePipeline`, one real
   agent per node. The canvas is live (node statuses, the edges that fired, each node's activity,
   the answer). **Stop** cancels it.
+- **Deploy is asked of you.** A node with the `deploy` tool stops on a card - "Deploy needs your
+  approval" - through the core's tool-approval gate (`deploy` is `ask` on every node, whatever else;
+  `src/node-tools.ts`). Approved, the folder is published: a .zip to download and a preview here.
+  Rejected, the run stops at Deploy and says nothing was published. Pushing to GitHub or GitLab is
+  not there yet (it needs a token scoped to one repository). Each node's card lists the files it
+  wrote in the run.
+- **Preview** (`src/SitePreview.tsx`, `src/preview.ts`): a page of the workspace in an iframe that
+  runs NONE of it - an empty `sandbox` (no scripts, an opaque origin), a policy of the document's
+  own first in its head (no script, no connection), and the Studio's own policy, which an `srcdoc`
+  frame inherits. Its stylesheets and images come from the workspace, inlined (`<style>`, data:
+  URIs); nothing is fetched. A page of web components shows the markup they enhance (the examples
+  build pages that read without JavaScript); running the components themselves would need a frame
+  on another origin - not here yet. Desktop / phone width, **Download .zip** of the page's folder
+  (`src/zip.ts`: a stored ZIP written in the page, no dependency).
 - **Runs** are kept on the device (the last 50 of each pipeline), each with its final canvas, its
   node visits and its answer. A failed, cancelled or interrupted run has **Run again**.
 - **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.

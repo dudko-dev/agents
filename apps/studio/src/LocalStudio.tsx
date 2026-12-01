@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import {
   VaultCredentialStore,
   VirtualFileSystem,
+  type AgentEvent,
   type ModelInput,
   type Skill,
 } from '@dudko.dev/agent-web'
@@ -52,8 +53,11 @@ import {
   type LocalVersionSummary,
 } from './local-store.ts'
 import {
+  buildImageModel,
   buildModel,
   choiceLabel,
+  imageProviderFor,
+  SEARCH_MODEL,
   DEVICE_MODELS,
   credentialRef,
   nodeModelId,
@@ -71,6 +75,9 @@ import { createDeviceModel } from './device-model.ts'
 import { FilesPanel, McpPanel, readSkills, saveSkills, SkillsPanel } from './capabilities.tsx'
 import { studioClientMetadataUrl } from './oauth-client.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
+import { SitePreview } from './SitePreview.tsx'
+import { createDeployTools, type Deployment } from './deploy.ts'
+import { configureNode } from './node-tools.ts'
 
 type Tab = 'editor' | 'runs'
 
@@ -393,9 +400,11 @@ const ExampleChooser = ({
     {EXAMPLES.map((e) => (
       <button key={e.id} type="button" className="st-example" onClick={() => onPick(e)}>
         <span className="st-example__name">{e.label}</span>
+        <span className="st-example__question">{e.question}</span>
         <span className="st-muted st-small">
-          {e.definition.nodes.length} nodes · “{e.request}”
+          <b>What you get:</b> {e.deliverable}
         </span>
+        <span className="st-example__meta">{e.definition.nodes.length} nodes</span>
       </button>
     ))}
     {onClose ? (
@@ -445,7 +454,6 @@ const Welcome = ({
             New pipeline
           </button>
         </div>
-        {choosing ? <ExampleChooser onPick={onExample} /> : null}
       </section>
       <section className="st-way" aria-labelledby="way-executor">
         <div className="st-way__head">
@@ -466,6 +474,12 @@ const Welcome = ({
         </div>
       </section>
     </div>
+    {choosing ? (
+      <>
+        <h2>Start from an example</h2>
+        <ExampleChooser onPick={onExample} />
+      </>
+    ) : null}
   </div>
 )
 
@@ -640,6 +654,8 @@ export const LocalStudio = ({
   const [, setTick] = useState(0)
   // The example chooser is open (on the first screen, or over the editor from the list's head).
   const [choosing, setChoosing] = useState(false)
+  // A page of the workspace open in the Preview pane.
+  const [previewPath, setPreviewPath] = useState<string>()
 
   // Which providers have a key: asked of the vault, the keys themselves not kept here.
   useEffect(() => {
@@ -762,6 +778,7 @@ export const LocalStudio = ({
   }
 
   const start = (doc: PipelineDocument, request = '') => {
+    setPreviewPath(undefined)
     setStarted((n) => n + 1)
     setSelected(undefined)
     setVersions([])
@@ -896,9 +913,83 @@ export const LocalStudio = ({
     [],
   )
   const fileTools = useMemo(() => createFileTools(workspace) as AgentToolSet, [workspace])
+  // The deploy tool: the human step (deploy.ts). Every call is a question to the person (the
+  // card below); approved, the folder is published - its .zip and its preview here.
+  const [deployment, setDeployment] = useState<Deployment>()
+  const deployTools = useMemo(() => createDeployTools(workspace, setDeployment), [workspace])
   const toolRegistry = useMemo<Record<string, AgentToolSet>>(
-    () => ({ files: fileTools }),
-    [fileTools],
+    () => ({
+      files: fileTools,
+      deploy: deployTools,
+      // Parts of the agent's config, not tool sets: configureNode switches them on (node-tools.ts).
+      images: {} as AgentToolSet,
+      search: {} as AgentToolSet,
+    }),
+    [fileTools, deployTools],
+  )
+  // The image model of "Generate images": the person's Google (Gemini image) or OpenAI key.
+  const imageProvider = imageProviderFor(keyed)
+  const [imageModel, setImageModel] = useState<Awaited<ReturnType<typeof buildImageModel>>>()
+  useEffect(() => {
+    if (!imageProvider) {
+      setImageModel(undefined)
+      return
+    }
+    let alive = true
+    void keys
+      .getApiKey(credentialRef(imageProvider))
+      .then((key) => (key ? buildImageModel(imageProvider, key) : undefined))
+      .then(
+        (m) => alive && setImageModel(() => m),
+        () => alive && setImageModel(undefined),
+      )
+    return () => {
+      alive = false
+    }
+  }, [imageProvider, keys, keyVersion])
+
+  // The question the deploy tool asks: one at a time, answered on the card.
+  const [approval, setApproval] = useState<{
+    folder: string
+    answer: (approved: boolean) => void
+  }>()
+  const stopRef = useRef<() => void>(() => {})
+  const onApproval = useCallback(
+    (req: { toolName: string; input: unknown }) =>
+      new Promise<boolean>((resolve) => {
+        const folder =
+          (req.input as { folder?: unknown } | undefined)?.folder?.toString() ?? '(a folder)'
+        setApproval({
+          folder,
+          answer: (approved) => {
+            setApproval(undefined)
+            resolve(approved)
+            if (!approved) {
+              // Rejected: the run stops at this node, and says so.
+              setNotice(undefined)
+              setError(`Deploy was not approved: the run stopped at Deploy. Nothing was published.`)
+              stopRef.current()
+            }
+          },
+        })
+      }),
+    [],
+  )
+  const nodeTools = useMemo(
+    () => ({
+      ...(imageModel ? { imageModel, files: workspace } : {}),
+      ...(keyed.has('google')
+        ? {
+            search: {
+              credentialRef: credentialRef('google'),
+              model: SEARCH_MODEL,
+              credentials: keys,
+            },
+          }
+        : {}),
+      onApproval,
+    }),
+    [imageModel, workspace, keyed, keys, onApproval],
   )
   // The person's own MCP servers: their list under the Studio's own key (not the demo's or the
   // app's, on the same origin), OAuth back to this page.
@@ -942,6 +1033,26 @@ export const LocalStudio = ({
           label: 'Workspace files',
           description: 'Read and write the files of the workspace on this device (fs_* tools).',
         },
+        {
+          id: 'images',
+          label: 'Generate images',
+          description: imageProvider
+            ? `Make pictures with ${imageProvider === 'google' ? 'Google’s Gemini image model' : 'OpenAI’s image model'} on your key (generate_image), saved into the workspace.`
+            : 'Make pictures (generate_image). Not in effect now: no Google or OpenAI key is saved - the node draws SVG illustrations itself instead.',
+        },
+        {
+          id: 'search',
+          label: 'Web search',
+          description: keyed.has('google')
+            ? 'Search the web (web_search) through Google Search grounding, on your Google key.'
+            : 'Search the web (web_search). Not in effect now: it needs a Google key - the node says it cannot browse.',
+        },
+        {
+          id: 'deploy',
+          label: 'Deploy (asks you)',
+          description:
+            'Publish a folder: a .zip and a preview here - only after you approve it on the card. Push to GitHub / GitLab: later.',
+        },
       ] as PipelineOption[],
       mcpServers: connectedKey
         .split('|')
@@ -949,7 +1060,7 @@ export const LocalStudio = ({
         .map((id) => ({ id })) as PipelineOption[],
       skills: skills.map((s) => ({ id: s.name, description: s.description })) as PipelineOption[],
     }),
-    [connectedKey, skills],
+    [connectedKey, skills, imageProvider, keyed],
   )
 
   // ── Running, in this page ──────────────────────────────────────────────────
@@ -978,18 +1089,46 @@ export const LocalStudio = ({
       }
       const model = (defaultModel ?? models[node.model as string]) as ModelInput
       return nodeResolver({
-        // Nobody is asked: the tools a node can name are the workspace on this device and the
-        // person's own MCP servers, ticked node by node in the inspector.
+        // The tools a node can name are ticked node by node in the inspector; nobody is asked,
+        // except for `deploy`, which always is (configureNode).
         base: { model, toolApproval: { mode: 'autopilot' } },
         models,
         tools: toolRegistry,
         mcpServers: mcpRegistry,
         skills: skillRegistry,
+        configure: (config, n) => configureNode(config, n, nodeTools),
       })(node)
     },
-    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry],
+    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry, nodeTools],
   )
-  const pipeline = usePipeline(definition ?? EMPTY, { resolveNode })
+  // What each node wrote into the workspace this run (fs_write, generate_image): on its card.
+  const [produced, setProduced] = useState<Record<string, string[]>>({})
+  const onEvent = useCallback((event: AgentEvent) => {
+    const e = event as AgentEvent & {
+      nodeId?: string
+      name?: string
+      output?: unknown
+      ok?: boolean
+    }
+    if (e.type === 'pipeline.started') setProduced({})
+    if (e.type !== 'step.tool-result' || !e.ok || !e.nodeId) return
+    const out = e.output as { written?: unknown; path?: unknown } | undefined
+    const path =
+      e.name === 'fs_write' && typeof out?.written === 'string'
+        ? out.written
+        : e.name === 'generate_image' && typeof out?.path === 'string'
+          ? out.path
+          : undefined
+    if (!path) return
+    const id = e.nodeId
+    setProduced((p) => ({ ...p, [id]: [...new Set([...(p[id] ?? []), path])] }))
+  }, [])
+  const pipeline = usePipeline(definition ?? EMPTY, { resolveNode, onEvent })
+  stopRef.current = pipeline.stop
+  // A question left open when the run ended (stopped, failed) is not a question any more.
+  useEffect(() => {
+    if (!pipeline.isRunning) setApproval(undefined)
+  }, [pipeline.isRunning])
 
   // A run's end is written once the hook has folded it (it was running, it is not any more).
   useEffect(() => {
@@ -1025,6 +1164,8 @@ export const LocalStudio = ({
 
   const startRun = async (request: string) => {
     setError(undefined)
+    setDeployment(undefined)
+    setProduced({})
     if (pipeline.isRunning || liveRun.current) return undefined
     const needsDefault = (definition?.nodes ?? []).some((n) => n.model === undefined)
     if (needsDefault && !defaultModel) {
@@ -1103,7 +1244,11 @@ export const LocalStudio = ({
   const liveId = running ? liveRun.current?.run.runId : undefined
 
   let work: ReactNode
-  if (!definition) {
+  if (previewPath) {
+    work = (
+      <SitePreview vfs={workspace} path={previewPath} onClose={() => setPreviewPath(undefined)} />
+    )
+  } else if (!definition) {
     work = listed ? (
       <Welcome
         onNew={newPipeline}
@@ -1195,6 +1340,47 @@ export const LocalStudio = ({
             </button>
           ) : null}
         </div>
+        {approval ? (
+          <div
+            className="st-approval"
+            role="alertdialog"
+            aria-label="Approve the deploy"
+            data-testid="approval"
+          >
+            <strong>Deploy needs your approval</strong>
+            <p>
+              The pipeline wants to publish <code>{approval.folder}</code>: its files become a .zip
+              to download and a preview in this browser. Nothing is pushed anywhere (GitHub /
+              GitLab: later). Look at it first in the Files panel's Preview if you like.
+            </p>
+            <div className="st-approval__actions">
+              <button
+                type="button"
+                className="st-btn st-btn--primary"
+                onClick={() => approval.answer(true)}
+              >
+                Approve and deploy
+              </button>
+              <button type="button" className="st-btn" onClick={() => approval.answer(false)}>
+                Reject
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {deployment ? (
+          <div className="st-deployed" role="status" data-testid="deployed">
+            <span>
+              Deployed <code>{deployment.folder}</code> ({deployment.files.length} files)
+            </span>
+            <button
+              type="button"
+              className="st-btn st-btn--small"
+              onClick={() => setPreviewPath(`${deployment.folder}index.html`)}
+            >
+              Open preview
+            </button>
+          </div>
+        ) : null}
         {notice ? (
           <p className="st-notice" role="status">
             {notice}
@@ -1219,6 +1405,25 @@ export const LocalStudio = ({
               controller={editorController}
               models={modelOptions}
               renderContent={(text) => <Markdown text={text} />}
+              renderNode={({ node: n, card }) =>
+                produced[n.id]?.length ? (
+                  <div className="st-node">
+                    {card}
+                    <ul className="st-node__files" aria-label={`Files ${n.name ?? n.id} wrote`}>
+                      {produced[n.id]!.slice(0, 6).map((f) => (
+                        <li key={f} title={f}>
+                          {f.split('/').pop()}
+                        </li>
+                      ))}
+                      {produced[n.id]!.length > 6 ? (
+                        <li>+{produced[n.id]!.length - 6} more</li>
+                      ) : null}
+                    </ul>
+                  </div>
+                ) : (
+                  card
+                )
+              }
               tools={editorOptions.tools}
               mcpServers={editorOptions.mcpServers}
               skills={editorOptions.skills}
@@ -1298,7 +1503,11 @@ export const LocalStudio = ({
         />
         <McpPanel mcp={mcp} />
         <SkillsPanel skills={skills} onChange={setSkills} />
-        <FilesPanel vfs={workspace} />
+        <FilesPanel
+          vfs={workspace}
+          onPreview={setPreviewPath}
+          refreshKey={`${runs.length}:${pipeline.status}`}
+        />
         <aside className="st-side" aria-label="Pipelines">
           <div className="st-side__head">
             <h2>Pipelines</h2>

@@ -57,7 +57,10 @@ package, six private apps and private examples (with their shared package):
   (WebLLM, after a "Download and load"; the CSP's only addition for it is 'wasm-unsafe-eval'),
   node tools (the workspace files on a device VFS), the person's own MCP servers (`useMcpServers`,
   OAuth back to /studio/) and skills, the examples the demo's /pipeline/ page had - nothing sent to
-  an executor. Its `e2e/editor.spec.ts` is the editor's browser test (moved from the React package).
+  an executor; eight business-case examples (the flagship: a nine-step website generator with
+  generated images, a review loop, tests and a HUMAN deploy step - the core's tool approval, `deploy`
+  always asked), a Preview of workspace pages that runs none of their scripts, and "Download .zip".
+  Its `e2e/editor.spec.ts` is the editor's browser test (moved from the React package).
   ON AN EXECUTOR (the front end of `examples/pipelines`): connect (its URL; the operator token in the
   core's vault, database `agent-studio`), pipelines and versions, Save version (the ui package's
   `pipeline-format`), runs started and watched live (the executor's SSE through the ui package's

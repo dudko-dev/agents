@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 import { recordViolations } from './policy.ts'
+import { importDefinition } from './fixtures.ts'
 
 const EXECUTOR = () => process.env.EXECUTOR_URL as string
 const TOKEN = () => process.env.EXECUTOR_TOKEN as string
@@ -37,10 +38,12 @@ const listed = (page: Page) =>
     name: /Write, review, publish/,
   })
 
-/** "Start from an example", then the one named. */
-const startExample = async (page: Page, name: RegExp) => {
-  await page.getByRole('button', { name: 'Start from an example' }).click()
-  await page.getByRole('group', { name: 'Examples' }).getByRole('button', { name }).click()
+/** The review loop on the canvas (Import JSON), named as the old example was. */
+const startExample = async (page: Page, _name?: RegExp) => {
+  void _name
+  await importDefinition(page)
+  await page.getByLabel('Pipeline id').fill('write-review-publish')
+  await page.getByRole('textbox', { name: 'Request' }).fill('A release note for v2')
 }
 
 const nodeOf = (c: GeminiCall): string | undefined => {
