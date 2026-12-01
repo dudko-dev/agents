@@ -1,3 +1,9 @@
+# 0.0.3 / 2026-12-01
+
+### :tada: Enhancements
+- Page context: `send(text, { context })`, `previewPageContext`, `pageContextCollector` from the ui package's controller (#222)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.7
+
 # 0.0.2 / 2026-11-30
 
 ### :tada: Enhancements

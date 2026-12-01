@@ -677,9 +677,20 @@ read-only when its MCP server says so (`annotations.readOnlyHint`) or you marked
 it: `defineTool({ readOnly: true, … })` / `markReadOnly(tool)`. Unknown counts as
 "may write".
 
+**What the card says.** A tool may give its own words about a call for the person
+to read in place of the raw input: `withApprovalSummary(tool, (input) => string |
+undefined | Promise<…>)` (`approvalSummaryOf(tool)` reads it back). It is called only
+when someone is asked, before `tool.approval-requested`; its text - control
+characters removed, at most `APPROVAL_SUMMARY_CHARS` (4000) - is `summary` on the
+request and on the event (a write's path and line counts, a commit's message as
+text). One that throws or returns nothing is left out; it never changes what is
+decided or what runs. The request also carries `toolCallId`, the model's id of the
+call, so a host can tie its answer to the call that then runs. The React package's
+card shows `summary` as text in place of the input. The Node sibling has the same.
+
 A denied call fails with `ToolDeniedError` ("…do not retry it…"), so the model
 sees the refusal and the replanner can route around it. Events:
-`tool.approval-requested { id, name, input, readOnly, rule? }` (only when someone is
+`tool.approval-requested { id, name, input, readOnly, rule?, summary? }` (only when someone is
 asked) and `tool.approval-resolved { id, name, approved, reason, automatic }`.
 The gate runs inside each tool's `execute`, so it covers native and prompted
 tool-calling, MCP tools and host tools called by subagents alike.
@@ -3364,7 +3375,7 @@ neither.
 | --- | --- |
 | `skill.activated` | `name, by: 'plan' \| 'tool', server?` (`server`: the MCP server of a skill served with `skills: true`) |
 | `tools.discovered` | `step?, query, names` — `find_tools` activated more tools |
-| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?` (`subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
+| `tool.approval-requested` | `id, name, input, readOnly, step?, subagent?, app?, mcpSkills?, skill?, rule?, summary?` (`summary`: the tool's own words about the call, `withApprovalSummary`; `subagent: { id, depth }` when a helper the model started is asking; `app: { server, tool, resourceUri }` when an [MCP App](#mcp-apps-a-servers-interface-for-a-tool) asks - `agent.approveAppToolCall`; `mcpSkills`: the call runs code while the run acts on these [MCP skills](#mcp-skills-experimental), so it is asked whatever the mode says; `skill` (`McpSkillConsentView`, with `name: 'load_skill'`): not a tool call but an [MCP server's skill](#mcp-skills-experimental) about to enter the model's context - its server, name, description, size, files and the text the model would read; `dynamic` / `noFileListing` for a [generated one](#mcp-skills-experimental): the copy the agent just read) |
 | `tool.approval-resolved` | `id, name, approved, reason?, automatic` |
 | `user.question-asked` | `id, question, options: { label, description? }[], multiple, allowOther, step?, subagent?` — the model asked the person a question ([`askUser`](#asking-the-user-a-question-with-choices)) and `onQuestion` is being called. The model's text, cleaned: show it as plain text. `subagent: { id, depth }` when a helper or a subagent asks |
 | `user.question-answered` | `id, action: 'choice' \| 'other' \| 'declined' \| 'timeout' \| 'stopped', automatic, choice?, reason?: 'handler-error' \| 'invalid-answer' \| 'cannot-park'` — how it ended: `choice` holds the labels picked; never the person's own words (an `other` answer goes to the model as the tool's result only). `automatic`: nobody decided |

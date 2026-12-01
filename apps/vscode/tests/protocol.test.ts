@@ -5,6 +5,7 @@ import test from 'node:test'
 import {
   BRIDGE_BASE_URL,
   BRIDGE_LIMITS,
+  CONTEXT_VALUE_CHARS,
   bridgePathOf,
   hostMessageOf,
   webviewMessageOf,
@@ -143,4 +144,24 @@ test('host messages: checked the same way on the webview side', () => {
     500,
   )
   assert.deepEqual(hostMessageOf({ type: 'new-chat' }), { type: 'new-chat' })
+})
+
+test('guard: a context message - known keys, string values, bounded; anything else dropped', () => {
+  assert.deepEqual(hostMessageOf({ type: 'context', context: { file: 'a.ts', cursor: '1:2' } }), {
+    type: 'context',
+    context: { file: 'a.ts', cursor: '1:2' },
+  })
+  assert.deepEqual(hostMessageOf({ type: 'context', context: {} }), {
+    type: 'context',
+    context: {},
+  })
+  assert.equal(hostMessageOf({ type: 'context', context: { secret: 'x' } }), undefined)
+  assert.equal(hostMessageOf({ type: 'context', context: { file: 1 } }), undefined)
+  assert.equal(
+    hostMessageOf({ type: 'context', context: { file: 'x'.repeat(CONTEXT_VALUE_CHARS + 1) } }),
+    undefined,
+  )
+  assert.equal(hostMessageOf({ type: 'context', context: [] }), undefined)
+  // The webview never sends one.
+  assert.equal(webviewMessageOf({ type: 'context', context: {} }), undefined)
 })

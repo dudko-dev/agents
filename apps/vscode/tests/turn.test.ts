@@ -151,6 +151,7 @@ test('no key for the provider: the turn fails with a message naming the command;
     history: [],
     signal: AbortSignal.abort(new Error('stop before any call')),
     emit: () => {},
+    waitForAnswer: () => Promise.reject(new Error('nobody answers')),
   })
   await assert.rejects(turn, (err: Error) => !/API key/.test(err.message))
   await r2.dispose()
@@ -171,6 +172,7 @@ test('a setting in error fails the turn with its name', async () => {
       history: [],
       signal: new AbortController().signal,
       emit: () => {},
+      waitForAnswer: () => Promise.reject(new Error('nobody answers')),
     }),
     /dudkoAgent\.model\.baseUrl/,
   )

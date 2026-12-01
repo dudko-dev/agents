@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import type { FileChange, Review } from '../src/tools/write-tools.ts'
+import { planJson } from '../tests/helpers/scripted-model.ts'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
@@ -63,7 +65,11 @@ test.beforeAll(async () => {
 test.afterAll(() => new Promise<void>((r) => server.close(() => r())))
 
 /** The host's side for one page: the channel over the gateway and a scripted agent. */
-const openView = async (page: Page, gateway: ReturnType<typeof createLocalGateway>) => {
+const openView = async (
+  page: Page,
+  gateway: ReturnType<typeof createLocalGateway>,
+  context?: () => Record<string, string>,
+) => {
   const commands: string[] = []
   let chain = Promise.resolve()
   const channel = createViewChannel({
@@ -78,6 +84,7 @@ const openView = async (page: Page, gateway: ReturnType<typeof createLocalGatewa
     session: () => session,
     setSession: (id) => void (session = id),
     onCommand: (c) => void commands.push(c),
+    ...(context ? { context } : {}),
   })
   await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
   await page.goto(`${origin}/view.html`)
@@ -156,6 +163,78 @@ test('the chat follows VS Code’s theme (the body class)', async ({ page }) => 
   await expect(chat).toHaveAttribute('theme', 'dark')
   await page.evaluate(() => document.body.classList.add('vscode-light'))
   await expect(chat).toHaveAttribute('theme', 'light')
+  gateway.close()
+  await runner.dispose()
+})
+
+test('the editor context: the "Sharing" chip shows it; an approval is answered in the chat and the edit is made', async ({
+  page,
+}) => {
+  session = undefined
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  const file = path.join(root, 'src', 'main.ts')
+  await writeFile(file, 'export const a = 1\n')
+  const reviews: FileChange[] = []
+  const plannerPrompts: string[] = []
+  const { model } = scriptedModel((call) => {
+    if (call.stage === 'planner') {
+      plannerPrompts.push(call.user)
+      return { text: planJson([{ id: 's1', description: 'Edit main.ts', tools: ['edit_file'] }]) }
+    }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer') return { text: 'Edited.' }
+    if (call.toolResults.length === 0) {
+      return {
+        toolCalls: [
+          { name: 'edit_file', input: { path: 'src/main.ts', content: 'export const a = 2\n' } },
+        ],
+      }
+    }
+    return { text: 'ok' }
+  })
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'x', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 2,
+    }),
+    key: async () => undefined,
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    write: {
+      readText: (abs) => readFile(abs, 'utf8'),
+      apply: async (c) => {
+        if (c.kind === 'edit') await writeFile(c.target.absolute, c.after)
+      },
+    },
+    review: async (c): Promise<Review> => {
+      reviews.push(c)
+      return { finalText: () => undefined, close: async () => {} }
+    },
+    editorContext: () => ({ file: 'src/main.ts', cursor: '1:8' }),
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  await openView(page, gateway, () => ({ file: 'src/main.ts', cursor: '1:8' }))
+  const chat = page.locator('dd-agent-chat')
+  // The host's context reaches the chat: its chip says what goes with the next message.
+  await expect(chat.getByText(/Sharing/).first()).toBeVisible()
+  const box = chat.getByRole('textbox')
+  await box.fill('Set a to 2')
+  await box.press('Enter')
+  const allow = chat.getByRole('button', { name: 'Allow once' })
+  await expect(allow).toBeVisible()
+  expect(reviews.map((r) => r.kind)).toEqual(['edit'])
+  expect(await readFile(file, 'utf8')).toBe('export const a = 1\n')
+  await allow.click()
+  await expect(chat.getByText('Edited.')).toBeVisible()
+  expect(await readFile(file, 'utf8')).toBe('export const a = 2\n')
+  // The context went with the message: the host's values, in the planner's prompt.
+  expect(plannerPrompts[0]).toContain('src/main.ts')
+  expect(plannerPrompts[0]).toContain('1:8')
   gateway.close()
   await runner.dispose()
 })

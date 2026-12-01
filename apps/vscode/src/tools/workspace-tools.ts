@@ -111,7 +111,15 @@ const numbered = (lines: string[], first: number): string =>
   lines.map((l, i) => `${String(first + i).padStart(5)}  ${l}`).join('\n')
 
 /** The four tools over a host. Each is marked read-only (`markReadOnly`). */
-export const createWorkspaceTools = (host: WorkspaceHost): ToolSet => {
+export interface WorkspaceToolsOptions {
+  /** Instructions of nested folders for a file read (`conventions.ts`), once a turn. */
+  nested?: (folder: WorkspaceFolder, relative: string) => Promise<string | undefined>
+}
+
+export const createWorkspaceTools = (
+  host: WorkspaceHost,
+  options: WorkspaceToolsOptions = {},
+): ToolSet => {
   const deny = (): DenyList => createDenyList(host.denyPatterns())
 
   const readFileTool = tool({
@@ -154,6 +162,7 @@ export const createWorkspaceTools = (host: WorkspaceHost): ToolSet => {
           content = content.slice(0, content.lastIndexOf('\n'))
           truncated = true
         }
+        const nested = await options.nested?.(resolved.folder, resolved.relative)
         return {
           path: resolved.display,
           startLine: first,
@@ -164,6 +173,7 @@ export const createWorkspaceTools = (host: WorkspaceHost): ToolSet => {
             : {}),
           note: DATA_NOTE,
           content,
+          ...(nested ? { instructions: nested } : {}),
         }
       } catch (err) {
         return failure(err)

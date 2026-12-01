@@ -69,6 +69,16 @@ export interface ToolApprovalRequest {
    * not offer "Always allow" on it (the React package's card does not, by default).
    */
   rule?: string
+  /**
+   * The model's id of the call (the AI SDK's `toolCallId`, as the tool's `execute` gets it): ties
+   * an answer to the call that then runs.
+   */
+  toolCallId?: string
+  /**
+   * The tool's own summary of the call (`withApprovalSummary`): plain text for the consent card, in
+   * place of the raw input. Cleaned of control characters, capped.
+   */
+  summary?: string
 }
 
 /** Who asks when an MCP App asks (see `ToolApprovalRequest.app`). */
@@ -171,6 +181,46 @@ export const markReadOnly = <T extends object>(tool: T, readOnly = true): T => {
 export const markCodeExecution = <T extends object>(tool: T, codeExecution = true): T => {
   ;(tool as { codeExecution?: boolean }).codeExecution = codeExecution
   return tool
+}
+
+/**
+ * What a person reads on the consent card for a call, in place of the raw input (a write's path and
+ * line counts, a commit's message): the host's own words, computed from the input before the
+ * question is asked. A summary that fails or is empty is left out. It never changes what is
+ * decided or what runs.
+ */
+export type ApprovalSummarizer = (
+  input: unknown,
+) => string | undefined | Promise<string | undefined>
+
+/** Give a tool an approval summary (see {@link ApprovalSummarizer}). Returns it. */
+export const withApprovalSummary = <T extends object>(
+  tool: T,
+  summarize: ApprovalSummarizer,
+): T => {
+  ;(tool as { approvalSummary?: ApprovalSummarizer }).approvalSummary = summarize
+  return tool
+}
+
+export const approvalSummaryOf = (tool: unknown): ApprovalSummarizer | undefined => {
+  const f = (tool as { approvalSummary?: unknown } | undefined)?.approvalSummary
+  return typeof f === 'function' ? (f as ApprovalSummarizer) : undefined
+}
+
+/** Characters of a summary shown. */
+export const APPROVAL_SUMMARY_CHARS = 4000
+
+/** Control characters (newlines and tabs kept) out, capped; `undefined` for nothing. */
+export const cleanApprovalSummary = (text: unknown): string | undefined => {
+  if (typeof text !== 'string') return undefined
+  const clean = text
+    .replace(/\r\n?/g, '\n')
+    .replace(
+      /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,
+      '',
+    )
+    .trim()
+  return clean ? clean.slice(0, APPROVAL_SUMMARY_CHARS) : undefined
 }
 
 export const isCodeExecutionTool = (tool: unknown): boolean =>
@@ -337,11 +387,15 @@ export const gateToolCall = async (
     codeExecution?: boolean
     /** The MCP skills the run acts on (with `codeExecution` only). */
     mcpSkills?: string[]
+    /** The model's id of the call. */
+    toolCallId?: string
+    /** The tool's approval summary (`withApprovalSummary`). */
+    summarize?: ApprovalSummarizer
   },
   events: ApprovalEvents,
   signal?: AbortSignal,
 ): Promise<void> => {
-  const { codeExecution, mcpSkills: acting, ...shown } = call
+  const { codeExecution, mcpSkills: acting, summarize, ...shown } = call
   const permission = decideToolPermission({
     toolName: call.toolName,
     readOnly: call.readOnly,
@@ -381,11 +435,21 @@ export const gateToolCall = async (
   }
   // Asked by an explicit rule: said, so a UI does not offer a grant that would never answer it.
   const byRule = matchRuleEntry(state.config.rules, call.toolName)
+  // The tool's own words about the call, for the card (never part of the decision).
+  let summary: string | undefined
+  if (summarize) {
+    try {
+      summary = cleanApprovalSummary(await summarize(call.input))
+    } catch {
+      summary = undefined
+    }
+  }
   const req: ToolApprovalRequest = {
     id,
     ...shown,
     ...(bySkill ? { mcpSkills: acting } : {}),
     ...(byRule?.permission === 'ask' ? { rule: byRule.pattern } : {}),
+    ...(summary ? { summary } : {}),
   }
   events.requested(req)
   let decision: { approved: boolean; reason?: string; remember?: boolean }

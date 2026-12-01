@@ -1,3 +1,9 @@
+# 0.0.55 / 2026-12-01
+
+### :tada: Enhancements
+- Optional page context: `run(goal, { context })` and `RunControl.send(text, { context })` take a flat `{ key: string | number | boolean | null }` of what the user is looking at; it reaches the planner, executor, replanner and synthesizer in the USER prompt only, fenced and every line quoted as data (never instructions, never a policy input: approval, egress and tools ignore it), capped and cleaned (`config.pageContext`: `maxChars`, `include`, `exclude`), only the latest shown; memory keeps one `(page: …)` line, events carry the keys only. Off = the requests exactly as before. Exports `cleanPageContext`, `renderPageContext`, `pageContextKeys`, `pageContextNote`, `withPageContextNote`, the `PAGE_CONTEXT_*` bounds and the `PageContext*` / `RunControlSendOptions` types (#222)
+- Docs: `docs/providers.md` "Your own model" - a local OpenAI-compatible server (with or without a key, CORS), any AI SDK provider, a provider of your own (#220)
+
 # 0.0.54 / 2026-11-30
 
 ### :tada: Enhancements
