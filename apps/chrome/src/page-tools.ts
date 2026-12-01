@@ -440,7 +440,9 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     const shown = { tab: tabLabel(target), ...card }
     const asked = decisions.find((d) => d.decision !== 'allow' && d.rule === 'ask')
     const done =
-      kind !== 'secret' && asked ? deps.onAsk?.(siteOf(asked.url) ?? gateSite) : undefined
+      kind !== 'secret' && kind !== 'code' && asked
+        ? deps.onAsk?.(siteOf(asked.url) ?? gateSite)
+        : undefined
     try {
       await ctx.approve(gateName, shown, kind === 'read', () => pageCardSummary(tool, shown, kind))
     } finally {

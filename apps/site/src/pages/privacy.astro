@@ -60,10 +60,12 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         <strong>Kept on your device, in the extension's storage.</strong> Your API keys (and the
         header values of MCP servers you add), encrypted in the extension's IndexedDB with a key the
         browser does not let out (WebCrypto AES-GCM, non-extractable); never in
-        <code>chrome.storage</code>, Web Storage or a log. In IndexedDB too: your chats (until you
+        <code>chrome.storage</code>, Web Storage or a log. The sign-ins to MCP servers that use OAuth
+        (their tokens, encrypted the same way). In IndexedDB too: your chats (until you
         delete them), the files of the workspace, the assistant's memory (its notes and lessons,
         while Memory is on), your own skills, the providers' model lists and the search index of
-        your files and chats. The app's settings and the list of your MCP servers (their addresses,
+        your files and chats. The models you download for search by meaning or speech to text are
+        kept in the extension's cache. The app's settings and the list of your MCP servers (their addresses,
         never a secret) are in the extension's Web Storage. In <code>chrome.storage.local</code>:
         your rule for each site (allow, ask, deny), the page-context switches and the DevTools
         switch.
@@ -86,7 +88,10 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         connected (each with its own key); with web search turned on (off by default), the search
         query to that provider's search; with dictation or voice messages, your recording to the
         speech-to-text provider you chose; to an MCP server you added, the calls the agent makes to
-        its tools. Nothing goes to us. On a site set to Ask (the default) every action on the page
+        its tools; when you sign in to such a server, Chrome's sign-in window opens that server's
+        page and sends the answer back to this extension only. A model for search by meaning or
+        speech to text, when you choose to download one, comes from Hugging Face; your text and
+        recordings then stay on the device. Nothing goes to us. On a site set to Ask (the default) every action on the page
         is shown to you first and done only after you allow it; typing into a secret field is asked
         every time, and closing a tab or a window is always asked.
       </p>

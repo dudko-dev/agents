@@ -186,8 +186,9 @@ package, six private apps and private examples (with their shared package):
   `dist/app/` (`side_panel.default_path` `app/index.html`) - the app's providers, models per role,
   images, web search, voice, memory, skills, MCP servers, chats and files, in the extension's own
   storage (its origin: nothing shared with agent.dudko.dev); without the PWA, "Chat on this
-  device" (WebLLM downloads model code), the models on this device, the two licensed converters
-  (their workers not in the build at all) and MCP OAuth. The host adds tools for the browser's tabs
+  device" (WebLLM downloads model code) and the two licensed converters (neither in the build at
+  all); with the models on this device bundled (onnxruntime's WebAssembly in the package) and the
+  MCP sign-in through `chrome.identity.launchWebAuthFlow`. The host adds tools for the browser's tabs
   and windows, each a thin wrapper over `chrome.tabs` / `chrome.windows` in the service worker,
   reached by a message (`src/protocol.ts`; the worker answers `app/index.html` only), with consent
   rules over the app's (closing asks every time); and PAGES: a snapshot with element refs and
@@ -199,7 +200,7 @@ package, six private apps and private examples (with their shared package):
   microphone - `mic.html`, a side panel cannot prompt -, sharing) and a bar above the composer
   ("Allow on <site>"; while a card waits on an Ask site, "Always allow on <site>"). At install
   `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`, `debugger` (used only behind the
-  person's DevTools switch) - no host permission; each SITE is asked at run time on the person's
+  person's DevTools switch), `identity` (the MCP sign-in) - no host permission; each SITE is asked at run time on the person's
   click (optional host permissions); per-site rules (allow / ask / deny), a card before every
   action on an Ask site naming the tab and the element, password / card / code fields asked every
   time; page content is untrusted data. `chrome://`, extension pages and the stores are never

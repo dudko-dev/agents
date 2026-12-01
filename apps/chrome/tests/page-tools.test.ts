@@ -270,6 +270,15 @@ test('a card on an Ask site tells the panel which site, until it is answered - n
   await secret.tools.page_type.execute({ tabId: 3, ref: 'e2', text: 'x' }, secret.options)
   assert.equal(secret.asked.length, 1)
   assert.deepEqual(seen, [])
+  // Code (page_run_js) asks every time on every site: an Allow would not spare it, nothing offered.
+  const code = setup({
+    onAsk,
+    answer: (op) =>
+      op === 'cdp_evaluate' ? { ok: true, result: { type: 'number', value: '1' } } : undefined,
+  })
+  await code.tools.page_run_js.execute({ tabId: 3, code: '1' }, code.options)
+  assert.equal(code.asked.length, 1)
+  assert.deepEqual(seen, [])
 })
 
 test('guard: a password field is asked every time, naming the field - even on an allowed site in Auto', async () => {

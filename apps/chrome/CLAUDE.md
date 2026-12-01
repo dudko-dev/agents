@@ -27,11 +27,18 @@ The README is the manual; this file is the why.
   (`BrowserTab.tsx`: page access per site, DevTools, the microphone, the three page-context
   switches), the bar above the composer (`SiteBar.tsx`: "Allow on <site>", the site's rule, and
   while a card waits on an Ask site "Always allow on <site>"), and the chat's `micDenied` label
-  (no address bar in a side panel: it points to Settings → Browser → Microphone). It turns OFF:
-  the PWA, "Chat on this device" (WebLLM downloads model libraries - code), the models on this
-  device (transformers.js + onnxruntime: 14 MB for two optional features), the document
-  converters (licensed to agent.dudko.dev/app/ only) and MCP OAuth (no address to come back to;
-  `chrome.identity.launchWebAuthFlow` would be a new permission - the owner's call). The host
+  (no address bar in a side panel: it points to Settings → Browser → Microphone), the models on
+  this device (the app's worker named by the host: transformers.js + onnxruntime-web's WebAssembly
+  bundled, ~3.7 MB of the zip - the owner's decision 2026-12-01; only the weights are downloaded,
+  data; the app's build for a host cuts transformers.js' jsDelivr default out) and the MCP sign-in
+  through `chrome.identity.launchWebAuthFlow` (`AppHost.oauth`: the redirect URI
+  `chrome.identity.getRedirectURL('mcp')` = `https://<id>.chromiumapp.org/mcp`; what comes back
+  is taken only from that address and with the request's `state` - the app's `hostedOAuthReturn`,
+  tested with mutation checks - before the core checks the state again and exchanges the code;
+  the `identity` permission, owner-approved 2026-12-01). It turns OFF: the PWA, "Chat on this
+  device" (WebLLM downloads model libraries - code; none of its modules, nor its catalogue of the
+  libraries' addresses, is in the build: `AppHost.deviceChat` is the web host's only) and the
+  document converters (licensed to agent.dudko.dev/app/ only). The host
   never duplicates an app setting: a change the extension needs in the app is made in the app
   (or its seam), with the app's tests. The extension's storage is its own origin: nothing is
   shared with agent.dudko.dev, and that is expected. pnpm strictness: the host imports only what
@@ -49,18 +56,21 @@ The README is the manual; this file is the why.
   the app, the React package and the core. A change the extension needs in them is made THERE, with its tests and
   docs (a release follows separately) - never a patch or a copy here.
 - **No remote code.** Everything is in the package: the app (Vite) with the core, the providers'
-  SDKs, SQLite and QuickJS (WebAssembly from the package's own files: the CSP is
-  `script-src 'self' 'wasm-unsafe-eval'`), the worker and the page scripts (esbuild). The app
+  SDKs, SQLite, QuickJS and onnxruntime-web (WebAssembly from the package's own files: the CSP is
+  `script-src 'self' 'wasm-unsafe-eval'`, owner-approved), the worker and the page scripts
+  (esbuild). The app
   builds its models itself (never the core's registry, which imports providers by a variable
   specifier). `tests/manifest.test.ts` lists every bare import left in `dist/` (only the core's
-  unused optional peers) and fails on a new one, on any import from the network, and on any
-  file or code of the features left out (`pdf_to_md`, `vectorize_core`, WebLLM's `MLCEngine`,
-  onnxruntime's `InferenceSession`; the only WebAssembly is SQLite's and QuickJS's - mutation:
-  the web app's `dist` fails it). zod runs `jitless` (the app's `zod-config.ts`): the CSP
+  unused optional peers) and fails on a new one, on any import from the network, on any address
+  of a script / module / WebAssembly file or of a code CDN (mutation: transformers.js' jsDelivr
+  default left in fails it), and on any file or code of the features left out (`pdf_to_md`,
+  `vectorize_core`, WebLLM's `MLCEngine` and its libraries' addresses; the only WebAssembly is
+  SQLite's, QuickJS's and onnxruntime's - mutation: the web app's `dist` fails it). zod runs `jitless` (the app's `zod-config.ts`): the CSP
   refuses eval.
 - **Minimal permissions.** At install `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`,
   `debugger` (Chrome cannot ask for it later: in `optional_permissions` it is dropped, and
-  `permissions.request` refuses it) - no
+  `permissions.request` refuses it), `identity` (the MCP sign-in only; no Google account is read)
+  - no
   host permission, no `<all_urls>`, no content script in the manifest, no `externally_connectable`,
   no `web_accessible_resources`. Asked at run time, on the person's click in the panel: a SITE at a
   time (`optional_host_permissions` `https://*/*`, `http://*/*`; `chrome.permissions.request` with

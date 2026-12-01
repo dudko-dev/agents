@@ -176,7 +176,12 @@ its own.
   build has no PWA (no `appShell`: no `sw.js`, no web app manifest - `hostPage` drops its link
   and the dead worker builds). `AppHost` (`types.ts`): `features` (`pwa`, `deviceChat`,
   `deviceModels`, `docTools`, `mcpOAuth`, `brand`), `workers` (pdf, scan, vectorize,
-  onDeviceChat, onDeviceModels), `useRunTools` (a hook: extra tools, their consent rules, a
+  onDeviceModels), `deviceChat` ("Chat on this device": `load` - its modules, one lazy chunk,
+  `device-chat/index.ts` -, `Setup` - its screen -, `worker`), `oauth` (a host's own sign-in flow
+  for MCP: `redirectUrl`, `launch` - the extension's `chrome.identity`; what comes back is taken
+  only by `mcp/oauth-return.ts`' `hostedOAuthReturn`: the redirect URI's origin and path exactly,
+  https, no credentials, the `state` of the request opened - `tests/mcp.test.ts` with mutation
+  checks; the manager then finishes it as a page load would, `finishSignIn`), `useRunTools` (a hook: extra tools, their consent rules, a
   paragraph of the instruction, `maxStepsPerTask`), `usePageContext` (the chat's `pageContext`),
   `settingsTab` (a tab after Providers - `SettingsTab` `host`), `ChatBar` (above the composer),
   `chatLabels` (the chat's labels the host words otherwise, over every language's). The rules:
@@ -189,7 +194,10 @@ its own.
     `dist/`). A feature reads its worker from the host (`device-chat/client.ts`,
     `device-models/client.ts` - `deviceModelsBuilt()` for Settings -, `ChatScreen`'s
     `convertFile`, `use-app-agent`'s doc tools) and is not offered without it
-    (`PROVIDER_ORDER` leaves `webllm` out without `deviceChat`).
+    (`PROVIDER_ORDER` leaves `webllm` out without `deviceChat`). "Chat on this device" is reached
+    through `host.deviceChat` only (`providers/webllm.ts`, `state/wipe.ts`, `App.tsx`'s
+    `OnDeviceSetup`): no module outside `device-chat/` imports it (`tests/host.test.ts`), so a host
+    without it has none of it - nor the catalogue's library addresses - in its build.
   - A host's consent rules go OVER the app's (`host/merge.ts`' `withHostRules`, the one call in
     `use-app-agent.ts` - `tests/consent.test.ts` pins it): for the host's own tool names the
     host decides (the extension's `tabs_close` / `windows_close` ask every time). Its tools are

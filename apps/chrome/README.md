@@ -66,14 +66,25 @@ And leaves out what an extension must not or need not carry:
 | Left out | Why |
 | --- | --- |
 | Chat on this device (WebLLM) | it downloads each model's library - WebAssembly, i.e. code - from GitHub at the first download; an extension runs no remote code |
-| Models on this device (search by meaning, speech to text) | transformers.js + onnxruntime-web: 14 MB of runtime for two optional features (the providers' embeddings and speech to text still work) |
 | PDF → Markdown, a scan's pages as pictures, raster → SVG | `@dudko.dev/pdf-to-md-core` / `@dudko.dev/vectorize-core` are licensed to the app ONLY at https://agent.dudko.dev/app/ (the site's `/terms/`): their workers are not in the build at all; a PDF is attached as a file |
 | The PWA (service worker, install) | Chrome installs and updates the extension |
-| MCP sign-in by OAuth | the authorization server sends the browser back to the app's address, and an extension page cannot be one yet (it would need `chrome.identity.launchWebAuthFlow`, a new permission); servers without authorization or with headers work |
 | MCP Apps (a server's interactive views) | their sandbox page answers the site's address only; an app falls back to the chat's opaque frame and says it cannot run |
 
-Chrome's side panel names the extension above the page, so the chat's header shows the mark
-without the word "Agent".
+Two of the app's features work differently here:
+
+- **Models on this device** (search by meaning, speech to text - Settings → Memory and → Voice):
+  their runtime - transformers.js and onnxruntime-web's WebAssembly - is in the package; only the
+  models' weights are downloaded, from Hugging Face at pinned commits and checked by size and
+  SHA-256, after your yes. No code is fetched (`wasmPaths` is the extension's own file, and
+  transformers.js' CDN default is cut out of the build).
+- **Signing in to an MCP server (OAuth)** goes through Chrome's own sign-in window
+  (`chrome.identity.launchWebAuthFlow`, the `identity` permission): the authorization server
+  sends you back to `https://<extension id>.chromiumapp.org/mcp`, an address only this extension
+  receives. The answer is taken only from that address and only with the `state` of the request
+  the extension opened; the tokens are kept in the extension's vault.
+
+Chrome's side panel names the extension above the page, so the bars show the mark without the
+word "Agent". The packed extension (`pack:store`) is about 6.3 MB.
 
 ## What it can do
 
@@ -180,9 +191,9 @@ site whose rule is Deny.
 
 ## Security
 
-- **Permissions**: `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab` and `debugger` at
-  install (Chrome refuses to let an extension ask for `debugger` later; it is used only while your
-  DevTools switch is on) - no site, no `<all_urls>`, no content script in the manifest; `tabs` lets
+- **Permissions**: `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`, `debugger` and
+  `identity` at install (Chrome refuses to let an extension ask for `debugger` later; it is used
+  only while your DevTools switch is on; `identity` only for an MCP server's sign-in you start) - no site, no `<all_urls>`, no content script in the manifest; `tabs` lets
   it read the titles and addresses of your tabs. Asked for at run time, on your click: each site
   (`optional_host_permissions`).
 - **Never a target**: browser pages (`chrome://`, `edge://`, `about:`, `devtools://`,
@@ -201,11 +212,11 @@ site whose rule is Deny.
   key); never in `chrome.storage`, Web Storage or a log. Every provider call refuses redirects (a
   key in a header never follows a 3xx). `chrome.storage.local` holds the site rules and the
   switches only.
-- **No remote code**: everything - the app, the core, the providers' SDKs, SQLite and QuickJS - is
-  in the package (`script-src 'self' 'wasm-unsafe-eval'`: the app's SQLite and QuickJS are
-  WebAssembly, compiled from the package's own files; no `unsafe-eval`: zod runs `jitless`).
-  `tests/manifest.test.ts` reads `dist/` for any import from the network, and for the code of the
-  features left out.
+- **No remote code**: everything - the app, the core, the providers' SDKs, SQLite, QuickJS and
+  onnxruntime-web - is in the package (`script-src 'self' 'wasm-unsafe-eval'`: their WebAssembly
+  is compiled from the package's own files; no `unsafe-eval`: zod runs `jitless`).
+  `tests/manifest.test.ts` reads `dist/` for any import from the network, any address of a
+  script, module or WebAssembly file or of a code CDN, and the code of the features left out.
 - **Who may ask the service worker**: only this extension's side panel page (`app/index.html`);
   the arguments are checked again there against the same schemas.
 
