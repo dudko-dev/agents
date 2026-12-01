@@ -90,6 +90,22 @@ export const executorUrlProblem = (url: string): string | undefined => {
 
 const trimmed = (url: string): string => url.replace(/\/+$/, '')
 
+/** A run in one of these is over: its event stream ending means it is. */
+export const RUN_OVER: readonly RunStatus[] = ['done', 'failed', 'cancelled']
+
+type FollowEnd = 'ended' | 'dropped' | 'unauthorised'
+
+export interface FollowOptions {
+  // The run is over (its stream ended and the run says so).
+  onEnd?: () => void
+  // The stream dropped while the run goes on: re-read the run; a reconnect follows.
+  onDrop?: () => void
+  // The executor refused the token (401 / 403): the follow stops.
+  onUnauthorised?: () => void
+  minDelayMs?: number
+  maxDelayMs?: number
+}
+
 export const createExecutorClient = (s: ExecutorSettings, fetchImpl: typeof fetch = fetch) => {
   const base = trimmed(s.url)
   const headers = (json: boolean): HeadersInit => ({
@@ -182,19 +198,36 @@ export const createExecutorClient = (s: ExecutorSettings, fetchImpl: typeof fetc
         `/v1/runs/${runId}/nodes/${encodeURIComponent(nodeId)}/retry`,
       ),
     /**
-     * Follow a run's events from `after`: each one to `onEvent`, in order; reconnects (with a
-     * backoff) from the last one it saw until the stream ends because the run is over, or `stop`.
+     * Follow a run's events from `after`: each one to `onEvent`, in order. The stream ending is NOT
+     * taken as the run's end: the run is read again, and only a run that is over (`done`, `failed`,
+     * `cancelled`, or gone) ends the follow (`onEnd`). Any other end or error is a drop: `onDrop`
+     * (re-read what you show), then a reconnect from the last event seen, with a backoff. A 401 /
+     * 403 stops for good (`onUnauthorised`): a token that was refused is not sent again and again.
      */
     follow: (
       runId: string,
       after: number,
       onEvent: (e: RunEvent) => void,
-      onEnd?: () => void,
+      o: FollowOptions = {},
     ): (() => void) => {
       const ctrl = new AbortController()
       let last = after
-      let delay = 500
-      const once = async (): Promise<'ended' | 'dropped'> => {
+      let delay = o.minDelayMs ?? 500
+      const maxDelay = o.maxDelayMs ?? 10_000
+      // How the run stands now, when its stream ended: over, live (a drop), or refused.
+      const settle = async (): Promise<FollowEnd> => {
+        try {
+          const v = await call<{ run: RunRecord }>('GET', `/v1/runs/${runId}`)
+          return RUN_OVER.includes(v.run.status) ? 'ended' : 'dropped'
+        } catch (err) {
+          if (err instanceof ExecutorError) {
+            if (err.status === 401 || err.status === 403) return 'unauthorised'
+            if (err.status === 404) return 'ended'
+          }
+          return 'dropped'
+        }
+      }
+      const once = async (): Promise<FollowEnd> => {
         const res = await fetchImpl(`${base}/v1/runs/${runId}/events`, {
           headers: {
             ...headers(false),
@@ -205,13 +238,15 @@ export const createExecutorClient = (s: ExecutorSettings, fetchImpl: typeof fetc
           credentials: 'omit',
           cache: 'no-store',
         })
-        if (!res.ok || !res.body) return res.status === 404 ? 'ended' : 'dropped'
+        if (res.status === 401 || res.status === 403) return 'unauthorised'
+        if (res.status === 404) return 'ended'
+        if (!res.ok || !res.body) return 'dropped'
         const parser = createSseParser((frame) => {
           try {
             const e = JSON.parse(frame.data) as RunEvent
             if (typeof e.seq === 'number' && e.seq <= last) return
             if (typeof e.seq === 'number') last = e.seq
-            delay = 500
+            delay = o.minDelayMs ?? 500
             onEvent(e)
           } catch {
             // not ours
@@ -220,13 +255,13 @@ export const createExecutorClient = (s: ExecutorSettings, fetchImpl: typeof fetc
         const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
         for (;;) {
           const { value, done } = await reader.read()
-          if (done) return 'ended'
+          if (done) return settle()
           parser.push(value)
         }
       }
       void (async () => {
         while (!ctrl.signal.aborted) {
-          let how: 'ended' | 'dropped'
+          let how: FollowEnd
           try {
             how = await once()
           } catch {
@@ -234,11 +269,16 @@ export const createExecutorClient = (s: ExecutorSettings, fetchImpl: typeof fetc
           }
           if (ctrl.signal.aborted) return
           if (how === 'ended') {
-            onEnd?.()
+            o.onEnd?.()
             return
           }
+          if (how === 'unauthorised') {
+            o.onUnauthorised?.()
+            return
+          }
+          o.onDrop?.()
           await new Promise((r) => setTimeout(r, delay))
-          delay = Math.min(delay * 2, 10_000)
+          delay = Math.min(delay * 2, maxDelay)
         }
       })()
       return () => ctrl.abort()

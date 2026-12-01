@@ -95,6 +95,32 @@ test('a wrong token is refused; the right one connects and is kept for the next 
   expect(violations).toEqual([])
 })
 
+test('the saved token goes to its own address only: another one in localStorage is asked about', async ({
+  page,
+}) => {
+  const violations = watchPolicy(page)
+  await connect(page)
+  // Another address where the form keeps it (as any script of this origin could put it).
+  const other = 'http://127.0.0.1:9'
+  const sent: string[] = []
+  await page.route(`${other}/**`, (route) => {
+    sent.push(route.request().headers()['authorization'] ?? '')
+    return route.abort()
+  })
+  await page.evaluate((u) => localStorage.setItem('agent-studio:executor-url', u), other)
+  await page.reload()
+  await expect(page.getByTestId('other-address')).toBeVisible()
+  await expect(page.getByLabel('Executor URL')).toHaveValue(other)
+  await expect(page.getByLabel('Operator token')).toHaveValue('')
+  expect(sent.filter((h) => h.includes(TOKEN()))).toEqual([])
+  // Confirming the saved address connects there.
+  await page.getByRole('button', { name: `use ${EXECUTOR()}` }).click()
+  await page.getByRole('button', { name: 'Connect' }).click()
+  await expect(page.getByRole('heading', { name: 'Pipelines' })).toBeVisible()
+  expect(sent).toEqual([])
+  expect(violations).toEqual([])
+})
+
 test('draw, save versions, run from the editor and watch it live', async ({ page }) => {
   const violations = watchPolicy(page)
   await connect(page)

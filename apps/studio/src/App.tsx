@@ -31,7 +31,15 @@ import {
   type VisitView,
 } from './executor.ts'
 import { emptyFold, foldEvent, type RunEvent, type RunFold } from './run-fold.ts'
-import { forgetToken, readExecutorUrl, readToken, saveExecutorUrl, saveToken } from './settings.ts'
+import { startupDecision, tokenForAddress, type SavedConnection } from './binding.ts'
+import {
+  DEFAULT_EXECUTOR_URL,
+  forgetConnection,
+  readConnection,
+  readStoredExecutorUrl,
+  saveConnection,
+  saveExecutorUrl,
+} from './settings.ts'
 
 const SITE = 'https://agent.dudko.dev/'
 
@@ -39,7 +47,7 @@ type Tab = 'editor' | 'runs'
 
 const errorText = (err: unknown): string =>
   err instanceof ExecutorError
-    ? err.status === 401
+    ? err.status === 401 || err.status === 403
       ? 'The executor refused the operator token.'
       : err.message
     : err instanceof Error
@@ -82,28 +90,35 @@ const Issues = ({ issues, title }: { issues: PipelineFormatIssue[]; title: strin
 
 const Connection = ({
   url: initialUrl,
-  token: initialToken,
+  saved,
   onConnect,
   error,
   busy,
 }: {
   url: string
-  token: string
+  // The vault's record: its token is filled in, and sent, for ITS address only.
+  saved: SavedConnection | undefined
   onConnect: (url: string, token: string, remember: boolean) => void
   error?: string
   busy: boolean
 }) => {
   const [url, setUrl] = useState(initialUrl)
-  const [token, setToken] = useState(initialToken)
+  const [token, setToken] = useState(() => tokenForAddress(saved, initialUrl) ?? '')
+  // Whether the field holds the vault's token (filled in), not one the person typed.
+  const [fromVault, setFromVault] = useState(() => Boolean(tokenForAddress(saved, initialUrl)))
   const [remember, setRemember] = useState(true)
   const problem = url ? executorUrlProblem(url) : 'required'
+  const otherAddress = Boolean(saved && !tokenForAddress(saved, url))
   return (
     <form
       className="st-card st-connect"
       aria-label="Executor"
       onSubmit={(e) => {
         e.preventDefault()
-        if (!problem && token) onConnect(url.trim(), token.trim(), remember)
+        if (problem || !token) return
+        // The saved token never goes to another address, even left in the field.
+        if (fromVault && !tokenForAddress(saved, url)) return
+        onConnect(url.trim(), token.trim(), remember)
       }}
     >
       <h2>Connect to an executor</h2>
@@ -121,7 +136,19 @@ const Connection = ({
           autoComplete="url"
           spellCheck={false}
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value
+            setUrl(next)
+            // Another address: the saved token is taken out of the field; the same one: put back.
+            const bound = tokenForAddress(saved, next)
+            if (bound && (!token || fromVault)) {
+              setToken(bound)
+              setFromVault(true)
+            } else if (!bound && fromVault) {
+              setToken('')
+              setFromVault(false)
+            }
+          }}
           aria-invalid={Boolean(url && problem)}
         />
         {url && problem ? <small className="st-error">{problem}</small> : null}
@@ -134,13 +161,34 @@ const Connection = ({
           autoComplete="off"
           spellCheck={false}
           value={token}
-          onChange={(e) => setToken(e.target.value)}
+          onChange={(e) => {
+            setToken(e.target.value)
+            setFromVault(false)
+          }}
         />
       </label>
       <label className="st-check">
         <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} />
         <span>Keep the token on this device (encrypted in the browser’s vault)</span>
       </label>
+      {saved && otherAddress ? (
+        <p className="st-warn" role="status" data-testid="other-address">
+          The token saved on this device belongs to <code>{saved.url}</code>, not to this address:
+          it is not sent here. Enter the operator token of this executor, or{' '}
+          <button
+            type="button"
+            className="st-link"
+            onClick={() => {
+              setUrl(saved.url)
+              setToken(saved.token)
+              setFromVault(true)
+            }}
+          >
+            use {saved.url}
+          </button>
+          .
+        </p>
+      ) : null}
       {error ? (
         <p className="st-error" role="alert">
           {error}
@@ -159,12 +207,18 @@ const Connection = ({
 
 // ── A run, live ──────────────────────────────────────────────────────────────
 
-const useRunFollow = (client: ExecutorClient | undefined, runId: string | undefined) => {
+const useRunFollow = (
+  client: ExecutorClient | undefined,
+  runId: string | undefined,
+  onUnauthorised?: () => void,
+) => {
   const [fold, setFold] = useState<RunFold>(emptyFold)
   const [view, setView] = useState<{ run: RunRecord; visits: VisitView[] }>()
   const [epoch, setEpoch] = useState(0)
   const foldRef = useRef(fold)
   foldRef.current = fold
+  const unauthorisedRef = useRef(onUnauthorised)
+  unauthorisedRef.current = onUnauthorised
   useEffect(() => {
     setFold(emptyFold())
     setView(undefined)
@@ -196,7 +250,12 @@ const useRunFollow = (client: ExecutorClient | undefined, runId: string | undefi
         )
           refresh()
       },
-      refresh,
+      {
+        onEnd: refresh,
+        // A drop while the run goes on: what is shown is read again, then the stream resumes.
+        onDrop: refresh,
+        onUnauthorised: () => alive && unauthorisedRef.current?.(),
+      },
     )
     return () => {
       alive = false
@@ -223,13 +282,15 @@ const RunPanel = ({
   runId,
   definition,
   onBack,
+  onUnauthorised,
 }: {
   client: ExecutorClient
   runId: string
   definition: PipelineDefinition | undefined
   onBack: () => void
+  onUnauthorised: () => void
 }) => {
-  const { fold, view, refollow } = useRunFollow(client, runId)
+  const { fold, view, refollow } = useRunFollow(client, runId, onUnauthorised)
   const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const run = view?.run
@@ -367,8 +428,11 @@ const RunPanel = ({
 // ── The Studio ───────────────────────────────────────────────────────────────
 
 export const App = () => {
-  const [url, setUrl] = useState(readExecutorUrl)
-  const [token, setToken] = useState<string>()
+  const [url, setUrl] = useState(() => readStoredExecutorUrl() ?? DEFAULT_EXECUTOR_URL)
+  const [saved, setSaved] = useState<SavedConnection>()
+  const [vaultRead, setVaultRead] = useState(false)
+  const [authLost, setAuthLost] = useState(false)
+  const onUnauthorised = useCallback(() => setAuthLost(true), [])
   const [client, setClient] = useState<ExecutorClient>()
   const [caps, setCaps] = useState<Capabilities>()
   const [connectError, setConnectError] = useState<string>()
@@ -400,10 +464,13 @@ export const App = () => {
       const c = createExecutorClient({ url: u, token: t })
       const capabilities = await c.capabilities()
       saveExecutorUrl(u)
-      if (remember) await saveToken(t)
-      else await forgetToken()
+      // The token is kept WITH its address: one record, the token bound to that origin.
+      const record = { url: u, token: t }
+      if (remember) await saveConnection(record)
+      else await forgetConnection()
+      setSaved(remember ? record : undefined)
       setUrl(u)
-      setToken(t)
+      setAuthLost(false)
       setCaps(capabilities)
       setClient(() => c)
       setShowConnection(false)
@@ -414,13 +481,17 @@ export const App = () => {
     }
   }, [])
 
-  // The token kept in the vault: connect with it at once.
+  // The connection kept in the vault: connect to ITS address at once - unless the address the
+  // form last used is another one; then the person is asked (the token is not sent there).
   useEffect(() => {
     let alive = true
-    void readToken().then((t) => {
+    void readConnection().then((c) => {
       if (!alive) return
-      setToken(t)
-      if (t) void connect(readExecutorUrl(), t, true)
+      setSaved(c)
+      const d = startupDecision(c, readStoredExecutorUrl())
+      if (d.kind === 'connect') void connect(d.url, d.token, true)
+      else if (d.kind === 'ask') setUrl(d.url)
+      setVaultRead(true)
     })
     return () => {
       alive = false
@@ -550,7 +621,7 @@ export const App = () => {
     }
   }
 
-  const editorFollow = useRunFollow(client, editorRun)
+  const editorFollow = useRunFollow(client, editorRun, onUnauthorised)
   const editorController = useMemo(
     () =>
       controllerOf(editorFollow.fold, startRun, () => {
@@ -614,11 +685,14 @@ export const App = () => {
   }
 
   let main: ReactNode
-  if (!client || showConnection) {
+  if (!vaultRead) {
+    // The vault is read first: the form starts from its record (or the saved address connects).
+    main = <p className="st-muted st-pad">Opening…</p>
+  } else if (!client || showConnection) {
     main = (
       <Connection
         url={url}
-        token={token ?? ''}
+        saved={saved}
         onConnect={(u, t, r) => void connect(u, t, r)}
         busy={connecting}
         {...(connectError ? { error: connectError } : {})}
@@ -627,6 +701,15 @@ export const App = () => {
   } else {
     main = (
       <div className="st-layout">
+        {authLost ? (
+          <div className="st-issues st-auth" role="alert" data-testid="not-authorised">
+            <strong>Not authorised.</strong> The executor refused the operator token, so the live
+            view stopped.{' '}
+            <button type="button" className="st-link" onClick={() => setShowConnection(true)}>
+              Executor settings
+            </button>
+          </div>
+        ) : null}
         <aside className="st-side" aria-label="Pipelines">
           <div className="st-side__head">
             <h2>Pipelines</h2>
@@ -770,6 +853,7 @@ export const App = () => {
                   runId={openRun}
                   definition={openRunDef}
                   onBack={() => setOpenRun(undefined)}
+                  onUnauthorised={onUnauthorised}
                 />
               ) : (
                 <div className="st-runs">

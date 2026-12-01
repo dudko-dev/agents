@@ -11,6 +11,15 @@
 - **The operator token** lives in the core's vault (`src/settings.ts`, database `agent-studio`),
   goes out only as `Authorization: Bearer` to the executor's URL (`src/executor.ts`, `credentials:
   'omit'`), never in localStorage, a cookie, a URL or a log. The e2e checks localStorage.
+- **The token is bound to its address** (security boundary - a change needs a test and a
+  mutation check): the vault keeps ONE record `{ url, token }` (`src/settings.ts`), and
+  `src/binding.ts` hands the token out for that exact origin only (`tokenForAddress`). An address
+  in localStorage that is not the record's is never sent it (`startupDecision`: ask, don't
+  connect; the form drops a filled-in token when the address changes). `tests/binding.test.ts`
+  and the e2e ("the saved token goes to its own address only") pin it.
+- **A run's stream ending is not the run's end** unless the run says it is over
+  (`executor.ts`'s `follow`): a drop re-reads the run and reconnects from the last event; a 401 /
+  403 stops for good (`onUnauthorised`: the page says Not authorised). `tests/executor.test.ts`.
 - **No logic of the editor or the format is re-implemented here**: the canvas is the React
   package's `PipelineEditor`, a run's state is the ui package's `pipelineStateReducer`
   (`src/run-fold.ts` adds only the executor's run-level events), documents are the ui package's

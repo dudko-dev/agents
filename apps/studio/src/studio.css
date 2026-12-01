@@ -359,6 +359,20 @@ h3 {
   padding-left: 18px;
 }
 
+.st-auth {
+  grid-column: 1 / -1;
+}
+
+.st-warn {
+  margin: 0;
+  border: 1px solid rgb(251 191 36 / 0.45);
+  background: rgb(251 191 36 / 0.07);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
 /* ── The layout: pipelines beside the work (a column on a phone) ────────────── */
 
 .st-layout {
