@@ -622,6 +622,17 @@ export const AgentSettingsPanel = ({
               <option value="de">Deutsch</option>
             </select>
           </label>
+          <label className="settings__field">
+            <span className="settings__label">Chat skin</span>
+            <select
+              className="settings__select"
+              value={settings.skin}
+              onChange={(e) => update({ skin: e.target.value as DemoSettings['skin'] })}
+            >
+              <option value="default">Default</option>
+              <option value="glass">Liquid glass</option>
+            </select>
+          </label>
         </div>
       </div>
 

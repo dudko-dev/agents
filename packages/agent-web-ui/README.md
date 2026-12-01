@@ -32,7 +32,7 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   sandbox page a server serves on an origin of its own.
 - **The stylesheets** - `styles.css` (the chat) and `pipeline.css` (the pipeline editor): plain
   CSS, `awr-` classes and `--awr-*` custom properties, light and dark, with soft motion built in
-  (see [Motion](#motion)).
+  (see [Motion](#motion)) and skins switched at run time (see [Skins](#skins)).
 
 It ships no agent logic (the core does that) and draws nothing: a front end draws, this package
 says what to draw. `@dudko.dev/agent-web-react` is built on it and re-exports everything it used to
@@ -371,6 +371,99 @@ remove it now).
 | `--awr-motion-scale` | 0.97 | A menu or a dialog grows from |
 
 Durations of 0 turn motion off the same way `none` does; distances of 0 make it `reduced`.
+
+## Skins
+
+A skin is the chat's look as a whole, switched at run time: `data-awr-skin` on the chat's root.
+
+| `data-awr-skin` on the chat's root | |
+| --- | --- |
+| absent / `default` | The look above, exactly as it was |
+| `glass` | Liquid glass: translucent surfaces that blur what is behind them, over a soft backdrop |
+| any other name | Yours: your CSS brings its rules (below) |
+
+A binding sets it from its option (`<AgentChat skin>`, `<dd-agent-chat skin>`), and changing it
+re-styles the chat in place - nothing is rebuilt or reloaded. A front end of your own puts it on
+its `.awr-chat` / `.awr-theme` element. The pure half is exported: `AgentSkin`, `AGENT_SKINS`,
+`agentSkinOf` (an attribute's text as a skin: trimmed, lower-cased, letters, digits and dashes;
+anything else is no skin), `skinAttribute` (the attribute for a skin - none for `default`), and the
+contrast maths a translucent skin is held to: `parseCssColor`, `compositeOver`,
+`relativeLuminance`, `contrastRatio`, `worstCaseContrast` (text over a stack of fills, composited
+over white AND black - the worst page that could be behind), `WCAG_AA_TEXT`.
+
+**Glass.** The header, the message box, the side panels, menus, dialogs and the consent /
+question cards turn translucent (`backdrop-filter: blur() saturate()`), with a specular edge (an
+inset highlight) and a soft shadow, over a soft backdrop behind the chat; light and dark, by the
+theme. It is held to:
+
+- **Readable over any page.** Every text colour of the skin over every fill of the skin, composited
+  over white and over black, is WCAG AA (4.5:1) - so no fill is clearer than 80%. The tests compute
+  it from the sheet, and in a browser from the chat as drawn.
+- **One layer of blur.** A glass surface inside another one is not blurred (a menu inside the
+  message box gets a stronger fill instead): phones pay for every blurred layer. The header and
+  the message box carry their glass on a `::before` - a `backdrop-filter` on them would become the
+  containing block of the fixed menus inside.
+- **Opaque where it should be.** Without `backdrop-filter` (`@supports`) the surfaces are solid;
+  with `prefers-reduced-transparency: reduce` everything is opaque and the backdrop a plain colour;
+  with `prefers-contrast: more` the same, every surface's edge drawn; with forced colours, the
+  system's colours and no blur.
+
+| Token | Default | |
+| --- | --- | --- |
+| `--awr-glass-backdrop` | two soft radial tints over `--awr-glass-canvas` | What is behind the chat - your page's picture, or `transparent` to show the page |
+| `--awr-glass-blur` / `--awr-glass-saturate` | 18px / 170% | The blur of what is behind a surface |
+| `--awr-glass-fill` / `--awr-glass-fill-strong` | white 82% / 92% (dark: 80% / 92%) | A surface; one inside another |
+| `--awr-glass-solid` | an opaque tint | A surface where glass is off |
+| `--awr-glass-highlight` / `--awr-glass-edge` | | The specular top edge, the 1px rim |
+| `--awr-glass-depth` | a soft shadow | Under a lifted surface |
+| `--awr-glass-fg`, `-muted`, `-accent`, `-danger`, `-warn`, `-ok`, … | | The text colours, chosen for the contrast above |
+
+Set them on `.awr-chat` like any token (on `<dd-agent-chat>` itself in a shadow root). A theme of
+your own that sets the chat's tokens (`--awr-bg`, `--awr-fg`, …) on `.awr-chat` at a class's
+weight is later than the skin and wins over it - scope it to the default look so a skin brings its
+own palette: `:where(.awr-chat):where(:not([data-awr-skin])) { --awr-bg: … }` (what the demo does). Keep a
+translucent fill at least as opaque as the default, or check your colours with
+`worstCaseContrast`.
+
+**A skin of your own** is a block of `--awr-*` token overrides - and, if you want, a few rules for
+its surfaces - under `[data-awr-skin='<name>']`, light and dark:
+
+```css
+/* Tokens: on the chat's root, a class's weight - after the theme's, so they win. */
+.awr-chat[data-awr-skin='paper'] {
+  --awr-bg: #fbf7ef;
+  --awr-subtle: #f3ecdf;
+  --awr-assistant-bg: #f3ecdf;
+  --awr-border: #e4d9c5;
+  --awr-accent: #8a4b16;
+  --awr-radius: 4px;
+  --awr-font: Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  .awr-chat[data-awr-skin='paper']:not([data-awr-theme='light']) {
+    --awr-bg: #1f1b16;
+    --awr-subtle: #2a241d;
+    --awr-assistant-bg: #2a241d;
+    --awr-border: #3b3328;
+    --awr-accent: #e0a96d;
+  }
+}
+.awr-chat[data-awr-skin='paper'][data-awr-theme='dark'] {
+  /* the same dark values */
+}
+/* A surface rule: under the skin's attribute, so the default look is untouched. */
+.awr-chat[data-awr-skin='paper'] .awr-composer2 {
+  box-shadow: 0 1px 0 var(--awr-border);
+}
+```
+
+```tsx
+<AgentChat skin="paper" />
+```
+
+`<dd-agent-chat skin="paper">` draws the chat in a shadow root, where the page's rules reach only
+the element: set the tokens on it - `dd-agent-chat[skin='paper'] { --awr-bg: #fbf7ef; … }` (or
+`dd-agent-chat:state(skin-paper)`, the state it carries) - and they reach every part of the chat.
 
 ## Labels
 

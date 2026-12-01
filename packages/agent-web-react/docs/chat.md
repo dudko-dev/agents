@@ -2172,6 +2172,18 @@ height - and goes (at once with `"none"`). An MCP App's consent (armed: it count
 it has been shown, uncovered and still) only fades in, is never copied, and while one is on the
 screen nothing leaves by folding.
 
+**Skin** — `skin="default" | "glass" | "<your own>"` (`data-awr-skin` on the root; default
+`"default"`, no attribute: the look above, unchanged). Switched at run time - the run, the cards
+and the open panels stay. `"glass"`: translucent surfaces (the header, the message box, the side
+panels, menus, dialogs, consent / question cards) that blur what is behind them, with a specular
+edge and a soft shadow, over a soft backdrop behind the chat (`--awr-glass-backdrop`: set it to
+your page's picture, or `transparent` to show the page), light and dark. Every text stays WCAG AA
+over any page (no fill clearer than about 80%); one layer of blur at a time; opaque where
+`backdrop-filter` is missing, the device asks for less transparency or more contrast (edges
+drawn), or forced colours are on. Tune it with the `--awr-glass-*` tokens (`--awr-glass-blur`,
+`--awr-glass-saturate`, `--awr-glass-fill`, …). A skin of your own is a block of `--awr-*`
+overrides (and any rules) under `[data-awr-skin='your-name']` - the ui package's README, "Skins".
+
 ## Inside a shadow root
 
 The chat works the same when it is mounted inside a shadow root - a web component's, as

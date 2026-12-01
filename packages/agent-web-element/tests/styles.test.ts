@@ -5,7 +5,9 @@ import {
   ICON_SHAPES,
   RESET_TAGS,
   elementCss,
+  hostSkinTokens,
   shadowChatCss,
+  skinTokens,
   shadowCss,
   splitSelectors,
   topLevelRules,
@@ -152,7 +154,9 @@ test('shadow: the theme tokens are the host’s - none is declared on a part of 
   // Every rule that sets one is a :host rule (a page's rule on the element wins over it).
   for (const rule of topLevelRules(css.replace(/@media[^{]*\{/g, ''))) {
     if (!tokensIn(rule.body).some((t) => lightTokens.includes(t))) continue
-    assert.match(rule.prelude, /^:host(\(|$)/, `${rule.prelude} sets a theme token`)
+    // (A block's closing brace, left by taking its `@media` head out, is not the selector.)
+    const prelude = rule.prelude.replace(/^[}\s]+/, '')
+    assert.match(prelude, /^:host(\(|$)/, `${prelude} sets a theme token`)
   }
   const hostRules = topLevelRules(css).filter((r) => r.prelude.startsWith(':host'))
   assert.deepEqual(tokensIn(hostRules.find((r) => r.prelude === ':host')!.body), lightTokens)
@@ -229,5 +233,80 @@ test('guard: parsing a sheet is linear - comment and motion-rule scans never bac
   const started = performance.now()
   topLevelRules(evil)
   assert.throws(() => shadowChatCss(motion + evil))
+  assert.ok(performance.now() - started < 1000, 'a hostile sheet must parse in linear time')
+})
+
+test('shadow: skins are the host’s - by its custom states, by its attributes without them', () => {
+  const css = shadowChatCss(CHAT_CSS)
+  // Nothing of a skin's tokens is left on a part of the chat (it would hide the page's rule on
+  // the element); its surface rules stay there.
+  assert.doesNotMatch(
+    css.replace(/\/\*[\s\S]*?\*\//g, ''),
+    /:where\(\.awr-chat, \.awr-theme\)\[data-awr-skin=/,
+  )
+  assert.match(css, /\.awr-chat:where\(\[data-awr-skin='glass'\]\)/)
+  // The palette and the mapping on the host, by state - after the theme's states, so a forced
+  // theme's base tokens do not undo them.
+  const light = css.indexOf(':host(:state(skin-glass)) {')
+  assert.ok(light > css.lastIndexOf(':host(:state(dark)) {'), 'after the theme')
+  assert.match(css.slice(light), /--awr-glass-fill: rgb\(255 255 255 \/ 0\.82\)/)
+  assert.match(
+    css,
+    /:host\(:state\(skin-glass\):state\(dark\)\) \{[^}]*--awr-glass-fill: rgb\(22 25 34/,
+  )
+  assert.match(
+    css,
+    /@media \(prefers-color-scheme: dark\) \{\s*:host\(:state\(skin-glass\):not\(:state\(light\)\)\) \{/,
+  )
+  assert.match(css, /:host\(:state\(skin-glass\)\) \{[^}]*--awr-muted: var\(--awr-glass-muted\)/)
+  // The fallbacks keep their at-rules, on the host.
+  assert.match(
+    css,
+    /@media \(prefers-reduced-transparency: reduce\) \{\s*:host\(:state\(skin-glass\)\) \{[^}]*--awr-glass-filter: none/,
+  )
+  // Without custom states: the attributes, inside `@supports not selector(:state(…))` only - in a
+  // browser with them, the property (the state) decides, never a stale attribute.
+  const fallback = css.slice(css.indexOf('@supports not selector(:state(a)) {'))
+  assert.ok(fallback.length > 1000)
+  assert.match(fallback, /:host\(\[skin='glass'\]\), :host\(\[data-awr-skin='glass'\]\) \{/)
+  assert.match(
+    fallback,
+    /:host\(\[skin='glass'\]:is\(\[theme='dark'\], \[data-awr-theme='dark'\]\)\)/,
+  )
+  const outside = css.slice(0, css.indexOf('@supports not selector(:state(a)) {'))
+  assert.doesNotMatch(outside, /:host\(\[skin=/)
+})
+
+test('skins: a custom skin name passes through the host rules; others are left alone', () => {
+  const block = `:where(.awr-chat, .awr-theme)[data-awr-skin='ocean'] { --awr-accent: teal; }
+@media (prefers-color-scheme: dark) {
+  :where(.awr-chat, .awr-theme)[data-awr-skin='ocean']:not([data-awr-theme='light']) { --awr-accent: cyan; }
+}
+:where(.awr-chat, .awr-theme)[data-awr-skin='ocean'][data-awr-theme='dark'] { --awr-accent: cyan; }
+:where(.awr-chat, .awr-theme)[data-awr-skin='Bad Name'] { --awr-accent: red; }`
+  const state = hostSkinTokens(block, 'state')
+  assert.match(state, /:host\(:state\(skin-ocean\)\) \{ --awr-accent: teal; \}/)
+  assert.match(state, /:host\(:state\(skin-ocean\):not\(:state\(light\)\)\) \{ --awr-accent: cyan/)
+  assert.match(state, /:host\(:state\(skin-ocean\):state\(dark\)\) \{ --awr-accent: cyan/)
+  // A name that is not a skin's stays as it was (and so matches nothing on the host).
+  assert.match(state, /\[data-awr-skin='Bad Name'\] \{ --awr-accent: red/)
+  const attr = hostSkinTokens(block, 'attribute')
+  assert.match(
+    attr,
+    /:host\(\[skin='ocean'\]\), :host\(\[data-awr-skin='ocean'\]\) \{ --awr-accent: teal/,
+  )
+  assert.match(
+    attr,
+    /:host\(\[skin='ocean'\]:not\(\[theme='light'\], \[data-awr-theme='light'\]\)\)/,
+  )
+})
+
+test('skins: the sheet must carry its skin tokens; their scan is linear', () => {
+  assert.ok(skinTokens(CHAT_CSS)?.block.includes("[data-awr-skin='glass']"))
+  assert.throws(() => shadowChatCss(CHAT_CSS.replace('/* awr-skin-tokens:start */', '')))
+  const evil = ":where(.awr-chat, .awr-theme)[data-awr-skin='a".repeat(40_000)
+  const started = performance.now()
+  hostSkinTokens(evil + "'".repeat(1000), 'state')
+  hostSkinTokens(":where(.awr-chat, .awr-theme)[data-awr-skin='a']".repeat(40_000), 'state')
   assert.ok(performance.now() - started < 1000, 'a hostile sheet must parse in linear time')
 })

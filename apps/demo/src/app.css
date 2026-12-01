@@ -48,9 +48,11 @@
   }
 }
 
-/* The chat components read their own variables: the same palette, so the two never part. */
+/* The chat components read their own variables: the same palette, so the two never part. A skin
+   (`data-awr-skin`, the "Chat skin" setting) brings its own palette: this one is the default
+   look's only (`:where`, no weight added). */
 :root,
-:root :where(.awr-chat, .awr-theme) {
+:root :where(.awr-chat, .awr-theme):where(:not([data-awr-skin])) {
   --awr-bg: var(--panel);
   --awr-fg: var(--fg);
   --awr-muted: var(--muted);

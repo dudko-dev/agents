@@ -132,6 +132,21 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   `backwards` only (a held transform would contain the fixed menus), and nothing on the screen at
   the first paint animates. Guards: `tests/motion.test.ts` (each with a mutation check), the React
   package's `e2e/motion.spec.ts` / `e2e/restore.spec.ts`.
+- `src/skin.ts` — skins' pure half (`AgentSkin`, `AGENT_SKINS`, `agentSkinOf` - a custom name
+  passes through, lower-cased, letters / digits / dashes only -, `skinAttribute`; the contrast
+  maths: `parseCssColor`, `compositeOver`, `contrastRatio`, `worstCaseContrast`); the look is
+  `styles.css`'s "Skins" section, at the END of the sheet: the token rules of a skin between the
+  `awr-skin-tokens:start` / `:end` markers (token rules only, on
+  `:where(.awr-chat, .awr-theme)[data-awr-skin='<name>']` [+ dark] - the element moves exactly those
+  onto its host), then its surface rules under `[data-awr-skin=…]` (weightless prefixes). The
+  default look must not change: nothing before the section names a skin. `glass`: a palette per
+  scheme (`--awr-glass-*` only), one mapping rule (the chat's tokens from the palette) and the
+  fallbacks (`@supports`, `prefers-reduced-transparency`, `prefers-contrast: more`,
+  `forced-colors`), which change only the mapping's tokens - a dark palette (two classes' weight)
+  must never declare one. Guards: `tests/skin.test.ts` (contrast of every text over every fill
+  over white AND black, the minimum fill opacity, the fallbacks, one layer of blur, never a
+  `backdrop-filter` on the header / message box themselves - they hold fixed menus) each with a
+  mutation check; the React package's `e2e/skin.spec.ts`, the element's `e2e/skin.spec.ts`.
 - `src/follow-scroll.ts` — `followsAfterScroll` / `followsAfterResize`: when the transcript keeps
   following an answer (a move up by the person, however small, stops it).
 - `src/dom-root.ts` — where a component lives: its shadow root or its document (`rootOf`,

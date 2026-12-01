@@ -11,10 +11,12 @@ import type { BrowserAgentConfig, RunResult } from '@dudko.dev/agent-web'
 import {
   AGENT_MOTIONS,
   agentMotionOf,
+  agentSkinOf,
   defaultLabels,
   mergeLabels,
   type AgentLabelsOverride,
   type AgentMotion,
+  type AgentSkin,
   type ChatMessage,
   type PageContextOptions,
   type ToolCallView,
@@ -79,6 +81,8 @@ export {
   elementCss,
   shadowChatCss,
   shadowCss,
+  hostSkinTokens,
+  skinTokens,
   ICON_SHAPES,
   RESET_TAGS,
   splitSelectors,
@@ -118,6 +122,8 @@ export const OBSERVED_ATTRIBUTES = [
   'data-awr-theme',
   'motion',
   'data-awr-motion',
+  'skin',
+  'data-awr-skin',
   'placeholder',
   'markdown',
   'link-hosts',
@@ -164,6 +170,9 @@ export class AgentChatElement extends Base {
   #labels: AgentLabelsOverride | undefined
   #theme: ElementTheme | undefined
   #motion: AgentMotion | undefined
+  #skin: AgentSkin | undefined
+  /** The custom state the host carries for its skin (`skin-<name>`), to take off at a change. */
+  #skinState: string | undefined
   #chatTitle: string | undefined
   #placeholder: string | undefined
   #markdown: boolean | undefined
@@ -264,6 +273,18 @@ export class AgentChatElement extends Base {
   }
   set motion(value: AgentMotion | undefined) {
     this.#motion = agentMotionOf(value)
+    this.#update()
+  }
+
+  /**
+   * The chat's look as a whole: `'default'`, `'glass'` or a name of the page's own (its CSS
+   * styles `dd-agent-chat[skin='name']`). Switched at run time; wins over the attributes.
+   */
+  get skin(): AgentSkin {
+    return this.#skin ?? this.#skinAttribute() ?? 'default'
+  }
+  set skin(value: AgentSkin | undefined) {
+    this.#skin = agentSkinOf(value)
     this.#update()
   }
 
@@ -657,6 +678,25 @@ export class AgentChatElement extends Base {
     }
   }
 
+  /**
+   * The same for the skin: `:host(:state(skin-glass))` (`shadowChatCss` moves the skins' tokens
+   * onto the host; without custom states it falls back to the `skin` / `data-awr-skin` attributes).
+   */
+  #showSkin(skin: AgentSkin): void {
+    if (!this.#inShadow) return
+    const state = `skin-${skin}`
+    if (state === this.#skinState) return
+    try {
+      this.#internals ??= this.attachInternals()
+      const states = this.#internals.states
+      if (this.#skinState) states.delete(this.#skinState)
+      states.add(state)
+      this.#skinState = state
+    } catch {
+      // No custom states in this browser: the `skin` / `data-awr-skin` attributes still apply.
+    }
+  }
+
   #baseUri(): string | undefined {
     return typeof document === 'undefined' ? undefined : (this.ownerDocument?.baseURI ?? undefined)
   }
@@ -750,6 +790,10 @@ export class AgentChatElement extends Base {
     )
   }
 
+  #skinAttribute(): AgentSkin | undefined {
+    return agentSkinOf(this.getAttribute('skin')) ?? agentSkinOf(this.getAttribute('data-awr-skin'))
+  }
+
   #titleAttribute(): string | undefined {
     return parseText(this.getAttribute('chat-title')) ?? parseText(this.getAttribute('title'))
   }
@@ -836,6 +880,7 @@ export class AgentChatElement extends Base {
         placeholder: this.placeholder,
         theme: this.theme,
         motion: this.motion,
+        skin: this.skin,
         markdown: this.markdown,
         options: this.#options,
         composer: this.#composer,
@@ -853,6 +898,7 @@ export class AgentChatElement extends Base {
       this.#warnOnce(`option:${key}`, `<${this.localName}>: "${key}" is not taken (not data)`)
     this.#showTheme(this.theme)
     this.#showMotion(this.motion)
+    this.#showSkin(this.skin)
     const lang = this.#langLabels?.labels
     const labels =
       lang || this.#labels ? mergeLabels(mergeLabels(defaultLabels, lang), this.#labels) : undefined
