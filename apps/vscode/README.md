@@ -94,7 +94,8 @@ them on the next message.
   A change whose diff cannot be opened is refused - never written unseen. While one change to a
   file waits for you, a second change to the same file is refused. If the file changed on disk
   after the diff was shown, or the call is not the change you saw, nothing is written. A rejected
-  change's diff closes at once.
+  change's diff closes at once. The card can appear a moment before its diff: an answer given in
+  that moment is kept, and counts only once the diff is open (no diff: refused all the same).
 - **No allow skips it.** No rule from any settings file - yours or the project's - lets a write or
   a git change run without being shown and asked: `allow` rules are never applied (a read-only
   tool is never asked anyway). A `deny` always holds.
@@ -278,7 +279,8 @@ or git tool, no convention read, read-only - and an untrusted build ignores conv
 given; `read-only` mode: no write tool, no `allow` rule passed on; an `allow` rule never lets a
 write or a git change run unseen (`ask-writes` too); a change whose diff cannot be opened refused
 and nothing written, no write tool without a diff view; a second change to a file under review
-refused, the first written as the person left it; push asked, then confirmed, once
+refused, the first written as the person left it; an answer given while the diff is still
+opening kept (not lost to a 404), taken only once the diff is open; push asked, then confirmed, once
 per call (`git-tools.test.ts` too); the editor context: the host's values for the keys the chat
 sent. The gateway's `answers` (`gateway.test.ts`): shape, unknown id, answered once, a stop ends
 the wait, one question per id at a time.

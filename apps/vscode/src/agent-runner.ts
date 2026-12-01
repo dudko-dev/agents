@@ -175,67 +175,88 @@ export const createApprovalHandler =
   async (req, { signal }) => {
     const turn = turnScope.getStore()
     if (!turn) return { approved: false, reason: 'nobody can answer here' }
+    // Listen for the answer AT ONCE, before anything is awaited: the core puts the card in the
+    // chat (`tool.approval-requested`) BEFORE it calls this handler, so the person may answer
+    // while the change is still planned and its diff opened. The gateway answers 404 for an id
+    // nobody waits on, so such an answer was lost and the turn waited out the bound (10 minutes)
+    // under a card already answered. An early answer still counts only once the diff is open:
+    // a change whose diff cannot be opened is refused whatever the answer.
+    const asking = new AbortController()
+    const stopAsking = () => asking.abort(signal.reason)
+    if (signal.aborted) stopAsking()
+    else signal.addEventListener('abort', stopAsking, { once: true })
+    const answered = turn.waitForAnswer(req.id, asking.signal)
+    answered.catch(() => {})
     let key: string | undefined
-    if (isWriteTool(req.toolName)) {
-      // A file change is asked only once it is shown in the diff - never unseen.
-      if (!ctx.write || !ctx.review) {
-        return { approved: false, reason: 'no diff view to show the change in: nothing is written' }
-      }
-      // The review belongs to this call: its id ties the answer to the call that runs.
-      const callId = req.toolCallId
-      if (!callId) return { approved: false, reason: 'the call has no id: nothing is written' }
-      let change: FileChange
-      try {
-        change = await planChange(
-          { host: ctx.host, write: ctx.write, writeDeny: ctx.writeDeny },
-          req.toolName,
-          req.input,
-        )
-      } catch (err) {
-        return { approved: false, reason: refusalOf(err) }
-      }
-      // One change to a file at a time: a second one while the first is under review is refused.
-      if (ctx.reviews.busy(pathsOf(change))) {
-        return {
-          approved: false,
-          reason: `another change to ${change.target.display} is waiting for the person's answer: nothing was written - try again once it is answered`,
-        }
-      }
-      ctx.reviews.hold(callId, change)
-      key = callId
-      turn.reviews.add(key)
-      try {
-        ctx.reviews.attach(callId, await ctx.review(change))
-      } catch {
-        turn.reviews.delete(key)
-        ctx.reviews.take(key)
-        return {
-          approved: false,
-          reason:
-            'the diff could not be opened in VS Code: nothing was written - the change is never made unseen',
-        }
-      }
-    }
-    const dropReview = async () => {
-      if (!key) return
-      turn.reviews.delete(key)
-      await ctx.reviews
-        .take(key)
-        ?.review?.close()
-        .catch(() => {})
-    }
-    let answer: ToolApprovalAnswer
     try {
-      const a = await turn.waitForAnswer(req.id, signal)
-      answer = a.approved
-        ? { approved: true }
-        : { approved: false, ...(a.reason ? { reason: a.reason } : {}) }
-    } catch {
-      await dropReview()
-      return { approved: false, reason: 'not answered' }
+      if (isWriteTool(req.toolName)) {
+        // A file change is asked only once it is shown in the diff - never unseen.
+        if (!ctx.write || !ctx.review) {
+          return {
+            approved: false,
+            reason: 'no diff view to show the change in: nothing is written',
+          }
+        }
+        // The review belongs to this call: its id ties the answer to the call that runs.
+        const callId = req.toolCallId
+        if (!callId) return { approved: false, reason: 'the call has no id: nothing is written' }
+        let change: FileChange
+        try {
+          change = await planChange(
+            { host: ctx.host, write: ctx.write, writeDeny: ctx.writeDeny },
+            req.toolName,
+            req.input,
+          )
+        } catch (err) {
+          return { approved: false, reason: refusalOf(err) }
+        }
+        // One change to a file at a time: a second one while the first is under review is refused.
+        if (ctx.reviews.busy(pathsOf(change))) {
+          return {
+            approved: false,
+            reason: `another change to ${change.target.display} is waiting for the person's answer: nothing was written - try again once it is answered`,
+          }
+        }
+        ctx.reviews.hold(callId, change)
+        key = callId
+        turn.reviews.add(key)
+        try {
+          ctx.reviews.attach(callId, await ctx.review(change))
+        } catch {
+          turn.reviews.delete(key)
+          ctx.reviews.take(key)
+          return {
+            approved: false,
+            reason:
+              'the diff could not be opened in VS Code: nothing was written - the change is never made unseen',
+          }
+        }
+      }
+      const dropReview = async () => {
+        if (!key) return
+        turn.reviews.delete(key)
+        await ctx.reviews
+          .take(key)
+          ?.review?.close()
+          .catch(() => {})
+      }
+      let answer: ToolApprovalAnswer
+      try {
+        const a = await answered
+        answer = a.approved
+          ? { approved: true }
+          : { approved: false, ...(a.reason ? { reason: a.reason } : {}) }
+      } catch {
+        await dropReview()
+        return { approved: false, reason: 'not answered' }
+      }
+      if (!(answer as { approved: boolean }).approved) await dropReview()
+      return answer
+    } finally {
+      signal.removeEventListener('abort', stopAsking)
+      // Refused before the answer, or answered: nothing waits for this id any more.
+      asking.abort()
     }
-    if (!(answer as { approved: boolean }).approved) await dropReview()
-    return answer
   }
 
 /** The agent's config: the stages' models, the tools the trust and the mode allow, the gate. */
