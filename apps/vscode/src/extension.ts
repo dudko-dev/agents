@@ -50,6 +50,9 @@ import {
   editorSnapshot,
 } from './vscode-host.ts'
 import { createVscodeGitHost } from './vscode-git.ts'
+import { createVscodeCodeIndex } from './vscode-index.ts'
+import type { Embedder } from './index/code-index.ts'
+import type { IndexStatus } from './index/manager.ts'
 
 const approvalMode = (): ApprovalMode =>
   vscode.workspace.getConfiguration('dudkoAgent').get<string>('approval.mode') === 'read-only'
@@ -71,6 +74,9 @@ const commandSettings = (): CommandSettings => {
     ),
   }
 }
+
+const indexEnabled = (): boolean =>
+  vscode.workspace.getConfiguration('dudkoAgent.codeIndex').get<boolean>('enabled') === true
 
 const contextSwitches = (): ContextSwitches => {
   const c = vscode.workspace.getConfiguration('dudkoAgent')
@@ -124,6 +130,9 @@ export interface TestApi {
   setMode(mode: WorkMode): Promise<void>
   /** The review findings shown as comments now. */
   reviewComments(): { fsPath: string; line: number; body: string }[]
+  /** The code index's embedder (a fake: consent taken as given), and its status now. */
+  setIndexEmbedder(embedder: Embedder | undefined): void
+  codeIndex(): IndexStatus
 }
 
 export const activate = (context: vscode.ExtensionContext): { testing?: TestApi } => {
@@ -140,6 +149,35 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     return isWorkMode(m) ? m : DEFAULT_WORK_MODE
   }
   let report: ConventionsReport | undefined
+
+  /** The `.claude` settings' permissions (deny / ask only), when that switch is on. */
+  const readPermissions = async (): Promise<ComposedPermissions | undefined> => {
+    if (
+      vscode.workspace.getConfiguration('dudkoAgent.conventions').get<boolean>('claudeSettings') ===
+      false
+    ) {
+      return undefined
+    }
+    const folders = host.folders()
+    const user = [
+      await readClaudeSettings(
+        path.join(os.homedir(), '.claude', 'settings.json'),
+        '~/.claude/settings.json',
+      ),
+    ]
+    const project: (ClaudeSettings | undefined)[] = []
+    for (const f of folders) {
+      for (const name of ['settings.json', 'settings.local.json']) {
+        const shown = folders.length > 1 ? `${f.name}/.claude/${name}` : `.claude/${name}`
+        project.push(await readClaudeSettings(path.join(f.path, '.claude', name), shown))
+      }
+    }
+    // Deny / ask only: no allow from any file is applied (writes and git changes are asked).
+    return composePermissions(
+      user.filter((x): x is ClaudeSettings => !!x),
+      project.filter((x): x is ClaudeSettings => !!x),
+    )
+  }
 
   /** The project's conventions, read in a trusted workspace when the agent is built. */
   const loadConventions = async (): Promise<ProjectConventions | undefined> => {
@@ -167,27 +205,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       },
       os.homedir(),
     )
-    let permissions: ComposedPermissions | undefined
-    if (c.get<boolean>('claudeSettings') !== false) {
-      const user = [
-        await readClaudeSettings(
-          path.join(os.homedir(), '.claude', 'settings.json'),
-          '~/.claude/settings.json',
-        ),
-      ]
-      const project: (ClaudeSettings | undefined)[] = []
-      for (const f of folders) {
-        for (const name of ['settings.json', 'settings.local.json']) {
-          const shown = folders.length > 1 ? `${f.name}/.claude/${name}` : `.claude/${name}`
-          project.push(await readClaudeSettings(path.join(f.path, '.claude', name), shown))
-        }
-      }
-      // Deny / ask only: no allow from any file is applied (writes and git changes are asked).
-      permissions = composePermissions(
-        user.filter((x): x is ClaudeSettings => !!x),
-        project.filter((x): x is ClaudeSettings => !!x),
-      )
-    }
+    const permissions = await readPermissions()
     let facts = ''
     if (c.get<boolean>('editorFacts') !== false) {
       for (const f of vscode.workspace.workspaceFolders ?? []) {
@@ -245,6 +263,17 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   const currentContext = () =>
     editorContextOf(editorSnapshot(), contextSwitches(), host.folders(), host.denyPatterns())
 
+  const codeIndex = createVscodeCodeIndex(context, {
+    host,
+    agentSettings: readSettings,
+    key: (provider) => keys.get(provider),
+    projectReadDeny: async () => (await readPermissions())?.readDeny ?? [],
+  })
+  const semantic = {
+    enabled: () => indexEnabled(),
+    search: codeIndex.manager.search,
+  }
+
   const runner = createAgentRunner({
     settings: readSettings,
     key: (provider) => keys.get(provider),
@@ -258,6 +287,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     commandSettings,
     code: createVscodeCodeHost(),
     reviewComments,
+    semantic,
     workMode,
     conventions: loadConventions,
     editorContext: currentContext,
@@ -426,6 +456,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     reviewer,
     commands,
     reviewComments,
+    codeIndex,
     // A convention file changed: read again on the next turn.
     ...[
       '**/{CLAUDE.md,AGENTS.md,GEMINI.md,.cursorrules}',
@@ -467,6 +498,11 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       handle: gateway.handle,
       setMode,
       reviewComments: () => reviewComments.shown(),
+      setIndexEmbedder: (embedder) => {
+        codeIndex.setOverride(embedder)
+        runner.invalidate()
+      },
+      codeIndex: () => codeIndex.manager.status(),
     },
   }
 }
