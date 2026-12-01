@@ -9,14 +9,30 @@
  * every tab of the site (the session's id in localStorage, followed across tabs); "New chat" in the
  * header forgets it in all of them - the next message starts a session, after the check again.
  *
+ * The bot may OPEN a page of the site for the visitor (its open_site_page tool): the chat navigates
+ * this tab to it - only to a page of the list below (`data-site-paths`: the site's pages, its docs
+ * and the builds it mounts - the same sources the support Worker's list is generated from), on this
+ * origin, for a call of the visitor's own message here (src/scripts/open-page.ts) - and the panel
+ * is open again on the page it opened (sessionStorage).
+ *
  * On the pages of Base.astro and on every docs page (DocsFooter.astro, Starlight's footer). Not in
  * the app, the demo or the pipeline editor: those are other builds, and two of them are chats.
  */
-import { SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data/site'
+import { getCollection } from 'astro:content'
+import { APPS, SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data/site'
+
+// The pages the bot may open: the site's own (src/pages), the docs, the builds mounted under it.
+const pagePaths = Object.keys(import.meta.glob('../pages/*.astro')).map((file) => {
+  const name = file.slice('../pages/'.length, -'.astro'.length)
+  return name === 'index' ? '/' : `/${name}/`
+})
+const docsPaths = (await getCollection('docs')).map((entry) => `/${entry.id}/`)
+const SITE_PATHS = [...new Set([...pagePaths, ...APPS.map((a) => a.path), ...docsPaths])].sort()
 ---
 
 <div class="support" data-support-chat data-backend={SUPPORT_BACKEND} data-sitekey={TURNSTILE_SITE_KEY}
   data-link-hosts={SUPPORT_LINK_HOSTS.join(' ')}
+  data-site-paths={SITE_PATHS.join(' ')}
 >
   <section
     id="support-panel"
@@ -88,6 +104,7 @@ import { SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data
 
 <script>
   // The button and the panel only. The chat itself is a dynamic import on the first open.
+  import { OPEN_PANEL_KEY } from '../scripts/open-page'
   const root = document.querySelector<HTMLElement>('[data-support-chat]')
   if (root) {
     // Straight under <body>: a docs page draws it inside Starlight's footer, whose stacking
@@ -128,6 +145,15 @@ import { SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data
       ;(opener && opener.isConnected && opener !== document.body ? opener : fab).focus()
     }
     fab.addEventListener('click', () => (panel.hidden ? show() : hide()))
+    // Open again after the bot opened this page from the chat (src/scripts/support-chat.ts).
+    let reopen = false
+    try {
+      reopen = sessionStorage.getItem(OPEN_PANEL_KEY) === '1'
+      sessionStorage.removeItem(OPEN_PANEL_KEY)
+    } catch {
+      // No storage: the panel stays closed, the conversation is kept by the chat itself.
+    }
+    if (reopen) show()
     close.addEventListener('click', hide)
     root.addEventListener('keydown', (e) => {
       // Esc closes, unless something in the chat took it (a menu it closed).

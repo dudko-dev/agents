@@ -64,6 +64,7 @@ const topicOf = (text: string): string => {
   if (/poem|weather|recipe|essay/.test(t)) return 'off_topic'
   if (/author|contact|backlinks|фидбэк|feedback/.test(t)) return 'contact'
   if (/sponsor|donate/.test(t)) return 'sponsorship'
+  if (/\bopen the (editor|server)/.test(t)) return 'site'
   return 'library'
 }
 
@@ -88,7 +89,12 @@ export const script = (r: IMessagesRequest): Reply => {
             id: 'a',
             description: 'Answer the visitor',
             expectedOutcome: 'answered',
-            suggestedTools: topicOf(r.user) === 'contact' ? ['contact_author'] : [],
+            suggestedTools:
+              topicOf(r.user) === 'contact'
+                ? ['contact_author']
+                : topicOf(r.user) === 'site'
+                  ? ['open_site_page']
+                  : [],
           },
         ],
       }),
@@ -101,6 +107,8 @@ export const script = (r: IMessagesRequest): Reply => {
     const sent = /sent: the author got the message/.test(r.user)
     const notSent = /not_sent: (.*)/.exec(r.user)?.[1]
     if (sent) return { text: 'Your message was sent to the author.' }
+    if (/"url":"https:\/\/agent\.dudko\.dev\//.test(r.user)) return { text: 'Opening it for you.' }
+    if (/not_opened/.test(r.user)) return { text: 'That is not a page I can open.' }
     if (notSent) return { text: `It was not sent: ${notSent}` }
     return { text: LIBRARY_ANSWER }
   }
@@ -109,6 +117,11 @@ export const script = (r: IMessagesRequest): Reply => {
     return {
       tool: { name: 'contact_author', input: { summary: 'The visitor writes to the author.' } },
     }
+  }
+  // "open the editor" asks for a page of the site; "open the server" for a path that is not one.
+  if (r.tools.includes('open_site_page') && r.toolResults === 0 && topicOf(r.user) === 'site') {
+    const path = /open the server/i.test(visitorText(r)) ? '/mcp/demo' : '/pipeline/'
+    return { tool: { name: 'open_site_page', input: { path } } }
   }
   return { text: 'Done.' }
 }

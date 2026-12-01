@@ -1712,7 +1712,7 @@ React - a front end of another framework wraps that controller the same way.
 | `headers` | headers for every request: an object, or a function called before each request (a token can be refreshed). Nothing else is sent but `content-type`, `accept` and `last-event-id` |
 | `credentials` | `fetch`'s `credentials` (default `'same-origin'`; `'include'` sends a cookie cross-site - the gateway must allow it) |
 | `onSessionId` | told the session's id when it changes: a session started, forgotten (`undefined`), `reset` (`undefined`), `loadChat` |
-| `onEvent` / `maxEvents` | every event of the stream as it arrives / the raw log's cap |
+| `onEvent` / `maxEvents` | every event of the stream as it arrives, with `{ live, id? }` - `live` only for a turn a message sent through THIS controller started (never a replay of the session's log after a reload or `loadChat`, nor a turn another tab or client started), `id` the event's cursor on the stream - / the raw log's cap |
 | `reconnect` | `{ minMs, maxMs }`: the wait before the stream is opened again after a drop - from `minMs` (default 1000, or the gateway's `retry:` if larger) doubled up to `maxMs` (default 30 000), reset by a frame |
 | `fetch` | the `fetch` to use |
 

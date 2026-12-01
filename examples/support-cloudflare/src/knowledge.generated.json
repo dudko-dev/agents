@@ -112,6 +112,208 @@
   "page": "https://agent.dudko.dev/support/",
   "repo": "https://github.com/dudko-dev/agents"
  },
+ "site": {
+  "origin": "https://agent.dudko.dev",
+  "pages": [
+   {
+    "path": "/",
+    "title": "Planning AI agents for Node and the browser · dudko.dev",
+    "about": "Open-source TypeScript agents that plan, call MCP tools and answer. One loop for Node and the browser, with a chat for React, Vue, Angular, Svelte or any page."
+   },
+   {
+    "path": "/license/",
+    "title": "License · dudko.dev agents",
+    "about": "The agent packages and this site's source are open source under the MIT License. The full text of the licence."
+   },
+   {
+    "path": "/support/",
+    "title": "Support the project · dudko.dev agents",
+    "about": "The agents, the app and the demo are free and open source, with no ads. If they help you, you can support the project: a donation, a star on GitHub, a bug report."
+   },
+   {
+    "path": "/terms/",
+    "title": "Terms of use · dudko.dev agents",
+    "about": "Terms of use of agent.dudko.dev, its app and demos: a free open-source project, provided as is, without warranty or liability. Your keys, your providers."
+   },
+   {
+    "path": "/app/",
+    "title": "Agent · dudko.dev",
+    "about": "A calm AI assistant that runs in your browser on your own API key - Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. Models picked for you, exact answers from small programs and SQL, nothing stored anywhere but your device."
+   },
+   {
+    "path": "/demo/",
+    "title": "Live demo · dudko.dev agents",
+    "about": "Try a planning AI agent in your browser tab, on your own key or a local model: it edits a sticky-notes board, calls your MCP servers and plays chess with you."
+   },
+   {
+    "path": "/pipeline/",
+    "title": "Pipeline editor · dudko.dev agents",
+    "about": "Draw a graph of AI agents on a canvas: nodes with their own models and tools, routes and loops between them. Run it in your browser, then copy it as code."
+   },
+   {
+    "path": "/docs/",
+    "title": "Docs: Overview",
+    "about": "What the dudko.dev agent packages are, how they relate, and which one to start with."
+   },
+   {
+    "path": "/docs/node/",
+    "title": "Docs: Node agent",
+    "about": "A tool-using planning agent for Node: plan, execute, replan and synthesize over MCP servers, with a REPL CLI, persistence and OpenTelemetry."
+   },
+   {
+    "path": "/docs/browser/",
+    "title": "Docs: Browser agent",
+    "about": "The same planning loop running fully in the browser: bring-your-own-key cloud providers or local WebGPU models, an encrypted key vault and HTTP MCP."
+   },
+   {
+    "path": "/docs/browser/capabilities/",
+    "title": "Docs: Capabilities",
+    "about": "Thinking, token limits, compaction, prompt caching, skills, tool consent, large MCP catalogues, subagents, steering, learning, egress and the event reference."
+   },
+   {
+    "path": "/docs/browser/providers/",
+    "title": "Docs: Providers",
+    "about": "Every model provider the browser agent supports, which ones allow direct calls from a page, and when to use a proxy."
+   },
+   {
+    "path": "/docs/browser/security/",
+    "title": "Docs: Security",
+    "about": "The threat model of the browser key vault, of the web_fetch egress tool and of the learning notebook: what is protected and what is not."
+   },
+   {
+    "path": "/docs/browser/design/",
+    "title": "Docs: Design",
+    "about": "The architecture of the browser agent and the reasoning behind each decision."
+   },
+   {
+    "path": "/docs/react/",
+    "title": "Docs: React bindings",
+    "about": "The useAgent hook, a context provider and a drop-in chat for the browser agent."
+   },
+   {
+    "path": "/docs/react/chat/",
+    "title": "Docs: Chat components",
+    "about": "The AgentChat panel and its parts: transcript, composer, steering, the notebook, attachments, saved chats, the workspace and every label."
+   },
+   {
+    "path": "/docs/react/pipeline/",
+    "title": "Docs: Pipeline editor",
+    "about": "A canvas editor for graphs of agents: the PipelineEditor component, the usePipeline hook and its pure reducer, the canvas, the editing helpers and every label."
+   },
+   {
+    "path": "/docs/ui/",
+    "title": "Docs: Framework-free UI logic",
+    "about": "The part of the React bindings that needs no React: the headless reducer from agent events to UI state, every UI string, the pure helpers, voice, saved chats, the sandboxed frame and MCP Apps security cores, the sandbox page for a server and the stylesheets - for any front end."
+   },
+   {
+    "path": "/docs/angular/",
+    "title": "Docs: Angular bindings",
+    "about": "injectAgent for Angular: the in-browser agent’s chat state as signals plus its methods - run, stop, steer, consent, questions - tied to the component’s life. Headless, zone-less friendly, safe for server rendering."
+   },
+   {
+    "path": "/docs/element/",
+    "title": "Docs: Web component",
+    "about": "The chat as a standard web component: one <dd-agent-chat> tag for a page on Vue, Angular, Svelte, Solid, Astro or plain HTML - properties, attributes, slots, events, styles and what is inside."
+   },
+   {
+    "path": "/docs/vue/",
+    "title": "Docs: Vue 3 bindings",
+    "about": "useAgent for Vue 3: the in-browser agent as reactive state - the transcript, status, consent requests and questions - with run, stop, approve and deny, its lifecycle tied to the component; provideAgent / injectAgent, Markdown and the 33 languages."
+   },
+   {
+    "path": "/docs/svelte/",
+    "title": "Docs: Svelte bindings",
+    "about": "The browser agent as a Svelte store for Svelte 4 and 5: createAgent, $agent, the derived stores, the methods, the lifecycle and server rendering - headless, on the shared controller."
+   },
+   {
+    "path": "/docs/deploy/",
+    "title": "Docs: Deploy the Node agent",
+    "about": "Which deployment of the Node agent to pick: one process, or a swarm on self-hosted Temporal and Postgres, on Cloudflare Durable Objects and Workflows, on Google Cloud Firestore, Cloud Tasks and Cloud Run, or on AWS DynamoDB, SQS and Lambda, the HTTP API the four swarms share, and a public support chat built on one."
+   },
+   {
+    "path": "/docs/deploy/temporal/",
+    "title": "Docs: Swarm on Temporal + Postgres",
+    "about": "A reference deployment of the Node agent as a horizontally scaled swarm on self-hosted Temporal and Postgres: the architecture, the HTTP API, parking, Docker Compose, the Helm chart and every variable."
+   },
+   {
+    "path": "/docs/deploy/cloudflare/",
+    "title": "Docs: Swarm on Cloudflare",
+    "about": "The same swarm on Cloudflare: a Durable Object per session and a Workflow instance per turn, with the same HTTP API, its limits, its configuration and how to deploy it."
+   },
+   {
+    "path": "/docs/deploy/gcp/",
+    "title": "Docs: Swarm on Google Cloud",
+    "about": "The same swarm on Google Cloud: Firestore for a session, a Cloud Task per attempt of a turn, Cloud Run or Firebase Functions to run it, with the same HTTP API, its limits, its configuration, Terraform to deploy it and what was only tested on emulators."
+   },
+   {
+    "path": "/docs/deploy/aws/",
+    "title": "Docs: Swarm on AWS",
+    "about": "The same swarm on AWS: DynamoDB for a session, an SQS message per attempt of a turn, Lambda or ECS Fargate to run it, with the same HTTP API, the limits of DynamoDB, SQS and Lambda, its configuration, Terraform to deploy it and what was only tested on stand-ins."
+   },
+   {
+    "path": "/docs/deploy/support/",
+    "title": "Docs: Support chat on Cloudflare",
+    "about": "A public support chat built on the Cloudflare swarm without forking it: an agent of its own with three skills and one tool, the swarm gateway’s visitor auth, Turnstile, a classifier, exact budgets, the guards of a public endpoint, the site’s widget and the owner’s deploy steps."
+   }
+  ],
+  "terms": {
+   "path": "/terms/",
+   "updated": "2026-11-30",
+   "sections": [
+    {
+     "title": "Free, and open source",
+     "text": "We sell nothing here. There are no accounts, plans, payments or ads, and no contract for a service: we promise no support, availability, response time or continued existence of any page or feature."
+    },
+    {
+     "title": "As is, without warranty",
+     "text": "Everything is provided \"as is\" and \"as available\", without warranty of any kind, express or implied, including merchantability, fitness for a particular purpose, non-infringement, accuracy, security, and operation without interruption or error. Pages and features may change, break or stop at any time, without notice."
+    },
+    {
+     "title": "No liability",
+     "text": "To the fullest extent the applicable law allows, the author and the contributors are not liable for any loss or damage of any kind - direct, indirect, incidental, special, consequential or punitive - arising from the use of, or the inability to use, the site, the app, the demos, the demo MCP server or the packages. This includes lost or leaked data, lost profit, charges from model providers, and …"
+    },
+    {
+     "title": "Components under their own licences",
+     "anchor": "components",
+     "text": "The app turns PDF files into Markdown with @dudko.dev/pdf-to-md-core and pictures into SVG with @dudko.dev/vectorize-core. Both run in your browser as parts of the app (the demo uses the first one too). They are not part of the libraries: @dudko.dev/agent, @dudko.dev/agent-web and @dudko.dev/agent-web-react neither contain nor depend on them, and a project built on the libraries brings whatever c…"
+    },
+    {
+     "title": "Models on your device",
+     "anchor": "local-models",
+     "text": "The app can also run a chat model on your device (\"Chat on this device\"), with @mlc-ai/web-llm (WebLLM, under the Apache License 2.0) and its AI SDK adapter @browser-ai/web-llm (Apache License 2.0). Nothing is downloaded until you confirm a model: its files come from Hugging Face (huggingface.co and its CDN) and its model library from GitHub (raw.githubusercontent.com), and they are kept in your …"
+    },
+    {
+     "title": "Your keys, your providers",
+     "text": "The app and the demo call AI model providers (such as Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Alibaba Cloud Model Studio and Moonshot AI) straight from your browser, with API keys you supply. Your use of a provider is between you and that provider: its terms, prices and data policies apply. You pay it for what is used with your key, including what an agent spends for you - planning, tool…"
+    },
+    {
+     "title": "What a model makes",
+     "text": "Models make mistakes. An answer, file, piece of code, picture or search result can be wrong, incomplete, out of date or offensive. Check it before you rely on it; it is not professional advice - medical, legal, financial or any other. An agent can also act: write and delete files in its workspace, run code in its sandbox, call the MCP servers you connect. You choose what it may do (its consent mo…"
+    },
+    {
+     "title": "Your data",
+     "text": "The app keeps your keys (encrypted), chats, files, memory and settings in your browser, on your device. We run no server that receives them, and nothing of them is sent to us. What you send to a model goes to that model's provider. Clearing the browser's data, or \"Delete everything on this device\", removes them for good - the models you downloaded to run on the device too; backups are yours to ma…"
+    },
+    {
+     "title": "The demo MCP server",
+     "text": "/mcp/demo is a public demonstration with limits against abuse. Do not send it personal or confidential data. It may be limited, changed or switched off at any time."
+    },
+    {
+     "title": "Fair use",
+     "text": "Do not use the site, the app or the demo server to break the law, to harm others, or to attack, overload or probe them. A provider's own usage policy applies to what you ask its models."
+    },
+    {
+     "title": "Support the project",
+     "anchor": "support",
+     "text": "The project is free. If it helps you, you can support it - every way is on Support the project. A donation is a voluntary gift: it buys no service, support, priority, feature or warranty, and it does not change these terms."
+    },
+    {
+     "title": "Changes and contact",
+     "text": "These terms may change; the date at the top says when they last did. Using the site after a change means you accept the new terms. Questions and reports: the project's issues on GitHub."
+    }
+   ]
+  }
+ },
  "files": [
   {
    "path": "agent-web-angular/01-overview.md",
@@ -323,7 +525,7 @@
   },
   {
    "path": "agent-web-element/08-events.md",
-   "content": "## Events\n\nEvery event is a `CustomEvent` that bubbles and is `composed` (a listener on the element, on any\nancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENTS`.\n\n| Event | `detail` |\n| --- | --- |\n| `dd-agent-ready` | `{ agent }` - the agent was built (again after a new `config`); with `backend` once, `agent` undefined (it is on the server) |\n| `dd-agent-message` | `{ text, attachments, steering }` - the person sent a message (`attachments`: the files' names; `steering`: said to a run under way) |\n| `dd-agent-run-start` | `{ goal, runId? }` |\n| `dd-agent-run-end` | `{ result?, stopped, error? }` - `result` is the core's `RunResult` (`result.final` is the answer); a run the chat started itself (its \"Send now\" of undelivered messages) ends without `result` |\n| `dd-agent-error` | `{ error, phase, code? }` - `phase: 'build'` when the agent could not be built from `config` |\n| `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |\n| `dd-agent-event` | `{ event }` - every event of the core, as it comes |\n| `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`; with `session-persist=\"browser\"` also when another tab started or dropped one and this element followed) |\n"
+   "content": "## Events\n\nEvery event is a `CustomEvent` that bubbles and is `composed` (a listener on the element, on any\nancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENTS`.\n\n| Event | `detail` |\n| --- | --- |\n| `dd-agent-ready` | `{ agent }` - the agent was built (again after a new `config`); with `backend` once, `agent` undefined (it is on the server) |\n| `dd-agent-message` | `{ text, attachments, steering }` - the person sent a message (`attachments`: the files' names; `steering`: said to a run under way) |\n| `dd-agent-run-start` | `{ goal, runId? }` |\n| `dd-agent-run-end` | `{ result?, stopped, error? }` - `result` is the core's `RunResult` (`result.final` is the answer); a run the chat started itself (its \"Send now\" of undelivered messages) ends without `result` |\n| `dd-agent-error` | `{ error, phase, code? }` - `phase: 'build'` when the agent could not be built from `config` |\n| `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |\n| `dd-agent-event` | `{ event }` - every event of the core, as it comes |\n| `dd-agent-tool-result` | `{ tool, callId, ok, output, live }` - a tool call of the agent ended (its name, its result - or the error when `ok` is false). `live`: a call of a run started from THIS element, as it happens; with `backend`, false for the calls of the session's replay (a reload, `session` set) and of a turn another tab or client started - so a page acts on what its visitor's own message caused once, not again on every reload. `callId`: with `backend` the event's cursor on the gateway's stream, else a number the element counts; act on one id once. A helper's calls are not told |\n| `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`; with `session-persist=\"browser\"` also when another tab started or dropped one and this element followed) |\n"
   },
   {
    "path": "agent-web-element/09-an-agent-on-a-server-backend.md",

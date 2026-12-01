@@ -90,8 +90,17 @@ export const ElementChat = (props: ElementChatProps) => {
   emitRef.current = emit
   // The core's events, as the element's (stable: a new function would not rebuild the agent,
   // `useAgent` reads its options from a ref - but one callback is simpler to reason about).
-  const onEvent = useCallback((event: AgentEvent) => {
-    for (const out of elementEventsOf(event)) emitRef.current(out.name, out.detail)
+  // A local agent's events are all live (a run of this element), each counted for its id; a
+  // gateway's say so themselves (the remote controller: a turn of a message sent from here) and
+  // carry their cursor on the stream.
+  const counted = useRef(0)
+  const onEvent = useCallback((event: AgentEvent, info?: { live: boolean; id?: string }) => {
+    counted.current += 1
+    const source = {
+      live: info ? info.live : true,
+      id: info?.id ?? `local-${counted.current}`,
+    }
+    for (const out of elementEventsOf(event, source)) emitRef.current(out.name, out.detail)
   }, [])
   const remote = props.remote
   if (remote) {

@@ -217,3 +217,47 @@ test("a cross-origin page's preflight allows Turnstile's header (and only on a l
   expect(foreign.headers()['access-control-allow-origin']).toBeUndefined()
   expect(foreign.headers()['access-control-allow-headers']).toBeUndefined()
 })
+
+test('open_site_page: the bot opens a page of the site - its result in the stream, live; a path not on the site is refused', async ({
+  page,
+}) => {
+  // The element's tool results, from the start of the page (the demo page acts on none of them).
+  await page.addInitScript(() => {
+    const w = window as unknown as { toolResults: unknown[] }
+    w.toolResults = []
+    document.addEventListener('dd-agent-tool-result', (e) =>
+      w.toolResults.push(JSON.parse(JSON.stringify((e as CustomEvent).detail))),
+    )
+  })
+  await openChat(page)
+  const results = () =>
+    page.evaluate(() => (window as unknown as { toolResults: unknown[] }).toolResults)
+  await ask(page, 'Open the editor, please')
+  await expect(page.locator('dd-agent-chat').getByText('Opening it for you.')).toBeVisible()
+  await expect.poll(results).toEqual([
+    {
+      tool: 'open_site_page',
+      callId: expect.stringMatching(/^\d+:\d+:\d+$/),
+      ok: true,
+      output: { url: 'https://agent.dudko.dev/pipeline/' },
+      live: true,
+    },
+  ])
+  // A path that is not a page of the site: refused by the tool, nothing to open.
+  await ask(page, 'Open the server page')
+  await expect(
+    page.locator('dd-agent-chat').getByText('That is not a page I can open.'),
+  ).toBeVisible()
+  await expect.poll(async () => (await results()).length).toBe(2)
+  expect((await results())[1]).toMatchObject({
+    tool: 'open_site_page',
+    ok: true,
+    live: true,
+    output: { opened: false },
+  })
+  // A reload: both calls replayed - told, not live.
+  await page.reload()
+  await expect(page.locator('dd-agent-chat').getByText('Opening it for you.')).toBeVisible()
+  await expect.poll(async () => (await results()).length).toBe(2)
+  expect(((await results()) as { live: boolean }[]).every((r) => !r.live)).toBe(true)
+})

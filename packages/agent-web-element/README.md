@@ -278,6 +278,7 @@ ancestor, or across your own shadow roots hears it). Names are also `AGENT_EVENT
 | `dd-agent-error` | `{ error, phase, code? }` - `phase: 'build'` when the agent could not be built from `config` |
 | `dd-agent-approval-requested` | `{ id, name, input, readOnly, app?, skill?, subagent? }` - a tool call (or a server's skill, or an app's call) waits for the person's consent. The person answers in the chat; the element has no way to answer for them |
 | `dd-agent-event` | `{ event }` - every event of the core, as it comes |
+| `dd-agent-tool-result` | `{ tool, callId, ok, output, live }` - a tool call of the agent ended (its name, its result - or the error when `ok` is false). `live`: a call of a run started from THIS element, as it happens; with `backend`, false for the calls of the session's replay (a reload, `session` set) and of a turn another tab or client started - so a page acts on what its visitor's own message caused once, not again on every reload. `callId`: with `backend` the event's cursor on the gateway's stream, else a number the element counts; act on one id once. A helper's calls are not told |
 | `dd-agent-session` | `{ sessionId }` - with `backend`: the gateway session changed (started by the first message; `undefined` when the gateway no longer knew it, or after `reset()`; with `session-persist="browser"` also when another tab started or dropped one and this element followed) |
 
 ## An agent on a server: `backend`
