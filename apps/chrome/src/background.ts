@@ -1,15 +1,34 @@
 import { createMessageHandler } from './worker.ts'
 import type { ChromeLike } from './handlers.ts'
+import type { PageChromeLike } from './page-handlers.ts'
 
 /**
  * The extension's service worker: opens the side panel from the toolbar button, and makes the
- * `chrome.tabs` / `chrome.windows` calls the panel's tools ask for (`protocol.ts`). Holds no
- * key, no model and no state: everything of the agent runs in the side panel.
+ * `chrome.*` calls the panel's tools ask for (`protocol.ts`): tabs and windows, and pages - the
+ * page agent through `chrome.scripting`, pictures, and DevTools through `chrome.debugger` once the
+ * person granted it. Holds no key and no model; its only state is the DevTools sessions it opened
+ * (`page-handlers.ts`).
  */
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {})
 
-const handle = createMessageHandler(chrome as unknown as ChromeLike, chrome.runtime.id)
+/** The page APIs, read when used: `chrome.debugger` appears only once the person grants it. */
+const page: PageChromeLike = {
+  tabs: chrome.tabs as unknown as PageChromeLike['tabs'],
+  get scripting() {
+    return chrome.scripting as unknown as PageChromeLike['scripting']
+  },
+  get permissions() {
+    return chrome.permissions as unknown as PageChromeLike['permissions']
+  },
+  get debugger() {
+    return (chrome as { debugger?: unknown }).debugger as PageChromeLike['debugger']
+  },
+  tabsQuery: (q) =>
+    chrome.tabs.query(q) as unknown as ReturnType<NonNullable<PageChromeLike['tabsQuery']>>,
+}
+
+const handle = createMessageHandler(chrome as unknown as ChromeLike, chrome.runtime.id, page)
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const answer = handle(message, sender)

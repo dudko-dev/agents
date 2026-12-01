@@ -1,6 +1,8 @@
 import { protectedReason, tabProtectedReason } from './guard.ts'
 import { clipError } from './protocol.ts'
-import { MAX_TITLE_CHARS, type BrowserOp, type OpInput } from './schemas.ts'
+import { createPageHandlers, type PageChromeLike, type PageHandlers } from './page-handlers.ts'
+import { PAGE_OP_SCHEMAS, type PageOp } from './page-schemas.ts'
+import { MAX_TITLE_CHARS, type BrowserOp, type OpInput, type TabOp } from './schemas.ts'
 
 export { MAX_TITLE_CHARS }
 
@@ -158,7 +160,25 @@ const targetUrl = (url: string): string => {
 
 type Handlers = { [O in BrowserOp]: (args: OpInput<O>) => Promise<unknown> }
 
-export const createHandlers = (api: ChromeLike): Handlers => ({
+/** Without the page APIs (a test of the tab tools), every page operation refuses. */
+const noPageHandlers = (): PageHandlers =>
+  Object.fromEntries(
+    (Object.keys(PAGE_OP_SCHEMAS) as PageOp[]).map((op) => [
+      op,
+      async () => {
+        throw new BrowserActionError('pages are not available here')
+      },
+    ]),
+  ) as unknown as PageHandlers
+
+export const createHandlers = (api: ChromeLike, page?: PageChromeLike): Handlers => ({
+  ...(page ? createPageHandlers(page) : noPageHandlers()),
+  ...createTabHandlers(api),
+})
+
+const createTabHandlers = (
+  api: ChromeLike,
+): { [O in TabOp]: (args: OpInput<O>) => Promise<unknown> } => ({
   tabs_list: async ({ windowId }) => {
     const tabs = (await api.tabs.query(windowId === undefined ? {} : { windowId })).filter(
       (t) => !t.incognito,

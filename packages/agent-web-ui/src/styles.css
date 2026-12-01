@@ -552,6 +552,9 @@
 }
 .awr-tool__row {
   display: flex;
+  /* A narrow chat (a phone, a browser's side panel at 320 px): what does not fit - the cost - goes
+     to the next line, never past the transcript's edge (the body scrolled sideways). */
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
@@ -567,8 +570,15 @@
   border-radius: 6px;
   padding: 0 5px;
   flex: none;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .awr-tool__args {
+  /* Takes the room left on the line (from nothing): it never pushes the row wider. */
+  flex: 1 1 0;
+  min-width: 0;
   color: var(--awr-muted);
   overflow: hidden;
   text-overflow: ellipsis;

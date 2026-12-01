@@ -437,3 +437,61 @@ test('chat history: another tab saves again right after this tab merged - its ne
     'B’s newest record shown',
   )
 })
+
+/** A store whose `list()` waits until the test lets it: the history still loading at mount. */
+class SlowListStore extends TabStore {
+  listHold: Promise<void> | undefined
+  override async list(): ReturnType<ChatHistoryStore['list']> {
+    const out = await super.list()
+    if (this.listHold) await this.listHold
+    return out
+  }
+}
+
+for (const saved of [false, true]) {
+  test(`chat history: a message sent while the list is still read is kept - no ${saved ? 'latest' : 'fresh'} chat opened over it`, async (t) => {
+    const db = freshDb()
+    const store = inTab('A', () => new SlowListStore({ dbName: db }))
+    if (saved)
+      await inTab('A', () =>
+        saveChat(
+          store,
+          { id: 'old', title: 'hello', createdAt: 1, updatedAt: 50, messages: opened },
+          undefined,
+        ),
+      )
+    let release!: () => void
+    store.listHold = new Promise<void>((r) => (release = r))
+    const a = renderHook(
+      () => {
+        const agent = useFakeAgent()
+        const history = useChatHistory(agent, { store })
+        return { agent, history }
+      },
+      undefined,
+      { within: (fn) => inTab('A', fn) },
+    )
+    t.after(() => a.unmount())
+    await a.settle()
+    assert.equal(a.result.current.history.loading, true)
+    // A chat of its own id from the start, never the agent's default session.
+    const fresh = a.result.current.agent.sessionId
+    assert.match(fresh, /^chat-/)
+    // The person sends at once: the run is under way when the list arrives.
+    a.result.current.agent.dispatch([running, ...T1.slice(0, 1)])
+    await a.flush()
+    assert.equal(a.result.current.agent.isRunning, true)
+    release()
+    await a.settle(() => !a.result.current.history.loading, 'the list read')
+    await a.settle()
+    assert.equal(contents(a.result.current.agent.messages)?.[0], 'first job', 'still shown')
+    assert.equal(a.result.current.agent.isRunning, true, 'the run was not replaced')
+    assert.equal(a.result.current.agent.sessionId, fresh, 'no other chat loaded over it')
+    // Saved under that id once its turn settles.
+    a.result.current.agent.dispatch([...T1.slice(1), ready])
+    await a.flush()
+    await a.until(() => store.writes > 0, 'the save')
+    assert.ok(await store.get(fresh))
+    assert.equal(await store.get('none'), undefined)
+  })
+}

@@ -8,17 +8,25 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DIST = join(ROOT, 'dist')
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'))
 
-test('minimal permissions: sidePanel, storage, tabs - no hosts, no <all_urls>', () => {
+test('minimal permissions: no site at install - sites and DevTools are asked for at run time', () => {
   assert.equal(manifest.manifest_version, 3)
-  assert.deepEqual([...manifest.permissions].sort(), ['sidePanel', 'storage', 'tabs'])
+  assert.deepEqual([...manifest.permissions].sort(), [
+    'activeTab',
+    'scripting',
+    'sidePanel',
+    'storage',
+    'tabs',
+  ])
   assert.equal(manifest.host_permissions, undefined)
-  assert.equal(manifest.optional_permissions, undefined)
-  assert.equal(manifest.optional_host_permissions, undefined)
+  // Asked for in the panel, on the person's click: a site at a time, DevTools once.
+  assert.deepEqual(manifest.optional_permissions, ['debugger'])
+  assert.deepEqual(manifest.optional_host_permissions, ['https://*/*', 'http://*/*'])
+  // The page-context script is registered at run time, only while the person shares something.
   assert.equal(manifest.content_scripts, undefined)
-  // No web page may message the extension.
+  // No web page may message the extension, nor load a file of it.
   assert.equal(manifest.externally_connectable, undefined)
   assert.equal(manifest.web_accessible_resources, undefined)
-  assert.doesNotMatch(JSON.stringify(manifest), /<all_urls>|\*:\/\//)
+  assert.doesNotMatch(JSON.stringify(manifest), /<all_urls>|\*:\/\/|file:/)
 })
 
 test('the pages run only the package’s own scripts', () => {
@@ -48,6 +56,8 @@ test('the build is an unpacked extension: every file the manifest names, no remo
   const files = [
     'background.js',
     'sidepanel.js',
+    'page-agent.js',
+    'page-context.js',
     ...readdirSync(join(DIST, 'chunks')).map((f) => `chunks/${f}`),
   ]
   const allowedBare = new Set([
@@ -68,6 +78,15 @@ test('the build is an unpacked extension: every file the manifest names, no remo
       /(?<=^|[;{}(,=?:&|!]|\breturn |\bawait )(?:import|[\w$]*from)\s*\(?\s*["']([@a-z][\w@./-]*)["']/gm,
     ))
       assert.ok(allowedBare.has(m[1]), `${f} imports ${m[1]}`)
+  }
+})
+
+test('the scripts injected into pages are classic scripts that import nothing and carry no agent', () => {
+  for (const f of ['page-agent.js', 'page-context.js']) {
+    const js = readFileSync(join(DIST, f), 'utf8')
+    assert.doesNotMatch(js, /\bimport\s*[("'{*]|\bexport\s/, f)
+    assert.doesNotMatch(js, /generativelanguage|indexedDB|AES-GCM|createAgent/, f)
+    assert.ok(js.length < 60_000, `${f} is ${js.length} bytes`)
   }
 })
 

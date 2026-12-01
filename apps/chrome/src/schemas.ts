@@ -1,5 +1,6 @@
 import './zod-config.ts'
 import { z } from 'zod'
+import { PAGE_OP_SCHEMAS } from './page-schemas.ts'
 
 /**
  * The input of every browser operation: ONE schema per operation, used twice - by the tool the
@@ -78,7 +79,23 @@ export const OP_SCHEMAS = {
         .describe('The title of its active tab, exactly as windows_list returned it (checked)'),
     })
     .strict(),
+  ...PAGE_OP_SCHEMAS,
 } as const
+
+/** The tab and window operations (stage 1): each one is a tool the model calls as it is. */
+export const TAB_OPS = [
+  'tabs_list',
+  'tabs_get_active',
+  'tabs_open',
+  'tabs_close',
+  'tabs_focus',
+  'tabs_move',
+  'windows_list',
+  'windows_create',
+  'windows_focus',
+  'windows_close',
+] as const
+export type TabOp = (typeof TAB_OPS)[number]
 
 export type BrowserOp = keyof typeof OP_SCHEMAS
 export type OpInput<O extends BrowserOp> = z.infer<(typeof OP_SCHEMAS)[O]>
