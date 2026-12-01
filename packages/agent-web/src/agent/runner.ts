@@ -1493,8 +1493,10 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       await remember({
         role: 'user',
         // Only the runner writes a "[done: ...]": the user's own look-alike is made harmless.
+        // The page context's one line goes with it either way, before "[attached: ...]" (the
+        // runner's mark stays the last line: prompts.ts keeps it when a message is clipped).
         content: images.length
-          ? `${neutralizeActionRecords(text)}\n[attached: ${images.map((f, i) => f.name ?? `${attachmentKind(f)} ${i + 1}`).join(', ')}]`
+          ? `${withPageContextNote(neutralizeActionRecords(text), pageContext)}\n[attached: ${images.map((f, i) => f.name ?? `${attachmentKind(f)} ${i + 1}`).join(', ')}]`
           : withPageContextNote(neutralizeActionRecords(text), pageContext),
       })
     log.info('run:', text, images.length ? `(+${images.length} image(s))` : '')

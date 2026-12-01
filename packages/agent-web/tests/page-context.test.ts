@@ -237,3 +237,22 @@ test('page context: a checkpoint keeps the cleaned context; a resume prompts wit
   assert.equal(events.filter((e) => e.type === 'page.context').length, 0)
   assert.equal(r2.pageNote, '(page: First)')
 })
+
+test('page context: the memory keeps its one line when images are attached too', async () => {
+  const PNG =
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const memory = new MemoryStore()
+  const model = oneStep()
+  const agent = await createAgent({ model: model.model, memory, vision: true })
+  const result = await agent.run('what is this?', {
+    images: [{ data: PNG, name: 'a.png' }],
+    context: { path: '/orders/42', title: 'Order 42' },
+  })
+  assert.equal(result.pageNote, '(page: Order 42)')
+  const stored = (await memory.load('default')).map((m) => m.content)
+  // The note, then the runner's "[attached: ...]" mark, which stays the last line.
+  assert.ok(
+    stored.includes('what is this?\n(page: Order 42)\n[attached: a.png]'),
+    JSON.stringify(stored),
+  )
+})
