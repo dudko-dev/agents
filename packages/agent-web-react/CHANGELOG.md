@@ -1,3 +1,9 @@
+# 0.0.49 / 2026-11-30
+
+### :tada: Enhancements
+- A remote chat (`useRemoteAgent`) pulls nothing of the core into a page's bundle: the hooks load the core through the ui package's `loadAgentCore` when they need it; `Media` re-exports `mediaFamilyOf` from the ui package (#214)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.5
+
 # 0.0.48 / 2026-11-30
 
 ### :tada: Enhancements
