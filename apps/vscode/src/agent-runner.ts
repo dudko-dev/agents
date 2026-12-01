@@ -24,6 +24,7 @@ import type { ComposedPermissions, InstructionSwitches } from './conventions.ts'
 import { allowedContext } from './editor-context.ts'
 import { DEFAULT_WORK_MODE, MODES, type WorkMode } from './modes.ts'
 import { createCodeTools, type CodeHost, type ReviewHost } from './tools/code-tools.ts'
+import { createSemanticTools, type SemanticSearch } from './tools/semantic-tools.ts'
 import { exactlyAllowed, matchesCommandPattern } from './tools/command-policy.ts'
 import {
   COMMAND_TOOL_NAMES,
@@ -154,6 +155,11 @@ export interface AgentRunnerOptions {
   code?: CodeHost
   /** Review findings shown in the editor (the "Review" mode's comments). */
   reviewComments?: ReviewHost
+  /**
+   * The code index (`dudkoAgent.codeIndex.enabled`): `search_code_semantic` is mounted only with
+   * it. It answers, or says why not (the tool then falls back on symbols and ripgrep).
+   */
+  semantic?: (SemanticSearch & { enabled?(): boolean }) | undefined
   /** The chat's mode (`modes.ts`). Default 'write'. */
   workMode?: () => WorkMode
   /** The project's conventions, read when the agent is built (only called when trusted). */
@@ -207,6 +213,7 @@ export interface BuildContext extends Pick<
   | 'commandSettings'
   | 'code'
   | 'reviewComments'
+  | 'semantic'
 > {
   trusted: boolean
   mode: ApprovalMode
@@ -381,6 +388,10 @@ export const agentConfig = (
   if (options.code) {
     tools = { ...tools, ...createCodeTools(host, options.code, options.reviewComments) }
   }
+  // Read-only; every hit through the reading guard (with a project's Read deny rules: `host`).
+  if (options.semantic) {
+    tools = { ...tools, ...createSemanticTools(host, options.semantic, options.code) }
+  }
   if (trusted && options.git) {
     const git = createGitTools({ host, git: options.git })
     tools =
@@ -517,6 +528,9 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
         conventions,
         reviews,
         commandStore,
+        ...(options.semantic && (options.semantic.enabled?.() ?? true)
+          ? { semantic: options.semantic }
+          : { semantic: undefined }),
       }),
     )
   }

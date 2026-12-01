@@ -8,12 +8,17 @@
 // Markdown file, only when asked - shown in a diff and asked, like any write.
 import { CODE_READ_TOOLS } from './tools/code-tools.ts'
 import { GIT_READ_TOOLS } from './tools/git-tools.ts'
+import { SEMANTIC_TOOL } from './tools/semantic-tools.ts'
 import { WRITE_TOOL_NAMES } from './tools/write-tools.ts'
 import type { WorkMode } from './mode-names.ts'
 
 export * from './mode-names.ts'
 
-const READ_TOOLS = ['read_file', 'list_files', 'search_text', 'open_file'] as const
+const READ_TOOLS = ['read_file', 'list_files', 'search_text', 'open_file', SEMANTIC_TOOL] as const
+
+/** How to find code, best first (the "Write code" and "Study" preambles). */
+export const FIND_CODE_LINE =
+  "To find code, go from the most exact to the widest: the language servers first (find_symbol for a name, document_symbols for a file's outline, go_to_definition, find_references, find_implementations, call_hierarchy), then search_code_semantic when you have it (by meaning, when you do not know the names), then search_text (ripgrep, exact text). Read only the ranges you need."
 
 export interface ModeSpec {
   /** Whether a tool of the full set stays in this mode. */
@@ -38,7 +43,8 @@ export const MODES: Record<WorkMode, ModeSpec> = {
     approval: 'ask-writes',
     markdownOnly: false,
     preamble:
-      'Mode: Write code. Do what the person asks: read the code first, change it in small steps, run the tests or the build when it helps.',
+      'Mode: Write code. Do what the person asks: read the code first, change it in small steps, run the tests or the build when it helps.\n' +
+      FIND_CODE_LINE,
   },
   'fix-test': {
     keeps: set(
@@ -75,7 +81,8 @@ export const MODES: Record<WorkMode, ModeSpec> = {
     markdownOnly: true,
     preamble: [
       'Mode: Study the project. You read; you do not change the code.',
-      'Explore the structure (list_files, the README and the manifests, the entry points; find_symbol and go_to_definition for the main types), then explain the architecture: the parts, what each does, how they talk, where to start reading, how to build and test.',
+      'Explore the structure (list_files, the README and the manifests, the entry points; find_symbol, document_symbols and go_to_definition for the main types, call_hierarchy for how they connect), then explain the architecture: the parts, what each does, how they talk, where to start reading, how to build and test.',
+      FIND_CODE_LINE,
       'Write a Markdown file (create_file, a .md file only) ONLY if the person asked for one - otherwise answer in the chat.',
     ].join('\n'),
   },

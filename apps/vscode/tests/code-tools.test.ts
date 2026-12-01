@@ -220,3 +220,108 @@ test('guard: review comments - a guarded file, plain text cleaned, capped in num
     undefined,
   )
 })
+
+test('guard: implementations, a file outline and the call hierarchy - places outside or denied left out', async () => {
+  const { base, root, host } = await project()
+  const a = path.join(root, 'src', 'a.ts')
+  const bad = [
+    { fsPath: path.join(root, '.env'), line: 1, column: 1 },
+    { fsPath: path.join(base, 'outside.ts'), line: 1, column: 1 },
+    { fsPath: path.join(root, 'src', 'link.ts'), line: 1, column: 1 },
+  ]
+  const outlined: string[] = []
+  const tools = createCodeTools(host, {
+    problems: () => [],
+    workspaceSymbols: async () => [],
+    references: async () => [],
+    definitions: async () => [],
+    implementations: async () => [{ fsPath: a, line: 1, column: 14 }, ...bad],
+    documentSymbols: async (f) => {
+      outlined.push(f)
+      return [
+        {
+          name: 'greet',
+          kind: 'Variable',
+          startLine: 1,
+          endLine: 1,
+          children: [{ name: 'n‮', kind: 'Parameter', startLine: 1, endLine: 1 }],
+        },
+        { name: 'x', kind: 'Variable', startLine: 2, endLine: 2 },
+      ]
+    },
+    callHierarchy: async (_f, _l, _c, direction) =>
+      direction === 'outgoing'
+        ? undefined
+        : [
+            {
+              name: 'x',
+              kind: 'Variable',
+              location: { fsPath: a, line: 2, column: 7 },
+              callLines: [2],
+            },
+            ...bad.map((location) => ({
+              name: 'leak',
+              kind: 'Function',
+              location,
+              callLines: [1],
+            })),
+          ],
+  })
+  for (const name of ['find_implementations', 'document_symbols', 'call_hierarchy'])
+    assert.ok(isReadOnlyTool(tools[name]!), name)
+  const impl = await exec(tools.find_implementations, {
+    path: 'src/a.ts',
+    line: 1,
+    symbol: 'greet',
+  })
+  assert.deepEqual(impl.locations, [
+    { path: 'src/a.ts', line: 1, column: 14, text: 'export const greet = (n: string) => n' },
+  ])
+  assert.equal(impl.hidden, 3)
+  const outline = await exec(tools.document_symbols, { path: 'src/a.ts' })
+  assert.equal(outline.note, DATA_NOTE)
+  assert.deepEqual(outline.symbols, [
+    { name: 'greet', kind: 'Variable', line: 1, endLine: 1, depth: 0 },
+    { name: 'n', kind: 'Parameter', line: 1, endLine: 1, depth: 1, container: 'greet' },
+    { name: 'x', kind: 'Variable', line: 2, endLine: 2, depth: 0 },
+  ])
+  assert.deepEqual(outlined, [a])
+  // The outline of a denied, linked or outside file is refused before the editor is asked.
+  for (const p of ['.env', 'src/link.ts', '../outside.ts']) {
+    assert.ok('error' in (await exec(tools.document_symbols, { path: p })), p)
+  }
+  assert.equal(outlined.length, 1)
+  const calls = await exec(tools.call_hierarchy, { path: 'src/a.ts', line: 1, symbol: 'greet' })
+  assert.equal(calls.direction, 'incoming')
+  assert.deepEqual(calls.calls, [
+    {
+      name: 'x',
+      kind: 'Variable',
+      path: 'src/a.ts',
+      line: 2,
+      text: 'const x = greet("a")',
+      callLines: [2],
+    },
+  ])
+  assert.equal(calls.hidden, 3)
+  assert.doesNotMatch(JSON.stringify([impl, outline, calls]), /SECRET|secret outside|leak/)
+  const none = await exec(tools.call_hierarchy, {
+    path: 'src/a.ts',
+    line: 1,
+    symbol: 'greet',
+    direction: 'outgoing',
+  })
+  assert.match(String(none.error), /no call hierarchy/)
+})
+
+test('without the providers in the host, those tools are not mounted', async () => {
+  const { host } = await project()
+  const tools = createCodeTools(host, {
+    problems: () => [],
+    workspaceSymbols: async () => [],
+    references: async () => [],
+    definitions: async () => [],
+  })
+  for (const name of ['find_implementations', 'document_symbols', 'call_hierarchy'])
+    assert.equal(tools[name], undefined, name)
+})

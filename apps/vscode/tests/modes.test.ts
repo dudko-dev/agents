@@ -54,7 +54,11 @@ const code: CodeHost = {
   workspaceSymbols: async () => [],
   references: async () => [],
   definitions: async () => [],
+  implementations: async () => [],
+  documentSymbols: async () => [],
+  callHierarchy: async () => [],
 }
+const semantic = { search: async () => ({ hits: [] }) }
 const conventions: ProjectConventions = {
   instructions: '',
   facts: '',
@@ -89,6 +93,7 @@ const configFor = async (
       commands,
       commandSettings: () => ({ shell: shellOf(''), timeoutSeconds: 30, allowed: [] }),
       code,
+      semantic,
       reviewComments: { add: async () => {} },
       conventions,
     },
@@ -146,6 +151,9 @@ test('guard: Review cannot write - no write, command or git-changing tool, the c
   const names = Object.keys(c.tools!).sort()
   assert.deepEqual(names, [
     'add_review_comment',
+    'call_hierarchy',
+    'document_symbols',
+    'find_implementations',
     'find_references',
     'find_symbol',
     'get_problems',
@@ -157,6 +165,7 @@ test('guard: Review cannot write - no write, command or git-changing tool, the c
     'list_files',
     'open_file',
     'read_file',
+    'search_code_semantic',
     'search_text',
   ])
   assert.match(c.systemPrompt!, /Mode: Review/)
@@ -220,6 +229,34 @@ test('guard: in Study, a non-Markdown file is refused without asking; a .md one 
   await assert.rejects(readFile(path.join(root, 'src', 'evil.ts')))
   assert.equal(await readFile(path.join(root, 'ARCHITECTURE.md'), 'utf8'), '# Parts\n')
   await close()
+})
+
+test('Write code and Study prefer the symbols, then the code index, then ripgrep; every mode has the code tools', async () => {
+  for (const m of ['write', 'study'] as const) {
+    const prompt = (await configFor(m)).systemPrompt!
+    const at = (name: string) => prompt.indexOf(name, prompt.indexOf('To find code'))
+    assert.ok(prompt.includes('To find code'), m)
+    assert.ok(at('find_symbol') < at('search_code_semantic'), m)
+    assert.ok(at('search_code_semantic') < at('search_text'), m)
+  }
+  for (const m of WORK_MODES) {
+    const names = await toolsOf(m)
+    for (const t of [
+      'document_symbols',
+      'find_implementations',
+      'call_hierarchy',
+      'search_code_semantic',
+    ])
+      assert.ok(names.includes(t), `${m}: ${t}`)
+  }
+  // Without the index (the setting off), no semantic tool at all.
+  const { host } = await project()
+  const off = agentConfig(
+    { executor: 'm' as never, planner: 'm' as never, synthesizer: 'm' as never },
+    2,
+    { host, trusted: true, mode: 'ask-writes', workMode: 'write', code },
+  )
+  assert.ok(!Object.keys(off.tools!).includes('search_code_semantic'))
 })
 
 test("every mode's preamble is in its system prompt; the chosen mode is the runner's", async () => {

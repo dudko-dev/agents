@@ -1,5 +1,7 @@
 // What the editor knows of the code, as read-only tools: `get_problems` (the Problems panel),
-// `find_symbol`, `find_references`, `go_to_definition` (the language servers' providers), and
+// `find_symbol`, `find_references`, `go_to_definition`, `find_implementations`,
+// `document_symbols` (a file's outline), `call_hierarchy` (who calls / what is called - the
+// language servers' providers, through VS Code's `vscode.execute*Provider` commands), and
 // `add_review_comment` (a finding shown as a comment at a line of the editor - it changes no
 // file). No `vscode` here: a `CodeHost` gives what the editor says (`vscode-host.ts`; a double in
 // the tests). Every place a provider names goes through the reading guard (`paths.ts`: inside a
@@ -19,12 +21,17 @@ import {
 } from './paths.ts'
 import { stripInvisible } from './invisible.ts'
 import { DATA_NOTE, type WorkspaceHost } from './workspace-tools.ts'
+import type { OutlineSymbol } from '../index/chunk.ts'
 
 export const CODE_LIMITS = {
   problemsDefault: 100,
   problemsMax: 500,
   symbolsDefault: 50,
   symbolsMax: 200,
+  /** Symbols of one file's outline, calls of a hierarchy. */
+  outlineMax: 300,
+  callsMax: 100,
+  callLinesMax: 10,
   locationsMax: 100,
   /** Characters of a message, of a line of code shown with a place. */
   messageChars: 500,
@@ -63,6 +70,28 @@ export interface CodeHost {
   workspaceSymbols(query: string): Promise<EditorSymbol[]>
   references(fsPath: string, line: number, column: number): Promise<EditorLocation[]>
   definitions(fsPath: string, line: number, column: number): Promise<EditorLocation[]>
+  implementations?(fsPath: string, line: number, column: number): Promise<EditorLocation[]>
+  /** A file's outline (its real path), nested. */
+  documentSymbols?(fsPath: string): Promise<OutlineSymbol[]>
+  /**
+   * The calls into (`incoming`) or out of (`outgoing`) the symbol at a place; `undefined` when no
+   * language server offers a call hierarchy there.
+   */
+  callHierarchy?(
+    fsPath: string,
+    line: number,
+    column: number,
+    direction: 'incoming' | 'outgoing',
+  ): Promise<CallSite[] | undefined>
+}
+
+/** One caller (incoming) or callee (outgoing): the symbol, where it is, the lines of the calls. */
+export interface CallSite {
+  name: string
+  kind: string
+  location: EditorLocation
+  /** Lines of the calls: in the caller's file (incoming), in the asked file (outgoing). */
+  callLines: number[]
 }
 
 export type ReviewSeverity = 'issue' | 'suggestion' | 'question' | 'nit'
@@ -345,6 +374,131 @@ export const createCodeTools = (
       }),
     ),
   }
+  if (code.implementations) {
+    const implementations = code.implementations.bind(code)
+    tools.find_implementations = markReadOnly(
+      tool({
+        description:
+          'Where the interface, abstract class or method at a file and line (name it with `symbol`) is implemented, by the language server. Read-only.',
+        inputSchema: placeInput,
+        execute: async (input) => {
+          try {
+            const { r, column } = await position(input)
+            return await places(await implementations(r.real, input.line, column))
+          } catch (err) {
+            return failure(err)
+          }
+        },
+      }),
+    )
+  }
+  if (code.documentSymbols) {
+    const documentSymbols = code.documentSymbols.bind(code)
+    tools.document_symbols = markReadOnly(
+      tool({
+        description:
+          'The outline of one file: its classes, functions, methods, fields… with their lines, nested (`depth`), by the language server. Read it before reading a long file. Read-only.',
+        inputSchema: z.object({ path: z.string().describe('Workspace-relative file') }),
+        execute: async ({ path: p }) => {
+          try {
+            const r = await resolveWorkspacePath(
+              host.folders(),
+              p,
+              createDenyList(host.denyPatterns()),
+            )
+            const out: Record<string, unknown>[] = []
+            let more = false
+            const walk = (list: readonly OutlineSymbol[], depth: number, container?: string) => {
+              for (const s of [...list].sort((a, b) => a.startLine - b.startLine)) {
+                if (out.length >= CODE_LIMITS.outlineMax) {
+                  more = true
+                  return
+                }
+                const name = clean(s.name, 200)
+                out.push({
+                  name,
+                  kind: s.kind,
+                  line: s.startLine,
+                  endLine: s.endLine,
+                  depth,
+                  ...(container ? { container } : {}),
+                })
+                if (s.children?.length) walk(s.children, depth + 1, name)
+              }
+            }
+            walk(await documentSymbols(r.real), 0)
+            return {
+              path: r.display,
+              note: DATA_NOTE,
+              symbols: out,
+              ...(more ? { truncated: true } : {}),
+            }
+          } catch (err) {
+            return failure(err)
+          }
+        },
+      }),
+    )
+  }
+  if (code.callHierarchy) {
+    const callHierarchy = code.callHierarchy.bind(code)
+    tools.call_hierarchy = markReadOnly(
+      tool({
+        description:
+          "Who calls the function or method at a file and line (`incoming`, the default) or what it calls (`outgoing`), by the language server's call hierarchy. Name it with `symbol`. Read-only.",
+        inputSchema: placeInput.extend({
+          direction: z.enum(['incoming', 'outgoing']).optional(),
+        }),
+        execute: async (input) => {
+          try {
+            const { r, column } = await position(input)
+            const direction = input.direction ?? 'incoming'
+            const found = await callHierarchy(r.real, input.line, column, direction)
+            if (!found) {
+              return {
+                error:
+                  'no call hierarchy here (the language server offers none for this place): use find_references',
+              }
+            }
+            const out: Record<string, unknown>[] = []
+            let hidden = 0
+            let more = false
+            for (const c of found) {
+              if (out.length >= CODE_LIMITS.callsMax) {
+                more = true
+                break
+              }
+              const g = await guarded(c.location.fsPath)
+              if (!g) {
+                hidden += 1
+                continue
+              }
+              const text = await lineOf(g.real, c.location.line)
+              out.push({
+                name: clean(c.name, 200),
+                kind: c.kind,
+                path: g.display,
+                line: c.location.line,
+                ...(text ? { text } : {}),
+                // Incoming: the lines in the caller's file; outgoing: in the asked file.
+                callLines: c.callLines.slice(0, CODE_LIMITS.callLinesMax),
+              })
+            }
+            return {
+              direction,
+              of: `${r.display}:${input.line}`,
+              note: DATA_NOTE,
+              calls: out,
+              ...(more ? { truncated: true } : {}),
+              ...(hidden ? { hidden } : {}),
+            }
+          } catch (err) {
+            return failure(err)
+          }
+        },
+      }),
+    )
+  }
   if (review) {
     let shown = 0
     tools.add_review_comment = markReadOnly(
@@ -399,4 +553,7 @@ export const CODE_READ_TOOLS = [
   'find_symbol',
   'find_references',
   'go_to_definition',
+  'find_implementations',
+  'document_symbols',
+  'call_hierarchy',
 ] as const
