@@ -76,14 +76,17 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: pnpm
+          # No pnpm store cache: this job also runs as the release's gate, and a cache a pull
+          # request wrote must never be what the release installs from.
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Cache the model weights
+      # The weights are restored everywhere but saved only outside a pull request's run: a cache a
+      # pull request wrote is never what the release's gate runs on.
+      - name: Restore the model weights
         id: cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: .live-model
           key: live-model-${{ env.MODEL_FILE }}
@@ -96,6 +99,13 @@ jobs:
           curl -fsSL -o ".live-model/$MODEL_FILE" \
             "https://huggingface.co/$MODEL_REPO/resolve/main/$MODEL_FILE?download=true"
           ls -la .live-model
+
+      - name: Save the model weights
+        if: steps.cache.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@v6
+        with:
+          path: .live-model
+          key: live-model-${{ env.MODEL_FILE }}
 
       - name: Start the model server
         run: |

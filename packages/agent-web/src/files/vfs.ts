@@ -89,7 +89,7 @@ export const normalizePath = (input: string): string => {
 
 const byteLength = (content: string, encoding: VirtualFile['encoding']): number =>
   encoding === 'base64'
-    ? Math.floor((content.replace(/=+$/, '').length * 3) / 4)
+    ? Math.floor((content.replace(/(?<!=)=+$/, '').length * 3) / 4)
     : new TextEncoder().encode(content).length
 
 /** Base64 of bytes, chunked so a large file can't blow the call stack. */

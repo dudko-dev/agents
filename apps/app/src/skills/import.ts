@@ -108,7 +108,7 @@ export const skillNameOf = (fileName: string): string => {
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-+|(?<!-)-+$/g, '')
     .slice(0, SKILL_LIMITS.maxNameChars)
     .replace(/-+$/, '')
   return name || 'skill'

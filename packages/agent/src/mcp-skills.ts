@@ -423,7 +423,7 @@ export const skillDirectoryRef = (requested: unknown): { dir: string } | { refus
   if (/^[a-z][a-z0-9+.-]*:/i.test(raw) || raw.startsWith('/') || /[?#\\]/.test(raw)) {
     return refused
   }
-  const dir = raw.replace(/^\.\/+/, '').replace(/\/+$/, '')
+  const dir = raw.replace(/^\.\/+/, '').replace(/(?<!\/)\/+$/, '')
   if (!dir) return { dir: '' }
   if (dir.split('/').some((s) => !s || s === '.' || s === '..')) return refused
   return { dir }

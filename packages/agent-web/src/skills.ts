@@ -130,9 +130,10 @@ const parseFrontmatter = (block: string): Record<string, string> => {
   const out: Record<string, string> = {}
   const lines = block.split(/\r?\n/)
   for (let i = 0; i < lines.length; i += 1) {
-    const m = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(lines[i])
+    const m = /^([A-Za-z0-9_-]+):[ \t]*(\S.*)?$/.exec(lines[i])
     if (!m) continue
-    const [, key, rest] = m
+    const [, key, given] = m
+    const rest = given ?? ''
     if (rest === '>' || rest === '|' || rest === '>-' || rest === '|-') {
       const body: string[] = []
       while (i + 1 < lines.length && (/^\s+\S/.test(lines[i + 1]) || lines[i + 1] === '')) {

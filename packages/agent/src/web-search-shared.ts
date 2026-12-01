@@ -205,7 +205,7 @@ export const searchModel = (model?: string): string => {
 }
 
 const endpoint = (base: URL, path: string): URL =>
-  new URL(`${base.origin}${base.pathname.replace(/\/+$/, '')}${path}`)
+  new URL(`${base.origin}${base.pathname.replace(/(?<!\/)\/+$/, '')}${path}`)
 
 // The API wants more than 24 hours between the two ends: a day is asked for as 25 hours.
 const FRESHNESS_HOURS: Record<SearchFreshness, number> = {

@@ -150,10 +150,12 @@ const snapshot = (maxChars: number) => {
       const state = fieldState(asLike(el))
       if (tag === 'a') {
         const href = el.getAttribute('href') ?? ''
-        if (href && !href.startsWith('javascript:')) {
+        if (href) {
           try {
             const url = new URL(href, location.href)
-            state.push(`to=${JSON.stringify(clipText(url.origin + url.pathname, 120))}`)
+            // Only an address a person could go to: never javascript:, data:, vbscript: or blob:.
+            if (url.protocol === 'http:' || url.protocol === 'https:')
+              state.push(`to=${JSON.stringify(clipText(url.origin + url.pathname, 120))}`)
           } catch {
             // not an address: said nothing of it
           }

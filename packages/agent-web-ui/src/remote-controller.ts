@@ -291,7 +291,7 @@ interface TurnEntry {
  * result is the turn's: its answer, `stopped`, its usage.
  */
 export const createRemoteAgentController = (options: RemoteAgentOptions): AgentController => {
-  const base = options.baseUrl.replace(/\/+$/, '')
+  const base = options.baseUrl.replace(/(?<!\/)\/+$/, '')
   // One collector for the chat: it keeps the location the person gave, and a refusal.
   const pageContexts = createPageContextCollector(() => options.pageContext)
   const doFetch: typeof fetch = options.fetch ?? ((...args) => globalThis.fetch(...args))

@@ -485,7 +485,7 @@ const script = (docsUrl: string): string => `
   })
 
   var NL = String.fromCharCode(10)
-  var slug = function (text) { return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip' }
+  var slug = function (text) { return String(text).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|(?<!-)-+$/g, '') || 'trip' }
 
   // The plan as a text file the host saves (the board itself can save nothing: it is sandboxed).
   var download = function () {

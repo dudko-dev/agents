@@ -276,9 +276,11 @@ const checkCondition = (
       if (v.flags !== undefined) {
         c.string(`${path}/flags`, v.flags, {
           max: 4,
-          pattern: /^(?!.*(.).*\1)[imsu]{0,4}$/,
+          pattern: /^[imsu]{0,4}$/,
           patternText: 'up to one each of i, m, s, u',
-        })
+        }) &&
+          new Set(v.flags).size !== v.flags.length &&
+          c.add(`${path}/flags`, 'pattern', 'must match up to one each of i, m, s, u')
       }
       return
     case 'route':

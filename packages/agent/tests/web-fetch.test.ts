@@ -38,6 +38,23 @@ test('htmlToText: what a model reads - no scripts, styles, comments or markup; e
   }
 })
 
+test('guard: htmlToText is linear - unclosed comments, titles, scripts and tags never rescan the page', () => {
+  const started = performance.now()
+  for (const evil of [
+    '<title'.repeat(100_000),
+    '<!--'.repeat(100_000),
+    '<script>'.repeat(100_000),
+    '<'.repeat(200_000),
+    '<br'.repeat(100_000),
+    '<p '.repeat(100_000) + '>',
+  ])
+    htmlToText(evil)
+  assert.ok(performance.now() - started < 1000, 'a hostile page must be read in linear time')
+  assert.equal(htmlToText('<head><title>T &amp; U</title></head><p>x</p>').title, 'T & U')
+  assert.equal(htmlToText('a < b and <> c').text, 'a c')
+  assert.equal(htmlToText('x <> y').text, 'x <> y')
+})
+
 test('htmlToText: unknown entities and absurd code points are left alone, not crashed on', () => {
   assert.equal(htmlToText('a &unknown; b &#99999999; c').text, 'a &unknown; b &#99999999; c')
   assert.equal(htmlToText('plain text, no markup').text, 'plain text, no markup')

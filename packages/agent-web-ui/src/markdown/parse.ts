@@ -156,7 +156,7 @@ export const parseMarkdownInline = (
 ): MarkdownInline[] => {
   // The end of a text still being written: a run of markers there may be half of a longer one,
   // an opener or a closer. It waits for what follows (see `Parse.streaming`).
-  const text = tail ? source.replace(/[*_~`]+$/, '') : source
+  const text = tail ? source.replace(/(?<![*_~`])[*_~`]+$/, '') : source
   if (depth > 8) return text ? [{ t: 'text', v: text }] : []
   const n = text.length
   const closeBracket = nextOf(text, (c) => c === 93)

@@ -79,8 +79,8 @@ export const checkLocalUrl = (raw: string): LocalUrlCheck => {
   if (url.protocol === 'http:' && !LOOPBACK_HOSTS.includes(url.hostname))
     return { ok: false, problem: 'insecure-host' }
   // No path at all: `/v1`. A pasted endpoint: what came before it - the root included.
-  const given = url.pathname.replace(/\/+$/, '')
-  const path = given ? given.replace(ENDPOINT, '').replace(/\/+$/, '') : '/v1'
+  const given = url.pathname.replace(/(?<!\/)\/+$/, '')
+  const path = given ? given.replace(ENDPOINT, '').replace(/(?<!\/)\/+$/, '') : '/v1'
   return { ok: true, url: `${url.origin}${path}` }
 }
 
@@ -138,6 +138,6 @@ export const isUnderBase = (requestUrl: string, base: string): boolean => {
     return false
   }
   if (req.origin !== b.origin || req.username || req.password) return false
-  const root = b.pathname.replace(/\/+$/, '')
+  const root = b.pathname.replace(/(?<!\/)\/+$/, '')
   return req.pathname === root || req.pathname.startsWith(`${root}/`)
 }

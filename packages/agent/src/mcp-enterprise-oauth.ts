@@ -273,7 +273,7 @@ const DEFAULT_SKEW_SECONDS = 30
 // one an operator authorized by hand.
 const namespaceFor = (serverUrl: string): string => {
   const u = new URL(serverUrl)
-  return `mcp-enterprise-oauth:${u.origin}${u.pathname.replace(/\/+$/, '')}${u.search}`
+  return `mcp-enterprise-oauth:${u.origin}${u.pathname.replace(/(?<!\/)\/+$/, '')}${u.search}`
 }
 
 /** Two issuer identifiers, equal as written or differing by one trailing slash. */
@@ -427,7 +427,10 @@ const base64Url = (bytes: Uint8Array): string => {
   for (const byte of bytes) {
     binary += String.fromCharCode(byte)
   }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/(?<!=)=+$/, '')
 }
 
 const base64UrlJson = (value: unknown): string =>

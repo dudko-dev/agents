@@ -30,7 +30,7 @@ type Caches = Pick<CacheStorage, 'open' | 'has' | 'delete' | 'keys'>
 
 /** Where WebLLM fetches a model's files from: `<repo>/resolve/main/`. */
 export const filesBase = (record: Pick<CatalogueRecord, 'repo'>): string =>
-  `${record.repo.replace(/\/+$/, '')}/resolve/main/`
+  `${record.repo.replace(/(?<!\/)\/+$/, '')}/resolve/main/`
 
 const tensorCacheUrl = (record: CatalogueRecord) => `${filesBase(record)}tensor-cache.json`
 
@@ -114,7 +114,7 @@ export const deleteDeviceModel = async (
     .filter(([id, s]) => id !== record.id && s === 'downloaded')
     .map(([id]) => WEBLLM_MODELS.find((r) => r.id === id)!)
   if (!others.some((r) => r.repo === record.repo)) {
-    const base = `${record.repo.replace(/\/+$/, '')}/`
+    const base = `${record.repo.replace(/(?<!\/)\/+$/, '')}/`
     for (const name of [DEVICE_CACHES.model, DEVICE_CACHES.config]) {
       if (!(await cs.has(name))) continue
       const cache = await cs.open(name)

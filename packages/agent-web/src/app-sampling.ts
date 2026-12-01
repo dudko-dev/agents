@@ -267,7 +267,7 @@ export const appSamplingRequestOf = (
           throw invalid(`message ${i + 1}: an image's data must be base64`)
         }
         const bytes =
-          Math.floor((block.data.length * 3) / 4) - (block.data.match(/=+$/)?.[0].length ?? 0)
+          Math.floor((block.data.length * 3) / 4) - (block.data.match(/(?<!=)=+$/)?.[0].length ?? 0)
         if (bytes > APP_SAMPLING_MAX_IMAGE_BYTES) {
           throw invalid(`an image is larger than ${APP_SAMPLING_MAX_IMAGE_BYTES} bytes`)
         }

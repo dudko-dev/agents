@@ -374,6 +374,23 @@ test('htmlToText: no scripts, styles, comments or markup; entities decoded; odd 
   assert.equal(htmlToText('a &unknown; &#99999999;').text, 'a &unknown; &#99999999;')
 })
 
+test('guard: htmlToText is linear - unclosed comments, titles, scripts and tags never rescan the page', () => {
+  const started = performance.now()
+  for (const evil of [
+    '<title'.repeat(100_000),
+    '<!--'.repeat(100_000),
+    '<script>'.repeat(100_000),
+    '<'.repeat(200_000),
+    '<br'.repeat(100_000),
+    '<p '.repeat(100_000) + '>',
+  ])
+    htmlToText(evil)
+  assert.ok(performance.now() - started < 1000, 'a hostile page must be read in linear time')
+  assert.equal(htmlToText('<head><title>T &amp; U</title></head><p>x</p>').title, 'T & U')
+  assert.equal(htmlToText('a < b and <> c').text, 'a c')
+  assert.equal(htmlToText('x <> y').text, 'x <> y')
+})
+
 // ── the agent ────────────────────────────────────────────────────────────────
 
 const plan = JSON.stringify({ thought: 'read it', steps: [{ description: 'Read the page' }] })

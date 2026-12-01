@@ -1156,7 +1156,11 @@ export const mcpAppSandboxTarget = (
   if (!SAFE_PATH.test(url.pathname)) return no('invalid')
   if (!pageOrigin || pageOrigin === 'null') return no('no-page-origin')
   if (url.origin === pageOrigin) return no('same-origin')
-  return { ok: true, origin: url.origin, base: `${url.origin}${url.pathname.replace(/\/+$/, '')}` }
+  return {
+    ok: true,
+    origin: url.origin,
+    base: `${url.origin}${url.pathname.replace(/(?<!\/)\/+$/, '')}`,
+  }
 }
 
 /** The proxy page's URL for an app's declared origins (`<base>/<policy>`), or none if too long. */

@@ -9,7 +9,12 @@
 import type { LanguageModel } from 'ai'
 
 export type LocalProvider =
-  'google' | 'anthropic' | 'openai' | 'openrouter' | 'compatible' | 'device'
+  | 'google'
+  | 'anthropic'
+  | 'openai'
+  | 'openrouter'
+  | 'compatible'
+  | 'device'
 
 /**
  * Models that run ON this device (WebLLM on WebGPU): downloaded once from the model hosts, then no
@@ -260,7 +265,7 @@ export const buildModel = async (
       const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible')
       return createOpenAICompatible({
         name: 'server',
-        baseURL: c.baseURL.replace(/\/+$/, ''),
+        baseURL: c.baseURL.replace(/(?<!\/)\/+$/, ''),
         ...(key ? { apiKey: key } : {}),
       })(c.model)
     }

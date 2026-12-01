@@ -29,7 +29,7 @@ const FENCE = /^[ \t]*(`{3,}|~{3,})/
 /** A line of marker characters only: it can still become a heading, a list, a rule, a fence… */
 const MARKERS_ONLY = /^[\s#>*+\-_|`~=:\d.)]{0,16}$/
 /** What a table's rule line looks like, whole or in part. */
-const RULE_SO_FAR = /^\s*\|?[\s:|-]*$/
+const RULE_SO_FAR = /^[\s:|-]*$/
 
 const pipes = (line: string | undefined): boolean => line !== undefined && line.includes('|')
 const blank = (line: string | undefined): boolean => line === undefined || !line.trim()

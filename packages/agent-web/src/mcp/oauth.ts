@@ -164,7 +164,7 @@ const DEFAULT_SKEW_SECONDS = 30
 // registration or a token — one tenant's bearer must never be sent to another.
 const namespaceFor = (serverUrl: string): string => {
   const u = new URL(serverUrl)
-  return `mcp-oauth:${u.origin}${u.pathname.replace(/\/+$/, '')}${u.search}`
+  return `mcp-oauth:${u.origin}${u.pathname.replace(/(?<!\/)\/+$/, '')}${u.search}`
 }
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])

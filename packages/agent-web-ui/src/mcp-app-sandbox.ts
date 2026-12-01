@@ -308,7 +308,7 @@ export const mcpAppSandboxResponse = (
   options: McpAppSandboxServeOptions,
 ): Response => {
   const { pathname, searchParams } = new URL(request.url)
-  const base = options.path.replace(/\/+$/, '')
+  const base = options.path.replace(/(?<!\/)\/+$/, '')
   if (!pathname.startsWith(`${base}/`)) return plain(404, 'Not found')
   const token = pathname.slice(base.length + 1)
   if (token.length === 0 || token.includes('/')) return plain(404, 'Not found')

@@ -258,8 +258,13 @@ export const chatTitle = (messages: ChatMessage[], texts: AttachmentTexts = {}):
 }
 
 /** A fresh, sortable conversation id (also a valid memory session id). */
-export const newChatId = (): string =>
-  `chat-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+export const newChatId = (): string => {
+  // Unguessable as well as unique: from the platform's random source, never Math.random.
+  const bytes = new Uint8Array(6)
+  globalThis.crypto.getRandomValues(bytes)
+  const tail = [...bytes].map((b) => b.toString(36).padStart(2, '0')).join('')
+  return `chat-${Date.now().toString(36)}-${tail}`
+}
 
 // ── Two tabs, one chat: the merge of a save ─────────────────────────────────
 
