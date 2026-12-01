@@ -1,0 +1,8 @@
+# The .vsix carries the built extension only: everything is bundled into dist/.
+**
+!dist/extension.cjs
+!dist/webview/**
+!media/agent.svg
+!package.json
+!README.md
+!LICENSE
