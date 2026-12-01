@@ -24,3 +24,4 @@ examples/swarm/deploy/helm/*/charts/
 apps/vscode/.vscode-test/
 apps/vscode/dist-test/
 *.vsix
+apps/chrome/agent-chrome.zip

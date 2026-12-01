@@ -131,6 +131,11 @@
     "about": "The agent packages and this site's source code are open source under the MIT License: use, copy, change and ship them. The full text of the licence."
    },
    {
+    "path": "/privacy/",
+    "title": "Privacy policy · dudko.dev agents",
+    "about": "Privacy policy of Agent by dudko.dev for Chrome and VS Code and the app: your data stays on your device and goes only to the model provider you choose."
+   },
+   {
     "path": "/support/",
     "title": "Support the project · dudko.dev agents",
     "about": "The agents, the app and the demo are free and open source, with no ads. If they help you, support the project: a donation, a GitHub star, a bug report."

@@ -139,6 +139,9 @@ package, six private apps and private examples (with their shared package):
   build) - run it after a visible change to one of those pages and commit the PNGs. A card's words
   sit in the centre 630×630 square (the crop Telegram and WhatsApp show); the script measures them
   and refuses a card whose words leave it (`scripts/og-safe.mjs`, pinned by `tests/seo.test.ts`).
+  `/privacy/` (`src/pages/privacy.astro`, its date `PRIVACY_UPDATED`) is the privacy policy of the
+  extensions (the stores link it), the app and the site: what each keeps, reads and sends where - a
+  change to that in `apps/chrome`, `apps/vscode` or `apps/app` changes the page in the same PR.
   `/terms/` (`src/pages/terms.astro`) is the terms of use - a free open-source project (commercial use of the code allowed by MIT), as is,
   no warranty or liability, your keys and providers, the model's output, data on the device, and
   the two converters the app uses (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: PolyForm
@@ -481,8 +484,13 @@ nobody looks for an hour, hand-off, push again).
   (publishes the swarm image for linux/amd64 + arm64 to `ghcr.io/dudko-dev/agent-swarm`, and to
   `docker.io/sergdudko/agent-swarm` when the `DOCKER_USER` / `DOCKER_PAT` secrets are set: on an
   `agent-v*` tag - after a Release run, since release.yml's tag push starts no workflow - and by
-  hand; never on PRs). Do not edit `release.yml` unless asked: npm's Trusted Publisher setting
-  names that file and the `release` environment.
+  hand; never on PRs); `publish-vscode.yml` (by hand, from `main`: the VS Code extension to the
+  Visual Studio Marketplace through its Trusted Publishing - the publisher's policy names that
+  file and the `release` environment - and the `.vsix` on a `vscode-v<version>` release);
+  `package-chrome.yml` (by hand, from `main`: the Chrome extension's store zip on a
+  `chrome-v<version>` release; the owner uploads it to the Chrome Web Store). Do not edit
+  `release.yml` unless asked: npm's Trusted Publisher setting names that file and the `release`
+  environment; the same goes for `publish-vscode.yml`'s name and environment.
 - The site and the demo are built and deployed by Cloudflare (Workers Builds: `pnpm nx build site`,
   then `wrangler.jsonc` publishes `apps/site/dist`), not by a workflow here. The site is static
   assets, served without a script; there IS a Worker script (`main`: `apps/worker/dist/index.js`,

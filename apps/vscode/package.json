@@ -4,6 +4,11 @@
   "description": "An agent inside VS Code that works on your project with you: bring your own key, any provider, a transparent plan; every change shown in a diff and every command asked first.",
   "version": "0.0.1",
   "publisher": "dudko-dev",
+  "icon": "media/icon.png",
+  "galleryBanner": {
+    "color": "#04070e",
+    "theme": "dark"
+  },
   "private": true,
   "type": "module",
   "license": "MIT",

@@ -1,0 +1,74 @@
+name: Publish VS Code extension
+
+# Publishes apps/vscode ("Agent by dudko.dev", dudko-dev.agent) to the Visual Studio Marketplace
+# through Trusted Publishing: no token is stored; vsce exchanges this job's GitHub OIDC token for a
+# short-lived Marketplace token. The Marketplace's policy for the dudko-dev publisher names this
+# repository, this workflow file name (`publish-vscode.yml`) and the `release` environment - rename
+# none of them without changing the policy.
+#
+# By hand only, from main: bump `version` in apps/vscode/package.json (its own release PR), merge,
+# then run this workflow. A version already on the Marketplace is skipped, not an error. The .vsix
+# is attached to a GitHub release tagged `vscode-v<version>`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-vscode
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to the Marketplace
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    permissions:
+      # Push the tag and create the GitHub release with the .vsix.
+      contents: write
+      # The Marketplace's Trusted Publishing exchange.
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          # No cache: what is published must not install from a cache a pull request wrote.
+      - run: pnpm install --frozen-lockfile
+
+      # The packages it bundles first, then the extension and its .vsix.
+      - run: pnpm nx build vscode
+      - name: Package
+        id: pack
+        working-directory: apps/vscode
+        run: |
+          set -euo pipefail
+          pnpm package
+          VERSION=$(node -p "require('./package.json').version")
+          echo "version=$VERSION" >>"$GITHUB_OUTPUT"
+
+      - name: Publish (Trusted Publishing)
+        working-directory: apps/vscode
+        run: pnpm exec vsce publish --oidc --packagePath dist/agent.vsix --skip-duplicate
+
+      - name: Tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.pack.outputs.version }}
+        run: |
+          set -euo pipefail
+          TAG="vscode-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::GitHub release $TAG already exists; skipping."
+            exit 0
+          fi
+          git tag "$TAG"
+          git push origin "$TAG"
+          gh release create "$TAG" apps/vscode/dist/agent.vsix \
+            --title "Agent by dudko.dev for VS Code $VERSION" \
+            --notes "Published to the Visual Studio Marketplace: https://marketplace.visualstudio.com/items?itemName=dudko-dev.agent"
