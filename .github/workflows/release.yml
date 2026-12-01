@@ -31,9 +31,13 @@ jobs:
   plan:
     name: What to publish
     runs-on: ubuntu-latest
+    # `branches: [main]` matches the head branch's NAME, which a fork's pull request can also
+    # carry: only a push to this repository's main may start a publish.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       any: ${{ steps.plan.outputs.any }}

@@ -102,9 +102,7 @@ export const speakableText = (markdown: string, options: SpeakableOptions = {}):
       .replace(/(\*\*|__)(.+?)\1/g, '$2')
       .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?=[^\w*]|$)/g, '$1$2')
       .replace(/~~(.+?)~~/g, '$1')
-      // Tags out, then every < and > that is left: what one pass removes can join into a new tag.
-      .replace(/<\/?[a-z][^>]*>/gi, '')
-      .replace(/[<>]/g, ' ')
+    text = dropTags(text)
       .replace(/[*_#`~|]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
@@ -112,6 +110,27 @@ export const speakableText = (markdown: string, options: SpeakableOptions = {}):
     out.push(/[.!?…:;。！？]$/.test(text) ? text : `${text}.`)
   }
   return out.join(' ').trim()
+}
+
+/**
+ * Tags out, and every < and > that is left becomes a space: a scan, not a replace, so nothing one
+ * pass removes can join into a new tag. The text is spoken, never put into a page.
+ */
+const dropTags = (text: string): string => {
+  let out = ''
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!
+    if (c === '<') {
+      const next = text[i + 1] === '/' ? text[i + 2] : text[i + 1]
+      const end = text.indexOf('>', i + 1)
+      if (next && /[a-z]/i.test(next) && end > i) {
+        i = end
+        continue
+      }
+      out += ' '
+    } else out += c === '>' ? ' ' : c
+  }
+  return out
 }
 
 const hostOf = (url: string): string => {
