@@ -233,6 +233,22 @@ interface StepItemProps {
   L: AgentLabels
 }
 
+/**
+ * The step's place as the row shows it. The browser core's `step.start` carries a 1-based
+ * `index` and the plan's `total`: "2/3". The Node core's (a chat on a server) carries a 0-based
+ * `index` and no `total`: its position, "2". A total that is not a count: the index alone. No
+ * index: nothing - never "undefined" or "NaN".
+ */
+const stepPosition = (step: StepView): string | undefined => {
+  const index = (step as { index?: unknown }).index
+  const total = (step as { total?: unknown }).total
+  const whole = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n)
+  if (whole(index) && whole(total) && index >= 1 && total >= index) return `${index}/${total}`
+  if (whole(index) && index >= 0 && total === undefined) return String(index + 1)
+  if (whole(index) && index >= 1) return String(index)
+  return undefined
+}
+
 const StepItem = ({
   step,
   subagents,
@@ -263,7 +279,9 @@ const StepItem = ({
         )}
       </span>
       {/* One text: "1/2" is one word, on one line (styles.css). */}
-      <span className="awr-step__index">{`${step.index}/${step.total}`}</span>
+      {stepPosition(step) !== undefined && (
+        <span className="awr-step__index">{stepPosition(step)}</span>
+      )}
       <span className="awr-step__desc">{step.step.description}</span>
     </div>
     {showTiers && step.tier && (

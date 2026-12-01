@@ -83,7 +83,8 @@ the reducer mirrors the run onto the message:
   answer is being produced;
 - every step with its streamed text and thoughts, numbered against the plan as it is now ("1/2,
   2/2" once a replan added a step - every row, not only the new one; the counter keeps its line,
-  the description wraps);
+  the description wraps). A chat on the Node agent (`backend`) gets no plan length with its steps:
+  the row shows the step's place alone ("1", "2"); a step without a usable number shows none;
 - **every tool call** — name, arguments, status, ≈tokens of its arguments and
   of the result fed back to the model, its duration, and any images it
   returned (data URLs or `{ type: 'image' }` parts are shown as thumbnails);
