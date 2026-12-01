@@ -214,9 +214,11 @@ package, six private apps and private examples (with their shared package):
   (`public/`, its `_headers`): Cloudflare answers them without invoking the script - no
   `run_worker_first`, no binding (`tests/site-preview.test.ts` pins it); Studio's `vite dev` /
   `vite preview` serve the same files under the other loopback name.
-- `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
-  "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
-  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 4: the Node
+- `apps/vscode` — `vscode` (the package `dudko-agent`, publisher `dudko-dev`: the VS Code
+  extension "Agent by dudko.dev", id `dudko-dev.dudko-agent` - the Marketplace wants a name no
+  other extension has, and `agent` is taken; on the Visual Studio Marketplace through
+  `publish-vscode.yml` only - never npm, not yet Open VSX; not in `release-plan.mjs`, and must
+  stay out of it). STAGE 4: the Node
   agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
   (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`) and, ONLY in a
   trusted workspace (Workspace Trust; Restricted Mode = the core's `read-only` mode, nothing
@@ -248,7 +250,7 @@ package, six private apps and private examples (with their shared package):
   host (the swarm gateway's HTTP API as a fetch handler; no port, `connect-src 'none'`). Path
   containment, symlinks, the deny list, the write guard, the approval gate, the conventions'
   narrowing and the context switches are a security boundary (its `README.md`, "Guards").
-  esbuild bundles it (`dist/extension.cjs`, `dist/webview/`); `pnpm --filter agent package` makes
+  esbuild bundles it (`dist/extension.cjs`, `dist/webview/`); `pnpm --filter dudko-agent package` makes
   a local `.vsix`. `test` (Node), `test:e2e` (the webview page in Chromium), `test:integration`
   (a real VS Code via `@vscode/test-electron`, needs a display: `xvfb-run -a`) - CI runs the last
   two in `ci.yml`'s "VS Code extension" job. Its own `CLAUDE.md` has the rules.
