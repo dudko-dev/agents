@@ -119,7 +119,7 @@ test('page_click and page_type: each asks with the element (and the text), then 
   // 2: typing - the card shows the field and the text.
   await expect(chat).toContainText(`page_type@${SITE}`)
   await expect(chat).toContainText('textbox “Your name”')
-  await expect(chat).toContainText('"text":"Ada"')
+  await expect(chat).toContainText('Text: “Ada”')
   expect(await page.locator('#name').inputValue()).toBe('')
   await allowOnce(panel).click()
   await expect.poll(() => page.locator('#name').inputValue()).toBe('Ada')

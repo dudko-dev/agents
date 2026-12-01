@@ -39,9 +39,16 @@ export interface ToolRunContext {
   usage?: () => IUsage
   /**
    * Run the agent's consent gate for a call made on its behalf (e.g. a host
-   * tool a subagent calls). Resolves when allowed, throws ToolDeniedError.
+   * tool a subagent calls, or a tool that asks inside with what it really targets).
+   * Resolves when allowed, throws ToolDeniedError. `summarize`: the card's words for
+   * `input`, as `withApprovalSummary` gives them for a tool (never part of the decision).
    */
-  approve: (toolName: string, input: unknown, readOnly: boolean) => Promise<void>
+  approve: (
+    toolName: string,
+    input: unknown,
+    readOnly: boolean,
+    summarize?: ApprovalSummarizer,
+  ) => Promise<void>
   /** The run's control, when the host passed one: subagents register here so they can be listed and stopped. */
   control?: RunControlPort
   /** The run's id (for provenance). */
@@ -278,7 +285,8 @@ export const wrapToolsForRun = (tools: ToolSet, o: WrapToolsOptions): ToolSet =>
             signal: o.signal,
             addUsage: o.addUsage,
             ...(o.usage ? { usage: o.usage } : {}),
-            approve: (toolName, toolInput, ro) => gate(toolName, toolInput, ro),
+            approve: (toolName, toolInput, ro, summarize) =>
+              gate(toolName, toolInput, ro, undefined, undefined, undefined, summarize),
             ...(o.control ? { control: o.control } : {}),
             ...(o.runId ? { runId: o.runId } : {}),
             ...(o.fetched ? { fetched: o.fetched } : {}),

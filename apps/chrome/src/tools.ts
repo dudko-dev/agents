@@ -1,4 +1,9 @@
-import { defineTool, type AgentTool, type BrowserAgentConfig } from '@dudko.dev/agent-web'
+import {
+  defineTool,
+  withApprovalSummary,
+  type AgentTool,
+  type BrowserAgentConfig,
+} from '@dudko.dev/agent-web'
 import { parseResponse, request, type BrowserRequest } from './protocol.ts'
 import { OP_SCHEMAS, type TabOp } from './schemas.ts'
 import { PAGE_GATE_RULES } from './site-rules.ts'
@@ -140,11 +145,46 @@ export const panelAgentConfig = (
   toolApproval: { mode: 'ask-writes', rules: { ...TOOL_RULES } },
 })
 
+/** Text quoted on a card: one line, clipped (a title is the page's own, shown as data). */
+export const quoted = (text: unknown, max = 120): string => {
+  const one = String(text ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return `“${one.length > max ? `${one.slice(0, max - 1)}…` : one}”`
+}
+
+/**
+ * What the consent card says for a call of a tab tool (`withApprovalSummary`): the tab or the
+ * window in words, as the call names it - the worker checks those names against the real tab
+ * before anything is done. `undefined` for the tools that never ask.
+ */
+export const tabCallSummary = (op: TabOp, input: unknown): string | undefined => {
+  const i = (input ?? {}) as Record<string, unknown>
+  switch (op) {
+    case 'tabs_close':
+      return `Close the tab ${quoted(i.title)} (tab ${i.tabId})`
+    case 'tabs_move':
+      return `Move the tab ${quoted(i.title)} (tab ${i.tabId}) to position ${i.index === -1 ? 'last' : i.index}${i.windowId !== undefined ? ` of window ${i.windowId}` : ''}`
+    case 'tabs_open':
+      return `Open ${quoted(i.url, 300)} in a new tab${i.active === false ? ' (in the background)' : ''}`
+    case 'windows_create':
+      return `Open a new window${i.url ? ` with ${quoted(i.url, 300)}` : ''}`
+    case 'windows_close':
+      return `Close window ${i.windowId} and its ${i.tabCount} tab${i.tabCount === 1 ? '' : 's'} (the active one: ${quoted(i.activeTitle)})`
+    case 'tabs_focus':
+      return `Switch to tab ${i.tabId}`
+    case 'windows_focus':
+      return `Bring window ${i.windowId} to the front`
+    default:
+      return undefined
+  }
+}
+
 export const createBrowserTools = (send: SendToWorker): Record<TabOp, AgentTool> => {
   const tools = {} as Record<TabOp, AgentTool>
   for (const op of Object.keys(TOOL_SPECS) as TabOp[]) {
     const spec = TOOL_SPECS[op]
-    tools[op] = defineTool({
+    const made = defineTool({
       description: `${spec.description} ${DATA_NOTE}`,
       inputSchema: OP_SCHEMAS[op],
       promptHint: spec.promptHint,
@@ -157,6 +197,7 @@ export const createBrowserTools = (send: SendToWorker): Record<TabOp, AgentTool>
         return { ...result, untrusted: true, note: DATA_NOTE }
       },
     })
+    tools[op] = withApprovalSummary(made, (input) => tabCallSummary(op, input))
   }
   return tools
 }

@@ -293,12 +293,74 @@ interface Target {
   element?: { element: string; role: string; name: string; secret: boolean; editable: boolean }
 }
 
-/** An element as a card names it: `button “Pay”` (curly quotes: the card shows JSON, which escapes straight ones). */
+/** An element as a card names it: `button “Pay”` (curly quotes: they read the same in the card's text and in the JSON input). */
 export const cardName = (e: { role: string; name: string }): string =>
   e.name ? `${e.role} “${e.name}”` : e.role
 
 /** The tab as a card names it: its title and site. */
 const tabLabel = (t: Target): string => `${t.title ? `${t.title.slice(0, 80)} — ` : ''}${t.site}`
+
+/** What each page tool does, as the first line of its consent card. */
+const CARD_ACTION: Record<string, string> = {
+  page_snapshot: 'Read the page',
+  page_screenshot: 'Take a picture of the page',
+  page_wait: 'Wait on the page',
+  page_scroll: 'Scroll the page',
+  page_click: 'Click on the page',
+  page_type: 'Type into the page',
+  page_select: 'Pick an option on the page',
+  page_navigate: 'Open another address in this tab',
+  page_back: 'Go back one page in this tab',
+  page_enable_semantics: "Turn on the app's accessibility tree",
+  page_click_at: 'Click on the page (by picture)',
+  page_type_text: 'Type into the page (keyboard)',
+  page_press_key: 'Press a key on the page',
+  page_scroll_at: 'Scroll the page (mouse wheel)',
+  devtools_console: 'Read the console (DevTools)',
+  devtools_network: 'Read the network requests (DevTools)',
+  devtools_accessibility: 'Read the accessibility tree (DevTools)',
+}
+
+/** The card's lines, by the key the call's input object uses. */
+const CARD_LINE: Record<string, string> = {
+  secretField: 'Secret field',
+  click: 'Element',
+  into: 'Into',
+  text: 'Text',
+  then: 'Then',
+  in: 'In',
+  pick: 'Option',
+  open: 'Address',
+  go: 'Go',
+  reads: 'Reads',
+  waits: 'Waits',
+  to: 'To',
+  direction: 'Direction',
+  scroll: 'Scroll',
+  press: 'Key',
+}
+
+/**
+ * The consent card as text (`withApprovalSummary`'s words, through `approve`): what is done, on
+ * which tab, to which element, with what text - every value from the call or read from the page
+ * by the worker, the page's words quoted. The JSON input stays on the request for a host that
+ * wants it.
+ */
+export const pageCardSummary = (
+  tool: string,
+  card: Record<string, unknown>,
+  kind: PageCallKind,
+): string => {
+  const lines = [CARD_ACTION[tool] ?? tool]
+  if (kind === 'secret') lines.push('ASKED EVERY TIME: a password, card or one-time-code field')
+  for (const [key, value] of Object.entries(card)) {
+    if (value === undefined) continue
+    const label = key === 'tab' ? 'Tab' : (CARD_LINE[key] ?? key)
+    const text = String(value)
+    lines.push(`${label}: ${key === 'text' || key === 'pick' ? `“${text}”` : text}`)
+  }
+  return lines.join('\n')
+}
 
 export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool> => {
   const pictures = new Map<number, TabPicture>()
@@ -340,7 +402,8 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
       kind === 'secret'
         ? pageGateName(`${tool}_secret`, target.site)
         : pageGateName(tool, target.site)
-    await ctx.approve(gateName, { tab: tabLabel(target), ...card }, kind === 'read')
+    const shown = { tab: tabLabel(target), ...card }
+    await ctx.approve(gateName, shown, kind === 'read', () => pageCardSummary(tool, shown, kind))
   }
 
   const targetOf = async (tabId: number, elementRef?: string): Promise<Target> =>

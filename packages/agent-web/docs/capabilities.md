@@ -686,7 +686,11 @@ request and on the event (a write's path and line counts, a commit's message as
 text). One that throws or returns nothing is left out; it never changes what is
 decided or what runs. The request also carries `toolCallId`, the model's id of the
 call, so a host can tie its answer to the call that then runs. The React package's
-card shows `summary` as text in place of the input. The Node sibling has the same.
+card shows `summary` as text in place of the input. The Node sibling has the same. A
+tool that asks INSIDE its `execute`, with what it really targets
+(`toolRunContextOf(options).approve(name, input, readOnly, summarize?)`), passes its
+words as the fourth argument - the same function shape, the same cleaning (browser
+only: the Node package's tools have no `approve` of their own).
 
 A denied call fails with `ToolDeniedError` ("…do not retry it…"), so the model
 sees the refusal and the replanner can route around it. Events:

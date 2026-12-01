@@ -8,6 +8,7 @@ import {
   MAX_STEPS_PER_TASK,
   panelAgentConfig,
   SYSTEM_PROMPT,
+  tabCallSummary,
   TOOL_RULES,
   TOOL_SPECS,
 } from '../src/tools.ts'
@@ -112,4 +113,26 @@ test('no answer (the worker asleep or gone) is a tool error, not a crash', async
   await assert.rejects(tools.windows_list.execute({}, OPTS), /no answer/)
   const odd = createBrowserTools(async () => 'odd') as unknown as Record<string, Executable>
   await assert.rejects(odd.windows_list.execute({}, OPTS), /no answer/)
+})
+
+test('the tab tools give the card their words: which tab or window, as the call names it', async () => {
+  const tools = createBrowserTools(async () => ({ v: 1, ok: true, result: {} }))
+  const summarize = (op: string, input: unknown) =>
+    (tools as Record<string, { approvalSummary?: (i: unknown) => unknown }>)[op].approvalSummary?.(
+      input,
+    )
+  assert.equal(summarize('tabs_close', { tabId: 7, title: 'Gone' }), 'Close the tab “Gone” (tab 7)')
+  assert.equal(
+    summarize('windows_close', { windowId: 2, tabCount: 3, activeTitle: 'Mail\n  inbox' }),
+    'Close window 2 and its 3 tabs (the active one: “Mail inbox”)',
+  )
+  assert.equal(
+    summarize('tabs_move', { tabId: 7, title: 'Gone', index: -1, windowId: 4 }),
+    'Move the tab “Gone” (tab 7) to position last of window 4',
+  )
+  assert.equal(
+    tabCallSummary('tabs_open', { url: 'https://a.example/' }),
+    'Open “https://a.example/” in a new tab',
+  )
+  assert.equal(tabCallSummary('tabs_list', {}), undefined)
 })

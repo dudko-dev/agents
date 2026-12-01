@@ -170,8 +170,8 @@ test('tabs_close asks first; allowed, it closes the tab', async () => {
   await send(panel, 'Close the Gone tab')
   const allow = panel.locator('#chat').getByRole('button', { name: 'Allow once' })
   await expect(allow).toBeVisible()
-  // The card shows what is closed, and closing asks every time: no "Always allow".
-  await expect(panel.locator('#chat')).toContainText('"title":"Gone"')
+  // The card says, as text, which tab is closed; closing asks every time: no "Always allow".
+  await expect(panel.locator('#chat')).toContainText(`Close the tab “Gone” (tab ${target.id})`)
   await expect(panel.locator('#chat').getByRole('button', { name: 'Always allow' })).toHaveCount(0)
   // Not closed while the card waits.
   expect((await allTabs(ext)).some((t) => t.id === target.id)).toBe(true)

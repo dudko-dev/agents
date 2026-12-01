@@ -66,7 +66,9 @@ The README is the manual; this file is the why.
   `allowSecret` naming that field. The act carries the element the card showed (`expect`) and the
   page agent refuses a changed one. A site not granted fails BEFORE any card (`noAccessMessage`;
   the panel's bar offers "Allow on <site>").
-- **Informed consent.** The card shows only the tool's input, so the input says what it acts on:
+- **Informed consent.** The card reads as text: the tab tools' words (`tabCallSummary` through the
+  core's `withApprovalSummary`) and the page tools' (`pageCardSummary`, handed to `approve`) - which
+  tab, which element, what is typed - built from the input, so the input says what it acts on:
   `tabs_close` / `tabs_move` take the tab's `title`, `windows_close` its `tabCount` and
   `activeTitle`, as the lists returned them. The worker compares them with the real tab / window
   (titles clipped alike, `titleView`) and refuses, doing nothing, on a difference.

@@ -8,6 +8,7 @@ import {
   PAGE_TOOL_RULES,
   PAGE_TOOLS,
   type PageToolDeps,
+  pageCardSummary,
 } from '../src/page-tools.ts'
 import type { BrowserRequest } from '../src/protocol.ts'
 import type { SiteRules } from '../src/site-rules.ts'
@@ -46,6 +47,8 @@ const setup = (opts: {
 }) => {
   const sent: BrowserRequest[] = []
   const asked: { name: string; input: Record<string, unknown>; readOnly: boolean }[] = []
+  // The card's words (`approve`'s summarizer), one per question.
+  const summaries: (string | undefined)[] = []
   const send = async (m: BrowserRequest) => {
     sent.push(m)
     const args = m.args as Record<string, unknown>
@@ -123,14 +126,20 @@ const setup = (opts: {
     toolCallId: 't',
     messages: [],
     agentRun: {
-      approve: async (name: string, input: Record<string, unknown>, readOnly: boolean) => {
+      approve: async (
+        name: string,
+        input: Record<string, unknown>,
+        readOnly: boolean,
+        summarize?: (input: unknown) => unknown,
+      ) => {
         asked.push({ name, input, readOnly })
+        summaries.push(summarize ? String(await summarize(input)) : undefined)
         await (opts.approve?.(name, input) ?? Promise.resolve())
       },
     },
   }
   const ops = () => sent.map((m) => m.op)
-  return { tools, sent, asked, options, ops }
+  return { tools, sent, asked, summaries, options, ops }
 }
 
 test('every page tool passes the outer gate and asks inside; reads are read-only', () => {
@@ -367,4 +376,27 @@ test('page_zoom works on the last picture without a new capture or a card', asyn
   assert.equal(ops().length, before)
   assert.equal(asked.length, 1) // the screenshot's card only
   assert.equal(typeof out.imageId, 'string')
+})
+
+test('the card reads as text: the action, the tab, the real element and the typed text - a secret field said first', async () => {
+  const { tools, summaries, options } = setup({})
+  await tools.page_click.execute({ tabId: 3, ref: 'e1' }, options)
+  await tools.page_type.execute({ tabId: 3, ref: 'e1', text: 'hi there', submit: true }, options)
+  assert.deepEqual(summaries, [
+    'Click on the page\nTab: Checkout — shop.example\nElement: button “Pay”',
+    'Type into the page\nTab: Checkout — shop.example\nInto: button “Pay”\nText: “hi there”\nThen: press Enter',
+  ])
+  assert.equal(
+    pageCardSummary(
+      'page_type',
+      {
+        tab: 'Login — shop.example',
+        secretField: 'textbox “Password” - a password, card or code field',
+        into: 'textbox “Password”',
+        text: 's3cret',
+      },
+      'secret',
+    ),
+    'Type into the page\nASKED EVERY TIME: a password, card or one-time-code field\nTab: Login — shop.example\nSecret field: textbox “Password” - a password, card or code field\nInto: textbox “Password”\nText: “s3cret”',
+  )
 })

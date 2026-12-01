@@ -1587,6 +1587,11 @@ chats.newChat()  // start fresh
 chats.remove(id)
 ```
 
+On mount the hook reads the list and opens the latest chat (`resumeLatest`, default true) or a
+fresh one - unless a message was sent while the list was being read (the composer takes a send as
+soon as it shows): that conversation stays the open chat, its run is not stopped and nothing is
+loaded over it.
+
 Chats are saved when a run settles, not on every streamed token - and not again when a chat is
 just opened. The store tells the site's other tabs which chat changed once the write has committed
 (a `chats` notice: the id, never a message; `store.dbName` is where): their lists follow, and an open
