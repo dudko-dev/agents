@@ -15,7 +15,14 @@ import { rgListFiles, rgSearch } from './tools/ripgrep.ts'
 import type { ListRequest, SearchRequest, WorkspaceHost } from './tools/workspace-tools.ts'
 import type { FileChange, Review, WriteHost } from './tools/write-tools.ts'
 import type { EditorSnapshot } from './editor-context.ts'
-import type { CodeHost, EditorLocation, ReviewHost, Severity } from './tools/code-tools.ts'
+import type {
+  CallSite,
+  CodeHost,
+  EditorLocation,
+  ReviewHost,
+  Severity,
+} from './tools/code-tools.ts'
+import type { OutlineSymbol } from './index/chunk.ts'
 import type { CommandHost } from './tools/command-tools.ts'
 import { runProcess } from './tools/process.ts'
 
@@ -547,7 +554,85 @@ export const createVscodeCodeHost = (): CodeHost => {
           new vscode.Position(line - 1, column - 1),
         ),
       ),
+    implementations: async (fsPath, line, column) =>
+      locations(
+        await vscode.commands.executeCommand<(vscode.Location | vscode.LocationLink)[]>(
+          'vscode.executeImplementationProvider',
+          vscode.Uri.file(fsPath),
+          new vscode.Position(line - 1, column - 1),
+        ),
+      ),
+    documentSymbols: (fsPath) => documentOutline(fsPath),
+    callHierarchy: async (fsPath, line, column, direction) => {
+      const items =
+        (await vscode.commands.executeCommand<vscode.CallHierarchyItem[]>(
+          'vscode.prepareCallHierarchy',
+          vscode.Uri.file(fsPath),
+          new vscode.Position(line - 1, column - 1),
+        )) ?? []
+      if (items.length === 0) return undefined
+      const out: CallSite[] = []
+      for (const item of items) {
+        if (direction === 'incoming') {
+          const calls =
+            (await vscode.commands.executeCommand<vscode.CallHierarchyIncomingCall[]>(
+              'vscode.provideIncomingCalls',
+              item,
+            )) ?? []
+          for (const c of calls) {
+            if (c.from.uri.scheme !== 'file') continue
+            out.push(siteOf(c.from, c.fromRanges))
+          }
+        } else {
+          const calls =
+            (await vscode.commands.executeCommand<vscode.CallHierarchyOutgoingCall[]>(
+              'vscode.provideOutgoingCalls',
+              item,
+            )) ?? []
+          for (const c of calls) {
+            if (c.to.uri.scheme !== 'file') continue
+            out.push(siteOf(c.to, c.fromRanges))
+          }
+        }
+      }
+      return out
+    },
   }
+}
+
+const siteOf = (item: vscode.CallHierarchyItem, ranges: vscode.Range[]): CallSite => ({
+  name: item.name,
+  kind: vscode.SymbolKind[item.kind] ?? 'Symbol',
+  location: {
+    fsPath: item.uri.fsPath,
+    line: item.selectionRange.start.line + 1,
+    column: item.selectionRange.start.character + 1,
+  },
+  callLines: [...new Set(ranges.map((r) => r.start.line + 1))].sort((a, b) => a - b),
+})
+
+/**
+ * A file's outline from its language server (`vscode.executeDocumentSymbolProvider`: the newer
+ * `DocumentSymbol` tree, or the older flat `SymbolInformation` list), 1-based lines.
+ */
+export const documentOutline = async (fsPath: string): Promise<OutlineSymbol[]> => {
+  const found =
+    (await vscode.commands.executeCommand<(vscode.DocumentSymbol | vscode.SymbolInformation)[]>(
+      'vscode.executeDocumentSymbolProvider',
+      vscode.Uri.file(fsPath),
+    )) ?? []
+  const of = (s: vscode.DocumentSymbol | vscode.SymbolInformation): OutlineSymbol => {
+    const range = 'location' in s ? s.location.range : s.range
+    const children = 'children' in s && s.children?.length ? s.children.map(of) : undefined
+    return {
+      name: s.name,
+      kind: vscode.SymbolKind[s.kind] ?? 'Symbol',
+      startLine: range.start.line + 1,
+      endLine: range.end.line + 1,
+      ...(children ? { children } : {}),
+    }
+  }
+  return found.filter((s) => !('location' in s) || s.location.uri.fsPath === fsPath).map(of)
 }
 
 export interface VscodeReviewHost extends ReviewHost, vscode.Disposable {

@@ -5,10 +5,11 @@
 > and the shared rules; this file is about this project only. The README is the user's manual and
 > lists the guards.
 
-"Agent by dudko.dev" for VS Code. STAGE 3: reads, and - in a trusted workspace - writes files, uses
+"Agent by dudko.dev" for VS Code. STAGE 4: reads, and - in a trusted workspace - writes files, uses
 git and runs commands and tests, every change and every command asked in the chat (a file change
 shown in VS Code's diff first, a command as its exact line); the Problems panel and the code's
-symbols / references / definitions (read-only); the chat's modes (Write code, Fix a failing test,
+symbols / outline / references / definitions / implementations / call hierarchy (read-only); an
+opt-in code index searched by meaning (`search_code_semantic`); the chat's modes (Write code, Fix a failing test,
 Review, Study the project); a project's conventions (instructions, skills, `.claude` permissions)
 and, on request, the editor's context. No MCP yet. Private: never published (npm, the Marketplace,
 Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
@@ -26,7 +27,8 @@ Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
   controller) is a change to `gateway.ts` too.
 - **Both sides check what they receive** (`src/protocol.ts`): a new message type gets its check
   and its test in `tests/protocol.test.ts`.
-- **No `vscode` import outside `extension.ts`, `view.ts`, `vscode-host.ts` and `vscode-git.ts`**:
+- **No `vscode` import outside `extension.ts`, `view.ts`, `vscode-host.ts`, `vscode-git.ts` and
+  `vscode-index.ts`**:
   everything else is tested in Node (`tests/`), the webview page in Chromium (`e2e/`, the same
   `view-channel.ts`), the `vscode` files in a real VS Code (`tests/integration/`).
 - **Security boundary: the workspace tools** (`src/tools/paths.ts`, `workspace-tools.ts`,
@@ -106,14 +108,34 @@ Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
   (`MarkdownString.appendText`) at a guarded file. VS Code's stable API cannot read another
   extension's test results (`testObserver` is proposed): `run_tests` runs a command - do not reach
   for the proposed API.
+- **Security boundary: the code index** (`src/index/`, `src/tools/semantic-tools.ts`,
+  `vscode-index.ts`). What is embedded is SENT to the embeddings provider: `code-index.ts`'s
+  `prepare` is the ONE place a file is taken - the listing (`.gitignore`, `files.exclude`) and
+  `skipReason` (deny list first, dependency / build folders, generated, binary), then the reading
+  guard (`resolveWorkspacePath`: real path inside, deny list on the asked and real path, with a
+  project's `Read(…)` deny rules - `projectReadDeny`), a regular file under the cap, no NUL; an
+  update takes a new file only if the listing gives it (`listed`). Consent (`manager.ts`): the
+  setting OFF by default and application-scoped, trusted workspaces only, a provider WITH
+  embeddings (`embedder.ts`; Anthropic / DeepSeek / xAI have none - say so, fall back), its key from
+  SecretStorage, and the person's yes for THAT embedder id (`provider:model:baseURL`, a modal,
+  remembered in `globalState`) before anything is sent; the chat's base URL is never reused for
+  another provider. On disk (`store.ts`): vectors and places only, no code text, in
+  `globalStorage`, never the workspace. The search tool checks every hit through the reading guard
+  AGAIN (a file denied after it was indexed never shows) and its fallback (symbols + ripgrep) too.
+  Each guard has a test and a mutation check (`code-index`, `index-filter`, `index-manager`,
+  `semantic-tools` tests). The test seam `setIndexEmbedder` (test mode only) is the one way past the
+  consent.
 - **Settings a workspace must not set** (base URLs - they would send the key elsewhere -, the deny
   list, the approval mode, the editor-context switches, the shell, the timeout, the commands that run
-  unasked) are `"scope": "application"` and in
+  unasked, the code index's switch, provider, model and base URL) are `"scope": "application"` and in
   `capabilities.untrustedWorkspaces.restrictedConfigurations`.
 - **Keys only in SecretStorage** (`src/keys.ts`): never a setting, the webview, an event, a log.
 - **The test seam**: `activate()` returns `testing` (a scripted model, the gateway's handler) ONLY
   in `ExtensionMode.Test`. Nothing else switches on a test.
-- Stage 4+ (MCP, more of the code index) adds more tools that act: each goes through the same gate
+- **Finding code**: `modes.ts`'s `FIND_CODE_LINE` (in "Write code" and "Study") orders it - the
+  language servers' symbols, then `search_code_semantic`, then `search_text`. A new code tool joins
+  `CODE_READ_TOOLS` (every mode keeps it), `conventions.ts`'s `KNOWN_TOOLS` and `Read` mapping.
+- Stage 5+ (MCP) adds more tools that act: each goes through the same gate
   (not read-only → asked), is mounted only in a trusted workspace, and gets its own guard tests and
   the integration suite's case.
 

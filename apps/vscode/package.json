@@ -49,7 +49,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked or what of the editor is shared.",
+      "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked what of the editor is shared, or whether and where the code index sends the code.",
       "restrictedConfigurations": [
         "dudkoAgent.model.baseUrl",
         "dudkoAgent.planner.baseUrl",
@@ -58,7 +58,11 @@
         "dudkoAgent.approval.mode",
         "dudkoAgent.terminal.shell",
         "dudkoAgent.terminal.allowedCommands",
-        "dudkoAgent.terminal.timeoutSeconds"
+        "dudkoAgent.terminal.timeoutSeconds",
+        "dudkoAgent.codeIndex.enabled",
+        "dudkoAgent.codeIndex.provider",
+        "dudkoAgent.codeIndex.model",
+        "dudkoAgent.codeIndex.baseUrl"
       ]
     },
     "virtualWorkspaces": {
@@ -129,6 +133,21 @@
         "command": "dudkoAgent.clearReviewComments",
         "title": "Clear Review Comments",
         "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.rebuildCodeIndex",
+        "title": "Rebuild Code Index",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.clearCodeIndex",
+        "title": "Clear Code Index",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.codeIndexMenu",
+        "title": "Code Index…",
+        "category": "Agent"
       }
     ],
     "menus": {
@@ -147,6 +166,12 @@
           "command": "dudkoAgent.openSettings",
           "when": "view == dudkoAgent.chat",
           "group": "navigation@3"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "dudkoAgent.codeIndexMenu",
+          "when": "false"
         }
       ]
     },
@@ -372,6 +397,49 @@
           "default": false,
           "scope": "application",
           "markdownDescription": "Share the workspace's name with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
+        },
+        "dudkoAgent.codeIndex.enabled": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Build a local code index of the workspace to search it **by meaning** (`search_code_semantic`). The text of the source files is sent, in chunks, to the embeddings provider (`#dudkoAgent.codeIndex.provider#`) with your key for it - asked once before the first time. Never: files on the deny list, a project's `Read` deny rules, ignored / excluded files, dependencies, build output, generated, binary and large files. The vectors stay in the extension's storage on this computer. Trusted workspaces only. Off by default; a user setting only."
+        },
+        "dudkoAgent.codeIndex.provider": {
+          "type": "string",
+          "enum": [
+            "",
+            "openai",
+            "google",
+            "openai-compatible"
+          ],
+          "enumDescriptions": [
+            "The chat's provider (`#dudkoAgent.model.provider#`), if it has embeddings",
+            "OpenAI",
+            "Google (Gemini)",
+            "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)"
+          ],
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The embeddings provider. Empty: the chat's own - Anthropic, DeepSeek and xAI have no embeddings model, so pick one here (its key: **Agent: Set API Key…**). A user setting only."
+        },
+        "dudkoAgent.codeIndex.model": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The embeddings model. Empty: `text-embedding-3-small` (OpenAI), `gemini-embedding-001` (Google); required for an OpenAI-compatible server. A user setting only."
+        },
+        "dudkoAgent.codeIndex.baseUrl": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The embeddings provider's base URL: `https://`, or `http://` on localhost only. Empty: the chat's base URL when it is the same provider. A user setting only."
+        },
+        "dudkoAgent.codeIndex.maxFileKb": {
+          "type": "number",
+          "default": 256,
+          "minimum": 8,
+          "maximum": 2048,
+          "markdownDescription": "The largest file (KiB) the code index takes."
         }
       }
     }
