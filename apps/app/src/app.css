@@ -38,7 +38,22 @@
   --awr-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --awr-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --awr-motion-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  /* The service bar: ONE header geometry for the site, the docs, the demo, the app and Studio
+     (one origin), so a hop between them never moves or resizes it - a pill floating this far
+     from the top and the sides, this tall, the mark this big this far in. Each service keeps its
+     own items. */
+  --svc-bar-top: 12px;
+  --svc-bar-inset: 12px;
+  --svc-bar-height: 62px;
+  --svc-bar-pad: 16px;
+  --svc-bar-logo: 24px;
   color-scheme: dark;
+}
+/* The service bar's side inset on a wider screen. */
+@media (min-width: 40.0625rem) {
+  :root {
+    --svc-bar-inset: 20px;
+  }
 }
 
 * {
@@ -155,11 +170,6 @@ h1 {
   font-size: 15px;
 }
 
-.app .awr-chat__header {
-  padding-left: max(12px, env(safe-area-inset-left, 0));
-  padding-right: max(12px, env(safe-area-inset-right, 0));
-}
-
 .app .awr-chat__footer {
   padding-bottom: env(safe-area-inset-bottom, 0);
 }
@@ -241,14 +251,39 @@ h1 {
   padding-top: env(safe-area-inset-top, 0);
 }
 
+/* The service bar (the site's tokens): the first screen's header and the chat's are the same
+   pill, height, offsets and mark as the site's, the docs', the demo's and Studio's - a hop between
+   them does not move it. Clear of a notch on a phone on its side. */
+.page__bar,
+.app .awr-chat__header {
+  box-sizing: border-box;
+  height: var(--svc-bar-height);
+  min-height: var(--svc-bar-height);
+  margin: var(--svc-bar-top) max(var(--svc-bar-inset), env(safe-area-inset-right, 0px)) 0
+    max(var(--svc-bar-inset), env(safe-area-inset-left, 0px));
+  padding: 0 8px 0 var(--svc-bar-pad);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(11 16 26 / 0.72);
+  backdrop-filter: blur(14px);
+}
 .page__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px
-    max(16px, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--c-border);
+}
+/* A side panel's head on a phone: a header bar as tall as the chat's (the service bar). */
+.app
+  .awr-chat--narrow
+  > :is(.awr-chat__sidebar, .awr-chat__files)
+  :where(:is(.awr-history, .awr-filespanel):not(.awr-chat__slot *))
+  > .awr-panel__head {
+  min-height: var(--svc-bar-height);
+}
+:is(.page__bar, .app .awr-chat__header) .brand svg {
+  width: var(--svc-bar-logo);
+  height: var(--svc-bar-logo);
 }
 
 .page__tools {
@@ -1808,5 +1843,15 @@ h1 {
 @media (prefers-reduced-motion: reduce) {
   @view-transition {
     navigation: none;
+  }
+}
+
+/* A desktop with classic scrollbars: the scrollbar's room is kept on every service of this origin
+ * whether the page scrolls or not, so a hop between the site, the docs, the demo, the app and
+ * Studio never moves the header sideways by a scrollbar's width. Phones and overlay scrollbars
+ * take no room: nothing changes there. */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    scrollbar-gutter: stable;
   }
 }

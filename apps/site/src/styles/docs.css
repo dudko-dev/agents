@@ -115,3 +115,27 @@ starlight-theme-select {
     transform: none;
   }
 }
+
+/* The header is the service bar (tokens.css): the same pill, height, offsets and mark as the
+   landing page, the demo, the app and Studio - a hop between them does not move it. The page
+   keeps the room above and below it (`--sl-nav-height`). */
+:root {
+  --sl-nav-height: calc(var(--svc-bar-height) + 2 * var(--svc-bar-top));
+}
+header.header {
+  inset-block-start: var(--svc-bar-top);
+  inset-inline: var(--svc-bar-inset);
+  width: auto;
+  height: var(--svc-bar-height);
+  box-sizing: border-box;
+  padding-block: 0;
+  padding-inline-start: var(--svc-bar-pad);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(11 16 26 / 0.72);
+  backdrop-filter: blur(14px);
+}
+header.header .site-title img {
+  width: var(--svc-bar-logo);
+  height: var(--svc-bar-logo);
+}

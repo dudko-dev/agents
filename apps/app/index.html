@@ -36,7 +36,29 @@
   </head>
   <body>
     <div class="titlebar" aria-hidden="true"></div>
-    <div id="root"></div>
+    <div id="root">
+      <!-- shell:start - the first paint, before the script runs: the service bar (the geometry of
+           the site's tokens, --svc-bar-*: 12 px from the top, 12 / 20 px from the sides, 62 px tall,
+           a 24 px mark 16 px in) on the page's background, so a hop from the site never shows a
+           blank frame. React replaces it (createRoot clears #root). Keep it minimal. -->
+      <style>
+        .svc-shell { position: fixed; inset: 0; background: #04070e; }
+        .svc-shell__bar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px));
+          left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
+          box-sizing: border-box; height: 62px; display: flex; align-items: center; gap: 8px;
+          padding: 0 16px; border: 1px solid #2a3650; border-radius: 999px;
+          background: rgb(11 16 26 / 0.72); color: #e8ecf3;
+          font: 700 17px/1 system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+        .svc-shell__bar svg { flex: none; width: 24px; height: 24px; }
+        @media (min-width: 40.0625rem) {
+          .svc-shell__bar { left: max(20px, env(safe-area-inset-left, 0px)); right: max(20px, env(safe-area-inset-right, 0px)); }
+        }
+      </style>
+      <div class="svc-shell" aria-hidden="true">
+        <div class="svc-shell__bar"><svg viewBox="0 0 64 64" fill="none" stroke="#2f9fe0" stroke-width="5.5" stroke-linejoin="round"><path d="M28.5 17.5L18.9 12.2Q13 9 13.0 15.4L13.0 26.0"/><path d="M13.0 38.0L13.0 48.6Q13 55 18.9 51.8L28.5 46.5"/><path d="M39.5 40.5L49.1 35.2Q55 32 49.1 28.8L39.5 23.5"/><circle cx="27" cy="32" r="5" fill="#2f9fe0" stroke="none"/></svg><span>Agent</span></div>
+      </div>
+      <!-- shell:end -->
+    </div>
     <noscript>This app needs JavaScript: it runs entirely in your browser.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

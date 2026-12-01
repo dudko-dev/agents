@@ -68,6 +68,22 @@ const Splash = () => (
 )
 
 /**
+ * The app starting: the service bar where every screen has it (index.html's static shell drew
+ * the same one before the script ran - no blank frame, no jump), the splash under it.
+ */
+const StartSplash = () => (
+  <div className="page">
+    <header className="page__bar">
+      <span className="brand">
+        <Mark size={22} />
+        <span>Agent</span>
+      </span>
+    </header>
+    <Splash />
+  </div>
+)
+
+/**
  * The screen, kept in the browser's history: one entry per level above the chat, so the
  * browser's Back goes one level up exactly as the Back button does, and never out of the app
  * from a screen the app opened. `open` adds a level (or replaces the one shown), `back` leaves
@@ -566,7 +582,7 @@ export const App = ({
     </>
   )
 
-  if (!connections.loaded || !started) return <Splash />
+  if (!connections.loaded || !started) return <StartSplash />
 
   if (screen.name === 'connect' && PROVIDERS[screen.provider].onDevice) {
     return (

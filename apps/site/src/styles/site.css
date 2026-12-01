@@ -54,18 +54,18 @@ a:hover {
 /* nav: a compact bar that floats off the top edge */
 .nav {
   position: sticky;
-  top: var(--space-3);
+  top: var(--svc-bar-top);
   z-index: 10;
-  padding-inline: var(--space-4);
+  padding-inline: var(--svc-bar-inset);
 }
 .nav__bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-6);
-  width: min(100%, 44rem);
-  margin-inline: auto;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  box-sizing: border-box;
+  height: var(--svc-bar-height);
+  padding: 0 var(--space-2) 0 var(--svc-bar-pad);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-pill);
   background: rgb(11 16 26 / 0.72);
@@ -82,8 +82,8 @@ a:hover {
 }
 .nav__mark {
   display: inline-flex;
-  width: 1.5rem;
-  height: 1.5rem;
+  width: var(--svc-bar-logo);
+  height: var(--svc-bar-logo);
 }
 .nav__mark svg {
   width: 100%;

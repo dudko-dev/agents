@@ -38,7 +38,22 @@
   --awr-motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --awr-motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
   --awr-motion-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  /* The service bar: ONE header geometry for the site, the docs, the demo, the app and Studio
+     (one origin), so a hop between them never moves or resizes it - a pill floating this far
+     from the top and the sides, this tall, the mark this big this far in. Each service keeps its
+     own items. */
+  --svc-bar-top: 12px;
+  --svc-bar-inset: 12px;
+  --svc-bar-height: 62px;
+  --svc-bar-pad: 16px;
+  --svc-bar-logo: 24px;
   color-scheme: dark;
+}
+/* The service bar's side inset on a wider screen. */
+@media (min-width: 40.0625rem) {
+  :root {
+    --svc-bar-inset: 20px;
+  }
 }
 
 /* The editor wears the same palette. */
@@ -117,17 +132,27 @@ h3 {
   min-height: 100dvh;
 }
 
+/* The service bar (the site's tokens): the same pill, height, offsets and mark as the site, the
+   docs, the demo and the app - a hop between them does not move it. */
 .st-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--c-border);
-  background: var(--c-bg);
+  height: var(--svc-bar-height);
+  margin: var(--svc-bar-top) var(--svc-bar-inset) 0;
+  padding: 0 8px 0 var(--svc-bar-pad);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-pill);
+  background: rgb(11 16 26 / 0.72);
+  backdrop-filter: blur(14px);
   position: sticky;
-  top: 0;
+  top: var(--svc-bar-top);
   z-index: 5;
+}
+.st-brand img {
+  width: var(--svc-bar-logo);
+  height: var(--svc-bar-logo);
 }
 
 .st-brand {
@@ -750,5 +775,15 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   @view-transition {
     navigation: none;
+  }
+}
+
+/* A desktop with classic scrollbars: the scrollbar's room is kept on every service of this origin
+ * whether the page scrolls or not, so a hop between the site, the docs, the demo, the app and
+ * Studio never moves the header sideways by a scrollbar's width. Phones and overlay scrollbars
+ * take no room: nothing changes there. */
+@media (hover: hover) and (pointer: fine) {
+  html {
+    scrollbar-gutter: stable;
   }
 }
