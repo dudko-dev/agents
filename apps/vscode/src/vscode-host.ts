@@ -286,45 +286,70 @@ export const createReviewer = (): Reviewer => {
   }
 }
 
-/** Changes applied as ONE `WorkspaceEdit` each (the editor's undo takes it back), saved. */
-export const createVscodeWriteHost = (): WriteHost => ({
-  readText: async (absolute) => {
-    const open = vscode.workspace.textDocuments.find(
-      (d) => d.uri.scheme === 'file' && d.uri.fsPath === absolute,
-    )
-    if (open) return open.getText()
-    return new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(absolute)))
-  },
-  apply: async (change) => {
-    const uri = vscode.Uri.file(change.target.absolute)
-    const edit = new vscode.WorkspaceEdit()
-    let doc: vscode.TextDocument | undefined
-    switch (change.kind) {
-      case 'create':
-        edit.createFile(uri, {
-          overwrite: false,
-          ignoreIfExists: false,
-          contents: new TextEncoder().encode(change.after),
-        })
-        break
-      case 'edit': {
-        doc = await vscode.workspace.openTextDocument(uri)
-        const all = new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length))
-        edit.replace(uri, all, change.after)
-        break
-      }
-      case 'rename':
-        edit.renameFile(uri, vscode.Uri.file(change.to.absolute), { overwrite: false })
-        break
-      case 'delete':
-        edit.deleteFile(uri, { recursive: false, ignoreIfNotExists: false })
-        break
+const BOM = [0xef, 0xbb, 0xbf]
+const hasBom = (bytes: Uint8Array) => BOM.every((b, i) => bytes[i] === b)
+
+/** The open document of a file, if any. */
+const openDoc = (absolute: string) =>
+  vscode.workspace.textDocuments.find((d) => d.uri.scheme === 'file' && d.uri.fsPath === absolute)
+
+/**
+ * Changes applied with the bytes the person approved - exactly: a new or edited file is written
+ * through `workspace.fs` (no save participants: no format-on-save, no code action on save changes
+ * it after the review; an open document reloads from the disk), a rename or a deletion as a
+ * `WorkspaceEdit` (the editor's undo takes it back). A file with unsaved changes in the editor is
+ * not changed: the person saves or reverts it first.
+ */
+export const createVscodeWriteHost = (): WriteHost => {
+  const refuseDirty = (absolute: string) => {
+    if (openDoc(absolute)?.isDirty) {
+      throw new PathRefusedError(
+        'the file has unsaved changes in the editor: save or revert them first, then ask again',
+      )
     }
-    const ok = await vscode.workspace.applyEdit(edit, { isRefactoring: false })
-    if (!ok) throw new Error('the editor did not apply the change')
-    if (doc && !(await doc.save())) throw new Error('the editor did not save the file')
-  },
-})
+  }
+  return {
+    readText: async (absolute) => {
+      refuseDirty(absolute)
+      return new TextDecoder().decode(await vscode.workspace.fs.readFile(vscode.Uri.file(absolute)))
+    },
+    apply: async (change) => {
+      const uri = vscode.Uri.file(change.target.absolute)
+      switch (change.kind) {
+        case 'create': {
+          const there = await vscode.workspace.fs.stat(uri).then(
+            () => true,
+            () => false,
+          )
+          if (there) throw new PathRefusedError('the file exists now: nothing was written')
+          await vscode.workspace.fs.writeFile(uri, new TextEncoder().encode(change.after))
+          return
+        }
+        case 'edit': {
+          refuseDirty(change.target.absolute)
+          const now = await vscode.workspace.fs.readFile(uri)
+          const body = new TextEncoder().encode(change.after)
+          // The file's byte-order mark stays (the text read had it taken off).
+          const bytes = hasBom(now) ? new Uint8Array([...BOM, ...body]) : body
+          await vscode.workspace.fs.writeFile(uri, bytes)
+          return
+        }
+        case 'rename':
+        case 'delete': {
+          const edit = new vscode.WorkspaceEdit()
+          if (change.kind === 'rename') {
+            edit.renameFile(uri, vscode.Uri.file(change.to.absolute), { overwrite: false })
+          } else {
+            edit.deleteFile(uri, { recursive: false, ignoreIfNotExists: false })
+          }
+          const ok = await vscode.workspace.applyEdit(edit, { isRefactoring: false })
+          if (!ok) throw new Error('the editor did not apply the change')
+          return
+        }
+      }
+    },
+  }
+}
 
 // ── the editor's context ───────────────────────────────────────────────────────────────────
 

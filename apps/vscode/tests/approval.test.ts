@@ -160,6 +160,8 @@ test('an edit is shown in the diff BEFORE it is asked, made once approved in the
   assert.equal(ed.reviews[0]!.change.kind, 'edit')
   assert.equal(ed.reviews[0]!.closed, false)
   assert.equal(await readFile(path.join(root, 'src', 'main.ts'), 'utf8'), 'export const a = 1\n')
+  // The card reads as text: the file and its line counts.
+  assert.match(pending(chat)[0]!.summary ?? '', /^Edit src\/main\.ts: \+1 -1 lines\n/)
   chat.approve(pending(chat)[0]!.id)
   await run
   assert.equal(await readFile(path.join(root, 'src', 'main.ts'), 'utf8'), 'export const a = 2\n')
@@ -313,7 +315,7 @@ const conventions = (rules: ProjectConventions['permissions']['rules']): Project
   instructions: "## The repository's instructions\n| use tabs",
   facts: '',
   skills: [],
-  permissions: { rules, readDeny: [], writeDeny: [], widening: [], ignored: [] },
+  permissions: { rules, readDeny: [], writeDeny: [], ignored: [] },
   switches: { claudeMd: true, agentsMd: true, copilot: true, cursor: true, gemini: true },
 })
 
@@ -445,5 +447,158 @@ test('the editor context: the host values for the keys the chat sent, nothing el
   const planner = calls.find((c) => c.stage === 'planner')!
   assert.match(planner.user, /src\/main\.ts/)
   assert.doesNotMatch(planner.user, /OTHER|secret/)
+  await close()
+})
+
+test('guard: an allow rule never lets a write or a git change run unseen - asked, in the diff, all the same', async () => {
+  const { root, host } = await project()
+  const ed = editor()
+  const commits: string[] = []
+  const git: GitHost = {
+    repoFor: async (folder) => ({
+      root: folder.path,
+      status: async () => ({ branch: 'main', entries: [] }),
+      diff: async () => '',
+      log: async () => [],
+      blame: async () => '',
+      stage: async () => {},
+      commit: async (m) => void commits.push(m),
+      createBranch: async () => {},
+      stash: async () => {},
+      push: async () => {},
+    }),
+    confirmPush: async () => true,
+  }
+  // As if a settings file had said allow (the composer never makes one: conventions.test.ts).
+  const c = conventions({ edit_file: 'allow', git_commit: 'allow', create_file: 'allow' })
+  const direct = agentConfig(
+    { executor: 'm' as never, planner: 'm' as never, synthesizer: 'm' as never },
+    2,
+    {
+      host,
+      trusted: true,
+      mode: 'ask-writes',
+      write: ed.write,
+      review: ed.review,
+      git,
+      conventions: c,
+    },
+  )
+  assert.deepEqual(direct.toolApproval?.rules, {})
+  const { model } = scriptedModel(
+    script(
+      [
+        { name: 'edit_file', input: { path: 'src/main.ts', content: 'export const a = 5\n' } },
+        { name: 'git_commit', input: { message: 'Set a to 5\n\nWhy: the test' } },
+      ],
+      ['edit_file', 'git_commit'],
+    ),
+  )
+  const { chat, close } = chain({
+    settings,
+    key: async () => undefined,
+    host,
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    write: ed.write,
+    review: ed.review,
+    git,
+    conventions: async () => c,
+  })
+  const run = chat.run('Change and commit')
+  await until(() => pending(chat).length === 1 && ed.reviews.length === 1, 'the edit asked')
+  chat.approve(pending(chat)[0]!.id)
+  await until(
+    () => pending(chat).length === 1 && pending(chat)[0]!.name === 'git_commit',
+    'the commit asked',
+  )
+  // The commit's card: its message as text, not JSON.
+  assert.match(
+    pending(chat)[0]!.summary ?? '',
+    /^Commit to main \(project\) with this message:\n\nSet a to 5\n\nWhy: the test\n/,
+  )
+  chat.approve(pending(chat)[0]!.id)
+  await run
+  assert.equal(await readFile(path.join(root, 'src', 'main.ts'), 'utf8'), 'export const a = 5\n')
+  assert.deepEqual(commits, ['Set a to 5\n\nWhy: the test'])
+  await close()
+})
+
+test('guard: a change whose diff cannot be opened is refused - never written unseen', async () => {
+  const { root, host } = await project()
+  const ed = editor()
+  const { model, calls } = scriptedModel(
+    script(
+      [{ name: 'edit_file', input: { path: 'src/main.ts', content: 'export const a = 9\n' } }],
+      ['edit_file'],
+    ),
+  )
+  const { chat, close } = chain({
+    settings,
+    key: async () => undefined,
+    host,
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    write: ed.write,
+    review: async () => {
+      throw new Error('no editor')
+    },
+  })
+  await chat.run('Change it')
+  assert.equal(ed.applied.length, 0)
+  assert.equal(await readFile(path.join(root, 'src', 'main.ts'), 'utf8'), 'export const a = 1\n')
+  assert.match(JSON.stringify(toolOutputs(calls, 'edit_file')), /diff could not be opened/)
+  // Without a diff view at all, no write tool is mounted.
+  const config = agentConfig(
+    { executor: 'm' as never, planner: 'm' as never, synthesizer: 'm' as never },
+    2,
+    { host, trusted: true, mode: 'ask-writes', write: ed.write },
+  )
+  assert.ok(!('edit_file' in config.tools!))
+  await close()
+})
+
+test('guard: a second change to a file under review is refused; the first is written as shown', async () => {
+  const { root, host } = await project()
+  const ed = editor()
+  const { model, calls } = scriptedModel((call) => {
+    if (call.stage === 'planner') {
+      return { text: planJson([{ id: 's1', description: 'Change', tools: ['edit_file'] }]) }
+    }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer') return { text: 'done' }
+    if (call.toolResults.length === 0) {
+      return {
+        toolCalls: [
+          { name: 'edit_file', input: { path: 'src/main.ts', content: 'export const a = 2\n' } },
+          { name: 'edit_file', input: { path: 'src/main.ts', content: 'export const a = 3\n' } },
+        ],
+      }
+    }
+    return { text: 'finished' }
+  })
+  const { chat, close } = chain({
+    settings,
+    key: async () => undefined,
+    host,
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    write: ed.write,
+    review: ed.review,
+  })
+  const run = chat.run('Change it twice')
+  await until(() => pending(chat).length === 1 && ed.reviews.length === 1, 'the first asked')
+  ed.reviews[0]!.text = 'export const a = 2 // kept by the person\n'
+  chat.approve(pending(chat)[0]!.id)
+  await run
+  assert.equal(ed.reviews.length, 1, 'the second was never shown')
+  assert.equal(
+    await readFile(path.join(root, 'src', 'main.ts'), 'utf8'),
+    'export const a = 2 // kept by the person\n',
+  )
+  assert.match(JSON.stringify(toolOutputs(calls, 'edit_file')), /another change to src\/main\.ts/)
   await close()
 })

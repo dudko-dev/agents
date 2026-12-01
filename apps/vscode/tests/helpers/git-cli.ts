@@ -3,7 +3,12 @@
 import { execFileSync } from 'node:child_process'
 import path from 'node:path'
 import { isInside } from '../../src/tools/paths.ts'
-import type { GitHost, GitRepo, GitStatusEntry } from '../../src/tools/git-tools.ts'
+import {
+  pickRepository,
+  type GitHost,
+  type GitRepo,
+  type GitStatusEntry,
+} from '../../src/tools/git-tools.ts'
 
 export const HAS_GIT = (() => {
   try {
@@ -41,7 +46,7 @@ const CODES: Record<string, string> = {
 export const cliRepo = (root: string, log: string[] = []): GitRepo => ({
   root,
   status: async () => {
-    const out = git(root, 'status', '--porcelain=v1', '-b')
+    const out = git(root, 'status', '--porcelain=v1', '-b', '-uall')
     const lines = out.split('\n').filter(Boolean)
     const head = lines.shift() ?? ''
     const branch = /^## ([^.\s]+)/.exec(head)?.[1]
@@ -90,10 +95,9 @@ export const cliGitHost = (
 ): GitHost & { log: string[] } => ({
   log,
   repoFor: async (folder, absolute) => {
-    const target = absolute ?? folder.path
-    const root = roots
-      .filter((r) => isInside(folder.path, r) && isInside(r, target))
-      .sort((a, b) => b.length - a.length)[0]
+    // The repositories the folder has (inside it, or the one it is part of), as VS Code's.
+    const related = roots.filter((r) => isInside(folder.path, r) || isInside(r, folder.path))
+    const root = pickRepository(related, folder.path, absolute)
     return root ? cliRepo(path.resolve(root), log) : undefined
   },
   confirmPush: async () => {

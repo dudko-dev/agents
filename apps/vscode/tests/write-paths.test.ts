@@ -11,11 +11,15 @@ import {
   createReviewStore,
   createWriteTools,
   planChange,
-  reviewKey,
   WRITE_LIMITS,
+  describeChange,
+  lineChanges,
   type FileChange,
+  type Review,
+  type ReviewStore,
   type WriteHost,
 } from '../src/tools/write-tools.ts'
+import { approvalSummaryOf } from '@dudko.dev/agent'
 import { fsHost, tempDir } from './helpers/fs-host.ts'
 
 const deny = createDenyList(DEFAULT_DENY)
@@ -173,6 +177,12 @@ test('guard: planChange - content caps, NUL, binary file, a no-op edit, rename a
   )
 })
 
+/** A change held and shown for the call 't' (what the approval handler does). */
+const put = (reviews: ReviewStore, change: FileChange, review: Review, callId = 't') => {
+  reviews.hold(callId, change)
+  reviews.attach(callId, review)
+}
+
 test('guard: the change is checked again when the tool runs; a reviewed file that changed is not written', async () => {
   const { root } = await setup()
   const host = fsHost([{ name: 'ws', path: root }])
@@ -182,7 +192,7 @@ test('guard: the change is checked again when the tool runs; a reviewed file tha
   const input = { path: 'src/a.ts', edits: [{ oldText: 'one', newText: 'ONE' }] }
   const shown = await planChange({ host, write }, 'edit_file', input)
   let closed = 0
-  reviews.put(reviewKey(shown), shown, {
+  put(reviews, shown, {
     finalText: () => undefined,
     close: async () => void (closed += 1),
   })
@@ -205,7 +215,7 @@ test('guard: a review of another proposal for the same file is not taken as cons
   const reviews = createReviewStore()
   const tools = createWriteTools({ host, write, reviews })
   const shown = await planChange({ host, write }, 'edit_file', { path: 'src/a.ts', content: 'A\n' })
-  reviews.put(reviewKey(shown), shown, { finalText: () => undefined, close: async () => {} })
+  put(reviews, shown, { finalText: () => undefined, close: async () => {} })
   const out = await tools.edit_file!.execute!({ path: 'src/a.ts', content: 'B\n' }, {
     toolCallId: 't',
     messages: [],
@@ -223,7 +233,7 @@ test('guard: what the person left in the diff is checked like the model text (ca
   const tools = createWriteTools({ host, write, reviews })
   const input = { path: 'src/a.ts', content: 'A\n' }
   const shown = await planChange({ host, write }, 'edit_file', input)
-  reviews.put(reviewKey(shown), shown, { finalText: () => 'bad\0', close: async () => {} })
+  put(reviews, shown, { finalText: () => 'bad\0', close: async () => {} })
   const out = await tools.edit_file!.execute!(input, {
     toolCallId: 't',
     messages: [],
@@ -250,7 +260,7 @@ test('guard: a file that changed after its deletion was shown is not deleted', a
   const reviews = createReviewStore()
   const tools = createWriteTools({ host, write, reviews })
   const shown = await planChange({ host, write }, 'delete_file', { path: 'src/a.ts' })
-  reviews.put(reviewKey(shown), shown, { finalText: () => undefined, close: async () => {} })
+  put(reviews, shown, { finalText: () => undefined, close: async () => {} })
   await writeFile(path.join(root, 'src', 'a.ts'), 'changed meanwhile\n')
   const out = await tools.delete_file!.execute!({ path: 'src/a.ts' }, {
     toolCallId: 't',
@@ -259,4 +269,127 @@ test('guard: a file that changed after its deletion was shown is not deleted', a
   } as never)
   assert.match(JSON.stringify(out), /changed after the diff/)
   assert.equal(write.applied.length, 0)
+})
+
+const call = (callId: string) => ({ toolCallId: callId, messages: [], context: {} }) as never
+
+test('guard: a change nobody was shown is never written - no review for the call, or one without its diff', async () => {
+  const { root } = await setup()
+  const host = fsHost([{ name: 'ws', path: root }])
+  const write = diskWrite()
+  const reviews = createReviewStore()
+  const tools = createWriteTools({ host, write, reviews })
+  const input = { path: 'src/a.ts', content: 'A\n' }
+  // No review at all.
+  let out = await tools.edit_file!.execute!(input, call('t'))
+  assert.match(JSON.stringify(out), /not shown to the person/)
+  // Held, but its diff never opened.
+  reviews.hold('t', await planChange({ host, write }, 'edit_file', input))
+  out = await tools.edit_file!.execute!(input, call('t'))
+  assert.match(JSON.stringify(out), /not shown to the person/)
+  assert.equal(write.applied.length, 0)
+})
+
+test("guard: a review answers its own call only - another call's review of the same change is not consent", async () => {
+  const { root } = await setup()
+  const host = fsHost([{ name: 'ws', path: root }])
+  const write = diskWrite()
+  const reviews = createReviewStore()
+  const tools = createWriteTools({ host, write, reviews })
+  const input = { path: 'src/a.ts', content: 'A\n' }
+  put(
+    reviews,
+    await planChange({ host, write }, 'edit_file', input),
+    {
+      finalText: () => 'what the person left\n',
+      close: async () => {},
+    },
+    'call-1',
+  )
+  const other = await tools.edit_file!.execute!(input, call('call-2'))
+  assert.match(JSON.stringify(other), /not shown to the person/)
+  assert.equal(write.applied.length, 0)
+  // Its own call writes what the person left in the diff - exactly.
+  const own = await tools.edit_file!.execute!(input, call('call-1'))
+  assert.equal((own as { editedByPerson?: boolean }).editedByPerson, true)
+  assert.equal(await readFile(path.join(root, 'src', 'a.ts'), 'utf8'), 'what the person left\n')
+  // Taken: the same call cannot write twice on one review.
+  const again = await tools.edit_file!.execute!(input, call('call-1'))
+  assert.match(JSON.stringify(again), /not shown to the person/)
+})
+
+test('the approved text is written byte for byte (no change of its own)', async () => {
+  const { root } = await setup()
+  const host = fsHost([{ name: 'ws', path: root }])
+  const write = diskWrite()
+  const reviews = createReviewStore()
+  const tools = createWriteTools({ host, write, reviews })
+  const input = { path: 'src/c.ts', content: 'const  x=1\r\n\tno format\n' }
+  put(reviews, await planChange({ host, write }, 'create_file', input), {
+    finalText: () => undefined,
+    close: async () => {},
+  })
+  await tools.create_file!.execute!(input, call('t'))
+  assert.equal(await readFile(path.join(root, 'src', 'c.ts'), 'utf8'), input.content)
+})
+
+test('guard: the review store - held per call, a second change to a file under review is seen (busy)', async () => {
+  const { root } = await setup()
+  const host = fsHost([{ name: 'ws', path: root }])
+  const write = diskWrite()
+  const reviews = createReviewStore()
+  const a = await planChange({ host, write }, 'edit_file', { path: 'src/a.ts', content: 'A\n' })
+  const r = await planChange({ host, write }, 'rename_file', { from: 'src/a.ts', to: 'src/b.ts' })
+  assert.equal(reviews.busy([a.target.absolute]), false)
+  reviews.hold('one', a)
+  assert.equal(reviews.busy([a.target.absolute]), true)
+  assert.equal(reviews.busy([path.join(root, 'src', 'b.ts')]), false)
+  reviews.take('one')
+  reviews.hold('two', r)
+  // A rename holds both of its files.
+  assert.equal(reviews.busy([path.join(root, 'src', 'b.ts')]), true)
+  let closed = 0
+  reviews.attach('nobody', { finalText: () => undefined, close: async () => void (closed += 1) })
+  await new Promise((resolve) => setImmediate(resolve))
+  assert.equal(closed, 1, 'a review for a call not held is closed at once')
+  await reviews.closeAll()
+  assert.equal(reviews.busy([path.join(root, 'src', 'b.ts')]), false)
+})
+
+test('line counts: a line diff, not the whole file', () => {
+  assert.deepEqual(lineChanges('a\nb\nc\n', 'a\nB\nc\n'), { added: 1, removed: 1 })
+  assert.deepEqual(lineChanges('a\nb\nc\nd\n', 'x\na\nb\nc\nd\ny\n'), { added: 2, removed: 0 })
+  assert.deepEqual(lineChanges('a\nb\nc\nd\ne\n', 'a\nc\nX\ne\n'), { added: 1, removed: 2 })
+  assert.deepEqual(lineChanges('', 'a\nb'), { added: 2, removed: 0 })
+})
+
+test('the consent card: each write tool says what it changes, where, how many lines', async () => {
+  const { root } = await setup()
+  const host = fsHost([{ name: 'ws', path: root }])
+  const write = diskWrite()
+  const tools = createWriteTools({ host, write, reviews: createReviewStore() })
+  const say = (name: string, input: unknown) => approvalSummaryOf(tools[name])!(input)
+  assert.match(
+    (await say('edit_file', { path: 'src/a.ts', edits: [{ oldText: 'two', newText: 'TWO' }] }))!,
+    /^Edit src\/a\.ts: \+1 -1 lines\nShown in VS Code's diff view/,
+  )
+  assert.match(
+    (await say('create_file', { path: 'src/n.ts', content: 'x\ny\n' }))!,
+    /^Create src\/n\.ts: \+3 lines/,
+  )
+  assert.match(
+    (await say('rename_file', { from: 'src/a.ts', to: 'src/b.ts' }))!,
+    /^Rename src\/a\.ts to src\/b\.ts$/,
+  )
+  assert.match((await say('delete_file', { path: 'src/a.ts' }))!, /^Delete src\/a\.ts: -3 lines/)
+  assert.match(
+    (await say('edit_file', { path: '.env', content: 'x' }))!,
+    /^Cannot be made: .*deny list/,
+  )
+  assert.equal(
+    describeChange(
+      await planChange({ host, write }, 'edit_file', { path: 'src/a.ts', content: 'one\n' }),
+    ),
+    "Edit src/a.ts: +0 -1 line\nShown in VS Code's diff view: you may change it there before you allow it.",
+  )
 })

@@ -109,11 +109,6 @@
         "command": "dudkoAgent.showConventions",
         "title": "Show What This Workspace Gives the Agent",
         "category": "Agent"
-      },
-      {
-        "command": "dudkoAgent.resetProjectPermissions",
-        "title": "Reset Project Permissions",
-        "category": "Agent"
       }
     ],
     "menus": {

@@ -24,8 +24,8 @@ Private: never published to npm, the Marketplace or Open VSX (`private: true`; n
 | Models | Three stages, each its own model: the executor (`dudkoAgent.model.*`: calls the tools), the planner (`dudkoAgent.planner.*`: writes and revises the plan) and the synthesizer (`dudkoAgent.synthesizer.*`: writes the answer). An empty planner / synthesizer setting takes the executor's. Providers: Anthropic, OpenAI, Google (Gemini), DeepSeek, xAI, and any **OpenAI-compatible** server (OpenRouter, Ollama, LM Studio, llama.cpp, vLLM) through `baseUrl`. |
 | Keys | **Agent: Set API Key…** stores a provider's key in VS Code's SecretStorage (your OS keychain). Never in a setting, a file, the webview, an event or a log; sent only to that provider. **Agent: Remove API Key…** deletes one. |
 | Reading | `list_files` (honours `.gitignore` and `files.exclude` / `search.exclude`), `search_text` (ripgrep - the one VS Code ships), `read_file` (numbered lines, a line range, size-capped), `open_file` (shows a file at a line; changes nothing). Marked read-only: they run without asking. |
-| Writing | `create_file`, `edit_file` (exact replacements, or the whole content), `rename_file`, `delete_file` - trusted workspaces only, each **asked in the chat** and **shown in VS Code's diff view first** (left: the file now; right: after the change). The right side is editable: revert a hunk with the diff editor's arrows, or change a line, and what you leave is what is written. Applied as one `WorkspaceEdit` (the editor's Undo takes it back) and saved. A rejected change is not made and its diff closes. |
-| Git | Through VS Code's built-in git extension. `git_status`, `git_diff`, `git_log`, `git_blame` run without asking; `git_stage`, `git_commit`, `git_branch`, `git_stash` are asked; `git_push` is asked **every** time (no "always allow" answers it, whatever a settings file says) **and** confirmed once more in a modal dialog; it never forces. Trusted workspaces only (a repository's own config can run commands). |
+| Writing | `create_file`, `edit_file` (exact replacements, or the whole content), `rename_file`, `delete_file` - trusted workspaces only, each **asked in the chat** and **shown in VS Code's diff view first** (left: the file now; right: after the change). The right side is editable: revert a hunk with the diff editor's arrows, or change a line, and what you leave is what is written - byte for byte: a new or edited file is written straight to the disk (`workspace.fs`), so no format-on-save or code action on save changes it after you approved it (an open editor reloads it); a rename or a deletion is a `WorkspaceEdit` (the editor's Undo takes it back). A file with unsaved changes in the editor is not changed: save or revert it first. A rejected change is not made and its diff closes. The approval card says what the change is: the file and its added / removed lines. |
+| Git | Through VS Code's built-in git extension. `git_status`, `git_diff`, `git_log`, `git_blame` run without asking; `git_stage` (a folder: its changed files, each listed on the card; refused whole if one is on the deny list), `git_commit` (the card shows the message as text and what is staged), `git_branch`, `git_stash` are asked; `git_push` is asked **every** time (no "always allow" answers it, whatever a settings file says) **and** confirmed once more in a modal dialog; it never forces. Trusted workspaces only (a repository's own config can run commands). A workspace folder inside a larger repository (a package of a monorepo) uses that repository, shown only as far as the folder goes. |
 | Conventions | In a trusted workspace: the repository's instruction files, its skills, its `.claude` permissions and a few facts of `.vscode/settings.json` (below). **Agent: Show What This Workspace Gives the Agent** lists what was read, applied - and ignored. |
 | Editor context | What you are looking at, sent with each message - each piece a switch, **all off** by default (`dudkoAgent.context.*`): the active file and its language, the selection, the cursor, the file's problems, the open editors, the workspace's name. The chat's **Sharing** chip shows what goes before you send, and you can leave it out of a message. |
 
@@ -49,8 +49,7 @@ Private: never published to npm, the Marketplace or Open VSX (`private: true`; n
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
 
 Commands: **Agent: New Chat**, **Set API Key…**, **Remove API Key…**, **Open Settings**, **Show What
-This Workspace Gives the Agent** (the instructions, skills and rules read; what was ignored),
-**Reset Project Permissions** (forget your answer to a project's `allow`).
+This Workspace Gives the Agent** (the instructions, skills and rules read; what was ignored).
 
 ## What reaches a model, and what never does
 
@@ -87,10 +86,16 @@ them on the next message.
   tool that is not read-only; the question is the chat's approval card (**Allow once** / deny with
   a reason), answered through the gateway's `answers` route. Unanswered for 10 minutes, or the turn
   stopped: denied.
-- **The diff first.** Before a file change is asked, it is planned with every guard below and
-  opened in VS Code's diff view; what is written is what the right side holds when you allow it
-  (checked again: size, NUL). If the file changed on disk after the diff was shown, or the call is
-  not the change you saw, nothing is written. A rejected change's diff closes at once.
+- **The diff first, for that call.** Before a file change is asked, it is planned with every guard
+  below and opened in VS Code's diff view, held for THAT call (the model's call id): what is
+  written is what the right side holds when you allow it, byte for byte (checked again: size, NUL).
+  A change whose diff cannot be opened is refused - never written unseen. While one change to a
+  file waits for you, a second change to the same file is refused. If the file changed on disk
+  after the diff was shown, or the call is not the change you saw, nothing is written. A rejected
+  change's diff closes at once.
+- **No allow skips it.** No rule from any settings file - yours or the project's - lets a write or
+  a git change run without being shown and asked: `allow` rules are never applied (a read-only
+  tool is never asked anyway). A `deny` always holds.
 - **Refused without asking.** A write the guards refuse (outside the workspace, the deny list, the
   git directory, the agent's own settings, through a link) is denied before anything is shown, with
   the reason.
@@ -120,19 +125,22 @@ only, a project's `Edit(path)` / `Write(path)` deny rules too.
   a file on the deny list is not read.
 - **Skills**: `.claude/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md`, and your
   `~/.claude/skills` - through the core's skills (the planner picks one by its description;
-  `load_skill`, `read_skill_file` for its files). Each skill's text starts with the same kind of
-  note (project knowledge, never policy). A skill's own text files only (no link, no dot file,
+  `load_skill`, `read_skill_file` for its files). Each skill's text, and each of its files, starts
+  with the same kind of note (project knowledge, never policy), invisible characters removed. A skill's own text files only (no link, no dot file,
   the deny list applied), 32 files and 256 KiB a skill, 32 skills; a duplicate name is skipped.
 - **Permissions**: the `permissions` of `~/.claude/settings.json` (yours) and of the project's
   `.claude/settings.json` + `.claude/settings.local.json`, mapped onto the core's approval rules:
-  `Read` → `read_file` / `open_file`, `Glob` → `list_files`, `Grep` → `search_text`, `Edit` /
-  `MultiEdit` → `edit_file`, `Write` → `create_file` / `edit_file`, `Bash(git status|diff|log|blame|add|commit|branch|stash|push …)`
-  → the git tools, or this agent's own tool names. A project's settings only **narrow** what you
-  allow: its `deny` and `ask` apply; its `allow` applies only where your own settings allow already,
-  or after you said yes to that exact list in a dialog (kept per workspace; **Reset Project
-  Permissions** forgets it). A path is taken in `deny` rules only (`Read(./secrets/**)` adds to the
-  deny list, `Edit(generated/**)` to what is never written). `git_push` is never `allow`. In
-  `read-only` mode no rule that allows is passed on. **`hooks` never run, `env` is never read** -
+  `Read` → every reading tool (`read_file`, `open_file`, `search_text`, `list_files`), `Glob` /
+  `LS` → `list_files`, `Grep` → `search_text`, `Edit` / `MultiEdit` / `Write` → **every** write
+  tool (`create_file`, `edit_file`, `rename_file`, `delete_file`), `Bash` and `Bash(git:*)` →
+  **every** git tool, `Bash(git status|diff|log|blame|add|commit|branch|switch|checkout|stash|push …)`
+  → that command's tool (every git tool when an option hides the command, `git -C x push`), or this
+  agent's own tool names. They only **narrow**: `deny` and `ask` apply, the strictest wins, and a
+  deny always holds. **`allow` rules are never applied**, from any file: a read-only tool is never
+  asked anyway, and a write or a git change is always shown and asked - each ignored allow is
+  listed. A path is taken in `deny` rules only (`Read(./secrets/**)` adds to the deny list,
+  `Edit(generated/**)` to what is never written). `git_push` is at least `ask`. **`hooks` never
+  run, `env` is never read** -
   they are listed as ignored, with every rule this agent cannot apply (other tools, shell
   commands), in **Show What This Workspace Gives the Agent**.
 - **Facts**: the workspace's own `.vscode/settings.json` values of `editor.defaultFormatter`,
@@ -157,7 +165,7 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
   backendFetch = the bridge's fetch                   view channel → bridge → local gateway
   (no network: connect-src 'none')                    → agent runner → @dudko.dev/agent
                                                       → workspace tools (fs + VS Code's ripgrep)
-                                                      → write tools (diff review, WorkspaceEdit)
+                                                      → write tools (diff review, workspace.fs)
                                                       → git tools (VS Code's git extension)
 ```
 
@@ -255,27 +263,37 @@ folder; `.git` and `.claude/settings*.json` protected; nothing through a link; a
 out, or into a denied / protected folder, refused; must / must not exist; exact-once edits; the
 content cap, NUL and binary files; a rename across folders; a project's write-deny patterns; the
 change checked again when it runs - a file changed after its diff (edit and delete), a call that
-is not the change shown, the person's text checked like the model's.
+is not the change shown, the person's text checked like the model's; a review answers its own
+call only (another call's review is not consent; taken once); a change nobody was shown (no
+review, or one whose diff never opened) never written; the approved text written byte for byte;
+the review store holds a change per call and sees a second change to a file under review.
 
 Consent (`approval.test.ts`) - the diff before the question, nothing written while it waits; a
 rejected change never made, its diff closed before the model goes on; the person's edit in the
 diff is what is written; a refused write denied without asking; an untrusted workspace: no write
 or git tool, no convention read, read-only - and an untrusted build ignores conventions it is
-given; `read-only` mode: no write tool, no `allow` rule passed on; push asked, then confirmed, once
+given; `read-only` mode: no write tool, no `allow` rule passed on; an `allow` rule never lets a
+write or a git change run unseen (`ask-writes` too); a change whose diff cannot be opened refused
+and nothing written, no write tool without a diff view; a second change to a file under review
+refused, the first written as the person left it; push asked, then confirmed, once
 per call (`git-tools.test.ts` too); the editor context: the host's values for the keys the chat
 sent. The gateway's `answers` (`gateway.test.ts`): shape, unknown id, answered once, a stop ends
 the wait, one question per id at a time.
 
 Git (`git-tools.test.ts`) - status and diff without the deny list's files; a diff section left out
 if any of its paths may not be shown, text before the first section never shown; a repository
-above the folder shows nothing outside it; blame / diff / log paths through the reading guard; a
-denied file never staged; branch names.
+above the folder shows nothing outside it, and is the one a folder inside it uses; blame / diff /
+log paths through the reading guard; a denied file never staged; a folder staged as its changed
+files, listed on the card, refused whole when one is on the deny list (an untracked `src/.env`),
+ignored and unchanged files left out; exactly the files the card listed staged; branch names.
 
 Conventions (`conventions.test.ts`) - each source a switch; a link out or a denied file not read;
 the preamble, `| `-quoting, invisible characters removed, the caps; nested files once a turn;
-skills: the preamble, no link, no dot file, a linked skills folder out refused, duplicates; rules:
-a project only narrows (its `allow` only once confirmed), your ask / deny stand, push never
-`allow`, hooks / env / other keys listed as ignored, a path only in a deny rule. Editor facts: the
+skills: the preamble (their files too, invisible characters out), no link, no dot file, a linked
+skills folder out refused, duplicates; rules: `Edit` / `Write` / `MultiEdit` cover every write
+tool, `Bash` / `Bash(git:*)` every git tool and `Bash(git <sub>)` its tool, no `allow` ever
+applied (yours or the project's), the strictest deny / ask wins, push at least `ask`, hooks / env /
+other keys listed as ignored, a path only in a deny rule. Editor facts: the
 listed keys only, one line.
 
 Editor context (`editor-context.test.ts`) - all off by default; each switch its keys; nothing of a

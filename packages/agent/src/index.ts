@@ -114,6 +114,8 @@ export {
 export { defineSkill, loadSkillsFromDir, parseSkillMarkdown } from './skills.ts'
 // Tool approval
 export {
+  APPROVAL_SUMMARY_CHARS,
+  approvalSummaryOf,
   decideToolPermission,
   isCodeExecutionTool,
   isReadOnlyTool,
@@ -122,8 +124,9 @@ export {
   matchToolRule,
   TOOL_APPROVAL_TIMEOUT_MS,
   ToolDeniedError,
+  withApprovalSummary,
 } from './approval.ts'
-export type { IToolDecision, IToolDecisionInput } from './approval.ts'
+export type { ApprovalSummarizer, IToolDecision, IToolDecisionInput } from './approval.ts'
 export { ToolBudgetError } from './tool-wrap.ts'
 // Tool search
 export { searchTools } from './tool-search.ts'

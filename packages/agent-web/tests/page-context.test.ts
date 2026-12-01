@@ -174,7 +174,13 @@ test('page context: never a policy input - the consent gate asks as it would wit
       toolApproval: {
         mode: 'ask-all',
         onRequest: (req) => {
-          const { id: _id, runId: _runId, ...rest } = req as unknown as Record<string, unknown>
+          // The call's id is the model's, new every run: not part of the question.
+          const {
+            id: _id,
+            runId: _runId,
+            toolCallId: _callId,
+            ...rest
+          } = req as unknown as Record<string, unknown>
           asked.push(JSON.stringify(rest))
           return false
         },

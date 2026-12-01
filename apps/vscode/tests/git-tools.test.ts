@@ -10,7 +10,9 @@ import {
   createGitTools,
   filterPatch,
   gitPathFilter,
+  pickRepository,
 } from '../src/tools/git-tools.ts'
+import { approvalSummaryOf } from '@dudko.dev/agent'
 import { DEFAULT_DENY } from '../src/tools/paths.ts'
 import { fsHost, tempDir } from './helpers/fs-host.ts'
 import { NO_GIT, cliGitHost, git } from './helpers/git-cli.ts'
@@ -89,8 +91,13 @@ test('log and blame', { skip: NO_GIT }, async () => {
   assert.match(blame.blame, /one/)
 })
 
+/** The consent card's words for a call (what the person reads before the call runs). */
+const card = (tools: Record<string, unknown>, name: string, input: unknown) =>
+  approvalSummaryOf(tools[name])!(input) as Promise<string>
+
 test('stage, commit, branch, stash', { skip: NO_GIT }, async () => {
   const { tools, root } = await repo()
+  assert.equal(await card(tools, 'git_stage', { paths: ['src/a.ts'] }), 'Stage 1 file:\n- src/a.ts')
   assert.deepEqual(await tools.git_stage!.execute!({ paths: ['src/a.ts'] }, opts), {
     staged: ['src/a.ts'],
   })
@@ -99,6 +106,10 @@ test('stage, commit, branch, stash', { skip: NO_GIT }, async () => {
     JSON.stringify(await tools.git_stage!.execute!({ paths: ['.env'] }, opts)),
     /deny list/,
   )
+  assert.equal(
+    await card(tools, 'git_commit', { message: 'two\n\nthe body' }),
+    'Commit to main (repo) with this message:\n\ntwo\n\nthe body\n\nStaged (1):\n- src/a.ts',
+  )
   assert.deepEqual(await tools.git_commit!.execute!({ message: 'two' }, opts), {
     committed: true,
     message: 'two',
@@ -106,6 +117,10 @@ test('stage, commit, branch, stash', { skip: NO_GIT }, async () => {
   assert.match(git(root, 'log', '--format=%s', '-n1'), /two/)
   assert.match(git(root, 'show', '--stat', 'HEAD'), /src\/a\.ts/)
   assert.doesNotMatch(git(root, 'show', '--stat', 'HEAD'), /\.env/)
+  assert.match(
+    await card(tools, 'git_branch', { name: 'feature/x' }),
+    /^Create the branch "feature\/x" from main \(repo\) and switch to it$/,
+  )
   assert.deepEqual(await tools.git_branch!.execute!({ name: 'feature/x' }, opts), {
     branch: 'feature/x',
     checkedOut: true,
@@ -175,3 +190,113 @@ test('guard: branch names', () => {
     assert.throws(() => checkBranchName(bad), /not a branch name/, bad)
   }
 })
+
+test(
+  'guard: git_stage of a folder - its changed files, listed; refused whole if one is on the deny list',
+  { skip: NO_GIT },
+  async () => {
+    const { tools, root } = await repo()
+    await mkdir(path.join(root, 'src', 'deep'), { recursive: true })
+    await writeFile(path.join(root, 'src', 'deep', 'b.ts'), 'b\n')
+    await writeFile(path.join(root, 'src', 'ignored.log'), 'x\n')
+    await writeFile(path.join(root, '.gitignore'), '*.log\n')
+    // The folder's changed files: listed on the card, staged exactly; the ignored one is not.
+    assert.equal(
+      await card(tools, 'git_stage', { paths: ['src'] }),
+      'Stage 3 files:\n- src/a.ts\n- src/deep/b.ts\n- src/new.ts',
+    )
+    assert.deepEqual(await tools.git_stage!.execute!({ paths: ['src'] }, opts), {
+      staged: ['src/a.ts', 'src/deep/b.ts', 'src/new.ts'],
+    })
+    assert.doesNotMatch(git(root, 'diff', '--cached', '--name-only'), /ignored\.log/)
+    // An untracked .env in the folder: the whole call is refused, nothing staged.
+    git(root, 'reset', '-q')
+    await writeFile(path.join(root, 'src', '.env'), 'TOKEN=untracked-secret\n')
+    assert.match(
+      await card(tools, 'git_stage', { paths: ['src'] }),
+      /^Cannot be staged: "src" holds a file the agent never touches/,
+    )
+    assert.match(
+      JSON.stringify(await tools.git_stage!.execute!({ paths: ['src'] }, opts)),
+      /never touches.*nothing was staged/,
+    )
+    assert.equal(git(root, 'diff', '--cached', '--name-only'), '')
+    // An unchanged or ignored file: nothing to stage.
+    assert.match(
+      JSON.stringify(await tools.git_stage!.execute!({ paths: ['src/ignored.log'] }, opts)),
+      /no change to stage/,
+    )
+  },
+)
+
+test(
+  'guard: git_stage stages exactly what its card listed - nothing that appeared since',
+  { skip: NO_GIT },
+  async () => {
+    const { tools, root } = await repo()
+    // Never shown: not staged.
+    assert.match(
+      JSON.stringify(await tools.git_stage!.execute!({ paths: ['src'] }, opts)),
+      /not the ones the person was shown/,
+    )
+    assert.equal(
+      await card(tools, 'git_stage', { paths: ['src'] }),
+      'Stage 2 files:\n- src/a.ts\n- src/new.ts',
+    )
+    await writeFile(path.join(root, 'src', 'late.ts'), 'late\n')
+    assert.match(
+      JSON.stringify(await tools.git_stage!.execute!({ paths: ['src'] }, opts)),
+      /not the ones the person was shown/,
+    )
+    assert.equal(git(root, 'diff', '--cached', '--name-only'), '')
+  },
+)
+
+test(
+  'a workspace folder inside a repository: the repository above it is found, paths filtered to the folder',
+  { skip: NO_GIT },
+  async () => {
+    assert.equal(pickRepository(['/r'], '/r/packages/pkg'), '/r')
+    assert.equal(pickRepository(['/r', '/r/packages/pkg/sub'], '/r/packages/pkg'), '/r')
+    assert.equal(
+      pickRepository(['/r', '/r/packages/pkg/sub'], '/r/packages/pkg', '/r/packages/pkg/sub/x.ts'),
+      '/r/packages/pkg/sub',
+    )
+    assert.equal(pickRepository(['/a/x', '/a/y'], '/a'), '/a/x')
+    assert.equal(pickRepository(['/other'], '/r/pkg'), undefined)
+    const base = await tempDir()
+    const root = path.join(base, 'mono')
+    const pkg = path.join(root, 'packages', 'pkg')
+    await mkdir(path.join(pkg, 'src'), { recursive: true })
+    await mkdir(path.join(root, 'packages', 'other'), { recursive: true })
+    git(base, 'init', '-q', '-b', 'main', root)
+    await writeFile(path.join(pkg, 'src', 'a.ts'), 'a\n')
+    await writeFile(path.join(root, 'packages', 'other', 'b.ts'), 'b\n')
+    git(root, 'add', '-A')
+    git(root, 'commit', '-q', '-m', 'first')
+    await writeFile(path.join(pkg, 'src', 'a.ts'), 'a2\n')
+    await writeFile(path.join(root, 'packages', 'other', 'b.ts'), 'b2\n')
+    const tools = createGitTools({
+      host: fsHost([{ name: 'pkg', path: pkg }]),
+      git: cliGitHost([root]),
+    })
+    const status = (await tools.git_status!.execute!({}, opts)) as {
+      branch: string
+      changes: { path: string }[]
+      hidden?: number
+    }
+    assert.equal(status.branch, 'main')
+    assert.deepEqual(
+      status.changes.map((c) => c.path),
+      ['src/a.ts'],
+    )
+    assert.equal(status.hidden, 1)
+    const diff = (await tools.git_diff!.execute!({}, opts)) as { diff: string }
+    assert.match(diff.diff, /packages\/pkg\/src\/a\.ts/)
+    assert.doesNotMatch(diff.diff, /other/)
+    assert.equal(await card(tools, 'git_stage', { paths: ['src'] }), 'Stage 1 file:\n- src/a.ts')
+    assert.deepEqual(await tools.git_stage!.execute!({ paths: ['src'] }, opts), {
+      staged: ['src/a.ts'],
+    })
+  },
+)

@@ -7,7 +7,12 @@ import { execFile } from 'node:child_process'
 import path from 'node:path'
 import * as vscode from 'vscode'
 import { isInside, type WorkspaceFolder } from './tools/paths.ts'
-import type { GitHost, GitRepo, GitStatusEntry } from './tools/git-tools.ts'
+import {
+  pickRepository,
+  type GitHost,
+  type GitRepo,
+  type GitStatusEntry,
+} from './tools/git-tools.ts'
 
 // The parts of the git extension's API (extensions/git/src/api/git.d.ts) this file uses.
 interface ApiChange {
@@ -157,22 +162,22 @@ export const createVscodeGitHost = (): GitHost => {
     repoFor: async (folder: WorkspaceFolder, absolute?: string) => {
       const a = await getApi()
       if (!a) return undefined
-      const inFolder = () => a.repositories.filter((r) => isInside(folder.path, r.rootUri.fsPath))
-      let repos = inFolder()
+      // A repository inside the folder, or the one the folder is part of (a folder below its root).
+      const related = () =>
+        a.repositories.filter(
+          (r) => isInside(folder.path, r.rootUri.fsPath) || isInside(r.rootUri.fsPath, folder.path),
+        )
+      let repos = related()
       if (repos.length === 0 && a.openRepository) {
         await a.openRepository(vscode.Uri.file(folder.path)).catch(() => null)
-        repos = inFolder()
+        repos = related()
       }
-      const target = absolute ?? folder.path
-      // The deepest repository that holds the path.
-      const holding = repos
-        .filter((r) => isInside(r.rootUri.fsPath, target))
-        .sort((x, y) => y.rootUri.fsPath.length - x.rootUri.fsPath.length)
-      const r =
-        holding[0] ??
-        (absolute
-          ? undefined
-          : repos.sort((x, y) => x.rootUri.fsPath.length - y.rootUri.fsPath.length)[0])
+      const root = pickRepository(
+        repos.map((r) => r.rootUri.fsPath),
+        folder.path,
+        absolute,
+      )
+      const r = repos.find((x) => x.rootUri.fsPath === root)
       return r ? repoOf(a, r) : undefined
     },
     confirmPush: async ({ repo, branch, upstream }) => {

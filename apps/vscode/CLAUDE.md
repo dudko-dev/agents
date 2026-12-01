@@ -38,21 +38,29 @@ No terminal commands yet. Private: never published (npm, the Marketplace, Open V
   first, then the deepest existing folder really inside, never through a symbolic link, never the
   deny list (asked and real), `.git` or `.claude/settings*.json`, caps, binary files never edited;
   `planChange` is the ONE place a change is checked - the approval handler previews with it and the
-  tool runs it again, and a reviewed change is written only if the file and the proposal are still
-  what the person saw (`reviewKey`, `before` / `after`), the person's text checked like the model's.
+  tool runs it again; a review is held per CALL (the model's `toolCallId`, `ReviewStore`), a call
+  without its open review writes nothing, a second change to a file under review is refused, and a
+  reviewed change is written only if the file and the proposal are still what the person saw
+  (`sameChange`: `before` / `after`), the person's text checked like the model's and written byte
+  for byte (`vscode-host.ts`: `workspace.fs`, no save participants; a dirty document refused).
 - **Security boundary: consent** (`src/agent-runner.ts`'s `agentConfig` and `createApprovalHandler`,
   `gateway.ts`'s `answers`): write and git tools are MOUNTED only when `trusted` and the mode is
   `ask-writes` (git's read-only tools: trusted only - a repository's config can run commands);
   the core in `ask-writes` asks for the rest; a write is planned and its diff opened BEFORE the
-  question, a refused one denied without asking; `read-only` passes no `allow` rule; the turn's
+  question (no diff → refused, no write tool without a `review`), a refused one denied without
+  asking; NO `allow` rule is ever passed on, in either mode; each acting tool gives the card its
+  words (`withApprovalSummary`: a write's path and line counts, a commit's message, the files a
+  `git_stage` takes - exactly those are staged); the turn's
   answer comes only through `waitForAnswer` (AsyncLocalStorage scope). `git_push` is a rule 'ask'
   (`conventions.ts` forces it) AND `GitHost.confirmPush` (a modal) in the tool. Never add an
   "always allow" path around these.
 - **Security boundary: conventions** (`src/conventions.ts`, read only when trusted - the runner
   ignores them otherwise): repository text is DATA under `INSTRUCTIONS_PREAMBLE` / `SKILL_PREAMBLE`,
   `| `-quoted, invisible characters removed, capped; read through the reading guard; skills without
-  links; `composePermissions` only NARROWS (a project's `allow` once confirmed, per workspace
-  state), `git_push` never `allow`, hooks NEVER run and `env` is never read (listed as ignored).
+  links, their files cleaned and under the note too; `composePermissions` only NARROWS: deny / ask
+  apply and are read widely (`Edit` / `Write` → every write tool, `Bash` / `Bash(git:*)` → every
+  git tool), an `allow` from ANY file is never applied, `git_push` at least 'ask', hooks NEVER run
+  and `env` is never read (all listed as ignored).
 - **Security boundary: the editor's context** (`src/editor-context.ts`): every switch off by
   default and application-scoped; nothing of a file outside the workspace or on the deny list; the
   webview only names the keys of a message, the runner takes the host's values (`allowedContext`).

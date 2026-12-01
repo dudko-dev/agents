@@ -172,13 +172,14 @@ package, six private apps and private examples (with their shared package):
   (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`) and, ONLY in a
   trusted workspace (Workspace Trust; Restricted Mode = the core's `read-only` mode, nothing
   mounted that writes), write tools (`create_file`, `edit_file`, `rename_file`, `delete_file` -
-  each previewed in VS Code's diff view, the proposal editable, applied as one `WorkspaceEdit`) and
+  each previewed in VS Code's diff view for that call, the proposal editable, written byte for byte
+  as approved) and
   git through the built-in git extension (status / diff / log / blame free; stage / commit / branch
   / stash asked; push asked AND confirmed in a modal, every time) - every change asked in the chat
   (the core's `ask-writes`, answered through the local gateway's `answers` route); the project's
   conventions (CLAUDE.md / AGENTS.md / Copilot / Cursor / GEMINI.md instructions as quoted data
   under a preamble, `.claude/skills` / `.agents/skills` / `~/.claude/skills`, `.claude/settings*.json`
-  permissions mapped onto approval rules that only NARROW, hooks never run, `.vscode/settings.json`
+  permissions mapped onto approval rules that only NARROW - deny / ask, never an allow -, hooks never run, `.vscode/settings.json`
   facts); the editor's context (the core's page context: active file, selection, cursor,
   diagnostics, open editors, workspace name - each a switch, off by default; the chat's "Sharing"
   chip); three stages' models from the settings (`dudkoAgent.*`), the keys in SecretStorage; the

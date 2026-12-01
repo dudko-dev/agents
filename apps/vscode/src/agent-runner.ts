@@ -41,8 +41,8 @@ import {
   createReviewStore,
   createWriteTools,
   isWriteTool,
+  pathsOf,
   planChange,
-  reviewKey,
   type FileChange,
   type Review,
   type ReviewStore,
@@ -176,7 +176,14 @@ export const createApprovalHandler =
     const turn = turnScope.getStore()
     if (!turn) return { approved: false, reason: 'nobody can answer here' }
     let key: string | undefined
-    if (isWriteTool(req.toolName) && ctx.write) {
+    if (isWriteTool(req.toolName)) {
+      // A file change is asked only once it is shown in the diff - never unseen.
+      if (!ctx.write || !ctx.review) {
+        return { approved: false, reason: 'no diff view to show the change in: nothing is written' }
+      }
+      // The review belongs to this call: its id ties the answer to the call that runs.
+      const callId = req.toolCallId
+      if (!callId) return { approved: false, reason: 'the call has no id: nothing is written' }
       let change: FileChange
       try {
         change = await planChange(
@@ -187,14 +194,25 @@ export const createApprovalHandler =
       } catch (err) {
         return { approved: false, reason: refusalOf(err) }
       }
-      if (ctx.review) {
-        try {
-          const review = await ctx.review(change)
-          key = reviewKey(change)
-          ctx.reviews.put(key, change, review)
-          turn.reviews.add(key)
-        } catch {
-          /* no preview: the chat still asks */
+      // One change to a file at a time: a second one while the first is under review is refused.
+      if (ctx.reviews.busy(pathsOf(change))) {
+        return {
+          approved: false,
+          reason: `another change to ${change.target.display} is waiting for the person's answer: nothing was written - try again once it is answered`,
+        }
+      }
+      ctx.reviews.hold(callId, change)
+      key = callId
+      turn.reviews.add(key)
+      try {
+        ctx.reviews.attach(callId, await ctx.review(change))
+      } catch {
+        turn.reviews.delete(key)
+        ctx.reviews.take(key)
+        return {
+          approved: false,
+          reason:
+            'the diff could not be opened in VS Code: nothing was written - the change is never made unseen',
         }
       }
     }
@@ -203,7 +221,7 @@ export const createApprovalHandler =
       turn.reviews.delete(key)
       await ctx.reviews
         .take(key)
-        ?.review.close()
+        ?.review?.close()
         .catch(() => {})
     }
     let answer: ToolApprovalAnswer
@@ -251,7 +269,8 @@ export const agentConfig = (
         ? { ...tools, ...git }
         : { ...tools, ...Object.fromEntries(GIT_READ_TOOLS.map((n) => [n, git[n]!])) }
   }
-  if (mode === 'ask-writes' && options.write) {
+  // A write is mounted only where its change can be shown first (the diff view).
+  if (mode === 'ask-writes' && options.write && options.review) {
     tools = {
       ...tools,
       ...createWriteTools({
@@ -264,9 +283,10 @@ export const agentConfig = (
     }
   }
 
-  // In read-only mode, a rule that would let a call run is never passed on (only narrowing ones).
+  // Only rules that narrow are passed on, in either mode: no 'allow' ever lets a write or a git
+  // change run without being shown and asked (`composePermissions` makes none; this holds too).
   const rules = Object.fromEntries(
-    Object.entries(perms?.rules ?? {}).filter(([, p]) => mode === 'ask-writes' || p !== 'allow'),
+    Object.entries(perms?.rules ?? {}).filter(([, p]) => p === 'ask' || p === 'deny'),
   )
   const toolApproval: IToolApprovalConfig =
     mode === 'ask-writes'
@@ -371,7 +391,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
           for (const key of scope.reviews)
             await reviews
               .take(key)
-              ?.review.close()
+              ?.review?.close()
               .catch(() => {})
         })
       return {

@@ -7,7 +7,8 @@
 //
 // Every path goes through `write-paths.ts` (containment, links, the deny list, protected paths).
 import { readFile } from 'node:fs/promises'
-import { tool, type ToolSet } from 'ai'
+import { withApprovalSummary } from '@dudko.dev/agent'
+import { tool, type Tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { PathRefusedError, createDenyList, type DenyList, type WorkspaceFolder } from './paths.ts'
 import { resolveWritePath, type WriteTarget } from './write-paths.ts'
@@ -51,35 +52,56 @@ export interface Review {
   close(): Promise<void>
 }
 
-/** The reviews open now, by the change they show (`reviewKey`). */
+/**
+ * The reviews open now, by the CALL they belong to (the model's `toolCallId`): a review answers
+ * one call only. A change is held from before its diff opens (`hold`) until its call runs or the
+ * turn ends, so a second change to a file under review is seen (`busy`).
+ */
 export interface ReviewStore {
-  put(key: string, change: FileChange, review: Review): void
-  take(key: string): { change: FileChange; review: Review } | undefined
+  /** Hold a change for a call, before its diff is opened. */
+  hold(callId: string, change: FileChange): void
+  /** The diff of a held change is open. */
+  attach(callId: string, review: Review): void
+  /** The change and review of a call, taken out (the review may be missing: not shown). */
+  take(callId: string): { change: FileChange; review?: Review } | undefined
+  /** Whether a held change touches one of these absolute paths. */
+  busy(paths: readonly string[]): boolean
   /** Close every review (the turn ended, the agent is rebuilt). */
   closeAll(): Promise<void>
 }
 
-/** The key a change's review is kept by: its kind and the file(s) it touches. */
-export const reviewKey = (change: FileChange): string =>
-  `${change.kind}\u0000${change.target.absolute}\u0000${change.kind === 'rename' ? change.to.absolute : ''}`
+/** The files a change touches (absolute). */
+export const pathsOf = (change: FileChange): string[] =>
+  change.kind === 'rename' ? [change.target.absolute, change.to.absolute] : [change.target.absolute]
 
 export const createReviewStore = (): ReviewStore => {
-  const open = new Map<string, { change: FileChange; review: Review }>()
+  const open = new Map<string, { change: FileChange; review?: Review }>()
+  const close = (r?: Review) => void r?.close().catch(() => {})
   return {
-    put: (key, change, review) => {
-      const old = open.get(key)
-      open.set(key, { change, review })
-      if (old) void old.review.close().catch(() => {})
+    hold: (callId, change) => {
+      close(open.get(callId)?.review)
+      open.set(callId, { change })
     },
-    take: (key) => {
-      const held = open.get(key)
-      open.delete(key)
+    attach: (callId, review) => {
+      const held = open.get(callId)
+      if (held) held.review = review
+      else close(review)
+    },
+    take: (callId) => {
+      const held = open.get(callId)
+      open.delete(callId)
       return held
+    },
+    busy: (paths) => {
+      for (const { change } of open.values()) {
+        if (pathsOf(change).some((p) => paths.includes(p))) return true
+      }
+      return false
     },
     closeAll: async () => {
       const all = [...open.values()]
       open.clear()
-      await Promise.all(all.map((h) => h.review.close().catch(() => {})))
+      await Promise.all(all.map((h) => h.review?.close().catch(() => {})))
     },
   }
 }
@@ -225,41 +247,125 @@ const failure = (err: unknown): { error: string } => ({
         : `failed: ${err instanceof Error ? err.message : String(err)}`.slice(0, 500),
 })
 
+/** Whether the change planned now is the one the person was shown: the same files and texts. */
+export const sameChange = (shown: FileChange, now: FileChange): boolean =>
+  shown.kind === now.kind &&
+  pathsOf(shown).join('\0') === pathsOf(now).join('\0') &&
+  ('before' in now ? 'before' in shown && shown.before === now.before : true) &&
+  ('after' in now ? 'after' in shown && shown.after === now.after : true)
+
+const linesOf = (text: string): string[] => (text ? text.split(/\r?\n/) : [])
+
+/**
+ * Lines added and removed from `a` to `b` (a line diff: Myers' algorithm, bounded - past the bound
+ * the differing middle counts as all removed and all added).
+ */
+export const lineChanges = (a: string, b: string): { added: number; removed: number } => {
+  const A = linesOf(a)
+  const B = linesOf(b)
+  let s = 0
+  while (s < A.length && s < B.length && A[s] === B[s]) s += 1
+  let ea = A.length
+  let eb = B.length
+  while (ea > s && eb > s && A[ea - 1] === B[eb - 1]) {
+    ea -= 1
+    eb -= 1
+  }
+  const x = A.slice(s, ea)
+  const y = B.slice(s, eb)
+  const n = x.length
+  const m = y.length
+  if (n === 0 || m === 0) return { added: m, removed: n }
+  const max = Math.min(n + m, 2000)
+  const off = max + 1
+  const v = new Int32Array(2 * max + 3)
+  for (let d = 0; d <= max; d += 1) {
+    for (let k = -d; k <= d; k += 2) {
+      let xx =
+        k === -d || (k !== d && v[off + k - 1]! < v[off + k + 1]!)
+          ? v[off + k + 1]!
+          : v[off + k - 1]! + 1
+      let yy = xx - k
+      while (xx < n && yy < m && x[xx] === y[yy]) {
+        xx += 1
+        yy += 1
+      }
+      v[off + k] = xx
+      if (xx >= n && yy >= m) {
+        const common = (n + m - d) / 2
+        return { added: m - common, removed: n - common }
+      }
+    }
+  }
+  return { added: m, removed: n }
+}
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+
+/** The consent card's words about a change: what, where, how many lines. */
+export const describeChange = (change: FileChange): string => {
+  const inDiff = "\nShown in VS Code's diff view: you may change it there before you allow it."
+  switch (change.kind) {
+    case 'create':
+      return `Create ${change.target.display}: +${plural(linesOf(change.after).length, 'line')}${inDiff}`
+    case 'edit': {
+      const { added, removed } = lineChanges(change.before, change.after)
+      return `Edit ${change.target.display}: +${added} -${removed} ${added + removed === 1 ? 'line' : 'lines'}${inDiff}`
+    }
+    case 'rename':
+      return `Rename ${change.target.display} to ${change.to.display}`
+    case 'delete':
+      return `Delete ${change.target.display}: -${plural(linesOf(change.before).length, 'line')}\nShown in VS Code's diff view.`
+  }
+}
+
 /** The four write tools. NOT marked read-only: the approval gate asks for each. */
 export const createWriteTools = (options: WriteToolsOptions): ToolSet => {
-  const run = async (name: WriteToolName, input: unknown) => {
+  const run = async (name: WriteToolName, input: unknown, callId: string | undefined) => {
+    // The review of THIS call: a change nobody was shown is never written.
+    const reviewed = callId ? options.reviews.take(callId) : undefined
     try {
+      if (!reviewed?.review) {
+        return { error: 'this change was not shown to the person in a diff: nothing was written' }
+      }
+      const review = reviewed.review
       // Checked again now: the disk may have changed since the review was opened.
-      const change = await planChange(options, name, input)
-      const reviewed = options.reviews.take(reviewKey(change))
+      let change: FileChange
+      try {
+        change = await planChange(options, name, input)
+      } catch (err) {
+        await review.close().catch(() => {})
+        throw err
+      }
+      if (!sameChange(reviewed.change, change)) {
+        await review.close()
+        const fileChanged =
+          reviewed.change.kind === change.kind &&
+          pathsOf(reviewed.change).join('\0') === pathsOf(change).join('\0') &&
+          'before' in change &&
+          'before' in reviewed.change &&
+          reviewed.change.before !== change.before
+        return {
+          error: fileChanged
+            ? 'the file changed after the diff was shown: nothing was written - read it again'
+            : 'this is not the change the person was shown: nothing was written',
+        }
+      }
+      // What the person left in the diff is what is written - exactly.
       let applied = change
       let editedByPerson = false
-      if (reviewed) {
-        const shown = reviewed.change
-        const sameBefore =
-          !('before' in change) || ('before' in shown && shown.before === change.before)
-        const sameAfter = !('after' in change) || ('after' in shown && shown.after === change.after)
-        if (!sameBefore || !sameAfter) {
-          await reviewed.review.close()
-          return {
-            error: sameBefore
-              ? 'this is not the change the person was shown: nothing was written'
-              : 'the file changed after the diff was shown: nothing was written - read it again',
-          }
-        }
-        const text = reviewed.review.finalText()
-        if (text !== undefined && (change.kind === 'edit' || change.kind === 'create')) {
-          checkContent(text)
-          if (text !== change.after) {
-            editedByPerson = true
-            applied = { ...change, after: text }
-          }
+      const text = review.finalText()
+      if (text !== undefined && (change.kind === 'edit' || change.kind === 'create')) {
+        checkContent(text)
+        if (text !== change.after) {
+          editedByPerson = true
+          applied = { ...change, after: text }
         }
       }
       try {
         await options.write.apply(applied)
       } finally {
-        await reviewed?.review.close().catch(() => {})
+        await review.close().catch(() => {})
       }
       const where = applied.kind === 'rename' ? applied.to : applied.target
       const nested =
@@ -291,30 +397,50 @@ export const createWriteTools = (options: WriteToolsOptions): ToolSet => {
     }
   }
 
+  const summarize = (name: WriteToolName) => async (input: unknown) => {
+    try {
+      return describeChange(await planChange(options, name, input))
+    } catch (err) {
+      return `Cannot be made: ${failure(err).error}`
+    }
+  }
+  const t = (name: WriteToolName, made: Tool) => withApprovalSummary(made, summarize(name))
   return {
-    create_file: tool({
-      description:
-        "Create a new text file in the workspace (refused if it exists). The person sees the file in VS Code's diff view and accepts or rejects it - and may change it - before it is written.",
-      inputSchema: createInput,
-      execute: (input) => run('create_file', input),
-    }),
-    edit_file: tool({
-      description:
-        "Change a text file of the workspace: `edits` (each `oldText` exactly as in the file, once unless replaceAll) or the whole new `content`. Read the file first. The person sees the change in VS Code's diff view and accepts or rejects it (and may undo parts of it) before it is written.",
-      inputSchema: editInput,
-      execute: (input) => run('edit_file', input),
-    }),
-    rename_file: tool({
-      description:
-        'Rename or move a file within its workspace folder (refused if the target exists). Asked first.',
-      inputSchema: renameInput,
-      execute: (input) => run('rename_file', input),
-    }),
-    delete_file: tool({
-      description:
-        "Delete a file of the workspace. The person sees what goes in VS Code's diff view and accepts or rejects it first; the deletion can be undone in the editor.",
-      inputSchema: deleteInput,
-      execute: (input) => run('delete_file', input),
-    }),
+    create_file: t(
+      'create_file',
+      tool({
+        description:
+          "Create a new text file in the workspace (refused if it exists). The person sees the file in VS Code's diff view and accepts or rejects it - and may change it - before it is written.",
+        inputSchema: createInput,
+        execute: (input, o) => run('create_file', input, o?.toolCallId),
+      }),
+    ),
+    edit_file: t(
+      'edit_file',
+      tool({
+        description:
+          "Change a text file of the workspace: `edits` (each `oldText` exactly as in the file, once unless replaceAll) or the whole new `content`. Read the file first. The person sees the change in VS Code's diff view and accepts or rejects it (and may undo parts of it) before it is written.",
+        inputSchema: editInput,
+        execute: (input, o) => run('edit_file', input, o?.toolCallId),
+      }),
+    ),
+    rename_file: t(
+      'rename_file',
+      tool({
+        description:
+          'Rename or move a file within its workspace folder (refused if the target exists). Asked first.',
+        inputSchema: renameInput,
+        execute: (input, o) => run('rename_file', input, o?.toolCallId),
+      }),
+    ),
+    delete_file: t(
+      'delete_file',
+      tool({
+        description:
+          "Delete a file of the workspace. The person sees what goes in VS Code's diff view and accepts or rejects it first; the deletion can be undone in the editor.",
+        inputSchema: deleteInput,
+        execute: (input, o) => run('delete_file', input, o?.toolCallId),
+      }),
+    ),
   }
 }

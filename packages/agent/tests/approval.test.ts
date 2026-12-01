@@ -8,7 +8,10 @@ import {
   matchToolRule,
   TOOL_APPROVAL_TIMEOUT_MS,
   ToolDeniedError,
+  approvalSummaryOf,
+  withApprovalSummary,
 } from '../src/approval.ts'
+import { wrapTool } from '../src/tool-wrap.ts'
 import { createAgent } from '../src/agent.ts'
 import { runContext } from '../src/context.ts'
 import type {
@@ -145,6 +148,60 @@ test('approval gate: ask -> onRequest; remember skips later asks; events in orde
   )
   assert.equal((events[1] as { automatic: boolean }).automatic, false)
   assert.ok(gate.remembered.has('db__write'))
+})
+
+test("approval summary: a tool's words about the call reach the request and the event, cleaned and capped; the call id too", async () => {
+  const requests: IToolApprovalRequest[] = []
+  const events: AgentEvent[] = []
+  const approval = createApprovalController(
+    {
+      mode: 'ask-writes',
+      onRequest: (req) => {
+        requests.push(req)
+        return { approved: true }
+      },
+    },
+    { sanitize: async (_n, input) => ({ ...(input as object), secret: '***' }) },
+  )
+  const seen: unknown[] = []
+  const t = withApprovalSummary({ execute: async () => 'ran' } as never, (input) => {
+    seen.push(input)
+    return `write a.txt\u0007\u202e\r\n+1 -0 lines${'x'.repeat(5000)}`
+  })
+  assert.equal(typeof approvalSummaryOf(t), 'function')
+  assert.equal(approvalSummaryOf({}), undefined)
+  const wrapped = wrapTool('write', t, { approval } as never)
+  await inRun(events, async () => {
+    await (wrapped.execute as (i: unknown, o: unknown) => Promise<unknown>)(
+      { secret: 'p@ss' },
+      { toolCallId: 'call-7', messages: [] },
+    )
+  })
+  assert.deepEqual(seen, [{ secret: '***' }], 'summarized from the sanitized input')
+  const summary = requests[0]?.summary ?? ''
+  assert.ok(summary.startsWith('write a.txt\n+1 -0 lines'), summary.slice(0, 40))
+  assert.equal(summary.length, 4000)
+  assert.equal(requests[0]?.toolCallId, 'call-7')
+  const ev = events.find((e) => e.type === 'tool.approval-requested') as { summary?: string }
+  assert.equal(ev.summary, summary)
+  // A summary that throws or is empty is left out; the call is still asked.
+  requests.length = 0
+  for (const bad of [
+    () => {
+      throw new Error('x')
+    },
+    () => '  ',
+    () => 42 as never,
+  ]) {
+    const w = wrapTool('write2', withApprovalSummary({ execute: async () => 1 } as never, bad), {
+      approval,
+    } as never)
+    await inRun([], async () => {
+      await (w.execute as (i: unknown, o: unknown) => Promise<unknown>)({}, { toolCallId: 'c' })
+    })
+  }
+  assert.equal(requests.length, 3)
+  assert.ok(requests.every((r) => r.summary === undefined))
 })
 
 test('approval gate: guard - an \'ask\' rule asks every time, "always allow" or not, under autopilot too; the request says a rule asked', async () => {

@@ -182,15 +182,20 @@ it('an edit is shown in the diff editor, the person takes a line back, the rest 
       'export const greeting = "hello, edited"\nexport default greeting\n',
     )
     assert.ok(await vscode.workspace.applyEdit(edit))
-    const id = chat.getSnapshot().pendingApprovals.find((a) => a.status === 'pending')!.id
-    chat.approve(id)
+    const asked = chat.getSnapshot().pendingApprovals.find((a) => a.status === 'pending')!
+    // The card's words: the file and its line counts, as text.
+    assert.match(asked.summary ?? '', /^Edit src\/main\.ts: \+2 -1 lines/)
+    chat.approve(asked.id)
     await run
     const text = Buffer.from(await vscode.workspace.fs.readFile(main)).toString()
     assert.equal(text, 'export const greeting = "hello, edited"\nexport default greeting\n')
     assert.equal(diffTabs().length, 0, 'the diff is closed')
-    // Applied as a WorkspaceEdit on the document, saved: undo takes it back.
+    // Written to the disk as approved (no save participant ran); an open document has it, clean.
     const doc = vscode.workspace.textDocuments.find((d) => d.uri.fsPath === main.fsPath)
-    assert.ok(doc && !doc.isDirty)
+    if (doc) {
+      await until(() => doc.getText() === text, 'the open document reloaded')
+      assert.ok(!doc.isDirty)
+    }
   } finally {
     chat.dispose()
     testing.setModel(undefined)

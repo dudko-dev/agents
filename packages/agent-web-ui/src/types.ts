@@ -323,6 +323,12 @@ export interface ApprovalView {
    * `<ToolApprovalPrompt>` offers no "Always allow" on it by default.
    */
   rule?: string
+  /**
+   * The tool's own words about the call (the core's `summary`, `withApprovalSummary`): a write's
+   * path and line counts, a commit's message. Plain text from the host: show it as text, in place
+   * of the raw input (`<ToolApprovalPrompt>` does).
+   */
+  summary?: string
 }
 
 /** What a person is shown of an MCP server's skill (the core's `McpSkillConsentView`). */

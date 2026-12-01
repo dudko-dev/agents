@@ -8,13 +8,15 @@
 // What git says about a file outside the workspace folder or on the deny list never reaches the
 // model: status entries and diff sections of such files are left out (`filterPatch`), and a path
 // the model gives goes through the read guard (`paths.ts`).
-import { markReadOnly } from '@dudko.dev/agent'
+import { markReadOnly, withApprovalSummary } from '@dudko.dev/agent'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
+import nodePath from 'node:path'
 import {
   PathRefusedError,
   createDenyList,
   displayPath,
+  isInside,
   resolveWorkspacePath,
   type WorkspaceFolder,
 } from './paths.ts'
@@ -80,6 +82,24 @@ export interface GitHost {
 }
 
 const toPosix = (p: string): string => p.replace(/\\/g, '/')
+
+/**
+ * Which repository serves a workspace folder (and a path in it): of the repositories' roots, the
+ * deepest that holds the path - a repository inside the folder, or the one the folder is part of
+ * (a folder below a repository's root: its paths are then filtered to the folder, `gitPathFilter`).
+ * Without a path: the deepest one holding the folder, else the shallowest inside it.
+ */
+export const pickRepository = (
+  roots: readonly string[],
+  folder: string,
+  absolute?: string,
+): string | undefined => {
+  const target = absolute ?? folder
+  const holding = roots.filter((r) => isInside(r, target)).sort((a, b) => b.length - a.length)
+  if (holding[0] !== undefined) return holding[0]
+  if (absolute) return undefined
+  return roots.filter((r) => isInside(folder, r)).sort((a, b) => a.length - b.length)[0]
+}
 
 /**
  * Whether a repository-relative path may be shown: inside the workspace folder (a repository whose
@@ -316,32 +336,102 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
     },
   })
 
-  const gitStage = tool({
-    description: 'Stage files (git add) for the next commit. Asked first.',
-    inputSchema: z.object({ paths: z.array(z.string()).min(1) }),
-    execute: async ({ paths }) => {
-      try {
-        if (paths.length > GIT_LIMITS.stagePaths) throw new PathRefusedError('too many paths')
-        const folders = host.folders()
-        const deny = createDenyList(host.denyPatterns())
-        const byRepo = new Map<string, { repo: GitRepo; abs: string[]; shown: string[] }>()
-        for (const p of paths) {
-          // The read guard: inside the folder (links resolved), never a file of the deny list.
-          const resolved = await resolveWorkspacePath(folders, p, deny)
-          const repo = await git.repoFor(resolved.folder, resolved.real)
-          if (!repo) throw new PathRefusedError(`"${p}" is not in a git repository`)
-          const entry = byRepo.get(repo.root) ?? { repo, abs: [], shown: [] }
-          entry.abs.push(resolved.real)
-          entry.shown.push(resolved.display)
-          byRepo.set(repo.root, entry)
+  /**
+   * What `git_stage` stages for the paths given: each path's changed files by the repository's
+   * status (a folder → every changed file under it; an unchanged or ignored file → nothing), every
+   * one inside the folder and off the deny list - a path that would take in a file on the deny list
+   * is refused whole (the person stages files by name then).
+   */
+  const planStage = async (paths: readonly string[]) => {
+    if (paths.length > GIT_LIMITS.stagePaths) throw new PathRefusedError('too many paths')
+    const folders = host.folders()
+    const deny = createDenyList(host.denyPatterns())
+    const byRepo = new Map<string, { repo: GitRepo; abs: string[]; shown: string[] }>()
+    const statusOf = new Map<string, Awaited<ReturnType<GitRepo['status']>>>()
+    for (const p of paths) {
+      // The read guard: inside the folder (links resolved), never a file of the deny list.
+      const resolved = await resolveWorkspacePath(folders, p, deny)
+      const repo = await git.repoFor(resolved.folder, resolved.real)
+      if (!repo) throw new PathRefusedError(`"${p}" is not in a git repository`)
+      const root = toPosix(repo.root).replace(/\/+$/, '')
+      const rel = toPosix(resolved.real).slice(root.length + 1)
+      const status = statusOf.get(root) ?? (await repo.status())
+      statusOf.set(root, status)
+      const under = status.entries.filter(
+        (e) => !e.staged && (!rel || e.path === rel || e.path.startsWith(`${rel}/`)),
+      )
+      const accept = gitPathFilter(resolved.folder, repo.root, host.denyPatterns())
+      // An entry git did not open up (an untracked folder): what it holds is not known.
+      const hidden = under.filter((e) => e.path.endsWith('/') || !accept(e.path))
+      if (hidden.length) {
+        throw new PathRefusedError(
+          `"${p}" holds ${hidden.length === 1 ? 'a file' : `${hidden.length} files`} the agent never touches (the deny list, or outside the workspace folder): nothing was staged - stage the files by name`,
+        )
+      }
+      if (under.length === 0) {
+        throw new PathRefusedError(
+          `"${p}" has no change to stage (unchanged, already staged, or ignored by git)`,
+        )
+      }
+      const entry = byRepo.get(root) ?? { repo, abs: [], shown: [] }
+      for (const e of under) {
+        const abs = nodePath.join(repo.root, ...e.path.split('/'))
+        if (entry.abs.includes(abs)) continue
+        entry.abs.push(abs)
+        entry.shown.push(
+          displayPath(
+            folders,
+            resolved.folder,
+            toPosix(abs).slice(toPosix(resolved.folder.path).replace(/\/+$/, '').length + 1),
+          ),
+        )
+      }
+      byRepo.set(root, entry)
+    }
+    return byRepo
+  }
+  /** The files each `git_stage` card listed, by its input: what runs must be the same. */
+  const shownStage = new Map<string, string[]>()
+  const stageKey = (paths: unknown) => JSON.stringify(paths)
+
+  const gitStage = withApprovalSummary(
+    tool({
+      description:
+        'Stage files (git add) for the next commit. A folder stages its changed files - refused if one is on the deny list. Asked first, with the list of files.',
+      inputSchema: z.object({ paths: z.array(z.string()).min(1) }),
+      execute: async ({ paths }) => {
+        const shown = shownStage.get(stageKey(paths))
+        shownStage.delete(stageKey(paths))
+        try {
+          const byRepo = await planStage(paths)
+          const files = [...byRepo.values()].flatMap((e) => e.shown)
+          // Exactly what the card listed: a file that appeared or went since is not staged.
+          if (!shown || shown.join('\0') !== files.join('\0')) {
+            throw new PathRefusedError(
+              'the files to stage are not the ones the person was shown: nothing was staged',
+            )
+          }
+          for (const { repo, abs } of byRepo.values()) await repo.stage(abs)
+          return { staged: files }
+        } catch (err) {
+          return failure(err)
         }
-        for (const { repo, abs } of byRepo.values()) await repo.stage(abs)
-        return { staged: [...byRepo.values()].flatMap((e) => e.shown) }
+      },
+    }),
+    async (input) => {
+      const paths = (input as { paths?: unknown })?.paths
+      if (!Array.isArray(paths) || !paths.every((p) => typeof p === 'string')) return undefined
+      try {
+        const files = [...(await planStage(paths)).values()].flatMap((e) => e.shown)
+        shownStage.set(stageKey(paths), files)
+        const list = files.slice(0, 50).map((f) => `- ${f}`)
+        if (files.length > 50) list.push(`- … and ${files.length - 50} more`)
+        return `Stage ${files.length === 1 ? '1 file' : `${files.length} files`}:\n${list.join('\n')}`
       } catch (err) {
-        return failure(err)
+        return `Cannot be staged: ${failure(err).error}`
       }
     },
-  })
+  )
 
   const gitCommit = tool({
     description:
@@ -427,16 +517,78 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
     },
   })
 
+  // The consent cards' words (`withApprovalSummary`): what each call would do, as text.
+  const where = async (path: unknown) => {
+    const { repo, folder } = await locate(typeof path === 'string' ? path : undefined)
+    const s = await repo.status()
+    return { repo, folder, s }
+  }
+  const commitSummary = async (input: unknown) => {
+    const { message, path } = (input ?? {}) as { message?: unknown; path?: unknown }
+    if (typeof message !== 'string') return undefined
+    try {
+      const { folder, s, repo } = await where(path)
+      const accept = gitPathFilter(folder, repo.root, host.denyPatterns())
+      const staged = s.entries.filter((e) => e.staged)
+      const shown = staged.filter((e) => accept(e.path)).map((e) => e.path)
+      const files = shown.slice(0, 30).map((f) => `- ${f}`)
+      if (shown.length > 30) files.push(`- … and ${shown.length - 30} more`)
+      if (staged.length > shown.length) {
+        files.push(
+          `- and ${staged.length - shown.length} outside the workspace folder or on the deny list`,
+        )
+      }
+      return [
+        `Commit to ${s.branch ?? 'the current branch'} (${folder.name}) with this message:`,
+        '',
+        message.trim().slice(0, GIT_LIMITS.messageChars),
+        '',
+        staged.length ? `Staged (${staged.length}):` : 'Nothing is staged.',
+        ...files,
+      ].join('\n')
+    } catch (err) {
+      return `Cannot commit: ${failure(err).error}`
+    }
+  }
+  const branchSummary = async (input: unknown) => {
+    const { name, checkout, path } = (input ?? {}) as Record<string, unknown>
+    if (typeof name !== 'string') return undefined
+    try {
+      const n = checkBranchName(name)
+      const { folder, s } = await where(path)
+      return `Create the branch "${n}" from ${s.branch ?? 'the current commit'} (${folder.name})${checkout === false ? '' : ' and switch to it'}`
+    } catch (err) {
+      return `Cannot create the branch: ${failure(err).error}`
+    }
+  }
+  const stashSummary = async (input: unknown) => {
+    const { message, includeUntracked, path } = (input ?? {}) as Record<string, unknown>
+    try {
+      const { folder } = await where(path)
+      return `Stash the uncommitted changes of ${folder.name}${includeUntracked === true ? ', untracked files included' : ''}${typeof message === 'string' && message.trim() ? `, as "${message.trim().slice(0, 200)}"` : ''}`
+    } catch (err) {
+      return `Cannot stash: ${failure(err).error}`
+    }
+  }
+  const pushSummary = async (input: unknown) => {
+    try {
+      const { folder, s } = await where((input as { path?: unknown } | undefined)?.path)
+      return `Push ${s.branch ?? 'the current branch'}${s.upstream ? ` to ${s.upstream}` : ''} (${folder.name})${s.ahead !== undefined ? `: ${s.ahead} commit${s.ahead === 1 ? '' : 's'}` : ''}. VS Code asks you once more before anything leaves this machine.`
+    } catch (err) {
+      return `Cannot push: ${failure(err).error}`
+    }
+  }
+
   return {
     git_status: markReadOnly(gitStatus),
     git_diff: markReadOnly(gitDiff),
     git_log: markReadOnly(gitLog),
     git_blame: markReadOnly(gitBlame),
     git_stage: gitStage,
-    git_commit: gitCommit,
-    git_branch: gitBranch,
-    git_stash: gitStash,
-    git_push: gitPush,
+    git_commit: withApprovalSummary(gitCommit, commitSummary),
+    git_branch: withApprovalSummary(gitBranch, branchSummary),
+    git_stash: withApprovalSummary(gitStash, stashSummary),
+    git_push: withApprovalSummary(gitPush, pushSummary),
   }
 }
 

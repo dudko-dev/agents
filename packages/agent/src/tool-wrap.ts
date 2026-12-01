@@ -1,5 +1,10 @@
 import type { Tool, ToolExecutionOptions, ToolSet } from 'ai'
-import { isCodeExecutionTool, isReadOnlyTool, type IApprovalController } from './approval.ts'
+import {
+  approvalSummaryOf,
+  isCodeExecutionTool,
+  isReadOnlyTool,
+  type IApprovalController,
+} from './approval.ts'
 import { defaultModelOutput, withToolOutputLimit } from './compaction.ts'
 import { runContext } from './context.ts'
 import type { IRunState } from './internal.ts'
@@ -104,6 +109,7 @@ export const wrapTool = (
   }
   const readOnly = isReadOnlyTool(tool)
   const codeExecution = isCodeExecutionTool(tool)
+  const summarize = approvalSummaryOf(tool)
   const builtIn = opts.builtIn === true
   const inner = tool.execute as
     ((input: unknown, options: ToolExecutionOptions<unknown>) => unknown) | undefined
@@ -115,6 +121,8 @@ export const wrapTool = (
         builtIn,
         ...(codeExecution ? { codeExecution } : {}),
         signal: options?.abortSignal,
+        ...(options?.toolCallId ? { toolCallId: options.toolCallId } : {}),
+        ...(summarize ? { summarize } : {}),
       })
     } catch (err) {
       release()

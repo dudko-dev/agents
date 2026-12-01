@@ -11,6 +11,7 @@ import type { AgentModel } from '@dudko.dev/agent'
 import { createAgentRunner, type ApprovalMode, type ProjectConventions } from './agent-runner.ts'
 import {
   EDITOR_FACT_KEYS,
+  ALLOW_IGNORED,
   composePermissions,
   loadRootInstructions,
   loadSkills,
@@ -66,11 +67,8 @@ interface ConventionsReport {
   skills: { name: string; where: string }[]
   skipped: string[]
   permissions?: ComposedPermissions
-  wideningApplied: boolean
   facts: boolean
 }
-
-const WIDENING_STATE = 'dudkoAgent.wideningAnswer'
 
 const readSettings = (): AgentSettings => {
   const c = vscode.workspace.getConfiguration('dudkoAgent')
@@ -109,7 +107,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
         instructions: [],
         skills: [],
         skipped: [],
-        wideningApplied: false,
         facts: false,
       }
       return undefined
@@ -129,7 +126,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       os.homedir(),
     )
     let permissions: ComposedPermissions | undefined
-    let wideningApplied = false
     if (c.get<boolean>('claudeSettings') !== false) {
       const user = [
         await readClaudeSettings(
@@ -144,33 +140,11 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
           project.push(await readClaudeSettings(path.join(f.path, '.claude', name), shown))
         }
       }
-      const u = user.filter((x): x is ClaudeSettings => !!x)
-      const p = project.filter((x): x is ClaudeSettings => !!x)
-      permissions = composePermissions(u, p, false)
-      if (permissions.widening.length) {
-        // A project's "allow" is applied only once the person said yes to that exact list.
-        const key = JSON.stringify(permissions.widening)
-        const held = context.workspaceState.get<{ key: string; allowed: boolean }>(WIDENING_STATE)
-        let allowed = held?.key === key ? held.allowed : undefined
-        if (allowed === undefined) {
-          const yes = 'Allow for this workspace'
-          const choice = await vscode.window.showWarningMessage(
-            `This project's .claude settings would let the agent run ${permissions.widening.join(', ')} without asking you.`,
-            {
-              modal: true,
-              detail:
-                'Without your yes, each of these calls is asked in the chat as usual. You can change your mind with "Agent: Reset Project Permissions".',
-            },
-            yes,
-          )
-          allowed = choice === yes
-          await context.workspaceState.update(WIDENING_STATE, { key, allowed })
-        }
-        if (allowed) {
-          permissions = composePermissions(u, p, true)
-          wideningApplied = true
-        }
-      }
+      // Deny / ask only: no allow from any file is applied (writes and git changes are asked).
+      permissions = composePermissions(
+        user.filter((x): x is ClaudeSettings => !!x),
+        project.filter((x): x is ClaudeSettings => !!x),
+      )
     }
     let facts = ''
     if (c.get<boolean>('editorFacts') !== false) {
@@ -202,14 +176,12 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       skills: loaded.sources,
       skipped: loaded.skipped,
       ...(permissions ? { permissions } : {}),
-      wideningApplied,
       facts: Boolean(facts),
     }
     const empty: ComposedPermissions = {
       rules: {},
       readDeny: [],
       writeDeny: [],
-      widening: [],
       ignored: [],
     }
     return {
@@ -323,11 +295,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
         lines.push(...(rules.length ? rules.map(([t, p]) => `- ${t}: ${p}`) : ['- none']))
         for (const p of perms.readDeny) lines.push(`- never read: ${p}`)
         for (const p of perms.writeDeny) lines.push(`- never written: ${p}`)
-        if (perms.widening.length) {
-          lines.push(
-            `- the project would allow without asking: ${perms.widening.join(', ')} - ${r.wideningApplied ? 'you allowed it' : 'NOT applied (still asked)'}`,
-          )
-        }
+        lines.push(`- allow rules: never applied - ${ALLOW_IGNORED}`)
         lines.push('', '## Ignored (never applied)')
         lines.push(...(perms.ignored.length ? perms.ignored.map((i) => `- ${i}`) : ['- nothing']))
       }
@@ -347,10 +315,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     vscode.commands.registerCommand('dudkoAgent.clearApiKey', clearApiKey),
     vscode.commands.registerCommand('dudkoAgent.openSettings', openSettings),
     vscode.commands.registerCommand('dudkoAgent.showConventions', showConventions),
-    vscode.commands.registerCommand('dudkoAgent.resetProjectPermissions', async () => {
-      await context.workspaceState.update(WIDENING_STATE, undefined)
-      runner.invalidate()
-    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dudkoAgent')) {
         runner.invalidate()
