@@ -4570,3 +4570,281 @@ details:is(
     color var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out),
     box-shadow var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
 }
+
+/* ── Skins ────────────────────────────────────────────────────────────────────
+ * The chat's look as a whole, switched at run time: `data-awr-skin` on its root
+ * (`<AgentChat skin>`, `<dd-agent-chat skin>`). No attribute (`skin="default"`) is the look
+ * above, unchanged. A skin is a block of `--awr-*` token overrides and a few surface rules
+ * under `[data-awr-skin='<name>']`; a host writes its own the same way (the README, "Skins").
+ *
+ * `glass`: translucent surfaces - the header, the message box, the side panels, menus, dialogs
+ * and the consent / question cards - over a soft backdrop behind the chat
+ * (`--awr-glass-backdrop`, the host's to replace), each with a blur of what is behind it, a
+ * specular edge (an inset highlight) and a soft shadow, light and dark.
+ *
+ * - Clear and readable: the main surface lets about half of the backdrop through, and every text
+ *   colour of the skin holds WCAG AA over every fill composited over every part of the skin's own
+ *   backdrop (`tests/skin.test.ts` computes both). A host's own picture behind the chat
+ *   (`--awr-glass-backdrop`) is the host's to check.
+ * - One layer of blur at a time: a blurred surface inside another one is not blurred (a menu in
+ *   the message box gets the stronger fill instead). The header and the message box carry their
+ *   blur on `::before` - a `backdrop-filter` on the element would become the containing block
+ *   of the fixed menus inside it.
+ * - Opaque where it should be: no `backdrop-filter` support (`@supports`), the device asking
+ *   for less transparency (`prefers-reduced-transparency`), more contrast (`prefers-contrast:
+ *   more`: opaque, with drawn edges) or forced colours - every surface solid, no blur.
+ *
+ * The tokens of a skin are between the two markers below: the element (`<dd-agent-chat>`)
+ * moves them onto its host in a shadow root, as it does the theme's - keep every rule there a
+ * token rule (`--awr-*` only) on `:where(.awr-chat, .awr-theme)[data-awr-skin='<name>']`,
+ * optionally `[data-awr-theme='dark']` or `:not([data-awr-theme='light'])`.
+ */
+
+/* awr-skin-tokens:start */
+/* The glass palette, light: the raw values the mapping below reads. */
+:where(.awr-chat, .awr-theme)[data-awr-skin='glass'] {
+  --awr-glass-fg: #111827;
+  --awr-glass-muted: #374151;
+  --awr-glass-accent: #3730a3;
+  --awr-glass-accent-fg: #ffffff;
+  --awr-glass-danger: #7f1d1d;
+  --awr-glass-danger-fg: #ffffff;
+  --awr-glass-warn: #78350f;
+  --awr-glass-ok: #14532d;
+  --awr-glass-fill: rgb(255 255 255 / 0.5);
+  --awr-glass-fill-strong: rgb(255 255 255 / 0.7);
+  --awr-glass-solid: #f8f9fc;
+  --awr-glass-subtle: rgb(238 241 247 / 0.55);
+  --awr-glass-subtle-solid: #eef1f7;
+  --awr-glass-assistant: rgb(255 255 255 / 0.6);
+  --awr-glass-assistant-solid: #ffffff;
+  --awr-glass-canvas: #edf0f7;
+  --awr-glass-tint-1: rgb(167 139 250 / 0.55);
+  --awr-glass-tint-2: rgb(56 189 248 / 0.45);
+  --awr-glass-line: rgb(15 23 42 / 0.12);
+  --awr-glass-line-strong: #374151;
+  --awr-glass-highlight: rgb(255 255 255 / 0.95);
+  --awr-glass-edge: rgb(255 255 255 / 0.7);
+  --awr-glass-depth: 0 10px 32px rgb(30 41 59 / 0.12), 0 1px 2px rgb(30 41 59 / 0.08);
+  --awr-glass-shade: rgb(15 23 42 / 0.22);
+}
+/* Dark: the device's scheme, and a dark theme forced. */
+@media (prefers-color-scheme: dark) {
+  :where(.awr-chat, .awr-theme)[data-awr-skin='glass']:not([data-awr-theme='light']) {
+    --awr-glass-fg: #f1f3f6;
+    --awr-glass-muted: #cdd2da;
+    --awr-glass-accent: #c7d2fe;
+    --awr-glass-accent-fg: #0b0e15;
+    --awr-glass-danger: #fecaca;
+    --awr-glass-danger-fg: #1c0606;
+    --awr-glass-warn: #fcd34d;
+    --awr-glass-ok: #86efac;
+    --awr-glass-fill: rgb(22 25 34 / 0.45);
+    --awr-glass-fill-strong: rgb(22 25 34 / 0.68);
+    --awr-glass-solid: #161922;
+    --awr-glass-subtle: rgb(34 38 50 / 0.55);
+    --awr-glass-subtle-solid: #222632;
+    --awr-glass-assistant: rgb(30 34 46 / 0.58);
+    --awr-glass-assistant-solid: #1e222e;
+    --awr-glass-canvas: #0b0e15;
+    --awr-glass-tint-1: rgb(99 102 241 / 0.42);
+    --awr-glass-tint-2: rgb(14 165 233 / 0.32);
+    --awr-glass-line: rgb(255 255 255 / 0.1);
+    --awr-glass-line-strong: #d1d5db;
+    --awr-glass-highlight: rgb(255 255 255 / 0.22);
+    --awr-glass-edge: rgb(255 255 255 / 0.14);
+    --awr-glass-depth: 0 10px 32px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.3);
+    --awr-glass-shade: rgb(0 0 0 / 0.45);
+  }
+}
+:where(.awr-chat, .awr-theme)[data-awr-skin='glass'][data-awr-theme='dark'] {
+  --awr-glass-fg: #f1f3f6;
+  --awr-glass-muted: #cdd2da;
+  --awr-glass-accent: #c7d2fe;
+  --awr-glass-accent-fg: #0b0e15;
+  --awr-glass-danger: #fecaca;
+  --awr-glass-danger-fg: #1c0606;
+  --awr-glass-warn: #fcd34d;
+  --awr-glass-ok: #86efac;
+  --awr-glass-fill: rgb(22 25 34 / 0.45);
+  --awr-glass-fill-strong: rgb(22 25 34 / 0.68);
+  --awr-glass-solid: #161922;
+  --awr-glass-subtle: rgb(34 38 50 / 0.55);
+  --awr-glass-subtle-solid: #222632;
+  --awr-glass-assistant: rgb(30 34 46 / 0.58);
+  --awr-glass-assistant-solid: #1e222e;
+  --awr-glass-canvas: #0b0e15;
+  --awr-glass-tint-1: rgb(99 102 241 / 0.42);
+  --awr-glass-tint-2: rgb(14 165 233 / 0.32);
+  --awr-glass-line: rgb(255 255 255 / 0.1);
+  --awr-glass-line-strong: #d1d5db;
+  --awr-glass-highlight: rgb(255 255 255 / 0.22);
+  --awr-glass-edge: rgb(255 255 255 / 0.14);
+  --awr-glass-depth: 0 10px 32px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.3);
+  --awr-glass-shade: rgb(0 0 0 / 0.45);
+}
+/* The mapping: the chat's own tokens from the palette (the same in both schemes), the blur, the
+ * edge and the backdrop. The fallbacks below change only these. */
+:where(.awr-chat, .awr-theme)[data-awr-skin='glass'] {
+  --awr-fg: var(--awr-glass-fg);
+  --awr-muted: var(--awr-glass-muted);
+  --awr-accent: var(--awr-glass-accent);
+  --awr-accent-fg: var(--awr-glass-accent-fg);
+  --awr-danger: var(--awr-glass-danger);
+  --awr-danger-fg: var(--awr-glass-danger-fg);
+  --awr-warn: var(--awr-glass-warn);
+  --awr-ok: var(--awr-glass-ok);
+  --awr-border: var(--awr-glass-line);
+  --awr-subtle: var(--awr-glass-subtle);
+  --awr-assistant-bg: var(--awr-glass-assistant);
+  --awr-scrim: var(--awr-glass-shade);
+  --awr-radius: 18px;
+  --awr-glass-blur: 22px;
+  --awr-glass-saturate: 180%;
+  --awr-glass-surface: var(--awr-glass-fill);
+  --awr-glass-surface-strong: var(--awr-glass-fill-strong);
+  --awr-glass-filter: blur(var(--awr-glass-blur)) saturate(var(--awr-glass-saturate));
+  --awr-glass-ring: var(--awr-glass-edge);
+  --awr-glass-backdrop:
+    radial-gradient(120% 90% at 0% 0%, var(--awr-glass-tint-1), transparent 60%),
+    radial-gradient(110% 80% at 100% 100%, var(--awr-glass-tint-2), transparent 58%),
+    var(--awr-glass-canvas);
+}
+/* No backdrop-filter in this browser: solid surfaces (the backdrop stays). */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :where(.awr-chat, .awr-theme)[data-awr-skin='glass'] {
+    --awr-glass-filter: none;
+    --awr-glass-surface: var(--awr-glass-solid);
+    --awr-glass-surface-strong: var(--awr-glass-solid);
+    --awr-subtle: var(--awr-glass-subtle-solid);
+    --awr-assistant-bg: var(--awr-glass-assistant-solid);
+  }
+}
+/* Less transparency asked for: everything opaque, the backdrop a plain colour. */
+@media (prefers-reduced-transparency: reduce) {
+  :where(.awr-chat, .awr-theme)[data-awr-skin='glass'] {
+    --awr-glass-filter: none;
+    --awr-glass-surface: var(--awr-glass-solid);
+    --awr-glass-surface-strong: var(--awr-glass-solid);
+    --awr-subtle: var(--awr-glass-subtle-solid);
+    --awr-assistant-bg: var(--awr-glass-assistant-solid);
+    --awr-glass-backdrop: var(--awr-glass-canvas);
+  }
+}
+/* More contrast asked for: opaque, and every surface's edge drawn. */
+@media (prefers-contrast: more) {
+  :where(.awr-chat, .awr-theme)[data-awr-skin='glass'] {
+    --awr-glass-filter: none;
+    --awr-glass-surface: var(--awr-glass-solid);
+    --awr-glass-surface-strong: var(--awr-glass-solid);
+    --awr-subtle: var(--awr-glass-subtle-solid);
+    --awr-assistant-bg: var(--awr-glass-assistant-solid);
+    --awr-glass-backdrop: var(--awr-glass-canvas);
+    --awr-border: var(--awr-glass-line-strong);
+    --awr-glass-ring: var(--awr-glass-line-strong);
+  }
+}
+/* Forced colours: the system's colours on plain surfaces, no blur. */
+@media (forced-colors: active) {
+  :where(.awr-chat, .awr-theme)[data-awr-skin='glass'] {
+    --awr-glass-filter: none;
+    --awr-glass-surface: Canvas;
+    --awr-glass-surface-strong: Canvas;
+    --awr-glass-backdrop: Canvas;
+    --awr-glass-ring: CanvasText;
+  }
+}
+/* awr-skin-tokens:end */
+
+/* The glass surfaces. Weightless prefixes (`:where`): a host's own rule on a part still wins. */
+.awr-chat:where([data-awr-skin='glass']) {
+  background: var(--awr-glass-backdrop);
+}
+:where(.awr-chat[data-awr-skin='glass'])
+  :is(
+    .awr-chat__sidebar,
+    .awr-chat__files,
+    .awr-menu,
+    .awr-approval,
+    .awr-question,
+    .awr-elicit,
+    .awr-filedialog__panel
+  ) {
+  background: var(--awr-glass-surface);
+  -webkit-backdrop-filter: var(--awr-glass-filter);
+  backdrop-filter: var(--awr-glass-filter);
+  box-shadow:
+    inset 0 1px 0 var(--awr-glass-highlight),
+    inset 0 0 0 1px var(--awr-glass-ring),
+    var(--awr-glass-depth);
+}
+/* The header and the message box hold fixed menus: their glass is a layer under their content. */
+:where(.awr-chat[data-awr-skin='glass']) :is(.awr-chat__header, .awr-composer2) {
+  position: relative;
+  isolation: isolate;
+  z-index: 3;
+  background: transparent;
+}
+:where(.awr-chat[data-awr-skin='glass']) :is(.awr-chat__header, .awr-composer2)::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--awr-glass-surface);
+  -webkit-backdrop-filter: var(--awr-glass-filter);
+  backdrop-filter: var(--awr-glass-filter);
+  box-shadow:
+    inset 0 1px 0 var(--awr-glass-highlight),
+    inset 0 0 0 1px var(--awr-glass-ring);
+}
+:where(.awr-chat[data-awr-skin='glass']) .awr-composer2::before {
+  box-shadow:
+    inset 0 1px 0 var(--awr-glass-highlight),
+    inset 0 0 0 1px var(--awr-glass-ring),
+    var(--awr-glass-depth);
+}
+/* One layer of blur: a glass surface inside another one is not blurred, its fill stronger. */
+:where(.awr-chat[data-awr-skin='glass'])
+  :is(
+    .awr-chat__header,
+    .awr-composer2,
+    .awr-chat__sidebar,
+    .awr-chat__files,
+    .awr-menu,
+    .awr-approval,
+    .awr-question,
+    .awr-elicit,
+    .awr-filedialog__panel
+  )
+  :is(
+    .awr-chat__sidebar,
+    .awr-chat__files,
+    .awr-menu,
+    .awr-approval,
+    .awr-question,
+    .awr-elicit,
+    .awr-filedialog__panel
+  ) {
+  background: var(--awr-glass-surface-strong);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:where(.awr-chat[data-awr-skin='glass'])
+  :is(
+    .awr-chat__header,
+    .awr-composer2,
+    .awr-chat__sidebar,
+    .awr-chat__files,
+    .awr-menu,
+    .awr-approval,
+    .awr-question,
+    .awr-elicit,
+    .awr-filedialog__panel
+  )
+  :is(.awr-chat__header, .awr-composer2)::before {
+  background: var(--awr-glass-surface-strong);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}

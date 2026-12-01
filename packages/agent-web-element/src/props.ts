@@ -5,7 +5,7 @@
  */
 
 /** The colour schemes the chat knows (`<AgentChat theme>`). */
-import type { AgentMotion } from '@dudko.dev/agent-web-ui'
+import type { AgentMotion, AgentSkin } from '@dudko.dev/agent-web-ui'
 
 export type ElementTheme = 'auto' | 'light' | 'dark'
 
@@ -289,6 +289,8 @@ export interface ElementInputs {
   theme?: ElementTheme
   /** The `motion` property, else the `motion` attribute, else `data-awr-motion`. */
   motion?: AgentMotion
+  /** The `skin` property, else the `skin` attribute, else `data-awr-skin`. */
+  skin?: AgentSkin
   /** Markdown answers (default true). */
   markdown?: boolean
   /** `options` (only {@link CHAT_OPTION_KEYS} are read). */
@@ -315,7 +317,7 @@ export interface MarkdownRenderers<C, F> {
  *
  * - `title` and `placeholder` are text (the chat draws them as text nodes).
  * - `theme` is one of the three names; default `'auto'`. So is `motion` (`'auto'`, `'reduced'`,
- *   `'none'`).
+ *   `'none'`), and `skin` a skin's name (default `'default'`).
  * - Markdown is ON unless `markdown` is false: then answers are plain text, as `<AgentChat>`'s own
  *   default.
  * - `history` defaults to `true` (saved chats in IndexedDB), as a chat on a page is expected to
@@ -343,6 +345,7 @@ export const chatPropsOf = <C, F>(
   if (inputs.title !== undefined) props.title = inputs.title
   props.theme = inputs.theme ?? 'auto'
   props.motion = inputs.motion ?? 'auto'
+  props.skin = inputs.skin ?? 'default'
   if (inputs.markdown !== false) {
     props.renderContent = markdown.renderContent
     props.renderFileContent = markdown.renderFileContent

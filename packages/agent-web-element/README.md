@@ -195,6 +195,7 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 | `lang` | The language of the labels (also the attribute): one of 33 (`loadAgentLabels` of `@dudko.dev/agent-web-ui/locales`; the nearest one, English for an unknown tag). Until a language has loaded the element draws nothing, so no English flashes first |
 | `theme` | `'auto'` (the device's scheme), `'light'`, `'dark'` |
 | `motion` | How the chat moves: `'auto'` (default: soft transitions - panels slide, menus and cards ease in, disclosures open by height; a short fade with no movement when the device asks for reduced motion), `'reduced'` (that fade always), `'none'` (nothing moves). The `--awr-motion-*` tokens tune it |
+| `skin` | The chat's look as a whole, switched at run time: `'default'` (the look it always had), `'glass'` (liquid glass: translucent, blurred surfaces over a soft backdrop; opaque where the device asks for less transparency or more contrast), or a name of your own - its tokens set on the element, `dd-agent-chat[skin='paper'] { --awr-bg: … }` (the ui package's README, "Skins"). The `--awr-glass-*` tokens tune glass |
 | `chatTitle` | The title (text) |
 | `placeholder` | The message box's placeholder (text) |
 | `markdown` | Answers and `.md` files as Markdown - **true by default** (the React package's `markdownContent` / `markdownFileContent`); `false` draws them as plain text |
@@ -221,6 +222,7 @@ For plain HTML, strings only. A property of the same meaning wins over its attri
 | `lang` | The language of the labels |
 | `theme` / `data-awr-theme` | `auto` \| `light` \| `dark` (anything else is `auto`) |
 | `motion` / `data-awr-motion` | `auto` \| `reduced` \| `none` (anything else is `auto`) |
+| `skin` / `data-awr-skin` | `default` \| `glass` \| a name of your own (letters, digits, dashes; anything else is `default`) |
 | `placeholder` | The message box's placeholder |
 | `markdown` | `markdown="off"` (or `false`, `no`, `0`) draws answers as plain text |
 | `link-hosts` | The same list, separated by blanks or commas: `link-hosts="example.com github.com/your-org"` |

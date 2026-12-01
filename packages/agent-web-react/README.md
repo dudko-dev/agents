@@ -989,7 +989,8 @@ and [docs/chat.md](docs/chat.md#in-your-language).
 
 All components are optional and styled by `styles.css` (class-prefixed `awr-`,
 themeable via `--awr-*` custom properties, light + dark, or `theme`; soft motion built in,
-`motion="auto" | "reduced" | "none"` and the `--awr-motion-*` tokens). Each
+`motion="auto" | "reduced" | "none"` and the `--awr-motion-*` tokens; skins switched at run
+time: `skin="default" | "glass"` or one of your own). Each
 accepts a `className` and `labels`; data components take plain props so you can
 use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 

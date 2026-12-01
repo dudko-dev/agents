@@ -324,7 +324,7 @@ against its production build.
   `settled`). Used for the side panels and the shade. A closing panel had the focus: React gives it
   back to the still-attached panel after the commit, so the overlay's cleanup focuses the opener
   again in a microtask (`e2e/overlay.spec.ts` "Esc gives the focus back"). `<AgentChat motion>`
-  sets `data-awr-motion`; while saved chats load (`chats.loading`, no messages) the transcript is
+  sets `data-awr-motion` (and `skin`, `data-awr-skin`: the ui package's "Skins"; `e2e/skin.spec.ts`); while saved chats load (`chats.loading`, no messages) the transcript is
   a placeholder (`.awr-messages__restoring`), never the empty state - `e2e/restore.spec.ts`
   records the DOM from the first node (mutation-checked). Menus, dialogs, the app's sheet, cards
   and notices leave through `useExitGhosts` (an inert, aria-hidden copy, `is-leaving`; not for a
