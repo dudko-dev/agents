@@ -50,7 +50,9 @@ const send = async (page: Page, text: string) => {
 }
 
 const card = (page: Page) =>
-  page.locator('.awr-question:not(.awr-question--remote):not([data-awr-ghost])')
+  page.locator(
+    '.awr-question:not(.awr-question--remote):not([data-awr-ghost]):not([data-awr-ghost] *)',
+  )
 const answer = (page: Page) => page.locator('.awr-msg--assistant .awr-msg__bubble').last()
 
 /** What the tool told the model, as the next executor call carried it. */

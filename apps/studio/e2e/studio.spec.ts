@@ -5,7 +5,7 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 
 const EXECUTOR = () => process.env.EXECUTOR_URL as string
 const TOKEN = () => process.env.EXECUTOR_TOKEN as string

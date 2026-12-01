@@ -367,11 +367,17 @@ failures. So before pushing a branch (and again after merging `main` into it):
   the shadow root, the app AND "the app under the site's headers", the element, the bindings, the
   site, Studio, Chrome, VS Code). Not a subset, not "the ones I changed", not results from before
   the last commit or merge.
-- A change that moves things on screen (animation, transitions, scroll, layout timing) runs the
-  affected browser suites twice with the CPU limited like a CI runner (`taskset -c 0,1`): a test that
-  measures mid-animation passes on a fast machine and fails on CI.
-- A test that measures a panel, card or menu measures it at rest (wait for its transition to end),
-  unless what it tests is the motion itself.
+- Browser tests run STILL: every Playwright project's `e2e/test.ts` extends `@playwright/test`
+  with `motionFixtures` (`packages/agent-web-react/e2e/still.ts`), an init script that makes every
+  animation and transition take no time, in the document and in every shadow root. A spec imports
+  `test` / `expect` from its `./test.ts`, never `test` from `@playwright/test`. Only a spec that
+  tests the motion itself says `test.use({ motion: true })` (the demo's `motion.spec.ts`). So no
+  test reads a page half-way through a fade, a slide or a scale.
+- A test asserts what a person can see or do, not sub-pixel geometry: compare sizes and positions
+  with a tolerance (`toBeCloseTo`, or a margin of a pixel), never as exact floats.
+- Playwright retries once on CI (`retries` in every config): a test that passes the second time is
+  reported as flaky - fix it later, it does not hold up the work; one that fails twice is a
+  failure. Something that does not affect what the product does or looks like never blocks a merge.
 - When CI is red anyway: read the failing job's log, reproduce, fix it in place and push. A small
   fix is made directly by whoever drives the branch, not handed off and waited for. Do not re-run a
   job unless it died before any test ran (install, checkout, runner).

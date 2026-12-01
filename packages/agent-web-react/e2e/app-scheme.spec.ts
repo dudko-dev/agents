@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 import { travelAppHtml } from '@dudko.dev/test-servers'
 import { expectHostDark, expectLightCanvas, outerOf } from './apps-shared.ts'
 import { PAGE_SANDBOX_PATH, startPageServer, type IPageServer } from './page-server.ts'

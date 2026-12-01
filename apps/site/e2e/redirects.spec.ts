@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test } from './test.ts'
 
 // The built site served as Cloudflare serves it (e2e/serve.mjs reads public/_redirects): the
 // pipeline editor's old address answers a permanent redirect to Pipeline Studio, which opens.
