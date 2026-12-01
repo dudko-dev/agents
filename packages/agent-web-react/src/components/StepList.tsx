@@ -234,10 +234,10 @@ interface StepItemProps {
 }
 
 /**
- * The step's place as the row shows it. The browser core's `step.start` carries a 1-based
- * `index` and the plan's `total`: "2/3". The Node core's (a chat on a server) carries a 0-based
- * `index` and no `total`: its position, "2". A total that is not a count: the index alone. No
- * index: nothing - never "undefined" or "NaN".
+ * The step's place as the row shows it. Both cores' `step.start` carry a 1-based `index` and the
+ * plan's `total`: "2/3". An event from an older Node core (a server not yet updated, or an event
+ * log it wrote) carries a 0-based `index` and no `total`: its position, "2". A total that is not a
+ * count: the index alone. No index: nothing - never "undefined" or "NaN".
  */
 const stepPosition = (step: StepView): string | undefined => {
   const index = (step as { index?: unknown }).index

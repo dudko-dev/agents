@@ -69,7 +69,7 @@ const echo =
       type: 'plan.created',
       plan: { thought: 't', steps: [{ id: 's1', description: 'Echo' }] },
     })
-    turn.emit({ type: 'step.start', step: { id: 's1', description: 'Echo' }, index: 0 })
+    turn.emit({ type: 'step.start', step: { id: 's1', description: 'Echo' }, index: 1, total: 1 })
     turn.emit({ type: 'step.complete', step: { id: 's1', description: 'Echo' }, result: 'ok' })
     turn.emit({ type: 'final.text-delta', delta: text.slice(0, 3) })
     turn.emit({ type: 'final.text-delta', delta: text.slice(3) })
@@ -135,7 +135,7 @@ test('Stop aborts the turn (its signal) and the chat says it stopped', async () 
     (turn) =>
       new Promise((_resolve, reject) => {
         signal = turn.signal
-        turn.emit({ type: 'step.start', step: { id: 's1', description: 'Wait' }, index: 0 })
+        turn.emit({ type: 'step.start', step: { id: 's1', description: 'Wait' }, index: 1, total: 1 })
         turn.signal.addEventListener('abort', () => reject(turn.signal.reason))
       }),
   )

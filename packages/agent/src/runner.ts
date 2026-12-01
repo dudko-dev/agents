@@ -1144,10 +1144,14 @@ const runAgentLoopInner = async (
     // one), announced with the step. Without: nothing here, and the event is what it always was.
     const tiers = ctx.tiers
     const routed = tiers ? pickTier(step.complexity, tiers.configured) : undefined
+    // `index` is the step's 1-based number in the RUN (the steps already done + this one, across
+    // revisions), `total` that plus what the current plan has left after it - the browser
+    // sibling's numbers: "2/3". (onStepStart's `index` below stays the 0-based place in the plan.)
     proxiedCtx.emit({
       type: 'step.start',
       step,
-      index: stepIndex,
+      index: trace.length + 1,
+      total: trace.length + (currentPlan.steps.length - stepIndex),
       ...(tiers && routed
         ? { tier: routed.tier, model: tiers.ids[routed.tier], tierReason: routed.reason }
         : {}),

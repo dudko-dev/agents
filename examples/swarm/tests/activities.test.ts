@@ -466,7 +466,8 @@ test("a user's stop aborts the run; the turn is stopped", async () => {
       o.onEvent?.({
         type: 'step.start',
         step: plan.steps[0]!,
-        index: 0,
+        index: 1,
+        total: 1,
         runId: FRESH,
         seq: 1,
         attempt: 1,

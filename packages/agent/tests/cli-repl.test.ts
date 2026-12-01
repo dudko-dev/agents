@@ -121,7 +121,7 @@ test('REPL: a line typed while the agent works is delivered at the step boundary
   try {
     await repl.until(/you> /)
     repl.say('go')
-    await repl.until(/\[step 1\]/)
+    await repl.until(/\[step 1\/\d+\]/)
     repl.say('use metric units')
     await repl.until(/\[you->agent\] queued/)
     typed.release()
@@ -153,7 +153,7 @@ test('REPL: a line typed while the agent works is delivered at the step boundary
 
     // A second run listens again - once, not twice (a leftover listener would send it twice).
     repl.say('again')
-    await repl.until(/\[step 1\][\s\S]*\[step 1\]/)
+    await repl.until(/\[step 1\/\d+\][\s\S]*\[step 1\/\d+\]/)
     repl.say('second note')
     await repl.until(/\[you->agent\] queued[^\n]*second note/)
     typedAgain.release()
@@ -232,7 +232,7 @@ test('REPL: during a run a command is a hint, /agents says nothing runs, and Ctr
     repl.say('/agents') // between runs
     await repl.until(/\(none running - subagents show here while a run goes\)/)
     repl.say('go')
-    await repl.until(/\[step 1\]/)
+    await repl.until(/\[step 1\/\d+\]/)
     repl.say('/compact') // a REPL command is not a message to the agent
     repl.say('/agents')
     repl.say('/stop')

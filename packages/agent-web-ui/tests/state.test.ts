@@ -527,6 +527,19 @@ test("elicitation: a subagent's question surfaces on the run, tied to the step t
   )
 })
 
+test("a subagent's step reads index/total, and an older server's 0-based step never reads 0/undefined", () => {
+  let s = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
+  s = event(s, { type: 'subagent.start', id: 'sa1', name: 'analyst', task: 'look' })
+  const inner = { id: 'c1', description: 'Search' }
+  const sub = (e: unknown) =>
+    (s = event(s, { type: 'subagent.event', id: 'sa1', name: 'analyst', event: e } as never))
+  sub({ type: 'step.start', step: inner, index: 2, total: 3 })
+  assert.equal(s.subagents[0].activity, 'step 2/3: Search')
+  // A Node core before the alignment: 0-based, no total.
+  sub({ type: 'step.start', step: inner, index: 0 })
+  assert.equal(s.subagents[0].activity, 'step 1: Search')
+})
+
 test('stopping a run denies whatever was still waiting for consent', () => {
   let s = event(createInitialAgentState(), { type: 'run.start', goal: 'x' })
   s = event(s, { type: 'tool.approval-requested', id: 'a1', name: 't', input: {}, readOnly: false })
