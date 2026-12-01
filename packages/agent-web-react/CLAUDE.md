@@ -326,7 +326,12 @@ against its production build.
   again in a microtask (`e2e/overlay.spec.ts` "Esc gives the focus back"). `<AgentChat motion>`
   sets `data-awr-motion`; while saved chats load (`chats.loading`, no messages) the transcript is
   a placeholder (`.awr-messages__restoring`), never the empty state - `e2e/restore.spec.ts`
-  records the DOM from the first node (mutation-checked). Geometry read in an e2e right after a
+  records the DOM from the first node (mutation-checked). Menus, dialogs, the app's sheet, cards
+  and notices leave through `useExitGhosts` (an inert, aria-hidden copy, `is-leaving`; not for a
+  part mounted again in the same batch) - a spec that counts cards excludes `.is-leaving`.
+  Sideways-scroll checks take only a positive `scrollWidth - clientWidth`: a desktop keeps a
+  scrollbar's room on every service (`scrollbar-gutter`), and with the bars hidden (headless
+  Chromium) the root is that much narrower than `clientWidth` - not a sideways scroll. Geometry read in an e2e right after a
   panel opens waits for its entrance (`settled` in `e2e/overlay.spec.ts`).
 - `src/context.tsx` — `AgentProvider` + `useAgentContext`.
 - `src/components/` — `AgentChat` (panel: history sidebar, transcript,

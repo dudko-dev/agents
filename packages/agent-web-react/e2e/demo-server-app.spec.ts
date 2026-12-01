@@ -330,8 +330,8 @@ test('on a phone: the board inline and in the sheet, with no sideways scroll', a
   await page.setViewportSize({ width: 390, height: 844 })
   const { answer, frame, app } = await openWithApp(page)
   const sideways = async () => ({
-    page: await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    page: await page.evaluate(() =>
+      Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ),
     app: await app.locator('html').evaluate((html) => html.scrollWidth - html.clientWidth),
   })

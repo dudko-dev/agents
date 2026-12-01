@@ -749,8 +749,10 @@ h3 {
 
 /* ── The mode: where pipelines run (always in the header) ─────────────────── */
 
+/* One row: the header is the service bar (62 px everywhere); the mode's label steps aside on a
+   phone (below), its buttons keep their short words there. */
 .st-header {
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .st-mode {
@@ -1089,6 +1091,9 @@ a.st-btn {
 }
 
 @media (max-width: 460px) {
+  .st-mode__label {
+    display: none;
+  }
   .st-mode__long {
     display: none;
   }
@@ -1117,6 +1122,10 @@ a.st-btn {
 
 @media (max-width: 360px) {
   .st-mode__label {
+    display: none;
+  }
+  /* The mark alone on the narrowest phones (the link keeps its name): the mode needs the room. */
+  .st-brand > span {
     display: none;
   }
 }
@@ -1202,8 +1211,9 @@ a.st-btn {
 /* A desktop with classic scrollbars: the scrollbar's room is kept on every service of this origin
  * whether the page scrolls or not, so a hop between the site, the docs, the demo, the app and
  * Studio never moves the header sideways by a scrollbar's width. Phones and overlay scrollbars
- * take no room: nothing changes there. */
-@media (hover: hover) and (pointer: fine) {
+ * take no room, and a window narrower than a tablet is laid out as a phone: nothing changes
+ * there. */
+@media (hover: hover) and (pointer: fine) and (min-width: 48rem) {
   html {
     scrollbar-gutter: stable;
   }

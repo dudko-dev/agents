@@ -139,9 +139,10 @@ test('a session replayed after a reload: no frame of the empty state before its 
   })
   await page.reload()
   await expect(chat.getByText('You said: hello')).toBeVisible()
-  const shown = await page.evaluate(() => (window as unknown as { shown: string[] }).shown)
-  expect(shown).not.toContain('empty')
-  expect(shown.at(-1)).toBe('message')
+  // The frame loop has seen the messages too (it samples once a frame).
+  const shown = () => page.evaluate(() => (window as unknown as { shown: string[] }).shown)
+  await expect.poll(async () => (await shown()).at(-1)).toBe('message')
+  expect(await shown()).not.toContain('empty')
 })
 
 test('dd-agent-tool-result: live for a call of a message sent here, not for its replay after a reload', async ({

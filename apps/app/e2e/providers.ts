@@ -631,8 +631,15 @@ export const connectGoogle = async (page: Page) => {
 }
 
 /** Width of the page beyond the viewport: sideways scroll (0 = none). */
+/**
+ * How far the page scrolls sideways (0: not at all). A desktop keeps a scrollbar's room on every
+ * service (`scrollbar-gutter`): with the bars hidden (headless Chromium) the root's box is that
+ * much narrower than `clientWidth`, which is not a sideways scroll - only a positive difference is.
+ */
 export const sidewaysScroll = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  page.evaluate(() =>
+    Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  )
 
 // ── OpenAI-compatible providers: DeepSeek, Qwen (Model Studio), Kimi ─────────
 

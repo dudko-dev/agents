@@ -60,8 +60,8 @@ test.describe('phone', () => {
     await sidebar.getByRole('button', { name: 'Close' }).click()
     await expect(sidebar).toHaveCount(0)
     expect(
-      await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       ),
     ).toBe(0)
   })

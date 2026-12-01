@@ -68,7 +68,7 @@ export const usePresence = (
 }
 
 /** What leaves softly when React removes it (a ghost of it plays its exit: `useExitGhosts`). */
-export const EXIT_GHOST_SELECTOR = [
+const EXIT_GHOST_KINDS = [
   '.awr-menu',
   '.awr-frame__menu',
   '.awr-pagectx__details',
@@ -84,10 +84,10 @@ export const EXIT_GHOST_SELECTOR = [
   '.awr-elicit',
   '.awr-elicit-outcome',
   '.awr-question-outcome',
+  // Notices as a group: one notice often gives way to the next (the words change), never twice.
   '.awr-notices',
-  '.awr-notice',
-  '.awr-queued__item',
-].join(', ')
+]
+export const EXIT_GHOST_SELECTOR = EXIT_GHOST_KINDS.join(', ')
 
 const GHOST = 'data-awr-ghost'
 
@@ -120,13 +120,24 @@ export const useExitGhosts = (root: RefObject<HTMLElement | null>, enabled = tru
       return ghost
     }
     const observer = new MutationObserver((records) => {
+      // What came back in the same breath did not leave: a part React moved or mounted again,
+      // or one that took its place (a card where a card was) - no copy of it beside the new one.
+      const kindOf = (el: Element): string =>
+        EXIT_GHOST_KINDS.find((kind) => el.matches(kind)) ?? ''
+      const added = new Set<string>()
+      for (const record of records)
+        record.addedNodes.forEach((node) => {
+          if (!(node instanceof Element) || node.hasAttribute(GHOST)) return
+          for (const el of [node, ...node.querySelectorAll(EXIT_GHOST_SELECTOR)])
+            if (el.matches(EXIT_GHOST_SELECTOR)) added.add(kindOf(el))
+        })
       for (const record of records) {
         const parent = record.target
         if (!(parent instanceof Element) || !parent.isConnected || parent.closest(`[${GHOST}]`))
           continue
         record.removedNodes.forEach((node) => {
           if (!(node instanceof Element) || node.hasAttribute(GHOST)) return
-          if (!node.matches(EXIT_GHOST_SELECTOR)) return
+          if (!node.matches(EXIT_GHOST_SELECTOR) || added.has(kindOf(node))) return
           const ghost = ghostOf(node) as HTMLElement
           const before = record.nextSibling?.parentNode === parent ? record.nextSibling : null
           parent.insertBefore(ghost, before)

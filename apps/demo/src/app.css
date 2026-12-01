@@ -1268,8 +1268,9 @@ a:hover {
 /* A desktop with classic scrollbars: the scrollbar's room is kept on every service of this origin
  * whether the page scrolls or not, so a hop between the site, the docs, the demo, the app and
  * Studio never moves the header sideways by a scrollbar's width. Phones and overlay scrollbars
- * take no room: nothing changes there. */
-@media (hover: hover) and (pointer: fine) {
+ * take no room, and a window narrower than a tablet is laid out as a phone: nothing changes
+ * there. */
+@media (hover: hover) and (pointer: fine) and (min-width: 48rem) {
   html {
     scrollbar-gutter: stable;
     /* The room the other services keep: a standard scrollbar's, not the thin one of the panes. */

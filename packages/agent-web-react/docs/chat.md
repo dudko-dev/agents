@@ -2164,7 +2164,11 @@ for reduced motion (`prefers-reduced-motion`); `"none"` turns it all off. The to
 320 ms), `--awr-motion-duration-exit` (160 ms: what leaves goes faster than it came; 0 for all of
 them turns motion off), `--awr-motion-ease-out` / `-ease-in-out` / `-ease-in`, and how far a part
 travels: `--awr-motion-rise` (6px), `--awr-motion-shift` (16px), `--awr-motion-sheet` (100%),
-`--awr-motion-scale` (0.97). A closing side panel stays drawn for its exit, `inert`.
+`--awr-motion-scale` (0.97). A closing side panel stays drawn for its exit, `inert`. Menus,
+dialogs, the app's sheet, consent / question cards and notices leave softly too: when React removes
+one, `<AgentChat>` puts back a copy of it (`inert`, `aria-hidden`, no ids or roles, `is-leaving`)
+that plays the exit - a menu shrinks, a dialog fades, the sheet slides down, a card folds away by
+height - and goes (at once with `"none"`).
 
 ## Inside a shadow root
 
