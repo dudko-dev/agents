@@ -237,6 +237,10 @@ test('what the model gets for a pasted text: its beginning and its path, never t
   await expect(page.locator('.awr-filelist__path')).toContainText([path])
 })
 
+// A 1x1 PNG: a picture the composer reads (and does not need to make smaller).
+const ONE_PIXEL_PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+
 // ── the composer on a test-only page: the props the demo never has ─────────────
 
 test.describe('the composer alone (a test-only page)', () => {
@@ -285,6 +289,40 @@ test.describe('the composer alone (a test-only page)', () => {
 
   test.beforeEach(async ({ context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  })
+
+  test('a send while a picked picture is still being read waits for it and goes with it', async ({
+    page,
+  }) => {
+    await show(page, { files: 'memory' })
+    await page.evaluate(() =>
+      (window as unknown as { composerPage: ComposerPageApi }).composerPage.holdReads(),
+    )
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'me.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from(ONE_PIXEL_PNG, 'base64'),
+    })
+    await box(page).fill('Make a picture of me')
+    await sendButton(page).click()
+    // The read is still held: the picture is no chip yet, and nothing went without it.
+    await expect.poll(async () => (await runs(page)).length).toBe(0)
+    await expect(box(page)).toHaveValue('Make a picture of me')
+    await expect(chips(page)).toHaveCount(0)
+    const released = await page.evaluate(() =>
+      (window as unknown as { composerPage: ComposerPageApi }).composerPage.releaseReads(),
+    )
+    expect(released).toBeGreaterThan(0)
+    // Sent once, with the picture: named for the model and saved in the workspace.
+    await expect.poll(async () => (await runs(page)).length).toBe(1)
+    const [run] = await runs(page)
+    expect(run.goal).toContain('Make a picture of me')
+    expect(run.goal).toContain('(also saved as /attachments/me.png)')
+    expect(run.attachments?.map((a) => a.name)).toEqual(['me.png'])
+    expect(await paths(page)).toContain('/attachments/me.png')
+    await expect(box(page)).toHaveValue('')
+    await expect(chips(page)).toHaveCount(0)
+    expect((await runs(page)).length).toBe(1)
   })
 
   test('a host WITHOUT longText: no limit, no counter, nothing routed, every text inlined whole', async ({

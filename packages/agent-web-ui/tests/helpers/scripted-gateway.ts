@@ -141,7 +141,7 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
     const turn = s.turn
     marker(s, turn, 'started', { input: text, messageIds: messages.map((m) => m.id) })
     if (/approve/i.test(text)) {
-      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 0, total: 1 })
+      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 1, total: 1 })
       emit(s, turn, 1, { type: 'step.text-delta', step: STEP, delta: 'Checking the order. ' })
       const requestId = `q-${turn}`
       emit(s, turn, 1, {
@@ -166,12 +166,12 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
       return
     }
     if (/slow/i.test(text)) {
-      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 0, total: 1 })
+      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 1, total: 1 })
       return
     }
     if (/open/i.test(text)) {
       const input = { path: '/pipeline/' }
-      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 0, total: 1 })
+      emit(s, turn, 1, { type: 'step.start', step: STEP, index: 1, total: 1 })
       emit(s, turn, 1, { type: 'step.tool-call', step: STEP, name: 'open_site_page', input })
       emit(s, turn, 1, {
         type: 'step.tool-result',
@@ -200,7 +200,7 @@ export const createScriptedGateway = (opts: ScriptedGatewayOptions = {}) => {
     const p = s.parked
     if (!p) return
     const turn = p.turn
-    emit(s, turn, 2, { type: 'step.start', step: STEP, index: 0, total: 1 })
+    emit(s, turn, 2, { type: 'step.start', step: STEP, index: 1, total: 1 })
     emit(s, turn, 2, { type: 'step.text-delta', step: STEP, delta: 'Checking the order. ' })
     emit(s, turn, 2, {
       type: 'tool.approval-resolved',

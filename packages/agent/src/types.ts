@@ -859,7 +859,10 @@ type AgentEventBody =
   | {
       type: 'step.start'
       step: IPlanStep
+      // 1-based number of the step in the run (across revisions); `total`: the steps done before
+      // it + the ones the current plan has left, this one included - the browser core's numbers.
       index: number
+      total: number
       tier?: ModelTier
       model?: string
       tierReason?: TierReason

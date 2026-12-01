@@ -86,7 +86,7 @@ const gateway = (opens: Record<string, string> = {}) => {
     if (url !== undefined) {
       const step = { id: 's1', description: 'Open the page' }
       const run = { runId: `run-${t}`, attempt: 1 }
-      push(1, ++seq, { type: 'step.start', step, index: 0, total: 1, ...run, seq })
+      push(1, ++seq, { type: 'step.start', step, index: 1, total: 1, ...run, seq })
       push(1, ++seq, {
         type: 'step.tool-call',
         step,

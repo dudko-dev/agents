@@ -51,6 +51,18 @@ export interface ComposerPageApi {
   read: (path: string) => Promise<string | undefined>
   /** One result event of the recognizer with these final phrases (the mic must be listening). */
   finals: (texts: string[]) => void
+  /** Every file read (`FileReader.readAsDataURL`) waits from now on, until `releaseReads`. */
+  holdReads: () => void
+  /** The reads held, made; how many there were. */
+  releaseReads: () => number
+}
+
+// A file being read that the test holds: a slow disk, a busy page, a large picture.
+let heldReads: (() => void)[] | undefined
+const readAsDataURL = FileReader.prototype.readAsDataURL
+FileReader.prototype.readAsDataURL = function (this: FileReader, blob: Blob) {
+  if (heldReads) heldReads.push(() => readAsDataURL.call(this, blob))
+  else readAsDataURL.call(this, blob)
 }
 
 // In the document, or adopted by the shadow root it is mounted in (the `shadow` project).
@@ -114,6 +126,15 @@ const createRecognizer = (): SpeechRecognizerLike => {
 }
 
 const api: ComposerPageApi = {
+  holdReads: () => {
+    heldReads = heldReads ?? []
+  },
+  releaseReads: () => {
+    const reads = heldReads ?? []
+    heldReads = undefined
+    for (const read of reads) read()
+    return reads.length
+  },
   show: async (options) => {
     root?.unmount()
     runs = []

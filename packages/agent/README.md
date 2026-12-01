@@ -154,7 +154,7 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 | `plan.step-added` | A step of the plan is coherent enough to show (`step`, `index`). A hint for incremental UIs — it can still change before `plan.created`. |
 | `plan.created` | The canonical plan (`plan`). |
 | `plan.revised` | The replanner replaced the remaining steps (`plan`, `reason`). |
-| `step.start` | A step began (`step`, `index`). With [model tiers](#model-tiers-and-escalation): `tier`, `model`, `tierReason` - the tier it starts on and why. |
+| `step.start` | A step began (`step`; `index` - its 1-based number in the run, counted across plan revisions and resumes; `total` - the steps done before it plus what the current plan has left, this one included: "2/3"; the browser package's numbers. `onStepStart`'s `index` is still the 0-based place in the current plan). With [model tiers](#model-tiers-and-escalation): `tier`, `model`, `tierReason` - the tier it starts on and why. |
 | `step.escalated` | The step failed on tier `from` and is retried on the stronger tier `to` (`model`, `reason`). See [escalation](#model-tiers-and-escalation). |
 | `step.text-delta` | The executor's text for the step. |
 | `step.reasoning-delta` / `final.reasoning-delta` | The executor's / synthesizer's thoughts, when [thinking](#thinking-reasoning) is on and the provider streams them. |

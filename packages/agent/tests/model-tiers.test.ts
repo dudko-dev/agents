@@ -239,6 +239,7 @@ test('off: the events and the result carry no tier fields', async () => {
         'runId',
         'seq',
         'step',
+        'total',
         'type',
       ])
       assert.deepEqual(Object.keys(result.trace[0]).sort(), [
@@ -357,6 +358,15 @@ test('routing: a revised plan is rated too, and the replanner is told to (tiers 
     async (h) => {
       await h.run()
       assert.deepEqual(executorModels(h.llm), ['s1:lite', 'r1:big'])
+      // step.start: the step's 1-based number in the RUN (across the revision) and the steps done
+      // + what the plan has left - the browser core's numbers (its model-tiers test pins the same).
+      assert.deepEqual(
+        of(h.events, 'step.start').map((e) => [e.step.id, e.index, e.total]),
+        [
+          ['s1', 1, 2],
+          ['r1', 2, 2],
+        ],
+      )
       const replanner = h.llm.requests.find((r) => stageOf(r) === 'replanner')!
       assert.match(systemOf(replanner), /STEP COMPLEXITY:/)
       assert.match(JSON.stringify(replanner.response_format), /"complexity"/)
@@ -1015,7 +1025,7 @@ test('resume: the snapshot keeps each step rating and tier, and the escalation c
           onEvent: (e) => {
             runId = e.runId ?? runId
             // The "crash": the run dies right after its first checkpoint.
-            if (e.type === 'step.start' && e.index === 1) {
+            if (e.type === 'step.start' && e.index === 2) {
               crashAfterFirst.abort()
             }
           },
@@ -1055,6 +1065,14 @@ test('resume: the snapshot keeps each step rating and tier, and the escalation c
         [
           ['s2', 'strong', 'planned'],
           ['s3', 'light', 'planned'],
+        ],
+      )
+      // Numbered in the RUN: the resume goes on from the step the trace ends at.
+      assert.deepEqual(
+        of(events, 'step.start').map((e) => [e.index, e.total]),
+        [
+          [2, 3],
+          [3, 3],
         ],
       )
       assert.equal(of(events, 'step.escalated').length, 0, 'the per-run cap survives the resume')

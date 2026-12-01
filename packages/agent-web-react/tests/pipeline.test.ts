@@ -394,4 +394,19 @@ test('PipelineNodeCard: each status, a failure, a skip, repeated visits', () => 
     }),
     /2\/3 Draft it/,
   )
+  // An older Node core's step.start (a server not yet updated, or a log it wrote): a 0-based index
+  // and no total. Its position alone - never "0/1".
+  const legacy = card({
+    status: 'running',
+    activity: { phase: 'execute', step: 'Draft it', stepIndex: 0, toolCalls: 0 },
+  })
+  assert.match(legacy, />1 Draft it</)
+  assert.doesNotMatch(legacy, /0\/1|\/1 Draft/)
+  // No index at all: the step alone, never "1/1".
+  const bare = card({
+    status: 'running',
+    activity: { phase: 'execute', step: 'Draft it', toolCalls: 0 },
+  })
+  assert.doesNotMatch(bare, /1\/1|undefined|NaN/)
+  assert.match(bare, />Draft it</)
 })

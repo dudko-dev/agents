@@ -209,7 +209,7 @@ export const runRepl = async (): Promise<void> => {
       case 'step.start':
         endLine()
         console.log(
-          `\n[step ${event.index + 1}] ${event.step.description}${event.tier ? ` (${event.tier}: ${event.model})` : ''}`,
+          `\n[step ${event.index}/${event.total}] ${event.step.description}${event.tier ? ` (${event.tier}: ${event.model})` : ''}`,
         )
         break
       case 'step.escalated':
@@ -282,7 +282,7 @@ export const runRepl = async (): Promise<void> => {
         if (child.type === 'step.start') {
           endLine()
           console.log(
-            `     [${tag}] step ${child.index + 1}: ${truncate(child.step.description, 120)}`,
+            `     [${tag}] step ${child.index}/${child.total}: ${truncate(child.step.description, 120)}`,
           )
         } else if (child.type === 'step.tool-call') {
           endLine()

@@ -342,8 +342,18 @@ test('routing: a revised plan is rated too (its steps are strings in both modes)
         : { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
     },
   )
-  const { result } = await runRig(r)
+  const { result, events } = await runRig(r)
   assert.deepEqual(r.executed, ['s1:lite', 'r1:big', 'r2:std'])
+  // step.start: the step's 1-based number in the RUN and the steps done + what the plan has left
+  // - the Node core's numbers too (its model-tiers test pins the same rule).
+  assert.deepEqual(
+    of(events, 'step.start').map((e) => [e.step.id, e.index, e.total]),
+    [
+      ['s1', 1, 2],
+      ['r1-1', 2, 3],
+      ['r1-2', 3, 3],
+    ],
+  )
   assert.deepEqual(
     result.trace.map((t) => [t.step.description, t.step.complexity]),
     [
