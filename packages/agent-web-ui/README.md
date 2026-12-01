@@ -343,7 +343,7 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
 
 Soft motion is built into `styles.css` and on by default - the side panels slide in and out, menus,
 dialogs, consent and question cards and notices ease in, a message of a turn just begun rises in,
-the steps of the answer being written settle in, disclosures open and close by height, and a saved
+the steps of the answer being written settle in, disclosures unfold by height (and close at once), and a saved
 chat being read shows a placeholder (never the empty state) and fades in. Only `transform` and
 `opacity` move (and a disclosure's height, by the browser: nothing is measured by script), and
 nothing that is on the screen at the first paint animates.

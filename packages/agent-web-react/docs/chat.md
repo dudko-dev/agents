@@ -2155,7 +2155,7 @@ tokens inside an element with class `awr-theme`.
 narrow one, under a fading shade), menus and popovers, dialogs, consent / question cards and
 notices ease in, a message of a turn just begun rises in (never what is there at the first paint
 or a saved chat opened), each new step and tool call of the answer being written settles in,
-disclosures (the activity, a thought, a plan) open and close by height (the browser's
+disclosures (the activity, a thought, a plan) unfold by height and close at once (the browser's
 `::details-content`; at once where that is not supported), and a saved chat being read (or a server's session being replayed:
 the snapshot's `restoring`) shows a quiet placeholder - never the empty state - then fades in. Only `transform` and `opacity` move.
 `"reduced"` keeps a short fade and drops every movement - what `"auto"` does when the device asks
@@ -2168,7 +2168,9 @@ travels: `--awr-motion-rise` (6px), `--awr-motion-shift` (16px), `--awr-motion-s
 dialogs, the app's sheet, consent / question cards and notices leave softly too: when React removes
 one, `<AgentChat>` puts back a copy of it (`inert`, `aria-hidden`, no ids or roles, `is-leaving`)
 that plays the exit - a menu shrinks, a dialog fades, the sheet slides down, a card folds away by
-height - and goes (at once with `"none"`).
+height - and goes (at once with `"none"`). An MCP App's consent (armed: it counts a press only once
+it has been shown, uncovered and still) only fades in, is never copied, and while one is on the
+screen nothing leaves by folding.
 
 ## Inside a shadow root
 

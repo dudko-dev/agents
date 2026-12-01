@@ -4384,6 +4384,13 @@ button.awr-frame__state:focus-visible {
     backwards;
 }
 
+/* An MCP App's consent arms itself only once it is shown, uncovered and still (`ArmedButton`):
+ * it arrives with a fade alone - it never travels. */
+.awr-approval--app,
+.awr-frame__prompts .awr-approvals {
+  animation-name: awr-fade-in;
+}
+
 /* The transcript: a message of a turn just begun rises in (never one already there: the class
  * is given only to what arrives live); in the answer being written, each new step and tool call
  * settles in. The answer's text itself never animates - it is written in place. */
@@ -4501,7 +4508,7 @@ button.awr-frame__state:focus-visible {
 }
 
 /* Disclosures (the activity, a thought, an earlier attempt, a plan, a preview, a transcript)
- * open and close by height, drawn by the browser (`interpolate-size`, `::details-content`):
+ * unfold by height, drawn by the browser (`interpolate-size`, `::details-content`), and close at once:
  * where that is not supported they open at once, as before. */
 details:is(
   .awr-activity,
@@ -4525,10 +4532,6 @@ details:is(
   opacity: 0;
   overflow-y: clip;
   overflow-clip-margin: 4px;
-  transition:
-    block-size var(--awr-motion-duration-exit, 160ms) var(--awr-motion-ease-in-out, ease-in-out),
-    opacity var(--awr-motion-duration-exit, 160ms) var(--awr-motion-ease-in-out, ease-in-out),
-    content-visibility var(--awr-motion-duration-exit, 160ms) allow-discrete;
 }
 details:is(
     .awr-activity,
@@ -4540,8 +4543,12 @@ details:is(
   )[open]::details-content {
   block-size: auto;
   opacity: 1;
-  transition-duration: var(--awr-motion-duration-base, 220ms);
-  transition-timing-function: var(--awr-motion-ease-out, ease-out);
+  /* Opening unfolds; closing is at once - a disclosure folding over many frames (the activity at
+     a run's end) moves what a person reads further down, frame by frame. */
+  transition:
+    block-size var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    opacity var(--awr-motion-duration-base, 220ms) var(--awr-motion-ease-out, ease-out),
+    content-visibility var(--awr-motion-duration-base, 220ms) allow-discrete;
 }
 
 /* Hover and press: colours ease instead of snapping. */
