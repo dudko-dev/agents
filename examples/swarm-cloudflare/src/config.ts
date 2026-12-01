@@ -188,8 +188,8 @@ export const apiConfig = (env: Env): IApiConfig => {
     corsOrigins,
     maxBodyBytes: int(env, 'GATEWAY_MAX_BODY_BYTES', 65_536, { min: 1024, max: 16_777_216 }),
     messageMaxChars: int(env, 'MESSAGE_MAX_CHARS', 32_000, { min: 1 }),
-  // The page-context keys a message may carry (swarm-shared's `contextKeys`): none = ignored.
-  contextKeys: list(env, 'CONTEXT_KEYS'),
+    // The page-context keys a message may carry (swarm-shared's `contextKeys`): none = ignored.
+    contextKeys: list(env, 'CONTEXT_KEYS'),
     sse: {
       maxConnections: int(env, 'SSE_MAX_CONNECTIONS', 100, { min: 1 }),
       keepAliveMs: int(env, 'SSE_KEEPALIVE_MS', 15_000, { min: 1000 }),
