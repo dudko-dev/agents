@@ -209,3 +209,12 @@ test('instance ids: valid for Workflows (<= 100 of [A-Za-z0-9_-]), one per child
   assert.equal(await instanceIdOf('subagent', sub), ids[1], 'stable')
   assert.notEqual(await instanceIdOf('pipeline', sub), ids[1], 'per kind')
 })
+
+test('apiConfig: CONTEXT_KEYS - none by default (a context is ignored), else the listed keys', () => {
+  const token = 'a-token-long-enough-for-the-minimum-0123456789'
+  assert.deepEqual(apiConfig({ GATEWAY_TOKENS: token }).contextKeys, [])
+  assert.deepEqual(apiConfig({ GATEWAY_TOKENS: token, CONTEXT_KEYS: 'path,title' }).contextKeys, [
+    'path',
+    'title',
+  ])
+})

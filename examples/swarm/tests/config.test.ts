@@ -369,3 +369,11 @@ test('pipelines: the caps are session options, bounded', () => {
     3,
   )
 })
+
+test('the gateway: CONTEXT_KEYS - none by default (a context is ignored), else the listed keys', () => {
+  assert.deepEqual(gatewayConfig(base).contextKeys, [])
+  assert.deepEqual(gatewayConfig({ ...base, CONTEXT_KEYS: 'path, title' }).contextKeys, [
+    'path',
+    'title',
+  ])
+})

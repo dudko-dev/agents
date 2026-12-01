@@ -394,3 +394,12 @@ test('task ids are valid for Cloud Tasks whatever the name, one per name, with n
     assert.doesNotMatch(bad, WORKFLOW_ID, bad)
   }
 })
+
+test('apiConfig: CONTEXT_KEYS - none by default (a context is ignored), else the listed keys', () => {
+  const token = 'a-token-long-enough-for-the-minimum-0123456789'
+  assert.deepEqual(apiConfig({ GATEWAY_TOKENS: token }).contextKeys, [])
+  assert.deepEqual(apiConfig({ GATEWAY_TOKENS: token, CONTEXT_KEYS: 'path,title' }).contextKeys, [
+    'path',
+    'title',
+  ])
+})

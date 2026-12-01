@@ -267,6 +267,8 @@ interface IRunOne {
   agent: Pick<IAgent, 'run'>
   input: string
   history: IConversationTurn[]
+  // The page context of the turn's messages (agent.run({ context })): the session's turn only.
+  context?: Record<string, string | number | boolean>
   answers?: Record<string, IAnswer>
   started: Record<string, unknown>
   subagents?: IChildBudget
@@ -449,7 +451,14 @@ export const createActivities = (deps: IActivityDeps) => {
                 signal: stop.signal,
                 onEvent,
               }
-            : { runId, input: o.input, history: o.history, signal: stop.signal, onEvent },
+            : {
+                runId,
+                input: o.input,
+                history: o.history,
+                ...(o.context ? { context: o.context } : {}),
+                signal: stop.signal,
+                onEvent,
+              },
         ),
       )
     } catch (err) {
@@ -512,6 +521,7 @@ export const createActivities = (deps: IActivityDeps) => {
       input: input.input,
       history: input.history,
       ...(input.answers ? { answers: input.answers } : {}),
+      ...(input.context ? { context: input.context } : {}),
       started: {
         messageIds: input.messageIds,
         input: input.input,

@@ -626,6 +626,7 @@ variable's name.
 | `CORS_ORIGINS` | none | Allowed browser origins, comma separated (exact), or `*` |
 | `GATEWAY_MAX_BODY_BYTES` | `65536` | Request body cap |
 | `MESSAGE_MAX_CHARS` | `32000` | One message's cap |
+| `CONTEXT_KEYS` | (none) | The page-context keys a message may carry (`context` of `POST /sessions/:id/messages`), comma-separated, exact names; every other key is dropped, and with none the context is ignored. Untrusted: shown to the model as data, never a policy input |
 | `SSE_MAX_CONNECTIONS` | `1000` | Open event streams per gateway (more: `503`) |
 | `SSE_KEEPALIVE_MS` | `15000` | A comment line on an idle stream, for proxies |
 | `SSE_BATCH` | `500` | Rows per replay query |

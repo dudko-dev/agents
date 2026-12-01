@@ -686,12 +686,15 @@ export const takeTurn = (state: ISessionState, now: number): ITurnInput | undefi
   state.turn = turn
   const input = joinMessages(batch)
   const messageIds = batch.map((m) => m.id)
+  // Only the latest context is shown: what the person looks at now.
+  const context = [...batch].reverse().find((m) => m.context)?.context
   state.running = { turn, messageIds, startedAt: now, input }
   state.stopping = false
   return {
     sessionId: state.sessionId,
     turn,
     input,
+    ...(context ? { context } : {}),
     history: [...state.history],
     messageIds,
     subagents: subagentBudget(state),

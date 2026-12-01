@@ -404,6 +404,7 @@ Cloud (`K_SERVICE`, `FUNCTION_TARGET`, ... set):
 | `CORS_ORIGINS` | none | Allowed browser origins (exact), or `*` |
 | `GATEWAY_MAX_BODY_BYTES` | `65536` | |
 | `MESSAGE_MAX_CHARS` | `32000` | |
+| `CONTEXT_KEYS` | (none) | The page-context keys a message may carry (`context` of `POST /sessions/:id/messages`), comma-separated, exact names; every other key is dropped, and with none the context is ignored. Untrusted: shown to the model as data, never a policy input |
 | `SSE_MAX_CONNECTIONS` | `200` | Open event streams per instance (more: `503`); keep it under the service's concurrency |
 | `SSE_KEEPALIVE_MS` / `SSE_BATCH` | `15000` / `500` | |
 | `SESSION_CREATE_PER_MINUTE` | `60` | Sessions the whole deployment may start in a minute (`429` beyond); `0`: no limit |

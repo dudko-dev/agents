@@ -9,6 +9,10 @@ export interface IUserMessage {
   id: string
   text: string
   at: number
+  // What the person was looking at as they sent it (the page context): already checked by the
+  // gateway - the operator's `contextKeys`, the core's caps and cleaning, the platform's own check.
+  // Absent without one. A turn passes the LATEST of its messages' to agent.run({ context }).
+  context?: Record<string, string | number | boolean>
 }
 
 // The answer to an item a parked turn waits for (see "Parking" in examples/swarm/README.md): a
@@ -67,6 +71,9 @@ export interface ITurnInput {
   input: string
   history: IConversationTurn[]
   messageIds: string[]
+  // The latest page context of the turn's messages (agent.run({ context })); absent without one,
+  // and on a resumed park (the core keeps the snapshot's).
+  context?: Record<string, string | number | boolean>
   answers?: Record<string, IAnswer>
   subagents?: IChildBudget
   pipelines?: IChildBudget
