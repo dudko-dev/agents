@@ -1,6 +1,5 @@
-import { expect, type Locator, type Page } from '@playwright/test'
 // Runs in the light DOM and in a shadow root (the `shadow` project): `./test.ts`.
-import { test } from './test.ts'
+import { expect, test, type Locator, type Page } from './test.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 
 // Skins (the ui package's styles.css, "Skins"): `<AgentChat skin>` puts `data-awr-skin` on the
