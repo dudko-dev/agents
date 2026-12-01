@@ -19,3 +19,8 @@ playwright-report/
 
 # The swarm chart's dependencies: `helm dependency build` fetches them (Chart.lock pins them).
 examples/swarm/deploy/helm/*/charts/
+
+# The VS Code extension: the VS Code its integration tests download, their build, a local .vsix.
+apps/vscode/.vscode-test/
+apps/vscode/dist-test/
+*.vsix

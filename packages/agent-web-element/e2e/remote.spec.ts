@@ -170,6 +170,42 @@ test('with `backend` the page never fetches the core: nothing of the in-browser 
   expect(fetched.filter((p) => p.startsWith('/core/'))).toEqual([])
 })
 
+test('`backendFetch` carries every request: the base URL is never fetched by the page itself', async ({
+  page,
+}) => {
+  // The base URL is a name that never resolves; the page's own fetch must never be called for it.
+  // `backendFetch` (as a VS Code webview's postMessage bridge would) carries each request to the
+  // gateway served under `/agent`, and counts them.
+  const fetched: string[] = []
+  page.on('request', (r) => fetched.push(new URL(r.url()).host))
+  site.page(
+    'remote-fetch.html',
+    pageHtml({
+      body: `${forProject('<dd-agent-chat id="chat"></dd-agent-chat>')}
+<script type="module">
+  const el = document.getElementById('chat')
+  window.carried = []
+  el.backendHeaders = async () => ({ authorization: 'Bearer visitor-token' })
+  el.backendFetch = (input, init) => {
+    const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url)
+    window.carried.push((init?.method ?? 'GET') + ' ' + url.pathname)
+    return fetch('/agent' + url.pathname.replace(/^\\/via/, '') + url.search, init)
+  }
+  el.backend = 'https://gateway.invalid/via'
+</script>`,
+    }),
+  )
+  await page.goto(site.url('remote-fetch.html'))
+  const chat = page.locator('#chat')
+  await send(chat, 'hello')
+  await expect(chat.getByText('You said: hello')).toBeVisible()
+  const carried = await page.evaluate(() => (window as never as { carried: string[] }).carried)
+  expect(carried).toContain('POST /via/sessions')
+  expect(carried).toContain('GET /via/sessions/session-1/events')
+  expect(gw.requests.some((r) => r.path === '/sessions' && r.method === 'POST')).toBe(true)
+  expect(fetched).not.toContain('gateway.invalid')
+})
+
 const sessionOf = (page: Page) =>
   page.evaluate(() => (document.getElementById('chat') as never as { session?: string }).session)
 const sessionEvents = async (page: Page) =>

@@ -1,0 +1,249 @@
+// The local gateway as the chat sees it: the ui package's `createRemoteAgentController` (what
+// `<dd-agent-chat backend>` runs) over the bridge (both ends, as in the extension) over the
+// gateway, with a scripted turn runner. Then the routes' answers on their own.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  createRemoteAgentController,
+  type AgentController,
+} from '@dudko.dev/agent-web-ui/controller'
+import { createBridgeFetch, createHostBridge } from '../src/bridge.ts'
+import {
+  GATEWAY_LIMITS,
+  createLocalGateway,
+  eventJson,
+  type TurnInput,
+  type TurnRunner,
+} from '../src/gateway.ts'
+import { BRIDGE_BASE_URL, hostMessageOf, webviewMessageOf } from '../src/protocol.ts'
+
+const until = async (cond: () => boolean, what: string, ms = 3000) => {
+  const end = Date.now() + ms
+  while (!cond()) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((r) => setTimeout(r, 2))
+  }
+}
+
+/** The chat (controller) → bridge → gateway, as in the extension. */
+const stack = (runTurn: TurnRunner) => {
+  const gateway = createLocalGateway({ runTurn })
+  let webview: ReturnType<typeof createBridgeFetch>
+  const host = createHostBridge(gateway.handle, (m) => {
+    const c = hostMessageOf(structuredClone(m))
+    if (c) queueMicrotask(() => webview.receive(c))
+  })
+  webview = createBridgeFetch((m) => {
+    const c = webviewMessageOf(structuredClone(m))
+    if (c && (c.type === 'fetch' || c.type === 'abort')) queueMicrotask(() => host.receive(c))
+  })
+  const chats: AgentController[] = []
+  const chat = (sessionId?: string) => {
+    const c = createRemoteAgentController({
+      baseUrl: BRIDGE_BASE_URL,
+      fetch: webview.fetch,
+      reconnect: { minMs: 0, maxMs: 5 },
+      ...(sessionId ? { sessionId } : {}),
+    })
+    chats.push(c)
+    return c
+  }
+  const close = () => {
+    for (const c of chats) c.dispose()
+    gateway.close()
+    host.dispose()
+  }
+  return { gateway, host, webview, chat, close }
+}
+
+const texts = (chat: AgentController) =>
+  chat.getSnapshot().messages.map((m) => `${m.role}:${m.content}`)
+
+/** A runner that streams `Echo: <input>` through the agent's own events. */
+const echo =
+  (seen: TurnInput[] = []): TurnRunner =>
+  async (turn) => {
+    seen.push(turn)
+    const text = `Echo: ${turn.input}`
+    turn.emit({
+      type: 'plan.created',
+      plan: { thought: 't', steps: [{ id: 's1', description: 'Echo' }] },
+    })
+    turn.emit({ type: 'step.start', step: { id: 's1', description: 'Echo' }, index: 0 })
+    turn.emit({ type: 'step.complete', step: { id: 's1', description: 'Echo' }, result: 'ok' })
+    turn.emit({ type: 'final.text-delta', delta: text.slice(0, 3) })
+    turn.emit({ type: 'final.text-delta', delta: text.slice(3) })
+    turn.emit({ type: 'final', text })
+    return {
+      text,
+      runId: `run-${turn.turn}`,
+      usage: { inputTokens: 3, outputTokens: 2, totalTokens: 5 },
+    }
+  }
+
+test('a message becomes a turn; its events stream into the chat; the next turn gets the history', async () => {
+  const seen: TurnInput[] = []
+  const s = stack(echo(seen))
+  const chat = s.chat()
+  const result = await chat.run('hello')
+  assert.equal(result?.final, 'Echo: hello')
+  assert.deepEqual(texts(chat), ['user:hello', 'assistant:Echo: hello'])
+  assert.equal(chat.getSnapshot().plan?.steps[0]?.description, 'Echo')
+  await chat.run('again')
+  assert.deepEqual(texts(chat).slice(-2), ['user:again', 'assistant:Echo: again'])
+  assert.deepEqual(seen[1]!.history, [
+    { role: 'user', content: 'hello' },
+    { role: 'assistant', content: 'Echo: hello' },
+  ])
+  assert.equal(seen[1]!.turn, 2)
+  s.close()
+})
+
+test('a session is replayed to a new chat (the view reloaded): the transcript comes back', async () => {
+  const s = stack(echo())
+  const first = s.chat()
+  await first.run('one')
+  const id = first.getSnapshot().sessionId!
+  first.dispose()
+  const again = s.chat(id)
+  await until(() => texts(again).at(-1) === 'assistant:Echo: one', 'the replay')
+  assert.deepEqual(texts(again), ['user:one', 'assistant:Echo: one'])
+  s.close()
+})
+
+test('a failed turn shows its error and the chat can go on', async () => {
+  let fail = true
+  const s = stack(async (turn) => {
+    if (fail) {
+      fail = false
+      throw new Error('No API key for Anthropic: run "Agent: Set API Key…"')
+    }
+    return echo()(turn)
+  })
+  const chat = s.chat()
+  assert.equal(await chat.run('first'), undefined)
+  const shown = chat.getSnapshot().messages.at(-1)!
+  assert.equal(shown.error, true)
+  assert.match(shown.content, /^Error: No API key for Anthropic/)
+  assert.equal((await chat.run('second'))?.final, 'Echo: second')
+  s.close()
+})
+
+test('Stop aborts the turn (its signal) and the chat says it stopped', async () => {
+  let signal: AbortSignal | undefined
+  const s = stack(
+    (turn) =>
+      new Promise((_resolve, reject) => {
+        signal = turn.signal
+        turn.emit({ type: 'step.start', step: { id: 's1', description: 'Wait' }, index: 0 })
+        turn.signal.addEventListener('abort', () => reject(turn.signal.reason))
+      }),
+  )
+  const chat = s.chat()
+  const done = chat.run('wait')
+  await until(() => signal !== undefined, 'the turn')
+  chat.stop()
+  const result = await done
+  assert.equal(signal!.aborted, true)
+  assert.equal(result?.stopped, true)
+  assert.equal(chat.getSnapshot().isRunning, false)
+  s.close()
+})
+
+test('an Error in an event travels as { name, message }', () => {
+  const err = new TypeError('bad')
+  assert.equal(
+    eventJson({ type: 'error', error: err, phase: 'plan', f: () => 1, n: 10n }),
+    '{"type":"error","error":{"name":"TypeError","message":"bad"},"phase":"plan","n":"10"}',
+  )
+})
+
+const call = async (
+  handle: (r: Request) => Promise<Response>,
+  method: string,
+  path: string,
+  body?: unknown,
+) => {
+  const res = await handle(
+    new Request(`${BRIDGE_BASE_URL}${path}`, {
+      method,
+      ...(body !== undefined
+        ? { body: typeof body === 'string' ? body : JSON.stringify(body) }
+        : {}),
+    }),
+  )
+  return { status: res.status, body: (await res.json()) as Record<string, unknown> }
+}
+
+test('the routes: bad input is refused with the gateway error shape', async () => {
+  const gw = createLocalGateway({
+    runTurn: echo(),
+    newId: (() => {
+      let n = 0
+      return () => `s${++n}`
+    })(),
+  })
+  const made = await call(gw.handle, 'POST', '/sessions', {})
+  assert.deepEqual(made, { status: 201, body: { sessionId: 's1' } })
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/nope/messages', { text: 'x' })).status,
+    404,
+  )
+  assert.equal((await call(gw.handle, 'POST', '/sessions/s1/messages', { text: '  ' })).status, 400)
+  assert.equal((await call(gw.handle, 'POST', '/sessions/s1/messages', '{oops')).status, 400)
+  assert.equal((await call(gw.handle, 'POST', '/sessions/s1/messages', '[1]')).status, 400)
+  const long = await call(gw.handle, 'POST', '/sessions/s1/messages', {
+    text: 'x'.repeat(GATEWAY_LIMITS.messageChars + 1),
+  })
+  assert.deepEqual(long.body, {
+    error: { code: 'message_too_long', message: 'the message is too long' },
+  })
+  // Nothing parks in this version: an answer finds nothing waiting.
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/answers/q1', { approved: true })).status,
+    404,
+  )
+  assert.equal((await call(gw.handle, 'GET', '/sessions/s1/nothing')).status, 404)
+  assert.deepEqual((await call(gw.handle, 'GET', '/sessions/s1')).body, {
+    sessionId: 's1',
+    status: 'idle',
+    turn: 0,
+  })
+  assert.equal((await call(gw.handle, 'POST', '/sessions/s1/stop', { end: true })).status, 202)
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/messages', { text: 'late' })).status,
+    409,
+  )
+  gw.close()
+  assert.equal((await call(gw.handle, 'POST', '/sessions', {})).status, 503)
+})
+
+test('guard: the queue and the number of sessions are bounded', async () => {
+  let n = 0
+  const gw = createLocalGateway({
+    runTurn: (turn) =>
+      new Promise((_r, reject) =>
+        turn.signal.addEventListener('abort', () => reject(new Error('x'))),
+      ),
+    newId: () => `s${++n}`,
+  })
+  await call(gw.handle, 'POST', '/sessions', { message: 'busy' })
+  await new Promise((r) => setTimeout(r, 5))
+  for (let i = 0; i < GATEWAY_LIMITS.queue; i += 1) {
+    assert.equal(
+      (await call(gw.handle, 'POST', '/sessions/s1/messages', { text: `m${i}` })).status,
+      202,
+    )
+  }
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/messages', { text: 'one more' })).status,
+    429,
+  )
+  for (let i = 0; i < GATEWAY_LIMITS.sessions + 3; i += 1)
+    await call(gw.handle, 'POST', '/sessions', {})
+  const ids = gw.sessionIds()
+  assert.equal(ids.length, GATEWAY_LIMITS.sessions)
+  // The running one is never the one forgotten.
+  assert.ok(ids.includes('s1'))
+  gw.close()
+})

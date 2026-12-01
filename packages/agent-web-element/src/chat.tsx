@@ -80,6 +80,8 @@ export interface ElementRemote {
   sessionId?: string
   headers?: RemoteAgentHeaders
   credentials?: RequestCredentials
+  /** The `fetch` the gateway is reached with (the element's `backendFetch`). */
+  fetch?: typeof fetch
   onSessionId: (sessionId: string | undefined) => void
 }
 
@@ -101,6 +103,7 @@ export const ElementChat = (props: ElementChatProps) => {
         {...(remote.sessionId ? { sessionId: remote.sessionId } : {})}
         {...(remote.headers !== undefined ? { headers: remote.headers } : {})}
         {...(remote.credentials ? { credentials: remote.credentials } : {})}
+        {...(remote.fetch ? { fetch: remote.fetch } : {})}
         {...(props.agentOptions?.maxEvents !== undefined
           ? { maxEvents: props.agentOptions.maxEvents }
           : {})}

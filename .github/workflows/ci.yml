@@ -137,6 +137,43 @@ jobs:
             packages/agent-web-vue/test-results/
           retention-days: 7
 
+  e2e-vscode:
+    name: VS Code extension
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # ripgrep for the unit tests of listing and search (the extension itself uses the one VS Code
+      # ships); xvfb for a real VS Code without a screen.
+      - name: Install ripgrep and xvfb
+        run: sudo apt-get update && sudo apt-get install -y ripgrep xvfb
+      - name: Install Chromium
+        run: pnpm --filter agent exec playwright install --with-deps chromium
+      # The unit tests again with ripgrep present (the Checks job may skip the ones that need it).
+      - run: pnpm nx run-many -t build test -p vscode --skip-nx-cache
+      # The webview page in Chromium: the chat, the bridge, the host's side on a scripted model.
+      - run: pnpm nx run vscode:test:e2e
+      # The built extension in a real VS Code (stable, downloaded by @vscode/test-electron) over a
+      # test workspace, a scripted model: no key, no network but the download.
+      - run: xvfb-run -a pnpm --filter agent test:integration
+      # The .vsix builds (never published).
+      - run: pnpm --filter agent package
+      - name: Upload traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces-vscode
+          path: apps/vscode/test-results/
+          retention-days: 7
+
   e2e-site-widget:
     name: Browser (site)
     needs: changes
