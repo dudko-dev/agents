@@ -70,8 +70,7 @@ export interface IStep {
 
 // What a visit step returns (small: the answer is also on the run's record).
 export type VisitResult =
-  | { status: 'done'; text: string; route?: string; usage?: IUsageView }
-  | { status: 'stopped' }
+  { status: 'done'; text: string; route?: string; usage?: IUsageView } | { status: 'stopped' }
 
 export type VisitRunner = (
   port: IRunPort,

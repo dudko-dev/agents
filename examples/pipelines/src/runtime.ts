@@ -41,8 +41,8 @@ export const logOf = cached((env): ILogger => {
   return safeLogger(createLogger(level, { service: 'agent-pipelines' }))
 })
 
-export const setupOf = cached(
-  (env): IAgentSetup => agentSetupFromEnv(stringsOf(env), { tools: nativeTools() }),
+export const setupOf = cached((env): IAgentSetup =>
+  agentSetupFromEnv(stringsOf(env), { tools: nativeTools() }),
 )
 
 const mcpServerNames = (env: object): string[] => {

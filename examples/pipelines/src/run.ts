@@ -84,9 +84,7 @@ export type VisitBegin =
   | { kind: 'run'; runId: string; resume: boolean; token: number }
 
 export type VisitEnd =
-  | ({ status: 'done' } & IVisitOutput)
-  | { status: 'stopped' }
-  | { status: 'error'; error: string }
+  ({ status: 'done' } & IVisitOutput) | { status: 'stopped' } | { status: 'error'; error: string }
 
 export type RunOutcome =
   | { status: 'done'; text: string; usage: IUsageView; runs: number; stoppedBy?: string }
