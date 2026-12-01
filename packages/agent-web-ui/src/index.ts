@@ -20,6 +20,7 @@ export * from './file-kinds.js'
 export * from './image-resize.js'
 export * from './page-context.js'
 export * from './format.js'
+export * from './motion.js'
 
 // ── Consent, questions, a server's questions ─────────────────────────────────
 export * from './approval-queue.js'

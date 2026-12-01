@@ -105,6 +105,46 @@ test('a message goes to the gateway and its answer streams in; text only; the se
   expect(gw.requests.some((r) => r.path === '/sessions/session-1/messages')).toBe(true)
 })
 
+test('a session replayed after a reload: no frame of the empty state before its transcript', async ({
+  page,
+}) => {
+  await openRemote(page, 'remote-restore.html')
+  const chat = page.locator('#chat')
+  await send(chat, 'hello')
+  await expect(chat.getByText('You said: hello')).toBeVisible()
+  // Every frame from the reload on: what the chat shows - the empty state, the placeholder of a
+  // restore, the messages.
+  await page.addInitScript(() => {
+    const w = window as unknown as {
+      chatRoot?: (el: Element) => ParentNode
+      shown?: string[]
+    }
+    const shown: string[] = (w.shown = [])
+    const look = () => {
+      const el = document.getElementById('chat')
+      const root = el && w.chatRoot ? w.chatRoot(el) : null
+      const now = !root
+        ? ''
+        : root.querySelector('.awr-msg')
+          ? 'message'
+          : root.querySelector('.awr-messages__restoring')
+            ? 'restoring'
+            : root.querySelector('.awr-messages__empty')
+              ? 'empty'
+              : ''
+      if (now && shown.at(-1) !== now) shown.push(now)
+      if (now !== 'message') requestAnimationFrame(look)
+    }
+    requestAnimationFrame(look)
+  })
+  await page.reload()
+  await expect(chat.getByText('You said: hello')).toBeVisible()
+  // The frame loop has seen the messages too (it samples once a frame).
+  const shown = () => page.evaluate(() => (window as unknown as { shown: string[] }).shown)
+  await expect.poll(async () => (await shown()).at(-1)).toBe('message')
+  expect(await shown()).not.toContain('empty')
+})
+
 test('dd-agent-tool-result: live for a call of a message sent here, not for its replay after a reload', async ({
   page,
 }) => {

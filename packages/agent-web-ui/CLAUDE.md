@@ -124,6 +124,14 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   back-reference regex) and reads at most `NAMED_FILES_TEXT_MAX` characters; only what the
   workspace's listing has, never a read or a fetch. `tests/named-files.test.ts` times it on texts
   built to make a regex crawl.
+- `src/motion.ts` — motion's pure half (`AgentMotion`, `agentMotionOf`, `motionAttribute`,
+  `enteringMessageIds` - only messages of a turn just begun rise in, never the first drawing or a
+  saved chat -, `exitDurationMs`); the look is `styles.css`'s `--awr-motion-*` tokens and its
+  "Motion" section (`data-awr-motion="reduced" | "none"`, `prefers-reduced-motion`). Only
+  `transform` / `opacity` move (and `::details-content`'s height), entering animations fill
+  `backwards` only (a held transform would contain the fixed menus), and nothing on the screen at
+  the first paint animates. Guards: `tests/motion.test.ts` (each with a mutation check), the React
+  package's `e2e/motion.spec.ts` / `e2e/restore.spec.ts`.
 - `src/follow-scroll.ts` — `followsAfterScroll` / `followsAfterResize`: when the transcript keeps
   following an answer (a move up by the person, however small, stops it).
 - `src/dom-root.ts` — where a component lives: its shadow root or its document (`rootOf`,

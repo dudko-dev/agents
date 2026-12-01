@@ -125,8 +125,8 @@ test('the view stays at the end in every frame, and the header and the composer 
   expect(spread('header', 0), 'the header moved').toBeLessThanOrEqual(0.5)
   expect(spread('header', 3), 'the header changed its height').toBeLessThanOrEqual(0.5)
   expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    await page.evaluate(() =>
+      Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
     ),
     'sideways scroll',
   ).toBe(0)

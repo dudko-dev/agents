@@ -55,7 +55,7 @@ export const App = () => {
   return (
     <div className="st-app" data-mode={mode ?? 'opening'}>
       <header className="st-header">
-        <a className="st-brand" href={SITE}>
+        <a className="st-brand" href={SITE} aria-label="Pipeline Studio">
           <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" width="22" height="22" />
           <span>
             Pipeline <b>Studio</b>

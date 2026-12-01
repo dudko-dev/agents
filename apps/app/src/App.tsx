@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
 import type { Tier } from './models/families.ts'
@@ -67,6 +68,22 @@ const Splash = () => (
 )
 
 /**
+ * The app starting: the service bar where every screen has it (index.html's static shell drew
+ * the same one before the script ran - no blank frame, no jump), the splash under it.
+ */
+const StartSplash = () => (
+  <div className="page">
+    <header className="page__bar">
+      <span className="brand">
+        <Mark size={22} />
+        <span>Agent</span>
+      </span>
+    </header>
+    <Splash />
+  </div>
+)
+
+/**
  * The screen, kept in the browser's history: one entry per level above the chat, so the
  * browser's Back goes one level up exactly as the Back button does, and never out of the app
  * from a screen the app opened. `open` adds a level (or replaces the one shown), `back` leaves
@@ -75,9 +92,23 @@ const Splash = () => (
 const useScreen = () => {
   const [entry, setEntry] = useState<Entry>({ screen: HOME, depth: 0 })
   const at = useRef(entry)
-  const show = useCallback((next: Entry) => {
+  // A screen gives way to the next with a short cross-fade (a same-document view transition,
+  // app.css: the chat components' motion tokens) - not at the first screen, not with reduced
+  // motion, not where the browser has none.
+  const show = useCallback((next: Entry, animate = true) => {
+    const same = at.current.screen === next.screen
     at.current = next
-    setEntry(next)
+    const doc = document as Document & {
+      startViewTransition?: (update: () => void) => unknown
+    }
+    if (
+      !animate ||
+      same ||
+      typeof doc.startViewTransition !== 'function' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return setEntry(next)
+    doc.startViewTransition(() => flushSync(() => setEntry(next)))
   }, [])
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
@@ -99,7 +130,7 @@ const useScreen = () => {
   const start = useCallback(() => {
     const next = { screen: HOME, depth: entryOf(window.history.state)?.depth ?? 0 }
     window.history.replaceState(next, '', window.location.pathname)
-    show(next)
+    show(next, false)
   }, [show])
   const back = useCallback(() => {
     if (at.current.depth > 0) window.history.back()
@@ -551,7 +582,7 @@ export const App = ({
     </>
   )
 
-  if (!connections.loaded || !started) return <Splash />
+  if (!connections.loaded || !started) return <StartSplash />
 
   if (screen.name === 'connect' && PROVIDERS[screen.provider].onDevice) {
     return (

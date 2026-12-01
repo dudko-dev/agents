@@ -71,7 +71,9 @@ const sendTwoPictures = async (page: Page) => {
 const thumbs = (page: Page) => page.locator('.awr-msg--user button[data-awr-image]')
 const viewer = (page: Page) => page.getByRole('dialog')
 const sideways = (page: Page) =>
-  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  page.evaluate(() =>
+    Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+  )
 /** The picture is inside the window, whole. */
 const expectFitted = async (page: Page) => {
   const box = await viewer(page).locator('.awr-viewer__img').boundingBox()

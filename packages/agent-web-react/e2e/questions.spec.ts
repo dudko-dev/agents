@@ -346,8 +346,8 @@ for (const width of [390, 320]) {
     expect(await chat.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     expect(await q.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0)
     if (width >= 390) {
-      const sideways = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      const sideways = await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
       )
       expect(sideways).toBe(0)
     }

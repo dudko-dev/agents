@@ -80,9 +80,9 @@ const year = new Date().getFullYear()
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="nav">
-      <div class="nav__bar">
+      <div class="nav__bar" data-svc-bar>
         <a class="nav__brand" href="/" aria-label="dudko.dev agents, home">
-          <span class="nav__mark" aria-hidden="true" set:html={markRaw} />
+          <span class="nav__mark" aria-hidden="true" data-svc-logo set:html={markRaw} />
           <span>agents</span>
         </a>
         <nav class="nav__links" aria-label="Main">

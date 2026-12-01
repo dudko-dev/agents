@@ -119,7 +119,14 @@ package, six private apps and private examples (with their shared package):
   and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
   (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
-  Dark theme only; colours, type and motion come from `src/styles/tokens.css`.
+  Dark theme only; colours, type and motion come from `src/styles/tokens.css`. Its service bar
+  (`--svc-bar-*`: 12 px from the top, 12 / 20 px from the sides, 62 px, a 24 px mark 16 px in) is
+  the header of EVERY service - the site, the docs (Starlight's header restyled in `docs.css`), the
+  demo, the app, Studio - and the demo, the app and Studio draw it before their script runs (a
+  static shell in `index.html` between `<!-- shell:start -->` / `<!-- shell:end -->`, replaced by
+  React); a desktop (fine pointer, hover) keeps a scrollbar's room on every service
+  (`scrollbar-gutter: stable`). `e2e/service-bar.spec.ts` holds them equal at 1280 and 390 -
+  change the bar everywhere or nowhere. Width tests at phone widths run as phones (touch).
   The link-preview cards (`public/og.png` for the landing page, and `public/og/<part>.png` for
   the docs, the demo, the app, the Studio, support, the terms and the licence: a card per part)
   are rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`

@@ -1,6 +1,6 @@
 import { devices, type Page } from '@playwright/test'
 import { expect, test } from './test.ts'
-import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
+import { atRest, connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 
 /**
  * The app as a window of its own on a phone: the chat fills the screen from the status bar to
@@ -52,6 +52,12 @@ const box = (page: Page, selector: string) =>
       const r = el.getBoundingClientRect()
       return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }
     })
+/**
+ * The header is the service bar (the site's tokens, `--svc-bar-top`): it floats this far under
+ * whatever is above it - the status bar's inset, or the window's top - on every service alike.
+ */
+const BAR_TOP = 12
+
 const layout = async (page: Page) => ({
   window: await page.evaluate(() => ({ width: innerWidth, height: innerHeight })),
   html: await page.evaluate(() => document.documentElement.getBoundingClientRect().height),
@@ -77,8 +83,8 @@ test.describe('a phone with a status bar and a home indicator', () => {
     expect(at.app.top).toBe(0)
     expect(at.app.bottom).toBe(at.window.height)
     expect(at.footer.bottom).toBe(at.window.height)
-    // The header starts where the status bar ends - that inset and nothing else.
-    expect(at.header.top).toBe(UPRIGHT.top)
+    // The header starts where the status bar ends - that inset and the bar's own offset.
+    expect(at.header.top).toBe(UPRIGHT.top + BAR_TOP)
     // ...and has its whole height (it does not give way to a long transcript).
     expect(at.header.bottom - at.header.top).toBeGreaterThanOrEqual(56)
     // The transcript is between the header and the composer; nothing of it is under either.
@@ -108,7 +114,7 @@ test.describe('a phone with a status bar and a home indicator', () => {
     await chat(page)
     const at = await layout(page)
     expect(at.html).toBe(at.window.height)
-    expect(at.header.top).toBe(0)
+    expect(at.header.top).toBe(BAR_TOP)
     expect(at.footer.bottom).toBe(at.window.height)
     expect(at.composer.bottom).toBe(at.window.height)
     expect(at.body.left).toBe(0)
@@ -146,7 +152,7 @@ test.describe('an on-screen keyboard', () => {
       )
       .toBe(`${visible}px`)
     const at = await layout(page)
-    expect(at.header.top, 'the header was pushed away').toBe(UPRIGHT.top)
+    expect(at.header.top, 'the header was pushed away').toBe(UPRIGHT.top + BAR_TOP)
     expect(at.header.bottom - at.header.top).toBe(full.header.bottom - full.header.top)
     expect(at.app.bottom).toBe(visible)
     expect(at.composer.bottom).toBeLessThanOrEqual(visible)
@@ -190,10 +196,12 @@ test.describe('the phone on its side', () => {
     )
     // The saved chats (left) and the files (right): their content is inside the safe area.
     await page.getByRole('button', { name: 'Show chats' }).click()
+    await atRest(page)
     const chats = await box(page, '.awr-chat__sidebar .awr-panel__head')
     expect(chats.left).toBeGreaterThanOrEqual(SIDEWAYS.left)
     await page.locator('.awr-chat__sidebar .awr-chat__closeside').click()
     await page.getByRole('button', { name: 'Show files' }).click()
+    await atRest(page)
     const files = await box(page, '.awr-chat__files .awr-panel__head')
     expect(files.right).toBeLessThanOrEqual(width - SIDEWAYS.right)
     expect(await sidewaysScroll(page)).toBe(0)

@@ -225,16 +225,27 @@ class GatewayError extends Error {
   }
 }
 
+/** The replay of a session given is in once its stream has been quiet this long (ms). */
+export const REPLAY_QUIET_MS = 150
+/** …and at the latest this long after it opened (ms): a view never waits on a placeholder. */
+export const REPLAY_MAX_MS = 5000
+
 /** The snapshot of a remote controller before anything happened (what a view shows first). */
 export const createInitialRemoteSnapshot = (
   options: Pick<RemoteAgentOptions, 'sessionId'> = {},
 ): AgentControllerSnapshot =>
-  snapshotOf({ ...createInitialAgentState(), status: 'ready' }, options.sessionId ?? '', new Set())
+  snapshotOf(
+    { ...createInitialAgentState(), status: 'ready' },
+    options.sessionId ?? '',
+    new Set(),
+    Boolean(options.sessionId?.trim()),
+  )
 
 const snapshotOf = (
   state: AgentUiState,
   sessionId: string,
   answering: ReadonlySet<string>,
+  restoring = false,
 ): AgentControllerSnapshot =>
   Object.freeze({
     ...state,
@@ -248,6 +259,7 @@ const snapshotOf = (
     // The server's policy decides; a view hides the switch for a remote agent.
     approvalMode: 'ask-writes' as const,
     sessionId,
+    restoring,
   })
 
 /** One action of the turn in view, kept so the turn can be folded again without an old copy. */
@@ -294,6 +306,27 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   const listeners = new Set<() => void>()
   // Approvals answered here, until the stream says they were decided (or the POST failed).
   const answering = new Set<string>()
+  // A session given (`sessionId`, `loadChat`) is read back from its stream: until the replay has
+  // come in - the stream quiet for `REPLAY_QUIET_MS` after it opened or after its last piece, or
+  // ended, failed, forgotten; at most `REPLAY_MAX_MS` - the view shows a placeholder, never the
+  // empty state that flashed before the transcript.
+  let restoring = Boolean(sessionId)
+  let quietTimer: ReturnType<typeof setTimeout> | undefined
+  let maxTimer: ReturnType<typeof setTimeout> | undefined
+  const restored = (): void => {
+    if (quietTimer !== undefined) clearTimeout(quietTimer)
+    if (maxTimer !== undefined) clearTimeout(maxTimer)
+    quietTimer = maxTimer = undefined
+    if (!restoring) return
+    restoring = false
+    changed()
+  }
+  const quietSoon = (): void => {
+    if (!restoring) return
+    if (quietTimer !== undefined) clearTimeout(quietTimer)
+    quietTimer = setTimeout(restored, REPLAY_QUIET_MS)
+    maxTimer ??= setTimeout(restored, REPLAY_MAX_MS)
+  }
 
   const changed = (): void => {
     snapshot = undefined
@@ -555,6 +588,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
       )
       const reader = res.body?.getReader()
       if (!reader) throw new Error('the event stream has no body')
+      quietSoon()
       cancelBody = () => void reader.cancel().catch(() => {})
       if (ac.signal.aborted) cancelBody()
       else ac.signal.addEventListener('abort', cancelBody, { once: true })
@@ -577,6 +611,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         const { done, value } = await reader.read()
         if (done || generation !== streamGeneration) break
         parser.push(decoder.decode(value, { stream: true }))
+        quietSoon()
       }
     } catch (err) {
       if (generation === streamGeneration && !disposed) {
@@ -596,6 +631,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     } finally {
       if (cancelBody) ac.signal.removeEventListener('abort', cancelBody)
       if (streamAbort === ac) streamAbort = undefined
+      if (generation === streamGeneration) restored()
     }
     scheduleReconnect(generation)
   }
@@ -612,6 +648,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     }
   }
   const forgetSession = (): void => {
+    restored()
     closeStream()
     cursor = undefined
     lastCursor = undefined
@@ -764,6 +801,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     const next = chat.sessionId?.trim()
     if (!next || next === sessionId) return
     reset()
+    restoring = true
     setSession(next)
     void openStream()
   }
@@ -771,6 +809,9 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   const dispose = (): void => {
     if (disposed) return
     disposed = true
+    if (quietTimer !== undefined) clearTimeout(quietTimer)
+    if (maxTimer !== undefined) clearTimeout(maxTimer)
+    quietTimer = maxTimer = undefined
     closeStream()
     for (const [id, done] of runs) (runs.delete(id), done(undefined))
     listeners.clear()
@@ -784,7 +825,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   }
 
   return {
-    getSnapshot: () => (snapshot ??= snapshotOf(state, sessionId ?? '', answering)),
+    getSnapshot: () => (snapshot ??= snapshotOf(state, sessionId ?? '', answering, restoring)),
     subscribe: (listener) => {
       if (disposed) return () => {}
       listeners.add(listener)

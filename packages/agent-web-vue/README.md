@@ -279,7 +279,7 @@ as the rest arrives.
 ## What this package does not do
 
 - No components and no CSS (use `<dd-agent-chat>`, or the ui package's `styles.css` with your own
-  markup).
+  markup). Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion").
 - No agent logic: building the agent, folding its events, consent, questions, other tabs - all of
   it is the ui package's controller. A change there reaches React, the web component and Vue alike.
 
