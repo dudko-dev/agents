@@ -1139,6 +1139,10 @@ a:hover {
   color: var(--awr-fg);
   border: 1px solid var(--awr-border);
   background: var(--awr-subtle);
+  /* A provider's error carries long unbroken words (a quota metric, a URL): they wrap here,
+     never take the transcript sideways on a phone. */
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .chess-note--result {
   border-color: var(--awr-accent);
