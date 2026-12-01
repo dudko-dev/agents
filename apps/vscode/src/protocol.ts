@@ -47,9 +47,28 @@ export type WebviewMessage =
   | { type: 'session'; sessionId: string | null }
   | { type: 'command'; command: 'setApiKey' | 'openSettings' }
 
+/**
+ * The keys an editor context may carry (`editor-context.ts` decides which, by the switches; the
+ * runner takes the values from the host again, never from the webview).
+ */
+export const CONTEXT_MESSAGE_KEYS = [
+  'file',
+  'language',
+  'selection',
+  'selectedLines',
+  'cursor',
+  'diagnostics',
+  'openEditors',
+  'workspace',
+] as const
+/** Characters of one context value. */
+export const CONTEXT_VALUE_CHARS = 2000
+
 /** What the host sends. */
 export type HostMessage =
   | { type: 'init'; sessionId?: string; lang: string }
+  /** The editor's context now (the switches on): what the next message shares. */
+  | { type: 'context'; context: Record<string, string> }
   /** Start a new chat: the webview forgets its session. */
   | { type: 'new-chat' }
   | { type: 'response'; id: string; status: number; headers: HeaderList }
@@ -151,6 +170,16 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
     }
     case 'new-chat':
       return { type: 'new-chat' }
+    case 'context': {
+      if (!isRecord(raw.context)) return undefined
+      const context: Record<string, string> = {}
+      for (const [k, v] of Object.entries(raw.context)) {
+        if (!(CONTEXT_MESSAGE_KEYS as readonly string[]).includes(k)) return undefined
+        if (typeof v !== 'string' || v.length > CONTEXT_VALUE_CHARS) return undefined
+        context[k] = v
+      }
+      return { type: 'context', context }
+    }
     case 'response': {
       if (typeof raw.id !== 'string' || !ID.test(raw.id)) return undefined
       if (typeof raw.status !== 'number' || !Number.isInteger(raw.status)) return undefined

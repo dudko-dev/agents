@@ -1647,6 +1647,11 @@ a request an explicit `'ask'` rule asked - `approval.rule`, the rule's name or p
 model started says which helper asks - see [the tree](#subagents-and-helpers-the-tree)) and
 `showSkillPreview` (default true; also on `<AgentChat>`).
 
+**What a card says.** A request whose tool gave its own words about the call (the core's
+`withApprovalSummary`: `approval.summary` - a write's path and line counts, a commit's message)
+shows them as plain text (`.awr-approval__summary`, escaped, scrolled past 240px) in place of the
+raw input; without one, the input as before.
+
 **An MCP server's skill.** With `skills` on a server (`useMcp` / `useMcpServers`, experimental),
 the core asks before a skill of that server enters the agent's context for the first time - the
 same gate, the same `pendingApprovals`, a request whose `name` is `load_skill` and whose `skill`

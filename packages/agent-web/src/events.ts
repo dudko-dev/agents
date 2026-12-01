@@ -205,6 +205,8 @@ type AgentEventBody =
        * `ToolApprovalRequest.rule`). No remembered "always allow" answers it.
        */
       rule?: string
+      /** The tool's own words about the call, for the card (see `ToolApprovalRequest.summary`). */
+      summary?: string
     }
   /** A consent decision: from the user, or `automatic` (policy denial). */
   | {

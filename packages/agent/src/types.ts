@@ -283,6 +283,12 @@ export interface IToolApprovalRequest {
   // request is asked EVERY time - no remembered "always allow" answers a rule - so a UI should not
   // offer "always allow" on it.
   rule?: string
+  // The model's id of the call (the AI SDK's `toolCallId`, as the tool's execute gets it): ties an
+  // answer to the call that then runs.
+  toolCallId?: string
+  // The tool's own summary of the call (withApprovalSummary): plain text for the consent card, in
+  // place of the raw input. Cleaned of control characters, capped.
+  summary?: string
 }
 
 // What the gate hands `onRequest` beside the request.
@@ -930,6 +936,8 @@ type AgentEventBody =
       skill?: McpSkillConsentView
       // See IToolApprovalRequest.rule: an explicit 'ask' rule asked (its name or pattern).
       rule?: string
+      // See IToolApprovalRequest.summary: the tool's own words about the call, for the card.
+      summary?: string
     }
   // automatic: true for rule / mode / timeout denials nobody decided on.
   // Automatic ALLOWs emit nothing, to keep the stream quiet.

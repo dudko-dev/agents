@@ -3,6 +3,7 @@
 // fresh test workspace. Headless on Linux needs a display: `xvfb-run -a pnpm --filter agent-vscode
 // test:integration` (CI does that). VS Code's version: `VSCODE_VERSION` (default `stable`).
 import { runTests } from '@vscode/test-electron'
+import { execFileSync } from 'node:child_process'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -28,6 +29,45 @@ await file(
   JSON.stringify({ 'files.exclude': { 'hidden/**': true } }, null, 2),
 )
 
+// Stage 2: the project's conventions (a trusted workspace: `--disable-workspace-trust`), and git.
+await file('CLAUDE.md', 'Project rule from CLAUDE.md: name things in English.\n')
+await file(
+  '.claude/settings.json',
+  JSON.stringify(
+    {
+      permissions: { deny: ['Bash(git push:*)'] },
+      // Never run: the suite checks that this file is never made.
+      hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: 'touch HOOK_RAN' }] }] },
+      env: { SOME_VAR: '1' },
+    },
+    null,
+    2,
+  ),
+)
+const git = (...args) =>
+  execFileSync('git', args, {
+    cwd: workspace,
+    stdio: 'ignore',
+    env: {
+      ...process.env,
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.invalid',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.invalid',
+    },
+  })
+try {
+  git('init', '-q', '-b', 'main')
+  git('add', '-A')
+  git('commit', '-q', '-m', 'first')
+} catch (err) {
+  console.error(
+    'git is needed for the integration suite:',
+    err instanceof Error ? err.message : err,
+  )
+  process.exit(1)
+}
+
 const userData = await mkdtemp(path.join(os.tmpdir(), 'vscode-agent-user-'))
 
 try {
@@ -37,6 +77,7 @@ try {
     extensionTestsPath: path.join(root, 'dist-test', 'suite.cjs'),
     launchArgs: [
       workspace,
+      // Only the built-in extensions run (git among them); no other installed one.
       '--disable-extensions',
       '--disable-workspace-trust',
       '--disable-gpu',

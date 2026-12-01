@@ -167,14 +167,27 @@ package, six private apps and private examples (with their shared package):
   Locally the demo's `vite dev` / `vite preview` serve the same page under the other loopback name.
 - `apps/vscode` — `vscode` (the package `agent`, publisher `dudko-dev`: the VS Code extension
   "Agent by dudko.dev", id `dudko-dev.agent`; private, NEVER published - not to npm, the
-  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 1, read-only:
-  the Node agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
-  (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`), the core's
-  `read-only` approval mode, three stages' models from the settings (`dudkoAgent.*`), the keys in
-  SecretStorage; the chat is `<dd-agent-chat>` in a webview in its `backend` mode, every request
+  Marketplace or Open VSX; not in `release-plan.mjs`, and must stay out of it). STAGE 2: the Node
+  agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
+  (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`) and, ONLY in a
+  trusted workspace (Workspace Trust; Restricted Mode = the core's `read-only` mode, nothing
+  mounted that writes), write tools (`create_file`, `edit_file`, `rename_file`, `delete_file` -
+  each previewed in VS Code's diff view for that call, the proposal editable, written byte for byte
+  as approved) and
+  git through the built-in git extension (status / diff / log / blame free; stage / commit / branch
+  / stash asked; push asked AND confirmed in a modal, every time) - every change asked in the chat
+  (the core's `ask-writes`, answered through the local gateway's `answers` route); the project's
+  conventions (CLAUDE.md / AGENTS.md / Copilot / Cursor / GEMINI.md instructions as quoted data
+  under a preamble, `.claude/skills` / `.agents/skills` / `~/.claude/skills`, `.claude/settings*.json`
+  permissions mapped onto approval rules that only NARROW - deny / ask, never an allow -, hooks never run, `.vscode/settings.json`
+  facts); the editor's context (the core's page context: active file, selection, cursor,
+  diagnostics, open editors, workspace name - each a switch, off by default; the chat's "Sharing"
+  chip); three stages' models from the settings (`dudkoAgent.*`), the keys in SecretStorage; the
+  chat is `<dd-agent-chat>` in a webview in its `backend` mode, every request
   carried by the element's `backendFetch` over `postMessage` to a local gateway IN the extension
   host (the swarm gateway's HTTP API as a fetch handler; no port, `connect-src 'none'`). Path
-  containment, symlinks and the deny list are a security boundary (its `README.md`, "Guards").
+  containment, symlinks, the deny list, the write guard, the approval gate, the conventions'
+  narrowing and the context switches are a security boundary (its `README.md`, "Guards").
   esbuild bundles it (`dist/extension.cjs`, `dist/webview/`); `pnpm --filter agent package` makes
   a local `.vsix`. `test` (Node), `test:e2e` (the webview page in Chromium), `test:integration`
   (a real VS Code via `@vscode/test-electron`, needs a display: `xvfb-run -a`) - CI runs the last

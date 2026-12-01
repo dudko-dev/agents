@@ -54,6 +54,8 @@ export interface ViewChannelOptions {
   session: () => string | undefined
   setSession: (sessionId: string | undefined) => void
   onCommand: (command: 'setApiKey' | 'openSettings') => void
+  /** The editor's context now (sent after `init`, and again by `view.ts` on a change). */
+  context?: () => Record<string, string>
 }
 
 /** One view's channel: every message checked (`webviewMessageOf`), the fetches bridged. */
@@ -67,6 +69,7 @@ export const createViewChannel = (o: ViewChannelOptions) => {
         case 'ready': {
           const sessionId = o.session()
           o.post({ type: 'init', lang: o.lang(), ...(sessionId ? { sessionId } : {}) })
+          if (o.context) o.post({ type: 'context', context: o.context() })
           return
         }
         case 'session':

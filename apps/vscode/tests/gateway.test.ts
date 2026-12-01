@@ -10,6 +10,7 @@ import {
 import { createBridgeFetch, createHostBridge } from '../src/bridge.ts'
 import {
   GATEWAY_LIMITS,
+  approvalAnswerOf,
   createLocalGateway,
   eventJson,
   type TurnInput,
@@ -198,7 +199,7 @@ test('the routes: bad input is refused with the gateway error shape', async () =
   assert.deepEqual(long.body, {
     error: { code: 'message_too_long', message: 'the message is too long' },
   })
-  // Nothing parks in this version: an answer finds nothing waiting.
+  // Nothing waits: an answer finds nothing.
   assert.equal(
     (await call(gw.handle, 'POST', '/sessions/s1/answers/q1', { approved: true })).status,
     404,
@@ -245,5 +246,96 @@ test('guard: the queue and the number of sessions are bounded', async () => {
   assert.equal(ids.length, GATEWAY_LIMITS.sessions)
   // The running one is never the one forgotten.
   assert.ok(ids.includes('s1'))
+  gw.close()
+})
+
+test("answers: the person's decision reaches the turn that waits; checked, once, only while it waits", async () => {
+  let waiting: Promise<unknown> | undefined
+  let stop: AbortController | undefined
+  let release!: () => void
+  const held = new Promise<void>((r) => (release = r))
+  const gw = createLocalGateway({
+    runTurn: async (turn) => {
+      stop = new AbortController()
+      waiting = turn.waitForAnswer('q1', stop.signal).catch((e: Error) => `rejected: ${e.message}`)
+      // A second question with the same id at once is refused.
+      await assert.rejects(turn.waitForAnswer('q1', new AbortController().signal))
+      await held
+      return { text: 'ok' }
+    },
+    newId: () => 's1',
+  })
+  await call(gw.handle, 'POST', '/sessions', { message: 'go' })
+  await until(() => waiting !== undefined, 'the question')
+  // guard: an answer out of shape is refused, the question still waits.
+  for (const bad of [
+    {},
+    { approved: 'yes' },
+    { approved: true, extra: 1 },
+    { approved: false, reason: 'x'.repeat(2001) },
+  ]) {
+    assert.equal((await call(gw.handle, 'POST', '/sessions/s1/answers/q1', bad)).status, 400)
+  }
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/answers/q2', { approved: true })).status,
+    404,
+  )
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/answers/q1', { approved: false, reason: 'no' }))
+      .status,
+    202,
+  )
+  assert.deepEqual(await waiting, { approved: false, reason: 'no' })
+  // guard: answered once.
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/answers/q1', { approved: true })).status,
+    409,
+  )
+  release()
+  gw.close()
+})
+
+test("answers: a stop (the gate's signal) ends the wait; an answer after it finds nothing", async () => {
+  let result: Promise<unknown> | undefined
+  let stop!: AbortController
+  const gw = createLocalGateway({
+    runTurn: async (turn) => {
+      stop = new AbortController()
+      result = turn.waitForAnswer('q1', stop.signal).catch(() => 'aborted')
+      await result
+      return { text: 'ok' }
+    },
+    newId: () => 's1',
+  })
+  await call(gw.handle, 'POST', '/sessions', { message: 'go' })
+  await until(() => result !== undefined, 'the question')
+  stop.abort(new Error('timeout'))
+  assert.equal(await result, 'aborted')
+  assert.equal(
+    (await call(gw.handle, 'POST', '/sessions/s1/answers/q1', { approved: true })).status,
+    404,
+  )
+  gw.close()
+})
+
+test('guard: approvalAnswerOf', () => {
+  assert.deepEqual(approvalAnswerOf({ approved: true }), { approved: true })
+  assert.deepEqual(approvalAnswerOf({ approved: false, reason: ' ' }), { approved: false })
+  assert.equal(approvalAnswerOf({ approved: 1 }), undefined)
+  assert.equal(approvalAnswerOf({ approved: true, remember: true }), undefined)
+})
+
+test("a message's context reaches its turn (the runner checks it)", async () => {
+  const seen: unknown[] = []
+  const gw = createLocalGateway({
+    runTurn: async (turn) => {
+      seen.push(turn.context)
+      return { text: 'ok' }
+    },
+    newId: () => 's1',
+  })
+  await call(gw.handle, 'POST', '/sessions', { message: 'a', context: { file: 'x.ts' } })
+  await until(() => seen.length === 1, 'the turn')
+  assert.deepEqual(seen, [{ file: 'x.ts' }])
   gw.close()
 })

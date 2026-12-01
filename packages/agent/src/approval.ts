@@ -72,6 +72,43 @@ export const markCodeExecution = <T extends object>(tool: T, codeExecution = tru
   return tool
 }
 
+// An approval summary on a tool object: what a person reads on the consent card for a call, in
+// place of the raw input (a write's path and line counts, a commit's message). The host's own
+// words about the call - computed from the input (after inputSanitizer) before the question is
+// asked; a summary that fails or is empty is left out (the input is shown as before). It never
+// changes what is decided or what runs.
+export type ApprovalSummarizer = (
+  input: unknown,
+) => string | undefined | Promise<string | undefined>
+export const withApprovalSummary = <T extends object>(
+  tool: T,
+  summarize: ApprovalSummarizer,
+): T => {
+  ;(tool as { approvalSummary?: ApprovalSummarizer }).approvalSummary = summarize
+  return tool
+}
+export const approvalSummaryOf = (tool: unknown): ApprovalSummarizer | undefined => {
+  const f =
+    Boolean(tool) && typeof tool === 'object'
+      ? (tool as { approvalSummary?: unknown }).approvalSummary
+      : undefined
+  return typeof f === 'function' ? (f as ApprovalSummarizer) : undefined
+}
+/** Characters of a summary shown. */
+export const APPROVAL_SUMMARY_CHARS = 4000
+// Control characters (newlines and tabs kept) out, capped.
+export const cleanApprovalSummary = (text: unknown): string | undefined => {
+  if (typeof text !== 'string') return undefined
+  const clean = text
+    .replace(/\r\n?/g, '\n')
+    .replace(
+      /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g,
+      '',
+    )
+    .trim()
+  return clean ? clean.slice(0, APPROVAL_SUMMARY_CHARS) : undefined
+}
+
 export const isCodeExecutionTool = (tool: unknown): boolean =>
   Boolean(tool) &&
   typeof tool === 'object' &&
@@ -191,6 +228,11 @@ export interface IApprovalGateOptions {
   // The tool runs code (isCodeExecutionTool): asked while the run acts on an MCP server's skill.
   codeExecution?: boolean
   signal?: AbortSignal
+  // The model's id of the call (the AI SDK's toolCallId): on the request, so a host can tie its
+  // answer to the call that runs.
+  toolCallId?: string
+  // The tool's approval summary (withApprovalSummary).
+  summarize?: ApprovalSummarizer
 }
 
 // The MCP skills the run of this call acts on - its own and those of every run above it (a
@@ -412,6 +454,15 @@ export const createApprovalController = (
     // Asked by an explicit rule: said (its name or pattern), so a UI offers no "always allow" -
     // no grant answers a rule.
     const askedByRule = decision.source === 'rule' ? decision.rule : undefined
+    // The tool's own words about the call, for the card (never part of the decision).
+    let summary: string | undefined
+    if (opts.summarize) {
+      try {
+        summary = cleanApprovalSummary(await opts.summarize(shown))
+      } catch {
+        summary = undefined
+      }
+    }
     emit({
       type: 'tool.approval-requested',
       id,
@@ -422,12 +473,15 @@ export const createApprovalController = (
       ...(subagent ? { subagent } : {}),
       ...(decision.source === 'mcp-skill' ? { mcpSkills } : {}),
       ...(askedByRule ? { rule: askedByRule } : {}),
+      ...(summary ? { summary } : {}),
     })
     const request: IToolApprovalRequest = {
       id,
       toolName: name,
       input: shown,
       readOnly: opts.readOnly,
+      ...(opts.toolCallId ? { toolCallId: opts.toolCallId } : {}),
+      ...(summary ? { summary } : {}),
       ...(step ? { step } : {}),
       ...(store?.runId ? { runId: store.runId } : {}),
       ...(subagent ? { subagent } : {}),

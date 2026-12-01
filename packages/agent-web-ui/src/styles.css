@@ -853,6 +853,10 @@
   white-space: pre-wrap;
   word-break: break-word;
 }
+.awr-approval__summary {
+  max-height: 240px;
+  overflow: auto;
+}
 .awr-approval__actions {
   display: flex;
   gap: 6px;
