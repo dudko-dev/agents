@@ -9,12 +9,7 @@
 import type { LanguageModel } from 'ai'
 
 export type LocalProvider =
-  | 'google'
-  | 'anthropic'
-  | 'openai'
-  | 'openrouter'
-  | 'compatible'
-  | 'device'
+  'google' | 'anthropic' | 'openai' | 'openrouter' | 'compatible' | 'device'
 
 /**
  * Models that run ON this device (WebLLM on WebGPU): downloaded once from the model hosts, then no
