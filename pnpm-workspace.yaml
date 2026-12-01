@@ -14,7 +14,9 @@ onlyBuiltDependencies:
 verifyDepsBeforeRun: false
 
 # Security fixes for transitive dependencies (Dependabot): cross-spawn < 7.1.0 (command injection
-# on Windows, through the MCP SDKs) and minimatch < 11.0.1 (ReDoS, through @vscode/vsce).
+# on Windows, through the MCP SDKs), minimatch < 11.0.1 (ReDoS, through @vscode/vsce) and ws
+# (memory exhaustion by pongs, through wrangler's miniflare - local dev only).
 overrides:
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
   '@vscode/vsce>minimatch': ^11.0.10
+  'miniflare>ws': ^8.23.1
