@@ -31,11 +31,15 @@ The README is the manual; this file is the why.
   QuickJS, MCP) are `external`; `tests/manifest.test.ts` lists every bare import left in `dist/`
   and fails on a new one. zod runs `jitless` (`zod-config.ts`, imported first): the CSP refuses
   eval.
-- **Minimal permissions.** At install `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab` - no
+- **Minimal permissions.** At install `sidePanel`, `storage`, `tabs`, `scripting`, `activeTab`,
+  `debugger` (Chrome cannot ask for it later: in `optional_permissions` it is dropped, and
+  `permissions.request` refuses it) - no
   host permission, no `<all_urls>`, no content script in the manifest, no `externally_connectable`,
   no `web_accessible_resources`. Asked at run time, on the person's click in the panel: a SITE at a
   time (`optional_host_permissions` `https://*/*`, `http://*/*`; `chrome.permissions.request` with
-  that site's two origins) and DevTools (`optional_permissions` `debugger`). `activeTab` is there
+  that site's two origins). DevTools is the person's own switch (`DEVTOOLS_KEY` in
+  `chrome.storage.local`, off by default), which the worker reads on EVERY use
+  (`PageChromeLike.devtoolsOn`) - never from a message. `activeTab` is there
   because `captureVisibleTab` needs it or `<all_urls>` (a site's grant is not enough); it never
   stands in for a site's grant - the worker checks `permissions.contains` itself. The page-context
   script is REGISTERED at run time (`chrome.scripting.registerContentScripts`), only while it is
@@ -106,7 +110,10 @@ The README is the manual; this file is the why.
   NOW: a picture carries its document's tag, a coordinate action on another document is refused,
   and page_navigate / page_back drop the tab's picture. OpenRouter (the
   OpenAI-compatible adapter) gets no bytes and is told so.
-- **DevTools** (`page-handlers.ts`): only with the `debugger` permission AND the site granted;
+- **Microphone**: a side panel cannot show Chrome's permission prompt; `mic.html` (a tab of the
+  extension, opened from Settings) asks once on a click and stops the stream at once.
+- **DevTools** (`page-handlers.ts`): only with the `debugger` permission AND the person's switch on
+  AND the site granted;
   attached per tab, detached by Chrome's Cancel (`onDetach`), the panel's `pagehide`, and after
   `DEBUGGER_IDLE_MS`. The tab is judged again before each command and before a picture leaves.
   Console / network buffered (`MAX_BUFFERED`), returned capped (`MAX_RETURNED`), addresses without

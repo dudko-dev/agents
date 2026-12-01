@@ -110,13 +110,14 @@ test('the service worker runs, the panel renders the chat, and the key is in the
   const manifest = await ext.worker.evaluate(() => chrome.runtime.getManifest())
   expect(manifest.permissions?.sort()).toEqual([
     'activeTab',
+    'debugger',
     'scripting',
     'sidePanel',
     'storage',
     'tabs',
   ])
   expect(manifest.host_permissions ?? []).toEqual([])
-  expect(manifest.optional_permissions).toEqual(['debugger'])
+  expect(manifest.optional_permissions ?? []).toEqual([])
   expect(
     await ext.worker.evaluate(() => chrome.permissions.getAll()).then((p) => p.origins ?? []),
   ).toEqual([])

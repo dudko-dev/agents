@@ -64,8 +64,16 @@
             real mouse and keyboard input for canvas apps. While the agent uses it Chrome shows a
             bar saying "Agent by dudko.dev started debugging this browser".
           </p>
-          <button type="button" id="devtools-toggle">Allow DevTools access</button>
+          <button type="button" id="devtools-toggle">Turn DevTools access on</button>
         </div>
+      </section>
+      <section class="settings__group" aria-labelledby="mic-title">
+        <h2 id="mic-title" class="settings__title">Microphone</h2>
+        <p class="hint">
+          For dictation (<span id="mic-state">not allowed yet</span>). Chrome cannot ask from the
+          side panel: the button opens a tab where it asks once.
+        </p>
+        <button type="button" id="mic-open">Allow the microphone…</button>
       </section>
       <section class="settings__group" aria-labelledby="share-title">
         <h2 id="share-title" class="settings__title">Share with each message</h2>

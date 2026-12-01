@@ -101,8 +101,9 @@ so there the agent is told it cannot see it and works from snapshots.
 - **The card shows what is real**: before it asks, the agent reads the tab's title and site and the
   element's role and name from the page; the action then runs only if the element is still that
   one (a page that renames "Add to cart" to "Delete account" after the card gets nothing).
-- **DevTools access** (Settings → Page access → Allow DevTools access; the optional `debugger`
-  permission, asked once): pictures of background tabs and whole pages, the console, the network,
+- **DevTools access** (Settings → Page access → Turn DevTools access on; off by default): Chrome
+  grants the `debugger` permission at install only - it refuses to let an extension ask for it
+  later -, so the extension holds it and uses it only while this switch is on: pictures of background tabs and whole pages, the console, the network,
   the full accessibility tree, and real mouse / keyboard input for canvas apps. **While the agent
   uses it, Chrome shows a bar "Agent by dudko.dev started debugging this browser"**; Cancel on it
   detaches at once. It detaches when the panel closes and after 5 minutes unused.
@@ -120,6 +121,12 @@ and sent as DevTools input, which a page cannot tell from a person's - each foll
 picture; `page_zoom` enlarges small text. A **Flutter** app keeps an accessibility tree that is off
 until its "Enable accessibility" switch is pressed: `page_enable_semantics` presses it, and the
 next snapshot lists its `flt-semantics` buttons and fields with refs - then the usual tools work.
+
+## Microphone (dictation)
+
+Chrome cannot show its microphone prompt in a side panel. Settings → Microphone → **Allow the
+microphone…** opens a tab of the extension (`mic.html`) where Chrome asks once; the stream is
+stopped at once and nothing is recorded there. Then the composer's microphone works in the panel.
 
 ## Page context (Settings → Share with each message)
 

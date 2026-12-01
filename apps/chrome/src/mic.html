@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Microphone · Agent by dudko.dev</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body class="mic-page">
+    <main class="mic">
+      <h1>Microphone for dictation</h1>
+      <p>
+        Chrome cannot ask for the microphone from the side panel, so it asks here, once. Press the
+        button and allow it in Chrome's prompt; then dictate from the panel. Nothing is recorded on
+        this page.
+      </p>
+      <button type="button" id="mic-allow" class="primary">Allow the microphone</button>
+      <p id="mic-state" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="mic.js"></script>
+  </body>
+</html>

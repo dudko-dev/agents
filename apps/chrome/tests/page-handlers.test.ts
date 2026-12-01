@@ -124,6 +124,20 @@ test('guard: page_navigate never opens a browser, extension or store page, and l
   assert.equal(api.calls.filter((c) => c.startsWith('tabs.update')).length, 1)
 })
 
+test("guard: with the debugger permission granted, DevTools work still needs the person's switch", async () => {
+  const api = fakePage({ tabs: ALL, granted: SITES, debuggerOn: true, devtools: false })
+  const h = createPageHandlers(api)
+  await assert.rejects(h.cdp_console({ tabId: WEB.id! }), /DevTools access is off/)
+  await assert.rejects(h.page_capture({ tabId: WEB.id!, fullPage: true }), /DevTools access is off/)
+  assert.equal(api.attached.size, 0)
+  assert.deepEqual(await h.debugger_state({}), { granted: false, attached: [] })
+  // Read on every use: the switch turned on takes effect at once, turned off again stops it.
+  api.devtools.value = true
+  assert.deepEqual(await h.debugger_state({}), { granted: true, attached: [] })
+  api.devtools.value = false
+  await assert.rejects(h.cdp_console({ tabId: WEB.id! }), /DevTools access is off/)
+})
+
 test('guard: DevTools work needs the debugger permission: refused, never attached, without it', async () => {
   const api = fakePage({ tabs: ALL, granted: SITES, debuggerOn: false })
   const h = createPageHandlers(api)

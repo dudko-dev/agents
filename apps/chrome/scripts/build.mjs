@@ -56,6 +56,14 @@ await build({
   chunkNames: 'chunks/[name]-[hash]',
 })
 
+// The microphone page: asks for the microphone once, in a tab (a side panel cannot prompt).
+await build({
+  ...common,
+  entryPoints: { mic: join(root, 'src/mic.ts') },
+  outdir: out,
+  splitting: false,
+})
+
 await build({
   ...common,
   entryPoints: { background: join(root, 'src/background.ts') },
@@ -79,6 +87,7 @@ await build({
 
 copyFileSync(join(root, 'manifest.json'), join(out, 'manifest.json'))
 copyFileSync(join(root, 'src/sidepanel.html'), join(out, 'sidepanel.html'))
+copyFileSync(join(root, 'src/mic.html'), join(out, 'mic.html'))
 copyFileSync(join(root, 'src/sidepanel.css'), join(out, 'sidepanel.css'))
 cpSync(join(root, 'public'), out, { recursive: true })
 

@@ -11,6 +11,8 @@ export interface FakePage extends PageChromeLike {
   tabs: PageChromeLike['tabs'] & { all: TabLike[] }
   granted: Set<string>
   debuggerOn: { value: boolean }
+  /** The person's DevTools switch (follows `debuggerOn` unless given). */
+  devtools: { value: boolean }
   injected: Set<number>
   attached: Set<number>
   /** Fire a DevTools event, as Chrome does. */
@@ -26,12 +28,14 @@ export const fakePage = (opts: {
   tabs: TabLike[]
   granted?: string[]
   debuggerOn?: boolean
+  devtools?: boolean
   pageAgent?: (tabId: number, cmd: Record<string, unknown>) => unknown
 }): FakePage => {
   const calls: string[] = []
   const all = opts.tabs.map((t) => ({ ...t }))
   const granted = new Set(opts.granted ?? [])
   const debuggerOn = { value: opts.debuggerOn ?? false }
+  const devtools = { value: opts.devtools ?? debuggerOn.value }
   const injected = new Set<number>()
   const attached = new Set<number>()
   const registered = new Set<string>()
@@ -49,6 +53,8 @@ export const fakePage = (opts: {
     calls,
     granted,
     debuggerOn,
+    devtools,
+    devtoolsOn: async () => devtools.value,
     injected,
     attached,
     registered,

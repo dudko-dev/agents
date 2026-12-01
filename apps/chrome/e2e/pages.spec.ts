@@ -8,6 +8,7 @@ import {
   openPanel,
   scripted,
   send,
+  setDevtools,
   setSiteRule,
   toolResponse,
 } from './panel.ts'
@@ -27,6 +28,8 @@ const SITE = '127.0.0.1'
 const start = async (granted = true) => {
   site = await startSite()
   ext = await launchExtension({ granted })
+  // DevTools work (canvas input, full-page pictures, the console) needs the person's switch on.
+  if (granted) await setDevtools(ext, true)
   leaked = []
   await guardNetwork(ext, site, leaked)
 }

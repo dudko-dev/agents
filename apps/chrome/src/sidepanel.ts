@@ -39,7 +39,7 @@ import {
   type ContextReport,
   type ContextSwitches,
 } from './page-context.ts'
-import { request } from './protocol.ts'
+import { DEVTOOLS_KEY, request } from './protocol.ts'
 
 /**
  * The side panel: a small settings form (provider, model, the person's own key; page access; what
@@ -209,6 +209,33 @@ const renderBar = async (): Promise<void> => {
   siteRule.disabled = !access
 }
 
+// ── the microphone: allowed once in a tab (mic.html), since a side panel cannot prompt ────────
+
+const micState = $<HTMLSpanElement>('mic-state')
+const micOpen = $<HTMLButtonElement>('mic-open')
+
+const renderMic = async (): Promise<void> => {
+  const status = await navigator.permissions
+    .query({ name: 'microphone' as PermissionName })
+    .catch(() => undefined)
+  const allowed = status?.state === 'granted'
+  micState.textContent = allowed
+    ? 'allowed'
+    : status?.state === 'denied'
+      ? 'blocked'
+      : 'not allowed yet'
+  micOpen.hidden = allowed
+  if (status) status.onchange = () => void renderMic()
+}
+
+micOpen.addEventListener('click', () => {
+  void chrome.tabs.create({ url: chrome.runtime.getURL('mic.html') })
+})
+void renderMic()
+
+const devtoolsSwitch = async (): Promise<boolean> =>
+  (await chrome.storage.local.get(DEVTOOLS_KEY))[DEVTOOLS_KEY] === true
+
 const renderAccess = async (): Promise<void> => {
   const all = await chrome.permissions.getAll()
   // The sites granted one by one (a pattern such as `https://*/*` names no site).
@@ -254,9 +281,9 @@ const renderAccess = async (): Promise<void> => {
       return li
     }),
   )
-  const debuggerOn = await chrome.permissions.contains({ permissions: ['debugger'] })
+  const debuggerOn = await devtoolsSwitch()
   devtoolsState.textContent = debuggerOn ? 'on' : 'off'
-  devtoolsToggle.textContent = debuggerOn ? 'Turn DevTools access off' : 'Allow DevTools access'
+  devtoolsToggle.textContent = debuggerOn ? 'Turn DevTools access off' : 'Turn DevTools access on'
 }
 
 const render = async (): Promise<void> => {
@@ -285,11 +312,12 @@ siteRule.addEventListener('change', () => {
 
 devtoolsToggle.addEventListener('click', () => {
   void (async () => {
-    if (await chrome.permissions.contains({ permissions: ['debugger'] })) {
+    // Chrome grants `debugger` at install only; this switch is what the worker obeys.
+    if (await devtoolsSwitch()) {
+      await chrome.storage.local.set({ [DEVTOOLS_KEY]: false })
       await chrome.runtime.sendMessage(request('debugger_detach', {})).catch(() => {})
-      await chrome.permissions.remove({ permissions: ['debugger'] })
     } else {
-      await chrome.permissions.request({ permissions: ['debugger'] })
+      await chrome.storage.local.set({ [DEVTOOLS_KEY]: true })
     }
     await renderAccess()
   })()

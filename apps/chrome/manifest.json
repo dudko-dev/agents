@@ -10,9 +10,7 @@
     "storage",
     "tabs",
     "scripting",
-    "activeTab"
-  ],
-  "optional_permissions": [
+    "activeTab",
     "debugger"
   ],
   "optional_host_permissions": [
