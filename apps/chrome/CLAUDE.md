@@ -32,13 +32,20 @@ The README is the manual; this file is the why.
   A new permission is a decision of the owner, said in the PR.
 - **Never a target** (`guard.ts`, a security boundary): anything not http(s), any extension's
   pages, the stores, an address with credentials, an unknown address; a tab is judged by its `url`
-  AND its `pendingUrl`; a window by every tab in it; incognito is left out of lists and refused.
+  AND its `pendingUrl`; a window it CLOSES by every tab in it (focusing a window acts on no page:
+  only incognito refuses it); incognito is left out of lists and refused.
   Checked in the worker, AFTER consent - allowing a call never lets it reach such a page.
 - **Data, not instructions.** Every tool result is `{ ...result, untrusted: true, note }`, and
   every description says it (`DATA_NOTE`); titles / addresses clipped, lists capped (`handlers.ts`).
   The system prompt says it too.
-- **Consent.** `toolApproval: { mode: 'ask-writes', rules: FOCUS_RULES }`: the three reading tools
-  are `readOnly`; focusing runs without a card; everything else - open, close, move, create - asks.
+- **Consent.** `toolApproval: { mode: 'ask-writes', rules: TOOL_RULES }` (`panelAgentConfig`):
+  the three reading tools are `readOnly`; focusing runs without a card (`FOCUS_RULES`); everything
+  else - open, close, move, create - asks; closing a tab or a window asks EVERY time, in any mode
+  (`DESTRUCTIVE_RULES`, `'ask'`: the card then offers no "Always allow").
+- **Informed consent.** The card shows only the tool's input, so the input says what it acts on:
+  `tabs_close` / `tabs_move` take the tab's `title`, `windows_close` its `tabCount` and
+  `activeTitle`, as the lists returned them. The worker compares them with the real tab / window
+  (titles clipped alike, `titleView`) and refuses, doing nothing, on a difference.
 - **The key.** The core's `VaultCredentialStore` under `provider:<id>` (`credentialRefOf`), only
   there; `chrome.storage.local` holds `{ provider, model }` under `dd-agent/settings`
   (`parseSettings` drops anything else). Every provider call: `redirect: 'error'`.

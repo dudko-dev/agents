@@ -10,7 +10,7 @@ const PANEL = { id: ID, url: `chrome-extension://${ID}/sidepanel.html` }
 test('a request from the panel is checked and run', async () => {
   const api = twoWindows()
   const handle = createMessageHandler(api, ID)
-  assert.deepEqual(await handle(request('tabs_close', { tabId: 20 }), PANEL), {
+  assert.deepEqual(await handle(request('tabs_close', { tabId: 20, title: 'Docs' }), PANEL), {
     ok: true,
     result: { closed: 20 },
   })
@@ -30,7 +30,7 @@ test('another sender gets a refusal and nothing reaches chrome', async () => {
     { id: ID, url: 'https://evil.example/' },
     { id: ID, url: `chrome-extension://${ID}/background.js` },
   ]) {
-    assert.deepEqual(await handle(request('tabs_close', { tabId: 20 }), sender), {
+    assert.deepEqual(await handle(request('tabs_close', { tabId: 20, title: 'Docs' }), sender), {
       ok: false,
       error: 'not allowed from this sender',
     })

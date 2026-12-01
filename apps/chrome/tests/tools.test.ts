@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createBrowserTools, DATA_NOTE, FOCUS_RULES, TOOL_SPECS } from '../src/tools.ts'
+import {
+  createBrowserTools,
+  DATA_NOTE,
+  DESTRUCTIVE_RULES,
+  FOCUS_RULES,
+  panelAgentConfig,
+  SYSTEM_PROMPT,
+  TOOL_RULES,
+  TOOL_SPECS,
+} from '../src/tools.ts'
 import { request, type BrowserRequest } from '../src/protocol.ts'
 import { BROWSER_OPS } from '../src/schemas.ts'
 import { createMessageHandler } from '../src/worker.ts'
@@ -42,6 +51,32 @@ test('consent rules let only focusing run without a card', () => {
     assert.equal(op in FOCUS_RULES, false)
 })
 
+test('closing asks every time: an explicit ask rule (no "Always allow"), in the config', () => {
+  assert.deepEqual(DESTRUCTIVE_RULES, { tabs_close: 'ask', windows_close: 'ask' })
+  assert.deepEqual(TOOL_RULES, {
+    tabs_focus: 'allow',
+    windows_focus: 'allow',
+    tabs_close: 'ask',
+    windows_close: 'ask',
+  })
+  const { tools } = wired()
+  const model = { fake: true } as unknown as Parameters<typeof panelAgentConfig>[0]
+  const config = panelAgentConfig(model, tools as never)
+  assert.deepEqual(config.toolApproval, { mode: 'ask-writes', rules: TOOL_RULES })
+  assert.equal(config.model, model)
+  assert.equal(config.tools, tools)
+  assert.equal(config.systemPrompt, SYSTEM_PROMPT)
+})
+
+test('the destructive tools ask for what the card shows, and say where to read it', () => {
+  for (const op of ['tabs_close', 'tabs_move'] as const) {
+    assert.match(TOOL_SPECS[op].description, /title exactly as tabs_list returned it/)
+    assert.match(TOOL_SPECS[op].promptHint, /title: string/)
+  }
+  assert.match(TOOL_SPECS.windows_close.description, /tabCount and activeTitle exactly/)
+  assert.match(TOOL_SPECS.windows_close.promptHint, /tabCount: number, activeTitle: string/)
+})
+
 test('each tool sends one request on the channel, and its answer comes back marked as data', async () => {
   const { tools, sent } = wired()
   const out = (await tools.tabs_list.execute({}, OPTS)) as Record<string, unknown>
@@ -56,7 +91,10 @@ test('each tool sends one request on the channel, and its answer comes back mark
 
 test('a refusal from the worker is a tool error with its reason', async () => {
   const { tools, api } = wired()
-  await assert.rejects(tools.tabs_close.execute({ tabId: 11 }, OPTS), /off limits/)
+  await assert.rejects(
+    tools.tabs_close.execute({ tabId: 11, title: 'New Tab' }, OPTS),
+    /off limits/,
+  )
   assert.ok(api.state.tabs.some((t) => t.id === 11))
 })
 

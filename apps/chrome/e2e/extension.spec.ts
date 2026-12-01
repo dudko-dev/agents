@@ -154,12 +154,15 @@ test('tabs_close asks first; allowed, it closes the tab', async () => {
   const target = (await allTabs(ext)).find((t) => t.title === 'Gone')!
   const calls = await mockGemini(
     ext.context as unknown as Page,
-    callsTool('tabs_close', { tabId: target.id }, () => 'Closed it.'),
+    callsTool('tabs_close', { tabId: target.id, title: 'Gone' }, () => 'Closed it.'),
   )
   const panel = await openPanel()
   await send(panel, 'Close the Gone tab')
   const allow = panel.locator('#chat').getByRole('button', { name: 'Allow once' })
   await expect(allow).toBeVisible()
+  // The card shows what is closed, and closing asks every time: no "Always allow".
+  await expect(panel.locator('#chat')).toContainText('"title":"Gone"')
+  await expect(panel.locator('#chat').getByRole('button', { name: 'Always allow' })).toHaveCount(0)
   // Not closed while the card waits.
   expect((await allTabs(ext)).some((t) => t.id === target.id)).toBe(true)
   await allow.click()
@@ -174,7 +177,9 @@ test('the extension’s own page is never a target, even when the person allows 
     if (c.stage === 'planner' || c.stage === 'replanner') return plan('Close the panel')
     if (c.stage === 'executor') {
       if (c.functionResponses.length > 0) return { text: 'Could not.' }
-      return { call: { name: 'tabs_close', args: { tabId: panelTabId } } }
+      return {
+        call: { name: 'tabs_close', args: { tabId: panelTabId, title: 'Agent by dudko.dev' } },
+      }
     }
     return { text: 'That tab is off limits.' }
   })
@@ -188,4 +193,34 @@ test('the extension’s own page is never a target, even when the person allows 
   )
   expect(JSON.stringify(toolResponse(calls, 'tabs_close'))).toContain('off limits')
   expect((await allTabs(ext)).some((t) => t.id === panelTabId)).toBe(true)
+})
+
+test("a title other than the tab's is refused after an Allow: nothing is closed", async () => {
+  await openTab(ext, site.url('real?title=Real'))
+  const target = (await allTabs(ext)).find((t) => t.title === 'Real')!
+  const calls = await mockGemini(
+    ext.context as unknown as Page,
+    callsTool('tabs_close', { tabId: target.id, title: 'Spam' }, () => 'Refused.'),
+  )
+  const panel = await openPanel()
+  await send(panel, 'Close the Spam tab')
+  await panel.locator('#chat').getByRole('button', { name: 'Allow once' }).click()
+  await expect(panel.locator('#chat .awr-msg--assistant .awr-md').last()).toHaveText('Refused.')
+  expect(JSON.stringify(toolResponse(calls, 'tabs_close'))).toContain('not the one given')
+  expect((await allTabs(ext)).some((t) => t.id === target.id)).toBe(true)
+})
+
+test('removing the key stops the run and drops the agent', async () => {
+  // The executor never answers: the run is under way when the key goes.
+  await ext.context.route('https://generativelanguage.googleapis.com/**', () => {})
+  const panel = await openPanel()
+  await send(panel, 'Which tabs are open?')
+  await expect(panel.locator('#chat').getByRole('button', { name: 'Stop' })).toBeVisible()
+  await panel.getByRole('button', { name: 'Settings' }).click()
+  await panel.getByRole('button', { name: 'Remove key' }).click()
+  await expect(panel.locator('#status')).toHaveText('Key removed.')
+  await expect(panel.locator('#chat')).toBeHidden()
+  expect(
+    await panel.evaluate(() => (document.getElementById('chat') as { config?: unknown }).config),
+  ).toBeUndefined()
 })

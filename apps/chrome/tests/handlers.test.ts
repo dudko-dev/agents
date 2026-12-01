@@ -91,7 +91,7 @@ test('tabs_open: an http(s) page opens; a protected address never reaches chrome
 test('tabs_close: a web tab closes; a protected or incognito one is refused before remove', async () => {
   const api = twoWindows()
   const h = createHandlers(api)
-  assert.deepEqual(await runOp(h, 'tabs_close', { tabId: 20 }), {
+  assert.deepEqual(await runOp(h, 'tabs_close', { tabId: 20, title: 'Docs' }), {
     ok: true,
     result: { closed: 20 },
   })
@@ -99,8 +99,12 @@ test('tabs_close: a web tab closes; a protected or incognito one is refused befo
     api.state.tabs.some((t) => t.id === 20),
     false,
   )
-  for (const tabId of [11, 12, 30]) {
-    const r = await runOp(h, 'tabs_close', { tabId })
+  for (const [tabId, title] of [
+    [11, 'New Tab'],
+    [12, 'Store'],
+    [30, 'Private'],
+  ] as const) {
+    const r = await runOp(h, 'tabs_close', { tabId, title })
     assert.equal(r.ok, false, String(tabId))
     assert.ok(
       api.state.tabs.some((t) => t.id === tabId),
@@ -109,14 +113,14 @@ test('tabs_close: a web tab closes; a protected or incognito one is refused befo
   }
   assert.equal(api.calls.filter((c) => c === 'tabs.remove').length, 1)
   // A tab that does not exist: the browser's own error, as a refusal.
-  const gone = await runOp(h, 'tabs_close', { tabId: 999 })
+  const gone = await runOp(h, 'tabs_close', { tabId: 999, title: 'x' })
   assert.deepEqual(gone, { ok: false, error: 'No tab with id: 999.' })
 })
 
 test('tabs_close: a web tab that is navigating to a browser page is refused', async () => {
   const api = twoWindows()
   api.state.tabs.find((t) => t.id === 10)!.pendingUrl = 'chrome://settings/'
-  const r = await runOp(createHandlers(api), 'tabs_close', { tabId: 10 })
+  const r = await runOp(createHandlers(api), 'tabs_close', { tabId: 10, title: 'News' })
   assert.equal(r.ok, false)
 })
 
@@ -131,14 +135,19 @@ test('tabs_focus: activates the tab and focuses its window; protected refused', 
 test('tabs_move: within and across windows; protected and incognito refused', async () => {
   const api = twoWindows()
   const h = createHandlers(api)
-  const out = (await h.tabs_move({ tabId: 10, index: -1 })) as { tab: { index: number } }
+  const out = (await h.tabs_move({ tabId: 10, title: 'News', index: -1 })) as {
+    tab: { index: number }
+  }
   assert.equal(out.tab.index, 2)
-  const across = (await h.tabs_move({ tabId: 10, index: 0, windowId: 2 })) as {
+  const across = (await h.tabs_move({ tabId: 10, title: 'News', index: 0, windowId: 2 })) as {
     tab: { windowId: number; index: number }
   }
   assert.deepEqual([across.tab.windowId, across.tab.index], [2, 0])
-  assert.equal((await runOp(h, 'tabs_move', { tabId: 12, index: 0 })).ok, false)
-  assert.equal((await runOp(h, 'tabs_move', { tabId: 20, index: 0, windowId: 3 })).ok, false)
+  assert.equal((await runOp(h, 'tabs_move', { tabId: 12, title: 'Store', index: 0 })).ok, false)
+  assert.equal(
+    (await runOp(h, 'tabs_move', { tabId: 20, title: 'Docs', index: 0, windowId: 3 })).ok,
+    false,
+  )
   assert.equal(api.calls.filter((c) => c === 'tabs.move').length, 2)
 })
 
@@ -147,8 +156,22 @@ test('windows_list / windows_create / windows_focus', async () => {
   const h = createHandlers(api)
   const { windows } = (await h.windows_list({})) as { windows: Record<string, unknown>[] }
   assert.deepEqual(windows, [
-    { windowId: 1, focused: true, type: 'normal', state: 'normal', tabCount: 3 },
-    { windowId: 2, focused: false, type: 'normal', state: 'maximized', tabCount: 1 },
+    {
+      windowId: 1,
+      focused: true,
+      type: 'normal',
+      state: 'normal',
+      tabCount: 3,
+      activeTitle: 'News',
+    },
+    {
+      windowId: 2,
+      focused: false,
+      type: 'normal',
+      state: 'maximized',
+      tabCount: 1,
+      activeTitle: 'Docs',
+    },
   ])
   const made = (await h.windows_create({ url: 'https://example.com/' })) as {
     window: { windowId: number; focused: boolean }
@@ -163,16 +186,76 @@ test('windows_list / windows_create / windows_focus', async () => {
 test('windows_close: refused while any tab in it is protected; closes a window of web pages', async () => {
   const api = twoWindows()
   const h = createHandlers(api)
-  const refused = await runOp(h, 'windows_close', { windowId: 1 })
+  const refused = await runOp(h, 'windows_close', {
+    windowId: 1,
+    tabCount: 3,
+    activeTitle: 'News',
+  })
   assert.equal(refused.ok, false)
   assert.match(!refused.ok ? refused.error : '', /tab 11/)
-  assert.equal((await runOp(h, 'windows_close', { windowId: 3 })).ok, false)
-  assert.deepEqual(await runOp(h, 'windows_close', { windowId: 2 }), {
-    ok: true,
-    result: { closed: 2 },
-  })
+  assert.equal(
+    (await runOp(h, 'windows_close', { windowId: 3, tabCount: 1, activeTitle: 'Private' })).ok,
+    false,
+  )
+  assert.deepEqual(
+    await runOp(h, 'windows_close', { windowId: 2, tabCount: 1, activeTitle: 'Docs' }),
+    {
+      ok: true,
+      result: { closed: 2 },
+    },
+  )
   assert.deepEqual(
     api.calls.filter((c) => c === 'windows.remove'),
     ['windows.remove'],
   )
+})
+
+test("tabs_close: refused, nothing closed, when the title on the card is not the tab's", async () => {
+  const api = twoWindows()
+  const h = createHandlers(api)
+  for (const title of ['Docs!', 'docs', '', 'News']) {
+    const r = await runOp(h, 'tabs_close', { tabId: 20, title })
+    assert.equal(r.ok, false, title)
+    assert.match(!r.ok ? r.error : '', /not the one given.*"Docs".*nothing was done/)
+  }
+  assert.equal(api.calls.includes('tabs.remove'), false)
+  assert.ok(api.state.tabs.some((t) => t.id === 20))
+})
+
+test('the title is compared as results show it: clipped alike, a missing one as ""', async () => {
+  const long = 'L'.repeat(MAX_TITLE_CHARS * 3)
+  const api = fakeChrome({
+    windows: [{ id: 1, focused: true }],
+    tabs: [
+      { id: 1, windowId: 1, active: true, pinned: false, title: long, url: 'https://a.example/' },
+      { id: 2, windowId: 1, active: false, pinned: false, url: 'https://b.example/' },
+    ],
+  })
+  const h = createHandlers(api)
+  const { tabs } = (await h.tabs_list({})) as { tabs: { title?: string }[] }
+  // The clipped title the model read closes the tab.
+  assert.equal((await runOp(h, 'tabs_close', { tabId: 1, title: tabs[0].title! })).ok, true)
+  assert.equal((await runOp(h, 'tabs_close', { tabId: 2, title: 'Untitled' })).ok, false)
+  assert.equal((await runOp(h, 'tabs_close', { tabId: 2, title: '' })).ok, true)
+})
+
+test("tabs_move: refused, nothing moved, when the title on the card is not the tab's", async () => {
+  const api = twoWindows()
+  const r = await runOp(createHandlers(api), 'tabs_move', { tabId: 10, title: 'Docs', index: -1 })
+  assert.equal(r.ok, false)
+  assert.match(!r.ok ? r.error : '', /not the one given/)
+  assert.equal(api.calls.includes('tabs.move'), false)
+})
+
+test('windows_close: refused, nothing closed, when the tab count or the active title differ', async () => {
+  const api = twoWindows()
+  const h = createHandlers(api)
+  const count = await runOp(h, 'windows_close', { windowId: 2, tabCount: 2, activeTitle: 'Docs' })
+  assert.equal(count.ok, false)
+  assert.match(!count.ok ? count.error : '', /has 1 tabs, not 2: nothing was done/)
+  const title = await runOp(h, 'windows_close', { windowId: 2, tabCount: 1, activeTitle: 'News' })
+  assert.equal(title.ok, false)
+  assert.match(!title.ok ? title.error : '', /active tab's title is not the one given/)
+  assert.equal(api.calls.includes('windows.remove'), false)
+  assert.ok(api.state.windows.some((w) => w.id === 2))
 })

@@ -1,6 +1,8 @@
 import { protectedReason, tabProtectedReason } from './guard.ts'
 import { clipError } from './protocol.ts'
-import type { BrowserOp, OpInput } from './schemas.ts'
+import { MAX_TITLE_CHARS, type BrowserOp, type OpInput } from './schemas.ts'
+
+export { MAX_TITLE_CHARS }
 
 /**
  * What the service worker does for each operation: a thin wrapper over one `chrome.*` call (an
@@ -12,7 +14,6 @@ import type { BrowserOp, OpInput } from './schemas.ts'
  * not fill the model's context. The panel's tools mark all of it as data (`tools.ts`).
  */
 
-export const MAX_TITLE_CHARS = 150
 export const MAX_URL_CHARS = 300
 export const MAX_TABS = 100
 export const MAX_WINDOWS = 50
@@ -99,6 +100,8 @@ export interface WindowView {
   type?: string
   state?: string
   tabCount?: number
+  /** The active tab's title, clipped as in a tab's view ('' when it has none). */
+  activeTitle?: string
 }
 
 export const windowView = (w: WindowLike): WindowView => ({
@@ -106,8 +109,26 @@ export const windowView = (w: WindowLike): WindowView => ({
   focused: w.focused,
   ...(w.type ? { type: w.type } : {}),
   ...(w.state ? { state: w.state } : {}),
-  ...(w.tabs ? { tabCount: w.tabs.length } : {}),
+  ...(w.tabs ? { tabCount: w.tabs.length, activeTitle: activeTitleOf(w.tabs) } : {}),
 })
+
+/** A title as a result shows it: clipped; a tab without one counts as ''. */
+export const titleView = (title: string | undefined): string =>
+  clip(title ?? '', MAX_TITLE_CHARS) ?? ''
+
+const activeTitleOf = (tabs: TabLike[]): string => titleView(tabs.find((t) => t.active)?.title)
+
+/**
+ * The consent card showed a title the model passed: the action runs only when it is the
+ * target's real one (both clipped alike) - else the person allowed something other than what
+ * is there. Titles are untrusted data: compared, never acted on.
+ */
+const checkShownTitle = (what: string, real: string | undefined, shown: string): void => {
+  if (titleView(real) !== titleView(shown))
+    throw new BrowserActionError(
+      `${what}'s title is not the one given (it is ${JSON.stringify(titleView(real))}): nothing was done. Read tabs_list again and pass its title exactly`,
+    )
+}
 
 /** A refusal the model reads: why, never a stack. */
 export class BrowserActionError extends Error {
@@ -161,8 +182,9 @@ export const createHandlers = (api: ChromeLike): Handlers => ({
     })
     return { tab: tabView(tab) }
   },
-  tabs_close: async ({ tabId }) => {
-    await targetTab(api, tabId)
+  tabs_close: async ({ tabId, title }) => {
+    const tab = await targetTab(api, tabId)
+    checkShownTitle(`Tab ${tabId}`, tab.title, title)
     await api.tabs.remove(tabId)
     return { closed: tabId }
   },
@@ -172,16 +194,17 @@ export const createHandlers = (api: ChromeLike): Handlers => ({
     await api.windows.update(tab.windowId, { focused: true })
     return { focused: tabId, windowId: tab.windowId }
   },
-  tabs_move: async ({ tabId, index, windowId }) => {
-    await targetTab(api, tabId)
+  tabs_move: async ({ tabId, title, index, windowId }) => {
+    const tab = await targetTab(api, tabId)
+    checkShownTitle(`Tab ${tabId}`, tab.title, title)
     if (windowId !== undefined)
       refuseIncognito(await api.windows.get(windowId), `Window ${windowId}`)
     const moved = await api.tabs.move(tabId, {
       index,
       ...(windowId !== undefined ? { windowId } : {}),
     })
-    const tab = Array.isArray(moved) ? moved[0] : moved
-    return { tab: tab ? tabView(tab) : null }
+    const after = Array.isArray(moved) ? moved[0] : moved
+    return { tab: after ? tabView(after) : null }
   },
   windows_list: async () => {
     const windows = (await api.windows.getAll({ populate: true })).filter((w) => !w.incognito)
@@ -203,12 +226,22 @@ export const createHandlers = (api: ChromeLike): Handlers => ({
     await api.windows.update(windowId, { focused: true })
     return { focused: windowId }
   },
-  windows_close: async ({ windowId }) => {
+  windows_close: async ({ windowId, tabCount, activeTitle }) => {
     // Closing a window closes every tab in it: each one is a target, and one off limits refuses
     // the whole window (a new tab page, chrome://newtab, counts - say so).
     const w = await api.windows.get(windowId, { populate: true })
     refuseIncognito(w, `Window ${windowId}`)
-    const off = (w.tabs ?? []).find((t) => tabProtectedReason(t))
+    const tabs = w.tabs ?? []
+    if (tabs.length !== tabCount)
+      throw new BrowserActionError(
+        `Window ${windowId} has ${tabs.length} tabs, not ${tabCount}: nothing was done. Read windows_list again`,
+      )
+    checkShownTitle(
+      `Window ${windowId}'s active tab`,
+      tabs.find((t) => t.active)?.title,
+      activeTitle,
+    )
+    const off = tabs.find((t) => tabProtectedReason(t))
     if (off)
       throw new BrowserActionError(
         `Window ${windowId} has a tab that is off limits (tab ${off.id}: ${tabProtectedReason(off)}); close the other tabs one by one instead`,

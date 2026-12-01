@@ -32,17 +32,20 @@ Chrome 116 or newer (the side panel API).
 | --- | --- | --- |
 | `tabs_list` | the open tabs (all, or of one window): id, window, position, title, address, active | no (reads) |
 | `tabs_get_active` | the tab you are looking at | no (reads) |
-| `windows_list` | the windows: id, focused, type, state, number of tabs | no (reads) |
+| `windows_list` | the windows: id, focused, type, state, number of tabs, the active tab's title | no (reads) |
 | `tabs_focus` | switch to a tab and bring its window to the front | no (changes only what you see) |
 | `windows_focus` | bring a window to the front | no |
 | `tabs_open` | open an http(s) address in a new tab | **yes** |
-| `tabs_close` | close a tab | **yes** |
-| `tabs_move` | move a tab to another position or window | **yes** |
+| `tabs_close` | close a tab (the card shows its title) | **yes, every time** |
+| `tabs_move` | move a tab to another position or window (the card shows its title) | **yes** |
 | `windows_create` | open a new window, optionally with an http(s) address | **yes** |
-| `windows_close` | close a window and every tab in it | **yes** |
+| `windows_close` | close a window and every tab in it (the card shows its tab count and active tab) | **yes, every time** |
 
 "Asks first" is the chat's consent card (Allow once / Deny). The chat's mode switch can change it
-for the conversation: Ask (the default), Auto, or Read-only.
+for the conversation: Ask (the default), Auto, or Read-only. Closing a tab or a window asks every
+time, in any mode, and its card has no "Always allow". The title (and for a window the number of
+tabs) on the card is checked against the real tab before anything is closed or moved: if it
+differs, nothing happens.
 
 Providers: Google (Gemini), Anthropic (Claude), OpenAI, OpenRouter - each with your key, any model
 id the provider serves (a few are suggested).

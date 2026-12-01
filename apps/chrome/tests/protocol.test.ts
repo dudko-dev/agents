@@ -26,13 +26,13 @@ test('parseRequest accepts a valid request of every operation', () => {
     tabs_list: {},
     tabs_get_active: {},
     tabs_open: { url: 'https://example.com/' },
-    tabs_close: { tabId: 1 },
+    tabs_close: { tabId: 1, title: 'News' },
     tabs_focus: { tabId: 1 },
-    tabs_move: { tabId: 1, index: -1, windowId: 2 },
+    tabs_move: { tabId: 1, title: 'News', index: -1, windowId: 2 },
     windows_list: {},
     windows_create: { url: 'https://example.com/', focused: false },
     windows_focus: { windowId: 2 },
-    windows_close: { windowId: 2 },
+    windows_close: { windowId: 2, tabCount: 1, activeTitle: 'Docs' },
   }
   assert.deepEqual(Object.keys(valid).sort(), [...BROWSER_OPS].sort())
   for (const [op, args] of Object.entries(valid)) {
@@ -56,9 +56,22 @@ test('parseRequest refuses another channel, version, operation, or bad arguments
     { channel: CHANNEL, v: 1, op: 'tabs_close', args: { tabId: -1 } },
     { channel: CHANNEL, v: 1, op: 'tabs_close', args: { tabId: 1.5 } },
     { channel: CHANNEL, v: 1, op: 'tabs_close', args: { tabId: '1' } },
-    { channel: CHANNEL, v: 1, op: 'tabs_close', args: { tabId: 1, extra: true } },
+    { channel: CHANNEL, v: 1, op: 'tabs_close', args: { tabId: 1, title: 'a', extra: true } },
+    // What the card shows is required: an id alone is not enough.
+    { channel: CHANNEL, v: 1, op: 'tabs_close', args: { tabId: 1 } },
+    { channel: CHANNEL, v: 1, op: 'tabs_close', args: { tabId: 1, title: 3 } },
+    { channel: CHANNEL, v: 1, op: 'tabs_move', args: { tabId: 1, index: 0 } },
+    { channel: CHANNEL, v: 1, op: 'windows_close', args: { windowId: 2 } },
+    { channel: CHANNEL, v: 1, op: 'windows_close', args: { windowId: 2, tabCount: 1 } },
+    { channel: CHANNEL, v: 1, op: 'windows_close', args: { windowId: 2, activeTitle: 'Docs' } },
+    {
+      channel: CHANNEL,
+      v: 1,
+      op: 'windows_close',
+      args: { windowId: 2, tabCount: -1, activeTitle: 'Docs' },
+    },
     { channel: CHANNEL, v: 1, op: 'tabs_open', args: { url: 'x'.repeat(2049) } },
-    { channel: CHANNEL, v: 1, op: 'tabs_move', args: { tabId: 1, index: -2 } },
+    { channel: CHANNEL, v: 1, op: 'tabs_move', args: { tabId: 1, title: 'a', index: -2 } },
   ]
   for (const m of bad) assert.equal(parseRequest(m).ok, false, JSON.stringify(m))
 })
