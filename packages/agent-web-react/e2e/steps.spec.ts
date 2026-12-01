@@ -66,5 +66,46 @@ for (const width of [390, 320]) {
       ])
       expect(counter!.x + counter!.width).toBeLessThanOrEqual(head!.x + head!.width)
     })
+
+    test('a tool call’s row (its name, input and cost) never takes the transcript sideways', async ({
+      page,
+    }) => {
+      // The executor calls the longest-named tool it is offered: the row's name, its input and
+      // its cost together are wider than a 320 px chat.
+      await mockGemini(page, (c) => {
+        if (c.stage === 'planner') return plan('Look around')
+        if (c.stage === 'replanner')
+          return { text: JSON.stringify({ mode: 'continue', reason: '' }) }
+        if (c.stage === 'executor' && c.functionResponses.length === 0) {
+          const name = [...c.tools].sort((a, b) => b.length - a.length)[0]
+          return { call: { name, args: { path: '/a-rather-long/path/to/nothing.txt' } } }
+        }
+        return { text: 'Done.' }
+      })
+      await openWithKey(page)
+      await page.getByRole('textbox', { name: 'Message' }).fill('Look around')
+      await page.getByRole('button', { name: 'Send' }).click()
+      await expect(
+        page.locator('.awr-msg--assistant:not(.is-pending) .awr-msg__usage'),
+      ).toHaveCount(1, { timeout: 30_000 })
+      const activity = page.locator('.awr-msg--assistant .awr-activity').last()
+      if ((await activity.getAttribute('open')) === null)
+        await activity.locator('.awr-activity__summary').click()
+      await expect(activity.locator('.awr-tool__cost').first()).toBeVisible()
+      const overflow = await page.evaluate(() => {
+        const body = document.querySelector('.awr-chat__body')!
+        const edge = body.getBoundingClientRect().right
+        // The chat's own boxes (the demo's tab bar above the chat is the demo's, not the chat's).
+        const chat = document.querySelector('.awr-chat')!
+        return {
+          chat: chat.scrollWidth - chat.clientWidth,
+          body: body.scrollWidth - body.clientWidth,
+          past: [...document.querySelectorAll('.awr-tool__row > *')].filter(
+            (el) => el.getBoundingClientRect().right > edge + 0.5,
+          ).length,
+        }
+      })
+      expect(overflow).toEqual({ chat: 0, body: 0, past: 0 })
+    })
   })
 }

@@ -33,6 +33,27 @@ test('parseRequest accepts a valid request of every operation', () => {
     windows_create: { url: 'https://example.com/', focused: false },
     windows_focus: { windowId: 2 },
     windows_close: { windowId: 2, tabCount: 1, activeTitle: 'Docs' },
+    page_target: { tabId: 1, ref: 'e3-doc01' },
+    page_focused: { tabId: 1 },
+    page_snapshot: { tabId: 1, maxChars: 8000 },
+    page_act: { tabId: 1, ref: 'e3-doc01', action: 'type', expect: 'textbox "Name"', text: 'Ada' },
+    page_scroll: { tabId: 1, direction: 'down' },
+    page_wait: { tabId: 1, text: 'Done', timeoutMs: 1000 },
+    page_navigate: { tabId: 1, doc: 'doc01', url: 'https://example.com/' },
+    page_back: { tabId: 1, doc: 'doc01' },
+    page_semantics: { tabId: 1 },
+    page_capture: { tabId: 1, fullPage: false },
+    cdp_input: {
+      tabId: 1,
+      doc: 'doc01',
+      input: { type: 'click', x: 10, y: 20, button: 'left', clickCount: 1 },
+    },
+    cdp_console: { tabId: 1 },
+    cdp_network: { tabId: 1 },
+    cdp_accessibility: { tabId: 1 },
+    debugger_state: {},
+    debugger_detach: {},
+    context_script: { on: true },
   }
   assert.deepEqual(Object.keys(valid).sort(), [...BROWSER_OPS].sort())
   for (const [op, args] of Object.entries(valid)) {
@@ -41,6 +62,35 @@ test('parseRequest accepts a valid request of every operation', () => {
   }
   // Missing args = an empty object (for the operations that take none).
   assert.equal(parseRequest({ channel: CHANNEL, v: 1, op: 'tabs_list' }).ok, true)
+})
+
+test('the page operations are strict: refs, keys, sizes and extra keys are refused', () => {
+  const bad: [string, unknown][] = [
+    ['page_target', { tabId: 1, ref: 'button' }],
+    ['page_target', { tabId: 1, ref: 'e0' }],
+    ['page_target', { tabId: 1, ref: 'e1-doc01', extra: 1 }],
+    ['page_snapshot', { tabId: 1, maxChars: 1_000_000 }],
+    ['page_act', { tabId: 1, ref: 'e1-doc01', action: 'submit', expect: 'x' }],
+    [
+      'page_act',
+      { tabId: 1, ref: 'e1-doc01', action: 'click', expect: 'x', allowSecretEverywhere: true },
+    ],
+    [
+      'page_act',
+      { tabId: 1, ref: 'e1-doc01', action: 'type', expect: 'x', text: 'a'.repeat(5001) },
+    ],
+    ['page_wait', { tabId: 1, timeoutMs: 60_000 }],
+    ['cdp_input', { tabId: 1, doc: 'doc01', input: { type: 'key', key: 'F12' } }],
+    ['cdp_input', { tabId: 1, doc: 'doc01', input: { type: 'eval', code: '1' } }],
+    ['cdp_input', { tabId: 1, doc: 'doc01', input: { type: 'text', text: 'a', extra: true } }],
+    ['context_script', { on: 'yes' }],
+  ]
+  for (const [op, args] of bad)
+    assert.equal(
+      parseRequest({ channel: CHANNEL, v: 1, op, args }).ok,
+      false,
+      `${op} ${JSON.stringify(args)}`,
+    )
 })
 
 test('parseRequest refuses another channel, version, operation, or bad arguments', () => {

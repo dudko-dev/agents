@@ -1,5 +1,5 @@
 import { chromium, type BrowserContext, type Page, type Worker } from '@playwright/test'
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -27,10 +27,27 @@ export interface Extension {
   close: () => Promise<void>
 }
 
-export const launchExtension = async (): Promise<Extension> => {
+/**
+ * `granted: true` loads a COPY of `dist/` whose manifest asks at install for what the real one
+ * asks at run time (the sites as `host_permissions`, `debugger` in `permissions`): Chrome's
+ * permission prompt is browser UI that a headless test cannot press. The real `dist/` (the
+ * default) is what the person loads; `tests/manifest.test.ts` pins it.
+ */
+export const launchExtension = async (opts: { granted?: boolean } = {}): Promise<Extension> => {
   if (!existsSync(join(DIST, 'manifest.json')))
     throw new Error('dist/ is missing: build the extension first (pnpm nx build chrome)')
   const profile = mkdtempSync(join(tmpdir(), 'dd-agent-chrome-'))
+  let dir = DIST
+  if (opts.granted) {
+    dir = mkdtempSync(join(tmpdir(), 'dd-agent-chrome-dist-'))
+    cpSync(DIST, dir, { recursive: true })
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
+    manifest.host_permissions = manifest.optional_host_permissions
+    manifest.permissions = [...manifest.permissions, ...manifest.optional_permissions]
+    delete manifest.optional_host_permissions
+    delete manifest.optional_permissions
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest))
+  }
   const context = await chromium.launchPersistentContext(profile, {
     headless: true,
     // `channel: 'chromium'` = the full Chromium build in the new headless mode (Playwright's
@@ -38,7 +55,7 @@ export const launchExtension = async (): Promise<Extension> => {
     ...(existsSync(PREINSTALLED) && !process.env.DD_CHROME_PLAYWRIGHT_BROWSER
       ? { executablePath: PREINSTALLED }
       : { channel: 'chromium' }),
-    args: [`--disable-extensions-except=${DIST}`, `--load-extension=${DIST}`],
+    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
   })
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
   const id = new URL(worker.url()).hostname
@@ -50,6 +67,7 @@ export const launchExtension = async (): Promise<Extension> => {
     close: async () => {
       await context.close()
       rmSync(profile, { recursive: true, force: true })
+      if (dir !== DIST) rmSync(dir, { recursive: true, force: true })
     },
   }
 }
@@ -60,10 +78,26 @@ export interface Site {
   close: () => Promise<void>
 }
 
-/** Plain pages on loopback: `/<name>?title=…` answers a page with that title. */
+const PAGES = fileURLToPath(new URL('./pages/', import.meta.url))
+
+/**
+ * Plain pages on loopback: `/<name>?title=…` answers a page with that title; `/page/<name>` one of
+ * `e2e/pages/<name>.html` (a form, a canvas game, a Flutter-like app).
+ */
 export const startSite = async (): Promise<Site> => {
   const server: Server = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://localhost')
+    const fixture = /^\/page\/([a-z-]+)$/.exec(url.pathname)?.[1]
+    if (fixture) {
+      const file = join(PAGES, `${fixture}.html`)
+      if (!existsSync(file)) {
+        res.writeHead(404).end()
+        return
+      }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(readFileSync(file))
+      return
+    }
     const title = (url.searchParams.get('title') ?? url.pathname.slice(1)).replace(/[<&]/g, '')
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
     res.end(`<!doctype html><title>${title}</title><h1>${title}</h1>`)

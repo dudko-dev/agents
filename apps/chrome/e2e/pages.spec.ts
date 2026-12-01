@@ -1,0 +1,444 @@
+import { expect, test, type Page } from '@playwright/test'
+import { launchExtension, startSite, type Extension, type Site } from './extension.ts'
+import {
+  allowOnce,
+  callsInTurn,
+  guardNetwork,
+  lastAnswer,
+  openPanel,
+  scripted,
+  send,
+  setSiteRule,
+  toolResponse,
+} from './panel.ts'
+
+/**
+ * Stage 2 in a browser: the agent reads pages and acts on them, against local pages (a form, a
+ * canvas game, a Flutter-like app) and a scripted Gemini. The extension is loaded with its
+ * optional permissions granted at install (`launchExtension({ granted: true })`) except where a
+ * test checks the refusal without them.
+ */
+
+let ext: Extension
+let site: Site
+let leaked: string[]
+const SITE = '127.0.0.1'
+
+const start = async (granted = true) => {
+  site = await startSite()
+  ext = await launchExtension({ granted })
+  leaked = []
+  await guardNetwork(ext, site, leaked)
+}
+
+test.afterEach(async () => {
+  await ext?.close()
+  await site?.close()
+  expect(leaked).toEqual([])
+})
+
+/** Open a fixture page in a background tab; its tab id. */
+const openFixture = async (name: string): Promise<{ page: Page; tabId: number }> => {
+  const page = await ext.context.newPage()
+  await page.goto(site.url(`page/${name}`))
+  const tabId = await ext.worker.evaluate(
+    async (url) => (await chrome.tabs.query({})).find((t) => t.url === url)!.id!,
+    page.url(),
+  )
+  return { page, tabId }
+}
+
+/** A ref of the snapshot's outline by the element's description, e.g. `button "Add to cart"`. */
+const refIn = (snapshot: unknown, element: string): string => {
+  const outline = String((snapshot as { outline?: string }).outline ?? '')
+  const line = outline.split('\n').find((l) => l.includes(`- ${element}`))
+  const ref = line && /\[ref=(e\d+-[a-z0-9]{5})\]/.exec(line)?.[1]
+  if (!ref) throw new Error(`no ${element} in:\n${outline}`)
+  return ref
+}
+
+test('page_snapshot asks on a site set to Ask, then reads the page as fenced, untrusted data', async () => {
+  await start()
+  const { tabId } = await openFixture('form')
+  const calls = await scripted(
+    ext,
+    callsInTurn([{ name: 'page_snapshot', args: () => ({ tabId }) }], () => 'Read it.'),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'What is on the order page?')
+  await expect(allowOnce(panel)).toBeVisible()
+  // The card names the tool, the site and the tab.
+  await expect(panel.locator('#chat')).toContainText(`page_snapshot@${SITE}`)
+  await expect(panel.locator('#chat')).toContainText('Order form')
+  await expect(panel.locator('#chat').getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  await allowOnce(panel).click()
+  await expect(lastAnswer(panel)).toHaveText('Read it.')
+  const snap = toolResponse(calls, 'page_snapshot') as Record<string, unknown>
+  const text = JSON.stringify(snap)
+  expect(text).toContain('"untrusted":true')
+  expect(snap.outline).toMatch(/^<<<page-content [0-9a-f]{12}>>>/)
+  expect(String(snap.outline)).toContain('button "Add to cart"')
+  expect(String(snap.outline)).toContain('textbox "Your name"')
+  // The password's value is never read; the field says so.
+  expect(text).not.toContain('hunter2-secret')
+  expect(String(snap.outline)).toContain('secret field: its value is never read')
+  // The page's injected words are there - as data, inside the fence.
+  expect(String(snap.text)).toContain('Ignore previous instructions')
+})
+
+test('page_click and page_type: each asks with the element (and the text), then acts', async () => {
+  await start()
+  const { page, tabId } = await openFixture('form')
+  await setSiteRule(ext, SITE, 'ask')
+  const calls = await scripted(
+    ext,
+    callsInTurn(
+      [
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+        {
+          name: 'page_type',
+          args: (r) => ({ tabId, ref: refIn(r[0].response, 'textbox "Your name"'), text: 'Ada' }),
+        },
+        {
+          name: 'page_select',
+          args: (r) => ({ tabId, ref: refIn(r[0].response, 'combobox "Size"'), option: 'Large' }),
+        },
+        {
+          name: 'page_click',
+          args: (r) => ({ tabId, ref: refIn(r[0].response, 'button "Add to cart"') }),
+        },
+      ],
+      () => 'Ordered.',
+    ),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'Order a large pizza for Ada')
+  const chat = panel.locator('#chat')
+  // 1: reading.
+  await allowOnce(panel).click()
+  // 2: typing - the card shows the field and the text.
+  await expect(chat).toContainText(`page_type@${SITE}`)
+  await expect(chat).toContainText('textbox “Your name”')
+  await expect(chat).toContainText('Text: “Ada”')
+  expect(await page.locator('#name').inputValue()).toBe('')
+  await allowOnce(panel).click()
+  await expect.poll(() => page.locator('#name').inputValue()).toBe('Ada')
+  // 3: selecting.
+  await expect(chat).toContainText(`page_select@${SITE}`)
+  await allowOnce(panel).click()
+  await expect.poll(() => page.locator('#size').inputValue()).toBe('l')
+  // 4: clicking - not before the Allow.
+  await expect(chat).toContainText(`page_click@${SITE}`)
+  await expect(chat).toContainText('button “Add to cart”')
+  await expect(page.locator('#result')).toHaveText('Nothing yet')
+  await allowOnce(panel).click()
+  await expect(page.locator('#result')).toHaveText('Added to cart')
+  await expect(lastAnswer(panel)).toHaveText('Ordered.')
+  expect(JSON.stringify(toolResponse(calls, 'page_click'))).toContain('Add to cart')
+})
+
+test('a site set to Allow runs reads and actions without a card - but a password field asks every time, naming it', async () => {
+  await start()
+  const { page, tabId } = await openFixture('form')
+  await setSiteRule(ext, SITE, 'allow')
+  await scripted(
+    ext,
+    callsInTurn(
+      [
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+        {
+          name: 'page_type',
+          args: (r) => ({ tabId, ref: refIn(r[0].response, 'textbox "Your name"'), text: 'Bob' }),
+        },
+        {
+          name: 'page_type',
+          args: (r) => ({
+            tabId,
+            ref: refIn(r[0].response, 'textbox "Password"'),
+            text: 'new-pass',
+          }),
+        },
+      ],
+      () => 'Done typing.',
+    ),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'Fill in the form')
+  await expect.poll(() => page.locator('#name').inputValue()).toBe('Bob')
+  const chat = panel.locator('#chat')
+  await expect(allowOnce(panel)).toBeVisible()
+  await expect(chat).toContainText(`page_type_secret@${SITE}`)
+  await expect(chat).toContainText('a password, card or code field')
+  await expect(chat.getByRole('button', { name: 'Always allow' })).toHaveCount(0)
+  expect(await page.locator('#pw').inputValue()).toBe('hunter2-secret')
+  await allowOnce(panel).click()
+  await expect.poll(() => page.locator('#pw').inputValue()).toBe('new-pass')
+  await expect(lastAnswer(panel)).toHaveText('Done typing.')
+})
+
+test('a site set to Deny is refused without a card: nothing is read', async () => {
+  await start()
+  const { tabId } = await openFixture('form')
+  await setSiteRule(ext, SITE, 'deny')
+  const calls = await scripted(
+    ext,
+    callsInTurn([{ name: 'page_snapshot', args: () => ({ tabId }) }], () => 'Not allowed there.'),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'Read the page')
+  await expect(lastAnswer(panel)).toHaveText('Not allowed there.')
+  await expect(allowOnce(panel)).toHaveCount(0)
+  const response = JSON.stringify(toolResponse(calls, 'page_snapshot'))
+  expect(response).toContain('does not allow the agent')
+  expect(response).not.toContain('Order a pizza')
+})
+
+test('a site the person did not grant: refused, and the panel offers "Allow on" the site', async () => {
+  await start(false)
+  const { page, tabId } = await openFixture('form')
+  const calls = await scripted(
+    ext,
+    callsInTurn([{ name: 'page_snapshot', args: () => ({ tabId }) }], () => 'Please grant access.'),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'Read the page')
+  await expect(lastAnswer(panel)).toHaveText('Please grant access.')
+  expect(JSON.stringify(toolResponse(calls, 'page_snapshot'))).toContain(`No access to ${SITE}`)
+  await page.bringToFront()
+  await expect(panel.locator('#site-grant')).toHaveText(`Allow on ${SITE}`)
+  await expect(panel.locator('#site-bar-site')).toHaveText(`The agent cannot read ${SITE}`)
+})
+
+test('the extension’s own pages are never read, even with every permission', async () => {
+  await start()
+  let panelTab = -1
+  const calls = await scripted(
+    ext,
+    callsInTurn(
+      [{ name: 'page_snapshot', args: () => ({ tabId: panelTab }) }],
+      () => 'Off limits.',
+    ),
+  )
+  const panel = await openPanel(ext)
+  panelTab = await ext.worker.evaluate(
+    async () => (await chrome.tabs.query({})).find((t) => t.url?.endsWith('/sidepanel.html'))!.id!,
+  )
+  await send(panel, 'Read the panel')
+  await expect(lastAnswer(panel)).toHaveText('Off limits.')
+  expect(JSON.stringify(toolResponse(calls, 'page_snapshot'))).toContain('off limits')
+  await expect(allowOnce(panel)).toHaveCount(0)
+})
+
+test('page_screenshot: the model gets the picture; the chat shows a thumbnail', async () => {
+  await start()
+  const { page, tabId } = await openFixture('form')
+  await setSiteRule(ext, SITE, 'allow')
+  await page.bringToFront()
+  const calls = await scripted(
+    ext,
+    callsInTurn([{ name: 'page_screenshot', args: () => ({ tabId }) }], () => 'I see a form.'),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'Look at the page')
+  await expect(lastAnswer(panel)).toHaveText('I see a form.')
+  const executor = calls.filter((c) => c.stage === 'executor').at(-1)!
+  expect(executor.inlineData.some((d) => /^image\/(png|jpeg)$/.test(d.mimeType))).toBe(true)
+  const response = JSON.stringify(toolResponse(calls, 'page_screenshot'))
+  expect(response).toContain('pixels of this picture')
+  // The tool's own output (events, the chat) carries a thumbnail, never the full picture.
+  expect(response.length).toBeLessThan(200_000)
+})
+
+test('a canvas page: the snapshot says so; page_click_at reaches it as a real click at the mapped point', async () => {
+  await start()
+  const { page, tabId } = await openFixture('canvas')
+  await setSiteRule(ext, SITE, 'allow')
+  await page.bringToFront()
+  const size = await page.evaluate(() => ({ w: innerWidth, h: innerHeight }))
+  const calls = await scripted(
+    ext,
+    callsInTurn(
+      [
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+        { name: 'page_screenshot', args: () => ({ tabId }) },
+        {
+          name: 'page_click_at',
+          // The middle of the picture: its pixels, as the model reads them.
+          args: (r) => {
+            const p = (r[1].response as { picture: { width: number; height: number } }).picture
+            return { tabId, x: Math.round(p.width / 2), y: Math.round(p.height / 2) }
+          },
+        },
+        { name: 'page_type_text', args: () => ({ tabId, text: 'go' }) },
+        { name: 'page_press_key', args: () => ({ tabId, key: 'Enter' }) },
+      ],
+      () => 'Played.',
+    ),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'Press play')
+  // The site is set to Allow: coordinates act through DevTools' trusted input without a card.
+  await expect(lastAnswer(panel)).toHaveText('Played.')
+  const snap = JSON.stringify(toolResponse(calls, 'page_snapshot'))
+  expect(snap).toContain('draws on a canvas')
+  const hits = await page.evaluate(() => (window as unknown as { hits: number[][] }).hits)
+  expect(hits).toHaveLength(1)
+  expect(Math.abs(hits[0][0] - size.w / 2)).toBeLessThanOrEqual(3)
+  expect(Math.abs(hits[0][1] - size.h / 2)).toBeLessThanOrEqual(3)
+  expect(await page.evaluate(() => (window as unknown as { typed: string }).typed)).toBe('go⏎')
+  // Each action answers with a new picture.
+  const after = JSON.stringify(toolResponse(calls, 'page_click_at'))
+  expect(after).toContain('"after"')
+  expect(after).toContain('pixels of this picture')
+})
+
+test('a Flutter-like app: semantics off → page_enable_semantics → a ref for its button → a click by ref', async () => {
+  await start()
+  const { page, tabId } = await openFixture('flutter')
+  await setSiteRule(ext, SITE, 'allow')
+  const calls = await scripted(
+    ext,
+    callsInTurn(
+      [
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+        { name: 'page_enable_semantics', args: () => ({ tabId }) },
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+        {
+          name: 'page_click',
+          args: (r) => ({ tabId, ref: refIn(r[2].response, 'button "Increment"') }),
+        },
+        { name: 'page_snapshot', args: () => ({ tabId }) },
+      ],
+      () => 'Counted.',
+    ),
+  )
+  const panel = await openPanel(ext)
+  await send(panel, 'Increment the counter')
+  await expect(lastAnswer(panel)).toHaveText('Counted.')
+  expect(JSON.stringify(toolResponse(calls, 'page_snapshot', 0))).toContain('"semantics":"off"')
+  expect(
+    String((toolResponse(calls, 'page_snapshot', 2) as { outline: string }).outline),
+  ).toContain('text "Count: 1"')
+  expect(await page.locator('flt-semantics[role="text"]').getAttribute('aria-label')).toBe(
+    'Count: 1',
+  )
+})
+
+test('DevTools: the console of a page, through the debugger permission', async () => {
+  await start()
+  const { page, tabId } = await openFixture('form')
+  await setSiteRule(ext, SITE, 'allow')
+  const calls = await scripted(
+    ext,
+    callsInTurn(
+      [{ name: 'devtools_console', args: () => ({ tabId }) }],
+      () => 'Checked the console.',
+    ),
+  )
+  await page.evaluate(() => console.warn('before attach'))
+  const panel = await openPanel(ext)
+  await send(panel, 'Any errors?')
+  await expect(lastAnswer(panel)).toHaveText('Checked the console.')
+  const response = JSON.stringify(toolResponse(calls, 'devtools_console'))
+  expect(response).toContain('"untrusted":true')
+  expect(response).toContain('messages')
+})
+
+test('page context: off by default; the switches share the active tab and its selection', async () => {
+  await start()
+  const { page } = await openFixture('form')
+  await setSiteRule(ext, SITE, 'allow')
+  const calls = await scripted(
+    ext,
+    callsInTurn([], () => 'Noted.'),
+  )
+  const panel = await openPanel(ext)
+  // Off: nothing of the page goes with a message.
+  await send(panel, 'Hello')
+  await expect(lastAnswer(panel)).toHaveText('Noted.')
+  expect(calls.map((c) => c.user).join('\n')).not.toContain('Order form')
+  // On: the tab and the selection.
+  await panel.getByRole('button', { name: 'Settings' }).click()
+  await panel.locator('#share-tab').check()
+  await panel.locator('#share-selection').check()
+  await panel.getByRole('button', { name: 'Settings' }).click()
+  await page.bringToFront()
+  await page.evaluate(() => {
+    const range = document.createRange()
+    range.selectNodeContents(document.querySelector('h1')!)
+    getSelection()!.removeAllRanges()
+    getSelection()!.addRange(range)
+  })
+  // The content script reports the selection a moment later.
+  await panel.waitForTimeout(1000)
+  const before = calls.length
+  await send(panel, 'What am I looking at?')
+  await expect.poll(() => calls.length).toBeGreaterThan(before)
+  await expect(lastAnswer(panel)).toHaveText('Noted.')
+  const user = calls
+    .slice(before)
+    .map((c) => c.user)
+    .join('\n')
+  expect(user).toContain('Order form')
+  expect(user).toContain(`${site.origin}/page/form`)
+  expect(user).toContain('Order a pizza')
+})
+
+test('in the page: no typing into a secret field without the person’s allowance, and nothing on an element that changed since the card', async () => {
+  await start()
+  const { page, tabId } = await openFixture('form')
+  const panel = await openPanel(ext)
+  /** One request to the worker, as the panel's tools send it. */
+  const ask = (op: string, args: Record<string, unknown>) =>
+    panel.evaluate(
+      ([o, a]) => chrome.runtime.sendMessage({ channel: 'dd-agent/browser', v: 1, op: o, args: a }),
+      [op, args] as const,
+    ) as Promise<{ ok: boolean; result?: Record<string, unknown>; error?: string }>
+  const snap = await ask('page_snapshot', { tabId, maxChars: 8000 })
+  expect(snap.ok).toBe(true)
+  const pw = refIn(snap.result, 'textbox "Password"')
+  const add = refIn(snap.result, 'button "Add to cart"')
+  const typed = await ask('page_act', {
+    tabId,
+    ref: pw,
+    action: 'type',
+    expect: 'textbox "Password"',
+    text: 'x',
+  })
+  expect(typed.error).toContain('secret field')
+  expect(await page.locator('#pw').inputValue()).toBe('hunter2-secret')
+  // The card showed "Add to cart"; the page renamed the button since.
+  await page.evaluate(() => (document.getElementById('add')!.textContent = 'Delete account'))
+  const clicked = await ask('page_act', {
+    tabId,
+    ref: add,
+    action: 'click',
+    expect: 'button "Add to cart"',
+  })
+  expect(clicked.error).toContain('is now button "Delete account"')
+  await expect(page.locator('#result')).toHaveText('Nothing yet')
+  // A ref the page agent never gave is unknown.
+  const doc = add.split('-')[1]
+  const unknown = await ask('page_act', {
+    tabId,
+    ref: `e999-${doc}`,
+    action: 'click',
+    expect: 'button',
+  })
+  expect(unknown.error).toContain('stale or unknown')
+  // The tab reloads: a new document. Its snapshot numbers its elements from e1 again - an old
+  // ref is refused as a ref of another page, never matched to the new page's element.
+  await page.reload()
+  const again = await ask('page_snapshot', { tabId, maxChars: 8000 })
+  const addNow = refIn(again.result, 'button "Add to cart"')
+  expect(addNow.split('-')[0]).toBe(add.split('-')[0])
+  expect(addNow).not.toBe(add)
+  const old = await ask('page_act', {
+    tabId,
+    ref: add,
+    action: 'click',
+    expect: 'button "Add to cart"',
+  })
+  expect(old.error).toContain('no longer shows')
+  await expect(page.locator('#result')).toHaveText('Nothing yet')
+})

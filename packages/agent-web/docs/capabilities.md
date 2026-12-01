@@ -281,6 +281,8 @@ await agent.compact()           // manual: summarise the stored transcript now
   with a one-line stub ("… result cleared — call the tool again if you still
   need it"), keeping the newest `keepToolResults`. The calls stay, so the model
   knows what it did. Clearing is sticky, so the cached prefix doesn't flip back.
+  A picture or a file in a tool result (a host tool's `toModelOutput` content) counts
+  `MEDIA_PART_TOKENS` (1 600) in the loop's estimate, never its bytes as text.
 
 **What "fits" means.** The threshold is a share of the window (85% by default) and it is
 judged on the **whole context** of the next call: the fixed prompt (stage instructions, tool
@@ -684,7 +686,11 @@ request and on the event (a write's path and line counts, a commit's message as
 text). One that throws or returns nothing is left out; it never changes what is
 decided or what runs. The request also carries `toolCallId`, the model's id of the
 call, so a host can tie its answer to the call that then runs. The React package's
-card shows `summary` as text in place of the input. The Node sibling has the same.
+card shows `summary` as text in place of the input. The Node sibling has the same. A
+tool that asks INSIDE its `execute`, with what it really targets
+(`toolRunContextOf(options).approve(name, input, readOnly, summarize?)`), passes its
+words as the fourth argument - the same function shape, the same cleaning (browser
+only: the Node package's tools have no `approve` of their own).
 
 A denied call fails with `ToolDeniedError` ("…do not retry it…"), so the model
 sees the refusal and the replanner can route around it. Events:

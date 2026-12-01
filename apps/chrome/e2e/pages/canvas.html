@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Canvas game</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <!-- Like Flutter's text editing host: an off-screen field takes the keyboard's text. -->
+    <textarea
+      id="ime"
+      aria-hidden="true"
+      style="position: absolute; left: -1000px; top: 0; opacity: 0"
+    ></textarea>
+    <script>
+      // A page that draws everything itself: a button in the middle that counts TRUSTED clicks only
+      // (what a real mouse makes; a synthetic DOM event is refused, as games and Flutter do).
+      const c = document.getElementById('c')
+      const ctx = c.getContext('2d')
+      window.hits = []
+      window.typed = ''
+      const draw = () => {
+        const dpr = devicePixelRatio
+        c.width = innerWidth * dpr
+        c.height = innerHeight * dpr
+        ctx.scale(dpr, dpr)
+        ctx.fillStyle = '#123'
+        ctx.fillRect(0, 0, innerWidth, innerHeight)
+        ctx.fillStyle = '#2f9fe0'
+        ctx.fillRect(innerWidth / 2 - 80, innerHeight / 2 - 30, 160, 60)
+        ctx.fillStyle = '#fff'
+        ctx.font = '20px sans-serif'
+        ctx.fillText('PLAY (' + window.hits.length + ')', innerWidth / 2 - 50, innerHeight / 2 + 7)
+        ctx.fillText('Typed: ' + window.typed, 20, 40)
+      }
+      c.addEventListener('pointerdown', (e) => {
+        if (!e.isTrusted) return
+        window.hits.push([Math.round(e.clientX), Math.round(e.clientY)])
+        e.preventDefault()
+        draw()
+        setTimeout(() => document.getElementById('ime').focus())
+      })
+      document.getElementById('ime').addEventListener('input', (e) => {
+        if (!e.isTrusted || !e.data) return
+        window.typed += e.data
+        draw()
+      })
+      addEventListener('keydown', (e) => {
+        if (!e.isTrusted) return
+        if (e.key === 'Enter') window.typed += '⏎'
+        draw()
+      })
+      addEventListener('resize', draw)
+      draw()
+    </script>
+  </body>
+</html>

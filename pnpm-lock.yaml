@@ -150,6 +150,9 @@ importers:
       '@dudko.dev/agent-web-element':
         specifier: workspace:*
         version: link:../../packages/agent-web-element
+      '@dudko.dev/agent-web-ui':
+        specifier: workspace:*
+        version: link:../../packages/agent-web-ui
       zod:
         specifier: ^4.6.7
         version: 4.6.7

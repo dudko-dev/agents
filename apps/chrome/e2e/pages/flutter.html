@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Flutter counter</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+      }
+      flutter-view {
+        display: block;
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+      }
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      flt-semantics-placeholder {
+        position: absolute;
+        left: -1px;
+        top: -1px;
+        width: 1px;
+        height: 1px;
+      }
+      flt-semantics-host {
+        position: absolute;
+        inset: 0;
+      }
+      flt-semantics {
+        position: absolute;
+        display: block;
+      }
+    </style>
+  </head>
+  <body>
+    <!--
+      A stand-in for a Flutter web build (CanvasKit): everything is drawn on a canvas inside
+      <flutter-view>; its accessibility tree is OFF until the "Enable accessibility" placeholder is
+      clicked, then <flt-semantics> nodes with roles and labels appear over what is drawn and take
+      clicks - the structure Flutter's engine makes (flt-semantics-placeholder, flt-semantics-host).
+    -->
+    <flutter-view>
+      <canvas id="c"></canvas>
+      <flt-semantics-placeholder
+        role="button"
+        aria-live="polite"
+        aria-label="Enable accessibility"
+        tabindex="0"
+      ></flt-semantics-placeholder>
+    </flutter-view>
+    <script>
+      let count = 0
+      const view = document.querySelector('flutter-view')
+      const c = document.getElementById('c')
+      const ctx = c.getContext('2d')
+      const draw = () => {
+        c.width = innerWidth
+        c.height = innerHeight
+        ctx.fillStyle = '#fafafa'
+        ctx.fillRect(0, 0, c.width, c.height)
+        ctx.fillStyle = '#000'
+        ctx.font = '24px sans-serif'
+        ctx.fillText('Count: ' + count, 40, 80)
+        ctx.fillStyle = '#6200ee'
+        ctx.fillRect(40, 120, 140, 48)
+      }
+      const enable = () => {
+        if (document.querySelector('flt-semantics-host')) return
+        document.querySelector('flt-semantics-placeholder').remove()
+        const host = document.createElement('flt-semantics-host')
+        const label = document.createElement('flt-semantics')
+        label.setAttribute('role', 'text')
+        label.setAttribute('aria-label', 'Count: ' + count)
+        label.style.cssText = 'left:40px;top:56px;width:200px;height:30px'
+        const button = document.createElement('flt-semantics')
+        button.setAttribute('role', 'button')
+        button.setAttribute('aria-label', 'Increment')
+        button.setAttribute('tabindex', '0')
+        button.style.cssText = 'left:40px;top:120px;width:140px;height:48px'
+        button.addEventListener('click', () => {
+          count += 1
+          label.setAttribute('aria-label', 'Count: ' + count)
+          draw()
+        })
+        host.append(label, button)
+        view.append(host)
+      }
+      document.querySelector('flt-semantics-placeholder').addEventListener('click', enable)
+      addEventListener('resize', draw)
+      draw()
+    </script>
+  </body>
+</html>

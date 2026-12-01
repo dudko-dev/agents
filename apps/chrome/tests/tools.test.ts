@@ -5,13 +5,16 @@ import {
   DATA_NOTE,
   DESTRUCTIVE_RULES,
   FOCUS_RULES,
+  MAX_STEPS_PER_TASK,
   panelAgentConfig,
   SYSTEM_PROMPT,
+  tabCallSummary,
   TOOL_RULES,
   TOOL_SPECS,
 } from '../src/tools.ts'
 import { request, type BrowserRequest } from '../src/protocol.ts'
-import { BROWSER_OPS } from '../src/schemas.ts'
+import { TAB_OPS } from '../src/schemas.ts'
+import { PAGE_TOOL_RULES } from '../src/page-tools.ts'
 import { createMessageHandler } from '../src/worker.ts'
 import { twoWindows } from './helpers/fake-chrome.ts'
 
@@ -36,13 +39,13 @@ const wired = () => {
 
 test('one tool per operation; only the reading ones are read-only', () => {
   const { tools } = wired()
-  assert.deepEqual(Object.keys(tools).sort(), [...BROWSER_OPS].sort())
+  assert.deepEqual(Object.keys(tools).sort(), [...TAB_OPS].sort())
   const readOnly = Object.entries(tools)
     .filter(([, t]) => t.readOnly)
     .map(([n]) => n)
     .sort()
   assert.deepEqual(readOnly, ['tabs_get_active', 'tabs_list', 'windows_list'])
-  for (const op of BROWSER_OPS) assert.equal(TOOL_SPECS[op].readOnly, readOnly.includes(op))
+  for (const op of TAB_OPS) assert.equal(TOOL_SPECS[op].readOnly, readOnly.includes(op))
 })
 
 test('consent rules let only focusing run without a card', () => {
@@ -58,7 +61,11 @@ test('closing asks every time: an explicit ask rule (no "Always allow"), in the 
     windows_focus: 'allow',
     tabs_close: 'ask',
     windows_close: 'ask',
+    ...PAGE_TOOL_RULES,
+    '*@*': 'ask',
   })
+  // The page tools pass the outer gate only because they ask inside; nothing else is allowed.
+  for (const name of Object.keys(PAGE_TOOL_RULES)) assert.match(name, /^(page|devtools)_/)
   const { tools } = wired()
   const model = { fake: true } as unknown as Parameters<typeof panelAgentConfig>[0]
   const config = panelAgentConfig(model, tools as never)
@@ -66,6 +73,7 @@ test('closing asks every time: an explicit ask rule (no "Always allow"), in the 
   assert.equal(config.model, model)
   assert.equal(config.tools, tools)
   assert.equal(config.systemPrompt, SYSTEM_PROMPT)
+  assert.equal(config.maxStepsPerTask, MAX_STEPS_PER_TASK)
 })
 
 test('the destructive tools ask for what the card shows, and say where to read it', () => {
@@ -105,4 +113,26 @@ test('no answer (the worker asleep or gone) is a tool error, not a crash', async
   await assert.rejects(tools.windows_list.execute({}, OPTS), /no answer/)
   const odd = createBrowserTools(async () => 'odd') as unknown as Record<string, Executable>
   await assert.rejects(odd.windows_list.execute({}, OPTS), /no answer/)
+})
+
+test('the tab tools give the card their words: which tab or window, as the call names it', async () => {
+  const tools = createBrowserTools(async () => ({ v: 1, ok: true, result: {} }))
+  const summarize = (op: string, input: unknown) =>
+    (tools as Record<string, { approvalSummary?: (i: unknown) => unknown }>)[op].approvalSummary?.(
+      input,
+    )
+  assert.equal(summarize('tabs_close', { tabId: 7, title: 'Gone' }), 'Close the tab “Gone” (tab 7)')
+  assert.equal(
+    summarize('windows_close', { windowId: 2, tabCount: 3, activeTitle: 'Mail\n  inbox' }),
+    'Close window 2 and its 3 tabs (the active one: “Mail inbox”)',
+  )
+  assert.equal(
+    summarize('tabs_move', { tabId: 7, title: 'Gone', index: -1, windowId: 4 }),
+    'Move the tab “Gone” (tab 7) to position last of window 4',
+  )
+  assert.equal(
+    tabCallSummary('tabs_open', { url: 'https://a.example/' }),
+    'Open “https://a.example/” in a new tab',
+  )
+  assert.equal(tabCallSummary('tabs_list', {}), undefined)
 })

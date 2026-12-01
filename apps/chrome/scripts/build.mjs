@@ -63,6 +63,20 @@ await build({
   splitting: false,
 })
 
+// The page agent (injected into a tab's isolated world on demand) and the page-context content
+// script (registered only while the person shares the selection or the focus): classic scripts,
+// one file each, no chunks - `chrome.scripting` injects files, not modules.
+await build({
+  ...common,
+  format: 'iife',
+  entryPoints: {
+    'page-agent': join(root, 'src/page/agent.ts'),
+    'page-context': join(root, 'src/page/context-script.ts'),
+  },
+  outdir: out,
+  splitting: false,
+})
+
 copyFileSync(join(root, 'manifest.json'), join(out, 'manifest.json'))
 copyFileSync(join(root, 'src/sidepanel.html'), join(out, 'sidepanel.html'))
 copyFileSync(join(root, 'src/sidepanel.css'), join(out, 'sidepanel.css'))

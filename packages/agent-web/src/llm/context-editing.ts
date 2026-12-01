@@ -27,9 +27,39 @@ export interface ClearedInfo {
 const STUB = (name: string): string =>
   `[${name} result cleared to save context — call the tool again if you still need it]`
 
+// What one picture or file in the conversation counts. A model reads a picture as about 1-2k
+// tokens (Anthropic's full detail is ~1 600 at 1568 px), never its bytes as text: estimated as
+// JSON, the bytes of one screenshot counted as some 200k tokens and the clearer fired every round.
+export const MEDIA_PART_TOKENS = 1600
+
+const MEDIA_PART_TYPES = new Set([
+  'file',
+  'image',
+  'image-data',
+  'image-url',
+  'file-data',
+  'file-url',
+  'media',
+])
+
+const isMediaPart = (value: unknown): value is { type: string } =>
+  typeof value === 'object' &&
+  value !== null &&
+  MEDIA_PART_TYPES.has(String((value as { type?: unknown }).type)) &&
+  ('data' in value || 'url' in value || 'mediaType' in value)
+
 const estimate = (messages: ModelMessage[]): number => {
   try {
-    return estimateTokens(JSON.stringify(messages))
+    let media = 0
+    const text = JSON.stringify(messages, (_key, value: unknown) => {
+      if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) return ''
+      if (isMediaPart(value)) {
+        media += 1
+        return { type: value.type }
+      }
+      return value
+    })
+    return estimateTokens(text) + media * MEDIA_PART_TOKENS
   } catch {
     return 0
   }
