@@ -1,0 +1,451 @@
+// The agent's git tools, over VS Code's built-in git extension (`vscode-git.ts`; a git CLI double
+// in the tests). Read-only ones run without asking (`markReadOnly`): `git_status`, `git_diff`,
+// `git_log`, `git_blame`. The others change the repository and are asked in the chat:
+// `git_stage`, `git_commit`, `git_branch`, `git_stash`. `git_push` is asked EVERY time (a rule
+// 'ask' - no "always allow" answers it, whatever a settings file says: `conventions.ts`) and then
+// confirmed once more by the person in a modal dialog of VS Code, per call; it never forces.
+//
+// What git says about a file outside the workspace folder or on the deny list never reaches the
+// model: status entries and diff sections of such files are left out (`filterPatch`), and a path
+// the model gives goes through the read guard (`paths.ts`).
+import { markReadOnly } from '@dudko.dev/agent'
+import { tool, type ToolSet } from 'ai'
+import { z } from 'zod'
+import {
+  PathRefusedError,
+  createDenyList,
+  displayPath,
+  resolveWorkspacePath,
+  type WorkspaceFolder,
+} from './paths.ts'
+import { DATA_NOTE, type WorkspaceHost } from './workspace-tools.ts'
+
+export const GIT_LIMITS = {
+  /** Characters of a diff / blame result. */
+  outputChars: 100_000,
+  /** Status entries returned. */
+  statusEntries: 500,
+  /** Commits `git_log` returns (default / most). */
+  logDefault: 20,
+  logMax: 100,
+  /** Characters of a commit message (written or shown). */
+  messageChars: 5000,
+  shownMessageChars: 500,
+  /** Paths staged in one call. */
+  stagePaths: 200,
+} as const
+
+export interface GitStatusEntry {
+  /** Repository-relative, `/`-separated. */
+  path: string
+  /** `modified`, `added`, `deleted`, `renamed`, `untracked`, `conflict`, … */
+  status: string
+  staged: boolean
+}
+
+export interface GitCommitInfo {
+  hash: string
+  author: string
+  date?: string
+  message: string
+}
+
+/** One repository, as the editor's git gives it. Paths are repository-relative. */
+export interface GitRepo {
+  /** Absolute path of the repository's root. */
+  root: string
+  status(): Promise<{
+    branch?: string
+    upstream?: string
+    ahead?: number
+    behind?: number
+    entries: GitStatusEntry[]
+  }>
+  /** The whole repository's diff (`git diff`, `--cached` when staged); the tool narrows it. */
+  diff(opts: { staged: boolean }): Promise<string>
+  log(opts: { max: number; path?: string }): Promise<GitCommitInfo[]>
+  blame(path: string): Promise<string>
+  stage(paths: string[]): Promise<void>
+  commit(message: string): Promise<void>
+  createBranch(name: string, checkout: boolean): Promise<void>
+  stash(opts: { message?: string; includeUntracked: boolean }): Promise<void>
+  push(): Promise<void>
+}
+
+export interface GitHost {
+  /** The repository whose root is `folder` or inside it, holding `absolute` (the folder's by default). */
+  repoFor(folder: WorkspaceFolder, absolute?: string): Promise<GitRepo | undefined>
+  /** The person's own yes to one push, asked by the editor (a modal dialog). */
+  confirmPush(info: { repo: string; branch?: string; upstream?: string }): Promise<boolean>
+}
+
+const toPosix = (p: string): string => p.replace(/\\/g, '/')
+
+/**
+ * Whether a repository-relative path may be shown: inside the workspace folder (a repository whose
+ * root is above the folder lists files outside it) and not on the deny list.
+ */
+export const gitPathFilter = (
+  folder: WorkspaceFolder,
+  repoRoot: string,
+  denyPatterns: readonly string[],
+): ((repoRelative: string) => boolean) => {
+  const deny = createDenyList(denyPatterns)
+  const root = toPosix(repoRoot).replace(/\/+$/, '')
+  const base = toPosix(folder.path).replace(/\/+$/, '')
+  return (repoRelative) => {
+    const abs = `${root}/${toPosix(repoRelative).replace(/^\/+/, '')}`
+    if (abs !== base && !abs.startsWith(`${base}/`)) return false
+    const rel = abs.slice(base.length + 1)
+    if (!rel || rel.split('/').some((s) => s === '..')) return false
+    return !deny.denies(rel)
+  }
+}
+
+/**
+ * A unified diff with the sections of files that may not be shown left out (both sides of a rename
+ * are judged). Returns the kept text and how many files were left out.
+ */
+export const filterPatch = (
+  patch: string,
+  accept: (repoRelative: string) => boolean,
+): { text: string; hidden: number } => {
+  const sections: string[] = []
+  let current: string[] = []
+  const flush = () => {
+    if (current.length) sections.push(current.join('\n'))
+    current = []
+  }
+  for (const line of patch.split('\n')) {
+    if (line.startsWith('diff --git ')) flush()
+    current.push(line)
+  }
+  flush()
+  let hidden = 0
+  const kept: string[] = []
+  for (const section of sections) {
+    if (!section.startsWith('diff --git ')) {
+      // Text before the first section (none in git's output): never shown.
+      if (section.trim()) hidden += 1
+      continue
+    }
+    const paths: string[] = []
+    const head = /^diff --git a\/(.+?) b\/(.+)$/m.exec(section)
+    if (head) paths.push(head[1]!, head[2]!)
+    for (const m of section.matchAll(/^(?:---|\+\+\+) (?:a|b)\/(.+)$/gm)) paths.push(m[1]!)
+    for (const m of section.matchAll(/^rename (?:from|to) (.+)$/gm)) paths.push(m[1]!)
+    if (paths.length > 0 && paths.every((p) => accept(p.replace(/\t.*$/, '')))) kept.push(section)
+    else hidden += 1
+  }
+  return { text: kept.join('\n'), hidden }
+}
+
+const BRANCH = /^(?!-)(?!.*\.\.)(?!.*\/\/)(?!.*@\{)[A-Za-z0-9._/-]{1,100}(?<![./])$/
+
+/** A branch name a model may create: plain characters, none of git's special forms. */
+export const checkBranchName = (name: string): string => {
+  const n = name.trim()
+  if (!BRANCH.test(n) || n.endsWith('.lock')) {
+    throw new PathRefusedError(`"${name.slice(0, 100)}" is not a branch name this tool creates`)
+  }
+  return n
+}
+
+const clip = (text: string, max: number): { text: string; truncated?: true } =>
+  text.length > max ? { text: text.slice(0, max), truncated: true } : { text }
+
+const failure = (err: unknown): { error: string } => ({
+  error:
+    err instanceof PathRefusedError
+      ? err.message
+      : `failed: ${err instanceof Error ? err.message : String(err)}`.slice(0, 500),
+})
+
+export interface GitToolsOptions {
+  host: WorkspaceHost
+  git: GitHost
+}
+
+/** The git tools. Read-only ones are marked so; the others are asked (and push confirmed). */
+export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
+  /** The repository for a model's path (a file in it), or the first folder's. */
+  const locate = async (input?: string) => {
+    const folders = host.folders()
+    if (folders.length === 0) throw new PathRefusedError('no folder is open in the workspace')
+    const deny = createDenyList(host.denyPatterns())
+    let folder = folders[0]!
+    let absolute: string | undefined
+    let repoPath: string | undefined
+    if (input !== undefined && input.trim() && input.trim() !== '.') {
+      const resolved = await resolveWorkspacePath(folders, input, deny, { allowFolderRoot: true })
+      folder = resolved.folder
+      absolute = resolved.real
+    }
+    const repo = await git.repoFor(folder, absolute)
+    if (!repo) throw new PathRefusedError("no git repository here (VS Code's git found none)")
+    if (absolute) {
+      const rel = toPosix(absolute).slice(toPosix(repo.root).replace(/\/+$/, '').length + 1)
+      repoPath = rel || undefined
+    }
+    const accept = gitPathFilter(folder, repo.root, host.denyPatterns())
+    const show = (repoRelative: string): string => {
+      const abs = `${toPosix(repo.root).replace(/\/+$/, '')}/${repoRelative}`
+      return displayPath(
+        folders,
+        folder,
+        abs.slice(toPosix(folder.path).replace(/\/+$/, '').length + 1),
+      )
+    }
+    return { repo, folder, repoPath, accept, show }
+  }
+
+  const pathArg = z
+    .string()
+    .optional()
+    .describe('A workspace-relative file or folder (default: the whole repository)')
+
+  const gitStatus = tool({
+    description:
+      "The git status of the workspace's repository: the branch, its upstream and how far ahead / behind, and the changed files (staged or not, untracked). Files on the deny list are not shown.",
+    inputSchema: z.object({ path: pathArg }),
+    execute: async ({ path }) => {
+      try {
+        const { repo, accept, show } = await locate(path)
+        const s = await repo.status()
+        const kept = s.entries.filter((e) => accept(e.path))
+        return {
+          ...(s.branch ? { branch: s.branch } : {}),
+          ...(s.upstream ? { upstream: s.upstream } : {}),
+          ...(s.ahead !== undefined ? { ahead: s.ahead } : {}),
+          ...(s.behind !== undefined ? { behind: s.behind } : {}),
+          changes: kept
+            .slice(0, GIT_LIMITS.statusEntries)
+            .map((e) => ({ path: show(e.path), status: e.status, staged: e.staged })),
+          ...(kept.length > GIT_LIMITS.statusEntries ? { truncated: true } : {}),
+          ...(s.entries.length > kept.length ? { hidden: s.entries.length - kept.length } : {}),
+        }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitDiff = tool({
+    description:
+      'The changes not committed yet, as a unified diff: of the working tree (default) or of what is staged (`staged`). `path` narrows it. Files on the deny list are left out. ' +
+      DATA_NOTE,
+    inputSchema: z.object({ path: pathArg, staged: z.boolean().optional() }),
+    execute: async ({ path, staged }) => {
+      try {
+        const { repo, repoPath, accept } = await locate(path)
+        const raw = await repo.diff({ staged: Boolean(staged) })
+        const under = (p: string) => !repoPath || p === repoPath || p.startsWith(`${repoPath}/`)
+        const narrowed = filterPatch(raw, under).text
+        const { text, hidden } = filterPatch(narrowed, accept)
+        const out = clip(text, GIT_LIMITS.outputChars)
+        return {
+          diff: out.text || '(no changes)',
+          ...(out.truncated ? { truncated: true } : {}),
+          ...(hidden ? { hidden } : {}),
+          note: DATA_NOTE,
+        }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitLog = tool({
+    description:
+      'Recent commits (newest first): hash, author name, date, the message. `path` gives the commits that touched a file. ' +
+      DATA_NOTE,
+    inputSchema: z.object({
+      path: pathArg,
+      max: z.number().int().min(1).max(GIT_LIMITS.logMax).optional(),
+    }),
+    execute: async ({ path, max }) => {
+      try {
+        const { repo, repoPath } = await locate(path)
+        const commits = await repo.log({
+          max: max ?? GIT_LIMITS.logDefault,
+          ...(repoPath ? { path: repoPath } : {}),
+        })
+        return {
+          commits: commits.slice(0, GIT_LIMITS.logMax).map((c) => ({
+            hash: c.hash.slice(0, 40),
+            author: c.author.slice(0, 100),
+            ...(c.date ? { date: c.date } : {}),
+            message: c.message.slice(0, GIT_LIMITS.shownMessageChars),
+          })),
+          note: DATA_NOTE,
+        }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitBlame = tool({
+    description:
+      'Who last changed each line of a file (git blame), with `startLine` / `endLine` (1-based) to narrow it. ' +
+      DATA_NOTE,
+    inputSchema: z.object({
+      path: z.string(),
+      startLine: z.number().int().min(1).optional(),
+      endLine: z.number().int().min(1).optional(),
+    }),
+    execute: async ({ path, startLine, endLine }) => {
+      try {
+        const { repo, repoPath } = await locate(path)
+        if (!repoPath) throw new PathRefusedError('name a file')
+        const lines = (await repo.blame(repoPath)).split('\n')
+        const first = Math.max(1, startLine ?? 1)
+        const last = Math.min(lines.length, endLine ?? lines.length)
+        const out = clip(lines.slice(first - 1, last).join('\n'), GIT_LIMITS.outputChars)
+        return {
+          path: repoPath,
+          startLine: first,
+          endLine: last,
+          blame: out.text,
+          ...(out.truncated ? { truncated: true } : {}),
+          note: DATA_NOTE,
+        }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitStage = tool({
+    description: 'Stage files (git add) for the next commit. Asked first.',
+    inputSchema: z.object({ paths: z.array(z.string()).min(1) }),
+    execute: async ({ paths }) => {
+      try {
+        if (paths.length > GIT_LIMITS.stagePaths) throw new PathRefusedError('too many paths')
+        const folders = host.folders()
+        const deny = createDenyList(host.denyPatterns())
+        const byRepo = new Map<string, { repo: GitRepo; abs: string[]; shown: string[] }>()
+        for (const p of paths) {
+          // The read guard: inside the folder (links resolved), never a file of the deny list.
+          const resolved = await resolveWorkspacePath(folders, p, deny)
+          const repo = await git.repoFor(resolved.folder, resolved.real)
+          if (!repo) throw new PathRefusedError(`"${p}" is not in a git repository`)
+          const entry = byRepo.get(repo.root) ?? { repo, abs: [], shown: [] }
+          entry.abs.push(resolved.real)
+          entry.shown.push(resolved.display)
+          byRepo.set(repo.root, entry)
+        }
+        for (const { repo, abs } of byRepo.values()) await repo.stage(abs)
+        return { staged: [...byRepo.values()].flatMap((e) => e.shown) }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitCommit = tool({
+    description:
+      'Commit what is staged, with a message. Asked first. Stage the files with git_stage before.',
+    inputSchema: z.object({ message: z.string().min(1), path: pathArg }),
+    execute: async ({ message, path }) => {
+      try {
+        const m = message.trim()
+        if (!m) throw new PathRefusedError('the message is empty')
+        if (m.length > GIT_LIMITS.messageChars)
+          throw new PathRefusedError('the message is too long')
+        if (m.includes('\0')) throw new PathRefusedError('the message contains a NUL character')
+        const { repo } = await locate(path)
+        await repo.commit(m)
+        return { committed: true, message: m.split('\n')[0]!.slice(0, 200) }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitBranch = tool({
+    description:
+      'Create a git branch from the current commit, and switch to it unless `checkout` is false. Asked first.',
+    inputSchema: z.object({ name: z.string(), checkout: z.boolean().optional(), path: pathArg }),
+    execute: async ({ name, checkout, path }) => {
+      try {
+        const n = checkBranchName(name)
+        const { repo } = await locate(path)
+        await repo.createBranch(n, checkout !== false)
+        return { branch: n, checkedOut: checkout !== false }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitStash = tool({
+    description:
+      'Stash the uncommitted changes (git stash push), with an optional message. Asked first.',
+    inputSchema: z.object({
+      message: z.string().optional(),
+      includeUntracked: z.boolean().optional(),
+      path: pathArg,
+    }),
+    execute: async ({ message, includeUntracked, path }) => {
+      try {
+        const m = message?.trim()
+        if (m && (m.length > 500 || /[\0\r\n]/.test(m))) {
+          throw new PathRefusedError('the stash message must be one short line')
+        }
+        const { repo } = await locate(path)
+        await repo.stash({
+          ...(m ? { message: m } : {}),
+          includeUntracked: Boolean(includeUntracked),
+        })
+        return { stashed: true }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  const gitPush = tool({
+    description:
+      'Push the current branch to its upstream. Asked in the chat AND confirmed by the person in VS Code every time; never forced. Only when the person asked for a push.',
+    inputSchema: z.object({ path: pathArg }),
+    execute: async ({ path }) => {
+      try {
+        const { repo, folder } = await locate(path)
+        const s = await repo.status()
+        const confirmed = await git.confirmPush({
+          repo: folder.name,
+          ...(s.branch ? { branch: s.branch } : {}),
+          ...(s.upstream ? { upstream: s.upstream } : {}),
+        })
+        if (!confirmed) return { error: 'the person did not confirm the push: nothing was pushed' }
+        await repo.push()
+        return { pushed: true, ...(s.branch ? { branch: s.branch } : {}) }
+      } catch (err) {
+        return failure(err)
+      }
+    },
+  })
+
+  return {
+    git_status: markReadOnly(gitStatus),
+    git_diff: markReadOnly(gitDiff),
+    git_log: markReadOnly(gitLog),
+    git_blame: markReadOnly(gitBlame),
+    git_stage: gitStage,
+    git_commit: gitCommit,
+    git_branch: gitBranch,
+    git_stash: gitStash,
+    git_push: gitPush,
+  }
+}
+
+/** The git tools that change the repository (asked), and the one confirmed twice. */
+export const GIT_WRITE_TOOLS = [
+  'git_stage',
+  'git_commit',
+  'git_branch',
+  'git_stash',
+  'git_push',
+] as const
+export const GIT_READ_TOOLS = ['git_status', 'git_diff', 'git_log', 'git_blame'] as const

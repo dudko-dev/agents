@@ -5,7 +5,9 @@
 //
 //   POST /sessions                         { message?, id? } -> 201 { sessionId, messageId? }
 //   POST /sessions/:id/messages            { text, id? }     -> 202 { messageId }
-//   POST /sessions/:id/answers/:requestId  -> 404 (nothing parks in this version: no approvals)
+//   POST /sessions/:id/answers/:requestId  { approved, reason? } -> 202: the person's decision on
+//                                          a tool call the running turn waits for (an approval);
+//                                          404 when nothing waits for that id, 409 when answered
 //   POST /sessions/:id/stop                { end? }          -> 202 { stopping: true }
 //   GET  /sessions/:id/events              SSE: `id: <turn>:<attempt>:<seq>`,
 //                                          `data: {"cursor","turn","event"}`; Last-Event-ID / ?after=
@@ -32,6 +34,32 @@ export interface TurnInput {
   signal: AbortSignal
   /** An event of the agent (`AgentEvent`): logged and streamed. */
   emit: (event: { type: string; attempt?: number; [key: string]: unknown }) => void
+  /** The page context the last message of the turn came with (unchecked: the runner checks it). */
+  context?: unknown
+  /**
+   * Wait for the person's answer to an approval (`POST …/answers/<id>`), until `signal` aborts
+   * (the gate's timeout, a stop): then it rejects.
+   */
+  waitForAnswer: (id: string, signal: AbortSignal) => Promise<ApprovalAnswer>
+}
+
+/** The person's decision on one approval, checked. */
+export interface ApprovalAnswer {
+  approved: boolean
+  reason?: string
+}
+
+/** An answer's body → the decision, or `undefined` when it is not one. */
+export const approvalAnswerOf = (body: Record<string, unknown>): ApprovalAnswer | undefined => {
+  if (typeof body.approved !== 'boolean') return undefined
+  for (const k of Object.keys(body)) if (k !== 'approved' && k !== 'reason') return undefined
+  if (body.reason !== undefined && (typeof body.reason !== 'string' || body.reason.length > 2000)) {
+    return undefined
+  }
+  return {
+    approved: body.approved,
+    ...(typeof body.reason === 'string' && body.reason.trim() ? { reason: body.reason } : {}),
+  }
 }
 
 export interface TurnOutput {
@@ -56,6 +84,8 @@ export const GATEWAY_LIMITS = {
   queue: 16,
   /** Turns kept in the history given to the agent (the agent compacts it further). */
   historyTurns: 40,
+  /** Approvals one turn may wait on at once. */
+  approvals: 16,
 } as const
 
 interface Cursor {
@@ -76,7 +106,10 @@ interface Session {
   log: Entry[]
   turn: number
   running?: { controller: AbortController; turn: number } | undefined
-  queue: { id: string; text: string }[]
+  queue: { id: string; text: string; context?: unknown }[]
+  /** The approvals the running turn waits on, by request id; ids answered in this turn. */
+  waiting: Map<string, (answer: ApprovalAnswer) => void>
+  answered: Set<string>
   history: ConversationTurn[]
   ended: boolean
   streams: Set<Stream>
@@ -159,6 +192,7 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     if (closed || s.running || s.ended || s.queue.length === 0) return
     const messages = s.queue.splice(0)
     const input = messages.map((m) => m.text).join('\n\n')
+    const context = messages.at(-1)?.context
     s.turn += 1
     const turn = s.turn
     const controller = new AbortController()
@@ -177,7 +211,30 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       const attempt = typeof event.attempt === 'number' && event.attempt > 0 ? event.attempt : 1
       append(s, { turn, attempt, seq }, event)
     }
+    const waitForAnswer: TurnInput['waitForAnswer'] = (id, signal) =>
+      new Promise<ApprovalAnswer>((resolve, reject) => {
+        if (s.running?.turn !== turn || !ID.test(id)) return reject(new Error('not waiting'))
+        if (signal.aborted) return reject(signal.reason)
+        if (s.waiting.size >= GATEWAY_LIMITS.approvals || s.waiting.has(id)) {
+          return reject(new Error('too many questions at once'))
+        }
+        const done = () => {
+          s.waiting.delete(id)
+          signal.removeEventListener('abort', onAbort)
+        }
+        const onAbort = () => {
+          done()
+          reject(signal.reason)
+        }
+        signal.addEventListener('abort', onAbort, { once: true })
+        s.waiting.set(id, (answer) => {
+          done()
+          resolve(answer)
+        })
+      })
     const end = (body: Record<string, unknown>) => {
+      s.waiting.clear()
+      s.answered.clear()
       append(s, { turn, attempt: LAST_ATTEMPT, seq: 0 }, { type: 'turn.ended', turn, ...body })
       s.running = undefined
       s.touched = ++clock
@@ -185,7 +242,16 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     }
     Promise.resolve()
       .then(() =>
-        options.runTurn({ sessionId: s.id, turn, input, history, signal: controller.signal, emit }),
+        options.runTurn({
+          sessionId: s.id,
+          turn,
+          input,
+          history,
+          signal: controller.signal,
+          emit,
+          waitForAnswer,
+          ...(context !== undefined ? { context } : {}),
+        }),
       )
       .then(
         (out) => {
@@ -229,7 +295,12 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     }
   }
 
-  const enqueue = (s: Session, text: unknown, rawId: unknown): Response | { id: string } => {
+  const enqueue = (
+    s: Session,
+    text: unknown,
+    rawId: unknown,
+    context?: unknown,
+  ): Response | { id: string } => {
     if (s.ended) return problem(409, 'session_ended', 'the session has ended')
     if (typeof text !== 'string' || !text.trim()) {
       return problem(400, 'invalid_message', '"text" must be a non-empty string')
@@ -241,7 +312,7 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       return problem(429, 'queue_full', 'too many messages are waiting')
     }
     const id = typeof rawId === 'string' && ID.test(rawId) ? rawId : newId()
-    s.queue.push({ id, text })
+    s.queue.push({ id, text, ...(context !== undefined ? { context } : {}) })
     queueMicrotask(() => startNext(s))
     return { id }
   }
@@ -307,13 +378,15 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
         turn: 0,
         queue: [],
         history: [],
+        waiting: new Map(),
+        answered: new Set(),
         ended: false,
         streams: new Set(),
         touched: ++clock,
       }
       sessions.set(id, s)
       if (body.message !== undefined) {
-        const queued = enqueue(s, body.message, body.id)
+        const queued = enqueue(s, body.message, body.id, body.context)
         if (queued instanceof Response) {
           sessions.delete(id)
           return queued
@@ -327,11 +400,25 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     if (!m || !s) return problem(404, 'not_found', 'no such session')
     const what = m[2]
     if (request.method === 'POST' && what === 'messages' && !m[3]) {
-      const queued = enqueue(s, body.text, body.id)
+      const queued = enqueue(s, body.text, body.id, body.context)
       return queued instanceof Response ? queued : json(202, { messageId: queued.id })
     }
     if (request.method === 'POST' && what === 'answers' && m[3]) {
-      return problem(404, 'not_found', 'nothing waits for an answer')
+      const id = decodeURIComponent(m[3])
+      if (s.answered.has(id)) return problem(409, 'answered', 'already answered')
+      const waiter = s.waiting.get(id)
+      if (!waiter) return problem(404, 'not_found', 'nothing waits for that answer')
+      const answer = approvalAnswerOf(body)
+      if (!answer) {
+        return problem(
+          400,
+          'invalid_answer',
+          'an answer is { "approved": true | false, "reason"?: "..." }',
+        )
+      }
+      s.answered.add(id)
+      waiter(answer)
+      return json(202, { accepted: true })
     }
     if (request.method === 'POST' && what === 'stop' && !m[3]) {
       s.queue = []

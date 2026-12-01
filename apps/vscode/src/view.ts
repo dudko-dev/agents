@@ -23,6 +23,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly context: vscode.ExtensionContext,
     private readonly handler: FetchHandler,
     private readonly onCommand: (command: 'setApiKey' | 'openSettings') => void,
+    private readonly editorContext?: () => Record<string, string>,
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -36,6 +37,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       session: () => this.context.workspaceState.get<string>(SESSION_STATE),
       setSession: (id) => void this.context.workspaceState.update(SESSION_STATE, id),
       onCommand: this.onCommand,
+      ...(this.editorContext ? { context: this.editorContext } : {}),
     })
     this.#channels.add(channel)
     view.webview.html = webviewHtml({
@@ -58,6 +60,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   async newChat(): Promise<void> {
     await this.context.workspaceState.update(SESSION_STATE, undefined)
     void this.#view?.webview.postMessage({ type: 'new-chat' } satisfies HostMessage)
+  }
+
+  /** The editor's context changed: the chat's "Sharing" chip shows the new one. */
+  postContext(context: Record<string, string>): void {
+    void this.#view?.webview.postMessage({ type: 'context', context } satisfies HostMessage)
   }
 
   dispose(): void {

@@ -1,7 +1,7 @@
 {
   "name": "agent",
   "displayName": "Agent by dudko.dev",
-  "description": "An agent inside VS Code that reads your project with you: bring your own key, any provider, a transparent plan. Stage 1: read-only.",
+  "description": "An agent inside VS Code that works on your project with you: bring your own key, any provider, a transparent plan; every change shown in a diff and asked first.",
   "version": "0.0.1",
   "publisher": "dudko-dev",
   "private": true,
@@ -49,12 +49,13 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the agent only reads the workspace (as it does everywhere in this version), and the workspace's own settings cannot change the providers' addresses or the list of files never sent to a model.",
+      "description": "In Restricted Mode the agent only reads the workspace: it writes no file, runs no git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode or what of the editor is shared.",
       "restrictedConfigurations": [
         "dudkoAgent.model.baseUrl",
         "dudkoAgent.planner.baseUrl",
         "dudkoAgent.synthesizer.baseUrl",
-        "dudkoAgent.files.deny"
+        "dudkoAgent.files.deny",
+        "dudkoAgent.approval.mode"
       ]
     },
     "virtualWorkspaces": {
@@ -103,6 +104,16 @@
         "title": "Open Settings",
         "category": "Agent",
         "icon": "$(gear)"
+      },
+      {
+        "command": "dudkoAgent.showConventions",
+        "title": "Show What This Workspace Gives the Agent",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.resetProjectPermissions",
+        "title": "Reset Project Permissions",
+        "category": "Agent"
       }
     ],
     "menus": {
@@ -223,6 +234,101 @@
           "minimum": 1,
           "maximum": 30,
           "markdownDescription": "How many times the plan may be revised in one turn."
+        },
+        "dudkoAgent.approval.mode": {
+          "type": "string",
+          "enum": [
+            "ask-writes",
+            "read-only"
+          ],
+          "enumDescriptions": [
+            "Reads run; every change (a file, git) is asked in the chat first - a file change shown in a diff. Only in a trusted workspace.",
+            "The agent only reads, whatever else says."
+          ],
+          "default": "ask-writes",
+          "scope": "application",
+          "markdownDescription": "What the agent may do. `ask-writes`: it reads freely and asks you in the chat before each change, a file change shown in VS Code's diff first; `git_push` is asked AND confirmed every time. `read-only`: no tool that writes. An untrusted workspace is always read-only. A user setting only."
+        },
+        "dudkoAgent.conventions.claudeMd": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read CLAUDE.md files (the root's, and a nested folder's for the files the agent touches) as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
+        },
+        "dudkoAgent.conventions.agentsMd": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read AGENTS.md files (the root's, and a nested folder's for the files the agent touches) as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
+        },
+        "dudkoAgent.conventions.copilotInstructions": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read GitHub Copilot's instructions file as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
+        },
+        "dudkoAgent.conventions.cursorRules": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read Cursor's rules as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
+        },
+        "dudkoAgent.conventions.geminiMd": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read GEMINI.md files (the root's, and a nested folder's) as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
+        },
+        "dudkoAgent.conventions.projectSkills": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Load the project's skills (`.claude/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md`) - trusted workspaces only; picked by their description, their files read with `read_skill_file`. Knowledge, never policy."
+        },
+        "dudkoAgent.conventions.userSkills": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Load your own skills (`~/.claude/skills/*/SKILL.md`) - trusted workspaces only."
+        },
+        "dudkoAgent.conventions.claudeSettings": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Read the `permissions` of `.claude/settings.json`, `.claude/settings.local.json` and your `~/.claude/settings.json` as the agent's approval rules. A project's settings only NARROW what you allow (its `allow` asks you first); `hooks` never run and `env` is never read. **Agent: Show What This Workspace Gives the Agent** lists what was applied and what was ignored."
+        },
+        "dudkoAgent.conventions.editorFacts": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Tell the agent the workspace's formatter, indentation and excludes (from `.vscode/settings.json`: facts, never instructions)."
+        },
+        "dudkoAgent.context.activeFile": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Share the active file's workspace-relative path and language with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
+        },
+        "dudkoAgent.context.selection": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Share the selected text (capped) with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
+        },
+        "dudkoAgent.context.cursor": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Share the cursor's line and column with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
+        },
+        "dudkoAgent.context.diagnostics": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Share the active file's problems (errors, warnings) with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
+        },
+        "dudkoAgent.context.openEditors": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Share the open editors' files with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
+        },
+        "dudkoAgent.context.workspaceName": {
+          "type": "boolean",
+          "default": false,
+          "scope": "application",
+          "markdownDescription": "Share the workspace's name with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
         }
       }
     }
