@@ -85,3 +85,8 @@ export { apiOf, logOf, sessionOf, useAgentSetup } from './runtime.ts'
 export { cloudflareClientIp, durableRateLimiter } from './gateway.ts'
 export { ConfigError, stringsOf } from './env.ts'
 export type { BucketDecision, IBucketConfig } from './limiter.ts'
+// The agent's setup from the env, a pipeline node's agent config and the log filter: what a Worker
+// that runs pipelines without a session needs (examples/pipelines).
+export { agentSetupFromEnv } from './agent-config.ts'
+export { needsCatalog, pipelineNodeConfig } from './pipelines.ts'
+export { redact, safeLogger } from './redact.ts'

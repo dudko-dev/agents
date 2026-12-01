@@ -298,6 +298,43 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
 
+  examples/pipelines:
+    dependencies:
+      '@dudko.dev/agent':
+        specifier: workspace:*
+        version: link:../../packages/agent
+      '@dudko.dev/agent-web-ui':
+        specifier: workspace:*
+        version: link:../../packages/agent-web-ui
+      ai:
+        specifier: ^7.0.184
+        version: 7.0.184(zod@4.6.7)
+      swarm-cloudflare:
+        specifier: workspace:*
+        version: link:../swarm-cloudflare
+      swarm-shared:
+        specifier: workspace:*
+        version: link:../swarm-shared
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261127.1
+        version: 5.20261127.1
+      '@types/node':
+        specifier: ^22.9.0
+        version: 22.20.7
+      prettier:
+        specifier: ^3.10.1
+        version: 3.10.1
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      wrangler:
+        specifier: 4.169.0
+        version: 4.169.0(@cloudflare/workers-types@5.20261127.1)(@types/node@22.20.7)
+
   examples/support-cloudflare:
     dependencies:
       '@ai-sdk/anthropic':

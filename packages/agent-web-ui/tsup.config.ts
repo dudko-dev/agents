@@ -34,6 +34,8 @@ export default defineConfig({
   // - `mcp-app`: MCP Apps on the page's side (the frame's policy, shell and bridge).
   // - `mcp-app-sandbox`: the sandbox page for a SERVER (a Worker, Node): no core, no import at all.
   // - `pipeline`: the pipeline editor's logic (it needs a core with the pipeline API).
+  // - `pipeline-format`: the pipeline definition format (types, validator, JSON Schema,
+  //   converters) for an editor AND an executor (a Worker, Node): imports nothing at all.
   // - `canvas`: the generic canvas's maths and strings (nothing of agents).
   // - `markdown`: the answers' Markdown as a tree (parser, streaming parser, renderer helpers):
   //   nothing a chat without Markdown should carry; it imports nothing but its own chunks.
@@ -44,6 +46,7 @@ export default defineConfig({
     'mcp-app': 'src/mcp-app-entry.ts',
     'mcp-app-sandbox': 'src/mcp-app-sandbox.ts',
     pipeline: 'src/pipeline.ts',
+    'pipeline-format': 'src/pipeline-format.ts',
     canvas: 'src/canvas/index.ts',
     markdown: 'src/markdown/index.ts',
     controller: 'src/controller.ts',

@@ -37,7 +37,15 @@ const requiresOf = (file: string): string[] => [
   ...new Set([...read(file).matchAll(/require\(["']([^"']+)["']\)/g)].map((m) => m[1])),
 ]
 
-const ENTRIES = ['index', 'mcp-app', 'mcp-app-sandbox', 'pipeline', 'canvas', 'controller']
+const ENTRIES = [
+  'index',
+  'mcp-app',
+  'mcp-app-sandbox',
+  'pipeline',
+  'pipeline-format',
+  'canvas',
+  'controller',
+]
 
 test('every entry imports the core and its own chunks only: no React, no framework', () => {
   const allowed = /^(@dudko\.dev\/agent-web|\.\/chunk-[\w-]+\.js)$/
@@ -71,6 +79,7 @@ test('no entry but ./pipeline imports the core statically: a remote chat never l
       'index',
       'mcp-app',
       'mcp-app-sandbox',
+      'pipeline-format',
       'canvas',
       'controller',
       'markdown',
@@ -412,4 +421,17 @@ test('package.json declares ./markdown for both module systems', () => {
   ]) {
     assert.ok(readFileSync(new URL(`../${target}`, import.meta.url)), `${target} exists`)
   }
+})
+
+test('the pipeline-format entry imports nothing at all (ESM and CJS): an executor bundles it', () => {
+  for (const file of graphOf('pipeline-format.js')) {
+    for (const [, target] of read(file).matchAll(statements)) {
+      assert.match(target, /^\.\/chunk-[\w-]+\.js$/, `${file} imports ${target}`)
+    }
+    assert.doesNotMatch(read(file), /import\(/, `${file} has no dynamic import`)
+  }
+  assert.deepEqual(
+    requiresOf('pipeline-format.cjs').filter((t) => !t.startsWith('./')),
+    [],
+  )
 })

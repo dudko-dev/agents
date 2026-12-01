@@ -1,0 +1,14 @@
+# Copy to .dev.vars for `wrangler dev` (never commit .dev.vars). On a deployed Worker these are
+# Worker secrets: `npx wrangler secret put OPERATOR_TOKENS` (README, "Deploying").
+# One or more long random tokens, comma-separated (e.g. `openssl rand -hex 24`); this placeholder
+# is refused as it is.
+OPERATOR_TOKENS=change-me-to-a-long-random-token
+AGENT_API_KEY=sk-...
+# The Studio running locally (`pnpm --filter studio dev`), or its address on the site:
+CORS_ORIGINS=http://localhost:5175
+# Optional: an OpenAI-compatible server instead of OpenAI (any var of wrangler.jsonc can be
+# overridden here for local runs).
+# AGENT_PROVIDER_TYPE=openai-compatible
+# AGENT_BASE_URL=http://127.0.0.1:11434/v1
+# AGENT_MODEL=llama3.2
+# MCP_SERVERS={"docs":{"url":"https://mcp.example.com/mcp"}}

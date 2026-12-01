@@ -51,6 +51,16 @@
         "default": "./dist/pipeline.cjs"
       }
     },
+    "./pipeline-format": {
+      "import": {
+        "types": "./dist/pipeline-format.d.ts",
+        "default": "./dist/pipeline-format.js"
+      },
+      "require": {
+        "types": "./dist/pipeline-format.d.cts",
+        "default": "./dist/pipeline-format.cjs"
+      }
+    },
     "./canvas": {
       "import": {
         "types": "./dist/canvas.d.ts",
