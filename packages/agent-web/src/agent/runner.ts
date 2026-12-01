@@ -219,7 +219,7 @@ export interface RunOptions {
   /**
    * What the user is looking at, given by the host (a flat record of strings, numbers,
    * booleans): `{ path: '/docs', title: 'Docs' }`. Cleaned and capped (`config.pageContext`),
-   * shown to the planner, the executor and the synthesizer in the USER prompt, fenced and
+   * shown to the planner, the executor, the replanner and the synthesizer in the USER prompt, fenced and
    * labelled as data the page supplied - never instructions, never a policy input. The session
    * memory keeps one short line of it (`(page: <title or path>)`), never the values. Ignored on
    * resume (the checkpoint's context wins, like its goal). See docs/capabilities.md, "Page context".

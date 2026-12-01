@@ -103,6 +103,12 @@ export interface ExecutorPromptContext {
 export interface ReplannerPromptContext {
   goal: string
   state?: string
+  /**
+   * The page context in force (`run(goal, { context })`, replaced by a message's `context` when
+   * it is delivered), rendered: fenced, labelled as data the page supplied, every line quoted.
+   * Absent without one. USER prompt only - never the system prompt.
+   */
+  pageContext?: string
   done: string[]
   remaining: string[]
   mode: ToolCallMode
@@ -374,6 +380,7 @@ export const defaultPrompts: Prompts = {
       section('ACTIVE SKILL INSTRUCTIONS', ctx.activeSkills),
     prompt: [
       `GOAL: ${ctx.goal}`,
+      ctx.pageContext ?? '',
       stateBlock(ctx.state).trimStart(),
       updatesBlock(ctx.updates, ctx.newUpdates, REPLANNER_UPDATES_ADVICE),
       `Already done:\n${numbered(ctx.done, '(nothing yet)')}`,

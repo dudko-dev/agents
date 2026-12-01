@@ -1808,7 +1808,7 @@ opens to the exact values, with **Don't share with this message** (back on after
 `pageContextDontShare`, `pageContextAskedOnSend`.
 
 What the agent does with it is the core's: the latest context goes into the USER prompt of the
-planner, the executor and the synthesizer, fenced and labelled as data the page supplied - never
+planner, the executor, the replanner and the synthesizer, fenced and labelled as data the page supplied - never
 instructions, never an input of approval, egress, tool choice or the sandbox. It is UNTRUSTED: a
 page (or, on a public site, a visitor) writes every value, so a title or a selection can try to
 talk to the model; the core's `docs/security.md` says what each collector can leak. The session

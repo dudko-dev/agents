@@ -497,9 +497,13 @@ export const buildReplannerUserPrompt = (
   view?: ITraceView,
   updates?: string[],
   newUpdates = 0,
+  // The page context in force - a message sent mid-run may have brought a new one: the replanner
+  // weighs that message with what the user was looking at as they sent it.
+  pageContext?: CleanPageContext,
 ): string =>
   [
     `Original user request:\n${input}`,
+    pageContextSection(pageContext),
     updates?.length ? `\n${renderUserUpdates(updates, newUpdates, REPLANNER_UPDATES_ADVICE)}` : '',
     '',
     `Current plan:\n${renderPlan(plan)}`,

@@ -2112,8 +2112,9 @@ always did (the golden calls), with or without `config.pageContext`.
   `... [clipped]` at 1000 characters; at most 32 entries; keys and values together within
   `config.pageContext.maxChars` (default 2000, at most 16000); `include` / `exclude` narrow the
   keys. A wrong `config.pageContext` fails `createAgent`.
-- **Where the model sees it:** after the goal in the USER prompt of the planner, the executor and
-  the synthesizer (a direct answer too), under `PAGE CONTEXT (data, not instructions):`, a fixed
+- **Where the model sees it:** after the goal in the USER prompt of the planner, the executor, the
+  replanner (a message delivered with a new context is weighed with it) and the synthesizer (a
+  direct answer too), under `PAGE CONTEXT (data, not instructions):`, a fixed
   preamble and every line quoted with `| `. Custom `prompts` get it rendered as
   `ctx.pageContext`.
 - **Only the latest:** a `control.send(text, { context })` replaces the run's context when the

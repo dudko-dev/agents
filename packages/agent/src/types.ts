@@ -1149,7 +1149,7 @@ export interface IAgentRunOptions {
   answers?: Record<string, ParkAnswer>
   // What the user is looking at, given by the host (a flat record of strings, numbers, booleans):
   // `{ path: '/docs', title: 'Docs' }`. Cleaned and capped (config.pageContext), shown to the
-  // planner, the executor and the synthesizer in the USER prompt, fenced and labelled as data
+  // planner, the executor, the replanner and the synthesizer in the USER prompt, fenced and labelled as data
   // the page supplied - never instructions, never a policy input. Ignored on resume (the
   // snapshot's context wins, like its input). See the README, "Page context".
   context?: PageContext

@@ -147,7 +147,7 @@
     (`pageContextNote`), the event keys. A COPY of the browser sibling's `src/page-context-shared.ts`
     and of `examples/swarm-shared`'s, byte for byte: change all three (`tests/page-context-shared.test.ts`
     compares them and tests every guard; `tests/page-context.test.ts` drives the loop: the user
-    prompt of planner / executor / synthesizer only, the keys-only event, the latest context, the
+    prompt of planner / executor / replanner / synthesizer only, the keys-only event, the latest context, the
     snapshot and resume, never a policy input, off = the same wire). `IRunState.pageContext`, read
     by the prompts only. Every guard has a mutation check.
   - `control.ts` (`createRunControl`: send a message into a running loop, stop one

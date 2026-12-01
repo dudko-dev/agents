@@ -140,6 +140,14 @@ test("page context: a message sent with a context replaces the run's; only the l
     control,
     onEvent,
   })
+  // The replanner weighs the message WITH the context it came with.
+  const replan = at(model.calls, 'replanner')
+    .map((c) => c.user)
+    .find((u) => u.includes('now this one'))
+  assert.ok(replan, 'the replanner saw the message')
+  assert.ok(replan.includes('| path: /b'), "the replanner sees the message's context")
+  assert.ok(!replan.includes('| path: /a'), 'and only the latest')
+  for (const c of at(model.calls, 'replanner')) assert.ok(!c.system.includes('/b'))
   const synth = at(model.calls, 'synthesizer')[0].user
   assert.ok(synth.includes('| path: /b'), 'the latest context')
   assert.ok(!synth.includes('| path: /a'), 'and only the latest')
