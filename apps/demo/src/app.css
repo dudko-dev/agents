@@ -369,6 +369,11 @@ a:hover {
 }
 .settings__link {
   font-size: 13px;
+  /* A target of at least 24 px (WCAG 2.2 target size; Lighthouse's touch-target audit). */
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  align-self: flex-start;
 }
 .settings__local {
   display: flex;
@@ -1276,4 +1281,29 @@ a:hover {
     /* The room the other services keep: a standard scrollbar's, not the thin one of the panes. */
     scrollbar-width: auto;
   }
+
+/* The static description in index.html: what the demo is, in the HTML for crawlers and link
+   previews, and the first thing a visitor sees for the moment before React replaces it. */
+.demo-intro {
+  max-width: 40rem;
+  margin: 0 auto;
+  /* Clear of the service bar the static shell draws over it. */
+  padding: max(12vh, calc(var(--svc-bar-top) + var(--svc-bar-height) + 24px)) 16px 0;
+  color: var(--muted);
+  line-height: 1.55;
+}
+.demo-intro h1 {
+  margin: 0 0 12px;
+  color: var(--fg);
+  font-size: 1.75rem;
+  letter-spacing: -0.01em;
+}
+.demo-intro strong {
+  color: var(--fg);
+}
+.demo-intro a {
+  color: var(--accent-strong);
+}
+.demo-intro li + li {
+  margin-top: 6px;
 }

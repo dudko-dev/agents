@@ -107,7 +107,8 @@ person's - the in-browser mode calls them straight from the page) and to loopbac
 executor, a model or MCP server on this machine), no worker, no frames either way, no forms, no
 inline script. `tests/csp.test.ts` pins it. The
 preview server sends the same policy (`vite.config.ts` reads it from `_headers`), so the browser
-tests run under it. The page is `noindex` and not in the sitemap.
+tests run under it. The page is public: indexable, in the site's sitemap, with its own card
+(`/og/studio.png`), JSON-LD and a static description in `index.html` that React replaces.
 
 ## Tests
 

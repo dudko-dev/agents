@@ -11,10 +11,37 @@ interface Props {
   /** Path of this page, with its trailing slash: the canonical address. */
   path: string
   jsonLd?: object[]
+  /** The link-preview card of this page (1200×630 PNG under public/, drawn by scripts/og-cards.mjs). */
+  ogImage?: string
+  ogImageAlt?: string
+  /**
+   * Only for a page that must stay out of search (the 404 page): no canonical then. A public page
+   * never sets it - tests/seo.test.ts fails on a page of the sitemap with noindex.
+   */
   noindex?: boolean
 }
-const { title, description, path, jsonLd = [], noindex = false } = Astro.props
+const {
+  title,
+  description,
+  path,
+  jsonLd = [],
+  ogImage = '/og.png',
+  ogImageAlt = 'dudko.dev agents: planning AI agents for Node and the browser',
+  noindex = false,
+} = Astro.props
 const canonical = new URL(path, SITE).href
+// Every public page says what it is (its own title and description, the words it shows) and whose
+// site it belongs to; a page adds its own nodes (the home page: the site, the code, the FAQ).
+const pageLd = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: title,
+  description,
+  url: canonical,
+  inLanguage: 'en',
+  isPartOf: { '@type': 'WebSite', name: 'dudko.dev agents', url: `${SITE}/` },
+}
+const ld = noindex ? jsonLd : [pageLd, ...jsonLd]
 const year = new Date().getFullYear()
 ---
 
@@ -37,12 +64,18 @@ const year = new Date().getFullYear()
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta property="og:image" content={`${SITE}/og.png`} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={new URL(ogImage, SITE).href} />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="dudko.dev agents: planning AI agents for Node and the browser" />
+    <meta property="og:image:alt" content={ogImageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
-    {jsonLd.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data)} />)}
+    {
+      ld.map((data) => (
+        <script type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+      ))
+    }
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

@@ -7,8 +7,10 @@
 //
 //   pnpm nx build site && pnpm --filter site og-cards [--out <dir>]
 //
-// Writes public/og.png (the landing page, the licence and the docs) and public/og/demo.png:
-// 1200×630 PNGs. Run it by hand when a card's words, the logo, the tokens or the look of the demo
+// Writes public/og.png (the landing page) and a card per part of the site under public/og/ (the
+// demo, the app, Pipeline Studio, the docs, support, the terms, the licence): 1200×630 PNGs, each
+// with its own page behind the words; the words in the centre square (scripts/og-safe.mjs).
+// tests/seo.test.ts checks every page names a card that exists. Run it by hand when a card's words, the logo, the tokens or the look of the demo
 // change, and commit the PNGs. It is not part of the build on
 // purpose: it needs Chromium and the Inter font, which the Cloudflare build has neither of, and a
 // build must not depend on a browser. Platforms cache a card by its URL for days: after changing
@@ -24,6 +26,7 @@ import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 import sharp from 'sharp'
+import { safeAreaProblems } from './og-safe.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const dist = resolve(here, '../dist')
@@ -208,27 +211,135 @@ const shootDemo = async (browser, origin) => {
   await page.mouse.move(0, 0)
   // The top of the page, margins included: the tabs, the model with its key, the chat and the board.
   const shot = await page.screenshot({
-    clip: { x: 0, y: 0, width: 1200, height: 400 },
+    clip: { x: 0, y: 0, width: 1200, height: 630 },
     animations: 'disabled',
   })
   await page.close()
   return shot
 }
 
+/**
+ * Another page of the built site as it opens, the top of it: `ready` waits for what makes the page
+ * itself (and may click through to it), then the shot is the strip a card shows.
+ */
+const shootPage =
+  (path, ready, { top = 0, height = 760 } = {}) =>
+  async (browser, origin) => {
+    const page = await browser.newPage({
+      viewport: { width: 1200, height },
+      deviceScaleFactor: 2,
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+    })
+    // Nothing leaves the machine: the built site only.
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url())
+      return url.hostname === '127.0.0.1' || url.protocol === 'data:' || url.protocol === 'blob:'
+        ? route.fallback()
+        : route.abort()
+    })
+    await page.goto(`${origin}${path}`)
+    await ready(page)
+    await page.evaluate(() => document.fonts.ready)
+    await page.mouse.move(0, 0)
+    const shot = await page.screenshot({
+      clip: { x: 0, y: top, width: 1200, height: 630 },
+      animations: 'disabled',
+    })
+    await page.close()
+    return shot
+  }
+
+/** The site's own pages: their h1 is there. */
+const sitePage = (path) => shootPage(path, (page) => page.locator('h1').first().waitFor())
+
+/**
+ * /studio/: an example on the canvas - a writer and a reviewer in a loop, then the publisher -
+ * zoomed in once, and the strip of the page through the middle of the canvas.
+ */
+const shootStudio = shootPage(
+  '/studio/',
+  async (page) => {
+    await page.getByRole('button', { name: 'Start from an example' }).click()
+    await page
+      .getByRole('group', { name: 'Examples' })
+      .getByRole('button', { name: /Writer and reviewer/ })
+      .click()
+    await page.locator('.awr-canvas__node').nth(2).waitFor({ timeout: RUN_TIMEOUT })
+    await page.getByRole('button', { name: 'Zoom in' }).click()
+  },
+  { top: 150, height: 800 },
+)
+
+/** /app/: its first screen, where a visitor connects a provider (nothing is connected here). */
+const shootApp = shootPage('/app/', (page) =>
+  page.getByRole('heading', { level: 1 }).first().waitFor({ timeout: RUN_TIMEOUT }),
+)
+
 // ---------- the cards ----------
 
 const CARDS = [
-  { file: 'og.png', layout: 'home' },
+  {
+    file: 'og.png',
+    title: 'Planning AI agents',
+    line: 'Plan, use your tools and answer. In Node and in the browser.',
+    url: 'agent.dudko.dev',
+    shoot: sitePage('/'),
+  },
   {
     file: 'og/demo.png',
-    layout: 'page',
     title: 'Live demo',
     line: 'An agent in your browser tab, with your key or a local model.',
     url: 'agent.dudko.dev/demo',
     shoot: shootDemo,
-    scale: 0.94,
+  },
+  {
+    file: 'og/app.png',
+    title: 'Agent',
+    line: 'A calm AI assistant in your browser, on your own key.',
+    url: 'agent.dudko.dev/app',
+    shoot: shootApp,
+  },
+  {
+    file: 'og/studio.png',
+    title: 'Pipeline Studio',
+    line: 'Draw pipelines of AI agents and run them in the browser.',
+    url: 'agent.dudko.dev/studio',
+    shoot: shootStudio,
+  },
+  {
+    file: 'og/docs.png',
+    title: 'Documentation',
+    line: 'Node and browser agents, a chat for any framework, deploys.',
+    url: 'agent.dudko.dev/docs',
+    shoot: sitePage('/docs/'),
+  },
+  {
+    file: 'og/support.png',
+    title: 'Support the project',
+    line: 'Free and open source, with no ads. Help it go on.',
+    url: 'agent.dudko.dev/support',
+    shoot: sitePage('/support/'),
+  },
+  {
+    file: 'og/terms.png',
+    title: 'Terms of use',
+    line: 'A free open-source project, provided as is.',
+    url: 'agent.dudko.dev/terms',
+    shoot: sitePage('/terms/'),
+  },
+  {
+    file: 'og/license.png',
+    title: 'MIT License',
+    line: 'Use, copy, change and ship the code.',
+    url: 'agent.dudko.dev/license',
+    shoot: sitePage('/license/'),
   },
 ]
+
+// `--only og/app.png,og/docs.png`: those cards alone (the others are left as they are).
+const argOnly = process.argv.indexOf('--only')
+const only = argOnly > 0 ? new Set(process.argv[argOnly + 1].split(',')) : undefined
 
 if (!existsSync(join(dist, 'demo/index.html'))) {
   throw new Error(`the site is not built (${dist}): run \`pnpm nx build site\` first`)
@@ -239,7 +350,7 @@ const origin = `http://127.0.0.1:${server.address().port}`
 const browser = await chromium.launch(executablePath ? { executablePath } : {})
 try {
   for (const card of CARDS) {
-    const shot = card.shoot ? await card.shoot(browser, origin) : null
+    if (only && !only.has(card.file)) continue
     const page = await browser.newPage({ viewport: { width: 1200, height: 630 } })
     await page.goto(pathToFileURL(TEMPLATE).href)
     await page.evaluate(() => document.fonts.ready)
@@ -251,27 +362,35 @@ try {
       return width('700 64px Inter, monospace') !== width('700 64px monospace')
     })
     if (!inter) throw new Error('the Inter font is not installed (fonts-inter, or rsms.me/inter)')
-    if (card.layout === 'page') {
-      await page.evaluate(
-        ({ title, line, url, src, scale }) => {
-          document.getElementById('home').hidden = true
-          document.getElementById('page').hidden = false
-          document.getElementById('page-title').textContent = title
-          document.getElementById('page-line').textContent = line
-          document.getElementById('page-url').textContent = url
-          const img = document.getElementById('page-shot')
-          return new Promise((done) => {
-            img.onload = () => {
-              // The shot is taken at 2x: shown at `scale` of its CSS size.
-              img.style.width = `${(img.naturalWidth / 2) * scale}px`
-              done()
+    const shot = await card.shoot(browser, origin)
+    const measured = await page.evaluate(
+      ({ title, line, url, src }) => {
+        document.getElementById('title').textContent = title
+        document.getElementById('line').textContent = line
+        document.getElementById('url').textContent = url
+        const img = document.getElementById('shot')
+        return new Promise((done) => {
+          img.onload = () => {
+            img.hidden = false
+            const box = (id) => {
+              const r = document.getElementById(id).getBoundingClientRect()
+              return { name: id, x: r.x, y: r.y, width: r.width, height: r.height }
             }
-            img.src = src
-          })
-        },
-        { ...card, shoot: undefined, src: `data:image/png;base64,${shot.toString('base64')}` },
-      )
-    }
+            const h1 = document.getElementById('title')
+            const lineHeight = parseFloat(getComputedStyle(h1).lineHeight)
+            done({
+              boxes: ['mark', 'title', 'line', 'url'].map(box),
+              titleLines: Math.round(h1.getBoundingClientRect().height / lineHeight),
+            })
+          }
+          img.src = src
+        })
+      },
+      { ...card, shoot: undefined, src: `data:image/png;base64,${shot.toString('base64')}` },
+    )
+    // The words must survive the centre-square crop of a small preview (scripts/og-safe.mjs).
+    const problems = safeAreaProblems(measured.boxes, measured.titleLines)
+    if (problems.length) throw new Error(`${card.file}: ${problems.join('; ')}`)
     const png = await page.screenshot({ type: 'png' })
     await page.close()
     // A palette PNG: a card is a few flat colours and type, and must stay light for the crawlers

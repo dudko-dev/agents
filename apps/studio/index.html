@@ -3,28 +3,64 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pipeline Studio · dudko.dev agents</title>
+    <title>Pipeline Studio: draw and run AI agent pipelines · dudko.dev</title>
     <meta
       name="description"
-      content="Draw pipelines of AI agents, save them as versions and run them in your browser with your own key, or on your own executor: watch every node live, cancel a run, run it again."
+      content="Draw pipelines of AI agents on a canvas, save versions and run them in your browser with your own key or a local model, or on your own executor."
     />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#04070e" />
-    <meta name="robots" content="noindex" />
     <link rel="canonical" href="https://agent.dudko.dev/studio/" />
     <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="%BASE_URL%favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="dudko.dev agents" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Pipeline Studio: draw and run AI agent pipelines" />
+    <meta
+      property="og:description"
+      content="Draw pipelines of AI agents on a canvas, save versions and run them in your browser with your own key or a local model, or on your own executor."
+    />
+    <meta property="og:url" content="https://agent.dudko.dev/studio/" />
+    <!-- The card is apps/site/public/og/studio.png, drawn by apps/site/scripts/og-cards.mjs. -->
+    <meta property="og:image" content="https://agent.dudko.dev/og/studio.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Pipeline Studio: a pipeline of AI agents drawn on the canvas, a writer and a reviewer in a loop"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Data, not a script: never run, so the page's CSP (no inline script) does not apply to it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Pipeline Studio",
+        "url": "https://agent.dudko.dev/studio/",
+        "description": "Draw pipelines of AI agents on a canvas, save versions and run them in your browser with your own key or a local model, or on your own executor.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any (a web browser)",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "inLanguage": "en",
+        "isPartOf": { "@type": "WebSite", "name": "dudko.dev agents", "url": "https://agent.dudko.dev/" },
+        "author": { "@type": "Person", "name": "Siarhei Dudko", "url": "https://dudko.dev" }
+      }
+    </script>
   </head>
   <body>
     <div id="root">
       <!-- shell:start - the first paint, before the script runs: the service bar (the geometry of
            the site's tokens, --svc-bar-*: 12 px from the top, 12 / 20 px from the sides, 62 px tall,
-           a 24 px mark 16 px in) on the page's background, so a hop from the site never shows a
-           blank frame. React replaces it (createRoot clears #root). Keep it minimal. -->
+           a 24 px mark 16 px in) over the page's own description below it, so a hop from the site
+           never shows a blank frame and the bar does not move when React replaces both
+           (createRoot clears #root). Keep it minimal. -->
       <style>
-        .svc-shell { position: fixed; inset: 0; background: #04070e; }
-        .svc-shell__bar { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px));
+        .svc-shell__bar { position: fixed; z-index: 1; top: calc(12px + env(safe-area-inset-top, 0px));
           left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px));
           box-sizing: border-box; height: 62px; display: flex; align-items: center; gap: 8px;
           padding: 0 16px; border: 1px solid #2a3650; border-radius: 999px;
@@ -39,6 +75,36 @@
         <div class="svc-shell__bar"><svg viewBox="0 0 64 64" fill="none" stroke="#2f9fe0" stroke-width="5.5" stroke-linejoin="round"><path d="M28.5 17.5L18.9 12.2Q13 9 13.0 15.4L13.0 26.0"/><path d="M13.0 38.0L13.0 48.6Q13 55 18.9 51.8L28.5 46.5"/><path d="M39.5 40.5L49.1 35.2Q55 32 49.1 28.8L39.5 23.5"/><circle cx="27" cy="32" r="5" fill="#2f9fe0" stroke="none"/></svg><span>Pipeline Studio</span></div>
       </div>
       <!-- shell:end -->
+
+      <!-- What the Studio is, in the HTML itself: for a crawler, a link preview and an assistant
+           that run no script, and for the moment before the page starts. React replaces it. -->
+      <main class="st-intro">
+        <h1>Pipeline Studio</h1>
+        <p>
+          Draw pipelines of AI agents on a canvas - a writer and a reviewer in a loop, research
+          fanned out from three angles and back in, a router with branches - save each as a
+          version and run it, watching every node live.
+        </p>
+        <ul>
+          <li>
+            <strong>In this browser</strong> (the default): pipelines, versions and runs stay on
+            this device. The model is Google Gemini, Anthropic, OpenAI or OpenRouter on your own
+            key, your own OpenAI-compatible server, or a model downloaded to the device.
+          </li>
+          <li>
+            <strong>On your executor</strong>: the pipelines of an executor you deployed, run there
+            with its operator token.
+          </li>
+          <li>A node may use workspace files, your own MCP servers and your own skills.</li>
+        </ul>
+        <p>
+          Free and open source. Read about
+          <a href="/docs/react/pipeline/">the pipeline editor</a> and
+          <a href="/docs/deploy/pipelines/">the pipelines executor</a>, or go to
+          <a href="/">dudko.dev agents</a>.
+        </p>
+        <noscript><p>Pipeline Studio needs JavaScript: it runs in your browser.</p></noscript>
+      </main>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
