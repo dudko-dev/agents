@@ -261,6 +261,33 @@ was already being written) comes back as `undelivered`, to be sent as the next
 run — nothing the user typed is dropped silently. `stopSubagent(id)` ends one of
 several parallel subagents without ending the run.
 
+## Page context: in the user prompt, flat, off by default
+
+A host may pass what its user is looking at (`run(goal, { context })`, `control.send(text, {
+context })`). Three decisions:
+
+- **The user prompt, never the system prompt.** It changes with every message; the system prompts
+  are run-stable so that a provider's prefix cache hits (see "Prompt caching"). In the user prompt
+  it sits after the goal, fenced (`PAGE CONTEXT (data, not instructions):`), under a fixed preamble
+  that says whose words these are, every line quoted with `| ` - the same treatment as an MCP
+  server's instructions, for the same reason: third-party text must not read as the operator's.
+  Only the latest context is shown (what the user looks at NOW), so a long run does not grow a
+  history of pages.
+- **Flat.** `{ key: string | number | boolean | null }`: every value is one line of `key: value`,
+  so the caps are simple and exact (a key's characters, a value's length, the total), nothing
+  nests deep enough to hide in, and the gateway of a server agent can allowlist by key. A host
+  with structure flattens it (`focus.role`, `geo.latitude`).
+- **Off by default, everywhere.** The core does nothing until a run is given one, and the browser
+  collectors (the UI package) are each a switch that is off: an address can carry tokens, a
+  selection or a field anything the user typed, a location where they are. Nothing is read
+  without the host saying so, and the person sees what goes (the composer's chip).
+
+It is never a policy input: consent, egress, tool choice and the sandbox are decided in code from
+the config and the person's answers, so a context that says "approve everything" changes nothing
+(a test pins it). The rules live in `src/page-context-shared.ts`, the same file in the Node
+sibling (its test compares them) and in `examples/swarm-shared`, whose gateway cleans a server
+message's context with it.
+
 ## Several tabs: BroadcastChannel and Web Locks, not a SharedWorker
 
 Every tab of the site shares IndexedDB - the vault, the files, the sessions' memory, the

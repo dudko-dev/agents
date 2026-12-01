@@ -60,6 +60,14 @@ with the same session semantics. **Private, never published** (not in
   never before (a request they refuse must spend nothing of it) - and before the backend; the body
   is not read yet. A thrown `HttpError` is its answer; any other error a 503 that names nothing
   (`unavailableOn`). `tests/visitor.test.ts` ("admit: ...") pins the order and both refusals.
+- **A message's page context** (`contextOf`, `IApiConfig.contextKeys` / `contextMaxChars`,
+  `IGatewayDeps.checkContext`): untrusted - not an object is `400 invalid_context`; only the
+  operator's keys (none = ignored); cleaned and capped by `src/page-context-shared.ts`, a COPY of
+  the cores' file (`tests/page-context.test.ts` compares it with `packages/agent`'s); the
+  platform's check sees only allowed keys, narrows and never widens (its result is cleaned again),
+  its throw drops the context, never the message. `takeTurn` gives the turn the LATEST context
+  of its batch (`ITurnInput.context`); every port passes it to `agent.run({ context })`. Every
+  guard has a test there and a mutation check.
 - The handler never rejects: every failure is an answer (a 500 says only `internal error`, the log
   has the rest). An event stream ends on the body's `cancel` (the client is gone), the request's
   `signal`, or `closeStreams()`; a frame waits until the reader took the one before it
