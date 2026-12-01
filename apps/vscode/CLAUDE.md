@@ -71,19 +71,31 @@ Open VSX) - no `vsce publish` / `ovsx publish`, ever; not in `release-plan.mjs`.
   webview only names the keys of a message, the runner takes the host's values (`allowedContext`).
   A new key goes into `CONTEXT_KEYS` and `protocol.ts`'s `CONTEXT_MESSAGE_KEYS` (a test compares).
 - **Security boundary: commands** (`src/tools/process.ts`, `command-policy.ts`, `command-tools.ts`,
-  the command branch of `createApprovalHandler`): `planCommand` is the ONE place a command is
-  checked - one plain line (no control / invisible / bidi character: the card shows exactly what
-  runs), the `Bash(…)` deny rules read WIDELY (`commandWords`: quotes out, cut at every operator),
-  no `git push` in any form, never `.claude/settings`, the folder through the reading guard; the
+  the command branch of `createApprovalHandler`). THE CARD IS THE GATE (the person sees the exact
+  line and decides); the policy is a filter on top that FAILS CLOSED - a shell line cannot be read
+  airtight, so where the check cannot see what runs it refuses; never claim it catches everything.
+  `planCommand` is the ONE place a command is checked - one plain line (no control / invisible /
+  bidi character, `invisible.ts`: the card shows exactly what runs), the `Bash(…)` deny rules read
+  WIDELY (`readShell`: quotes out, cut into commands at every operator, `$(…)` / `sh -c` / `eval`
+  read too; a command word by its NAME - path, `./`, `\`, case, a file pattern in a command's
+  place; the rule's words in order in one command, through wrappers and options), with a deny rule
+  set every expansion refused, whatever the rules a command named by an expansion or a pattern / a
+  shell fed by a pipe / a git command with an expansion refused, no `git push` in any form the check
+  sees (`push` / `send-pack` / `alias` in a line that runs git), never `.claude/settings` nor a
+  shell write into `.claude/`, the folder through the reading guard; the
   handler plans it, refuses without asking, holds the plan per CALL (`CommandStore`), and the tool
   runs only a held plan that plans again the same (`samePlan`); `run_command` / `run_tests` are a
   forced rule 'ask' (no "always allow"), mounted only trusted + `ask-writes` + a `CommandHost`; the
   ONE way to skip the card is the person's exact list (`dudkoAgent.terminal.allowedCommands`,
   application-scoped, `exactlyAllowed`), and a project's `Bash(…)` ask still asks. The process: the
-  shell the person chose with the line as one argument, its own process group (Stop / timeout /
-  Ctrl+C / closing its terminal end the tree), stdin closed, VS Code's variables out; the output
-  cleaned, capped, under `COMMAND_NOTE`. The integration suite waits for the card BEFORE anything
-  else (as for a diff) - keep that pattern.
+  shell the person chose with the line as one argument (`spawnArgsOf`: cmd.exe gets it quoted as
+  Node quotes it, so `/s` leaves the card's line), its own process group (Stop / timeout / Ctrl+C /
+  closing its terminal end the tree; what it leaves running is stopped when the shell ends,
+  `backgroundStopped`), stdin closed, VS Code's variables out, `ADDED_ENV` added and listed on the
+  card; the output cleaned (invisible characters too), capped, under `COMMAND_NOTE`. A test run's
+  result is drawn under the answer by the webview (`test-run.ts`, `renderToolCard`; text only).
+  The integration suite waits for the card BEFORE anything else (as for a diff) - keep that
+  pattern.
 - **Security boundary: modes** (`src/modes.ts`, `agentConfig`): a mode only filters the tools that
   were mounted (`keeps`), its approval is the stricter of its own and the trust / setting's, the
   rules are the same in every mode; Review mounts nothing that writes or runs (core 'read-only'),

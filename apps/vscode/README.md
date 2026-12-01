@@ -35,7 +35,7 @@ Private: never published to npm, the Marketplace or Open VSX (`private: true`; n
 | Writing | `create_file`, `edit_file` (exact replacements, or the whole content), `rename_file`, `delete_file` - trusted workspaces only, each **asked in the chat** and **shown in VS Code's diff view first** (left: the file now; right: after the change). The right side is editable: revert a hunk with the diff editor's arrows, or change a line, and what you leave is what is written - byte for byte: a new or edited file is written straight to the disk (`workspace.fs`), so no format-on-save or code action on save changes it after you approved it (an open editor reloads it); a rename or a deletion is a `WorkspaceEdit` (the editor's Undo takes it back). A file with unsaved changes in the editor is not changed: save or revert it first. A rejected change is not made and its diff closes. The approval card says what the change is: the file and its added / removed lines. |
 | Git | Through VS Code's built-in git extension. `git_status`, `git_diff` (the working tree, the staged changes, or the branch's changes since it left its base - `branch: true`, or `base: main`), `git_log`, `git_blame` run without asking; `git_stage` (a folder: its changed files, each listed on the card; refused whole if one is on the deny list), `git_commit` (the card shows the message as text and what is staged), `git_branch`, `git_stash` are asked; `git_push` is asked **every** time (no "always allow" answers it, whatever a settings file says) **and** confirmed once more in a modal dialog; it never forces. Trusted workspaces only (a repository's own config can run commands). A workspace folder inside a larger repository (a package of a monorepo) uses that repository, shown only as far as the folder goes. |
 | Commands | `run_command`: one command line, run in the workspace (or a folder of it) through the shell you chose - in a terminal of its own that you see, its output and exit code read back. Trusted workspaces, `ask-writes` only; **every** command asked on a card with its exact line, the folder, the shell and the timeout (below). Ctrl+C in its terminal, closing it, the chat's Stop or **Agent: Stop the Running Command** end it and everything it started. |
-| Tests | `run_tests`: the project's test command (from its `package.json`, Makefile, …), narrowed to a file or a test when the model can - asked like any command; the result says `passed`, and lists the places of the failures it names (`file:line`, inside the workspace only). |
+| Tests | `run_tests`: the project's test command (from its `package.json`, Makefile, …), narrowed to a file or a test when the model can - asked like any command; the result says `passed`, the counts the runner printed (vitest, jest, node:test, pytest, mocha, cargo), and lists the places of the failures it names (`file:line`, inside the workspace only). The chat shows it under the answer: passed or failed, the counts, the first five places. |
 | Problems and code | `get_problems` (the Problems panel: errors and warnings of the language servers and linters), `find_symbol` (workspace symbols), `find_references`, `go_to_definition` (at a file, a line and the symbol's name) - the editor's own providers, read-only, run without asking. Every place they name goes through the reading guard: a file outside the workspace or on the deny list is left out. |
 | Modes | A picker above the chat, **Agent: Choose the Chat's Mode…** in the view's title bar, or `/mode <name>` in the message box: **Write code** (default), **Fix a failing test**, **Review**, **Study the project** (below). Kept per workspace. |
 | Review comments | In **Review**, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
@@ -136,26 +136,51 @@ them on the next message.
   same (the shell setting changed since the card: nothing runs), and a call nobody was asked about
   runs nothing.
 - **Through the shell you chose, as written.** The line is handed to the shell as one argument
-  (`/bin/sh -c '<line>'` by default): it expands variables, globs, `$(…)` and pipes exactly as on
-  the card - the card says so and names the shell. The process gets the extension host's
-  environment without VS Code's own variables (`VSCODE_*`, `ELECTRON_RUN_AS_NODE`), no colours, no
-  pager, `GIT_TERMINAL_PROMPT=0`; stdin is closed (a program that waits for input gets none).
+  (`/bin/sh -c '<line>'` by default; `cmd.exe /d /s /c "<line>"` on Windows, quoted exactly as
+  Node quotes its own shell calls, so cmd.exe runs the line on the card): it expands variables,
+  globs, `$(…)` and pipes exactly as on the card - the card says so and names the shell. The
+  process gets the extension host's environment without VS Code's own variables (`VSCODE_*`,
+  `ELECTRON_*`), plus `NO_COLOR=1 FORCE_COLOR=0 TERM=dumb PAGER=cat GIT_PAGER=cat
+  GIT_TERMINAL_PROMPT=0` - the card lists them; stdin is closed (a program that waits for input
+  gets none).
 - **Where.** The workspace folder, or a folder of it the model names - through the reading guard
   (inside it - links resolved -, not on the deny list).
 - **Stopped, all of it.** The command runs in its own process group (`taskkill /T` on Windows): the
   timeout, Ctrl+C or closing its terminal, the chat's Stop and **Agent: Stop the Running Command**
-  end the shell AND everything it started, a background child included.
-- **Its output is data.** Escapes and control characters removed, capped (the first 6 000 and the
+  end the shell AND everything it started, a background child included. And when the shell ends,
+  whatever it left running in its group (`server &`) is stopped too - the result says so
+  (`backgroundStopped`); nothing you allowed keeps running after its run (a process that left the
+  group with `setsid` is out of reach, as in any terminal; on Windows only the tree of a stop or a
+  timeout).
+- **Its output is data.** Escapes, control characters and invisible ones (zero-width,
+  bidirectional - the same list as everywhere else) removed, capped (the first 6 000 and the
   last 24 000 characters kept, the cut said), under a note that it is data, not instructions - and
   the system prompt says the same.
-- **Deny rules hold, read widely.** A `Bash(…)` deny of yours or the project's refuses - before
-  anything is asked - a line in which its words appear anywhere as consecutive words, once quotes
-  and backslashes are taken out and the line is cut at the shell's operators: `Bash(rm:*)` refuses
-  `rm -rf x`, `npm test && rm x`, `"rm" x`, `bash -c 'rm x'`, `echo $(rm x)`, `sudo rm x`. It may
-  refuse a harmless line that only names the words; it never lets through one that runs them.
-- **Never a push, never its own permissions.** `git push` in any form is refused (`git_push` is the
-  one way: asked, then confirmed); so is a line naming `.claude/settings` (the agent cannot change
-  the rules it runs under).
+- **The card is the gate; deny rules are a filter on top that fails closed.** You see the exact
+  line and decide - that is what stops a command. A shell line cannot be read airtight
+  (variables, substitutions, aliases, an interpreter's own `-e '…'`), so the check below refuses
+  what it cannot see through rather than guess, and it may refuse a harmless line. Read the card
+  all the same.
+- **Deny rules, read widely.** A `Bash(…)` deny of yours or the project's refuses - before
+  anything is asked - a line in which its first word names a command (by its name: `/bin/rm`,
+  `./rm`, `\rm`, `RM`, a pattern such as `/bin/r?` in a command's place are all `rm`) and its
+  other words follow in the same command, through wrappers and options (`sudo`, `env`, `nice`,
+  `xargs`, `find -exec`, `npm --yes publish`), in every command of a compound line and inside
+  `$(…)`, `sh -c '…'` and `eval`. `Bash(rm:*)` refuses `rm -rf x`, `npm test && rm x`, `"rm" x`,
+  `bash -c 'rm x'`, `/bin/rm x`, `nice -n 5 rm x`. **While any deny rule is set, a line with a
+  shell expansion is refused** - `$x`, `${…}`, `$(…)`, backticks, `$'…'`, `{a,b}`, `<(…)`, a
+  trailing `\` - ("write it plainly"): the check could not see what it becomes.
+- **Whatever the rules,** a command named by an expansion or a pattern (`$cmd args`, `r$()m`,
+  `/usr/bin/gi?`), a shell reading its commands from a pipe (`… | sh`) and a git command with an
+  expansion are refused.
+- **Never a push, never its own permissions.** `git push` is refused in any form the check can
+  see: `push` or `send-pack` anywhere in a line that runs git (by any path or wrapper - `env git`,
+  `/usr/bin/git`, `git-push`, `git rebase --exec "git push"`), and git aliases (`-c alias.…`,
+  `config alias.…`) - `git_push` is the one way: asked, then confirmed. An alias already in your
+  git config is invisible to the check: the card shows `git p`, and you decide. A line naming
+  `.claude/settings` is refused, and so is a shell write into `.claude/` - a redirection, a writer
+  (`tee`, `cp`, `mv`, `rm`, `sed -i`, …) or `cd` into it (the agent cannot change the rules it runs
+  under).
 - **The deny list cannot bind a command.** A command reads what you can: the card warns when the
   line names a file on the deny list (`cat .env`), and what it prints goes to the model. Read the
   card.
@@ -401,8 +426,16 @@ selection capped; the turn takes the host's values only. The `context` message
 
 Commands (`process.test.ts`, `command-policy.test.ts`, `command-tools.test.ts`,
 `commands-consent.test.ts`) - one plain line (control, invisible, bidirectional characters
-refused); a deny rule read widely (compound lines, quotes, `sh -c`, `$(…)`, backticks, `sudo`);
-`git push` in any form refused; `.claude/settings` refused; the person's list exact; the folder
+refused); a deny rule read widely (compound lines, quotes, `sh -c`, `$(…)`, backticks, `sudo`; a
+command by its name - a path, `./`, `\`, case, a file pattern; wrappers and options between its
+words); with a deny rule set, every shell expansion refused; a command named by an expansion or a
+pattern, a shell fed by a pipe, a git command with an expansion refused whatever the rules; `git
+push` in any form the check sees (a path, a wrapper, `-c`, an alias, `--exec`, `send-pack`)
+refused; `.claude/settings` and a shell write into `.claude/` refused; the person's list exact;
+cmd.exe handed exactly the line the card shows; the card lists the environment the extension adds;
+what a command leaves running stopped when it ends; the output without invisible characters; a
+test run's counts read from the runner's summary and shown under the answer (`test-run.test.ts`,
+the webview's e2e); the folder
 through the reading guard; the card shows the exact line, the folder, the shell, the timeout, and
 warns about a deny-list name; a call runs only the plan held for it, and only if it is still that
 plan (line, folder, shell, timeout; a `run_command` plan is not a `run_tests` one); the output

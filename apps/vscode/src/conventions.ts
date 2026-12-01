@@ -17,6 +17,7 @@
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { parseSkillMarkdown, type ISkill, type ToolPermission } from '@dudko.dev/agent'
+import { stripInvisible } from './tools/invisible.ts'
 import {
   PathRefusedError,
   createDenyList,
@@ -74,12 +75,9 @@ const NESTED_FILES: Partial<Record<keyof InstructionSwitches, string>> = {
   gemini: 'GEMINI.md',
 }
 
-// Zero-width, bidirectional controls and other invisible characters (a hidden instruction).
-const INVISIBLE = /[­᠎​-‏‪-‮⁠-⁯﻿\u{E0000}-\u{E007F}]/gu
-
 /** Text of the repository, made safe to quote: invisible characters gone, capped, `| `-quoted. */
 export const quoteRepositoryText = (text: string, max: number): { text: string; cut: boolean } => {
-  const clean = text.replace(INVISIBLE, '').replace(/\r\n?/g, '\n').trim()
+  const clean = stripInvisible(text).replace(/\r\n?/g, '\n').trim()
   const cut = clean.length > max
   const kept = cut ? clean.slice(0, max) : clean
   return {
@@ -371,7 +369,7 @@ export const loadSkills = async (
           read.markdown,
           read.files.map((f) => ({
             path: f.path,
-            content: `${SKILL_FILE_PREAMBLE(`${where}/${f.path}`)}${f.content.replace(INVISIBLE, '')}`,
+            content: `${SKILL_FILE_PREAMBLE(`${where}/${f.path}`)}${stripInvisible(f.content)}`,
           })),
         )
       } catch (err) {
@@ -387,7 +385,7 @@ export const loadSkills = async (
       out.skills.push({
         ...skill,
         description,
-        content: `${SKILL_PREAMBLE(where)}${skill.content.replace(INVISIBLE, '')}`,
+        content: `${SKILL_PREAMBLE(where)}${stripInvisible(skill.content)}`,
       })
       out.sources.push({ name: skill.name, where })
     }
@@ -697,12 +695,12 @@ export const renderEditorFacts = (
     const v = values[key]
     if (v === undefined || v === null || v === '') continue
     if (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') continue
-    const text = String(v).replace(INVISIBLE, '').replace(/\s+/g, ' ').slice(0, 100)
+    const text = stripInvisible(String(v)).replace(/\s+/g, ' ').slice(0, 100)
     lines.push(`- ${key}: ${text}`)
   }
   const ex = excludes
     .slice(0, 30)
-    .map((g) => g.replace(INVISIBLE, '').replace(/\s+/g, '').slice(0, 100))
+    .map((g) => stripInvisible(g).replace(/\s+/g, '').slice(0, 100))
     .filter(Boolean)
   if (ex.length) lines.push(`- files.exclude: ${ex.join(', ')}`)
   return lines.length

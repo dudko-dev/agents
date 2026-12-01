@@ -98,6 +98,12 @@ test('guard: the card shows the exact line, the folder, the shell, the timeout; 
   assert.match(card, /^In: src$/m)
   assert.match(card, /Through: \/bin\/sh -c/)
   assert.match(card, /Stopped after 30 s/)
+  // The environment the extension adds, said; what it leaves running is stopped.
+  assert.match(
+    card,
+    /^Environment: yours, with NO_COLOR=1 FORCE_COLOR=0 TERM=dumb PAGER=cat GIT_PAGER=cat GIT_TERMINAL_PROMPT=0 and without VS Code's own variables\.$/m,
+  )
+  assert.match(card, /anything it leaves running is stopped when it ends/)
   assert.doesNotMatch(card, /Warning/)
   const warned = describeCommand(await planCommand(o, 'run_command', { command: 'cat .env' }))
   assert.match(warned, /Warning: it names \.env - on your deny list/)
@@ -203,7 +209,7 @@ test(
     const store = createCommandStore()
     const o = { host, settings: settingsOf(), commandDeny: () => [] as string[] }
     const tools = createCommandTools({ ...o, commands: r.host, store })
-    const line = "echo 'FAIL src/a.test.ts:2:1'; exit 1"
+    const line = "echo 'FAIL src/a.test.ts:2:1'; echo 'Tests  1 failed | 4 passed (5)'; exit 1"
     store.hold('t1', await planCommand(o, 'run_tests', { command: line }))
     const out = (await tools.run_tests!.execute!({ command: line }, {
       toolCallId: 't1',
@@ -211,6 +217,8 @@ test(
     } as never)) as Record<string, unknown>
     assert.equal(out.passed, false)
     assert.deepEqual(out.failures, [{ path: 'src/a.test.ts', line: 2 }])
+    // The counts the runner printed (the chat shows them under the answer).
+    assert.deepEqual(out.counts, { passed: 4, failed: 1 })
     // A plan for run_command is not a plan for run_tests.
     store.hold('t2', await planCommand(o, 'run_command', { command: 'true' }))
     assert.match(

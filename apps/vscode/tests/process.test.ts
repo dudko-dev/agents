@@ -8,8 +8,10 @@ import {
   capOutput,
   cleanOutput,
   commandEnv,
+  ADDED_ENV,
   runProcess,
   shellOf,
+  spawnArgsOf,
 } from '../src/tools/process.ts'
 import { tempDir } from './helpers/fs-host.ts'
 
@@ -41,6 +43,47 @@ test('guard: the output is plain text - ANSI escapes and control characters out'
   assert.equal(cleanOutput('10%\r50%\r100%\ndone'), '100%\ndone')
   assert.equal(cleanOutput('bell\x07 nul\x00 c1\x9b'), 'bell nul c1')
   assert.equal(cleanOutput('tab\tkept'), 'tab\tkept')
+})
+
+test('guard: the output has no invisible or bidirectional characters (the shared list)', () => {
+  // Read right to left, "safe" would show where something else is written.
+  assert.equal(cleanOutput('a\u202esafe\u202c b'), 'asafe b')
+  assert.equal(cleanOutput('zero\u200bwidth\u2060join\ufeffbom'), 'zerowidthjoinbom')
+  assert.equal(cleanOutput('iso\u2066late\u2069 tag\u{E0041}'), 'isolate tag')
+  assert.equal(cleanOutput('héllo — 世界'), 'héllo — 世界')
+})
+
+// What cmd.exe runs, from the command line `spawn` builds verbatim: `/s` strips the first and the
+// last quote of what follows `/c` when it starts with one.
+const cmdRuns = (args: string[]): string => {
+  const rest = args.slice(args.indexOf('/c') + 1).join(' ')
+  if (!rest.startsWith('"')) return rest
+  const last = rest.lastIndexOf('"')
+  return rest.slice(1, last) + rest.slice(last + 1)
+}
+
+test('guard: cmd.exe gets the line the card shows - wrapped as Node wraps it for /s', () => {
+  const cmd = shellOf('', 'win32')
+  for (const line of [
+    'npm test',
+    '"C:\\Program Files\\nodejs\\node.exe" --version',
+    'echo "a b" && echo "c"',
+    'dir "x y"',
+  ]) {
+    const spec = spawnArgsOf(cmd, line)
+    assert.equal(spec.file, 'cmd.exe')
+    assert.equal(spec.verbatim, true)
+    assert.equal(cmdRuns(spec.args), line, line)
+  }
+  const chosen = spawnArgsOf(shellOf('C:\\Windows\\System32\\cmd.exe'), '"a" b')
+  assert.equal(chosen.verbatim, true)
+  assert.equal(cmdRuns(chosen.args), '"a" b')
+  // Every other shell takes the line as one argument, as it is (Node quotes it if needed).
+  const bash = spawnArgsOf(shellOf('/bin/bash'), '"a" b')
+  assert.deepEqual(bash, { file: '/bin/bash', args: ['-c', '"a" b'], verbatim: false })
+  const pwsh = spawnArgsOf(shellOf('pwsh'), '"a" b')
+  assert.equal(pwsh.verbatim, false)
+  assert.equal(pwsh.args.at(-1), '"a" b')
 })
 
 test('guard: the output is capped - its start and its end kept, the cut said', () => {
@@ -165,6 +208,55 @@ test(
     await until(() => !alive(child!), 'the background child to end')
   },
 )
+
+test(
+  'guard: what a command leaves running is stopped when it ends, and the result says so',
+  { skip: POSIX },
+  async () => {
+    let child: number | undefined
+    const started = Date.now()
+    const r = await runProcess({
+      shell: sh,
+      // Its output elsewhere: the shell ends at once, the child would run on.
+      commandLine: 'sleep 60 > /dev/null 2>&1 & echo "child $!"',
+      cwd: await tempDir(),
+      timeoutMs: 30_000,
+      onData: (d) => {
+        const m = /child (\d+)/.exec(d)
+        if (m) child = Number(m[1])
+      },
+    })
+    assert.ok(child, 'the background child was started')
+    assert.equal(r.exitCode, 0)
+    assert.equal(r.backgroundStopped, true)
+    assert.equal(r.timedOut, undefined)
+    assert.ok(Date.now() - started < 10_000)
+    await until(() => !alive(child!), 'the background child to end')
+    // Holding the output: the run does not wait for the timeout either.
+    const held = await runProcess({
+      shell: sh,
+      commandLine: 'sleep 60 & echo started',
+      cwd: await tempDir(),
+      timeoutMs: 30_000,
+    })
+    assert.equal(held.backgroundStopped, true)
+    assert.equal(held.timedOut, undefined)
+    // Nothing left behind: nothing said.
+    const plain = await runProcess({
+      shell: sh,
+      commandLine: 'echo x',
+      cwd: await tempDir(),
+      timeoutMs: 5000,
+    })
+    assert.equal(plain.backgroundStopped, undefined)
+  },
+)
+
+test('the environment the card lists is the one a command gets', () => {
+  const env = commandEnv({ PATH: '/bin', VSCODE_PID: '1', ELECTRON_RUN_AS_NODE: '1' })
+  for (const [k, v] of Object.entries(ADDED_ENV)) assert.equal(env[k], v, k)
+  assert.deepEqual(Object.keys(env).sort(), ['PATH', ...Object.keys(ADDED_ENV)].sort())
+})
 
 test('a shell that does not exist: an error, not a throw', async () => {
   const r = await runProcess({

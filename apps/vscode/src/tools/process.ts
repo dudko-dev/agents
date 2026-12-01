@@ -2,10 +2,11 @@
 // written - the shell expands it exactly as the card showed), in its own process group, stdin
 // closed, with a timeout and a stop that end the WHOLE tree (the group on POSIX, `taskkill /T` on
 // Windows). Its output is taken as text, ANSI escapes and other control characters removed,
-// capped (the first and the last part kept). No `vscode` here: tested in Node
+// invisible / bidirectional characters out (`invisible.ts`), capped (the first and the last part kept). No `vscode` here: tested in Node
 // (`tests/process.test.ts`); `vscode-host.ts` mirrors the output into a terminal the person sees.
 import { spawn, execFile } from 'node:child_process'
 import path from 'node:path'
+import { stripInvisible } from './invisible.ts'
 
 export const PROCESS_LIMITS = {
   /** Characters of output kept for the model (head + tail). */
@@ -58,18 +59,20 @@ const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g
 
 /** Terminal output → plain text: escapes out, `\r\n` → `\n`, a line redrawn by `\r` kept last. */
 export const cleanOutput = (raw: string): string =>
-  raw
-    .replace(ANSI, '')
-    .replace(/\r\n/g, '\n')
-    .split('\n')
-    .map((line) => {
-      const parts = line.split('\r')
-      // A progress line redrawn with `\r`: what was drawn last (ignoring a trailing `\r`).
-      for (let i = parts.length - 1; i >= 0; i--) if (parts[i]) return parts[i]!
-      return ''
-    })
-    .join('\n')
-    .replace(CONTROL, '')
+  stripInvisible(
+    raw
+      .replace(ANSI, '')
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .map((line) => {
+        const parts = line.split('\r')
+        // A progress line redrawn with `\r`: what was drawn last (ignoring a trailing `\r`).
+        for (let i = parts.length - 1; i >= 0; i--) if (parts[i]) return parts[i]!
+        return ''
+      })
+      .join('\n')
+      .replace(CONTROL, ''),
+  )
 
 /** Output capped for a model: the start and the end kept, what was left out said. */
 export const capOutput = (
@@ -86,6 +89,16 @@ export const capOutput = (
   }
 }
 
+/** What the extension adds to a command's environment (the card lists it). */
+export const ADDED_ENV: Readonly<Record<string, string>> = {
+  NO_COLOR: '1',
+  FORCE_COLOR: '0',
+  TERM: 'dumb',
+  PAGER: 'cat',
+  GIT_PAGER: 'cat',
+  GIT_TERMINAL_PROMPT: '0',
+}
+
 /** The environment a command gets: the extension host's, without what is VS Code's own. */
 export const commandEnv = (base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = {}
@@ -97,13 +110,31 @@ export const commandEnv = (base: NodeJS.ProcessEnv = process.env): NodeJS.Proces
     env[k] = v
   }
   // No colours, no pager, no prompt that would wait on a closed stdin.
-  env.NO_COLOR = '1'
-  env.FORCE_COLOR = '0'
-  env.TERM = 'dumb'
-  env.PAGER = 'cat'
-  env.GIT_PAGER = 'cat'
-  env.GIT_TERMINAL_PROMPT = '0'
-  return env
+  return { ...env, ...ADDED_ENV }
+}
+
+const isCmd = (file: string): boolean =>
+  path
+    .basename(file.replace(/\\/g, '/'))
+    .toLowerCase()
+    .replace(/\.exe$/, '') === 'cmd'
+
+/**
+ * What `spawn` is handed for a line: the shell, its arguments, the line - built as Node builds
+ * its own `shell: true` call. `cmd.exe /d /s /c` takes the rest of its command line VERBATIM and,
+ * with `/s`, strips the first and the last quote of it: the line is wrapped in one pair of quotes
+ * so that what cmd.exe runs is exactly the line on the card (a line starting with `"` included).
+ */
+export const spawnArgsOf = (
+  shell: ShellSpec,
+  commandLine: string,
+): { file: string; args: string[]; verbatim: boolean } => {
+  const cmd = isCmd(shell.path)
+  return {
+    file: shell.path,
+    args: [...shell.args, cmd ? `"${commandLine}"` : commandLine],
+    verbatim: cmd,
+  }
 }
 
 export interface RunRequest {
@@ -126,6 +157,8 @@ export interface RunResult {
   truncated?: true
   timedOut?: true
   stopped?: true
+  /** It left something running when it ended (`cmd &`): that was stopped with its group. */
+  backgroundStopped?: true
   /** It could not start (the shell missing). */
   error?: string
 }
@@ -155,15 +188,17 @@ export const runProcess = (req: RunRequest): Promise<RunResult> =>
     let timedOut = false
     let stopped = false
     let settled = false
-    const child = spawn(req.shell.path, [...req.shell.args, req.commandLine], {
+    let backgroundStopped = false
+    const spec = spawnArgsOf(req.shell, req.commandLine)
+    const child = spawn(spec.file, spec.args, {
       cwd: req.cwd,
       env: req.env ?? commandEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
       // Its own process group: a stop ends the children it started too.
       detached: process.platform !== 'win32',
       windowsHide: true,
-      // cmd.exe takes its command line as written (no quoting by Node).
-      windowsVerbatimArguments: path.basename(req.shell.path).toLowerCase().startsWith('cmd'),
+      // cmd.exe takes its command line as written (no quoting by Node): `spawnArgsOf` quotes it.
+      windowsVerbatimArguments: spec.verbatim,
     })
     const take = (chunk: Buffer) => {
       const text = chunk.toString('utf8')
@@ -212,8 +247,22 @@ export const runProcess = (req: RunRequest): Promise<RunResult> =>
         ...(capped.truncated || dropped ? { truncated: true } : {}),
         ...(timedOut ? { timedOut: true } : {}),
         ...(stopped ? { stopped: true } : {}),
+        ...(backgroundStopped ? { backgroundStopped: true } : {}),
       })
     }
+    // The shell ended: whatever it left running in its group (`cmd &`, a daemon that kept the
+    // group) is stopped now - nothing the person allowed keeps running after the run (POSIX; a
+    // process that left the group with `setsid` is out of reach, as in any terminal).
+    child.on('exit', () => {
+      if (child.pid === undefined || process.platform === 'win32') return
+      try {
+        process.kill(-child.pid, 0)
+      } catch {
+        return
+      }
+      if (!timedOut && !stopped) backgroundStopped = true
+      killTree(child.pid, true)
+    })
     child.on('error', (err) =>
       finish({
         exitCode: null,

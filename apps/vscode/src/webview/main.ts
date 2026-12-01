@@ -6,6 +6,7 @@ import '@dudko.dev/agent-web-element'
 import { createBridgeFetch } from '../bridge.ts'
 import { MODE_HINTS, MODE_LABELS, WORK_MODES, isWorkMode, type WorkMode } from '../mode-names.ts'
 import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol.ts'
+import { testRunView } from '../test-run.ts'
 
 interface VsCodeApi {
   postMessage(message: WebviewMessage): void
@@ -22,6 +23,7 @@ interface ChatElement extends HTMLElement {
   theme?: string
   pageContext?: { extra: () => Record<string, string> } | undefined
   composer?: unknown
+  renderToolCard?: (call: { name: string; status: string; output?: unknown }) => Node | undefined
 }
 
 const vscode = acquireVsCodeApi()
@@ -86,6 +88,42 @@ const modeCommand = {
     if (found) pickMode(found)
   },
 }
+/**
+ * A test run under the answer: passed or failed, the counts, the first failure places - from the
+ * tool's result, as text (`textContent`: the output is data, never markup). The chat's own
+ * `awr-memory` card classes, so it follows the theme inside the chat's shadow root.
+ */
+const testRunCard = (output: unknown): Node | undefined => {
+  const view = testRunView(output)
+  if (!view) return undefined
+  const card = document.createElement('div')
+  card.className = 'awr-memory awr-testrun'
+  card.dataset.state = view.state
+  const body = document.createElement('div')
+  body.className = 'awr-memory__body'
+  const label = document.createElement('span')
+  label.className = 'awr-memory__label'
+  label.textContent = 'Test run'
+  const head = document.createElement('span')
+  head.className = 'awr-memory__text'
+  head.textContent = `${view.state === 'passed' ? '✓' : '✗'} ${view.state[0]!.toUpperCase()}${view.state.slice(1)}${view.summary ? ` - ${view.summary}` : ''}`
+  body.append(label, head)
+  for (const place of view.failures) {
+    const line = document.createElement('code')
+    line.className = 'awr-memory__label'
+    line.textContent = place
+    body.append(line)
+  }
+  if (view.more) {
+    const more = document.createElement('span')
+    more.className = 'awr-memory__label'
+    more.textContent = `and ${view.more} more`
+    body.append(more)
+  }
+  card.append(body)
+  return card
+}
+
 /** The editor's context the host sent last (empty: nothing is shared). */
 let editorContext: Record<string, string> = {}
 const sharing = () => ({ extra: () => editorContext })
@@ -104,6 +142,8 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   // settings, all off by default): the chat's "Sharing" chip shows it before a message goes.
   el.pageContext = sharing()
   el.composer = { commands: [modeCommand] }
+  el.renderToolCard = (call) =>
+    call.name === 'run_tests' && call.status === 'done' ? testRunCard(call.output) : undefined
   if (sessionId) el.session = sessionId
   el.addEventListener('dd-agent-session', (event) => {
     const id = (event as CustomEvent<{ sessionId?: string }>).detail?.sessionId

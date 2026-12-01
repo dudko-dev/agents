@@ -339,3 +339,76 @@ test('a command is asked on its card with the exact line, allowed with its butto
   gateway.close()
   await runner.dispose()
 })
+
+test('a test run: its card wraps the line at spaces; the result under the answer shows the counts and the failures', async ({
+  page,
+}) => {
+  session = undefined
+  await page.setViewportSize({ width: 320, height: 700 })
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  await writeFile(path.join(root, 'src', 'retry.test.ts'), 'a\nb\nc\nd\ne\nf\ng\nh\ni\n')
+  const line = 'npx vitest run src/retry.test.ts --reporter=default && git status --short'
+  const { model } = scriptedModel((call) => {
+    if (call.stage === 'planner')
+      return { text: planJson([{ id: 's1', description: 'Run the test', tools: ['run_tests'] }]) }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer') return { text: 'One test fails.' }
+    if (call.toolResults.length === 0)
+      return { toolCalls: [{ name: 'run_tests', input: { command: line } }] }
+    return { text: 'ok' }
+  })
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'x', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 2,
+    }),
+    key: async () => undefined,
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    commands: {
+      run: async () => ({
+        exitCode: 1,
+        output: [
+          ' FAIL  src/retry.test.ts > backoff > doubles',
+          'AssertionError: expected 750 to be 1000',
+          ' ❯ src/retry.test.ts:9:24',
+          '      Tests  1 failed | 4 passed (5)',
+          '<b>not markup</b>',
+        ].join('\n'),
+      }),
+    },
+    commandSettings: () => ({ shell: shellOf(''), timeoutSeconds: 30, allowed: [] }),
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  await openView(page, gateway)
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await box.fill('Run the retry test')
+  await box.press('Enter')
+  const allow = chat.getByRole('button', { name: 'Allow once' })
+  await expect(allow).toBeVisible()
+  // Each word of the card is drawn whole on one line (no break after `--`), at every width.
+  const words = chat.locator('.awr-approval__word')
+  await expect(words.filter({ hasText: /^--short$/ })).toHaveCount(1)
+  for (let width = 260; width <= 420; width += 6) {
+    await page.setViewportSize({ width, height: 700 })
+    const split = await words.evaluateAll((spans) =>
+      spans.filter((s) => s.getClientRects().length > 1).map((s) => s.textContent),
+    )
+    expect(split, `at ${width}px`).toEqual([])
+  }
+  await allow.click()
+  await expect(chat.getByText('One test fails.')).toBeVisible()
+  const card = chat.locator('.awr-testrun')
+  await expect(card).toHaveAttribute('data-state', 'failed')
+  await expect(card).toContainText('Failed - 1 failed · 4 passed')
+  await expect(card).toContainText('src/retry.test.ts:9')
+  expect(await card.locator('b').count()).toBe(0)
+  gateway.close()
+  await runner.dispose()
+})

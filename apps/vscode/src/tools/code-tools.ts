@@ -17,6 +17,7 @@ import {
   resolveWorkspacePath,
   type ResolvedPath,
 } from './paths.ts'
+import { stripInvisible } from './invisible.ts'
 import { DATA_NOTE, type WorkspaceHost } from './workspace-tools.ts'
 
 export const CODE_LIMITS = {
@@ -77,11 +78,11 @@ export interface ReviewHost {
   add(comment: ReviewComment): Promise<void>
 }
 
-// Invisible characters and controls out of what a provider or a model says (newlines kept).
-const CLEAN =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f​-‏‪-‮⁠-⁯﻿]/g
-const clean = (text: string, max: number): string => text.replace(CLEAN, '').slice(0, max)
+// Controls (newlines and tabs kept) and invisible characters out of what a provider or a model says.
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g
+const clean = (text: string, max: number): string =>
+  stripInvisible(text.replace(CONTROL, '')).slice(0, max)
 
 const failure = (err: unknown): { error: string } => ({
   error:

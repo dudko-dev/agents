@@ -36,8 +36,9 @@ import {
   resolveWorkspacePath,
   type WorkspaceFolder,
 } from './paths.ts'
-import type { RunResult, ShellSpec } from './process.ts'
+import { ADDED_ENV, type RunResult, type ShellSpec } from './process.ts'
 import type { WorkspaceHost } from './workspace-tools.ts'
+import { testCounts } from '../test-run.ts'
 
 export const COMMAND_TOOL_NAMES = ['run_command', 'run_tests'] as const
 export type CommandToolName = (typeof COMMAND_TOOL_NAMES)[number]
@@ -174,7 +175,10 @@ export const describeCommand = (plan: CommandPlan): string => {
     '',
     `In: ${plan.cwdDisplay}`,
     `Through: ${plan.shell.label} - the shell expands it as written (variables, globs, pipes).`,
-    `Stopped after ${Math.round(plan.timeoutMs / 1000)} s, or by Stop. Its output goes to the model.`,
+    `Environment: yours, with ${Object.entries(ADDED_ENV)
+      .map(([k, v]) => `${k}=${v}`)
+      .join(' ')} and without VS Code's own variables.`,
+    `Stopped after ${Math.round(plan.timeoutMs / 1000)} s, or by Stop; anything it leaves running is stopped when it ends. Its output goes to the model.`,
   ]
   if (plan.denied.length) {
     lines.push(
@@ -260,14 +264,19 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
         exitCode: result.exitCode,
         ...(result.timedOut ? { timedOut: true } : {}),
         ...(result.stopped ? { stopped: true } : {}),
+        ...(result.backgroundStopped
+          ? { backgroundStopped: 'it left processes running; they were stopped when it ended' }
+          : {}),
         ...(result.error ? { error: result.error } : {}),
         output: result.output,
         ...(result.truncated ? { truncated: true } : {}),
       }
       if (name !== 'run_tests') return out
+      const counts = testCounts(result.output)
       return {
         ...out,
         passed: result.exitCode === 0 && !result.timedOut && !result.stopped,
+        ...(counts ? { counts } : {}),
         failures: await failureLocations(options.host, now.folder, now.cwd, result.output),
       }
     } catch (err) {
@@ -294,7 +303,7 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
     run_tests: withApprovalSummary(
       tool({
         description:
-          "Run the project's tests with a command (from its package.json scripts, Makefile, …), narrowed to a file or a test when you can - e.g. `npx vitest run src/a.test.ts`, `pytest tests/test_a.py -k name`. Asked first, like any command. Returns `passed`, the exit code, the output and the places of failures it names (file:line).",
+          "Run the project's tests with a command (from its package.json scripts, Makefile, …), narrowed to a file or a test when you can - e.g. `npx vitest run src/a.test.ts`, `pytest tests/test_a.py -k name`. Asked first, like any command. Returns `passed`, the counts the runner printed, the exit code, the output and the places of failures it names (file:line).",
         inputSchema: commandInput,
         execute: (input, o) => run('run_tests', input, o),
       }),
