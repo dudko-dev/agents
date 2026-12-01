@@ -159,3 +159,20 @@ test('exitDurationMs: delay + duration, 0 without an animation', () => {
   assert.equal(exitDurationMs(style('a, b', '0.1s, 0.3s')), 300)
   assert.equal(exitDurationMs(style('awr-fade-out', '0s')), 0)
 })
+
+test('what leaves has an exit: menus shrink, dialogs fade, the sheet slides down, cards fold', () => {
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*animation:[^}]*)\}/g)]
+    .map((m) => ({ selector: m[1]!.replace(/\/\*[\s\S]*?\*\//g, '').trim(), body: m[2]! }))
+    .filter((r) => r.selector.includes('.is-leaving'))
+  const exitOf = (cls: string): string | undefined =>
+    rules.find((r) => r.selector.includes(cls))?.body.match(/animation:\s*([\w-]+)/)?.[1]
+  assert.equal(exitOf('.awr-menu'), 'awr-pop-out')
+  assert.equal(exitOf('.awr-pagectx__details'), 'awr-pop-out')
+  assert.equal(exitOf('.awr-viewer'), 'awr-fade-out')
+  assert.equal(exitOf('.awr-filedialog'), 'awr-fade-out')
+  assert.equal(exitOf('.awr-chat__appsheet'), 'awr-sheet-out-down')
+  for (const card of ['.awr-approval', '.awr-question', '.awr-elicit', '.awr-notice'])
+    assert.equal(exitOf(card), 'awr-fold-out', card)
+  // Every exit on the exit token or a shorter-than-entry one, never a fixed time.
+  for (const r of rules) assert.match(r.body, /var\(--awr-motion-duration-(exit|base)/)
+})

@@ -186,6 +186,12 @@ export interface AgentControllerSnapshot extends AgentUiState {
   pendingQuestions: PendingQuestion[]
   /** The consent policy in effect. */
   approvalMode: ToolApprovalMode
+  /**
+   * A conversation is being read back (an agent on a server: the session's stream replaying what
+   * was said): its transcript is on the way, so a view shows a placeholder - not the empty state.
+   * Absent (false) for an agent in the page, whose saved chats say so themselves.
+   */
+  restoring?: boolean
 }
 
 // ── the methods ──────────────────────────────────────────────────────────

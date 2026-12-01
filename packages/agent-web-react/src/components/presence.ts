@@ -66,3 +66,89 @@ export const usePresence = (
     className: closing ? 'is-closing' : open && entering.current ? 'is-entering' : undefined,
   }
 }
+
+/** What leaves softly when React removes it (a ghost of it plays its exit: `useExitGhosts`). */
+export const EXIT_GHOST_SELECTOR = [
+  '.awr-menu',
+  '.awr-frame__menu',
+  '.awr-pagectx__details',
+  '.awr-viewer',
+  '.awr-filedialog',
+  '.awr-sheet__scrim',
+  '.awr-chat__appsheet',
+  '.awr-approvals',
+  '.awr-approval',
+  '.awr-questions',
+  '.awr-question',
+  '.awr-elicits',
+  '.awr-elicit',
+  '.awr-elicit-outcome',
+  '.awr-question-outcome',
+  '.awr-notices',
+  '.awr-notice',
+  '.awr-queued__item',
+].join(', ')
+
+const GHOST = 'data-awr-ghost'
+
+/**
+ * Exits for what React simply removes - a menu, a dialog, the app's sheet, a consent or question
+ * card, a notice: under `root`, a part matching `EXIT_GHOST_SELECTOR` that React takes out is put
+ * back as a GHOST - a copy of its last frame, `inert`, `aria-hidden`, without ids or roles,
+ * classed `is-leaving` - before the next paint (a MutationObserver runs before it), plays its exit
+ * animation (the stylesheet's "Motion" section: in-flow cards fold away by height) and is removed.
+ * The component state is untouched: nothing of it can be clicked, read by a screen reader or found
+ * by role while it leaves. No exit animation (`motion="none"`, no stylesheet): removed at once,
+ * still before the paint.
+ */
+export const useExitGhosts = (root: RefObject<HTMLElement | null>, enabled = true): void => {
+  useEffect(() => {
+    const el = root.current
+    if (!enabled || !el || typeof MutationObserver === 'undefined') return
+    const timers = new Set<ReturnType<typeof setTimeout>>()
+    const ghostOf = (node: Element): Element => {
+      const ghost = node.cloneNode(true) as Element
+      ghost.setAttribute(GHOST, '')
+      ghost.setAttribute('aria-hidden', 'true')
+      ghost.setAttribute('inert', '')
+      ghost.removeAttribute('id')
+      ghost.removeAttribute('role')
+      for (const inner of ghost.querySelectorAll('[id], [role]')) {
+        inner.removeAttribute('id')
+        inner.removeAttribute('role')
+      }
+      return ghost
+    }
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        const parent = record.target
+        if (!(parent instanceof Element) || !parent.isConnected || parent.closest(`[${GHOST}]`))
+          continue
+        record.removedNodes.forEach((node) => {
+          if (!(node instanceof Element) || node.hasAttribute(GHOST)) return
+          if (!node.matches(EXIT_GHOST_SELECTOR)) return
+          const ghost = ghostOf(node) as HTMLElement
+          const before = record.nextSibling?.parentNode === parent ? record.nextSibling : null
+          parent.insertBefore(ghost, before)
+          // Its height where it stood, for a card that folds away (the animation reads it), then
+          // its exit.
+          ghost.style.setProperty('--awr-leave-height', `${ghost.offsetHeight}px`)
+          ghost.classList.add('is-leaving')
+          const ms = exitDurationMs(getComputedStyle(ghost))
+          if (ms <= 0) return ghost.remove()
+          const timer = setTimeout(() => {
+            timers.delete(timer)
+            ghost.remove()
+          }, ms + 30)
+          timers.add(timer)
+        })
+      }
+    })
+    observer.observe(el, { childList: true, subtree: true })
+    return () => {
+      observer.disconnect()
+      for (const timer of timers) clearTimeout(timer)
+      for (const ghost of el.querySelectorAll(`[${GHOST}]`)) ghost.remove()
+    }
+  }, [root, enabled])
+}

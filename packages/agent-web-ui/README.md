@@ -217,7 +217,10 @@ allow.onclick = () => chat.approve(chat.getSnapshot().pendingApprovals[0].id)
 `createRemoteAgentController(options)` is the same store for an agent that runs on a SERVER - the
 swarm's gateway (`examples/swarm*` in the repository: Temporal + Postgres, Cloudflare, Google
 Cloud, AWS - one HTTP API). The same snapshot and the same methods, so any view of the controller
-draws it unchanged; nothing of the agent is in the page (no model, no key, no tool).
+draws it unchanged; nothing of the agent is in the page (no model, no key, no tool). While a
+session given (`sessionId`, `loadChat`) is replayed from its stream, the snapshot says
+`restoring: true` (until the stream has been quiet `REPLAY_QUIET_MS`, 150 ms, at most
+`REPLAY_MAX_MS`, 5 s): draw a placeholder then, not the empty state.
 
 ```js
 import { createRemoteAgentController } from '@dudko.dev/agent-web-ui/controller'

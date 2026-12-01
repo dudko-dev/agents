@@ -2156,8 +2156,8 @@ narrow one, under a fading shade), menus and popovers, dialogs, consent / questi
 notices ease in, a message of a turn just begun rises in (never what is there at the first paint
 or a saved chat opened), each new step and tool call of the answer being written settles in,
 disclosures (the activity, a thought, a plan) open and close by height (the browser's
-`::details-content`; at once where that is not supported), and a saved chat being read shows a
-quiet placeholder - never the empty state - then fades in. Only `transform` and `opacity` move.
+`::details-content`; at once where that is not supported), and a saved chat being read (or a server's session being replayed:
+the snapshot's `restoring`) shows a quiet placeholder - never the empty state - then fades in. Only `transform` and `opacity` move.
 `"reduced"` keeps a short fade and drops every movement - what `"auto"` does when the device asks
 for reduced motion (`prefers-reduced-motion`); `"none"` turns it all off. The tokens, on
 `.awr-chat` (or any ancestor): `--awr-motion-duration-fast` / `-base` / `-slow` (150 / 220 /

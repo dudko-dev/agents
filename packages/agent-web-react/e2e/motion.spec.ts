@@ -113,4 +113,44 @@ test.describe('phone', () => {
       expect(enter.sheet).toBe('0%')
     })
   })
+
+  test('a menu leaves softly: a ghost of it plays the exit, out of reach, then goes', async ({
+    page,
+  }) => {
+    await openWithKey(page)
+    const chip = chat(page)
+      .locator('button[aria-haspopup="menu"]')
+      .filter({ visible: true })
+      .first()
+    await chip.click()
+    const menu = chat(page).locator('.awr-menu')
+    await expect(menu).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    // Read in the same task as the close: the ghost is there before the next paint.
+    const ghost = chat(page).locator('.awr-menu.is-leaving')
+    await expect(ghost).toHaveCount(1)
+    const look = await ghost.evaluate((n) => ({
+      inert: n.hasAttribute('inert'),
+      hidden: n.getAttribute('aria-hidden'),
+      role: n.getAttribute('role'),
+      name: getComputedStyle(n).animationName,
+    }))
+    expect(look).toEqual({ inert: true, hidden: 'true', role: null, name: 'awr-pop-out' })
+    // Not found by role while it leaves, and gone after its exit.
+    await expect(page.getByRole('menu')).toHaveCount(0)
+    await expect(menu).toHaveCount(0)
+  })
+
+  test("a menu with data-awr-motion='none' goes at once (no ghost)", async ({ page }) => {
+    await openWithKey(page)
+    await chat(page).evaluate((n) => n.setAttribute('data-awr-motion', 'none'))
+    const chip = chat(page)
+      .locator('button[aria-haspopup="menu"]')
+      .filter({ visible: true })
+      .first()
+    await chip.click()
+    await expect(chat(page).locator('.awr-menu')).toHaveCount(1)
+    await page.keyboard.press('Escape')
+    expect(await chat(page).locator('.awr-menu').count()).toBe(0)
+  })
 })

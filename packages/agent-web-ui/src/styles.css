@@ -4389,6 +4389,69 @@ button.awr-frame__state:focus-visible {
     backwards;
 }
 
+/* Leaving (`is-leaving`: a copy of a removed part plays its exit, then goes - the React package's
+ * `useExitGhosts`): a menu shrinks away, a dialog fades, the app's sheet slides down, a card or a
+ * notice folds away by height (only while it leaves). Shorter than the entry. */
+@keyframes awr-pop-out {
+  to {
+    opacity: 0;
+    transform: translate3d(0, calc(var(--awr-motion-rise, 6px) / 2), 0)
+      scale(var(--awr-motion-scale, 0.97));
+  }
+}
+@keyframes awr-sheet-out-down {
+  to {
+    opacity: 0;
+    transform: translate3d(0, var(--awr-motion-sheet, 100%), 0);
+  }
+}
+@keyframes awr-fold-out {
+  from {
+    height: var(--awr-leave-height, auto);
+  }
+  to {
+    height: 0;
+    opacity: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-width: 0;
+  }
+}
+:where(.awr-chat, .awr-theme) .is-leaving {
+  pointer-events: none;
+}
+:is(.awr-menu, .awr-frame__menu, .awr-pagectx__details).is-leaving {
+  animation: awr-pop-out var(--awr-motion-duration-exit, 160ms) var(--awr-motion-ease-in, ease-in)
+    forwards;
+}
+:is(.awr-viewer, .awr-filedialog, .awr-sheet__scrim).is-leaving {
+  animation: awr-fade-out var(--awr-motion-duration-exit, 160ms) var(--awr-motion-ease-in, ease-in)
+    forwards;
+}
+.awr-chat__appsheet.is-leaving {
+  animation: awr-sheet-out-down var(--awr-motion-duration-base, 220ms)
+    var(--awr-motion-ease-in, ease-in) forwards;
+}
+:is(
+  .awr-approvals,
+  .awr-approval,
+  .awr-questions,
+  .awr-question,
+  .awr-elicits,
+  .awr-elicit,
+  .awr-elicit-outcome,
+  .awr-question-outcome,
+  .awr-notices,
+  .awr-notice,
+  .awr-queued__item
+).is-leaving {
+  overflow: hidden;
+  animation: awr-fold-out var(--awr-motion-duration-exit, 160ms)
+    var(--awr-motion-ease-in-out, ease-in-out) forwards;
+}
+
 /* The listening mic is a state, not a hover: it shows at once (its ring is what moves). */
 .awr-iconbtn.awr-mic {
   transition: none;

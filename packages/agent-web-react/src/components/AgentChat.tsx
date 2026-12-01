@@ -39,7 +39,7 @@ import { decisionNote, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
 import { ToolApprovalPrompt, type ToolApprovalPromptProps } from './ToolApprovalPrompt.js'
 import { UsageBadge } from './UsageBadge.js'
-import { usePresence } from './presence.js'
+import { useExitGhosts, usePresence } from './presence.js'
 
 /** Places to put your own content in the panel. */
 export interface AgentChatSlots {
@@ -647,9 +647,15 @@ const AgentChatInner = ({
   const filesShown = usePresence(Boolean(files) && filesOpen, filesRef, settled)
   const scrimShown = usePresence(overlayOpen, scrimRef, settled)
   const motionAttr = motionAttribute(motion)
-  // Saved chats open the latest one at first: until it is read (`loading`), the transcript is
-  // neither empty nor shown - the empty state would flash before the conversation.
-  const restoring = Boolean(chats?.loading) && agent.messages.length === 0 && !agent.isRunning
+  // Menus, dialogs, the app's sheet, cards and notices leave softly too (a ghost plays the exit).
+  useExitGhosts(rootRef)
+  // Saved chats open the latest one at first, and a server's session is replayed from its stream:
+  // until it is read (`loading`, `restoring`), the transcript is neither empty nor shown - the
+  // empty state would flash before the conversation.
+  const restoring =
+    (Boolean(chats?.loading) || agent.restoring === true) &&
+    agent.messages.length === 0 &&
+    !agent.isRunning
   // Once a restore was shown, what replaces it fades in (`is-restored`: kept from then on).
   const [restored, setRestored] = useState(false)
   useEffect(() => {
