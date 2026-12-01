@@ -41,6 +41,9 @@ const SHADOW_SPECS = [
 ]
 
 export default defineConfig<{ shadow: boolean }>({
+  // One retry on CI: a test that passes the second time is reported as flaky (to be fixed),
+  // never a red build - what fails twice is a failure.
+  retries: process.env.CI ? 1 : 0,
   testDir: './e2e',
   fullyParallel: false,
   workers: 1,

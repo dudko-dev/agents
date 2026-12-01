@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 
 // Opening the chat with saved chats: the latest one is read and shown. Until it is in the state
 // the transcript shows a quiet placeholder - never the empty state, which flashed for a moment

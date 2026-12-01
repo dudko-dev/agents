@@ -3,7 +3,7 @@
 // engine on a scripted Gemini (page.route: the real provider SDK, only the HTTP answers
 // scripted - no real key anywhere), watched live, cancelled, run again, and still there after a
 // reload - under the site's Content-Security-Policy, with nothing sent to an executor.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from './test.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
 import { recordViolations } from './policy.ts'
 import { importDefinition } from './fixtures.ts'

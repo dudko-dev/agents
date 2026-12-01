@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs'
-import { expect, test, type BrowserContext, type Page, type Request } from '@playwright/test'
+import { expect, test, type BrowserContext, type Page, type Request } from './test.ts'
 
 // The support chat (src/components/SupportChat.astro + src/scripts/support-chat.ts) on the BUILT
 // site under its own headers. The support Worker and Cloudflare Turnstile are routes here: nothing

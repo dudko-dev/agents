@@ -20,9 +20,12 @@ const chat = (page: Page) => page.locator('.awr-chat').first()
 /** A point on the shade: inside the chat, beside the open panel. */
 const besidePanel = async (page: Page, side: 'left' | 'right') => {
   const box = await chat(page).boundingBox()
-  const panel = await chat(page)
-    .locator(side === 'right' ? '> .awr-chat__sidebar' : '> .awr-chat__files')
-    .boundingBox()
+  const drawer = chat(page).locator(
+    side === 'right' ? '> .awr-chat__sidebar' : '> .awr-chat__files',
+  )
+  // Where it stops, not where it is while it slides in: measured mid-way, "beside" is on it.
+  await drawer.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+  const panel = await drawer.boundingBox()
   if (!box || !panel) throw new Error('no chat or no panel on the page')
   const x =
     side === 'right' ? (panel.x + panel.width + box.x + box.width) / 2 : (box.x + panel.x) / 2
