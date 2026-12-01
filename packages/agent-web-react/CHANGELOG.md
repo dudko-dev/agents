@@ -1,3 +1,9 @@
+# 0.0.50 / 2026-12-01
+
+### :tada: Enhancements
+- `useRemoteAgent`'s `onEvent` is passed the ui package's `{ live, id }` with each event (#218)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.6
+
 # 0.0.49 / 2026-11-30
 
 ### :tada: Enhancements
