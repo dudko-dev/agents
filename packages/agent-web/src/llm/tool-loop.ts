@@ -24,7 +24,11 @@ import {
   type ClearedInfo,
   type ToolResultClearing,
 } from './context-editing.js'
-import { createSignedThinkingGuard, type DroppedThinking } from './preserved-thinking.js'
+import {
+  createSignedThinkingGuard,
+  isManualThinking,
+  type DroppedThinking,
+} from './preserved-thinking.js'
 import { clip, normalizeUsage, promptOf, timeoutSignal } from './util.js'
 
 export interface ToolLoopCallbacks {
@@ -149,11 +153,16 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
     })
   }
   const initialActive = activeOf(opts)
-  const dynamic = typeof opts.activeTools === 'function'
+  // Anthropic's manual thinking: the turn being continued must start with its thinking block,
+  // so the loop's history stays append-only - no stubs, no picture taken out, the tools as they
+  // were at the start (preserved-thinking.ts).
+  const appendOnly = isManualThinking(opts.providerOptions)
+  const dynamic = typeof opts.activeTools === 'function' && !appendOnly
   const caching = opts.caching?.enabled ? opts.caching : undefined
-  const clear = opts.clearToolResults
-    ? createToolResultClearer(opts.clearToolResults, opts.callbacks?.onToolResultsCleared)
-    : undefined
+  const clear =
+    opts.clearToolResults && !appendOnly
+      ? createToolResultClearer(opts.clearToolResults, opts.callbacks?.onToolResultsCleared)
+      : undefined
   const pictures = opts.pictures
   const editMessages = caching || clear || pictures
   const steered = opts.takeUpdates
@@ -188,7 +197,7 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
               : messages
             // A picture shown before is out of the request before its size is judged; one that
             // waits goes in after the clearing.
-            if (pictures) next = hideShownPictures(next, pictures)
+            if (pictures && !appendOnly) next = hideShownPictures(next, pictures)
             if (clear) next = clear(next)
             if (pictures) next = showWaitingPictures(next, pictures)
             const active = dynamic ? activeOf(opts) : undefined

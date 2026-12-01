@@ -3,7 +3,12 @@ import { test } from 'node:test'
 import { createAnthropic } from '@ai-sdk/anthropic'
 import { tool } from 'ai'
 import { z } from 'zod'
-import { createSignedThinkingGuard, isSignedReasoningPart, runToolLoop } from '../dist/index.js'
+import {
+  createSignedThinkingGuard,
+  isManualThinking,
+  isSignedReasoningPart,
+  runToolLoop,
+} from '../dist/index.js'
 import { scriptedAnthropic } from './helpers/anthropic-thinking.ts'
 
 // Anthropic's preserved thinking inside one tool loop: a thinking block is bound to the conversation
@@ -175,11 +180,14 @@ const readTool = tool({
   execute: async ({ path }) => `${path}: ${'lorem ipsum '.repeat(200)}`,
 })
 
-const runAgainst = async () => {
+const runAgainst = async (thinking?: Record<string, unknown>) => {
   const api = scriptedAnthropic((round) =>
     round <= 3 ? { tool: { name: 'read', input: { path: `/f${round}.md` } } } : { text: 'Done.' },
   )
-  const model = createAnthropic({ apiKey: 'not-a-real-key', fetch: api.fetch })('claude-sonnet-5-5')
+  // Manual thinking needs a model that has it: newer ones are adaptive only (the SDK says so).
+  const model = createAnthropic({ apiKey: 'not-a-real-key', fetch: api.fetch })(
+    thinking?.type === 'enabled' ? 'claude-sonnet-4-5' : 'claude-sonnet-5-5',
+  )
   let clearings = 0
   const result = await runToolLoop(model, {
     mode: 'native',
@@ -187,22 +195,69 @@ const runAgainst = async () => {
     tools: { read: readTool },
     maxSteps: 6,
     clearToolResults: { triggerTokens: 600, keep: 1 },
+    ...(thinking ? { providerOptions: { anthropic: { thinking } } } : {}),
     callbacks: { onToolResultsCleared: () => (clearings += 1) },
   }).catch((err: unknown) => ({ error: err }))
   return { api, result, clearings }
 }
 
-test('the tool loop: a cleared tool result no longer makes Anthropic refuse the next round', async () => {
-  const { api, result, clearings } = await runAgainst()
-  assert.ok(clearings >= 1, 'the clearer edited the history')
-  assert.deepEqual(api.refused, [], 'no request was refused')
-  assert.equal('error' in result, false)
-  assert.equal((result as { text: string }).text, 'Done.')
-  assert.equal((result as { toolCalls: unknown[] }).toolCalls.length, 3, 'every call ran')
-  // The first round's thinking (before every edit) was sent back to the end.
-  const last = api.requests.at(-1)!
-  const blocks = last.messages.flatMap((m) =>
-    typeof m.content === 'string' ? [] : m.content.filter((b) => b.type === 'thinking'),
+const thinkingBlocksOf = (body: { messages: { content: unknown }[] }) =>
+  body.messages.flatMap((m) =>
+    typeof m.content === 'string'
+      ? []
+      : (m.content as { type: string }[]).filter((b) => b.type === 'thinking'),
   )
-  assert.ok(blocks.length >= 1)
+
+for (const [mode, thinking] of [
+  ['no thinking option', undefined],
+  ['adaptive', { type: 'adaptive' }],
+] as const) {
+  test(`the tool loop (${mode}): a cleared tool result no longer makes Anthropic refuse the next round`, async () => {
+    const { api, result, clearings } = await runAgainst(thinking)
+    assert.ok(clearings >= 1, 'the clearer edited the history')
+    assert.deepEqual(api.refused, [], 'no request was refused')
+    assert.equal('error' in result, false)
+    assert.equal((result as { text: string }).text, 'Done.')
+    assert.equal((result as { toolCalls: unknown[] }).toolCalls.length, 3, 'every call ran')
+    // The first round's thinking (before every edit) was sent back to the end.
+    assert.ok(thinkingBlocksOf(api.requests.at(-1)!).length >= 1)
+  })
+}
+
+test('the tool loop (manual thinking): the history stays append-only - the turn being continued keeps its thinking', async () => {
+  const { api, result, clearings } = await runAgainst({ type: 'enabled', budgetTokens: 2048 })
+  assert.equal(clearings, 0, 'nothing is cleared in manual mode')
+  assert.deepEqual(api.refused, [], 'no request was refused')
+  assert.equal((result as { text: string }).text, 'Done.')
+  // Every block came back, each turn starting with its own; manual mode was on the wire.
+  assert.equal(thinkingBlocksOf(api.requests.at(-1)!).length, 3)
+  assert.equal(api.requests.at(-1)!.thinking?.type, 'enabled')
+  assert.equal(
+    isManualThinking({ anthropic: { thinking: { type: 'enabled', budgetTokens: 1 } } }),
+    true,
+  )
+  assert.equal(isManualThinking({ bedrock: { reasoningConfig: { type: 'enabled' } } }), true)
+  assert.equal(isManualThinking({ anthropic: { thinking: { type: 'adaptive' } } }), false)
+  assert.equal(isManualThinking(undefined), false)
+})
+
+test('the scripted API keeps both of the real rules: manual mode wants the final turn to start with thinking, adaptive does not', async () => {
+  const api = scriptedAnthropic(() => ({ text: 'ok' }))
+  const ask = (thinking: Record<string, unknown>) =>
+    api.fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      body: JSON.stringify({
+        model: 'm',
+        thinking,
+        messages: [
+          { role: 'user', content: 'go' },
+          { role: 'assistant', content: [{ type: 'tool_use', id: 't', name: 'read', input: {} }] },
+          { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'x' }] },
+        ],
+      }),
+    })
+  const manual = await ask({ type: 'enabled', budget_tokens: 1024 })
+  assert.equal(manual.status, 400)
+  assert.match(api.refused[0] ?? '', /must start with a thinking block/)
+  assert.equal((await ask({ type: 'adaptive' })).status, 200)
 })

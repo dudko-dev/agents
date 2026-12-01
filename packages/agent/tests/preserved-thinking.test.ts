@@ -82,53 +82,67 @@ test('guard: the signed thinking after an edit is dropped and stays dropped; bef
   )
 })
 
-test('the agent: a step whose tool results get cleared finishes on Anthropic - no request refused', async () => {
-  const api = scriptedAnthropic((_round, body) => {
-    const system = JSON.stringify(body.system ?? '')
-    if (system.includes('You are the Planner'))
-      return { text: planJson([{ id: 's1', suggestedTools: ['read'] }]) }
-    if (system.includes('You are the Replanner'))
-      return { text: JSON.stringify({ mode: 'finish', reason: 'done' }) }
-    if (system.includes('You are the Synthesizer')) return { text: 'All three read.' }
-    // The executor: one read per round, three rounds, then its answer.
-    const reads = body.messages.filter((m) => m.role === 'assistant').length
-    return reads < 3
-      ? { tool: { name: 'read', input: { path: `/f${reads + 1}.md` } } }
-      : { text: 'Read them.' }
+for (const [mode, thinking] of [
+  ['adaptive (no budget)', undefined],
+  ['manual (a thinking budget)', { budgetTokens: 2048 }],
+] as const) {
+  test(`the agent, ${mode}: a step whose history would be edited finishes on Anthropic - no request refused`, async () => {
+    const api = scriptedAnthropic((_round, body) => {
+      const system = JSON.stringify(body.system ?? '')
+      if (system.includes('You are the Planner'))
+        return { text: planJson([{ id: 's1', suggestedTools: ['read'] }]) }
+      if (system.includes('You are the Replanner'))
+        return { text: JSON.stringify({ mode: 'finish', reason: 'done' }) }
+      if (system.includes('You are the Synthesizer')) return { text: 'All three read.' }
+      // The executor: one read per round, three rounds, then its answer.
+      const reads = body.messages.filter((m) => m.role === 'assistant').length
+      return reads < 3
+        ? { tool: { name: 'read', input: { path: `/f${reads + 1}.md` } } }
+        : { text: 'Read them.' }
+    })
+    const reads: string[] = []
+    const agent = await createAgent({
+      clientName: 'preserved-thinking-test',
+      // Manual thinking needs a model that has it: newer ones are adaptive only (the SDK says so).
+      model: createAnthropic({ apiKey: 'not-a-real-key', fetch: api.fetch })(
+        thinking ? 'claude-sonnet-4-5' : 'claude-sonnet-5-5',
+      ),
+      mcpServers: {},
+      tools: {
+        read: tool({
+          description: 'Read a file',
+          inputSchema: z.object({ path: z.string() }),
+          execute: async ({ path }) => {
+            reads.push(path)
+            return `${path}: ${'lorem ipsum '.repeat(200)}`
+          },
+        }),
+      },
+      // Clear stale results early: the history is edited from the third round on.
+      compaction: { clearToolResultsAfterTokens: 600, keepToolResults: 1 },
+      maxIterations: 3,
+      maxStepsPerTask: 6,
+      llmMaxRetries: 0,
+      logLevel: 'none',
+      ...(thinking ? { thinking } : {}),
+    })
+    try {
+      const events: { type: string; scope?: string }[] = []
+      const run = await agent.run({ input: 'Read three files.', onEvent: (e) => events.push(e) })
+      // Adaptive: the history was edited (and the guard kept the request valid). Manual: the turn
+      // being continued must start with its thinking, so the step's history stays append-only.
+      assert.equal(
+        events.some((e) => e.type === 'context.compacted' && e.scope === 'tool-results'),
+        !thinking,
+      )
+      assert.deepEqual(api.refused, [], 'no request was refused')
+      assert.deepEqual(reads, ['/f1.md', '/f2.md', '/f3.md'], 'every tool call ran')
+      assert.equal(run.text, 'All three read.')
+      if (thinking) {
+        assert.equal(api.requests.at(-2)?.thinking?.type, 'enabled', 'manual mode was on the wire')
+      }
+    } finally {
+      await agent.close()
+    }
   })
-  const reads: string[] = []
-  const agent = await createAgent({
-    clientName: 'preserved-thinking-test',
-    model: createAnthropic({ apiKey: 'not-a-real-key', fetch: api.fetch })('claude-sonnet-5-5'),
-    mcpServers: {},
-    tools: {
-      read: tool({
-        description: 'Read a file',
-        inputSchema: z.object({ path: z.string() }),
-        execute: async ({ path }) => {
-          reads.push(path)
-          return `${path}: ${'lorem ipsum '.repeat(200)}`
-        },
-      }),
-    },
-    // Clear stale results early: the history is edited from the third round on.
-    compaction: { clearToolResultsAfterTokens: 600, keepToolResults: 1 },
-    maxIterations: 3,
-    maxStepsPerTask: 6,
-    llmMaxRetries: 0,
-    logLevel: 'none',
-  })
-  try {
-    const events: { type: string; scope?: string }[] = []
-    const run = await agent.run({ input: 'Read three files.', onEvent: (e) => events.push(e) })
-    assert.ok(
-      events.some((e) => e.type === 'context.compacted' && e.scope === 'tool-results'),
-      'the step history was edited',
-    )
-    assert.deepEqual(api.refused, [], 'no request was refused')
-    assert.deepEqual(reads, ['/f1.md', '/f2.md', '/f3.md'], 'every tool call ran')
-    assert.equal(run.text, 'All three read.')
-  } finally {
-    await agent.close()
-  }
-})
+}

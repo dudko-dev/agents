@@ -2,7 +2,9 @@
 // does under preserved thinking: each block's `signature` binds it to the conversation before it
 // (the system prompt, the tools, every earlier message - thinking blocks themselves left out,
 // cache markers ignored), and a request that sends a block back after that prefix changed is a
-// 400 with the API's own words. Each answer is one round of the script: thinking, then a tool
+// 400 with the API's own words. In MANUAL mode (`thinking: { type: 'enabled' }`) the final assistant
+// turn - the tool-use turn being continued - must also start with a thinking block; adaptive mode
+// (and no `thinking` at all) relaxes that, as the API does. Each answer is one round of the script: thinking, then a tool
 // call or the final text. Streamed (SSE) or not, as asked.
 //
 // The SAME file in packages/agent/tests/helpers and packages/agent-web/tests/helpers.
@@ -22,6 +24,7 @@ interface Body {
   tools?: { name: string }[]
   messages: Message[]
   stream?: boolean
+  thinking?: { type?: string }
 }
 
 const withoutCache = (value: unknown): unknown =>
@@ -65,9 +68,29 @@ export const scriptedAnthropic = (
 ): ScriptedAnthropic => {
   const requests: Body[] = []
   const refused: string[] = []
-  const fetchImpl = async (_input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const refuse = (message: string): Response => {
+    refused.push(message)
+    return new Response(
+      JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message } }),
+      { status: 400, headers: { 'content-type': 'application/json' } },
+    )
+  }
+  const fetchImpl = async (
+    _input: string | URL | Request,
+    init?: RequestInit,
+  ): Promise<Response> => {
     const body = JSON.parse(String(init?.body)) as Body
     requests.push(body)
+    // Manual mode: the final assistant turn starts with its thinking.
+    if (body.thinking?.type === 'enabled') {
+      const k = body.messages.map((m) => m.role).lastIndexOf('assistant')
+      const first = k >= 0 ? contentOf(body.messages[k]!)[0] : undefined
+      if (first && !isThinking(first)) {
+        return refuse(
+          `messages.${k}.content.0.type: Expected \`thinking\` or \`redacted_thinking\`, but found \`${first.type}\`. When \`thinking\` is enabled, a final \`assistant\` message must start with a thinking block.`,
+        )
+      }
+    }
     // The check: every thinking block sent back must be bound to this conversation's prefix.
     for (let k = 0; k < body.messages.length; k++) {
       const m = body.messages[k]!
@@ -77,11 +100,8 @@ export const scriptedAnthropic = (
         const b = blocks[j]!
         if (b.type !== 'thinking') continue
         if (b.signature !== sign(prefixOf(body, k, j))) {
-          const message = `messages.${k}.content.${j}: Invalid \`signature\` in \`thinking\` block. The block is bound to a different conversation.`
-          refused.push(message)
-          return new Response(
-            JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message } }),
-            { status: 400, headers: { 'content-type': 'application/json' } },
+          return refuse(
+            `messages.${k}.content.${j}: Invalid \`signature\` in \`thinking\` block. The block is bound to a different conversation.`,
           )
         }
       }

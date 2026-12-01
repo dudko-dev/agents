@@ -38,6 +38,22 @@ export const isSignedReasoningPart = (part: unknown): boolean => {
   return false
 }
 
+/**
+ * Thinking in Anthropic's MANUAL mode (`thinking: { type: 'enabled', budgetTokens }`, also through
+ * Bedrock's `reasoningConfig`). There the API also requires the final assistant turn of a request
+ * - the tool-use turn the loop is continuing - to START with its thinking block, so that block can
+ * never be dropped, and so the history before it must never change: a loop in manual mode makes
+ * no edits at all (no stubs, no picture taken out, no new tools until the next step). Adaptive
+ * thinking (the default for a reasoning level) relaxes that rule, and the guard handles the rest.
+ */
+export const isManualThinking = (providerOptions: unknown): boolean => {
+  if (typeof providerOptions !== 'object' || providerOptions === null) return false
+  const options = providerOptions as Record<string, unknown>
+  const anthropic = options.anthropic as { thinking?: { type?: unknown } } | undefined
+  const bedrock = options.bedrock as { reasoningConfig?: { type?: unknown } } | undefined
+  return anthropic?.thinking?.type === 'enabled' || bedrock?.reasoningConfig?.type === 'enabled'
+}
+
 // A message that cannot be read as JSON: never equal to anything, so it counts as changed.
 const UNREADABLE = '\u0000unreadable'
 
