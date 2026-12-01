@@ -128,12 +128,12 @@
    {
     "path": "/license/",
     "title": "License · dudko.dev agents",
-    "about": "The agent packages and this site's source are open source under the MIT License. The full text of the licence."
+    "about": "The agent packages and this site's source code are open source under the MIT License: use, copy, change and ship them. The full text of the licence."
    },
    {
     "path": "/support/",
     "title": "Support the project · dudko.dev agents",
-    "about": "The agents, the app and the demo are free and open source, with no ads. If they help you, you can support the project: a donation, a star on GitHub, a bug report."
+    "about": "The agents, the app and the demo are free and open source, with no ads. If they help you, support the project: a donation, a GitHub star, a bug report."
    },
    {
     "path": "/terms/",
@@ -142,8 +142,8 @@
    },
    {
     "path": "/app/",
-    "title": "Agent · dudko.dev",
-    "about": "A calm AI assistant that runs in your browser on your own API key - Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. Models picked for you, exact answers from small programs and SQL, nothing stored anywhere but your device."
+    "title": "Agent: a calm AI assistant in your browser · dudko.dev",
+    "about": "A calm AI assistant in your browser on your own key: Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. What you do stays on your device."
    },
    {
     "path": "/demo/",
@@ -152,48 +152,48 @@
    },
    {
     "path": "/studio/",
-    "title": "Pipeline Studio · dudko.dev agents",
-    "about": "Draw pipelines of AI agents, save them as versions and run them in your browser with your own key, or on your own executor: watch every node live, cancel a run, run it again."
+    "title": "Pipeline Studio: draw and run AI agent pipelines · dudko.dev",
+    "about": "Draw pipelines of AI agents on a canvas, save versions and run them in your browser with your own key or a local model, or on your own executor."
    },
    {
     "path": "/docs/",
     "title": "Docs: Overview",
-    "about": "What the dudko.dev agent packages are, how they relate, and which one to start with."
+    "about": "What the dudko.dev agent packages are, how they relate and which one to start with - the Node agent, the browser agent or the chat for your framework."
    },
    {
     "path": "/docs/node/",
     "title": "Docs: Node agent",
-    "about": "A tool-using planning agent for Node: plan, execute, replan and synthesize over MCP servers, with a REPL CLI, persistence and OpenTelemetry."
+    "about": "A tool-using planning agent for Node: plan, execute, replan and answer over MCP servers, with a REPL CLI, persistence, OpenTelemetry and subagents."
    },
    {
     "path": "/docs/browser/",
     "title": "Docs: Browser agent",
-    "about": "The same planning loop running fully in the browser: bring-your-own-key cloud providers or local WebGPU models, an encrypted key vault and HTTP MCP."
+    "about": "The same planning loop fully in the browser: your own key for cloud providers or a local WebGPU model, an encrypted key vault and MCP over HTTP."
    },
    {
     "path": "/docs/browser/capabilities/",
     "title": "Docs: Capabilities",
-    "about": "Thinking, token limits, compaction, prompt caching, skills, tool consent, large MCP catalogues, subagents, steering, learning, egress and the event reference."
+    "about": "Thinking, token limits, compaction, prompt caching, skills, tool consent, MCP catalogues, subagents, steering, learning, egress and every event."
    },
    {
     "path": "/docs/browser/providers/",
     "title": "Docs: Providers",
-    "about": "Every model provider the browser agent supports, which ones allow direct calls from a page, and when to use a proxy."
+    "about": "Every model provider the browser agent supports, which ones a page may call directly with the visitor’s key, and when to put a proxy in between."
    },
    {
     "path": "/docs/browser/security/",
     "title": "Docs: Security",
-    "about": "The threat model of the browser key vault, of the web_fetch egress tool and of the learning notebook: what is protected and what is not."
+    "about": "The threat model of the browser agent’s key vault, of the web_fetch egress tool and of the learning notebook: what is protected and what is not."
    },
    {
     "path": "/docs/browser/design/",
     "title": "Docs: Design",
-    "about": "The architecture of the browser agent and the reasoning behind each decision."
+    "about": "The architecture of the in-browser agent and the reasoning behind each decision: one model seam, two tool modes, a vault and optional peers."
    },
    {
     "path": "/docs/react/",
     "title": "Docs: React bindings",
-    "about": "The useAgent hook, a context provider and a drop-in chat for the browser agent."
+    "about": "React bindings for the in-browser agent: the useAgent hook, a context provider and a drop-in chat panel with consent, steering and saved chats."
    },
    {
     "path": "/docs/react/chat/",
@@ -203,67 +203,67 @@
    {
     "path": "/docs/react/pipeline/",
     "title": "Docs: Pipeline editor",
-    "about": "A canvas editor for graphs of agents: the PipelineEditor component, the usePipeline hook and its pure reducer, the canvas, the editing helpers and every label."
+    "about": "A canvas editor for graphs of agents: the PipelineEditor component, the usePipeline hook and its reducer, the editing helpers and every label."
    },
    {
     "path": "/docs/ui/",
     "title": "Docs: Framework-free UI logic",
-    "about": "The part of the React bindings that needs no React: the headless reducer from agent events to UI state, every UI string, the pure helpers, voice, saved chats, the sandboxed frame and MCP Apps security cores, the sandbox page for a server and the stylesheets - for any front end."
+    "about": "The framework-free half of the chat: the reducer from agent events to UI state, every label, pure helpers, voice, saved chats and the stylesheets."
    },
    {
     "path": "/docs/angular/",
     "title": "Docs: Angular bindings",
-    "about": "injectAgent for Angular: the in-browser agent’s chat state as signals plus its methods - run, stop, steer, consent, questions - tied to the component’s life. Headless, zone-less friendly, safe for server rendering."
+    "about": "injectAgent for Angular: the in-browser agent’s chat state as signals with run, stop, steer and consent, tied to the injector. Headless and SSR-safe."
    },
    {
     "path": "/docs/element/",
     "title": "Docs: Web component",
-    "about": "The chat as a standard web component: one <dd-agent-chat> tag for a page on Vue, Angular, Svelte, Solid, Astro or plain HTML - properties, attributes, slots, events, styles and what is inside."
+    "about": "The chat as one standard web component, dd-agent-chat, for Vue, Angular, Svelte, Solid, Astro or plain HTML: attributes, events, slots and styles."
    },
    {
     "path": "/docs/vue/",
     "title": "Docs: Vue 3 bindings",
-    "about": "useAgent for Vue 3: the in-browser agent as reactive state - the transcript, status, consent requests and questions - with run, stop, approve and deny, its lifecycle tied to the component; provideAgent / injectAgent, Markdown and the 33 languages."
+    "about": "useAgent for Vue 3: the in-browser agent as reactive state (transcript, status, consent, questions) with its methods, tied to the component scope."
    },
    {
     "path": "/docs/svelte/",
     "title": "Docs: Svelte bindings",
-    "about": "The browser agent as a Svelte store for Svelte 4 and 5: createAgent, $agent, the derived stores, the methods, the lifecycle and server rendering - headless, on the shared controller."
+    "about": "The in-browser agent as a Svelte store for Svelte 4 and 5: createAgent, $agent, derived stores, the methods, the lifecycle and server rendering."
    },
    {
     "path": "/docs/deploy/",
     "title": "Docs: Deploy the Node agent",
-    "about": "Which deployment of the Node agent to pick: one process, or a swarm on self-hosted Temporal and Postgres, on Cloudflare Durable Objects and Workflows, on Google Cloud Firestore, Cloud Tasks and Cloud Run, or on AWS DynamoDB, SQS and Lambda, the HTTP API the four swarms share, and a public support chat built on one."
+    "about": "Which deployment of the Node agent to pick: one process, or a swarm on Temporal and Postgres, Cloudflare, Google Cloud or AWS, with one HTTP API."
    },
    {
     "path": "/docs/deploy/temporal/",
     "title": "Docs: Swarm on Temporal + Postgres",
-    "about": "A reference deployment of the Node agent as a horizontally scaled swarm on self-hosted Temporal and Postgres: the architecture, the HTTP API, parking, Docker Compose, the Helm chart and every variable."
+    "about": "The Node agent as a horizontally scaled swarm on self-hosted Temporal and Postgres: architecture, HTTP API, Docker Compose and a Helm chart."
    },
    {
     "path": "/docs/deploy/cloudflare/",
     "title": "Docs: Swarm on Cloudflare",
-    "about": "The same swarm on Cloudflare: a Durable Object per session and a Workflow instance per turn, with the same HTTP API, its limits, its configuration and how to deploy it."
+    "about": "The agent swarm on Cloudflare: a Durable Object per session and a Workflow per turn, the same HTTP API, its limits, configuration and deploy steps."
    },
    {
     "path": "/docs/deploy/gcp/",
     "title": "Docs: Swarm on Google Cloud",
-    "about": "The same swarm on Google Cloud: Firestore for a session, a Cloud Task per attempt of a turn, Cloud Run or Firebase Functions to run it, with the same HTTP API, its limits, its configuration, Terraform to deploy it and what was only tested on emulators."
+    "about": "The agent swarm on Google Cloud: Firestore for sessions, Cloud Tasks per turn, Cloud Run or Firebase Functions, and Terraform to deploy it."
    },
    {
     "path": "/docs/deploy/aws/",
     "title": "Docs: Swarm on AWS",
-    "about": "The same swarm on AWS: DynamoDB for a session, an SQS message per attempt of a turn, Lambda or ECS Fargate to run it, with the same HTTP API, the limits of DynamoDB, SQS and Lambda, its configuration, Terraform to deploy it and what was only tested on stand-ins."
+    "about": "The agent swarm on AWS: DynamoDB for sessions, an SQS message per turn, Lambda or ECS Fargate to run it, and Terraform to deploy it."
    },
    {
     "path": "/docs/deploy/pipelines/",
     "title": "Docs: Pipelines executor",
-    "about": "Pipelines drawn in Pipeline Studio and executed by a server of your own: the definition format, versions, runs with live node states, retry of a failed node and cancel, on Cloudflare Durable Objects and Workflows - its HTTP API, its configuration and how to deploy it."
+    "about": "Run pipelines drawn in Pipeline Studio on a server of your own: versions, runs with live node states, retry and cancel, on Cloudflare Workflows."
    },
    {
     "path": "/docs/deploy/support/",
     "title": "Docs: Support chat on Cloudflare",
-    "about": "A public support chat built on the Cloudflare swarm without forking it: an agent of its own with three skills and one tool, the swarm gateway’s visitor auth, Turnstile, a classifier, exact budgets, the guards of a public endpoint, the site’s widget and the owner’s deploy steps."
+    "about": "A public support chat built on the Cloudflare swarm: an agent with skills and one tool, visitor auth, Turnstile, budgets, guards and the site widget."
    }
   ],
   "terms": {
@@ -775,7 +775,7 @@
   },
   {
    "path": "agent-web-react-pipeline/12-label-reference.md",
-   "content": "## Label reference\n\nEvery string the editor shows or says is a key of `PipelineLabels`. Pass a partial object as\n`labels` (to a component, or to `<PipelineLabelsProvider>` for a whole tree); whatever you leave out\nfalls back to `defaultPipelineLabels`. Keys marked _(fn)_ are functions, so plurals work in any\nlanguage; _(map)_ keys are objects, merged key by key.\n\n- **Toolbar:** `toolbar`, `addNode`, `deleteSelected`, `fit`, `zoomIn`, `zoomOut`, `importJson`,\n  `exportJson`, `copyCode`, `newNodeName` _(fn: n)_, `importFailed` _(fn: reason)_.\n- **Validation:** `issues`, `noIssues`, `errors` _(fn: n)_, `warnings` _(fn: n)_, `issueError`,\n  `issueWarning`.\n- **Canvas:** `emptyCanvas`, `nodeDescription` _(fn: status, visits)_, and `canvas` _(map)_ - the\n  canvas's own `CanvasLabels`: `canvas` (its name), `help` (the keyboard instructions), `node`\n  (what a node is called), `edge` _(fn: from, to, description)_, `port` _(fn: node, port)_,\n  `connectsTo` _(fn: names)_, `receivesFrom` _(fn: names)_, `zoomIn`, `zoomOut`, `fit`,\n  `zoomLevel` _(fn: percent)_, `connectHint` _(fn: from)_, `cancel`, `connected` _(fn: from, to)_.\n- **Node card:** `nodeStatus` _(map by status)_, `entry`, `defaultModel`, `skillsBadge` _(fn: n)_,\n  `toolsBadge` _(fn: n)_, `mcpBadge` _(fn: n)_, `visits` _(fn: n)_, `anyOutput`,\n  `activityPlanning`, `activityReplanning`, `activityAnswering`,\n  `activityStep` _(fn: index, total, step)_, `activityStepAt` _(fn: index, step - a step whose\n  plan length is unknown: an older server's event)_, `activityTool` _(fn: name)_,\n  `skippedBy` _(map by cap)_.\n- **Inspector:** `inspector`, `inspectorNode`, `inspectorEdge`, `inspectorPipeline`, `close`,\n  `expand`, `collapse`, `fieldId`, `fieldIdHint`, `idTaken`, `idEmpty`, `fieldName`,\n  `fieldInstructions`, `instructionsPlaceholder`, `fieldModel`, `unknownOption` _(fn: name)_,\n  `fieldSkills`, `fieldTools`, `fieldMcp`, `noOptions`, `fieldRoutes`, `routesHint`, `routeLabel`,\n  `routeDescription`, `addRoute`, `removeRoute` _(fn: label)_, `fieldJoin`, `joinAll`, `joinAny`,\n  `isEntry`, `makeEntry`, `deleteNode`, `edgeEnds` _(fn: from, to)_, `fieldCondition`,\n  `conditionKinds` _(map by kind)_, `conditionHints` _(map by kind)_, `fieldText`,\n  `caseSensitive`, `fieldPattern`, `fieldFlags`, `fieldRoute`, `noRoutes`, `deleteEdge`,\n  `pipelineName`, `pipelineNamePlaceholder`, `fieldEntry`, `fieldMaxNodeVisits`, `fieldMaxRuns`,\n  `limitDefault` _(fn: n)_, `counts` _(fn: nodes, edges)_.\n- **Run:** `runPlaceholder`, `runHint`, `runInput`, `run`, `stop`, `fixErrorsFirst`,\n  `runStatus` _(map by status)_, `stoppedBy` _(map by reason)_,\n  `announceNode` _(fn: name, status)_.\n- **Results:** `results`, `showResults`, `hideResults`, `finalAnswer`, `nodeOutputs`,\n  `noOutputYet`, `visitTitle` _(fn: name, visit)_, `routeTaken` _(fn: label)_,\n  `receivedFrom` _(fn: names)_, `usage` _(fn: input, output)_, `runsCount` _(fn: n)_.\n- **Copy as code:** `codeTitle`, `codeBrowser`, `codeNode`, `copy`, `copied`.\n"
+   "content": "## Label reference\n\nEvery string the editor shows or says is a key of `PipelineLabels`. Pass a partial object as\n`labels` (to a component, or to `<PipelineLabelsProvider>` for a whole tree); whatever you leave out\nfalls back to `defaultPipelineLabels`. Keys marked _(fn)_ are functions, so plurals work in any\nlanguage; _(map)_ keys are objects, merged key by key.\n\n- **Toolbar:** `toolbar`, `addNode`, `deleteSelected`, `fit`, `zoomIn`, `zoomOut`, `importJson`,\n  `exportJson`, `copyCode`, `newNodeName` _(fn: n)_, `importFailed` _(fn: reason)_.\n- **Validation:** `issues`, `noIssues`, `errors` _(fn: n)_, `warnings` _(fn: n)_, `notes` _(fn: n)_,\n  `issueError`, `issueWarning`, `issueInfo`, `loopBounded` _(fn: maxNodeVisits, maxRuns)_.\n- **Canvas:** `emptyCanvas`, `nodeDescription` _(fn: status, visits)_, and `canvas` _(map)_ - the\n  canvas's own `CanvasLabels`: `canvas` (its name), `help` (the keyboard instructions), `node`\n  (what a node is called), `edge` _(fn: from, to, description)_, `port` _(fn: node, port)_,\n  `connectsTo` _(fn: names)_, `receivesFrom` _(fn: names)_, `zoomIn`, `zoomOut`, `fit`,\n  `zoomLevel` _(fn: percent)_, `connectHint` _(fn: from)_, `cancel`, `connected` _(fn: from, to)_.\n- **Node card:** `nodeStatus` _(map by status)_, `entry`, `defaultModel`, `skillsBadge` _(fn: n)_,\n  `toolsBadge` _(fn: n)_, `mcpBadge` _(fn: n)_, `visits` _(fn: n)_, `anyOutput`,\n  `activityPlanning`, `activityReplanning`, `activityAnswering`,\n  `activityStep` _(fn: index, total, step)_, `activityStepAt` _(fn: index, step - a step whose\n  plan length is unknown: an older server's event)_, `activityTool` _(fn: name)_,\n  `skippedBy` _(map by cap)_.\n- **Inspector:** `inspector`, `inspectorNode`, `inspectorEdge`, `inspectorPipeline`, `close`,\n  `expand`, `collapse`, `fieldId`, `fieldIdHint`, `idTaken`, `idEmpty`, `fieldName`,\n  `fieldInstructions`, `instructionsPlaceholder`, `fieldModel`, `unknownOption` _(fn: name)_,\n  `fieldSkills`, `fieldTools`, `fieldMcp`, `noOptions`, `fieldRoutes`, `routesHint`, `routeLabel`,\n  `routeDescription`, `addRoute`, `removeRoute` _(fn: label)_, `fieldJoin`, `joinAll`, `joinAny`,\n  `isEntry`, `makeEntry`, `deleteNode`, `edgeEnds` _(fn: from, to)_, `fieldCondition`,\n  `conditionKinds` _(map by kind)_, `conditionHints` _(map by kind)_, `fieldText`,\n  `caseSensitive`, `fieldPattern`, `fieldFlags`, `fieldRoute`, `noRoutes`, `deleteEdge`,\n  `pipelineName`, `pipelineNamePlaceholder`, `fieldEntry`, `fieldMaxNodeVisits`, `fieldMaxRuns`,\n  `limitDefault` _(fn: n)_, `counts` _(fn: nodes, edges)_.\n- **Run:** `runPlaceholder`, `runHint`, `runInput`, `run`, `stop`, `fixErrorsFirst`,\n  `runStatus` _(map by status)_, `stoppedBy` _(map by reason)_,\n  `announceNode` _(fn: name, status)_.\n- **Results:** `results`, `showResults`, `hideResults`, `finalAnswer`, `nodeOutputs`,\n  `noOutputYet`, `visitTitle` _(fn: name, visit)_, `routeTaken` _(fn: label)_,\n  `receivedFrom` _(fn: names)_, `usage` _(fn: input, output)_, `runsCount` _(fn: n)_.\n- **Copy as code:** `codeTitle`, `codeBrowser`, `codeNode`, `copy`, `copied`.\n"
   },
   {
    "path": "agent-web-react-pipeline/INDEX.md",

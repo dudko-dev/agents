@@ -104,8 +104,14 @@ package, six private apps and private examples (with their shared package):
 - `apps/site` — https://agent.dudko.dev: the landing page and the docs (Astro + Starlight), with the
   built demo mounted under `/demo/`, the app under `/app/` and Pipeline Studio under `/studio/`
   (`scripts/assemble.mjs` copies them from `apps/demo/dist`, `apps/app/dist` and
-  `apps/studio/dist` and adds `/demo/` and `/app/` to the sitemap - not `/studio/`, a `noindex`
-  tool page). The pipeline editor that was at `/pipeline/` (published: the header, the sitemap) is
+  `apps/studio/dist` and adds `/demo/`, `/app/` and `/studio/` to the sitemap; it refuses a build in
+  which one of them is `noindex` or lacks its own canonical). Every public page - the landing page,
+  the docs, the app, the demo, the Studio - is indexable, in `sitemap.xml` (robots.txt names it),
+  with its own title (≤ 60), description (120-160, unique), canonical, Open Graph with its part's
+  card, JSON-LD and one h1 in the HTML; the app, the demo and the Studio carry a static description
+  of themselves inside `#root` (React replaces it) for crawlers and link previews. Only the 404 page
+  (`src/pages/404.astro`, Starlight's own is off) is `noindex`. `tests/seo.test.ts` checks the
+  built site for all of it. The pipeline editor that was at `/pipeline/` (published: the header, the sitemap) is
   the Studio: `public/_redirects` answers `/pipeline/` (and `/pipeline`, `/pipeline/*`) with a 301 to
   `/studio/` (Cloudflare's static assets read it; `e2e/serve.mjs` too; `tests/redirects.test.ts`,
   `e2e/redirects.spec.ts`; `assemble.mjs` refuses a build without the rules or with a page at
@@ -114,10 +120,13 @@ package, six private apps and private examples (with their shared package):
   (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
   Dark theme only; colours, type and motion come from `src/styles/tokens.css`.
-  The link-preview cards (`public/og.png`, `public/og/demo.png`) are
-  rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
-  (Chromium and the Inter font; not part of the Cloudflare build) - run it after a visible change
-  to the demo and commit the PNGs.
+  The link-preview cards (`public/og.png` for the landing page, and `public/og/<part>.png` for
+  the docs, the demo, the app, the Studio, support, the terms and the licence: a card per part)
+  are rendered from `scripts/og-card.html` by `pnpm nx build site && pnpm --filter site og-cards`
+  (`--only og/app.png,...` for some; Chromium and the Inter font; not part of the Cloudflare
+  build) - run it after a visible change to one of those pages and commit the PNGs. A card's words
+  sit in the centre 630×630 square (the crop Telegram and WhatsApp show); the script measures them
+  and refuses a card whose words leave it (`scripts/og-safe.mjs`, pinned by `tests/seo.test.ts`).
   `/terms/` (`src/pages/terms.astro`) is the terms of use - a free open-source project (commercial use of the code allowed by MIT), as is,
   no warranty or liability, your keys and providers, the model's output, data on the device, and
   the two converters the app uses (`@dudko.dev/pdf-to-md-core`, `@dudko.dev/vectorize-core`: PolyForm

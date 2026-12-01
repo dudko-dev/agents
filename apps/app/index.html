@@ -3,10 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Agent · dudko.dev</title>
+    <title>Agent: a calm AI assistant in your browser · dudko.dev</title>
     <meta
       name="description"
-      content="A calm AI assistant that runs in your browser on your own API key - Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. Models picked for you, exact answers from small programs and SQL, nothing stored anywhere but your device."
+      content="A calm AI assistant in your browser on your own key: Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. What you do stays on your device."
     />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#04070e" />
@@ -23,20 +23,74 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="dudko.dev agents" />
-    <meta property="og:title" content="Agent · dudko.dev" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Agent: a calm AI assistant in your browser" />
     <meta
       property="og:description"
-      content="A calm AI assistant that runs in your browser on your own API key."
+      content="A calm AI assistant in your browser on your own key: Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. What you do stays on your device."
     />
     <meta property="og:url" content="https://agent.dudko.dev/app/" />
-    <meta property="og:image" content="https://agent.dudko.dev/og.png" />
+    <!-- The card is apps/site/public/og/app.png, drawn by apps/site/scripts/og-cards.mjs. -->
+    <meta property="og:image" content="https://agent.dudko.dev/og/app.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Agent by dudko.dev: the AI assistant's first screen in the browser, connecting your own provider"
+    />
     <meta name="twitter:card" content="summary_large_image" />
+    <!-- Data, not a script: never run, so the page's CSP (no inline script) does not apply to it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Agent",
+        "alternateName": "Agent by dudko.dev",
+        "url": "https://agent.dudko.dev/app/",
+        "description": "A calm AI assistant in your browser on your own key: Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi. What you do stays on your device.",
+        "applicationCategory": "ProductivityApplication",
+        "operatingSystem": "Any (a web browser)",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "inLanguage": "en",
+        "isPartOf": { "@type": "WebSite", "name": "dudko.dev agents", "url": "https://agent.dudko.dev/" },
+        "author": { "@type": "Person", "name": "Siarhei Dudko", "url": "https://dudko.dev" }
+      }
+    </script>
   </head>
   <body>
     <div class="titlebar" aria-hidden="true"></div>
-    <div id="root"></div>
+    <div id="root">
+      <!-- What the app is, in the HTML itself: for a crawler, a link preview and an assistant that
+           run no script, and for the moment before the app starts. React replaces it. -->
+      <main class="app-intro">
+        <h1>Agent: a calm AI assistant in your browser</h1>
+        <p>
+          Ask, attach files, and get answers from the model of your choice - every call goes from
+          this page straight to the provider, with your own key. Nothing is stored anywhere but
+          your device.
+        </p>
+        <ul>
+          <li>
+            Your own key for Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen or Kimi, your
+            own OpenAI-compatible server, or a chat model downloaded to the device.
+          </li>
+          <li>Models picked for you, or one model of any provider for everything.</li>
+          <li>Exact answers from small programs and read-only SQL over your files.</li>
+          <li>
+            A workspace of files: PDFs to Markdown, pictures read and made, CSV and JSON as
+            tables.
+          </li>
+          <li>Web search, voice, your own skills and MCP servers, when you turn them on.</li>
+        </ul>
+        <p>
+          Free, in 33 languages. <a href="/docs/">The documentation</a> ·
+          <a href="/terms/">Terms of use</a> · <a href="/">dudko.dev agents</a>
+        </p>
+      </main>
+    </div>
     <noscript>This app needs JavaScript: it runs entirely in your browser.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>

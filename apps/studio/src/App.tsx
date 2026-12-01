@@ -84,6 +84,8 @@ export const App = () => {
           ))}
         </div>
       </header>
+      {/* The page's one h1, for screen readers and crawlers; the brand above says it on screen. */}
+      <h1 className="st-sr">Pipeline Studio</h1>
       <main className="st-body">
         {mode === undefined ? (
           <p className="st-muted st-pad">Opening…</p>

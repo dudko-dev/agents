@@ -3,21 +3,87 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pipeline Studio · dudko.dev agents</title>
+    <title>Pipeline Studio: draw and run AI agent pipelines · dudko.dev</title>
     <meta
       name="description"
-      content="Draw pipelines of AI agents, save them as versions and run them in your browser with your own key, or on your own executor: watch every node live, cancel a run, run it again."
+      content="Draw pipelines of AI agents on a canvas, save versions and run them in your browser with your own key or a local model, or on your own executor."
     />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#04070e" />
-    <meta name="robots" content="noindex" />
     <link rel="canonical" href="https://agent.dudko.dev/studio/" />
     <link rel="icon" href="%BASE_URL%favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="%BASE_URL%favicon.ico" sizes="32x32" />
     <link rel="apple-touch-icon" href="%BASE_URL%apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="dudko.dev agents" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content="Pipeline Studio: draw and run AI agent pipelines" />
+    <meta
+      property="og:description"
+      content="Draw pipelines of AI agents on a canvas, save versions and run them in your browser with your own key or a local model, or on your own executor."
+    />
+    <meta property="og:url" content="https://agent.dudko.dev/studio/" />
+    <!-- The card is apps/site/public/og/studio.png, drawn by apps/site/scripts/og-cards.mjs. -->
+    <meta property="og:image" content="https://agent.dudko.dev/og/studio.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Pipeline Studio: a pipeline of AI agents drawn on the canvas, a writer and a reviewer in a loop"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- Data, not a script: never run, so the page's CSP (no inline script) does not apply to it. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Pipeline Studio",
+        "url": "https://agent.dudko.dev/studio/",
+        "description": "Draw pipelines of AI agents on a canvas, save versions and run them in your browser with your own key or a local model, or on your own executor.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any (a web browser)",
+        "browserRequirements": "Requires JavaScript",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "inLanguage": "en",
+        "isPartOf": { "@type": "WebSite", "name": "dudko.dev agents", "url": "https://agent.dudko.dev/" },
+        "author": { "@type": "Person", "name": "Siarhei Dudko", "url": "https://dudko.dev" }
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- What the Studio is, in the HTML itself: for a crawler, a link preview and an assistant
+           that run no script, and for the moment before the page starts. React replaces it. -->
+      <main class="st-intro">
+        <h1>Pipeline Studio</h1>
+        <p>
+          Draw pipelines of AI agents on a canvas - a writer and a reviewer in a loop, research
+          fanned out from three angles and back in, a router with branches - save each as a
+          version and run it, watching every node live.
+        </p>
+        <ul>
+          <li>
+            <strong>In this browser</strong> (the default): pipelines, versions and runs stay on
+            this device. The model is Google Gemini, Anthropic, OpenAI or OpenRouter on your own
+            key, your own OpenAI-compatible server, or a model downloaded to the device.
+          </li>
+          <li>
+            <strong>On your executor</strong>: the pipelines of an executor you deployed, run there
+            with its operator token.
+          </li>
+          <li>A node may use workspace files, your own MCP servers and your own skills.</li>
+        </ul>
+        <p>
+          Free and open source. Read about
+          <a href="/docs/react/pipeline/">the pipeline editor</a> and
+          <a href="/docs/deploy/pipelines/">the pipelines executor</a>, or go to
+          <a href="/">dudko.dev agents</a>.
+        </p>
+        <noscript><p>Pipeline Studio needs JavaScript: it runs in your browser.</p></noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

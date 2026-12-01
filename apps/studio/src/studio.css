@@ -1331,3 +1331,40 @@ a.st-btn {
     animation: none !important;
   }
 }
+
+/* The static description in index.html: what the Studio is, in the HTML for crawlers and link
+   previews, and the first thing a visitor sees for the moment before React replaces it. */
+.st-intro {
+  max-width: 40rem;
+  margin: 0 auto;
+  /* Padding, not a top margin: a margin would collapse into the body's and move it. */
+  padding: 12vh 16px 0;
+  color: var(--c-text-muted);
+  line-height: 1.55;
+}
+.st-intro h1 {
+  margin: 0 0 12px;
+  color: var(--c-text);
+  font-size: 1.75rem;
+  letter-spacing: -0.01em;
+}
+.st-intro strong {
+  color: var(--c-text);
+}
+.st-intro a {
+  color: var(--c-accent-strong);
+}
+.st-intro li + li {
+  margin-top: 6px;
+}
+
+/* Visually hidden, read by screen readers. */
+.st-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

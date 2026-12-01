@@ -22,10 +22,11 @@ import { getCollection } from 'astro:content'
 import { APPS, SUPPORT_BACKEND, SUPPORT_LINK_HOSTS, TURNSTILE_SITE_KEY } from '../data/site'
 
 // The pages the bot may open: the site's own (src/pages), the docs, the builds mounted under it.
-const pagePaths = Object.keys(import.meta.glob('../pages/*.astro')).map((file) => {
-  const name = file.slice('../pages/'.length, -'.astro'.length)
-  return name === 'index' ? '/' : `/${name}/`
-})
+// 404.astro is the not-found page, not a page at an address.
+const pagePaths = Object.keys(import.meta.glob('../pages/*.astro'))
+  .map((file) => file.slice('../pages/'.length, -'.astro'.length))
+  .filter((name) => name !== '404')
+  .map((name) => (name === 'index' ? '/' : `/${name}/`))
 const docsPaths = (await getCollection('docs')).map((entry) => `/${entry.id}/`)
 const SITE_PATHS = [...new Set([...pagePaths, ...APPS.map((a) => a.path), ...docsPaths])].sort()
 ---
