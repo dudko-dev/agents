@@ -39,8 +39,8 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     id: 'anthropic',
     label: 'Anthropic (Claude)',
     keyUrl: 'https://console.anthropic.com/settings/keys',
-    defaultModel: 'claude-sonnet-4-5',
-    suggestions: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-opus-4-5'],
+    defaultModel: 'claude-sonnet-5-5',
+    suggestions: ['claude-sonnet-5-5', 'claude-haiku-5-5', 'claude-opus-5-5'],
     keyPlaceholder: 'sk-ant-…',
   },
   openai: {
@@ -56,7 +56,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     label: 'OpenRouter',
     keyUrl: 'https://openrouter.ai/keys',
     defaultModel: 'google/gemini-2.5-flash',
-    suggestions: ['google/gemini-2.5-flash', 'anthropic/claude-sonnet-4.5', 'openai/gpt-5-mini'],
+    suggestions: ['google/gemini-2.5-flash', 'openai/gpt-5-mini'],
     keyPlaceholder: 'sk-or-…',
   },
 }
