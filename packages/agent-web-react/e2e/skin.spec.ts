@@ -124,9 +124,9 @@ test('switching skins at run time: default → glass → default, nothing reload
   for (const s of ['.awr-chat__header', '.awr-composer2']) {
     const b = await blurOf(page.locator(s).first())
     expect(b.own, s).toBe('none')
-    expect(b.layer, s).toMatch(/blur\(18px\)/)
+    expect(b.layer, s).toMatch(/blur\(22px\)/)
   }
-  expect((await blurOf(page.locator('.awr-approval').first())).own).toMatch(/blur\(18px\)/)
+  expect((await blurOf(page.locator('.awr-approval').first())).own).toMatch(/blur\(22px\)/)
   // One layer at a time.
   const { layers, nested } = await blurredLayers(page)
   expect(layers.length).toBeGreaterThanOrEqual(3)
@@ -375,7 +375,7 @@ test.describe('phone', () => {
     const sidebar = chat(page).locator('> .awr-chat__sidebar')
     await expect(sidebar).toBeVisible()
     await expect.poll(() => sidebar.evaluate((n) => n.getAnimations().length)).toBe(0)
-    expect((await blurOf(sidebar)).own).toMatch(/blur\(18px\)/)
+    expect((await blurOf(sidebar)).own).toMatch(/blur\(22px\)/)
     expect((await blurredLayers(page)).nested).toEqual([])
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

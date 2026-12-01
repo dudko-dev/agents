@@ -44,7 +44,7 @@ test('skin: the attribute and the property switch the look in place; default is 
 
   await expect(root).toHaveAttribute('data-awr-skin', 'glass')
   expect(await root.evaluate((n) => getComputedStyle(n).backgroundImage)).toMatch(/gradient/)
-  expect((await blurOf(chat.locator('.awr-composer2'))).layer).toMatch(/blur\(18px\)/)
+  expect((await blurOf(chat.locator('.awr-composer2'))).layer).toMatch(/blur\(22px\)/)
   expect(await tokenOf(root, '--awr-muted')).toBe('#374151')
   if (!lightDom()) expect(await chat.evaluate((n) => n.matches(':state(skin-glass)'))).toBe(true)
 
