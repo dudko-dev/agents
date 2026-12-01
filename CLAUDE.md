@@ -50,11 +50,14 @@ package, six private apps and private examples (with their shared package):
 - `apps/demo` — the Vite demo of the React package (private, never published). One project, two
   pages: the demo (`/demo/`) and the pipeline editor (`/pipeline/`).
 - `apps/studio` — `studio` (private, never published): Pipeline Studio at
-  https://agent.dudko.dev/studio/, the front end of `examples/pipelines` - a Vite + React page on
-  the React package's canvas editor: connect to an executor (its URL; the operator token in the
+  https://agent.dudko.dev/studio/ - a Vite + React page on the React package's canvas editor with
+  two modes (a switch in the header). IN THIS BROWSER (the default): pipelines, versions and runs
+  in IndexedDB (`agent-studio-local`), runs executed in the page by the core's engine through
+  `usePipeline` on the person's own provider key (the core's vault) - nothing sent to an executor.
+  ON AN EXECUTOR (the front end of `examples/pipelines`): connect (its URL; the operator token in the
   core's vault, database `agent-studio`), pipelines and versions, Save version (the ui package's
   `pipeline-format`), runs started and watched live (the executor's SSE through the ui package's
-  `pipelineStateReducer`), retry of a failed node, cancel. No model runs in the page. Its CSP is
+  `pipelineStateReducer`), retry of a failed node, cancel - no model runs in the page there. Its CSP is
   `/studio/*` in the site's `_headers` (its preview server sends the same; its e2e fails on a
   violation). Its own `CLAUDE.md` has the rules.
 - `apps/app` — `app` (private, never published): the everyday agent at https://agent.dudko.dev/app/,

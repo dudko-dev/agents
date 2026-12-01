@@ -5,6 +5,9 @@ an HTTP service - the Worker `agent-pipelines` - that stores **pipeline definiti
 versions, **runs** a version on request, shows every run's node states and events **live**,
 **retries** the node a run failed at and **cancels** a run. [Pipeline Studio](https://agent.dudko.dev/studio/)
 ([`apps/studio`](../../apps/studio)) is its front end: the canvas editor, the versions, the runs.
+The Studio also works without one, in the browser (its default mode: pipelines and runs on the
+device, your own provider key); connect an executor for runs that go on with the tab closed, a
+failed node retried where it failed and secrets kept on the server.
 
 It is an **example**, not a package: private in the workspace, never published. Each person who
 wants it deploys it to their own Cloudflare account, with their own model key. Nothing here deploys

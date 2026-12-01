@@ -1,13 +1,29 @@
 # CLAUDE.md
 
-> The workspace project `studio` at `apps/studio`: Pipeline Studio, the front end of the
-> pipelines executor (`examples/pipelines`), served at https://agent.dudko.dev/studio/. The root
+> The workspace project `studio` at `apps/studio`: Pipeline Studio, served at
+> https://agent.dudko.dev/studio/ - pipelines drawn, versioned and run IN THIS BROWSER (the default
+> mode) or on the person's pipelines executor (`examples/pipelines`). The root
 > `CLAUDE.md` has the workspace commands and the shared rules; `README.md` is what it does.
 
 ## Rules
 
-- **Nothing runs a model here.** The page edits, saves and starts runs on an executor; it holds no
-  provider key and builds no agent. Keep it so: a run is the executor's.
+- **Two modes, one mounted at a time** (`src/App.tsx`, the switch in the header, `src/mode.ts`):
+  `local` (the default: anything stored but `executor` is local) mounts `LocalStudio.tsx`,
+  `executor` mounts `ExecutorStudio.tsx`. **In the local mode nothing goes to an executor** -
+  not even with a saved connection in the vault: the executor's component is not mounted, and
+  `executorStartup` answers `none` there (security boundary - `tests/mode.test.ts` and the e2e
+  "guard: in this browser nothing is sent to an executor" pin it; a change needs a mutation check).
+- **The executor mode runs no model.** It edits, saves and starts runs on an executor; it holds no
+  provider key and builds no agent. A run there is the executor's.
+- **The local mode runs the model in the page**: the core's engine through the React package's
+  `usePipeline` + `nodeResolver` (never a copy of the demo's code). The provider key is the
+  person's, in the core's vault (`VaultCredentialStore`, database `agent-studio`, ref
+  `provider:<id>` - never `executor-connection`), sent to that provider only, straight from the
+  page; the SDKs are literal dynamic imports in `src/local-models.ts` (one chunk each). Pipelines,
+  versions and runs live in IndexedDB, database `agent-studio-local` (`src/local-store.ts`):
+  a version is written only after the format's validator passed it, and never changed. Nodes get no
+  tools, MCP servers, skills or secrets here. Say what the engine does not do (no resume at a
+  failed node: Run again starts over; a run ends with its page: Interrupted) rather than faking it.
 - **The operator token** lives in the core's vault (`src/settings.ts`, database `agent-studio`),
   goes out only as `Authorization: Bearer` to the executor's URL (`src/executor.ts`, `credentials:
   'omit'`), never in localStorage, a cookie, a URL or a log. The e2e checks localStorage.
@@ -26,9 +42,13 @@
   `pipeline-format` (`definitionToDocument`, `validatePipelineDocument`). A change to what those do
   is made there.
 - **The CSP** of `/studio/*` is in `apps/site/public/_headers`; `vite.config.ts` reads it for the
-  preview server, and the e2e fails on a violation. No inline script, no `eval`, no frame.
+  preview server, and the e2e fails on a violation. No inline script, no `eval`, no frame, no
+  worker, no wasm. Its `connect-src` (any https host and loopback) already covers the providers of
+  the local mode's picker and a model server on this machine; a provider on another scheme, or
+  WebLLM (wasm, workers), would need it widened - say so before doing it.
 - Dark only, the site's tokens (copied into `src/studio.css`); phone first - every screen at 390 px
   with no sideways scroll (the e2e checks).
+- The e2e scripts models with `page.route` (`e2e/gemini.ts`), never a real key.
 - Its strings are English and its own (it is a tool page, not the chat): the editor's strings are
   the React package's `PipelineLabels`.
 

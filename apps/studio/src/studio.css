@@ -707,6 +707,238 @@ h3 {
   }
 }
 
+/* ── The mode: where pipelines run (always in the header) ─────────────────── */
+
+.st-header {
+  flex-wrap: wrap;
+}
+
+.st-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.st-mode__label {
+  font-size: 0.8rem;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+}
+
+.st-mode__btn {
+  appearance: none;
+  border: 1px solid var(--c-border-strong);
+  background: transparent;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 5px 12px;
+  min-height: 34px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.st-mode__btn:first-of-type {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.st-mode__btn:last-of-type {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin-left: -9px;
+}
+
+.st-mode__btn.is-active {
+  background: var(--c-accent-soft);
+  border-color: var(--c-accent);
+  color: var(--c-text);
+  position: relative;
+}
+
+.st-mode__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.st-mode__short {
+  display: none;
+}
+
+.st-conn {
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+/* ── The in-browser mode ──────────────────────────────────────────────────── */
+
+.st-col {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.st-col > .st-side {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.st-small {
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+.st-model.st-card {
+  margin: 0;
+  max-width: none;
+  padding: 12px;
+  gap: 10px;
+}
+
+.st-model__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.st-model__title {
+  font-weight: 600;
+}
+
+.st-model__state {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: var(--c-warn);
+}
+
+.st-model__state.is-ok {
+  color: var(--c-ok);
+}
+
+.st-model__key {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  color: var(--c-ok);
+}
+
+.st-model__keyform {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.st-model__keyform .st-field {
+  width: 100%;
+}
+
+.st-welcome {
+  width: 100%;
+  max-width: 52rem;
+  margin: 4vh auto 0;
+  display: grid;
+  gap: 14px;
+}
+
+.st-welcome > h2 {
+  margin: 0;
+}
+
+.st-ways {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.st-way {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.st-way.is-current {
+  border-color: var(--c-accent);
+}
+
+.st-way p {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: 0.9rem;
+}
+
+.st-way__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.st-way__head h3 {
+  margin: 0;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 1rem;
+  color: var(--c-text);
+}
+
+.st-way__actions {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+a.st-btn {
+  text-decoration: none;
+}
+
+.st-chip--interrupted {
+  color: var(--c-warn);
+}
+
+@media (max-width: 760px) {
+  .st-ways {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .st-welcome {
+    margin-top: 0;
+  }
+  /* A phone opens on the two ways, before the model and the list. */
+  .st-layout:has(.st-welcome) > .st-main {
+    order: -1;
+  }
+  .st-col > .st-side {
+    max-height: 32dvh;
+  }
+}
+
+@media (max-width: 460px) {
+  .st-mode__long {
+    display: none;
+  }
+  .st-mode__short {
+    display: inline;
+  }
+}
+
+@media (max-width: 360px) {
+  .st-mode__label {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
