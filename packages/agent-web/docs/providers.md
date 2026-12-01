@@ -31,6 +31,31 @@ browser directly with the user's key (checked October 2026): Moonshot Kimi
 Cerebras (`@ai-sdk/cerebras` — its error answers lack CORS, so a bad key reads
 as a network error).
 
+### Your own model
+
+- **A server with an OpenAI-compatible API** (Ollama, LM Studio, llama.cpp's
+  `llama-server`, vLLM, LocalAI, your proxy): `providerType: 'openai-compatible'`
+  with its `baseURL` (Ollama `http://localhost:11434/v1`, LM Studio
+  `http://localhost:1234/v1`, `llama-server` `http://localhost:8080/v1`). The spec
+  needs a key; for a server without one, build the model yourself and pass it
+  directly:
+
+  ```ts
+  import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+
+  const local = createOpenAICompatible({ name: 'local', baseURL: 'http://localhost:11434/v1' })
+  const agent = await createAgent({ model: local('qwen3:8b') })
+  ```
+
+  The server must allow your page's origin (CORS): Ollama through `OLLAMA_ORIGINS`,
+  LM Studio with "Enable CORS". And the model has to call tools - a small one that
+  cannot is the usual reason a run goes nowhere (`toolMode` and the prompted
+  fallback help the smallest).
+- **Any other AI SDK provider**: its model, passed directly (below). The list is
+  the AI SDK's own: [ai-sdk.dev/providers](https://ai-sdk.dev/providers).
+- **Your own code**: an object that implements the AI SDK's language model
+  interface ([writing a custom provider](https://ai-sdk.dev/providers/community-providers/custom-providers)).
+
 ### Deliberately excluded (Node-only)
 
 `amazon-bedrock` (SigV4 signing), `google-vertex` (ADC via `google-auth-library`),
