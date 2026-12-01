@@ -1,3 +1,8 @@
+# 0.0.9 / 2026-12-01
+
+### :tada: Enhancements
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.52's (the approval summary, the step position, the composer's file-read fix); depends on `@dudko.dev/agent-web-ui` 0.0.8
+
 # 0.0.8 / 2026-12-01
 
 ### :tada: Enhancements

@@ -1,3 +1,9 @@
+# 0.0.64 / 2026-12-01
+
+### :tada: Enhancements
+- **Behaviour change:** `step.start`'s `index` is 1-based and the event carries `total`, as in the browser core (it was 0-based with no `total`); a UI that printed `index/total` gets the same numbers from both cores (#228)
+- `withApprovalSummary(tool, (input) => string)`: a tool attaches its own plain-text summary to its approval request (`summary` on the request and on the `tool.approval-requested` event, with the call id), cleaned and capped - a consent card reads "Edit src/config.ts: +1 -1 lines" instead of the raw input (#226)
+
 # 0.0.63 / 2026-12-01
 
 ### :tada: Enhancements

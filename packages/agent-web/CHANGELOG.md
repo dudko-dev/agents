@@ -1,3 +1,8 @@
+# 0.0.56 / 2026-12-01
+
+### :tada: Enhancements
+- `withApprovalSummary(tool, (input) => string)`: a tool attaches its own plain-text summary to its approval request (`summary` on the request and on the `tool.approval-requested` event, with the call id), cleaned and capped - a consent card reads "Edit src/config.ts: +1 -1 lines" instead of the raw input (#226)
+
 # 0.0.55 / 2026-12-01
 
 ### :tada: Enhancements
