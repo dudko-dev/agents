@@ -90,6 +90,8 @@ const EXIT_GHOST_KINDS = [
 export const EXIT_GHOST_SELECTOR = EXIT_GHOST_KINDS.join(', ')
 
 const GHOST = 'data-awr-ghost'
+const ARMED = '.awr-approval--app'
+const ARMED_AREA = '.awr-frame__prompts'
 
 /**
  * Exits for what React simply removes - a menu, a dialog, the app's sheet, a consent or question
@@ -138,6 +140,9 @@ export const useExitGhosts = (root: RefObject<HTMLElement | null>, enabled = tru
         record.removedNodes.forEach((node) => {
           if (!(node instanceof Element) || node.hasAttribute(GHOST)) return
           if (!node.matches(EXIT_GHOST_SELECTOR) || added.has(kindOf(node))) return
+          // An MCP App's consent arms itself (`ArmedButton`: shown, uncovered and STILL): no copy
+          // of one ever lies over or moves the next.
+          if (node.matches(ARMED) || node.querySelector(ARMED) || parent.closest(ARMED_AREA)) return
           const ghost = ghostOf(node) as HTMLElement
           const before = record.nextSibling?.parentNode === parent ? record.nextSibling : null
           parent.insertBefore(ghost, before)
