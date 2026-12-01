@@ -1,6 +1,7 @@
 import { createMessageHandler } from './worker.ts'
 import type { ChromeLike } from './handlers.ts'
 import type { PageChromeLike } from './page-handlers.ts'
+import { DEVTOOLS_KEY } from './protocol.ts'
 
 /**
  * The extension's service worker: opens the side panel from the toolbar button, and makes the
@@ -12,7 +13,7 @@ import type { PageChromeLike } from './page-handlers.ts'
 
 void chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {})
 
-/** The page APIs, read when used: `chrome.debugger` appears only once the person grants it. */
+/** The page APIs, read when used. */
 const page: PageChromeLike = {
   tabs: chrome.tabs as unknown as PageChromeLike['tabs'],
   get scripting() {
@@ -24,6 +25,7 @@ const page: PageChromeLike = {
   get debugger() {
     return (chrome as { debugger?: unknown }).debugger as PageChromeLike['debugger']
   },
+  devtoolsOn: async () => (await chrome.storage.local.get(DEVTOOLS_KEY))[DEVTOOLS_KEY] === true,
   tabsQuery: (q) =>
     chrome.tabs.query(q) as unknown as ReturnType<NonNullable<PageChromeLike['tabsQuery']>>,
 }

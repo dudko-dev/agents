@@ -13,8 +13,10 @@ import type { z } from 'zod'
  *    world with `chrome.scripting` - read a snapshot, describe a ref, click / type / select,
  *    scroll, wait;
  *  - pictures through `chrome.tabs.captureVisibleTab` (the visible area of the active tab);
- *  - DevTools work through `chrome.debugger` (an OPTIONAL permission the person turns on in the
- *    panel; Chrome shows its "started debugging this browser" bar while attached): a full-page or
+ *  - DevTools work through `chrome.debugger` (granted at install - Chrome lets no extension ask
+ *    for it later - and used only while the person's own switch in the panel is on, kept under
+ *    `DEVTOOLS_KEY` (protocol.ts) and read here, never taken from a message; Chrome shows its "started debugging
+ *    this browser" bar while attached): a full-page or
  *    background-tab picture, the console, the network, the full accessibility tree, and trusted
  *    input (mouse, keys, text) for canvas pages, where synthetic DOM events do not reach.
  *
@@ -63,6 +65,8 @@ export interface PageChromeLike {
   permissions: {
     contains: (p: { permissions?: string[]; origins?: string[] }) => Promise<boolean>
   }
+  /** The person's DevTools switch (`DEVTOOLS_KEY` in `chrome.storage.local`), read on every use. */
+  devtoolsOn: () => Promise<boolean>
   debugger?: {
     attach: (target: Target, version: string) => Promise<void>
     detach: (target: Target) => Promise<void>
@@ -87,7 +91,7 @@ export const noAccessMessage = (site: string): string =>
   `No access to ${site} yet: the person grants it in the side panel (the "Allow on ${site}" button, or Settings → Page access). Ask them to, then try again.`
 
 export const NO_DEBUGGER =
-  'DevTools access is off: the person turns it on in the side panel (Settings → Page access → "Allow DevTools access"). While it is used, Chrome shows a bar saying the extension started debugging the browser.'
+  'DevTools access is off: the person turns it on in the side panel (Settings → Page access → "Turn DevTools access on"). While it is used, Chrome shows a bar saying the extension started debugging the browser.'
 
 const clipLine = (text: string, max = MAX_LINE_CHARS): string => {
   const one = text.replace(/\s+/g, ' ').trim()
@@ -275,7 +279,9 @@ export const createPageHandlers = (api: PageChromeLike) => {
   }
 
   const debuggerGranted = async () =>
-    Boolean(api.debugger) && (await api.permissions.contains({ permissions: ['debugger'] }))
+    Boolean(api.debugger) &&
+    (await api.permissions.contains({ permissions: ['debugger'] })) &&
+    (await api.devtoolsOn())
 
   /** Attach DevTools to a tab (judged and granted first), keep it while used. */
   const attach = async (tabId: number): Promise<Session> => {

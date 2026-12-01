@@ -95,3 +95,10 @@ export const isPanelSender = (sender: SenderLike, extensionId: string): boolean 
     url.pathname === '/sidepanel.html'
   )
 }
+
+/**
+ * Where the person's DevTools switch lives in `chrome.storage.local`: `true` is on, anything else
+ * off. Chrome grants `debugger` at install only, so this switch - read by the worker on every use,
+ * never taken from a message - is what turns DevTools work on.
+ */
+export const DEVTOOLS_KEY = 'dd-agent/devtools'

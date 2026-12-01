@@ -8,18 +8,21 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DIST = join(ROOT, 'dist')
 const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'))
 
-test('minimal permissions: no site at install - sites and DevTools are asked for at run time', () => {
+test('minimal permissions: no site at install - sites are asked for at run time', () => {
   assert.equal(manifest.manifest_version, 3)
   assert.deepEqual([...manifest.permissions].sort(), [
     'activeTab',
+    'debugger',
     'scripting',
     'sidePanel',
     'storage',
     'tabs',
   ])
   assert.equal(manifest.host_permissions, undefined)
-  // Asked for in the panel, on the person's click: a site at a time, DevTools once.
-  assert.deepEqual(manifest.optional_permissions, ['debugger'])
+  // `debugger` cannot be optional (Chrome drops it from optional_permissions): granted at install,
+  // used only while the person's own switch is on (DEVTOOLS_KEY, read by the worker).
+  assert.equal(manifest.optional_permissions, undefined)
+  // Asked for in the panel, on the person's click: a site at a time.
   assert.deepEqual(manifest.optional_host_permissions, ['https://*/*', 'http://*/*'])
   // The page-context script is registered at run time, only while the person shares something.
   assert.equal(manifest.content_scripts, undefined)

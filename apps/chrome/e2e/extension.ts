@@ -43,7 +43,7 @@ export const launchExtension = async (opts: { granted?: boolean } = {}): Promise
     cpSync(DIST, dir, { recursive: true })
     const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))
     manifest.host_permissions = manifest.optional_host_permissions
-    manifest.permissions = [...manifest.permissions, ...manifest.optional_permissions]
+    manifest.permissions = [...manifest.permissions, ...(manifest.optional_permissions ?? [])]
     delete manifest.optional_host_permissions
     delete manifest.optional_permissions
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest))

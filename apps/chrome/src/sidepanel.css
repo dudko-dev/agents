@@ -236,3 +236,19 @@ dd-agent-chat {
   min-height: 0;
   height: auto;
 }
+
+/* The microphone page (mic.html): a tab of its own, asked once. */
+.mic {
+  max-width: 34rem;
+  margin: 3rem auto;
+  padding: 0 1rem;
+  line-height: 1.5;
+}
+.mic h1 {
+  font-size: 1.4rem;
+}
+.mic button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+}

@@ -107,6 +107,11 @@ export const toolResponse = (calls: GeminiCall[], name: string, n = 0): unknown 
 }
 
 /** Set the person's rule for a site (as the panel's settings do). */
+/** The person's DevTools switch (`dd-agent/devtools`), as the panel's button sets it. */
+export const setDevtools = async (ext: Extension, on: boolean) => {
+  await ext.worker.evaluate((v) => chrome.storage.local.set({ 'dd-agent/devtools': v }), on)
+}
+
 export const setSiteRule = async (ext: Extension, site: string, rule: 'allow' | 'ask' | 'deny') => {
   await ext.worker.evaluate(
     async ([s, r]) => {
