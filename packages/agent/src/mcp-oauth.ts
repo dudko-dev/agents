@@ -208,7 +208,7 @@ const DEFAULT_SKEW_SECONDS = 30
 // must never share a registration or a token.
 const namespaceFor = (serverUrl: string): string => {
   const u = new URL(serverUrl)
-  return `mcp-oauth:${u.origin}${u.pathname.replace(/\/+$/, '')}${u.search}`
+  return `mcp-oauth:${u.origin}${u.pathname.replace(/(?<!\/)\/+$/, '')}${u.search}`
 }
 
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1'])

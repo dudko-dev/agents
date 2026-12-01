@@ -637,7 +637,9 @@ export class KnowledgeEngine {
     )
     if (!terms.length && !request.semantic) return []
     const exclude = new Set(request.exclude ?? [])
-    const prefixes = request.paths?.map((p) => (p === '/' ? '/' : `${p.replace(/\/+$/, '')}/`))
+    const prefixes = request.paths?.map((p) =>
+      p === '/' ? '/' : `${p.replace(/(?<!\/)\/+$/, '')}/`,
+    )
     const accept = (c: RankedChunk) => {
       if (c.kind !== request.kind || exclude.has(c.doc)) return false
       if (!prefixes?.length) return true

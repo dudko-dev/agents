@@ -121,7 +121,10 @@ export const mcpAppPolicyToken = ({
   const json = JSON.stringify({ c: connect, r: resources })
   // Origins are ASCII; anything else is not a list of checked origins.
   if (/[^\x20-\x7e]/.test(json)) return undefined
-  const token = btoa(json).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  const token = btoa(json)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/(?<!=)=+$/, '')
   return token.length <= MCP_APP_POLICY_TOKEN_MAX_CHARS ? token : undefined
 }
 

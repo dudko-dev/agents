@@ -115,8 +115,8 @@ export const gitPathFilter = (
   denyPatterns: readonly string[],
 ): ((repoRelative: string) => boolean) => {
   const deny = createDenyList(denyPatterns)
-  const root = toPosix(repoRoot).replace(/\/+$/, '')
-  const base = toPosix(folder.path).replace(/\/+$/, '')
+  const root = toPosix(repoRoot).replace(/(?<!\/)\/+$/, '')
+  const base = toPosix(folder.path).replace(/(?<!\/)\/+$/, '')
   return (repoRelative) => {
     const abs = `${root}/${toPosix(repoRelative).replace(/^\/+/, '')}`
     if (abs !== base && !abs.startsWith(`${base}/`)) return false
@@ -219,16 +219,16 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
     const repo = await git.repoFor(folder, absolute)
     if (!repo) throw new PathRefusedError("no git repository here (VS Code's git found none)")
     if (absolute) {
-      const rel = toPosix(absolute).slice(toPosix(repo.root).replace(/\/+$/, '').length + 1)
+      const rel = toPosix(absolute).slice(toPosix(repo.root).replace(/(?<!\/)\/+$/, '').length + 1)
       repoPath = rel || undefined
     }
     const accept = gitPathFilter(folder, repo.root, host.denyPatterns())
     const show = (repoRelative: string): string => {
-      const abs = `${toPosix(repo.root).replace(/\/+$/, '')}/${repoRelative}`
+      const abs = `${toPosix(repo.root).replace(/(?<!\/)\/+$/, '')}/${repoRelative}`
       return displayPath(
         folders,
         folder,
-        abs.slice(toPosix(folder.path).replace(/\/+$/, '').length + 1),
+        abs.slice(toPosix(folder.path).replace(/(?<!\/)\/+$/, '').length + 1),
       )
     }
     return { repo, folder, repoPath, accept, show }
@@ -386,7 +386,7 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
       const resolved = await resolveWorkspacePath(folders, p, deny)
       const repo = await git.repoFor(resolved.folder, resolved.real)
       if (!repo) throw new PathRefusedError(`"${p}" is not in a git repository`)
-      const root = toPosix(repo.root).replace(/\/+$/, '')
+      const root = toPosix(repo.root).replace(/(?<!\/)\/+$/, '')
       const rel = toPosix(resolved.real).slice(root.length + 1)
       const status = statusOf.get(root) ?? (await repo.status())
       statusOf.set(root, status)
@@ -415,7 +415,7 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
           displayPath(
             folders,
             resolved.folder,
-            toPosix(abs).slice(toPosix(resolved.folder.path).replace(/\/+$/, '').length + 1),
+            toPosix(abs).slice(toPosix(resolved.folder.path).replace(/(?<!\/)\/+$/, '').length + 1),
           ),
         )
       }

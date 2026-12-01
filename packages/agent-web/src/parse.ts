@@ -16,8 +16,24 @@ export type ReplanDecision = 'continue' | 'revise' | 'finish'
 
 // Reasoning models running locally (Qwen3, DeepSeek-R1 distills) put their
 // chain of thought inline in <think> tags; it is never part of the answer.
-const stripThinking = (text: string): string =>
-  text.replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/^[\s\S]*?<\/think>/i, '')
+const stripThinking = (text: string): string => {
+  // One pass each (a lazy regex re-scanned the rest of the text from every unclosed <think>):
+  // every <think>…</think> out, then whatever comes before a </think> left without its opener.
+  const low = text.toLowerCase()
+  let out = ''
+  let i = 0
+  for (;;) {
+    const open = low.indexOf('<think>', i)
+    if (open < 0) break
+    const close = low.indexOf('</think>', open + 7)
+    if (close < 0) break
+    out += text.slice(i, open)
+    i = close + 8
+  }
+  out += text.slice(i)
+  const orphan = out.toLowerCase().indexOf('</think>')
+  return orphan < 0 ? out : out.slice(orphan + 8)
+}
 
 const stripFences = (text: string): string =>
   stripThinking(text || '')

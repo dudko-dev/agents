@@ -145,7 +145,7 @@ export class VfsSkillStore implements SkillStore {
 
   constructor(vfs: VirtualFileSystem, dir = '/skills') {
     this.vfs = vfs
-    this.dir = dir.replace(/\/+$/, '') || '/skills'
+    this.dir = dir.replace(/(?<!\/)\/+$/, '') || '/skills'
     this.tab = currentTab()
   }
 

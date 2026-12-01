@@ -82,8 +82,9 @@ export const checkBaseUrl = (raw: string, setting: string): string | undefined =
     throw new SettingsError(`${setting} is not a URL`)
   }
   if (url.username || url.password) throw new SettingsError(`${setting} must not carry credentials`)
-  if (url.protocol === 'https:') return value.replace(/\/+$/, '')
-  if (url.protocol === 'http:' && LOOPBACK.has(url.hostname)) return value.replace(/\/+$/, '')
+  if (url.protocol === 'https:') return value.replace(/(?<!\/)\/+$/, '')
+  if (url.protocol === 'http:' && LOOPBACK.has(url.hostname))
+    return value.replace(/(?<!\/)\/+$/, '')
   throw new SettingsError(`${setting} must be https:// (or http:// on localhost)`)
 }
 

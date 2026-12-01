@@ -193,7 +193,7 @@ export const listZip = (archive: Uint8Array, limits: UnzipLimits = UNZIP_LIMITS)
     at = next
 
     const directory = rawName.endsWith('/')
-    const name = unzipEntryName(directory ? rawName.replace(/\/+$/, '') : rawName)
+    const name = unzipEntryName(directory ? rawName.replace(/(?<!\/)\/+$/, '') : rawName)
     // Bit 0: encrypted; bit 6: strong encryption; bit 13: the directory itself is masked.
     if (flags & 0x2041) throw new UnzipError('encrypted', `"${name}" is encrypted`, name)
     // What kind of thing it is, where the archive says (made on Unix: host 3).

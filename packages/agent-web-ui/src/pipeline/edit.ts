@@ -44,7 +44,7 @@ export const slugifyId = (text: string): string =>
     .trim()
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '')
+    .replace(/^-+|(?<!-)-+$/g, '')
 
 /** An id no node has: `base`, or `base-2`, `base-3`, … */
 export const uniqueNodeId = (definition: PipelineDefinition, base = 'node'): string =>

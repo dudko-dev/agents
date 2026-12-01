@@ -338,7 +338,7 @@ export const ELICITATION_MAX_OPTIONS = 100
 
 // A number as a person types it: digits, a sign, a decimal point, an exponent. `Number('')` is
 // 0 and `Number(' 1 ')` is 1, so the text is checked first.
-const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
+const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i
 
 const numberOf = (text: string): number | undefined => {
   const trimmed = text.trim()

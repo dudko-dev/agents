@@ -167,9 +167,20 @@ const stateBlock = (state?: string): string => (state && state.trim() ? `\n\nSTA
 // carried files - it is what tells the model which turns had a picture) and "[done: ...]" (what
 // the turn did - the tools, files, media; a summary keeps several, one a line).
 const ATTACHED_MARK = /\n\[attached: [^\]\n]*\]$/
-const RUNNER_MARKS = /(?:\n\[(?:attached|done): [^\]\n]*\])+$/
+const RUNNER_MARK_LINE = /^\[(?:attached|done): [^\]\n]*\]$/
+// The runner's marks at the end of a message: its last lines while each is one (line by line - a
+// regex anchored at the end tried again from every line break).
+const runnerMarks = (content: string): string | undefined => {
+  let start = content.length
+  for (;;) {
+    const nl = content.lastIndexOf('\n', start - 1)
+    if (nl < 0 || !RUNNER_MARK_LINE.test(content.slice(nl + 1, start))) break
+    start = nl
+  }
+  return start < content.length ? content.slice(start) : undefined
+}
 const historyLine = (content: string, max: number): string => {
-  const mark = RUNNER_MARKS.exec(content)?.[0]
+  const mark = runnerMarks(content)
   if (!mark || content.length <= max) return clip(content, max)
   return `${clip(content.slice(0, -mark.length), Math.max(1, max - mark.length))}${mark}`
 }

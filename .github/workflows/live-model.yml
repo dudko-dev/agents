@@ -76,20 +76,15 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: pnpm
+          # No pnpm store cache: this job also runs as the release's gate, and a cache a pull
+          # request wrote must never be what the release installs from.
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Cache the model weights
-        id: cache
-        uses: actions/cache@v6
-        with:
-          path: .live-model
-          key: live-model-${{ env.MODEL_FILE }}
-
+      # No cache for the weights: this job also runs as the release's gate and by hand on any ref,
+      # so nothing it saves may be what another run loads. The pinned file is fetched each time.
       - name: Fetch the model
-        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           mkdir -p .live-model

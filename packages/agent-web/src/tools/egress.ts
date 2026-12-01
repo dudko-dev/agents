@@ -429,14 +429,108 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 }
 
-// A page reduced to what a model reads: no scripts, styles or markup.
+// A page reduced to what a model reads: no scripts, styles or markup. One pass over the page, in
+// time linear in its size whatever it holds (a regex with a lazy body re-scanned the rest of the
+// page from every unclosed `<title`, `<!--` or `<script`: seconds on a hostile page).
+const DROPPED_ELEMENTS = new Set([
+  'script',
+  'style',
+  'noscript',
+  'template',
+  'svg',
+  'head',
+  'title',
+])
+const BLOCK_ENDS = new Set([
+  'p',
+  'div',
+  'li',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'tr',
+  'section',
+  'article',
+  'pre',
+  'blockquote',
+])
+const isTagNameChar = (c: number): boolean => (c >= 97 && c <= 122) || (c >= 48 && c <= 57) // a-z 0-9 (the page is lower-cased)
+
 export const htmlToText = (html: string): { title?: string; text: string } => {
-  const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]
-  const text = html
-    .replace(/<!--[\s\S]*?-->/g, ' ')
-    .replace(/<(script|style|noscript|template|svg|head|title)\b[\s\S]*?<\/\1>/gi, ' ')
-    .replace(/<(br|hr)\b[^>]*>|<\/(p|div|li|h[1-6]|tr|section|article|pre|blockquote)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
+  const low = html.toLowerCase()
+  const n = html.length
+  // The first <title>'s text, wherever it is (usually inside <head>, which is dropped below).
+  let title: string | undefined
+  const at = low.indexOf('<title')
+  if (at >= 0 && !isTagNameChar(low.charCodeAt(at + 6))) {
+    const open = low.indexOf('>', at + 6)
+    const end = open < 0 ? -1 : low.indexOf('</title>', open + 1)
+    if (end >= 0) title = html.slice(open + 1, end)
+  }
+  let out = ''
+  let i = 0
+  // The next `>` at or after a position, remembered: once there is none, there is none later.
+  let gt = -2
+  const nextGt = (from: number): number => {
+    if (gt !== -1 && gt < from) gt = low.indexOf('>', from)
+    return gt
+  }
+  // The same for each element's end tag: a page of unclosed `<script>`s searches the rest once.
+  const ends = new Map<string, number>()
+  const nextEnd = (tag: string, from: number): number => {
+    const known = ends.get(tag)
+    if (known !== undefined && (known === -1 || known >= from)) return known
+    const found = low.indexOf(tag, from)
+    ends.set(tag, found)
+    return found
+  }
+  while (i < n) {
+    const lt = low.indexOf('<', i)
+    if (lt < 0) {
+      out += html.slice(i)
+      break
+    }
+    out += html.slice(i, lt)
+    if (low.startsWith('<!--', lt)) {
+      const end = nextEnd('-->', lt + 4)
+      out += ' '
+      i = end < 0 ? n : end + 3
+      continue
+    }
+    const close = nextGt(lt + 1)
+    if (close < 0) {
+      out += html.slice(lt)
+      break
+    }
+    if (close === lt + 1) {
+      out += '<'
+      i = lt + 1
+      continue
+    }
+    const slash = low.charCodeAt(lt + 1) === 47 // '/'
+    let k = lt + (slash ? 2 : 1)
+    const start = k
+    if (k < close && low.charCodeAt(k) >= 97 && low.charCodeAt(k) <= 122)
+      while (k < close && isTagNameChar(low.charCodeAt(k))) k += 1
+    const name = low.slice(start, k)
+    if (!slash && DROPPED_ELEMENTS.has(name)) {
+      const endTag = `</${name}>`
+      const end = nextEnd(endTag, close + 1)
+      if (end >= 0) {
+        out += ' '
+        i = end + endTag.length
+        continue
+      }
+    }
+    if (!slash && (name === 'br' || name === 'hr')) out += '\n'
+    else if (slash && k === close && BLOCK_ENDS.has(name)) out += '\n'
+    else out += ' '
+    i = close + 1
+  }
+  const text = out
     .replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
       if (e[0] === '#') {
         const code =

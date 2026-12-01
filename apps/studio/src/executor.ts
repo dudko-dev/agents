@@ -88,7 +88,7 @@ export const executorUrlProblem = (url: string): string | undefined => {
   return 'https, or http on this machine (localhost)'
 }
 
-const trimmed = (url: string): string => url.replace(/\/+$/, '')
+const trimmed = (url: string): string => url.replace(/(?<!\/)\/+$/, '')
 
 /** A run in one of these is over: its event stream ending means it is. */
 export const RUN_OVER: readonly RunStatus[] = ['done', 'failed', 'cancelled']

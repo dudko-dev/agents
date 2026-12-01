@@ -56,7 +56,7 @@ export interface ResponsesSearchOptions {
 
 export const responsesSearch = (options: ResponsesSearchOptions): SearchApi => ({
   request: (call) => ({
-    url: `${options.base(call).replace(/\/+$/, '')}/responses`,
+    url: `${options.base(call).replace(/(?<!\/)\/+$/, '')}/responses`,
     headers: {
       authorization: `Bearer ${call.credential.apiKey ?? ''}`,
       'content-type': 'application/json',

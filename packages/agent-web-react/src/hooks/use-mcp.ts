@@ -471,6 +471,9 @@ export const readRecord = <T>(key: string): T | undefined => {
   }
 }
 
+// The redirect record holds no secret: the server's address, name and the client's public OAuth
+// details (redirect URL, scope, client name / metadata URL) - tokens and the PKCE verifier are
+// the core's, in its encrypted vault. Never add one here.
 export const writeRecord = (key: string, value: unknown): void => {
   try {
     if (value) globalThis.localStorage?.setItem(key, JSON.stringify(value))

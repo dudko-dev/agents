@@ -27,7 +27,7 @@ export const linkHostAllowed = (href: string, hosts: readonly string[]): boolean
     const e = entry.trim()
     const slash = e.indexOf('/')
     const eHost = (slash < 0 ? e : e.slice(0, slash)).toLowerCase()
-    const ePath = slash < 0 ? '' : e.slice(slash).replace(/\/+$/, '')
+    const ePath = slash < 0 ? '' : e.slice(slash).replace(/(?<!\/)\/+$/, '')
     if (!eHost || eHost !== host) continue
     if (!ePath) return true
     if (u.pathname === ePath || u.pathname.startsWith(`${ePath}/`)) return true

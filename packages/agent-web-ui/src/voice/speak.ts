@@ -102,8 +102,10 @@ export const speakableText = (markdown: string, options: SpeakableOptions = {}):
       .replace(/(\*\*|__)(.+?)\1/g, '$2')
       .replace(/(^|[^\w*])[*_]([^*_\s][^*_]*?)[*_](?=[^\w*]|$)/g, '$1$2')
       .replace(/~~(.+?)~~/g, '$1')
+      // Tags out, then every < and > that is left: what one pass removes can join into a new tag.
       .replace(/<\/?[a-z][^>]*>/gi, '')
-      .replace(/[*_#`~>|]/g, ' ')
+      .replace(/[<>]/g, ' ')
+      .replace(/[*_#`~|]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()
     if (!text) continue

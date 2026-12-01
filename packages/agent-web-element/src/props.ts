@@ -232,7 +232,7 @@ export const parseBackend = (value: unknown, base?: string): string | undefined 
     const url = new URL(value.trim(), base)
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return undefined
     if (url.username || url.password) return undefined
-    return url.href.replace(/\/+$/, '')
+    return url.href.replace(/(?<!\/)\/+$/, '')
   } catch {
     return undefined
   }

@@ -1085,7 +1085,7 @@ export const matchPipelineRoute = (node: PipelineNode, answer: unknown): string 
   if (typeof value !== 'string') return undefined
   const wanted = value
     .trim()
-    .replace(/^["'`]+|["'`.]+$/g, '')
+    .replace(/^["'`]+|(?<!["'`.])["'`.]+$/g, '')
     .toLowerCase()
   return labels.find((label) => label.toLowerCase() === wanted)
 }

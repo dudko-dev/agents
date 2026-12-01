@@ -315,9 +315,11 @@ export const topLevelRules = (css: string): { prelude: string; body: string }[] 
 
 /** A custom element's name as a CSS type selector: only what such a name may hold. */
 export const cssIdent = (tag: string): string => {
-  if (!/^[a-z][a-z0-9._-]*-[a-z0-9._-]*$/.test(tag))
+  // Letters, digits, `.`, `_` and `-` only, starting with a letter and with a `-` in it.
+  if (!/^[a-z][a-z0-9._-]*$/.test(tag) || !tag.includes('-'))
     throw new Error(`not a custom element name: ${tag}`)
-  return tag.replace(/\./g, '\\.')
+  // In a selector a `.` is escaped; nothing else the name may hold needs it (no `\\` can be in it).
+  return tag.replace(/[\\.]/g, '\\$&')
 }
 
 /** The chat's stylesheet, as shipped. */

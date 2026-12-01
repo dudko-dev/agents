@@ -143,7 +143,7 @@ export const resolveDecisionModel = async (
     )
   }
   const provider = google.createGoogleGenerativeAI({
-    baseURL: decisionBaseUrl(input).href.replace(/\/+$/, ''),
+    baseURL: decisionBaseUrl(input).href.replace(/(?<!\/)\/+$/, ''),
     // A gateway that holds the key is sent none of ours; the SDK wants a value all the same.
     apiKey: apiKey ?? 'none',
     ...(input.headers ? { headers: input.headers } : {}),

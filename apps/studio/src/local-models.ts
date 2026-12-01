@@ -260,7 +260,7 @@ export const buildModel = async (
       const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible')
       return createOpenAICompatible({
         name: 'server',
-        baseURL: c.baseURL.replace(/\/+$/, ''),
+        baseURL: c.baseURL.replace(/(?<!\/)\/+$/, ''),
         ...(key ? { apiKey: key } : {}),
       })(c.model)
     }
