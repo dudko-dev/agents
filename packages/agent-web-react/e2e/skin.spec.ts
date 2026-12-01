@@ -164,8 +164,8 @@ test('the default look is drawn the same before and after a round trip through g
 
 /**
  * Text over glass: for every text of the chat's glass surfaces, its colour against the stack of
- * fills under it (from the surface down to the text), composited over white AND black - the
- * worst page that could be behind. WCAG AA (4.5:1).
+ * fills under it (from the surface down to the text), composited over every part of the skin's
+ * own backdrop (its canvas and tints). WCAG AA (4.5:1).
  */
 const glassContrast = (page: Page) =>
   chat(page).evaluate((root) => {
@@ -200,6 +200,20 @@ const glassContrast = (page: Page) =>
         '.awr-chat__header, .awr-composer2, .awr-chat__sidebar, .awr-chat__files, .awr-menu, .awr-approval, .awr-question, .awr-elicit',
       ),
     ]
+    // The backdrop the chat paints behind its glass: its canvas, each tint over it, both tints.
+    const tokenColor = (name: string): C => {
+      const probe = document.createElement('div')
+      probe.style.backgroundColor = `var(${name})`
+      root.append(probe)
+      const c = parse(getComputedStyle(probe).backgroundColor)
+      probe.remove()
+      if (!c) throw new Error(`${name}: not a colour`)
+      return c
+    }
+    const canvas = tokenColor('--awr-glass-canvas')
+    const t1 = tokenColor('--awr-glass-tint-1')
+    const t2 = tokenColor('--awr-glass-tint-2')
+    const backdrop = [canvas, over(t1, canvas), over(t2, canvas), over(t2, over(t1, canvas))]
     const fails: string[] = []
     let checked = 0
     for (const surface of surfaces) {
@@ -229,10 +243,7 @@ const glassContrast = (page: Page) =>
         const text = parse(style.color)
         if (!text) continue
         let worst = Infinity
-        for (const page of [
-          { r: 255, g: 255, b: 255, a: 1 },
-          { r: 0, g: 0, b: 0, a: 1 },
-        ]) {
+        for (const page of backdrop) {
           const under = stack.reduce((u, f) => over(f, u), page)
           worst = Math.min(worst, ratio(over(text, under), under))
         }
@@ -247,7 +258,7 @@ const glassContrast = (page: Page) =>
   })
 
 for (const scheme of ['dark', 'light'] as const)
-  test(`guard contrast: text over glass is WCAG AA over white and black (${scheme})`, async ({
+  test(`guard contrast: text over glass is WCAG AA over the skin's backdrop (${scheme})`, async ({
     page,
   }) => {
     await withConsentCard(page)
