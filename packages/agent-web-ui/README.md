@@ -76,6 +76,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | nothing |
 | `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
+| `@dudko.dev/agent-web-ui/pipeline-format` | the pipeline DEFINITION format an editor writes and an executor reads: its types, the validator (refuses secret values), references by name, the JSON Schema, the converters to and from the engine's definition (see [The pipeline definition format](#the-pipeline-definition-format)) | nothing |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, hit tests, layout order) and its strings | nothing |
 | `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core, dynamically, when an agent is built in the page |
 | `@dudko.dev/agent-web-ui/markdown` | the answers' Markdown as a tree any front end draws: the parser, the parser of an answer still being written, `safeHref`, the link allowlist, the renderer's helpers (see [Markdown](#markdown)) | nothing |
@@ -282,6 +283,57 @@ The options (`RemoteAgentOptions`):
 
 The React package's `useRemoteAgent` / `<RemoteAgentProvider>` and the element's `backend`
 attribute are this controller.
+
+## The pipeline definition format
+
+`@dudko.dev/agent-web-ui/pipeline-format` is the JSON a pipeline is STORED and SHARED as: what an
+editor saves and an executor (a server that runs pipelines, such as
+[`examples/pipelines`](https://github.com/dudko-dev/agents/tree/main/examples/pipelines)) reads. It
+wraps the engine's definition - the `PipelineDefinition` of both cores, which stays the source of
+truth for execution, and what the React package's `PipelineEditor` edits - with what a stored
+document needs: a format and a schema version, a stable `name`, required edge ids, and the names of
+the secrets a node may use. It imports nothing, so the same module runs in a page, a Worker and
+Node.
+
+```ts
+import {
+  validatePipelineDocument,
+  documentToDefinition,
+  definitionToDocument,
+  unresolvedReferences,
+  pipelineDocumentJsonSchema,
+} from '@dudko.dev/agent-web-ui/pipeline-format'
+
+const v = validatePipelineDocument(json) // every issue at once: { path: '/nodes/0/id', code, message }
+if (v.ok) {
+  const definition = documentToDefinition(v.document) // what the engine runs / the editor edits
+  const missing = unresolvedReferences(v.document, { tools: ['word_count'], models: () => true })
+}
+const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // an editor's save
+```
+
+- `format: "agent-pipeline"`, `schemaVersion: 1` - a newer version is refused, never guessed at.
+- **Conditions are data** (`always`, `contains`, `matches`, `route`, `otherwise`), as the engine's.
+- **References by name only**: `model`, `tools`, `mcpServers`, `skills`, `secrets` per node, and
+  `{ "$secret": "NAME" }` anywhere in a node's `settings`. `pipelineReferences` lists them with
+  their paths; `unresolvedReferences(doc, resolvers)` says which an executor cannot resolve (a
+  kind the resolvers do not mention resolves nothing).
+- **No secret values**: a string that looks like a key or a token (`secretKindOf`: provider key
+  shapes, private keys, JWTs, bearer and basic credentials, `password=...`, long random runs) and
+  any value under a secret-sounding settings key (`apiKey`, `token`, `password`, ...) is an issue
+  (`secret_value`) - which names the kind, never the value. The scan is linear and bounded.
+- `pipelineDocumentJsonSchema` (draft 2020-12, `$id` `urn:dudko-dev:agent-pipeline:1`) describes
+  the shape for other tools; the validator is the full check. The engine's own rules (the
+  `otherwise` rule, a pattern's size, ...) are the core's `validatePipeline`, run on
+  `documentToDefinition(doc)`.
+- `definitionToDocument(def, { base })` keeps from the loaded document what the engine has no field
+  for (the name, the description, each node's secrets); `documentToDefinition` copies only what the
+  engine reads. A document round-trips through both unchanged.
+- `pipelineDocumentsEqual(a, b)` is an editor's "unsaved changes" check: the same pipeline whatever
+  the order of keys, a `title` equal to the `name` or an edge's default id
+  (`canonicalPipelineDocument(doc)` is the document as an editor would save it back). Compare with
+  it, not with `JSON.stringify` - a version stored by hand or by another tool would always look
+  changed.
 
 ## Labels
 

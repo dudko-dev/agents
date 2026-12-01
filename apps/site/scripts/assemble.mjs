@@ -1,5 +1,5 @@
 // The site is one directory as it is served: the Astro build, the demo under /demo/, the
-// pipeline editor under /pipeline/ and the app under /app/. The first two are built by apps/demo
+// pipeline editor under /pipeline/, the app under /app/ and Pipeline Studio under /studio/. The first two are built by apps/demo
 // (nx runs it first: `demo` is a dependency of this project) - one Vite project with two pages, so
 // the pipeline page's scripts and styles are among the demo's, under /demo/assets/ (which is what
 // `_headers` caches). The app is apps/app (also a dependency), its own Vite project with base /app/.
@@ -57,6 +57,27 @@ if (
   throw new Error('apps/app manifest.webmanifest: id, scope and start_url must be /app/')
 }
 
+// Pipeline Studio: apps/studio/dist as a whole, under /studio/ (its own Vite project, base
+// /studio/; a dependency of this project, so nx builds it first). Not in the sitemap: the page is
+// a tool for an executor of one's own (`noindex`), not content.
+const studioBuilt = resolve(here, '../../studio/dist')
+if (!existsSync(resolve(studioBuilt, 'index.html'))) {
+  throw new Error(
+    `Pipeline Studio is not built (${studioBuilt}/index.html is missing): run \`pnpm nx build studio\` first`,
+  )
+}
+const studioTarget = resolve(dist, 'studio')
+rmSync(studioTarget, { recursive: true, force: true })
+cpSync(studioBuilt, studioTarget, { recursive: true })
+const studioPage = readFileSync(resolve(studioTarget, 'index.html'), 'utf8')
+for (const [, url] of studioPage.matchAll(/(?:src|href)="(\/studio\/[^"]+)"/g)) {
+  if (!existsSync(resolve(dist, `.${url}`)))
+    throw new Error(`the Studio's page names ${url}, which is not in the site`)
+}
+if (/<script(?![^>]*\bsrc=)[^>]*>/i.test(studioPage)) {
+  throw new Error('the Studio page has an inline script: its Content-Security-Policy refuses it')
+}
+
 // The page's assets must be where its HTML says they are.
 const page = readFileSync(resolve(dist, 'pipeline/index.html'), 'utf8')
 for (const [, url] of page.matchAll(/(?:src|href)="(\/demo\/[^"]+)"/g)) {
@@ -103,5 +124,5 @@ if (!demoCimd.includes(`'${cimdUrl}'`)) {
 }
 
 console.log(
-  'assembled: the demo is under dist/demo/, the pipeline editor under dist/pipeline/, the app under dist/app/',
+  'assembled: the demo is under dist/demo/, the pipeline editor under dist/pipeline/, the app under dist/app/, the Studio under dist/studio/',
 )

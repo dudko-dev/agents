@@ -77,6 +77,8 @@ A controlled component: the definition comes in as `value`, every edit goes out 
 | `snap` | The grid nodes snap to, in pixels (default 20; 0 = none). |
 | `readOnly` | Look and run, but do not edit. |
 | `fitKey` | Change it when you load another document: the canvas fits it. |
+| `autoFitMinZoom` | The smallest zoom the canvas fits to by itself (when it opens, on `fitKey`, when its box changes). Default 0.7 in the narrow layout - a wide graph shows from its entry, readable - and the canvas's minimum otherwise; `0` fits the whole graph on every width (Pipeline Studio does). The Fit button always shows all of it. |
+| `minZoom` | The smallest zoom of the canvas (default 0.25). Lower lets a wide graph fit a phone whole (with `autoFitMinZoom={0}`). |
 | `narrowWidth` | Under this width of the component (default 760) the inspector is a bottom sheet and the toolbar is icons. It follows the component's own width, not the window's. |
 | `labels`, `theme`, `className` | Every string (see [the reference](#label-reference)); `'light'` / `'dark'` to force a scheme. |
 
@@ -197,6 +199,18 @@ the definition - `target: 'browser'` with `@dudko.dev/agent-web`, `target: 'node
 `@dudko.dev/agent`. The names the definition uses (models, skills, tool groups, MCP servers) appear
 as variables for you to supply; a definition never carries a model or a key. Positions are left
 out unless `positions: true` (the runner ignores them).
+
+## Saving and running on a server
+
+The editor edits the engine's `PipelineDefinition`. To STORE a pipeline - versions on a server,
+a file to share - wrap it in the pipeline definition format of
+[`@dudko.dev/agent-web-ui/pipeline-format`](../../agent-web-ui/README.md#the-pipeline-definition-format):
+`definitionToDocument(definition, { base })` makes the document (a format and schema version, a
+stable name, edge ids, each node's secret NAMES), `validatePipelineDocument` checks it (and refuses
+a secret value), `documentToDefinition` gives the editor its `value` back. A run on a server feeds
+the same reducer: fold the server's `pipeline.*` and node events with `pipelineStateReducer` and
+pass the state as the editor's `controller`, as Pipeline Studio (`apps/studio`, against
+`examples/pipelines`) does.
 
 ## The canvas
 

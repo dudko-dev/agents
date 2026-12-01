@@ -1,0 +1,61 @@
+{
+  "name": "pipelines",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Pipelines drawn in an editor and executed by a server: an HTTP service (the Worker agent-pipelines) that stores versioned pipeline definitions and runs them on the swarm's Cloudflare runtime - a Durable Object per run, a Workflow instance per run attempt, the core's graph engine as the scheduler. An example, never published.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict.json",
+    "test": "node --test --test-timeout=60000 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:e2e": "node --test --test-concurrency=1 --test-timeout=240000 --experimental-strip-types --disable-warning=ExperimentalWarning e2e/*.test.ts",
+    "dev": "wrangler dev",
+    "format": "prettier --write \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\""
+  },
+  "dependencies": {
+    "@dudko.dev/agent": "workspace:*",
+    "@dudko.dev/agent-web-ui": "workspace:*",
+    "ai": "^7.0.184",
+    "swarm-cloudflare": "workspace:*",
+    "swarm-shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261127.1",
+    "@types/node": "^22.9.0",
+    "prettier": "^3.10.1",
+    "typescript": "^6.0.3",
+    "wrangler": "4.169.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "nx": {
+    "targets": {
+      "typecheck": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/agent/tests/helpers/openai-server.ts",
+          "{workspaceRoot}/packages/agent-web-ui/tests/fixtures/pipeline-documents.ts"
+        ]
+      },
+      "test": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/packages/agent/tests/helpers/openai-server.ts",
+          "{workspaceRoot}/packages/agent-web-ui/tests/fixtures/pipeline-documents.ts"
+        ]
+      },
+      "test:e2e": {
+        "dependsOn": [
+          "^build"
+        ],
+        "cache": false
+      }
+    }
+  }
+}
