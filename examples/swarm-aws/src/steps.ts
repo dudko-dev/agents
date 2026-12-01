@@ -620,6 +620,12 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
     if (!stop.signal.aborted) stop.abort(new Error(`turn ${turn} stopped by the user`))
   }
   let bound: string | undefined
+  // Set the moment the core gives the run up (its `lease.lost` event, dispatched before the run's
+  // signal is aborted): a run that gave up holds nothing, so from then on no batch renews the lease
+  // (a batch's renew may WRITE it - host.ts `appendEvents` - and a write moves the counter a
+  // watcher waits on, so another delivery would watch a TTL longer). Its events are still sent and
+  // written above the run's fence; only the lease stays where its last write left it.
+  let gaveUp = false
   // The run ended while this attempt waited for its lease (the holder finished and let go): what
   // it left on record is this attempt's answer.
   let settled: TurnResult | undefined
@@ -783,11 +789,12 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
     onStop,
     onError: (err, dropped) =>
       log('warn', 'events dropped', { stream, turn, dropped, error: errorMessage(err) }),
-    lease: () => (bound ? { runId: bound, owner, ttlMs } : undefined),
+    lease: () => (bound && !gaveUp ? { runId: bound, owner, ttlMs } : undefined),
     now: clock,
   })
   let last: { attempt?: number } = {}
   const onEvent = (event: AgentEvent): void => {
+    if (event.type === 'lease.lost') gaveUp = true
     writer.push(event)
     last = { attempt: event.attempt }
     if (event.type === 'log' && (event.level === 'error' || event.level === 'warn')) {

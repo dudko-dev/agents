@@ -94,15 +94,18 @@ the page; with `backend` only, the core is never loaded and the map needs no ent
 
 A language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.
 
-Sizes (2026-11-30, element 0.0.4 + the core loaded only when needed): `dist/browser/agent-web-element.js`
-is **608 KiB minified, 181 KiB gzip** (React and react-dom are about 67 KiB gzip of it, the chat's
-stylesheet 17 KiB); one chunk beside it (4 KiB gzip: what turns a language into labels) loads with
-it; a language is 5-7 KiB gzip (a variant, `es-419` say, also its base), fetched only when asked
-for. The npm build (`dist/index.js` and its chunk: React, react-dom and the React package, not
-minified - your bundler minifies) is 1.1 MiB, 208 KiB gzip; `@dudko.dev/agent-web-ui` is imported,
-not in it, and the core is not imported by the element at all - the ui package imports it
-dynamically, when an agent is built in the page (never with `backend`). The core's own browser
-build is 352 KiB gzip.
+Sizes (measured 2026-11-30, element 0.0.5 on agent-web-ui 0.0.4 and agent-web-react 0.0.48;
+gzip at the default level): `dist/browser/agent-web-element.js` is **609 KiB minified, 182 KiB
+gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one chunk
+beside it (4 KiB gzip: what turns a language into labels) loads with it; a language is 5-7 KiB gzip
+(a variant, `es-419` say, also its base), fetched only when asked for. The npm build
+(`dist/index.js` and its chunk: React, react-dom and the React package, not minified - your bundler
+minifies) is 1.1 MiB, 209 KiB gzip; `@dudko.dev/agent-web-ui` is imported, not in it. Neither build
+imports the core statically: the only import of `@dudko.dev/agent-web` is the ui package's dynamic
+one, taken when an agent is built in the page. So a chat with `backend` fetches **nothing of the
+core** - these 182 KiB gzip (plus a language, if asked for) are the whole chat, and the import map
+needs no entry for the core. The core's own browser build (`dist/agent-web.js`), fetched only for
+an agent in the page, is 354 KiB gzip more.
 
 ## How a page uses it
 
@@ -435,6 +438,26 @@ defineAgentChat('support-chat')
 A tag that is already defined is never redefined (`defineAgentChat` returns the class it has, and
 warns when that is not this element). `@dudko.dev/agent-web-element` itself defines
 `dd-agent-chat` the same way, so a page that defined it first keeps its own.
+
+## What `./element` exports
+
+`@dudko.dev/agent-web-element/element` defines no tag; besides the class and `defineAgentChat` it
+exports the pure parts the element is made of (each also what the attribute of the same name
+accepts), for a page or a wrapper that wants the same rules:
+
+| Export | What |
+| --- | --- |
+| `AgentChatElement`, `defineAgentChat(tag, { shadow? })`, `AGENT_CHAT_TAG`, `SLOT_NAMES`, `OBSERVED_ATTRIBUTES`, `LIGHT_DOM_ATTRIBUTE` | The element, its definition under a name, its tag, slots and attributes |
+| `AGENT_EVENTS`, `elementEventsOf`, `AgentElementEventMap` and the details (`ReadyDetail`, `SessionDetail`, `MessageDetail`, `RunStartDetail`, `RunEndDetail`, `ErrorDetail`, `ApprovalRequestedDetail`, `EventDetail`) | The [events](#events) |
+| `parseTheme`, `parseLang`, `parseSwitch`, `parseText`, `parseCredentials` | An attribute's text to a value (`undefined` for anything not one of the known shapes) |
+| `parseBackend(value, base?)` | `backend`: an `http(s)` URL (relative ones against `base`), never one with credentials in it |
+| `parseSessionId(value)` | `session`: `[A-Za-z0-9_-]{1,64}` |
+| `parseSessionPersist(value)`, `SessionPersist` | `session-persist`: `'tab'` \| `'browser'` |
+| `sessionOfStorageChange({ key, newValue }, key)` | With `session-persist="browser"`: what another tab's `storage` event means for the session kept under `key` - `undefined` (another key), or `{ sessionId }` to be on now (`sessionId` `undefined`: none - removed, cleared, or not a session id) |
+| `CHAT_OPTION_KEYS`, `COMPOSER_OPTION_KEYS`, `pickOptions`, `chatPropsOf` | Which keys `options` / `composer` take, and the chat's props from the element's inputs (with `backend`: text only, no saved chats, no consent chip, no context meter, no "Always allow" unless turned on) |
+| `CHAT_CSS`, `elementCss`, `shadowChatCss`, `shadowCss`, `ICON_SHAPES`, `RESET_TAGS`, `splitSelectors`, `topLevelRules` | The stylesheets of both modes and what they are built from |
+| `ChatHistoryStore` | The ui package's saved chats, the very class the chat checks for |
+| Types: `ElementInputs`, `ElementTheme`, `ElementAgentOptions`, `ElementRemote`, `HostContent`, `RenderToolCard`, `DefineAgentChatOptions` | |
 
 ## Security
 

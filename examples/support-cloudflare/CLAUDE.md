@@ -26,7 +26,7 @@ The support chat of agent.dudko.dev: the Worker `agent-support`. **Private, neve
 
 The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `LimiterDO`,
 `TurnWorkflow`), through its `./worker` entry: `useAgentSetup` (the agent, `turnConfig`,
-`createAgent`), `createSwarmFetch({ admit })`. A change the runtime needs is made THERE (or in
+`createAgent`), `createSwarmFetch({ admit, corsAllowHeaders })` (Turnstile's header). A change the runtime needs is made THERE (or in
 `swarm-shared`), with its tests - never a copy here.
 
 ## Layout

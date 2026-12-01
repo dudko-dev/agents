@@ -53,6 +53,7 @@ export default defineConfig({
             { label: 'Cloudflare', slug: 'docs/deploy/cloudflare' },
             { label: 'Google Cloud', slug: 'docs/deploy/gcp' },
             { label: 'AWS', slug: 'docs/deploy/aws' },
+            { label: 'Support chat', slug: 'docs/deploy/support' },
           ],
         },
         {
