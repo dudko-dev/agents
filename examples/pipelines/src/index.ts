@@ -34,6 +34,7 @@ const handlerOf = (env: Env) => {
           view: () => stub.view(),
           cancel: () => stub.cancel(),
           retry: (nodeId) => stub.retry(nodeId),
+          startFailed: (attempt, error) => stub.startFailed(attempt, error),
           stream: (request) => stub.fetch(request),
         } as IRunApiPort
       },

@@ -49,6 +49,8 @@ export interface IRunApiPort {
   view(): Promise<IRunView | undefined>
   cancel(): Promise<Result<IRunRecord>>
   retry(nodeId: string): Promise<Result<IRunRecord>>
+  // The attempt's Workflow did not start: the run ends failed (a retry: failed again at its node).
+  startFailed(attempt: number, error: string): Promise<Result<IRunRecord>>
   // The run's event stream (SSE), answered by the run's object.
   stream(request: Request): Promise<Response>
 }
@@ -135,6 +137,34 @@ export const createApiHandler = (deps: IApiDeps) => {
       )
     }
     return doc
+  }
+
+  // The run index is the catalog's copy for listings: best effort (the run's object tells it again
+  // on its next change), never a reason to leave a run that was made without its worker.
+  const index = async (run: IRunRecord): Promise<void> => {
+    try {
+      await deps.catalog.indexRun(run)
+    } catch (err) {
+      deps.log.warn('run index failed', { runId: run.runId, error: errorMessage(err) })
+    }
+  }
+
+  // Start an attempt's Workflow. When that fails, the run's object is told in the same breath
+  // (`startFailed`: a new run ends failed, a retry is failed again at its node) - a run no worker
+  // took never stays queued - and the caller gets a 503. The cause goes to the log only.
+  const start = async (runId: string, attempt: number): Promise<void> => {
+    try {
+      await deps.startAttempt(runId, attempt)
+    } catch (err) {
+      deps.log.error('run start failed', { runId, attempt, error: errorMessage(err) })
+      const r = await deps.run(runId).startFailed(attempt, 'the run could not be started')
+      if (r.ok) await index(r.value)
+      throw new HttpError(
+        503,
+        'start_failed',
+        'the run could not be started: it is marked failed (try again)',
+      )
+    }
   }
 
   const route = async (request: Request, url: URL, cfg: IExecutorConfig): Promise<Response> => {
@@ -228,8 +258,8 @@ export const createApiHandler = (deps: IApiDeps) => {
             definition: documentToDefinition(doc),
           })
           if (!created.ok) throw new HttpError(409, created.error, created.message)
-          await deps.catalog.indexRun(created.value)
-          await deps.startAttempt(runId, 1)
+          await start(runId, 1)
+          await index(created.value)
           deps.log.info('run started', { runId, pipeline: b, version: n })
           return jsonResponse(201, { run: created.value })
         }
@@ -265,7 +295,7 @@ export const createApiHandler = (deps: IApiDeps) => {
       if (c === 'cancel' && !d && method === 'POST') {
         const r = await run.cancel()
         if (!r.ok) throw new HttpError(refusalStatus(r), r.error, r.message)
-        await deps.catalog.indexRun(r.value)
+        await index(r.value)
         deps.log.info('run cancel', { runId: b })
         return jsonResponse(202, { run: r.value })
       }
@@ -273,8 +303,8 @@ export const createApiHandler = (deps: IApiDeps) => {
       if (c === 'nodes' && d && NODE.test(d) && e === 'retry' && !f && method === 'POST') {
         const r = await run.retry(d)
         if (!r.ok) throw new HttpError(refusalStatus(r), r.error, r.message)
-        await deps.catalog.indexRun(r.value)
-        await deps.startAttempt(b, r.value.attempt)
+        await start(b, r.value.attempt)
+        await index(r.value)
         deps.log.info('run retry', { runId: b, node: d, attempt: r.value.attempt })
         return jsonResponse(202, { run: r.value })
       }

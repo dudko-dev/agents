@@ -583,12 +583,53 @@ export class RunCore {
         visit,
       )
       run.attempt += 1
-      run.status = 'running'
+      // Queued until the new attempt's Workflow loads it: a cancel before then ends it at once,
+      // and a start that failed (`startFailed`) puts it back as failed at the same node.
+      run.status = 'queued'
+      this.setMeta('retrying', { attempt: run.attempt, nodeId, visit, error: run.error ?? '' })
       delete run.error
       delete run.failedNode
       delete run.endedAt
       this.save(run)
       emit({ type: 'run.retried', attempt: run.attempt, nodeId, visit })
+      return { ok: true, value: run }
+    })
+  }
+
+  // The attempt's Workflow could not be started (the API's `startAttempt` threw): a run that no
+  // worker took must not stay queued. A first attempt ends failed (start a new run); a retry is put
+  // back as it was - failed at the same node - so it can be retried again. Only while the attempt
+  // is still queued: once its Workflow loaded it, the worker owns the run.
+  startFailed(attempt: number, error: string): Result<IRunRecord> {
+    return this.tx((emit) => {
+      const run = this.meta<IRunRecord>('run')
+      if (!run) return { ok: false, error: 'not_found', message: 'no such run' }
+      if (run.attempt !== attempt || run.status !== 'queued') {
+        return { ok: false, error: 'conflict', message: `the run is ${run.status}` }
+      }
+      const retrying = this.meta<{ attempt: number; nodeId: string; visit: number }>('retrying')
+      run.status = 'failed'
+      run.endedAt = this.now()
+      run.error = error.slice(0, 2000)
+      if (retrying && retrying.attempt === attempt) {
+        run.failedNode = { nodeId: retrying.nodeId, visit: retrying.visit }
+        this.sql.exec(
+          `UPDATE visits SET status = 'failed', error = ?, ended_at = ? WHERE node_id = ? AND visit = ? AND status = 'pending'`,
+          run.error,
+          run.endedAt,
+          retrying.nodeId,
+          retrying.visit,
+        )
+      }
+      this.setMeta('retrying', null)
+      this.save(run)
+      emit({
+        type: 'run.finished',
+        attempt,
+        status: 'failed',
+        error: run.error,
+        ...(run.failedNode ? { failedNode: run.failedNode } : {}),
+      })
       return { ok: true, value: run }
     })
   }

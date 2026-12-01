@@ -340,6 +340,78 @@ test('cancel: a running run ends cancelled; an ended one answers 409', async () 
   assert.equal((await api.json(`/v1/runs/${runId}/nodes/a/retry`, { method: 'POST' })).status, 409)
 })
 
+const startRun = async (api: ReturnType<typeof testApi>) =>
+  api.json('/v1/pipelines/review/versions/1/runs', { method: 'POST', body: { input: 'go' } })
+
+test('guard: a run whose Workflow did not start ends failed, not queued (503, no detail)', async () => {
+  const api = testApi({ failStart: () => true })
+  await api.json('/v1/pipelines', { method: 'POST', body: doc() })
+  const res = await startRun(api)
+  assert.equal(res.status, 503)
+  assert.equal(res.body.error.code, 'start_failed')
+  assert.doesNotMatch(JSON.stringify(res.body), /internal detail/)
+  const runId = '00000000-0000-4000-8000-000000000001'
+  const view = await api.json(`/v1/runs/${runId}`)
+  assert.equal(view.body.run.status, 'failed')
+  assert.equal(view.body.run.failedNode, undefined, 'nothing to retry: start a new run')
+  assert.match(view.body.run.error, /could not be started/)
+  assert.equal((await api.json('/v1/runs')).body.runs[0].status, 'failed')
+  assert.ok(api.logs.some((l) => /ERROR run start failed .*internal detail/.test(l)))
+  // A retry of it is refused (it did not fail at a node); a cancel ends it.
+  assert.equal((await api.json(`/v1/runs/${runId}/nodes/a/retry`, { method: 'POST' })).status, 409)
+})
+
+test('guard: a retry whose Workflow did not start is failed again at its node, and retried later', async () => {
+  let fail = true
+  let failStart = false
+  const api = testApi({
+    failStart: (_, attempt) => failStart && attempt === 2,
+    visit: (n) => {
+      if (n.id === 'b' && fail) throw new Error('down')
+      return { status: 'done', text: `${n.id} ok` }
+    },
+  })
+  await api.json('/v1/pipelines', { method: 'POST', body: doc() })
+  const runId = (await startRun(api)).body.run.runId
+  await Promise.all(api.attempts)
+  fail = false
+  failStart = true
+  const r = await api.json(`/v1/runs/${runId}/nodes/b/retry`, { method: 'POST' })
+  assert.equal(r.status, 503)
+  let view = await api.json(`/v1/runs/${runId}`)
+  assert.equal(view.body.run.status, 'failed')
+  assert.deepEqual(view.body.run.failedNode, { nodeId: 'b', visit: 1 })
+  assert.equal(view.body.visits.find((v: { nodeId: string }) => v.nodeId === 'b').status, 'failed')
+  assert.equal((await api.json('/v1/runs')).body.runs[0].status, 'failed')
+  failStart = false
+  const again = await api.json(`/v1/runs/${runId}/nodes/b/retry`, { method: 'POST' })
+  assert.equal(again.status, 202)
+  assert.deepEqual(api.started, [`${runId}#1`, `${runId}#3`])
+  await Promise.all(api.attempts)
+  view = await api.json(`/v1/runs/${runId}`)
+  assert.equal(view.body.run.status, 'done')
+})
+
+test('guard: a failing run index does not leave a run without its worker', async () => {
+  const api = testApi({ failIndex: () => true })
+  await api.json('/v1/pipelines', { method: 'POST', body: doc() })
+  const res = await startRun(api)
+  assert.equal(res.status, 201)
+  assert.deepEqual(api.started, [`${res.body.run.runId}#1`])
+  assert.ok(api.logs.some((l) => l.startsWith('WARN run index failed')))
+})
+
+test('guard: a cancel of a run no worker took (queued, or a retry not yet loaded) ends it at once', async () => {
+  // No visit script: the Workflow is "started" but never loads the run.
+  const api = testApi()
+  await api.json('/v1/pipelines', { method: 'POST', body: doc() })
+  const runId = (await startRun(api)).body.run.runId
+  const c = await api.json(`/v1/runs/${runId}/cancel`, { method: 'POST' })
+  assert.equal(c.status, 202)
+  assert.equal(c.body.run.status, 'cancelled')
+  assert.equal((await api.json('/v1/runs')).body.runs[0].status, 'cancelled')
+})
+
 test('schema and capabilities: what an editor needs to know of this executor', async () => {
   const api = testApi()
   const s = await api.json('/v1/schema')

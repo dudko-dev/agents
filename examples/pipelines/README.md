@@ -129,15 +129,16 @@ Every route takes `Authorization: Bearer <operator token>` (one of `OPERATOR_TOK
 | `POST /v1/pipelines` | a document; saved as the next version of its `name`. `201 { name, version, warnings }` - `warnings` are the references this executor cannot resolve (a run of it would be refused). `422 invalid_definition` with `issues` |
 | `GET /v1/pipelines/:name` | the pipeline and its versions |
 | `GET /v1/pipelines/:name/versions/:v` | a version's document (`:v` a number, or `latest`) |
-| `POST /v1/pipelines/:name/versions/:v/runs` | `{ "input": "<the request>" }`: start a run. `201 { run }`; `422 unresolved_reference` with `issues` |
+| `POST /v1/pipelines/:name/versions/:v/runs` | `{ "input": "<the request>" }`: start a run. `201 { run }`; `422 unresolved_reference` with `issues`; `503 start_failed` when its Workflow could not be started (the run is then `failed`, never left `queued`) |
 | `GET /v1/runs?pipeline=&limit=` | the runs, newest first |
 | `GET /v1/runs/:id` | `{ run, visits, lastSeq }`: the record and every node visit |
 | `GET /v1/runs/:id/events` | the run's events (Server-Sent Events) |
 | `POST /v1/runs/:id/cancel` | `202`; a run that is over: `409` |
-| `POST /v1/runs/:id/nodes/:node/retry` | `202`: the next attempt. Only a `failed` run, only at the node it failed at; else `409` |
+| `POST /v1/runs/:id/nodes/:node/retry` | `202`: the next attempt (the run is `queued` until its Workflow loads it). Only a `failed` run, only at the node it failed at; else `409`. `503 start_failed` when the attempt's Workflow could not be started: the run is `failed` at the same node again, to be retried later |
 
-A run's `status`: `queued`, `running`, `cancelling`, `done`, `failed` (with `failedNode`),
-`cancelled`. A visit's: `running`, `done`, `failed`, `stopped`, `pending` (a retry will run it).
+A run's `status`: `queued` (no worker has taken it yet: a cancel ends it at once), `running`,
+`cancelling`, `done`, `failed` (with `failedNode`), `cancelled`. The run index of the listings is
+best effort (the run's object tells it again on its next change); a run's own record is the truth. A visit's: `running`, `done`, `failed`, `stopped`, `pending` (a retry will run it).
 
 **Events.** Each frame is `id: <seq>`, `event: <type>`, `data: <JSON with seq and at>`. A client
 that reconnects with `Last-Event-ID` (or `?after=<seq>`) gets what it missed, then the live stream;

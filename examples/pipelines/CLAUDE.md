@@ -63,6 +63,10 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
   `visit <node>.<visit> failed`, `events end`, `outcome`) - renaming one breaks instances in
   flight; a name used twice in one instance is a bug (`tests/helpers/fake-step.ts` throws). A
   wave's answers reach the engine in START order (`ordered`).
+- **No run without a worker.** A run (or a retry) is `queued` until its attempt's Workflow `load`s
+  it; a cancel of a queued run ends it at once. When `startAttempt` throws, the API calls the run's
+  `startFailed` (a new run ends `failed`, a retry is failed again at its node) and answers 503; the
+  run index is best effort. `tests/api.test.ts` / `tests/attempt.test.ts` ("guard: ...") pin it.
 - **Security boundaries**, each with a test and a mutation check (`tests/api.test.ts`): the operator
   token on every route; CORS for exact origins only (and a listed-origin check that refuses the
   rest); a definition with a secret value refused, the value neither echoed nor logged; a run

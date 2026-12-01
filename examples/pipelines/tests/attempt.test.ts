@@ -293,6 +293,35 @@ test('cancel of a queued or failed run ends it at once', async () => {
   assert.equal((await attempt(host, 1, ok, [])).status, 'stale')
 })
 
+test('guard: a retry is queued until its attempt loads: a cancel before then ends it at once', async () => {
+  const { host } = makeHost()
+  await attempt(
+    host,
+    1,
+    (n) => {
+      if (n.id === 'b') throw new Error('x')
+      return ok(n, {} as PipelineNodeInput)
+    },
+    [],
+  )
+  assert.equal((await host.retry('b')).ok, true)
+  assert.equal(host.core.record()!.status, 'queued')
+  // No worker took attempt 2: the cancel does not wait for one.
+  const c = host.core.cancel()
+  assert.equal(c.ok, true)
+  assert.equal(host.core.record()!.status, 'cancelled')
+  assert.equal((await attempt(host, 2, ok, [])).status, 'stale')
+  // And a start that failed later changes nothing of an ended run.
+  assert.equal(host.core.startFailed(2, 'x').ok, false)
+})
+
+test('guard: startFailed only while the attempt is queued (a loaded worker owns the run)', async () => {
+  const { host } = makeHost()
+  host.core.load(1)
+  assert.equal(host.core.startFailed(1, 'x').ok, false)
+  assert.equal(host.core.record()!.status, 'running')
+})
+
 test('guard: the visit token fences a superseded step (snapshots, journal, events, its end)', async () => {
   const { host } = makeHost()
   host.core.load(1)

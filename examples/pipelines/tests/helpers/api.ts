@@ -38,7 +38,14 @@ export interface ITestApi {
 }
 
 export const testApi = (
-  o: { env?: Record<string, string | undefined>; visit?: VisitScript; mcpServers?: string[] } = {},
+  o: {
+    env?: Record<string, string | undefined>
+    visit?: VisitScript
+    mcpServers?: string[]
+    // Make a start of the attempt's Workflow throw (`runId#attempt` -> true), or the run index.
+    failStart?: (runId: string, attempt: number) => boolean
+    failIndex?: () => boolean
+  } = {},
 ): ITestApi => {
   const catalog = new CatalogCore(memoryStorage())
   const runs = new Map<string, RunHost>()
@@ -74,7 +81,10 @@ export const testApi = (
       list: async () => catalog.list(),
       pipeline: async (name) => catalog.pipeline(name),
       version: async (name, v) => catalog.version(name, v),
-      indexRun: async (r) => catalog.indexRun(r),
+      indexRun: async (r) => {
+        if (o.failIndex?.()) throw new Error('catalog unavailable')
+        catalog.indexRun(r)
+      },
       runs: async (q) => catalog.runs(q),
     },
     run: (runId) => {
@@ -84,10 +94,12 @@ export const testApi = (
         view: () => h.view(),
         cancel: () => h.cancel(),
         retry: (node) => h.retry(node),
+        startFailed: (attempt, error) => h.startFailed(attempt, error),
         stream: async (req) => h.fetch(req),
       }
     },
     startAttempt: async (runId, attempt) => {
+      if (o.failStart?.(runId, attempt)) throw new Error('workflow create failed: internal detail')
       started.push(`${runId}#${attempt}`)
       const script = o.visit
       if (!script) return

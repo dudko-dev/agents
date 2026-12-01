@@ -74,6 +74,9 @@ export class RunHost implements IRunPort {
   async retry(nodeId: string): Promise<Result<IRunRecord>> {
     return this.core.retry(nodeId)
   }
+  async startFailed(attempt: number, error: string): Promise<Result<IRunRecord>> {
+    return this.core.startFailed(attempt, error)
+  }
 
   // ── The attempt's port ─────────────────────────────────────────────────────
   async load(attempt: number) {
@@ -131,6 +134,7 @@ export const RUN_RPC_METHODS = [
   'view',
   'cancel',
   'retry',
+  'startFailed',
   'load',
   'writeEngineEvents',
   'visitBegin',
