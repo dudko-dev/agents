@@ -430,6 +430,35 @@ costs a summary. It is script-aware (Latin letters, digits, Cyrillic and other
 scripts, CJK and emoji, whitespace each weigh differently) and computed in integer thousandths so a fixture sized by it does
 not move with float rounding. Do not "fix" it down to look more accurate.
 
+## Signed thinking survives the loop's own edits (`llm/preserved-thinking.ts`)
+
+Anthropic binds a thinking block to the conversation that produced it: its `signature` covers the
+system prompt, the tools and every message before it. A request that sends a block back after
+any of those changed is refused as a whole - a 400, "Invalid `signature` in `thinking` block ...
+bound to a different conversation" - and since 2026-08-31 that is the default for new accounts
+(Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1+). A step's tool loop edits its own history
+between rounds: stale tool results become stubs (context editing, above), a picture shown once
+leaves its tool result (`media.viewGenerated`), the active tools grow (`find_tools`). Each such
+edit made every later round of the step fail, and with it every tool call the model meant to
+make there - a node that was told to write `index.html` never got to (Pipeline Studio's website
+generator went round its review loop on that, with the default window of 128k: the clearing
+starts at a quarter of it).
+
+The rule follows the API's own (removing a trailing run of thinking blocks, or all of them, keeps
+the rest valid): each round's history is compared with what the round before SENT (provider
+options left out: cache markers move by design; bytes compared by size); at the first message
+that changed - or at the start, when the tools did - the signed reasoning of every assistant
+message after it is dropped, and stays dropped. Blocks before the edit stay, and blocks produced
+after it are bound to the edited history, which does not change again, so they stay too. Text and
+tool calls are never touched. Only Anthropic's signed and redacted thinking is (also through
+Bedrock); Gemini's thought signatures and OpenAI's encrypted reasoning items bind nothing to the
+prefix, and OpenAI refuses a function call whose reasoning item is gone - so they are never
+dropped. The alternative, the API's server-side context editing (`clear_tool_uses`), would be
+Anthropic's alone; the guard works for whatever edits the loop, on every provider that signs.
+The same file in the Node sibling (`src/preserved-thinking.ts`); `tests/preserved-thinking.test.ts`
+in both packages runs the loop against a scripted Messages API that refuses a block whose prefix
+changed, as the real one does.
+
 ## Usage is counted as it arrives
 
 `agent.usage` / `agent.sessionUsage()` charge every `usage` event the moment it

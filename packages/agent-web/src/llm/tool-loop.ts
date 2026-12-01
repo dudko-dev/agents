@@ -24,6 +24,7 @@ import {
   type ClearedInfo,
   type ToolResultClearing,
 } from './context-editing.js'
+import { createSignedThinkingGuard, type DroppedThinking } from './preserved-thinking.js'
 import { clip, normalizeUsage, promptOf, timeoutSignal } from './util.js'
 
 export interface ToolLoopCallbacks {
@@ -34,6 +35,12 @@ export interface ToolLoopCallbacks {
   onToolResult?: (name: string, output: unknown, ok: boolean) => void
   /** Older tool results were replaced with stubs (see `clearToolResults`). */
   onToolResultsCleared?: (info: ClearedInfo) => void
+  /**
+   * Signed thinking (Anthropic) was dropped from the loop's history because an edit before it -
+   * a cleared tool result, a picture taken out, another set of tools - would have made the
+   * provider refuse the next request (preserved-thinking.ts).
+   */
+  onThinkingDropped?: (info: DroppedThinking) => void
 }
 
 export interface ToolLoopOptions {
@@ -150,6 +157,11 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
   const pictures = opts.pictures
   const editMessages = caching || clear || pictures
   const steered = opts.takeUpdates
+  // Whatever edits the loop's history keeps the provider's signed thinking valid (or drops it).
+  const guard =
+    dynamic || clear || pictures
+      ? createSignedThinkingGuard<ModelMessage>(opts.callbacks?.onThinkingDropped)
+      : undefined
 
   const result = streamText({
     model,
@@ -179,10 +191,12 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
             if (pictures) next = hideShownPictures(next, pictures)
             if (clear) next = clear(next)
             if (pictures) next = showWaitingPictures(next, pictures)
+            const active = dynamic ? activeOf(opts) : undefined
+            if (guard) next = guard(next, active ?? initialActive ?? Object.keys(opts.tools ?? {}))
             if (caching) next = withRollingBreakpoint(next, caching)
             return {
-              ...(dynamic ? { activeTools: activeOf(opts) } : {}),
-              ...(editMessages || said.length ? { messages: next } : {}),
+              ...(dynamic ? { activeTools: active } : {}),
+              ...(editMessages || said.length || next !== messages ? { messages: next } : {}),
             }
           },
         }

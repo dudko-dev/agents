@@ -564,6 +564,8 @@ export {
 export type { ToolCatalogEntry, SearchToolsOptions } from './tools/search.js'
 export { toolRunContextOf, schemaHintOf, limitModelOutput } from './tools/wrap.js'
 export { createToolResultClearer } from './llm/context-editing.js'
+export { createSignedThinkingGuard, isSignedReasoningPart } from './llm/preserved-thinking.js'
+export type { DroppedThinking } from './llm/preserved-thinking.js'
 export type { ToolResultClearing, ClearedInfo } from './llm/context-editing.js'
 export type { ToolRunContext } from './tools/wrap.js'
 

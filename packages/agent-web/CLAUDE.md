@@ -55,7 +55,13 @@ behind every decision.
 - `src/llm/` — `generate`/`stream`/`generateStructured` (`generateText` with `Output.object`: AI
   SDK v7 deprecates `generateObject` / `streamObject`, do not bring them back; the helper keeps a
   failed attempt a `NoObjectGeneratedError` with `usage` and `finishReason`), `tool-loop`, `context-editing`
-  (stale tool results → stubs inside one step), `util` (`clip`, prompt helpers,
+  (stale tool results → stubs inside one step), `preserved-thinking` (Anthropic's signed thinking
+  dropped after the first message a round edited - stubs, a picture taken out, another tool set -
+  or the API refuses the whole request; a COPY of the Node sibling's `src/preserved-thinking.ts`,
+  byte for byte - its `tests/preserved-thinking.test.ts` compares them; both packages' tests run
+  the loop against `tests/helpers/anthropic-thinking.ts`, a scripted Messages API that refuses a
+  block whose prefix changed, the same file in both; a mutation check for any change; see
+  docs/design.md), `util` (`clip`, prompt helpers,
   `usageOfError`: the spend of a failed structured attempt still counts).
 - `src/tools/` — `define`, `prompted` (catalog + dispatch), `mode`, `types`.
 - `src/agent/` — `schemas`, `planner`/`executor`/`replanner`/`synthesizer`,
