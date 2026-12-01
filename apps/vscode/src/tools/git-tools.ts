@@ -65,6 +65,10 @@ export interface GitRepo {
   }>
   /** The whole repository's diff (`git diff`, `--cached` when staged); the tool narrows it. */
   diff(opts: { staged: boolean }): Promise<string>
+  /** The branch's changes since it left `base` (`git diff base...HEAD`); `base` checked (`checkRef`). */
+  diffBase(base: string): Promise<string>
+  /** The branch the current one most likely started from (origin/HEAD, main, master), if any. */
+  defaultBase(): Promise<string | undefined>
   log(opts: { max: number; path?: string }): Promise<GitCommitInfo[]>
   blame(path: string): Promise<string>
   stage(paths: string[]): Promise<void>
@@ -171,6 +175,17 @@ export const checkBranchName = (name: string): string => {
   return n
 }
 
+const REF = /^(?![-.])(?!.*\.\.)(?!.*\/\/)[A-Za-z0-9._/~^-]{1,100}$/
+
+/** A ref a model may name for a diff base (`main`, `origin/main`, `HEAD~3`): no option, no range. */
+export const checkRef = (ref: string): string => {
+  const r = ref.trim()
+  if (!REF.test(r) || r.endsWith('.lock')) {
+    throw new PathRefusedError(`"${ref.slice(0, 100)}" is not a branch or commit this tool takes`)
+  }
+  return r
+}
+
 const clip = (text: string, max: number): { text: string; truncated?: true } =>
   text.length > max ? { text: text.slice(0, max), truncated: true } : { text }
 
@@ -252,18 +267,36 @@ export const createGitTools = ({ host, git }: GitToolsOptions): ToolSet => {
 
   const gitDiff = tool({
     description:
-      'The changes not committed yet, as a unified diff: of the working tree (default) or of what is staged (`staged`). `path` narrows it. Files on the deny list are left out. ' +
+      "A unified diff: the changes not committed yet - of the working tree (default) or of what is staged (`staged`) -, or the current branch's changes since it left its base (`branch: true`, the base found for you, or `base`: a branch or commit, as `git diff base...HEAD`). `path` narrows it. Files on the deny list are left out. " +
       DATA_NOTE,
-    inputSchema: z.object({ path: pathArg, staged: z.boolean().optional() }),
-    execute: async ({ path, staged }) => {
+    inputSchema: z.object({
+      path: pathArg,
+      staged: z.boolean().optional(),
+      branch: z.boolean().optional(),
+      base: z.string().optional(),
+    }),
+    execute: async ({ path, staged, branch, base }) => {
       try {
         const { repo, repoPath, accept } = await locate(path)
-        const raw = await repo.diff({ staged: Boolean(staged) })
+        let against: string | undefined
+        if (base !== undefined && base.trim()) against = checkRef(base)
+        else if (branch) {
+          against = await repo.defaultBase()
+          if (!against) {
+            throw new PathRefusedError(
+              'no base branch found (origin/HEAD, main, master): name one with `base`',
+            )
+          }
+        }
+        const raw = against
+          ? await repo.diffBase(against)
+          : await repo.diff({ staged: Boolean(staged) })
         const under = (p: string) => !repoPath || p === repoPath || p.startsWith(`${repoPath}/`)
         const narrowed = filterPatch(raw, under).text
         const { text, hidden } = filterPatch(narrowed, accept)
         const out = clip(text, GIT_LIMITS.outputChars)
         return {
+          ...(against ? { base: against } : {}),
           diff: out.text || '(no changes)',
           ...(out.truncated ? { truncated: true } : {}),
           ...(hidden ? { hidden } : {}),

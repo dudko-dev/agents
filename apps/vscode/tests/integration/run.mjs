@@ -35,7 +35,8 @@ await file(
   '.claude/settings.json',
   JSON.stringify(
     {
-      permissions: { deny: ['Bash(git push:*)'] },
+      // Stage 3: a command the project denies is refused as a command line too.
+      permissions: { deny: ['Bash(git push:*)', 'Bash(rm:*)'] },
       // Never run: the suite checks that this file is never made.
       hooks: { PreToolUse: [{ hooks: [{ type: 'command', command: 'touch HOOK_RAN' }] }] },
       env: { SOME_VAR: '1' },

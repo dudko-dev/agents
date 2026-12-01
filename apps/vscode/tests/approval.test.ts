@@ -322,7 +322,7 @@ const conventions = (rules: ProjectConventions['permissions']['rules']): Project
   instructions: "## The repository's instructions\n| use tabs",
   facts: '',
   skills: [],
-  permissions: { rules, readDeny: [], writeDeny: [], ignored: [] },
+  permissions: { rules, readDeny: [], writeDeny: [], commandDeny: [], commandAsk: [], ignored: [] },
   switches: { claudeMd: true, agentsMd: true, copilot: true, cursor: true, gemini: true },
 })
 
@@ -352,7 +352,12 @@ test('guard: read-only mode in a trusted workspace - no write tool, an allow rul
     'search_text',
   ])
   assert.equal(config.toolApproval?.mode, 'read-only')
-  assert.deepEqual(config.toolApproval?.rules, { read_file: 'deny', git_push: 'ask' })
+  assert.deepEqual(config.toolApproval?.rules, {
+    read_file: 'deny',
+    git_push: 'ask',
+    run_command: 'ask',
+    run_tests: 'ask',
+  })
   // The repository's instructions are in the system prompt (trusted).
   assert.match(config.systemPrompt!, /use tabs/)
 })
@@ -371,7 +376,12 @@ test('guard: an untrusted build ignores the conventions given and stays read-onl
     },
   )
   assert.equal(config.toolApproval?.mode, 'read-only')
-  assert.equal(config.toolApproval?.rules, undefined)
+  // Only the forced asks: nothing of the conventions given.
+  assert.deepEqual(config.toolApproval?.rules, {
+    git_push: 'ask',
+    run_command: 'ask',
+    run_tests: 'ask',
+  })
   assert.doesNotMatch(config.systemPrompt!, /use tabs/)
   assert.ok(!('edit_file' in config.tools!) && !('git_status' in config.tools!))
 })
@@ -385,6 +395,8 @@ test('git_push: asked in the chat even when a rule allows it, then confirmed by 
       root: folder.path,
       status: async () => ({ branch: 'main', upstream: 'origin/main', entries: [] }),
       diff: async () => '',
+      diffBase: async () => '',
+      defaultBase: async () => undefined,
       log: async () => [],
       blame: async () => '',
       stage: async () => {},
@@ -466,6 +478,8 @@ test('guard: an allow rule never lets a write or a git change run unseen - asked
       root: folder.path,
       status: async () => ({ branch: 'main', entries: [] }),
       diff: async () => '',
+      diffBase: async () => '',
+      defaultBase: async () => undefined,
       log: async () => [],
       blame: async () => '',
       stage: async () => {},
@@ -491,7 +505,12 @@ test('guard: an allow rule never lets a write or a git change run unseen - asked
       conventions: c,
     },
   )
-  assert.deepEqual(direct.toolApproval?.rules, {})
+  // The allow is gone; only the forced asks remain.
+  assert.deepEqual(direct.toolApproval?.rules, {
+    git_push: 'ask',
+    run_command: 'ask',
+    run_tests: 'ask',
+  })
   const { model } = scriptedModel(
     script(
       [

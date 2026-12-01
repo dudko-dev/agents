@@ -215,7 +215,12 @@ export const createBridgeFetch = (post: (message: WebviewMessage) => void): Brid
     fetch: fetchOverBridge as typeof fetch,
     inFlight: () => pending.size,
     receive: (message) => {
-      if (message.type === 'init' || message.type === 'new-chat' || message.type === 'context')
+      if (
+        message.type === 'init' ||
+        message.type === 'new-chat' ||
+        message.type === 'context' ||
+        message.type === 'mode'
+      )
         return
       const entry = pending.get(message.id)
       if (!entry) return

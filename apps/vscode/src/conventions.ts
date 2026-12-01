@@ -17,6 +17,7 @@
 import { lstat, readFile, readdir, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { parseSkillMarkdown, type ISkill, type ToolPermission } from '@dudko.dev/agent'
+import { stripInvisible } from './tools/invisible.ts'
 import {
   PathRefusedError,
   createDenyList,
@@ -74,12 +75,9 @@ const NESTED_FILES: Partial<Record<keyof InstructionSwitches, string>> = {
   gemini: 'GEMINI.md',
 }
 
-// Zero-width, bidirectional controls and other invisible characters (a hidden instruction).
-const INVISIBLE = /[­᠎​-‏‪-‮⁠-⁯﻿\u{E0000}-\u{E007F}]/gu
-
 /** Text of the repository, made safe to quote: invisible characters gone, capped, `| `-quoted. */
 export const quoteRepositoryText = (text: string, max: number): { text: string; cut: boolean } => {
-  const clean = text.replace(INVISIBLE, '').replace(/\r\n?/g, '\n').trim()
+  const clean = stripInvisible(text).replace(/\r\n?/g, '\n').trim()
   const cut = clean.length > max
   const kept = cut ? clean.slice(0, max) : clean
   return {
@@ -371,7 +369,7 @@ export const loadSkills = async (
           read.markdown,
           read.files.map((f) => ({
             path: f.path,
-            content: `${SKILL_FILE_PREAMBLE(`${where}/${f.path}`)}${f.content.replace(INVISIBLE, '')}`,
+            content: `${SKILL_FILE_PREAMBLE(`${where}/${f.path}`)}${stripInvisible(f.content)}`,
           })),
         )
       } catch (err) {
@@ -387,7 +385,7 @@ export const loadSkills = async (
       out.skills.push({
         ...skill,
         description,
-        content: `${SKILL_PREAMBLE(where)}${skill.content.replace(INVISIBLE, '')}`,
+        content: `${SKILL_PREAMBLE(where)}${stripInvisible(skill.content)}`,
       })
       out.sources.push({ name: skill.name, where })
     }
@@ -473,6 +471,13 @@ export const KNOWN_TOOLS = [
   'git_branch',
   'git_stash',
   'git_push',
+  'run_command',
+  'run_tests',
+  'get_problems',
+  'find_symbol',
+  'find_references',
+  'go_to_definition',
+  'add_review_comment',
 ] as const
 
 const WRITE_TOOLS = ['create_file', 'edit_file', 'rename_file', 'delete_file']
@@ -490,8 +495,17 @@ const GIT_TOOLS = [
 // Claude Code's tool names → this agent's. A rule on Claude Code's `Edit` / `Write` / `MultiEdit`
 // applies to every tool that edits files there: here, every write tool (create, edit, rename,
 // delete). `Read` applies to every tool that reads files.
+const COMMAND_TOOLS = ['run_command', 'run_tests']
 const CLAUDE_TOOLS: Record<string, string[]> = {
-  Read: ['read_file', 'open_file', 'search_text', 'list_files'],
+  Read: [
+    'read_file',
+    'open_file',
+    'search_text',
+    'list_files',
+    'find_symbol',
+    'find_references',
+    'go_to_definition',
+  ],
   Glob: ['list_files'],
   Grep: ['search_text'],
   LS: ['list_files'],
@@ -517,7 +531,14 @@ const GIT_COMMANDS: Record<string, string> = {
 }
 
 export type MappedRule =
-  { tools: string[]; pathPattern?: string; kind: 'read' | 'write' | 'other' } | { ignored: string }
+  | {
+      tools: string[]
+      pathPattern?: string
+      /** A `Bash(…)` specifier: the command lines it names (`command-policy.ts`). */
+      commandPattern?: string
+      kind: 'read' | 'write' | 'other'
+    }
+  | { ignored: string }
 
 /**
  * One permission entry (`Edit`, `Edit(src/**)`, `Bash(git commit:*)`, `edit_file`) → this agent's
@@ -536,18 +557,22 @@ export const mapPermissionRule = (entry: string): MappedRule => {
     return { tools: [name], kind: 'other' }
   }
   if (name === 'Bash') {
-    // Every shell command: every git command.
+    // Every shell command: every command and every git command.
     if (spec === undefined || spec === '' || spec === '*' || spec === ':*') {
-      return { tools: [...GIT_TOOLS], kind: 'other' }
+      return { tools: [...GIT_TOOLS, ...COMMAND_TOOLS], commandPattern: '*', kind: 'other' }
     }
     const command = spec.replace(/:\*$/, '').trim()
+    if (!command)
+      return { tools: [...GIT_TOOLS, ...COMMAND_TOOLS], commandPattern: '*', kind: 'other' }
+    // The command lines it names (refused by `run_command` / `run_tests` when it is a deny) - and,
+    // for git, that command's tool.
     const g = /^git(?:\*|\s+(.*))?$/.exec(command)
-    if (!g) return { ignored: 'this agent runs no shell commands' }
+    if (!g) return { tools: [], commandPattern: spec, kind: 'other' }
     const sub = (g[1] ?? '').trim().split(/\s+/)[0] ?? ''
-    if (!sub || sub === '*' || sub.startsWith('-')) return { tools: [...GIT_TOOLS], kind: 'other' }
+    if (!sub || sub === '*' || sub.startsWith('-'))
+      return { tools: [...GIT_TOOLS], commandPattern: spec, kind: 'other' }
     const t = GIT_COMMANDS[sub.replace(/\*$/, '')]
-    if (!t) return { ignored: `git ${sub} is not a tool of this agent` }
-    return { tools: [t], kind: 'other' }
+    return { tools: t ? [t] : [], commandPattern: spec, kind: 'other' }
   }
   const tools = CLAUDE_TOOLS[name]
   if (!tools) return { ignored: `${name} is not a tool of this agent` }
@@ -576,13 +601,17 @@ export interface ComposedPermissions {
   readDeny: string[]
   /** Extra deny patterns for writes only, from `Edit(path)` / `Write(path)` deny rules. */
   writeDeny: string[]
+  /** `Bash(…)` deny specifiers: command lines `run_command` / `run_tests` refuse (read widely). */
+  commandDeny: string[]
+  /** `Bash(…)` ask specifiers: command lines your own exact list never runs unasked. */
+  commandAsk: string[]
   /** What is not applied, and why (shown to the person). */
   ignored: string[]
 }
 
 /** Why an `allow` is never applied (the conventions report and the README say the same). */
 export const ALLOW_IGNORED =
-  'allow rules are not applied: a read-only tool is never asked anyway, and a write or a git change is always shown and asked'
+  'allow rules are not applied: a read-only tool is never asked anyway, and a write, a git change or a command is always shown and asked (commands you want to run unasked: your own exact list, dudkoAgent.terminal.allowedCommands)'
 
 /**
  * The person's own settings (`~/.claude/settings.json`) and the project's
@@ -595,7 +624,14 @@ export const composePermissions = (
   user: readonly ClaudeSettings[],
   project: readonly ClaudeSettings[],
 ): ComposedPermissions => {
-  const out: ComposedPermissions = { rules: {}, readDeny: [], writeDeny: [], ignored: [] }
+  const out: ComposedPermissions = {
+    rules: {},
+    readDeny: [],
+    writeDeny: [],
+    commandDeny: [],
+    commandAsk: [],
+    ignored: [],
+  }
   for (const s of [...user, ...project]) {
     for (const entry of s.allow) {
       out.ignored.push(`${s.source}: allow "${entry.slice(0, 100)}" - ${ALLOW_IGNORED}`)
@@ -609,6 +645,9 @@ export const composePermissions = (
         if ('ignored' in m) {
           out.ignored.push(`${s.source}: ${perm} "${entry.slice(0, 100)}" - ${m.ignored}`)
           continue
+        }
+        if (m.commandPattern !== undefined) {
+          ;(perm === 'deny' ? out.commandDeny : out.commandAsk).push(m.commandPattern.slice(0, 500))
         }
         if (m.pathPattern !== undefined) {
           if (perm !== 'deny') {
@@ -627,8 +666,9 @@ export const composePermissions = (
     for (const v of s.env) out.ignored.push(`${s.source}: env "${v}" - not read`)
     for (const k of s.other) out.ignored.push(`${s.source}: "${k}" - not read`)
   }
-  // Never pushed without the person's yes, whoever says otherwise.
+  // Never pushed without the person's yes, whoever says otherwise; no command runs unasked.
   if (out.rules.git_push !== 'deny') out.rules.git_push = 'ask'
+  for (const t of COMMAND_TOOLS) if (out.rules[t] !== 'deny') out.rules[t] = 'ask'
   return out
 }
 
@@ -655,12 +695,12 @@ export const renderEditorFacts = (
     const v = values[key]
     if (v === undefined || v === null || v === '') continue
     if (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') continue
-    const text = String(v).replace(INVISIBLE, '').replace(/\s+/g, ' ').slice(0, 100)
+    const text = stripInvisible(String(v)).replace(/\s+/g, ' ').slice(0, 100)
     lines.push(`- ${key}: ${text}`)
   }
   const ex = excludes
     .slice(0, 30)
-    .map((g) => g.replace(INVISIBLE, '').replace(/\s+/g, '').slice(0, 100))
+    .map((g) => stripInvisible(g).replace(/\s+/g, '').slice(0, 100))
     .filter(Boolean)
   if (ex.length) lines.push(`- files.exclude: ${ex.join(', ')}`)
   return lines.length

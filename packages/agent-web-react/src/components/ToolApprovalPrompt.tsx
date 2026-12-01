@@ -121,6 +121,25 @@ const SkillConsentCard = ({
 )
 
 /**
+ * A summary's text, each run of non-space characters kept together: a line wraps at its spaces
+ * (a command's `--short` is never cut after its hyphens), and a word wider than the card breaks
+ * anywhere only as the last resort. The text is the summary's, character for character.
+ */
+const SummaryText = ({ text }: { text: string }) => (
+  <>
+    {text.split(/(\s+)/).map((part, i) =>
+      i % 2 === 1 || part === '' ? (
+        part
+      ) : (
+        <span key={i} className="awr-approval__word">
+          {part}
+        </span>
+      ),
+    )}
+  </>
+)
+
+/**
  * Consent cards for tool calls the agent wants to make — "Allow once",
  * "Always allow" and "Deny" - and for an MCP server's skill about to enter the agent's context
  * ("Allow once", "Always for this server", "Deny"). Wire it to {@link useAgent}'s
@@ -192,7 +211,9 @@ export const ToolApprovalPrompt = ({
             {a.summary ? (
               // The tool's own words about the call (a write's path and line counts, a commit's
               // message): plain text, in place of the raw input.
-              <pre className="awr-approval__input awr-approval__summary">{a.summary}</pre>
+              <pre className="awr-approval__input awr-approval__summary">
+                <SummaryText text={a.summary} />
+              </pre>
             ) : (
               previewValue(a.input, 300) && (
                 <pre className="awr-approval__input">{previewValue(a.input, 300)}</pre>

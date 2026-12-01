@@ -1,7 +1,7 @@
 {
   "name": "agent",
   "displayName": "Agent by dudko.dev",
-  "description": "An agent inside VS Code that works on your project with you: bring your own key, any provider, a transparent plan; every change shown in a diff and asked first.",
+  "description": "An agent inside VS Code that works on your project with you: bring your own key, any provider, a transparent plan; every change shown in a diff and every command asked first.",
   "version": "0.0.1",
   "publisher": "dudko-dev",
   "private": true,
@@ -49,13 +49,16 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "In Restricted Mode the agent only reads the workspace: it writes no file, runs no git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode or what of the editor is shared.",
+      "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked or what of the editor is shared.",
       "restrictedConfigurations": [
         "dudkoAgent.model.baseUrl",
         "dudkoAgent.planner.baseUrl",
         "dudkoAgent.synthesizer.baseUrl",
         "dudkoAgent.files.deny",
-        "dudkoAgent.approval.mode"
+        "dudkoAgent.approval.mode",
+        "dudkoAgent.terminal.shell",
+        "dudkoAgent.terminal.allowedCommands",
+        "dudkoAgent.terminal.timeoutSeconds"
       ]
     },
     "virtualWorkspaces": {
@@ -109,6 +112,23 @@
         "command": "dudkoAgent.showConventions",
         "title": "Show What This Workspace Gives the Agent",
         "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.chooseMode",
+        "title": "Choose the Chat's Mode…",
+        "category": "Agent",
+        "icon": "$(list-selection)"
+      },
+      {
+        "command": "dudkoAgent.stopCommand",
+        "title": "Stop the Running Command",
+        "category": "Agent",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "dudkoAgent.clearReviewComments",
+        "title": "Clear Review Comments",
+        "category": "Agent"
       }
     ],
     "menus": {
@@ -119,9 +139,14 @@
           "group": "navigation@1"
         },
         {
-          "command": "dudkoAgent.openSettings",
+          "command": "dudkoAgent.chooseMode",
           "when": "view == dudkoAgent.chat",
           "group": "navigation@2"
+        },
+        {
+          "command": "dudkoAgent.openSettings",
+          "when": "view == dudkoAgent.chat",
+          "group": "navigation@3"
         }
       ]
     },
@@ -237,12 +262,35 @@
             "read-only"
           ],
           "enumDescriptions": [
-            "Reads run; every change (a file, git) is asked in the chat first - a file change shown in a diff. Only in a trusted workspace.",
+            "Reads run; every change (a file, git) and every command is asked in the chat first - a file change shown in a diff, a command as its exact line. Only in a trusted workspace.",
             "The agent only reads, whatever else says."
           ],
           "default": "ask-writes",
           "scope": "application",
-          "markdownDescription": "What the agent may do. `ask-writes`: it reads freely and asks you in the chat before each change, a file change shown in VS Code's diff first; `git_push` is asked AND confirmed every time. `read-only`: no tool that writes. An untrusted workspace is always read-only. A user setting only."
+          "markdownDescription": "What the agent may do. `ask-writes`: it reads freely and asks you in the chat before each change and each command, a file change shown in VS Code's diff first, a command as its exact line; `git_push` is asked AND confirmed every time. `read-only`: no tool that writes or runs a command. An untrusted workspace is always read-only. A user setting only."
+        },
+        "dudkoAgent.terminal.shell": {
+          "type": "string",
+          "default": "",
+          "scope": "application",
+          "markdownDescription": "The shell `run_command` and `run_tests` run a command line through: the line is ONE argument to it (`-c` for sh / bash / zsh / fish, `-Command` for PowerShell, `/d /s /c` for cmd.exe), so it expands variables, globs and pipes exactly as the card shows them. Empty: `/bin/sh` (`cmd.exe` on Windows). A user setting only."
+        },
+        "dudkoAgent.terminal.timeoutSeconds": {
+          "type": "number",
+          "default": 120,
+          "minimum": 1,
+          "maximum": 1800,
+          "scope": "application",
+          "markdownDescription": "How long a command may run before it is stopped (its whole process tree), unless the call names its own (at most 1800). A user setting only."
+        },
+        "dudkoAgent.terminal.allowedCommands": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "application",
+          "markdownDescription": "Command lines that run WITHOUT asking - each matched EXACTLY (the whole line, character for character: `npm test` does not allow `npm test -- x`). Your own list only: no project file adds to it, and a project's `Bash(…)` ask or deny rule still holds. Empty by default: every command is asked. A user setting only."
         },
         "dudkoAgent.conventions.claudeMd": {
           "type": "boolean",
