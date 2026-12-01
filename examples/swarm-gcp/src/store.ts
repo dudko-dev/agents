@@ -408,7 +408,7 @@ export interface ILeaseRenewal {
 }
 
 // Still the holder (not replaced by an attempt that took the run after this one's lease ran
-// out): extend. `held: false`: the lease is lost. `everyMs`: a renew that comes sooner after the
+// out, and its lease has not run out): extend. `held: false`: the lease is lost. `everyMs`: a renew that comes sooner after the
 // last write than this only answers (`wrote: false`) - the document is not written.
 export const leaseRenewal = (
   p: IPaths,
@@ -426,6 +426,12 @@ export const leaseRenewal = (
       return { held: false, wrote: false }
     }
     const at = now ? now() : (u.readTimeMs ?? Date.now())
+    // Ran out (by the database's clock): not brought back by its old holder - another delivery
+    // may take the run from then on, and a holder that gave up (its last event batch, one still
+    // in flight when it did) must not hold it a TTL longer.
+    if (millisOf(held.at) + held.ttlMs <= at) {
+      return { held: false, wrote: false }
+    }
     if (everyMs > 0 && at - millisOf(held.at) < everyMs) {
       return { held: true, wrote: false }
     }
