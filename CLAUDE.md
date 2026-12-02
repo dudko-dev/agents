@@ -174,8 +174,8 @@ package, six private apps and private examples (with their shared package):
   component), once per call - and the panel is open again on the page it opened (sessionStorage).
   The check is `src/scripts/open-page.ts` (a security boundary: `tests/open-page.test.ts`, `test`,
   and the e2e; keep it AND the Worker's own check). A new page of the site, a changed title or
-  description, the terms or `APPS` change the support bot's knowledge: run
-  `pnpm --filter support-cloudflare knowledge` and commit it (its `build` fails otherwise).
+  description, the terms or `APPS` change the support bot's knowledge - generated at build time
+  (nx's `support-cloudflare:knowledge`, not committed), nothing to run by hand.
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.
@@ -343,8 +343,8 @@ package, six private apps and private examples (with their shared package):
   and capped e-mail). Its knowledge is GENERATED from the packages' READMEs and docs, the
   examples' READMEs and the site's own pages (`apps/site`'s pages, docs, `APPS`, terms - also
   the only paths `open_site_page` opens) (`src/knowledge.generated.json`, `scripts/knowledge.mjs`):
-  its `build` fails when they changed and the file did not - after editing one of those, run
-  `pnpm --filter support-cloudflare knowledge` and commit the file. `test:e2e` is Playwright
+  NOT committed - the nx target `knowledge` writes it before its typecheck, build, test and
+  test:e2e (and the site's test:e2e, which holds the site's page list to it). `test:e2e` is Playwright
   against `wrangler dev` (local only); CI runs it in `support-cloudflare.yml`. Nothing here deploys
   or logs in to Cloudflare; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the
   rules.

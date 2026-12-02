@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "knowledge": "node scripts/knowledge.mjs",
-    "build": "node scripts/knowledge.mjs --check && node scripts/build.mjs",
+    "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict.json",
     "test": "node --test --test-timeout=60000 --experimental-strip-types --disable-warning=ExperimentalWarning tests/*.test.ts",
     "test:e2e": "playwright test --trace off",
@@ -41,7 +41,7 @@
   },
   "nx": {
     "targets": {
-      "build": {
+      "knowledge": {
         "inputs": [
           "default",
           "^production",
@@ -60,11 +60,55 @@
           "{workspaceRoot}/apps/demo/index.html",
           "{workspaceRoot}/apps/studio/index.html",
           "{workspaceRoot}/.github/FUNDING.yml"
+        ],
+        "outputs": [
+          "{projectRoot}/src/knowledge.generated.json"
+        ],
+        "cache": true
+      },
+      "typecheck": {
+        "dependsOn": [
+          "^build",
+          "knowledge"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "dependentTasksOutputFiles": "**/knowledge.generated.json"
+          }
+        ]
+      },
+      "build": {
+        "dependsOn": [
+          "^build",
+          "knowledge"
+        ],
+        "inputs": [
+          "production",
+          "^production",
+          {
+            "dependentTasksOutputFiles": "**/knowledge.generated.json"
+          }
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "build",
+          "knowledge"
+        ],
+        "inputs": [
+          "default",
+          "^production",
+          {
+            "dependentTasksOutputFiles": "**/knowledge.generated.json"
+          }
         ]
       },
       "test:e2e": {
         "dependsOn": [
-          "^build"
+          "^build",
+          "knowledge"
         ],
         "cache": false
       }

@@ -1,12 +1,32 @@
-// The knowledge file: generated from the repo's docs, bounded, up to date (`--check`).
+// The knowledge file: generated from the repo's docs, bounded, written before the tests (the nx
+// target `knowledge`, which `test` depends on) and only when it changed.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 // @ts-expect-error - a script (.mjs) without types
 import * as k from '../scripts/knowledge.mjs'
 
-test('src/knowledge.generated.json is what the sources give today', () => {
+test('src/knowledge.generated.json (written by the `knowledge` target) is what the sources give', () => {
   assert.equal(readFileSync(k.OUT, 'utf8'), k.serialize(k.build()))
+})
+
+test('writeKnowledge writes when the content differs, leaves the file alone when not, no temp left', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'knowledge-'))
+  try {
+    const out = join(dir, 'knowledge.generated.json')
+    const first = k.writeKnowledge(out)
+    assert.equal(first.written, true)
+    assert.equal(readFileSync(out, 'utf8'), first.text)
+    const mtime = statSync(out).mtimeMs
+    const again = k.writeKnowledge(out)
+    assert.equal(again.written, false)
+    assert.equal(statSync(out).mtimeMs, mtime)
+    assert.deepEqual(readdirSync(dir), ['knowledge.generated.json'])
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test('bounded: every section, every document and the whole within their caps', () => {

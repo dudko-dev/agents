@@ -52,6 +52,20 @@
         "dependsOn": [
           "build"
         ]
+      },
+      "test:e2e": {
+        "dependsOn": [
+          "build",
+          "^build",
+          "demo:build",
+          {
+            "projects": [
+              "support-cloudflare"
+            ],
+            "target": "knowledge"
+          }
+        ],
+        "cache": false
       }
     }
   }
