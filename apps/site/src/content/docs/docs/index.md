@@ -20,6 +20,16 @@ and the synthesizer writes the answer.
 | A Svelte 4 or 5 app | [`@dudko.dev/agent-web-svelte`](/docs/svelte/) | `createAgent()`: the chat as a Svelte store, SSR-safe |
 | A page on any stack, or none | [`@dudko.dev/agent-web-element`](/docs/element/) | `<dd-agent-chat>`: the whole chat as one web component, in its own Shadow DOM |
 | A chat for another framework | [`@dudko.dev/agent-web-ui`](/docs/ui/) | the chat's logic with no framework: the state, a controller, labels in 33 languages, Markdown |
+| A pipeline editor on any page | [`<dd-pipeline-editor>`](/docs/element/#the-pipeline-editor-dd-pipeline-editor) | the canvas editor for graphs of agents as one web component; in React, [`PipelineEditor`](/docs/react/pipeline/) |
+
+Not a library, but the same agent where you work:
+
+| You want | Use | It gives you |
+| --- | --- | --- |
+| An agent in your editor | [VS Code extension](/docs/vscode/) ([Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)) | your own key, your project read, searched and changed with you - every change asked first |
+| An agent in your browser | [Chrome extension](/docs/chrome/) | the app in Chrome's side panel, with tools for tabs and the pages you allow |
+| An agent in a tab, nothing to install | [the app](/app/) | your own keys, files, memory, MCP servers - all in the browser |
+| Pipelines of agents, drawn | [Pipeline Studio](/studio/) | a canvas of agents run in your browser or on [your own executor](/docs/deploy/pipelines/) |
 
 The Node and the browser agent are siblings, not layers: neither depends on the other. They keep
 the same config field names, event names and semantics, so what you learn in one applies to the
@@ -57,6 +67,9 @@ Model providers are optional peer dependencies: install only the ones you use, f
   on AWS - and [a public support chat](/docs/deploy/support/) built on the Cloudflare one.
 - **[Chat components](/docs/react/chat/)** — the drop-in chat and every part of it. The web
   component is the same chat for a page without React.
+- **[Styling the chat](/docs/react/styling/)** — make the chat look like your product: tokens,
+  light and dark palettes, type, skins, motion, parts and words - in React, the web component or
+  your own UI.
 - **[Live demo](/demo/)** — the React package running in your browser, with your own key or a
   local model.
 

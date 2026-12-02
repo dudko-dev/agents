@@ -112,10 +112,21 @@ export default defineConfig({
           label: 'Any framework',
           items: [
             { label: '<dd-agent-chat> web component', slug: 'docs/element' },
+            {
+              label: '<dd-pipeline-editor> web component',
+              link: '/docs/element/#the-pipeline-editor-dd-pipeline-editor',
+            },
             { label: '@dudko.dev/agent-web-vue', slug: 'docs/vue' },
             { label: '@dudko.dev/agent-web-angular', slug: 'docs/angular' },
             { label: '@dudko.dev/agent-web-svelte', slug: 'docs/svelte' },
             { label: '@dudko.dev/agent-web-ui', slug: 'docs/ui' },
+          ],
+        },
+        {
+          label: 'Extensions',
+          items: [
+            { label: 'VS Code', slug: 'docs/vscode' },
+            { label: 'Chrome', slug: 'docs/chrome' },
           ],
         },
         { label: 'App', link: '/app/', attrs: { 'data-astro-reload': '' } },

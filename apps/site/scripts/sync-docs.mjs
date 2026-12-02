@@ -145,6 +145,18 @@ export const PAGES = [
     'Support chat on Cloudflare',
     'A public support chat built on the Cloudflare swarm: an agent with skills and one tool, visitor auth, Turnstile, budgets, guards and the site widget.',
   ],
+  [
+    'apps/vscode/README.md',
+    'vscode/index',
+    'VS Code extension',
+    'An agent in VS Code with your own key: reads, edits and searches your project, runs commands and tests, every change asked first. Settings, guards, privacy.',
+  ],
+  [
+    'apps/chrome/README.md',
+    'chrome/index',
+    'Chrome extension',
+    'The app in Chrome’s side panel, with tools for tabs, windows and the pages you allow: read, click, type, canvas apps, sites’ own WebMCP tools - each asked.',
+  ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 
 const routeOf = new Map(

@@ -126,7 +126,8 @@ package, six private apps and private examples (with their shared package):
   `/studio/` (Cloudflare's static assets read it; `e2e/serve.mjs` too; `tests/redirects.test.ts`,
   `e2e/redirects.spec.ts`; `assemble.mjs` refuses a build without the rules or with a page at
   `/pipeline/`). The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
-  and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
+  and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
+  and the Extensions section from `apps/vscode/README.md` and `apps/chrome/README.md`
   (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
   Dark theme only; colours, type and motion come from `src/styles/tokens.css`. Its service bar
