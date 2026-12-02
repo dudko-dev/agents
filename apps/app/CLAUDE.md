@@ -839,7 +839,8 @@ its own.
   are the React package's (`ComposerModelOption.section`); `ui/ChatScreen.tsx` names the roles'
   providers in the Auto rows (`rolesLine`), and gives the chip a `shortLabel` (the model without
   its provider, "Auto", or `chat.autoAcrossShort` - "Auto · all" - for Auto across providers)
-  that the React package shows only when the full label would be cut. Under 360 px the header drops the conversation's total (`app.css`), so the
+  that the React package shows only when the full label would be cut. Under 430 px the chat's header names the app by its first word alone ("Agent",
+  not "Agent App") and under 360 px it drops the conversation's total (`app.css`), so the
   app's name stays whole (`e2e/quick-model.spec.ts`, 430 to 320 px). The chat provider (`roles.chat`, what plain Auto picks
   from) is switched in Settings → Providers, no longer in the menu.
 - `src/state/` — `vault` (the core's `IndexedDBVault` + `VaultCredentialStore`, from its

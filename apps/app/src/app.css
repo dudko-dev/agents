@@ -1802,8 +1802,14 @@ h1 {
   }
 }
 
-/* A phone's header keeps the app's name: under 360 px the conversation's total gives way (each
-   answer still shows its own usage under it). */
+/* A phone's chat header keeps the app's name whole: under 430 px the name is the family's first
+   word alone ("Agent", as the site's bar keeps only its mark), and under 360 px the conversation's
+   total gives way too (each answer still shows its own usage under it). */
+@media (max-width: 429px) {
+  .app .awr-chat__header .brand b {
+    display: none;
+  }
+}
 @media (max-width: 359px) {
   .app .awr-chat__header .awr-usage {
     display: none;
