@@ -62,6 +62,12 @@ export const PAGES = [
     'The AgentChat panel and its parts: transcript, composer, steering, the notebook, attachments, saved chats, the workspace and every label.',
   ],
   [
+    'packages/agent-web-react/docs/styling.md',
+    'react/styling',
+    'Styling the chat',
+    'Make the chat look like your product: theme tokens, light and dark palettes, type, skins, motion, parts and words - in React, the web component or your own UI.',
+  ],
+  [
     'packages/agent-web-react/docs/pipeline.md',
     'react/pipeline',
     'Pipeline editor',

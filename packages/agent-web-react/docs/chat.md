@@ -2047,6 +2047,9 @@ draws the same tree.
 
 ## Customising
 
+Colours, type, skins and motion in one place, with a palette for light and dark:
+[Styling the chat](styling.md).
+
 **Show / hide** — the `show*` props above, `composer={false}`, `history`,
 `files`.
 

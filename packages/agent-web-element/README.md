@@ -369,7 +369,8 @@ dd-agent-chat { --awr-accent: #0a7; --awr-radius: 4px; } /* the theme tokens, on
 ```
 
 `theme` / `data-awr-theme` and the `theme` property pick the scheme; a token you set wins over the
-scheme's. Events leave the shadow root (`composed`), and from the page a click in the chat comes
+scheme's. Every token, a palette for light and dark, skins and motion:
+[Styling the chat](../agent-web-react/docs/styling.md). Events leave the shadow root (`composed`), and from the page a click in the chat comes
 from the element, as with any element that has a shadow root.
 
 The chat of `@dudko.dev/agent-web-react` reads the focus, the element under a point and an event's

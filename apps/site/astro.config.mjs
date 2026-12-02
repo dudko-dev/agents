@@ -104,6 +104,7 @@ export default defineConfig({
           items: [
             { label: '@dudko.dev/agent-web-react', slug: 'docs/react' },
             { label: 'Chat components', slug: 'docs/react/chat' },
+            { label: 'Styling the chat', slug: 'docs/react/styling' },
             { label: 'Pipeline editor', slug: 'docs/react/pipeline' },
           ],
         },

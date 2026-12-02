@@ -25,7 +25,8 @@ app with a single hook and (optionally) a set of pre-styled components:
   "/" commands, run timer, agents, model + thinking chip, the "⚡ Auto" consent
   chip and speech to text; saved chats in IndexedDB and a workspace (virtual
   file system) panel. Everything is a prop: show/hide, labels (i18n), render
-  props, slots, swappable components, theme — see [docs/chat.md](docs/chat.md).
+  props, slots, swappable components, theme — see [docs/chat.md](docs/chat.md); its look:
+  [docs/styling.md](docs/styling.md).
 - 🕸️ **Pipeline editor** — draw a graph of agents on a canvas (our own: no canvas or
   graph library), connect them with conditions and loops, run it with live statuses,
   copy it as code: `<PipelineEditor>` and `usePipeline`, behind
