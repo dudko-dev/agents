@@ -399,7 +399,9 @@ test('import, export and copy as code', async ({ page }) => {
   await page.locator('[data-tool="issues"]').click()
   const issue = page.locator('.awr-pissue').first()
   await expect(issue).toContainText('cannot be reached')
-  await issue.click()
+  // A short timeout: an issue the panel cannot be clicked on fails here, saying why, not as a
+  // two-minute hang of the whole test.
+  await issue.click({ timeout: 10_000 })
   await expect(node(page, 'a')).toBeFocused()
   await expect(page.locator('.awr-pipeline__inspector-name')).toHaveText('First')
 
@@ -420,6 +422,38 @@ test('import, export and copy as code', async ({ page }) => {
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 })
+
+// The toolbar wraps on a narrower editor (and with a wider font): the issues chip then starts a row
+// on the LEFT. The panel must still open inside the editor, every row of it clickable - once it
+// hung from the chip and left the editor over the sidebar, where a click on an issue hit the
+// Model panel instead (CI's DejaVu Sans wraps the toolbar at 1280).
+for (const width of [1120, 1280]) {
+  test(`width ${width}: the issues panel opens inside the editor and its issues can be clicked`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 720 })
+    await open(page)
+    // The publisher as the entry: the writer and the reviewer cannot be reached from it.
+    await node(page, 'publisher').click({ position: { x: 30, y: 12 } })
+    await page.getByRole('button', { name: 'Make it the entry' }).click()
+    await page.locator('[data-tool="issues"]').click()
+    const panel = page.locator('.awr-pipeline__issues-panel')
+    await expect(panel).toBeVisible()
+    const [box, editor] = await Promise.all([
+      panel.boundingBox(),
+      page.locator('.st-editor .awr-pipeline').boundingBox(),
+    ])
+    expect(box!.x, 'the panel starts inside the editor').toBeGreaterThanOrEqual(editor!.x - 1)
+    expect(box!.x + box!.width, 'the panel ends inside the editor').toBeLessThanOrEqual(
+      editor!.x + editor!.width + 1,
+    )
+    const issue = page.locator('.awr-pissue').first()
+    await expect(issue).toContainText('cannot be reached')
+    await issue.click({ timeout: 10_000 })
+    await expect(panel).toHaveCount(0)
+    await expect(page.locator('.awr-pipeline__inspector-name')).toHaveText(/Writer|Reviewer/)
+  })
+}
 
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
