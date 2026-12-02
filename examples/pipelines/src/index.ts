@@ -5,7 +5,7 @@ import { errorMessage } from 'swarm-shared'
 import { createApiHandler, type ICatalogPort, type IRunApiPort } from './api.ts'
 import { catalogOf } from './durable.ts'
 import { attemptInstanceOf, type Env } from './env.ts'
-import { configOf, engineIssues, logOf, resolversOf, runProblem } from './runtime.ts'
+import { configOf, engineIssues, logOf, resolversOf, runProblemOf } from './runtime.ts'
 
 export { CatalogDO, RunDO } from './durable.ts'
 export { RunWorkflow } from './workflow.ts'
@@ -51,7 +51,7 @@ const handlerOf = (env: Env) => {
       },
       resolvers: () => resolversOf(env),
       engineIssues,
-      runProblem,
+      runProblem: runProblemOf(env),
       newRunId: () => crypto.randomUUID(),
       log: logOf(env),
     })

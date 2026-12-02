@@ -13,10 +13,10 @@ It is an **example**, not a package: private in the workspace, never published. 
 wants it deploys it to their own Cloudflare account, with their own model key. Nothing here deploys
 or logs in to anything.
 
-> **Stage 1.** Runs start by API request (or from the Studio). Triggers (a schedule, a file, a
-> webhook), the secrets store and the "human" step come later. A definition may already reference
-> secrets by name: a run is refused while any reference does not resolve - and with no secrets
-> store yet, a secret reference never does.
+> **Stage 2.** Runs start by API request (or from the Studio). Secrets are held by the executor
+> (its [secrets store](#secrets): Worker secrets, names only through the API) and reach an MCP
+> server as a node's headers. Triggers (a schedule, a file, a webhook) and the "human" step come
+> later. A run is refused while any reference - a secret included - does not resolve.
 
 ## How it works
 
@@ -94,7 +94,12 @@ validator, the JSON Schema and the converters. In short:
       "routes": [{ "label": "approve" }, { "label": "revise" }],
       "secrets": ["GITHUB_TOKEN"]
     },
-    { "id": "publish", "mcpServers": ["docs"], "settings": { "auth": { "$secret": "DOCS_KEY" } } }
+    {
+      "id": "publish",
+      "mcpServers": ["docs"],
+      "secrets": ["DOCS_KEY"],
+      "settings": { "mcpHeaders": { "docs": { "Authorization": { "$secret": "DOCS_KEY" } } } }
+    }
   ],
   "edges": [
     { "id": "e1", "from": "writer", "to": "judge" },
@@ -137,7 +142,7 @@ Every route takes `Authorization: Bearer <operator token>` (one of `OPERATOR_TOK
 | --- | --- |
 | `GET /v1/health` | `{ "ok": true }` |
 | `GET /v1/schema` | the format as a JSON Schema |
-| `GET /v1/capabilities` | what a definition may name here: `tools`, `mcpServers`, `secretsStore: false` |
+| `GET /v1/capabilities` | what a definition may name here: `tools`, `mcpServers`, `secretsStore: true` and `secrets` (the store's NAMES; never a value) |
 | `GET /v1/pipelines` | the pipelines, newest change first |
 | `POST /v1/pipelines` | a document; saved as the next version of its `name`. `201 { name, version, warnings }` - `warnings` are the references this executor cannot resolve (a run of it would be refused). `422 invalid_definition` with `issues` |
 | `GET /v1/pipelines/:name` | the pipeline and its versions |
@@ -205,9 +210,54 @@ on that provider. This executor's own:
 | `SSE_KEEPALIVE_MS` | `15000` | A comment on an open event stream this often. |
 | `MAX_RUNS_LISTED` | `100` | The most runs one listing returns. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
+| `PIPELINE_SECRET_<NAME>` | none | (secret) The [secrets store](#secrets): one Worker secret per name. |
+| `PIPELINE_SECRETS_SCOPE` | none | JSON `{ "<NAME>": ["<server>", …] }`: the MCP servers each secret may be sent to. Unset or unreadable: none. |
 
 **Tools.** The native tools a node may name are in `src/tools.ts` (`word_count`, `utc_now` - an
 example's); add yours there. MCP tools are `<server>__<tool>` of `MCP_SERVERS`.
+
+## Secrets
+
+The executor's secrets store is its Worker secrets named `PIPELINE_SECRET_<NAME>` (`NAME`: the
+format's `[A-Z][A-Z0-9_]{0,63}`), set by the owner:
+
+```sh
+npx wrangler secret put PIPELINE_SECRET_DOCS_KEY     # .dev.vars locally
+```
+
+and each bound to the MCP servers it may be sent to, in the plain variable
+`PIPELINE_SECRETS_SCOPE` (JSON: `{ "DOCS_KEY": ["docs"] }`). A secret the scope does not bind to a
+server is never sent to it, whatever a definition says - a definition cannot move a token meant
+for one server to another.
+
+No route writes or reads a value: the API (and Studio) see the names only, in
+`/v1/capabilities`. A definition references a secret by name - in a node's `secrets` and as
+`{ "$secret": "NAME" }` in its settings - and a run is refused (`422 unresolved_reference`) while
+a name is not in the store.
+
+Where a secret is used: **an MCP server's request headers, for one node**. A node's
+`settings.mcpHeaders` maps a server it mounts to headers whose values are secrets:
+
+```json
+{ "id": "publish", "mcpServers": ["docs"], "secrets": ["DOCS_KEY"],
+  "settings": { "mcpHeaders": { "docs": { "Authorization": { "$secret": "DOCS_KEY" } } } } }
+```
+
+The node's agent connects to `docs` with that header beside the server's own (`MCP_SERVERS`); a
+header of the same name - in any case - REPLACES the server's own (two spellings would be sent
+joined into one). No other node gets it. Refused at the run's start, by name (`422 unsupported`):
+a value that is not `{ "$secret": … }` (a plain header belongs in `MCP_SERVERS`), a server the node
+does not mount or the executor does not have, a server that is not `https` (or `http` on this
+machine), a secret not listed in the node's `secrets` (what a node may use is listed where a
+reviewer sees it), a secret the scope does not bind to that server, a header the transport owns
+(`Host`, `Content-*`, `Accept`, `Cookie`, `Mcp-*`, ...), the same header twice, a value that is not
+visible ASCII (with spaces and tabs), and a `$secret` anywhere else in a node's settings (this
+executor uses secrets as MCP headers only). A secret removed after a run
+started fails the next visit that needs it. A value is in the node's agent config only - built for
+each visit, never stored, logged or sent in an event (`src/secrets.ts`, `tests/secrets.test.ts`).
+What the executor cannot stop: a server that echoes a request header back (in a tool's result, or
+an error body the MCP client quotes) hands it to the node's agent - and so to the run's record.
+Bind a secret only to servers you trust with it.
 
 ## Security
 
@@ -216,7 +266,9 @@ example's); add yours there. MCP tools are `<server>__<tool>` of `MCP_SERVERS`.
   giving the executor to several people.
 - **CORS** answers exact origins only, never `*`, never with credentials; a request carrying an
   `Origin` that is not listed is refused outright.
-- **Definitions never contain secret values** (see the format); **the executor never logs one**:
+- **Definitions never contain secret values** (see the format); a secret's value lives in the
+  Worker's secrets and in one node's MCP headers for a visit ([Secrets](#secrets)), never in the
+  API, the run's record or an event; **the executor never logs one**:
   no request body is logged, and every log line goes through swarm-cloudflare's `safeLogger`
   (keys, bearer tokens, `key=value` pairs and long random runs redacted, outside text clipped).
 - **Fences.** Everything an older attempt sends is refused; a visit's agent writes its snapshots,

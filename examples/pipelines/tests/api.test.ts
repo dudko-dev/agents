@@ -419,7 +419,8 @@ test('schema and capabilities: what an editor needs to know of this executor', a
   const c = await api.json('/v1/capabilities')
   assert.deepEqual(c.body.tools, ['word_count', 'utc_now'])
   assert.deepEqual(c.body.mcpServers, ['docs'])
-  assert.equal(c.body.secretsStore, false)
+  assert.equal(c.body.secretsStore, true)
+  assert.deepEqual(c.body.secrets, [])
   // The minimal fixture document is accepted as it is.
   assert.equal(
     (await api.json('/v1/pipelines', { method: 'POST', body: minimalDocument() })).status,

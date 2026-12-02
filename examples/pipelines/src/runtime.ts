@@ -15,6 +15,13 @@ import {
 import { createLogger, type ILogger } from 'swarm-shared'
 import type { IEngineIssue } from './api.ts'
 import { withNodeAgentSettings } from './agent-settings.ts'
+import {
+  nodeMcpHeaders,
+  secretStoreOf,
+  strayingSecrets,
+  withMcpHeaders,
+  type ISecretStore,
+} from './secrets.ts'
 import { executorConfig, type IExecutorConfig } from './config.ts'
 import { NATIVE_TOOL_NAMES, nativeTools } from './tools.ts'
 
@@ -46,6 +53,21 @@ export const setupOf = cached((env): IAgentSetup =>
   agentSetupFromEnv(stringsOf(env), { tools: nativeTools() }),
 )
 
+/** The executor's MCP servers' URLs by name (a server without one is left out). */
+const mcpServerUrls = (env: object): Record<string, string> => {
+  try {
+    return Object.fromEntries(
+      Object.entries(setupOf(env).config.mcpServers ?? {}).flatMap(([name, c]) =>
+        c && typeof c === 'object' && 'url' in c && typeof c.url === 'string'
+          ? [[name, c.url]]
+          : [],
+      ),
+    )
+  } catch {
+    return {}
+  }
+}
+
 const mcpServerNames = (env: object): string[] => {
   try {
     return Object.keys(setupOf(env).config.mcpServers ?? {})
@@ -69,8 +91,8 @@ export const resolversOf = (env: object) => {
     skills: [] as string[],
     // A model id on the executor's provider: any (the provider answers for it).
     models: () => true,
-    // No secrets store at this stage: every secret reference is unresolved.
-    secrets: [] as string[],
+    // The secrets store's names (`PIPELINE_SECRET_<NAME>`): a reference to any other is unresolved.
+    secrets: secretStoreOf(env).names,
   }
 }
 
@@ -78,18 +100,39 @@ export const engineIssues = (definition: unknown): IEngineIssue[] =>
   validatePipeline(definition as PipelineDefinition).errors
 
 // A node that mounts whole MCP servers AND names single tools of other servers would need the
-// servers' catalog (swarm-cloudflare probes for it); this example refuses it instead.
-export const runProblem = (doc: PipelineDocument): string | undefined => {
-  for (const n of doc.nodes) {
-    if (needsCatalog(n as PipelineNode) && n.mcpServers?.length) {
-      return `node "${n.id}": name whole MCP servers or single tools of servers, not both`
+// servers' catalog (swarm-cloudflare probes for it); this example refuses it instead. A node's
+// secret headers (`settings.mcpHeaders`, secrets.ts) must resolve before a run starts.
+export const runProblemFor =
+  (store: ISecretStore, servers: Readonly<Record<string, string>>) =>
+  (doc: PipelineDocument): string | undefined => {
+    for (const n of doc.nodes) {
+      if (needsCatalog(n as PipelineNode) && n.mcpServers?.length) {
+        return `node "${n.id}": name whole MCP servers or single tools of servers, not both`
+      }
     }
+    for (const n of doc.nodes) {
+      const stray = strayingSecrets(n.settings)
+      if (stray.length)
+        return `node "${n.id}": a secret is used only in settings.mcpHeaders here (${stray.join(', ')})`
+      const { problems } = nodeMcpHeaders(n, store, servers)
+      if (problems.length) return problems.join('; ')
+    }
+    return undefined
   }
-  return undefined
-}
+
+export const runProblemOf = (env: object) => runProblemFor(secretStoreOf(env), mcpServerUrls(env))
 
 export const nodeConfigOf = (env: object) => {
   const setup = setupOf(env)
-  return (node: PipelineNode) =>
-    withNodeAgentSettings(pipelineNodeConfig(setup.config, node, setup.modelOf), node.settings)
+  const store = secretStoreOf(env)
+  const servers = mcpServerUrls(env)
+  return (node: PipelineNode) => {
+    // Checked at the run's start; a secret removed since fails the visit, by name.
+    const { headers, problems } = nodeMcpHeaders(node, store, servers)
+    if (problems.length) throw new Error(problems.join('; '))
+    return withMcpHeaders(
+      withNodeAgentSettings(pipelineNodeConfig(setup.config, node, setup.modelOf), node.settings),
+      headers,
+    )
+  }
 }
