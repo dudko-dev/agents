@@ -1,4 +1,4 @@
-# Agent by dudko.dev — VS Code extension (stage 4)
+# Agent by dudko.dev — VS Code extension (stage 5)
 
 An agent inside VS Code that works on your project with you: **bring your own key, any provider**,
 a transparent plan you can follow step by step. It runs the Node agent of this monorepo
@@ -28,6 +28,11 @@ what (`call_hierarchy`), on top of `find_symbol`, `find_references` and `go_to_d
 the workspace's source files chunked by symbol and embedded by the provider you choose, the vectors
 kept on this computer, updated as files change. In **Write code** and **Study the project** the
 agent looks for code in that order: symbols, then the index, then ripgrep.
+
+**Stage 5: your tools.** Your own MCP servers (stdio or Streamable HTTP, with OAuth), each asked
+about before it starts and every call of their tools asked in the chat; your own skill folders;
+the workspace's past chats (☰ in the chat's header); and, if you switch it on, web search through
+your chat provider's own search.
 
 On the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)
 (`dudko-dev.dudko-agent`); not on npm (`private: true`; not in `.github/scripts/release-plan.mjs`) and not
@@ -81,6 +86,10 @@ the first the server lists - pick another in the chip.
 | Modes | A picker above the chat, **Agent: Choose the Chat's Mode…** in the view's title bar, or `/mode <name>` in the message box: **Write code** (default), **Fix a failing test**, **Review**, **Study the project** (below). Kept per workspace. |
 | Review comments | In **Review**, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
 | Conventions | In a trusted workspace: the repository's instruction files, its skills, its `.claude` permissions and a few facts of `.vscode/settings.json` (below). **Agent: Show What This Workspace Gives the Agent** lists what was read, applied - and ignored. |
+| Chats | **☰** in the chat's header: **New chat** and the workspace's past chats (newest first), each opened again where it stopped - after a reload of VS Code too - or deleted. Kept in VS Code's workspace state on this computer (the questions and the answers, at most 50 chats of 40 turns), never in the workspace's files. |
+| MCP servers | Your own, in `dudkoAgent.mcp.servers` (a **user** setting: a workspace cannot add or change one) - a program run on this computer (stdio) or a Streamable HTTP endpoint (`https://`, or `http://localhost`), with OAuth where the server asks for it (**Agent: Sign In to an MCP Server…**, or **Sign in** in the chat's ⚙ panel; the tokens in SecretStorage). Each server is **asked about once** before it starts or is connected to - in a modal that shows the exact command line (or the URL); a changed definition is asked again. Trusted workspaces, "Write code" mode only; **every call of their tools is asked in the chat** (a server's own "read-only" hint is not taken). The ⚙ panel lists them with a switch each, what they run, whether you allowed them and how many tools they gave. Below: the setting. |
+| Your skills | `~/.claude/skills` and the folders you name in `dudkoAgent.skills.folders` (absolute paths; each sub-folder a `SKILL.md`), next to the project's `.claude/skills` - knowledge the agent loads when a task needs it, under the same "data, not orders" preamble. **Add a skills folder** in the ⚙ panel. Trusted workspaces. |
+| Web search | **Off** until you switch it on (⚙ → Web search, or `dudkoAgent.webSearch.enabled`): `web_search` through the chat's provider's OWN search - Anthropic's web search tool, OpenAI's, Google's grounding, xAI's - one call of the chat's model with your key, the query the model wrote sent to that provider; results cleaned and capped by the core, page text is data. DeepSeek and an OpenAI-compatible server have none. |
 | Editor context | What you are looking at, sent with each message - each piece a switch, **all off** by default (`dudkoAgent.context.*`): the active file and its language, the selection, the cursor, the file's problems, the open editors, the workspace's name. The chat's **Sharing** chip shows what goes before you send, and you can leave it out of a message. |
 
 ## Settings
@@ -109,6 +118,9 @@ the first the server lists - pick another in the chip.
 | `dudkoAgent.codeIndex.baseUrl` | (the chat's, same provider) | `https://`, or `http://` on localhost. **User setting only** |
 | `dudkoAgent.codeIndex.maxFileKb` | `256` | The largest file indexed |
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
+| `dudkoAgent.mcp.servers` | `{}` | Your MCP servers: `"name": { "command": "npx", "args": ["-y", "pkg"], "env": {…}, "cwd": "/abs" }` (stdio) or `"name": { "url": "https://…/mcp", "oauth": true }`; `"enabled": false` switches one off. No `headers` (a secret does not belong in a setting - use OAuth). **User setting only** |
+| `dudkoAgent.skills.folders` | `[]` | More folders of your own skills (absolute paths). **User setting only** |
+| `dudkoAgent.webSearch.enabled` | `false` | `web_search` through the chat's provider's own search. **User setting only** |
 
 VS Code's settings page groups them: Model, Approvals and commands, Sharing with each message,
 Project instructions, Files, Code index, Advanced (a model per role, plan revisions); each with a
@@ -117,7 +129,8 @@ one-line description - this table has the details. The chat's ⚙ panel writes t
 instructions' switches - nothing else.
 
 Commands: **Agent: Open Chat** (`Ctrl+Alt+A` / `Cmd+Alt+A`), **New Chat**, **Set API Key…** (the
-chat's Keys), **Remove API Key…**, **Open Settings**, **Show What
+chat's Keys), **Remove API Key…**, **Sign In to an MCP Server…**, **Forget the MCP Servers I
+Allowed or Refused**, **Open Settings**, **Show What
 This Workspace Gives the Agent** (the instructions, skills and rules read; what was ignored; the
 commands refused, always asked and run unasked), **Choose the Chat's Mode…**, **Stop the Running
 Command**, **Clear Review Comments**, **Rebuild Code Index**, **Clear Code Index**.
@@ -573,6 +586,17 @@ each with its own kind of value (never a base URL, the deny list, the shell or t
 run unasked); a model id one word; no model id written in the code. The gateway's cursor
 (`gateway.test.ts`): a model call's retry does not move it - every later event of the turn (its
 steps, its approval cards, its answer) still reaches the chat.
+
+MCP servers (`mcp-config.test.ts`) - a user setting only (the workspace's value never read); an
+HTTP server https or http on this machine, no credentials, no `headers`; names, arguments,
+environment and folder checked, at most 20; any change to what runs or where data goes (command,
+arguments, an environment value, the folder, the URL) is a new server, asked again; mounted only in
+a trusted workspace, `ask-writes` and "Write code"; every call of their tools asked (a rule
+`<server>__*: ask` outranks a server's `readOnlyHint`). The messages (`protocol.test.ts`): server
+names and the view's commands from a closed set. Chats (`chat-history.test.ts`): bounded, a bad id
+or stored record dropped; a restored chat replayed and its turns the next turn's history. Your
+skills (`web-search.test.ts`): an absolute folder read, a relative one skipped. Web search: the
+provider's own tool, only for a provider that has one, never without a key.
 
 Background commands (`command-tools.test.ts`) - started only when the card said so (the flag and
 the wait are part of the plan), the call returns while it runs, the output read in parts, stopped

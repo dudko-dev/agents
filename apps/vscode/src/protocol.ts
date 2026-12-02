@@ -57,7 +57,7 @@ export type WebviewMessage =
   | { type: 'abort'; id: string }
   /** The chat's gateway session changed (kept by the host, handed back when the view reloads). */
   | { type: 'session'; sessionId: string | null }
-  | { type: 'command'; command: 'setApiKey' | 'openSettings' }
+  | { type: 'command'; command: ViewCommand }
   /** The person picked the chat's mode (the header's picker, `/mode`). */
   | { type: 'mode'; mode: WorkMode }
   /**
@@ -72,6 +72,43 @@ export type WebviewMessage =
   | { type: 'set-model'; role: ModelRole; provider: ProviderId; model: string }
   /** One of the settings panel's switches (`PREF_GROUPS`). */
   | { type: 'set-pref'; key: string; value: boolean | string }
+  /** The list of past chats; one opened again; one deleted. */
+  | { type: 'list-chats' }
+  | { type: 'open-chat'; id: string }
+  | { type: 'delete-chat'; id: string }
+  /** An MCP server switched on / off (its `enabled`), or signed in (OAuth). */
+  | { type: 'mcp-enable'; name: string; enabled: boolean }
+  | { type: 'mcp-sign-in'; name: string }
+
+/** What the chat may ask the host to open (never anything else). */
+export const VIEW_COMMANDS = [
+  'setApiKey',
+  'openSettings',
+  'editMcpServers',
+  'editSkillFolders',
+] as const
+export type ViewCommand = (typeof VIEW_COMMANDS)[number]
+
+/** A saved chat as the list shows it (`chat-history.ts`'s `ChatSummary`). */
+export interface ChatItem {
+  id: string
+  title: string
+  updatedAt: number
+  turns: number
+}
+/** An MCP server as the panel shows it (no URL secret, no env value: what it runs, its state). */
+export interface McpItem {
+  name: string
+  kind: 'stdio' | 'http'
+  enabled: boolean
+  /** What it runs / where it is (the command line or the URL), as the consent question showed. */
+  label: string
+  consent: 'allowed' | 'refused' | 'ask'
+  oauth: boolean
+  /** Tools it gave the last agent (absent: not connected yet). */
+  tools?: number
+}
+const MCP_NAME = /^[A-Za-z0-9_-]{1,40}$/
 
 /** Characters of a key the webview may send (as `keys.ts`'s `KEY_MAX_CHARS`). */
 export const SETUP_KEY_CHARS = 4096
@@ -116,6 +153,12 @@ export type HostMessage =
       suggested?: string
       error?: string
     }
+  /** The past chats, newest first. */
+  | { type: 'chats'; items: ChatItem[] }
+  /** Show this chat (a past one, brought back). */
+  | { type: 'open-chat'; sessionId: string }
+  /** The MCP servers (and what of the setting was skipped, said why). */
+  | { type: 'mcp'; servers: McpItem[]; skipped: string[] }
   /** What a setup action did (`error`: in words, for the card). */
   | { type: 'setup-result'; action: SetupAction; ok: boolean; error?: string }
   | { type: 'response'; id: string; status: number; headers: HeaderList }
@@ -243,8 +286,25 @@ export const webviewMessageOf = (raw: unknown): WebviewMessage | undefined => {
         ? { type: 'session', sessionId: raw.sessionId }
         : undefined
     case 'command':
-      return raw.command === 'setApiKey' || raw.command === 'openSettings'
-        ? { type: 'command', command: raw.command }
+      return (VIEW_COMMANDS as readonly unknown[]).includes(raw.command)
+        ? { type: 'command', command: raw.command as ViewCommand }
+        : undefined
+    case 'list-chats':
+      return { type: 'list-chats' }
+    case 'open-chat':
+    case 'delete-chat':
+      return typeof raw.id === 'string' && SESSION.test(raw.id)
+        ? { type: raw.type, id: raw.id }
+        : undefined
+    case 'mcp-enable':
+      return typeof raw.name === 'string' &&
+        MCP_NAME.test(raw.name) &&
+        typeof raw.enabled === 'boolean'
+        ? { type: 'mcp-enable', name: raw.name, enabled: raw.enabled }
+        : undefined
+    case 'mcp-sign-in':
+      return typeof raw.name === 'string' && MCP_NAME.test(raw.name)
+        ? { type: 'mcp-sign-in', name: raw.name }
         : undefined
     case 'mode':
       return isWorkMode(raw.mode) ? { type: 'mode', mode: raw.mode } : undefined
@@ -297,6 +357,52 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
       return { type: 'new-chat' }
     case 'show-settings':
       return { type: 'show-settings' }
+    case 'chats': {
+      if (!Array.isArray(raw.items) || raw.items.length > 200) return undefined
+      const items: ChatItem[] = []
+      for (const c of raw.items) {
+        if (!isRecord(c) || typeof c.id !== 'string' || !SESSION.test(c.id)) return undefined
+        const title = textOf(c.title, 200)
+        if (title === undefined || typeof c.updatedAt !== 'number' || typeof c.turns !== 'number') {
+          return undefined
+        }
+        items.push({ id: c.id, title, updatedAt: c.updatedAt, turns: c.turns })
+      }
+      return { type: 'chats', items }
+    }
+    case 'open-chat':
+      return typeof raw.sessionId === 'string' && SESSION.test(raw.sessionId)
+        ? { type: 'open-chat', sessionId: raw.sessionId }
+        : undefined
+    case 'mcp': {
+      if (!Array.isArray(raw.servers) || raw.servers.length > 50) return undefined
+      if (!Array.isArray(raw.skipped) || raw.skipped.length > 50) return undefined
+      const servers: McpItem[] = []
+      for (const m of raw.servers) {
+        if (!isRecord(m) || typeof m.name !== 'string' || !MCP_NAME.test(m.name)) return undefined
+        if (m.kind !== 'stdio' && m.kind !== 'http') return undefined
+        if (m.consent !== 'allowed' && m.consent !== 'refused' && m.consent !== 'ask')
+          return undefined
+        const label = textOf(m.label, 4000)
+        if (label === undefined || typeof m.enabled !== 'boolean' || typeof m.oauth !== 'boolean') {
+          return undefined
+        }
+        if (m.tools !== undefined && typeof m.tools !== 'number') return undefined
+        servers.push({
+          name: m.name,
+          kind: m.kind,
+          enabled: m.enabled,
+          label,
+          consent: m.consent,
+          oauth: m.oauth,
+          ...(typeof m.tools === 'number' ? { tools: m.tools } : {}),
+        })
+      }
+      const skipped = raw.skipped
+        .filter((x): x is string => typeof x === 'string')
+        .map((x) => x.slice(0, 300))
+      return { type: 'mcp', servers, skipped }
+    }
     case 'setup': {
       const state = setupStateOf(raw.state)
       return state ? { type: 'setup', state } : undefined

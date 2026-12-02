@@ -21,6 +21,7 @@ import type { HostMessage, WebviewMessage } from '../protocol.ts'
 
 type Post = (message: WebviewMessage) => void
 type ModelsMessage = Extract<HostMessage, { type: 'models' }>
+type McpMessage = Extract<HostMessage, { type: 'mcp' }>
 
 const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -64,6 +65,7 @@ export const createSetupUi = (post: Post): SetupUi => {
   /** The panel's "Replace" / "Add" of one provider's key, open in place. */
   let replacing: ProviderId | undefined
   let panelError = ''
+  let mcp: McpMessage | undefined
 
   const modelsOf = (provider: ProviderId) => {
     if (!models.has(provider) && !asked.has(provider)) {
@@ -291,7 +293,22 @@ export const createSetupUi = (post: Post): SetupUi => {
   panel.id = 'settings-panel'
   panel.setAttribute('aria-label', 'Agent settings')
 
+  /**
+   * The panel is drawn again on every message of the host (a switch written, a server's state):
+   * where the person was - the panel's scroll and the control in focus (`data-key`) - is kept, so
+   * a switch low in the panel does not throw the panel back to its top or lose the focus.
+   */
   const renderPanel = () => {
+    const top = panel.scrollTop
+    const focused = (document.activeElement as HTMLElement | null)?.dataset?.key
+    drawPanel()
+    if (!panel.firstChild) return
+    panel.scrollTop = top
+    if (focused) {
+      panel.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus()
+    }
+  }
+  const drawPanel = () => {
     panel.replaceChildren()
     if (!panelOpen || !state) return
     const head = el('div', 'setup-panel__head')
@@ -368,6 +385,7 @@ export const createSetupUi = (post: Post): SetupUi => {
           label.append(el('span', undefined, pref.label))
           const select = el('select', 'setup-select')
           select.dataset.pref = pref.key
+          select.dataset.key = `pref:${pref.key}`
           pref.values.forEach((v, i) => {
             const o = el('option', undefined, pref.valueLabels?.[i] ?? v)
             o.value = v
@@ -384,6 +402,7 @@ export const createSetupUi = (post: Post): SetupUi => {
           const box2 = el('input')
           box2.type = 'checkbox'
           box2.dataset.pref = pref.key
+          box2.dataset.key = `pref:${pref.key}`
           box2.checked = value === true
           box2.addEventListener('change', () =>
             post({ type: 'set-pref', key: pref.key, value: box2.checked }),
@@ -394,6 +413,72 @@ export const createSetupUi = (post: Post): SetupUi => {
       }
       panel.append(box)
     }
+    // MCP servers: each its switch, what it runs, whether it was allowed; sign in for OAuth.
+    const servers = el('div', 'setup-group')
+    servers.id = 'settings-mcp'
+    servers.append(el('h3', 'setup-group__title', 'MCP servers'))
+    servers.append(
+      el(
+        'p',
+        'setup-note',
+        'Trusted workspaces, "Write code" mode. A new server is asked about before it starts; every call of its tools is asked in the chat.',
+      ),
+    )
+    for (const m of mcp?.servers ?? []) {
+      const row = el('div', 'setup-mcp')
+      row.dataset.server = m.name
+      const label = el('label', 'setup-pref setup-pref--check')
+      const box = el('input')
+      box.type = 'checkbox'
+      box.dataset.key = `mcp:${m.name}`
+      box.checked = m.enabled
+      box.addEventListener('change', () =>
+        post({ type: 'mcp-enable', name: m.name, enabled: box.checked }),
+      )
+      label.append(box, el('span', 'setup-mcp__name', m.name))
+      const state = !m.enabled
+        ? 'off'
+        : m.consent === 'refused'
+          ? 'refused'
+          : m.consent === 'ask'
+            ? 'asked on the next message'
+            : m.tools !== undefined
+              ? `${m.tools} tool${m.tools === 1 ? '' : 's'}`
+              : 'allowed'
+      label.append(el('span', 'setup-key__state', ` · ${m.kind} · ${state}`))
+      row.append(label, el('code', 'setup-mcp__what', m.label))
+      if (m.oauth) {
+        const sign = el('button', 'setup-small', 'Sign in')
+        sign.type = 'button'
+        sign.dataset.key = `mcp-sign-in:${m.name}`
+        sign.addEventListener('click', () => post({ type: 'mcp-sign-in', name: m.name }))
+        row.append(sign)
+      }
+      servers.append(row)
+    }
+    if (!mcp?.servers.length) servers.append(el('p', 'setup-note', 'None yet.'))
+    for (const why of mcp?.skipped ?? []) servers.append(el('p', 'setup-error', why))
+    const edit = el('button', 'setup-small', 'Add or edit servers (settings.json)')
+    edit.type = 'button'
+    edit.addEventListener('click', () => post({ type: 'command', command: 'editMcpServers' }))
+    servers.append(edit)
+    panel.append(servers)
+
+    const skills = el('div', 'setup-group')
+    skills.append(el('h3', 'setup-group__title', 'Your skills'))
+    skills.append(
+      el(
+        'p',
+        'setup-note',
+        '~/.claude/skills, and folders of your own (each sub-folder with a SKILL.md): knowledge the agent loads when a task needs it.',
+      ),
+    )
+    const folders = el('button', 'setup-small', 'Add a skills folder')
+    folders.type = 'button'
+    folders.addEventListener('click', () => post({ type: 'command', command: 'editSkillFolders' }))
+    skills.append(folders)
+    panel.append(skills)
+
     const more = el('p', 'setup-note')
     more.append('Everything else (shell, timeouts, the code index, the deny list): ')
     const open = el('a', 'setup-link', 'all settings')
@@ -500,6 +585,9 @@ export const createSetupUi = (post: Post): SetupUi => {
           panelError = message.error
           render()
         }
+      } else if (message.type === 'mcp') {
+        mcp = message
+        render()
       } else if (message.type === 'show-settings') {
         panelOpen = true
         render()

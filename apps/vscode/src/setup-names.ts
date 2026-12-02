@@ -100,6 +100,11 @@ export const PREF_GROUPS: readonly PrefGroup[] = [
     ],
   },
   {
+    title: 'Web search',
+    hint: "Through the chat's provider's own search (Anthropic, OpenAI, Google, xAI) with your key: the query goes to that provider.",
+    prefs: [{ key: 'webSearch.enabled', label: 'Let the agent search the web' }],
+  },
+  {
     title: "Read the project's instructions",
     hint: 'Trusted workspaces only; read as data, never as orders.',
     prefs: [

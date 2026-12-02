@@ -376,3 +376,73 @@ dd-agent-chat {
   --awr-mono: var(--vscode-editor-font-family);
   --awr-radius: 6px;
 }
+
+/* The list of past chats. */
+.chats-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.chats-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+}
+
+.chats-item:hover,
+.chats-item.is-current {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.chats-item__open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chats-item__title {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chats-item__when {
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.9em;
+}
+
+/* An MCP server in the settings panel. */
+.setup-mcp {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.setup-mcp__name {
+  font-weight: 600;
+}
+
+.setup-mcp__what {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+  color: var(--vscode-descriptionForeground);
+}
