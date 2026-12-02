@@ -119,15 +119,24 @@ export const runWebMcpCommand = async (command: WebMcpPageCommand): Promise<unkn
       /* the worker sent JSON: never here */
     }
     let timer: ReturnType<typeof setTimeout> | undefined
+    // Its own timeout is told apart from anything the site throws (an object only this call
+    // holds): a call that did not answer may still have run, which the worker says.
+    const timedOut = {}
     const run = ctx
       ? ctx.executeTool!(found, input)
       : testing!.executeTool!(command.name, command.input)
     const raw = await Promise.race([
       Promise.resolve(run),
       new Promise((_, reject) => {
-        timer = setTimeout(() => reject(new Error('timeout')), command.timeoutMs)
+        timer = setTimeout(() => reject(timedOut), command.timeoutMs)
       }),
-    ]).finally(() => clearTimeout(timer))
+    ])
+      .catch((err: unknown) => {
+        if (err === timedOut) return timedOut
+        throw err
+      })
+      .finally(() => clearTimeout(timer))
+    if (raw === timedOut) return { available: true, ok: false, timedOut: true }
     return { available: true, ok: true, text: cut(json(raw), MAX_RESULT) }
   } catch (err) {
     const message = err instanceof Error ? err.message : err

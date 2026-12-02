@@ -133,7 +133,17 @@ export const createDeviceEmbedder = (o: {
       clearTimeout(idle)
       const w = workerOf()
       const id = ++rid
-      const onAbort = () => stop(signal?.reason ?? new DOMException('Aborted', 'AbortError'))
+      // An abort ends THIS call only. The worker is shared - the index's build, its updates and
+      // the searches - so it is ended (and the CPU it holds freed) only when nothing else waits on
+      // it; otherwise its late answer to this call is ignored (no longer pending).
+      const onAbort = () => {
+        const reason = signal?.reason ?? new DOMException('Aborted', 'AbortError')
+        const p = pending.get(id)
+        if (!p) return
+        if (pending.size === 1) return stop(reason)
+        pending.delete(id)
+        p.reject(reason)
+      }
       signal?.addEventListener('abort', onAbort, { once: true })
       pending.set(id, {
         size: texts.length,

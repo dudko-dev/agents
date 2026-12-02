@@ -178,6 +178,25 @@ test('Stop ends the worker thread; the next call starts another', async () => {
   e.dispose()
 })
 
+test("Stop of one call ends that call only: the build's batch on the same worker goes on", async () => {
+  const w = fakeWorker({ hang: true })
+  const e = createDeviceEmbedder({ id: 'd', spawn: w.spawn })
+  const build = e.embed(['a file'], new AbortController().signal)
+  let buildEnded: unknown
+  build.catch((err) => (buildEnded = err))
+  const query = new AbortController()
+  const search = e.embed(['a query'], query.signal, 'query')
+  query.abort()
+  await assert.rejects(search)
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(w.terminated, 0, 'the shared worker is not ended')
+  assert.equal(buildEnded, undefined, 'the build is still waiting for its answer')
+  // The build's own end is its own reason, never the query's.
+  e.dispose()
+  await assert.rejects(build, /disposed/)
+  assert.equal(w.terminated, 1)
+})
+
 test('guard: the worker loads a model file only if its bytes are the pinned ones', async () => {
   const dir = await tempDir('vscode-pin-')
   const file = path.join(dir, 'model.onnx')

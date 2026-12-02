@@ -437,15 +437,17 @@ nobody looks for an hour, hand-off, push again).
   regular `dependency` (`workspace:*`, so hosts get it with the React package), imports it and never
   bundles it (one copy on a page), and re-exports every name it exported before
   (`packages/agent-web-react/tests/exports.test.ts` pins the list recorded before the split). Both
-  peer on `agent-web` with the same range. Code that needs no React goes into `agent-web-ui`, with
+  peer on `agent-web`, each with the lowest core its own code needs (the React package's never below
+  the ui package's: it uses the ui package). Code that needs no React goes into `agent-web-ui`, with
   its unit tests; components, hooks and contexts stay in the React package. `apps/app-sandbox`
   imports `agent-web-ui` directly; the app and the demo keep importing the React package - the
   app takes only the chat's labels from `@dudko.dev/agent-web-ui/locales` (a dev dependency of its
   own, the same `workspace:*` copy).
 - `agent-web-element` builds on the React package's `dist` (a dev dependency, bundled in) and takes
   `agent-web-ui` as a regular `dependency` (`workspace:*`, imported, never bundled in its npm
-  build) and the core as a peer with the same range. It adds no chat of its own: a change to what
-  the chat does is made in the React package or the ui package, and the element's tests run on it
+  build) and the core as a peer with the React package's range (it bundles that package). It adds
+  no chat of its own: a change to what the chat does is made in the React package or the ui
+  package, and the element's tests run on it
   (`pnpm affected`).
 - Tests of the browser packages import from `dist`, the typecheck of the React package reads
   the core's and the ui package's `dist` types, and the demo aliases the React package's `dist`. That is why `build`

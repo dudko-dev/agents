@@ -198,6 +198,8 @@ const deviceSetup = async (o: {
   stillMissing?: boolean
   /** The download waits until its signal is aborted. */
   hang?: boolean
+  /** The download ends (and brings the files) when this settles. */
+  gate?: Promise<void>
 }) => {
   const base = await tempDir('vscode-mgr-dev-')
   const root = path.join(base, 'project')
@@ -226,6 +228,7 @@ const deviceSetup = async (o: {
         await new Promise((r) => signal?.addEventListener('abort', r, { once: true }))
         return false
       }
+      if (o.gate) await o.gate
       if (o.downloadThrows) throw new Error('model download refused: hash')
       if (o.downloadOk === false) return false
       kept = o.stillMissing !== true
@@ -345,6 +348,21 @@ test('guard (device): a stopped download stays stopped until rebuild', async () 
   assert.equal(s.downloads.length, 1)
   await s.manager.rebuild()
   assert.equal(s.downloads.length, 2)
+})
+
+test('device: a refresh during the download waits for it and builds with what it brought', async () => {
+  let finish!: () => void
+  const s = await deviceSetup({ consent: true, gate: new Promise<void>((r) => (finish = r)) })
+  const first = s.manager.rebuild()
+  while (s.downloads.length === 0) await new Promise((r) => setTimeout(r, 1))
+  // A setting changed, a bulk change, a key saved: a refresh while the files are still coming.
+  const second = s.manager.refresh()
+  await new Promise((r) => setTimeout(r, 5))
+  assert.doesNotMatch(s.manager.status().message, /not downloaded/)
+  finish()
+  await Promise.all([first, second])
+  assert.equal(s.downloads.length, 1, 'one download, not two')
+  assert.equal(s.manager.status().state, 'ready')
 })
 
 test('device: a refused download or unchecked files build nothing; kept files need no download', async () => {

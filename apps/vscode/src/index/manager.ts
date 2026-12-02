@@ -110,6 +110,8 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
   let building: AbortController | undefined
   /** A running download of the model on this device: stopped by clear, remove and dispose. */
   let downloading: AbortController | undefined
+  /** The download in flight, for a pass that may not start one but may wait for it. */
+  let downloadRun: Promise<boolean> | undefined
   const stopDownload = () => {
     downloading?.abort()
     downloading = undefined
@@ -214,6 +216,10 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
       mayDownload = true
     }
     // Sizes only on a refresh; a download is checked by hash, and the worker hashes what it loads.
+    // A download already under way (the person's yes or Rebuild, in a pass a refresh replaced):
+    // this pass waits for it and checks again, rather than say the model is not downloaded and
+    // leave the files it brings unused.
+    if (!mayDownload && downloadRun) await downloadRun.catch(() => false)
     if (!(await device.verify({ full: mayDownload }))) {
       if (!mayDownload) {
         return {
@@ -226,11 +232,13 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
       downloading = ctl
       // The consent the download checks - made only here, after the person's yes.
       let done: boolean
+      const pending = device.download(
+        { model: device.model.id, bytes: modelBytes(device.model) },
+        ctl.signal,
+      )
+      downloadRun = pending
       try {
-        done = await device.download(
-          { model: device.model.id, bytes: modelBytes(device.model) },
-          ctl.signal,
-        )
+        done = await pending
       } catch (err) {
         return {
           state: 'error',
@@ -242,6 +250,7 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
         }
       } finally {
         if (downloading === ctl) downloading = undefined
+        if (downloadRun === pending) downloadRun = undefined
       }
       if (!done || ctl.signal.aborted || !(await device.verify({ full: true }))) {
         return {

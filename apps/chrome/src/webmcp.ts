@@ -132,12 +132,15 @@ export type SiteCallReply =
   | { kind: 'unavailable' }
   | { kind: 'missing' }
   | { kind: 'failed'; error: string }
+  | { kind: 'timeout' }
   | { kind: 'done'; text: string; truncated: boolean }
 
 /** What the page answered to `call`: a result as text, cut at `MAX_SITE_RESULT_CHARS`. */
 export const sanitizeCallReply = (raw: unknown): SiteCallReply => {
   if (!isPlainObject(raw) || raw.available !== true) return { kind: 'unavailable' }
   if (raw.missing === true) return { kind: 'missing' }
+  // The call's own timeout: it may still have run (said by the worker), never a site's error.
+  if (raw.timedOut === true) return { kind: 'timeout' }
   if (raw.ok === true && typeof raw.text === 'string') {
     const truncated = raw.text.length > MAX_SITE_RESULT_CHARS
     return {

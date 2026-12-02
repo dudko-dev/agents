@@ -196,7 +196,18 @@ test('the page function: a tool that never answers times out', async () => {
   const reply = await withPage({ modelContext }, () =>
     runWebMcpCommand({ cmd: 'call', name: 'slow', input: '{}', timeoutMs: 20 }),
   )
-  assert.deepEqual(reply, { available: true, ok: false, error: 'timeout' })
+  assert.deepEqual(reply, { available: true, ok: false, timedOut: true })
+  // A site's own error that says "timeout" is the site's error, not the call's timeout.
+  const says = {
+    getTools: async () => [{ name: 'slow' }],
+    executeTool: async () => {
+      throw new Error('timeout')
+    },
+  }
+  const own = await withPage({ modelContext: says }, () =>
+    runWebMcpCommand({ cmd: 'call', name: 'slow', input: '{}', timeoutMs: 1000 }),
+  )
+  assert.deepEqual(own, { available: true, ok: false, error: 'timeout' })
 })
 
 // ---------------------------------------------------------------------------------------------
@@ -672,6 +683,18 @@ test('guard: a call whose page gives no answer, or whose injection fails, MAY ha
     return exec(inj)
   }
   await assert.rejects(h.webmcp_call(CALL), /Frame with ID 0 was removed\. - the tool MAY HAVE RUN/)
+})
+
+test('guard: a call that timed out MAY have run - said so, never a plain failure', async () => {
+  await assert.rejects(
+    worker({ answer: { available: true, ok: false, timedOut: true } }).h.webmcp_call(CALL),
+    /did not answer in 20 s - the tool MAY HAVE RUN/,
+  )
+  // The site's own error stays a failure, passed on as data.
+  const failed = await worker({
+    answer: { available: true, ok: false, error: 'timeout' },
+  }).h.webmcp_call(CALL)
+  assert.equal((failed as { failed?: boolean }).failed, true)
 })
 
 test('guard: a card shows all it asks about - too long, or hidden characters, is refused before any card', async () => {

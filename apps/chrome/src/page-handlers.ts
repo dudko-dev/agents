@@ -759,6 +759,10 @@ export const createPageHandlers = (api: PageChromeLike) => {
         )
       if (reply.kind === 'missing')
         throw new PageError(`${site} has no tool named ${name} now: call site_tools_list`)
+      if (reply.kind === 'timeout')
+        throw new PageError(
+          `The site's tool ${name} did not answer in ${Math.round(SITE_TOOL_TIMEOUT_MS / 1000)} s - ${MAY_HAVE_RUN}`,
+        )
       // A navigation while the call ran: what it did, it did on a page the card was not about.
       const after = await docOf(tabId).catch(() => undefined)
       const changed =
