@@ -83,7 +83,7 @@ const year = new Date().getFullYear()
       <div class="nav__bar" data-svc-bar>
         <a class="nav__brand" href="/" aria-label="dudko.dev agents, home">
           <span class="nav__mark" aria-hidden="true" data-svc-logo set:html={markRaw} />
-          <span>agents</span>
+          <span class="nav__name">Agent</span>
         </a>
         <nav class="nav__links" aria-label="Main">
           <a href="/app/" data-astro-reload>App</a>
@@ -109,7 +109,7 @@ const year = new Date().getFullYear()
         <div>
           <a class="nav__brand" href="/" aria-label="dudko.dev agents, home">
             <span class="nav__mark" aria-hidden="true" set:html={markRaw} />
-            <span>agents</span>
+            <span class="nav__name">Agent</span>
           </a>
           <p class="footer__note">
             MIT licensed. © {year} <a href="https://dudko.dev">Siarhei Dudko</a>.

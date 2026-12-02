@@ -80,7 +80,11 @@ const StartSplash = () => (
     <header className="page__bar">
       <span className="brand">
         <Mark size={22} />
-        {host.features.brand && <span>Agent</span>}
+        {host.features.brand && (
+          <span>
+            Agent <b>App</b>
+          </span>
+        )}
       </span>
     </header>
     <Splash />
