@@ -24,6 +24,7 @@ import type { AgentToolSet } from '../tools/types.js'
 import {
   matchPipelineRoute,
   PIPELINE_ROUTER_SYSTEM,
+  pipelineRouteReason,
   preparePipeline,
   renderPipelineNodeInput,
   renderPipelineRoutePrompt,
@@ -32,6 +33,7 @@ import {
   type PipelineNode,
   type PipelineNodeRunner,
   type PipelineResult,
+  type PipelineStart,
 } from './engine.js'
 
 /**
@@ -55,6 +57,8 @@ export interface PipelineOptions {
 export interface PipelineRunOptions {
   input: string
   signal?: AbortSignal
+  /** Start at another node than the entry (run again from a node), handed `from` as its inputs. */
+  start?: PipelineStart
   /** The pipeline.* events, and every node agent's own events with `nodeId` and `visit` added. */
   onEvent?: AgentEventHandler
 }
@@ -92,6 +96,8 @@ export interface PipelineRouteOptions {
 export interface PipelineRouteResult {
   /** One of the node's labels, or undefined: no route. */
   route?: string
+  /** Why that route, in the router's words (one sentence), when it gave one. */
+  reason?: string
   /** What the call cost, a failed attempt and a decision model's question included. */
   usage: IUsage
 }
@@ -128,14 +134,21 @@ const pickRoute = async (
   let wasted = normalizeUsage()
   const schema = z.object({
     route: z.enum(labels as [string, ...string[]]).describe('The label of the chosen route'),
+    reason: z
+      .string()
+      .optional()
+      .describe("One short sentence: what in the step's answer decided the route"),
   })
   // A second structured attempt only when the default cap cut the first off while the model
   // reasoned (`observeReasoning`): it then runs without the cap.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
       const r = await generateStructured(agent.models.planner, schema, call())
+      const route = matchPipelineRoute(node, r.object)
+      const reason = route ? pipelineRouteReason(r.object) : undefined
       return {
-        route: matchPipelineRoute(node, r.object),
+        ...(route ? { route } : {}),
+        ...(reason ? { reason } : {}),
         usage: addUsage(wasted, normalizeUsage(r.usage)),
       }
     } catch (err) {
@@ -272,6 +285,7 @@ export const createPipeline = (
       text: result.final,
       usage: addUsage(result.usage, picked.usage),
       ...(picked.route ? { route: picked.route } : {}),
+      ...(picked.route && picked.reason ? { reason: picked.reason } : {}),
     }
   }
 
@@ -283,6 +297,7 @@ export const createPipeline = (
         signal: run.signal,
         onEvent: run.onEvent as never,
         onAbort: 'resolve',
+        ...(run.start ? { start: run.start } : {}),
       }),
     close: async () => {
       agents.clear()

@@ -240,7 +240,9 @@ test('create from the example, save a version, run in the browser and watch it; 
   await expect(row).toContainText('Done')
   await row.getByRole('button').click()
   await expect(page.getByTestId('run-answer')).toHaveText('publisher says ok')
-  await expect(page.locator('.st-visit[data-node="reviewer"]')).toContainText('route: approved')
+  await expect(page.locator('.st-run .awr-pvisit[data-node="reviewer"]')).toContainText(
+    'route: approved',
+  )
 
   // A reload: the pipeline, its version and its run are still on the device.
   await page.reload()

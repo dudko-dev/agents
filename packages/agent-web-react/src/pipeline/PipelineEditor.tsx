@@ -25,7 +25,7 @@ import {
   StopIcon,
   XIcon,
 } from '../components/icons.js'
-import { formatTokens } from '@dudko.dev/agent-web-ui'
+import { formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
 import { errMessage } from '@dudko.dev/agent-web-ui'
 import {
   pipelineIssueView,
@@ -47,7 +47,16 @@ import {
   uniqueNodeId,
   type PipelineSelection,
 } from '@dudko.dev/agent-web-ui/pipeline'
-import { CodeIcon, FitIcon, MinusIcon, PlayIcon, TrashIcon, UploadIcon } from './icons.js'
+import {
+  CodeIcon,
+  ExpandIcon,
+  FitIcon,
+  MinusIcon,
+  PlayIcon,
+  ShrinkIcon,
+  TrashIcon,
+  UploadIcon,
+} from './icons.js'
 import { usePipelineLabels, type PipelineLabels, type PipelineLabelsOverride } from './labels.js'
 import { inspectorTitle, PipelineInspector, type PipelineOption } from './PipelineInspector.js'
 import { OUTPUT_PORT, PipelineNodeCard, routePortId } from './PipelineNodeCard.js'
@@ -56,6 +65,7 @@ import {
   pipelineNodeView,
   type PipelineNodeView,
   type PipelineUiState,
+  type PipelineVisitView,
 } from '@dudko.dev/agent-web-ui/pipeline'
 
 /** What the editor needs to run a pipeline and show the run: what `usePipeline` returns. */
@@ -77,6 +87,11 @@ export interface PipelineEditorSlots {
   runBarEnd?: ReactNode
   /** Under the results. */
   resultsFooter?: ReactNode
+  /**
+   * At the top of the final answer (what the run made: a preview of a site, its files). When
+   * given, the final answer never says only "Nothing yet".
+   */
+  resultsFinal?: ReactNode
 }
 
 export interface PipelineNodeRenderContext {
@@ -149,6 +164,20 @@ export interface PipelineEditorProps {
   /** Force a colour scheme (default: the system's). */
   theme?: 'light' | 'dark'
   className?: string
+  /**
+   * A Full screen button in the toolbar: the editor fills the window (inside the page, not the
+   * browser's full screen); Escape or the button brings it back. Default false.
+   */
+  allowFullscreen?: boolean
+  /** Controlled full screen (optional): the state, and every change of it. */
+  fullscreen?: boolean
+  onFullscreenChange?: (fullscreen: boolean) => void
+  /** A node to highlight on the canvas (a visit a host shows elsewhere); the results' own wins. */
+  highlightNode?: string
+  /** A file a visit wrote was clicked in the results: the host opens it. */
+  onOpenFile?: PipelineResultsProps['onOpenFile']
+  /** More of a visit's details, under the editor's own (a host's actions, its files then). */
+  renderVisitExtra?: PipelineResultsProps['renderVisitExtra']
 }
 
 /** What an edge's condition reads as on the canvas ("" for an edge that always fires). */
@@ -305,26 +334,196 @@ export interface PipelineResultsProps {
   definition: PipelineDefinition
   renderContent?: (text: string) => ReactNode
   footer?: ReactNode
+  /** At the top of the final answer (what the run made); the empty "Nothing yet" gives way to it. */
+  final?: ReactNode
+  /** A file of a visit was clicked: show it. Without it the paths are plain text. */
+  onOpenFile?: (path: string, visit: PipelineVisitView) => void
+  /** More of a visit's details, at the end of its row (a host's actions). */
+  renderVisitExtra?: (visit: PipelineVisitView) => ReactNode
+  /** A visit's row was opened (its node to highlight) or closed (undefined). */
+  onVisitFocus?: (visit: PipelineVisitView | undefined) => void
   labels?: PipelineLabelsOverride
 }
 
-/** What a run produced: the final answer, and every node's output, visit by visit. */
+const visitKey = (v: { nodeId: string; visit: number }) => `${v.nodeId}#${v.visit}`
+
+/** One visit's details: what it got, its output, its route and why, tools, files, tokens, time. */
+const VisitDetails = ({
+  visit,
+  state,
+  nameOf,
+  render,
+  onOpenFile,
+  extra,
+  L,
+}: {
+  visit: PipelineVisitView
+  state: PipelineUiState
+  nameOf: (id: string) => string
+  render: (text: string) => ReactNode
+  onOpenFile?: PipelineResultsProps['onOpenFile']
+  extra?: ReactNode
+  L: PipelineLabels
+}) => {
+  const received: { nodeId: string; visit?: number }[] =
+    visit.inputs ?? visit.from.map((nodeId) => ({ nodeId }))
+  const textOf = (input: { nodeId: string; visit?: number }) =>
+    input.visit === undefined
+      ? undefined
+      : state.visits.find((v) => v.nodeId === input.nodeId && v.visit === input.visit)?.text
+  return (
+    <div className="awr-pvisit__body">
+      <section className="awr-pvisit__part" data-part="received">
+        <h4 className="awr-pvisit__label">{L.visitReceived}</h4>
+        {received.length === 0 ? (
+          state.input !== undefined && (
+            <details className="awr-pvisit__fold">
+              <summary>{L.visitRequest}</summary>
+              <div className="awr-presults__plain">{state.input}</div>
+            </details>
+          )
+        ) : (
+          <ul className="awr-pvisit__inputs">
+            {received.map((input, i) => {
+              const text = textOf(input)
+              return (
+                <li key={i}>
+                  <details className="awr-pvisit__fold">
+                    <summary>
+                      {input.visit !== undefined
+                        ? L.visitTitle(nameOf(input.nodeId), input.visit)
+                        : `${nameOf(input.nodeId)} · ${L.visitHandedIn}`}
+                    </summary>
+                    {text !== undefined && <div className="awr-presults__text">{render(text)}</div>}
+                  </details>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </section>
+      <section className="awr-pvisit__part" data-part="output">
+        <h4 className="awr-pvisit__label">{L.visitOutput}</h4>
+        {visit.error && <p className="awr-presults__error">{visit.error}</p>}
+        {visit.text ? (
+          <div className="awr-presults__text">{render(visit.text)}</div>
+        ) : (
+          !visit.error && <p className="awr-presults__empty">{L.visitNoOutput}</p>
+        )}
+      </section>
+      {visit.route && (
+        <section className="awr-pvisit__part" data-part="route">
+          <h4 className="awr-pvisit__label">{L.routeTaken(visit.route)}</h4>
+          {visit.reason && (
+            <p className="awr-pvisit__reason">
+              <span className="awr-pvisit__why">{L.visitWhy}: </span>
+              {visit.reason}
+            </p>
+          )}
+        </section>
+      )}
+      {visit.tools && visit.tools.length > 0 && (
+        <section className="awr-pvisit__part" data-part="tools">
+          <h4 className="awr-pvisit__label">{L.visitTools(visit.tools.length)}</h4>
+          <ol className="awr-pvisit__tools">
+            {visit.tools.map((tool, i) => (
+              <li key={i}>
+                <details className="awr-pvisit__fold awr-ptoolcall">
+                  <summary>
+                    <code className="awr-ptoolcall__name">{tool.name}</code>
+                    {tool.ok === false && (
+                      <span className="awr-ptoolcall__state awr-ptoolcall__state--failed">
+                        {L.toolFailed}
+                      </span>
+                    )}
+                    {tool.ok === undefined && (
+                      <span className="awr-ptoolcall__state">{L.toolRunning}</span>
+                    )}
+                  </summary>
+                  <p className="awr-pvisit__label">{L.toolInput}</p>
+                  <pre className="awr-ptoolcall__pre">{tool.input}</pre>
+                  {tool.output !== undefined && (
+                    <>
+                      <p className="awr-pvisit__label">{L.toolResult}</p>
+                      <pre className="awr-ptoolcall__pre">{tool.output}</pre>
+                    </>
+                  )}
+                </details>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      {visit.files && visit.files.length > 0 && (
+        <section className="awr-pvisit__part" data-part="files">
+          <h4 className="awr-pvisit__label">{L.visitFiles(visit.files.length)}</h4>
+          <ul className="awr-pvisit__files">
+            {visit.files.map((f) => (
+              <li key={f.path} data-change={f.change}>
+                {onOpenFile && f.change === 'written' ? (
+                  <button
+                    type="button"
+                    className="awr-pvisit__file"
+                    onClick={() => onOpenFile(f.path, visit)}
+                  >
+                    {f.path}
+                  </button>
+                ) : (
+                  <span className="awr-pvisit__file">{f.path}</span>
+                )}
+                <span className="awr-pvisit__change">
+                  {f.change === 'written' ? L.fileWritten : L.fileDeleted}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <VisitUsage visit={visit} L={L} />
+      {extra}
+    </div>
+  )
+}
+
+/** Tokens and time of a visit, in one line. */
+const VisitUsage = ({ visit, L }: { visit: PipelineVisitView; L: PipelineLabels }) => {
+  const parts: string[] = []
+  if (visit.usage && visit.usage.totalTokens > 0) {
+    parts.push(
+      L.usage(formatTokens(visit.usage.inputTokens), formatTokens(visit.usage.outputTokens)),
+    )
+  }
+  if (visit.startedAt !== undefined && visit.endedAt !== undefined)
+    parts.push(L.took(formatDuration(Math.max(0, visit.endedAt - visit.startedAt))))
+  if (parts.length === 0) return null
+  return <p className="awr-pvisit__usage">{parts.join(' · ')}</p>
+}
+
+/** What a run produced: the final answer, and every node's visit, with what it got and did. */
 export const PipelineResults = ({
   state,
   definition,
   renderContent,
   footer,
+  final,
+  onOpenFile,
+  renderVisitExtra,
+  onVisitFocus,
   labels: over,
 }: PipelineResultsProps) => {
   const L = usePipelineLabels(over)
   const nameOf = (id: string) => definition.nodes.find((n) => n.id === id)?.name || id
   const render = (text: string) =>
     renderContent ? renderContent(text) : <div className="awr-presults__plain">{text}</div>
+  const [open, setOpen] = useState<string | undefined>()
+  const capped = state.capped && state.status !== 'running'
   return (
     <div className={`awr-presults awr-presults--${state.status}`}>
       <div className="awr-presults__summary">
-        <span className={`awr-presults__status awr-presults__status--${state.status}`}>
-          {L.runStatus[state.status]}
+        <span
+          className={`awr-presults__status awr-presults__status--${capped ? 'limit' : state.status}`}
+        >
+          {capped && state.status === 'done' ? L.limitStatus : L.runStatus[state.status]}
         </span>
         {state.runs > 0 && <span>{L.runsCount(state.runs)}</span>}
         {state.usage.totalTokens > 0 && (
@@ -339,14 +538,22 @@ export const PipelineResults = ({
           {state.error}
         </p>
       )}
-      {state.stoppedBy && <p className="awr-presults__note">{L.stoppedBy[state.stoppedBy]}</p>}
+      {state.stoppedBy && (
+        <p className="awr-presults__note">
+          {L.stoppedBy[state.stoppedBy]}
+          {state.capped && state.stoppedBy !== 'aborted'
+            ? ` ${L.cappedAt(nameOf(state.capped.nodeId), L.skippedBy[state.capped.reason])}`
+            : ''}
+        </p>
+      )}
       <div className="awr-presults__columns">
         <section className="awr-presults__final" aria-label={L.finalAnswer}>
           <h3 className="awr-presults__heading">{L.finalAnswer}</h3>
+          {final}
           {state.text ? (
             <div className="awr-presults__text">{render(state.text)}</div>
           ) : (
-            <p className="awr-presults__empty">{L.noOutputYet}</p>
+            !final && <p className="awr-presults__empty">{L.noOutputYet}</p>
           )}
         </section>
         <section className="awr-presults__outputs" aria-label={L.nodeOutputs}>
@@ -355,38 +562,59 @@ export const PipelineResults = ({
             <p className="awr-presults__empty">{L.noOutputYet}</p>
           ) : (
             <ol className="awr-presults__visits">
-              {state.visits.map((visit) => (
-                <li key={`${visit.nodeId}#${visit.visit}`}>
-                  <details className={`awr-pvisit awr-pvisit--${visit.status}`}>
-                    <summary className="awr-pvisit__summary">
-                      <span className="awr-pvisit__name">
-                        {L.visitTitle(nameOf(visit.nodeId), visit.visit)}
-                      </span>
-                      {visit.route && (
-                        <span className="awr-pvisit__route">{L.routeTaken(visit.route)}</span>
+              {state.visits.map((visit) => {
+                const key = visitKey(visit)
+                return (
+                  <li key={key}>
+                    <details
+                      className={`awr-pvisit awr-pvisit--${visit.status}`}
+                      data-node={visit.nodeId}
+                      data-visit={visit.visit}
+                      open={open === key}
+                      onToggle={(e) => {
+                        const isOpen = (e.currentTarget as HTMLDetailsElement).open
+                        if (isOpen === (open === key)) return
+                        setOpen(isOpen ? key : undefined)
+                        onVisitFocus?.(isOpen ? visit : undefined)
+                      }}
+                    >
+                      <summary className="awr-pvisit__summary">
+                        <span className="awr-pvisit__name">
+                          {L.visitTitle(nameOf(visit.nodeId), visit.visit)}
+                        </span>
+                        {visit.route && (
+                          <span className="awr-pvisit__route">{L.routeTaken(visit.route)}</span>
+                        )}
+                        <span className="awr-pvisit__status">
+                          {
+                            L.nodeStatus[
+                              visit.status === 'stopped'
+                                ? 'idle'
+                                : (visit.status as 'running' | 'done' | 'failed')
+                            ]
+                          }
+                        </span>
+                      </summary>
+                      {visit.from.length > 0 && (
+                        <p className="awr-pvisit__from">
+                          {L.receivedFrom(visit.from.map(nameOf).join(', '))}
+                        </p>
                       )}
-                      <span className="awr-pvisit__status">
-                        {
-                          L.nodeStatus[
-                            visit.status === 'stopped'
-                              ? 'idle'
-                              : (visit.status as 'running' | 'done' | 'failed')
-                          ]
-                        }
-                      </span>
-                    </summary>
-                    {visit.from.length > 0 && (
-                      <p className="awr-pvisit__from">
-                        {L.receivedFrom(visit.from.map(nameOf).join(', '))}
-                      </p>
-                    )}
-                    {visit.error && <p className="awr-presults__error">{visit.error}</p>}
-                    {visit.text !== undefined && (
-                      <div className="awr-presults__text">{render(visit.text)}</div>
-                    )}
-                  </details>
-                </li>
-              ))}
+                      {open === key && (
+                        <VisitDetails
+                          visit={visit}
+                          state={state}
+                          nameOf={nameOf}
+                          render={render}
+                          onOpenFile={onOpenFile}
+                          extra={renderVisitExtra?.(visit)}
+                          L={L}
+                        />
+                      )}
+                    </details>
+                  </li>
+                )
+              })}
             </ol>
           )}
         </section>
@@ -486,6 +714,7 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
     slots,
     theme,
     className,
+    allowFullscreen = false,
   } = props
   const L = usePipelineLabels(props.labels)
   const state: PipelineUiState = controller ?? IDLE
@@ -551,6 +780,41 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
   const [issuesOpen, setIssuesOpen] = useState(false)
   const [codeOpen, setCodeOpen] = useState(false)
   const [resultsOpen, setResultsOpen] = useState(true)
+  // Full screen: the editor over the page (CSS), controlled or its own.
+  const [ownFullscreen, setOwnFullscreen] = useState(false)
+  const fullscreen = allowFullscreen && (props.fullscreen ?? ownFullscreen)
+  const { onFullscreenChange } = props
+  const setFullscreen = useCallback(
+    (next: boolean) => {
+      setOwnFullscreen(next)
+      onFullscreenChange?.(next)
+    },
+    [onFullscreenChange],
+  )
+  useEffect(() => {
+    if (!fullscreen) return
+    const root = document.documentElement
+    const before = root.style.overflow
+    // The page under it does not scroll while the editor covers it.
+    root.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => {
+      // Escape leaves full screen - unless a dialog of the editor (Copy as code) is the one open.
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (rootRef.current?.querySelector('dialog[open]')) return
+      setFullscreen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    return () => {
+      root.style.overflow = before
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [fullscreen, setFullscreen])
+  // The visit opened in the results: its node is highlighted and brought into view.
+  const [focusedVisit, setFocusedVisit] = useState<PipelineVisitView | undefined>()
+  const highlighted = focusedVisit?.nodeId ?? props.highlightNode
+  useEffect(() => {
+    if (highlighted) canvasRef.current?.reveal(highlighted)
+  }, [highlighted])
   const [notice, setNotice] = useState<string | undefined>()
   const [ownInput, setOwnInput] = useState('')
   const input = props.input ?? ownInput
@@ -784,9 +1048,15 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
   return (
     <div
       ref={rootRef}
-      className={['awr-pipeline', narrow ? 'awr-pipeline--narrow' : '', className]
+      className={[
+        'awr-pipeline',
+        narrow ? 'awr-pipeline--narrow' : '',
+        fullscreen ? 'awr-pipeline--fullscreen' : '',
+        className,
+      ]
         .filter(Boolean)
         .join(' ')}
+      data-fullscreen={fullscreen ? '' : undefined}
       data-awr-theme={theme}
       data-status={state.status}
     >
@@ -844,6 +1114,17 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
           />
           <span className="awr-pipeline__spacer" />
           {slots?.toolbarEnd}
+          {allowFullscreen && (
+            <div className="awr-ptools">
+              {tool(
+                'fullscreen',
+                fullscreen ? L.exitFullscreen : L.fullscreen,
+                fullscreen ? <ShrinkIcon size={16} /> : <ExpandIcon size={16} />,
+                () => setFullscreen(!fullscreen),
+                { text: false },
+              )}
+            </div>
+          )}
           {showIssues && (
             <div className="awr-pipeline__issues">
               <button
@@ -933,6 +1214,7 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
                 view={view}
                 entry={entry}
                 invalid={bad}
+                highlighted={highlighted === node.id}
                 modelLabel={modelLabel(node)}
                 labels={props.labels}
               />
@@ -1082,6 +1364,10 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
                 definition={def}
                 renderContent={renderContent}
                 footer={slots?.resultsFooter}
+                final={slots?.resultsFinal}
+                onOpenFile={props.onOpenFile}
+                renderVisitExtra={props.renderVisitExtra}
+                onVisitFocus={setFocusedVisit}
                 labels={props.labels}
               />
             </div>

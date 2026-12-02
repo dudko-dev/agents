@@ -18,6 +18,7 @@ const STATUS_WORD: Record<string, string> = {
   stopped: 'Stopped',
   pending: 'Pending',
   interrupted: 'Interrupted',
+  limit: 'Stopped at a limit',
 }
 
 export const Status = ({ status }: { status: string }) => (
@@ -37,3 +38,20 @@ export const Issues = ({ issues, title }: { issues: PipelineFormatIssue[]; title
       </ul>
     </div>
   ) : null
+
+/**
+ * A pane that just opened in the work area, brought to where the person is looking: scrolled to
+ * the top of the screen (under nothing) and focused, so a screen reader and the keyboard are there
+ * too. The focus does not scroll a second time.
+ */
+export const bringIntoView = (el: HTMLElement | null): void => {
+  if (!el) return
+  const go = () => {
+    el.scrollIntoView({ block: 'start', behavior: 'instant' as ScrollBehavior })
+    el.focus({ preventScroll: true })
+  }
+  go()
+  // Once more after the frame: the layout that swapped the pane in (the column moved above it on a
+  // phone) can still move it, and the browser's scroll anchoring keeps the row that was clicked.
+  requestAnimationFrame(() => requestAnimationFrame(go))
+}

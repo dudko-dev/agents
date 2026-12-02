@@ -20,6 +20,8 @@ export interface PipelineNodeCardProps {
   modelLabel?: string
   /** A validation error is about this node. */
   invalid?: boolean
+  /** Highlighted: the visit shown in the results is this node's. */
+  highlighted?: boolean
   labels?: PipelineLabelsOverride
 }
 
@@ -60,6 +62,7 @@ export const PipelineNodeCard = ({
   entry = false,
   modelLabel,
   invalid = false,
+  highlighted = false,
   labels: over,
 }: PipelineNodeCardProps) => {
   const L = usePipelineLabels(over)
@@ -78,8 +81,9 @@ export const PipelineNodeCard = ({
           : undefined
   return (
     <div
-      className={`awr-pnode awr-pnode--${status}${invalid ? ' awr-pnode--invalid' : ''}`}
+      className={`awr-pnode awr-pnode--${status}${invalid ? ' awr-pnode--invalid' : ''}${highlighted ? ' awr-pnode--highlighted' : ''}`}
       data-status={status}
+      data-highlighted={highlighted ? '' : undefined}
     >
       <div className="awr-pnode__head">
         <span className="awr-pnode__status" title={L.nodeStatus[status]}>

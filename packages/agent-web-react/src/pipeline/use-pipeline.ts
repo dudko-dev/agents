@@ -12,6 +12,7 @@ import {
   type PipelineNodeRunner,
   type PipelineOptions,
   type PipelineResult,
+  type PipelineStart,
   type PipelineValidation,
 } from '@dudko.dev/agent-web'
 import { errMessage } from '@dudko.dev/agent-web-ui'
@@ -41,12 +42,17 @@ export interface UsePipelineOptions {
   onEvent?: AgentEventHandler
 }
 
+export interface UsePipelineRunOptions {
+  /** Start at this node, handed these outputs, instead of the entry (run again from a node). */
+  start?: PipelineStart
+}
+
 export interface UsePipelineReturn extends PipelineUiState {
   /**
    * Run the pipeline on a request. Resolves with the result, or `undefined` when it could not
    * start (a run in flight, an invalid definition) or a node failed - then see `error`.
    */
-  run: (input: string) => Promise<PipelineResult | undefined>
+  run: (input: string, options?: UsePipelineRunOptions) => Promise<PipelineResult | undefined>
   /** Abort the run in flight; it ends with `stoppedBy: 'aborted'`. */
   stop: () => void
   /** Forget the last run (statuses, outputs, the result). */
@@ -102,7 +108,10 @@ export const usePipeline = (
   }, [close])
 
   const run = useCallback(
-    async (input: string): Promise<PipelineResult | undefined> => {
+    async (
+      input: string,
+      runOptions?: UsePipelineRunOptions,
+    ): Promise<PipelineResult | undefined> => {
       if (running.current) return undefined
       const { definition: def, options: opts, validation: checked } = latest.current
       dispatch({ type: 'run.start', input })
@@ -152,8 +161,10 @@ export const usePipeline = (
         const done = await built.current.pipeline.run({
           input,
           signal: abort.signal,
+          ...(runOptions?.start ? { start: runOptions.start } : {}),
           onEvent: (event) => {
-            if (mounted.current) dispatch({ type: 'event', event })
+            // The host's clock, for the visits' times (the reducer has none of its own).
+            if (mounted.current) dispatch({ type: 'event', event, at: Date.now() })
             latest.current.options.onEvent?.(event)
           },
         })

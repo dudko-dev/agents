@@ -1266,6 +1266,166 @@
   font-size: 12px;
 }
 
+/* A visit's details (opened row): what it got, its output, why its route, tools, files, tokens. */
+.awr-presults__status--limit {
+  border-color: color-mix(in srgb, var(--awr-warn) 55%, transparent);
+  color: var(--awr-warn);
+}
+.awr-pvisit[open] {
+  border-color: color-mix(in srgb, var(--awr-accent) 55%, var(--awr-border));
+}
+.awr-pvisit__summary {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  padding-block: 6px;
+}
+.awr-pvisit__body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.awr-pvisit__part {
+  min-width: 0;
+}
+.awr-pvisit__label {
+  margin: 0 0 4px;
+  color: var(--awr-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.awr-pvisit__part > .awr-presults__text {
+  max-height: 420px;
+  overflow: auto;
+  padding: 8px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: var(--awr-bg);
+}
+.awr-pvisit__reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.awr-pvisit__why {
+  color: var(--awr-muted);
+  font-weight: 600;
+}
+.awr-pvisit__inputs,
+.awr-pvisit__tools,
+.awr-pvisit__files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.awr-pvisit__fold {
+  min-width: 0;
+  border: 1px solid var(--awr-border);
+  border-radius: 8px;
+  background: var(--awr-bg);
+}
+.awr-pvisit__fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.awr-pvisit__fold > :not(summary) {
+  margin: 0 10px 8px;
+}
+.awr-pvisit__fold > .awr-presults__text,
+.awr-pvisit__fold > .awr-presults__plain {
+  max-height: 320px;
+  overflow: auto;
+}
+.awr-ptoolcall__name {
+  font-family: var(--awr-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+}
+.awr-ptoolcall__state {
+  margin-left: auto;
+  color: var(--awr-accent);
+  font-size: 12px;
+}
+.awr-ptoolcall__state--failed {
+  color: var(--awr-danger);
+}
+.awr-ptoolcall__pre {
+  max-height: 220px;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--awr-canvas-bg, var(--awr-subtle));
+  font-family: var(--awr-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.awr-pvisit__files li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.awr-pvisit__file {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--awr-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  text-align: left;
+}
+button.awr-pvisit__file {
+  min-height: 32px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--awr-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.awr-pvisit__change {
+  flex: none;
+  color: var(--awr-muted);
+  font-size: 11px;
+}
+[data-change='deleted'] .awr-pvisit__file {
+  text-decoration: line-through;
+}
+.awr-pvisit__usage {
+  margin: 0;
+  color: var(--awr-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The node of the visit opened in the results. */
+.awr-pnode--highlighted {
+  outline: 3px solid var(--awr-warn);
+  outline-offset: 3px;
+}
+
+/* Full screen: the editor over the page (allowFullscreen), not the browser's full screen. */
+.awr-pipeline--fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  width: auto;
+  height: auto;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
+
 /* Copy as code */
 .awr-pcode {
   width: min(760px, calc(100vw - 24px));

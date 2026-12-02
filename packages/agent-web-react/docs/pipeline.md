@@ -76,7 +76,7 @@ A controlled component: the definition comes in as `value`, every edit goes out 
 | `validate`                                | Checks the definition. Default: the core's `validatePipeline`.                                                                                                                                                                                                                                                                 |
 | `renderNode`                              | `({ node, view, entry, selected, invalid, card }) => ReactNode`: replace the node card (`card` is the one the editor would draw). Place `<CanvasPort>`s yourself for a node with routes.                                                                                                                                       |
 | `renderContent`                           | `(text) => ReactNode` for a node's output and the final answer - plug a Markdown renderer in. Default: plain text.                                                                                                                                                                                                             |
-| `slots`                                   | `toolbarStart`, `toolbarEnd`, `canvas` (over the canvas), `inspectorFooter`, `runBarEnd`, `resultsFooter`.                                                                                                                                                                                                                     |
+| `slots`                                   | `toolbarStart`, `toolbarEnd`, `canvas` (over the canvas), `inspectorFooter`, `runBarEnd`, `resultsFooter`, `resultsFinal` (at the top of the final answer: what the run made - with it the final answer never says only "Nothing yet").                                                                                    |
 | `multilineRequest`                        | The run bar's request as a multi-line field that grows with its text (capped, then it scrolls): Enter is a new line, Ctrl+Enter / Cmd+Enter runs, and a hint (`runHint`) says so. For requests with line breaks. Default `false`: one line, Enter runs.                                                                        |
 | `show*`                                   | `showToolbar`, `showInspector`, `showRunBar`, `showResults`, `showIssues`, `showImport`, `showExport`, `showCode`, `showZoom`, `showGrid` - all `true` by default.                                                                                                                                                             |
 | `snap`                                    | The grid nodes snap to, in pixels (default 20; 0 = none).                                                                                                                                                                                                                                                                      |
@@ -86,6 +86,11 @@ A controlled component: the definition comes in as `value`, every edit goes out 
 | `minZoom`                                 | The smallest zoom of the canvas (default 0.25). Lower lets a wide graph fit a phone whole (with `autoFitMinZoom={0}`).                                                                                                                                                                                                         |
 | `narrowWidth`                             | Under this width of the component (default 760) the inspector is a bottom sheet and the toolbar is icons. It follows the component's own width, not the window's.                                                                                                                                                              |
 | `labels`, `theme`, `className`            | Every string (see [the reference](#label-reference)); `'light'` / `'dark'` to force a scheme.                                                                                                                                                                                                                                  |
+| `allowFullscreen`                         | A Full screen button in the toolbar (default `false`): the editor fills the window - inside the page, CSS only (`awr-pipeline--fullscreen`, `data-fullscreen`), not the browser's full screen; the page under it does not scroll. Escape (unless the Copy as code dialog is open) or the button (Exit full screen) brings it back. |
+| `fullscreen`, `onFullscreenChange`        | Optional control of the full screen state.                                                                                                                                                                                                                                                                                     |
+| `highlightNode`                           | A node to highlight on the canvas (`awr-pnode--highlighted`, `data-highlighted`) - a visit a host shows elsewhere. A visit opened in the editor's own results wins, and is brought into view.                                                                                                                                 |
+| `onOpenFile`                              | `(path, visit) => void`: a file a visit wrote was clicked in its details - open it. Without it the paths are plain text.                                                                                                                                                                                                      |
+| `renderVisitExtra`                        | `(visit) => ReactNode`: more of a visit's details, under the editor's own (your actions: the files after it, run again from it).                                                                                                                                                                                             |
 
 What it draws:
 
@@ -97,13 +102,20 @@ What it draws:
 - **The inspector**, for the selected node (name, id, instructions, model, skills, tools, MCP
   servers, routes, `join`, entry), the selected connection (the condition: `always`, `contains`,
   `matches`, `route`, `otherwise`, and its fields) or - with nothing selected - the pipeline (name,
-  entry node, limits).
+  entry node, limits - visits per node, node runs in total, and what a limit does: go on with what
+  is left, or stop the run, `limits.onLimit`).
 - **The toolbar**: add node, delete, zoom, fit, import JSON, export JSON, copy as code, and the
   validation chip - errors and warnings, each leading to its node or edge when picked. A loop is
   not a warning when the limits bound it (`limits.maxNodeVisits` / `limits.maxRuns`, or the
   engine's defaults): it is shown as information, "Has loops — bounded by N visits per node and M
   node runs in total" (`pipelineIssueView`); only a loop without a finite bound stays a warning.
-- **The run bar and the results**: the final answer, and every node's output visit by visit.
+- **The run bar and the results**: the final answer, and every node's visit as a row - its name,
+  route and status - that opens to its details: what it **received** (the request, or each
+  output it was handed, by the visit that wrote it), its **output**, its **route and why** (the
+  router's `reason`), its **tool calls** (name, input and result, clipped, failed ones marked), the
+  **files** it wrote or deleted, and its tokens and time. The node of the open
+  visit is highlighted on the canvas. When a cap ended the run, the summary says "Stopped at a
+  limit" and which node hit which cap (`cappedAt`).
 
 A definition without positions (written by hand, or by a model) is laid out in columns from the
 entry; the positions are written into the definition with the first edit. Edges without ids get
@@ -115,6 +127,10 @@ Every part is exported, to compose your own editor:
 ```tsx
 <PipelineInspector value={def} onChange={setDef} selection={selection} models={models} />
 <PipelineResults state={pipeline} definition={def} renderContent={(t) => <Markdown text={t} />} />
+// a visit's details with your file links and your actions, its node highlighted:
+<PipelineResults state={run} definition={def} onOpenFile={openFile}
+  renderVisitExtra={(visit) => <MyActions visit={visit} />} onVisitFocus={(v) => setHighlight(v?.nodeId)}
+  final={<SiteCard />} />
 <PipelineIssues validation={pipeline.validation} onPick={(issue) => select(issueTarget(issue, def))} />
 // or, as the editor shows it - a bounded loop as a note:
 const view = pipelineIssueView(def, validation)
@@ -139,7 +155,7 @@ It returns the state (below) plus:
 
 | Field                               | Meaning                                                                                                                                                   |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `run(input)`                        | Resolves with the `PipelineResult`, or `undefined` when it could not start (a run in flight, an invalid definition) or a node failed - then read `error`. |
+| `run(input, options?)`              | Resolves with the `PipelineResult`, or `undefined` when it could not start (a run in flight, an invalid definition) or a node failed - then read `error`. `options.start` (`{ nodeId, from? }`, the core's `PipelineStart`): start at that node, handed those outputs - run again from a node. |
 | `stop()`                            | Aborts the run; it ends with `stoppedBy: 'aborted'`.                                                                                                      |
 | `reset()`                           | Forgets the last run.                                                                                                                                     |
 | `isRunning`, `validation`, `result` | Whether a run is in flight; `validatePipeline(definition)`; what the last finished run returned.                                                          |
@@ -164,7 +180,8 @@ await pipeline.run({
 })
 ```
 
-Actions: `run.start` (`input`), `event` (any event of the run), `run.result` (`result`),
+Actions: `run.start` (`input`), `event` (any event of the run, and `at`: the host's clock in ms -
+`usePipeline` passes `Date.now()` - for the visits' times; the reducer has no clock), `run.result` (`result`),
 `run.error` (`error`, `nodeId?`), `reset`. An action that changes nothing returns the same object,
 so a stream of text deltas does not re-render anything.
 
@@ -173,11 +190,12 @@ so a stream of text deltas does not re-render anything.
 | Field                                                                        | Meaning                                                                                                                                                                                                                                                                                                             |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `status`                                                                     | `idle`, `running`, `done`, `failed`, `stopped`. A run a cap cut short is `done`, with `stoppedBy`.                                                                                                                                                                                                                  |
-| `nodes[id]`                                                                  | `status` (`idle`, `waiting`, `running`, `done`, `failed`, `skipped`), `visits`, `from` (who activated the visit), `outputs` (`{ visit, text, route? }[]`), `activity`, `error`, `skipped` (the cap that refused it), `usage`. A node the run has not touched is absent: read it with `pipelineNodeView(state, id)`. |
+| `nodes[id]`                                                                  | `status` (`idle`, `waiting`, `running`, `done`, `failed`, `skipped`), `visits`, `from` (who activated the visit), `outputs` (`{ visit, text, route?, reason? }[]`), `activity`, `error`, `skipped` (the cap that refused it), `usage`. A node the run has not touched is absent: read it with `pipelineNodeView(state, id)`. |
 | `nodes[id].activity`                                                         | The node's own agent, in one line: `phase`, the plan `step` with `stepIndex` / `stepTotal`, the `tool` being called, `toolCalls`.                                                                                                                                                                                   |
 | `edges[id]`                                                                  | The last decision on the edge: `fired`, `visit` (of the source), `count` (times it fired), `live` (it fired and its target has not consumed it yet), `from`, `to`.                                                                                                                                                  |
 | `lastFired`                                                                  | The edges the node that finished last fired.                                                                                                                                                                                                                                                                        |
-| `visits`                                                                     | The run as a timeline: one entry per node visit, in the order they started, with `status`, `text`, `route`, `error`, `usage`.                                                                                                                                                                                       |
+| `visits`                                                                     | The run as a timeline: one entry per node visit, in the order they started, with `status`, `text`, `route`, `reason` (why the route, the router's words), `error`, `inputs` (`{ nodeId, visit? }[]`: the visits whose outputs it was handed; no `visit` for one handed in from outside the run), `tools` (`{ name, input, output?, ok? }[]`, JSON cut at `PIPELINE_VIEW_LIMITS.toolText` = 4000 characters, at most `toolCalls` = 200), `files` (`{ path, change: 'written' \| 'deleted' }[]`, from `file.written` / `file.deleted` and generate_image's result, each path once, at most 500), `usage` (counted from the node's `usage` events while it runs, its own total once it finished), `startedAt` / `endedAt` (the actions' `at`). |
+| `capped`                                                                     | The first activation a cap refused: `{ nodeId, reason }`.                                                                                                                                                                                                                                                           |
 | `text`, `usage`, `runs`, `stoppedBy`, `error`, `failedNode`, `input`, `name` | The final answer; the tokens of all nodes; node visits started; why it stopped; what failed and where.                                                                                                                                                                                                              |
 
 `waiting` is a node an edge fired towards that has not started: it waits for its wave, or - a
@@ -371,11 +389,16 @@ language; _(map)_ keys are objects, merged key by key.
   `conditionKinds` _(map by kind)_, `conditionHints` _(map by kind)_, `fieldText`,
   `caseSensitive`, `fieldPattern`, `fieldFlags`, `fieldRoute`, `noRoutes`, `deleteEdge`,
   `pipelineName`, `pipelineNamePlaceholder`, `fieldEntry`, `fieldMaxNodeVisits`, `fieldMaxRuns`,
-  `limitDefault` _(fn: n)_, `counts` _(fn: nodes, edges)_.
+  `fieldOnLimit`, `onLimitContinue`, `onLimitStop`, `limitDefault` _(fn: n)_,
+  `counts` _(fn: nodes, edges)_.
 - **Run:** `runPlaceholder`, `runHint`, `runInput`, `run`, `stop`, `fixErrorsFirst`,
-  `runStatus` _(map by status)_, `stoppedBy` _(map by reason)_,
-  `announceNode` _(fn: name, status)_.
+  `runStatus` _(map by status)_, `stoppedBy` _(map by reason)_, `limitStatus`,
+  `cappedAt` _(fn: node, cap)_, `announceNode` _(fn: name, status)_.
 - **Results:** `results`, `showResults`, `hideResults`, `finalAnswer`, `nodeOutputs`,
   `noOutputYet`, `visitTitle` _(fn: name, visit)_, `routeTaken` _(fn: label)_,
-  `receivedFrom` _(fn: names)_, `usage` _(fn: input, output)_, `runsCount` _(fn: n)_.
+  `receivedFrom` _(fn: names)_, `usage` _(fn: input, output)_, `runsCount` _(fn: n)_,
+  `visitReceived`, `visitRequest`, `visitHandedIn`, `visitOutput`, `visitNoOutput`, `visitWhy`,
+  `visitTools` _(fn: n)_, `visitFiles` _(fn: n)_, `toolInput`, `toolResult`, `toolFailed`,
+  `toolRunning`, `fileWritten`, `fileDeleted`, `took` _(fn: duration)_.
+- **Full screen:** `fullscreen`, `exitFullscreen`.
 - **Copy as code:** `codeTitle`, `codeBrowser`, `codeNode`, `copy`, `copied`.

@@ -210,6 +210,39 @@ test('pipeline: an answer that is not a label is no route', async () => {
   }
 })
 
+test("pipeline: the router's reason for its route reaches the result and the event", async () => {
+  const reasoned = (req: IChatRequest): IScriptedReply =>
+    systemOf(req).includes('You are the Router')
+      ? { text: JSON.stringify({ route: 'approve', reason: 'Every note was addressed.' }) }
+      : script('approve')(req)
+  const llm = await startLocalOpenAI(reasoned)
+  const pipeline = createPipeline(definition, {
+    resolveNode: nodeResolver({ base: baseConfig(llm.baseURL) }),
+  })
+  try {
+    const events: AgentEvent[] = []
+    const result = await pipeline.run({ input: 'Check my text', onEvent: (e) => events.push(e) })
+    assert.deepEqual(result.outputs.reviewer, [
+      {
+        visit: 1,
+        text: 'reviewer says done',
+        route: 'approve',
+        reason: 'Every note was addressed.',
+      },
+    ])
+    const finished = events.find(
+      (e) => e.type === 'pipeline.node.finished' && e.nodeId === 'reviewer',
+    ) as { reason?: string } | undefined
+    assert.equal(finished?.reason, 'Every note was addressed.')
+    // The route call asked for one: the schema it sent has the field.
+    const router = llm.requests.find((r) => systemOf(r).includes('You are the Router'))
+    assert.match(JSON.stringify(router), /reason/)
+  } finally {
+    await pipeline.close()
+    await llm.close()
+  }
+})
+
 test('pipeline: an aborted signal rejects with an AbortError, as agent.run does', async () => {
   const llm = await startLocalOpenAI(script('approve', 300))
   const pipeline = createPipeline(definition, {

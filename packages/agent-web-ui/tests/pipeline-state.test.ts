@@ -5,6 +5,7 @@ import {
   createInitialPipelineState,
   pipelineNodeView,
   pipelineStateReducer,
+  PIPELINE_VIEW_LIMITS,
   type PipelineAction,
   type PipelineUiState,
 } from '../dist/pipeline.js'
@@ -452,4 +453,110 @@ test('the reducer ignores what is not its business, and starts each run clean', 
 test('the same recording always folds to the same state', async () => {
   const recording = await record(linear, say())
   assert.deepEqual(fold(recording).at(-1), fold(recording).at(-1))
+})
+
+test('a visit keeps what it was handed, its tool calls, its files, its tokens, its times and its route reason', async () => {
+  const step = { id: 's1', description: 'Write' }
+  const definition: PipelineDefinition = {
+    version: 1,
+    entry: 'w',
+    nodes: [{ id: 'w' }, { id: 'r', routes: [{ label: 'ok' }, { label: 'fix' }] }],
+    edges: [
+      { from: 'w', to: 'r' },
+      { from: 'r', to: 'w', when: { kind: 'route', label: 'fix' } },
+    ],
+    limits: { maxNodeVisits: 2, onLimit: 'stop' },
+  }
+  const recording = await record(definition, async (node, input, ctx) => {
+    if (node.id === 'w') {
+      ctx.emit({ type: 'usage', phase: 'execute', usage: usage(3) })
+      ctx.emit({
+        type: 'step.tool-call',
+        step,
+        name: 'fs_write',
+        input: { path: '/a.md', content: 'x'.repeat(9000) },
+      })
+      ctx.emit({ type: 'file.written', path: '/a.md', mediaType: 'text/markdown', bytes: 9000 })
+      ctx.emit({
+        type: 'step.tool-result',
+        step,
+        name: 'fs_write',
+        output: { written: '/a.md' },
+        ok: true,
+      })
+      ctx.emit({ type: 'step.tool-call', step, name: 'generate_image', input: { prompt: 'p' } })
+      ctx.emit({
+        type: 'step.tool-result',
+        step,
+        name: 'generate_image',
+        output: { path: '/img/1.png' },
+        ok: true,
+      })
+      ctx.emit({ type: 'step.tool-call', step, name: 'fs_delete', input: { path: '/old.md' } })
+      ctx.emit({
+        type: 'step.tool-result',
+        step,
+        name: 'fs_delete',
+        output: 'no such file',
+        ok: false,
+      })
+      return { text: `draft ${input.visit}`, usage: usage(10) }
+    }
+    return { text: 'Needs work.', route: 'fix', reason: 'The h1 lacks the date.', usage: usage(1) }
+  })
+  // The host's clock: event i arrives at 1000 + i.
+  const actions: PipelineAction[] = [
+    { type: 'run.start', input: 'go' },
+    ...recording.events.map((event, i) => ({ type: 'event' as const, event, at: 1000 + i })),
+  ]
+  let state = freeze(createInitialPipelineState())
+  const states: PipelineUiState[] = []
+  for (const action of actions) {
+    state = freeze(pipelineStateReducer(state, action))
+    states.push(state)
+  }
+  const [w1, r1, w2] = state.visits
+  // What each visit was handed: the visits that wrote it.
+  assert.equal(w1.inputs, undefined)
+  assert.deepEqual(r1.inputs, [{ nodeId: 'w', visit: 1 }])
+  assert.deepEqual(w2.inputs, [{ nodeId: 'r', visit: 1 }])
+  // The route and why.
+  assert.equal(r1.route, 'fix')
+  assert.equal(r1.reason, 'The h1 lacks the date.')
+  assert.deepEqual(state.nodes.r.outputs[0], {
+    visit: 1,
+    text: 'Needs work.',
+    route: 'fix',
+    reason: 'The h1 lacks the date.',
+  })
+  // Tool calls, paired with their results, clipped.
+  assert.deepEqual(
+    w1.tools?.map((t) => [t.name, t.ok]),
+    [
+      ['fs_write', true],
+      ['generate_image', true],
+      ['fs_delete', false],
+    ],
+  )
+  assert.equal(
+    w1.tools?.[0].input.length,
+    PIPELINE_VIEW_LIMITS.toolText + 1,
+    'cut, with an ellipsis',
+  )
+  assert.equal(w1.tools?.[0].output, '{"written":"/a.md"}')
+  assert.equal(w1.tools?.[2].output, 'no such file')
+  // The files it wrote (generate_image's picture too).
+  assert.deepEqual(w1.files, [
+    { path: '/a.md', change: 'written' },
+    { path: '/img/1.png', change: 'written' },
+  ])
+  // Tokens counted while it ran, then its own total when it finished.
+  const running = states.find((s) => s.visits[0]?.tools?.length === 1)!
+  assert.deepEqual(running.visits[0].usage, usage(3))
+  assert.deepEqual(w1.usage, usage(10))
+  // Times from the host's clock.
+  assert.ok(w1.startedAt !== undefined && w1.endedAt !== undefined && w1.endedAt > w1.startedAt)
+  // The cap that stopped the run, said once.
+  assert.deepEqual(state.capped, { nodeId: 'w', reason: 'maxNodeVisits' })
+  assert.equal(state.stoppedBy, 'maxNodeVisits')
 })

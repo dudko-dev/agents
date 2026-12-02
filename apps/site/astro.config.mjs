@@ -38,6 +38,7 @@ export default defineConfig({
   trailingSlash: 'always',
   integrations: [
     starlight({
+      // The pages' title suffix and og:site_name; the bar shows "Agent Docs" (DocsSiteTitle.astro).
       title: 'dudko.dev agents',
       description: DESCRIPTION,
       // The site's own 404 (src/pages/404.astro): Starlight's carried a canonical to /404/.
@@ -49,7 +50,11 @@ export default defineConfig({
         { icon: 'npm', label: 'npm', href: 'https://www.npmjs.com/org/dudko.dev' },
       ],
       // Every docs page's footer brings the support chat (the round button; the chat loads on open).
-      components: { Footer: './src/components/DocsFooter.astro' },
+      components: {
+        Footer: './src/components/DocsFooter.astro',
+        // The family's title style: "Agent" plain, "Docs" in the accent (as "Pipeline Studio").
+        SiteTitle: './src/components/DocsSiteTitle.astro',
+      },
       // Every docs page's JSON-LD (a TechArticle with its own title and description).
       routeMiddleware: './src/route-data.ts',
       editLink: { baseUrl: 'https://github.com/dudko-dev/agents/edit/main/' },
