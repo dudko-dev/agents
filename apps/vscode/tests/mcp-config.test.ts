@@ -57,7 +57,20 @@ test('guard: an HTTP server is https (or http on this machine), without credenti
     b: { url: 'https://b.example/mcp', headers: { authorization: 'Bearer secret' } },
   })
   assert.equal(r.servers.length, 0)
-  assert.match(r.skipped[1]!, /headers.*not read from settings/)
+  // A literal secret in settings.json is refused; a reference to the environment is taken.
+  assert.match(r.skipped[1]!, /must take its secret from the environment/)
+  const ok = readMcpServers({
+    b: { url: 'https://b.example/mcp', headers: { Authorization: 'Bearer ${env:B_TOKEN}' } },
+  })
+  assert.deepEqual(ok.skipped, [])
+  assert.deepEqual(ok.servers[0], {
+    name: 'b',
+    kind: 'http',
+    enabled: true,
+    url: 'https://b.example/mcp',
+    oauth: false,
+    headers: { Authorization: 'Bearer ${env:B_TOKEN}' },
+  })
 })
 
 test('guard: names, arguments, environment and folder are checked; anything odd skipped and said', () => {

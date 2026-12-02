@@ -107,6 +107,10 @@ export interface McpItem {
   oauth: boolean
   /** Tools it gave the last agent (absent: not connected yet). */
   tools?: number
+  /** A project's server: the file it is read from, relative to its folder (absent: settings). */
+  file?: string
+  /** Why it did not start the last time (a variable not set, an input not given). */
+  problem?: string
 }
 const MCP_NAME = /^[A-Za-z0-9_-]{1,40}$/
 
@@ -388,6 +392,13 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
           return undefined
         }
         if (m.tools !== undefined && typeof m.tools !== 'number') return undefined
+        const file = m.file === undefined ? undefined : textOf(m.file, 500)
+        const problem = m.problem === undefined ? undefined : textOf(m.problem, 500)
+        if (
+          (m.file !== undefined && file === undefined) ||
+          (m.problem !== undefined && problem === undefined)
+        )
+          return undefined
         servers.push({
           name: m.name,
           kind: m.kind,
@@ -396,6 +407,8 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
           consent: m.consent,
           oauth: m.oauth,
           ...(typeof m.tools === 'number' ? { tools: m.tools } : {}),
+          ...(file !== undefined ? { file } : {}),
+          ...(problem !== undefined ? { problem } : {}),
         })
       }
       const skipped = raw.skipped

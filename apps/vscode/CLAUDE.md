@@ -15,7 +15,8 @@ and, on request, the editor's context; a quick start IN the chat (provider butto
 there, the model picked from the provider's own listing), a model chip and a settings panel in its
 header; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
 `engines.vscode` is `^1.104.0` for it), **Agent: Open Chat** (`Ctrl+Alt+A`); the person's MCP
-servers (stdio and Streamable HTTP, OAuth), their own skill folders, the workspace's past chats and
+servers and the project's (`.mcp.json`, `.vscode/mcp.json`; stdio, Streamable HTTP, HTTP+SSE; OAuth -
+CIMD or DCR - or a header token), their own skill folders, the workspace's past chats and
 web search through the chat provider's own search. Published to the Visual Studio Marketplace ONLY by
 `.github/workflows/publish-vscode.yml` (by hand, from main, Trusted Publishing: the publisher's
 policy names that file and the `release` environment - rename neither); never from a machine, never
@@ -181,7 +182,16 @@ change it with the code.
 - **Security boundary: MCP servers** (`src/mcp-config.ts`, `src/vscode-mcp.ts`, `agentConfig`;
   `tests/mcp-config.test.ts`): `dudkoAgent.mcp.servers` is application-scoped AND only its USER
   value is read (`inspect().globalValue`); checked (`readMcpServers`: names, args, env, absolute
-  cwd, an HTTP URL https or loopback http without credentials, no `headers`, at most 20); each
+  cwd, an HTTP URL https or loopback http without credentials, `headers` only as `${env:…}`
+  references, at most 20); the PROJECT's servers (`readProjectMcpServers`: `.vscode/mcp.json` then
+  `.mcp.json` of each local folder, JSONC, a name of the setting wins) listed OFF and switched on
+  only in the panel, trusted only, after a modal (`enableProject`), kept per fingerprint in the
+  workspace state (`PROJECT_ON`; the fingerprint names the file: a change turns it off); their
+  variables filled only at start (`resolveMcpServer`: a variable never decides a URL's scheme or
+  host - `checkWrittenUrl` - and the URL is checked again), `${input:id}` asked once into
+  SecretStorage (`dudkoAgent.mcpInput.*`), a stdio server in its folder, OAuth if it has no
+  Authorization header (CIMD `https://agent.dudko.dev/oauth/vscode.json` for the desktop's
+  redirect - the site's build checks it - else DCR); each
   server asked about in a modal before it starts / is connected to, the answer kept by
   `fingerprintOf` (command, args, env names AND values, cwd - or the URL: any change is asked
   again; "Never" kept, "Not now" for the window); mounted only trusted + `ask-writes` + "Write

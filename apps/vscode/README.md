@@ -29,7 +29,8 @@ the workspace's source files chunked by symbol and embedded by the provider you 
 kept on this computer, updated as files change. In **Write code** and **Study the project** the
 agent looks for code in that order: symbols, then the index, then ripgrep.
 
-**Stage 5: your tools.** Your own MCP servers (stdio or Streamable HTTP, with OAuth), each asked
+**Stage 5: your tools.** Your own MCP servers and the project's (`.mcp.json`, `.vscode/mcp.json`:
+stdio, Streamable HTTP or HTTP+SSE, with OAuth or a header token), each asked
 about before it starts and every call of their tools asked in the chat; your own skill folders;
 the workspace's past chats (☰ in the chat's header); and, if you switch it on, web search through
 your chat provider's own search.
@@ -87,7 +88,7 @@ the first the server lists - pick another in the chip.
 | Review comments | In **Review**, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
 | Conventions | In a trusted workspace: the repository's instruction files, its skills, its `.claude` permissions and a few facts of `.vscode/settings.json` (below). **Agent: Show What This Workspace Gives the Agent** lists what was read, applied - and ignored. |
 | Chats | **☰** in the chat's header: **New chat** and the workspace's past chats (newest first), each opened again where it stopped - after a reload of VS Code too - or deleted. Kept in VS Code's workspace state on this computer (the questions and the answers, at most 50 chats of 40 turns), never in the workspace's files. |
-| MCP servers | Your own, in `dudkoAgent.mcp.servers` (a **user** setting: a workspace cannot add or change one) - a program run on this computer (stdio) or a Streamable HTTP endpoint (`https://`, or `http://localhost`), with OAuth where the server asks for it (**Agent: Sign In to an MCP Server…**, or **Sign in** in the chat's ⚙ panel; the tokens in SecretStorage). Each server is **asked about once** before it starts or is connected to - in a modal that shows the exact command line (or the URL); a changed definition is asked again. Trusted workspaces, "Write code" mode only; **every call of their tools is asked in the chat** (a server's own "read-only" hint is not taken). The ⚙ panel lists them with a switch each, what they run, whether you allowed them and how many tools they gave. Below: the setting. |
+| MCP servers | Your own, in `dudkoAgent.mcp.servers` (a **user** setting: a workspace cannot add or change one) - a program run on this computer (stdio) or a Streamable HTTP endpoint (`https://`, or `http://localhost`), with OAuth where the server asks for it (**Agent: Sign In to an MCP Server…**, or **Sign in** in the chat's ⚙ panel; the tokens in SecretStorage). Each server is **asked about once** before it starts or is connected to - in a modal that shows the exact command line (or the URL); a changed definition is asked again. Trusted workspaces, "Write code" mode only; **every call of their tools is asked in the chat** (a server's own "read-only" hint is not taken). The ⚙ panel lists them with a switch each, what they run, whether you allowed them and how many tools they gave. Below: the setting. **The project's servers** - `.mcp.json` (Claude Code's format, `mcpServers`) and `.vscode/mcp.json` (VS Code's, `servers` and `inputs`) of each local workspace folder - are read as configuration and listed **off**: switch on the ones you need in the ⚙ panel (trusted workspaces only; a modal shows what it runs or where it connects, and the file). That is remembered for that definition in this workspace - a change in the file turns it off again. `type` `stdio`, `http` or `sse`; `headers` (a Bearer token, an API key); variables `${env:NAME}`, `${NAME}`, `${NAME:-default}`, `${workspaceFolder}`, `${userHome}` and `${input:id}` (asked once, kept in SecretStorage) - filled in only when it starts, and a variable never decides a URL's scheme or host. A stdio server starts in its folder. An HTTP server without its own `Authorization` header signs in with OAuth if it asks (CIMD where the authorization server supports it, else dynamic registration). `envFile` is not read. A name your settings already have is yours. |
 | Your skills | `~/.claude/skills` and the folders you name in `dudkoAgent.skills.folders` (absolute paths; each sub-folder a `SKILL.md`), next to the project's `.claude/skills` - knowledge the agent loads when a task needs it, under the same "data, not orders" preamble. **Add a skills folder** in the ⚙ panel. Trusted workspaces. |
 | Web search | **Off** until you switch it on (⚙ → Web search, or `dudkoAgent.webSearch.enabled`): `web_search` through the chat's provider's OWN search - Anthropic's web search tool, OpenAI's, Google's grounding, xAI's - one call of the chat's model with your key, the query the model wrote sent to that provider; results cleaned and capped by the core, page text is data. DeepSeek and an OpenAI-compatible server have none. |
 | Editor context | What you are looking at, sent with each message - each piece a switch, **all off** by default (`dudkoAgent.context.*`): the active file and its language, the selection, the cursor, the file's problems, the open editors, the workspace's name. The chat's **Sharing** chip shows what goes before you send, and you can leave it out of a message. |
@@ -118,7 +119,7 @@ the first the server lists - pick another in the chip.
 | `dudkoAgent.codeIndex.baseUrl` | (the chat's, same provider) | `https://`, or `http://` on localhost. **User setting only** |
 | `dudkoAgent.codeIndex.maxFileKb` | `256` | The largest file indexed |
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
-| `dudkoAgent.mcp.servers` | `{}` | Your MCP servers: `"name": { "command": "npx", "args": ["-y", "pkg"], "env": {…}, "cwd": "/abs" }` (stdio) or `"name": { "url": "https://…/mcp", "oauth": true }`; `"enabled": false` switches one off. No `headers` (a secret does not belong in a setting - use OAuth). **User setting only** |
+| `dudkoAgent.mcp.servers` | `{}` | Your MCP servers: `"name": { "command": "npx", "args": ["-y", "pkg"], "env": {…}, "cwd": "/abs" }` (stdio) or `"name": { "url": "https://…/mcp", "oauth": true }` (`"type": "sse"` for an HTTP+SSE server); `"enabled": false` switches one off. `headers` only with the secret from the environment (`"Authorization": "Bearer ${env:MY_TOKEN}"`): a literal secret does not belong in a setting. **User setting only** |
 | `dudkoAgent.skills.folders` | `[]` | More folders of your own skills (absolute paths). **User setting only** |
 | `dudkoAgent.webSearch.enabled` | `false` | `web_search` through the chat's provider's own search. **User setting only** |
 
@@ -587,8 +588,11 @@ run unasked); a model id one word; no model id written in the code. The gateway'
 (`gateway.test.ts`): a model call's retry does not move it - every later event of the turn (its
 steps, its approval cards, its answer) still reaches the chat.
 
-MCP servers (`mcp-config.test.ts`) - a user setting only (the workspace's value never read); an
-HTTP server https or http on this machine, no credentials, no `headers`; names, arguments,
+MCP servers (`mcp-config.test.ts`, `mcp-project.test.ts`) - a user setting only (the workspace's value never read); an
+HTTP server https or http on this machine, no credentials, `headers` in the setting only from the
+environment; a project's servers (`.mcp.json`, `.vscode/mcp.json`) all OFF until switched on, a
+variable never the scheme or host of a URL and the URL checked again once filled in, a name of the
+setting kept; names, arguments,
 environment and folder checked, at most 20; any change to what runs or where data goes (command,
 arguments, an environment value, the folder, the URL) is a new server, asked again; mounted only in
 a trusted workspace, `ask-writes` and "Write code"; every call of their tools asked (a rule

@@ -143,6 +143,32 @@ for (const client of ['demo', 'studio']) {
   }
 }
 
+// The VS Code extension's CIMD (public/oauth/vscode.json): names itself, the extension's two
+// desktop redirect URIs, no secret; and the extension names exactly this address.
+const vscodeCimdUrl = `${SITE}/oauth/vscode.json`
+const vscodeCimdPath = resolve(dist, 'oauth/vscode.json')
+if (!existsSync(vscodeCimdPath)) throw new Error('oauth/vscode.json is missing from the build')
+const vscodeCimd = JSON.parse(readFileSync(vscodeCimdPath, 'utf8'))
+const vscodeRedirects = ['vscode', 'vscode-insiders'].map(
+  (scheme) => `${scheme}://dudko-dev.dudko-agent/mcp-oauth`,
+)
+if (vscodeCimd.client_id !== vscodeCimdUrl) {
+  throw new Error(`oauth/vscode.json: client_id must be its own address, ${vscodeCimdUrl}`)
+}
+if (JSON.stringify(vscodeCimd.redirect_uris) !== JSON.stringify(vscodeRedirects)) {
+  throw new Error(`oauth/vscode.json: redirect_uris must be ${vscodeRedirects.join(', ')}`)
+}
+if (vscodeCimd.token_endpoint_auth_method !== 'none') {
+  throw new Error('oauth/vscode.json: token_endpoint_auth_method must be "none"')
+}
+if (
+  !readFileSync(resolve(here, '../../vscode/src/vscode-mcp.ts'), 'utf8').includes(
+    `'${vscodeCimdUrl}'`,
+  )
+) {
+  throw new Error(`apps/vscode/src/vscode-mcp.ts does not name ${vscodeCimdUrl}`)
+}
+
 console.log(
   'assembled: the demo is under dist/demo/, the app under dist/app/, the Studio under dist/studio/',
 )

@@ -337,4 +337,15 @@ test('guard: chats and MCP messages - ids and names from a closed set, the comma
     hostMessageOf({ type: 'mcp', servers: [{ ...server, consent: 'maybe' }], skipped: [] }),
     undefined,
   )
+  // A project's server: the file it came from and why it did not start, both text.
+  const project = { ...server, enabled: false, file: '.mcp.json', problem: 'needs ${env:TOKEN}' }
+  assert.deepEqual(hostMessageOf({ type: 'mcp', servers: [project], skipped: [] }), {
+    type: 'mcp',
+    servers: [project],
+    skipped: [],
+  })
+  assert.equal(
+    hostMessageOf({ type: 'mcp', servers: [{ ...server, file: 42 }], skipped: [] }),
+    undefined,
+  )
 })

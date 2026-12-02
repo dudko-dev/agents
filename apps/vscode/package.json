@@ -434,7 +434,17 @@
                   "type": "string",
                   "description": "A Streamable HTTP endpoint: https://, or http://localhost."
                 },
-                "oauth": {
+                "type": {
+                "type": "string",
+                "enum": ["stdio", "http", "sse"],
+                "description": "stdio (a program), http (Streamable HTTP) or sse (the old HTTP+SSE)."
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": { "type": "string" },
+                "description": "Request headers; a secret only as ${env:NAME}, e.g. \"Authorization\": \"Bearer ${env:MY_TOKEN}\"."
+              },
+              "oauth": {
                   "type": "boolean",
                   "description": "Sign in with OAuth (Agent: Sign In to an MCP Server…)."
                 },
@@ -444,7 +454,7 @@
                 }
               }
             },
-            "markdownDescription": "Your MCP servers: `{ \"name\": { \"command\": \"npx\", \"args\": [\"-y\", \"pkg\"] } }` (stdio) or `{ \"name\": { \"url\": \"https://…/mcp\", \"oauth\": true } }`. Each is asked about once before it starts; trusted workspaces only. User setting only."
+            "markdownDescription": "Your MCP servers: `{ \"name\": { \"command\": \"npx\", \"args\": [\"-y\", \"pkg\"] } }` (stdio) or `{ \"name\": { \"url\": \"https://…/mcp\", \"oauth\": true } }`. Each is asked about once before it starts; trusted workspaces only. User setting only. A project's `.mcp.json` / `.vscode/mcp.json` servers are listed in the chat's ⚙ panel, off until you switch one on."
           },
           "dudkoAgent.skills.folders": {
             "type": "array",

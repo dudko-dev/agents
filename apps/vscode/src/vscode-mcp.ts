@@ -3,6 +3,17 @@
 // or is connected to (`mcp-config.ts`'s fingerprint: a changed definition is asked again), OAuth
 // through VS Code's own URI handler (`vscode://dudko-dev.dudko-agent/mcp-oauth`), the tokens in
 // SecretStorage. The runner asks for the servers only in a trusted workspace (`agent-runner.ts`).
+//
+// The PROJECT's servers (`.mcp.json`, `.vscode/mcp.json` of each local workspace folder): read as
+// configuration only and listed OFF; the person switches one on in the panel (a modal shows what it
+// runs or where it connects - trusted workspaces only), which is remembered for THAT definition in
+// this workspace (`PROJECT_ON`, by fingerprint: a change in the file turns it off again). Its
+// `${input:id}` values are asked once and kept in SecretStorage; its variables are filled in only
+// when it starts.
+import { closeSync, openSync, readSync, statSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { createHash } from 'node:crypto'
 import * as vscode from 'vscode'
 import {
   beginMcpOAuth,
@@ -16,16 +27,53 @@ import {
 import {
   describeServer,
   fingerprintOf,
+  MCP_LIMITS,
   readMcpServers,
+  readProjectMcpServers,
+  resolveMcpServer,
   type McpConsent,
   type McpHttpServer,
+  type McpProjectFile,
   type McpServer,
 } from './mcp-config.ts'
 import type { McpItem } from './protocol.ts'
 
 const CONSENT = 'dudkoAgent.mcpConsent'
 const SECRET_PREFIX = 'dudkoAgent.mcpOAuth.'
+const INPUT_PREFIX = 'dudkoAgent.mcpInput.'
+/** The project servers switched on in this workspace, by fingerprint (workspace state). */
+const PROJECT_ON = 'dudkoAgent.mcpProjectOn'
 export const MCP_OAUTH_PATH = '/mcp-oauth'
+/**
+ * The extension's OAuth client ID metadata document (CIMD), on the site: an authorization server
+ * that supports CIMD reads who the client is from it instead of a registration. It lists the
+ * desktop redirect URIs only, so it is used only when the redirect is one of them.
+ */
+export const MCP_CLIENT_METADATA_URL = 'https://agent.dudko.dev/oauth/vscode.json'
+const CIMD_SCHEMES = new Set(['vscode:', 'vscode-insiders:'])
+
+/** A project's MCP files in a folder: VS Code's own first, then Claude Code's. */
+const PROJECT_FILES: { rel: string; kind: McpProjectFile['kind'] }[] = [
+  { rel: path.join('.vscode', 'mcp.json'), kind: 'vscode' },
+  { rel: '.mcp.json', kind: 'claude' },
+]
+
+/** At most the bytes the reader takes, plus one (so a larger file is said to be larger). */
+const readCapped = (file: string): string | undefined => {
+  try {
+    if (!statSync(file).isFile()) return undefined
+    const fd = openSync(file, 'r')
+    try {
+      const buf = Buffer.alloc(MCP_LIMITS.projectFileBytes + 1)
+      const n = readSync(fd, buf, 0, buf.length, 0)
+      return buf.subarray(0, n).toString('utf8')
+    } finally {
+      closeSync(fd)
+    }
+  } catch {
+    return undefined
+  }
+}
 
 export interface VscodeMcp extends vscode.Disposable {
   /** The allowed, enabled servers as the core's config (asking about new ones first). */
@@ -50,7 +98,31 @@ export const createVscodeMcp = (
       ? (v as Record<string, unknown>)
       : undefined
   }
-  const read = () => readMcpServers(userValue())
+  const projectOn = (): string[] => context.workspaceState.get<string[]>(PROJECT_ON) ?? []
+  const projectFiles = (): McpProjectFile[] => {
+    const out: McpProjectFile[] = []
+    for (const f of vscode.workspace.workspaceFolders ?? []) {
+      if (f.uri.scheme !== 'file') continue
+      for (const { rel, kind } of PROJECT_FILES) {
+        const file = path.join(f.uri.fsPath, rel)
+        const text = readCapped(file)
+        if (text !== undefined) out.push({ file, folder: f.uri.fsPath, text, kind })
+      }
+    }
+    return out
+  }
+  const read = () => {
+    const user = readMcpServers(userValue())
+    const project = readProjectMcpServers(projectFiles(), new Set(user.servers.map((s) => s.name)))
+    const on = new Set(projectOn())
+    return {
+      servers: [
+        ...user.servers,
+        ...project.servers.map((s) => ({ ...s, enabled: on.has(fingerprintOf(s)) })),
+      ],
+      skipped: [...user.skipped, ...project.skipped],
+    }
+  }
   const consent = (): McpConsent => context.globalState.get<McpConsent>(CONSENT) ?? {}
   const setConsent = (fp: string, answer: 'allowed' | 'refused') =>
     context.globalState.update(CONSENT, { ...consent(), [fp]: answer })
@@ -82,6 +154,11 @@ export const createVscodeMcp = (
         serverUrl: s.url,
         redirectUrl: await redirectUrl(),
         clientName: 'Agent by dudko.dev (VS Code)',
+        // CIMD where the authorization server supports it and the redirect is the desktop's;
+        // else dynamic registration, as before.
+        ...(CIMD_SCHEMES.has(new URL(await redirectUrl()).protocol)
+          ? { clientMetadataUrl: MCP_CLIENT_METADATA_URL }
+          : {}),
         store,
         // The agent never opens a page on its own: "Sign in" in the panel does, after asking.
         onAuthorizationUrl: () => {},
@@ -110,8 +187,48 @@ export const createVscodeMcp = (
     return false
   }
 
+  /** Why a server did not start the last time (shown in the panel), by name. */
+  const problems = new Map<string, string>()
+  const inputKey = (s: McpServer, id: string): string =>
+    `${INPUT_PREFIX}${createHash('sha256')
+      .update(s.project?.file ?? '')
+      .digest('hex')
+      .slice(0, 16)}.${id}`
+  /** Its `${input:id}` values: kept ones, the rest asked (only when `ask`); undefined = not given. */
+  const inputsFor = async (
+    s: McpServer,
+    ask: boolean,
+  ): Promise<Record<string, string> | undefined> => {
+    const out: Record<string, string> = {}
+    for (const input of s.inputs ?? []) {
+      let value = await context.secrets.get(inputKey(s, input.id))
+      if (value === undefined && ask) {
+        value = await vscode.window.showInputBox({
+          title: `Agent: the MCP server "${s.name}"`,
+          prompt: `${input.description} - kept in VS Code's secret storage, sent only to this server`,
+          password: input.password,
+          ignoreFocusOut: true,
+        })
+        if (value !== undefined && !/[\0\r\n]/.test(value)) {
+          await context.secrets.store(inputKey(s, input.id), value)
+        } else value = undefined
+      }
+      if (value === undefined) return undefined
+      out[input.id] = value
+    }
+    return out
+  }
+  /** The server with its variables filled in, or why not (said in the panel). */
+  const ready = async (s: McpServer, ask: boolean): Promise<McpServer | string> => {
+    const inputs = await inputsFor(s, ask)
+    if (!inputs) return 'an input it needs was not given - switch it off and on to be asked again'
+    const r = resolveMcpServer(s, { env: process.env, userHome: os.homedir(), inputs })
+    return 'problem' in r ? r.problem : r.server
+  }
+
   const servers = async (): Promise<Record<string, IMcpServerConfig>> => {
     const out: Record<string, IMcpServerConfig> = {}
+    problems.clear()
     for (const s of read().servers) {
       if (!s.enabled) continue
       const fp = fingerprintOf(s)
@@ -123,19 +240,26 @@ export const createVscodeMcp = (
         await setConsent(fp, answer)
       }
       if (answer !== 'allowed') continue
+      const r = await ready(s, s.project !== undefined)
+      if (typeof r === 'string') {
+        problems.set(s.name, r)
+        continue
+      }
       out[s.name] =
-        s.kind === 'stdio'
+        r.kind === 'stdio'
           ? {
-              command: s.command,
-              args: s.args,
-              ...(Object.keys(s.env).length ? { env: s.env } : {}),
-              ...(s.cwd ? { cwd: s.cwd } : {}),
+              command: r.command,
+              args: r.args,
+              ...(Object.keys(r.env).length ? { env: r.env } : {}),
+              ...(r.cwd ? { cwd: r.cwd } : {}),
             }
           : {
-              url: s.url,
-              ...(s.oauth
+              url: r.url,
+              ...(r.transport ? { transport: r.transport } : {}),
+              ...(r.headers ? { headers: r.headers } : {}),
+              ...(r.oauth
                 ? {
-                    authProvider: (await providerFor(s)) as unknown as NonNullable<
+                    authProvider: (await providerFor(r)) as unknown as NonNullable<
                       IMcpHttpServerConfig['authProvider']
                     >,
                   }
@@ -147,8 +271,13 @@ export const createVscodeMcp = (
 
   let pending: { name: string; provider: NodeOAuthProvider } | undefined
   const signIn = async (name: string): Promise<void> => {
-    const s = read().servers.find((x) => x.name === name)
-    if (!s || s.kind !== 'http' || !s.oauth) return
+    const listed = read().servers.find((x) => x.name === name)
+    if (!listed || listed.kind !== 'http' || !listed.oauth) return
+    const s = await ready(listed, false)
+    if (typeof s === 'string' || s.kind !== 'http') {
+      void vscode.window.showWarningMessage(`Agent: "${name}" cannot sign in yet: ${s}`)
+      return
+    }
     const provider = await providerFor(s)
     const result = await beginMcpOAuth(provider)
     if (result === 'AUTHORIZED') {
@@ -197,6 +326,55 @@ export const createVscodeMcp = (
     },
   })
 
+  /**
+   * A project's server switched on: only in a trusted workspace, only after the modal that shows
+   * what it runs (or where it connects) and where it was read from; its inputs asked then. Kept for
+   * THIS definition in this workspace; off forgets it.
+   */
+  const enableProject = async (s: McpServer, enabled: boolean): Promise<void> => {
+    const fp = fingerprintOf(s)
+    const rest = projectOn().filter((x) => x !== fp)
+    if (!enabled) {
+      await context.workspaceState.update(PROJECT_ON, rest)
+      changed()
+      return
+    }
+    if (!vscode.workspace.isTrusted) {
+      void vscode.window.showWarningMessage(
+        `Agent: a project's MCP server starts only in a trusted workspace - "${s.name}" stays off.`,
+      )
+      changed()
+      return
+    }
+    const from = path.relative(s.project!.folder, s.project!.file)
+    const detail =
+      s.kind === 'stdio'
+        ? `Read from ${from} in this project. It runs on this computer with your rights:\n\n${describeServer(s)}\n\nIts tools are offered to the agent, and every call is asked in the chat. Switch on only a server you trust.`
+        : `Read from ${from} in this project. The agent will connect to:\n\n${describeServer(s)}\n\nWhat the agent sends its tools goes there; every call is asked in the chat.`
+    const allow = s.kind === 'stdio' ? 'Allow and start' : 'Allow and connect'
+    const picked = await vscode.window.showWarningMessage(
+      `Agent: switch on the project's MCP server "${s.name}"?`,
+      { modal: true, detail },
+      allow,
+    )
+    if (picked !== allow) {
+      changed()
+      return
+    }
+    await context.workspaceState.update(PROJECT_ON, [...rest, fp])
+    await setConsent(fp, 'allowed')
+    notNow.delete(fp)
+    // Asked now, not in the middle of a message.
+    await inputsFor(s, true)
+    changed()
+  }
+
+  const watcher = vscode.workspace.createFileSystemWatcher('**/{.mcp.json,.vscode/mcp.json}')
+  watcher.onDidChange(() => changed())
+  watcher.onDidCreate(() => changed())
+  watcher.onDidDelete(() => changed())
+  const trust = vscode.workspace.onDidGrantWorkspaceTrust(() => changed())
+
   return {
     servers,
     items: (tools) => {
@@ -211,11 +389,18 @@ export const createVscodeMcp = (
           consent: answers[fingerprintOf(s)] ?? 'ask',
           oauth: s.kind === 'http' && s.oauth,
           ...(tools[s.name] !== undefined ? { tools: tools[s.name]! } : {}),
+          ...(s.project ? { file: path.relative(s.project.folder, s.project.file) } : {}),
+          ...(problems.has(s.name) ? { problem: problems.get(s.name)! } : {}),
         })),
         skipped: r.skipped,
       }
     },
     enable: async (name, enabled) => {
+      const listed = read().servers.find((x) => x.name === name)
+      if (listed?.project) {
+        await enableProject(listed, enabled)
+        return
+      }
       const value = userValue()
       const def = value?.[name]
       if (!value || !def || typeof def !== 'object') return
@@ -238,6 +423,10 @@ export const createVscodeMcp = (
       await context.globalState.update(CONSENT, undefined)
       changed()
     },
-    dispose: () => handler.dispose(),
+    dispose: () => {
+      handler.dispose()
+      watcher.dispose()
+      trust.dispose()
+    },
   }
 }
