@@ -208,8 +208,12 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     const emit: TurnInput['emit'] = (event) => {
       if (s.running?.turn !== turn) return
       seq += 1
-      const attempt = typeof event.attempt === 'number' && event.attempt > 0 ? event.attempt : 1
-      append(s, { turn, attempt, seq }, event)
+      // One delivery attempt per turn: this gateway never resumes a turn. An event's own
+      // `attempt` is NOT the cursor's - the core's `retry` event carries the retry's number, and
+      // taken as the cursor's attempt it put every later event of the turn BEFORE the retry, so
+      // the chat (which drops a frame at or before the last it saw) showed none of them: no
+      // step, no tool call, no approval card - a turn waiting on a card nobody could see.
+      append(s, { turn, attempt: 1, seq }, event)
     }
     const waitForAnswer: TurnInput['waitForAnswer'] = (id, signal) =>
       new Promise<ApprovalAnswer>((resolve, reject) => {

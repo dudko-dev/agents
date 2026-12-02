@@ -28,6 +28,7 @@ it('activates; its commands, view and settings are there', async () => {
   const commands = await vscode.commands.getCommands(true)
   for (const c of [
     'dudkoAgent.newChat',
+    'dudkoAgent.openChat',
     'dudkoAgent.setApiKey',
     'dudkoAgent.clearApiKey',
     'dudkoAgent.openSettings',
@@ -37,8 +38,8 @@ it('activates; its commands, view and settings are there', async () => {
   ]) {
     assert.ok(commands.includes(c), c)
   }
-  // The chat view resolves (its webview is made).
-  await vscode.commands.executeCommand('dudkoAgent.chat.focus')
+  // The chat view resolves (its webview is made) - in the Secondary Side Bar, by the command.
+  await vscode.commands.executeCommand('dudkoAgent.openChat')
   const deny = vscode.workspace.getConfiguration('dudkoAgent').get<string[]>('files.deny')
   assert.deepEqual(deny, ['.env*', '*.pem', '*.key', 'id_*'])
 })

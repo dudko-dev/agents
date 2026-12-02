@@ -344,3 +344,38 @@ test("a message's context reaches its turn (the runner checks it)", async () => 
   assert.deepEqual(seen, [{ file: 'x.ts' }])
   gw.close()
 })
+
+test("a model call's retry (`retry`'s attempt) does not move the stream's cursor: the chat still sees the steps after it", async () => {
+  // The core's `retry` event carries `attempt` - the RETRY's number. The gateway once took it
+  // for the delivery attempt of the swarm's cursor (`<turn>:<attempt>:<seq>`): after a second
+  // retry every later event of the turn had a cursor BEFORE the retry's, and the chat (which
+  // drops a frame at or before the last one it saw) dropped them all - no step, no tool call, no
+  // answer drawn while the spinner ran.
+  const s = stack(async (turn) => {
+    turn.emit({
+      type: 'plan.created',
+      plan: { thought: 't', steps: [{ id: 's1', description: 'Start it' }] },
+    })
+    turn.emit({ type: 'retry', phase: 'execute', attempt: 1, error: 'overloaded' })
+    turn.emit({ type: 'retry', phase: 'execute', attempt: 2, error: 'overloaded' })
+    turn.emit({
+      type: 'step.start',
+      step: { id: 's1', description: 'Start it' },
+      index: 1,
+      total: 1,
+    })
+    turn.emit({ type: 'step.complete', step: { id: 's1', description: 'Start it' }, result: 'ok' })
+    turn.emit({ type: 'final.text-delta', delta: 'Started.' })
+    turn.emit({ type: 'final', text: 'Started.' })
+    return { text: 'Started.' }
+  })
+  const chat = s.chat()
+  let drawn = 0
+  chat.subscribe(() => {
+    if (chat.getSnapshot().isRunning) drawn = Math.max(drawn, chat.getSnapshot().steps.length)
+  })
+  await chat.run('start the backend')
+  assert.equal(chat.getSnapshot().steps.length, 1, 'the step after the retries is drawn')
+  assert.equal(drawn, 1, 'while the turn ran, not only at its end')
+  s.close()
+})

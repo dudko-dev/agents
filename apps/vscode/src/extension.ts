@@ -39,6 +39,8 @@ import type { CommandSettings } from './tools/command-tools.ts'
 import { shellOf } from './tools/process.ts'
 import { createKeyStore } from './keys.ts'
 import { PROVIDERS, PROVIDER_LABELS, isProvider, type AgentSettings } from './providers.ts'
+import { listModels } from './models.ts'
+import { createSetup } from './setup.ts'
 import { ChatViewProvider, VIEW_ID } from './view.ts'
 import {
   createReviewer,
@@ -274,7 +276,23 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     search: codeIndex.manager.search,
   }
 
+  let view: ChatViewProvider | undefined
+  const config = () => vscode.workspace.getConfiguration('dudkoAgent')
+  const setup = createSetup({
+    read: (key) => config().get(key),
+    // The person's user settings only: a workspace's are never written from the chat.
+    write: async (key, value) => {
+      await config().update(key, value, vscode.ConfigurationTarget.Global)
+    },
+    keys,
+    list: (provider, key, baseURL) =>
+      listModels(provider, key, baseURL !== undefined ? { baseURL } : {}),
+    changed: () => runner.invalidate(),
+  })
+
   const runner = createAgentRunner({
+    autoModel: (provider) => setup.autoModel(provider),
+    onSetupNeeded: () => view?.refreshSetup(),
     settings: readSettings,
     key: (provider) => keys.get(provider),
     host,
@@ -296,28 +314,14 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   })
   const gateway = createLocalGateway({ runTurn: runner.runTurn })
 
+  /** The chat, shown and focused (in the Secondary Side Bar by default). */
+  const openChat = async (): Promise<void> => {
+    await vscode.commands.executeCommand(`${VIEW_ID}.focus`)
+  }
+  /** Keys are set in the chat: its settings panel, the Keys section. */
   const setApiKey = async (): Promise<void> => {
-    const current = readSettings().model.provider
-    const picked = await vscode.window.showQuickPick(
-      PROVIDERS.map((p) => ({
-        label: PROVIDER_LABELS[p],
-        description: p === current ? 'in use' : '',
-        provider: p,
-      })),
-      { title: 'Agent: the provider whose key to set' },
-    )
-    if (!picked) return
-    const key = await vscode.window.showInputBox({
-      title: `Agent: API key for ${picked.label}`,
-      prompt: "Kept in VS Code's secret storage (your OS keychain), sent only to that provider.",
-      password: true,
-      ignoreFocusOut: true,
-      validateInput: (v) => (v.trim() && !/\s/.test(v.trim()) ? undefined : 'One word, no spaces'),
-    })
-    if (key === undefined) return
-    await keys.set(picked.provider, key)
-    runner.invalidate()
-    void vscode.window.showInformationMessage(`Agent: the ${picked.label} key is saved.`)
+    await openChat()
+    view?.showSettings()
   }
 
   const clearApiKey = async (): Promise<void> => {
@@ -340,7 +344,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       '@ext:dudko-dev.dudko-agent',
     )
 
-  let view: ChatViewProvider | undefined
   /** The chat's mode: kept per workspace; the next turn's agent is built for it. */
   const setMode = async (mode: WorkMode): Promise<void> => {
     if (mode === workMode()) {
@@ -370,11 +373,12 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     (command) => (command === 'setApiKey' ? void setApiKey() : openSettings()),
     currentContext,
     { get: workMode, set: (m) => void setMode(m) },
+    setup,
   )
   let contextTimer: ReturnType<typeof setTimeout> | undefined
   const contextChanged = () => {
     clearTimeout(contextTimer)
-    contextTimer = setTimeout(() => view.postContext(currentContext()), 250)
+    contextTimer = setTimeout(() => view?.postContext(currentContext()), 250)
   }
 
   const showConventions = async (): Promise<void> => {
@@ -435,11 +439,13 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     vscode.window.registerWebviewViewProvider(VIEW_ID, view),
     vscode.commands.registerCommand('dudkoAgent.newChat', () => {
       reviewComments.clear()
-      return view.newChat()
+      return view?.newChat()
     }),
+    vscode.commands.registerCommand('dudkoAgent.openChat', openChat),
     vscode.commands.registerCommand('dudkoAgent.chooseMode', chooseMode),
     vscode.commands.registerCommand('dudkoAgent.stopCommand', () => {
-      const n = commands.stopAll()
+      // The host's set holds the background commands too; the runner's own are stopped with it.
+      const n = Math.max(commands.stopAll(), runner.stopBackground())
       if (n === 0) void vscode.window.showInformationMessage('Agent: no command is running.')
     }),
     vscode.commands.registerCommand('dudkoAgent.clearReviewComments', () => reviewComments.clear()),
@@ -451,6 +457,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       if (e.affectsConfiguration('dudkoAgent')) {
         runner.invalidate()
         contextChanged()
+        view?.refreshSetup()
       }
     }),
     // Trust given: the next turn is built with the project's conventions and the writing tools.
@@ -479,12 +486,15 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     vscode.languages.onDidChangeDiagnostics(contextChanged),
     vscode.window.tabGroups.onDidChangeTabs(contextChanged),
     context.secrets.onDidChange((e) => {
-      if (e.key.startsWith('dudkoAgent.apiKey.')) runner.invalidate()
+      if (e.key.startsWith('dudkoAgent.apiKey.')) {
+        runner.invalidate()
+        view?.refreshSetup()
+      }
     }),
     {
       dispose: () => {
         clearTimeout(contextTimer)
-        view.dispose()
+        view?.dispose()
         gateway.close()
         void runner.dispose()
       },

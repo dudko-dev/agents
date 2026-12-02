@@ -23,8 +23,8 @@ import type {
   Severity,
 } from './tools/code-tools.ts'
 import type { OutlineSymbol } from './index/chunk.ts'
-import type { CommandHost } from './tools/command-tools.ts'
-import { runProcess } from './tools/process.ts'
+import type { CommandHost, CommandPlan } from './tools/command-tools.ts'
+import { runProcess, startProcess, type ProcessHandle, type RunResult } from './tools/process.ts'
 
 /**
  * VS Code's own ripgrep: `@vscode/ripgrep/bin/rg` (up to 1.10x) or, since,
@@ -419,46 +419,69 @@ const KEPT_TERMINALS = 5
  * so Ctrl+C in the terminal, closing it, the chat's Stop or the timeout end the whole tree.
  */
 export const createVscodeCommandHost = (): VscodeCommandHost => {
-  const running = new Set<AbortController>()
+  const running = new Set<{ stop(): void }>()
   const terminals: vscode.Terminal[] = []
+  /** A terminal for one command: its output mirrored, Ctrl+C / closing it stops the command. */
+  const terminalFor = (plan: CommandPlan, stop: () => void) => {
+    const write = new vscode.EventEmitter<string>()
+    const closed = new vscode.EventEmitter<number | void>()
+    let opened!: () => void
+    const ready = new Promise<void>((r) => (opened = r))
+    const pty: vscode.Pseudoterminal = {
+      onDidWrite: write.event,
+      onDidClose: closed.event,
+      open: () => opened(),
+      // The person closed the terminal, or pressed Ctrl+C in it: the command stops.
+      close: () => stop(),
+      handleInput: (data) => {
+        if (data.includes('\x03')) stop()
+      },
+    }
+    const short =
+      plan.commandLine.length > 40 ? `${plan.commandLine.slice(0, 39)}…` : plan.commandLine
+    const terminal = vscode.window.createTerminal({
+      name: `Agent${plan.background ? ' (background)' : ''}: ${short}`,
+      pty,
+      iconPath: new vscode.ThemeIcon(plan.background ? 'server-process' : 'terminal'),
+      isTransient: true,
+    })
+    terminals.push(terminal)
+    while (terminals.length > KEPT_TERMINALS) terminals.shift()?.dispose()
+    terminal.show(true)
+    // What is written before the terminal opens is lost: wait for it (briefly - the output is
+    // captured for the model either way).
+    const opening = Promise.race([ready, new Promise((r) => setTimeout(r, 1500))])
+    const toTerminal = (text: string) => text.replace(/\r?\n/g, '\r\n')
+    const head = `\x1b[2m$ ${plan.commandLine}\r\n(in ${plan.cwdDisplay}, through ${plan.shell.label}; ${plan.background ? 'in the background - ' : ''}Ctrl+C stops it)\x1b[0m\r\n`
+    // Output that comes before the terminal opened waits for it, in order.
+    let queue: string[] | undefined = [head]
+    void opening.then(() => {
+      for (const t of queue ?? []) write.fire(t)
+      queue = undefined
+    })
+    const out = (text: string) => (queue ? queue.push(text) : write.fire(text))
+    const ended = (result: RunResult) => {
+      const end = result.error
+        ? result.error
+        : result.timedOut
+          ? `stopped after ${Math.round(plan.timeoutMs / 1000)} s`
+          : result.stopped
+            ? 'stopped'
+            : `exit code ${result.exitCode}`
+      out(`\r\n\x1b[2m[${end}]\x1b[0m\r\n`)
+    }
+    return { opening, data: (chunk: string) => out(toTerminal(chunk)), ended }
+  }
   return {
     run: async (plan, signal) => {
       const stop = new AbortController()
-      running.add(stop)
+      const entry = { stop: () => stop.abort() }
+      running.add(entry)
       const onAbort = () => stop.abort()
       if (signal?.aborted) stop.abort()
       else signal?.addEventListener('abort', onAbort, { once: true })
-      const write = new vscode.EventEmitter<string>()
-      const closed = new vscode.EventEmitter<number | void>()
-      let opened!: () => void
-      const ready = new Promise<void>((r) => (opened = r))
-      const pty: vscode.Pseudoterminal = {
-        onDidWrite: write.event,
-        onDidClose: closed.event,
-        open: () => opened(),
-        // The person closed the terminal, or pressed Ctrl+C in it: the command stops.
-        close: () => stop.abort(),
-        handleInput: (data) => {
-          if (data.includes('\x03')) stop.abort()
-        },
-      }
-      const name = `Agent: ${plan.commandLine.length > 40 ? `${plan.commandLine.slice(0, 39)}…` : plan.commandLine}`
-      const terminal = vscode.window.createTerminal({
-        name,
-        pty,
-        iconPath: new vscode.ThemeIcon('terminal'),
-        isTransient: true,
-      })
-      terminals.push(terminal)
-      while (terminals.length > KEPT_TERMINALS) terminals.shift()?.dispose()
-      terminal.show(true)
-      // What is written before the terminal opens is lost: wait for it (briefly - the output is
-      // captured for the model either way).
-      await Promise.race([ready, new Promise((r) => setTimeout(r, 1500))])
-      const toTerminal = (text: string) => text.replace(/\r?\n/g, '\r\n')
-      write.fire(
-        `\x1b[2m$ ${plan.commandLine}\r\n(in ${plan.cwdDisplay}, through ${plan.shell.label}; Ctrl+C stops it)\x1b[0m\r\n`,
-      )
+      const t = terminalFor(plan, () => stop.abort())
+      await t.opening
       try {
         const result = await runProcess({
           shell: plan.shell,
@@ -466,29 +489,40 @@ export const createVscodeCommandHost = (): VscodeCommandHost => {
           cwd: plan.cwd,
           timeoutMs: plan.timeoutMs,
           signal: stop.signal,
-          onData: (chunk) => write.fire(toTerminal(chunk)),
+          onData: t.data,
         })
-        const end = result.error
-          ? result.error
-          : result.timedOut
-            ? `stopped after ${Math.round(plan.timeoutMs / 1000)} s`
-            : result.stopped
-              ? 'stopped'
-              : `exit code ${result.exitCode}`
-        write.fire(`\r\n\x1b[2m[${end}]\x1b[0m\r\n`)
+        t.ended(result)
         return result
       } finally {
-        running.delete(stop)
+        running.delete(entry)
         signal?.removeEventListener('abort', onAbort)
       }
     },
+    start: (plan) => {
+      let handle: ProcessHandle | undefined
+      const t = terminalFor(plan, () => handle?.stop())
+      handle = startProcess({
+        shell: plan.shell,
+        commandLine: plan.commandLine,
+        cwd: plan.cwd,
+        timeoutMs: 0,
+        onData: t.data,
+      })
+      const entry = { stop: () => handle!.stop() }
+      running.add(entry)
+      void handle.done.then((result) => {
+        running.delete(entry)
+        t.ended(result)
+      })
+      return handle
+    },
     stopAll: () => {
       const n = running.size
-      for (const s of running) s.abort()
+      for (const s of running) s.stop()
       return n
     },
     dispose: () => {
-      for (const s of running) s.abort()
+      for (const s of running) s.stop()
       for (const t of terminals.splice(0)) t.dispose()
     },
   }

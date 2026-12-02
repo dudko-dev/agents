@@ -6,9 +6,11 @@ import assert from 'node:assert/strict'
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
-import { approvalSummaryOf } from '@dudko.dev/agent'
+import { approvalSummaryOf, isReadOnlyTool } from '@dudko.dev/agent'
 import {
+  BACKGROUND_LIMITS,
   COMMAND_NOTE,
+  createBackgroundJobs,
   createCommandStore,
   createCommandTools,
   describeCommand,
@@ -18,7 +20,7 @@ import {
   type CommandPlan,
   type CommandSettings,
 } from '../src/tools/command-tools.ts'
-import { runProcess, shellOf } from '../src/tools/process.ts'
+import { runProcess, shellOf, startProcess } from '../src/tools/process.ts'
 import { fsHost, tempDir } from './helpers/fs-host.ts'
 
 const POSIX = process.platform === 'win32' ? 'POSIX shells only' : false
@@ -232,3 +234,154 @@ test(
     )
   },
 )
+
+/** A command host that also starts background commands. */
+const backgroundRunner = () => {
+  const r = runner()
+  const started: CommandPlan[] = []
+  const host: CommandHost = {
+    ...r.host,
+    start: (plan) => {
+      started.push(plan)
+      return startProcess({
+        shell: plan.shell,
+        commandLine: plan.commandLine,
+        cwd: plan.cwd,
+        timeoutMs: plan.timeoutMs,
+      })
+    },
+  }
+  return { host, started, ran: r.ran }
+}
+
+test(
+  'background: a server is started, the call returns with its first output, it is read and stopped',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const { host } = await project()
+    const b = backgroundRunner()
+    const store = createCommandStore()
+    const jobs = createBackgroundJobs()
+    const o = { host, settings: settingsOf(), commandDeny: () => [] }
+    const tools = createCommandTools({ ...o, commands: b.host, store, jobs })
+    // A "server": prints, then never exits by itself.
+    const input = {
+      command: 'echo listening on 3000; while true; do sleep 0.05; echo tick; done',
+      background: true,
+      waitSeconds: 1,
+    }
+    const plan = await planCommand(o, 'run_command', input)
+    assert.equal(plan.background, true)
+    assert.equal(plan.timeoutMs, 0, 'no time limit in the background')
+    assert.match(describeCommand(plan), /^Start this command in the background:$/m)
+    assert.match(describeCommand(plan), /keeps running after this call/)
+    store.hold('c1', plan)
+    const started = Date.now()
+    const first = (await tools.run_command!.execute!(input, {
+      toolCallId: 'c1',
+      messages: [],
+    } as never)) as Record<string, unknown>
+    assert.ok(Date.now() - started < 5000, 'the call returned while the server runs')
+    assert.equal(first.status, 'running')
+    assert.equal(first.id, 'bg1')
+    assert.match(String(first.output), /listening on 3000/)
+    assert.equal(first.note, COMMAND_NOTE)
+    const more = (await tools.command_output!.execute!({ id: 'bg1', waitSeconds: 1 }, {
+      toolCallId: 'c2',
+      messages: [],
+    } as never)) as Record<string, unknown>
+    assert.equal(more.status, 'running')
+    assert.match(String(more.output), /tick/)
+    assert.doesNotMatch(String(more.output), /listening/, 'only what came since the last read')
+    const stopped = (await tools.stop_command!.execute!({ id: 'bg1' }, {
+      toolCallId: 'c3',
+      messages: [],
+    } as never)) as Record<string, unknown>
+    assert.equal(stopped.status, 'exited')
+    assert.equal(stopped.stopped, true)
+    assert.equal(jobs.running(), 0)
+    // Reading and stopping are read-only: never asked; starting is asked like any command.
+    assert.equal(isReadOnlyTool(tools.command_output!), true)
+    assert.equal(isReadOnlyTool(tools.stop_command!), true)
+    assert.equal(isReadOnlyTool(tools.run_command!), false)
+  },
+)
+
+test('guard: a command shown in the foreground never runs in the background (and back)', async () => {
+  const { host } = await project()
+  const b = backgroundRunner()
+  const store = createCommandStore()
+  const jobs = createBackgroundJobs()
+  const o = { host, settings: settingsOf(), commandDeny: () => [] }
+  const tools = createCommandTools({ ...o, commands: b.host, store, jobs })
+  store.hold('c1', await planCommand(o, 'run_command', { command: 'sleep 1' }))
+  const out = await tools.run_command!.execute!({ command: 'sleep 1', background: true }, {
+    toolCallId: 'c1',
+    messages: [],
+  } as never)
+  assert.match(JSON.stringify(out), /not what the person was shown: nothing was run/)
+  store.hold('c2', await planCommand(o, 'run_command', { command: 'sleep 1', background: true }))
+  const back = await tools.run_command!.execute!({ command: 'sleep 1' }, {
+    toolCallId: 'c2',
+    messages: [],
+  } as never)
+  assert.match(JSON.stringify(back), /not what the person was shown: nothing was run/)
+  assert.equal(b.started.length + b.ran.length, 0)
+  // run_tests never goes to the background; without a host that starts, nothing does.
+  assert.equal(
+    (await planCommand(o, 'run_tests', { command: 'npm test', background: true })).background,
+    false,
+  )
+  const plain = createCommandTools({ ...o, commands: runner().host, store, jobs })
+  assert.equal(plain.command_output, undefined)
+  store.hold('c3', await planCommand(o, 'run_command', { command: 'sleep 1', background: true }))
+  const refused = await plain.run_command!.execute!({ command: 'sleep 1', background: true }, {
+    toolCallId: 'c3',
+    messages: [],
+  } as never)
+  assert.match(JSON.stringify(refused), /cannot run in the background here: nothing was run/)
+})
+
+test(
+  'guard: background commands are bounded, and all of them stop together',
+  { skip: process.platform === 'win32' },
+  async () => {
+    const { host } = await project()
+    const b = backgroundRunner()
+    const store = createCommandStore()
+    const jobs = createBackgroundJobs()
+    const o = { host, settings: settingsOf(), commandDeny: () => [] }
+    const tools = createCommandTools({ ...o, commands: b.host, store, jobs })
+    const input = { command: 'sleep 30', background: true, waitSeconds: 1 }
+    for (let i = 0; i <= BACKGROUND_LIMITS.running; i++) {
+      store.hold(`c${i}`, await planCommand(o, 'run_command', input))
+      const out = await tools.run_command!.execute!(input, {
+        toolCallId: `c${i}`,
+        messages: [],
+      } as never)
+      if (i < BACKGROUND_LIMITS.running)
+        assert.equal((out as { status?: string }).status, 'running')
+      else assert.match(JSON.stringify(out), /running already/)
+    }
+    assert.equal(b.started.length, BACKGROUND_LIMITS.running)
+    assert.equal(jobs.stopAll(), BACKGROUND_LIMITS.running)
+    const deadline = Date.now() + 5000
+    while (jobs.running() > 0 && Date.now() < deadline) await new Promise((r) => setTimeout(r, 20))
+    assert.equal(jobs.running(), 0)
+  },
+)
+
+test('a foreground command stopped at its time limit says how to run a server', async () => {
+  const { host } = await project()
+  const store = createCommandStore()
+  const o = { host, settings: settingsOf(), commandDeny: () => [] }
+  const tools = createCommandTools({ ...o, commands: runner().host, store })
+  const input = { command: 'sleep 5', timeoutSeconds: 1 }
+  store.hold('c1', await planCommand(o, 'run_command', input))
+  const out = (await tools.run_command!.execute!(input, {
+    toolCallId: 'c1',
+    messages: [],
+  } as never)) as Record<string, unknown>
+  assert.equal(out.timedOut, true)
+  assert.match(String(out.hint), /background: true/)
+})
