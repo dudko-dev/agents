@@ -321,15 +321,25 @@ export type {
   PageContextValue,
 } from './page-context-shared.ts'
 // Pipelines: a graph of agents with conditions and loops, described in plain JSON.
-export { createPipeline, nodeResolver, pickPipelineRoute } from './pipeline.ts'
+export {
+  createPipeline,
+  createPipelineControl,
+  nodeResolver,
+  pickPipelineRoute,
+  PIPELINE_NOTE_MAX_CHARS,
+  withPipelineNote,
+} from './pipeline.ts'
 export type {
   NodeResolverOptions,
   Pipeline,
   PipelineModelConfig,
+  PipelineBeforeNode,
+  PipelineControl,
   PipelineOptions,
   PipelineRouteOptions,
   PipelineRouteResult,
   PipelineRunOptions,
+  PipelineVisitStart,
 } from './pipeline.ts'
 export {
   matchPipelineRoute,

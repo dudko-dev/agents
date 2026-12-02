@@ -169,6 +169,8 @@ It returns the state (below) plus:
 | `run(input, options?)`              | Resolves with the `PipelineResult`, or `undefined` when it could not start (a run in flight, an invalid definition) or a node failed - then read `error`. `options.start` (`{ nodeId, from? }`, the core's `PipelineStart`): start at that node, handed those outputs - run again from a node. |
 | `stop()`                            | Aborts the run; it ends with `stoppedBy: 'aborted'`.                                                                                                      |
 | `reset()`                           | Forgets the last run.                                                                                                                                     |
+| `pause()`, `resume(note?)`, `paused`, `held` | Holds the run before its next step (the steps at work finish; `held` names the nodes waiting) and lets them go; a `note` goes under each held step's request, for that visit only (resumed before any step was held, it goes to the next step that starts) - the core's `beforeNode`. A held step is shown as started (the core announces a visit before its gate). A stop ends the pause. |
+| `send(text, nodeId?)` | A message to the steps at work (or one node's), taken between their agent's steps - the core's `createPipelineControl`. `false`: no step at work took it; `true` means taken - one taken while the step writes its answer is not read. |
 | `isRunning`, `validation`, `result` | Whether a run is in flight; `validatePipeline(definition)`; what the last finished run returned.                                                          |
 
 The node agents live as long as the definition and the options stay **the same objects**, so keep

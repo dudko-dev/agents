@@ -1939,6 +1939,41 @@ process, the caps bound its loops, and it can only name what `nodeResolver` regi
 `node.settings` reaches your `configure` and nothing else. The graph engine is the same file as in
 the browser sibling, so a definition runs the same in both.
 
+**Pausing between steps, and talking to a step at work.** `run({ beforeNode, control })`:
+
+```ts
+const control = createPipelineControl()
+let paused = false
+// Your own "Resume" button settles this with the person's note (or nothing).
+let release: (note?: string) => void = () => {}
+const resumed = (signal: AbortSignal) =>
+  new Promise<string | undefined>((resolve) => {
+    release = resolve
+    signal.addEventListener('abort', () => resolve(undefined), { once: true })
+  })
+const result = await pipeline.run({
+  input: 'Build the landing page',
+  // Asked before every visit; the visit waits for it. A text is the person's note for that step.
+  beforeNode: async ({ nodeId, visit }, signal) => (paused ? await resumed(signal) : undefined),
+  control,
+})
+// While a step works: a message to it (or `{ nodeId }` for one node's visits), taken between its
+// agent's steps, the way `RunControl.send` reaches one run. `false`: no step at work took it.
+control.send('Keep the hero section short.')
+```
+
+`beforeNode({ nodeId, visit }, signal)` is a pause: the visit starts when it settles, the run's
+`signal` ends the wait (a stop), a rejection fails the node. A string it resolves with goes under
+the step's request, for that visit only (`withPipelineNote`: "A note from the person running the
+pipeline, for this step:", trimmed, at most `PIPELINE_NOTE_MAX_CHARS`). With `runNode` the pause
+and the note apply too (the note is in `input.request`); `control` reaches agents only. A visit
+waiting at its gate has already been announced (`pipeline.node.started` comes before it), so a
+UI shows it as started; its time includes the wait. A message taken during the agent's last
+step (the answer being written) is not read by it - the agent's own rule (`RunResult.undelivered`)
+- so `true` means "taken", not "read". A
+`control` must come from `createPipelineControl()`; `control.active()` names the nodes at work.
+Both are the browser sibling's names and rules.
+
 ### Running the graph yourself
 
 `createPipeline` is a scheduler with `createAgent` as its node runner. Both halves are public, so a

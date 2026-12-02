@@ -1,5 +1,6 @@
 import { NoObjectGeneratedError } from 'ai'
 import { z } from 'zod'
+import { createRunControl, type RunControl } from '../agent/control.js'
 import type { IUsage } from '../agent/loop-types.js'
 import { addUsage } from '../agent/loop-types.js'
 import { createAgent, type Agent } from '../agent/runner.js'
@@ -61,6 +62,108 @@ export interface PipelineRunOptions {
   start?: PipelineStart
   /** The pipeline.* events, and every node agent's own events with `nodeId` and `visit` added. */
   onEvent?: AgentEventHandler
+  /**
+   * Asked before every visit of a node, and the visit waits for it: a pause between steps. A text
+   * it resolves with is the person's note for that visit, put under the request it is given
+   * (`withPipelineNote`). A rejection fails the node; the run's `signal` ends the wait.
+   */
+  beforeNode?: PipelineBeforeNode
+  /** Messages to the node agents at work in this run (`createPipelineControl`). */
+  control?: PipelineControl
+}
+
+/** The visit about to start, for `beforeNode`. */
+export interface PipelineVisitStart {
+  nodeId: string
+  /** 1 for the node's first visit in this run, 2 for the next (a loop), … */
+  visit: number
+}
+
+export type PipelineBeforeNode = (
+  visit: PipelineVisitStart,
+  signal: AbortSignal,
+) => string | undefined | void | Promise<string | undefined | void>
+
+/**
+ * Messages to the node agents of a run while they work - the pipeline's `RunControl`. Give it as
+ * `run({ control })`; `send` reaches every visit in flight (or the visits of one node) the way
+ * `RunControl.send` reaches a run: between the agent's steps. Made by `createPipelineControl`.
+ */
+export interface PipelineControl {
+  /** Whether a visit in flight took it (false: none at work, an empty text, another node). */
+  send(text: string, options?: { nodeId?: string }): boolean
+  /** The nodes at work right now. */
+  active(): string[]
+}
+
+const PIPELINE_CONTROL = Symbol('pipeline control')
+
+interface PipelineControlPort {
+  attach(nodeId: string, control: RunControl): () => void
+}
+
+export const createPipelineControl = (): PipelineControl => {
+  const visits = new Set<{ nodeId: string; control: RunControl }>()
+  const port: PipelineControlPort = {
+    attach(nodeId, control) {
+      const entry = { nodeId, control }
+      visits.add(entry)
+      return () => void visits.delete(entry)
+    },
+  }
+  const control: PipelineControl = {
+    send(text, options) {
+      let taken = false
+      for (const v of visits) {
+        if (options?.nodeId !== undefined && v.nodeId !== options.nodeId) continue
+        if (v.control.send(text)) taken = true
+      }
+      return taken
+    },
+    active: () => [...new Set([...visits].map((v) => v.nodeId))],
+  }
+  Object.defineProperty(control, PIPELINE_CONTROL, { value: port })
+  return control
+}
+
+const pipelineControlPort = (control: PipelineControl): PipelineControlPort => {
+  const port = (control as unknown as Record<symbol, PipelineControlPort | undefined>)[
+    PIPELINE_CONTROL
+  ]
+  if (!port) throw new TypeError('`control` must be created with createPipelineControl()')
+  return port
+}
+
+/** The longest note a visit is given (characters). */
+export const PIPELINE_NOTE_MAX_CHARS = 4000
+
+/** A request with the person's note for one visit under it; no note: the request as it is. */
+export const withPipelineNote = (request: string, note: unknown): string => {
+  const clean = typeof note === 'string' ? note.trim().slice(0, PIPELINE_NOTE_MAX_CHARS) : ''
+  return clean
+    ? `${request}\n\nA note from the person running the pipeline, for this step:\n${clean}`
+    : request
+}
+
+/** `beforeNode` asked, the run's signal ending the wait. */
+const askBeforeNode = async (
+  beforeNode: PipelineBeforeNode,
+  visit: PipelineVisitStart,
+  signal: AbortSignal,
+): Promise<string | undefined> => {
+  if (signal.aborted) throw signal.reason ?? new Error('aborted')
+  let stop: (() => void) | undefined
+  const stopped = new Promise<never>((_, reject) => {
+    stop = () => reject(signal.reason ?? new Error('aborted'))
+    signal.addEventListener('abort', stop, { once: true })
+  })
+  stopped.catch(() => {})
+  try {
+    const note = await Promise.race([Promise.resolve(beforeNode(visit, signal)), stopped])
+    return typeof note === 'string' ? note : undefined
+  } finally {
+    if (stop) signal.removeEventListener('abort', stop)
+  }
 }
 
 export interface Pipeline {
@@ -261,44 +364,72 @@ export const createPipeline = (
     return entry
   }
 
-  const runWithAgent: PipelineNodeRunner<AgentEvent> = async (node, input, ctx) => {
-    const entry = await agentOf(node)
-    // agent.run reports a failed run as an event and an answer that is the error text; for a
-    // pipeline that is a failed node, not an output to route on.
-    let failure: string | undefined
-    const result = await entry.agent.run(renderPipelineNodeInput(input), {
-      signal: ctx.signal,
-      onEvent: (event) => {
-        if (event.type === 'error' && event.phase === 'run') failure = event.error
-        ctx.emit(event)
-      },
-    })
-    if (result.stopped || ctx.signal.aborted) throw aborted()
-    if (failure !== undefined) throw new Error(failure)
-    if (!node.routes?.length) return { text: result.final, usage: result.usage }
-    const picked = await pickPipelineRoute(node, result.final, {
-      ...entry,
-      signal: ctx.signal,
-      onEvent: ctx.emit,
-    })
-    return {
-      text: result.final,
-      usage: addUsage(result.usage, picked.usage),
-      ...(picked.route ? { route: picked.route } : {}),
-      ...(picked.route && picked.reason ? { reason: picked.reason } : {}),
+  const runWithAgent =
+    (control: RunControl | undefined): PipelineNodeRunner<AgentEvent> =>
+    async (node, input, ctx) => {
+      const entry = await agentOf(node)
+      // agent.run reports a failed run as an event and an answer that is the error text; for a
+      // pipeline that is a failed node, not an output to route on.
+      let failure: string | undefined
+      const result = await entry.agent.run(renderPipelineNodeInput(input), {
+        signal: ctx.signal,
+        ...(control ? { control } : {}),
+        onEvent: (event) => {
+          if (event.type === 'error' && event.phase === 'run') failure = event.error
+          ctx.emit(event)
+        },
+      })
+      if (result.stopped || ctx.signal.aborted) throw aborted()
+      if (failure !== undefined) throw new Error(failure)
+      if (!node.routes?.length) return { text: result.final, usage: result.usage }
+      const picked = await pickPipelineRoute(node, result.final, {
+        ...entry,
+        signal: ctx.signal,
+        onEvent: ctx.emit,
+      })
+      return {
+        text: result.final,
+        usage: addUsage(result.usage, picked.usage),
+        ...(picked.route ? { route: picked.route } : {}),
+        ...(picked.route && picked.reason ? { reason: picked.reason } : {}),
+      }
     }
-  }
 
   return {
     definition: plan.definition,
-    run: (run) =>
-      runPipelineGraph<AgentEvent>(plan, options.runNode ?? runWithAgent, {
-        input: run.input,
-        signal: run.signal,
-        onEvent: run.onEvent as never,
-        onAbort: 'resolve',
-        ...(run.start ? { start: run.start } : {}),
-      }),
+    run: async (run) => {
+      const port = run.control ? pipelineControlPort(run.control) : undefined
+      const { beforeNode } = run
+      // Each visit: the pause before it (`beforeNode`, its note under the request), then the node -
+      // with a control of its own the run's `control` reaches while it works.
+      const visit: PipelineNodeRunner<AgentEvent> = async (node, input, ctx) => {
+        const note = beforeNode
+          ? await askBeforeNode(beforeNode, { nodeId: node.id, visit: input.visit }, ctx.signal)
+          : undefined
+        const given = note?.trim()
+          ? { ...input, request: withPipelineNote(input.request, note) }
+          : input
+        if (options.runNode) return options.runNode(node, given, ctx)
+        const control = port ? createRunControl() : undefined
+        const detach = control ? port?.attach(node.id, control) : undefined
+        try {
+          return await runWithAgent(control)(node, given, ctx)
+        } finally {
+          detach?.()
+        }
+      }
+      return runPipelineGraph<AgentEvent>(
+        plan,
+        beforeNode || port ? visit : (options.runNode ?? runWithAgent(undefined)),
+        {
+          input: run.input,
+          signal: run.signal,
+          onEvent: run.onEvent as never,
+          onAbort: 'resolve',
+          ...(run.start ? { start: run.start } : {}),
+        },
+      )
+    },
     close: async () => {
       agents.clear()
     },

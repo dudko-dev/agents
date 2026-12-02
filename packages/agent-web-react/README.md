@@ -536,7 +536,7 @@ this package's own code.
 
 | Export | What it is |
 | --- | --- |
-| `usePipeline(definition, options)` | Builds the pipeline with the core (`resolveNode`, or the registries of `nodeResolver`: `base`, `models`, `skills`, `tools`, `mcpServers`), and returns `run(input, { start? })` (start at a node: run again from it), `stop()`, `reset()`, `isRunning`, `validation`, `result` plus the state below. |
+| `usePipeline(definition, options)` | Builds the pipeline with the core (`resolveNode`, or the registries of `nodeResolver`: `base`, `models`, `skills`, `tools`, `mcpServers`), and returns `run(input, { start? })` (start at a node: run again from it), `stop()`, `reset()`, `pause()` / `resume(note?)` / `paused` / `held` (hold the run before its next step, then go on - with a note for that step), `send(text, nodeId?)` (a message to the steps at work), `isRunning`, `validation`, `result` plus the state below. |
 | `pipelineStateReducer`, `createInitialPipelineState`, `pipelineNodeView` | The pure event → state reducer: per-node status and visits, which edges fired, what each node's agent is doing, outputs, usage, `stoppedBy`, the error - and each visit's inputs, route and why, tool calls, files, tokens and times (`PIPELINE_VIEW_LIMITS`). |
 | `<PipelineEditor>` | The editor: canvas, node cards, inspector, toolbar, validation, run bar, results - every visit opens to what it got, did, chose and why (`onOpenFile`, `renderVisitExtra`, `slots.resultsFinal`); `allowFullscreen` adds a Full screen button. Controlled (`value`, `onChange`). |
 | `<PipelineNodeCard>`, `<PipelineInspector>`, `<PipelineResults>`, `<PipelineIssues>`, `<PipelineCodeDialog>` | Its parts, to compose your own. |

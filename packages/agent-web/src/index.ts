@@ -81,14 +81,24 @@ export { synthesizeAnswer } from './agent/synthesizer.js'
 export type { AgentContext, EffectiveToolStrategy } from './agent/internal.js'
 
 // ── Pipelines: a graph of agents with conditions and loops, in plain JSON ────
-export { createPipeline, nodeResolver, pickPipelineRoute } from './pipeline/index.js'
+export {
+  createPipeline,
+  createPipelineControl,
+  nodeResolver,
+  pickPipelineRoute,
+  PIPELINE_NOTE_MAX_CHARS,
+  withPipelineNote,
+} from './pipeline/index.js'
 export type {
   NodeResolverOptions,
   Pipeline,
+  PipelineBeforeNode,
+  PipelineControl,
   PipelineOptions,
   PipelineRouteOptions,
   PipelineRouteResult,
   PipelineRunOptions,
+  PipelineVisitStart,
 } from './pipeline/index.js'
 export {
   matchPipelineRoute,
