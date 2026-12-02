@@ -554,8 +554,13 @@
 .awr-pipeline__spacer {
   flex: 1 1 0;
 }
+/* The issues chip keeps to the right, also alone on a wrapped row; its panel hangs from the
+   TOOLBAR's right edge, not from the chip, so it never leaves the editor: a panel anchored to a
+   chip that started a row on the left was cut off by the editor's overflow, its rows over
+   whatever was beside the editor - and a click on an issue landed there. */
 .awr-pipeline__issues {
-  position: relative;
+  position: static;
+  margin-left: auto;
 }
 .awr-pissues-chip {
   border-radius: 999px;
@@ -576,10 +581,10 @@
 }
 .awr-pipeline__issues-panel {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
+  top: calc(100% + 4px);
+  right: 10px;
   z-index: 6;
-  width: min(420px, calc(100vw - 32px));
+  width: min(420px, calc(100% - 20px));
   max-height: 320px;
   overflow: auto;
   padding: 6px;
@@ -1519,9 +1524,6 @@ button.awr-pvisit__file {
   min-width: 44px;
   min-height: 44px;
   padding: 0 8px;
-}
-.awr-pipeline--narrow .awr-pipeline__issues {
-  position: static;
 }
 .awr-pipeline--narrow .awr-pipeline__issues-panel {
   left: 6px;
