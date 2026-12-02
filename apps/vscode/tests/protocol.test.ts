@@ -6,6 +6,7 @@ import {
   BRIDGE_BASE_URL,
   BRIDGE_LIMITS,
   CONTEXT_VALUE_CHARS,
+  SETUP_KEY_CHARS,
   bridgePathOf,
   hostMessageOf,
   webviewMessageOf,
@@ -175,4 +176,111 @@ test('guard: a mode message - one of the known modes, both ways; anything else d
     assert.equal(webviewMessageOf({ type: 'mode', mode }), undefined, String(mode))
     assert.equal(hostMessageOf({ type: 'mode', mode }), undefined, String(mode))
   }
+})
+
+test("guard: setup messages from the webview - a known provider, a bounded one-line key, a model id, only the panel's switches", () => {
+  assert.deepEqual(webviewMessageOf({ type: 'setup-key', provider: 'anthropic', key: 'sk-1' }), {
+    type: 'setup-key',
+    provider: 'anthropic',
+    key: 'sk-1',
+  })
+  assert.deepEqual(
+    webviewMessageOf({
+      type: 'setup-key',
+      provider: 'openai-compatible',
+      key: '',
+      baseUrl: 'http://localhost:1234/v1',
+    }),
+    {
+      type: 'setup-key',
+      provider: 'openai-compatible',
+      key: '',
+      baseUrl: 'http://localhost:1234/v1',
+    },
+  )
+  for (const bad of [
+    { type: 'setup-key', provider: 'evil', key: 'k' },
+    { type: 'setup-key', provider: 'openai', key: 'x'.repeat(SETUP_KEY_CHARS + 1) },
+    { type: 'setup-key', provider: 'openai', key: 'a\nb' },
+    { type: 'setup-key', provider: 'openai', key: 42 },
+    { type: 'list-models', provider: 'nope' },
+    { type: 'set-model', role: 'main', provider: 'openai', model: '' },
+    { type: 'set-model', role: 'boss', provider: 'openai', model: 'gpt-x' },
+    { type: 'set-model', role: 'main', provider: 'openai', model: 'two words' },
+    { type: 'set-pref', key: 'model.baseUrl', value: 'https://evil.example' },
+    { type: 'set-pref', key: 'terminal.allowedCommands', value: true },
+    { type: 'set-pref', key: 'approval.mode', value: 'yolo' },
+    { type: 'set-pref', key: 'context.selection', value: 'true' },
+    { type: 'remove-key', provider: 'all' },
+  ]) {
+    assert.equal(webviewMessageOf(bad), undefined, JSON.stringify(bad).slice(0, 80))
+  }
+  assert.deepEqual(
+    webviewMessageOf({ type: 'set-model', role: 'planner', provider: 'openai', model: '' }),
+    { type: 'set-model', role: 'planner', provider: 'openai', model: '' },
+  )
+  assert.deepEqual(webviewMessageOf({ type: 'set-pref', key: 'context.selection', value: true }), {
+    type: 'set-pref',
+    key: 'context.selection',
+    value: true,
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'list-models', provider: 'google', fresh: true }), {
+    type: 'list-models',
+    provider: 'google',
+    fresh: true,
+  })
+})
+
+test('guard: setup messages from the host - a known shape only (a key never fits)', () => {
+  const state = {
+    keys: { anthropic: true },
+    main: { provider: 'anthropic', model: 'claude-x' },
+    ready: true,
+    prefs: { 'context.selection': false, 'approval.mode': 'ask-writes' },
+  }
+  const got = hostMessageOf({ type: 'setup', state })
+  assert.equal(got?.type, 'setup')
+  assert.equal((got as { state: { keys: Record<string, boolean> } }).state.keys.openai, false)
+  // A value that is not `true` is no key flag: read as false, never carried.
+  assert.doesNotMatch(
+    JSON.stringify(
+      hostMessageOf({ type: 'setup', state: { ...state, keys: { anthropic: 'sk-secret' } } }),
+    ),
+    /sk-secret/,
+  )
+  for (const bad of [
+    { ...state, keys: { evil: true } },
+    { ...state, main: { provider: 'anthropic', model: 'a b' } },
+    { ...state, prefs: { 'model.baseUrl': 'https://x' } },
+    { ...state, missing: 'everything' },
+    { ...state, ready: 'yes' },
+  ]) {
+    assert.equal(hostMessageOf({ type: 'setup', state: bad }), undefined, JSON.stringify(bad))
+  }
+  assert.deepEqual(
+    hostMessageOf({
+      type: 'models',
+      provider: 'openai',
+      models: [{ id: 'gpt-x', label: 'GPT X' }],
+      suggested: 'gpt-x',
+    }),
+    {
+      type: 'models',
+      provider: 'openai',
+      models: [{ id: 'gpt-x', label: 'GPT X' }],
+      suggested: 'gpt-x',
+    },
+  )
+  assert.equal(
+    hostMessageOf({ type: 'models', provider: 'openai', models: [{ id: '<script>', label: 'x' }] }),
+    undefined,
+  )
+  assert.deepEqual(hostMessageOf({ type: 'setup-result', action: 'key', ok: false, error: 'no' }), {
+    type: 'setup-result',
+    action: 'key',
+    ok: false,
+    error: 'no',
+  })
+  assert.equal(hostMessageOf({ type: 'setup-result', action: 'rm -rf', ok: true }), undefined)
+  assert.deepEqual(hostMessageOf({ type: 'show-settings' }), { type: 'show-settings' })
 })

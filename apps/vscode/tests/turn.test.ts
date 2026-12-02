@@ -120,10 +120,11 @@ test('guard: a model that asks for .env is refused and the secret reaches no mod
   await close()
 })
 
-test('no key for the provider: the turn fails with a message naming the command; a key is taken', async () => {
+test('no key for the provider: the turn fails pointing at the setup card (never a command), the card is asked for; a key is taken', async () => {
   const { host } = await workspace()
   let key: string | undefined
   const asked: string[] = []
+  let setupShown = 0
   const runner = createAgentRunner({
     settings: () => settings(),
     key: async (provider) => {
@@ -131,14 +132,15 @@ test('no key for the provider: the turn fails with a message naming the command;
       return key
     },
     host,
+    onSetupNeeded: () => void setupShown++,
   })
   const { chat, close } = chain(runner)
   await chat.run('hi')
-  assert.match(
-    chat.getSnapshot().messages.at(-1)!.content,
-    /No API key for Anthropic: run "Agent: Set API Key…"/,
-  )
+  const said = chat.getSnapshot().messages.at(-1)!.content
+  assert.match(said, /No API key for Anthropic yet: paste it in the chat's setup card/)
+  assert.doesNotMatch(said, /run "Agent:/)
   assert.deepEqual(asked, ['anthropic'])
+  assert.equal(setupShown, 1)
   await close()
 
   // With a key, the models are built (no call is made here: the settings only are checked).
@@ -155,6 +157,52 @@ test('no key for the provider: the turn fails with a message naming the command;
   })
   await assert.rejects(turn, (err: Error) => !/API key/.test(err.message))
   await r2.dispose()
+})
+
+test('no model set: it is picked from the listing (autoModel) and the turn is built with it', async () => {
+  const { host } = await workspace()
+  const picked: string[] = []
+  const runner = createAgentRunner({
+    settings: () => settings({ id: '' }),
+    key: async () => 'sk-test-not-real',
+    host,
+    autoModel: async (provider) => {
+      picked.push(provider)
+      return 'claude-listed'
+    },
+  })
+  const turn = runner.runTurn({
+    sessionId: 's',
+    turn: 1,
+    input: 'x',
+    history: [],
+    signal: AbortSignal.abort(new Error('stop before any call')),
+    emit: () => {},
+    waitForAnswer: () => Promise.reject(new Error('nobody answers')),
+  })
+  await assert.rejects(turn, (err: Error) => !/model/i.test(err.message))
+  assert.deepEqual(picked, ['anthropic'])
+  await runner.dispose()
+  // Nothing to pick from: the setup card (a SetupNeededError), never a setting's name.
+  const none = createAgentRunner({
+    settings: () => settings({ id: '' }),
+    key: async () => 'sk-test-not-real',
+    host,
+    autoModel: async () => undefined,
+  })
+  await assert.rejects(
+    none.runTurn({
+      sessionId: 's',
+      turn: 1,
+      input: 'x',
+      history: [],
+      signal: new AbortController().signal,
+      emit: () => {},
+      waitForAnswer: () => Promise.reject(new Error('nobody answers')),
+    }),
+    (err: Error) => err.name === 'SetupNeededError' && /Pick a model/.test(err.message),
+  )
+  await none.dispose()
 })
 
 test('a setting in error fails the turn with its name', async () => {

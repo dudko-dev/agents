@@ -16,7 +16,7 @@
 //   the person's own exact list (`dudkoAgent.terminal.allowedCommands`, a user setting only) -
 //   never a project's file.
 // - The output is data: cleaned of escapes, capped, under its note.
-import { withApprovalSummary } from '@dudko.dev/agent'
+import { markReadOnly, withApprovalSummary } from '@dudko.dev/agent'
 import { tool, type ToolSet } from 'ai'
 import { z } from 'zod'
 import { stat } from 'node:fs/promises'
@@ -36,11 +36,19 @@ import {
   resolveWorkspacePath,
   type WorkspaceFolder,
 } from './paths.ts'
-import { ADDED_ENV, type RunResult, type ShellSpec } from './process.ts'
+import {
+  ADDED_ENV,
+  capOutput,
+  type ProcessHandle,
+  type RunResult,
+  type ShellSpec,
+} from './process.ts'
 import type { WorkspaceHost } from './workspace-tools.ts'
 import { testCounts } from '../test-run.ts'
 
 export const COMMAND_TOOL_NAMES = ['run_command', 'run_tests'] as const
+/** Reading and stopping what a background command started (only with the command tools). */
+export const BACKGROUND_TOOL_NAMES = ['command_output', 'stop_command'] as const
 export type CommandToolName = (typeof COMMAND_TOOL_NAMES)[number]
 export const isCommandTool = (name: string): name is CommandToolName =>
   (COMMAND_TOOL_NAMES as readonly string[]).includes(name)
@@ -68,6 +76,12 @@ export interface CommandPlan {
   folder: WorkspaceFolder
   shell: ShellSpec
   timeoutMs: number
+  /**
+   * It runs in the background (a server, a watcher): the call returns after `waitMs` with what
+   * it printed, the process goes on until it is stopped - no timeout.
+   */
+  background: boolean
+  waitMs: number
   /** Deny-listed names it mentions (the card warns). */
   denied: string[]
 }
@@ -75,6 +89,72 @@ export interface CommandPlan {
 export interface CommandHost {
   /** Run a planned command (a terminal the person sees); the signal stops it, its tree with it. */
   run(plan: CommandPlan, signal: AbortSignal | undefined): Promise<RunResult>
+  /**
+   * Start a planned background command (a terminal the person sees, which stays) and return at
+   * once. Without it, no command runs in the background.
+   */
+  start?(plan: CommandPlan): ProcessHandle
+}
+
+/** Background commands of this window, by id (`bg1`, …): read and stopped by the agent. */
+export interface BackgroundJobs {
+  add(plan: CommandPlan, handle: ProcessHandle): string | undefined
+  get(id: string): BackgroundJob | undefined
+  /** Stop every one (VS Code closing, "Agent: Stop the Running Command"). */
+  stopAll(): number
+  running(): number
+}
+export interface BackgroundJob {
+  id: string
+  plan: CommandPlan
+  handle: ProcessHandle
+  /** Characters of its output already handed to the model. */
+  read: number
+  result?: RunResult
+}
+
+export const BACKGROUND_LIMITS = {
+  /** Background commands running at once. */
+  running: 4,
+  /** Jobs remembered (the oldest finished one is forgotten past it). */
+  kept: 16,
+  /** Default and longest wait before the call returns (s). */
+  waitDefault: 8,
+  waitMax: 60,
+} as const
+
+export const createBackgroundJobs = (): BackgroundJobs => {
+  const jobs = new Map<string, BackgroundJob>()
+  let n = 0
+  const running = () => [...jobs.values()].filter((j) => j.handle.running()).length
+  return {
+    add: (plan, handle) => {
+      if (running() >= BACKGROUND_LIMITS.running) return undefined
+      n += 1
+      const id = `bg${n}`
+      const job: BackgroundJob = { id, plan, handle, read: 0 }
+      void handle.done.then((r) => (job.result = r))
+      jobs.set(id, job)
+      while (jobs.size > BACKGROUND_LIMITS.kept) {
+        const old = [...jobs.values()].find((j) => !j.handle.running())
+        if (!old) break
+        jobs.delete(old.id)
+      }
+      return id
+    },
+    get: (id) => jobs.get(id),
+    stopAll: () => {
+      let stopped = 0
+      for (const j of jobs.values()) {
+        if (j.handle.running()) {
+          j.handle.stop()
+          stopped += 1
+        }
+      }
+      return stopped
+    },
+    running,
+  }
 }
 
 /** The plans the approval handler held, per call: a call without one runs nothing. */
@@ -107,6 +187,21 @@ const commandInput = z.object({
     .max(COMMAND_LIMITS.timeoutMax)
     .optional()
     .describe(`Seconds before it is stopped (default ${COMMAND_LIMITS.timeoutDefault})`),
+  background: z
+    .boolean()
+    .optional()
+    .describe(
+      'true for a process that does not end by itself - a dev server, a watcher, `npm run dev`: it keeps running, and the call returns after waitSeconds with what it printed (read more with command_output, stop it with stop_command)',
+    ),
+  waitSeconds: z
+    .number()
+    .int()
+    .min(1)
+    .max(BACKGROUND_LIMITS.waitMax)
+    .optional()
+    .describe(
+      `With background: seconds to wait before returning its first output (default ${BACKGROUND_LIMITS.waitDefault})`,
+    ),
 })
 
 export interface CommandToolsOptions {
@@ -116,6 +211,8 @@ export interface CommandToolsOptions {
   /** `Bash(…)` deny rules of the settings files (`conventions.ts`). */
   commandDeny: () => readonly string[]
   store: CommandStore
+  /** Background commands (kept across turns). Without it, none runs in the background. */
+  jobs?: BackgroundJobs
 }
 
 /** A command call → its plan, every guard checked now (a refusal throws). */
@@ -141,10 +238,13 @@ export const planCommand = async (
     cwdDisplay = r.display || (folders.length > 1 ? folder.name : '.')
   }
   const s = options.settings()
-  const seconds = Math.min(
-    input.timeoutSeconds ?? s.timeoutSeconds ?? COMMAND_LIMITS.timeoutDefault,
-    COMMAND_LIMITS.timeoutMax,
-  )
+  const background = name === 'run_command' && input.background === true
+  const seconds = background
+    ? 0
+    : Math.min(
+        input.timeoutSeconds ?? s.timeoutSeconds ?? COMMAND_LIMITS.timeoutDefault,
+        COMMAND_LIMITS.timeoutMax,
+      )
   return {
     tool: name,
     commandLine,
@@ -153,6 +253,8 @@ export const planCommand = async (
     folder,
     shell: s.shell,
     timeoutMs: seconds * 1000,
+    background,
+    waitMs: background ? (input.waitSeconds ?? BACKGROUND_LIMITS.waitDefault) * 1000 : 0,
     denied: deniedNames(commandLine, options.host.denyPatterns()),
   }
 }
@@ -164,12 +266,18 @@ export const samePlan = (a: CommandPlan, b: CommandPlan): boolean =>
   a.cwd === b.cwd &&
   a.shell.path === b.shell.path &&
   a.shell.args.join('\0') === b.shell.args.join('\0') &&
-  a.timeoutMs === b.timeoutMs
+  a.timeoutMs === b.timeoutMs &&
+  a.background === b.background &&
+  a.waitMs === b.waitMs
 
 /** The card's words: the exact line, where, through what, for how long. */
 export const describeCommand = (plan: CommandPlan): string => {
   const lines = [
-    plan.tool === 'run_tests' ? 'Run the tests with this command:' : 'Run this command:',
+    plan.tool === 'run_tests'
+      ? 'Run the tests with this command:'
+      : plan.background
+        ? 'Start this command in the background:'
+        : 'Run this command:',
     '',
     plan.commandLine,
     '',
@@ -178,7 +286,9 @@ export const describeCommand = (plan: CommandPlan): string => {
     `Environment: yours, with ${Object.entries(ADDED_ENV)
       .map(([k, v]) => `${k}=${v}`)
       .join(' ')} and without VS Code's own variables.`,
-    `Stopped after ${Math.round(plan.timeoutMs / 1000)} s, or by Stop; anything it leaves running is stopped when it ends. Its output goes to the model.`,
+    plan.background
+      ? `It keeps running after this call (no time limit) until it is stopped: Ctrl+C in its terminal, "Agent: Stop the Running Command", the agent's stop_command, or closing VS Code. What it prints in the first ${Math.round(plan.waitMs / 1000)} s goes to the model, and more when the agent reads it.`
+      : `Stopped after ${Math.round(plan.timeoutMs / 1000)} s, or by Stop; anything it leaves running is stopped when it ends. Its output goes to the model.`,
   ]
   if (plan.denied.length) {
     lines.push(
@@ -256,6 +366,7 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
             'the command, its folder, shell or timeout is not what the person was shown: nothing was run',
         }
       }
+      if (now.background) return await startInBackground(now)
       const result = await options.commands.run(now, o?.abortSignal)
       const out = {
         note: COMMAND_NOTE,
@@ -270,6 +381,11 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
         ...(result.error ? { error: result.error } : {}),
         output: result.output,
         ...(result.truncated ? { truncated: true } : {}),
+        ...(result.timedOut && name === 'run_command'
+          ? {
+              hint: 'It was stopped at its time limit. If it is a server or a watcher that never exits, run it again with background: true.',
+            }
+          : {}),
       }
       if (name !== 'run_tests') return out
       const counts = testCounts(result.output)
@@ -281,6 +397,47 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
       }
     } catch (err) {
       return failure(err)
+    }
+  }
+  /** A background command: started, waited on briefly, its first output handed back. */
+  const startInBackground = async (plan: CommandPlan) => {
+    if (!options.jobs || !options.commands.start) {
+      return { error: 'commands cannot run in the background here: nothing was run' }
+    }
+    if (options.jobs.running() >= BACKGROUND_LIMITS.running) {
+      return {
+        error: `${BACKGROUND_LIMITS.running} background commands are running already: stop one first (stop_command). Nothing was run.`,
+      }
+    }
+    const handle = options.commands.start(plan)
+    const id = options.jobs.add(plan, handle)!
+    await waitFor(handle, plan.waitMs)
+    return readJob(id)
+  }
+  /** What a background command printed since it was last read, and whether it still runs. */
+  const readJob = (id: string) => {
+    const job = options.jobs?.get(id)
+    if (!job) return { error: `no background command "${id}"` }
+    const all = job.handle.output()
+    const fresh = all.length >= job.read ? all.slice(job.read) : all
+    job.read = all.length
+    const capped = capOutput(fresh)
+    const running = job.handle.running()
+    return {
+      note: COMMAND_NOTE,
+      id,
+      command: job.plan.commandLine,
+      cwd: job.plan.cwdDisplay,
+      status: running ? 'running' : 'exited',
+      ...(running
+        ? {}
+        : {
+            exitCode: job.result?.exitCode ?? null,
+            ...(job.result?.stopped ? { stopped: true } : {}),
+            ...(job.result?.error ? { error: job.result.error } : {}),
+          }),
+      output: capped.text,
+      ...(capped.truncated ? { truncated: true } : {}),
     }
   }
   const summarize = (name: CommandToolName) => async (input: unknown) => {
@@ -309,5 +466,51 @@ export const createCommandTools = (options: CommandToolsOptions): ToolSet => {
       }),
       summarize('run_tests'),
     ),
+    ...(options.jobs && options.commands.start
+      ? {
+          // Read-only: they only read or end what a command the person allowed started.
+          command_output: markReadOnly(
+            tool({
+              description:
+                'Read what a background command (run_command with background: true) printed since you last read it, and whether it still runs. waitSeconds: wait that long first (it is starting).',
+              inputSchema: z.object({
+                id: z.string().max(16).describe('The id run_command returned (bg1, ...)'),
+                waitSeconds: z.number().int().min(0).max(BACKGROUND_LIMITS.waitMax).optional(),
+              }),
+              execute: async ({ id, waitSeconds }) => {
+                const job = options.jobs?.get(id)
+                if (job && waitSeconds) await waitFor(job.handle, waitSeconds * 1000)
+                return readJob(id)
+              },
+            }),
+          ),
+          stop_command: markReadOnly(
+            tool({
+              description:
+                'Stop a background command you started (and everything it started), and get its last output.',
+              inputSchema: z.object({
+                id: z.string().max(16).describe('The id run_command returned (bg1, ...)'),
+              }),
+              execute: async ({ id }) => {
+                const job = options.jobs?.get(id)
+                if (!job) return { error: `no background command "${id}"` }
+                if (job.handle.running()) {
+                  job.handle.stop()
+                  await job.handle.done
+                }
+                return readJob(id)
+              },
+            }),
+          ),
+        }
+      : {}),
   }
+}
+
+/** Until the process ends or `ms` pass. */
+const waitFor = async (handle: ProcessHandle, ms: number): Promise<void> => {
+  if (!handle.running()) return
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([handle.done, new Promise((r) => (timer = setTimeout(r, ms)))])
+  clearTimeout(timer)
 }

@@ -180,9 +180,30 @@ export const killTree = (pid: number, hard: boolean): void => {
   }
 }
 
+/** A process started and not waited for (a background command: a server, a watcher). */
+export interface ProcessHandle {
+  /** Settles when it ends (never rejects). */
+  done: Promise<RunResult>
+  /** Whether it is still running. */
+  running(): boolean
+  /** Its output so far, cleaned (the full buffer: the head and the most recent part). */
+  output(): string
+  /** Stop it and everything it started. */
+  stop(): void
+}
+
 /** Run one command line; never rejects (a failure to start is `error`). */
-export const runProcess = (req: RunRequest): Promise<RunResult> =>
-  new Promise((resolve) => {
+export const runProcess = (req: RunRequest): Promise<RunResult> => startProcess(req).done
+
+/**
+ * Start one command line and hand back its handle at once. `timeoutMs` 0: no time limit (a
+ * background command runs until it is stopped - by the agent, the person, or VS Code closing).
+ */
+export const startProcess = (req: RunRequest): ProcessHandle => {
+  let ended = false
+  let stopIt: () => void = () => {}
+  let rawNow: () => string = () => ''
+  const done = new Promise<RunResult>((resolve) => {
     let raw = ''
     let dropped = 0
     let timedOut = false
@@ -226,14 +247,18 @@ export const runProcess = (req: RunRequest): Promise<RunResult> =>
       }, PROCESS_LIMITS.killGraceMs)
       graceTimer.unref?.()
     }
-    const timer = setTimeout(() => end('timeout'), Math.max(1, req.timeoutMs))
+    const timer =
+      req.timeoutMs > 0 ? setTimeout(() => end('timeout'), Math.max(1, req.timeoutMs)) : undefined
     const onAbort = () => end('stop')
+    stopIt = onAbort
+    rawNow = () => raw
     if (req.signal?.aborted) onAbort()
     else req.signal?.addEventListener('abort', onAbort, { once: true })
 
     const finish = (result: Omit<RunResult, 'output'> & { output?: string }) => {
       if (settled) return
       settled = true
+      ended = true
       clearTimeout(timer)
       req.signal?.removeEventListener('abort', onAbort)
       // The group may outlive the shell (a child in the background): end it all the same.
@@ -273,3 +298,10 @@ export const runProcess = (req: RunRequest): Promise<RunResult> =>
     // 'close': the pipes are drained too.
     child.on('close', (code) => finish({ exitCode: code }))
   })
+  return {
+    done,
+    running: () => !ended,
+    output: () => cleanOutput(rawNow()),
+    stop: () => stopIt(),
+  }
+}

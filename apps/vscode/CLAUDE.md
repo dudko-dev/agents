@@ -11,7 +11,10 @@ shown in VS Code's diff first, a command as its exact line); the Problems panel 
 symbols / outline / references / definitions / implementations / call hierarchy (read-only); an
 opt-in code index searched by meaning (`search_code_semantic`); the chat's modes (Write code, Fix a failing test,
 Review, Study the project); a project's conventions (instructions, skills, `.claude` permissions)
-and, on request, the editor's context. No MCP yet. Published to the Visual Studio Marketplace ONLY by
+and, on request, the editor's context; a quick start IN the chat (provider buttons, the key pasted
+there, the model picked from the provider's own listing), a model chip and a settings panel in its
+header; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
+`engines.vscode` is `^1.104.0` for it), **Agent: Open Chat** (`Ctrl+Alt+A`). No MCP yet. Published to the Visual Studio Marketplace ONLY by
 `.github/workflows/publish-vscode.yml` (by hand, from main, Trusted Publishing: the publisher's
 policy names that file and the `release` environment - rename neither); never from a machine, never
 to npm (`private: true`, not in `release-plan.mjs`), not yet to Open VSX. `version` is bumped only
@@ -134,7 +137,40 @@ change it with the code.
   list, the approval mode, the editor-context switches, the shell, the timeout, the commands that run
   unasked, the code index's switch, provider, model and base URL) are `"scope": "application"` and in
   `capabilities.untrustedWorkspaces.restrictedConfigurations`.
-- **Keys only in SecretStorage** (`src/keys.ts`): never a setting, the webview, an event, a log.
+- **Keys only in SecretStorage** (`src/keys.ts`): never a setting, an event, a log. The ONE time a
+  key is in the webview is the setup card's field: `setup-key` carries it to the host once and the
+  page clears the field; nothing the host posts carries a key (`SetupState` has `keys: boolean`
+  flags only; `setupStateOf` reads anything but `true` as false).
+- **Security boundary: the quick start** (`src/setup.ts`, `src/models.ts`, `src/setup-names.ts`,
+  `src/webview/setup-ui.ts`; `tests/setup.test.ts`, `models.test.ts`, `protocol.test.ts`,
+  `e2e/setup.spec.ts`): a key is checked against the provider's listing BEFORE it is kept (refused
+  → nothing saved, nothing written); a key with a space / none refused before anything is sent; an
+  OpenAI-compatible address through `checkBaseUrl` before the listing; the listing goes only to the
+  provider's own address (or the base URL the person set) with its own header, `redirect: 'error'`,
+  a timeout, pages bounded, only checked ids / names kept; the chat writes the person's USER
+  settings only, and only `model.*` / `planner.*` / `synthesizer.*` (a model id, `MODEL_ID`) and the
+  panel's switches (`PREF_GROUPS` - `prefValueOf`: each its own kind of value; never a base URL, the
+  deny list, the shell, the timeout or `allowedCommands`). **No model id is ever written in the
+  code, the settings or the docs as a default or an example** (it rots: `claude-sonnet-4-5` did) -
+  `pickDefaultModel` picks the newest middle-tier chat model of the listing by family NAME;
+  `tests/models.test.ts` fails on an id in `src/` or `package.json`. A turn without a key or a model
+  throws `SetupNeededError` and the chat shows the setup card (`onSetupNeeded`) - never text telling
+  the person to run a command.
+- **The gateway's cursor attempt is always 1** (`gateway.ts`): it never resumes a turn. An event's
+  own `attempt` (the core's `retry` carries the RETRY's number) must never become the cursor's -
+  it put every later event before the retry, and the chat (which drops a frame at or before the last
+  it saw) showed no step, no approval card, no answer while the turn waited on a card nobody could
+  see (`gateway.test.ts`).
+- **Background commands** (`command-tools.ts`'s `background`, `BackgroundJobs`, `startProcess`):
+  a server / watcher is started with `background: true` (part of the plan and of `samePlan`: a call
+  planned in the foreground never runs in the background, nor back), the call returns after
+  `waitMs`, the process keeps running in its terminal with no timeout; `command_output` /
+  `stop_command` are read-only and touch only those jobs; at most `BACKGROUND_LIMITS.running`; all
+  stopped by Stop the Running Command and on dispose. `agentConfig` sets `llmTimeoutMs` (a stalled
+  model call never holds the chat forever).
+- **The look**: the element's tokens from `--vscode-*` (`media/webview.css`) and `theme.ts`'s
+  rules adopted into the chat's shadow root (`:host`-prefixed so they win whatever the order). A
+  change to what the chat draws is still made in the React / ui / element package.
 - **The test seam**: `activate()` returns `testing` (a scripted model, the gateway's handler) ONLY
   in `ExtensionMode.Test`. Nothing else switches on a test.
 - **Finding code**: `modes.ts`'s `FIND_CODE_LINE` (in "Write code" and "Study") orders it - the
