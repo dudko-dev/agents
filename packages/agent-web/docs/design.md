@@ -430,6 +430,55 @@ costs a summary. It is script-aware (Latin letters, digits, Cyrillic and other
 scripts, CJK and emoji, whitespace each weigh differently) and computed in integer thousandths so a fixture sized by it does
 not move with float rounding. Do not "fix" it down to look more accurate.
 
+## Signed thinking survives the loop's own edits (`llm/preserved-thinking.ts`)
+
+Anthropic binds a thinking block to the conversation that produced it: its `signature` covers the
+system prompt, the tools and every message before it. A request that sends a block back after
+any of those changed is refused as a whole - a 400, "Invalid `signature` in `thinking` block ...
+bound to a different conversation" - and since 2026-08-31 that is the default for new accounts
+(Claude Opus 5.5, Sonnet 5.5, Haiku 5.5, Fable 5.1+). A step's tool loop edits its own history
+between rounds: stale tool results become stubs (context editing, above), a picture shown once
+leaves its tool result (`media.viewGenerated`), the active tools grow (`find_tools`). Each such
+edit made every later round of the step fail, and with it every tool call the model meant to
+make there - a node that was told to write `index.html` never got to (Pipeline Studio's website
+generator went round its review loop on that, with the default window of 128k: the clearing
+starts at a quarter of it).
+
+The rule follows the API's own (removing a trailing run of thinking blocks, or all of them, keeps
+the rest valid): each round's history is compared with what the round before SENT (provider
+options left out: cache markers move by design; bytes compared by size); at the first message
+that changed - or at the start, when the tools did - the signed reasoning of every assistant
+message after it is dropped, and stays dropped. Blocks before the edit stay, and blocks produced
+after it are bound to the edited history, which does not change again, so they stay too. Text and
+tool calls are never touched. Only Anthropic's signed and redacted thinking is (also through
+Bedrock); Gemini's thought signatures and OpenAI's encrypted reasoning items bind nothing to the
+prefix, and OpenAI refuses a function call whose reasoning item is gone - so they are never
+dropped. The alternative, the API's server-side context editing (`clear_tool_uses`), would be
+Anthropic's alone; the guard works for whatever edits the loop, on every provider that signs.
+**Manual thinking is append-only.** With a thinking budget (`thinking.budgetTokens`) the request
+carries Anthropic's MANUAL mode (`thinking: { type: 'enabled' }`, on models that still have it -
+newer ones are adaptive only and the SDK sends adaptive). There the API also requires the final
+assistant turn - the tool-use turn the loop is continuing - to START with its thinking block, so
+dropping it would trade one 400 for another. Such a loop makes no edit at all instead
+(`isManualThinking`): no stubs, no picture taken out of its tool result (it stays in the step's
+history), and the active tools stay what they were at the step's start (a tool `find_tools`
+finds is callable from the next step on). The step's context then grows until the step ends;
+compaction between steps is unchanged.
+
+**The longer road.** Anthropic's own answers are server-side: its context editing
+(`clear_tool_uses`, `clear_thinking`) and compaction do not count as edits (the check compares the
+conversation as sent), and on adaptive thinking the beta `thinking-binding-controls-2026-08-01`
+with `thinking.block_binding.prefix_mismatch_behavior: "drop_block"` makes the API drop a block
+that no longer fits instead of refusing the request (Sonnet 5.5 / Haiku 5.5 only with adaptive).
+Moving the stubbing to the server's context editing for Anthropic models, and keeping the loop
+append-only, is the long-term option; the client guard is what works for every edit the loop
+makes today and needs no beta.
+
+The same file in the Node sibling (`src/preserved-thinking.ts`); `tests/preserved-thinking.test.ts`
+in both packages runs the loop against a scripted Messages API that refuses a block whose prefix
+changed and, in manual mode, a final assistant turn that does not start with thinking, as the
+real one does.
+
 ## Usage is counted as it arrives
 
 `agent.usage` / `agent.sessionUsage()` charge every `usage` event the moment it

@@ -217,6 +217,10 @@ export const executeStep = async (
           afterTokens: info.afterTokens,
         })
       },
+      onThinkingDropped: (info) =>
+        ctx.log.info(
+          `dropped the signed thinking of ${info.messages} earlier message(s): the step's history was edited before them`,
+        ),
       onTextDelta: (delta) => ctx.emit({ type: 'step.text-delta', step, delta }),
       onReasoningDelta: (delta) => ctx.emit({ type: 'step.reasoning-delta', step, delta }),
       onToolCall: (name, input) => {

@@ -135,6 +135,12 @@ export type { ISearchToolsOptions } from './tool-search.ts'
 export { buildInstructions, resolvePromptCaching, withRollingBreakpoint } from './caching.ts'
 // Context editing (stale tool results inside a step's tool loop)
 export { createToolResultClearer } from './context-editing.ts'
+export {
+  createSignedThinkingGuard,
+  isManualThinking,
+  isSignedReasoningPart,
+} from './preserved-thinking.ts'
+export type { DroppedThinking } from './preserved-thinking.ts'
 export type { IClearedInfo, IToolResultClearing } from './context-editing.ts'
 // Subagents
 // Learning: the agent's notebook of lessons (skills it wrote itself).

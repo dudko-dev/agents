@@ -1,3 +1,8 @@
+# 0.0.67 / 2026-12-02
+
+### :bug: Bug Fixes
+- Anthropic with thinking: signed reasoning no longer breaks the tool loop with "Invalid signature in thinking block" after the loop's own edits (stale tool results stubbed, pictures dropped, `find_tools`): reasoning after the first edited message is dropped, and with `budgetTokens` a step's history stays append-only (#260)
+
 # 0.0.66 / 2026-12-01
 
 ### :tada: Enhancements

@@ -24,6 +24,11 @@ import {
   type ClearedInfo,
   type ToolResultClearing,
 } from './context-editing.js'
+import {
+  createSignedThinkingGuard,
+  isManualThinking,
+  type DroppedThinking,
+} from './preserved-thinking.js'
 import { clip, normalizeUsage, promptOf, timeoutSignal } from './util.js'
 
 export interface ToolLoopCallbacks {
@@ -34,6 +39,12 @@ export interface ToolLoopCallbacks {
   onToolResult?: (name: string, output: unknown, ok: boolean) => void
   /** Older tool results were replaced with stubs (see `clearToolResults`). */
   onToolResultsCleared?: (info: ClearedInfo) => void
+  /**
+   * Signed thinking (Anthropic) was dropped from the loop's history because an edit before it -
+   * a cleared tool result, a picture taken out, another set of tools - would have made the
+   * provider refuse the next request (preserved-thinking.ts).
+   */
+  onThinkingDropped?: (info: DroppedThinking) => void
 }
 
 export interface ToolLoopOptions {
@@ -142,14 +153,24 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
     })
   }
   const initialActive = activeOf(opts)
-  const dynamic = typeof opts.activeTools === 'function'
+  // Anthropic's manual thinking: the turn being continued must start with its thinking block,
+  // so the loop's history stays append-only - no stubs, no picture taken out, the tools as they
+  // were at the start (preserved-thinking.ts).
+  const appendOnly = isManualThinking(opts.providerOptions)
+  const dynamic = typeof opts.activeTools === 'function' && !appendOnly
   const caching = opts.caching?.enabled ? opts.caching : undefined
-  const clear = opts.clearToolResults
-    ? createToolResultClearer(opts.clearToolResults, opts.callbacks?.onToolResultsCleared)
-    : undefined
+  const clear =
+    opts.clearToolResults && !appendOnly
+      ? createToolResultClearer(opts.clearToolResults, opts.callbacks?.onToolResultsCleared)
+      : undefined
   const pictures = opts.pictures
   const editMessages = caching || clear || pictures
   const steered = opts.takeUpdates
+  // Whatever edits the loop's history keeps the provider's signed thinking valid (or drops it).
+  const guard =
+    dynamic || clear || pictures
+      ? createSignedThinkingGuard<ModelMessage>(opts.callbacks?.onThinkingDropped)
+      : undefined
 
   const result = streamText({
     model,
@@ -176,13 +197,15 @@ const runNative = async (model: LanguageModel, opts: ToolLoopOptions): Promise<T
               : messages
             // A picture shown before is out of the request before its size is judged; one that
             // waits goes in after the clearing.
-            if (pictures) next = hideShownPictures(next, pictures)
+            if (pictures && !appendOnly) next = hideShownPictures(next, pictures)
             if (clear) next = clear(next)
             if (pictures) next = showWaitingPictures(next, pictures)
+            const active = dynamic ? activeOf(opts) : undefined
+            if (guard) next = guard(next, active ?? initialActive ?? Object.keys(opts.tools ?? {}))
             if (caching) next = withRollingBreakpoint(next, caching)
             return {
-              ...(dynamic ? { activeTools: activeOf(opts) } : {}),
-              ...(editMessages || said.length ? { messages: next } : {}),
+              ...(dynamic ? { activeTools: active } : {}),
+              ...(editMessages || said.length || next !== messages ? { messages: next } : {}),
             }
           },
         }
