@@ -2,7 +2,7 @@
 // one applies, its files read on demand with read_skill_file):
 //
 //   library-usage   the project's docs, cut into sections (knowledge.generated.json, built from
-//                   the READMEs and docs by scripts/knowledge.mjs - `--check` fails the build when
+//                   the libraries', examples' and apps' READMEs and docs by scripts/knowledge.mjs - `--check` fails the build when
 //                   they changed and the file did not)
 //   sponsorship     the ways to support the project (the same file: the site's DONATE list,
 //                   checked against .github/FUNDING.yml)
@@ -38,7 +38,7 @@ export const librarySkill = (k: IKnowledge = KNOWLEDGE): ISkill =>
   defineSkill({
     name: 'library-usage',
     description:
-      "Using the project's agent libraries (@dudko.dev/agent, agent-web, agent-web-ui, agent-web-react, agent-web-element, the Vue / Angular / Svelte bindings) and its swarm deployment examples: install, configuration, API, examples, errors.",
+      "Using the project's agent libraries (@dudko.dev/agent, agent-web, agent-web-ui, agent-web-react, agent-web-element, the Vue / Angular / Svelte bindings) and its swarm deployment examples, and the project's apps in depth (the app at /app/, Pipeline Studio, the Chrome extension, the VS Code extension): install, configuration, API, features, examples, errors.",
     content: [
       'Answer from these documentation files - never from memory alone. Each folder has an INDEX.md',
       'listing its sections: read the INDEX.md of the folder that fits (read_skill_file), then the',

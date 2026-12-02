@@ -28,7 +28,7 @@ export const OUT = join(ROOT, 'src', 'knowledge.generated.json')
 export const SECTION_MAX = 4000
 export const SECTION_MIN = 1200
 export const DOC_MAX = 64_000
-export const TOTAL_MAX = 700_000
+export const TOTAL_MAX = 900_000
 const GITHUB = 'https://github.com/dudko-dev/agents/blob/main/'
 
 // [source in the repo, folder in the skill, what it is]
@@ -90,6 +90,26 @@ export const SOURCES = [
     'examples/pipelines/README.md',
     'pipelines',
     "The pipelines executor (Pipeline Studio's server)",
+  ],
+  [
+    'apps/app/README.md',
+    'app',
+    'The app at agent.dudko.dev/app/: the everyday AI assistant in the browser (keys, models, features)',
+  ],
+  [
+    'apps/studio/README.md',
+    'studio',
+    'Pipeline Studio at agent.dudko.dev/studio/: drawing and running pipelines of agents',
+  ],
+  [
+    'apps/chrome/README.md',
+    'chrome-extension',
+    "The Chrome extension: the app in Chrome's side panel, with tools for tabs and pages",
+  ],
+  [
+    'apps/vscode/README.md',
+    'vscode-extension',
+    'The VS Code extension: an agent that works on your project inside VS Code',
   ],
 ]
 
