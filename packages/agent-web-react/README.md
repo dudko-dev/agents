@@ -665,7 +665,7 @@ Two notes:
   hooks is what puts it in your build.
 - `oauthSupported` is `false` on cores older than `@dudko.dev/agent-web@0.0.9`,
   which introduced `BrowserOAuthProvider`; header auth still works there. The
-  peer floor is `>=0.0.46` — the first core with `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
+  peer floor is `>=0.0.60` — the first core with `createPipelineControl` (steering a pipeline run: `usePipeline`'s `pause` / `resume` / `send`), after `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
   `sampleForApp`), MCP skills with consent, `file.written`, elicitation and the
   OAuth `registration` choice this package's chat and hooks use, on top of model
   tiers, dynamic subagents, media and decision models, pipelines, the learning
