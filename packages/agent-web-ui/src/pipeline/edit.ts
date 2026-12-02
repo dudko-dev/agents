@@ -266,7 +266,7 @@ export const renameRoute = (
 /** Set (a number) or clear (undefined) the limits; a definition with none has no `limits`. */
 export const setLimits = (
   definition: PipelineDefinition,
-  patch: { maxNodeVisits?: number; maxRuns?: number },
+  patch: { maxNodeVisits?: number; maxRuns?: number; onLimit?: 'continue' | 'stop' },
 ): PipelineDefinition => {
   const before = definition.limits ?? {}
   const limits = applyPatch(before, patch, [])

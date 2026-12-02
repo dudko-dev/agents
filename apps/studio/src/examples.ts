@@ -153,8 +153,9 @@ const site: PipelineExample = {
       { id: 'e11', from: 'testing', to: 'product', when: { kind: 'route', label: 'fail' } },
       { id: 'e12', from: 'deploy', to: 'verify' },
     ],
-    // Two rounds of fixes at most, then the run stops and says why.
-    limits: { maxNodeVisits: 3, maxRuns: 30 },
+    // Two rounds of fixes at most, then the run STOPS and says which limit - nothing after a capped
+    // step runs on (the engine's default goes on with the other branches).
+    limits: { maxNodeVisits: 3, maxRuns: 30, onLimit: 'stop' },
   },
 }
 

@@ -4,6 +4,7 @@ import {
   createPipeline,
   normalizePipeline,
   PIPELINE_LIMITS,
+  pipelineRouteReason,
   PipelineNodeError,
   PipelineValidationError,
   preparePipeline,
@@ -1254,4 +1255,163 @@ test('conditions look at a bounded prefix of the output', () => {
   assert.equal(matches('DONE', outside), false, 'past the bound: not looked at')
   assert.equal(testPipelineCondition({ kind: 'contains', text: 'done' }, { text: inside }), true)
   assert.equal(testPipelineCondition({ kind: 'contains', text: 'done' }, { text: outside }), false)
+})
+
+// ── at a cap: stop, or go on (limits.onLimit) ────────────────────────────────
+
+// writer → reviewer; the reviewer sends it back AND notes it in a log, every time.
+const loopWithLog = (limits: PipelineDefinition['limits']): PipelineDefinition =>
+  graph(
+    'writer',
+    nodes('writer', 'reviewer', 'log'),
+    [edge('writer', 'reviewer'), edge('reviewer', 'writer'), edge('reviewer', 'log')],
+    limits,
+  )
+
+test("pipeline: onLimit 'continue' (the default) goes on with what is left after a cap", async () => {
+  const p = stubbed(loopWithLog({ maxNodeVisits: 2 }))
+  const result = await p.run()
+  // The writer's third visit is refused; the log (it waits for the loop) still runs after it.
+  assert.deepEqual(p.order(), ['writer', 'reviewer', 'writer', 'reviewer', 'log'])
+  assert.equal(result.stoppedBy, 'maxNodeVisits')
+  assert.equal(result.runs, 5)
+  assert.deepEqual(
+    validatePipeline(loopWithLog({ maxNodeVisits: 2, onLimit: 'continue' })).errors,
+    [],
+  )
+})
+
+test("pipeline: onLimit 'stop' ends the run at the first refused activation - nothing else starts", async () => {
+  const p = stubbed(loopWithLog({ maxNodeVisits: 2, onLimit: 'stop' }))
+  const result = await p.run()
+  assert.deepEqual(p.order(), ['writer', 'reviewer', 'writer', 'reviewer'])
+  assert.equal(result.stoppedBy, 'maxNodeVisits')
+  assert.equal(result.runs, 4)
+  // Everything still waiting is reported dropped, in the order it was activated: the capped one
+  // by its own cap, the other by the cap that stopped the run.
+  assert.deepEqual(
+    p.events.filter((e) => e.type === 'pipeline.node.skipped'),
+    [
+      {
+        type: 'pipeline.node.skipped',
+        nodeId: 'log',
+        from: ['reviewer', 'reviewer'],
+        reason: 'maxNodeVisits',
+      },
+      {
+        type: 'pipeline.node.skipped',
+        nodeId: 'writer',
+        from: ['reviewer'],
+        reason: 'maxNodeVisits',
+      },
+    ],
+  )
+  assert.deepEqual(p.events.at(-1), {
+    type: 'pipeline.finished',
+    stoppedBy: 'maxNodeVisits',
+    runs: 4,
+  })
+  assert.equal(result.text, 'reviewer output', 'the last visit is what the run ends with')
+
+  // maxRuns stops it the same way.
+  const byRuns = stubbed(loopWithLog({ maxRuns: 3, maxNodeVisits: 50, onLimit: 'stop' }))
+  const r = await byRuns.run()
+  assert.deepEqual(byRuns.order(), ['writer', 'reviewer', 'writer'])
+  assert.equal(r.stoppedBy, 'maxRuns')
+
+  // Under the caps nothing changes.
+  const fine = stubbed(
+    graph('a', nodes('a', 'b'), [edge('a', 'b')], { maxNodeVisits: 1, onLimit: 'stop' }),
+  )
+  const done = await fine.run()
+  assert.deepEqual([fine.order(), done.stoppedBy], [['a', 'b'], undefined])
+})
+
+test('pipeline: limits.onLimit is "continue" or "stop", nothing else', () => {
+  const bad = validatePipeline({
+    ...loopWithLog({}),
+    limits: { onLimit: 'halt' as never },
+  })
+  assert.deepEqual(codes(bad.errors), ['limits'])
+  assert.match(bad.errors[0].message, /onLimit/)
+})
+
+// ── why a route ─────────────────────────────────────────────────────────────
+
+test('pipeline: the reason a runner gives for a route is kept with the route, cut to its bound', async () => {
+  const reviewNode: PipelineNode = { id: 'review', routes: [{ label: 'ok' }, { label: 'fix' }] }
+  const def = graph(
+    'review',
+    [reviewNode, ...nodes('done')],
+    [edge('review', 'done', { kind: 'route', label: 'ok' })],
+  )
+  const long = `the page has every section ${'x'.repeat(600)}`
+  const p = stubbed(def, { review: { text: 'Looks good.', route: 'ok', reason: `  ${long}  ` } })
+  const result = await p.run()
+  const reason = long.slice(0, PIPELINE_LIMITS.maxRouteReasonChars)
+  assert.equal(PIPELINE_LIMITS.maxRouteReasonChars, 500)
+  assert.deepEqual(result.outputs.review, [{ visit: 1, text: 'Looks good.', route: 'ok', reason }])
+  const finished = p.events.find(
+    (e) => e.type === 'pipeline.node.finished' && e.nodeId === 'review',
+  )
+  assert.equal(finished?.reason, reason)
+  const traced = result.trace.find((t) => t.type === 'node' && t.nodeId === 'review')
+  assert.equal(traced?.type === 'node' && traced.reason, reason)
+
+  // A reason without a route (no route, or a label the node does not have) is dropped.
+  for (const answer of [
+    { text: 'Hmm.', reason: 'no idea' },
+    { text: 'Hmm.', route: 'ship-it', reason: 'no idea' },
+    { text: 'Hmm.', route: 'ok', reason: '   ' },
+  ]) {
+    const q = stubbed(def, { review: answer })
+    const r = await q.run()
+    assert.equal('reason' in r.outputs.review[0], false, JSON.stringify(answer))
+  }
+})
+
+test("pipelineRouteReason: a structured answer's reason, one line, bounded", () => {
+  assert.equal(pipelineRouteReason({ route: 'ok', reason: ' all\n  good ' }), 'all good')
+  assert.equal(pipelineRouteReason('{"route":"ok","reason":"fine"}'), 'fine')
+  assert.equal(pipelineRouteReason({ route: 'ok' }), undefined)
+  assert.equal(pipelineRouteReason('ok'), undefined)
+  assert.equal(pipelineRouteReason({ route: 'ok', reason: 3 }), undefined)
+  assert.equal(
+    pipelineRouteReason({ reason: 'y'.repeat(900) })?.length,
+    PIPELINE_LIMITS.maxRouteReasonChars,
+  )
+})
+
+// ── starting at a node ──────────────────────────────────────────────────────
+
+test('pipeline: a run may start at a node, handed the outputs it got before', async () => {
+  const p = stubbed(reviewLoop(), { reviewer: 'APPROVED' })
+  const result = await p.pipeline.run({
+    input: 'the request',
+    start: { nodeId: 'reviewer', from: [{ nodeId: 'writer', name: 'Writer', text: 'draft 2' }] },
+  })
+  assert.deepEqual(p.order(), ['reviewer', 'publisher'])
+  assert.deepEqual(p.calls[0].input, {
+    request: 'the request',
+    from: [{ nodeId: 'writer', name: 'Writer', text: 'draft 2' }],
+    visit: 1,
+  })
+  assert.equal(result.runs, 2)
+  assert.equal(result.text, 'publisher output')
+
+  // A start node that activates nothing is what the run ends with (its inputs are not visits).
+  const alone = stubbed(reviewLoop())
+  const end = await alone.pipeline.run({
+    input: 'x',
+    start: { nodeId: 'publisher', from: [{ nodeId: 'reviewer', text: 'APPROVED' }] },
+  })
+  assert.equal(end.text, 'publisher output')
+
+  // A node the definition does not have is refused before anything runs.
+  const none = stubbed(reviewLoop())
+  await assert.rejects(
+    none.pipeline.run({ input: 'x', start: { nodeId: 'nobody' } }),
+    PipelineValidationError,
+  )
+  assert.deepEqual(none.order(), [])
 })

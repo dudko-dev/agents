@@ -342,10 +342,16 @@ export const validatePipelineDocument = (input: unknown): PipelineDocumentValida
   if (d.limits !== undefined) {
     if (!isObject(d.limits)) c.add('/limits', 'type', 'must be an object')
     else {
-      c.known('/limits', d.limits, ['maxNodeVisits', 'maxRuns'])
+      c.known('/limits', d.limits, ['maxNodeVisits', 'maxRuns', 'onLimit'])
       if (d.limits.maxNodeVisits !== undefined)
         c.int('/limits/maxNodeVisits', d.limits.maxNodeVisits, 1, L.maxNodeVisits)
       if (d.limits.maxRuns !== undefined) c.int('/limits/maxRuns', d.limits.maxRuns, 1, L.maxRuns)
+      if (
+        d.limits.onLimit !== undefined &&
+        d.limits.onLimit !== 'continue' &&
+        d.limits.onLimit !== 'stop'
+      )
+        c.add('/limits/onLimit', 'enum', 'must be "continue" or "stop"')
     }
   }
 

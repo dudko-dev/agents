@@ -128,6 +128,12 @@ export const invalidDocuments = (): [string, unknown, string, string][] => [
   ],
   ['a bad join', with_((d) => (d.nodes[2]!.join = 'some')), '/nodes/2/join', 'enum'],
   ['limits out of range', with_((d) => (d.limits = { maxRuns: 0 })), '/limits/maxRuns', 'range'],
+  [
+    'onLimit not an action',
+    with_((d) => (d.limits = { onLimit: 'halt' as never })),
+    '/limits/onLimit',
+    'enum',
+  ],
   ['tools not a list', with_((d) => (d.nodes[0]!.tools = 'word_count')), '/nodes/0/tools', 'type'],
   [
     'a bad secret name',

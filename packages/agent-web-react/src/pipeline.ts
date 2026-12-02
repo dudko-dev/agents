@@ -41,11 +41,16 @@ export type { PipelineInspectorProps, PipelineOption } from './pipeline/Pipeline
 
 // ── The hook and the headless state (the pure event → UI reducer) ────────────
 export { usePipeline } from './pipeline/use-pipeline.js'
-export type { UsePipelineOptions, UsePipelineReturn } from './pipeline/use-pipeline.js'
+export type {
+  UsePipelineOptions,
+  UsePipelineReturn,
+  UsePipelineRunOptions,
+} from './pipeline/use-pipeline.js'
 export {
   pipelineStateReducer,
   createInitialPipelineState,
   pipelineNodeView,
+  PIPELINE_VIEW_LIMITS,
 } from '@dudko.dev/agent-web-ui/pipeline'
 export type {
   PipelineAction,
@@ -53,8 +58,10 @@ export type {
   PipelineNodeActivity,
   PipelineNodeStatus,
   PipelineNodeView,
+  PipelineFileChangeView,
   PipelineOutputView,
   PipelineRunStatus,
+  PipelineToolCallView,
   PipelineUiState,
   PipelineVisitView,
 } from '@dudko.dev/agent-web-ui/pipeline'

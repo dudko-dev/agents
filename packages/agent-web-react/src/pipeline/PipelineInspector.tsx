@@ -607,6 +607,26 @@ const PipelineForm = ({ props, L }: { props: PipelineInspectorProps; L: Pipeline
           L={L}
         />
       </div>
+      <Field label={L.fieldOnLimit}>
+        {(id) => (
+          <select
+            id={id}
+            className="awr-pinput"
+            value={value.limits?.onLimit ?? 'continue'}
+            disabled={readOnly}
+            onChange={(e) =>
+              onChange(
+                setLimits(value, {
+                  onLimit: e.target.value === 'stop' ? 'stop' : undefined,
+                }),
+              )
+            }
+          >
+            <option value="continue">{L.onLimitContinue}</option>
+            <option value="stop">{L.onLimitStop}</option>
+          </select>
+        )}
+      </Field>
       <p className="awr-pfield__hint">{L.counts(value.nodes.length, value.edges.length)}</p>
     </>
   )

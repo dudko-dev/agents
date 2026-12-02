@@ -49,6 +49,7 @@ export const pipelineDocumentJsonSchema = {
       properties: {
         maxNodeVisits: { type: 'integer', minimum: 1, maximum: L.maxNodeVisits },
         maxRuns: { type: 'integer', minimum: 1, maximum: L.maxRuns },
+        onLimit: { enum: ['continue', 'stop'] },
       },
     },
     nodes: { type: 'array', minItems: 1, maxItems: L.maxNodes, items: { $ref: '#/$defs/node' } },
