@@ -230,7 +230,29 @@ export const nodeMcpHeaders = (
   return { headers, problems }
 }
 
-/** The node's MCP servers with its secret headers added (the server's own headers kept). */
+type FetchLike = (url: string | URL, init?: RequestInit) => Promise<Response>
+
+/**
+ * A fetch that follows no redirect: a server given a secret header must not pass it on to a host
+ * it names (`redirect: 'error'` is not in workerd, so `manual` and a 3xx refused here).
+ */
+export const noRedirectFetch =
+  (base?: FetchLike): FetchLike =>
+  async (url, init) => {
+    const res = await (base ?? ((u, i) => fetch(u, i)))(url, { ...init, redirect: 'manual' })
+    if (res.status >= 300 && res.status < 400) {
+      await res.body?.cancel().catch(() => {})
+      throw new Error(
+        `an MCP server given a secret header answered a redirect (${res.status}): not followed`,
+      )
+    }
+    return res
+  }
+
+/**
+ * The node's MCP servers with its secret headers added (the server's own headers kept), each such
+ * server with a fetch that follows no redirect (`noRedirectFetch`).
+ */
 export const withMcpHeaders = <C extends { mcpServers?: Record<string, unknown> }>(
   config: C,
   headers: Record<string, Record<string, string>>,
@@ -246,7 +268,13 @@ export const withMcpHeaders = <C extends { mcpServers?: Record<string, unknown> 
     const kept = Object.entries(
       isRecord(own.headers) ? (own.headers as Record<string, string>) : {},
     ).filter(([h]) => !replaced.has(h.toLowerCase()))
-    servers[server] = { ...own, headers: { ...Object.fromEntries(kept), ...add } }
+    servers[server] = {
+      ...own,
+      headers: { ...Object.fromEntries(kept), ...add },
+      fetch: noRedirectFetch(
+        typeof own.fetch === 'function' ? (own.fetch as FetchLike) : undefined,
+      ),
+    }
   }
   return { ...config, mcpServers: servers }
 }
@@ -272,7 +300,11 @@ export const runDefinitionOf = (doc: PipelineDocument): ReturnType<typeof docume
 export const strayingSecrets = (settings: Record<string, unknown> | undefined): string[] => {
   const out: string[] = []
   const walk = (v: unknown, path: string, depth: number): void => {
-    if (depth > 16) return
+    if (depth > 16) {
+      // Deeper than any setting goes: not walked, so not cleared either - named as a problem.
+      if (Array.isArray(v) || isRecord(v)) out.push(`${path} (nested too deep to check)`)
+      return
+    }
     if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${path}/${i}`, depth + 1))
     if (!isRecord(v)) return
     if (typeof v.$secret === 'string') return void out.push(path)

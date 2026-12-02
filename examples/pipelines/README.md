@@ -112,8 +112,9 @@ validator, the JSON Schema and the converters. In short:
 - **Conditions are data**: `always`, `contains`, `matches` (a linear-time regular expression
   subset), `route` (a label the node picked after it answered), `otherwise`.
 - **References by name**: tools (a native tool of the executor, or `<server>__<tool>`), MCP servers,
-  skills, models, and **secrets** - a node's `secrets`, or `{ "$secret": "NAME" }` anywhere in its
-  `settings`. Never a value: a string that looks like a key or a token (provider key shapes,
+  skills, models, and **secrets** - a node's `secrets`, or `{ "$secret": "NAME" }` in its
+  `settings` (the format allows one anywhere there; this executor uses a secret only in
+  `settings.mcpHeaders` and refuses a run with one elsewhere - "Secrets" below). Never a value: a string that looks like a key or a token (provider key shapes,
   private keys, JWTs, bearer credentials, `password=...`, long random runs), or any value under a
   key such as `apiKey` / `token` / `password`, is refused with the path where it is - and the
   value is not echoed.
@@ -125,7 +126,7 @@ validator, the JSON Schema and the converters. In short:
   `maxStepsPerTask` (unset: `AGENT_MAX_STEPS_PER_TASK`), `thinking` its thinking (`off` = none,
   unset = the provider's default; it also applies to the node's route call). `temperature` is
   **not applied** here (the Node agent has no temperature setting; the provider's default is
-  used): the run's log says so for each visit. The swarm's own pipelines (a session agent calling
+  used): the Worker's log says so for each visit (not the run's events). The swarm's own pipelines (a session agent calling
   one) do not read `settings.agent`.
 - A save is checked three ways: this executor's zod schema (`src/format-zod.ts`, held to the
   format's validator and JSON Schema by `tests/format.test.ts`), the format's validator (references
@@ -252,10 +253,13 @@ machine), a secret not listed in the node's `secrets` (what a node may use is li
 reviewer sees it), a secret the scope does not bind to that server, a header the transport owns
 (`Host`, `Content-*`, `Accept`, `Cookie`, `Mcp-*`, ...), the same header twice, a value that is not
 visible ASCII (with spaces and tabs), and a `$secret` anywhere else in a node's settings (this
-executor uses secrets as MCP headers only). A secret removed after a run
-started fails the next visit that needs it. A value is in the node's agent config only - built for
+executor uses secrets as MCP headers only; settings nested too deep to check are refused too). A
+secret removed or a scope changed after a run started fails the next visit that needs it, at once (not
+retried). A value is in the node's agent config only - built for
 each visit, never stored, logged or sent in an event (`src/secrets.ts`, `tests/secrets.test.ts`).
-What the executor cannot stop: a server that echoes a request header back (in a tool's result, or
+A server given a secret header is not followed when it answers a redirect (the visit's MCP
+connection fails instead): the header never reaches the host it points to. What the executor
+cannot stop: a server that echoes a request header back (in a tool's result, or
 an error body the MCP client quotes) hands it to the node's agent - and so to the run's record.
 Bind a secret only to servers you trust with it.
 

@@ -88,7 +88,10 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
   `runDefinitionOf`, since the converter leaves it out -, no transport-owned header, once per
   server case-insensitively and replacing the server's own, visible ASCII only; a `$secret`
   anywhere else refused, `strayingSecrets`), checked at the
-  run's start (`runProblemFor`) and again at each visit (`nodeConfigOf`); every problem names, never
+  run's start (`runProblemFor`) and again at each visit (`nodeConfigOf`; a problem there ends the
+visit before its agent and is not retried - `fatal`, the Workflow's `NonRetryableError`); a server
+given a secret follows no redirect (`noRedirectFetch`); settings nested too deep to check are a
+problem, not passed; every problem names, never
   shows, the value; a value is in the visit's agent config only.
 
 ## Commands

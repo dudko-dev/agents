@@ -1,6 +1,7 @@
 // The Workflow of one run attempt (`run-<runId>-<attempt>`): attempt.ts over the real `step` and
 // the run's object. Thin on purpose - the logic replays in the unit tests.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
+import { NonRetryableError } from 'cloudflare:workflows'
 import { ignoredAgentSettings } from './agent-settings.ts'
 import { runAttempt, type IRunPort, type IStep } from './attempt.ts'
 import type { Env, IAttemptParams } from './env.ts'
@@ -28,6 +29,8 @@ export class RunWorkflow extends WorkflowEntrypoint<Env, IAttemptParams> {
           }
           return nodeConfigOf(this.env)(node)
         },
+        // A node's config problem (a secret removed, a scope changed) fails again on a retry.
+        fatal: (err) => new NonRetryableError(err.message),
         log: (level, message, fields) => log[level](message, { runId, ...fields }),
       }),
     })

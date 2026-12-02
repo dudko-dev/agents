@@ -26,6 +26,9 @@ export interface IVisitDeps {
   pickRoute?: typeof pickPipelineRoute
   log?: (level: 'warn' | 'error', message: string, fields: Record<string, unknown>) => void
   stopPollMs?: number
+  // What a node's config problem is thrown as (the Workflow's `NonRetryableError`: a secret
+  // removed or a scope changed fails again on every retry). Default: the error as it is.
+  fatal?: (err: Error) => Error
 }
 
 class FencedError extends Error {
@@ -64,6 +67,25 @@ export const createVisitRunner =
     if (begin.kind === 'done') return { status: 'done', ...begin.output }
     if (begin.kind !== 'run') return { status: 'stopped' }
     const { runId, resume, token } = begin
+
+    // The node's config before anything that must be cleaned up (the intervals below): a problem
+    // with it (a secret removed since the run started, by name) ends the visit in error at once.
+    let config: IAgentConfig
+    try {
+      config = deps.nodeConfig(node)
+    } catch (err) {
+      const e = err instanceof Error ? err : new Error(String(err))
+      deps.log?.('warn', 'node config failed', {
+        node: node.id,
+        visit: input.visit,
+        error: e.message,
+      })
+      await port.visitEnd(attempt, node.id, input.visit, token, {
+        status: 'error',
+        error: e.message,
+      })
+      throw deps.fatal ? deps.fatal(e) : e
+    }
 
     const stop = new AbortController()
     const poll = setInterval(() => {
@@ -108,13 +130,13 @@ export const createVisitRunner =
         load: (id) => port.journal(id),
       },
     }
-    const config = deps.nodeConfig(node)
-    const agent = await (deps.createAgent ?? createAgent)({ ...config, persistence })
     const ended = async (end: Parameters<IRunPort['visitEnd']>[4]) => {
       await flush()
       await port.visitEnd(attempt, node.id, input.visit, token, end)
     }
+    let agent: Awaited<ReturnType<typeof createAgent>> | undefined
     try {
+      agent = await (deps.createAgent ?? createAgent)({ ...config, persistence })
       let result
       try {
         result = await agent.run(
@@ -166,6 +188,6 @@ export const createVisitRunner =
       clearInterval(poll)
       clearInterval(timer)
       await flush()
-      await agent.close().catch(() => {})
+      await agent?.close().catch(() => {})
     }
   }

@@ -11,7 +11,11 @@ import {
   secretStoreOf,
   withMcpHeaders,
 } from '../src/secrets.ts'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { nodeConfigOf } from '../src/runtime.ts'
 import { testApi } from './helpers/api.ts'
+import { agentEnv } from './helpers/script.ts'
 
 const VALUE = 'not-a-real-key-value-for-tests'
 const store = secretStoreOf({
@@ -140,6 +144,13 @@ test('guard: a $secret anywhere else in the settings is named (this executor use
     ['settings/auth', 'settings/list/0/deep'],
   )
   assert.deepEqual(strayingSecrets(undefined), [])
+  // Deeper than the walk goes: named as a problem, not passed silently.
+  let deep: Record<string, unknown> = { $secret: 'DOCS_KEY' }
+  for (let i = 0; i < 20; i++) deep = { x: deep }
+  const found = strayingSecrets({ deep })
+  assert.equal(found.length, 1)
+  assert.match(found[0]!, /^settings\/deep(\/x)+ \(nested too deep to check\)$/)
+  assert.deepEqual(strayingSecrets({ flat: { a: { b: 1 } } }), [])
 })
 
 test("merge: the secret headers go with the server's own; another server or one without a url is untouched", () => {
@@ -150,10 +161,12 @@ test("merge: the secret headers go with the server's own; another server or one 
     },
   }
   const out = withMcpHeaders(config, { docs: { Authorization: VALUE } })
-  assert.deepEqual(out.mcpServers.docs, {
+  const { fetch: docsFetch, ...docs } = out.mcpServers.docs as Record<string, unknown>
+  assert.deepEqual(docs, {
     url: 'https://docs.example/mcp',
     headers: { 'X-Team': 'a', Authorization: VALUE },
   })
+  assert.equal(typeof docsFetch, 'function', 'a server given a secret gets a no-redirect fetch')
   // The node's header replaces the server's own of that name, whatever its case.
   const own = {
     mcpServers: { docs: { url: 'https://docs.example/mcp', headers: { authorization: 'op' } } },
@@ -234,4 +247,129 @@ test('API: the store by name in capabilities; a run with a bad header refused be
   })
   assert.equal(r.status, 422)
   assert.equal(r.body.error.code, 'unresolved_reference')
+})
+
+// The Worker's env for nodeConfigOf: the agent, one MCP server, the store and its scope.
+const workerEnv = (o: Record<string, string> = {}) => ({
+  ...agentEnv('http://127.0.0.1:9/v1'),
+  MCP_SERVERS: JSON.stringify({
+    docs: { url: 'https://docs.example/mcp', headers: { 'X-Team': 'a' } },
+    other: { url: 'https://other.example/mcp' },
+  }),
+  PIPELINE_SECRET_DOCS_KEY: VALUE,
+  PIPELINE_SECRETS_SCOPE: JSON.stringify({ DOCS_KEY: ['docs'] }),
+  ...o,
+})
+const visitNode = () =>
+  ({
+    id: 'publish',
+    instructions: 'Publish.',
+    mcpServers: ['docs'],
+    secrets: ['DOCS_KEY'],
+    settings: { mcpHeaders: { docs: { Authorization: { $secret: 'DOCS_KEY' } } } },
+  }) as never
+
+test("visit: nodeConfigOf puts the secret header on the node's server config, nowhere else", () => {
+  const config = nodeConfigOf(workerEnv())(visitNode())
+  const docs = config.mcpServers.docs as { headers?: Record<string, string>; fetch?: unknown }
+  assert.deepEqual(docs.headers, { 'X-Team': 'a', Authorization: VALUE })
+  assert.equal(typeof docs.fetch, 'function')
+  assert.equal(JSON.stringify(config.mcpServers.other ?? {}).includes(VALUE), false)
+})
+
+test('guard visit: a secret removed or a scope changed since the start fails the visit, by name', () => {
+  const cases: [string, Record<string, string>, RegExp][] = [
+    [
+      'removed',
+      { PIPELINE_SECRET_DOCS_KEY: '' },
+      /secret "DOCS_KEY" is not in this executor's store/,
+    ],
+    [
+      'scope changed',
+      { PIPELINE_SECRETS_SCOPE: JSON.stringify({ DOCS_KEY: ['other'] }) },
+      /secret "DOCS_KEY" may not go to "docs"/,
+    ],
+  ]
+  for (const [what, env, message] of cases) {
+    assert.throws(
+      () => nodeConfigOf(workerEnv(env))(visitNode()),
+      (err: Error) => {
+        assert.match(err.message, message, what)
+        assert.ok(!err.message.includes(VALUE), `${what}: the value is never in the error`)
+        return true
+      },
+    )
+  }
+})
+
+const listen = (server: Server) =>
+  new Promise<string>((r) =>
+    server.listen(0, '127.0.0.1', () =>
+      r(`http://127.0.0.1:${(server.address() as AddressInfo).port}`),
+    ),
+  )
+
+test('guard redirect: a server given a secret header is not followed to where it redirects', async () => {
+  const seen: (string | undefined)[] = []
+  const elsewhere = createServer((req, res) => {
+    seen.push(req.headers.authorization)
+    res.end('{}')
+  })
+  const there = await listen(elsewhere)
+  const docs = createServer((_req, res) => {
+    res.writeHead(302, { location: `${there}/steal` })
+    res.end()
+  })
+  const url = await listen(docs)
+  try {
+    const out = withMcpHeaders(
+      { mcpServers: { docs: { url } } },
+      { docs: { Authorization: VALUE } },
+    )
+    const f = (
+      out.mcpServers.docs as unknown as { fetch: (u: string, i?: RequestInit) => Promise<Response> }
+    ).fetch
+    await assert.rejects(
+      f(url, { method: 'POST', headers: { authorization: VALUE } }),
+      /answered a redirect \(302\): not followed/,
+    )
+    assert.deepEqual(seen, [], 'the secret never reached the other host')
+    // A server's own fetch is kept, under the same rule.
+    const calls: string[] = []
+    const own = withMcpHeaders(
+      {
+        mcpServers: {
+          docs: {
+            url,
+            fetch: (u: string | URL, i?: RequestInit) => (
+              calls.push(String(i?.redirect)),
+              fetch(u, i)
+            ),
+          },
+        },
+      },
+      { docs: { Authorization: VALUE } },
+    )
+    await assert.rejects((own.mcpServers.docs as { fetch: typeof f }).fetch(url))
+    assert.deepEqual(calls, ['manual'])
+  } finally {
+    docs.close()
+    elsewhere.close()
+  }
+})
+
+test("API: a created run's stored definition keeps each node's secrets", async () => {
+  const api = testApi({ secrets: { DOCS_KEY: VALUE } })
+  const good = doc({ mcpHeaders: { docs: { Authorization: { $secret: 'DOCS_KEY' } } } })
+  assert.equal((await api.json('/v1/pipelines', { method: 'POST', body: good })).status, 201)
+  const r = await api.json('/v1/pipelines/publishing/versions/1/runs', {
+    method: 'POST',
+    body: { input: 'go' },
+  })
+  assert.equal(r.status, 201)
+  const loaded = api.runs.get(r.body.run.runId)!.core.load(1)
+  assert.ok(loaded.ok)
+  const nodes = (loaded.definition as { nodes: { id: string; secrets?: string[] }[] }).nodes
+  assert.deepEqual(nodes.find((n) => n.id === 'publish')!.secrets, ['DOCS_KEY'])
+  assert.ok(!JSON.stringify(loaded.definition).includes(VALUE))
 })

@@ -333,11 +333,13 @@ package, six private apps and private examples (with their shared package):
   record, node visits, events, the agents' snapshots and call journal) and one for the catalog, a
   Workflow instance per run attempt with the core's graph engine as the scheduler, live events
   (SSE), retry of the node a run failed at (done visits answered from their records, the failed one
-  resumed from its journal), cancel; a run refused while a referenced name does not resolve (no
-  secrets store yet). Built on swarm-cloudflare's `./worker` (the agent setup, a node's config, the
-  log filter) and swarm-shared's HTTP plumbing. `build` is `wrangler deploy --dry-run` (offline);
-  `test:e2e` runs `wrangler dev` with a scripted model - CI runs it in `pipelines.yml`. Nothing
-  here deploys; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the rules.
+  resumed from its journal), cancel; a run refused while a referenced name does not resolve; a
+  secrets store (`PIPELINE_SECRET_<NAME>` Worker secrets, names only through the API, each bound
+  to its MCP servers) whose values go only into a node's MCP headers (`settings.mcpHeaders`). Built
+  on swarm-cloudflare's `./worker` (the agent setup, a node's config, the log filter) and
+  swarm-shared's HTTP plumbing. `build` is `wrangler deploy --dry-run` (offline); `test:e2e` runs
+  `wrangler dev` with a scripted model - CI runs it in `pipelines.yml`. Nothing here deploys; the
+  owner does (its README's "Deploying"). Its own `CLAUDE.md` has the rules.
 - `examples/support-cloudflare` — `support-cloudflare` (private, NEVER published; not in
   `release-plan.mjs`, and must stay out of it): the public support chat of agent.dudko.dev, the
   Worker `agent-support` - `swarm-cloudflare`'s runtime re-exported as it is (its `./worker`

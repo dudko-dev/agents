@@ -37,6 +37,8 @@ export const fakeStep = (cache = new Map<string, unknown>()): IFakeStep => {
           return stored
         } catch (err) {
           last = err
+          // As the engine: a NonRetryableError ends the step's retries.
+          if ((err as Error | undefined)?.name === 'NonRetryableError') break
         }
       }
       throw last
