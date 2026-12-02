@@ -2,8 +2,8 @@
 // one applies, its files read on demand with read_skill_file):
 //
 //   library-usage   the project's docs, cut into sections (knowledge.generated.json, built from
-//                   the libraries', examples' and apps' READMEs and docs by scripts/knowledge.mjs - `--check` fails the build when
-//                   they changed and the file did not)
+//                   the libraries', examples' and apps' READMEs and docs by scripts/knowledge.mjs -
+//                   nx's `knowledge` target, before typecheck / build / test; not committed)
 //   sponsorship     the ways to support the project (the same file: the site's DONATE list,
 //                   checked against .github/FUNDING.yml)
 //   contact-author  when and how to use the contact_author tool

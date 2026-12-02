@@ -39,7 +39,8 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
 - `src/agent.ts` - the agent's config and setup (TWO tools). `src/prompt.ts` - the system prompt
   (run-stable) and the fixed refusals. `src/skills.ts` - the four skills. `src/site.ts` -
   open_site_page (the generated list of the site's pages; a security boundary).
-  `src/knowledge.generated.json` - GENERATED (`scripts/knowledge.mjs`, `--check` in `build`).
+  `src/knowledge.generated.json` - GENERATED, not committed (gitignored): `scripts/knowledge.mjs`,
+  the nx target `knowledge`, which typecheck, build, test and test:e2e depend on.
 - `src/classifier.ts`, `src/gate.ts` - the classifier in front of the agent; `src/contact.ts` -
   contact_author; `src/reply-contact.ts` - its reply contact, parsed from the visitor's words;
   `src/turnstile.ts`, `src/admission.ts`, `src/counter.ts` (+ `src/durable.ts`, `CounterDO`) -
@@ -72,7 +73,11 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
 - **Admission runs after the swarm's auth** (swarm-shared's `admit`): never move a stateful check
   in front of the credential (`worker.ts` only checks the body's shape before it).
 - **No message text in logs**, at any level.
-- The knowledge file is regenerated, never edited: `pnpm --filter support-cloudflare knowledge`.
+- The knowledge file is generated, never edited and never committed: nx's `knowledge` target writes
+  it (atomically, only when it changed) before every task that reads it - typecheck, build, test,
+  test:e2e, and the site's test:e2e; `pnpm dev` writes it too. Anything new that reads it gets the
+  same `dependsOn`, never a `pre*` script (several tasks writing one file race). By hand:
+  `pnpm nx knowledge support-cloudflare`. Its caps (`TOTAL_MAX` etc.) still fail the task.
 - The prompt stays run-stable: nothing per call in `SYSTEM_PROMPT`.
 
 ## Commands
