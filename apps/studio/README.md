@@ -93,17 +93,14 @@ The Studio opens straight into work - no executor, no account:
   Escape or Exit full screen brings it back.
 - **What happened at each step**: every node visit in the results opens to what it got (the
   request, or each output it was handed), its output, its route AND why (the router's reason), its
-  tool calls (input and result, clipped), its tokens, estimated cost and time, the files it wrote,
+  tool calls (input and result, clipped), its tokens and time, the files it wrote,
   and the workspace as it was right after it (**Files after …**: browse it, preview its site,
   download it as a .zip) - its node highlighted on the canvas. The final answer shows what the run
   made: "The site is built" with **Preview site**, **Open files** and **Download .zip** (and a bar
   above the editor says so when the run ends), never just "Nothing yet".
-- **The budget** (Model panel): a run stops when its estimated cost reaches **$2** or its tokens
-  **2,000,000** - whichever comes first, both yours to change. Dollars come from the providers'
-  list prices where they are known (`src/prices.ts`, Anthropic's models); a model without a known
-  price counts by its tokens. The spend shows live beside Run, per visit in the results, and in
-  the run's history. A run stopped by its budget or by a limit of the pipeline is **Stopped at a
-  limit**, with which one.
+- **A limit ends the run**: a run that reaches a limit of its pipeline (`limits.onLimit:
+  'stop'`) is **Stopped at a limit**, saying which node reached which one, with what it had.
+  Usage is shown in tokens (per visit and for the run), never as an amount of money.
 - **Files** (`src/FilesView.tsx`): the tree beside the file picked - a page opens in the live
   Preview, a picture as a picture, Markdown rendered, anything else as text (SVG as text: it can
   carry script) - each file and the whole workspace to download. The same view shows a snapshot
@@ -158,7 +155,7 @@ The Studio opens straight into work - no executor, no account:
   can navigate the frame itself to another address - that is a navigation, not a connection.
 - **Runs** are kept on the device (the last 50 of each pipeline): the request, the version and the
   model, every node visit with all of the above - written after EVERY visit, not only at the end,
-  so a run a closed page left behind (**Interrupted**) keeps what it had -, its spend, and the
+  so a run a closed page left behind (**Interrupted**) keeps what it had -, and the
   workspace files after each visit (IndexedDB stores `snapshots` and `blobs`, each distinct
   content kept once; dropped with the run). A failed, cancelled, interrupted or stopped-at-a-limit
   run has **Run again** (the whole pipeline, the same request), and every visit has **Run again

@@ -165,8 +165,6 @@ export interface PipelineLabels {
   toolRunning: string
   fileWritten: string
   fileDeleted: string
-  /** An estimated cost, already formatted ("$0.012"). */
-  cost: (amount: string) => string
   /** A duration, already formatted ("1m 05s"). */
   took: (duration: string) => string
 
@@ -350,7 +348,6 @@ export const defaultPipelineLabels: PipelineLabels = {
   toolRunning: 'running',
   fileWritten: 'written',
   fileDeleted: 'deleted',
-  cost: (amount) => `≈ ${amount}`,
   took: (duration) => duration,
 
   fullscreen: 'Full screen',

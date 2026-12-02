@@ -59,19 +59,6 @@ import { snapshotSource, workspaceSource, type FileSource } from './file-source.
 import { entryPagesOf } from './file-tree.ts'
 import { downloadZip, FilesView } from './FilesView.tsx'
 import {
-  addSpend,
-  costOf as usdOf,
-  NO_SPEND,
-  overBudget,
-  priceOf,
-  PRICES_READ,
-  readBudget,
-  saveBudget,
-  type RunBudget,
-  type Spend,
-} from './prices.ts'
-import { formatUsd } from '@dudko.dev/agent-web-ui'
-import {
   buildImageModel,
   buildModel,
   choiceLabel,
@@ -172,10 +159,9 @@ const STATUS_OF: Record<string, LocalRun['status']> = {
   stopped: 'cancelled',
 }
 
-/** How a run ended, for its record: a cap or the budget is a limit, not a finish. */
-const endStatusOf = (s: PipelineUiState, budgetHit: boolean): LocalRun['status'] =>
-  budgetHit ||
-  (s.status === 'done' && (s.stoppedBy === 'maxNodeVisits' || s.stoppedBy === 'maxRuns'))
+/** How a run ended, for its record: a cap of the pipeline is a limit, not a finish. */
+const endStatusOf = (s: PipelineUiState): LocalRun['status'] =>
+  s.status === 'done' && (s.stoppedBy === 'maxNodeVisits' || s.stoppedBy === 'maxRuns')
     ? 'limit'
     : (STATUS_OF[s.status] ?? 'failed')
 
@@ -205,10 +191,6 @@ const filesOfRunNow = (
   for (const list of Object.values(produced)) for (const p of list) written.add(p)
   return [...written].sort()
 }
-
-/** Dollars and tokens, as one line. */
-const spendText = (spend: Spend): string =>
-  `${spend.usd > 0 ? `≈ ${formatUsd(spend.usd)} · ` : ''}${Math.round(spend.tokens / 1000)}k tokens`
 
 /** What a run made: its site (the preview), its files - in the final answer, never "Nothing yet". */
 const RunOutputCard = ({
@@ -264,8 +246,6 @@ const ModelPanel = ({
   ready,
   disabled,
   device,
-  budget,
-  onBudget,
 }: {
   choice: ModelChoice
   onChoice: (c: ModelChoice) => void
@@ -276,8 +256,6 @@ const ModelPanel = ({
   disabled: boolean
   /** The model on this device (WebLLM): loaded only when the person asks. */
   device: UseWebLLMModelReturn
-  budget: RunBudget
-  onBudget: (b: RunBudget) => void
 }) => {
   const info = providerInfo(choice.provider)
   const [key, setKey] = useState('')
@@ -459,45 +437,6 @@ const ModelPanel = ({
             </button>
           </form>
         )}
-        <div className="st-budget" data-testid="budget">
-          <label className="st-field">
-            <span>Stop a run at (US $, estimated)</span>
-            <input
-              name="budget-usd"
-              type="number"
-              inputMode="decimal"
-              min={0.01}
-              step={0.5}
-              value={budget.usd}
-              disabled={disabled}
-              onChange={(e) => {
-                const usd = Number(e.target.value)
-                if (Number.isFinite(usd) && usd > 0) onBudget({ ...budget, usd })
-              }}
-            />
-          </label>
-          <label className="st-field">
-            <span>…or at tokens</span>
-            <input
-              name="budget-tokens"
-              type="number"
-              inputMode="numeric"
-              min={1000}
-              step={100000}
-              value={budget.tokens}
-              disabled={disabled}
-              onChange={(e) => {
-                const tokens = Number(e.target.value)
-                if (Number.isFinite(tokens) && tokens > 0) onBudget({ ...budget, tokens })
-              }}
-            />
-          </label>
-          <small className="st-muted">
-            The run stops when either is reached ($2 and 2M tokens unless you change them). Dollars
-            are estimated from the provider’s list prices where they are known ({PRICES_READ}); a
-            model without a known price counts by its tokens.
-          </small>
-        </div>
         {choice.provider === 'device' ? (
           <p className="st-muted st-small">
             Licence:{' '}
@@ -638,7 +577,6 @@ const LocalRunPanel = ({
   onBack,
   onCancel,
   onRunAgain,
-  costOf,
   renderVisitExtra,
   final,
   onOpenFile,
@@ -650,10 +588,6 @@ const LocalRunPanel = ({
   onBack: () => void
   onCancel: () => void
   onRunAgain: () => void
-  costOf: (
-    usage: { inputTokens: number; outputTokens: number },
-    visit: PipelineVisitView,
-  ) => number | undefined
   renderVisitExtra: (visit: PipelineVisitView) => ReactNode
   final: ReactNode
   onOpenFile: (path: string, visit: PipelineVisitView) => void
@@ -684,7 +618,6 @@ const LocalRunPanel = ({
           <span className="st-muted">
             {run.pipeline} · v{run.version}
             {run.model ? ` · ${run.model}` : ''}
-            {run.spend ? ` · ${spendText(run.spend)}` : ''}
           </span>
           <Status status={live ? 'running' : run.status} />
         </div>
@@ -750,7 +683,6 @@ const LocalRunPanel = ({
                 definition={definition}
                 renderContent={(text) => <Markdown text={text} />}
                 final={final}
-                costOf={costOf}
                 onOpenFile={onOpenFile}
                 renderVisitExtra={renderVisitExtra}
                 onVisitFocus={(v) => setFocused(v?.nodeId)}
@@ -830,15 +762,6 @@ export const LocalStudio = ({
     path?: string
     zipSuffix?: string
   }>()
-  // The run's budget (Model panel), and what the run going on has spent.
-  const [budget, setBudgetState] = useState<RunBudget>(readBudget)
-  const setBudget = (b: RunBudget) => {
-    setBudgetState(b)
-    saveBudget(b)
-  }
-  const [spend, setSpend] = useState<Spend>(NO_SPEND)
-  const spendRef = useRef<Spend>(NO_SPEND)
-  const budgetHit = useRef<string | undefined>(undefined)
   // The snapshots of the workspace after each visit, by run.
   const [snaps, setSnaps] = useState<Record<string, LocalSnapshot[]>>({})
   const [lastRunId, setLastRunId] = useState<string>()
@@ -857,18 +780,6 @@ export const LocalStudio = ({
   }, [keys, keyVersion])
 
   const info = providerInfo(choice.provider)
-  // What a node's tokens cost: its own model's price, else the default model's (if known).
-  const priceOfNode = (nodeId: string) => {
-    const node = definition?.nodes.find((n) => n.id === nodeId)
-    return priceOf(node?.model ?? (choice.provider === 'device' ? undefined : choice.model))
-  }
-  const costOfVisit = (
-    usage: { inputTokens: number; outputTokens: number },
-    visit: { nodeId: string },
-  ): number | undefined => {
-    const price = priceOfNode(visit.nodeId)
-    return price ? usdOf(usage, price) : undefined
-  }
   // A model on this device: nothing is downloaded until the person asks (Download and load).
   const deviceChoice = DEVICE_MODELS.find((m) => m.id === choice.model) ?? DEVICE_MODELS[0]!
   const device = useWebLLMModel(deviceChoice.id, {
@@ -1359,10 +1270,6 @@ export const LocalStudio = ({
     },
     [workspace, store],
   )
-  const priceRef = useRef(priceOfNode)
-  priceRef.current = priceOfNode
-  const budgetRef = useRef(budget)
-  budgetRef.current = budget
   const onEvent = useCallback(
     (event: AgentEvent) => {
       const e = event as AgentEvent & {
@@ -1376,27 +1283,10 @@ export const LocalStudio = ({
       const runId = liveRun.current?.run.runId
       if (e.type === 'pipeline.started') {
         setProduced({})
-        spendRef.current = NO_SPEND
-        setSpend(NO_SPEND)
-        budgetHit.current = undefined
         if (runId) snapshotNow(runId, {})
       }
       if (e.type === 'pipeline.node.finished' && runId)
         snapshotNow(runId, { nodeId: e.nodeId, visit: e.visit })
-      // The budget: every node's tokens as they arrive, priced by its own model.
-      if (e.type === 'usage' && e.nodeId && e.usage) {
-        const next = addSpend(spendRef.current, e.usage, priceRef.current(e.nodeId))
-        spendRef.current = next
-        setSpend(next)
-        const over = overBudget(next, budgetRef.current)
-        if (over && !budgetHit.current) {
-          budgetHit.current =
-            over === 'usd'
-              ? `The run reached its budget (${formatUsd(budgetRef.current.usd)}, estimated): stopped. Raise it in the Model panel to let a run go further.`
-              : `The run reached its budget of ${budgetRef.current.tokens.toLocaleString('en-US')} tokens: stopped. Raise it in the Model panel to let a run go further.`
-          stopRef.current()
-        }
-      }
       if (e.type !== 'step.tool-result' || !e.ok || !e.nodeId) return
       const out = e.output as { written?: unknown; path?: unknown } | undefined
       const path =
@@ -1431,25 +1321,20 @@ export const LocalStudio = ({
     liveRun.current = undefined
     onBusyChange(false)
     const at = Date.now()
-    const hit = budgetHit.current
     const capped = pipeline.capped
     const limitError =
-      !hit && capped && pipeline.status === 'done'
+      capped && pipeline.status === 'done'
         ? `Stopped at a limit: ${definition?.nodes.find((n) => n.id === capped.nodeId)?.name ?? capped.nodeId} reached its ${capped.reason === 'maxNodeVisits' ? 'visit limit' : 'run limit'}. The outputs and files below are what the run had then.`
         : undefined
-    if (hit) setError(hit)
-    else if (limitError) setError(limitError)
+    if (limitError) setError(limitError)
     const ended: LocalRun = {
       ...live.run,
-      status: endStatusOf(pipeline, Boolean(hit)),
+      status: endStatusOf(pipeline),
       endedAt: at,
       updatedAt: at,
       state: snapshotOf(pipeline),
-      spend: spendRef.current,
       ...(pipeline.text ? { text: pipeline.text } : {}),
-      ...(hit || limitError || pipeline.error
-        ? { error: hit ?? limitError ?? pipeline.error }
-        : {}),
+      ...(limitError || pipeline.error ? { error: limitError ?? pipeline.error } : {}),
       ...(pipeline.failedNode ? { failedNode: pipeline.failedNode } : {}),
     }
     void store
@@ -1468,9 +1353,7 @@ export const LocalStudio = ({
     if (!live || pipeline.status !== 'running' || !pipeline.visits.length) return
     const timer = setTimeout(() => {
       if (liveRun.current?.run.runId !== live.run.runId) return
-      void store
-        .putRun({ ...live.run, state: snapshotOf(pipeline), spend: spendRef.current })
-        .catch(() => {})
+      void store.putRun({ ...live.run, state: snapshotOf(pipeline) }).catch(() => {})
     }, 300)
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1949,7 +1832,6 @@ export const LocalStudio = ({
               controller={editorController}
               models={modelOptions}
               allowFullscreen
-              costOf={costOfVisit}
               onOpenFile={(path, visit) => {
                 const snap = lastRunId ? snapshotAfter(snaps[lastRunId], visit) : undefined
                 setBrowse({
@@ -1966,16 +1848,6 @@ export const LocalStudio = ({
               )}
               slots={{
                 resultsFinal: outputCard(pipeline, lastRunId),
-                runBarEnd:
-                  pipeline.status !== 'idle' ? (
-                    <span
-                      className="st-spend"
-                      data-testid="spend"
-                      title="This run so far (estimated)"
-                    >
-                      {spendText(spend)} of {formatUsd(budget.usd)}
-                    </span>
-                  ) : null,
               }}
               renderContent={(text) => <Markdown text={text} />}
               renderNode={({ node: n, card }) =>
@@ -2017,11 +1889,6 @@ export const LocalStudio = ({
             onBack={() => setOpenRun(undefined)}
             onCancel={pipeline.stop}
             onRunAgain={() => void runAgain(openRun)}
-            costOf={(usage, visit) => {
-              const node = openRunDef?.nodes.find((n) => n.id === visit.nodeId)
-              const price = priceOf(node?.model ?? openRun.model?.split(' ').pop())
-              return price ? usdOf(usage, price) : undefined
-            }}
             renderVisitExtra={visitExtra(openRun.runId, openRun)}
             final={outputCard(liveId === openRun.runId ? pipeline : openRun.state, openRun.runId)}
             onOpenFile={(path, visit) => {
@@ -2060,10 +1927,7 @@ export const LocalStudio = ({
                     <td>
                       <Status status={r.runId === liveId ? 'running' : r.status} />
                     </td>
-                    <td className="st-hide-narrow">
-                      {timeOf(r.createdAt)}
-                      {r.spend ? <span className="st-muted"> · {spendText(r.spend)}</span> : null}
-                    </td>
+                    <td className="st-hide-narrow">{timeOf(r.createdAt)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -2094,8 +1958,6 @@ export const LocalStudio = ({
           ready={ready}
           disabled={running}
           device={device}
-          budget={budget}
-          onBudget={setBudget}
         />
         <McpPanel mcp={mcp} />
         <SkillsPanel skills={storedSkills} onChange={setSkills} />

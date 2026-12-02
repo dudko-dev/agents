@@ -1266,19 +1266,10 @@
   font-size: 12px;
 }
 
-/* A visit's details (opened row): what it got, its output, why its route, tools, files, cost. */
+/* A visit's details (opened row): what it got, its output, why its route, tools, files, tokens. */
 .awr-presults__status--limit {
   border-color: color-mix(in srgb, var(--awr-warn) 55%, transparent);
   color: var(--awr-warn);
-}
-.awr-presults__cost,
-.awr-pvisit__cost {
-  font-variant-numeric: tabular-nums;
-}
-.awr-pvisit__cost {
-  flex: none;
-  color: var(--awr-muted);
-  font-size: 12px;
 }
 .awr-pvisit[open] {
   border-color: color-mix(in srgb, var(--awr-accent) 55%, var(--awr-border));
@@ -1408,7 +1399,7 @@ button.awr-pvisit__file {
 [data-change='deleted'] .awr-pvisit__file {
   text-decoration: line-through;
 }
-.awr-pvisit__costs {
+.awr-pvisit__usage {
   margin: 0;
   color: var(--awr-muted);
   font-size: 12px;

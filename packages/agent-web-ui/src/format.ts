@@ -26,10 +26,6 @@ export const formatDuration = (ms: number): string => {
   return `${Math.floor(s / 60)}m ${s % 60}s`
 }
 
-/** US dollars: 0.00412 → "$0.0041", 0.0412 → "$0.041", 1.5 → "$1.50". */
-export const formatUsd = (usd: number): string =>
-  `$${usd >= 1 ? usd.toFixed(2) : usd >= 0.01 ? usd.toFixed(3) : usd.toFixed(4)}`
-
 const isDataImage = (v: unknown): v is string =>
   typeof v === 'string' && /^data:image\/[\w.+-]+;base64,/.test(v)
 

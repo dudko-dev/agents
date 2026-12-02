@@ -1,6 +1,5 @@
 // The pure parts of seeing a run: the workspace as a tree and what each file is shown as, the
-// entry page a "Preview site" opens, the run's estimated cost and the budget that stops it, and the
-// snapshots of the workspace after each node visit (fake-indexeddb): contents kept once per
+// entry page a "Preview site" opens, and the snapshots of the workspace after each node visit (fake-indexeddb): contents kept once per
 // distinct content, dropped with the run.
 import 'fake-indexeddb/auto'
 import assert from 'node:assert/strict'
@@ -13,14 +12,6 @@ import {
   formatSize,
   zipNameOf,
 } from '../src/file-tree.ts'
-import {
-  addSpend,
-  DEFAULT_BUDGET,
-  NO_SPEND,
-  overBudget,
-  parseBudget,
-  priceOf,
-} from '../src/prices.ts'
 import { LocalStudioStore, RUNS_KEPT, type LocalRun } from '../src/local-store.ts'
 
 const f = (path: string, size = 10) => ({ path, size, mimeType: '', updatedAt: 1 })
@@ -73,31 +64,6 @@ test('what a file is shown as: SVG is source, never a picture', () => {
   assert.equal(formatSize(2048), '2.0 KB')
   assert.equal(zipNameOf('/site/'), 'site.zip')
   assert.equal(zipNameOf('/'), 'workspace.zip')
-})
-
-test('the cost: a known price in dollars, an unknown one in tokens only', () => {
-  assert.deepEqual(priceOf('claude-sonnet-5-5'), { input: 2, output: 10 })
-  assert.deepEqual(priceOf('anthropic:claude-sonnet-5-5'), { input: 2, output: 10 })
-  assert.equal(priceOf('gemini-3.8-flash'), undefined)
-  const priced = addSpend(
-    NO_SPEND,
-    { inputTokens: 1_000_000, outputTokens: 100_000, totalTokens: 1_100_000 },
-    priceOf('claude-sonnet-5-5'),
-  )
-  assert.equal(priced.usd, 3)
-  assert.equal(priced.tokens, 1_100_000)
-  const both = addSpend(priced, { inputTokens: 10, outputTokens: 5 }, undefined)
-  assert.deepEqual([both.usd, both.tokens, both.unpricedTokens], [3, 1_100_015, 15])
-})
-
-test('the budget: $2 and 2M tokens by default; whichever is reached first stops the run', () => {
-  assert.deepEqual(DEFAULT_BUDGET, { usd: 2, tokens: 2_000_000 })
-  assert.deepEqual(parseBudget({ usd: -1, tokens: 'x' }), DEFAULT_BUDGET)
-  assert.deepEqual(parseBudget({ usd: 5 }), { usd: 5, tokens: 2_000_000 })
-  const budget = { usd: 2, tokens: 1000 }
-  assert.equal(overBudget({ usd: 1.99, tokens: 999, unpricedTokens: 0 }, budget), undefined)
-  assert.equal(overBudget({ usd: 2, tokens: 10, unpricedTokens: 0 }, budget), 'usd')
-  assert.equal(overBudget({ usd: 0, tokens: 1000, unpricedTokens: 1000 }, budget), 'tokens')
 })
 
 const run = (runId: string, createdAt: number): LocalRun => ({

@@ -65,13 +65,12 @@
   its page: Interrupted, with what it had; Run again from here is a NEW run at a node, not a resume inside a step) rather
   than faking it.
 - **Seeing a run** (`LocalStudio.tsx`): the editor's results (the React package's `PipelineResults`, also in the run
-  panel) with `costOf` (`src/prices.ts`: list prices where known, else tokens), `renderVisitExtra` (the snapshot after
+  panel; tokens and time only - no price tables, no money budget: the owner's decision) with `renderVisitExtra` (the snapshot after
   the visit, Run again from here), `slots.resultsFinal` (what the run made: Preview site, never "Nothing yet") and
   `allowFullscreen`. A run is written after every visit (not only at its end) and the workspace is snapshotted after
   each visit (`local-store.ts` v2: `snapshots` by `[runId, seq]`, contents in `blobs` by SHA-256, collected when no
   snapshot names them; `src/file-source.ts` reads the workspace or a snapshot alike for the Files view, the Preview and
-  the .zip). The budget (`agent-studio:budget`, default $2 / 2M tokens) is counted from the nodes' `usage` events and
-  stops the run (`pipeline.stop`), said in words; a run ended by it or by a cap is `limit`. A pane that opens in the
+  the .zip). A run ended by a cap of its pipeline (`onLimit: 'stop'`) is `limit`, said in words. A pane that opens in the
   work area is brought into view and focused (`bringIntoView`, `ui.tsx`): never content above the screen. The sidebar
   scrolls by itself on a wide screen (`.st-col`). `tests/run-insight.test.ts`, `e2e/run-insight.spec.ts`.
 - **The operator token** lives in the core's vault (`src/settings.ts`, database `agent-studio`),

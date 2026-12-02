@@ -3,7 +3,7 @@
 // visit opens to what it got, its output, its route AND why, its tool calls, its tokens and time
 // and the files after it (a snapshot: browsed, previewed, zipped); the run's output says the site
 // is built, with Preview site; the files as a tree with a preview; the canvas full screen; the
-// sidebar never stretching the canvas; the budget stopping a run; and the run kept in the history
+// sidebar never stretching the canvas; a limit ending a run; and the run kept in the history
 // with all of it. With STUDIO_RENDERS set it also writes the renders for review.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync } from 'node:fs'
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from './test.ts'
 import { mockGemini } from './gemini.ts'
-import { scripted, startFlagship } from './site-script.ts'
+import { scripted, startFlagship, who } from './site-script.ts'
 import { recordViolations } from './policy.ts'
 
 const RENDERS = process.env.STUDIO_RENDERS
@@ -39,7 +39,7 @@ const runToTheEnd = async (page: Page) => {
 const visitRow = (page: Page, nodeId: string, visit = 1) =>
   page.locator(`.st-editor .awr-pvisit[data-node="${nodeId}"][data-visit="${visit}"]`)
 
-test('a run, step by step: what each visit got, did, chose and why, its files, its cost', async ({
+test('a run, step by step: what each visit got, did, chose and why, its files, its tokens', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -51,7 +51,6 @@ test('a run, step by step: what each visit got, did, chose and why, its files, i
   await expect(output).toContainText('/site/index.html')
   await expect(output.getByRole('button', { name: 'Preview site' })).toBeVisible()
   await expect(page.getByTestId('site-ready')).toContainText('/site/index.html')
-  await expect(page.getByTestId('spend')).toContainText('tokens')
 
   // The first review: what it got (Product's output), its output, its route and WHY, its tool calls.
   const review = visitRow(page, 'review')
@@ -63,7 +62,7 @@ test('a run, step by step: what each visit got, did, chose and why, its files, i
     'The h1 does not name the opening date.',
   )
   await expect(review.locator('[data-part="tools"]')).toContainText('fs_read')
-  await expect(review.locator('.awr-pvisit__costs')).toContainText('in ')
+  await expect(review.locator('.awr-pvisit__usage')).toContainText('in ')
   // Its node is highlighted on the canvas.
   await expect(
     page.locator('.st-editor .awr-canvas__node[data-awr-node="review"] .awr-pnode'),
@@ -190,23 +189,18 @@ test('the canvas full screen: it fills the window, Escape and the button bring i
   await expect(editor).not.toHaveAttribute('data-fullscreen', '')
 })
 
-test('the budget stops a run at its limit and says so; the run is kept as stopped at a limit', async ({
+test('a review that never approves: the visit limit ENDS the run, said in words, kept as stopped at a limit', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  const run = scripted()
+  const run = scripted({ reviewApproves: false })
   await mockGemini(page, run.script)
   await startFlagship(page)
-  // A tiny budget: the scripted calls are 930 tokens each.
-  const model = page.locator('.st-model').first()
-  if (!(await model.evaluate((d) => (d as HTMLDetailsElement).open)))
-    await model.locator(':scope > summary').click()
-  await model.getByLabel('…or at tokens').fill('5000')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await expect(page.locator('.st-error')).toContainText('reached its budget of 5,000 tokens', {
-    timeout: 60_000,
-  })
-  await expect(page.locator('.awr-presults__status')).toHaveText('Stopped')
+  await expect(page.locator('.st-error')).toContainText('Stopped at a limit', { timeout: 60_000 })
+  await expect(page.locator('.st-error')).toContainText('visit limit')
+  // Nothing after the capped loop ran: no Testing, no Deploy.
+  expect(run.calls.some((c) => who(c) === 'testing')).toBe(false)
   await page.getByRole('tab', { name: 'Runs' }).click()
   await expect(page.locator('.st-table tbody tr').first()).toContainText('Stopped at a limit')
 })

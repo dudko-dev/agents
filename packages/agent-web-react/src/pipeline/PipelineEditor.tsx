@@ -25,8 +25,7 @@ import {
   StopIcon,
   XIcon,
 } from '../components/icons.js'
-import { formatDuration, formatTokens, formatUsd } from '@dudko.dev/agent-web-ui'
-import type { IUsage } from '@dudko.dev/agent-web'
+import { formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
 import { errMessage } from '@dudko.dev/agent-web-ui'
 import {
   pipelineIssueView,
@@ -175,8 +174,6 @@ export interface PipelineEditorProps {
   onFullscreenChange?: (fullscreen: boolean) => void
   /** A node to highlight on the canvas (a visit a host shows elsewhere); the results' own wins. */
   highlightNode?: string
-  /** What a visit cost, in US dollars, where the host knows the model's prices. */
-  costOf?: PipelineResultsProps['costOf']
   /** A file a visit wrote was clicked in the results: the host opens it. */
   onOpenFile?: PipelineResultsProps['onOpenFile']
   /** More of a visit's details, under the editor's own (a host's actions, its files then). */
@@ -339,8 +336,6 @@ export interface PipelineResultsProps {
   footer?: ReactNode
   /** At the top of the final answer (what the run made); the empty "Nothing yet" gives way to it. */
   final?: ReactNode
-  /** What a visit's tokens cost in US dollars, or undefined where the price is not known. */
-  costOf?: (usage: IUsage, visit: PipelineVisitView) => number | undefined
   /** A file of a visit was clicked: show it. Without it the paths are plain text. */
   onOpenFile?: (path: string, visit: PipelineVisitView) => void
   /** More of a visit's details, at the end of its row (a host's actions). */
@@ -352,13 +347,12 @@ export interface PipelineResultsProps {
 
 const visitKey = (v: { nodeId: string; visit: number }) => `${v.nodeId}#${v.visit}`
 
-/** One visit's details: what it got, its output, its route and why, tools, files, cost, time. */
+/** One visit's details: what it got, its output, its route and why, tools, files, tokens, time. */
 const VisitDetails = ({
   visit,
   state,
   nameOf,
   render,
-  costOf,
   onOpenFile,
   extra,
   L,
@@ -367,7 +361,6 @@ const VisitDetails = ({
   state: PipelineUiState
   nameOf: (id: string) => string
   render: (text: string) => ReactNode
-  costOf?: PipelineResultsProps['costOf']
   onOpenFile?: PipelineResultsProps['onOpenFile']
   extra?: ReactNode
   L: PipelineLabels
@@ -486,34 +479,24 @@ const VisitDetails = ({
           </ul>
         </section>
       )}
-      <VisitCosts visit={visit} costOf={costOf} L={L} />
+      <VisitUsage visit={visit} L={L} />
       {extra}
     </div>
   )
 }
 
-/** Tokens, cost and time of a visit, in one line. */
-const VisitCosts = ({
-  visit,
-  costOf,
-  L,
-}: {
-  visit: PipelineVisitView
-  costOf?: PipelineResultsProps['costOf']
-  L: PipelineLabels
-}) => {
+/** Tokens and time of a visit, in one line. */
+const VisitUsage = ({ visit, L }: { visit: PipelineVisitView; L: PipelineLabels }) => {
   const parts: string[] = []
   if (visit.usage && visit.usage.totalTokens > 0) {
     parts.push(
       L.usage(formatTokens(visit.usage.inputTokens), formatTokens(visit.usage.outputTokens)),
     )
-    const usd = costOf?.(visit.usage, visit)
-    if (usd !== undefined && Number.isFinite(usd)) parts.push(L.cost(formatUsd(usd)))
   }
   if (visit.startedAt !== undefined && visit.endedAt !== undefined)
     parts.push(L.took(formatDuration(Math.max(0, visit.endedAt - visit.startedAt))))
   if (parts.length === 0) return null
-  return <p className="awr-pvisit__costs">{parts.join(' · ')}</p>
+  return <p className="awr-pvisit__usage">{parts.join(' · ')}</p>
 }
 
 /** What a run produced: the final answer, and every node's visit, with what it got and did. */
@@ -523,7 +506,6 @@ export const PipelineResults = ({
   renderContent,
   footer,
   final,
-  costOf,
   onOpenFile,
   renderVisitExtra,
   onVisitFocus,
@@ -534,19 +516,6 @@ export const PipelineResults = ({
   const render = (text: string) =>
     renderContent ? renderContent(text) : <div className="awr-presults__plain">{text}</div>
   const [open, setOpen] = useState<string | undefined>()
-  const total = useMemo(() => {
-    if (!costOf) return undefined
-    let sum = 0
-    let known = false
-    for (const v of state.visits) {
-      const usd = v.usage ? costOf(v.usage, v) : undefined
-      if (usd !== undefined && Number.isFinite(usd)) {
-        sum += usd
-        known = true
-      }
-    }
-    return known ? sum : undefined
-  }, [state.visits, costOf])
   const capped = state.capped && state.status !== 'running'
   return (
     <div className={`awr-presults awr-presults--${state.status}`}>
@@ -561,9 +530,6 @@ export const PipelineResults = ({
           <span>
             {L.usage(formatTokens(state.usage.inputTokens), formatTokens(state.usage.outputTokens))}
           </span>
-        )}
-        {total !== undefined && (
-          <span className="awr-presults__cost">{L.cost(formatUsd(total))}</span>
         )}
       </div>
       {state.error && (
@@ -598,10 +564,6 @@ export const PipelineResults = ({
             <ol className="awr-presults__visits">
               {state.visits.map((visit) => {
                 const key = visitKey(visit)
-                const usd =
-                  visit.usage && visit.usage.totalTokens > 0
-                    ? costOf?.(visit.usage, visit)
-                    : undefined
                 return (
                   <li key={key}>
                     <details
@@ -622,9 +584,6 @@ export const PipelineResults = ({
                         </span>
                         {visit.route && (
                           <span className="awr-pvisit__route">{L.routeTaken(visit.route)}</span>
-                        )}
-                        {usd !== undefined && Number.isFinite(usd) && (
-                          <span className="awr-pvisit__cost">{L.cost(formatUsd(usd))}</span>
                         )}
                         <span className="awr-pvisit__status">
                           {
@@ -647,7 +606,6 @@ export const PipelineResults = ({
                           state={state}
                           nameOf={nameOf}
                           render={render}
-                          costOf={costOf}
                           onOpenFile={onOpenFile}
                           extra={renderVisitExtra?.(visit)}
                           L={L}
@@ -1407,7 +1365,6 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
                 renderContent={renderContent}
                 footer={slots?.resultsFooter}
                 final={slots?.resultsFinal}
-                costOf={props.costOf}
                 onOpenFile={props.onOpenFile}
                 renderVisitExtra={props.renderVisitExtra}
                 onVisitFocus={setFocusedVisit}

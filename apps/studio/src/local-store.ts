@@ -43,8 +43,8 @@ export interface LocalVersionSummary {
 
 /**
  * `interrupted`: the page went away while it ran (a reload, a closed tab) - a run in this browser
- * lives as long as the page does. `limit`: it ended at a limit - a node's visits, the node runs or
- * the run's budget - with what it had.
+ * lives as long as the page does. `limit`: it ended at a limit of the pipeline - a node's visits
+ * or the node runs - with what it had.
  */
 export type LocalRunStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted' | 'limit'
 
@@ -64,8 +64,6 @@ export interface LocalRun {
   failedNode?: string
   /** The canvas: written after every node visit, and when the run ended. */
   state?: PipelineUiState
-  /** What it was estimated to cost (US dollars, models with a known price) and its tokens. */
-  spend?: { usd: number; tokens: number; unpricedTokens: number }
   /** Started at a node of an earlier run (Run again from …). */
   startedAt?: { nodeId: string; fromRun: string }
 }

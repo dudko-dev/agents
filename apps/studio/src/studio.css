@@ -1516,7 +1516,7 @@ a.st-btn {
   overflow-wrap: anywhere;
 }
 
-/* ── Seeing a run: the sidebar never stretches the work, the files, the output, the spend ───── */
+/* ── Seeing a run: the sidebar never stretches the work, the files, the output ───────────── */
 
 /* The left column has its own scroll on a wide screen: a long Files list never makes the canvas
    or the inspector beside it taller (the grid's row was the column's height). */
@@ -1726,17 +1726,6 @@ a.st-btn {
   display: grid;
   gap: 6px;
   justify-items: start;
-}
-.st-spend {
-  align-self: center;
-  color: var(--c-text-muted);
-  font-size: 0.8rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.st-budget {
-  display: grid;
-  gap: 6px;
 }
 .st-visually-hidden {
   position: absolute;

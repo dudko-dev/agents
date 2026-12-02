@@ -89,7 +89,6 @@ A controlled component: the definition comes in as `value`, every edit goes out 
 | `allowFullscreen`                         | A Full screen button in the toolbar (default `false`): the editor fills the window - inside the page, CSS only (`awr-pipeline--fullscreen`, `data-fullscreen`), not the browser's full screen; the page under it does not scroll. Escape (unless the Copy as code dialog is open) or the button (Exit full screen) brings it back. |
 | `fullscreen`, `onFullscreenChange`        | Optional control of the full screen state.                                                                                                                                                                                                                                                                                     |
 | `highlightNode`                           | A node to highlight on the canvas (`awr-pnode--highlighted`, `data-highlighted`) - a visit a host shows elsewhere. A visit opened in the editor's own results wins, and is brought into view.                                                                                                                                 |
-| `costOf`                                  | `(usage, visit) => number \| undefined`: what a visit's tokens cost in US dollars, where you know the model's price. Shown per visit and summed in the results' summary; `undefined` shows tokens only.                                                                                                                      |
 | `onOpenFile`                              | `(path, visit) => void`: a file a visit wrote was clicked in its details - open it. Without it the paths are plain text.                                                                                                                                                                                                      |
 | `renderVisitExtra`                        | `(visit) => ReactNode`: more of a visit's details, under the editor's own (your actions: the files after it, run again from it).                                                                                                                                                                                             |
 
@@ -111,10 +110,10 @@ What it draws:
   engine's defaults): it is shown as information, "Has loops — bounded by N visits per node and M
   node runs in total" (`pipelineIssueView`); only a loop without a finite bound stays a warning.
 - **The run bar and the results**: the final answer, and every node's visit as a row - its name,
-  route, cost and status - that opens to its details: what it **received** (the request, or each
+  route and status - that opens to its details: what it **received** (the request, or each
   output it was handed, by the visit that wrote it), its **output**, its **route and why** (the
   router's `reason`), its **tool calls** (name, input and result, clipped, failed ones marked), the
-  **files** it wrote or deleted, and its tokens, cost (`costOf`) and time. The node of the open
+  **files** it wrote or deleted, and its tokens and time. The node of the open
   visit is highlighted on the canvas. When a cap ended the run, the summary says "Stopped at a
   limit" and which node hit which cap (`cappedAt`).
 
@@ -128,8 +127,8 @@ Every part is exported, to compose your own editor:
 ```tsx
 <PipelineInspector value={def} onChange={setDef} selection={selection} models={models} />
 <PipelineResults state={pipeline} definition={def} renderContent={(t) => <Markdown text={t} />} />
-// a visit's details with your costs, your file links and your actions, its node highlighted:
-<PipelineResults state={run} definition={def} costOf={costOf} onOpenFile={openFile}
+// a visit's details with your file links and your actions, its node highlighted:
+<PipelineResults state={run} definition={def} onOpenFile={openFile}
   renderVisitExtra={(visit) => <MyActions visit={visit} />} onVisitFocus={(v) => setHighlight(v?.nodeId)}
   final={<SiteCard />} />
 <PipelineIssues validation={pipeline.validation} onPick={(issue) => select(issueTarget(issue, def))} />
@@ -400,6 +399,6 @@ language; _(map)_ keys are objects, merged key by key.
   `receivedFrom` _(fn: names)_, `usage` _(fn: input, output)_, `runsCount` _(fn: n)_,
   `visitReceived`, `visitRequest`, `visitHandedIn`, `visitOutput`, `visitNoOutput`, `visitWhy`,
   `visitTools` _(fn: n)_, `visitFiles` _(fn: n)_, `toolInput`, `toolResult`, `toolFailed`,
-  `toolRunning`, `fileWritten`, `fileDeleted`, `cost` _(fn: amount)_, `took` _(fn: duration)_.
+  `toolRunning`, `fileWritten`, `fileDeleted`, `took` _(fn: duration)_.
 - **Full screen:** `fullscreen`, `exitFullscreen`.
 - **Copy as code:** `codeTitle`, `codeBrowser`, `codeNode`, `copy`, `copied`.
