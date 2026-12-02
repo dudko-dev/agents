@@ -21,9 +21,14 @@ The Studio opens straight into work - no executor, no account:
   1. **Website generator** (the flagship, nine steps): Idea → Elaboration → Design system
      (`tokens.css`, `guidelines.md`) → Interfaces (native web components, `DEPENDENCIES.md` with
      each dependency's licence and maintenance - by default none) → Product (the pages, with
-     generated images) → Review (routes fixes back to Product, Design system or Interfaces) →
-     Testing (`TEST-REPORT.md`: HTML basics, links and images inside the site, alt text, the
-     contrast of every token pair computed; fail routes back) → **Deploy, a human step** → Verification.
+     generated images) → Review (routes fixes back to Product, which may rewrite any file of the
+     site - tokens and components too) → Testing (`TEST-REPORT.md`: HTML basics, links and images
+     inside the site, alt text, the contrast of every token pair computed; fail routes back) →
+     **Deploy, a human step** → Verification. It converges: Review and Testing have two rounds at
+     most - on their second visit they approve unless something blocks the launch, and list the
+     rest as open notes (in `SUMMARY.md` at the end) - and its limits END the run if they are ever
+     reached (`limits.onLimit: 'stop'`, 3 visits per node, 20 node runs), never go on with what is
+     left.
      Its nodes use the built-in skills (below): Elaboration writes the concept and the hero's
      metaphor, Design system keeps the imagery style and its prompt template in `guidelines.md`,
      Product makes the hero and section art from that template, Review checks against all six,
@@ -57,8 +62,9 @@ The Studio opens straight into work - no executor, no account:
   Gemma 3, Llama 3.2): downloaded from the model hosts once you press **Download and load**, kept
   in the browser's cache, then no call leaves the device; its licence is linked beside it.
 - **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
-  workspace kept on this device; the Files panel lists them - pictures with a thumbnail - opens an
-  HTML page in the **Preview** and deletes them), **Generate images** (the core's `generate_image`
+  workspace kept on this device; the Files panel shows them as a tree of folders - pictures with a
+  thumbnail -, **Preview site** at its top when there is an `index.html` (and **Open preview** on
+  that page's row), **Open files**, **Download all (.zip)**, a file to download or delete), **Generate images** (the core's `generate_image`
   on your Google - Gemini image - or OpenAI key, into the node's `settings.imageFolder`; without
   such a key the node draws SVG itself, as its prompt says), **Web search** (the core's
   `web_search` through Google Search grounding, on a Google key), **Deploy** (the human step, below),
@@ -86,7 +92,27 @@ The Studio opens straight into work - no executor, no account:
 - **Run** from the editor's run bar: the version on the canvas (an unsaved canvas is saved first)
   runs IN the page - the core's pipeline engine through the React package's `usePipeline`, one real
   agent per node. The canvas is live (node statuses, the edges that fired, each node's activity,
-  the answer). **Stop** cancels it.
+  the answer). **Stop** cancels it. **Full screen** (the toolbar) gives the editor the whole window;
+  Escape or Exit full screen brings it back.
+- **What happened at each step**: every node visit in the results opens to what it got (the
+  request, or each output it was handed), its output, its route AND why (the router's reason), its
+  tool calls (input and result, clipped), its tokens, estimated cost and time, the files it wrote,
+  and the workspace as it was right after it (**Files after …**: browse it, preview its site,
+  download it as a .zip) - its node highlighted on the canvas. The final answer shows what the run
+  made: "The site is built" with **Preview site**, **Open files** and **Download .zip** (and a bar
+  above the editor says so when the run ends), never just "Nothing yet".
+- **The budget** (Model panel): a run stops when its estimated cost reaches **$2** or its tokens
+  **2,000,000** - whichever comes first, both yours to change. Dollars come from the providers'
+  list prices where they are known (`src/prices.ts`, Anthropic's models); a model without a known
+  price counts by its tokens. The spend shows live beside Run, per visit in the results, and in
+  the run's history. A run stopped by its budget or by a limit of the pipeline is **Stopped at a
+  limit**, with which one.
+- **Files** (`src/FilesView.tsx`): the tree beside the file picked - a page opens in the live
+  Preview, a picture as a picture, Markdown rendered, anything else as text (SVG as text: it can
+  carry script) - each file and the whole workspace to download. The same view shows a snapshot
+  after a visit. A Preview or the Files view opens where you are looking (scrolled into view under
+  the header and focused), and the sidebar scrolls by itself on a wide screen, so a long list never
+  makes the canvas taller.
 - **Deploy is asked of you.** A node with the `deploy` tool stops on a card - "Deploy needs your
   approval" - through the core's tool-approval gate (`deploy` is `ask` on every node, whatever else;
   `src/node-tools.ts`). On the card you choose where it goes (`src/DeployCard.tsx`): **This
@@ -133,8 +159,14 @@ The Studio opens straight into work - no executor, no account:
   own, the Studio's own inherited by the `srcdoc` frame; its stylesheets and images inlined) and
   says why. What the live frame does not stop: a link the person clicks (or the page's script)
   can navigate the frame itself to another address - that is a navigation, not a connection.
-- **Runs** are kept on the device (the last 50 of each pipeline), each with its final canvas, its
-  node visits and its answer. A failed, cancelled or interrupted run has **Run again**.
+- **Runs** are kept on the device (the last 50 of each pipeline): the request, the version and the
+  model, every node visit with all of the above - written after EVERY visit, not only at the end,
+  so a run a closed page left behind (**Interrupted**) keeps what it had -, its spend, and the
+  workspace files after each visit (IndexedDB stores `snapshots` and `blobs`, each distinct
+  content kept once; dropped with the run). A failed, cancelled, interrupted or stopped-at-a-limit
+  run has **Run again** (the whole pipeline, the same request), and every visit has **Run again
+  from here**: the workspace put back as it was before that visit, and the run started at that
+  node (the core's `start`) with what it was handed then.
 - **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.
 
 Nothing leaves the device except the calls to the model provider you picked, the files a live
@@ -144,8 +176,9 @@ executor in this mode - not even with a saved executor connection in the vault (
 `executorStartup`; the executor's component is not mounted).
 
 What the in-browser engine does not do (the executor does): a run lives as long as the page (a
-reload or a closed tab ends it; it is shown as **Interrupted**), and **Run again** starts the whole
-pipeline over - there is no resume at the node that failed. A node has no secrets here (there is
+reload or a closed tab ends it; it is shown as **Interrupted**, with what it had) and does not go
+on by itself; **Run again from here** starts a new run at a node, it does not resume the old one
+inside a node's step (no call journal in the browser). A node has no secrets here (there is
 no secrets store in the browser). Copying pipelines
 between this browser and an executor is not built yet: a version's JSON (Export JSON in the
 editor's toolbar) can be imported into the other.

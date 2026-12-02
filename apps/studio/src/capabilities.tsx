@@ -5,13 +5,16 @@
 // never stored by the Studio) and their own skills (text kept in localStorage). A node gets one only
 // when it ticks it in the inspector. All of this runs in the in-browser mode only (LocalStudio):
 // none of it talks to an executor.
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { defineSkill, type Skill, type VirtualFileSystem } from '@dudko.dev/agent-web'
 import { useVirtualFiles } from '@dudko.dev/agent-web-react'
 import type { UseMcpServersReturn } from '@dudko.dev/agent-web-react/mcp'
 import { serverUrlProblem } from './local-models.ts'
 import { BUILTIN_SKILLS, isBuiltinSkill } from './builtin-skills.ts'
 import type { StoredSkill } from './skills-store.ts'
+import { entryPagesOf } from './file-tree.ts'
+import { workspaceSource } from './file-source.ts'
+import { downloadZip, FileTree } from './FilesView.tsx'
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -364,83 +367,79 @@ export const McpPanel = ({ mcp }: { mcp: UseMcpServersReturn }) => {
 // ── Workspace files ──────────────────────────────────────────────────────────
 
 /** A picture of the workspace, small, beside its name (img-src allows data: URIs). */
-const Thumb = ({
-  path,
-  dataUrl,
-}: {
-  path: string
-  dataUrl: (path: string) => Promise<string | undefined>
-}) => {
-  const [src, setSrc] = useState<string>()
-  useEffect(() => {
-    let alive = true
-    void dataUrl(path).then((u) => alive && setSrc(u))
-    return () => {
-      alive = false
-    }
-  }, [path, dataUrl])
-  return src ? <img className="st-thumb" src={src} alt="" width={28} height={28} /> : null
-}
-
 export const FilesPanel = ({
   vfs,
   onPreview,
+  onBrowse,
   refreshKey,
 }: {
   vfs: VirtualFileSystem
-  /** Open a page of the workspace in the Preview pane. */
+  /** Open a site's page in the Preview pane. */
   onPreview?: (path: string) => void
-  /** Changes when the workspace may have: a run ended. */
+  /** Open the Files view (the tree and a file's preview), at a file if given. */
+  onBrowse?: (path?: string) => void
+  /** Changes when the workspace may have: a run ended, a node finished. */
   refreshKey?: string | number
 }) => {
   const files = useVirtualFiles(vfs)
   const refresh = files.refresh
+  const [error, setError] = useState<string>()
   useEffect(() => {
     if (refreshKey !== undefined) void refresh()
   }, [refreshKey, refresh])
+  const source = useMemo(() => workspaceSource(vfs), [vfs])
+  const entry = entryPagesOf(files.files.map((f) => f.path))[0]
   return (
     <Card
       title="Files"
       state={files.files.length ? `${files.files.length}` : 'none'}
       ok={files.files.length > 0}
     >
-      <ul className="st-cap__list" aria-label="Files">
-        {files.files.map((f) => (
-          <li key={f.path} data-file={f.path}>
-            {f.mimeType.startsWith('image/') ? (
-              <Thumb path={f.path} dataUrl={files.dataUrl} />
-            ) : null}
-            <span className="st-cap__name" title={f.path}>
-              {f.path}
-            </span>
-            <span className="st-muted st-small">{f.size} B</span>
-            {onPreview && /\.html?$/i.test(f.path) ? (
-              <button
-                type="button"
-                className="st-link"
-                aria-label={`Preview ${f.path}`}
-                onClick={() => onPreview(f.path)}
-              >
-                Preview
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="st-link"
-              aria-label={`Delete ${f.path}`}
-              onClick={() => void files.remove(f.path)}
-            >
-              Delete
+      {entry && onPreview ? (
+        <button
+          type="button"
+          className="st-btn st-btn--primary st-files__preview"
+          onClick={() => onPreview(entry)}
+        >
+          Preview site <span className="st-muted st-small">{entry}</span>
+        </button>
+      ) : null}
+      {files.files.length ? (
+        <div className="st-files__actions">
+          {onBrowse ? (
+            <button type="button" className="st-btn st-btn--small" onClick={() => onBrowse()}>
+              Open files
             </button>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="st-btn st-btn--small" onClick={() => void files.refresh()}>
-        Refresh
-      </button>
+          ) : null}
+          <button
+            type="button"
+            className="st-btn st-btn--small"
+            onClick={() =>
+              void downloadZip(source, '/').catch((e: unknown) => setError(errorText(e)))
+            }
+          >
+            Download all (.zip)
+          </button>
+          <button type="button" className="st-btn st-btn--small" onClick={() => void refresh()}>
+            Refresh
+          </button>
+        </div>
+      ) : null}
+      {error ? <small className="st-error">{error}</small> : null}
+      <div className="st-files__tree">
+        <FileTree
+          source={source}
+          files={files.files}
+          onOpen={(path) => onBrowse?.(path)}
+          {...(onPreview ? { onPreview } : {})}
+          onDelete={(path) => void files.remove(path)}
+          onError={setError}
+        />
+      </div>
       <p className="st-muted st-small">
         The workspace on this device: what a node with “Workspace files” reads and writes (fs_*
-        tools).
+        tools). Each run also keeps the files as they were after every step (the run’s node
+        outputs).
       </p>
     </Card>
   )

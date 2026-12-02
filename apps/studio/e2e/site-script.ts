@@ -56,9 +56,15 @@ export const scripted = () => {
     if (c.system.includes('Router of one step')) {
       if (c.system.includes('fix-product') || c.user.includes('fix-product')) {
         reviews++
-        return { text: JSON.stringify({ route: reviews === 1 ? 'fix-product' : 'approved' }) }
+        return {
+          text: JSON.stringify(
+            reviews === 1
+              ? { route: 'fix-product', reason: 'The h1 does not name the opening date.' }
+              : { route: 'approved', reason: 'Every fix is in; nothing blocks the launch.' },
+          ),
+        }
       }
-      return { text: JSON.stringify({ route: 'pass' }) }
+      return { text: JSON.stringify({ route: 'pass', reason: 'Every check passed.' }) }
     }
     const node = who(c)
     if (!node) return { text: 'ok' }

@@ -13,7 +13,8 @@ import {
 import type { PipelineUiState } from '@dudko.dev/agent-web-ui/pipeline'
 
 export const LOCAL_DB = 'agent-studio-local'
-const DB_VERSION = 1
+// 2: the workspace's files after each node visit (snapshots, their contents by hash in blobs).
+const DB_VERSION = 2
 /** Runs kept per pipeline; the oldest go first. */
 export const RUNS_KEPT = 50
 
@@ -42,9 +43,10 @@ export interface LocalVersionSummary {
 
 /**
  * `interrupted`: the page went away while it ran (a reload, a closed tab) - a run in this browser
- * lives as long as the page does.
+ * lives as long as the page does. `limit`: it ended at a limit - a node's visits, the node runs or
+ * the run's budget - with what it had.
  */
-export type LocalRunStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted'
+export type LocalRunStatus = 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted' | 'limit'
 
 export interface LocalRun {
   runId: string
@@ -60,8 +62,63 @@ export interface LocalRun {
   text?: string
   error?: string
   failedNode?: string
-  /** The canvas when the run ended. */
+  /** The canvas: written after every node visit, and when the run ended. */
   state?: PipelineUiState
+  /** What it was estimated to cost (US dollars, models with a known price) and its tokens. */
+  spend?: { usd: number; tokens: number; unpricedTokens: number }
+  /** Started at a node of an earlier run (Run again from …). */
+  startedAt?: { nodeId: string; fromRun: string }
+}
+
+/** A file of a snapshot: where it was, and its content's hash (the content is in `blobs`). */
+export interface SnapshotFile {
+  path: string
+  size: number
+  mimeType: string
+  updatedAt: number
+  hash: string
+}
+
+/**
+ * The workspace's files at one point of a run: `seq` 0 when it started, then after each node
+ * visit (`nodeId`, `visit`), in the order the visits finished.
+ */
+export interface LocalSnapshot {
+  runId: string
+  seq: number
+  nodeId?: string
+  visit?: number
+  at: number
+  files: SnapshotFile[]
+}
+
+export interface SnapshotInput {
+  runId: string
+  seq: number
+  nodeId?: string
+  visit?: number
+  files: {
+    path: string
+    content: string
+    encoding: 'utf8' | 'base64'
+    mimeType: string
+    size: number
+    updatedAt: number
+  }[]
+}
+
+export interface StoredBlob {
+  hash: string
+  content: string
+  encoding: 'utf8' | 'base64'
+  mimeType: string
+}
+
+/** SHA-256 of a file's content and encoding, hex - the key of its blob. */
+export const contentHash = async (content: string, encoding: string): Promise<string> => {
+  const bytes = new TextEncoder().encode(`${encoding}:${content}`)
+  const digest = await crypto.subtle.digest('SHA-256', bytes)
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
 export class LocalStoreError extends Error {
@@ -121,6 +178,12 @@ export class LocalStudioStore {
             const runs = db.createObjectStore('runs', { keyPath: 'runId' })
             runs.createIndex('pipeline', 'pipeline')
           }
+          if (!db.objectStoreNames.contains('snapshots')) {
+            const snapshots = db.createObjectStore('snapshots', { keyPath: ['runId', 'seq'] })
+            snapshots.createIndex('run', 'runId')
+          }
+          if (!db.objectStoreNames.contains('blobs'))
+            db.createObjectStore('blobs', { keyPath: 'hash' })
         }
         r.onsuccess = () => resolve(r.result)
         r.onerror = () => reject(r.error)
@@ -216,13 +279,88 @@ export class LocalStudioStore {
   /** A pipeline, every version of it and its runs. */
   async remove(name: string): Promise<void> {
     const db = await this.open()
-    const tx = db.transaction(['pipelines', 'versions', 'runs'], 'readwrite')
+    const tx = db.transaction(['pipelines', 'versions', 'runs', 'snapshots'], 'readwrite')
     tx.objectStore('pipelines').delete(name)
     tx.objectStore('versions').delete(IDBKeyRange.bound([name, 0], [name, Number.MAX_SAFE_INTEGER]))
     const runs = tx.objectStore('runs')
     const keys = await done(runs.index('pipeline').getAllKeys(name))
-    for (const k of keys) runs.delete(k)
+    for (const k of keys) {
+      runs.delete(k)
+      tx.objectStore('snapshots').delete(IDBKeyRange.bound([k, 0], [k, Number.MAX_SAFE_INTEGER]))
+    }
     await committed(tx)
+    await this.collectBlobs()
+  }
+
+  /** Write a snapshot of the workspace; contents go to `blobs` once per distinct content. */
+  async putSnapshot(input: SnapshotInput): Promise<LocalSnapshot> {
+    const hashed = await Promise.all(
+      input.files.map(async (f) => ({ f, hash: await contentHash(f.content, f.encoding) })),
+    )
+    const snapshot: LocalSnapshot = {
+      runId: input.runId,
+      seq: input.seq,
+      ...(input.nodeId !== undefined ? { nodeId: input.nodeId } : {}),
+      ...(input.visit !== undefined ? { visit: input.visit } : {}),
+      at: this.now(),
+      files: hashed.map(({ f, hash }) => ({
+        path: f.path,
+        size: f.size,
+        mimeType: f.mimeType,
+        updatedAt: f.updatedAt,
+        hash,
+      })),
+    }
+    const db = await this.open()
+    const tx = db.transaction(['snapshots', 'blobs'], 'readwrite')
+    const blobs = tx.objectStore('blobs')
+    for (const { f, hash } of hashed) {
+      // put is idempotent: the same content under the same key.
+      blobs.put({
+        hash,
+        content: f.content,
+        encoding: f.encoding,
+        mimeType: f.mimeType,
+      } satisfies StoredBlob)
+    }
+    tx.objectStore('snapshots').put(snapshot)
+    await committed(tx)
+    return snapshot
+  }
+
+  /** A run's snapshots, in order. */
+  async snapshots(runId: string): Promise<LocalSnapshot[]> {
+    const db = await this.open()
+    const all = (await done(
+      db.transaction('snapshots').objectStore('snapshots').index('run').getAll(runId),
+    )) as LocalSnapshot[]
+    return all.sort((a, b) => a.seq - b.seq)
+  }
+
+  async blob(hash: string): Promise<StoredBlob | undefined> {
+    const db = await this.open()
+    return done(
+      db.transaction('blobs').objectStore('blobs').get(hash) as IDBRequest<StoredBlob | undefined>,
+    )
+  }
+
+  /** Delete the contents no snapshot names any more. */
+  async collectBlobs(): Promise<number> {
+    const db = await this.open()
+    const tx = db.transaction(['snapshots', 'blobs'], 'readwrite')
+    const all = (await done(tx.objectStore('snapshots').getAll())) as LocalSnapshot[]
+    const used = new Set(all.flatMap((s) => s.files.map((f) => f.hash)))
+    const blobs = tx.objectStore('blobs')
+    const keys = (await done(blobs.getAllKeys())) as string[]
+    let n = 0
+    for (const k of keys) {
+      if (!used.has(k)) {
+        blobs.delete(k)
+        n++
+      }
+    }
+    await committed(tx)
+    return n
   }
 
   /** A pipeline's runs, the newest first. */
@@ -248,13 +386,19 @@ export class LocalStudioStore {
     // Structured clone takes no functions or proxies: the state goes in as plain JSON.
     const record: LocalRun = JSON.parse(JSON.stringify({ ...run, updatedAt: this.now() }))
     const db = await this.open()
-    const tx = db.transaction('runs', 'readwrite')
+    const tx = db.transaction(['runs', 'snapshots'], 'readwrite')
     const store = tx.objectStore('runs')
     store.put(record)
     const all = (await done(store.index('pipeline').getAll(run.pipeline))) as LocalRun[]
     const old = all.sort((a, b) => b.createdAt - a.createdAt).slice(RUNS_KEPT)
-    for (const r of old) store.delete(r.runId)
+    for (const r of old) {
+      store.delete(r.runId)
+      tx.objectStore('snapshots').delete(
+        IDBKeyRange.bound([r.runId, 0], [r.runId, Number.MAX_SAFE_INTEGER]),
+      )
+    }
     await committed(tx)
+    if (old.length) await this.collectBlobs()
   }
 
   /**
