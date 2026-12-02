@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import type { AppHost, HostRunContext, HostRunTools } from '../../../app/src/host/types.ts'
 import { createPageTools } from '../page-tools.ts'
 import { preparePicture, zoomPicture } from '../pictures.ts'
+import { createSiteTools, withSiteTools } from '../site-tools.ts'
 import { createBrowserTools, panelRunTools, sendToWorker } from '../tools.ts'
 import { BrowserTab } from './BrowserTab.tsx'
 import { SiteBar } from './SiteBar.tsx'
@@ -14,6 +15,7 @@ import {
   sharing,
   start,
   subscribe,
+  webmcpOn,
 } from './browser.ts'
 import './browser.css'
 
@@ -27,6 +29,7 @@ import './browser.css'
  *   the service worker) with their consent rules, which the app puts OVER its own
  *   (`withHostRules`: closing asks every time; the page tools ask inside, per site), a paragraph
  *   of the instruction and 12 tool calls a step;
+ * - sites' own tools (WebMCP: `site-tools.ts`), only while the person's switch is on;
  * - the page context (the active tab, its selection, the focus: three switches, off);
  * - Settings → Browser (page access per site, DevTools, the microphone, what is shared) and the
  *   site bar above the composer ("Allow on <site>").
@@ -65,8 +68,19 @@ const useRunTools = (context: HostRunContext): HostRunTools => {
       }),
     }),
   )
+  const [siteTools] = useState(() =>
+    createSiteTools({
+      send: sendToWorker,
+      rules: currentRules,
+      mode: () => at.current.mode(),
+      enabled: webmcpOn,
+      onAsk: askingOn,
+    }),
+  )
   useEffect(() => start(), [])
-  return part
+  // Sites' own tools only while the person's switch is on: a change rebuilds the agent.
+  const webmcp = useSyncExternalStore(subscribe, webmcpOn)
+  return useMemo(() => withSiteTools(part, webmcp, siteTools), [part, webmcp, siteTools])
 }
 
 const usePageContext = () => {

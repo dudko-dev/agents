@@ -10,6 +10,9 @@ import {
   formatPipelineIssues,
   isSecretKey,
   looksLikeSecret,
+  NODE_AGENT_SETTINGS_LIMITS,
+  nodeAgentSettingsOf,
+  withNodeAgentSettings,
   PIPELINE_FORMAT,
   PIPELINE_SCHEMA_VERSION,
   pipelineDocumentJsonSchema,
@@ -369,4 +372,67 @@ test('the entry imports nothing (a Worker, Node and a page load it alike)', () =
     )
     assert.doesNotMatch(text, /\bimport\s*[\s{*"'(]|require\(/, file)
   }
+})
+
+// ── a node's agent settings (`settings.agent`) ────────────────────────────────
+
+test('settings.agent: valid fields pass and round-trip; the other settings are untouched', () => {
+  const doc = fullDocument()
+  const agent = { maxOutputTokens: 16000, maxSteps: 8, thinking: 'low', temperature: 0.2 }
+  ;(doc.nodes[1] as { settings?: unknown }).settings = { imageFolder: '/media', agent }
+  const back = documentToDefinition(valid(doc))
+  assert.deepEqual(nodeAgentSettingsOf(back.nodes[1]!.settings), agent)
+  assert.equal(nodeAgentSettingsOf({ agent: { maxOutputTokens: 0 } }).maxOutputTokens, 0)
+})
+
+test('guard: settings.agent out of range, of the wrong kind or unknown is refused by the validator', () => {
+  const cases: [unknown, string, string][] = [
+    [{ maxOutputTokens: -1 }, '/maxOutputTokens', 'range'],
+    [{ maxOutputTokens: 1.5 }, '/maxOutputTokens', 'range'],
+    [
+      { maxOutputTokens: NODE_AGENT_SETTINGS_LIMITS.maxOutputTokens + 1 },
+      '/maxOutputTokens',
+      'range',
+    ],
+    [{ maxSteps: 0 }, '/maxSteps', 'range'],
+    [{ maxSteps: '8' }, '/maxSteps', 'range'],
+    [{ thinking: 'max' }, '/thinking', 'enum'],
+    [{ temperature: 3 }, '/temperature', 'range'],
+    [{ budget: 5 }, '/budget', 'unknown_property'],
+    ['fast', '', 'type'],
+  ]
+  for (const [agent, at, code] of cases) {
+    const doc = fullDocument()
+    ;(doc.nodes[1] as { settings?: unknown }).settings = { agent }
+    const v = validatePipelineDocument(doc)
+    assert.equal(v.ok, false, JSON.stringify(agent))
+    const path = `/nodes/1/settings/agent${at}`
+    assert.ok(
+      v.errors.some((e) => e.path === path && e.code === code),
+      `${JSON.stringify(agent)}: expected ${path} ${code}, got ${formatPipelineIssues(v.errors)}`,
+    )
+  }
+})
+
+test('nodeAgentSettingsOf keeps only the valid fields; withNodeAgentSettings replaces agent only', () => {
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { maxSteps: 0, thinking: 'high' } }), {
+    thinking: 'high',
+  })
+  assert.deepEqual(nodeAgentSettingsOf(undefined), {})
+  assert.deepEqual(nodeAgentSettingsOf({ agent: 'x' }), {})
+  assert.deepEqual(withNodeAgentSettings({ imageFolder: '/m', agent: { maxSteps: 2 } }, {}), {
+    imageFolder: '/m',
+  })
+  assert.equal(withNodeAgentSettings({ agent: { maxSteps: 2 } }, {}), undefined)
+  assert.deepEqual(withNodeAgentSettings(undefined, { maxSteps: 3, thinking: undefined }), {
+    agent: { maxSteps: 3 },
+  })
+})
+
+test('the JSON Schema describes settings.agent', () => {
+  const schema = pipelineDocumentJsonSchema as unknown as {
+    $defs: Record<string, { properties: Record<string, { properties?: Record<string, unknown> }> }>
+  }
+  const node = Object.values(schema.$defs).find((d) => d.properties?.settings)
+  assert.ok(node?.properties.settings.properties?.agent)
 })

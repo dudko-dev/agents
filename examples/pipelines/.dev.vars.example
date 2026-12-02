@@ -12,3 +12,7 @@ CORS_ORIGINS=http://localhost:5175
 # AGENT_BASE_URL=http://127.0.0.1:11434/v1
 # AGENT_MODEL=llama3.2
 # MCP_SERVERS={"docs":{"url":"https://mcp.example.com/mcp"}}
+# The secrets store: one variable per secret a definition may name (`{ "$secret": "DOCS_KEY" }`).
+# PIPELINE_SECRET_DOCS_KEY=...
+# ... and the MCP servers each may be sent to (none unless listed):
+# PIPELINE_SECRETS_SCOPE={"DOCS_KEY":["docs"]}

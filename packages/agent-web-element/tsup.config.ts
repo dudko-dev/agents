@@ -32,12 +32,16 @@ const cssAsText: NonNullable<Options['esbuildPlugins']>[number] = {
   name: 'css-as-text',
   setup(build) {
     // The path is a name, not the file's: tsup's own CSS loader takes any path ending in `.css`.
-    build.onResolve({ filter: /^virtual:awr-chat-css$/ }, () => ({
-      path: 'awr-chat-css',
+    build.onResolve({ filter: /^virtual:awr-(chat|pipeline)-css$/ }, (args) => ({
+      path: args.path.slice('virtual:'.length),
       namespace: 'css-text',
     }))
-    build.onLoad({ filter: /.*/, namespace: 'css-text' }, () => {
-      const file = require.resolve('@dudko.dev/agent-web-ui/styles.css')
+    build.onLoad({ filter: /.*/, namespace: 'css-text' }, (args) => {
+      const file = require.resolve(
+        args.path === 'awr-pipeline-css'
+          ? '@dudko.dev/agent-web-ui/pipeline.css'
+          : '@dudko.dev/agent-web-ui/styles.css',
+      )
       return { contents: readFileSync(file, 'utf8'), loader: 'text', watchFiles: [file] }
     })
   },
@@ -117,7 +121,7 @@ export default defineConfig([
   // The npm entries (ESM): `.` defines <dd-agent-chat> on import; `./element` defines nothing.
   {
     ...common,
-    entry: { index: 'src/index.ts', element: 'src/element.ts' },
+    entry: { index: 'src/index.ts', element: 'src/element.ts', pipeline: 'src/pipeline.ts' },
     format: ['esm'],
     dts: true,
     // No source maps, here or in the browser build: they were about half of the package's
@@ -143,6 +147,29 @@ export default defineConfig([
     clean: false,
     minify: true,
     splitting: true,
+    noExternal: [
+      'react',
+      'react-dom',
+      'scheduler',
+      /^@dudko\.dev\/agent-web-react/,
+      /^@dudko\.dev\/agent-web-ui/,
+      CORE_MAIN,
+    ],
+    external: CORE,
+  },
+  // `<dd-pipeline-editor>` for a page without a bundler: a build of its own, so the chat's browser
+  // file stays what it was (in one build, splitting moved React into a chunk the two share). A
+  // page with both carries React twice - one copy per root either way.
+  {
+    ...common,
+    entry: { 'pipeline-editor': 'src/pipeline.ts' },
+    outDir: 'dist/browser',
+    format: ['esm'],
+    dts: false,
+    sourcemap: false,
+    clean: false,
+    minify: true,
+    splitting: false,
     noExternal: [
       'react',
       'react-dom',

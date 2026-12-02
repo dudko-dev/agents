@@ -6,8 +6,9 @@
 //
 // What is never done: a request body is never logged; a definition is stored only after the zod
 // schema, the format's validator (which refuses secret VALUES) and the engine's own check passed;
-// a run never starts while a name it references does not resolve (no secrets store yet: every
-// secret reference is unresolved).
+// a run never starts while a name it references does not resolve (a secret: a name of the
+// executor's store, secrets.ts).
+import { runDefinitionOf } from './secrets.ts'
 import {
   documentToDefinition,
   pipelineDocumentJsonSchema,
@@ -188,8 +189,9 @@ export const createApiHandler = (deps: IApiDeps) => {
         tools: r.toolNames,
         mcpServers: r.mcpServerNames,
         skills: [],
-        secrets: [],
-        secretsStore: false,
+        // Names only: a secret's value never crosses the API.
+        secrets: Array.isArray(r.secrets) ? r.secrets : [],
+        secretsStore: true,
         models: 'any model id of the executor provider',
       })
     }
@@ -255,7 +257,7 @@ export const createApiHandler = (deps: IApiDeps) => {
             pipeline: b,
             version: n,
             input: req.input,
-            definition: documentToDefinition(doc),
+            definition: runDefinitionOf(doc),
           })
           if (!created.ok) throw new HttpError(409, created.error, created.message)
           await start(runId, 1)

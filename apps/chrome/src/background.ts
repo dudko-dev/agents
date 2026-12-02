@@ -2,6 +2,7 @@ import { createMessageHandler } from './worker.ts'
 import type { ChromeLike } from './handlers.ts'
 import type { PageChromeLike } from './page-handlers.ts'
 import { DEVTOOLS_KEY } from './protocol.ts'
+import { WEBMCP_KEY } from './webmcp.ts'
 
 /**
  * The extension's service worker: opens the side panel from the toolbar button, and makes the
@@ -26,6 +27,7 @@ const page: PageChromeLike = {
     return (chrome as { debugger?: unknown }).debugger as PageChromeLike['debugger']
   },
   devtoolsOn: async () => (await chrome.storage.local.get(DEVTOOLS_KEY))[DEVTOOLS_KEY] === true,
+  webmcpOn: async () => (await chrome.storage.local.get(WEBMCP_KEY))[WEBMCP_KEY] === true,
   tabsQuery: (q) =>
     chrome.tabs.query(q) as unknown as ReturnType<NonNullable<PageChromeLike['tabsQuery']>>,
 }

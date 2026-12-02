@@ -1,3 +1,9 @@
+# 0.0.12 / 2026-12-02
+
+### :tada: Enhancements
+- `<dd-pipeline-editor>` (`./pipeline`, its own browser build `dist/browser/pipeline-editor.js`): the React package's pipeline editor as a web component in a shadow root, tokens on the host, `dd-pipeline-change` / `dd-pipeline-select` (`null` when a selection is cleared) events
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.55's; peer `@dudko.dev/agent-web` `>=0.0.60`; on ui 0.0.12
+
 # 0.0.11 / 2026-12-01
 
 ### :tada: Enhancements

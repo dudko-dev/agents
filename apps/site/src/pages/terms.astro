@@ -133,7 +133,13 @@ const updated = new Date(`${TERMS_UPDATED}T00:00:00Z`).toLocaleDateString('en-GB
         <a href="https://huggingface.co/onnx-community/whisper-base" rel="noopener"
           >onnx-community</a
         >. Hugging Face's own terms apply to the download. What these models make is an estimate,
-        like any model's output.
+        like any model's output. The VS Code extension can run the same multilingual-e5-small on
+        your computer for its code index (when you choose "On this device" for it): its package
+        carries <code>onnxruntime-web</code> (MIT License) and <code>@huggingface/tokenizers</code>
+        (Apache License 2.0), and the model's files - Xenova's conversion, under the same MIT
+        License - are downloaded from Hugging Face only after you agree, and kept in VS Code's
+        storage for the extension. Their licence texts are in the extension, in
+        <code>dist/device/THIRD_PARTY_NOTICES.txt</code>.
       </p>
 
       <h2 id="local-models">Models on your device</h2>

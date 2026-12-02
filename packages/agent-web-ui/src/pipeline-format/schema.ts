@@ -11,6 +11,7 @@ import {
   PIPELINE_SERVER_NAME_PATTERN,
   PIPELINE_TOOL_NAME_PATTERN,
 } from './validate.js'
+import { NODE_AGENT_SETTINGS_LIMITS, PIPELINE_NODE_THINKING } from './agent-settings.js'
 import { SECRET_NAME } from './secrets.js'
 import { PIPELINE_FORMAT, PIPELINE_SCHEMA_VERSION } from './types.js'
 
@@ -71,7 +72,35 @@ export const pipelineDocumentJsonSchema = {
         secrets: names(SECRET_NAME, L.maxSecretsPerNode),
         routes: { type: 'array', maxItems: L.maxRoutes, items: { $ref: '#/$defs/route' } },
         join: { enum: ['all', 'any'] },
-        settings: { type: 'object' },
+        settings: {
+          type: 'object',
+          properties: {
+            agent: {
+              description:
+                "How the node's agent runs (agent-settings.ts): absent fields are the runner's defaults.",
+              type: 'object',
+              properties: {
+                maxOutputTokens: {
+                  type: 'integer',
+                  minimum: 0,
+                  maximum: NODE_AGENT_SETTINGS_LIMITS.maxOutputTokens,
+                },
+                maxSteps: {
+                  type: 'integer',
+                  minimum: 1,
+                  maximum: NODE_AGENT_SETTINGS_LIMITS.maxSteps,
+                },
+                thinking: { enum: [...PIPELINE_NODE_THINKING] },
+                temperature: {
+                  type: 'number',
+                  minimum: 0,
+                  maximum: NODE_AGENT_SETTINGS_LIMITS.temperature,
+                },
+              },
+              additionalProperties: false,
+            },
+          },
+        },
         position: {
           type: 'object',
           additionalProperties: false,

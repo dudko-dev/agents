@@ -72,6 +72,10 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
   fixed.
 - **Admission runs after the swarm's auth** (swarm-shared's `admit`): never move a stateful check
   in front of the credential (`worker.ts` only checks the body's shape before it).
+- **Never steered**: a message never joins a running turn (the classifier sees a fresh run's input
+  only; `contact_author` quotes the visitor's messages): the guards refuse the `steer` field,
+  `createSwarmFetch({ steer: false })` and the setup's `steering: false` stay - each pinned by a
+  test (`tests/guards.test.ts`, `tests/agent.test.ts`).
 - **No message text in logs**, at any level.
 - The knowledge file is generated, never edited and never committed: nx's `knowledge` target writes
   it (atomically, only when it changed) before every task that reads it - typecheck, build, test,

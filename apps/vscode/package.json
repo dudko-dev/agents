@@ -2,7 +2,7 @@
   "name": "dudko-agent",
   "displayName": "Agent by dudko.dev",
   "description": "An agent inside VS Code that works on your project with you: bring your own key, any provider, a transparent plan; every change shown in a diff and every command asked first.",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "publisher": "dudko-dev",
   "icon": "media/icon.png",
   "galleryBanner": {
@@ -50,13 +50,16 @@
     "byok"
   ],
   "main": "./dist/extension.cjs",
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
       "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked what of the editor is shared, or whether and where the code index sends the code.",
       "restrictedConfigurations": [
         "dudkoAgent.model.baseUrl",
+        "dudkoAgent.openaiCompatible.baseUrl",
         "dudkoAgent.planner.baseUrl",
         "dudkoAgent.synthesizer.baseUrl",
         "dudkoAgent.files.deny",
@@ -159,6 +162,11 @@
         "category": "Agent"
       },
       {
+        "command": "dudkoAgent.removeDeviceModel",
+        "title": "Remove the On-Device Model",
+        "category": "Agent"
+      },
+      {
         "command": "dudkoAgent.codeIndexMenu",
         "title": "Code Index…",
         "category": "Agent"
@@ -240,6 +248,21 @@
             "scope": "application",
             "markdownDescription": "The server's address, for an OpenAI-compatible server or a proxy (`https://…`, or `http://localhost…`). User setting only.",
             "order": 3
+          },
+          "dudkoAgent.openaiCompatible.baseUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "Your OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM): its address, kept when another provider is the chat's, so a role can run there (`https://…`, or `http://localhost…`). The chat's setup card writes it. User setting only.",
+            "order": 4
+          },
+          "dudkoAgent.model.contextWindow": {
+            "type": "number",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 2000000,
+            "markdownDescription": "The model's context window, in tokens: the conversation and the steps are compacted to fit it. `0`: 128 000. Set it for a local model - Ollama gives a model a few thousand tokens unless told more (`OLLAMA_CONTEXT_LENGTH`), and this must be what the server gives, not what the model could take. At least 4096.",
+            "order": 5
           }
         }
       },
@@ -434,7 +457,17 @@
                   "type": "string",
                   "description": "A Streamable HTTP endpoint: https://, or http://localhost."
                 },
-                "oauth": {
+                "type": {
+                "type": "string",
+                "enum": ["stdio", "http", "sse"],
+                "description": "stdio (a program), http (Streamable HTTP) or sse (the old HTTP+SSE)."
+              },
+              "headers": {
+                "type": "object",
+                "additionalProperties": { "type": "string" },
+                "description": "Request headers; a secret only as ${env:NAME}, e.g. \"Authorization\": \"Bearer ${env:MY_TOKEN}\"."
+              },
+              "oauth": {
                   "type": "boolean",
                   "description": "Sign in with OAuth (Agent: Sign In to an MCP Server…)."
                 },
@@ -444,7 +477,7 @@
                 }
               }
             },
-            "markdownDescription": "Your MCP servers: `{ \"name\": { \"command\": \"npx\", \"args\": [\"-y\", \"pkg\"] } }` (stdio) or `{ \"name\": { \"url\": \"https://…/mcp\", \"oauth\": true } }`. Each is asked about once before it starts; trusted workspaces only. User setting only."
+            "markdownDescription": "Your MCP servers: `{ \"name\": { \"command\": \"npx\", \"args\": [\"-y\", \"pkg\"] } }` (stdio) or `{ \"name\": { \"url\": \"https://…/mcp\", \"oauth\": true } }`. Each is asked about once before it starts; trusted workspaces only. User setting only. A project's `.mcp.json` / `.vscode/mcp.json` servers are listed in the chat's ⚙ panel, off until you switch one on."
           },
           "dudkoAgent.skills.folders": {
             "type": "array",
@@ -502,7 +535,7 @@
             "type": "boolean",
             "default": false,
             "scope": "application",
-            "markdownDescription": "Index the code to search it by meaning - sends the code, in chunks, to an embeddings provider (asked once). Off by default.",
+            "markdownDescription": "Index the code to search it by meaning - sends the code, in chunks, to an embeddings provider, or embeds it on this computer (`#dudkoAgent.codeIndex.provider#`: `device`); asked once. Off by default.",
             "order": 1
           },
           "dudkoAgent.codeIndex.provider": {
@@ -511,24 +544,26 @@
               "",
               "openai",
               "google",
-              "openai-compatible"
+              "openai-compatible",
+              "device"
             ],
             "enumDescriptions": [
               "The chat's provider (`#dudkoAgent.model.provider#`), if it has embeddings",
               "OpenAI",
               "Google (Gemini)",
-              "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)"
+              "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)",
+              "On this device (multilingual-e5-small, 129.1 MB downloaded once from Hugging Face): the code never leaves this computer, no key"
             ],
             "default": "",
             "scope": "application",
-            "markdownDescription": "The embeddings provider. Empty: the chat's, when it has embeddings.",
+            "markdownDescription": "The embeddings provider. Empty: the chat's, when it has embeddings. `device`: a model on this computer - its weights downloaded once from Hugging Face after you agree, the code never sent anywhere.",
             "order": 2
           },
           "dudkoAgent.codeIndex.model": {
             "type": "string",
             "default": "",
             "scope": "application",
-            "markdownDescription": "The embeddings model. Empty: the provider's default.",
+            "markdownDescription": "The embeddings model. Empty: the provider's default. Not used on this device (its model is fixed).",
             "order": 3
           },
           "dudkoAgent.codeIndex.baseUrl": {
@@ -633,8 +668,50 @@
             "maximum": 30,
             "markdownDescription": "How many times the plan may be revised in one turn.",
             "order": 7
+          },
+          "dudkoAgent.statusBar": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show **Agent** in the status bar: it opens the chat.",
+            "order": 8
           }
         }
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "dudkoAgent.start",
+        "title": "Get started with Agent",
+        "description": "Find the chat, connect a provider (or a model on this machine) and see what it may do.",
+        "steps": [
+          {
+            "id": "open",
+            "title": "Open the chat",
+            "description": "It is in the Secondary Side Bar, on the right. The **Agent** entry in the status bar and Ctrl+Alt+A (Cmd+Alt+A) open it from anywhere.\n[Open the Chat](command:dudkoAgent.openChat)",
+            "media": { "markdown": "media/walkthrough/open.md" },
+            "completionEvents": ["onCommand:dudkoAgent.openChat", "onView:dudkoAgent.chat"]
+          },
+          {
+            "id": "connect",
+            "title": "Connect a provider",
+            "description": "Your own API key - checked first, kept in your system's keychain, sent to that provider only.\n[Add a Key](command:dudkoAgent.setApiKey)",
+            "media": { "markdown": "media/walkthrough/connect.md" },
+            "completionEvents": ["onCommand:dudkoAgent.setApiKey"]
+          },
+          {
+            "id": "local",
+            "title": "Or a model on this machine",
+            "description": "Ollama, LM Studio, llama.cpp or vLLM, through their OpenAI-compatible address: no key, the chat's model on your machine.\n[Context Window Setting](command:workbench.action.openSettings?%22dudkoAgent.model.contextWindow%22)",
+            "media": { "markdown": "media/walkthrough/local.md" }
+          },
+          {
+            "id": "modes",
+            "title": "What it may do",
+            "description": "It reads freely and asks before every change, command and push. A mode narrows the work.\n[Choose the Mode](command:dudkoAgent.chooseMode)",
+            "media": { "markdown": "media/walkthrough/modes.md" },
+            "completionEvents": ["onCommand:dudkoAgent.chooseMode"]
+          }
+        ]
       }
     ],
     "keybindings": [
@@ -666,6 +743,7 @@
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
+    "@huggingface/tokenizers": "0.2.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.9.0",
     "@types/vscode": "1.101.0",
@@ -673,6 +751,7 @@
     "@vscode/vsce": "^4.1.1",
     "ai": "^7.0.184",
     "esbuild": "^0.28.2",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
     "zod": "^4.6.7"

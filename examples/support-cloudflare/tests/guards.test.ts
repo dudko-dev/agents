@@ -1,5 +1,6 @@
 // guards.ts: text only (security boundary) - every refusal a test.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { HttpError } from 'swarm-shared'
 import { BODY_MAX_BYTES, checkWrite, CONTEXT_VALUE_MAX, writeRouteOf } from '../src/guards.ts'
@@ -186,4 +187,25 @@ test('guard: a page context passes only as { path, title } of short strings', as
     checkWrite(req('{"message":"hi","context":{"title":"a\\u0007b"}}'), 'create', 2000),
     400,
   )
+})
+
+test('guard: a message that asks to steer the running turn is refused (it would pass the classifier by)', async () => {
+  await refused(
+    checkWrite(
+      req('{"text":"hi","steer":true}', 'application/json', '/sessions/s/messages'),
+      'message',
+      2000,
+    ),
+    415,
+    'text_only',
+  )
+  await refused(checkWrite(req('{"message":"hi","steer":true}'), 'create', 2000), 415, 'text_only')
+})
+
+test('guard: the Worker hands the swarm steer: false (the gateway refuses it too, behind this check)', () => {
+  // index.ts needs the Worker's bindings to load: its options are pinned in its source (as
+  // page-context.test.ts pins the context's); swarm-cloudflare's tests/worker.test.ts drives the
+  // option itself.
+  const index = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+  assert.match(index, /^  steer: false,$/m)
 })

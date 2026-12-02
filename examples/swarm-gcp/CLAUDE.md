@@ -137,6 +137,13 @@ bumps, no CHANGELOG.
   none and will not tell you.
 - **Logs go through `createLogger` of `log.ts`** (redacted): outside text only as a field
   (`error`, `message`, ...), never as the line. `/healthz` and `/readyz` touch nothing.
+- **Steering** (swarm-shared's `steering.ts`, wired in `steps.ts` `runOne`): an attempt reads its
+  turn's steering list in a read-only transaction (`SessionCore.steering`) - nothing written,
+  `null` unless the turn and the phase `k` are the current ones; its poll waits on `steerSleep` (a
+  real timer by default), never the attempt's `sleep` (the lease's virtual clock in the tests).
+  Only the gateway turns it off (`IGatewayDeps.steer: false`); there is no worker-side switch
+  (Cloudflare's `IAgentSetup.steering` is for Workers built on that port).
+  `tests/steps.test.ts` ("steering: ...", on the emulator) pins it.
 - **Answers are checked three times**: by the gateway (swarm-shared), by the reducer or the
   child's wait in the session's transaction, by the core.
 - **A pipeline's replay is a function of its log**: nothing in `pipeline-run.ts` may depend on the

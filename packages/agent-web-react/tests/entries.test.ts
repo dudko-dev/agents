@@ -162,8 +162,10 @@ test('the pipeline entry carries the editor, the hook, the reducer, the helpers 
 })
 
 test('the pipeline entry adds no runtime dependency: React, the core, the ui package and its own chunks', () => {
+  // `pipeline-format`: the inspector edits a node's agent settings with the format's own helpers
+  // (that entry imports nothing).
   const allowed =
-    /^(react|react\/jsx-runtime|@dudko\.dev\/agent-web|@dudko\.dev\/agent-web-ui(?:\/pipeline|\/canvas)?|\.\/chunk-[\w-]+\.js)$/
+    /^(react|react\/jsx-runtime|@dudko\.dev\/agent-web|@dudko\.dev\/agent-web-ui(?:\/pipeline|\/pipeline-format|\/canvas)?|\.\/chunk-[\w-]+\.js)$/
   // Import and re-export statements only: the code generator's own text mentions packages too.
   const statements = /^(?:import|export)\b[^;'"]*?from\s*["']([^"']+)["']/gm
   for (const [, target] of read('pipeline.js').matchAll(statements)) {
@@ -177,6 +179,7 @@ test('the pipeline entry adds no runtime dependency: React, the core, the ui pac
     '@dudko.dev/agent-web-ui',
     '@dudko.dev/agent-web-ui/canvas',
     '@dudko.dev/agent-web-ui/pipeline',
+    '@dudko.dev/agent-web-ui/pipeline-format',
     'react',
     'react/jsx-runtime',
   ])

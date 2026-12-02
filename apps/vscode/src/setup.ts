@@ -15,6 +15,7 @@ import {
   MODEL_ID,
   PREF_KEYS,
   PROVIDERS,
+  LOCAL_SERVER_SETTING,
   ROLE_SETTING,
   isProvider,
   keyOptional,
@@ -49,10 +50,43 @@ export const createSetup = (deps: SetupDeps) => {
   const now = deps.now ?? Date.now
   const listings = new Map<ProviderId, { at: number; models: ListedModel[] }>()
 
+  /**
+   * The OpenAI-compatible server's address: its own setting (written by the setup card), else the
+   * model's when the model is that server's (a setup from before the setting existed).
+   */
+  const localServer = (): string | undefined =>
+    str(deps.read(LOCAL_SERVER_SETTING)) ||
+    (str(deps.read('model.provider')) === 'openai-compatible'
+      ? str(deps.read('model.baseUrl'))
+      : '') ||
+    undefined
+
+  /** The address a provider's listing is read from: the server's, or the model's proxy. */
   const baseUrlOf = (provider: ProviderId): string | undefined =>
-    str(deps.read('model.provider')) === provider || provider === 'openai-compatible'
-      ? str(deps.read('model.baseUrl')) || undefined
-      : undefined
+    provider === 'openai-compatible'
+      ? localServer()
+      : str(deps.read('model.provider')) === provider
+        ? str(deps.read('model.baseUrl')) || undefined
+        : undefined
+
+  /**
+   * A setup from before the server's own setting: its address only in `model.baseUrl`. Kept in
+   * the setting before anything clears that, so the server stays connected.
+   */
+  const pinLocalServer = async (): Promise<void> => {
+    if (str(deps.read(LOCAL_SERVER_SETTING))) return
+    const server = localServer()
+    if (server) await deps.write(LOCAL_SERVER_SETTING, server)
+  }
+
+  /** The roles that run on the local server: its own provider, or the main one's. */
+  const rolesOnServer = (): ModelRole[] =>
+    (['main', 'planner', 'synthesizer'] as const).filter((role) => {
+      const prefix = ROLE_SETTING[role]
+      const own = str(deps.read(`${prefix}.provider`))
+      const main = str(deps.read('model.provider'))
+      return (role === 'main' ? main : own || main) === 'openai-compatible'
+    })
 
   /** The provider's chat models (cached), read with its key. */
   const models = async (provider: ProviderId, fresh = false): Promise<ListedModel[]> => {
@@ -95,7 +129,8 @@ export const createSetup = (deps: SetupDeps) => {
     for (const p of PROVIDERS) keys[p] = await deps.keys.has(p)
     const provider = str(deps.read('model.provider'))
     let main = roleOf('main')
-    const hasKey = isProvider(provider) && (keys[provider] || keyOptional(provider))
+    const hasKey =
+      isProvider(provider) && (keys[provider] || (keyOptional(provider) && !!localServer()))
     if (hasKey && !main && isProvider(provider)) {
       const id = await autoModel(provider)
       if (id) main = { provider, model: id }
@@ -107,7 +142,7 @@ export const createSetup = (deps: SetupDeps) => {
     }
     const planner = roleOf('planner')
     const synthesizer = roleOf('synthesizer')
-    const baseUrl = str(deps.read('model.baseUrl'))
+    const baseUrl = localServer()
     const missing = !isProvider(provider)
       ? 'provider'
       : !hasKey
@@ -129,8 +164,10 @@ export const createSetup = (deps: SetupDeps) => {
 
   /**
    * A key pasted in the setup card: checked against the provider's listing BEFORE it is kept (a
-   * key the provider refuses is never saved), then saved, the provider made the chat's, and - when
-   * it had none of this provider - its default model picked.
+   * key the provider refuses is never saved), then saved. The models in use are left as they are
+   * (adding a provider is not choosing it): only when the chat has no model it can run - none set,
+   * or one of a provider without a key - is this provider made the chat's, with its default model;
+   * and when it already is the chat's, a model it no longer lists is replaced by its default.
    */
   const saveKey = async (
     provider: ProviderId,
@@ -147,32 +184,57 @@ export const createSetup = (deps: SetupDeps) => {
     } catch (err) {
       return { ok: false, error: (err as SettingsError).message }
     }
-    if (provider === 'openai-compatible' && !baseUrl) {
+    const local = provider === 'openai-compatible'
+    if (local && !baseUrl) {
       return {
         ok: false,
         error: "The server's address is needed (https://…/v1, or http://localhost…).",
       }
     }
     let list: ListedModel[]
+    let listed: ListedModel[]
     try {
-      list = chatModels(provider, await deps.list(provider, key, baseUrl))
+      listed = await deps.list(provider, key, local ? baseUrl : undefined)
+      list = chatModels(provider, listed)
     } catch (err) {
       return {
         ok: false,
         error: `The key was not saved: ${err instanceof Error ? err.message : String(err)}`,
       }
     }
+    // Whether the chat could run before this key: its provider and model set, and a key for it
+    // (the local server: its address).
+    const before = str(deps.read('model.provider'))
+    const runnable =
+      isProvider(before) &&
+      !!str(deps.read('model.id')) &&
+      (keyOptional(before) ? !!localServer() : await deps.keys.has(before))
     if (key) await deps.keys.set(provider, key)
     else await deps.keys.remove(provider)
     listings.set(provider, { at: now(), models: list })
-    const before = str(deps.read('model.provider'))
-    const keep = before === provider ? str(deps.read('model.id')) : ''
-    const stillListed = keep && list.some((m) => m.id === keep)
-    await deps.write('model.provider', provider)
-    await deps.write('model.baseUrl', provider === 'openai-compatible' ? baseUrl : undefined)
-    if (!stillListed) {
-      const picked = pickDefaultModel(provider, list)
-      await deps.write('model.id', picked?.id ?? '')
+    if (local) {
+      // Every role that runs on that server moved with it.
+      for (const role of rolesOnServer()) await deps.write(`${ROLE_SETTING[role]}.baseUrl`, baseUrl)
+      await deps.write(LOCAL_SERVER_SETTING, baseUrl)
+    }
+    if (before === provider) {
+      const keep = str(deps.read('model.id'))
+      // A model the provider still lists is the person's choice, whatever its name looks like.
+      if (!keep || !listed.some((m) => m.id === keep)) {
+        await deps.write('model.id', pickDefaultModel(provider, list)?.id ?? '')
+      }
+    } else if (!runnable) {
+      await deps.write('model.provider', provider)
+      // Another provider's address (a proxy, a server) is not this one's.
+      await deps.write('model.baseUrl', local ? baseUrl : undefined)
+      // The roles that follow the main model follow it to this provider: an address they kept was
+      // the old provider's (this key must never go to it) - as `setModel` does.
+      for (const r of ['planner', 'synthesizer'] as const) {
+        if (!str(deps.read(`${ROLE_SETTING[r]}.provider`))) {
+          await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
+        }
+      }
+      await deps.write('model.id', pickDefaultModel(provider, list)?.id ?? '')
     }
     deps.changed()
     return { ok: true }
@@ -180,6 +242,13 @@ export const createSetup = (deps: SetupDeps) => {
 
   const removeKey = async (provider: ProviderId): Promise<void> => {
     await deps.keys.remove(provider)
+    // The local server has no key: removing it forgets its address, and the roles on it lose it
+    // too (the chat asks again, never another address).
+    if (keyOptional(provider)) {
+      for (const role of rolesOnServer())
+        await deps.write(`${ROLE_SETTING[role]}.baseUrl`, undefined)
+      await deps.write(LOCAL_SERVER_SETTING, undefined)
+    }
     listings.delete(provider)
     deps.changed()
   }
@@ -194,6 +263,8 @@ export const createSetup = (deps: SetupDeps) => {
     if (role !== 'main' && model === '') {
       await deps.write(`${prefix}.provider`, undefined)
       await deps.write(`${prefix}.id`, undefined)
+      // The model's again, its address too: never an address kept for another provider.
+      await deps.write(`${prefix}.baseUrl`, undefined)
       deps.changed()
       return { ok: true }
     }
@@ -202,11 +273,32 @@ export const createSetup = (deps: SetupDeps) => {
       return { ok: false, error: 'no key is saved for that provider' }
     }
     const main = str(deps.read('model.provider'))
+    const local = provider === 'openai-compatible'
+    const server = local ? localServer() : undefined
+    if (local && !server) return { ok: false, error: "the server's address is not saved" }
+    await pinLocalServer()
+    // The provider this role ran on until now (a role without its own: the main model's).
+    const was = role === 'main' ? main : str(deps.read(`${prefix}.provider`)) || main
+    // A role on the local server names it itself: its address must never follow the main model
+    // to another provider (and that provider's key to the server).
     await deps.write(
       `${prefix}.provider`,
-      role === 'main' || provider !== main ? provider : undefined,
+      role === 'main' || local || provider !== main ? provider : undefined,
     )
     await deps.write(`${prefix}.id`, model)
+    // The address goes with the provider: the local server's own, and another provider's (a proxy)
+    // never carried over to this one. The same provider keeps what the person set.
+    if (local) await deps.write(`${prefix}.baseUrl`, server)
+    else if (was !== provider) await deps.write(`${prefix}.baseUrl`, undefined)
+    if (role === 'main' && was !== provider) {
+      // The roles that follow the main model follow it to the new provider: an address they kept
+      // was the old provider's.
+      for (const r of ['planner', 'synthesizer'] as const) {
+        if (!str(deps.read(`${ROLE_SETTING[r]}.provider`))) {
+          await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
+        }
+      }
+    }
     deps.changed()
     return { ok: true }
   }

@@ -15,7 +15,8 @@ and, on request, the editor's context; a quick start IN the chat (provider butto
 there, the model picked from the provider's own listing), a model chip and a settings panel in its
 header; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
 `engines.vscode` is `^1.104.0` for it), **Agent: Open Chat** (`Ctrl+Alt+A`); the person's MCP
-servers (stdio and Streamable HTTP, OAuth), their own skill folders, the workspace's past chats and
+servers and the project's (`.mcp.json`, `.vscode/mcp.json`; stdio, Streamable HTTP, HTTP+SSE; OAuth -
+CIMD or DCR - or a header token), their own skill folders, the workspace's past chats and
 web search through the chat provider's own search. Published to the Visual Studio Marketplace ONLY by
 `.github/workflows/publish-vscode.yml` (by hand, from main, Trusted Publishing: the publisher's
 policy names that file and the `release` environment - rename neither); never from a machine, never
@@ -135,6 +136,35 @@ change it with the code.
   Each guard has a test and a mutation check (`code-index`, `index-filter`, `index-manager`,
   `semantic-tools` tests). The test seam `setIndexEmbedder` (test mode only) is the one way past the
   consent.
+- **Security boundary: the model on this device** (`src/index/device/`; `provider: device`). The
+  code is embedded in a worker thread of the extension host (`embed-worker.ts`, bundled to
+  `dist/device/embed-worker.mjs`) by onnxruntime-web's WebAssembly build and
+  `@huggingface/tokenizers` - NOT transformers.js, whose Node build drags onnxruntime-node's native
+  binaries and sharp into a .vsix that must be one file for every platform; the runtime's `.mjs` /
+  `.wasm` are copied into `dist/device/` by `scripts/build.mjs` (shipped by `.vscodeignore`) and
+  loaded from there, never a CDN; the worker makes no requests (`fetch`, `WebSocket`,
+  `EventSource` replaced to throw - not a sandbox: say "makes no requests", never "no network") and
+  gets no environment; the licences of what it bundles go into `dist/device/THIRD_PARTY_NOTICES.txt`
+  at build (from the bundle's metafile).
+  The ONE download is `download.ts` (a Node port of the app's `device-models/download.ts` - change
+  both): a `DownloadConsent` (model + exact bytes) made only by `manager.ts` after
+  `consent.granted(spec.id)` (the id names the revision AND the bytes: a catalogue change asks
+  again), and a download runs ONLY right after a fresh yes in the same pass or from `rebuild()` -
+  never on a refresh (chat opened, settings, trust, a new window), a cancelled one stays cancelled;
+  clear / dispose / `removeDeviceModel` abort it; every address checked before the first request, redirects followed one hop
+  at a time and each hop `*.hf.co` / huggingface.co over https, the size counted and cut off, the
+  exact size and SHA-256, a `.part` renamed only when whole and checked, deleted otherwise;
+  a stall (60 s without bytes) refused; before a start only sizes (`modelSizesHold`, cheap), the
+  full `verifyModel` (size + hash) around a download, and the WORKER hashes every model file as it
+  reads it (`pinned.ts`, the SHA-256 in `workerData`) - what runs is what was pinned.
+  **Agent: Remove the On-Device Model** deletes it (offered after Clear Code Index).
+  `catalog.ts` is a DELIBERATE COPY of the app's e5 entry (`apps/app/src/device-models/models.ts`)
+  and `splitForWindow` / `meanVector` of its `adapters.ts`, verbatim: `tests/device-catalog.test.ts`
+  reads the app's files (their code text) and fails when they differ - change both. Mean pooling + L2 (`pooling.ts`) is what
+  transformers.js's `pooling: 'mean', normalize: true` does (checked against it: cosine 0.997 -
+  the native and WebAssembly int8 kernels differ slightly). Each guard has a test and a mutation
+  check (`device-download`, `index-manager`, `device-embedder` tests); `device-live.test.ts` runs
+  the real model only with `DUDKO_DEVICE_MODEL=1` (after `pnpm build`; never in CI).
 - **Settings a workspace must not set** (base URLs - they would send the key elsewhere -, the deny
   list, the approval mode, the editor-context switches, the shell, the timeout, the commands that run
   unasked, the code index's switch, provider, model and base URL) are `"scope": "application"` and in
@@ -157,7 +187,18 @@ change it with the code.
   `pickDefaultModel` picks the newest middle-tier chat model of the listing by family NAME;
   `tests/models.test.ts` fails on an id in `src/` or `package.json`. A turn without a key or a model
   throws `SetupNeededError` and the chat shows the setup card (`onSetupNeeded`) - never text telling
-  the person to run a command.
+  the person to run a command. A key ADDED is not a provider CHOSEN: `saveKey` leaves
+  `model.*` / `planner.*` / `synthesizer.*` as they are unless the chat has no model it can run (none
+  set, or its provider's key gone) - then that provider and its default model; for the chat's own
+  provider a model it no longer lists is replaced. The local server's address is its own setting
+  (`openaiCompatible.baseUrl`, written with its listing, forgotten with Remove; the model's own
+  `model.baseUrl` only when the model runs there); `setModel` writes a role's `.baseUrl` with the
+  provider (the server's, or cleared when the provider changes - never another provider's proxy
+  carried over); a role on the server names `openai-compatible` itself (a `.baseUrl` that followed
+  the main model would carry another provider's KEY to the server), the inheriting roles' `.baseUrl`
+  is cleared when the main provider changes and when a role goes back to "the model's"; a new
+  address moves every role on the server, Remove clears them all. `tests/setup.test.ts`, each rule
+  with a mutation check.
 - **The gateway's cursor attempt is always 1** (`gateway.ts`): it never resumes a turn. An event's
   own `attempt` (the core's `retry` carries the RETRY's number) must never become the cursor's -
   it put every later event before the retry, and the chat (which drops a frame at or before the last
@@ -175,13 +216,36 @@ change it with the code.
   change to what the chat draws is still made in the React / ui / element package.
 - **The test seam**: `activate()` returns `testing` (a scripted model, the gateway's handler) ONLY
   in `ExtensionMode.Test`. Nothing else switches on a test.
+- **Finding the chat** (`src/entry-point.ts`, wired in `extension.ts`; `tests/entry-point.test.ts`):
+  the Secondary Side Bar is often closed and its icon shows only while it is open, so the extension
+  activates `onStartupFinished` for a status bar entry (`dudkoAgent.statusBar`, on by default) and
+  opens the chat ONCE after the install (`dudkoAgent.welcomed` in the global state; never in
+  `ExtensionMode.Test`); the walkthrough (`contributes.walkthroughs`, `media/walkthrough/*.md`,
+  shipped by `.vscodeignore`). Activation runs in EVERY window now: nothing at activation may list
+  or send the project, start a server, call a provider or ask the person - the code index starts
+  (`codeIndex.start()`) when the chat view is resolved or one of its own commands runs, never
+  before; the chat opens by itself only for a person who never set it up (no provider, no key).
 - **Finding code**: `modes.ts`'s `FIND_CODE_LINE` (in "Write code" and "Study") orders it - the
   language servers' symbols, then `search_code_semantic`, then `search_text`. A new code tool joins
   `CODE_READ_TOOLS` (every mode keeps it), `conventions.ts`'s `KNOWN_TOOLS` and `Read` mapping.
 - **Security boundary: MCP servers** (`src/mcp-config.ts`, `src/vscode-mcp.ts`, `agentConfig`;
   `tests/mcp-config.test.ts`): `dudkoAgent.mcp.servers` is application-scoped AND only its USER
   value is read (`inspect().globalValue`); checked (`readMcpServers`: names, args, env, absolute
-  cwd, an HTTP URL https or loopback http without credentials, no `headers`, at most 20); each
+  cwd, an HTTP URL https or loopback http without credentials, `headers` only as `${env:…}`
+  references, at most 20); the PROJECT's servers (`readProjectMcpServers`: `.vscode/mcp.json` then
+  `.mcp.json` of each local folder, JSONC, a name of the setting wins) listed OFF and switched on
+  only in the panel, trusted only, after a modal (`enableProject`), kept per fingerprint in the
+  workspace state (`PROJECT_ON`; the fingerprint names the file: a change turns it off); their
+  variables filled only at start (`resolveMcpServer`: a variable never decides a URL's scheme or
+  host - `checkWrittenUrl` - and the URL is checked again; the setting's servers expand a header's
+  `${env:NAME}` and nothing else), `${input:id}` asked once into SecretStorage per server
+  (`mcpInputKey`: by fingerprint - never another server's of the same file), nothing of a project's
+  server reached - variables, connection, "Sign in" (`signIn` and the panel's button) - unless
+  trusted, switched on and allowed (`mayReachMcpServer`); the modals (`consentQuestion`, naming a
+  project server's file) show header / env values as written, literals masked (`maskMcpValue`),
+  and every variable read (`variablesOf`); a stdio server in its folder, OAuth if it has no
+  Authorization header (CIMD `https://agent.dudko.dev/oauth/vscode.json` for the desktop's
+  redirect - the site's build checks it - else DCR); each
   server asked about in a modal before it starts / is connected to, the answer kept by
   `fingerprintOf` (command, args, env names AND values, cwd - or the URL: any change is asked
   again; "Never" kept, "Not now" for the window); mounted only trusted + `ask-writes` + "Write

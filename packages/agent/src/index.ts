@@ -16,6 +16,7 @@ export {
   MCP_INSTRUCTIONS_MAX_CHARS_TOTAL,
   MCP_MODERN_PROTOCOL_VERSION,
   renderMcpInstructions,
+  type McpHttpTransport,
   type McpProtocolMode,
   type McpServerInstructions,
   type McpServerProtocol,
@@ -320,15 +321,25 @@ export type {
   PageContextValue,
 } from './page-context-shared.ts'
 // Pipelines: a graph of agents with conditions and loops, described in plain JSON.
-export { createPipeline, nodeResolver, pickPipelineRoute } from './pipeline.ts'
+export {
+  createPipeline,
+  createPipelineControl,
+  nodeResolver,
+  pickPipelineRoute,
+  PIPELINE_NOTE_MAX_CHARS,
+  withPipelineNote,
+} from './pipeline.ts'
 export type {
   NodeResolverOptions,
   Pipeline,
   PipelineModelConfig,
+  PipelineBeforeNode,
+  PipelineControl,
   PipelineOptions,
   PipelineRouteOptions,
   PipelineRouteResult,
   PipelineRunOptions,
+  PipelineVisitStart,
 } from './pipeline.ts'
 export {
   matchPipelineRoute,
@@ -504,3 +515,4 @@ export type {
 } from './types.ts'
 // A write the escalation guard did not run twice: how to recognise its tool result.
 export { isReplayedToolOutput, REPLAY_NOTE } from './tiers.ts'
+export { CUT_STEP_NOTE } from './executor.ts'

@@ -76,6 +76,11 @@ const swarmFetch = createSwarmFetch({
   // The page on agent.dudko.dev sends Turnstile's token cross-origin: without this the browser's
   // preflight refuses the first message before the Worker sees it.
   corsAllowHeaders: [TURNSTILE_HEADER],
+  // No steering: the classifier reads a fresh turn's input only (gate.ts) - a message said INTO a
+  // running turn would reach the model past it, and past contact_author's "the visitor's own
+  // words" too. guards.ts refuses the field before anything is spent; this is the gateway's own
+  // refusal, and the setup's `steering: false` the step's.
+  steer: false,
   admit: (swarmEnv) => {
     const env = swarmEnv as Env
     const cfg = configOf(env)

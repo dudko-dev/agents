@@ -129,8 +129,11 @@ it('create starts the first turn: one task per phase, named by session, turn and
 it('a turn completes: turn.ended, the history, the next queued message becomes the next turn', async () => {
   const t = await testSwarm()
   await started(t)
-  assert.deepEqual(await t.swarm.message('s1', message('second')), { ok: true, value: true })
-  assert.deepEqual(await t.swarm.message('s1', message('second')), { ok: true, value: true })
+  assert.deepEqual(await t.swarm.message('s1', message('second')), { ok: true, value: 'queued' })
+  assert.deepEqual(await t.swarm.message('s1', message('second')), {
+    ok: true,
+    value: 'duplicate',
+  })
   assert.deepEqual(await t.swarm.turnOutcome('s1', 1, 0, completed('hi there')), {
     applied: 'completed',
   })

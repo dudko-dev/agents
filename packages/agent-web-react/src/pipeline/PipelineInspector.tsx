@@ -20,6 +20,14 @@ import {
   updateNode,
   type PipelineSelection,
 } from '@dudko.dev/agent-web-ui/pipeline'
+import {
+  NODE_AGENT_SETTINGS_LIMITS,
+  PIPELINE_NODE_THINKING,
+  nodeAgentSettingsOf,
+  withNodeAgentSettings,
+  type PipelineNodeAgentSettings,
+  type PipelineNodeThinking,
+} from '@dudko.dev/agent-web-ui/pipeline-format'
 import { TrashIcon } from './icons.js'
 import { usePipelineLabels, type PipelineLabels, type PipelineLabelsOverride } from './labels.js'
 
@@ -333,6 +341,12 @@ const NodeForm = ({
           </select>
         )}
       </Field>
+      <AgentFields
+        value={nodeAgentSettingsOf(node.settings)}
+        readOnly={readOnly}
+        onChange={(agent) => patch({ settings: withNodeAgentSettings(node.settings, agent) })}
+        L={L}
+      />
       <div className="awr-pinspector__actions">
         {isEntry ? (
           <p className="awr-pfield__hint">{L.isEntry}</p>
@@ -511,6 +525,126 @@ const EdgeForm = ({
         </div>
       )}
     </>
+  )
+}
+
+/** A number field of the node's agent settings: empty = the runner's default. */
+const numberOf = (raw: string): number | undefined => {
+  if (raw.trim() === '') return undefined
+  const n = Number(raw)
+  return Number.isFinite(n) ? n : undefined
+}
+
+/** The node's agent settings (`settings.agent`, the format's `agent-settings.ts`). */
+const AgentFields = ({
+  value,
+  readOnly,
+  onChange,
+  L,
+}: {
+  value: PipelineNodeAgentSettings
+  readOnly: boolean
+  onChange: (next: PipelineNodeAgentSettings) => void
+  L: PipelineLabels
+}) => {
+  const set = (p: Partial<PipelineNodeAgentSettings>) => onChange({ ...value, ...p })
+  const N = NODE_AGENT_SETTINGS_LIMITS
+  return (
+    <fieldset className="awr-pfield awr-pfield--agent">
+      <legend className="awr-pfield__label">{L.fieldAgent}</legend>
+      <p className="awr-pfield__hint">{L.agentHint}</p>
+      <Field label={L.fieldMaxOutput} hint={L.maxOutputHint}>
+        {(id, describedBy) => (
+          <input
+            id={id}
+            className="awr-pinput"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={N.maxOutputTokens}
+            step={1000}
+            value={value.maxOutputTokens ?? ''}
+            placeholder={L.runnerDefault}
+            readOnly={readOnly}
+            aria-describedby={describedBy}
+            onChange={(e) => {
+              const n = numberOf(e.target.value)
+              set({
+                maxOutputTokens:
+                  n === undefined
+                    ? undefined
+                    : Math.min(N.maxOutputTokens, Math.max(0, Math.round(n))),
+              })
+            }}
+          />
+        )}
+      </Field>
+      <Field label={L.fieldMaxSteps} hint={L.maxStepsHint}>
+        {(id, describedBy) => (
+          <input
+            id={id}
+            className="awr-pinput"
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={N.maxSteps}
+            value={value.maxSteps ?? ''}
+            placeholder={L.runnerDefault}
+            readOnly={readOnly}
+            aria-describedby={describedBy}
+            onChange={(e) => {
+              const n = numberOf(e.target.value)
+              set({
+                maxSteps:
+                  n === undefined ? undefined : Math.min(N.maxSteps, Math.max(1, Math.round(n))),
+              })
+            }}
+          />
+        )}
+      </Field>
+      <Field label={L.fieldThinking}>
+        {(id) => (
+          <select
+            id={id}
+            className="awr-pinput"
+            value={value.thinking ?? ''}
+            disabled={readOnly}
+            onChange={(e) =>
+              set({ thinking: (e.target.value || undefined) as PipelineNodeThinking | undefined })
+            }
+          >
+            <option value="">{L.runnerDefault}</option>
+            {PIPELINE_NODE_THINKING.map((t) => (
+              <option key={t} value={t}>
+                {L.thinkingLevels[t]}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
+      <Field label={L.fieldTemperature}>
+        {(id) => (
+          <input
+            id={id}
+            className="awr-pinput"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            max={N.temperature}
+            step={0.1}
+            value={value.temperature ?? ''}
+            placeholder={L.runnerDefault}
+            readOnly={readOnly}
+            onChange={(e) => {
+              const n = numberOf(e.target.value)
+              set({
+                temperature: n === undefined ? undefined : Math.min(N.temperature, Math.max(0, n)),
+              })
+            }}
+          />
+        )}
+      </Field>
+    </fieldset>
   )
 }
 

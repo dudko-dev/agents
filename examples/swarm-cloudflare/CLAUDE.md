@@ -38,9 +38,9 @@ keep it out). No version bumps, no CHANGELOG.
   a visitor's token bound to another session never wakes an object), the visitors' rate buckets in
   `LimiterDO` (`durableRateLimiter`).
 - `src/worker.ts` - the `./worker` entry for a Worker built on this one (examples/
-  support-cloudflare): `createSwarmFetch({ backend?, admit?, corsAllowHeaders? })` (index.ts is it with nothing
+  support-cloudflare): `createSwarmFetch({ backend?, admit?, corsAllowHeaders?, steer? })` (index.ts is it with nothing
   changed), `useAgentSetup` (runtime.ts: the agent's setup from a factory instead of the env), and
-  the helpers such a Worker needs. `IAgentSetup.turnConfig` / `createAgent` are applied in
+  the helpers such a Worker needs. `IAgentSetup.turnConfig` / `createAgent` / `steering` are applied in
   `steps.ts` / `runtime.ts`. `tests/worker.test.ts` and the last test of `tests/steps.test.ts`
   pin them. `package.json` `exports` names `.` and `./worker` (TypeScript source: the dependant
   bundles it with wrangler and strips types in its tests).
@@ -111,7 +111,15 @@ keep it out). No version bumps, no CHANGELOG.
   `settled <n>.<round>`, `stream <point>`), results are small JSON strings. Renaming a step breaks
   instances in flight. `tests/workflows.test.ts` replays a `PipelineWorkflow` killed mid-graph.
 - **The RPC surface is an allowlist** (`RPC_METHODS`, host.ts): a new host method is private until
-  it is named there; `tests/durability.test.ts` and `tests/workflows.test.ts` pin it.
+  it is named there; `tests/durability.test.ts` and `tests/workflows.test.ts` pin it. `steering`
+  (a turn step's read of its steering list) is one: read only, `null` unless the turn and the
+  phase `k` are the current ones.
+- **Steering** (swarm-shared's `steering.ts`, wired in `steps.ts` `runOne`): its poll waits on
+  `steerSleep` (a real timer by default), NEVER the step's `sleep` - that one is the lease's
+  virtual clock in the tests, and sharing it moves the lease. `IAgentSetup.steering: false` gives a
+  turn no control and no reads; `createSwarmFetch({ steer: false })` refuses the field
+  (examples/support-cloudflare uses both). `tests/steps.test.ts` ("steering: ...") and
+  `tests/worker.test.ts` pin them, mutation-checked.
 - **No storage for a made-up id**: tables are made by `create` only; every other path checks
   `tables()` first. Retention deletes an ended session's storage (`deleteAll`).
 - **Logs go through `safeLogger`** (redact.ts): outside text only as a field (`error`, `message`,

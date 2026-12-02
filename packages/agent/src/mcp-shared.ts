@@ -290,6 +290,36 @@ export const mcpProtocolMode = (protocol: unknown, server: string): McpProtocolM
   )
 }
 
+/** The HTTP transports a server can be reached over (`IMcpHttpServerConfig.transport`). */
+export type McpHttpTransport = 'streamable-http' | 'sse'
+
+/**
+ * The transport of an HTTP server's config: `'streamable-http'` when absent. `'sse'` is the
+ * deprecated HTTP+SSE transport (2024-11-05): a `GET` stream that names where to POST. It has no
+ * 2026-07-28 form, so with it `protocol` must be absent or `'legacy'`. Anything else is a
+ * configuration error, said before anything is started.
+ */
+export const mcpHttpTransportOf = (
+  transport: unknown,
+  protocol: McpProtocolMode,
+  server: string,
+): McpHttpTransport => {
+  if (transport === undefined || transport === null || transport === 'streamable-http') {
+    return 'streamable-http'
+  }
+  if (transport !== 'sse') {
+    throw new Error(
+      `MCP server "${server}": transport must be 'streamable-http' or 'sse' (got ${JSON.stringify(transport) ?? String(transport)})`,
+    )
+  }
+  if (protocol !== 'legacy') {
+    throw new Error(
+      `MCP server "${server}": the 'sse' transport speaks the 2025 revisions only - leave protocol out or set it to 'legacy'`,
+    )
+  }
+  return 'sse'
+}
+
 /**
  * The SDK client's `versionNegotiation` for a mode, or `undefined` for `'legacy'`: the option is
  * then left out altogether, so a connection without `protocol` is built exactly as before.

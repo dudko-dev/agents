@@ -58,6 +58,15 @@ The Studio opens straight into work - no executor, no account:
   key is saved (`<provider>:<model>`). Or a model **on this device** (WebLLM on WebGPU: Qwen3.5,
   Gemma 3, Llama 3.2): downloaded from the model hosts once you press **Download and load**, kept
   in the browser's cache, then no call leaves the device; its licence is linked beside it.
+- **How a node's agent runs** (its inspector's **Agent** group, the format's `settings.agent`):
+  the output of one model call (the largest file it can write at once), the model rounds per step
+  of its plan, thinking, temperature. Left empty, a node runs with 16,000 tokens a call and 8
+  rounds a step (`NODE_AGENT_DEFAULTS` in `src/node-tools.ts`) - room for a whole page in one write
+  and for a write, a check and a fix; a model on this device keeps the core's own (its window is a
+  few thousand tokens), and so does the cap of a node set to think (reasoning counts against it).
+  Thinking **off** turns it off (the core's `none`), not just "unset". A step whose output still hits the cap is not taken as done: the core
+  marks it blocked and replans, and the node may write a long file in parts (`fs_write` with
+  `append`).
 - **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
   workspace kept on this device; the Files panel shows them as a tree of folders - pictures with a
   thumbnail -, **Preview site** at its top when there is an `index.html` (and **Open preview** on
@@ -161,6 +170,11 @@ The Studio opens straight into work - no executor, no account:
   run has **Run again** (the whole pipeline, the same request), and every visit has **Run again
   from here**: the workspace put back as it was before that visit, and the run started at that
   node (the core's `start`) with what it was handed then.
+- **Steering a run** while it goes (the editor and its run page): **Pause before the next step** lets the steps
+  at work finish and holds the next ones; **Resume** lets them start, with an optional note that
+  goes under each held step's request for that visit only. **Message to the step at work** is
+  read by the step's agent before its next action (the core's steering); with no step at work
+  (none while every next step is held) it is not sent, and the page says so. Both live with the page, like the run.
 - **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.
 
 Nothing leaves the device except the calls to the model provider you picked, the files a live

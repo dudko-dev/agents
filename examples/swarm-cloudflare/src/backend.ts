@@ -10,6 +10,7 @@ import {
   SessionEndedError,
   SessionExistsError,
   SessionNotFoundError,
+  type AcceptResult,
   type ISessionBackend,
   type ISessionOptions,
 } from 'swarm-shared'
@@ -27,7 +28,7 @@ export interface IBackendPorts {
       first?: unknown,
       owner?: string,
     ) => Promise<Result>
-    message: (message: never) => Promise<Result>
+    message: (message: never) => Promise<Result<AcceptResult>>
     answer: (answer: never) => Promise<Result>
     answerChild: (workflowId: string, answer: never) => Promise<Result>
     stop: (stop: never) => Promise<Result>
@@ -91,9 +92,8 @@ export const createDurableBackend = (
       await call(sessionId, () => s(sessionId).create(sessionId, session, first, owner))
     },
     ownerOf: (sessionId) => reach(() => s(sessionId).owner()),
-    message: async (sessionId, message) => {
-      await call(sessionId, () => s(sessionId).message(message as never))
-    },
+    message: async (sessionId, message) =>
+      call(sessionId, () => s(sessionId).message(message as never)),
     answer: async (sessionId, answer) => {
       await call(sessionId, () => s(sessionId).answer(answer as never))
     },

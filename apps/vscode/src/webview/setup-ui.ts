@@ -75,9 +75,7 @@ export const createSetupUi = (post: Post): SetupUi => {
     return models.get(provider)
   }
   const connected = (): ProviderId[] =>
-    PROVIDERS.filter(
-      (p) => state?.keys[p] || (keyOptional(p) && state?.main?.provider === p && !!state.baseUrl),
-    )
+    PROVIDERS.filter((p) => state?.keys[p] || (keyOptional(p) && !!state?.baseUrl))
 
   // ── the chip ──
   const chip = el('button', 'setup-chip')
@@ -421,7 +419,7 @@ export const createSetupUi = (post: Post): SetupUi => {
       el(
         'p',
         'setup-note',
-        'Trusted workspaces, "Write code" mode. A new server is asked about before it starts; every call of its tools is asked in the chat.',
+        'Trusted workspaces, "Write code" mode. A new server is asked about before it starts; every call of its tools is asked in the chat. The project\'s servers (.mcp.json, .vscode/mcp.json) are listed off: switch on the ones you need.',
       ),
     )
     for (const m of mcp?.servers ?? []) {
@@ -445,8 +443,11 @@ export const createSetupUi = (post: Post): SetupUi => {
             : m.tools !== undefined
               ? `${m.tools} tool${m.tools === 1 ? '' : 's'}`
               : 'allowed'
-      label.append(el('span', 'setup-key__state', ` · ${m.kind} · ${state}`))
+      label.append(
+        el('span', 'setup-key__state', ` · ${m.kind} · ${state}${m.file ? ` · ${m.file}` : ''}`),
+      )
       row.append(label, el('code', 'setup-mcp__what', m.label))
+      if (m.problem) row.append(el('p', 'setup-error', `Not started: ${m.problem}`))
       if (m.oauth) {
         const sign = el('button', 'setup-small', 'Sign in')
         sign.type = 'button'

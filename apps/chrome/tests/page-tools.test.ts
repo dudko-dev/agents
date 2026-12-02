@@ -593,3 +593,20 @@ test('guard: a site not granted fails BEFORE any card, for every action', async 
   assert.deepEqual(asked, [])
   assert.deepEqual(new Set(ops()), new Set(['page_target']))
 })
+
+test('guard: a card shows all it asks about - hidden characters or a card too long are refused before it', async () => {
+  const hidden = setup({
+    answer: (op) => (op === 'page_focused' ? { ok: true, result: PASSWORD } : undefined),
+  })
+  await assert.rejects(
+    hidden.tools.page_type_text.execute({ tabId: 3, text: 'pass​word' }, hidden.options),
+    /characters the card cannot show/,
+  )
+  assert.equal(hidden.asked.length, 0)
+  const long = setup({})
+  await assert.rejects(
+    long.tools.page_type_text.execute({ tabId: 3, text: 'x'.repeat(4990) }, long.options),
+    /too long to show the person in full/,
+  )
+  assert.equal(long.asked.length, 0)
+})

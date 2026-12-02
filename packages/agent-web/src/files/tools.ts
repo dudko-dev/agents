@@ -151,21 +151,67 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
   bind(tools[`${p}list`], { vfs, op: 'list' })
   bind(tools[`${p}read`], { vfs, op: 'read' })
   if (opts.readOnly) return tools
+  // Writes to one path run one after another: an append is a read and then a write, and the AI SDK
+  // runs a round's tool calls at the same time - two appends to one file would each read the same
+  // text and the second write would drop the first part. Keyed by the normalised path.
+  const queues = new Map<string, Promise<unknown>>()
+  const serialised = <T>(path: string, fn: () => Promise<T>): Promise<T> => {
+    let key: string
+    try {
+      key = normalizePath(path)
+    } catch {
+      return fn() // the file system refuses the path itself
+    }
+    const prev = queues.get(key) ?? Promise.resolve()
+    const next = prev.then(fn, fn)
+    const tail = next.then(
+      () => undefined,
+      () => undefined,
+    )
+    queues.set(key, tail)
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key)
+    })
+    return next
+  }
   tools[`${p}write`] = tool({
     description:
-      'Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open.',
-    inputSchema: jsonSchema<{ path: string; content: string; mimeType?: string }>({
+      'Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open. A long file goes in parts: the first call writes the beginning, each next one adds a part with append: true.',
+    inputSchema: jsonSchema<{
+      path: string
+      content: string
+      mimeType?: string
+      append?: boolean
+    }>({
       type: 'object',
       properties: {
         path: { type: 'string', description: 'Absolute path, e.g. "/reports/summary.md"' },
-        content: { type: 'string', description: 'The full file content' },
+        content: {
+          type: 'string',
+          description: 'The file content (with append: true, the part to add at its end)',
+        },
         mimeType: { type: 'string', description: 'Optional MIME type (guessed from the name)' },
+        append: {
+          type: 'boolean',
+          description:
+            'true: add the content at the end of the existing text file (or create it). Leave out to replace the file.',
+        },
       },
       required: ['path', 'content'],
       additionalProperties: false,
     }),
-    execute: async ({ path, content, mimeType }, options) => {
-      const info = await vfs.write(path, content, mimeType ? { mimeType } : {})
+    execute: async ({ path, content, mimeType, append }, options) => {
+      const info = await serialised(path, async () => {
+        let body = content
+        if (append === true) {
+          const before = await vfs.read(path)
+          if (before && before.encoding === 'base64') {
+            throw new Error(`"${before.path}" is a binary file: append adds to text files only`)
+          }
+          if (before) body = before.content + content
+        }
+        return vfs.write(path, body, mimeType ? { mimeType } : {})
+      })
       // Tell the run what was written (a UI shows it in the turn). Only after the write succeeded.
       const run = toolRunContextOf(options)
       run?.emit({

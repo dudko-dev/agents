@@ -104,6 +104,50 @@ test('createFileTools: list / read / write / delete, read-only tools marked, bin
   ])
 })
 
+test('fs_write append: a long file in parts - adds to a text file, creates a missing one, refuses a binary one, never past the size cap', async () => {
+  const vfs = new VirtualFileSystem({ memory: true, maxFileBytes: 16 })
+  const tools = createFileTools(vfs)
+  await callTool(tools, 'fs_write', { path: '/a.html', content: '<p>', append: true })
+  await callTool(tools, 'fs_write', { path: '/a.html', content: 'hi</p>', append: true })
+  assert.equal(await callTool(tools, 'fs_read', { path: '/a.html' }), '<p>hi</p>')
+  // Without append it replaces, as before.
+  await callTool(tools, 'fs_write', { path: '/a.html', content: 'new' })
+  assert.equal(await callTool(tools, 'fs_read', { path: '/a.html' }), 'new')
+  await assert.rejects(
+    () => callTool(tools, 'fs_write', { path: '/a.html', content: 'x'.repeat(14), append: true }),
+    /limit is 16/,
+  )
+  assert.equal(await callTool(tools, 'fs_read', { path: '/a.html' }), 'new')
+  const roomy = new VirtualFileSystem({ memory: true })
+  await roomy.writeDataUrl('/p.png', PNG)
+  await assert.rejects(
+    () =>
+      callTool(createFileTools(roomy), 'fs_write', { path: '/p.png', content: 'x', append: true }),
+    /binary file: append adds to text files only/,
+  )
+})
+
+test('fs_write append: two appends in one round (run at the same time) both land, in call order - also through another spelling of the path', async () => {
+  const vfs = new VirtualFileSystem({ memory: true })
+  const tools = createFileTools(vfs)
+  await callTool(tools, 'fs_write', { path: '/log.md', content: 'A' })
+  await Promise.all([
+    callTool(tools, 'fs_write', { path: '/log.md', content: 'B', append: true }),
+    callTool(tools, 'fs_write', { path: 'log.md', content: 'C', append: true }),
+    callTool(tools, 'fs_write', { path: '/./log.md', content: 'D', append: true }),
+  ])
+  assert.equal(await callTool(tools, 'fs_read', { path: '/log.md' }), 'ABCD')
+  // A failed write does not stop the next one on the same path.
+  const small = createFileTools(new VirtualFileSystem({ memory: true, maxFileBytes: 4 }))
+  const [big, ok] = await Promise.allSettled([
+    callTool(small, 'fs_write', { path: '/s.md', content: 'xxxxxx' }),
+    callTool(small, 'fs_write', { path: '/s.md', content: 'ok', append: true }),
+  ])
+  assert.equal(big.status, 'rejected')
+  assert.equal(ok.status, 'fulfilled')
+  assert.equal(await callTool(small, 'fs_read', { path: '/s.md' }), 'ok')
+})
+
 test('fs_read takes a line range: those lines, said which of how many; the cap cuts at a whole line and says where to read on', async () => {
   const vfs = new VirtualFileSystem({ memory: true })
   const lines = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`)

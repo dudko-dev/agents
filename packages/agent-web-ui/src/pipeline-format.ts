@@ -4,6 +4,7 @@
 // from the engine's definition (what the editor edits and the cores run). Imports NOTHING: the
 // same module in a browser, a Worker and Node (tests/entries.test.ts).
 export * from './pipeline-format/types.js'
+export * from './pipeline-format/agent-settings.js'
 export * from './pipeline-format/secrets.js'
 export * from './pipeline-format/validate.js'
 export * from './pipeline-format/references.js'

@@ -32,7 +32,10 @@ package, six private apps and private examples (with their shared package):
   gateway: no model or key in the page); a browser build (`dist/browser/agent-web-element.js`) for a
   `<script type="module">` with an import map. The chat in an open shadow root by default, the light
   DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
-  `e2e/` serves test-only plain HTML pages of its own and runs every spec in both.
+  `e2e/` serves test-only plain HTML pages of its own and runs every spec in both. Its `./pipeline`
+  entry defines `<dd-pipeline-editor>`: the React package's pipeline editor (the editor only, no
+  run) in a shadow root, `dd-pipeline-change` / `dd-pipeline-select` events, a browser build of
+  its own (`dist/browser/pipeline-editor.js`).
 - `packages/agent-web-vue` — `@dudko.dev/agent-web-vue`, Vue 3 bindings: `useAgent` (and
   `provideAgent` / `injectAgent`), headless and thin - `agent-web-ui`'s controller as a
   `shallowRef` and computed refs, created at mount (never on the server), disposed with the scope.
@@ -123,7 +126,8 @@ package, six private apps and private examples (with their shared package):
   `/studio/` (Cloudflare's static assets read it; `e2e/serve.mjs` too; `tests/redirects.test.ts`,
   `e2e/redirects.spec.ts`; `assemble.mjs` refuses a build without the rules or with a page at
   `/pipeline/`). The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
-  and `docs/*.md`, and the Deploy section from `examples/README.md` and the swarm examples' READMEs
+  and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
+  and the Extensions section from `apps/vscode/README.md` and `apps/chrome/README.md`
   (`scripts/sync-docs.mjs`): edit the source file, never the copy.
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
   Dark theme only; colours, type and motion come from `src/styles/tokens.css`. Its service bar
@@ -207,7 +211,10 @@ package, six private apps and private examples (with their shared package):
   targets (`src/guard.ts`). CSP `script-src 'self' 'wasm-unsafe-eval'` (the app's SQLite and
   QuickJS). esbuild + the app's Vite into `dist/` (load unpacked); `test:e2e` loads it into
   Chromium and drives the app in the panel page against local pages (a form, a canvas game, a
-  Flutter stand-in). WebMCP next; its own `CLAUDE.md` has the rules.
+  Flutter stand-in). Stage 3: sites' own WebMCP tools (`site_tools_list` / `site_tool_call`,
+  behind a switch that is off, every call asked, run in the page's own world top frame only, what
+  the page answers sanitized and fenced). Its Chrome Web Store zip (`pack:store`) is a build
+  WITHOUT `page_run_js` (`src/edition.ts`). Its own `CLAUDE.md` has the rules.
 - `apps/worker` — the Cloudflare Worker of the site, for `/mcp/*` only: the public demo MCP server at
   `/mcp/demo` (the demo's "Try the demo server"). Stateless, both protocol revisions, abuse limits
   in code; bundled to `apps/worker/dist/index.js`. The demo's `vite dev` / `vite preview` serve the
@@ -230,7 +237,7 @@ package, six private apps and private examples (with their shared package):
   extension "Agent by dudko.dev", id `dudko-dev.dudko-agent` - the Marketplace wants a name no
   other extension has, and `agent` is taken; on the Visual Studio Marketplace through
   `publish-vscode.yml` only - never npm, not yet Open VSX; not in `release-plan.mjs`, and must
-  stay out of it). STAGE 4: the Node
+  stay out of it). STAGE 5: the Node
   agent (`@dudko.dev/agent`) in the extension host with four read-only workspace tools
   (`read_file`, `list_files`, `search_text` - VS Code's own ripgrep -, `open_file`) and, ONLY in a
   trusted workspace (Workspace Trust; Restricted Mode = the core's `read-only` mode, nothing
@@ -245,9 +252,12 @@ package, six private apps and private examples (with their shared package):
   setting skips it; the `Bash(…)` deny rules read widely, no `git push`; a terminal the person sees,
   the process its own group - Stop / timeout end the tree; the output capped, as data); the
   Problems panel and the code's symbols / outline / references / definitions / implementations /
-  call hierarchy (read-only, through the reading guard); STAGE 4's code index (`search_code_semantic`:
+  call hierarchy (read-only, through the reading guard); the code index (`search_code_semantic`:
   OFF by default, trusted only, asked once per embeddings model - the source files chunked by symbol
-  and embedded by OpenAI / Google / an OpenAI-compatible server with the person's key, the vectors in
+  and embedded by OpenAI / Google / an OpenAI-compatible server with the person's key, or ON THIS
+  DEVICE (`provider: device`: multilingual-e5-small, its pinned files downloaded once from Hugging
+  Face after a consent naming the size, checked by size and hash, run on onnxruntime-web's
+  WebAssembly in a worker - the code never leaves the computer), the vectors in
   the extension's global storage, kept up to date by a file watcher; the deny list, ignored,
   dependency, generated, binary and large files never sent; every hit guarded again); modes (Write code, Fix a failing test, Review - findings as VS Code comments, nothing that
   writes -, Study the project) that only ever take tools away; the project's
@@ -256,8 +266,12 @@ package, six private apps and private examples (with their shared package):
   permissions mapped onto approval rules that only NARROW - deny / ask, never an allow -, hooks never run, `.vscode/settings.json`
   facts); the editor's context (the core's page context: active file, selection, cursor,
   diagnostics, open editors, workspace name - each a switch, off by default; the chat's "Sharing"
-  chip); three stages' models from the settings (`dudkoAgent.*`), the keys in SecretStorage; the
-  chat is `<dd-agent-chat>` in a webview in its `backend` mode, every request
+  chip); the person's MCP servers and the PROJECT's (`.mcp.json`, `.vscode/mcp.json`: stdio,
+  Streamable HTTP or HTTP+SSE, OAuth with CIMD or a header token, `${env:}` / `${input:}`) - a
+  project's are only READ as config, listed off, and started only after the person switches each
+  on in a trusted workspace (a modal showing what it runs and sends); a status bar entry and a
+  walkthrough (`onStartupFinished`); three stages' models from the settings (`dudkoAgent.*`), the
+  keys in SecretStorage; the chat is `<dd-agent-chat>` in a webview in its `backend` mode, every request
   carried by the element's `backendFetch` over `postMessage` to a local gateway IN the extension
   host (the swarm gateway's HTTP API as a fetch handler; no port, `connect-src 'none'`). Path
   containment, symlinks, the deny list, the write guard, the approval gate, the conventions'
@@ -329,11 +343,13 @@ package, six private apps and private examples (with their shared package):
   record, node visits, events, the agents' snapshots and call journal) and one for the catalog, a
   Workflow instance per run attempt with the core's graph engine as the scheduler, live events
   (SSE), retry of the node a run failed at (done visits answered from their records, the failed one
-  resumed from its journal), cancel; a run refused while a referenced name does not resolve (no
-  secrets store yet). Built on swarm-cloudflare's `./worker` (the agent setup, a node's config, the
-  log filter) and swarm-shared's HTTP plumbing. `build` is `wrangler deploy --dry-run` (offline);
-  `test:e2e` runs `wrangler dev` with a scripted model - CI runs it in `pipelines.yml`. Nothing
-  here deploys; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the rules.
+  resumed from its journal), cancel; a run refused while a referenced name does not resolve; a
+  secrets store (`PIPELINE_SECRET_<NAME>` Worker secrets, names only through the API, each bound
+  to its MCP servers) whose values go only into a node's MCP headers (`settings.mcpHeaders`). Built
+  on swarm-cloudflare's `./worker` (the agent setup, a node's config, the log filter) and
+  swarm-shared's HTTP plumbing. `build` is `wrangler deploy --dry-run` (offline); `test:e2e` runs
+  `wrangler dev` with a scripted model - CI runs it in `pipelines.yml`. Nothing here deploys; the
+  owner does (its README's "Deploying"). Its own `CLAUDE.md` has the rules.
 - `examples/support-cloudflare` — `support-cloudflare` (private, NEVER published; not in
   `release-plan.mjs`, and must stay out of it): the public support chat of agent.dudko.dev, the
   Worker `agent-support` - `swarm-cloudflare`'s runtime re-exported as it is (its `./worker`
@@ -421,15 +437,17 @@ nobody looks for an hour, hand-off, push again).
   regular `dependency` (`workspace:*`, so hosts get it with the React package), imports it and never
   bundles it (one copy on a page), and re-exports every name it exported before
   (`packages/agent-web-react/tests/exports.test.ts` pins the list recorded before the split). Both
-  peer on `agent-web` with the same range. Code that needs no React goes into `agent-web-ui`, with
+  peer on `agent-web`, each with the lowest core its own code needs (the React package's never below
+  the ui package's: it uses the ui package). Code that needs no React goes into `agent-web-ui`, with
   its unit tests; components, hooks and contexts stay in the React package. `apps/app-sandbox`
   imports `agent-web-ui` directly; the app and the demo keep importing the React package - the
   app takes only the chat's labels from `@dudko.dev/agent-web-ui/locales` (a dev dependency of its
   own, the same `workspace:*` copy).
 - `agent-web-element` builds on the React package's `dist` (a dev dependency, bundled in) and takes
   `agent-web-ui` as a regular `dependency` (`workspace:*`, imported, never bundled in its npm
-  build) and the core as a peer with the same range. It adds no chat of its own: a change to what
-  the chat does is made in the React package or the ui package, and the element's tests run on it
+  build) and the core as a peer with the React package's range (it bundles that package). It adds
+  no chat of its own: a change to what the chat does is made in the React package or the ui
+  package, and the element's tests run on it
   (`pnpm affected`).
 - Tests of the browser packages import from `dist`, the typecheck of the React package reads
   the core's and the ui package's `dist` types, and the demo aliases the React package's `dist`. That is why `build`

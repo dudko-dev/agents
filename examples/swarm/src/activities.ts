@@ -29,6 +29,7 @@ import { ApplicationFailure, type ActivityCancellationDetails } from '@temporali
 import {
   actionRecordOf,
   addUsage,
+  createRunControl,
   isAuthError,
   isModelCallRefused,
   neutralizeActionRecords,
@@ -49,9 +50,11 @@ import {
 } from '@dudko.dev/agent'
 import {
   childWorkflowIdOf,
+  createSteering,
   PIPELINE_TEXT_MAX_CHARS,
   pipelineWorkflowIdOf,
   subagentWorkflowIdOf,
+  workflowIdOf,
   type IAnswer,
   type IChildBudget,
   type IChildParked,
@@ -67,6 +70,7 @@ import {
   type ITurnEnd,
   type ITurnHistory,
   type ITurnInput,
+  type IUserMessage,
   type PipelineNodeOutcome,
   type SubagentOutcome,
   type TurnResult,
@@ -78,11 +82,16 @@ import type { ChildAsk } from './child-ask.ts'
 import { withTurnScope, type ITurnScope, type TurnIntent } from './lease.ts'
 import { errorMessage, type ILogger } from './log.ts'
 import { canonicalJson } from './pipelines.ts'
-import { TURN_REFUSED } from './session-api.ts'
+import { steeringQuery, TURN_REFUSED } from './session-api.ts'
 
 // The core's isAuthError: the provider refused the credentials (401 / 403 anywhere down the cause
 // chain), so the next attempt would be refused too.
 export { isAuthError }
+
+// The longest wait between two reads of a running turn's steering list while nothing new comes
+// (from STEER_POLL_MS, doubling): each read is a workflow query, which replays the session's
+// history on a worker that does not have the workflow cached.
+export const STEER_MAX_POLL_MS = 5000
 
 // What the session's history keeps of a turn beyond its input and answer (swarm-shared's
 // ITurnHistory): the answer with the runner's record of what the turn did, the input with a
@@ -246,6 +255,16 @@ export interface IActivityDeps {
   pickRoute?: typeof pickPipelineRoute
   // How often the route call heartbeats (it runs outside the run, so outside its lease).
   routeHeartbeatMs?: number
+  // Steering (swarm-shared's steering.ts): the running turn's steering list from `from` on, read
+  // from the session's workflow (its `steering` query) - undefined when the turn no longer runs.
+  // Default: the worker's own Temporal client (the activity's context). Tests swap it.
+  steering?: (sessionId: string, turn: number, from: number) => Promise<IUserMessage[] | undefined>
+  // How often a running turn reads it (default swarm-shared's STEER_POLL_MS, backing off to
+  // `steerMaxPollMs` while nothing new comes: a query of a workflow that is not in a worker's
+  // cache replays its history), and the wait between two reads (tests move their own time).
+  steerPollMs?: number
+  steerMaxPollMs?: number
+  steerSleep?: (ms: number, signal: AbortSignal) => Promise<void>
   // CHILD_ASK: whether a child's run may wait for a person ('park', the default: the child's
   // agent parks on an ask) or not ('deny': an ask is a denial, a run that parks anyway - a
   // deferred tool result - is refused, as before child parking).
@@ -279,6 +298,9 @@ interface IRunOne {
   cannotWait?: boolean
   // The run may park on an ask (a child's agent asks its turn scope; see subagents.ts).
   mayPark?: boolean
+  // The session's own turn: what the user says into it while it runs reaches its run
+  // (steering). Never a child's.
+  steer?: boolean
 }
 
 const clip = (text: string, max: number): string =>
@@ -337,7 +359,8 @@ export const createActivities = (deps: IActivityDeps) => {
     const { stream, turn } = o
     await events.marker({ kind: 'started', sessionId: stream, turn, body: o.started })
     const answerIds = Object.keys(o.answers ?? {})
-    let plan = planTurn(await runs.latestRunOfTurn(stream, turn), answerIds)
+    let latest = await runs.latestRunOfTurn(stream, turn)
+    let plan = planTurn(latest, answerIds)
     // A fresh run after one that cannot be resumed (no plan on record): that one may still be
     // running - on a worker that lost the turn before the run's first snapshot and does not know
     // it yet (a paused process, a partition). Supersede it first, committed before the new run is
@@ -345,7 +368,8 @@ export const createActivities = (deps: IActivityDeps) => {
     // stops it before any tool call it makes runs. One that put its plan on record after it was
     // read is not superseded: the turn resumes it.
     if (plan.kind === 'fresh' && plan.supersedes && !(await runs.supersedeRun(plan.supersedes))) {
-      plan = planTurn(await runs.latestRunOfTurn(stream, turn), answerIds)
+      latest = await runs.latestRunOfTurn(stream, turn)
+      plan = planTurn(latest, answerIds)
       if (plan.kind === 'fresh') {
         throw ApplicationFailure.retryable(
           `turn ${turn}: its latest run changed while the turn planned the next one`,
@@ -353,6 +377,10 @@ export const createActivities = (deps: IActivityDeps) => {
         )
       }
     }
+    // What the run on record delivered of the turn's steering list (its snapshot's userUpdates):
+    // a retry that returns its result reports it; a resume starts from it.
+    const had = latest?.snapshot?.userUpdates?.length ?? 0
+    const hadSteered = o.steer && had > 0 ? { steered: had } : {}
     if (plan.kind === 'completed') {
       const s = plan.row.snapshot!
       return {
@@ -361,15 +389,22 @@ export const createActivities = (deps: IActivityDeps) => {
         attempt: s.attempt ?? 1,
         text: s.text ?? '',
         usage: s.usage,
+        ...hadSteered,
       }
     }
     if (plan.kind === 'stopped') {
       const s = plan.row.snapshot!
-      return { status: 'stopped', runId: s.runId, attempt: s.attempt ?? 1, usage: s.usage }
+      return {
+        status: 'stopped',
+        runId: s.runId,
+        attempt: s.attempt ?? 1,
+        usage: s.usage,
+        ...hadSteered,
+      }
     }
     if (plan.kind === 'parked') {
       const s = plan.row.snapshot!
-      return parkedResult(
+      const out = await parkedResult(
         stream,
         turn,
         s.runId,
@@ -379,6 +414,7 @@ export const createActivities = (deps: IActivityDeps) => {
         o.parkIn,
         o.cannotWait,
       )
+      return { ...out, ...hadSteered }
     }
     const intent: TurnIntent =
       plan.kind === 'resume'
@@ -432,13 +468,57 @@ export const createActivities = (deps: IActivityDeps) => {
     // The run, once it exists: a resumed one from the start, a fresh one once its lease bound it.
     const existing = (): string | undefined =>
       scope.runId ?? (intent.kind === 'resume' ? intent.runId : undefined)
+    // Steering: the run gets a control; what the user says into the turn is read from the
+    // session's workflow and sent to it - from what the run on record has already (a resumed run:
+    // its snapshot's userUpdates; a fresh one: nothing), each message once, in order.
+    const control = o.steer ? createRunControl() : undefined
+    let steerFailed = false
+    const read =
+      deps.steering ??
+      ((sessionId, t, from) =>
+        ctx.client.workflow
+          .getHandle(workflowIdOf(sessionId))
+          .query(steeringQuery, t, from)
+          .then((list) => list ?? undefined))
+    const steering = control
+      ? createSteering({
+          control,
+          fetch: (from) => read(stream, turn, from),
+          base: intent.kind === 'resume' ? had : 0,
+          ...(deps.steerPollMs !== undefined ? { intervalMs: deps.steerPollMs } : {}),
+          maxIntervalMs: deps.steerMaxPollMs ?? STEER_MAX_POLL_MS,
+          ...(deps.steerSleep ? { sleep: deps.steerSleep } : {}),
+          onError: (err) => {
+            if (!steerFailed) {
+              steerFailed = true
+              log.warn('steering: the session could not be read', {
+                stream,
+                turn,
+                error: errorMessage(err),
+              })
+            }
+          },
+        })
+      : undefined
     const onEvent = (event: AgentEvent): void => {
-      writer.push(event)
+      writer.push(steering ? steering.event(event) : event)
       last = { attempt: event.attempt }
       // Throttled by the SDK; it also carries a stop to the activity sooner than the renew does.
       ctx.heartbeat({ runId: event.runId, attempt: event.attempt, seq: event.seq })
     }
 
+    // What the run delivered of the turn's steering list: its ids (the reducer keeps those messages,
+    // and builds the history from its own texts), and how many.
+    const steeredOut = (): { steered?: number; steeredIds?: string[] } => {
+      if (!steering) return {}
+      const n = steering.delivered()
+      const delivered = steering.deliveredIds()
+      return {
+        ...(n > 0 ? { steered: n } : {}),
+        ...(delivered?.length ? { steeredIds: delivered } : {}),
+      }
+    }
+    await steering?.start()
     let result: IAgentRunResult
     try {
       result = await withTurnScope(scope, () =>
@@ -450,6 +530,7 @@ export const createActivities = (deps: IActivityDeps) => {
                 ...(answerIds.length ? { answers: coreAnswersOf(o.answers!) } : {}),
                 signal: stop.signal,
                 onEvent,
+                ...(control ? { control } : {}),
               }
             : {
                 runId,
@@ -458,10 +539,12 @@ export const createActivities = (deps: IActivityDeps) => {
                 ...(o.context ? { context: o.context } : {}),
                 signal: stop.signal,
                 onEvent,
+                ...(control ? { control } : {}),
               },
         ),
       )
     } catch (err) {
+      await steering?.stop()
       await writer.flush()
       ctx.cancellationSignal.removeEventListener('abort', onCancel)
       const why = revoked()
@@ -475,11 +558,13 @@ export const createActivities = (deps: IActivityDeps) => {
       if (stop.signal.aborted) {
         const ran = existing()
         const record = actionRecordOf(err)
+        const steered = steeredOut()
         return {
           status: 'stopped',
           ...(ran ? { runId: ran } : {}),
           ...(last.attempt ? { attempt: last.attempt } : {}),
           ...(record ? turnHistoryOf(o.input, '', record, 'stopped') : {}),
+          ...steered,
         }
       }
       if (isModelCallRefused(err) || isAuthError(err)) {
@@ -488,10 +573,12 @@ export const createActivities = (deps: IActivityDeps) => {
       log.warn('turn failed', { stream, turn, runId, error: errorMessage(err) })
       throw ApplicationFailure.retryable(errorMessage(err), 'TurnFailed')
     }
+    await steering?.stop()
     await writer.flush()
     ctx.cancellationSignal.removeEventListener('abort', onCancel)
+    const steered = steeredOut()
     if (result.parked) {
-      return parkedResult(
+      const out = await parkedResult(
         stream,
         turn,
         result.parked.runId,
@@ -501,6 +588,7 @@ export const createActivities = (deps: IActivityDeps) => {
         o.parkIn,
         o.cannotWait,
       )
+      return { ...out, ...steered }
     }
     return {
       status: 'completed',
@@ -510,6 +598,7 @@ export const createActivities = (deps: IActivityDeps) => {
       usage: result.usage,
       ...(result.compactedHistory ? { compactedHistory: result.compactedHistory } : {}),
       ...turnHistoryOf(o.input, result.text, result.actionRecord),
+      ...steered,
     }
   }
 
@@ -529,6 +618,7 @@ export const createActivities = (deps: IActivityDeps) => {
       },
       ...(input.subagents ? { subagents: input.subagents } : {}),
       ...(input.pipelines ? { pipelines: input.pipelines } : {}),
+      steer: true,
     })
 
   // A child's run that parked: `parked` when its workflow waits for answers (and CHILD_ASK lets

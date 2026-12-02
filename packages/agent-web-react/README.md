@@ -25,7 +25,8 @@ app with a single hook and (optionally) a set of pre-styled components:
   "/" commands, run timer, agents, model + thinking chip, the "⚡ Auto" consent
   chip and speech to text; saved chats in IndexedDB and a workspace (virtual
   file system) panel. Everything is a prop: show/hide, labels (i18n), render
-  props, slots, swappable components, theme — see [docs/chat.md](docs/chat.md).
+  props, slots, swappable components, theme — see [docs/chat.md](docs/chat.md); its look:
+  [Styling the chat](../agent-web-ui/docs/styling.md).
 - 🕸️ **Pipeline editor** — draw a graph of agents on a canvas (our own: no canvas or
   graph library), connect them with conditions and loops, run it with live statuses,
   copy it as code: `<PipelineEditor>` and `usePipeline`, behind
@@ -535,7 +536,7 @@ this package's own code.
 
 | Export | What it is |
 | --- | --- |
-| `usePipeline(definition, options)` | Builds the pipeline with the core (`resolveNode`, or the registries of `nodeResolver`: `base`, `models`, `skills`, `tools`, `mcpServers`), and returns `run(input, { start? })` (start at a node: run again from it), `stop()`, `reset()`, `isRunning`, `validation`, `result` plus the state below. |
+| `usePipeline(definition, options)` | Builds the pipeline with the core (`resolveNode`, or the registries of `nodeResolver`: `base`, `models`, `skills`, `tools`, `mcpServers`), and returns `run(input, { start? })` (start at a node: run again from it), `stop()`, `reset()`, `pause()` / `resume(note?)` / `paused` / `held` (hold the run before its next step, then go on - with a note for that step), `send(text, nodeId?)` (a message to the steps at work), `isRunning`, `validation`, `result` plus the state below. |
 | `pipelineStateReducer`, `createInitialPipelineState`, `pipelineNodeView` | The pure event → state reducer: per-node status and visits, which edges fired, what each node's agent is doing, outputs, usage, `stoppedBy`, the error - and each visit's inputs, route and why, tool calls, files, tokens and times (`PIPELINE_VIEW_LIMITS`). |
 | `<PipelineEditor>` | The editor: canvas, node cards, inspector, toolbar, validation, run bar, results - every visit opens to what it got, did, chose and why (`onOpenFile`, `renderVisitExtra`, `slots.resultsFinal`); `allowFullscreen` adds a Full screen button. Controlled (`value`, `onChange`). |
 | `<PipelineNodeCard>`, `<PipelineInspector>`, `<PipelineResults>`, `<PipelineIssues>`, `<PipelineCodeDialog>` | Its parts, to compose your own. |
@@ -664,7 +665,7 @@ Two notes:
   hooks is what puts it in your build.
 - `oauthSupported` is `false` on cores older than `@dudko.dev/agent-web@0.0.9`,
   which introduced `BrowserOAuthProvider`; header auth still works there. The
-  peer floor is `>=0.0.46` — the first core with `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
+  peer floor is `>=0.0.60` — the first core with `createPipelineControl` (steering a pipeline run: `usePipeline`'s `pause` / `resume` / `send`), after `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
   `sampleForApp`), MCP skills with consent, `file.written`, elicitation and the
   OAuth `registration` choice this package's chat and hooks use, on top of model
   tiers, dynamic subagents, media and decision models, pipelines, the learning

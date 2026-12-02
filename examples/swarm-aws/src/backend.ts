@@ -79,9 +79,7 @@ export const createDynamoBackend = (o: {
       }
       await call(sessionId, () => swarm.create(sessionId, o.session, o.retentionMs, first))
     },
-    message: async (sessionId, message) => {
-      await call(sessionId, () => swarm.message(sessionId, message))
-    },
+    message: async (sessionId, message) => call(sessionId, () => swarm.message(sessionId, message)),
     answer: async (sessionId, answer) => {
       await call(sessionId, () => swarm.answer(sessionId, answer))
     },

@@ -62,6 +62,12 @@ export const PAGES = [
     'The AgentChat panel and its parts: transcript, composer, steering, the notebook, attachments, saved chats, the workspace and every label.',
   ],
   [
+    'packages/agent-web-ui/docs/styling.md',
+    'styling/index',
+    'Styling the chat',
+    'Make the chat look like your product: theme tokens, light and dark palettes, type, skins, motion, parts and words - in React, the web component or your own UI.',
+  ],
+  [
     'packages/agent-web-react/docs/pipeline.md',
     'react/pipeline',
     'Pipeline editor',
@@ -138,6 +144,18 @@ export const PAGES = [
     'deploy/support',
     'Support chat on Cloudflare',
     'A public support chat built on the Cloudflare swarm: an agent with skills and one tool, visitor auth, Turnstile, budgets, guards and the site widget.',
+  ],
+  [
+    'apps/vscode/README.md',
+    'vscode/index',
+    'VS Code extension',
+    'An agent in VS Code with your own key: reads, edits and searches your project, runs commands and tests, every change asked first. Settings, guards, privacy.',
+  ],
+  [
+    'apps/chrome/README.md',
+    'chrome/index',
+    'Chrome extension',
+    'The app in Chrome’s side panel, with tools for tabs, windows and the pages you allow: read, click, type, canvas apps, sites’ own WebMCP tools - each asked.',
   ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 

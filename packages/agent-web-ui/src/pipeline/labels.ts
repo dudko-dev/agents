@@ -94,6 +94,18 @@ export interface PipelineLabels {
   fieldJoin: string
   joinAll: string
   joinAny: string
+  /** The node's agent settings (`settings.agent`): the group's legend and its note. */
+  fieldAgent: string
+  agentHint: string
+  fieldMaxOutput: string
+  maxOutputHint: string
+  fieldMaxSteps: string
+  maxStepsHint: string
+  fieldThinking: string
+  thinkingLevels: Record<'off' | 'low' | 'medium' | 'high', string>
+  fieldTemperature: string
+  /** The placeholder of a setting left to the runner. */
+  runnerDefault: string
   isEntry: string
   makeEntry: string
   deleteNode: string
@@ -263,6 +275,17 @@ export const defaultPipelineLabels: PipelineLabels = {
   fieldJoin: 'When several nodes lead here',
   joinAll: 'Wait for all of them',
   joinAny: 'Run on any of them',
+  fieldAgent: 'Agent',
+  agentHint: "How this node's agent runs. Empty fields: the runner's defaults.",
+  fieldMaxOutput: 'Output per model call (tokens)',
+  maxOutputHint:
+    'A file the node writes goes into one call, so this bounds the largest file it writes at once. 0: no cap.',
+  fieldMaxSteps: 'Model rounds per plan step',
+  maxStepsHint: 'Tool calls and their results within one step of its plan.',
+  fieldThinking: 'Thinking',
+  thinkingLevels: { off: 'Off', low: 'Low', medium: 'Medium', high: 'High' },
+  fieldTemperature: 'Temperature',
+  runnerDefault: 'default',
   isEntry: 'This node receives the request.',
   makeEntry: 'Make it the entry',
   deleteNode: 'Delete node',

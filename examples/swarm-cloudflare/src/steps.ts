@@ -20,6 +20,7 @@ import {
   actionRecordOf,
   addUsage,
   createAgent,
+  createRunControl,
   isAuthError,
   isModelCallRefused,
   neutralizeActionRecords,
@@ -55,6 +56,7 @@ import {
   type TurnOutcome,
   type TurnResult,
 } from 'swarm-shared/workflow'
+import { createSteering, type IUserMessage } from 'swarm-shared'
 import type { IAgentSetup } from './agent-config.ts'
 import type { IRuntimeConfig } from './config.ts'
 import { runIdOf } from './ids.ts'
@@ -120,6 +122,8 @@ export interface ISessionPort {
   leaseRelease: (runId: string, owner: string) => Promise<void>
   turnPhase: (turn: number, k: number) => Promise<TurnPhase>
   turnOutcome: (turn: number, k: number, outcome: TurnOutcome) => Promise<{ applied: string }>
+  // The running turn's steering list from `from` on, for a step of phase `k` (null: stale).
+  steering: (turn: number, k: number, from: number) => Promise<IUserMessage[] | null>
   childPhase: (workflowId: string, k: number) => Promise<ChildPhase>
   childOutcome: (
     workflowId: string,
@@ -152,6 +156,10 @@ export interface IStepDeps {
   // clock).
   clock?: () => number
   sleep?: (ms: number) => Promise<void>
+  // How often a running turn reads its steering list (default swarm-shared's STEER_POLL_MS), and
+  // the wait between two reads (default a timer; tests swap it - resolve early on `signal`).
+  steerPollMs?: number
+  steerSleep?: (ms: number, signal: AbortSignal) => Promise<void>
 }
 
 // A failure that will fail again (a limit, refused credentials, a misconfiguration): the Workflow
@@ -475,6 +483,9 @@ export interface IRunOne {
   scope: StopScope
   // The tool names of the session's subagents and pipelines (a child's items are all a client's).
   callNames?: { subagents: ReadonlySet<string>; pipelines: ReadonlySet<string> }
+  // The session's own turn, phase `k`: what the user says into it while it runs reaches its run
+  // (steering). Never a child's.
+  steer?: { k: number }
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms))
@@ -485,13 +496,15 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
   const log = deps.log ?? (() => {})
   await port.started(stream, turn, o.started)
   const answerIds = Object.keys(o.answers ?? {})
-  let plan = planTurn(await port.latestRunOfTurn(stream, turn), answerIds)
+  let latest = await port.latestRunOfTurn(stream, turn)
+  let plan = planTurn(latest, answerIds)
   // A fresh run after one that cannot be resumed (no plan on record): that one may still be
   // running somewhere (an attempt the engine gave up on, which does not know it yet). Supersede it
   // first: from then on it writes nothing, so its next journal append fails and the core stops it
   // before any tool call it makes runs. One that put its plan on record meanwhile is resumed.
   if (plan.kind === 'fresh' && plan.supersedes && !(await port.supersedeRun(plan.supersedes))) {
-    plan = planTurn(await port.latestRunOfTurn(stream, turn), answerIds)
+    latest = await port.latestRunOfTurn(stream, turn)
+    plan = planTurn(latest, answerIds)
     if (plan.kind === 'fresh') {
       throw new Error(`turn ${turn}: its latest run changed while the turn planned the next one`)
     }
@@ -500,6 +513,10 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     o.callNames
       ? requestsOf(items, o.callNames.subagents, o.callNames.pipelines)
       : requestsOf(items, new Set(), new Set())
+  // What the run on record delivered of the turn's steering list (its snapshot's userUpdates): a
+  // retry that returns its result reports it; a resume starts from it.
+  const had = latest?.snapshot?.userUpdates?.length ?? 0
+  const hadSteered = o.steer && had > 0 ? { steered: had } : {}
   if (plan.kind === 'completed') {
     const s = plan.row.snapshot!
     return {
@@ -508,11 +525,18 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
       attempt: s.attempt ?? 1,
       text: s.text ?? '',
       usage: s.usage,
+      ...hadSteered,
     }
   }
   if (plan.kind === 'stopped') {
     const s = plan.row.snapshot!
-    return { status: 'stopped', runId: s.runId, attempt: s.attempt ?? 1, usage: s.usage }
+    return {
+      status: 'stopped',
+      runId: s.runId,
+      attempt: s.attempt ?? 1,
+      usage: s.usage,
+      ...hadSteered,
+    }
   }
   if (plan.kind === 'parked') {
     const s = plan.row.snapshot!
@@ -522,6 +546,7 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
       attempt: s.attempt ?? 1,
       turnAttempt: plan.row.attemptBase + (s.attempt ?? 1),
       requests: requests(s.parked?.items ?? []),
+      ...hadSteered,
     }
   }
   const intent: TurnIntent =
@@ -642,10 +667,46 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     lease: () => (bound && !gaveUp ? { runId: bound, owner, ttlMs } : undefined),
     now: clock,
   })
+  // Steering: the run gets a control; what the user says into the turn is read from the object
+  // and sent to it - from what the run on record has already (a resumed run: its snapshot's
+  // userUpdates; a fresh one: nothing), each message once, in order.
+  const control = o.steer ? createRunControl() : undefined
+  let steerFailed = false
+  const steerPhase = o.steer?.k
+  const steering =
+    control && steerPhase !== undefined
+      ? createSteering({
+          control,
+          fetch: async (from) => (await port.steering(turn, steerPhase, from)) ?? undefined,
+          base: intent.kind === 'resume' ? had : 0,
+          ...(deps.steerPollMs !== undefined ? { intervalMs: deps.steerPollMs } : {}),
+          // Its own timer, not `sleep`: that one is the lease's wait (tests move their time with it).
+          ...(deps.steerSleep ? { sleep: deps.steerSleep } : {}),
+          onError: (err) => {
+            if (!steerFailed) {
+              steerFailed = true
+              log('warn', 'steering: the session could not be read', {
+                stream,
+                turn,
+                error: errorMessage(err),
+              })
+            }
+          },
+        })
+      : undefined
+  const steeredOut = (): { steered?: number; steeredIds?: string[] } => {
+    if (!steering) return {}
+    const n = steering.delivered()
+    const delivered = steering.deliveredIds()
+    return {
+      ...(n > 0 ? { steered: n } : {}),
+      ...(delivered?.length ? { steeredIds: delivered } : {}),
+    }
+  }
   let last: { attempt?: number } = {}
   const onEvent = (event: AgentEvent): void => {
     if (event.type === 'lease.lost') gaveUp = true
-    writer.push(event)
+    writer.push(steering ? steering.event(event) : event)
     last = { attempt: event.attempt }
     if (event.type === 'log' && (event.level === 'error' || event.level === 'warn')) {
       // Its text may quote a model or a tool: logged as a field (redacted and clipped, redact.ts).
@@ -658,6 +719,7 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     runLease: lease,
     ...limits,
   })
+  await steering?.start()
   let result: IAgentRunResult
   try {
     result = await agent.run(
@@ -668,6 +730,7 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
             ...(answerIds.length ? { answers: coreAnswersOf(o.answers!) } : {}),
             signal: stop.signal,
             onEvent,
+            ...(control ? { control } : {}),
           }
         : {
             runId: intent.runId,
@@ -676,9 +739,11 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
             ...(o.context ? { context: o.context } : {}),
             signal: stop.signal,
             onEvent,
+            ...(control ? { control } : {}),
           },
     )
   } catch (err) {
+    await steering?.stop()
     await writer.flush()
     if (err instanceof RunLeaseError) {
       log('warn', 'turn moved', { stream, turn, runId: intent.runId, reason: errorMessage(err) })
@@ -687,11 +752,13 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     if (stop.signal.aborted) {
       const ran = bound ?? (intent.kind === 'resume' ? intent.runId : undefined)
       const record = actionRecordOf(err)
+      const steered = steeredOut()
       return {
         status: 'stopped',
         ...(ran ? { runId: ran } : {}),
         ...(last.attempt ? { attempt: last.attempt } : {}),
         ...(record ? turnHistoryOf(o.input, '', record, 'stopped') : {}),
+        ...steered,
       }
     }
     if (isModelCallRefused(err) || isAuthError(err)) {
@@ -702,7 +769,9 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
   } finally {
     await agent.close().catch(() => {})
   }
+  await steering?.stop()
   await writer.flush()
+  const steered = steeredOut()
   if (result.parked) {
     return {
       status: 'parked',
@@ -710,6 +779,7 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
       attempt: last.attempt ?? 1,
       turnAttempt: intent.attemptBase + (last.attempt ?? 1),
       requests: requests(result.parked.items),
+      ...steered,
     }
   }
   return {
@@ -720,6 +790,7 @@ export const runOne = async (deps: IStepDeps, o: IRunOne): Promise<TurnResult> =
     usage: result.usage,
     ...(result.compactedHistory ? { compactedHistory: result.compactedHistory } : {}),
     ...turnHistoryOf(o.input, result.text, result.actionRecord),
+    ...steered,
   }
 }
 
@@ -767,6 +838,8 @@ export const runTurnPhase = async (
       ...(input.answers ? { resumed: Object.keys(input.answers) } : {}),
     },
     scope: { turn, k },
+    // A setup that guards only a turn's input (a classifier in front of a fresh run) says no.
+    ...(setup.steering === false ? {} : { steer: { k } }),
     callNames: {
       subagents: new Set(Object.keys(setup.subagents)),
       pipelines: new Set(Object.keys(setup.pipelines)),

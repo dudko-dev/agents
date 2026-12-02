@@ -44,7 +44,10 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
   thin `cloudflare:workers` classes.
 - `src/config.ts` (this executor's env), `src/runtime.ts` (the agent setup from swarm-cloudflare,
   the resolvers, the engine check), `src/tools.ts` (the native tools a node may name),
-  `src/format-zod.ts` (the format as zod; `tests/format.test.ts` holds it to the ui module).
+  `src/format-zod.ts` (the format as zod; `tests/format.test.ts` holds it to the ui module),
+  `src/secrets.ts` (the secrets store and a node's secret MCP headers),
+  `src/agent-settings.ts` (a node's `settings.agent` over its agent config - the same fields and
+  default cap as Studio's `node-tools.ts`: change both; `tests/agent-settings.test.ts`).
 - `tests/` (`node --test`, in `pnpm check`), `e2e/` (`wrangler dev`, `test:e2e`, `pipelines.yml`).
   `e2e/harness.ts` and `tests/helpers/script.ts` are also used by `apps/studio`'s Playwright tests:
   keep their exports.
@@ -75,7 +78,21 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
 - **Logs** go through `safeLogger` (swarm-cloudflare's redact.ts); never log a body, a definition,
   an input or a node's answer.
 - Every new env var: `src/config.ts`, a test in `tests/config.test.ts`, the README's table,
-  `.dev.vars.example` if a person sets it.
+  `.dev.vars.example` if a person sets it. (Exception: the secrets store's `PIPELINE_SECRET_<NAME>`,
+  read by `src/secrets.ts`, tested in `tests/secrets.test.ts`.)
+- **Secrets** (security boundary - each rule a test and a mutation check, `tests/secrets.test.ts`):
+  values only from `PIPELINE_SECRET_<NAME>`, never through a route (`/v1/capabilities` lists NAMES);
+  each bound to its servers (`PIPELINE_SECRETS_SCOPE`); used only as a node's MCP headers
+  (`settings.mcpHeaders`: `$secret` values only, a server the node mounts and the scope allows,
+  https or loopback http, a name in the node's `secrets` - kept on the run's definition by
+  `runDefinitionOf`, since the converter leaves it out -, no transport-owned header, once per
+  server case-insensitively and replacing the server's own, visible ASCII only; a `$secret`
+  anywhere else refused, `strayingSecrets`), checked at the
+  run's start (`runProblemFor`) and again at each visit (`nodeConfigOf`; a problem there ends the
+visit before its agent and is not retried - `fatal`, the Workflow's `NonRetryableError`); a server
+given a secret follows no redirect (`noRedirectFetch`); settings nested too deep to check are a
+problem, not passed; every problem names, never
+  shows, the value; a value is in the visit's agent config only.
 
 ## Commands
 

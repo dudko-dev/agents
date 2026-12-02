@@ -79,7 +79,7 @@ export const APPS = [
   { path: '/studio/', html: 'apps/studio/index.html' },
 ] as const
 
-export const TERMS_UPDATED = '2026-12-01'
+export const TERMS_UPDATED = '2026-12-02'
 /** The date of the privacy policy (`/privacy/`): change it with the text. */
 export const PRIVACY_UPDATED = '2026-12-02'
 export const TITLE = 'Planning AI agents for Node and the browser'

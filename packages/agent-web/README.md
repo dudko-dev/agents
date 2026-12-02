@@ -916,6 +916,50 @@ Conditions (`always`, `contains`, `matches`, `route`, `otherwise`), the scheduli
 join, the loop caps), validation and the events: **[docs/capabilities.md](docs/capabilities.md#pipelines-a-graph-of-agents)**.
 Loading a definition someone else wrote: [docs/security.md](docs/security.md#pipelines-a-definition-is-data).
 
+**Pausing between steps, and talking to a step at work.** `run({ beforeNode, control })`:
+
+```ts
+const control = createPipelineControl()
+let paused = false
+// Every visit held at the pause (parallel branches can hold several at once).
+const held = new Set<(note?: string) => void>()
+const resumed = (signal: AbortSignal) =>
+  new Promise<string | undefined>((resolve) => {
+    const go = (note?: string) => {
+      held.delete(go)
+      resolve(note)
+    }
+    held.add(go)
+    signal.addEventListener('abort', () => go(undefined), { once: true })
+  })
+// Your own "Resume" button lets every held visit go with the person's note (or nothing).
+const resume = (note?: string) => {
+  paused = false
+  for (const go of [...held]) go(note)
+}
+const result = await pipeline.run({
+  input: 'Build the landing page',
+  // Asked before every visit; the visit waits for it. A text is the person's note for that step.
+  beforeNode: async ({ nodeId, visit }, signal) => (paused ? await resumed(signal) : undefined),
+  control,
+})
+// While a step works: a message to it (or `{ nodeId }` for one node's visits), taken between its
+// agent's steps, the way `RunControl.send` reaches one run. `false`: no step at work took it.
+control.send('Keep the hero section short.')
+```
+
+`beforeNode({ nodeId, visit }, signal)` is a pause: the visit starts when it settles, the run's
+`signal` ends the wait (a stop), a rejection fails the node. A string it resolves with goes under
+the step's request, for that visit only (`withPipelineNote`: "A note from the person running the
+pipeline, for this step:", trimmed, at most `PIPELINE_NOTE_MAX_CHARS`). With `runNode` the pause
+and the note apply too (the note is in `input.request`); `control` reaches agents only. A visit
+waiting at its gate has already been announced (`pipeline.node.started` comes before it), so a
+UI shows it as started; its time includes the wait. A message taken during the agent's last
+step (the answer being written) is not read by it - the agent's own rule (`RunResult.undelivered`)
+- so `true` means "taken", not "read". A
+`control` must come from `createPipelineControl()`; `control.active()` names the nodes at work.
+Both are the Node sibling's names and rules.
+
 ### Running the graph yourself
 
 `createPipeline` is a scheduler with `createAgent` as its node runner. Both halves are public, so a

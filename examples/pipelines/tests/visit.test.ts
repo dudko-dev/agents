@@ -159,3 +159,47 @@ test('a cancel stops a visit in flight: it ends stopped, nothing more is asked',
   assert.equal(r.status, 'stopped')
   assert.equal(host.core.view()!.visits[0]!.status, 'stopped')
 })
+
+test('guard: a node config that throws ends the visit in error, leaks no interval, is not retried', async () => {
+  const { runAttempt } = await import('../src/attempt.ts')
+  const { fakeStep } = await import('./helpers/fake-step.ts')
+  class NonRetryableError extends Error {
+    override name = 'NonRetryableError'
+  }
+  const node: PipelineNode = { id: 'd', instructions: 'NODE=d' }
+  const host = hostWith({ version: 1, entry: 'd', nodes: [node], edges: [] })
+  let configs = 0
+  let agents = 0
+  const timers = () => process.getActiveResourcesInfo().filter((r) => r === 'Timeout').length
+  const before = timers()
+  const run = createVisitRunner({
+    nodeConfig: () => {
+      configs += 1
+      throw new Error('secret "DOCS_KEY" is not in this executor\'s store')
+    },
+    createAgent: (async () => {
+      agents += 1
+      throw new Error('not reached')
+    }) as never,
+    fatal: (e) => new NonRetryableError(e.message),
+    stopPollMs: 10,
+  })
+  const step = fakeStep()
+  const out = await runAttempt({
+    runId: RUN,
+    attempt: 1,
+    port: host,
+    step,
+    runVisit: run,
+    nodeMaxAttempts: 3,
+    nodeTimeoutMs: 60_000,
+  })
+  assert.equal(out.status, 'failed')
+  assert.equal(configs, 1, 'a config problem is not retried')
+  assert.equal(step.ran.filter((n) => n === 'visit d.1').length, 1)
+  assert.equal(agents, 0)
+  assert.equal(timers(), before, 'no interval left running')
+  const visit = host.core.view()!.visits[0]!
+  assert.equal(visit.status, 'failed')
+  assert.match(visit.error!, /DOCS_KEY/)
+})

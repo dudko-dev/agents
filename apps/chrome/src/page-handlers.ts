@@ -3,7 +3,10 @@ import type { TabLike } from './handlers.ts'
 import { runPageCommand, type PageCommand, type PageReply } from './page/commands.ts'
 import type { PAGE_OP_SCHEMAS, PageOp } from './page-schemas.ts'
 import { siteOf } from './site-rules.ts'
+import { runWebMcpCommand, type WebMcpPageCommand } from './page/webmcp-page.ts'
+import { NO_WEBMCP, sanitizeCallReply, sanitizeToolList, SITE_TOOL_TIMEOUT_MS } from './webmcp.ts'
 import type { z } from 'zod'
+import { STORE_EDITION } from './edition.ts'
 
 /**
  * What the service worker does on PAGES (stage 2): every call first reads the tab and judges it
@@ -49,11 +52,12 @@ export interface PageChromeLike {
   }
   scripting: {
     executeScript: (injection: {
-      target: { tabId: number; frameIds?: number[] }
+      target: { tabId: number; frameIds?: number[]; documentIds?: string[] }
+      world?: 'MAIN' | 'ISOLATED'
       files?: string[]
       func?: (...args: never[]) => unknown
       args?: unknown[]
-    }) => Promise<{ result?: unknown }[]>
+    }) => Promise<{ result?: unknown; documentId?: string }[]>
     registerContentScripts: (
       scripts: {
         id: string
@@ -71,6 +75,11 @@ export interface PageChromeLike {
   }
   /** The person's DevTools switch (`DEVTOOLS_KEY` in `chrome.storage.local`), read on every use. */
   devtoolsOn: () => Promise<boolean>
+  /**
+   * The person's switch for sites' own tools (`WEBMCP_KEY` in `chrome.storage.local`), read on
+   * every use; absent = off.
+   */
+  webmcpOn?: () => Promise<boolean>
   debugger?: {
     attach: (target: Target, version: string) => Promise<void>
     detach: (target: Target) => Promise<void>
@@ -272,6 +281,29 @@ export const createPageHandlers = (api: PageChromeLike) => {
   }
 
   /**
+   * The document's tag AND Chrome's id for that document, from ONE answer of the top frame: a call
+   * made with that id runs in that document or not at all - no navigation fits in between.
+   */
+  const docWithId = async (tabId: number): Promise<{ doc: string; documentId?: string }> => {
+    const ask = async () =>
+      (
+        await api.scripting.executeScript({
+          target: { tabId, frameIds: [0] },
+          func: runPageCommand as never,
+          args: [{ cmd: 'doc' }],
+        })
+      )[0]
+    let first = await ask()
+    if (typeof (first?.result as { doc?: unknown } | undefined)?.doc !== 'string') {
+      await docOf(tabId) // injects the page agent when it is not there yet
+      first = await ask()
+    }
+    const doc = (first?.result as { doc?: unknown } | undefined)?.doc
+    if (typeof doc !== 'string') throw new PageError('the page did not answer')
+    return { doc, ...(first?.documentId ? { documentId: first.documentId } : {}) }
+  }
+
+  /**
    * Right before acting: the tab still shows the document the person was asked about - a page
    * that navigated (or reloaded) since is another page, and the action is refused, nothing done.
    */
@@ -280,6 +312,41 @@ export const createPageHandlers = (api: PageChromeLike) => {
       throw new PageError(
         `The page in tab ${tabId} changed since the person was asked (it navigated or reloaded): nothing was done. Take a new page_snapshot or page_screenshot`,
       )
+  }
+
+  /**
+   * Run the WebMCP function in the page's OWN world (where `modelContext` lives), top frame only.
+   * What comes back is the page's: the caller sanitizes it.
+   */
+  const inPage = async (
+    tabId: number,
+    cmd: WebMcpPageCommand,
+    /** Chrome's id of the document checked: Chrome runs nothing in another one. */
+    documentId?: string,
+  ): Promise<unknown> =>
+    (
+      await withTimeout(
+        api.scripting.executeScript({
+          target: documentId ? { tabId, documentIds: [documentId] } : { tabId, frameIds: [0] },
+          world: 'MAIN',
+          func: runWebMcpCommand as never,
+          args: [cmd],
+        }),
+        SITE_TOOL_TIMEOUT_MS + 2000,
+        cmd.cmd === 'call'
+          ? `The site's tool did not answer in ${SITE_TOOL_TIMEOUT_MS / 1000} s`
+          : `The page did not list its tools in ${SITE_TOOL_TIMEOUT_MS / 1000} s`,
+      )
+    )[0]?.result
+
+  /** Said with every call whose outcome is unknown: the site's code was started. */
+  const MAY_HAVE_RUN =
+    "the tool MAY HAVE RUN (the site's code was started): look at the page (page_snapshot) before calling it again, never call it again blindly"
+
+  /** The switch, then the tab judged and granted: in this order, before the page is touched. */
+  const webmcpGranted = async (tabId: number) => {
+    if (!api.webmcpOn || !(await api.webmcpOn())) throw new PageError(NO_WEBMCP)
+    return granted(tabId)
   }
 
   const debuggerGranted = async () =>
@@ -506,52 +573,57 @@ export const createPageHandlers = (api: PageChromeLike) => {
       await granted(tabId)
       return { done: input.type, picture: await cdpCapture(tabId, false) }
     },
-    cdp_evaluate: async ({ tabId, doc, expression }) => {
-      const s = await attach(tabId)
-      // Asked about on THIS document: a page that navigated since gets nothing.
-      await sameDocument(tabId, doc)
-      await watchConsole(tabId, s)
-      const before = s.console.length
-      const answer = await withTimeout(
-        cdp<{
-          result?: { type?: string; value?: unknown; description?: string }
-          exceptionDetails?: { text?: string; exception?: { description?: string } }
-        }>(tabId, 'Runtime.evaluate', {
-          expression,
-          // `let`, top-level `await`, a value returned by the last expression - as the console.
-          replMode: true,
-          awaitPromise: true,
-          returnByValue: true,
-          timeout: EVALUATE_TIMEOUT_MS,
-        }),
-        EVALUATE_TIMEOUT_MS + 2000,
-        `The code did not finish in ${EVALUATE_TIMEOUT_MS / 1000} s`,
-      )
-      // What the run printed reaches the buffer as events: let them arrive.
-      await new Promise((r) => setTimeout(r, 100))
-      const printed = s.console.slice(Math.max(before, s.console.length - MAX_RETURNED))
-      const r = answer.result ?? {}
-      const thrown = answer.exceptionDetails
-      return {
-        ...(thrown
-          ? {
-              exception: clipLine(
-                thrown.exception?.description ?? thrown.text ?? 'exception',
-                MAX_RESULT_CHARS,
-              ),
+    // Not in the Chrome Web Store's build (`edition.ts`): page_run_js is not there.
+    ...((STORE_EDITION
+      ? {}
+      : {
+          cdp_evaluate: async ({ tabId, doc, expression }) => {
+            const s = await attach(tabId)
+            // Asked about on THIS document: a page that navigated since gets nothing.
+            await sameDocument(tabId, doc)
+            await watchConsole(tabId, s)
+            const before = s.console.length
+            const answer = await withTimeout(
+              cdp<{
+                result?: { type?: string; value?: unknown; description?: string }
+                exceptionDetails?: { text?: string; exception?: { description?: string } }
+              }>(tabId, 'Runtime.evaluate', {
+                expression,
+                // `let`, top-level `await`, a value returned by the last expression - as the console.
+                replMode: true,
+                awaitPromise: true,
+                returnByValue: true,
+                timeout: EVALUATE_TIMEOUT_MS,
+              }),
+              EVALUATE_TIMEOUT_MS + 2000,
+              `The code did not finish in ${EVALUATE_TIMEOUT_MS / 1000} s`,
+            )
+            // What the run printed reaches the buffer as events: let them arrive.
+            await new Promise((r) => setTimeout(r, 100))
+            const printed = s.console.slice(Math.max(before, s.console.length - MAX_RETURNED))
+            const r = answer.result ?? {}
+            const thrown = answer.exceptionDetails
+            return {
+              ...(thrown
+                ? {
+                    exception: clipLine(
+                      thrown.exception?.description ?? thrown.text ?? 'exception',
+                      MAX_RESULT_CHARS,
+                    ),
+                  }
+                : {
+                    type: r.type ?? 'undefined',
+                    value: clipLine(
+                      r.value === undefined
+                        ? (r.description ?? String(r.value))
+                        : JSON.stringify(r.value),
+                      MAX_RESULT_CHARS,
+                    ),
+                  }),
+              printed,
             }
-          : {
-              type: r.type ?? 'undefined',
-              value: clipLine(
-                r.value === undefined
-                  ? (r.description ?? String(r.value))
-                  : JSON.stringify(r.value),
-                MAX_RESULT_CHARS,
-              ),
-            }),
-        printed,
-      }
-    },
+          },
+        }) as Pick<PageHandlers, 'cdp_evaluate'>),
     cdp_console: async ({ tabId }) => {
       const s = await attach(tabId)
       await watchConsole(tabId, s)
@@ -651,6 +723,65 @@ export const createPageHandlers = (api: PageChromeLike) => {
         }
       }
       return { on }
+    },
+    webmcp_list: async ({ tabId }) => {
+      const { site } = await webmcpGranted(tabId)
+      return { site, ...sanitizeToolList(await inPage(tabId, { cmd: 'list' })) }
+    },
+    webmcp_call: async ({ tabId, doc, site, name, input }) => {
+      const t = await webmcpGranted(tabId)
+      // The site and the document the person was asked about: another one gets nothing.
+      if (t.site !== site)
+        throw new PageError(
+          `Tab ${tabId} is on ${t.site} now, not ${site} the person was asked about: nothing was done`,
+        )
+      const at = await docWithId(tabId)
+      if (at.doc !== doc)
+        throw new PageError(
+          `The page in tab ${tabId} changed since the person was asked (it navigated or reloaded): nothing was done. Take a new page_snapshot or page_screenshot`,
+        )
+      // From here on the site's code may have run: a tool that submits a form or navigates ends
+      // its document, and Chrome then gives no answer (or an error) - never "nothing happened".
+      let raw: unknown
+      try {
+        raw = await inPage(
+          tabId,
+          { cmd: 'call', name, input, timeoutMs: SITE_TOOL_TIMEOUT_MS },
+          at.documentId,
+        )
+      } catch (e) {
+        throw new PageError(`${e instanceof Error ? e.message : String(e)} - ${MAY_HAVE_RUN}`)
+      }
+      const reply = sanitizeCallReply(raw)
+      if (reply.kind === 'unavailable')
+        throw new PageError(
+          `The page in tab ${tabId} gave no answer from the tool (it may have navigated or reloaded) - ${MAY_HAVE_RUN}`,
+        )
+      if (reply.kind === 'missing')
+        throw new PageError(`${site} has no tool named ${name} now: call site_tools_list`)
+      if (reply.kind === 'timeout')
+        throw new PageError(
+          `The site's tool ${name} did not answer in ${Math.round(SITE_TOOL_TIMEOUT_MS / 1000)} s - ${MAY_HAVE_RUN}`,
+        )
+      // A navigation while the call ran: what it did, it did on a page the card was not about.
+      const after = await docOf(tabId).catch(() => undefined)
+      const changed =
+        after === doc
+          ? {}
+          : {
+              pageChanged: `The page in tab ${tabId} navigated or reloaded while the tool ran: what the result says may be about a page the person was not asked about`,
+            }
+      // The site's error text is the site's: passed on as data (the panel fences it), not as the
+      // error's own words.
+      if (reply.kind === 'failed')
+        return { site, tool: name, failed: true, error: reply.error, ...changed }
+      return {
+        site,
+        tool: name,
+        result: reply.text,
+        ...(reply.truncated ? { truncated: true } : {}),
+        ...changed,
+      }
     },
   }
   return handlers

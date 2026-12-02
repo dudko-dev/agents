@@ -512,6 +512,25 @@ Use `getHeaders` on a server config to inject fresh credentials at connect time,
 
 `getHeaders` is resolved **once per connect**, so it cannot save a token that expires mid-run — for that, use OAuth.
 
+### MCP over HTTP+SSE
+
+A server that still speaks the deprecated HTTP+SSE transport (2024-11-05: a `GET` stream whose
+`endpoint` event names where to `POST`) is reached with `transport: 'sse'`:
+
+```ts
+mcpServers: {
+  legacy: { url: 'https://mcp.example.com/sse', transport: 'sse', headers: { Authorization: `Bearer ${process.env.MCP_TOKEN}` } },
+}
+```
+
+`headers`, `getHeaders`, `authProvider` (OAuth) and `fetch` work as for Streamable HTTP, the
+enterprise provider's refused grant included, with one difference: the SDK's SSE transport has no
+`onInsufficientScope`, so a 403 `insufficient_scope` fails the call and never asks again for a
+wider scope (whatever the provider). It has no
+2026-07-28 form: with `'sse'`, `protocol` must be absent or `'legacy'` - anything else, or a
+`transport` that is neither `'streamable-http'` (the default) nor `'sse'`, fails that server with
+the reason and the others still mount.
+
 ### MCP protocol revision
 
 Per server, `protocol` says which revisions of the protocol the connection may use:
@@ -746,6 +765,7 @@ The run caps are **soft**: they are checked between steps *and* inside an execut
 - **Yours wins.** Any `limits.perCall.<stage>` replaces the default, and **`0` means no cap** (the provider's own maximum applies — what Node did before these defaults existed).
 - **A stage that thinks gets no default cap.** On OpenAI and Gemini the reasoning counts against `max_output_tokens`, so a default sized for the answer alone could leave a thinking model no room to write it. Set `perCall` yourself if you want a cap there (Anthropic adds the thinking budget on top of it).
 - **A model that thinks without being asked to is noticed.** Gemini 2.5+, GPT-5 and others reason by default, with no `thinking` in the config, so the config alone cannot say that a stage thinks. The usage of every call does: once a call of a stage reports reasoning tokens, that stage has no default cap for this agent any more, and a plan, a replanner decision or a pipeline's route call that the default cap **cut off while the model reasoned** is asked for once more, without the cap - a `retry` event says why, and what the cut attempt cost is counted. It is not one of the `llmMaxRetries`. An executor step is not repeated (its tools may have run); its next step is uncapped. A cap you set yourself stays, and the call is not repeated.
+- **A step the cap cut off is not done.** Its result is `blocked: true` and its summary ends with the reason (`CUT_STEP_NOTE`: the output reached its cap, a tool call it was writing never ran), so the default `replanAfter: 'failure'` trigger asks the replanner - a lost tool call never reads as a success. (Here, as before, the last planned step finishes the run without a replan.)
 - **A call the cap cuts off says so.** The executor and synthesizer emit a `log` warning (`[synthesizer] the model's output was cut off at 4000 tokens, the default cap for this stage …`); a plan or a replanner decision cut in half fails with the same reason in its error instead of a bare "could not parse the response" (the run survives both: see [When the replanner fails](#when-the-replanner-fails)).
 - The browser sibling `@dudko.dev/agent-web` follows the same rules (yours wins and `0` is no cap, none for a stage that thinks or is seen to, a cut-off call says so), with its own, smaller shares (800 / 1,200 / 400 / 3,000 at 128k).
 
@@ -1921,6 +1941,50 @@ A definition is safe to load from someone else: it holds no code, its patterns c
 process, the caps bound its loops, and it can only name what `nodeResolver` registered -
 `node.settings` reaches your `configure` and nothing else. The graph engine is the same file as in
 the browser sibling, so a definition runs the same in both.
+
+**Pausing between steps, and talking to a step at work.** `run({ beforeNode, control })`:
+
+```ts
+const control = createPipelineControl()
+let paused = false
+// Every visit held at the pause (parallel branches can hold several at once).
+const held = new Set<(note?: string) => void>()
+const resumed = (signal: AbortSignal) =>
+  new Promise<string | undefined>((resolve) => {
+    const go = (note?: string) => {
+      held.delete(go)
+      resolve(note)
+    }
+    held.add(go)
+    signal.addEventListener('abort', () => go(undefined), { once: true })
+  })
+// Your own "Resume" button lets every held visit go with the person's note (or nothing).
+const resume = (note?: string) => {
+  paused = false
+  for (const go of [...held]) go(note)
+}
+const result = await pipeline.run({
+  input: 'Build the landing page',
+  // Asked before every visit; the visit waits for it. A text is the person's note for that step.
+  beforeNode: async ({ nodeId, visit }, signal) => (paused ? await resumed(signal) : undefined),
+  control,
+})
+// While a step works: a message to it (or `{ nodeId }` for one node's visits), taken between its
+// agent's steps, the way `RunControl.send` reaches one run. `false`: no step at work took it.
+control.send('Keep the hero section short.')
+```
+
+`beforeNode({ nodeId, visit }, signal)` is a pause: the visit starts when it settles, the run's
+`signal` ends the wait (a stop), a rejection fails the node. A string it resolves with goes under
+the step's request, for that visit only (`withPipelineNote`: "A note from the person running the
+pipeline, for this step:", trimmed, at most `PIPELINE_NOTE_MAX_CHARS`). With `runNode` the pause
+and the note apply too (the note is in `input.request`); `control` reaches agents only. A visit
+waiting at its gate has already been announced (`pipeline.node.started` comes before it), so a
+UI shows it as started; its time includes the wait. A message taken during the agent's last
+step (the answer being written) is not read by it - the agent's own rule (`RunResult.undelivered`)
+- so `true` means "taken", not "read". A
+`control` must come from `createPipelineControl()`; `control.active()` names the nodes at work.
+Both are the browser sibling's names and rules.
 
 ### Running the graph yourself
 

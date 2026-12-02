@@ -1,3 +1,13 @@
+# 0.0.68 / 2026-12-02
+
+### :tada: Enhancements
+- Pipelines: pause between steps and resume with a note (`beforeNode`, `createPipelineControl`, `PIPELINE_NOTE_MAX_CHARS`, `withPipelineNote`), and a message to the step at work
+- MCP over the deprecated HTTP+SSE transport (`transport: 'sse'`, `mcpHttpTransportOf`); the SSE transport takes the enterprise fetch
+- `fs_write` with `append`, appends to one file in order (no lost part)
+
+### :bug: Bug Fixes
+- A step the output cap cut off is blocked and replanned (`CUT_STEP_NOTE`), not a quiet success; the note says it may not have run
+
 # 0.0.67 / 2026-12-02
 
 ### :bug: Bug Fixes

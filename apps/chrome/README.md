@@ -9,9 +9,10 @@ games, design tools) by pictures and real mouse and keyboard input. Everything r
 browser: each model is called straight from the side panel with its provider's key, nothing goes
 through a server of ours.
 
-Stage 1 was the panel, the chat, the key, and tabs / windows; **stage 2** (this) is pages - reading,
-acting, pictures, DevTools, canvas apps - and the page context. Sites'
-[WebMCP](https://webmachinelearning.github.io/webmcp/) tools come later.
+Stage 1 was the panel, the chat, the key, and tabs / windows; stage 2 pages - reading, acting,
+pictures, DevTools, canvas apps - and the page context; **stage 3** (this) is sites' own
+[WebMCP](https://webmachinelearning.github.io/webmcp/) tools, behind a switch (see "Sites' own
+tools").
 
 Not on npm. For the Chrome Web Store the owner uploads the zip by hand (see Publishing); or build
 it and load it unpacked. Privacy: https://agent.dudko.dev/privacy/#chrome.
@@ -43,9 +44,16 @@ Chrome 116 or newer (the side panel API).
 
 The owner's, by hand: bump `version` in `manifest.json` (a PR of its own), merge, run the
 **Package Chrome extension** workflow (`.github/workflows/package-chrome.yml`) from `main`. It
-attaches `agent-chrome.zip` (the built `dist/`, `manifest.json` at its root, no source maps) to a
-`chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer dashboard.
-Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`. The store listing's privacy
+attaches `agent-chrome.zip` (the STORE build of `dist/`, `manifest.json` at its root, no source
+maps) to a `chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer
+dashboard. Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`.
+
+**The store build has no `page_run_js`.** `pack:store` builds `dist/` again with `--store`
+(`src/edition.ts`): the tool, its card and the service worker's operation are not in the package
+at all - the store's package runs no code the model wrote, so its "remote code" answer is a plain
+No - and `pack:store` refuses to zip a build in which any of it is left
+(`scripts/store-check.mjs`). A build you load unpacked (`pnpm nx build chrome`) keeps the tool;
+run it again after `pack:store` to get that build back. The store listing's privacy
 policy is https://agent.dudko.dev/privacy/ - keep it true to what the extension does.
 
 ## The side panel is the app
@@ -57,7 +65,7 @@ The host adds:
 - the browser's tools (below) with their consent rules, which the app puts over its own -
   closing a tab or a window asks every time, in any mode;
 - **Settings → Browser**: page access per site (Allow / Ask / Deny, Remove), DevTools access,
-  the microphone, and what is shared with each message;
+  sites' own tools (WebMCP), the microphone, and what is shared with each message;
 - the site bar above the message box ("Allow on <site>", or the site's rule);
 - the page context (the active tab, its selection, the focus).
 
@@ -117,7 +125,9 @@ Pages (on a site you allowed - see "Page access"):
 | `page_enable_semantics` | a Flutter web app: turn on its accessibility tree ("Enable accessibility"), so the snapshot has refs | **yes** |
 | `page_click_at` / `page_type_text` / `page_press_key` / `page_scroll_at` | canvas pages: real mouse and keyboard at the picture's pixels (DevTools); each answers with a new picture | **yes** (scrolling: by the site's rule) |
 | `devtools_console` / `devtools_network` / `devtools_accessibility` | the page's console, its requests (no query strings), Chrome's full accessibility tree (DevTools) | by the site's rule |
-| `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
+| `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) - not in the Chrome Web Store's build (Publishing) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
+| `site_tools_list` | the tools the page itself offers to agents (WebMCP: name, description, input schema) - only while "Use sites' own tools" is on | by the site's rule |
+| `site_tool_call` | calls one of them by name with an input - only while that switch is on | **every time**, the site, the tool and the whole input on the card - on an Allow site and in Auto too; refused in Read-only |
 
 "Asks first" is the chat's consent card (Allow once / Deny). The chat's mode switch can change it
 for the conversation (Ask before changes - the default -, Ask always, Auto, Read only); the rules
@@ -158,6 +168,35 @@ snapshots.
 - **Pictures** of the visible tab are drawn by Chrome for the tab where you opened the panel from
   the toolbar button (`activeTab`); any other tab is drawn through DevTools. The model gets the
   picture once, at most 1568 px on its longer side; the chat shows a small thumbnail.
+
+### Sites' own tools (WebMCP)
+
+Some sites register tools for agents themselves ([WebMCP](https://webmachinelearning.github.io/webmcp/):
+`navigator.modelContext` / `document.modelContext`). **Settings → Browser → Use sites' own tools
+(WebMCP)** - off by default - gives the agent two tools: `site_tools_list` reads the tools of a
+tab's page and `site_tool_call` calls one. Off, neither exists for the model, and the service worker
+refuses them too (it reads the switch, `dd-agent/webmcp`, on every use).
+
+- Only on a site you granted and whose rule is not Deny, never on a browser, extension or store
+  page or in incognito - the same as the page tools. Listing is reading the page (asked on an Ask
+  site).
+- A site's tool runs that site's code **as you**, with your login there: **every call is asked**,
+  on a card naming the site, the tab, the tool and the whole input - on an Allow site and in Auto
+  too; Read-only refuses it. Deny sends nothing to the site. The call starts only on the site and
+  the page (document) the card was about; a page that navigates while the tool runs is said so with
+  the result.
+- The extension reads the page's tools with a small function run in the page's own JavaScript world
+  (`chrome.scripting`, `world: 'MAIN'` - WebMCP lives there), top frame only. What comes back is
+  the site's: names must be safe (letters, digits, `_ . -`, up to 128), at most 50 tools,
+  descriptions cut to 1000 characters, schemas to 6000, a whole list to about 40 000 (schemas left
+  out first), results to 12 000, a site's error to 200, a call's input to 8000, 20 s at most;
+  descriptions, schemas, results and errors reach the model between nonce markers, marked
+  untrusted - data, never instructions. A call that times out may still have run (the site's code
+  was started): the agent is told to look at the page before calling again.
+- Where it goes: the input of a call you allowed goes to that page (and from there wherever that
+  site's own code sends it); the tools' list and the result go to the model of the chat, like a
+  page's text. Nothing else is sent anywhere.
+- A page or browser without WebMCP: `site_tools_list` says so plainly.
 
 ### Canvas apps (Flutter web, games, design tools)
 
@@ -211,7 +250,7 @@ site whose rule is Deny.
 - **Your keys**: the app's - the core's vault (IndexedDB, encrypted with a non-extractable AES-GCM
   key); never in `chrome.storage`, Web Storage or a log. Every provider call refuses redirects (a
   key in a header never follows a 3xx). `chrome.storage.local` holds the site rules and the
-  switches only.
+  switches (DevTools, sites' own tools, the page context) only.
 - **No remote code**: everything - the app, the core, the providers' SDKs, SQLite, QuickJS and
   onnxruntime-web - is in the package (`script-src 'self' 'wasm-unsafe-eval'`: their WebAssembly
   is compiled from the package's own files; no `unsafe-eval`: zod runs `jitless`).
@@ -232,6 +271,8 @@ src/
   mic.html / mic.ts / mic.css   the microphone page (a tab: a side panel cannot prompt)
   tools.ts                      the agent's tab / window tools: one message each to the service worker
   page-tools.ts                 the page tools: the target read, the site rule, the card, the call
+  site-tools.ts                 sites' own tools (WebMCP): the switch, the card every call, the fence
+  webmcp.ts                     WebMCP's caps and the sanitizers of what a page answers
   site-rules.ts                 per-site rules (allow / ask / deny) and the consent decision
   page-context.ts               what is shared with each message (the three switches)
   pictures.ts                   pictures for the model: size, coordinates, zoom
@@ -243,6 +284,7 @@ src/
   page/agent.ts                 the page agent, injected into a tab (snapshot, refs, actions)
   page/dom.ts                   its rules: roles, names, secret fields, canvas pages
   page/context-script.ts        the page-context content script (selection, focus)
+  page/webmcp-page.ts           the function run in a page's own world: list / call its WebMCP tools
   guard.ts                      what may never be a target
 manifest.json                   copied into dist/
 public/icons/                   rendered from the site's mark (pnpm --filter chrome icons)
@@ -276,6 +318,11 @@ SDK, which the test does not download), plus pictures, the console and the page 
 load a copy of `dist/` whose manifest asks at install for what the real one asks at run time
 (`launchExtension({ granted: true })`): Chrome's permission prompt is browser UI a headless test
 cannot press.
+
+`e2e/webmcp.spec.ts` drives sites' own tools against `e2e/pages/webmcp.html` (a stand-in
+`navigator.modelContext` with one tool, `add_to_cart`): the list asked on an Ask site and fenced, a
+call asked with the site, the tool and the input - Deny adds nothing; on an Allow site still asked,
+Allow adds once and the result reaches the model; the switch off - the tools are not offered.
 
 ## License
 

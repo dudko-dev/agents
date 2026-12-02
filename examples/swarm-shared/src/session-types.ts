@@ -13,6 +13,13 @@ export interface IUserMessage {
   // gateway - the operator's `contextKeys`, the core's caps and cleaning, the platform's own check.
   // Absent without one. A turn passes the LATEST of its messages' to agent.run({ context }).
   context?: Record<string, string | number | boolean>
+  // Asked to be said INTO the running turn (POST /sessions/:id/messages `"steer": true`): set by
+  // the gateway only. The reducer never keeps it: it decides (acceptMessage) and records the turn.
+  steer?: boolean
+  // Set by the reducer: the running turn the message was offered to ("Steering" in
+  // examples/swarm/README.md). It is in that turn's steering list until the turn is over; then it
+  // is either part of the turn (its run delivered it) or an ordinary queued message, in place.
+  steerTurn?: number
 }
 
 // The answer to an item a parked turn waits for (see "Parking" in examples/swarm/README.md): a
@@ -277,7 +284,9 @@ export interface ITurnHistory {
   // reads it, the user sees `text`.
   historyText?: string
   // The user's input with a `[done:` look-alike made harmless (`neutralizeActionRecords`): only
-  // the runner writes a record.
+  // the runner writes a record. Not read any more: the reducer builds the turn's user content
+  // itself (session-state.ts `turnUserContent`, with what was steered into it); kept so results
+  // recorded with it still parse.
   historyInput?: string
 }
 
@@ -292,20 +301,32 @@ export type TurnResult =
       usage: IUsage
       // The history the run was given, compacted by it; replaces the workflow's copy.
       compactedHistory?: IConversationTurn[]
-    } & ITurnHistory)
+    } & ITurnHistory &
+      ISteeredCount)
   // A stopped turn is kept in the history only when it did something (`historyText`: what it did
   // before the stop, `withActionRecord('', record, 'stopped')`); otherwise it leaves nothing.
-  | ({ status: 'stopped'; runId?: string; attempt?: number; usage?: IUsage } & ITurnHistory)
+  | ({ status: 'stopped'; runId?: string; attempt?: number; usage?: IUsage } & ITurnHistory &
+      ISteeredCount)
   // The run parked: it waits for every request's answer, then goes on as the same turn and the
   // same run. `turnAttempt` is the slot of the parked attempt in the turn's order (the subagent
   // markers go there, after the attempt's own events).
-  | {
+  | ({
       status: 'parked'
       runId: string
       attempt: number
       turnAttempt?: number
       requests: IParkedRequest[]
-    }
+    } & ISteeredCount)
+
+// What of the turn's steering list (steeredMessages in session-state.ts) its run delivered to the
+// model: `steeredIds`, their ids in order - what the reducer goes by -, else `steered`, how many
+// (the first n: a run delivers them in the order it was given them; a worker that could not read
+// the list knows only its resumed snapshot's count). The rest go back to the queue as ordinary
+// messages (dropped when the turn was stopped). Absent: none.
+export interface ISteeredCount {
+  steered?: number
+  steeredIds?: string[]
+}
 
 export type TurnStatus = 'completed' | 'stopped' | 'failed' | 'parked'
 
@@ -321,6 +342,8 @@ export interface ITurnRecord {
   text?: string
   error?: string
   usage?: IUsage
+  // The steered messages the turn's run delivered (their ids, in order); absent: none.
+  steered?: string[]
 }
 
 // What the workflow tells the event stream when a turn is over (`turn.ended`). A child's own
@@ -337,6 +360,8 @@ export interface ITurnEnd {
   route?: string
   runs?: number
   stoppedBy?: string
+  // The session's turn: the steered messages its run delivered (ids, in order); absent: none.
+  steered?: string[]
   // A child that may have waited for answers: the items it still waits for (in `swarm_parked`,
   // under the session, owned by the child's workflow id) are closed with it. Not in the marker.
   closes?: { sessionId: string; owner: string }
@@ -352,6 +377,9 @@ export interface ISessionView {
   turn: number
   running?: { turn: number; messageIds: string[]; startedAt: number }
   queued: { id: string; at: number }[]
+  // Steered messages offered to the running turn that it has not settled yet (delivered, or back
+  // in `queued` once it is over); absent: none.
+  steering?: { id: string; at: number }[]
   // Messages dropped because the queue was full.
   dropped: number
   // `waiting`: the children of the parked turn that wait for a person (their own items).

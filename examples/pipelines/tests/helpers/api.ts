@@ -7,7 +7,8 @@ import { runAttempt, type IRunPort, type VisitResult } from '../../src/attempt.t
 import { CatalogCore } from '../../src/catalog.ts'
 import { executorConfig } from '../../src/config.ts'
 import { RunHost } from '../../src/host.ts'
-import { engineIssues, runProblem } from '../../src/runtime.ts'
+import { engineIssues, runProblemFor } from '../../src/runtime.ts'
+import { secretStoreOf } from '../../src/secrets.ts'
 import { NATIVE_TOOL_NAMES } from '../../src/tools.ts'
 import { fakeStep } from './fake-step.ts'
 import { memoryStorage } from './sqlite.ts'
@@ -45,6 +46,8 @@ export const testApi = (
     // Make a start of the attempt's Workflow throw (`runId#attempt` -> true), or the run index.
     failStart?: (runId: string, attempt: number) => boolean
     failIndex?: () => boolean
+    // The executor's secrets (`PIPELINE_SECRET_<NAME>` values), for the store and run checks.
+    secrets?: Record<string, string>
   } = {},
 ): ITestApi => {
   const catalog = new CatalogCore(memoryStorage())
@@ -144,10 +147,21 @@ export const testApi = (
       mcpServers: servers,
       skills: [],
       models: () => true,
-      secrets: [],
+      secrets: Object.keys(o.secrets ?? {}).sort(),
     }),
     engineIssues,
-    runProblem,
+    runProblem: runProblemFor(
+      secretStoreOf({
+        ...Object.fromEntries(
+          Object.entries(o.secrets ?? {}).map(([k, v]) => [`PIPELINE_SECRET_${k}`, v]),
+        ),
+        // Each test secret may go to every test server.
+        PIPELINE_SECRETS_SCOPE: JSON.stringify(
+          Object.fromEntries(Object.keys(o.secrets ?? {}).map((k) => [k, servers])),
+        ),
+      }),
+      Object.fromEntries(servers.map((s) => [s, `https://${s}.example/mcp`])),
+    ),
     newRunId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
     log,
   }

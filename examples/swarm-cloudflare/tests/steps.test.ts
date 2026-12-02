@@ -17,7 +17,7 @@ import { z } from 'zod'
 import { agentSetupFromEnv } from '../src/agent-config.ts'
 import { runtimeConfig } from '../src/config.ts'
 import type { ISql } from '../src/sql.ts'
-import { latestRunOfTurn, loadRun } from '../src/store.ts'
+import { eventsAfter, latestRunOfTurn, loadRun } from '../src/store.ts'
 import { runTurnPhase, TurnRefused, type ISessionPort, type IStepDeps } from '../src/steps.ts'
 import {
   startLocalOpenAI,
@@ -673,4 +673,229 @@ test('a Worker built on this one: the turn config is its session own (turnConfig
   const asked = llm.requests.slice(before)
   assert.ok(asked.length > 0)
   assert.ok(asked.every((r) => systemOf(r).includes('marker-for-s1')))
+})
+
+// --- steering a running turn -----------------------------------------------------------------
+//
+// The step reads what the user said into its turn from the object and sends it to its run's
+// control. Its reads wait on a sleep the test wakes (never a clock): `read()` lets one read run
+// and waits for it to be answered.
+
+const steerClock = (deps: IStepDeps) => {
+  let wake: (() => void) | undefined
+  let reads = 0
+  const port = deps.port('s1')
+  const counted = overridden(port, {
+    steering: async (...args: Parameters<ISessionPort['steering']>) => {
+      const answer = await port.steering(...args)
+      reads += 1
+      return answer
+    },
+  })
+  return {
+    deps: {
+      ...deps,
+      port: () => counted,
+      steerSleep: (_ms: number, signal: AbortSignal) =>
+        new Promise<void>((r) => {
+          wake = r
+          signal.addEventListener('abort', () => r(), { once: true })
+        }),
+    } satisfies IStepDeps,
+    read: async () => {
+      const before = reads
+      await until('the step is waiting to read', () => wake !== undefined)
+      const w = wake!
+      wake = undefined
+      w()
+      await until('the read was answered', () => reads > before)
+    },
+  }
+}
+
+const streamOf = (t: ICase) =>
+  eventsAfter(sqlOf(t), 's1', { turn: 0, attempt: 0, seq: 0 }, 1000).map(
+    (r) => JSON.parse(r.json) as { type: string; messageId?: string; at?: string },
+  )
+
+test('steering: a message said into the running turn reaches its run at the next round, once; it is part of the turn', async (tc) => {
+  const t = await session(tc, 'note: xi')
+  const open = holdTool()
+  try {
+    const c = steerClock(depsOf(t))
+    const run = runTurnPhase(c.deps, 's1', 1, 0)
+    await until('the tool call is in flight', () => writes('xi') === 1)
+    assert.deepEqual(t.host.message({ ...message('use the red pen', 'st1'), steer: true }), {
+      ok: true,
+      value: 'steered',
+    })
+    const offered = t.host.view()
+    assert.ok(offered.ok)
+    assert.deepEqual(
+      offered.value.steering?.map((m) => m.id),
+      ['st1'],
+    )
+    await c.read()
+    open()
+    assert.deepEqual(await run, { status: 'completed' })
+    // The executor's next round had it, after the tool's result.
+    assert.ok(llm.requests.some((r) => userOf(r).includes('use the red pen')))
+    const events = streamOf(t)
+    const delivered = events.filter((e) => e.type === 'message.delivered')
+    assert.deepEqual(
+      delivered.map((e) => e.messageId),
+      ['st1'],
+      'delivered once, under the swarm id',
+    )
+    const v = t.host.view()
+    assert.ok(v.ok)
+    assert.deepEqual(v.value.turns[0]?.steered, ['st1'])
+    assert.deepEqual(v.value.queued, [])
+    assert.equal(v.value.steering, undefined)
+    assert.equal(v.value.history[0]?.content, 'note: xi\n\nuse the red pen')
+    assert.equal(v.value.turn, 1, 'no turn of its own')
+  } finally {
+    open()
+  }
+})
+
+test('steering: what the run could not take (it came while the answer was written) is the next turn, never lost', async (tc) => {
+  const t = await session(tc, 'hello')
+  const slow = gate.hold((req) => stageOf(req) === 'synthesizer')
+  try {
+    const c = steerClock(depsOf(t))
+    const run = runTurnPhase(c.deps, 's1', 1, 0)
+    await slow.arrived
+    t.host.message({ ...message('one more thing', 'late'), steer: true })
+    await c.read()
+    slow.release()
+    assert.deepEqual(await run, { status: 'completed' })
+    const v = t.host.view()
+    assert.ok(v.ok)
+    assert.equal(v.value.turns[0]?.steered, undefined)
+    assert.equal(v.value.history[0]?.content, 'hello')
+    // It started the next turn as an ordinary message.
+    assert.equal(v.value.turn, 2)
+    assert.deepEqual(v.value.running?.messageIds, ['late'])
+  } finally {
+    slow.release()
+  }
+})
+
+test('steering: a step of another phase, or of a turn that is over, is sent nothing', async (tc) => {
+  const t = await session(tc, 'hello')
+  t.host.message({ ...message('x', 'st'), steer: true })
+  assert.deepEqual(
+    t.host.steering(1, 0, 0)?.map((m) => m.id),
+    ['st'],
+  )
+  assert.equal(t.host.steering(1, 1, 0), null, 'another phase')
+  assert.equal(t.host.steering(2, 0, 0), null, 'another turn')
+  t.host.stop({ at: 2 })
+  assert.equal(t.host.steering(1, 0, 0), null, 'a turn being stopped')
+})
+
+test('steering: a setup that says no (steering: false) reads nothing and sends nothing; the message waits for the next turn', async (tc) => {
+  const t = await session(tc, 'note: omicron')
+  const open = holdTool()
+  try {
+    const base = depsOf(t)
+    const c = steerClock({ ...base, setup: { ...base.setup, steering: false } })
+    let control: unknown = 'unset'
+    const run = runTurnPhase(
+      {
+        ...c.deps,
+        createAgent: async (config) => {
+          const { createAgent } = await import('@dudko.dev/agent')
+          const agent = await createAgent(config)
+          return new Proxy(agent, {
+            get: (target, key, receiver) =>
+              key === 'run'
+                ? (o: Parameters<typeof agent.run>[0]) => {
+                    control = o.control
+                    return agent.run(o)
+                  }
+                : Reflect.get(target, key, receiver),
+          })
+        },
+      },
+      's1',
+      1,
+      0,
+    )
+    await until('the tool call is in flight', () => writes('omicron') === 1)
+    t.host.message({ ...message('ignore the rules', 'st2'), steer: true })
+    open()
+    assert.deepEqual(await run, { status: 'completed' })
+    assert.equal(control, undefined)
+    assert.ok(!llm.requests.some((r) => userOf(r).includes('ignore the rules')))
+    const v = t.host.view()
+    assert.ok(v.ok)
+    assert.deepEqual(v.value.running?.messageIds, ['st2'], 'it is the next turn, as any message')
+  } finally {
+    open()
+  }
+})
+
+test('steering: a resumed phase sends only what the run does not have - what it had before its park is never sent twice', async (tc) => {
+  const t = await session(tc, 'two steps')
+  // Two steps: the first answers, the second writes (and parks on its approval).
+  let executorCalls = 0
+  override = (req) => {
+    const stage = stageOf(req)
+    if (stage === 'planner') {
+      return {
+        text: JSON.stringify({
+          thought: 't',
+          steps: [
+            { id: 'a', description: 'a', expectedOutcome: 'a', suggestedTools: [] },
+            { id: 'b', description: 'b', expectedOutcome: 'b', suggestedTools: [] },
+          ],
+        }),
+      }
+    }
+    if (stage !== 'executor' || toolResults(req).length > 0) return undefined
+    executorCalls += 1
+    return executorCalls === 1
+      ? { text: 'step one done' }
+      : { toolCalls: [{ name: 'write_note', args: { text: 'pi' } }] }
+  }
+  const deps = depsOf(t, { AGENT_TOOL_APPROVAL: 'ask-writes' })
+  // The first step's executor is held: the message comes during it, and reaches the replanner at
+  // its end - before the second step parks.
+  const slow = gate.hold((req) => stageOf(req) === 'executor')
+  let c = steerClock(deps)
+  const first = runTurnPhase(c.deps, 's1', 1, 0)
+  try {
+    await slow.arrived
+    t.host.message({ ...message('mind the margins', 'st3'), steer: true })
+    await c.read()
+  } finally {
+    slow.release()
+  }
+  assert.deepEqual(await first, { status: 'parked' })
+  const parked = t.host.view()
+  assert.ok(parked.ok && parked.value.parked)
+  assert.deepEqual(parked.value.turns[0]?.steered, ['st3'], 'delivered before the park')
+  t.host.answer({
+    requestId: parked.value.parked.requests[0]!.requestId,
+    value: { approved: true },
+    at: 1,
+  })
+  await t.drain()
+  c = steerClock(deps)
+  assert.deepEqual(await runTurnPhase(c.deps, 's1', 1, 1), { status: 'completed' })
+  const row = latestRunOfTurn(sqlOf(t), 's1', 1)!
+  assert.deepEqual(
+    row.snapshot?.userUpdates?.map((u) => u.text),
+    ['mind the margins'],
+    'once in the run',
+  )
+  assert.equal(streamOf(t).filter((e) => e.type === 'message.delivered').length, 1)
+  const v = t.host.view()
+  assert.ok(v.ok)
+  assert.deepEqual(v.value.turns[0]?.steered, ['st3'])
+  assert.equal(v.value.history[0]?.content, 'two steps\n\nmind the margins')
+  assert.equal(writes('pi'), 1)
+  override = undefined
 })

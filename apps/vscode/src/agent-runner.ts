@@ -49,6 +49,7 @@ import {
   PROVIDER_LABELS,
   SetupNeededError,
   buildModel,
+  contextWindowOf,
   isProvider,
   keyOptional,
   providersOf,
@@ -261,6 +262,8 @@ export interface BuildContext extends Pick<
   conventions?: ProjectConventions | undefined
   reviews?: ReviewStore
   commandStore?: CommandStore
+  /** The model's context window (`contextWindowOf`): compaction is judged against it. */
+  contextWindow?: number
 }
 
 const refusalOf = (err: unknown): string =>
@@ -549,8 +552,19 @@ export const agentConfig = (
     toolApproval,
     ...(conventions?.skills.length ? { skills: conventions.skills } : {}),
     pageContext: { maxChars: 6000 },
+    // A small local model's window (Ollama's default is a few thousand tokens): the history and
+    // the steps are compacted to fit it, and the output caps are shares of it.
+    ...(options.contextWindow
+      ? { compaction: { contextWindowTokens: options.contextWindow } }
+      : {}),
     ...(options.sandboxRoot ? { sandboxRoot: options.sandboxRoot } : {}),
   }
+}
+
+/** The compaction window, when the setting gives one. */
+const windowOf = (value: unknown): { contextWindow?: number } => {
+  const w = contextWindowOf(value)
+  return w ? { contextWindow: w } : {}
 }
 
 export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
@@ -608,6 +622,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
     return createAgent(
       agentConfig(built, options.settings().maxIterations, {
         ...options,
+        ...windowOf(options.settings().contextWindow),
         trusted,
         mode,
         workMode,

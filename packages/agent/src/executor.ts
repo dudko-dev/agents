@@ -120,6 +120,11 @@ export const executeStep = async (
   (await executeStepAttempt(input, plan, step, trace, history, ctx, signal)).result
 
 // executeStep, plus what escalation needs to know about how the attempt ended.
+// Added to the summary of a step whose output the per-call cap cut off (finishReason 'length').
+// The same words in the browser sibling (`CUT_STEP_NOTE` in its `agent/executor.ts`).
+export const CUT_STEP_NOTE =
+  "[cut off: this step's output reached the output limit before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]"
+
 export const executeStepAttempt = async (
   input: string,
   plan: IPlan,
@@ -156,10 +161,12 @@ export const executeStepAttempt = async (
       return {
         result: {
           step,
-          summary: outcome.summary,
+          summary: outcome.cut ? `${outcome.summary}\n${CUT_STEP_NOTE}` : outcome.summary,
           toolCalls: outcome.toolCalls,
           durationMs: Date.now() - startedAt,
-          blocked: outcome.blocked,
+          // A step the cap cut off did not finish, whatever its text says: blocked, so the
+          // replanner runs and is told why - a lost tool call must never read as a success.
+          blocked: outcome.blocked || outcome.cut,
         },
         outcome: {
           toolCalls: outcome.toolCalls,

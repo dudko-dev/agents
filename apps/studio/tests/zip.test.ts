@@ -17,7 +17,7 @@ test('the CRC-32 is the standard one', () => {
   }
 })
 
-test('an archive the system unzip opens, every file byte for byte', () => {
+test('an archive the system unzip opens, every file byte for byte', (t) => {
   const files = {
     'site/index.html': '<!doctype html><h1>Hello</h1>',
     'site/styles.css': 'h1 { color: rebeccapurple }',
@@ -35,6 +35,10 @@ test('an archive the system unzip opens, every file byte for byte', () => {
   writeFileSync(file, bytes)
   // -t checks every entry's CRC; then extract and compare.
   assert.match(execFileSync('unzip', ['-t', file]).toString(), /No errors detected/)
+  // An unzip built without Unicode names (Apple's) ignores the UTF-8 flag and cannot create
+  // `ünïcode.txt`: the test above read every entry; extraction is compared where it can be.
+  if (!/UNICODE_SUPPORT/.test(execFileSync('unzip', ['-v']).toString()))
+    return t.diagnostic('this unzip has no Unicode names: extraction not compared')
   execFileSync('unzip', ['-q', file, '-d', join(dir, 'out')])
   for (const [name, text] of Object.entries(files)) {
     assert.equal(readFileSync(join(dir, 'out', name), 'utf8'), text, name)

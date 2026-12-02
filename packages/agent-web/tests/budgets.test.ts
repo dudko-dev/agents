@@ -220,6 +220,34 @@ test('a prompted executor step cut off by its cap says so too', async () => {
   assert.match(cut[0], /\[executor\] .*cut off at 1200 tokens/)
 })
 
+// A step the cap cut off did not finish: blocked, with the reason in its summary, so the replanner
+// runs and a tool call that never happened (a file never written) is not a quiet success.
+const stepsOf = async (reply: (info: CallInfo) => Reply) => {
+  const m = scriptedModel(reply)
+  const agent = await createAgent({ model: m.model, logLevel: 'silent' })
+  const done: { blocked: boolean; summary: string }[] = []
+  await agent.run('hello', {
+    onEvent: (e) => {
+      if (e.type === 'step.complete') done.push(e.result)
+    },
+  })
+  return { done, calls: m.calls.map(stageOf) }
+}
+
+test('a step the cap cut off is blocked, says why and is replanned', async () => {
+  const { done, calls } = await stepsOf(cutAt('executor', 'Writing the file now'))
+  assert.equal(done[0].blocked, true)
+  assert.match(done[0].summary, /^Writing the file now\n\[cut off: .*may not have run/)
+  assert.ok(calls.includes('replanner'), 'the replanner was asked')
+})
+
+test('a step that was not cut off is not blocked by it', async () => {
+  const { done, calls } = await stepsOf(route)
+  assert.equal(done[0].blocked, false)
+  assert.doesNotMatch(done[0].summary, /cut off/)
+  assert.ok(!calls.includes('replanner'))
+})
+
 test('a cap the host set is named as theirs', async () => {
   const cut = await warnings(cutAt('executor', 'half'), { limits: { perCall: { executor: 50 } } })
   assert.equal(cut.length, 1)

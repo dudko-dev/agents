@@ -31,7 +31,8 @@ import { loadIndex, removeIndex, saveIndex, type IndexData, type IndexedFile } f
 export interface Embedder {
   /** Which model: an index made by another is not reused. */
   id: string
-  embed(texts: string[], signal?: AbortSignal): Promise<number[][]>
+  /** `purpose`: what is searched in (the code, the default) or for (a query) - e5 marks each. */
+  embed(texts: string[], signal?: AbortSignal, purpose?: 'document' | 'query'): Promise<number[][]>
 }
 
 /** What the index needs of the workspace. */
@@ -409,7 +410,7 @@ export const createCodeIndex = (o: CodeIndexOptions): CodeIndex => {
       }),
     query: async (text, k, signal) => {
       if (data.files.size === 0) return []
-      const [v] = await o.embedder.embed([text], signal)
+      const [v] = await o.embedder.embed([text], signal, 'query')
       if (!v || v.length !== data.dims) return []
       return rankChunks(data.files, normalize(v), text, k)
     },

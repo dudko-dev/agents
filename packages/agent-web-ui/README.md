@@ -333,6 +333,15 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
 - `definitionToDocument(def, { base })` keeps from the loaded document what the engine has no field
   for (the name, the description, each node's secrets); `documentToDefinition` copies only what the
   engine reads. A document round-trips through both unchanged.
+- **A node's agent settings** are `settings.agent` - how that node's agent runs, for whoever builds
+  it (Pipeline Studio applies them in the page): `maxOutputTokens` (the output cap of one model
+  call of its steps and its answer - a file it writes goes into one call, so this bounds the largest
+  file it writes at once; `0` = no cap), `maxSteps` (model rounds within one step of its plan),
+  `thinking` (`off` | `low` | `medium` | `high`), `temperature` (0-2). Absent = the runner's
+  defaults; a value of the wrong kind or out of range is an issue (`range`, `enum`,
+  `unknown_property` at `/nodes/<i>/settings/agent/...`). `nodeAgentSettingsOf(settings)` reads the
+  valid fields, `withNodeAgentSettings(settings, agent)` writes them back (the other keys kept),
+  `NODE_AGENT_SETTINGS_LIMITS` holds the bounds.
 - `pipelineDocumentsEqual(a, b)` is an editor's "unsaved changes" check: the same pipeline whatever
   the order of keys, a `title` equal to the `name` or an edge's default id
   (`canonicalPipelineDocument(doc)` is the document as an editor would save it back). Compare with
@@ -373,6 +382,10 @@ remove it now).
 Durations of 0 turn motion off the same way `none` does; distances of 0 make it `reduced`.
 
 ## Skins
+
+How to style the chat as a whole - the tokens, a palette per scheme, type, motion, parts:
+[Styling the chat](docs/styling.md) (the same for
+every front end).
 
 A skin is the chat's look as a whole, switched at run time: `data-awr-skin` on the chat's root.
 

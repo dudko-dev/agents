@@ -15,6 +15,12 @@ const js = (dir: string) =>
     .filter((f) => f.endsWith('.js'))
     .map((f) => `${dir}${f}`)
 
+// `<dd-pipeline-editor>`'s own entries (`./pipeline`, `browser/pipeline-editor.js`): the editor
+// checks a definition with the core's `validatePipeline`, so they import the core statically. The
+// chat's files below must not - the rules of the chat are checked on everything else.
+const PIPELINE_ENTRIES = ['pipeline.js', 'browser/pipeline-editor.js']
+const chatFiles = (dir: string) => js(dir).filter((f) => !PIPELINE_ENTRIES.includes(f))
+
 /** The bare specifiers a file imports (static and dynamic). */
 const importsOf = (code: string): string[] => {
   const out = new Set<string>()
@@ -29,7 +35,7 @@ const importsOf = (code: string): string[] => {
 }
 
 test('npm build: imports only the ui package (React bundled; the core through the ui package)', () => {
-  const files = js('')
+  const files = chatFiles('')
   assert.ok(files.includes('index.js') && files.includes('element.js'))
   const all = new Set(files.flatMap((f) => importsOf(read(f))))
   for (const spec of all)
@@ -62,13 +68,28 @@ test('the core is only a dynamic import: a page with `backend` never loads the i
   // The chat on a server (`backend`) needs nothing of the core at run time; the agent built in
   // the page (`config`) imports it when it is built (the ui package's `loadAgentCore`). A static
   // import would put the core - the AI SDK, zod, the providers - into every page's first chunk.
-  for (const f of [...js(''), ...js('browser/')]) {
+  for (const f of [...chatFiles(''), ...chatFiles('browser/')]) {
     assert.doesNotMatch(read(f), staticCoreImport, `${f} imports the core statically`)
   }
   // ... and it is still imported, dynamically, for the agent built in the page.
   assert.ok(
     js('browser/').some((f) => /import\(\s*["']@dudko\.dev\/agent-web["']\s*\)/.test(read(f))),
   )
+})
+
+test('the pipeline editor: its entries import only the core and the ui package; no chat entry imports them', () => {
+  for (const f of PIPELINE_ENTRIES) {
+    for (const spec of importsOf(read(f)))
+      assert.match(
+        spec,
+        /^@dudko\.dev\/agent-web(-ui(\/(canvas|pipeline|pipeline-format))?)?$/,
+        `${f}: ${spec}`,
+      )
+  }
+  // The chat's files - entries and chunks - never carry the editor (a chat page has no canvas).
+  for (const f of [...chatFiles(''), ...chatFiles('browser/')]) {
+    assert.doesNotMatch(read(f), /pipeline-editor|awr-canvas__world/, f)
+  }
 })
 
 test('no file names the MCP SDK or the core’s ./mcp, or a model provider', () => {
@@ -83,7 +104,8 @@ test('no file names the MCP SDK or the core’s ./mcp, or a model provider', () 
 test('React is inside, in production mode; no process.env left for a page without a bundler', () => {
   for (const [file] of [
     ['browser/agent-web-element.js'],
-    [js('').find((f) => f.startsWith('chunk-'))!],
+    ['browser/pipeline-editor.js'],
+    [js('').find((f) => f.startsWith('chunk-') && read(f).includes('Symbol.for("react.'))!],
   ]) {
     const code = read(file)
     assert.ok(

@@ -19,6 +19,12 @@
   Content-Type: application/json
   Cache-Control: public, max-age=300
 
+# The VS Code extension's CIMD (apps/vscode, vscode-mcp.ts): its redirect addresses are the
+# desktop's vscode:// and vscode-insiders:// URIs of the extension.
+/oauth/vscode.json
+  Content-Type: application/json
+  Cache-Control: public, max-age=300
+
 # The app (/app/, apps/app): everything it loads is its own (scripts, styles, the workers, the
 # WebAssembly of SQLite and QuickJS - compiled, hence 'wasm-unsafe-eval'). It may connect to any
 # https host (and http on this machine): besides the model providers it talks to the MCP servers a

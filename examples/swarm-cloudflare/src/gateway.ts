@@ -75,6 +75,8 @@ export const createWorkerGateway = (o: {
   admit?: IGatewayDeps['admit']
   corsAllowHeaders?: IGatewayDeps['corsAllowHeaders']
   checkContext?: IGatewayDeps['checkContext']
+  // swarm-shared's IGatewayDeps.steer: false refuses a message that asks to steer the running turn.
+  steer?: boolean
 }): IWorkerGateway => {
   const handler: IGatewayHandler = createGatewayHandler({
     config: o.config,
@@ -87,6 +89,7 @@ export const createWorkerGateway = (o: {
     ...(o.admit ? { admit: o.admit } : {}),
     ...(o.corsAllowHeaders ? { corsAllowHeaders: o.corsAllowHeaders } : {}),
     ...(o.checkContext ? { checkContext: o.checkContext } : {}),
+    ...(o.steer === false ? { steer: false } : {}),
   })
   const authenticate = createAuthenticator(o.config)
   const credentials = o.config.auth.mode === 'visitor'

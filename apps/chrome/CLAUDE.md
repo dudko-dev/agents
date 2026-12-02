@@ -24,8 +24,8 @@ The README is the manual; this file is the why.
   its rules are in `apps/app/CLAUDE.md`, "The host seam"). The host (`src/app-host/`) ADDS: the
   tab / window / page tools with their rules (put OVER the app's - `withHostRules`), a paragraph
   of the instruction, `maxStepsPerTask` 12, the page context, Settings → Browser
-  (`BrowserTab.tsx`: page access per site, DevTools, the microphone, the three page-context
-  switches), the bar above the composer (`SiteBar.tsx`: "Allow on <site>", the site's rule, and
+  (`BrowserTab.tsx`: page access per site, DevTools, sites' own tools (WebMCP), the microphone,
+  the three page-context switches), the bar above the composer (`SiteBar.tsx`: "Allow on <site>", the site's rule, and
   while a card waits on an Ask site "Always allow on <site>"), and the chat's `micDenied` label
   (no address bar in a side panel: it points to Settings → Browser → Microphone), the models on
   this device (the app's worker named by the host: transformers.js + onnxruntime-web's WebAssembly
@@ -115,10 +115,20 @@ The README is the manual; this file is the why.
   through DevTools' `Runtime.evaluate`, `cdp_evaluate`) is the kind `code`: asked EVERY time with
   the whole code on the card, whatever the site's rule and the mode (Read-only refuses it), on the
   document the card was about (`sameDocument`); what it returns and prints is fenced as page text.
-  It exists because the owner asked for it; the Web Store's remote-code rule is a grey zone here -
-  `chrome.userScripts` is the fallback if a review objects. The act carries the element the card showed (`expect`) and the
+  It exists because the owner asked for it, and it is NOT in the Chrome Web Store's build (the
+  owner's decision, 2026-12-02: the store's remote-code rule): `src/edition.ts`'s
+  `STORE_EDITION` (`__HOST_EDITION__`, esbuild's `define` and the app's Vite through
+  `APP_HOST_EDITION`, `build.mjs --store`) drops the tool, its card line, `cdp_evaluate`'s schema
+  and handler from the bundle, and `pack:store` refuses a zip that still names any of them
+  (`scripts/store-check.mjs`, `tests/store.test.ts`). Keep every piece of that tool inside a
+  `STORE_EDITION ? {} : {...}` branch. `chrome.userScripts` is the way to bring it to the store. The act carries the element the card showed (`expect`) and the
   page agent refuses a changed one. A site not granted fails BEFORE any card (`noAccessMessage`;
   the panel's bar offers "Allow on <site>").
+- **The card shows all it asks about** (`assertShowable`): a card whose text is over the core's
+  `APPROVAL_SUMMARY_CHARS` (the chat cuts there) is refused before it is shown, and so is a value
+  the model wrote (`code`, `text`, `input`) with a character the card drops (`HIDDEN_CHARS`:
+  control, zero-width, direction marks); a site tool's input has those written as `\u` escapes
+  (`escapeHidden`) - the same JSON shown and sent.
 - **Informed consent.** The card reads as text: the tab tools' words (`tabCallSummary` through the
   core's `withApprovalSummary`) and the page tools' (`pageCardSummary`, handed to `approve`) - which
   tab, which element, what is typed - built from the input, so the input says what it acts on:
@@ -126,8 +136,8 @@ The README is the manual; this file is the why.
   `activeTitle`, as the lists returned them. The worker compares them with the real tab / window
   (titles clipped alike, `titleView`) and refuses, doing nothing, on a difference.
 - **The keys** are the app's (its vault, its `providerFetch`: `redirect: 'error'`); none in
-  `chrome.storage`, which holds the site rules, the page-context switches and the DevTools
-  switch only. A key of the hand-made panel (the core's default vault, `provider:<id>`) is not
+  `chrome.storage`, which holds the site rules, the page-context switches, the DevTools switch and
+  the WebMCP switch only. A key of the hand-made panel (the core's default vault, `provider:<id>`) is not
   read: the person connects the provider again.
 - **The same page, right before acting.** `page_target` names the document (`doc`); every action
   without a ref (`cdp_input`, `page_navigate`, `page_back`) carries it and the worker checks it
@@ -168,6 +178,40 @@ The README is the manual; this file is the why.
   `DEBUGGER_IDLE_MS`. The tab is judged again before each command and before a picture leaves.
   Console / network buffered (`MAX_BUFFERED`), returned capped (`MAX_RETURNED`), addresses without
   their query.
+- **Sites' own tools (WebMCP)** (`site-tools.ts`, `webmcp.ts`, `page/webmcp-page.ts`; stage 3).
+  OFF by default: the person's switch (`WEBMCP_KEY`, `dd-agent/webmcp`, Settings → Browser), read
+  THREE times - the host mounts `site_tools_list` / `site_tool_call` only while it is on
+  (`withSiteTools`: off = the part unchanged, no tool, no rule, no word of the instruction; on, a
+  change rebuilds the agent), each tool reads it at its call (`SiteToolDeps.enabled`), and the
+  worker reads storage on every use (`PageChromeLike.webmcpOn`; absent = off) BEFORE it reads the
+  tab. Then the page tools' checks: `target` / `granted` (guard.ts, incognito, the site's grant).
+  WebMCP lives in the page's OWN world, so the worker runs `runWebMcpCommand` there
+  (`executeScript({ world: 'MAIN', func })`, top frame only; it must stand alone - serialized).
+  The page can redefine anything that function touches, so it only gathers strings cut to a
+  size and DECIDES nothing; everything it returns passes `sanitizeToolList` / `sanitizeCallReply`
+  in the worker (a name of `SITE_TOOL_NAME` - the specification's charset, ≤ 128 -, the first of a
+  name, ≤ `MAX_SITE_TOOLS`, descriptions one line ≤ 1000, schemas JSON objects ≤ 6000 else an
+  empty object schema, a list ≤ `MAX_SITE_LIST_CHARS` as a whole - schemas dropped first -, results
+  ≤ 12 000, errors ≤ 200, a finite `more`, a timeout). A site's error is returned as data (`failed`,
+  fenced), never as the error's own words; a call that timed out is said to have possibly run; a document
+  that changed during the call is reported (`pageChanged`); every outcome but a result or the
+  site's error once the call started - no answer (a tool that navigated), an injection that failed
+  - says it MAY HAVE RUN. The call is injected with Chrome's `documentIds` of the document just
+  checked (`docWithId`: the tag and the id from one answer), so it runs in that document or not
+  at all. The core's
+  `@dudko.dev/agent-web/webmcp` is mirrored, not imported (it cannot run in a page's world from
+  here): the same two consumer shapes - `getTools` / `executeTool` on `document.modelContext` or
+  `navigator.modelContext`, and Chrome's preview `navigator.modelContextTesting` - and the same
+  MCP-text unwrapping of a result (`readSiteResult`). Consent (`siteToolConsent`): listing is
+  reading (`pageConsent`'s `read`); a CALL acts as the person with their login on that site - asked
+  EVERY time (`site_tool_call@<site>`, `PAGE_GATE_RULES`, no "Always allow"), whatever the site's
+  rule and the mode (Auto too), refused on a Deny site and in Read-only (a site's `readOnlyHint` is
+  its claim: shown as such, never trusted), the card naming the site, the tab, the tool and the
+  whole input; no `onAsk` offer for a call (the rule would not skip it). The call carries the card's
+  `site` and `doc`; the worker refuses another site or document (`sameDocument`) before the page.
+  Input is JSON text ≤ `MAX_SITE_INPUT_CHARS`, checked in the panel before anything and in the
+  strict schema. Names, descriptions, schemas, results and errors go to the model fenced
+  (`fencePageText`) with `SITE_TOOLS_NOTE`.
 - **Page context** (`page-context.ts`, `page/context-script.ts`): three switches, all off
   (`dd-agent/page-context`); the chat's `pageContext.extra` (the host's `usePageContext`) returns only what is on, nothing
   for a protected page or a `deny` site, the address without query / fragment, the focus without a
@@ -196,7 +240,15 @@ field's content, values never read (`tests/page-dom.test.ts`); the page context
 (`tests/page-context.test.ts`); the page operations' strict schemas (`tests/protocol.test.ts`); in a
 browser, every card, Allow / Deny / not granted, the secret field, the page agent's refusals (a
 changed element, a secret field without allowance, an unknown ref), canvas input, Flutter semantics
-(`e2e/pages.spec.ts`).
+(`e2e/pages.spec.ts`). Stage 3 (`tests/webmcp.test.ts`): the name charset / length / duplicates,
+the caps (tools, description, schema, result, input), the page function's shapes, the switch -
+not mounted, refused in the tool, refused in the worker before any tab read -, refused targets
+(protected, incognito, leaving, not granted) with no script run, the MAIN world and top frame, the
+call's site and document checked again, the strict `webmcp_call` schema, a call asked every time
+(Allow site, Auto), Deny at the card sends nothing, Deny site / Read-only / not granted refused
+with no card, the fence and the mark; in a browser (`e2e/webmcp.spec.ts`), the list's card, a
+call's card, Deny adds nothing, Allow adds once and the result reaches the model, and the switch
+off offers no site tool.
 
 ## Tests
 
@@ -236,8 +288,9 @@ pnpm --filter chrome pack:store  # agent-chrome.zip from dist/ (the store's uplo
 - `manifest.json`'s `version` is the extension's own (not npm's); bump it only when the owner
   ships a build.
 - Stage plan (owner-approved): 1 - panel, chat, key, tabs / windows; 2 - reading and acting on
-  pages (host permissions on request), pictures, DevTools, canvas apps, page context (this); next -
-  an offscreen document if the agent must outlive the panel, sites' WebMCP tools
-  (`@dudko.dev/agent-web/webmcp`).
+  pages (host permissions on request), pictures, DevTools, canvas apps, page context; 3 - sites'
+  WebMCP tools (done: `site-tools.ts`, mirroring `@dudko.dev/agent-web/webmcp`); later - an
+  offscreen document if the agent must outlive the panel (not built: the agent lives in the
+  panel, and the tools already go through the worker, so moving it touches no tool).
 - The core's tool loop is 4 rounds a step by default; the panel sets `maxStepsPerTask`
   (`MAX_STEPS_PER_TASK`, 12): work on a page is read, act, read again.

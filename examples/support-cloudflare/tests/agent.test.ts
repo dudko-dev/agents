@@ -91,3 +91,7 @@ test('the system prompt is run-stable and the same for every session', () => {
   assert.notEqual(a.tools!.contact_author, b.tools!.contact_author)
   assert.deepEqual(setup.config.tools, {})
 })
+
+test("guard: the agent is never steered (the classifier reads only a fresh run's input)", () => {
+  assert.equal(setup.steering, false)
+})

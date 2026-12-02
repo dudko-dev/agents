@@ -57,7 +57,20 @@ test('guard: an HTTP server is https (or http on this machine), without credenti
     b: { url: 'https://b.example/mcp', headers: { authorization: 'Bearer secret' } },
   })
   assert.equal(r.servers.length, 0)
-  assert.match(r.skipped[1]!, /headers.*not read from settings/)
+  // A literal secret in settings.json is refused; a reference to the environment is taken.
+  assert.match(r.skipped[1]!, /must take its secret from the environment/)
+  const ok = readMcpServers({
+    b: { url: 'https://b.example/mcp', headers: { Authorization: 'Bearer ${env:B_TOKEN}' } },
+  })
+  assert.deepEqual(ok.skipped, [])
+  assert.deepEqual(ok.servers[0], {
+    name: 'b',
+    kind: 'http',
+    enabled: true,
+    url: 'https://b.example/mcp',
+    oauth: false,
+    headers: { Authorization: 'Bearer ${env:B_TOKEN}' },
+  })
 })
 
 test('guard: names, arguments, environment and folder are checked; anything odd skipped and said', () => {
@@ -108,7 +121,7 @@ test('guard: any change to what runs or where data goes is a new server (asked a
   assert.notEqual(fingerprintOf({ ...http, url: 'https://b/mcp' }), fingerprintOf(http))
   // The hash keeps an env value out of what is stored.
   assert.doesNotMatch(fp, /a$/)
-  assert.equal(describeServer(base), 'npx -y server-files  (env: TOKEN)')
+  assert.equal(describeServer(base), 'npx -y server-files  (env: TOKEN=••••)')
 })
 
 const config = (over: Record<string, unknown>) => {
@@ -134,4 +147,11 @@ test('guard: MCP servers only trusted, "ask-writes" and "Write code"; every call
   ]) {
     assert.deepEqual(config(over).mcpServers, {}, JSON.stringify(over))
   }
+})
+
+test('the context window reaches the core as its compaction window; none: the core default', () => {
+  assert.equal(config({ trusted: true, mode: 'ask-writes' }).compaction, undefined)
+  assert.deepEqual(config({ trusted: true, mode: 'ask-writes', contextWindow: 32768 }).compaction, {
+    contextWindowTokens: 32768,
+  })
 })

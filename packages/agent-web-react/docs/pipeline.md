@@ -41,6 +41,10 @@ Try it in Pipeline Studio: <https://agent.dudko.dev/studio/>.
 - [Styling](#styling)
 - [Label reference](#label-reference)
 
+A page without React gets the same editor as a web component, `<dd-pipeline-editor>`
+(`@dudko.dev/agent-web-element/pipeline`: the editor only, no run - [its
+section](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor)).
+
 ## What is in the entry
 
 Two layers, kept apart:
@@ -139,6 +143,17 @@ const view = pipelineIssueView(def, validation)
 <PipelineNodeCard node={node} view={pipelineNodeView(pipeline, node.id)} entry />
 ```
 
+### A node's agent settings
+
+The inspector's **Agent** group edits the node's `settings.agent` (the format's
+[agent settings](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#the-pipeline-definition-format)):
+the output cap of one model call (`maxOutputTokens`, 0 = no cap), the model rounds per step of its
+plan (`maxSteps`), `thinking` and `temperature`. Empty fields are the runner's defaults; the editor
+writes nothing for them. What runs the node applies them - Pipeline Studio does, through
+`configureNode`; a host of its own reads them with `nodeAgentSettingsOf(node.settings)` and maps
+them onto the core's `limits.perCall.executor` / `.synthesizer`, `maxStepsPerTask`, `thinking` and
+`temperature`.
+
 ## `usePipeline`
 
 `usePipeline(definition, options)` builds the pipeline with the core, runs it and folds its
@@ -158,6 +173,8 @@ It returns the state (below) plus:
 | `run(input, options?)`              | Resolves with the `PipelineResult`, or `undefined` when it could not start (a run in flight, an invalid definition) or a node failed - then read `error`. `options.start` (`{ nodeId, from? }`, the core's `PipelineStart`): start at that node, handed those outputs - run again from a node. |
 | `stop()`                            | Aborts the run; it ends with `stoppedBy: 'aborted'`.                                                                                                      |
 | `reset()`                           | Forgets the last run.                                                                                                                                     |
+| `pause()`, `resume(note?)`, `paused`, `held` | Holds the run before its next step (the steps at work finish; `held` names the nodes waiting) and lets them go; a `note` goes under each held step's request, for that visit only (resumed before any step was held, it goes to the next step that starts) - the core's `beforeNode`. A held step is shown as started (the core announces a visit before its gate). A stop ends the pause. |
+| `send(text, nodeId?)` | A message to the steps at work (or one node's), taken between their agent's steps - the core's `createPipelineControl`. `false`: no step at work took it; `true` means taken - one taken while the step writes its answer is not read. |
 | `isRunning`, `validation`, `result` | Whether a run is in flight; `validatePipeline(definition)`; what the last finished run returned.                                                          |
 
 The node agents live as long as the definition and the options stay **the same objects**, so keep
@@ -385,6 +402,8 @@ language; _(map)_ keys are objects, merged key by key.
   `fieldInstructions`, `instructionsPlaceholder`, `fieldModel`, `unknownOption` _(fn: name)_,
   `fieldSkills`, `fieldTools`, `fieldMcp`, `noOptions`, `fieldRoutes`, `routesHint`, `routeLabel`,
   `routeDescription`, `addRoute`, `removeRoute` _(fn: label)_, `fieldJoin`, `joinAll`, `joinAny`,
+  `fieldAgent`, `agentHint`, `fieldMaxOutput`, `maxOutputHint`, `fieldMaxSteps`, `maxStepsHint`,
+  `fieldThinking`, `thinkingLevels` _(map by level)_, `fieldTemperature`, `runnerDefault`,
   `isEntry`, `makeEntry`, `deleteNode`, `edgeEnds` _(fn: from, to)_, `fieldCondition`,
   `conditionKinds` _(map by kind)_, `conditionHints` _(map by kind)_, `fieldText`,
   `caseSensitive`, `fieldPattern`, `fieldFlags`, `fieldRoute`, `noRoutes`, `deleteEdge`,

@@ -46,6 +46,7 @@ import {
   type IStreamBatch,
   type IUserMessage,
   type TurnOutcome,
+  type AcceptResult,
 } from 'swarm-shared'
 import { createEventHub, type IEventHub } from './feed.ts'
 import {
@@ -129,6 +130,7 @@ export const RPC_METHODS = [
   'leaseRelease',
   'turnPhase',
   'turnOutcome',
+  'steering',
   'childPhase',
   'childOutcome',
   'childStopping',
@@ -236,7 +238,7 @@ export class SessionHost {
     return this.settle(this.core.create(sessionId, options, first, owner))
   }
 
-  message(message: IUserMessage): Result {
+  message(message: IUserMessage): Result<AcceptResult> {
     return this.settle(this.core.message(message))
   }
 
@@ -387,6 +389,11 @@ export class SessionHost {
   turnPhase(turn: number, k: number): TurnPhase {
     this.heardOf({ turn })
     return this.core.turnPhase(turn, k)
+  }
+
+  // What the user said into the running turn (steering), for a step of its phase `k`.
+  steering(turn: number, k: number, from: number): IUserMessage[] | null {
+    return this.core.steering(turn, k, from)
   }
 
   turnOutcome(turn: number, k: number, outcome: TurnOutcome): { applied: string } {

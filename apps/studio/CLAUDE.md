@@ -73,6 +73,14 @@
   the .zip). A run ended by a cap of its pipeline (`onLimit: 'stop'`) is `limit`, said in words. A pane that opens in the
   work area is brought into view and focused (`bringIntoView`, `ui.tsx`): never content above the screen. The sidebar
   scrolls by itself on a wide screen (`.st-col`). `tests/run-insight.test.ts`, `e2e/run-insight.spec.ts`.
+- **Steering a live run** (`RunSteer` in `LocalStudio.tsx`, on the editor tab while a run goes and on the run page of
+  the run going on):
+  `usePipeline`'s `pause` / `resume(note)` / `held` / `send` - the cores' `beforeNode` and
+  `createPipelineControl`; the note's cap is the core's (`PIPELINE_NOTE_MAX_CHARS`). Nothing of it is
+  stored with the run (the note and the messages reach the agents' prompts only). One status region
+  (`role="status"`), always in the accessibility tree (empty, it leaves the flow - never
+  `display: none`): the pause and what Send did, together; Resume clears the latter. Pause / Resume
+  move the focus to what replaces them. `e2e/run-steer.spec.ts`.
 - **The operator token** lives in the core's vault (`src/settings.ts`, database `agent-studio`),
   goes out only as `Authorization: Bearer` to the executor's URL (`src/executor.ts`, `credentials:
   'omit'`), never in localStorage, a cookie, a URL or a log. The e2e checks localStorage.

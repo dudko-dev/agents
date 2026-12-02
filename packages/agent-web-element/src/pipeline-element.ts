@@ -1,0 +1,354 @@
+/**
+ * `<dd-pipeline-editor>`: the React package's pipeline editor (`PipelineEditor`, its canvas and
+ * inspector) as a custom element, for a page without React - the EDITOR only: it draws and edits a
+ * definition and tells the page; it runs nothing (no run bar, no results, no agent). A page runs a
+ * definition with the core's `createPipeline`, or hands it to an executor.
+ *
+ * Like `<dd-agent-chat>`: data in (properties), events out, React bundled, the core a peer (the
+ * editor checks a definition with its `validatePipeline`), drawn in an open shadow root with the
+ * theme tokens on the host. No second editor: a change to what it draws is made in the React
+ * package.
+ */
+import type { PipelineDefinition } from '@dudko.dev/agent-web'
+import { createElement } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import {
+  emptyPipeline,
+  PipelineEditor,
+  type PipelineEditorProps,
+  type PipelineLabelsOverride,
+  type PipelineOption,
+  type PipelineSelection,
+} from '@dudko.dev/agent-web-react/pipeline'
+import { adoptPipelineStyles } from './pipeline-styles.js'
+
+/** The tag `@dudko.dev/agent-web-element/pipeline` defines. */
+export const PIPELINE_EDITOR_TAG = 'dd-pipeline-editor'
+
+/** `detail: { value }` - the definition after an edit (the element keeps it as its `value`). */
+export const EVENT_PIPELINE_CHANGE = 'dd-pipeline-change'
+/** `detail: { selection }` - the node or edge selected (`null`: none). */
+export const EVENT_PIPELINE_SELECT = 'dd-pipeline-select'
+
+export interface PipelineChangeDetail {
+  value: PipelineDefinition
+}
+export interface PipelineSelectDetail {
+  selection: PipelineSelection
+}
+
+/**
+ * The editor's props a page may set through `options` - data only. Render props, slots, a
+ * controller (a run) and `className` / `style` are never taken.
+ */
+export const PIPELINE_OPTION_KEYS = [
+  'showToolbar',
+  'showInspector',
+  'showIssues',
+  'showImport',
+  'showExport',
+  'showCode',
+  'showZoom',
+  'showGrid',
+  'snap',
+  'minZoom',
+  'autoFitMinZoom',
+  'narrowWidth',
+  'allowFullscreen',
+  'fitKey',
+] as const satisfies readonly (keyof PipelineEditorProps)[]
+export type PipelineEditorOptions = Partial<
+  Pick<PipelineEditorProps, (typeof PIPELINE_OPTION_KEYS)[number]>
+>
+
+/** The attributes the element reads. */
+export const PIPELINE_OBSERVED_ATTRIBUTES = ['theme', 'read-only'] as const
+
+/** `light` / `dark`, anything else = the device's scheme. */
+export const parsePipelineTheme = (raw: string | null): 'light' | 'dark' | undefined =>
+  raw === 'light' || raw === 'dark' ? raw : undefined
+
+/** Only the known keys of `options`, the rest named once in a warning. */
+export const pickPipelineOptions = (
+  options: unknown,
+  warn: (keys: string[]) => void = () => {},
+): PipelineEditorOptions => {
+  if (!options || typeof options !== 'object') return {}
+  const out: Record<string, unknown> = {}
+  const dropped: string[] = []
+  for (const [key, value] of Object.entries(options)) {
+    if ((PIPELINE_OPTION_KEYS as readonly string[]).includes(key)) out[key] = value
+    else dropped.push(key)
+  }
+  if (dropped.length) warn(dropped)
+  return out as PipelineEditorOptions
+}
+
+/** A list of options: only entries with a string `id` (a page's mistake leaves the rest out). */
+export const pipelineOptionsOf = (list: unknown): PipelineOption[] | undefined =>
+  Array.isArray(list)
+    ? list
+        .filter(
+          (o): o is PipelineOption =>
+            !!o && typeof o === 'object' && typeof (o as PipelineOption).id === 'string',
+        )
+        .map((o) => ({
+          id: o.id,
+          ...(typeof o.label === 'string' ? { label: o.label } : {}),
+          ...(typeof o.description === 'string' ? { description: o.description } : {}),
+        }))
+    : undefined
+
+/** Whether a value can be drawn: an object with `nodes` and `edges` arrays (the editor checks the rest). */
+export const isDefinition = (value: unknown): value is PipelineDefinition =>
+  !!value &&
+  typeof value === 'object' &&
+  Array.isArray((value as PipelineDefinition).nodes) &&
+  Array.isArray((value as PipelineDefinition).edges)
+
+/** The properties a page may set before the tag is defined (an upgrade takes them over). */
+export const PIPELINE_PROPERTIES = [
+  'value',
+  'selection',
+  'models',
+  'skills',
+  'tools',
+  'mcpServers',
+  'labels',
+  'options',
+  'theme',
+  'readOnly',
+] as const
+
+const Base: typeof HTMLElement =
+  typeof HTMLElement === 'undefined' ? (class {} as unknown as typeof HTMLElement) : HTMLElement
+
+export class PipelineEditorElement extends Base {
+  static get observedAttributes(): string[] {
+    return [...PIPELINE_OBSERVED_ATTRIBUTES]
+  }
+
+  #value: PipelineDefinition | undefined
+  #selection: PipelineSelection = null
+  #models: PipelineOption[] | undefined
+  #skills: PipelineOption[] | undefined
+  #tools: PipelineOption[] | undefined
+  #mcpServers: PipelineOption[] | undefined
+  #labels: PipelineLabelsOverride | undefined
+  #options: PipelineEditorOptions = {}
+  #warned = false
+  #root: Root | undefined
+  #mount: HTMLElement | undefined
+  #pending = false
+
+  /** The definition shown; an edit replaces it (and fires `dd-pipeline-change`). */
+  get value(): PipelineDefinition {
+    this.#value ??= emptyPipeline()
+    return this.#value
+  }
+  set value(next: PipelineDefinition | null | undefined) {
+    if (next != null && !isDefinition(next)) {
+      console.warn('<dd-pipeline-editor> value: not a pipeline definition (nodes and edges); kept')
+      return
+    }
+    this.#value = next ?? undefined
+    // A selection of something the new definition does not have is no selection.
+    const sel = this.#selection
+    const stale =
+      sel &&
+      !(sel.kind === 'node' ? this.value.nodes : this.value.edges).some((x) => x.id === sel.id)
+    if (stale) this.#selection = null
+    this.#render()
+    // Said, as a click that clears it would: a page that mirrors the selection stays in step.
+    if (stale) this.#selected(null)
+  }
+  #selected(selection: PipelineSelection): void {
+    this.dispatchEvent(
+      new CustomEvent<PipelineSelectDetail>(EVENT_PIPELINE_SELECT, {
+        detail: { selection },
+        bubbles: true,
+        composed: true,
+      }),
+    )
+  }
+  get selection(): PipelineSelection {
+    return this.#selection
+  }
+  set selection(next: PipelineSelection | undefined) {
+    this.#selection = next ?? null
+    this.#render()
+  }
+  get models(): PipelineOption[] | undefined {
+    return this.#models
+  }
+  set models(list: PipelineOption[] | undefined) {
+    this.#models = pipelineOptionsOf(list)
+    this.#render()
+  }
+  get skills(): PipelineOption[] | undefined {
+    return this.#skills
+  }
+  set skills(list: PipelineOption[] | undefined) {
+    this.#skills = pipelineOptionsOf(list)
+    this.#render()
+  }
+  get tools(): PipelineOption[] | undefined {
+    return this.#tools
+  }
+  set tools(list: PipelineOption[] | undefined) {
+    this.#tools = pipelineOptionsOf(list)
+    this.#render()
+  }
+  get mcpServers(): PipelineOption[] | undefined {
+    return this.#mcpServers
+  }
+  set mcpServers(list: PipelineOption[] | undefined) {
+    this.#mcpServers = pipelineOptionsOf(list)
+    this.#render()
+  }
+  get labels(): PipelineLabelsOverride | undefined {
+    return this.#labels
+  }
+  set labels(labels: PipelineLabelsOverride | undefined) {
+    this.#labels = labels && typeof labels === 'object' ? labels : undefined
+    this.#render()
+  }
+  get options(): PipelineEditorOptions {
+    return this.#options
+  }
+  set options(options: PipelineEditorOptions | undefined) {
+    this.#options = pickPipelineOptions(options, (keys) => {
+      if (this.#warned) return
+      this.#warned = true
+      console.warn(`<dd-pipeline-editor> options: not taken: ${keys.join(', ')}`)
+    })
+    this.#render()
+  }
+  /** `light` / `dark` (the `theme` attribute); unset = the device's scheme. */
+  get theme(): 'light' | 'dark' | undefined {
+    return parsePipelineTheme(this.getAttribute('theme'))
+  }
+  set theme(theme: 'light' | 'dark' | undefined) {
+    const t = parsePipelineTheme(theme ?? null)
+    if (t) this.setAttribute('theme', t)
+    else this.removeAttribute('theme')
+  }
+  /** Shown, not editable (the `read-only` attribute). */
+  get readOnly(): boolean {
+    return this.hasAttribute('read-only')
+  }
+  set readOnly(on: boolean) {
+    this.toggleAttribute('read-only', !!on)
+  }
+
+  attributeChangedCallback(): void {
+    this.#render()
+  }
+
+  connectedCallback(): void {
+    // A property set on the element before its tag was defined is an own property that hides the
+    // accessor: take it over (a lazy import, a framework that sets properties first).
+    for (const key of PIPELINE_PROPERTIES) {
+      if (Object.prototype.hasOwnProperty.call(this, key)) {
+        const v = (this as Record<string, unknown>)[key]
+        delete (this as Record<string, unknown>)[key]
+        ;(this as Record<string, unknown>)[key] = v
+      }
+    }
+    if (!this.#root) {
+      const shadow = this.shadowRoot ?? this.attachShadow({ mode: 'open' })
+      adoptPipelineStyles(shadow)
+      this.#mount = shadow.ownerDocument.createElement('div')
+      this.#mount.className = 'awr-element__root'
+      shadow.append(this.#mount)
+      this.#root = createRoot(this.#mount)
+    }
+    this.#render()
+  }
+
+  disconnectedCallback(): void {
+    // A move (disconnected and connected again in the same task) keeps the editor.
+    queueMicrotask(() => {
+      if (this.isConnected || !this.#root) return
+      this.#root.unmount()
+      this.#root = undefined
+      this.#mount?.remove()
+      this.#mount = undefined
+    })
+  }
+
+  #render(): void {
+    if (this.#pending || !this.#root) return
+    this.#pending = true
+    queueMicrotask(() => {
+      this.#pending = false
+      this.#draw()
+    })
+  }
+
+  /**
+   * Draws now. An edit is drawn in its own event (not a microtask later): React restores a
+   * controlled field to the value it last drew at the end of the event, and a later render put
+   * the caret at the end of the text.
+   */
+  #draw(): void {
+    if (!this.#root) return
+    {
+      const theme = this.theme
+      this.#root.render(
+        createElement(PipelineEditor, {
+          ...this.#options,
+          value: this.value,
+          onChange: (next: PipelineDefinition) => {
+            this.#value = next
+            this.#draw()
+            this.dispatchEvent(
+              new CustomEvent<PipelineChangeDetail>(EVENT_PIPELINE_CHANGE, {
+                detail: { value: next },
+                bubbles: true,
+                composed: true,
+              }),
+            )
+          },
+          selection: this.#selection,
+          onSelectionChange: (selection: PipelineSelection) => {
+            this.#selection = selection
+            this.#draw()
+            this.#selected(selection)
+          },
+          showRunBar: false,
+          showResults: false,
+          readOnly: this.readOnly,
+          ...(theme ? { theme } : {}),
+          ...(this.#models ? { models: this.#models } : {}),
+          ...(this.#skills ? { skills: this.#skills } : {}),
+          ...(this.#tools ? { tools: this.#tools } : {}),
+          ...(this.#mcpServers ? { mcpServers: this.#mcpServers } : {}),
+          ...(this.#labels ? { labels: this.#labels } : {}),
+        }),
+      )
+    }
+  }
+}
+
+/**
+ * Defines the editor under `tagName` (default `dd-pipeline-editor`) - never twice: a name already
+ * defined is left as it is and its class returned. Nothing on a server.
+ */
+export const definePipelineEditor = (
+  tagName: string = PIPELINE_EDITOR_TAG,
+): typeof PipelineEditorElement | undefined => {
+  if (typeof customElements === 'undefined') return undefined
+  const existing = customElements.get(tagName)
+  if (existing) {
+    if (
+      !(existing.prototype instanceof PipelineEditorElement) &&
+      existing !== PipelineEditorElement
+    )
+      console.warn(`<${tagName}> is already defined by another element; left as it is`)
+    return existing as typeof PipelineEditorElement
+  }
+  class DefinedPipelineEditor extends PipelineEditorElement {}
+  customElements.define(tagName, DefinedPipelineEditor)
+  return DefinedPipelineEditor
+}

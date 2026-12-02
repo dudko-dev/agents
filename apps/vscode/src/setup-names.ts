@@ -25,6 +25,9 @@ export const PROVIDER_LABELS: Record<ProviderId, string> = {
   'openai-compatible': 'OpenAI-compatible server',
 }
 
+/** The OpenAI-compatible server's address, kept apart from the models that run on it. */
+export const LOCAL_SERVER_SETTING = 'openaiCompatible.baseUrl'
+
 /** A provider whose key may be left empty (a local server). */
 export const keyOptional = (provider: ProviderId): boolean => provider === 'openai-compatible'
 
@@ -151,7 +154,7 @@ export interface SetupState {
   /** The planner's / the answer's own model; absent: the main one. */
   planner?: RoleModel
   synthesizer?: RoleModel
-  /** The OpenAI-compatible server's base URL (it is not a secret). */
+  /** The OpenAI-compatible server's address, once saved (it is not a secret). */
   baseUrl?: string
   /** Ready to chat; else why not. */
   ready: boolean

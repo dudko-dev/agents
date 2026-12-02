@@ -23,6 +23,8 @@ import { fileURLToPath } from 'node:url'
  */
 
 const root = fileURLToPath(new URL('..', import.meta.url))
+// `--store`: the Chrome Web Store's build - `page_run_js` left out (`src/edition.ts`).
+const edition = process.argv.includes('--store') ? 'store' : ''
 const out = join(root, 'dist')
 const appRoot = join(root, '..', 'app')
 
@@ -40,7 +42,7 @@ const common = {
   // The core's code-sandbox chunk (never loaded by these scripts) imports two shared chunks for
   // their side effects, which the core's `sideEffects` list leaves out.
   logOverride: { 'ignored-bare-import': 'silent' },
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', __HOST_EDITION__: JSON.stringify(edition) },
 }
 
 // The microphone page: asks for the microphone once, in a tab (a side panel cannot prompt).
@@ -93,6 +95,7 @@ execFileSync(
       ...process.env,
       APP_HOST: join(root, 'src', 'app-host', 'index.ts'),
       APP_BASE: './',
+      APP_HOST_EDITION: edition,
     },
   },
 )
@@ -106,5 +109,5 @@ const size = (dir) =>
   }, 0)
 const manifest = JSON.parse(readFileSync(join(out, 'manifest.json'), 'utf8'))
 console.log(
-  `chrome: ${manifest.name} ${manifest.version} → dist (${(size(out) / 1024).toFixed(0)} KiB)`,
+  `chrome${edition ? ` (${edition} build)` : ''}: ${manifest.name} ${manifest.version} → dist (${(size(out) / 1024).toFixed(0)} KiB)`,
 )

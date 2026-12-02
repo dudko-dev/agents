@@ -38,6 +38,10 @@ export const messageSignal = defineSignal<[IUserMessage]>('message')
 export const answerSignal = defineSignal<[IAnswer]>('answer')
 export const stopSignal = defineSignal<[IStopRequest]>('stop')
 export const stateQuery = defineQuery<ISessionView>('state')
+// The running turn's steering list from `from` on (swarm-shared's steeringFor), for a worker of
+// turn `turn`: null when that turn does not run (or is being stopped). Read only - a query writes
+// nothing to the history, so the activity may ask as often as it reads (STEER_POLL_MS).
+export const steeringQuery = defineQuery<IUserMessage[] | null, [number, number]>('steering')
 // A child of a parked turn to the session: it waits for a person, or it goes on.
 export const childParkSignal = defineSignal<[IChildParkNotice]>('childPark')
 // A child workflow's own state (subagent, pipelineNode).

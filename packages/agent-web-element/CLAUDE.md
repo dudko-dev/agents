@@ -114,12 +114,28 @@ this file is the why.
   name gets its own subclass (a constructor can be defined once). The main entry calls it for
   `dd-agent-chat`; `./element` has no side effect (`sideEffects` in `package.json` names the main
   entry and the browser build).
+- **`<dd-pipeline-editor>`** (`./pipeline`, `src/pipeline.ts` defines it on import;
+  `src/pipeline-element.ts`, `src/pipeline-styles.ts`): the React package's `PipelineEditor` as an
+  element - the editor only (`showRunBar` / `showResults` off, no controller, no agent). Data in
+  (`value`, the option lists through `pipelineOptionsOf`, `options` through `PIPELINE_OPTION_KEYS`
+  - never a render prop, a controller or `className`), `dd-pipeline-change` / `dd-pipeline-select`
+  out; the element keeps the edited value and draws an edit IN its event (`#draw`: a render a
+  microtask later let React restore the controlled field, and the caret jumped to the end -
+  `e2e/pipeline-editor.spec.ts` "caret"); properties set before the upgrade are taken over
+  (`PIPELINE_PROPERTIES`). Shadow root only. `pipeline.css` (`virtual:awr-pipeline-css`)
+  with its three token rules moved to the host by `shadowPipelineCss` (refusing a sheet without
+  exactly three). It imports the core STATICALLY (the editor's default `validatePipeline`): only
+  `pipeline.js` and `browser/pipeline-editor.js` may (`tests/entries.test.ts`' `PIPELINE_ENTRIES`),
+  and no chat entry loads the editor. Its browser build is a tsup block of its own
+  (`splitting: false`): in the chat's block, splitting moved React out of the chat's file.
+  `tests/pipeline.test.ts`, `e2e/pipeline-editor.spec.ts` (shadow project only).
 
 ## Layout
 
 - `src/index.ts` (`.`: defines the tag), `src/element.ts` (`./element`: the class,
   `defineAgentChat`, re-exports), `src/chat.tsx`, `src/props.ts`, `src/events.ts`,
-  `src/styles.ts`, `src/css.d.ts` (the two virtual modules).
+  `src/styles.ts`, `src/css.d.ts` (the three virtual modules); the editor's `src/pipeline.ts`
+  (`./pipeline`), `src/pipeline-element.ts`, `src/pipeline-styles.ts`.
 - `tests/` — `node --test` over `dist`: props / attributes, events, styles (scope, reset, icons,
   Markdown), define (a stand-in registry), entries (imports, React inside, sizes).
 - `e2e/` — Playwright on TEST-ONLY plain HTML pages (`page-server.ts`: an import map, the
@@ -144,7 +160,9 @@ reset, `[hidden]`, the icons' paint and geometry, the Markdown block (`e2e/host-
 package's `tests/markdown.test.ts`, in a browser in examples/support-cloudflare's e2e);
 attribute parsing (`parseTheme`, `parseLang`, `parseBackend`, `parseSessionId`, `parseSessionPersist`, `sessionOfStorageChange`, the tag name in
 `cssIdent`); the
-unmount, the move, a same `config` (`e2e/lifecycle.spec.ts`); the shadow root by default, the
+unmount, the move, a same `config` (`e2e/lifecycle.spec.ts`); the editor's tokens on the host,
+its options' whitelist and its tag never redefined (`tests/pipeline.test.ts`,
+`e2e/pipeline-editor.spec.ts`); the shadow root by default, the
 `light-dom` attribute and `{ shadow: false }` (`e2e/element.spec.ts` "where the chat is",
 `tests/define.test.ts`); the tokens on the host and `shadowChatCss`'s refusal
 (`tests/styles.test.ts`, `e2e/host-css.spec.ts` "a theme token").

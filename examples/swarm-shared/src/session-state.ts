@@ -3,6 +3,7 @@
 // Temporal) only wires these to signals, a query, a timer and the activities, so what a session
 // does can be tested without a server - and is the same on every platform.
 import type { IConversationTurn } from '@dudko.dev/agent'
+import { neutralizeActionRecords } from './action-record-shared.ts'
 import { answerProblem } from './answers.ts'
 import {
   childWorkflowIdOf,
@@ -64,6 +65,9 @@ export interface IParked {
   input: string
   messageIds: string[]
   startedAt: number
+  // The steered messages the run delivered before it parked: the resumed run has them (its
+  // snapshot's userUpdates), so they lead the turn's steering list again when it goes on.
+  steered?: IUserMessage[]
   // The parked attempt's slot in the turn's order (the subagent markers go there).
   turnAttempt?: number
   // The requests a child workflow (a subagent or a pipeline) was started for, in start order;
@@ -84,7 +88,14 @@ export interface ISessionState {
   dropped: number
   history: IConversationTurn[]
   turns: ITurnRecord[]
-  running?: { turn: number; messageIds: string[]; startedAt: number; input: string }
+  // `steered`: the steered messages its run delivered before a park (IParked.steered).
+  running?: {
+    turn: number
+    messageIds: string[]
+    startedAt: number
+    input: string
+    steered?: IUserMessage[]
+  }
   // A stop arrived while the turn ran: the turn is being cancelled.
   stopping: boolean
   // The session ends once nothing runs.
@@ -144,9 +155,13 @@ const pipelinesPerRound = (o: ISessionOptions): number =>
 const pipelinesPerSession = (o: ISessionOptions): number =>
   o.pipelineMaxPerSession ?? PIPELINE_DEFAULTS.maxPerSession
 
-export type AcceptResult = 'queued' | 'duplicate' | 'full' | 'ended'
+export type AcceptResult = 'queued' | 'steered' | 'duplicate' | 'full' | 'ended'
 
-// A message from the user: queued behind the running turn, or dropped as a repeat / overflow.
+// A message from the user: queued behind the running turn, or dropped as a repeat / overflow. A
+// message that asks to steer (`steer`) while a turn runs - and is not being stopped - is offered to
+// THAT turn ('steered': marked with its number, in the inbox in arrival order, counted against the
+// queue's cap like any other); with no turn running it is an ordinary message ('queued'). What
+// the turn does not take becomes an ordinary message when it is over (finishTurn): never lost.
 export const acceptMessage = (state: ISessionState, message: IUserMessage): AcceptResult => {
   if (state.ending) {
     return 'ended'
@@ -162,8 +177,113 @@ export const acceptMessage = (state: ISessionState, message: IUserMessage): Acce
   if (state.seen.length > SEEN_KEPT) {
     state.seen.splice(0, state.seen.length - SEEN_KEPT)
   }
-  state.inbox.push(message)
+  // Only the reducer marks a message for a turn: a mark from outside is never trusted.
+  const { steer, steerTurn: _taken, ...plain } = message
+  void _taken
+  if (steer === true && state.running && !state.stopping) {
+    state.inbox.push({ ...plain, steerTurn: state.running.turn })
+    return 'steered'
+  }
+  state.inbox.push(steer === undefined && _taken === undefined ? message : plain)
   return 'queued'
+}
+
+// --- steering a running turn -----------------------------------------------------------------
+//
+// A steered message reaches the running turn's run the way the core's RunControl.send reaches a
+// run: at its next boundary. The turn's worker reads the turn's STEERING LIST (steeringFor, read
+// only) while the run lasts and sends what it has not sent to the run's control, in list order;
+// the list only grows while the turn runs, so the worker asks for what comes after the n it has.
+// The run delivers a prefix of what it was sent (the core drains everything queued at a
+// boundary), and reports how many (`TurnResult.steered`); finishTurn settles the list: the first
+// n are part of the turn, the rest ordinary queued messages, in arrival order.
+//
+// Exactly once into the run's record: a worker never sends one id twice; a retried attempt starts
+// from what the run it resumes already has - its snapshot's userUpdates, the first n of the list -
+// and sends the rest (so a message the lost attempt sent but whose delivery no snapshot recorded
+// is sent again: the resumed run never had it). A stale worker (a turn that is over, another
+// phase, a stop) reads nothing: steeringFor answers undefined.
+
+// The running turn's steering list: what its run delivered before a park, then the messages
+// offered to it since, in arrival order.
+export const steeredMessages = (state: ISessionState): IUserMessage[] => {
+  const running = state.running
+  if (!running) {
+    return []
+  }
+  return [...(running.steered ?? []), ...state.inbox.filter((m) => m.steerTurn === running.turn)]
+}
+
+// What a worker of `turn` reads: the turn's steering list from `from` on. Undefined when that turn
+// does not run (it is over, another one runs, none does) or is being stopped - a stale worker
+// gets nothing to send.
+export const steeringFor = (
+  state: ISessionState,
+  turn: number,
+  from: number,
+): IUserMessage[] | undefined => {
+  if (!state.running || state.running.turn !== turn || state.stopping) {
+    return undefined
+  }
+  const start = Number.isInteger(from) && from > 0 ? from : 0
+  return steeredMessages(state).slice(start)
+}
+
+// The turn's input as the conversation keeps it: its input, then what the user said into it.
+export const steeredInput = (input: string, texts: string[]): string =>
+  texts.length ? [input, ...texts].join('\n\n') : input
+
+// What the turn's user content is in the conversation: its input and what was steered into it,
+// with every `[done:` look-alike made harmless - built here, from the reducer's own texts, for
+// every outcome and every platform (a worker's account of it is never used).
+export const turnUserContent = (input: string, steered: string[]): string =>
+  neutralizeActionRecords(steeredInput(input, steered))
+
+// What a run reported of the turn's steering list: the ids it delivered (in order), or - when the
+// worker could not name them - how many (the first n). Absent for a failed run.
+interface ISteeringReport {
+  ids?: unknown
+  count?: unknown
+}
+
+// The turn is over (or parked): of its steering list, the messages its run delivered stay with
+// it - returned, and taken out of the inbox -, every other message offered to it becomes an
+// ordinary queued message where it is (arrival order kept), or is dropped with the queue when the
+// turn was stopped (`drop`). What the run had before a park always stays; reported ids only ever
+// take messages of the list (in list order), a count never more than the list.
+const settleSteering = (
+  state: ISessionState,
+  turn: number,
+  report: ISteeringReport | undefined,
+  drop: boolean,
+): IUserMessage[] => {
+  const prior = state.running?.turn === turn ? (state.running.steered ?? []) : []
+  const offered = state.inbox.filter((m) => m.steerTurn !== undefined)
+  if (prior.length === 0 && offered.length === 0) {
+    return []
+  }
+  const list = [...prior, ...offered.filter((m) => m.steerTurn === turn)]
+  let delivered: IUserMessage[]
+  if (Array.isArray(report?.ids)) {
+    const said = new Set(report.ids.filter((id): id is string => typeof id === 'string'))
+    delivered = [...prior, ...list.slice(prior.length).filter((m) => said.has(m.id))]
+  } else {
+    const told = report?.count
+    const asked = typeof told === 'number' && Number.isInteger(told) ? told : prior.length
+    delivered = list.slice(0, Math.max(prior.length, asked))
+  }
+  const taken = new Set(delivered.slice(prior.length).map((m) => m.id))
+  state.inbox = state.inbox
+    .filter((m) => !(m.steerTurn === turn && (taken.has(m.id) || drop)))
+    .map((m) => {
+      if (m.steerTurn === undefined) {
+        return m
+      }
+      const { steerTurn: _t, ...plain } = m
+      void _t
+      return plain
+    })
+  return delivered
 }
 
 const boundStray = (state: ISessionState): void => {
@@ -594,7 +714,10 @@ export const childrenRunning = (state: ISessionState): boolean =>
 // Stop: the running turn is cancelled, the messages queued behind it are dropped (they were
 // written before the user said stop), a parked turn ends as stopped. `end` ends the session.
 export const acceptStop = (state: ISessionState, stop: IStopRequest, now: number): void => {
-  state.inbox = []
+  // The running turn's steered messages stay until it is over: its run may have delivered them
+  // (finishTurn keeps those with the turn and drops the rest).
+  const running = state.running
+  state.inbox = running ? state.inbox.filter((m) => m.steerTurn === running.turn) : []
   if (stop.end) {
     state.ending = true
   }
@@ -604,6 +727,8 @@ export const acceptStop = (state: ISessionState, stop: IStopRequest, now: number
   if (state.parked) {
     const parked = state.parked
     delete state.parked
+    // What its run delivered before it parked is part of the turn, stopped or not.
+    const steered = (parked.steered ?? []).map((m) => m.id)
     recordTurn(state, {
       turn: parked.turn,
       status: 'stopped',
@@ -611,12 +736,14 @@ export const acceptStop = (state: ISessionState, stop: IStopRequest, now: number
       startedAt: parked.startedAt,
       endedAt: now,
       runId: parked.runId,
+      ...(steered.length ? { steered } : {}),
     })
     state.endings.push({
       sessionId: state.sessionId,
       turn: parked.turn,
       status: 'stopped',
       runId: parked.runId,
+      ...(steered.length ? { steered } : {}),
     })
   }
 }
@@ -665,6 +792,7 @@ export const takeTurn = (state: ISessionState, now: number): ITurnInput | undefi
       messageIds: parked.messageIds,
       startedAt: parked.startedAt,
       input: parked.input,
+      ...(parked.steered?.length ? { steered: parked.steered } : {}),
     }
     state.stopping = false
     return {
@@ -738,6 +866,15 @@ export const finishTurn = (
   outcome: TurnOutcome,
   now: number,
 ): void => {
+  // A failed run reports nothing: what it had before a park stays with the turn, the rest is
+  // queued. A stopped turn (or one being stopped) drops what its run did not take, with the queue.
+  const steered = settleSteering(
+    state,
+    input.turn,
+    outcome.status === 'failed' ? undefined : { ids: outcome.steeredIds, count: outcome.steered },
+    outcome.status === 'stopped' || state.stopping,
+  )
+  const steeredIds = steered.map((m) => m.id)
   const running = state.running
   delete state.running
   state.stopping = false
@@ -752,6 +889,7 @@ export const finishTurn = (
       messageIds: input.messageIds,
       startedAt,
       ...(outcome.turnAttempt !== undefined ? { turnAttempt: outcome.turnAttempt } : {}),
+      ...(steered.length ? { steered } : {}),
       children: [],
       ended: 0,
     }
@@ -769,15 +907,22 @@ export const finishTurn = (
       startedAt,
       runId: outcome.runId,
       attempt: outcome.attempt,
+      ...(steeredIds.length ? { steered: steeredIds } : {}),
     })
     return
   }
+  // What the user said into the turn is part of what the conversation keeps of its input.
+  const userInput = (): string =>
+    turnUserContent(
+      input.input,
+      steered.map((m) => m.text),
+    )
   if (outcome.status === 'completed') {
     const base = outcome.compactedHistory ?? state.history
     state.history = capHistory(
       [
         ...base,
-        { role: 'user', content: outcome.historyInput ?? input.input },
+        { role: 'user', content: userInput() },
         { role: 'assistant', content: outcome.historyText ?? outcome.text },
       ],
       state.options.historyMaxChars,
@@ -787,7 +932,7 @@ export const finishTurn = (
     state.history = capHistory(
       [
         ...state.history,
-        { role: 'user', content: outcome.historyInput ?? input.input },
+        { role: 'user', content: userInput() },
         { role: 'assistant', content: outcome.historyText },
       ],
       state.options.historyMaxChars,
@@ -804,6 +949,7 @@ export const finishTurn = (
     ...(outcome.status === 'completed' ? { text: outcome.text } : {}),
     ...(outcome.status === 'failed' ? { error: outcome.error } : {}),
     ...(outcome.status !== 'failed' && outcome.usage ? { usage: outcome.usage } : {}),
+    ...(steeredIds.length ? { steered: steeredIds } : {}),
   }
   recordTurn(state, record)
   state.endings.push({
@@ -815,6 +961,7 @@ export const finishTurn = (
     ...(record.text !== undefined ? { text: record.text } : {}),
     ...(record.error ? { error: record.error } : {}),
     ...(record.usage ? { usage: record.usage } : {}),
+    ...(record.steered ? { steered: record.steered } : {}),
   })
 }
 
@@ -854,7 +1001,14 @@ export const view = (state: ISessionState, ended = false): ISessionView => ({
         },
       }
     : {}),
-  queued: state.inbox.map((m) => ({ id: m.id, at: m.at })),
+  queued: state.inbox.filter((m) => m.steerTurn === undefined).map((m) => ({ id: m.id, at: m.at })),
+  ...(state.inbox.some((m) => m.steerTurn !== undefined)
+    ? {
+        steering: state.inbox
+          .filter((m) => m.steerTurn !== undefined)
+          .map((m) => ({ id: m.id, at: m.at })),
+      }
+    : {}),
   dropped: state.dropped,
   ...(state.parked
     ? {

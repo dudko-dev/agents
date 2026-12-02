@@ -13,6 +13,7 @@ import {
   VirtualFileSystem,
   type AgentEvent,
   type ModelInput,
+  PIPELINE_NOTE_MAX_CHARS,
 } from '@dudko.dev/agent-web'
 import {
   createFileTools,
@@ -570,6 +571,133 @@ const Welcome = ({
 
 // ── A run from the history ───────────────────────────────────────────────────
 
+/** What a person can do to the run going on: hold it between steps, a note, a word to a step. */
+export interface RunSteering {
+  pause: () => void
+  resume: (note?: string) => void
+  paused: boolean
+  held: string[]
+  send: (text: string, nodeId?: string) => boolean
+}
+
+/**
+ * Pause / Resume (with a note for the steps that start next) and a message to the steps at work.
+ * The core's `beforeNode` and `createPipelineControl`, through `usePipeline`.
+ */
+const RunSteer = ({
+  steering,
+  nameOf,
+}: {
+  steering: RunSteering
+  nameOf: (nodeId: string) => string
+}) => {
+  const [note, setNote] = useState('')
+  const [message, setMessage] = useState('')
+  const [said, setSaid] = useState<string>()
+  const noteRef = useRef<HTMLTextAreaElement>(null)
+  const pauseRef = useRef<HTMLButtonElement>(null)
+  // Pause and Resume replace each other: the focus moves with them, never to the page.
+  const moveFocus = useRef(false)
+  const { paused, held } = steering
+  useEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    ;(paused ? noteRef.current : pauseRef.current)?.focus()
+  }, [paused])
+  const tell = () => {
+    const text = message.trim()
+    if (!text) return
+    const taken = steering.send(text)
+    setSaid(
+      taken
+        ? 'Sent to the step at work: its agent reads it before its next action (not once it is writing its answer).'
+        : paused
+          ? 'Not sent: no step is at work while the run is paused. Write it as the note for the steps that start next, then Resume.'
+          : 'No step is at work right now: pause, then write a note for the steps that start next.',
+    )
+    if (taken) setMessage('')
+  }
+  // One status region: the pause (while there is one) and what Send did, both read out.
+  const pauseText = paused
+    ? held.length
+      ? `Paused before ${held.map(nameOf).join(', ')}.`
+      : 'Pausing: the steps at work finish first.'
+    : ''
+  const status = [pauseText, said].filter(Boolean).join(' ')
+  return (
+    <div className="st-steer" aria-label="Steer the run" role="group">
+      <p className="st-muted st-small st-steer__status" role="status">
+        {status}
+      </p>
+      {paused ? (
+        <form
+          className="st-steer__row"
+          onSubmit={(e) => {
+            e.preventDefault()
+            moveFocus.current = true
+            // What Send said was about the pause: stale once the run goes on.
+            setSaid(undefined)
+            steering.resume(note)
+            setNote('')
+          }}
+        >
+          <label className="st-field st-steer__field">
+            <span>Note for the steps that start next (optional)</span>
+            <textarea
+              ref={noteRef}
+              value={note}
+              rows={2}
+              maxLength={PIPELINE_NOTE_MAX_CHARS}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Use the brand colours from the brief."
+            />
+          </label>
+          <button type="submit" className="st-btn st-btn--primary">
+            Resume
+          </button>
+        </form>
+      ) : (
+        <div className="st-steer__row">
+          <button
+            ref={pauseRef}
+            type="button"
+            className="st-btn"
+            onClick={() => {
+              moveFocus.current = true
+              setSaid(undefined)
+              steering.pause()
+            }}
+          >
+            Pause before the next step
+          </button>
+        </div>
+      )}
+      <form
+        className="st-steer__row"
+        onSubmit={(e) => {
+          e.preventDefault()
+          tell()
+        }}
+      >
+        <label className="st-field st-steer__field">
+          <span>Message to the step at work</span>
+          <input
+            value={message}
+            maxLength={PIPELINE_NOTE_MAX_CHARS}
+            onChange={(e) => {
+              setMessage(e.target.value)
+              setSaid(undefined)
+            }}
+          />
+        </label>
+        <button type="submit" className="st-btn" disabled={!message.trim()}>
+          Send
+        </button>
+      </form>
+    </div>
+  )
+}
+
 const LocalRunPanel = ({
   run,
   definition,
@@ -580,6 +708,7 @@ const LocalRunPanel = ({
   renderVisitExtra,
   final,
   onOpenFile,
+  steering,
 }: {
   run: LocalRun
   definition: PipelineDefinition | undefined
@@ -591,6 +720,8 @@ const LocalRunPanel = ({
   renderVisitExtra: (visit: PipelineVisitView) => ReactNode
   final: ReactNode
   onOpenFile: (path: string, visit: PipelineVisitView) => void
+  /** Pause, a note, a message: the run going on now, when this is it. */
+  steering?: RunSteering | undefined
 }) => {
   const state = live ?? run.state
   const controller = useMemo<PipelineController | undefined>(
@@ -642,6 +773,12 @@ const LocalRunPanel = ({
           starts at that node, with what it got then and the files as they were before it. A run
           does not continue by itself after the page closes.
         </p>
+      ) : null}
+      {live && steering ? (
+        <RunSteer
+          steering={steering}
+          nameOf={(id) => definition?.nodes.find((n) => n.id === id)?.name ?? id}
+        />
       ) : null}
       {run.error && !live ? <p className="st-error st-run__error">{run.error}</p> : null}
       <div className="st-run__body">
@@ -1238,10 +1375,12 @@ export const LocalStudio = ({
         tools: toolRegistry,
         mcpServers: mcpRegistry,
         skills: skillRegistry,
-        configure: (config, n) => configureNode(config, n, nodeTools),
+        // A node on the model on this device keeps the core's caps (its window is small).
+        configure: (config, n) =>
+          configureNode(config, n, { ...nodeTools, onDevice: onDevice && n.model === undefined }),
       })(node)
     },
-    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry, nodeTools],
+    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry, nodeTools, onDevice],
   )
   // What each node wrote into the workspace this run (fs_write, generate_image): on its card.
   const [produced, setProduced] = useState<Record<string, string[]>>({})
@@ -1822,6 +1961,9 @@ export const LocalStudio = ({
         {tab === 'editor' && localIssues.length && !issues.length ? (
           <Issues issues={localIssues} title="Before saving" />
         ) : null}
+        {tab === 'editor' && running ? (
+          <RunSteer steering={pipeline} nameOf={(id) => definitionOf(id)} />
+        ) : null}
         {tab === 'editor' ? (
           <div className="st-editor">
             <PipelineEditor
@@ -1886,6 +2028,7 @@ export const LocalStudio = ({
             run={openRun}
             definition={openRunDef}
             live={liveId === openRun.runId ? editorController : undefined}
+            steering={liveId === openRun.runId ? pipeline : undefined}
             onBack={() => setOpenRun(undefined)}
             onCancel={pipeline.stop}
             onRunAgain={() => void runAgain(openRun)}

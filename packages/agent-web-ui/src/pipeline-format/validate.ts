@@ -7,6 +7,7 @@
 //
 // Untrusted input: every value is checked for its type before it is read, lengths and counts are
 // bounded, nothing is evaluated. No imports but this entry's own modules.
+import { nodeAgentSettingsProblems } from './agent-settings.js'
 import { isSecretKey, SECRET_NAME, secretKindOf, type SecretKind } from './secrets.js'
 import {
   PIPELINE_FORMAT,
@@ -241,6 +242,18 @@ const checkSettings = (c: Collector, path: string, v: unknown): void => {
   for (const [k, x] of Object.entries(v)) {
     c.secret(`${path}${seg(k)}`, k)
     walk(`${path}${seg(k)}`, x, 1, k)
+  }
+  // `agent`: the node's agent settings (agent-settings.ts), a shape of their own.
+  for (const [key, message] of nodeAgentSettingsProblems(v.agent)) {
+    const code =
+      key === ''
+        ? 'type'
+        : message.startsWith('is not')
+          ? 'unknown_property'
+          : key === 'thinking'
+            ? 'enum'
+            : 'range'
+    c.add(`${path}/agent${key === '' ? '' : seg(key)}`, code, message)
   }
 }
 

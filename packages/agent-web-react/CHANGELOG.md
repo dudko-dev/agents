@@ -1,3 +1,10 @@
+# 0.0.55 / 2026-12-02
+
+### :tada: Enhancements
+- `usePipeline`: `pause` / `resume(note)` / `held` / `send` - steering a live run (the core's `beforeNode` and `createPipelineControl`); `resume` outside a run does nothing
+- `PipelineEditor`: a node's agent settings in the inspector, the run's results (`PipelineResults`, `renderVisitExtra`, `slots.resultsFinal`, `allowFullscreen`)
+- Peer `@dudko.dev/agent-web` `>=0.0.60` (`createPipelineControl`); on ui 0.0.12
+
 # 0.0.54 / 2026-12-01
 
 ### :tada: Enhancements

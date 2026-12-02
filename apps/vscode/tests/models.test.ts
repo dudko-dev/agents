@@ -197,3 +197,52 @@ test('no model id is written in the code (a default that would rot)', async () =
   const pkg = await readFile(new URL('../package.json', import.meta.url), 'utf8')
   assert.doesNotMatch(pkg, /claude-(?:opus|sonnet|haiku)-\d|gpt-\d|gemini-\d/, 'package.json')
 })
+
+test("a local server's listing: embedding, reranking and speech models are not offered for the chat", () => {
+  const listing = ids(
+    'bge-m3:latest',
+    'nomic-embed-text:latest',
+    'mxbai-embed-large',
+    'text-embedding-nomic-embed-text-v1.5',
+    'snowflake-arctic-embed:110m',
+    'jina-reranker-v2',
+    'all-minilm:l6-v2',
+    'e5-large-v2',
+    'whisper-large-v3',
+    'qwen3:8b',
+    'llama3.1:8b-instruct-q4_K_M',
+    'gpt-oss:20b',
+    'mistral-small3.2',
+    'gemma3:12b',
+    'deepseek-r1:14b',
+    'phi4-mini',
+  )
+  assert.deepEqual(
+    chatModels('openai-compatible', listing).map((m) => m.id),
+    [
+      'qwen3:8b',
+      'llama3.1:8b-instruct-q4_K_M',
+      'gpt-oss:20b',
+      'mistral-small3.2',
+      'gemma3:12b',
+      'deepseek-r1:14b',
+      'phi4-mini',
+    ],
+  )
+  // The default is a chat model, not the embedder listed first.
+  assert.equal(pickDefaultModel('openai-compatible', listing)?.id, 'qwen3:8b')
+})
+
+test("guard: a local server's chat models whose names merely contain a kind's letters stay", () => {
+  const keep = ids(
+    'cliptest:7b',
+    'gtel-chat',
+    'opencoder:8b',
+    'deepseek-coder-v2:16b-lite-instruct-q5_K_M',
+    'openai/gpt-x',
+    'bgechat',
+  )
+  assert.equal(chatModels('openai-compatible', keep).length, keep.length)
+  for (const drop of ['llama-guard3:8b', 'shieldgemma:2b', 'kokoro-82m', 'outetts-0.3'])
+    assert.equal(chatModels('openai-compatible', ids(drop)).length, 0, drop)
+})

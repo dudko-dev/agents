@@ -341,6 +341,32 @@ test('an executor step cut off by its cap says so', async () => {
   })
 })
 
+// A step the cap cut off did not finish: blocked, the reason in its summary, so the replanner runs
+// under the default trigger and a tool call that never happened is not a quiet success.
+test('a step the cap cut off is blocked, says why and is replanned', async () => {
+  let first = true
+  const script: Script = (req) => {
+    if (stageOf(req) === 'executor' && first) {
+      first = false
+      return { text: 'Writing the file now', cutOff: true } as IScriptedReply
+    }
+    return happy(req)
+  }
+  await withRun(script, { replanAfter: 'failure' }, async ({ events, run }) => {
+    await run()
+    const steps = events.filter(
+      (e): e is Extract<AgentEvent, { type: 'step.complete' }> => e.type === 'step.complete',
+    )
+    assert.equal(steps[0].result.blocked, true)
+    assert.match(steps[0].result.summary, /^Writing the file now\n\[cut off: .*may not have run/)
+    assert.equal(steps[1].result.blocked, false, 'a step that was not cut off is not blocked')
+    const replans = events.filter(
+      (e): e is Extract<AgentEvent, { type: 'replan.decision' }> => e.type === 'replan.decision',
+    )
+    assert.notEqual(replans[0].cause, 'clean-step', 'the replanner was asked after the cut step')
+  })
+})
+
 test('no notice when the call was not cut off', async () => {
   await withRun(happy, {}, async ({ events, run }) => {
     await run()

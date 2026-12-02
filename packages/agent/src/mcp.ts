@@ -3,6 +3,7 @@ import {
   Client,
   SdkError,
   SdkErrorCode,
+  SSEClientTransport,
   StreamableHTTPClientTransport,
   UnauthorizedError,
   type CallToolResult,
@@ -45,6 +46,7 @@ import {
   markMcpTool,
   MCP_MODERN_REFUSED_HINT,
   mcpInputRequiredMessage,
+  mcpHttpTransportOf,
   mcpProtocolMode,
   mcpVersionNegotiation,
   outputSchemaNote,
@@ -915,6 +917,9 @@ export const connectMcpServers = async (
     // Read first: a `protocol` that is none of the three names is a
     // configuration error, said before anything is started.
     const mode = mcpProtocolMode(cfg.protocol, name)
+    const httpTransport = isHttpConfig(cfg)
+      ? mcpHttpTransportOf(cfg.transport, mode, name)
+      : 'streamable-http'
     let client: Client | undefined
     const bail = async (): Promise<void> => {
       if (isTimedOut()) {
@@ -958,36 +963,48 @@ export const connectMcpServers = async (
           assertSecureOAuthUrl(cfg.url, `MCP server "${name}"`)
           await refreshIfExpired(cfg.authProvider, cfg.url, cfg.fetch, log, name)
         }
-        transport = new StreamableHTTPClientTransport(new URL(cfg.url), {
-          requestInit: headers ? { headers } : undefined,
-          // With an authProvider the SDK attaches the access token, refreshes
-          // it on a 401 and retries the request - the one thing a static
-          // header can never do.
-          authProvider: cfg.authProvider,
-          // A 403 `insufficient_scope` in the middle of a session. A provider
-          // without a human step (no `redirectUrl`: the enterprise one, client
-          // credentials) may ask again for the wider scope, once per request -
-          // the SDK's cap. One WITH a human step never does: the SDK would
-          // skip the refresh and start a new authorization from inside a tool
-          // call, replacing the stored state and PKCE verifier each time the
-          // model tried the tool again. The call fails with the scope the
-          // server asked for, and the host decides.
-          onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
-          // The enterprise provider reports a refused grant itself: a short
-          // typed error for the caller, the server's words (redacted) to the log.
-          fetch:
-            (cfg.authProvider &&
-              asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, log)) ||
-            cfg.fetch,
-          // Built-in reconnect for transient SSE drops. Defaults are conservative;
-          // production deployments should tune via direct transport access if needed.
-          reconnectionOptions: {
-            maxReconnectionDelay: 30_000,
-            initialReconnectionDelay: 1_000,
-            reconnectionDelayGrowFactor: 1.5,
-            maxRetries: 5,
-          },
-        })
+        // The enterprise provider reports a refused grant itself: a short typed error for the
+        // caller, the server's words (redacted) to the log. Both transports.
+        const transportFetch =
+          (cfg.authProvider &&
+            asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, log)) ||
+          cfg.fetch
+        // The deprecated HTTP+SSE transport (2024-11-05): the same headers, OAuth and fetch;
+        // the stream's own GET carries the headers too (`eventSourceInit` is built from
+        // `requestInit` by the SDK). The SDK's SSE transport has no `onInsufficientScope`: a
+        // 403 `insufficient_scope` fails the call, never a new authorization.
+        transport =
+          httpTransport === 'sse'
+            ? new SSEClientTransport(new URL(cfg.url), {
+                requestInit: headers ? { headers } : undefined,
+                authProvider: cfg.authProvider,
+                fetch: transportFetch,
+              })
+            : new StreamableHTTPClientTransport(new URL(cfg.url), {
+                requestInit: headers ? { headers } : undefined,
+                // With an authProvider the SDK attaches the access token, refreshes
+                // it on a 401 and retries the request - the one thing a static
+                // header can never do.
+                authProvider: cfg.authProvider,
+                // A 403 `insufficient_scope` in the middle of a session. A provider
+                // without a human step (no `redirectUrl`: the enterprise one, client
+                // credentials) may ask again for the wider scope, once per request -
+                // the SDK's cap. One WITH a human step never does: the SDK would
+                // skip the refresh and start a new authorization from inside a tool
+                // call, replacing the stored state and PKCE verifier each time the
+                // model tried the tool again. The call fails with the scope the
+                // server asked for, and the host decides.
+                onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
+                fetch: transportFetch,
+                // Built-in reconnect for transient SSE drops. Defaults are conservative;
+                // production deployments should tune via direct transport access if needed.
+                reconnectionOptions: {
+                  maxReconnectionDelay: 30_000,
+                  initialReconnectionDelay: 1_000,
+                  reconnectionDelayGrowFactor: 1.5,
+                  maxRetries: 5,
+                },
+              })
       } else {
         throw new Error(
           `MCP server "${name}": config must specify either { url } (HTTP) or { command } (stdio)`,

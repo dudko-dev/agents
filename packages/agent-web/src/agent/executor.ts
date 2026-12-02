@@ -68,6 +68,13 @@ const activeToolNames = (ctx: AgentContext, step: IPlanStep): string[] | undefin
   return [...new Set([...known, ...builtins, ...notebook])]
 }
 
+/**
+ * Added to the summary of a step whose output the per-call cap cut off (`finishReason:
+ * 'length'`). The same words in the Node sibling (`CUT_STEP_NOTE` in its `executor.ts`).
+ */
+export const CUT_STEP_NOTE =
+  "[cut off: this step's output reached the output limit before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]"
+
 const summaryOf = (text: string, toolCallCount: number): string => {
   if (text.length > 0) return text
   return toolCallCount > 0 ? `Executed ${toolCallCount} tool call(s).` : 'Step produced no output.'
@@ -264,12 +271,16 @@ export const executeStep = async (
   cutWhileReasoning(ctx, 'executor', loop.finishReason, loop.usage)
 
   const { summary, blocked } = splitBlocker(loop.text)
+  // A step the cap cut off did not finish, whatever its text says: it counts as blocked (the
+  // replanner runs and is told why) - a lost file write must never read as a success.
+  const isCut = loop.finishReason === 'length'
+  const said = summaryOf(summary, loop.toolCalls.length)
   return {
     result: {
       step,
-      summary: summaryOf(summary, loop.toolCalls.length),
+      summary: isCut ? `${said}\n${CUT_STEP_NOTE}` : said,
       toolCalls: loop.toolCalls,
-      blocked,
+      blocked: blocked || isCut,
     },
     usage: loop.usage,
     stoppedByBudget: loop.stoppedByBudget,

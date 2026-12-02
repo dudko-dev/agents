@@ -1,3 +1,10 @@
+# 0.0.12 / 2026-12-02
+
+### :tada: Enhancements
+- Pipeline format: a node's agent settings (`settings.agent`: output per call, rounds per step, thinking, temperature) in the types, the schema and the validator (`./pipeline-format`)
+- Pipeline state: what each step did (what it received, its tools, files and output, tokens and time), a run's cap (`onLimit`: continue or stop) and the labels for them
+- Pipeline editor's styles: the inspector's agent settings, the run's results, the issues panel kept inside the editor when the toolbar wraps
+
 # 0.0.11 / 2026-12-01
 
 ### :tada: Enhancements

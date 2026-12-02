@@ -122,8 +122,13 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   this stage (a share of the 128000-token window); raise limits.perCall.executor, or set it to 0
   for no cap`); a plan or a replanner decision cut in half carries the same reason in its `retry`
   event instead of a bare "could not parse the response". `outputCapNotice` is exported.
+- **A step the cap cut off is not done.** Its result is `blocked: true` and its summary ends with
+  the reason (`CUT_STEP_NOTE`: the output reached its cap, a tool call it was writing never ran -
+  check what is there, write long content in smaller calls), so the replanner runs - after the
+  last step too - and never reads a lost file write as a success.
 - The executor's cap also bounds what it can write into **one tool call** (a long file body,
-  say): raise `perCall.executor` for an agent that writes files.
+  say): raise `perCall.executor` for an agent that writes files, or let it write in parts -
+  `fs_write` with `append: true` adds to the end of a text file.
 
 These are the Node sibling's rules; only the share sizes differ.
 
@@ -942,6 +947,19 @@ walk, and past the cap a `warn` line says the rest is not mounted), also from a 
 not advertise the `tools` capability. A `tools/call` answered with a JSON-RPC error is a failed
 call whose message is the server's own (`error.code` has the number). A server that speaks only
 the 2026-07-28 revision fails to connect with `Unsupported protocol version: 2025-11-25`.
+
+### The HTTP+SSE transport: `transport`
+
+`McpHttpServerConfig.transport` is `'streamable-http'` (default) or `'sse'` - the deprecated
+HTTP+SSE transport of 2024-11-05 (a `GET` stream whose `endpoint` event names where to `POST`) for
+a server that has not moved on. `headers`, `getHeaders`, `authProvider` and `fetch` work the same,
+the enterprise provider's refused grant included, with one difference: the SDK's SSE transport has
+no `onInsufficientScope`, so a 403 `insufficient_scope` fails the call and never asks again for a
+wider scope (whatever the provider).
+It speaks the 2025 revisions only: with `'sse'`, `protocol` must be absent or `'legacy'`; another
+value, or another `transport`, fails that server with the reason, and the others still mount. A
+page reaches such a server only if it answers CORS for both the stream and the messages' endpoint.
+The Node sibling's name and rules.
 
 ### The protocol revision: `protocol`
 
@@ -2015,7 +2033,11 @@ MIME type; `list(prefix)`, `read`, `readDataUrl`, `delete`, `clear`, and
 `onChange(listener)` for live UIs. `namespace` isolates several file systems
 in one database; `maxFileBytes` (10 MB) caps a file. `fs_list` / `fs_read` are
 read-only (no consent prompt in `ask-writes`); `fs_write` / `fs_delete` are
-not; `createFileTools(vfs, { readOnly: true })` mounts only the readers.
+not; `createFileTools(vfs, { readOnly: true })` mounts only the readers. `fs_write` replaces a
+file, or with `append: true` adds its `content` to the end of a text file (creating a missing one;
+a binary file is refused; the whole file is still under `maxFileBytes`) - a long file in parts,
+each call within the executor's output cap. Writes to one path (by its normalised form) run one after
+another, in call order, so two appends of one round (run at the same time) both land.
 `fs_read` reads the whole text up to `maxReadChars` (50 000), or a **line range**: `startLine` (1 is
 the first line) and `endLine` (inclusive; to the end when left out) - the part of a long file a
 search hit names, without the rest. A range's answer begins with `[<path>, lines A-B of N]`; one
@@ -3286,6 +3308,50 @@ schedules - which is also how to test a graph without a model.
 `AbortError`, as its `agent.run` does.) An agent run that ends on a run-level `error` event is a
 failed node. A route is picked with `generateStructured`; a model that cannot do structured output
 is asked again in plain text.
+
+**Pausing between steps, and talking to a step at work.** `run({ beforeNode, control })`:
+
+```ts
+const control = createPipelineControl()
+let paused = false
+// Every visit held at the pause (parallel branches can hold several at once).
+const held = new Set<(note?: string) => void>()
+const resumed = (signal: AbortSignal) =>
+  new Promise<string | undefined>((resolve) => {
+    const go = (note?: string) => {
+      held.delete(go)
+      resolve(note)
+    }
+    held.add(go)
+    signal.addEventListener('abort', () => go(undefined), { once: true })
+  })
+// Your own "Resume" button lets every held visit go with the person's note (or nothing).
+const resume = (note?: string) => {
+  paused = false
+  for (const go of [...held]) go(note)
+}
+const result = await pipeline.run({
+  input: 'Build the landing page',
+  // Asked before every visit; the visit waits for it. A text is the person's note for that step.
+  beforeNode: async ({ nodeId, visit }, signal) => (paused ? await resumed(signal) : undefined),
+  control,
+})
+// While a step works: a message to it (or `{ nodeId }` for one node's visits), taken between its
+// agent's steps, the way `RunControl.send` reaches one run. `false`: no step at work took it.
+control.send('Keep the hero section short.')
+```
+
+`beforeNode({ nodeId, visit }, signal)` is a pause: the visit starts when it settles, the run's
+`signal` ends the wait (a stop), a rejection fails the node. A string it resolves with goes under
+the step's request, for that visit only (`withPipelineNote`: "A note from the person running the
+pipeline, for this step:", trimmed, at most `PIPELINE_NOTE_MAX_CHARS`). With `runNode` the pause
+and the note apply too (the note is in `input.request`); `control` reaches agents only. A visit
+waiting at its gate has already been announced (`pipeline.node.started` comes before it), so a
+UI shows it as started; its time includes the wait. A message taken during the agent's last
+step (the answer being written) is not read by it - the agent's own rule (`RunResult.undelivered`)
+- so `true` means "taken", not "read". A
+`control` must come from `createPipelineControl()`; `control.active()` names the nodes at work.
+Both are the Node sibling's names and rules.
 
 **Running the graph yourself.** The scheduler and the route call are public: `preparePipeline(definition)`
 validates and compiles, `runPipelineGraph(plan, runNode, { input, signal?, onEvent?, onAbort?, start? })` runs

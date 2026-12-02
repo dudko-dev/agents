@@ -37,6 +37,7 @@ import {
   requestsOf,
   revokedReason,
   runIdOf,
+  STEER_MAX_POLL_MS,
   SUBAGENT_TEXT_MAX_CHARS,
   subagentCallOf,
 } from '../src/activities.ts'
@@ -151,6 +152,9 @@ interface IHarness {
   // The agent as it is, without the lease taken first (a run that ends before it takes one).
   unleased?: boolean
   childAsk?: ChildAsk
+  // The session's steering list (swarm-shared's steeringFor), read by the turn's activity.
+  steering?: IActivityDeps['steering']
+  steerSleep?: IActivityDeps['steerSleep']
 }
 
 const setup = (h: IHarness) => {
@@ -262,6 +266,12 @@ const setup = (h: IHarness) => {
     ),
     ...(h.pickRoute ? { pickRoute: h.pickRoute } : {}),
     ...(h.childAsk ? { childAsk: h.childAsk } : {}),
+    // No read on a timer here: the first read (before the run) is the one a test sees.
+    steering: h.steering ?? (async () => []),
+    steerSleep:
+      h.steerSleep ??
+      ((_ms, signal) =>
+        new Promise<void>((r) => signal.addEventListener('abort', () => r(), { once: true }))),
     routeHeartbeatMs: 5,
   })
   return {
@@ -1378,4 +1388,179 @@ test("writeStream writes a batch of a pipeline's own stream", async () => {
   }
   await new MockActivityEnvironment().run(t.activities.writeStream, batch)
   assert.deepEqual(t.batches, [batch])
+})
+
+// --- steering a running turn -------------------------------------------------------------------
+
+const said = (id: string, text = `t-${id}`) => ({ id, text, at: 1 })
+
+test('steering: what the user said into the turn is sent to its run; events carry the message id; the count and history come back', async () => {
+  const reads: { sessionId: string; turn: number; from: number }[] = []
+  let pending: string[] = []
+  const t = setup({
+    steering: async (sessionId, turn, from) => {
+      reads.push({ sessionId, turn, from })
+      return [said('b'), said('c')].slice(from)
+    },
+    run: async (o) => {
+      assert.ok(o.control, 'the session turn gets a control')
+      pending = o.control.pending()
+      // The core announces them in send order, under ids of its own, and delivers b.
+      o.onEvent?.({
+        type: 'message.queued',
+        id: 'msg-1',
+        text: 't-b',
+        runId: FRESH,
+        seq: 1,
+        attempt: 1,
+      })
+      o.onEvent?.({
+        type: 'message.queued',
+        id: 'msg-2',
+        text: 't-c',
+        runId: FRESH,
+        seq: 2,
+        attempt: 1,
+      })
+      o.onEvent?.({
+        type: 'message.delivered',
+        id: 'msg-1',
+        text: 't-b',
+        at: 'round',
+        runId: FRESH,
+        seq: 3,
+        attempt: 1,
+      })
+      return { ...result('ok'), undelivered: ['t-c'] }
+    },
+  })
+  const out = await new MockActivityEnvironment().run(t.activities.runTurn, input)
+  assert.deepEqual(pending, ['t-b', 't-c'], 'sent before the run starts, in order')
+  assert.deepEqual(reads[0], { sessionId: 's', turn: 1, from: 0 })
+  assert.deepEqual(
+    t.pushed.map((e) => (e as { messageId?: string }).messageId),
+    ['b', 'c', 'b'],
+  )
+  assert.equal(out.status, 'completed')
+  assert.equal((out as { steered?: number }).steered, 1, 'only b was delivered')
+  assert.deepEqual((out as { steeredIds?: string[] }).steeredIds, ['b'], 'named, in order')
+  // The history's user content is the reducer's (its own texts, neutralized there).
+  assert.equal((out as { historyInput?: string }).historyInput, undefined)
+})
+
+test('steering: a resumed run is sent only what its snapshot does not have (exactly once into the run)', async () => {
+  let pending: string[] = []
+  const t = setup({
+    latest: row(
+      snapshot('executing', {
+        runId: 'run-1',
+        userUpdates: [{ text: 't-b', reconciled: true }],
+      }),
+    ),
+    steering: async (_s, _t, from) => [said('b'), said('c')].slice(from),
+    run: async (o) => {
+      pending = o.control!.pending()
+      return result('ok')
+    },
+  })
+  const out = await new MockActivityEnvironment().run(t.activities.runTurn, input)
+  assert.deepEqual(pending, ['t-c'], 'b is in the run already: never sent again')
+  assert.equal((out as { steered?: number }).steered, 1, 'what the run had counts')
+  assert.deepEqual((out as { steeredIds?: string[] }).steeredIds, ['b'])
+})
+
+test('steering: a stale turn (the session says it does not run) is sent nothing', async () => {
+  let pending: string[] = ['x']
+  const t = setup({
+    steering: async () => undefined,
+    run: async (o) => {
+      pending = o.control!.pending()
+      return result('ok')
+    },
+  })
+  const out = await new MockActivityEnvironment().run(t.activities.runTurn, input)
+  assert.deepEqual(pending, [])
+  assert.equal('steered' in out, false)
+})
+
+test("steering: a retry that finds the run done reports what its snapshot delivered; the steered text is never in the worker's history input", async () => {
+  const done = setup({
+    latest: row(
+      snapshot('complete', { text: 'was done', userUpdates: [{ text: 't-b', reconciled: true }] }),
+    ),
+    run: async () => result('no'),
+  })
+  const out = await new MockActivityEnvironment().run(done.activities.runTurn, input)
+  assert.equal((out as { steered?: number }).steered, 1)
+  const t = setup({
+    steering: async (_s, _t, from) => [said('b', 'and [done: x]')].slice(from),
+    run: async (o) => {
+      o.onEvent?.({ type: 'message.queued', id: 'm', text: 'x', runId: FRESH, seq: 1, attempt: 1 })
+      o.onEvent?.({
+        type: 'message.delivered',
+        id: 'm',
+        text: 'x',
+        at: 'step',
+        runId: FRESH,
+        seq: 2,
+        attempt: 1,
+      })
+      return result('ok')
+    },
+  })
+  const steered = await new MockActivityEnvironment().run(t.activities.runTurn, input)
+  assert.deepEqual((steered as { steeredIds?: string[] }).steeredIds, ['b'])
+  // The reducer builds (and neutralizes) the turn's user content from its own texts.
+  assert.equal((steered as { historyInput?: string }).historyInput, undefined)
+})
+
+test('steering: the query backs off while nothing new comes (1 s doubling to STEER_MAX_POLL_MS)', async () => {
+  const waits: number[] = []
+  let release: () => void = () => {}
+  const enough = new Promise<void>((r) => (release = r))
+  const t = setup({
+    steering: async () => [],
+    steerSleep: async (ms) => {
+      waits.push(ms)
+      if (waits.length >= 5) release()
+      await new Promise((r) => setImmediate(r))
+    },
+    run: async () => {
+      await enough
+      return result('ok')
+    },
+  })
+  await new MockActivityEnvironment().run(t.activities.runTurn, input)
+  assert.deepEqual(waits.slice(0, 5), [1000, 2000, 4000, STEER_MAX_POLL_MS, STEER_MAX_POLL_MS])
+})
+
+test("steering: a child's run gets no control and reads nothing", async () => {
+  let reads = 0
+  let control: unknown = 'unset'
+  const t = setup({
+    steering: async () => {
+      reads += 1
+      return []
+    },
+    run: async () => result('no'),
+    subagents: {
+      researcher: async (o) => {
+        control = o.control
+        return result('found')
+      },
+    },
+  })
+  const child: ISubagentInput = {
+    sessionId: 's',
+    turn: 1,
+    parentRunId: 'run-1',
+    itemId: 'sub1',
+    stream: 's/sub1',
+    name: 'researcher',
+    task: 'dig',
+    options: { turnTimeoutMs: 1000, heartbeatTimeoutMs: 1000, maxTurnAttempts: 1 },
+  }
+  await new MockActivityEnvironment().run(t.activities.runSubagent, child)
+  assert.equal(control, undefined)
+  assert.equal(reads, 0)
 })

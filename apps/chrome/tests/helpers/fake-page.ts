@@ -22,6 +22,8 @@ export interface FakePage extends PageChromeLike {
   registered: Set<string>
   /** The document tag each tab shows (`page/refs.ts`); change it to stand for a navigation. */
   docs: Map<number, string>
+  /** The person's switch for sites' own tools (WebMCP). */
+  webmcp: { value: boolean }
 }
 
 export const fakePage = (opts: {
@@ -30,6 +32,9 @@ export const fakePage = (opts: {
   debuggerOn?: boolean
   devtools?: boolean
   pageAgent?: (tabId: number, cmd: Record<string, unknown>) => unknown
+  webmcp?: boolean
+  /** What the page's own world answers the WebMCP function (`page/webmcp-page.ts`). */
+  mainWorld?: (tabId: number, cmd: Record<string, unknown>) => unknown
 }): FakePage => {
   const calls: string[] = []
   const all = opts.tabs.map((t) => ({ ...t }))
@@ -40,6 +45,7 @@ export const fakePage = (opts: {
   const attached = new Set<number>()
   const registered = new Set<string>()
   const docs = new Map<number, string>()
+  const webmcp = { value: opts.webmcp ?? false }
   const sentCommands: FakePage['sentCommands'] = []
   const onEvent: ((s: { tabId?: number }, m: string, p?: unknown) => void)[] = []
   const onDetach: ((s: { tabId?: number }, r: string) => void)[] = []
@@ -55,6 +61,8 @@ export const fakePage = (opts: {
     debuggerOn,
     devtools,
     devtoolsOn: async () => devtools.value,
+    webmcp,
+    webmcpOn: async () => webmcp.value,
     injected,
     attached,
     registered,
@@ -93,12 +101,22 @@ export const fakePage = (opts: {
           return [{ result: undefined }]
         }
         const cmd = (inj.args?.[0] ?? {}) as Record<string, unknown>
+        if (inj.world === 'MAIN') {
+          calls.push(`main ${String(cmd.cmd)}`)
+          return [{ result: opts.mainWorld?.(tabId, cmd) }]
+        }
         calls.push(`page ${String(cmd.cmd)}`)
         if (!injected.has(tabId)) return [{ result: { __missing: true } }]
         const answer = opts.pageAgent?.(tabId, cmd) as Record<string, unknown> | undefined
         // The document tag, as the page agent says it, unless the test's agent says otherwise.
         if (cmd.cmd === 'doc' || cmd.cmd === 'viewport')
-          return [{ result: { doc: docs.get(tabId) ?? 'doc01', ...(answer ?? {}) } }]
+          return [
+            {
+              result: { doc: docs.get(tabId) ?? 'doc01', ...(answer ?? {}) },
+              // Chrome's id of the document (`InjectionResult.documentId`).
+              documentId: `id-${docs.get(tabId) ?? 'doc01'}`,
+            },
+          ]
         return [{ result: answer ?? { ok: true } }]
       },
       registerContentScripts: async (scripts) => {

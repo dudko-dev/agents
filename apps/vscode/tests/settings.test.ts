@@ -7,6 +7,7 @@ import {
   SetupNeededError,
   buildModel,
   checkBaseUrl,
+  contextWindowOf,
   providersOf,
   resolveStages,
   type AgentSettings,
@@ -114,4 +115,15 @@ test('keys: one secret per provider, cleaned; a key with whitespace inside is re
   assert.equal(await keys.get('openai'), undefined)
   assert.equal(cleanKey('x'.repeat(5000)), undefined)
   assert.equal(cleanKey(undefined), undefined)
+})
+
+test('the context window: a positive number within its bounds, else the core default', () => {
+  assert.equal(contextWindowOf(0), undefined)
+  assert.equal(contextWindowOf(undefined), undefined)
+  assert.equal(contextWindowOf('32768'), undefined)
+  assert.equal(contextWindowOf(-5), undefined)
+  assert.equal(contextWindowOf(Number.NaN), undefined)
+  assert.equal(contextWindowOf(32768.7), 32768)
+  assert.equal(contextWindowOf(100), 4096)
+  assert.equal(contextWindowOf(1e9), 2_000_000)
 })

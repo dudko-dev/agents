@@ -75,4 +75,8 @@ export const supportSetup = (
   createAgent: gatedCreateAgent({
     classify: (input, history) => classifyMessage(models.classifier, input, history ?? []),
   }),
+  // Never steered: the classifier (the gate) reads only a fresh run's input, so text sent into a
+  // running turn would reach the model unclassified. The gateway refuses `steer` too (index.ts,
+  // guards.ts); this keeps the step from reading or sending anything whatever arrives.
+  steering: false,
 })
