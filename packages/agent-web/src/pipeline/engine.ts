@@ -31,8 +31,14 @@ export interface PipelineDefinition {
     maxNodeVisits?: number
     // Node runs of the whole pipeline (default 25).
     maxRuns?: number
+    // What a cap does to the run (default 'continue'): 'continue' drops the refused activation
+    // and goes on with what is left; 'stop' ends the run at the first refused activation - nothing
+    // else starts, the visits under way finish, and the result says which cap stopped it.
+    onLimit?: PipelineLimitAction
   }
 }
+
+export type PipelineLimitAction = 'continue' | 'stop'
 
 export interface PipelineNode {
   id: string
@@ -93,6 +99,8 @@ export const PIPELINE_LIMITS = {
   maxPatternProgram: 1000,
   // `contains` and `matches` look at this many leading characters of an output.
   conditionInputChars: 50_000,
+  // The longest reason a runner may give for a route (longer is cut).
+  maxRouteReasonChars: 500,
 } as const
 
 // ── What a run hands out ─────────────────────────────────────────────────────
@@ -126,6 +134,9 @@ export interface PipelineNodeOutput {
   usage?: PipelineUsage
   // One of the node's `routes` labels; anything else counts as no route.
   route?: string
+  // Why that route, in a sentence (the router's own words). Kept only with a route; cut at
+  // PIPELINE_LIMITS.maxRouteReasonChars.
+  reason?: string
 }
 
 export interface PipelineNodeContext<E = never> {
@@ -155,6 +166,7 @@ export type PipelineEvent =
       visit: number
       text: string
       route?: string
+      reason?: string
       usage?: PipelineUsage
     }
   | { type: 'pipeline.node.failed'; nodeId: string; visit: number; error: string }
@@ -188,6 +200,7 @@ export type PipelineTraceEntry =
       from: string[]
       text: string
       route?: string
+      reason?: string
       usage?: PipelineUsage
     }
   | { type: 'edge'; from: string; to: string; edgeId: string; visit: number; fired: boolean }
@@ -198,7 +211,7 @@ export interface PipelineResult {
   // The output of the last terminal node to finish; several of the same wave are joined under
   // their names.
   text: string
-  outputs: Record<string, { visit: number; text: string; route?: string }[]>
+  outputs: Record<string, { visit: number; text: string; route?: string; reason?: string }[]>
   // Node runs, edge decisions and dropped activations, in order.
   trace: PipelineTraceEntry[]
   usage: PipelineUsage
@@ -942,7 +955,7 @@ export const validatePipeline = (definition: PipelineDefinition): PipelineValida
     if (!isRecord(def.limits)) {
       error('limits', '`limits` must be an object')
     } else {
-      const { maxNodeVisits, maxRuns } = def.limits
+      const { maxNodeVisits, maxRuns, onLimit } = def.limits
       if (
         maxNodeVisits !== undefined &&
         !inRange(maxNodeVisits, PIPELINE_LIMITS.maxNodeVisitsCeiling)
@@ -957,6 +970,9 @@ export const validatePipeline = (definition: PipelineDefinition): PipelineValida
           'limits',
           `limits.maxRuns must be a whole number from 1 to ${PIPELINE_LIMITS.maxRunsCeiling}`,
         )
+      }
+      if (onLimit !== undefined && onLimit !== 'continue' && onLimit !== 'stop') {
+        error('limits', 'limits.onLimit must be "continue" or "stop"')
       }
     }
   }
@@ -1038,7 +1054,8 @@ export const renderPipelineNodeInput = (input: PipelineNodeInput): string => {
 export const PIPELINE_ROUTER_SYSTEM =
   'You are the Router of one step in a pipeline of agents. The step has answered. Pick the ONE ' +
   'route label that fits its answer, from the list you are given. Answer with a label exactly as ' +
-  'it is written in the list, and nothing else.'
+  'it is written in the list, and nothing else. Where the answer has a `reason` field, say in it, ' +
+  "in one short sentence, what in the step's answer decided the route."
 
 // Enough of a long answer to judge it by: verdicts tend to sit at the end.
 const ROUTER_HEAD_CHARS = 2000
@@ -1090,6 +1107,25 @@ export const matchPipelineRoute = (node: PipelineNode, answer: unknown): string 
   return labels.find((label) => label.toLowerCase() === wanted)
 }
 
+// The reason a router's structured answer gives for its route (`{ route, reason }`, or JSON text
+// carrying one), cleaned to one line and cut at PIPELINE_LIMITS.maxRouteReasonChars; undefined
+// when it gives none.
+export const pipelineRouteReason = (answer: unknown): string | undefined => {
+  let value: unknown = answer
+  if (typeof value === 'string') {
+    const text = value.trim()
+    if (!text.startsWith('{')) return undefined
+    try {
+      value = JSON.parse(text)
+    } catch {
+      return undefined
+    }
+  }
+  if (!isRecord(value) || typeof value.reason !== 'string') return undefined
+  const reason = value.reason.replace(/\s+/g, ' ').trim()
+  return reason ? reason.slice(0, PIPELINE_LIMITS.maxRouteReasonChars) : undefined
+}
+
 // ── The scheduler ────────────────────────────────────────────────────────────
 
 interface PlannedEdge {
@@ -1107,6 +1143,8 @@ export interface PipelinePlan {
   // The definition's limits, or the defaults.
   maxNodeVisits: number
   maxRuns: number
+  // What a cap does to the run.
+  onLimit: PipelineLimitAction
   // Can `from` reach `to` along the edges (conditions aside)?
   reaches: (from: string, to: string) => boolean
 }
@@ -1150,6 +1188,7 @@ export const preparePipeline = (definition: PipelineDefinition): PipelinePlan =>
     outgoing,
     maxNodeVisits: def.limits?.maxNodeVisits ?? PIPELINE_LIMITS.maxNodeVisits,
     maxRuns: def.limits?.maxRuns ?? PIPELINE_LIMITS.maxRuns,
+    onLimit: def.limits?.onLimit ?? 'continue',
     reaches: (from, to) => descendants(from).has(to),
   }
 }
@@ -1224,6 +1263,16 @@ export interface PipelineGraphRunOptions<E = never> {
   onEvent?: (event: PipelineEvent | PipelineNodeEvent<E>) => void
   // Default 'reject'.
   onAbort?: PipelineAbortBehaviour
+  // Start at another node than the entry (run again from a node): it gets `from` as the outputs
+  // that activated it, and the run goes on from there by the same rules. Default: the entry,
+  // with nothing.
+  start?: PipelineStart
+}
+
+// Where a run starts when not at the entry, and what that node is handed.
+export interface PipelineStart {
+  nodeId: string
+  from?: PipelineNodeSource[]
 }
 
 // One finished visit, and how many of the activations it fired are still alive.
@@ -1366,7 +1415,23 @@ export const runPipelineGraph = async <E = never>(
   let runs = 0
   let wave = 0
   // Activated nodes that have not started, in the order they were first activated.
-  const pending = new Map<string, Activation[]>([[definition.entry, []]])
+  const startAt = options.start?.nodeId ?? definition.entry
+  if (!plan.nodes.has(startAt)) {
+    throw new PipelineValidationError([
+      { code: 'start', message: `there is no node "${startAt}" to start at`, nodeId: startAt },
+    ])
+  }
+  // The outputs the start node is handed, as if the nodes that wrote them had run (they did not
+  // run in this run: they are not counted, and nothing waits for them).
+  const startFrom: Activation[] = (options.start?.from ?? []).map((source) => ({
+    source: {
+      nodeId: String(source.nodeId),
+      ...(typeof source.name === 'string' ? { name: source.name } : {}),
+      text: typeof source.text === 'string' ? source.text : '',
+    },
+    record: { nodeId: String(source.nodeId), text: '', wave: -1, live: 1 },
+  }))
+  const pending = new Map<string, Activation[]>([[startAt, startFrom]])
 
   const result = (stoppedBy?: PipelineStop): PipelineResult => {
     const lastWave = Math.max(-1, ...terminals.map((t) => t.wave))
@@ -1427,15 +1492,22 @@ export const runPipelineGraph = async <E = never>(
     const route = (node.routes ?? []).some((r) => r.label === output?.route)
       ? output.route
       : undefined
+    // A reason only explains a route: without one it is dropped.
+    const reason =
+      route !== undefined && typeof output?.reason === 'string' && output.reason.trim()
+        ? output.reason.trim().slice(0, PIPELINE_LIMITS.maxRouteReasonChars)
+        : undefined
     addUsage(usage, output?.usage)
     const optional = {
       ...(route !== undefined ? { route } : {}),
+      ...(reason !== undefined ? { reason } : {}),
       ...(output?.usage ? { usage: output.usage } : {}),
     }
     ;(outputs[nodeId] ??= []).push({
       visit: number,
       text,
       ...(route !== undefined ? { route } : {}),
+      ...(reason !== undefined ? { reason } : {}),
     })
     trace.push({ type: 'node', nodeId, visit: number, wave, from, text, ...optional })
     emit({ type: 'pipeline.node.finished', nodeId, visit: number, text, ...optional })
@@ -1479,7 +1551,8 @@ export const runPipelineGraph = async <E = never>(
     emit({ type: 'pipeline.node.skipped', nodeId, from, reason })
     for (const { record } of activations) {
       record.live--
-      if (record.live === 0) terminals.push(record)
+      // The start node's handed-in outputs are not visits of this run: never terminal.
+      if (record.live === 0 && record.wave >= 0) terminals.push(record)
     }
   }
 
@@ -1509,6 +1582,23 @@ export const runPipelineGraph = async <E = never>(
       // Still everybody (a cycle with more than one way in has no head): nobody would ever
       // start, so all of them do.
       if (ready.length === 0) ready = waiting
+      // onLimit 'stop': a refused activation ends the run - this wave starts nothing, and what is
+      // still waiting is dropped with it.
+      const capOf = (nodeId: string): 'maxNodeVisits' | 'maxRuns' | undefined =>
+        (visits.get(nodeId) ?? 0) >= plan.maxNodeVisits
+          ? 'maxNodeVisits'
+          : runs >= plan.maxRuns
+            ? 'maxRuns'
+            : undefined
+      const cause = plan.onLimit === 'stop' ? ready.map(capOf).find(Boolean) : undefined
+      if (cause) {
+        for (const nodeId of [...pending.keys()]) {
+          const activations = pending.get(nodeId) as Activation[]
+          pending.delete(nodeId)
+          drop(nodeId, activations, capOf(nodeId) ?? cause)
+        }
+        break
+      }
       const starting: Promise<void>[] = []
       for (const nodeId of ready) {
         const activations = pending.get(nodeId) as Activation[]

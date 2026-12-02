@@ -223,7 +223,7 @@ const samples = (): PipelineDocument[] => [
     name: 'review',
     title: 'review',
     entry: 'a',
-    limits: { maxRuns: 9, maxNodeVisits: 2 },
+    limits: { maxRuns: 9, maxNodeVisits: 2, onLimit: 'stop' },
     nodes: [{ instructions: 'NODE=a', id: 'a', tools: ['word_count'] }, { id: 'b' }],
     edges: [
       { id: 'ab', from: 'a', to: 'b', when: { caseSensitive: true, text: 'ok', kind: 'contains' } },

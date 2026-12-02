@@ -61,8 +61,18 @@
   (`src/preview.ts`: `PREVIEW_SANDBOX` empty, the document's own CSP, the inherited one; images and
   CSS inlined, nothing fetched) - `tests/preview.test.ts` and the e2e pin it; never add
   allow-scripts or allow-same-origin there. The canvas
-  is kept across a reload (`agent-studio:draft`, a draft - not a version). Say what the engine does not do (no resume at a
-  failed node: Run again starts over; a run ends with its page: Interrupted) rather than faking it.
+  is kept across a reload (`agent-studio:draft`, a draft - not a version). Say what the engine does not do (a run ends with
+  its page: Interrupted, with what it had; Run again from here is a NEW run at a node, not a resume inside a step) rather
+  than faking it.
+- **Seeing a run** (`LocalStudio.tsx`): the editor's results (the React package's `PipelineResults`, also in the run
+  panel; tokens and time only - no price tables, no money budget: the owner's decision) with `renderVisitExtra` (the snapshot after
+  the visit, Run again from here), `slots.resultsFinal` (what the run made: Preview site, never "Nothing yet") and
+  `allowFullscreen`. A run is written after every visit (not only at its end) and the workspace is snapshotted after
+  each visit (`local-store.ts` v2: `snapshots` by `[runId, seq]`, contents in `blobs` by SHA-256, collected when no
+  snapshot names them; `src/file-source.ts` reads the workspace or a snapshot alike for the Files view, the Preview and
+  the .zip). A run ended by a cap of its pipeline (`onLimit: 'stop'`) is `limit`, said in words. A pane that opens in the
+  work area is brought into view and focused (`bringIntoView`, `ui.tsx`): never content above the screen. The sidebar
+  scrolls by itself on a wide screen (`.st-col`). `tests/run-insight.test.ts`, `e2e/run-insight.spec.ts`.
 - **The operator token** lives in the core's vault (`src/settings.ts`, database `agent-studio`),
   goes out only as `Authorization: Bearer` to the executor's URL (`src/executor.ts`, `credentials:
   'omit'`), never in localStorage, a cookie, a URL or a log. The e2e checks localStorage.

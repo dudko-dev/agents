@@ -46,8 +46,9 @@ const STYLES =
   'h2 { margin: 0 0 .25rem } footer { padding: 1.5rem 1.25rem; color: var(--muted) } img { max-width: 100% }' +
   '@media (min-width: 760px) { .hero { grid-template-columns: 1.2fr 1fr; align-items: center } main { grid-template-columns: repeat(3, 1fr) } }'
 
-/** Writes, in order, for a node's executor: the nth call answers the nth tool. */
-export const scripted = () => {
+/** Writes, in order, for a node's executor: the nth call answers the nth tool. `reviewApproves:
+ * false` makes the review send the work back every time (a run that ends at a limit). */
+export const scripted = ({ reviewApproves = true }: { reviewApproves?: boolean } = {}) => {
   let reviews = 0
   const visits: Record<string, number> = {}
   const calls: GeminiCall[] = []
@@ -56,9 +57,15 @@ export const scripted = () => {
     if (c.system.includes('Router of one step')) {
       if (c.system.includes('fix-product') || c.user.includes('fix-product')) {
         reviews++
-        return { text: JSON.stringify({ route: reviews === 1 ? 'fix-product' : 'approved' }) }
+        return {
+          text: JSON.stringify(
+            reviews === 1 || !reviewApproves
+              ? { route: 'fix-product', reason: 'The h1 does not name the opening date.' }
+              : { route: 'approved', reason: 'Every fix is in; nothing blocks the launch.' },
+          ),
+        }
       }
-      return { text: JSON.stringify({ route: 'pass' }) }
+      return { text: JSON.stringify({ route: 'pass', reason: 'Every check passed.' }) }
     }
     const node = who(c)
     if (!node) return { text: 'ok' }

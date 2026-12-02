@@ -62,3 +62,15 @@ export const SkipIcon = ({ size, className }: IconProps) => (
     <path d="m6.5 17.5 11-11" />
   </svg>
 )
+
+export const ExpandIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M4 4l6 6M20 4l-6 6M4 20l6-6M20 20l-6-6" />
+  </svg>
+)
+
+export const ShrinkIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M10 4v6H4M14 4v6h6M10 20v-6H4M14 20v-6h6" />
+  </svg>
+)

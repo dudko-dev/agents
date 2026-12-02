@@ -9,7 +9,7 @@
 // Studio's policy inherited by the srcdoc frame), its stylesheets and images inlined - and the
 // pane says why. A width switch (desktop / phone) and "Download .zip" of the page's folder (zip.ts).
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { VirtualFileSystem } from '@dudko.dev/agent-web'
+import { saveBytes, zipOf, type FileSource } from './file-source.ts'
 import { PREVIEW_SANDBOX, previewDocument } from './preview.ts'
 import {
   filesMessage,
@@ -24,7 +24,8 @@ import {
   sitePreviewOriginFor,
   type SiteFile,
 } from './site-preview.ts'
-import { zip } from './zip.ts'
+import { zipNameOf } from './file-tree.ts'
+import { bringIntoView } from './ui.tsx'
 
 const decode = (content: string, encoding: 'utf8' | 'base64'): Uint8Array =>
   encoding === 'base64'
@@ -36,7 +37,7 @@ const READY_MS = 8000
 const SHOWN_MS = 20_000
 
 /** The folder's files, relative to it, as the live preview takes them. */
-const siteFiles = async (vfs: VirtualFileSystem, folder: string): Promise<SiteFile[]> => {
+const siteFiles = async (vfs: FileSource, folder: string): Promise<SiteFile[]> => {
   const out: SiteFile[] = []
   let total = 0
   for (const info of await vfs.list(folder)) {
@@ -63,10 +64,14 @@ export const SitePreview = ({
   vfs,
   path,
   onClose,
+  label,
 }: {
-  vfs: VirtualFileSystem
+  /** The workspace, or a snapshot of it after a node visit. */
+  vfs: FileSource
   path: string
   onClose: () => void
+  /** What is shown, when it is not the workspace now ("after Product · visit 2"). */
+  label?: string
 }) => {
   const [doc, setDoc] = useState<string>()
   const [error, setError] = useState<string>()
@@ -74,6 +79,10 @@ export const SitePreview = ({
   const [epoch, setEpoch] = useState(0)
   const [live, setLive] = useState<Live>()
   const frame = useRef<HTMLIFrameElement>(null)
+  // It opens where the person is looking: brought into view and focused (a Preview clicked low in
+  // a long Files list used to open above the screen, and nothing seemed to happen).
+  const section = useRef<HTMLElement>(null)
+  useEffect(() => bringIntoView(section.current), [path])
   const folder = path.slice(0, path.lastIndexOf('/') + 1)
 
   // The live preview: a fresh nonce and loader per Reload.
@@ -168,28 +177,7 @@ export const SitePreview = ({
 
   const download = useCallback(async () => {
     try {
-      const files = await vfs.list(folder)
-      const entries = await Promise.all(
-        files.map(async (info) => {
-          const f = await vfs.read(info.path)
-          return {
-            name: info.path.replace(/^\//, ''),
-            data: f ? decode(f.content, f.encoding) : new Uint8Array(),
-            date: new Date(info.updatedAt),
-          }
-        }),
-      )
-      const bytes = zip(entries)
-      const url = URL.createObjectURL(
-        new Blob([bytes.buffer as ArrayBuffer], { type: 'application/zip' }),
-      )
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${folder.split('/').filter(Boolean).pop() ?? 'site'}.zip`
-      document.body.append(a)
-      a.click()
-      a.remove()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+      saveBytes(zipNameOf(folder), await zipOf(vfs, folder), 'application/zip')
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     }
@@ -197,13 +185,14 @@ export const SitePreview = ({
 
   const host = live && live.state !== 'fallback' ? new URL(live.origin).host : undefined
   return (
-    <section className="st-preview" aria-label={`Preview of ${path}`}>
+    <section ref={section} tabIndex={-1} className="st-preview" aria-label={`Preview of ${path}`}>
       <header className="st-preview__head">
         <button type="button" className="st-btn st-btn--ghost" onClick={onClose}>
           ← Back
         </button>
         <code className="st-preview__path" title={path}>
           {path}
+          {label ? <span className="st-muted"> · {label}</span> : null}
         </code>
         <div className="st-tabs" role="group" aria-label="Preview width">
           {(['desktop', 'phone'] as const).map((w) => (

@@ -1816,7 +1816,7 @@ await pipeline.close() // closes the node agents (their MCP connections)
 | `nodes[].settings?` | Handed to the host's resolver untouched; never applied by itself. |
 | `nodes[].position?` | `{ x, y }` for an editor; the runner ignores it. |
 | `edges[]` | `{ id?, from, to, when? }`. Ids are unique; an edge without one is given `e<its position>` (`e0`, `e1`, ...). `pipeline.definition` and `normalizePipeline(definition)` return the definition with every id filled in. |
-| `limits?` | `maxNodeVisits` (per node, default 3, 1-100), `maxRuns` (all nodes, default 25, 1-1000). |
+| `limits?` | `maxNodeVisits` (per node, default 3, 1-100), `maxRuns` (all nodes, default 25, 1-1000), `onLimit` (`'continue'`, the default, or `'stop'`: what a cap does to the run - below). |
 
 **Conditions** (`edge.when`; absent = `always`):
 
@@ -1852,7 +1852,12 @@ validation. It answers the same as `RegExp.test` on what it accepts.
 - **Loops** are allowed. When starting a node would exceed `maxNodeVisits` for it, or `maxRuns` for
   the pipeline, that activation is dropped (`pipeline.node.skipped`); the run goes on with what is
   left, ends normally, and the result carries `stoppedBy: 'maxNodeVisits'` or `'maxRuns'`
-  (`maxRuns` wins when both happened).
+  (`maxRuns` wins when both happened). With `limits.onLimit: 'stop'` the first refused activation
+  ENDS the run instead: nothing else starts (everything still waiting is reported skipped, by its
+  own cap or the one that stopped the run), the visits under way finish, and the result says which
+  cap. "Go on with what is left" can keep paying for branches that cannot reach the end (a review
+  that sends work back to an earlier step after the step it feeds is out of visits); `'stop'`
+  ends there. The default stays `'continue'`: a run replayed from its log must schedule as it did.
 - **A fan-in inside a loop.** A loop that goes back to the fan-out or to any node before it
   (`a → b → join`, `a → c → d → join`, `join → a`) works: on every pass the join waits for its
   slower branch and runs once with both outputs, whatever the order of the edges. A loop that goes
@@ -1871,7 +1876,12 @@ validation. It answers the same as `RegExp.test` on what it accepts.
 - **Routes.** For a node with `routes`, the adapter asks the node's planner model to pick one
   label with a small structured-output call after the node answered. An answer that is not one of
   the labels - or a call that fails - is no route: only `always`, the text conditions and
-  `otherwise` can fire. Its tokens are part of the node's `usage`.
+  `otherwise` can fire. Its tokens are part of the node's `usage`. The call also asks for a
+  `reason` - one sentence on what in the answer decided the route - kept with the route
+  (`pipeline.node.finished`, the trace, `outputs`; one line, at most
+  `PIPELINE_LIMITS.maxRouteReasonChars` = 500 characters, dropped without a route): a UI shows WHY
+  a review sent work back. A runner of your own may return `reason` too; `pipelineRouteReason(answer)`
+  reads it from a structured answer.
 - **A node's input** is the original request, then each activating node's output under its name.
   One agent is created per node on its first visit and kept (with whatever memory its config gives
   it) until `pipeline.close()`. An agent of this package keeps no conversation between runs, so a
@@ -1879,7 +1889,7 @@ validation. It answers the same as `RegExp.test` on what it accepts.
   let the reviewer quote the draft, or route the draft back with a second edge).
 
 **The result**: `{ text, outputs, trace, usage, stoppedBy?, runs }` - `outputs[nodeId]` is
-`{ visit, text, route? }[]`, `trace` lists node runs, edge decisions and dropped activations in
+`{ visit, text, route?, reason? }[]`, `trace` lists node runs, edge decisions and dropped activations in
 order, `usage` is the sum over all nodes.
 
 **Events** (through `run({ onEvent })`):
@@ -1888,7 +1898,7 @@ order, `usage` is the sum over all nodes.
 | --- | --- |
 | `pipeline.started` | `pipeline?` - the definition's name |
 | `pipeline.node.started` | `nodeId, visit, from` - the ids of the nodes whose outputs it got |
-| `pipeline.node.finished` | `nodeId, visit, text, route?, usage?` |
+| `pipeline.node.finished` | `nodeId, visit, text, route?, reason?, usage?` - `reason`: why that route, in the router's words |
 | `pipeline.node.failed` | `nodeId, visit, error` (a string) |
 | `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` - an edge fired towards the node, a cap refused the visit |
 | `pipeline.edge` | `from, to, edgeId, visit, fired` - one per outgoing edge, right after the source finished; `visit` is the visit of the source node |
@@ -1947,9 +1957,10 @@ The runner's contract:
   / `plan.maxRuns`: the definition's `limits` or the defaults). All visits of a wave are started, in
   the order their nodes were first activated, before any is awaited; the next wave starts when all
   of them have settled. A visit's answer is applied (events, trace, edges) when it settles.
-- **What it returns.** `{ text, usage?, route? }`. `text` is what the edges test (not a string
-  counts as `''`); `usage` is added to `result.usage`, every numeric field; `route` must be one of
-  `node.routes`' labels exactly as written - anything else, or none, is no route. To pick one with a
+- **What it returns.** `{ text, usage?, route?, reason? }`. `text` is what the edges test (not a
+  string counts as `''`); `usage` is added to `result.usage`, every numeric field; `route` must be
+  one of `node.routes`' labels exactly as written - anything else, or none, is no route; `reason`
+  (why that route, one sentence) is kept with the route only, cut at 500 characters. To pick one with a
   model of your own: `PIPELINE_ROUTER_SYSTEM` and `renderPipelineRoutePrompt(node, text)` are the
   prompt, `matchPipelineRoute(node, answer)` turns the answer into a label.
 - **When it fails.** A runner that rejects fails the run with a `PipelineNodeError` (`nodeId`,
@@ -1961,6 +1972,10 @@ The runner's contract:
   as the browser sibling's does). Aborted before it starts: no visit at all.
 - **Events.** `onEvent` gets the `pipeline.*` events `createPipeline` sends; `ctx.emit(event)`
   forwards one of the node's own, with `nodeId` and `visit`, until the run is over.
+- **Starting at a node.** `start: { nodeId, from? }` (`PipelineStart`; `createPipeline`'s
+  `run({ start })` too) starts the run at that node instead of the entry, handed `from` as the
+  outputs that activated it - run again from a step with what it got then. The nodes that wrote
+  them are not counted as visits; a node the definition lacks is a `PipelineValidationError`.
 
 `pickPipelineRoute(node, text, { config, signal?, onEvent? })` resolves with `{ route?, usage }`:
 the decision model of `config` first (`decisionModel`, when it is confident of a label), else a

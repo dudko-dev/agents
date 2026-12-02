@@ -25,6 +25,7 @@ import { Markdown } from '@dudko.dev/agent-web-react/markdown'
 import {
   nodeResolver,
   PipelineEditor,
+  PipelineResults,
   usePipeline,
   type PipelineController,
   type PipelineDefinition,
@@ -32,6 +33,8 @@ import {
   type PipelineOption,
   type PipelineSelection,
   type PipelineUiState,
+  type PipelineVisitView,
+  type UsePipelineRunOptions,
 } from '@dudko.dev/agent-web-react/pipeline'
 import {
   definitionToDocument,
@@ -49,8 +52,12 @@ import {
   LocalStudioStore,
   type LocalPipeline,
   type LocalRun,
+  type LocalSnapshot,
   type LocalVersionSummary,
 } from './local-store.ts'
+import { snapshotSource, workspaceSource, type FileSource } from './file-source.ts'
+import { entryPagesOf } from './file-tree.ts'
+import { downloadZip, FilesView } from './FilesView.tsx'
 import {
   buildImageModel,
   buildModel,
@@ -150,6 +157,82 @@ const STATUS_OF: Record<string, LocalRun['status']> = {
   done: 'done',
   failed: 'failed',
   stopped: 'cancelled',
+}
+
+/** How a run ended, for its record: a cap of the pipeline is a limit, not a finish. */
+const endStatusOf = (s: PipelineUiState): LocalRun['status'] =>
+  s.status === 'done' && (s.stoppedBy === 'maxNodeVisits' || s.stoppedBy === 'maxRuns')
+    ? 'limit'
+    : (STATUS_OF[s.status] ?? 'failed')
+
+/** A visit's snapshot: the workspace right after it finished. */
+const snapshotAfter = (snaps: LocalSnapshot[] | undefined, v: { nodeId: string; visit: number }) =>
+  snaps?.find((x) => x.nodeId === v.nodeId && x.visit === v.visit)
+
+/** The workspace as it was before a visit: the snapshot before its own (or the run's start). */
+const snapshotBefore = (
+  snaps: LocalSnapshot[] | undefined,
+  v: { nodeId: string; visit: number },
+) => {
+  if (!snaps?.length) return undefined
+  const own = snapshotAfter(snaps, v)
+  const before = own ? snaps.filter((x) => x.seq < own.seq) : snaps
+  return before[before.length - 1]
+}
+
+/** The paths a run's visits wrote so far (and what the cards recorded). */
+const filesOfRunNow = (
+  state: Pick<PipelineUiState, 'visits'>,
+  produced: Record<string, string[]>,
+): string[] => {
+  const written = new Set<string>()
+  for (const v of state.visits)
+    for (const f of v.files ?? []) if (f.change === 'written') written.add(f.path)
+  for (const list of Object.values(produced)) for (const p of list) written.add(p)
+  return [...written].sort()
+}
+
+/** What a run made: its site (the preview), its files - in the final answer, never "Nothing yet". */
+const RunOutputCard = ({
+  files,
+  onPreview,
+  onBrowse,
+  onZip,
+}: {
+  /** The paths the run's visits wrote (or its last snapshot holds). */
+  files: string[]
+  onPreview: (path: string) => void
+  onBrowse: () => void
+  onZip: () => void
+}) => {
+  if (!files.length) return null
+  const entry = entryPagesOf(files)[0]
+  return (
+    <div className="st-output" data-testid="run-output">
+      {entry ? (
+        <p className="st-output__lead">
+          <strong>The site is built:</strong> <code>{entry}</code>
+        </p>
+      ) : (
+        <p className="st-output__lead">
+          <strong>{files.length} files</strong> were written in this run.
+        </p>
+      )}
+      <div className="st-output__actions">
+        {entry ? (
+          <button type="button" className="st-btn st-btn--primary" onClick={() => onPreview(entry)}>
+            Preview site
+          </button>
+        ) : null}
+        <button type="button" className="st-btn" onClick={onBrowse}>
+          Open files ({files.length})
+        </button>
+        <button type="button" className="st-btn" onClick={onZip}>
+          Download .zip
+        </button>
+      </div>
+    </div>
+  )
 }
 
 // ── The model and its key ────────────────────────────────────────────────────
@@ -494,6 +577,9 @@ const LocalRunPanel = ({
   onBack,
   onCancel,
   onRunAgain,
+  renderVisitExtra,
+  final,
+  onOpenFile,
 }: {
   run: LocalRun
   definition: PipelineDefinition | undefined
@@ -502,6 +588,9 @@ const LocalRunPanel = ({
   onBack: () => void
   onCancel: () => void
   onRunAgain: () => void
+  renderVisitExtra: (visit: PipelineVisitView) => ReactNode
+  final: ReactNode
+  onOpenFile: (path: string, visit: PipelineVisitView) => void
 }) => {
   const state = live ?? run.state
   const controller = useMemo<PipelineController | undefined>(
@@ -512,8 +601,12 @@ const LocalRunPanel = ({
         : undefined),
     [live, run.state],
   )
+  const [focused, setFocused] = useState<string>()
   const again =
-    run.status === 'failed' || run.status === 'cancelled' || run.status === 'interrupted'
+    run.status === 'failed' ||
+    run.status === 'cancelled' ||
+    run.status === 'interrupted' ||
+    run.status === 'limit'
   return (
     <section className="st-run" aria-label={`Run ${run.runId}`}>
       <header className="st-run__head">
@@ -543,9 +636,11 @@ const LocalRunPanel = ({
       </header>
       {again ? (
         <p className="st-muted st-small">
-          Run again starts the whole pipeline over in this browser, on the same request. Resuming at
-          the node that failed, with the nodes before it answered from their records, takes an
-          executor.
+          Kept for this run: its request, every node visit (what it got, its output, its route and
+          why, its tool calls, tokens and cost), and the workspace files after each step. Run again
+          starts the whole pipeline over on the same request; “Run again from here” on a visit
+          starts at that node, with what it got then and the files as they were before it. A run
+          does not continue by itself after the page closes.
         </p>
       ) : null}
       {run.error && !live ? <p className="st-error st-run__error">{run.error}</p> : null}
@@ -559,6 +654,7 @@ const LocalRunPanel = ({
               autoFitMinZoom={0}
               minZoom={0.15}
               {...(controller ? { controller } : {})}
+              {...(focused ? { highlightNode: focused } : {})}
               showToolbar={false}
               showRunBar={false}
               showInspector={false}
@@ -573,36 +669,32 @@ const LocalRunPanel = ({
         </div>
         <div className="st-run__side">
           {run.input ? (
-            <div className="st-block">
-              <h3>Request</h3>
+            <details className="st-block">
+              <summary>
+                <h3>Request</h3>
+              </summary>
               <p className="st-text">{run.input}</p>
-            </div>
+            </details>
           ) : null}
-          <div className="st-block">
-            <h3>Nodes</h3>
-            <ul className="st-visits">
-              {(state?.visits ?? []).map((v) => (
-                <li key={`${v.nodeId}.${v.visit}`} className="st-visit" data-node={v.nodeId}>
-                  <div className="st-visit__head">
-                    <strong>{v.nodeId}</strong>
-                    {v.visit > 1 ? <span className="st-muted">visit {v.visit}</span> : null}
-                    <Status status={v.status} />
-                  </div>
-                  {v.route ? <span className="st-muted">route: {v.route}</span> : null}
-                  {v.error ? <p className="st-error">{v.error}</p> : null}
-                  {v.text ? <p className="st-text st-text--clip">{v.text}</p> : null}
-                </li>
-              ))}
-              {!state?.visits.length ? <li className="st-muted">No node has run.</li> : null}
-            </ul>
-          </div>
-          {run.status === 'done' && run.text ? (
-            <div className="st-block">
-              <h3>Answer</h3>
-              <p className="st-text" data-testid="run-answer">
-                {run.text}
-              </p>
+          {state && definition ? (
+            <div className="st-run__results awr-pipeline" data-awr-theme="dark">
+              <PipelineResults
+                state={state}
+                definition={definition}
+                renderContent={(text) => <Markdown text={text} />}
+                final={final}
+                onOpenFile={onOpenFile}
+                renderVisitExtra={renderVisitExtra}
+                onVisitFocus={(v) => setFocused(v?.nodeId)}
+              />
             </div>
+          ) : (
+            <p className="st-muted">No node has run.</p>
+          )}
+          {run.status === 'done' && run.text ? (
+            <p className="st-text st-visually-hidden" data-testid="run-answer">
+              {run.text}
+            </p>
           ) : null}
         </div>
       </div>
@@ -660,8 +752,19 @@ export const LocalStudio = ({
   const [, setTick] = useState(0)
   // The example chooser is open (on the first screen, or over the editor from the list's head).
   const [choosing, setChoosing] = useState(false)
-  // A page of the workspace open in the Preview pane.
-  const [previewPath, setPreviewPath] = useState<string>()
+  // A page open in the Preview pane: of the workspace, or of a snapshot after a node visit.
+  const [preview, setPreview] = useState<{ path: string; source?: FileSource; label?: string }>()
+  const setPreviewPath = (path: string | undefined) => setPreview(path ? { path } : undefined)
+  // The Files view: the workspace, or a snapshot of it after a visit.
+  const [browse, setBrowse] = useState<{
+    source?: FileSource
+    title: string
+    path?: string
+    zipSuffix?: string
+  }>()
+  // The snapshots of the workspace after each visit, by run.
+  const [snaps, setSnaps] = useState<Record<string, LocalSnapshot[]>>({})
+  const [lastRunId, setLastRunId] = useState<string>()
 
   // Which providers have a key: asked of the vault, the keys themselves not kept here.
   useEffect(() => {
@@ -785,6 +888,7 @@ export const LocalStudio = ({
 
   const start = (doc: PipelineDocument, request = '') => {
     setPreviewPath(undefined)
+    setBrowse(undefined)
     setStarted((n) => n + 1)
     setSelected(undefined)
     setVersions([])
@@ -1141,26 +1245,63 @@ export const LocalStudio = ({
   )
   // What each node wrote into the workspace this run (fs_write, generate_image): on its card.
   const [produced, setProduced] = useState<Record<string, string[]>>({})
-  const onEvent = useCallback((event: AgentEvent) => {
-    const e = event as AgentEvent & {
-      nodeId?: string
-      name?: string
-      output?: unknown
-      ok?: boolean
-    }
-    if (e.type === 'pipeline.started') setProduced({})
-    if (e.type !== 'step.tool-result' || !e.ok || !e.nodeId) return
-    const out = e.output as { written?: unknown; path?: unknown } | undefined
-    const path =
-      e.name === 'fs_write' && typeof out?.written === 'string'
-        ? out.written
-        : e.name === 'generate_image' && typeof out?.path === 'string'
-          ? out.path
-          : undefined
-    if (!path) return
-    const id = e.nodeId
-    setProduced((p) => ({ ...p, [id]: [...new Set([...(p[id] ?? []), path])] }))
-  }, [])
+  const snapQueue = useRef<Promise<unknown>>(Promise.resolve())
+  const snapshotNow = useCallback(
+    (runId: string, at: { nodeId?: string; visit?: number }) => {
+      // In order, one at a time: the workspace right after the visit that finished.
+      snapQueue.current = snapQueue.current
+        .then(async () => {
+          const list = await workspace.list('/')
+          const files = (
+            await Promise.all(list.map(async (info) => workspace.read(info.path)))
+          ).filter((f): f is NonNullable<typeof f> => Boolean(f))
+          const before = await store.snapshots(runId)
+          await store.putSnapshot({
+            runId,
+            seq: before.length,
+            ...(at.nodeId !== undefined ? { nodeId: at.nodeId } : {}),
+            ...(at.visit !== undefined ? { visit: at.visit } : {}),
+            files,
+          })
+          const all = await store.snapshots(runId)
+          setSnaps((m) => ({ ...m, [runId]: all }))
+        })
+        .catch(() => {})
+    },
+    [workspace, store],
+  )
+  const onEvent = useCallback(
+    (event: AgentEvent) => {
+      const e = event as AgentEvent & {
+        nodeId?: string
+        visit?: number
+        name?: string
+        output?: unknown
+        ok?: boolean
+        usage?: { inputTokens?: number; outputTokens?: number; totalTokens?: number }
+      }
+      const runId = liveRun.current?.run.runId
+      if (e.type === 'pipeline.started') {
+        setProduced({})
+        if (runId) snapshotNow(runId, {})
+      }
+      if (e.type === 'pipeline.node.finished' && runId)
+        snapshotNow(runId, { nodeId: e.nodeId, visit: e.visit })
+      if (e.type !== 'step.tool-result' || !e.ok || !e.nodeId) return
+      const out = e.output as { written?: unknown; path?: unknown } | undefined
+      const path =
+        e.name === 'fs_write' && typeof out?.written === 'string'
+          ? out.written
+          : e.name === 'generate_image' && typeof out?.path === 'string'
+            ? out.path
+            : undefined
+      if (!path) return
+      const id = e.nodeId
+      setProduced((p) => ({ ...p, [id]: [...new Set([...(p[id] ?? []), path])] }))
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [snapshotNow],
+  )
   const pipeline = usePipeline(definition ?? EMPTY, { resolveNode, onEvent })
   stopRef.current = pipeline.stop
   // A question left open when the run ended (stopped, failed) is not a question any more.
@@ -1180,14 +1321,20 @@ export const LocalStudio = ({
     liveRun.current = undefined
     onBusyChange(false)
     const at = Date.now()
+    const capped = pipeline.capped
+    const limitError =
+      capped && pipeline.status === 'done'
+        ? `Stopped at a limit: ${definition?.nodes.find((n) => n.id === capped.nodeId)?.name ?? capped.nodeId} reached its ${capped.reason === 'maxNodeVisits' ? 'visit limit' : 'run limit'}. The outputs and files below are what the run had then.`
+        : undefined
+    if (limitError) setError(limitError)
     const ended: LocalRun = {
       ...live.run,
-      status: STATUS_OF[pipeline.status] ?? 'failed',
+      status: endStatusOf(pipeline),
       endedAt: at,
       updatedAt: at,
       state: snapshotOf(pipeline),
       ...(pipeline.text ? { text: pipeline.text } : {}),
-      ...(pipeline.error ? { error: pipeline.error } : {}),
+      ...(limitError || pipeline.error ? { error: limitError ?? pipeline.error } : {}),
       ...(pipeline.failedNode ? { failedNode: pipeline.failedNode } : {}),
     }
     void store
@@ -1200,7 +1347,22 @@ export const LocalStudio = ({
       .catch((err) => setError(errorText(err)))
   }, [pipeline, store, onBusyChange])
 
-  const startRun = async (request: string) => {
+  // The run as it goes, after every visit: a page that closes mid-run leaves its outputs.
+  useEffect(() => {
+    const live = liveRun.current
+    if (!live || pipeline.status !== 'running' || !pipeline.visits.length) return
+    const timer = setTimeout(() => {
+      if (liveRun.current?.run.runId !== live.run.runId) return
+      void store.putRun({ ...live.run, state: snapshotOf(pipeline) }).catch(() => {})
+    }, 300)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pipeline.runs, pipeline.visits, store])
+
+  const startRun = async (
+    request: string,
+    options?: UsePipelineRunOptions & { fromRun?: string },
+  ) => {
     setError(undefined)
     setDeployment(undefined)
     setProduced({})
@@ -1226,6 +1388,9 @@ export const LocalStudio = ({
       createdAt: at,
       updatedAt: at,
       model: choiceLabel(choice),
+      ...(options?.start && options.fromRun
+        ? { startedAt: { nodeId: options.start.nodeId, fromRun: options.fromRun } }
+        : {}),
     }
     try {
       await store.putRun(record)
@@ -1234,10 +1399,14 @@ export const LocalStudio = ({
       return undefined
     }
     liveRun.current = { run: record, sawRunning: false }
+    setLastRunId(record.runId)
     onBusyChange(true)
     setRuns(await store.runs(target.name).catch(() => [record]))
     setNotice(`Run ${record.runId.slice(0, 8)} started on v${target.version} in this browser.`)
-    const result = await pipeline.run(request)
+    const result = await pipeline.run(
+      request,
+      options?.start ? { start: options.start } : undefined,
+    )
     // A run that could not start (an invalid definition) never showed `running`: it ended all the
     // same, and the effect above writes it now.
     if (liveRun.current?.run.runId === record.runId) {
@@ -1248,7 +1417,7 @@ export const LocalStudio = ({
   }
 
   const editorController = useMemo<PipelineController>(
-    () => ({ ...pipeline, run: startRun, stop: pipeline.stop }),
+    () => ({ ...pipeline, run: (input: string) => startRun(input), stop: pipeline.stop }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [pipeline, loaded, dirty, docNow, defaultModel, choice],
   )
@@ -1267,7 +1436,164 @@ export const LocalStudio = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingRun, loaded, dirty])
 
+  // Run again from a visit: the workspace as it was before it, the node handed what it got then.
+  const [pendingFrom, setPendingFrom] = useState<{
+    run: LocalRun
+    nodeId: string
+    from: { nodeId: string; name?: string; text: string }[]
+  }>()
+  const runFrom = async (run: LocalRun, visit: PipelineVisitView) => {
+    if (pipeline.isRunning) return
+    const state = run.state
+    const all = snaps[run.runId] ?? (await store.snapshots(run.runId))
+    const before = snapshotBefore(all, visit)
+    const name = (id: string) => openRunDef?.nodes.find((n) => n.id === id)?.name ?? id
+    if (
+      !window.confirm(
+        `Run again from ${name(visit.nodeId)}? The workspace files are put back as they were before it${before ? '' : ' (no snapshot: they stay as they are now)'}, and it starts with what it got in that run.`,
+      )
+    )
+      return
+    if (before) {
+      for (const f of await workspace.list('/')) await workspace.delete(f.path)
+      for (const f of before.files) {
+        const blob = await store.blob(f.hash)
+        if (blob)
+          await workspace.write(f.path, blob.content, {
+            mimeType: blob.mimeType,
+            encoding: blob.encoding,
+          })
+      }
+    }
+    const from = (visit.inputs ?? visit.from.map((nodeId) => ({ nodeId }))).map((input) => {
+      const v = state?.visits.find(
+        (x) => x.nodeId === input.nodeId && 'visit' in input && x.visit === input.visit,
+      )
+      return { nodeId: input.nodeId, name: name(input.nodeId), text: v?.text ?? '' }
+    })
+    await open(run.pipeline, run.version)
+    setTab('editor')
+    setInput(run.input)
+    setPendingFrom({ run, nodeId: visit.nodeId, from })
+  }
+  useEffect(() => {
+    if (!pendingFrom || !loaded?.version || dirty) return
+    const p = pendingFrom
+    setPendingFrom(undefined)
+    void startRun(p.run.input, {
+      start: { nodeId: p.nodeId, from: p.from },
+      fromRun: p.run.runId,
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingFrom, loaded, dirty])
+
+  // A visit's extra details: the files after it, and Run again from here.
+  const visitExtra = (runId: string | undefined, run: LocalRun | undefined) => {
+    const ExtraOf = (visit: PipelineVisitView) => {
+      const snap = runId ? snapshotAfter(snaps[runId], visit) : undefined
+      const name = definitionOf(visit.nodeId)
+      const label = `after ${name}${visit.visit > 1 ? ` · visit ${visit.visit}` : ''}`
+      const source = snap ? snapshotSource(store, snap) : undefined
+      const entry = snap ? entryPagesOf(snap.files.map((f) => f.path))[0] : undefined
+      return (
+        <section className="awr-pvisit__part st-visit__extra" data-part="snapshot">
+          <h4 className="awr-pvisit__label">Files {label}</h4>
+          {snap && source ? (
+            <div className="st-output__actions">
+              <span className="st-muted st-small">{snap.files.length} files</span>
+              {entry ? (
+                <button
+                  type="button"
+                  className="st-btn st-btn--small st-btn--primary"
+                  onClick={() => setPreview({ path: entry, source, label })}
+                >
+                  Preview site
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="st-btn st-btn--small"
+                onClick={() =>
+                  setBrowse({
+                    source,
+                    title: `Files ${label}`,
+                    zipSuffix: `-${visit.nodeId}-${visit.visit}`,
+                  })
+                }
+              >
+                Open files
+              </button>
+              <button
+                type="button"
+                className="st-btn st-btn--small"
+                onClick={() =>
+                  void downloadZip(source, '/', `-${visit.nodeId}-${visit.visit}`).catch((e) =>
+                    setError(errorText(e)),
+                  )
+                }
+              >
+                Download .zip
+              </button>
+            </div>
+          ) : (
+            <p className="st-muted st-small">
+              {visit.status === 'running' ? 'After it finishes.' : 'No snapshot of this visit.'}
+            </p>
+          )}
+          {run && !pipeline.isRunning && visit.status !== 'running' ? (
+            <button
+              type="button"
+              className="st-btn st-btn--small"
+              onClick={() => void runFrom(run, visit)}
+            >
+              Run again from here
+            </button>
+          ) : null}
+        </section>
+      )
+    }
+    return ExtraOf
+  }
+  const definitionOf = (id: string) =>
+    (openRunDef ?? definition)?.nodes.find((n) => n.id === id)?.name ?? id
+
+  // The files a run wrote: from its visits (the live run) or its last snapshot (a past one).
+  const filesOfRun = (state: PipelineUiState | undefined, runId: string | undefined): string[] => {
+    const written = new Set<string>()
+    for (const v of state?.visits ?? [])
+      for (const f of v.files ?? []) if (f.change === 'written') written.add(f.path)
+    for (const list of Object.values(produced)) for (const p of list) written.add(p)
+    if (!written.size && runId) {
+      const last = snaps[runId]?.at(-1)
+      for (const f of last?.files ?? []) written.add(f.path)
+    }
+    return [...written].sort()
+  }
+  const outputCard = (state: PipelineUiState | undefined, runId: string | undefined) => {
+    const files = filesOfRun(state, runId)
+    const last = runId ? snaps[runId]?.at(-1) : undefined
+    const source =
+      last && runId !== liveId ? snapshotSource(store, last) : workspaceSource(workspace)
+    return (
+      <RunOutputCard
+        files={files}
+        onPreview={(path) => setPreview({ path, source })}
+        onBrowse={() =>
+          setBrowse({
+            source,
+            title: last && runId !== liveId ? 'Files at the end of the run' : 'Workspace',
+          })
+        }
+        onZip={() => void downloadZip(source, '/').catch((e) => setError(errorText(e)))}
+      />
+    )
+  }
+
   const openRunPanel = async (run: LocalRun) => {
+    void store
+      .snapshots(run.runId)
+      .then((all) => setSnaps((m) => ({ ...m, [run.runId]: all })))
+      .catch(() => {})
     setOpenRun(run)
     setOpenRunDef(undefined)
     try {
@@ -1280,11 +1606,37 @@ export const LocalStudio = ({
 
   const running = pipeline.isRunning
   const liveId = running ? liveRun.current?.run.runId : undefined
+  const entryOfLastRun = entryPagesOf(filesOfRunNow(pipeline, produced))[0]
 
   let work: ReactNode
-  if (previewPath) {
+  if (preview) {
     work = (
-      <SitePreview vfs={workspace} path={previewPath} onClose={() => setPreviewPath(undefined)} />
+      <SitePreview
+        vfs={preview.source ?? workspaceSource(workspace)}
+        path={preview.path}
+        {...(preview.label ? { label: preview.label } : {})}
+        onClose={() => setPreview(undefined)}
+      />
+    )
+  } else if (browse) {
+    work = (
+      <FilesView
+        source={browse.source ?? workspaceSource(workspace)}
+        title={browse.title}
+        {...(browse.path ? { initialPath: browse.path } : {})}
+        {...(browse.zipSuffix ? { zipSuffix: browse.zipSuffix } : {})}
+        onClose={() => setBrowse(undefined)}
+        onPreview={(path) =>
+          setPreview({
+            path,
+            ...(browse.source ? { source: browse.source, label: browse.title } : {}),
+          })
+        }
+        {...(browse.source
+          ? {}
+          : { onDelete: async (path: string) => void (await workspace.delete(path)) })}
+        refreshKey={`${runs.length}:${pipeline.status}:${pipeline.runs}`}
+      />
     )
   } else if (!definition) {
     work =
@@ -1447,6 +1799,20 @@ export const LocalStudio = ({
             {notice}
           </p>
         ) : null}
+        {!running && pipeline.status !== 'idle' && entryOfLastRun ? (
+          <div className="st-notice st-notice--site" role="status" data-testid="site-ready">
+            <span>
+              The run built a site: <code>{entryOfLastRun}</code>
+            </span>
+            <button
+              type="button"
+              className="st-btn st-btn--small st-btn--primary"
+              onClick={() => setPreviewPath(entryOfLastRun)}
+            >
+              Preview site
+            </button>
+          </div>
+        ) : null}
         {error ? (
           <p className="st-error" role="alert">
             {error}
@@ -1465,6 +1831,24 @@ export const LocalStudio = ({
               minZoom={0.15}
               controller={editorController}
               models={modelOptions}
+              allowFullscreen
+              onOpenFile={(path, visit) => {
+                const snap = lastRunId ? snapshotAfter(snaps[lastRunId], visit) : undefined
+                setBrowse({
+                  ...(snap ? { source: snapshotSource(store, snap) } : {}),
+                  title: snap
+                    ? `Files after ${definitionOf(visit.nodeId)}${visit.visit > 1 ? ` · visit ${visit.visit}` : ''}`
+                    : 'Workspace',
+                  path,
+                })
+              }}
+              renderVisitExtra={visitExtra(
+                lastRunId,
+                runs.find((r) => r.runId === lastRunId),
+              )}
+              slots={{
+                resultsFinal: outputCard(pipeline, lastRunId),
+              }}
               renderContent={(text) => <Markdown text={text} />}
               renderNode={({ node: n, card }) =>
                 produced[n.id]?.length ? (
@@ -1505,6 +1889,16 @@ export const LocalStudio = ({
             onBack={() => setOpenRun(undefined)}
             onCancel={pipeline.stop}
             onRunAgain={() => void runAgain(openRun)}
+            renderVisitExtra={visitExtra(openRun.runId, openRun)}
+            final={outputCard(liveId === openRun.runId ? pipeline : openRun.state, openRun.runId)}
+            onOpenFile={(path, visit) => {
+              const snap = snapshotAfter(snaps[openRun.runId], visit)
+              setBrowse({
+                ...(snap ? { source: snapshotSource(store, snap) } : {}),
+                title: snap ? `Files after ${definitionOf(visit.nodeId)}` : 'Workspace',
+                path,
+              })
+            }}
           />
         ) : (
           <div className="st-runs">
@@ -1542,7 +1936,9 @@ export const LocalStudio = ({
               <p className="st-muted st-pad">No runs yet: start one from the editor’s Run bar.</p>
             ) : null}
             <p className="st-muted st-small st-pad">
-              Kept in this browser: the last 50 runs of each pipeline.
+              Kept in this browser: the last 50 runs of each pipeline - each one’s node visits,
+              written after every step (a run a closed page left behind keeps what it had), and the
+              workspace files after every step.
             </p>
           </div>
         )}
@@ -1568,7 +1964,8 @@ export const LocalStudio = ({
         <FilesPanel
           vfs={workspace}
           onPreview={setPreviewPath}
-          refreshKey={`${runs.length}:${pipeline.status}`}
+          onBrowse={(path) => setBrowse({ title: 'Workspace', ...(path ? { path } : {}) })}
+          refreshKey={`${runs.length}:${pipeline.status}:${pipeline.runs}`}
         />
         <aside className="st-side" aria-label="Pipelines">
           <div className="st-side__head">
