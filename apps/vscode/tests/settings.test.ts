@@ -4,6 +4,7 @@ import test from 'node:test'
 import { cleanKey, createKeyStore, secretNameOf } from '../src/keys.ts'
 import {
   SettingsError,
+  SetupNeededError,
   buildModel,
   checkBaseUrl,
   providersOf,
@@ -39,9 +40,14 @@ test('another provider needs its own model id; an OpenAI-compatible server its b
     () => resolveStages(s({ planner: { provider: 'google', id: '', baseUrl: '' } })),
     /dudkoAgent\.planner\.id/,
   )
+  // No model, no provider: the chat's setup card (never a setting to type a model id into).
   assert.throws(
     () => resolveStages(s({ model: { provider: 'anthropic', id: ' ', baseUrl: '' } })),
-    /dudkoAgent\.model\.id/,
+    (err: Error) => err instanceof SetupNeededError && err.missing === 'model',
+  )
+  assert.throws(
+    () => resolveStages(s({ model: { provider: '', id: '', baseUrl: '' } })),
+    (err: Error) => err instanceof SetupNeededError && err.missing === 'key',
   )
   assert.throws(
     () => resolveStages(s({ model: { provider: 'nope', id: 'x', baseUrl: '' } })),

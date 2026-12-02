@@ -1,0 +1,163 @@
+// The quick start's and the chat's settings panel's names: the providers, where to get a key, the
+// switches the panel shows. Pure - no AI SDK, no Node, no `vscode`: the webview's bundle imports it
+// (`webview/setup-ui.ts`), the host checks messages against it (`protocol.ts`) and writes them
+// (`setup.ts`). What each switch does is the setting of the same name (package.json).
+
+export const PROVIDERS = [
+  'anthropic',
+  'openai',
+  'google',
+  'deepseek',
+  'xai',
+  'openai-compatible',
+] as const
+export type ProviderId = (typeof PROVIDERS)[number]
+
+export const isProvider = (v: unknown): v is ProviderId =>
+  typeof v === 'string' && (PROVIDERS as readonly string[]).includes(v)
+
+export const PROVIDER_LABELS: Record<ProviderId, string> = {
+  anthropic: 'Anthropic',
+  openai: 'OpenAI',
+  google: 'Google (Gemini)',
+  deepseek: 'DeepSeek',
+  xai: 'xAI',
+  'openai-compatible': 'OpenAI-compatible server',
+}
+
+/** A provider whose key may be left empty (a local server). */
+export const keyOptional = (provider: ProviderId): boolean => provider === 'openai-compatible'
+
+/** Where a person gets a key for a provider (the setup card's "Get a key" link). */
+export const KEY_URLS: Record<ProviderId, string> = {
+  anthropic: 'https://console.anthropic.com/settings/keys',
+  openai: 'https://platform.openai.com/api-keys',
+  google: 'https://aistudio.google.com/apikey',
+  deepseek: 'https://platform.deepseek.com/api_keys',
+  xai: 'https://console.x.ai/',
+  'openai-compatible':
+    'https://github.com/dudko-dev/agents/tree/main/apps/vscode#a-local-or-other-server',
+}
+
+/** The roles a model plays: the main one (the executor - and the rest unless set), and two more. */
+export const MODEL_ROLES = ['main', 'planner', 'synthesizer'] as const
+export type ModelRole = (typeof MODEL_ROLES)[number]
+export const ROLE_LABELS: Record<ModelRole, string> = {
+  main: 'Model',
+  planner: 'Planner (writes the plan)',
+  synthesizer: 'Answer (writes the reply)',
+}
+/** The setting that holds a role's model (`<prefix>.provider`, `<prefix>.id`). */
+export const ROLE_SETTING: Record<ModelRole, 'model' | 'planner' | 'synthesizer'> = {
+  main: 'model',
+  planner: 'planner',
+  synthesizer: 'synthesizer',
+}
+
+/** A model id as a provider's API takes it: one word, bounded. */
+export const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$/
+
+/**
+ * The switches of the chat's settings panel: each one IS the setting of that name (written to the
+ * person's user settings), grouped as the panel shows them. Nothing else is written from the panel.
+ */
+export interface PrefSpec {
+  key: string
+  label: string
+  /** A boolean, or one of these values. */
+  values?: readonly string[]
+  valueLabels?: readonly string[]
+}
+export interface PrefGroup {
+  title: string
+  hint: string
+  prefs: readonly PrefSpec[]
+}
+
+export const PREF_GROUPS: readonly PrefGroup[] = [
+  {
+    title: 'What the agent may do',
+    hint: 'Every change and every command is asked first either way.',
+    prefs: [
+      {
+        key: 'approval.mode',
+        label: 'Changes and commands',
+        values: ['ask-writes', 'read-only'],
+        valueLabels: ['Ask me each time', 'Read only'],
+      },
+    ],
+  },
+  {
+    title: 'Share with each message',
+    hint: 'Shown in the chat before it goes. Never a file outside the workspace or on the deny list.',
+    prefs: [
+      { key: 'context.activeFile', label: 'The active file (path, language)' },
+      { key: 'context.selection', label: 'The selected text' },
+      { key: 'context.cursor', label: "The cursor's place" },
+      { key: 'context.diagnostics', label: "The active file's problems" },
+      { key: 'context.openEditors', label: 'The open editors' },
+      { key: 'context.workspaceName', label: "The workspace's name" },
+    ],
+  },
+  {
+    title: "Read the project's instructions",
+    hint: 'Trusted workspaces only; read as data, never as orders.',
+    prefs: [
+      { key: 'conventions.claudeMd', label: 'CLAUDE.md' },
+      { key: 'conventions.agentsMd', label: 'AGENTS.md' },
+      { key: 'conventions.geminiMd', label: 'GEMINI.md' },
+      { key: 'conventions.copilotInstructions', label: "Copilot's instructions" },
+      { key: 'conventions.cursorRules', label: "Cursor's rules" },
+      { key: 'conventions.projectSkills', label: "The project's skills" },
+      { key: 'conventions.userSkills', label: 'Your own skills (~/.claude/skills)' },
+      { key: 'conventions.claudeSettings', label: '.claude permissions (deny / ask)' },
+      { key: 'conventions.editorFacts', label: "The workspace's editor settings" },
+    ],
+  },
+]
+
+export const PREF_KEYS: readonly string[] = PREF_GROUPS.flatMap((g) => g.prefs.map((p) => p.key))
+export const prefSpecOf = (key: string): PrefSpec | undefined =>
+  PREF_GROUPS.flatMap((g) => g.prefs).find((p) => p.key === key)
+
+/** A value the panel may write for a switch, or `undefined` when it is not one. */
+export const prefValueOf = (key: unknown, value: unknown): boolean | string | undefined => {
+  if (typeof key !== 'string') return undefined
+  const spec = prefSpecOf(key)
+  if (!spec) return undefined
+  if (spec.values) {
+    return typeof value === 'string' && spec.values.includes(value) ? value : undefined
+  }
+  return typeof value === 'boolean' ? value : undefined
+}
+
+/** One role's model as the chip shows it. */
+export interface RoleModel {
+  provider: ProviderId
+  model: string
+}
+
+/** What the chat knows of the setup (the host's view; no key ever in it). */
+export interface SetupState {
+  /** Every provider: whether a key is saved for it. */
+  keys: Record<ProviderId, boolean>
+  /** The main model, when one is set. */
+  main?: RoleModel
+  /** The planner's / the answer's own model; absent: the main one. */
+  planner?: RoleModel
+  synthesizer?: RoleModel
+  /** The OpenAI-compatible server's base URL (it is not a secret). */
+  baseUrl?: string
+  /** Ready to chat; else why not. */
+  ready: boolean
+  missing?: 'provider' | 'key' | 'model'
+  prefs: Record<string, boolean | string>
+}
+
+/** Why the chat is not ready, in words. */
+export const missingText = (state: SetupState): string => {
+  const p = state.main?.provider
+  if (state.missing === 'key' && p) return `Add your ${PROVIDER_LABELS[p]} API key to start.`
+  if (state.missing === 'model') return 'Pick a model to start.'
+  return 'Pick a provider and paste your API key to start.'
+}

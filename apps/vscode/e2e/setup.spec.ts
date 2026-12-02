@@ -1,0 +1,398 @@
+import { expect, test, type Page } from '@playwright/test'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createServer, type Server } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createAgentRunner } from '../src/agent-runner.ts'
+import { createLocalGateway } from '../src/gateway.ts'
+import { createKeyStore } from '../src/keys.ts'
+import type { HostMessage } from '../src/protocol.ts'
+import { createSetup } from '../src/setup.ts'
+import { createViewChannel, webviewHtml } from '../src/view-channel.ts'
+import { fsHost, tempDir } from '../tests/helpers/fs-host.ts'
+import { readFileScript, scriptedModel } from '../tests/helpers/scripted-model.ts'
+
+/**
+ * The quick start in the chat's webview: no key → the setup card in the chat's place; a provider
+ * picked, a key pasted and saved → the host checks it against the provider's listing (a stand-in
+ * here), keeps it, picks the model → the chat; the model chip and the settings panel. The key goes
+ * to the host once and never comes back to the page. Renders under VS Code's Dark Modern, Light
+ * Modern and High Contrast colours (`SHOTS` = a folder: the PNGs are written there).
+ */
+
+const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist', 'webview')
+const TYPES: Record<string, string> = { '.js': 'text/javascript', '.css': 'text/css' }
+const SHOTS = process.env.SHOTS
+
+let server: Server
+let origin: string
+
+test.beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', 'http://x')
+    if (url.pathname === '/view.html') {
+      res.writeHead(200, { 'content-type': 'text/html' })
+      res.end(
+        webviewHtml({
+          cspSource: origin,
+          nonce: 'test-nonce',
+          scriptUri: `${origin}/main.js`,
+          styleUri: `${origin}/webview.css`,
+          lang: 'en',
+          preamble:
+            'window.acquireVsCodeApi = () => ({ postMessage: (m) => window.toHost(JSON.parse(JSON.stringify(m))) })',
+        }),
+      )
+      return
+    }
+    const file = path.join(dist, path.normalize(url.pathname))
+    if (!file.startsWith(dist)) return void res.writeHead(404).end()
+    try {
+      const body = await readFile(file)
+      res.writeHead(200, {
+        'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream',
+      })
+      res.end(body)
+    } catch {
+      res.writeHead(404).end()
+    }
+  })
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r))
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+})
+test.afterAll(() => new Promise<void>((r) => server.close(() => r())))
+
+/** VS Code's colours for a theme, as the workbench sets them on a webview's <html>. */
+const THEMES = {
+  'dark-modern': {
+    bodyClass: 'vscode-dark',
+    vars: {
+      'sideBar-background': '#181818',
+      'editor-background': '#1f1f1f',
+      foreground: '#cccccc',
+      descriptionForeground: '#9d9d9d',
+      'button-background': '#0078d4',
+      'button-foreground': '#ffffff',
+      'button-hoverBackground': '#026ec1',
+      'button-secondaryBackground': '#313131',
+      'button-secondaryForeground': '#cccccc',
+      'input-background': '#313131',
+      'input-foreground': '#cccccc',
+      'input-border': '#3c3c3c',
+      'input-placeholderForeground': '#989898',
+      'dropdown-background': '#313131',
+      'dropdown-foreground': '#cccccc',
+      'dropdown-border': '#3c3c3c',
+      'widget-border': '#313131',
+      focusBorder: '#0078d4',
+      'textBlockQuote-background': '#2b2b2b',
+      'textBlockQuote-border': '#616161',
+      'textCodeBlock-background': '#2b2b2b',
+      'textLink-foreground': '#4daafc',
+      'badge-background': '#616161',
+      'badge-foreground': '#f8f8f8',
+      'list-hoverBackground': '#2a2d2e',
+      'list-activeSelectionBackground': '#04395e',
+      'list-activeSelectionForeground': '#ffffff',
+      errorForeground: '#f85149',
+      'testing-iconPassed': '#73c991',
+      'quickInput-background': '#222222',
+      'quickInput-foreground': '#cccccc',
+      'toolbar-hoverBackground': '#5a5d5e50',
+    },
+  },
+  'light-modern': {
+    bodyClass: 'vscode-light',
+    vars: {
+      'sideBar-background': '#f8f8f8',
+      'editor-background': '#ffffff',
+      foreground: '#3b3b3b',
+      descriptionForeground: '#3b3b3b',
+      'button-background': '#005fb8',
+      'button-foreground': '#ffffff',
+      'button-hoverBackground': '#0258a8',
+      'button-secondaryBackground': '#e5e5e5',
+      'button-secondaryForeground': '#3b3b3b',
+      'input-background': '#ffffff',
+      'input-foreground': '#3b3b3b',
+      'input-border': '#cecece',
+      'input-placeholderForeground': '#767676',
+      'dropdown-background': '#ffffff',
+      'dropdown-foreground': '#3b3b3b',
+      'dropdown-border': '#cecece',
+      'widget-border': '#e5e5e5',
+      focusBorder: '#005fb8',
+      'textBlockQuote-background': '#f8f8f8',
+      'textBlockQuote-border': '#e5e5e5',
+      'textCodeBlock-background': '#f0f0f0',
+      'textLink-foreground': '#005fb8',
+      'badge-background': '#cccccc',
+      'badge-foreground': '#3b3b3b',
+      'list-hoverBackground': '#f2f2f2',
+      'list-activeSelectionBackground': '#e8e8e8',
+      'list-activeSelectionForeground': '#000000',
+      errorForeground: '#f85149',
+      'testing-iconPassed': '#388a34',
+      'quickInput-background': '#f8f8f8',
+      'quickInput-foreground': '#3b3b3b',
+      'toolbar-hoverBackground': '#b8b8b850',
+    },
+  },
+  'high-contrast': {
+    bodyClass: 'vscode-high-contrast',
+    vars: {
+      'sideBar-background': '#000000',
+      'editor-background': '#000000',
+      foreground: '#ffffff',
+      descriptionForeground: '#ffffff',
+      'button-background': '#000000',
+      'button-foreground': '#ffffff',
+      'button-border': '#6fc3df',
+      'button-secondaryBackground': '#000000',
+      'button-secondaryForeground': '#ffffff',
+      'input-background': '#000000',
+      'input-foreground': '#ffffff',
+      'input-border': '#6fc3df',
+      'input-placeholderForeground': '#ffffffb3',
+      'dropdown-background': '#000000',
+      'dropdown-foreground': '#ffffff',
+      'dropdown-border': '#6fc3df',
+      'widget-border': '#6fc3df',
+      contrastBorder: '#6fc3df',
+      focusBorder: '#f38518',
+      'textBlockQuote-background': '#000000',
+      'textBlockQuote-border': '#ffffff',
+      'textCodeBlock-background': '#000000',
+      'textLink-foreground': '#21a6ff',
+      'badge-background': '#000000',
+      'badge-foreground': '#ffffff',
+      'list-hoverBackground': '#000000',
+      errorForeground: '#f48771',
+      'testing-iconPassed': '#73c991',
+      'quickInput-background': '#000000',
+      'quickInput-foreground': '#ffffff',
+    },
+  },
+} as const
+
+const applyTheme = async (page: Page, name: keyof typeof THEMES) => {
+  const theme = THEMES[name]
+  const css = `html { ${Object.entries(theme.vars)
+    .map(([k, v]) => `--vscode-${k}: ${v};`)
+    .join(
+      ' ',
+    )} --vscode-font-family: system-ui, sans-serif; --vscode-font-size: 13px; --vscode-editor-font-family: monospace; }`
+  await page.addStyleTag({ content: css })
+  await page.evaluate((cls) => {
+    document.body.classList.remove('vscode-dark', 'vscode-light', 'vscode-high-contrast')
+    document.body.classList.add(cls)
+  }, theme.bodyClass)
+}
+
+const shot = async (page: Page, name: string) => {
+  if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `vscode-${name}.png`) })
+}
+
+/** The host's side: a setup over in-memory settings and keys, a scripted agent built from them. */
+const host = async () => {
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  await writeFile(path.join(root, 'src', 'main.ts'), 'export const greeting = "hi from setup"\n')
+  const settings = new Map<string, unknown>([
+    ['model.provider', ''],
+    ['model.id', ''],
+    ['approval.mode', 'ask-writes'],
+    ['context.selection', false],
+    ['conventions.claudeMd', true],
+  ])
+  const secrets = new Map<string, string>()
+  const keys = createKeyStore({
+    get: async (k) => secrets.get(k),
+    store: async (k, v) => void secrets.set(k, v),
+    delete: async (k) => void secrets.delete(k),
+  })
+  const listedWith: (string | undefined)[] = []
+  const { model } = scriptedModel(readFileScript('src/main.ts'))
+  let runner: ReturnType<typeof createAgentRunner>
+  const setup = createSetup({
+    read: (k) => settings.get(k),
+    write: async (k, v) => {
+      if (v === undefined) settings.delete(k)
+      else settings.set(k, v)
+    },
+    keys,
+    // The provider's listing, stood in for: what a key of the right shape gets.
+    list: async (_provider, key) => {
+      listedWith.push(key)
+      if (key !== 'sk-ant-test-key')
+        throw new Error('the provider refused the key - check it and paste it again')
+      return [
+        { id: 'claude-opus-9', label: 'Claude Opus 9' },
+        { id: 'claude-sonnet-9', label: 'Claude Sonnet 9' },
+        { id: 'claude-haiku-9', label: 'Claude Haiku 9' },
+      ]
+    },
+    changed: () => runner?.invalidate(),
+  })
+  runner = createAgentRunner({
+    settings: () => ({
+      model: {
+        provider: String(settings.get('model.provider') ?? ''),
+        id: String(settings.get('model.id') ?? ''),
+        baseUrl: '',
+      },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 4,
+    }),
+    key: (p) => keys.get(p),
+    host: fsHost([{ name: 'project', path: root }]),
+    // No network: the scripted model once the setup is done (the settings still decide).
+    modelOverride: () => (settings.get('model.id') ? model : undefined),
+  })
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  return { setup, settings, secrets, listedWith, gateway, runner }
+}
+
+const openView = async (page: Page, h: Awaited<ReturnType<typeof host>>) => {
+  const posted: HostMessage[] = []
+  let chain = Promise.resolve()
+  let session: string | undefined
+  const channel = createViewChannel({
+    handler: h.gateway.handle,
+    post: (m) => {
+      posted.push(m)
+      chain = chain.then(() =>
+        page.evaluate((msg) => window.postMessage(msg, '*'), m).catch(() => {}),
+      )
+    },
+    lang: () => 'en',
+    session: () => session,
+    setSession: (id) => void (session = id),
+    onCommand: () => {},
+    setup: h.setup,
+  })
+  await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
+  await page.goto(`${origin}/view.html`)
+  return { channel, posted }
+}
+
+test.use({ viewport: { width: 400, height: 640 } })
+
+test('the quick start: no key → the setup card; a key pasted → the model picked → the chat; the key never comes back', async ({
+  page,
+}) => {
+  const h = await host()
+  await page.goto('about:blank')
+  const { posted } = await openView(page, h)
+  await applyTheme(page, 'dark-modern')
+  const card = page.locator('#setup-card')
+  await expect(card).toBeVisible()
+  await expect(page.locator('dd-agent-chat')).toBeHidden()
+  await expect(card.getByText('Pick a provider and paste your API key to start.')).toBeVisible()
+  await shot(page, 'setup-empty')
+
+  await card.getByRole('button', { name: 'Anthropic' }).click()
+  const field = card.getByLabel('Paste your Anthropic API key')
+  await expect(field).toBeVisible()
+  await expect(field).toHaveAttribute('type', 'password')
+  await expect(card.getByRole('link', { name: 'Get a key' })).toHaveAttribute(
+    'href',
+    'https://console.anthropic.com/settings/keys',
+  )
+  // A key the provider refuses: said on the card, not saved.
+  await field.fill('sk-wrong')
+  await card.getByRole('button', { name: 'Save and start' }).click()
+  await expect(card.getByText(/The key was not saved: the provider refused the key/)).toBeVisible()
+  expect(h.secrets.size).toBe(0)
+
+  await field.fill('sk-ant-test-key')
+  await shot(page, 'setup-key')
+  await card.getByRole('button', { name: 'Save and start' }).click()
+  // Ready: the chat in the card's place, the model picked from the listing (its middle tier).
+  await expect(page.locator('dd-agent-chat')).toBeVisible()
+  await expect(card).toBeHidden()
+  await expect(page.locator('#model-chip')).toContainText('claude-sonnet-9')
+  expect(h.settings.get('model.id')).toBe('claude-sonnet-9')
+  expect(h.secrets.get('dudkoAgent.apiKey.anthropic')).toBe('sk-ant-test-key')
+  // The page holds no key: the field was cleared, nothing the host sent carries it.
+  expect(JSON.stringify(posted)).not.toContain('sk-ant-test-key')
+  await shot(page, 'ready')
+
+  // A turn: the plan, read_file, the answer.
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await box.fill('What does src/main.ts export?')
+  await box.press('Enter')
+  await expect(chat.getByText(/The file starts with: export const greeting/)).toBeVisible()
+  await chat
+    .getByText(/1 tool call/)
+    .first()
+    .click()
+    .catch(() => {})
+  await shot(page, 'chat-tool-call')
+
+  // The model chip: switch the model, a model per role.
+  await page.locator('#model-chip').click()
+  const menu = page.locator('#model-menu')
+  await expect(menu).toBeVisible()
+  await expect(menu.getByLabel('Model: model')).toHaveValue('claude-sonnet-9')
+  await shot(page, 'model-chip')
+  await menu.getByLabel('Model: model').selectOption('claude-opus-9')
+  await expect.poll(() => h.settings.get('model.id')).toBe('claude-opus-9')
+  await page.locator('#model-chip').click()
+
+  // The settings panel: keys and the grouped switches - each written as the user setting.
+  await page.locator('#settings-button').click()
+  const panel = page.locator('#settings-panel')
+  await expect(panel.locator('[data-provider="anthropic"]')).toContainText('Connected ✓')
+  await panel.locator('input[data-pref="context.selection"]').check()
+  await expect.poll(() => h.settings.get('context.selection')).toBe(true)
+  await shot(page, 'settings-switches')
+  await panel.evaluate((el) => (el.scrollTop = 0))
+  await shot(page, 'settings')
+  // Remove the key: the card again.
+  await panel.locator('[data-provider="anthropic"]').getByRole('button', { name: 'Remove' }).click()
+  await expect.poll(() => h.secrets.size).toBe(0)
+  await panel.getByRole('button', { name: 'Close the settings' }).click()
+  await expect(card).toBeVisible()
+  h.gateway.close()
+  await h.runner.dispose()
+})
+
+for (const theme of Object.keys(THEMES) as (keyof typeof THEMES)[]) {
+  test(`the chat in ${theme}: answers on the panel, the person's message a quiet tint`, async ({
+    page,
+  }) => {
+    const h = await host()
+    await h.setup.saveKey('anthropic', 'sk-ant-test-key')
+    await openView(page, h)
+    await applyTheme(page, theme)
+    const chat = page.locator('dd-agent-chat')
+    const box = chat.getByRole('textbox')
+    await box.fill('What does src/main.ts export?')
+    await box.press('Enter')
+    await expect(chat.getByText(/The file starts with: export const greeting/)).toBeVisible()
+    // No slab behind the answer: its bubble is transparent; the person's is not the button colour.
+    const colours = await chat.evaluate((el) => {
+      const root = el.shadowRoot ?? el
+      const bg = (sel: string) => {
+        const node = root.querySelector(sel)
+        return node ? getComputedStyle(node).backgroundColor : 'none'
+      }
+      return {
+        assistant: bg('.awr-msg--assistant .awr-msg__bubble'),
+        user: bg('.awr-msg--user .awr-msg__bubble'),
+        button: getComputedStyle(document.documentElement).getPropertyValue(
+          '--vscode-button-background',
+        ),
+      }
+    })
+    expect(colours.assistant).toBe('rgba(0, 0, 0, 0)')
+    expect(colours.user).not.toBe('rgb(0, 120, 212)')
+    await shot(page, `theme-${theme}`)
+    h.gateway.close()
+    await h.runner.dispose()
+  })
+}

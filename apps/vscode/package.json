@@ -36,7 +36,7 @@
     }
   },
   "engines": {
-    "vscode": "^1.101.0",
+    "vscode": "^1.104.0",
     "node": ">=22.6.0"
   },
   "categories": [
@@ -77,7 +77,7 @@
   },
   "contributes": {
     "viewsContainers": {
-      "activitybar": [
+      "secondarySidebar": [
         {
           "id": "dudkoAgent",
           "title": "Agent",
@@ -95,6 +95,12 @@
       ]
     },
     "commands": [
+      {
+        "command": "dudkoAgent.openChat",
+        "title": "Open Chat",
+        "category": "Agent",
+        "icon": "media/agent.svg"
+      },
       {
         "command": "dudkoAgent.newChat",
         "title": "New Chat",
@@ -180,274 +186,384 @@
         }
       ]
     },
-    "configuration": {
-      "title": "Agent",
-      "properties": {
-        "dudkoAgent.model.provider": {
-          "type": "string",
-          "enum": [
-            "anthropic",
-            "openai",
-            "google",
-            "deepseek",
-            "xai",
-            "openai-compatible"
-          ],
-          "default": "anthropic",
-          "markdownDescription": "The provider of the executor's model (the stage that calls the tools) - and of every stage that names no provider of its own. `openai-compatible` is any server with OpenAI's Chat Completions API (OpenRouter, Ollama, LM Studio, vLLM): set `#dudkoAgent.model.baseUrl#`. The key is kept in VS Code's secret storage: **Agent: Set API Key…**."
-        },
-        "dudkoAgent.model.id": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "The executor's model id at that provider (e.g. `claude-sonnet-4-5`, `gpt-5-mini`, `gemini-2.5-flash`). Required."
-        },
-        "dudkoAgent.model.baseUrl": {
-          "type": "string",
-          "default": "",
-          "scope": "application",
-          "markdownDescription": "The API's base URL, for `openai-compatible` (required) or a proxy of another provider. `https://…`, or `http://` on this machine only (localhost / 127.0.0.1 / [::1]). A user setting only: a workspace cannot point your key elsewhere."
-        },
-        "dudkoAgent.planner.provider": {
-          "type": "string",
-          "enum": [
-            "",
-            "anthropic",
-            "openai",
-            "google",
-            "deepseek",
-            "xai",
-            "openai-compatible"
-          ],
-          "default": "",
-          "markdownDescription": "The planner's provider (it writes the plan and decides after each step). Empty: the executor's."
-        },
-        "dudkoAgent.planner.id": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "The planner's model id. Empty: the executor's model (when the provider is the same)."
-        },
-        "dudkoAgent.planner.baseUrl": {
-          "type": "string",
-          "default": "",
-          "scope": "application",
-          "markdownDescription": "The planner's base URL (as `#dudkoAgent.model.baseUrl#`). Empty: the executor's when the provider is the same."
-        },
-        "dudkoAgent.synthesizer.provider": {
-          "type": "string",
-          "enum": [
-            "",
-            "anthropic",
-            "openai",
-            "google",
-            "deepseek",
-            "xai",
-            "openai-compatible"
-          ],
-          "default": "",
-          "markdownDescription": "The synthesizer's provider (it writes the answer). Empty: the executor's."
-        },
-        "dudkoAgent.synthesizer.id": {
-          "type": "string",
-          "default": "",
-          "markdownDescription": "The synthesizer's model id. Empty: the executor's model (when the provider is the same)."
-        },
-        "dudkoAgent.synthesizer.baseUrl": {
-          "type": "string",
-          "default": "",
-          "scope": "application",
-          "markdownDescription": "The synthesizer's base URL (as `#dudkoAgent.model.baseUrl#`). Empty: the executor's when the provider is the same."
-        },
-        "dudkoAgent.files.deny": {
-          "type": "array",
-          "items": {
-            "type": "string"
+    "configuration": [
+      {
+        "title": "Model",
+        "order": 1,
+        "properties": {
+          "dudkoAgent.model.provider": {
+            "type": "string",
+            "enum": [
+              "",
+              "anthropic",
+              "openai",
+              "google",
+              "deepseek",
+              "xai",
+              "openai-compatible"
+            ],
+            "default": "",
+            "enumDescriptions": [
+              "Not chosen yet: the chat asks",
+              "Anthropic",
+              "OpenAI",
+              "Google (Gemini)",
+              "DeepSeek",
+              "xAI",
+              "Any server with OpenAI's API (Ollama, LM Studio, vLLM, OpenRouter): set the base URL"
+            ],
+            "markdownDescription": "The provider. Easier: pick it in the chat (the setup card, or the model chip in its header). Keys: the chat's ⚙ → Keys.",
+            "order": 1
           },
-          "default": [
-            ".env*",
-            "*.pem",
-            "*.key",
-            "id_*"
-          ],
-          "scope": "application",
-          "markdownDescription": "Files the agent never reads, lists or searches, so their content never reaches a model. A pattern without `/` matches a file or folder name anywhere (`.env*`); one with `/` matches the path from the workspace folder (`config/secrets/**`). A user setting only: a workspace cannot shorten it."
-        },
-        "dudkoAgent.files.maxReadKb": {
-          "type": "number",
-          "default": 512,
-          "minimum": 1,
-          "maximum": 4096,
-          "markdownDescription": "The largest file (KiB) `read_file` opens. Larger files are refused; the model can search them instead."
-        },
-        "dudkoAgent.maxIterations": {
-          "type": "number",
-          "default": 6,
-          "minimum": 1,
-          "maximum": 30,
-          "markdownDescription": "How many times the plan may be revised in one turn."
-        },
-        "dudkoAgent.approval.mode": {
-          "type": "string",
-          "enum": [
-            "ask-writes",
-            "read-only"
-          ],
-          "enumDescriptions": [
-            "Reads run; every change (a file, git) and every command is asked in the chat first - a file change shown in a diff, a command as its exact line. Only in a trusted workspace.",
-            "The agent only reads, whatever else says."
-          ],
-          "default": "ask-writes",
-          "scope": "application",
-          "markdownDescription": "What the agent may do. `ask-writes`: it reads freely and asks you in the chat before each change and each command, a file change shown in VS Code's diff first, a command as its exact line; `git_push` is asked AND confirmed every time. `read-only`: no tool that writes or runs a command. An untrusted workspace is always read-only. A user setting only."
-        },
-        "dudkoAgent.terminal.shell": {
-          "type": "string",
-          "default": "",
-          "scope": "application",
-          "markdownDescription": "The shell `run_command` and `run_tests` run a command line through: the line is ONE argument to it (`-c` for sh / bash / zsh / fish, `-Command` for PowerShell, `/d /s /c` for cmd.exe), so it expands variables, globs and pipes exactly as the card shows them. Empty: `/bin/sh` (`cmd.exe` on Windows). A user setting only."
-        },
-        "dudkoAgent.terminal.timeoutSeconds": {
-          "type": "number",
-          "default": 120,
-          "minimum": 1,
-          "maximum": 1800,
-          "scope": "application",
-          "markdownDescription": "How long a command may run before it is stopped (its whole process tree), unless the call names its own (at most 1800). A user setting only."
-        },
-        "dudkoAgent.terminal.allowedCommands": {
-          "type": "array",
-          "items": {
-            "type": "string"
+          "dudkoAgent.model.id": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "The model, as the provider names it. Empty: picked for you from the provider's own list.",
+            "order": 2
           },
-          "default": [],
-          "scope": "application",
-          "markdownDescription": "Command lines that run WITHOUT asking - each matched EXACTLY (the whole line, character for character: `npm test` does not allow `npm test -- x`). Your own list only: no project file adds to it, and a project's `Bash(…)` ask or deny rule still holds. Empty by default: every command is asked. A user setting only."
-        },
-        "dudkoAgent.conventions.claudeMd": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Read CLAUDE.md files (the root's, and a nested folder's for the files the agent touches) as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
-        },
-        "dudkoAgent.conventions.agentsMd": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Read AGENTS.md files (the root's, and a nested folder's for the files the agent touches) as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
-        },
-        "dudkoAgent.conventions.copilotInstructions": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Read GitHub Copilot's instructions file as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
-        },
-        "dudkoAgent.conventions.cursorRules": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Read Cursor's rules as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
-        },
-        "dudkoAgent.conventions.geminiMd": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Read GEMINI.md files (the root's, and a nested folder's) as the repository's instructions - in a trusted workspace only, as data under a preamble, capped."
-        },
-        "dudkoAgent.conventions.projectSkills": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Load the project's skills (`.claude/skills/*/SKILL.md`, `.agents/skills/*/SKILL.md`) - trusted workspaces only; picked by their description, their files read with `read_skill_file`. Knowledge, never policy."
-        },
-        "dudkoAgent.conventions.userSkills": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Load your own skills (`~/.claude/skills/*/SKILL.md`) - trusted workspaces only."
-        },
-        "dudkoAgent.conventions.claudeSettings": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Read the `permissions` of `.claude/settings.json`, `.claude/settings.local.json` and your `~/.claude/settings.json` as the agent's approval rules. A project's settings only NARROW what you allow (its `allow` asks you first); `hooks` never run and `env` is never read. **Agent: Show What This Workspace Gives the Agent** lists what was applied and what was ignored."
-        },
-        "dudkoAgent.conventions.editorFacts": {
-          "type": "boolean",
-          "default": true,
-          "markdownDescription": "Tell the agent the workspace's formatter, indentation and excludes (from `.vscode/settings.json`: facts, never instructions)."
-        },
-        "dudkoAgent.context.activeFile": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Share the active file's workspace-relative path and language with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
-        },
-        "dudkoAgent.context.selection": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Share the selected text (capped) with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
-        },
-        "dudkoAgent.context.cursor": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Share the cursor's line and column with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
-        },
-        "dudkoAgent.context.diagnostics": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Share the active file's problems (errors, warnings) with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
-        },
-        "dudkoAgent.context.openEditors": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Share the open editors' files with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
-        },
-        "dudkoAgent.context.workspaceName": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Share the workspace's name with each message (shown in the chat's \"Sharing\" chip first). Never for a file outside the workspace or on the deny list. Off by default; a user setting only."
-        },
-        "dudkoAgent.codeIndex.enabled": {
-          "type": "boolean",
-          "default": false,
-          "scope": "application",
-          "markdownDescription": "Build a local code index of the workspace to search it **by meaning** (`search_code_semantic`). The text of the source files is sent, in chunks, to the embeddings provider (`#dudkoAgent.codeIndex.provider#`) with your key for it - asked once before the first time. Never: files on the deny list, a project's `Read` deny rules, ignored / excluded files, dependencies, build output, generated, binary and large files. The vectors stay in the extension's storage on this computer. Trusted workspaces only. Off by default; a user setting only."
-        },
-        "dudkoAgent.codeIndex.provider": {
-          "type": "string",
-          "enum": [
-            "",
-            "openai",
-            "google",
-            "openai-compatible"
-          ],
-          "enumDescriptions": [
-            "The chat's provider (`#dudkoAgent.model.provider#`), if it has embeddings",
-            "OpenAI",
-            "Google (Gemini)",
-            "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)"
-          ],
-          "default": "",
-          "scope": "application",
-          "markdownDescription": "The embeddings provider. Empty: the chat's own - Anthropic, DeepSeek and xAI have no embeddings model, so pick one here (its key: **Agent: Set API Key…**). A user setting only."
-        },
-        "dudkoAgent.codeIndex.model": {
-          "type": "string",
-          "default": "",
-          "scope": "application",
-          "markdownDescription": "The embeddings model. Empty: `text-embedding-3-small` (OpenAI), `gemini-embedding-001` (Google); required for an OpenAI-compatible server. A user setting only."
-        },
-        "dudkoAgent.codeIndex.baseUrl": {
-          "type": "string",
-          "default": "",
-          "scope": "application",
-          "markdownDescription": "The embeddings provider's base URL: `https://`, or `http://` on localhost only. Empty: the chat's base URL when it is the same provider. A user setting only."
-        },
-        "dudkoAgent.codeIndex.maxFileKb": {
-          "type": "number",
-          "default": 256,
-          "minimum": 8,
-          "maximum": 2048,
-          "markdownDescription": "The largest file (KiB) the code index takes."
+          "dudkoAgent.model.baseUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "The server's address, for an OpenAI-compatible server or a proxy (`https://…`, or `http://localhost…`). User setting only.",
+            "order": 3
+          }
+        }
+      },
+      {
+        "title": "Approvals and commands",
+        "order": 2,
+        "properties": {
+          "dudkoAgent.approval.mode": {
+            "type": "string",
+            "enum": [
+              "ask-writes",
+              "read-only"
+            ],
+            "enumDescriptions": [
+              "Reads run; every change (a file, git) and every command is asked in the chat first - a file change shown in a diff, a command as its exact line. Only in a trusted workspace.",
+              "The agent only reads, whatever else says."
+            ],
+            "default": "ask-writes",
+            "scope": "application",
+            "markdownDescription": "`ask-writes`: every change and command is asked first. `read-only`: the agent only reads.",
+            "order": 1
+          },
+          "dudkoAgent.terminal.allowedCommands": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "scope": "application",
+            "markdownDescription": "Exact command lines that run without asking (the whole line must match). Empty: every command is asked.",
+            "order": 2
+          },
+          "dudkoAgent.terminal.timeoutSeconds": {
+            "type": "number",
+            "default": 120,
+            "minimum": 1,
+            "maximum": 1800,
+            "scope": "application",
+            "markdownDescription": "A command is stopped after this many seconds (a server runs in the background instead).",
+            "order": 3
+          },
+          "dudkoAgent.terminal.shell": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "The shell commands run through. Empty: `/bin/sh` (`cmd.exe` on Windows).",
+            "order": 4
+          }
+        }
+      },
+      {
+        "title": "Sharing with each message",
+        "order": 3,
+        "properties": {
+          "dudkoAgent.context.activeFile": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "The active file's path and language (off by default; shown in the chat before it goes).",
+            "order": 1
+          },
+          "dudkoAgent.context.selection": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "The selected text (off by default; shown in the chat before it goes).",
+            "order": 2
+          },
+          "dudkoAgent.context.cursor": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "The cursor's line and column (off by default; shown in the chat before it goes).",
+            "order": 3
+          },
+          "dudkoAgent.context.diagnostics": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "The active file's problems (off by default; shown in the chat before it goes).",
+            "order": 4
+          },
+          "dudkoAgent.context.openEditors": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "The open editors' files (off by default; shown in the chat before it goes).",
+            "order": 5
+          },
+          "dudkoAgent.context.workspaceName": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "The workspace's name (off by default; shown in the chat before it goes).",
+            "order": 6
+          }
+        }
+      },
+      {
+        "title": "Project instructions (trusted workspaces)",
+        "order": 4,
+        "properties": {
+          "dudkoAgent.conventions.claudeMd": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Read CLAUDE.md files as the project's instructions.",
+            "order": 1
+          },
+          "dudkoAgent.conventions.agentsMd": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Read AGENTS.md files as the project's instructions.",
+            "order": 2
+          },
+          "dudkoAgent.conventions.geminiMd": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Read GEMINI.md files as the project's instructions.",
+            "order": 3
+          },
+          "dudkoAgent.conventions.copilotInstructions": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Read GitHub Copilot's instructions file.",
+            "order": 4
+          },
+          "dudkoAgent.conventions.cursorRules": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Read Cursor's rules.",
+            "order": 5
+          },
+          "dudkoAgent.conventions.projectSkills": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Load the project's skills (`.claude/skills`, `.agents/skills`).",
+            "order": 6
+          },
+          "dudkoAgent.conventions.userSkills": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Load your own skills (`~/.claude/skills`).",
+            "order": 7
+          },
+          "dudkoAgent.conventions.claudeSettings": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Apply the deny / ask rules of `.claude/settings*.json` (never `allow`, hooks or env).",
+            "order": 8
+          },
+          "dudkoAgent.conventions.editorFacts": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Tell the agent the workspace's formatter, indentation and excludes.",
+            "order": 9
+          }
+        }
+      },
+      {
+        "title": "Files",
+        "order": 5,
+        "properties": {
+          "dudkoAgent.files.deny": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [
+              ".env*",
+              "*.pem",
+              "*.key",
+              "id_*"
+            ],
+            "scope": "application",
+            "markdownDescription": "Files the agent never reads, lists or searches (`.env*`, `config/secrets/**`). User setting only.",
+            "order": 1
+          },
+          "dudkoAgent.files.maxReadKb": {
+            "type": "number",
+            "default": 512,
+            "minimum": 1,
+            "maximum": 4096,
+            "markdownDescription": "The largest file (KiB) the agent opens.",
+            "order": 2
+          }
+        }
+      },
+      {
+        "title": "Code index (search by meaning)",
+        "order": 6,
+        "properties": {
+          "dudkoAgent.codeIndex.enabled": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "markdownDescription": "Index the code to search it by meaning - sends the code, in chunks, to an embeddings provider (asked once). Off by default.",
+            "order": 1
+          },
+          "dudkoAgent.codeIndex.provider": {
+            "type": "string",
+            "enum": [
+              "",
+              "openai",
+              "google",
+              "openai-compatible"
+            ],
+            "enumDescriptions": [
+              "The chat's provider (`#dudkoAgent.model.provider#`), if it has embeddings",
+              "OpenAI",
+              "Google (Gemini)",
+              "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)"
+            ],
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "The embeddings provider. Empty: the chat's, when it has embeddings.",
+            "order": 2
+          },
+          "dudkoAgent.codeIndex.model": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "The embeddings model. Empty: the provider's default.",
+            "order": 3
+          },
+          "dudkoAgent.codeIndex.baseUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "The embeddings provider's address (`https://`, or `http://localhost`). User setting only.",
+            "order": 4
+          },
+          "dudkoAgent.codeIndex.maxFileKb": {
+            "type": "number",
+            "default": 256,
+            "minimum": 8,
+            "maximum": 2048,
+            "markdownDescription": "The largest file (KiB) the index takes.",
+            "order": 5
+          }
+        }
+      },
+      {
+        "title": "Advanced: a model per role",
+        "order": 7,
+        "properties": {
+          "dudkoAgent.planner.provider": {
+            "type": "string",
+            "enum": [
+              "",
+              "anthropic",
+              "openai",
+              "google",
+              "deepseek",
+              "xai",
+              "openai-compatible"
+            ],
+            "default": "",
+            "enumDescriptions": [
+              "The model's provider",
+              "Anthropic",
+              "OpenAI",
+              "Google (Gemini)",
+              "DeepSeek",
+              "xAI",
+              "Any server with OpenAI's API (Ollama, LM Studio, vLLM, OpenRouter): set the base URL"
+            ],
+            "markdownDescription": "The planner's provider (it writes the plan). Empty: the model's. Easier: the chat's model chip → A model per role.",
+            "order": 1
+          },
+          "dudkoAgent.planner.id": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "The planner's model. Empty: the model's.",
+            "order": 2
+          },
+          "dudkoAgent.planner.baseUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "The planner's address, for another server. Empty: the model's.",
+            "order": 3
+          },
+          "dudkoAgent.synthesizer.provider": {
+            "type": "string",
+            "enum": [
+              "",
+              "anthropic",
+              "openai",
+              "google",
+              "deepseek",
+              "xai",
+              "openai-compatible"
+            ],
+            "default": "",
+            "enumDescriptions": [
+              "The model's provider",
+              "Anthropic",
+              "OpenAI",
+              "Google (Gemini)",
+              "DeepSeek",
+              "xAI",
+              "Any server with OpenAI's API (Ollama, LM Studio, vLLM, OpenRouter): set the base URL"
+            ],
+            "markdownDescription": "The answer's provider (it writes the reply). Empty: the model's.",
+            "order": 4
+          },
+          "dudkoAgent.synthesizer.id": {
+            "type": "string",
+            "default": "",
+            "markdownDescription": "The answer's model. Empty: the model's.",
+            "order": 5
+          },
+          "dudkoAgent.synthesizer.baseUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "The answer's address, for another server. Empty: the model's.",
+            "order": 6
+          },
+          "dudkoAgent.maxIterations": {
+            "type": "number",
+            "default": 6,
+            "minimum": 1,
+            "maximum": 30,
+            "markdownDescription": "How many times the plan may be revised in one turn.",
+            "order": 7
+          }
         }
       }
-    }
+    ],
+    "keybindings": [
+      {
+        "command": "dudkoAgent.openChat",
+        "key": "ctrl+alt+a",
+        "mac": "cmd+alt+a"
+      }
+    ]
   },
   "scripts": {
     "build": "node scripts/build.mjs",

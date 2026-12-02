@@ -3,6 +3,8 @@
 import { createHostBridge, type FetchHandler } from './bridge.ts'
 import type { WorkMode } from './mode-names.ts'
 import { webviewMessageOf, type HostMessage } from './protocol.ts'
+import { pickDefaultModel } from './models.ts'
+import type { Setup } from './setup.ts'
 
 /** The page's policy: our scripts (by nonce) and styles, images inline; nothing to connect to. */
 export const webviewCsp = (cspSource: string, nonce: string): string =>
@@ -60,12 +62,74 @@ export interface ViewChannelOptions {
   /** The chat's mode now, and the person's pick of another (`modes.ts`). */
   mode?: () => WorkMode
   setMode?: (mode: WorkMode) => void
+  /** The quick start, the model chip and the settings panel (`setup.ts`). */
+  setup?: Setup
 }
+
+/** An error in words for the card (never a stack). */
+const said = (err: unknown): string =>
+  (err instanceof Error ? err.message : String(err)).slice(0, 300) || 'it failed'
 
 /** One view's channel: every message checked (`webviewMessageOf`), the fetches bridged. */
 export const createViewChannel = (o: ViewChannelOptions) => {
   const bridge = createHostBridge(o.handler, o.post)
+  const setup = o.setup
+  /** The setup as it is now, to the view. */
+  const postSetup = async () => {
+    if (!setup) return
+    try {
+      o.post({ type: 'setup', state: await setup.state() })
+    } catch {
+      /* the view shows what it had */
+    }
+  }
+  const onSetup = async (
+    message: Exclude<ReturnType<typeof webviewMessageOf>, undefined>,
+  ): Promise<void> => {
+    if (!setup) return
+    switch (message.type) {
+      case 'setup-key': {
+        const r = await setup.saveKey(message.provider, message.key, message.baseUrl)
+        o.post({ type: 'setup-result', action: 'key', ...r })
+        break
+      }
+      case 'remove-key':
+        await setup.removeKey(message.provider)
+        o.post({ type: 'setup-result', action: 'remove-key', ok: true })
+        break
+      case 'list-models': {
+        try {
+          const models = await setup.models(message.provider, message.fresh === true)
+          const suggested = pickDefaultModel(message.provider, models)?.id
+          o.post({
+            type: 'models',
+            provider: message.provider,
+            models: models.map((m) => ({ id: m.id, label: m.label })),
+            ...(suggested ? { suggested } : {}),
+          })
+        } catch (err) {
+          o.post({ type: 'models', provider: message.provider, models: [], error: said(err) })
+        }
+        return
+      }
+      case 'set-model': {
+        const r = await setup.setModel(message.role, message.provider, message.model)
+        o.post({ type: 'setup-result', action: 'model', ...r })
+        break
+      }
+      case 'set-pref': {
+        const r = await setup.setPref(message.key, message.value)
+        o.post({ type: 'setup-result', action: 'pref', ...r })
+        break
+      }
+      default:
+        return
+    }
+    await postSetup()
+  }
   return {
+    /** The settings or the keys changed elsewhere: the view shows them. */
+    refreshSetup: () => void postSetup(),
     receive: (raw: unknown): void => {
       const message = webviewMessageOf(raw)
       if (!message) return
@@ -75,8 +139,18 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           o.post({ type: 'init', lang: o.lang(), ...(sessionId ? { sessionId } : {}) })
           if (o.context) o.post({ type: 'context', context: o.context() })
           if (o.mode) o.post({ type: 'mode', mode: o.mode() })
+          void postSetup()
           return
         }
+        case 'setup-key':
+        case 'remove-key':
+        case 'list-models':
+        case 'set-model':
+        case 'set-pref':
+          void onSetup(message).catch((err: unknown) =>
+            o.post({ type: 'setup-result', action: 'key', ok: false, error: said(err) }),
+          )
+          return
         case 'session':
           o.setSession(message.sessionId ?? undefined)
           return

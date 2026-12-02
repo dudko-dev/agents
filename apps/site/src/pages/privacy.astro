@@ -109,7 +109,9 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
       <h2 id="vscode">The VS Code extension</h2>
       <p>
         Your API keys are kept in VS Code's SecretStorage (your system's keychain); settings in VS
-        Code's settings. The agent reads the files of your workspace that a task needs (never those
+        Code's settings. A key you paste in the chat is sent once to the extension (the chat's page
+        keeps no copy) and, with it, to that provider's own list of models - to check the key and
+        pick a model; nothing of your project is in that request. The agent reads the files of your workspace that a task needs (never those
         on its deny list) and sends them to the model provider you chose; the editor context
         (active file, selection, problems) is off until you turn it on. The code index is off by
         default: on, after you allow it, your source files are sent in chunks to the embeddings

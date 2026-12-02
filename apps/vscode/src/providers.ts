@@ -10,30 +10,14 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { createXai } from '@ai-sdk/xai'
 import type { AgentModel } from '@dudko.dev/agent'
 
-export const PROVIDERS = [
-  'anthropic',
-  'openai',
-  'google',
-  'deepseek',
-  'xai',
-  'openai-compatible',
-] as const
-export type ProviderId = (typeof PROVIDERS)[number]
-
-export const PROVIDER_LABELS: Record<ProviderId, string> = {
-  anthropic: 'Anthropic',
-  openai: 'OpenAI',
-  google: 'Google (Gemini)',
-  deepseek: 'DeepSeek',
-  xai: 'xAI',
-  'openai-compatible': 'OpenAI-compatible server',
-}
-
-/** A provider whose key may be left empty (a local server). */
-export const keyOptional = (provider: ProviderId): boolean => provider === 'openai-compatible'
-
-export const isProvider = (v: unknown): v is ProviderId =>
-  typeof v === 'string' && (PROVIDERS as readonly string[]).includes(v)
+export {
+  PROVIDERS,
+  PROVIDER_LABELS,
+  isProvider,
+  keyOptional,
+  type ProviderId,
+} from './setup-names.ts'
+import { isProvider, type ProviderId } from './setup-names.ts'
 
 /** One stage's settings as read (empty strings = inherit). */
 export interface StageSetting {
@@ -57,6 +41,19 @@ export interface StageModel {
 }
 
 export type Stage = 'executor' | 'planner' | 'synthesizer'
+
+/**
+ * The chat cannot start yet: no key, or no model. The chat shows its setup card for it (never a
+ * message telling the person to run a command).
+ */
+export class SetupNeededError extends Error {
+  readonly missing: 'key' | 'model'
+  constructor(missing: 'key' | 'model', message: string) {
+    super(message)
+    this.name = 'SetupNeededError'
+    this.missing = missing
+  }
+}
 
 /** A setting the person must fix; the message names it. */
 export class SettingsError extends Error {
@@ -90,11 +87,14 @@ export const checkBaseUrl = (raw: string, setting: string): string | undefined =
 
 /** The three stages: the planner and the synthesizer inherit what they leave empty. */
 export const resolveStages = (s: AgentSettings): Record<Stage, StageModel> => {
+  if (!s.model.provider.trim()) {
+    throw new SetupNeededError('key', 'Pick a provider and paste its API key: the chat shows how.')
+  }
   if (!isProvider(s.model.provider)) {
     throw new SettingsError('dudkoAgent.model.provider is not a known provider')
   }
   if (!s.model.id.trim()) {
-    throw new SettingsError('Set the model: dudkoAgent.model.id (e.g. claude-sonnet-4-5)')
+    throw new SetupNeededError('model', 'Pick a model to start: the chat shows the choice.')
   }
   const executorBase = checkBaseUrl(s.model.baseUrl, 'dudkoAgent.model.baseUrl')
   if (s.model.provider === 'openai-compatible' && !executorBase) {
