@@ -293,6 +293,7 @@ h1 {
   min-height: var(--svc-bar-height);
 }
 :is(.page__bar, .app .awr-chat__header) .brand svg {
+  flex: none;
   width: var(--svc-bar-logo);
   height: var(--svc-bar-logo);
 }
@@ -334,6 +335,7 @@ h1 {
 .brand span {
   color: var(--c-text);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .brand b {
@@ -536,7 +538,7 @@ h1 {
 .select--compact {
   width: auto;
   /* Room for "Automatisch: Deutsch" on a phone; the brand keeps its place beside it. */
-  max-width: min(16rem, calc(100vw - 8.5rem));
+  max-width: min(16rem, calc(100vw - 11rem));
   min-height: 36px;
   padding: 6px 8px;
   padding-inline-end: 34px;
