@@ -118,6 +118,8 @@ for (const [id, row] of [
   parkedRows.set(id, row)
 }
 let parkedFails = false
+// What the session decided of a message (a backend that knows); undefined: one that only signals.
+let decided: 'steered' | 'queued' | undefined
 let childEnded = false
 
 const backend: ISessionBackend = {
@@ -125,6 +127,7 @@ const backend: ISessionBackend = {
   message: async (...args) => {
     calls.push({ name: 'message', args })
     if (failWith) throw failWith
+    return decided
   },
   answer: async (...args) => void calls.push({ name: 'answer', args }),
   answerChild: async (...args) => {
@@ -1118,6 +1121,29 @@ test('steer: the message is marked for the session to offer to its running turn,
   )
   assert.deepEqual(await plain.json(), { messageId: 'st-2' })
   assert.deepEqual(calls.at(-1)?.args[1], { id: 'st-2', text: 'hi', at: 42 })
+})
+
+test('steer: the answer says what the session decided when the backend knows - an ordinary message is steer: false', async () => {
+  decided = 'queued'
+  try {
+    const queued = await post(
+      '/sessions/s1/messages',
+      JSON.stringify({ text: 'later', id: 'st-q', steer: true }),
+    )
+    assert.deepEqual(await queued.json(), { messageId: 'st-q', steer: false })
+    decided = 'steered'
+    const steered = await post(
+      '/sessions/s1/messages',
+      JSON.stringify({ text: 'now', id: 'st-s', steer: true }),
+    )
+    assert.deepEqual(await steered.json(), { messageId: 'st-s', steer: true })
+    // A plain message says nothing of steering, whatever the backend answers.
+    decided = 'queued'
+    const plain = await post('/sessions/s1/messages', JSON.stringify({ text: 'x', id: 'st-p' }))
+    assert.deepEqual(await plain.json(), { messageId: 'st-p' })
+  } finally {
+    decided = undefined
+  }
 })
 
 test('steer: POST /sessions refuses it (no turn runs in a new session), before anything is created', async () => {

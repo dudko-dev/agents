@@ -46,6 +46,7 @@ import {
   type IStreamBatch,
   type IUserMessage,
   type TurnOutcome,
+  type AcceptResult,
 } from 'swarm-shared'
 import { createEventHub, type IEventHub } from './feed.ts'
 import {
@@ -237,7 +238,7 @@ export class SessionHost {
     return this.settle(this.core.create(sessionId, options, first, owner))
   }
 
-  message(message: IUserMessage): Result {
+  message(message: IUserMessage): Result<AcceptResult> {
     return this.settle(this.core.message(message))
   }
 

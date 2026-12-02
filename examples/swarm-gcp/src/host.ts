@@ -36,6 +36,7 @@ import {
   type IStreamBatch,
   type IUserMessage,
   type TurnOutcome,
+  type AcceptResult,
 } from 'swarm-shared'
 import { transact, type IPaths } from './firestore.ts'
 import { takeBucket, type BucketDecision, type IBucketConfig } from './limiter.ts'
@@ -145,7 +146,7 @@ export class Swarm {
     return this.settle(sessionId, await this.core.create(sessionId, options, retentionMs, first))
   }
 
-  async message(sessionId: string, message: IUserMessage): Promise<Result> {
+  async message(sessionId: string, message: IUserMessage): Promise<Result<AcceptResult>> {
     return this.settle(sessionId, await this.core.message(sessionId, message))
   }
 

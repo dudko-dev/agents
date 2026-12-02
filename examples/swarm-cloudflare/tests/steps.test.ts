@@ -727,7 +727,7 @@ test('steering: a message said into the running turn reaches its run at the next
     await until('the tool call is in flight', () => writes('xi') === 1)
     assert.deepEqual(t.host.message({ ...message('use the red pen', 'st1'), steer: true }), {
       ok: true,
-      value: true,
+      value: 'steered',
     })
     const offered = t.host.view()
     assert.ok(offered.ok)

@@ -291,3 +291,43 @@ test('back-off: each read that brings nothing doubles the wait up to the cap; a 
   assert.deepEqual(fixed, [1000, 1000, 1000])
   await f.stop()
 })
+
+// Resolves with `true` when `p` settles before a generous guard (a hang guard, not a timing).
+const settlesSoon = (p: Promise<unknown>): Promise<boolean> =>
+  Promise.race([p.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 2000))])
+
+test('a hung read holds neither the start nor the stop: it is given up (an error), the next one tries again', async () => {
+  const c = fakeControl()
+  const errors: unknown[] = []
+  let calls = 0
+  let answerLate: (list: IUserMessage[]) => void = () => {}
+  const signals: AbortSignal[] = []
+  const clock = manualSleep()
+  const s = createSteering({
+    control: c.control,
+    fetch: (_from, signal) => {
+      calls += 1
+      signals.push(signal)
+      // The first read never answers; the second answers only after the stop.
+      return new Promise((r) => {
+        if (calls === 2) answerLate = r
+      })
+    },
+    base: 0,
+    readTimeoutMs: 10,
+    sleep: clock.sleep,
+    onError: (e) => errors.push(e),
+  })
+  assert.ok(await settlesSoon(s.start()), 'the run starts')
+  assert.equal(errors.length, 1)
+  assert.match(String(errors[0]), /took over 10 ms/)
+  void clock.tick()
+  await new Promise((r) => setImmediate(r))
+  assert.equal(calls, 2, 'the next tick reads again')
+  assert.ok(await settlesSoon(s.stop()), 'the stop does not wait for the read in flight')
+  assert.ok(signals[1]!.aborted, 'the read is told')
+  answerLate([m('late')])
+  await new Promise((r) => setImmediate(r))
+  assert.deepEqual(c.sent, [], 'what a read answers after the stop is not sent')
+  assert.equal(errors.length, 1, 'the stop is not an error')
+})

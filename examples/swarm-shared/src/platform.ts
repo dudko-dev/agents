@@ -57,7 +57,13 @@ export interface ISessionBackend {
   // same write - what `ownerOf` answers later. A session that exists already under another owner
   // throws SessionExistsError.
   create: (sessionId: string, first?: IUserMessage, owner?: string) => Promise<void>
-  message: (sessionId: string, message: IUserMessage) => Promise<void>
+  // What the session did with it, when the backend can know (its single writer answers): a steer
+  // `'steered'` into the running turn or `'queued'` as an ordinary message. A backend that only
+  // signals (Temporal) answers nothing.
+  message: (
+    sessionId: string,
+    message: IUserMessage,
+  ) => Promise<'steered' | 'queued' | 'duplicate' | 'full' | 'ended' | void>
   answer: (sessionId: string, answer: IAnswer) => Promise<void>
   // The answer to an item a child of the session's parked turn waits for: signalled to that child
   // workflow (`workflowId`, checked by the gateway to be the session's). ChildEndedError when the

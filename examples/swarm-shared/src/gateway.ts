@@ -856,10 +856,23 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
           messageContext(body, p, r.sessionId),
         )
         // Offered to the running turn if one runs (the session decides, in its single writer);
-        // else an ordinary message. The stream says which: the turn's `message.queued` /
-        // `message.delivered` with this `messageId`, or a later `turn.started` naming it.
-        await backend.message(r.sessionId, steer ? { ...message, steer: true } : message)
-        return jsonResponse(202, { messageId: message.id, ...(steer ? { steer: true } : {}) }, cors)
+        // else an ordinary message. The answer says what was decided when the backend knows
+        // (`steer: false`: no turn ran, it is an ordinary message); a backend that only signals
+        // says nothing, and `steer: true` is what was asked. The stream says which either way:
+        // the turn's `message.queued` / `message.delivered` with this `messageId`, or a later
+        // `turn.started` naming it.
+        const decided = await backend.message(
+          r.sessionId,
+          steer ? { ...message, steer: true } : message,
+        )
+        return jsonResponse(
+          202,
+          {
+            messageId: message.id,
+            ...(steer ? { steer: decided === 'queued' ? false : true } : {}),
+          },
+          cors,
+        )
       }
       case 'answer': {
         const value = objectBody(await readJson(request, config.maxBodyBytes), true)

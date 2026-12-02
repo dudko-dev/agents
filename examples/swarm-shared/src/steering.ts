@@ -12,6 +12,9 @@ import type { IUserMessage } from './session-types.ts'
 // How often a worker reads the turn's steering list while its run lasts. A message reaches the
 // run at its next boundary anyway (a tool round, a step's end): a second is well within that.
 export const STEER_POLL_MS = 1000
+// The longest a read may take: one that has not answered by then is given up (an error: the next
+// read tries again) - a hung read never holds the run's start or the turn's end.
+export const STEER_READ_TIMEOUT_MS = 5000
 
 // What of the core's RunControl the worker uses.
 export interface ISteerControl {
@@ -23,11 +26,15 @@ export interface ISteeringOptions {
   // The running turn's steering list from `from` on (session-state.ts `steeringFor`); undefined
   // when the turn no longer runs (it is over, stopped, or this worker's phase is not the current
   // one): the worker stops reading.
-  fetch: (from: number) => Promise<IUserMessage[] | undefined>
+  // `signal` aborts when the steering stops (a read may pass it on, or ignore it: a read that
+  // answers after the stop is not used).
+  fetch: (from: number, signal: AbortSignal) => Promise<IUserMessage[] | undefined>
   // How many of the list the run has already: a resumed run's snapshot `userUpdates` (the run
   // delivered the first n before), 0 for a fresh run.
   base: number
   intervalMs?: number
+  // How long a read may take (default STEER_READ_TIMEOUT_MS).
+  readTimeoutMs?: number
   // Back off while nothing new comes: each read that brought nothing doubles the wait, up to this
   // (a read that brought something goes back to `intervalMs`). Absent: a fixed interval. For a
   // read that is dear (a Temporal query may replay the workflow's history when it is not cached).
@@ -46,7 +53,8 @@ export interface ISteering {
   // Every event of the run, before it is written: `message.queued` / `message.delivered` of a
   // message sent here get its `messageId` (the swarm's), and the delivered ones are counted.
   event: <E extends { type: string }>(event: E) => E
-  // The run is over: no more reads (the one in flight is waited for).
+  // The run is over: no more reads and no more sends - at once (a read in flight is not waited
+  // for: what it answers is not used).
   stop: () => Promise<void>
   // How many of the turn's steering list the run has delivered: `base` + what it delivered now.
   delivered: () => number
@@ -55,6 +63,25 @@ export interface ISteering {
   // them: it reports the count, `delivered`).
   deliveredIds: () => string[] | undefined
 }
+
+// `p`, unless `ms` pass or `signal` aborts first (then an error).
+const bounded = <T>(p: Promise<T>, ms: number, signal: AbortSignal): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    if (signal.aborted) return reject(new Error('steering: stopped'))
+    const timer = setTimeout(() => finish(new Error(`steering: the read took over ${ms} ms`)), ms)
+    const onAbort = (): void => finish(new Error('steering: stopped'))
+    signal.addEventListener('abort', onAbort, { once: true })
+    function finish(err: Error | undefined, value?: T): void {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', onAbort)
+      if (err) reject(err)
+      else resolve(value as T)
+    }
+    p.then(
+      (value) => finish(undefined, value),
+      (err: unknown) => finish(err instanceof Error ? err : new Error(String(err))),
+    )
+  })
 
 const wait = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve) => {
@@ -70,6 +97,7 @@ const wait = (ms: number, signal: AbortSignal): Promise<void> =>
 
 export const createSteering = (o: ISteeringOptions): ISteering => {
   const intervalMs = o.intervalMs ?? STEER_POLL_MS
+  const readTimeoutMs = o.readTimeoutMs ?? STEER_READ_TIMEOUT_MS
   const sleep = o.sleep ?? wait
   const base = Math.max(0, Math.floor(o.base))
   // The list as read so far (a prefix of the turn's list: it only grows while the turn runs).
@@ -84,16 +112,19 @@ export const createSteering = (o: ISteeringOptions): ISteering => {
   const deliveredIds = new Set<string>()
   let closed = false
   const halt = new AbortController()
-  let loop: Promise<void> | undefined
   let inFlight: Promise<boolean> | undefined
 
   // Whether the read brought a message not seen before.
   const read = async (): Promise<boolean> => {
     let got: IUserMessage[] | undefined
     try {
-      got = await o.fetch(primed ? known.length : 0)
+      got = await bounded(
+        o.fetch(primed ? known.length : 0, halt.signal),
+        readTimeoutMs,
+        halt.signal,
+      )
     } catch (err) {
-      o.onError?.(err)
+      if (!halt.signal.aborted) o.onError?.(err)
       return false
     }
     if (got === undefined) {
@@ -140,7 +171,8 @@ export const createSteering = (o: ISteeringOptions): ISteering => {
       await once()
       const maxMs = Math.max(intervalMs, o.maxIntervalMs ?? intervalMs)
       let waitMs = intervalMs
-      loop = (async () => {
+      // Never rejects (a read's failure is an error to `onError`); ends at the stop.
+      void (async () => {
         while (!closed && !halt.signal.aborted) {
           await sleep(waitMs, halt.signal)
           if (closed || halt.signal.aborted) break
@@ -168,8 +200,6 @@ export const createSteering = (o: ISteeringOptions): ISteering => {
     stop: async () => {
       closed = true
       halt.abort()
-      await loop
-      await inFlight
     },
     delivered: () =>
       (primed ? sendFrom : base) +

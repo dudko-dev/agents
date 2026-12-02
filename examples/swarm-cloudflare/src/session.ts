@@ -32,6 +32,7 @@ import {
   pipelineFinished,
   startChildren,
   steeringFor,
+  type AcceptResult,
   takeChildAnswers,
   takeTurn,
   view,
@@ -322,10 +323,15 @@ export class SessionCore {
     })
   }
 
-  message(message: IUserMessage): Result {
-    return this.withSession((state, meta) => {
-      acceptMessage(state, message)
-      this.pump(state, meta)
+  // What the session did with it: the gateway's answer to a steer says so.
+  message(message: IUserMessage): Result<AcceptResult> {
+    return this.tx(() => {
+      const s = this.loaded()
+      if (!s) return refused('not_found')
+      if (s.meta.ended) return refused('ended')
+      const accepted = acceptMessage(s.state, message)
+      this.pump(s.state, s.meta)
+      return ok(accepted)
     })
   }
 

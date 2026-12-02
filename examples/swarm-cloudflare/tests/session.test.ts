@@ -61,8 +61,13 @@ test('create starts the first turn: one Workflow instance per turn, named by ses
 test('a turn completes: turn.ended, the history, the next queued message becomes the next turn', async () => {
   const t = testHost()
   await started(t)
-  assert.deepEqual(t.host.message(message('second')), { ok: true, value: true })
-  assert.deepEqual(t.host.message(message('second')), { ok: true, value: true }, 'a repeat')
+  assert.deepEqual(t.host.message(message('second')), { ok: true, value: 'queued' })
+  assert.deepEqual(t.host.message(message('second')), { ok: true, value: 'duplicate' }, 'a repeat')
+  // What the session decided goes back to the gateway: a steer while the turn runs is steered.
+  assert.deepEqual(t.host.message({ ...message('steer'), steer: true }), {
+    ok: true,
+    value: 'steered',
+  })
   assert.deepEqual(t.host.turnOutcome(1, 0, completed('hi there')), { applied: 'completed' })
   await t.drain()
   const v = t.host.view()

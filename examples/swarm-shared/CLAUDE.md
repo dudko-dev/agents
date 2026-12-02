@@ -97,6 +97,10 @@ with the same session semantics. **Private, never published** (not in
   `tests/steering.test.ts` (and the route's checks in `tests/gateway.test.ts`) and a mutation
   check. Every port wires it (the platforms' CLAUDE.md say how); `IGatewayDeps.steer: false`
   refuses it (`400 steer_not_allowed`); `POST /sessions` refuses it (`400 steer_not_here`).
+  A read is bounded (`STEER_READ_TIMEOUT_MS`) and `stop()` waits for nothing: a hung platform read
+  never holds a run's start or a turn's end. The message route answers what the session decided
+  when `ISessionBackend.message` returns it (`'queued'` -> `steer: false`); a backend that only
+  signals returns nothing (`steer: true`, what was asked).
 - Imports with `.ts` extensions; `build` (tsc, `rewriteRelativeImportExtensions`) emits `.js`.
 
 ## Packaging
