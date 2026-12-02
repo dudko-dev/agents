@@ -4,6 +4,7 @@
 !dist/webview/**
 !media/agent.svg
 !media/icon.png
+!media/walkthrough/*.md
 !package.json
 !README.md
 !LICENSE

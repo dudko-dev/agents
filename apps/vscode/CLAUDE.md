@@ -187,6 +187,15 @@ change it with the code.
   change to what the chat draws is still made in the React / ui / element package.
 - **The test seam**: `activate()` returns `testing` (a scripted model, the gateway's handler) ONLY
   in `ExtensionMode.Test`. Nothing else switches on a test.
+- **Finding the chat** (`src/entry-point.ts`, wired in `extension.ts`; `tests/entry-point.test.ts`):
+  the Secondary Side Bar is often closed and its icon shows only while it is open, so the extension
+  activates `onStartupFinished` for a status bar entry (`dudkoAgent.statusBar`, on by default) and
+  opens the chat ONCE after the install (`dudkoAgent.welcomed` in the global state; never in
+  `ExtensionMode.Test`); the walkthrough (`contributes.walkthroughs`, `media/walkthrough/*.md`,
+  shipped by `.vscodeignore`). Activation runs in EVERY window now: nothing at activation may list
+  or send the project, start a server, call a provider or ask the person - the code index starts
+  (`codeIndex.start()`) when the chat view is resolved or one of its own commands runs, never
+  before; the chat opens by itself only for a person who never set it up (no provider, no key).
 - **Finding code**: `modes.ts`'s `FIND_CODE_LINE` (in "Write code" and "Study") orders it - the
   language servers' symbols, then `search_code_semantic`, then `search_text`. A new code tool joins
   `CODE_READ_TOOLS` (every mode keeps it), `conventions.ts`'s `KNOWN_TOOLS` and `Read` mapping.

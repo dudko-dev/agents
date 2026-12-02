@@ -50,7 +50,9 @@
     "byok"
   ],
   "main": "./dist/extension.cjs",
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
@@ -659,8 +661,50 @@
             "maximum": 30,
             "markdownDescription": "How many times the plan may be revised in one turn.",
             "order": 7
+          },
+          "dudkoAgent.statusBar": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show **Agent** in the status bar: it opens the chat.",
+            "order": 8
           }
         }
+      }
+    ],
+    "walkthroughs": [
+      {
+        "id": "dudkoAgent.start",
+        "title": "Get started with Agent",
+        "description": "Find the chat, connect a provider (or a model on this machine) and see what it may do.",
+        "steps": [
+          {
+            "id": "open",
+            "title": "Open the chat",
+            "description": "It is in the Secondary Side Bar, on the right. The **Agent** entry in the status bar and Ctrl+Alt+A (Cmd+Alt+A) open it from anywhere.\n[Open the Chat](command:dudkoAgent.openChat)",
+            "media": { "markdown": "media/walkthrough/open.md" },
+            "completionEvents": ["onCommand:dudkoAgent.openChat", "onView:dudkoAgent.chat"]
+          },
+          {
+            "id": "connect",
+            "title": "Connect a provider",
+            "description": "Your own API key - checked first, kept in your system's keychain, sent to that provider only.\n[Add a Key](command:dudkoAgent.setApiKey)",
+            "media": { "markdown": "media/walkthrough/connect.md" },
+            "completionEvents": ["onCommand:dudkoAgent.setApiKey"]
+          },
+          {
+            "id": "local",
+            "title": "Or a model on this machine",
+            "description": "Ollama, LM Studio, llama.cpp or vLLM, through their OpenAI-compatible address: no key, the chat's model on your machine.\n[Context Window Setting](command:workbench.action.openSettings?%22dudkoAgent.model.contextWindow%22)",
+            "media": { "markdown": "media/walkthrough/local.md" }
+          },
+          {
+            "id": "modes",
+            "title": "What it may do",
+            "description": "It reads freely and asks before every change, command and push. A mode narrows the work.\n[Choose the Mode](command:dudkoAgent.chooseMode)",
+            "media": { "markdown": "media/walkthrough/modes.md" },
+            "completionEvents": ["onCommand:dudkoAgent.chooseMode"]
+          }
+        ]
       }
     ],
     "keybindings": [

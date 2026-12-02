@@ -43,9 +43,11 @@ Secondary Side Bar, which an extension can contribute to from 1.104 on).
 
 ## Quick start
 
-1. Install it. The **Agent** chat is in the **Secondary Side Bar** (on the right, next to where
-   Copilot's chat lives); **Agent: Open Chat** (`Ctrl+Alt+A`, `Cmd+Alt+A` on macOS) opens it from
-   anywhere. Drag its icon to the Activity Bar if you prefer it on the left.
+1. Install it: the chat opens once by itself. It lives in the **Secondary Side Bar** (on the
+   right, next to where Copilot's chat lives); **Agent** in the status bar, **Agent: Open Chat**
+   or `Ctrl+Alt+A` (`Cmd+Alt+A` on macOS) opens it from anywhere, also when that side bar is
+   closed. Drag its icon to the Activity Bar if you prefer it on the left. The **Get started with
+   Agent** walkthrough (Welcome page) shows the rest.
 2. The chat shows a setup card: pick a provider (Anthropic, OpenAI, Google, DeepSeek, xAI, or an
    OpenAI-compatible server), click **Get a key** if you have none, paste the key, **Save and
    start**. The key is checked against the provider's own model list first (a key the provider
@@ -122,6 +124,7 @@ many steps go better on a larger one, or with a hosted model as the planner.
 | `dudkoAgent.model.baseUrl` | | A base URL: required for `openai-compatible`; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.openaiCompatible.baseUrl` | | Your OpenAI-compatible server's address (Ollama, LM Studio, llama.cpp, vLLM), written by the chat's setup card and kept while another provider is the chat's, so a role can run there; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.model.contextWindow` | `0` (128 000) | The context window in tokens (at least 4096), for every role: the conversation and the steps are compacted to fit it, the output caps are shares of it. Set it for a local model - what the SERVER gives the model (Ollama: `OLLAMA_CONTEXT_LENGTH`), the smallest of the roles' |
+| `dudkoAgent.statusBar` | `true` | **Agent** in the status bar: it opens the chat |
 | `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or the chip's "A model per role") |
 | `dudkoAgent.synthesizer.provider` / `.id` / `.baseUrl` | (the model's) | The answer's model (Advanced; or the chip's "A model per role") |
 | `dudkoAgent.files.deny` | `.env*`, `*.pem`, `*.key`, `id_*` | Files never read, listed or searched (below). **User setting only** |

@@ -31,6 +31,8 @@ export interface VscodeCodeIndex extends vscode.Disposable {
   manager: IndexManager
   /** Tests (`ExtensionMode.Test` only): a fake embedder, consent taken as given. */
   setOverride(embedder: Embedder | undefined): void
+  /** Start following the workspace (the chat was opened, or the index asked for by a command). */
+  start(): void
 }
 
 export const createVscodeCodeIndex = (
@@ -116,7 +118,13 @@ export const createVscodeCodeIndex = (
     extraDeny = vscode.workspace.isTrusted ? await opts.projectReadDeny().catch(() => []) : []
     return work()
   }
-  const refresh = (ask: boolean) => void withDeny(() => manager.refresh({ ask }))
+  // Nothing before `start()`: the extension activates at startup in every window (for its status
+  // bar entry), and the index must not list a project, ask, or send a file to an embeddings
+  // provider for a person who has not opened the chat.
+  let started = false
+  const refresh = (ask: boolean) => {
+    if (started) void withDeny(() => manager.refresh({ ask }))
+  }
 
   // Changes on disk, gathered and sent in one go.
   let changed = new Set<string>()
@@ -179,6 +187,7 @@ export const createVscodeCodeIndex = (
       }
     }),
     vscode.commands.registerCommand('dudkoAgent.rebuildCodeIndex', async () => {
+      start()
       if (!indexSettings().enabled) {
         const on = 'Turn it on'
         const picked = await vscode.window.showInformationMessage(
@@ -195,7 +204,10 @@ export const createVscodeCodeIndex = (
       await withDeny(() => manager.rebuild())
     }),
     vscode.commands.registerCommand('dudkoAgent.clearCodeIndex', () => manager.clear()),
-    vscode.commands.registerCommand('dudkoAgent.codeIndexMenu', menu),
+    vscode.commands.registerCommand('dudkoAgent.codeIndexMenu', () => {
+      start()
+      return menu()
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (
         e.affectsConfiguration('dudkoAgent.codeIndex') ||
@@ -211,11 +223,16 @@ export const createVscodeCodeIndex = (
       if (e.key.startsWith('dudkoAgent.apiKey.')) refresh(false)
     }),
   ]
-  // At start: an index allowed before is loaded and brought up to date; the first time, asked.
-  refresh(true)
+  /** The chat opened: an index allowed before is loaded and brought up to date; the first time, asked. */
+  function start(): void {
+    if (started) return
+    started = true
+    refresh(true)
+  }
 
   return {
     manager,
+    start,
     setOverride: (e) => {
       override = e
     },

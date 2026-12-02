@@ -5,6 +5,7 @@
 // read for its conventions (`conventions.ts`), the diff review and the WorkspaceEdit
 // (`vscode-host.ts`), git (`vscode-git.ts`), the editor's context (`editor-context.ts`), the
 // commands' terminals, the code's symbols and problems, review comments, the chat's mode.
+import { WELCOMED_STATE, shouldOpenOnFirstRun, statusBarEntryShown } from './entry-point.ts'
 import os from 'node:os'
 import path from 'node:path'
 import * as vscode from 'vscode'
@@ -497,7 +498,13 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   }
 
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(VIEW_ID, view),
+    // The chat shown: only now does the code index start following the workspace.
+    vscode.window.registerWebviewViewProvider(VIEW_ID, {
+      resolveWebviewView: (v) => {
+        codeIndex.start()
+        view.resolveWebviewView(v)
+      },
+    }),
     vscode.commands.registerCommand('dudkoAgent.newChat', () => {
       reviewComments.clear()
       return view?.newChat()
@@ -577,6 +584,40 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       },
     },
   )
+
+  // Where the chat is, whatever is open: a status bar entry (the Secondary Side Bar is often
+  // closed, and its icon is shown only while it is open), and the chat opened ONCE after the
+  // install - never again, never in a test run.
+  const entry = vscode.window.createStatusBarItem(
+    'dudkoAgent.open',
+    vscode.StatusBarAlignment.Right,
+    100,
+  )
+  entry.name = 'Agent: Open Chat'
+  entry.text = '$(comment-discussion) Agent'
+  entry.tooltip = 'Open the agent chat (Ctrl+Alt+A, Cmd+Alt+A on macOS)'
+  entry.command = 'dudkoAgent.openChat'
+  const showEntry = () => {
+    if (statusBarEntryShown(vscode.workspace.getConfiguration('dudkoAgent').get('statusBar')))
+      entry.show()
+    else entry.hide()
+  }
+  showEntry()
+  context.subscriptions.push(
+    entry,
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('dudkoAgent.statusBar')) showEntry()
+    }),
+  )
+  void (async () => {
+    // Someone who set the chat up already (an update from a version without the mark) knows it.
+    const setUp =
+      !!readSettings().model.provider ||
+      (await Promise.all(PROVIDERS.map((p) => keys.has(p)))).some(Boolean)
+    if (!shouldOpenOnFirstRun(context.globalState.get(WELCOMED_STATE), testing, setUp)) return
+    await context.globalState.update(WELCOMED_STATE, true)
+    await openChat()
+  })().catch(() => undefined)
 
   if (!testing) return {}
   return {
