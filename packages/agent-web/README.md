@@ -953,9 +953,10 @@ The runner's contract:
   / `plan.maxRuns`: the definition's `limits` or the defaults). All visits of a wave are started, in
   the order their nodes were first activated, before any is awaited; the next wave starts when all
   of them have settled. A visit's answer is applied (events, trace, edges) when it settles.
-- **What it returns.** `{ text, usage?, route? }`. `text` is what the edges test (not a string
-  counts as `''`); `usage` is added to `result.usage`, every numeric field; `route` must be one of
-  `node.routes`' labels exactly as written - anything else, or none, is no route. To pick one with a
+- **What it returns.** `{ text, usage?, route?, reason? }`. `text` is what the edges test (not a
+  string counts as `''`); `usage` is added to `result.usage`, every numeric field; `route` must be
+  one of `node.routes`' labels exactly as written - anything else, or none, is no route; `reason`
+  (why that route, one sentence) is kept with the route only, cut at 500 characters. To pick one with a
   model of your own: `PIPELINE_ROUTER_SYSTEM` and `renderPipelineRoutePrompt(node, text)` are the
   prompt, `matchPipelineRoute(node, answer)` turns the answer into a label.
 - **When it fails.** A runner that rejects fails the run with a `PipelineNodeError` (`nodeId`,
@@ -967,6 +968,10 @@ The runner's contract:
   (`'resolve'`, as `createPipeline` does here). Aborted before it starts: no visit at all.
 - **Events.** `onEvent` gets the `pipeline.*` events `createPipeline` sends; `ctx.emit(event)`
   forwards one of the node's own, with `nodeId` and `visit`, until the run is over.
+- **Starting at a node.** `start: { nodeId, from? }` (`PipelineStart`; `createPipeline`'s
+  `run({ start })` too) starts the run at that node instead of the entry, handed `from` as the
+  outputs that activated it - run again from a step with what it got then. The nodes that wrote
+  them are not counted as visits; a node the definition lacks is a `PipelineValidationError`.
 
 `pickPipelineRoute(node, text, { agent, config, signal?, onEvent? })` resolves with
 `{ route?, usage }`: the agent's decision model first (`config.decisionModel`, when it is

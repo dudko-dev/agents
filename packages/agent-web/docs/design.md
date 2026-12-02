@@ -1003,6 +1003,20 @@ engine - validation, conditions, scheduling - is one file with no imports,
 sibling's `pipeline-engine.ts` (a test there compares them): a definition must run
 the same in both. Only the adapter that runs a node with `createAgent` differs.
 
+- **A cap may END the run (`limits.onLimit: 'stop'`), and the default stays.** "Go on with
+  what is left" let a review loop keep paying after it could no longer finish: in Pipeline
+  Studio's website generator a review that sent work back to the design step after the builder
+  was out of visits ran design and components again, for nothing, and the person saw the run
+  "start over". `'stop'` ends the run at the first refused activation and says which cap. The
+  default is not changed: an executor replays a run from its log, and the same definition must
+  schedule as it did.
+- **A route says why.** The route call asks for a one-sentence `reason` beside the label (an
+  optional field: a model that gives none, or the plain-text fallback, still routes). Without it
+  a person watching a loop sees only "fix-product" again and again; with it, what the review
+  wanted. Kept with the route only, one line, 500 characters.
+- **A run may start at a node** (`start: { nodeId, from }`): run again from a step with what it
+  got then, instead of from the entry. The handed-in outputs are not visits of the run - not
+  counted, never terminal.
 - **A definition holds names, the host holds the things.** The definition will be
   edited on a canvas, saved and shared, so it has no code, no model objects and no
   secrets; `resolveNode` maps names to config. It is also why a node's `settings`

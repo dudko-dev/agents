@@ -84,6 +84,7 @@ export const pipelineDocumentZod = z.strictObject({
     .strictObject({
       maxNodeVisits: z.number().int().min(1).max(L.maxNodeVisits).optional(),
       maxRuns: z.number().int().min(1).max(L.maxRuns).optional(),
+      onLimit: z.enum(['continue', 'stop']).optional(),
     })
     .optional(),
   nodes: z.array(node).min(1).max(L.maxNodes),

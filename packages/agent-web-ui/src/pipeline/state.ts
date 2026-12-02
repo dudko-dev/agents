@@ -29,6 +29,8 @@ export interface PipelineOutputView {
   visit: number
   text: string
   route?: string
+  /** Why the route, in the router's words. */
+  reason?: string
 }
 
 export interface PipelineNodeView {
@@ -60,17 +62,59 @@ export interface PipelineEdgeView {
   live: boolean
 }
 
+/** A tool call of a node's agent in one visit: what it was given and what it answered, clipped. */
+export interface PipelineToolCallView {
+  name: string
+  /** The input as JSON, cut at {@link PIPELINE_VIEW_LIMITS}.toolText characters. */
+  input: string
+  /** The result as JSON (or its text), cut the same way; absent while it runs. */
+  output?: string
+  /** false: the tool failed or was refused. Absent while it runs. */
+  ok?: boolean
+}
+
+/** A file a visit wrote or deleted in the workspace (`file.written` / `file.deleted`, generate_image). */
+export interface PipelineFileChangeView {
+  path: string
+  change: 'written' | 'deleted'
+}
+
 /** One node visit, in the order visits started: the run as a timeline. */
 export interface PipelineVisitView {
   nodeId: string
   visit: number
   from: string[]
+  /**
+   * The visits whose outputs it was handed (`from`, each with the visit of that node that wrote
+   * it); `visit` is absent for an output handed in from outside the run (a run started at a node).
+   */
+  inputs?: { nodeId: string; visit?: number }[]
   status: 'running' | 'done' | 'failed' | 'stopped'
   text?: string
   route?: string
+  /** Why the route, in the router's words. */
+  reason?: string
   error?: string
+  /** Tokens: counted as they arrive while it runs, the visit's own total when it finished. */
   usage?: IUsage
+  /** Its agent's tool calls, in order (at most {@link PIPELINE_VIEW_LIMITS}.toolCalls). */
+  tools?: PipelineToolCallView[]
+  /** The files it wrote or deleted, each path once (its last change). */
+  files?: PipelineFileChangeView[]
+  /** When it started and ended, as the host's clock said (the `at` of the actions). */
+  startedAt?: number
+  endedAt?: number
 }
+
+/** How much of a visit the state keeps. */
+export const PIPELINE_VIEW_LIMITS = {
+  /** Characters of a tool call's input or result. */
+  toolText: 4000,
+  /** Tool calls kept per visit (the count goes on in the node's activity). */
+  toolCalls: 200,
+  /** Files kept per visit. */
+  files: 500,
+} as const
 
 export interface PipelineUiState {
   status: PipelineRunStatus
@@ -91,6 +135,8 @@ export interface PipelineUiState {
   /** Node visits started. */
   runs: number
   stoppedBy?: PipelineStop
+  /** The first activation a cap refused: which node, and which cap. */
+  capped?: { nodeId: string; reason: 'maxRuns' | 'maxNodeVisits' }
   error?: string
   /** The node whose failure ended the run. */
   failedNode?: string
@@ -98,7 +144,8 @@ export interface PipelineUiState {
 
 export type PipelineAction =
   | { type: 'run.start'; input: string }
-  | { type: 'event'; event: AgentEvent }
+  /** `at`: the host's clock (ms) when the event arrived - for the visits' times; optional. */
+  | { type: 'event'; event: AgentEvent; at?: number }
   /** `run` resolved. */
   | { type: 'run.result'; result: PipelineResult }
   /** `run` rejected, or could not start. */
@@ -224,7 +271,83 @@ const activityOf = (
   }
 }
 
-const reduceEvent = (state: PipelineUiState, event: AgentEvent): PipelineUiState => {
+/** A value as one clipped line of JSON (a string as it is). */
+const clipJson = (value: unknown): string => {
+  let text: string
+  if (typeof value === 'string') text = value
+  else {
+    try {
+      text = JSON.stringify(value) ?? String(value)
+    } catch {
+      text = String(value)
+    }
+  }
+  const max = PIPELINE_VIEW_LIMITS.toolText
+  return text.length > max ? `${text.slice(0, max)}…` : text
+}
+
+/** What a node agent's event adds to its running visit: a tool call, a file, tokens. */
+const recordInVisit = (state: PipelineUiState, event: AgentEvent): PipelineUiState => {
+  const nodeId = event.nodeId as string
+  const index = state.visits.findIndex(
+    (v) =>
+      v.nodeId === nodeId &&
+      v.status === 'running' &&
+      (event.visit === undefined || v.visit === event.visit),
+  )
+  if (index < 0) return state
+  const v = state.visits[index] as PipelineVisitView
+  let next: PipelineVisitView | undefined
+  const withFile = (path: string, change: PipelineFileChangeView['change']) => {
+    const files = (v.files ?? []).filter((f) => f.path !== path)
+    if (files.length >= PIPELINE_VIEW_LIMITS.files) return v
+    return { ...v, files: [...files, { path, change }] }
+  }
+  switch (event.type) {
+    case 'step.tool-call': {
+      const tools = v.tools ?? []
+      if (tools.length >= PIPELINE_VIEW_LIMITS.toolCalls) return state
+      next = { ...v, tools: [...tools, { name: event.name, input: clipJson(event.input) }] }
+      break
+    }
+    case 'step.tool-result': {
+      const tools = [...(v.tools ?? [])]
+      // Results pair with calls by name, first in first out - as the executor pairs them.
+      const at = tools.findIndex((t) => t.name === event.name && t.ok === undefined)
+      if (at >= 0) {
+        tools[at] = {
+          ...(tools[at] as PipelineToolCallView),
+          output: clipJson(event.output),
+          ok: event.ok,
+        }
+        next = { ...v, tools }
+      }
+      // A picture generate_image made is a file of the visit too (it emits no file.written).
+      const made = (event.output as { path?: unknown } | undefined)?.path
+      if (event.ok && event.name === 'generate_image' && typeof made === 'string') {
+        next = { ...withFile(made, 'written'), ...(next?.tools ? { tools: next.tools } : {}) }
+      }
+      break
+    }
+    case 'file.written':
+      next = withFile(event.path, 'written')
+      break
+    case 'file.deleted':
+      next = withFile(event.path, 'deleted')
+      break
+    case 'usage':
+      next = { ...v, usage: sum(v.usage, event.usage) }
+      break
+    default:
+      return state
+  }
+  if (!next || next === v) return state
+  const visits = [...state.visits]
+  visits[index] = next
+  return { ...state, visits }
+}
+
+const reduceEvent = (state: PipelineUiState, event: AgentEvent, at?: number): PipelineUiState => {
   switch (event.type) {
     case 'pipeline.started':
       return event.pipeline === state.name ? state : { ...state, name: event.pipeline }
@@ -235,12 +358,25 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent): PipelineUiState
         void [error, skipped, activity]
         return { ...rest, status: 'running', visits: event.visit, from: event.from }
       })
+      const inputs = event.from.map((nodeId) => {
+        const last = [...state.visits]
+          .reverse()
+          .find((v) => v.nodeId === nodeId && v.status === 'done')
+        return last ? { nodeId, visit: last.visit } : { nodeId }
+      })
       return {
         ...next,
         runs: state.runs + 1,
         visits: [
           ...state.visits,
-          { nodeId: event.nodeId, visit: event.visit, from: event.from, status: 'running' },
+          {
+            nodeId: event.nodeId,
+            visit: event.visit,
+            from: event.from,
+            ...(inputs.length ? { inputs } : {}),
+            status: 'running',
+            ...(at !== undefined ? { startedAt: at } : {}),
+          },
         ],
       }
     }
@@ -250,6 +386,7 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent): PipelineUiState
         visit: event.visit,
         text: event.text,
         ...(event.route !== undefined ? { route: event.route } : {}),
+        ...(event.reason !== undefined ? { reason: event.reason } : {}),
       }
       const next = withNode(state, event.nodeId, (node) => {
         const { activity, ...rest } = node
@@ -270,7 +407,9 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent): PipelineUiState
           status: 'done',
           text: event.text,
           ...(event.route !== undefined ? { route: event.route } : {}),
+          ...(event.reason !== undefined ? { reason: event.reason } : {}),
           ...(event.usage ? { usage: event.usage as IUsage } : {}),
+          ...(at !== undefined ? { endedAt: at } : {}),
         }),
       }
     }
@@ -282,6 +421,7 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent): PipelineUiState
           visits: patchVisit(state.visits, event.nodeId, event.visit, {
             status: 'failed',
             error: event.error,
+            ...(at !== undefined ? { endedAt: at } : {}),
           }),
         },
         'stopped',
@@ -301,7 +441,11 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent): PipelineUiState
         skipped: event.reason,
         from: event.from,
       }))
-      return { ...next, edges: quiet(state, event.nodeId) }
+      return {
+        ...next,
+        edges: quiet(state, event.nodeId),
+        ...(state.capped ? {} : { capped: { nodeId: event.nodeId, reason: event.reason } }),
+      }
     }
 
     case 'pipeline.edge': {
@@ -343,9 +487,10 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent): PipelineUiState
       if (event.nodeId === undefined) return state
       const node = state.nodes[event.nodeId]
       if (!node || node.status !== 'running') return state
+      const recorded = recordInVisit(state, event)
       const activity = activityOf(node.activity, event)
-      if (activity === node.activity) return state
-      return withNode(state, event.nodeId, (n) => ({ ...n, activity }))
+      if (activity === node.activity) return recorded
+      return withNode(recorded, event.nodeId, (n) => ({ ...n, activity }))
     }
   }
 }
@@ -361,7 +506,7 @@ export const pipelineStateReducer = (
     case 'run.start':
       return { ...createInitialPipelineState(), status: 'running', input: action.input }
     case 'event':
-      return reduceEvent(state, action.event)
+      return reduceEvent(state, action.event, action.at)
     case 'run.result': {
       const { result } = action
       const settled = state.status === 'running' ? settle(state, 'done') : state

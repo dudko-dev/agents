@@ -113,6 +113,10 @@ export interface PipelineLabels {
   fieldEntry: string
   fieldMaxNodeVisits: string
   fieldMaxRuns: string
+  /** What a limit does to the run (`limits.onLimit`), and its two choices. */
+  fieldOnLimit: string
+  onLimitContinue: string
+  onLimitStop: string
   limitDefault: (n: number) => string
   counts: (nodes: number, edges: number) => string
 
@@ -126,6 +130,10 @@ export interface PipelineLabels {
   fixErrorsFirst: string
   runStatus: Record<PipelineRunStatus, string>
   stoppedBy: Record<PipelineStop, string>
+  /** The summary's status when a cap ended or cut the run (instead of `runStatus.done`). */
+  limitStatus: string
+  /** Which node hit which cap (`state.capped`): the cap's name comes from `skippedBy`. */
+  cappedAt: (node: string, cap: string) => string
   /** Announced to a screen reader as nodes start, finish, fail. */
   announceNode: (name: string, status: string) => string
 
@@ -141,6 +149,30 @@ export interface PipelineLabels {
   receivedFrom: (names: string) => string
   usage: (input: string, output: string) => string
   runsCount: (n: number) => string
+  /** A visit's details: what it got, what it answered, why its route, its tools, its files. */
+  visitReceived: string
+  visitRequest: string
+  /** An input handed in from outside the run (a run started at a node). */
+  visitHandedIn: string
+  visitOutput: string
+  visitNoOutput: string
+  visitWhy: string
+  visitTools: (n: number) => string
+  visitFiles: (n: number) => string
+  toolInput: string
+  toolResult: string
+  toolFailed: string
+  toolRunning: string
+  fileWritten: string
+  fileDeleted: string
+  /** An estimated cost, already formatted ("$0.012"). */
+  cost: (amount: string) => string
+  /** A duration, already formatted ("1m 05s"). */
+  took: (duration: string) => string
+
+  // ── full screen ────────────────────────────────────────────────────────────
+  fullscreen: string
+  exitFullscreen: string
 
   // ── copy as code ───────────────────────────────────────────────────────────
   codeTitle: string
@@ -264,6 +296,9 @@ export const defaultPipelineLabels: PipelineLabels = {
   fieldEntry: 'Entry node',
   fieldMaxNodeVisits: 'Visits per node',
   fieldMaxRuns: 'Node runs in total',
+  fieldOnLimit: 'When a limit is reached',
+  onLimitContinue: 'Go on with what is left (default)',
+  onLimitStop: 'Stop the run',
   limitDefault: (n) => `default ${n}`,
   counts: (nodes, edges) =>
     `${nodes} node${nodes === 1 ? '' : 's'}, ${edges} connection${edges === 1 ? '' : 's'}`,
@@ -286,6 +321,8 @@ export const defaultPipelineLabels: PipelineLabels = {
     maxRuns: 'The pipeline reached its limit of node runs.',
     aborted: 'Stopped before it finished.',
   },
+  limitStatus: 'Stopped at a limit',
+  cappedAt: (node, cap) => `${node}: ${cap}`,
   announceNode: (name, status) => `${name}: ${status}`,
 
   results: 'Result',
@@ -299,6 +336,25 @@ export const defaultPipelineLabels: PipelineLabels = {
   receivedFrom: (names) => `from ${names}`,
   usage: (input, output) => `in ${input} · out ${output}`,
   runsCount: (n) => `${n} node run${n === 1 ? '' : 's'}`,
+  visitReceived: 'Received',
+  visitRequest: 'The request',
+  visitHandedIn: 'handed in',
+  visitOutput: 'Output',
+  visitNoOutput: 'No output.',
+  visitWhy: 'Why',
+  visitTools: (n) => `Tool calls (${n})`,
+  visitFiles: (n) => `Files (${n})`,
+  toolInput: 'Input',
+  toolResult: 'Result',
+  toolFailed: 'failed',
+  toolRunning: 'running',
+  fileWritten: 'written',
+  fileDeleted: 'deleted',
+  cost: (amount) => `≈ ${amount}`,
+  took: (duration) => duration,
+
+  fullscreen: 'Full screen',
+  exitFullscreen: 'Exit full screen',
 
   codeTitle: 'Copy as code',
   codeBrowser: 'Browser',

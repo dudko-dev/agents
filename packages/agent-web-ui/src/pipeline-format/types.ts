@@ -79,7 +79,7 @@ export interface PipelineDocument {
   description?: string
   /** The id of the node that receives the request. */
   entry: string
-  limits?: { maxNodeVisits?: number; maxRuns?: number }
+  limits?: { maxNodeVisits?: number; maxRuns?: number; onLimit?: 'continue' | 'stop' }
   nodes: PipelineDocumentNode[]
   edges: PipelineDocumentEdge[]
 }
@@ -113,7 +113,7 @@ export interface EnginePipelineDefinition {
   entry: string
   nodes: EnginePipelineNode[]
   edges: EnginePipelineEdge[]
-  limits?: { maxNodeVisits?: number; maxRuns?: number }
+  limits?: { maxNodeVisits?: number; maxRuns?: number; onLimit?: 'continue' | 'stop' }
 }
 
 // ── Issues ───────────────────────────────────────────────────────────────────
