@@ -30,8 +30,12 @@ export const createRowCollector = (
     get cut() {
       return cut
     },
+    /** True once no more rows are kept: a row past it is only counted, never read. */
+    get full() {
+      return rows.length >= limits.maxRows || bytes > limits.maxOutputChars
+    },
     add(row: unknown[]) {
-      if (rows.length >= limits.maxRows || bytes > limits.maxOutputChars) {
+      if (this.full) {
         cut = true
         return
       }

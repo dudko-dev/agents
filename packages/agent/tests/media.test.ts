@@ -99,7 +99,9 @@ const withRun = async (
   body: (h: IHarness) => Promise<void>,
   spentBefore?: IUsage,
 ): Promise<void> => {
-  const root = await mkdtemp(path.join(tmpdir(), 'agent-media-'))
+  // The real path: on macOS the temporary directory is a link (/var → /private/var), and the
+  // tools answer with the resolved one.
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), 'agent-media-')))
   const dir = path.join(root, 'run-1')
   await mkdir(dir, { recursive: true })
   const made = await createMedia(config(media))

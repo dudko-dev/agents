@@ -210,7 +210,9 @@ export const createSqlEngine = (sqlite3: SqliteLike, limits: typeof SQL_LIMITS =
           const rows = createRowCollector(limits)
           let count = 0
           while (count < limits.maxCountedRows && stmt.step()) {
-            rows.add(stmt.get([]))
+            // A row past the budget is counted without being read: reading it would decode
+            // every cell into a JavaScript string only to drop it.
+            rows.add(rows.full ? [] : stmt.get([]))
             count++
           }
           last = capRows(columns, rows.rows, count, limits, rows.cut)

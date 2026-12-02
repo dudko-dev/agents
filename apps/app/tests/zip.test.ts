@@ -184,6 +184,10 @@ describe('the archive, read back by an independent reader', () => {
       writeFileSync(join(dir, 'a.zip'), join_(parts))
       const tested = execFileSync('unzip', ['-t', join(dir, 'a.zip')], { encoding: 'utf8' })
       assert.match(tested, /No errors detected/)
+      // An unzip built without Unicode names (Apple's) ignores the UTF-8 flag and cannot create
+      // these files: the test above read every entry; the bytes are checked by the reader here.
+      if (!/UNICODE_SUPPORT/.test(execFileSync('unzip', ['-v'], { encoding: 'utf8' })))
+        return t.diagnostic('this unzip has no Unicode names: extraction not compared')
       execFileSync('unzip', ['-q', join(dir, 'a.zip'), '-d', join(dir, 'out')])
       assert.deepEqual(readdirSync(join(dir, 'out')).sort(), [
         'media',

@@ -6,6 +6,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
@@ -19,6 +20,8 @@ const write = (path: string, text = 'x'): void => {
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, text)
 }
+// Temporary directories by their real path: on macOS tmpdir() is under the /var link
+// (/private/var), and the prune follows links to real paths.
 const link = (from: string, to: string): void => {
   mkdirSync(dirname(from), { recursive: true })
   symlinkSync(relative(dirname(from), to), from)
@@ -32,7 +35,7 @@ test('bridgeTarget: the core bridge directory per platform', () => {
 })
 
 test('pruneImage: the bundler-only packages go, shared ones stay, one bridge binary', () => {
-  const out = mkdtempSync(join(tmpdir(), 'prune-'))
+  const out = realpathSync(mkdtempSync(join(tmpdir(), 'prune-')))
   try {
     const nm = join(out, 'node_modules')
     const pkg = (id: string, name: string) => join(nm, '.pnpm', id, 'node_modules', name)
@@ -99,7 +102,7 @@ test('pruneImage: the bundler-only packages go, shared ones stay, one bridge bin
 })
 
 test('pruneImage: a core bridge without this platform binary is an error, not a broken image', () => {
-  const out = mkdtempSync(join(tmpdir(), 'prune-'))
+  const out = realpathSync(mkdtempSync(join(tmpdir(), 'prune-')))
   try {
     const bridge = join(
       out,
