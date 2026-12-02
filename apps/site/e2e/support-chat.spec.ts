@@ -620,7 +620,8 @@ test('the bot opens a page: this tab goes there, the panel open again on it; its
   const gw = gateway({ 'Show me the element docs': docs })
   const net = await fake(page, gw)
   // The list the build put on the chat: the site's pages, its docs and the builds it mounts - the
-  // same list the support Worker's knowledge is generated with.
+  // same list the support Worker's knowledge is generated with (not committed: this target's
+  // dependsOn runs support-cloudflare:knowledge first).
   await page.goto('/')
   const paths = (await page.locator('[data-support-chat]').getAttribute('data-site-paths'))!
   const knowledge = JSON.parse(

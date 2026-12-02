@@ -5,3 +5,4 @@ dist/
 public/vendor/
 test-results/
 playwright-report/
+src/knowledge.generated.json

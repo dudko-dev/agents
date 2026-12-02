@@ -7,15 +7,18 @@
 // in src/data/site.ts, their index.html's <title> and description), and the terms of use in short
 // (each section's heading and first paragraph of src/pages/terms.astro).
 //
-//   node scripts/knowledge.mjs           write it
-//   node scripts/knowledge.mjs --check   fail when the committed file is not what the sources give
-//                                        today (`build` runs this: a stale file fails the build)
+//   node scripts/knowledge.mjs   write it (only when it changed; `pnpm nx knowledge support-cloudflare`)
+//
+// The file is NOT committed: it is generated before every task that needs it (the nx target
+// `knowledge`, which typecheck, build, test and test:e2e depend on - also Cloudflare's Workers
+// Builds command, `pnpm nx build support-cloudflare`), so a README changed in one pull request
+// never makes another one stale.
 //
 // Bounded: a section is at most SECTION_MAX characters - less in a long document, so that every
 // section of it fits (DOC_MAX shared out, never below SECTION_MIN) - cut at a paragraph, the rest
 // named by its link; a document at most DOC_MAX (sections past it are listed, not included); the
 // whole at most TOTAL_MAX - over it the script fails rather than ship a bigger Worker.
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PAGES as DOCS_PAGES } from '../../../apps/site/scripts/sync-docs.mjs'
@@ -344,24 +347,27 @@ export const siteOf = (read, list = listRepo) => {
 export const serialize = (k) =>
   `${JSON.stringify({ docs: k.docs, sponsorship: k.sponsorship, site: k.site, files: k.files }, null, 1)}\n`
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// Writes the file when what the sources give differs from it: to a temporary file first, then
+// renamed over it, so a reader never sees half a file. Not committed (.gitignore): the nx target
+// `knowledge` runs this before typecheck, build, test and test:e2e (package.json's `nx` block).
+export const writeKnowledge = (out = OUT) => {
   const text = serialize(build())
-  if (process.argv.includes('--check')) {
-    let current = ''
-    try {
-      current = readFileSync(OUT, 'utf8')
-    } catch {
-      // missing: stale
-    }
-    if (current !== text) {
-      console.error(
-        'knowledge: src/knowledge.generated.json is stale - run `pnpm --filter support-cloudflare knowledge` and commit it',
-      )
-      process.exit(1)
-    }
-    console.log('knowledge: up to date')
-  } else {
-    writeFileSync(OUT, text)
-    console.log(`knowledge: ${OUT} (${(text.length / 1024).toFixed(0)} KiB)`)
+  let current = null
+  try {
+    current = readFileSync(out, 'utf8')
+  } catch {
+    // missing: write it
   }
+  if (current === text) return { text, written: false }
+  const tmp = `${out}.${process.pid}.tmp`
+  writeFileSync(tmp, text)
+  renameSync(tmp, out)
+  return { text, written: true }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { text, written } = writeKnowledge()
+  console.log(
+    `knowledge: ${OUT} (${(text.length / 1024).toFixed(0)} KiB${written ? '' : ', unchanged'})`,
+  )
 }
