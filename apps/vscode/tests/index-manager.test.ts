@@ -7,9 +7,13 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import type { Embedder } from '../src/index/code-index.ts'
+import { E5_MODEL } from '../src/index/device/catalog.ts'
+import type { DeviceModelHost } from '../src/index/device/runtime.ts'
 import {
   NoEmbeddingsError,
+  describeSpec,
   embeddingSpecOf,
+  isDeviceSpec,
   type EmbeddingSpec,
   type IndexSettings,
 } from '../src/index/embedder.ts'
@@ -177,4 +181,209 @@ test('the embeddings spec: defaults, the chat provider inherited, base URLs chec
       .baseURL,
     undefined,
   )
+})
+
+// The model ON THIS DEVICE (`provider: device`): the same consent is what allows its download - the
+// download's own consent (the model and its exact size) is made only after it; no key; a download
+// ONLY right after a fresh yes or from rebuild() - never on a refresh, even one that may ask.
+const DEVICE_ID = `device:multilingual-e5-small@${E5_MODEL.revision}:135392016`
+
+const deviceSetup = async (o: {
+  consent?: boolean
+  granted?: string[]
+  kept?: boolean
+  downloadOk?: boolean
+  downloadThrows?: boolean
+  /** The download said done, but the files still do not check out. */
+  stillMissing?: boolean
+  /** The download waits until its signal is aborted. */
+  hang?: boolean
+}) => {
+  const base = await tempDir('vscode-mgr-dev-')
+  const root = path.join(base, 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  await writeFile(path.join(root, 'src', 'a.ts'), 'export function connectDatabase() {}\n')
+  const embedder = fakeEmbedder()
+  const granted = new Set(o.granted ?? [])
+  const asked: { who: string; device?: { model: string; size: string } }[] = []
+  const downloads: unknown[] = []
+  const signals: AbortSignal[] = []
+  const checks: ('size' | 'full')[] = []
+  const keysAsked: string[] = []
+  let kept = o.kept === true
+  let disposed = 0
+  let removed = 0
+  const device: DeviceModelHost = {
+    model: E5_MODEL,
+    verify: async (opts) => {
+      checks.push(opts?.full ? 'full' : 'size')
+      return kept
+    },
+    download: async (consent, signal) => {
+      downloads.push(consent)
+      if (signal) signals.push(signal)
+      if (o.hang) {
+        await new Promise((r) => signal?.addEventListener('abort', r, { once: true }))
+        return false
+      }
+      if (o.downloadThrows) throw new Error('model download refused: hash')
+      if (o.downloadOk === false) return false
+      kept = o.stillMissing !== true
+      return true
+    },
+    remove: async () => {
+      removed += 1
+      kept = false
+    },
+    embedder: (id) => ({ ...embedder, id, embed: embedder.embed, dispose: () => (disposed += 1) }),
+  }
+  const manager = createIndexManager({
+    settings: () => on({ provider: 'device' }),
+    agentSettings: () => agent('anthropic'),
+    trusted: () => true,
+    key: async (p) => {
+      keysAsked.push(p)
+      return undefined
+    },
+    source: walkSource([{ name: 'project', path: root }]),
+    storageRoot: path.join(base, 'storage'),
+    consent: {
+      granted: (id) => granted.has(id),
+      ask: async (who, id, dev) => {
+        asked.push({ who, ...(dev ? { device: dev } : {}) })
+        if (o.consent) granted.add(id)
+        return o.consent === true
+      },
+    },
+    device,
+  })
+  return {
+    manager,
+    embedder,
+    asked,
+    downloads,
+    signals,
+    checks,
+    keysAsked,
+    get disposed() {
+      return disposed
+    },
+    get removed() {
+      return removed
+    },
+  }
+}
+
+test('device: the spec names the model, its revision and its size; no key, no base URL', () => {
+  const spec = embeddingSpecOf(
+    agent('anthropic'),
+    on({ provider: 'device', model: 'x', baseUrl: 'https://e.com' }),
+  )
+  assert.equal(spec.id, DEVICE_ID)
+  assert.equal(spec.baseURL, undefined)
+  assert.equal(isDeviceSpec(spec), true)
+  assert.match(
+    describeSpec(spec),
+    /this computer \(multilingual-e5-small, 129\.1 MB downloaded once from huggingface\.co\)/,
+  )
+  // A consent to the same revision at another size is not this one.
+  assert.notEqual(spec.id, `device:multilingual-e5-small@${E5_MODEL.revision}`)
+})
+
+test('guard (device): declined - nothing downloaded, nothing embedded', async () => {
+  const s = await deviceSetup({ consent: false })
+  await s.manager.refresh({ ask: true })
+  assert.equal(s.asked.length, 1)
+  assert.deepEqual(s.asked[0]!.device, { model: 'multilingual-e5-small', size: '129.1 MB' })
+  assert.equal(s.manager.status().state, 'declined')
+  assert.equal(s.downloads.length, 0)
+  assert.equal(s.embedder.calls, 0)
+  assert.deepEqual(s.keysAsked, [], 'no key is looked up for the device')
+  await s.manager.refresh()
+  assert.equal(s.downloads.length, 0)
+})
+
+test('guard (device): a fresh yes downloads, with the consent of the exact size', async () => {
+  const s = await deviceSetup({ consent: true })
+  await s.manager.refresh({ ask: true })
+  assert.deepEqual(s.downloads, [{ model: E5_MODEL.id, bytes: 135_392_016 }])
+  assert.equal(s.manager.status().state, 'ready')
+  assert.ok(s.embedder.calls > 0)
+  const answer = await s.manager.search('connect database', 3)
+  assert.ok('hits' in answer && answer.hits[0]!.path === 'src/a.ts')
+})
+
+test('guard (device): a yes given before - files missing: no download on ANY refresh, only on rebuild', async () => {
+  const s = await deviceSetup({ granted: [DEVICE_ID] })
+  await s.manager.refresh()
+  // The chat opened, a setting changed, trust granted: refreshes that may ask.
+  await s.manager.refresh({ ask: true })
+  assert.equal(s.downloads.length, 0)
+  assert.equal(s.manager.status().state, 'unavailable')
+  assert.match(s.manager.status().message, /not downloaded: run "Agent: Rebuild Code Index"/)
+  assert.equal(s.embedder.calls, 0)
+  assert.ok(!s.checks.includes('full'), 'a refresh checks sizes only')
+  await s.manager.rebuild()
+  assert.equal(s.downloads.length, 1)
+  assert.equal(s.asked.length, 0, 'not asked twice')
+  assert.equal(s.manager.status().state, 'ready')
+  assert.deepEqual(
+    s.checks.filter((c) => c === 'full'),
+    ['full', 'full'],
+    'a rebuild checks the hashes before the download and after it',
+  )
+})
+
+test('guard (device): a stopped download stays stopped until rebuild', async () => {
+  const s = await deviceSetup({ consent: true, downloadOk: false })
+  await s.manager.refresh({ ask: true })
+  assert.equal(s.downloads.length, 1)
+  assert.equal(s.manager.status().state, 'unavailable')
+  // The chat opened again, a new window: nothing is fetched.
+  await s.manager.refresh({ ask: true })
+  await s.manager.refresh()
+  assert.equal(s.downloads.length, 1)
+  await s.manager.rebuild()
+  assert.equal(s.downloads.length, 2)
+})
+
+test('device: a refused download or unchecked files build nothing; kept files need no download', async () => {
+  const unchecked = await deviceSetup({ consent: true, stillMissing: true })
+  await unchecked.manager.refresh({ ask: true })
+  assert.equal(unchecked.manager.status().state, 'unavailable')
+  assert.equal(unchecked.embedder.calls, 0, 'files that do not check out are never run')
+  const refused = await deviceSetup({ consent: true, downloadThrows: true })
+  await refused.manager.refresh({ ask: true })
+  assert.equal(refused.manager.status().state, 'error')
+  assert.match(refused.manager.status().message, /refused: hash/)
+  assert.equal(refused.embedder.calls, 0)
+  const kept = await deviceSetup({ consent: true, kept: true })
+  await kept.manager.refresh({ ask: true })
+  assert.equal(kept.downloads.length, 0)
+  assert.equal(kept.manager.status().state, 'ready')
+  kept.manager.dispose()
+  assert.equal(kept.disposed, 1, 'the worker is stopped with the manager')
+})
+
+test('device: clear and dispose stop a running download; remove deletes the model and says so', async () => {
+  for (const end of ['clear', 'dispose', 'remove'] as const) {
+    const s = await deviceSetup({ consent: true, hang: true })
+    const running = s.manager.refresh({ ask: true })
+    await new Promise((r) => setTimeout(r, 10))
+    assert.equal(s.signals.length, 1)
+    if (end === 'clear') await s.manager.clear()
+    else if (end === 'dispose') s.manager.dispose()
+    else await s.manager.removeDeviceModel()
+    assert.equal(s.signals[0]!.aborted, true, end)
+    await running
+  }
+  const s = await deviceSetup({ consent: true, kept: true })
+  await s.manager.refresh({ ask: true })
+  assert.equal(s.manager.status().state, 'ready')
+  await s.manager.removeDeviceModel()
+  assert.equal(s.removed, 1)
+  assert.equal(s.disposed, 1)
+  assert.equal(s.manager.status().state, 'unavailable')
+  assert.match(s.manager.status().message, /removed.*falls back/)
+  assert.ok('unavailable' in (await s.manager.search('x', 1)))
 })

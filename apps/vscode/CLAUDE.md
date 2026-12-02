@@ -136,6 +136,35 @@ change it with the code.
   Each guard has a test and a mutation check (`code-index`, `index-filter`, `index-manager`,
   `semantic-tools` tests). The test seam `setIndexEmbedder` (test mode only) is the one way past the
   consent.
+- **Security boundary: the model on this device** (`src/index/device/`; `provider: device`). The
+  code is embedded in a worker thread of the extension host (`embed-worker.ts`, bundled to
+  `dist/device/embed-worker.mjs`) by onnxruntime-web's WebAssembly build and
+  `@huggingface/tokenizers` - NOT transformers.js, whose Node build drags onnxruntime-node's native
+  binaries and sharp into a .vsix that must be one file for every platform; the runtime's `.mjs` /
+  `.wasm` are copied into `dist/device/` by `scripts/build.mjs` (shipped by `.vscodeignore`) and
+  loaded from there, never a CDN; the worker makes no requests (`fetch`, `WebSocket`,
+  `EventSource` replaced to throw - not a sandbox: say "makes no requests", never "no network") and
+  gets no environment; the licences of what it bundles go into `dist/device/THIRD_PARTY_NOTICES.txt`
+  at build (from the bundle's metafile).
+  The ONE download is `download.ts` (a Node port of the app's `device-models/download.ts` - change
+  both): a `DownloadConsent` (model + exact bytes) made only by `manager.ts` after
+  `consent.granted(spec.id)` (the id names the revision AND the bytes: a catalogue change asks
+  again), and a download runs ONLY right after a fresh yes in the same pass or from `rebuild()` -
+  never on a refresh (chat opened, settings, trust, a new window), a cancelled one stays cancelled;
+  clear / dispose / `removeDeviceModel` abort it; every address checked before the first request, redirects followed one hop
+  at a time and each hop `*.hf.co` / huggingface.co over https, the size counted and cut off, the
+  exact size and SHA-256, a `.part` renamed only when whole and checked, deleted otherwise;
+  a stall (60 s without bytes) refused; before a start only sizes (`modelSizesHold`, cheap), the
+  full `verifyModel` (size + hash) around a download, and the WORKER hashes every model file as it
+  reads it (`pinned.ts`, the SHA-256 in `workerData`) - what runs is what was pinned.
+  **Agent: Remove the On-Device Model** deletes it (offered after Clear Code Index).
+  `catalog.ts` is a DELIBERATE COPY of the app's e5 entry (`apps/app/src/device-models/models.ts`)
+  and `splitForWindow` / `meanVector` of its `adapters.ts`, verbatim: `tests/device-catalog.test.ts`
+  reads the app's files (their code text) and fails when they differ - change both. Mean pooling + L2 (`pooling.ts`) is what
+  transformers.js's `pooling: 'mean', normalize: true` does (checked against it: cosine 0.997 -
+  the native and WebAssembly int8 kernels differ slightly). Each guard has a test and a mutation
+  check (`device-download`, `index-manager`, `device-embedder` tests); `device-live.test.ts` runs
+  the real model only with `DUDKO_DEVICE_MODEL=1` (after `pnpm build`; never in CI).
 - **Settings a workspace must not set** (base URLs - they would send the key elsewhere -, the deny
   list, the approval mode, the editor-context switches, the shell, the timeout, the commands that run
   unasked, the code index's switch, provider, model and base URL) are `"scope": "application"` and in

@@ -25,8 +25,9 @@ changes nothing) and **Study the project**.
 tools - a file's outline (`document_symbols`), implementations (`find_implementations`), who calls
 what (`call_hierarchy`), on top of `find_symbol`, `find_references` and `go_to_definition` - and,
 **only if you turn it on**, a local **code index** searched by meaning (`search_code_semantic`):
-the workspace's source files chunked by symbol and embedded by the provider you choose, the vectors
-kept on this computer, updated as files change. In **Write code** and **Study the project** the
+the workspace's source files chunked by symbol and embedded by the provider you choose - or by a
+model **on this computer** (multilingual-e5-small, downloaded once: the code never leaves it) -, the
+vectors kept on this computer, updated as files change. In **Write code** and **Study the project** the
 agent looks for code in that order: symbols, then the index, then ripgrep.
 
 **Stage 5: your tools.** Your own MCP servers and the project's (`.mcp.json`, `.vscode/mcp.json`:
@@ -105,7 +106,7 @@ many steps go better on a larger one, or with a hosted model as the planner.
 | Commands | `run_command`: one command line, run in the workspace (or a folder of it) through the shell you chose - in a terminal of its own that you see, its output and exit code read back. Trusted workspaces, `ask-writes` only; **every** command asked on a card with its exact line, the folder, the shell and the timeout (below). Ctrl+C in its terminal, closing it, the chat's Stop or **Agent: Stop the Running Command** end it and everything it started. A server or a watcher (`npm run dev`) runs **in the background** (`background: true`, said on its card): the call returns after a few seconds with what it printed, the process goes on in its terminal; `command_output` reads what it printed since, `stop_command` stops it (both read-only: they touch only what a command you allowed started). |
 | Tests | `run_tests`: the project's test command (from its `package.json`, Makefile, …), narrowed to a file or a test when the model can - asked like any command; the result says `passed`, the counts the runner printed (vitest, jest, node:test, pytest, mocha, cargo), and lists the places of the failures it names (`file:line`, inside the workspace only). The chat shows it under the answer: passed or failed, the counts, the first five places. |
 | Problems and code | `get_problems` (the Problems panel: errors and warnings of the language servers and linters), `find_symbol` (workspace symbols), `document_symbols` (a file's outline: classes, functions, methods with their lines, nested), `find_references`, `go_to_definition`, `find_implementations` (at a file, a line and the symbol's name), `call_hierarchy` (who calls a function - `incoming` - or what it calls - `outgoing` - where the language server offers it) - the editor's own providers (`vscode.execute*Provider`), read-only, run without asking. Every place they name goes through the reading guard: a file outside the workspace or on the deny list is left out (counted as `hidden`). |
-| Code index | **Off by default** (`dudkoAgent.codeIndex.enabled`). On, in a trusted workspace and after you allow it once: the workspace's source files chunked by symbol (the language server's outline; lines where there is none), embedded by OpenAI, Google or an OpenAI-compatible server with your key, the vectors in the extension's storage, updated on save / create / rename / delete. `search_code_semantic` (a query in words, `k` results) returns `file:start-end` ranges with a snippet, best first. Progress and size in the status bar (click: rebuild, clear, settings); **Agent: Rebuild Code Index**, **Agent: Clear Code Index**. Without an index (off, not allowed, a provider without embeddings…) the tool says why and answers from the workspace symbols and ripgrep instead. Below: what is sent. |
+| Code index | **Off by default** (`dudkoAgent.codeIndex.enabled`). On, in a trusted workspace and after you allow it once: the workspace's source files chunked by symbol (the language server's outline; lines where there is none), embedded by OpenAI, Google or an OpenAI-compatible server with your key - or on this computer (`provider`: `device`, no key, nothing of the code sent) -, the vectors in the extension's storage, updated on save / create / rename / delete. `search_code_semantic` (a query in words, `k` results) returns `file:start-end` ranges with a snippet, best first. Progress and size in the status bar (click: rebuild, clear, settings); **Agent: Rebuild Code Index**, **Agent: Clear Code Index**. Without an index (off, not allowed, a provider without embeddings…) the tool says why and answers from the workspace symbols and ripgrep instead. Below: what is sent. |
 | Modes | A picker above the chat, **Agent: Choose the Chat's Mode…** in the view's title bar, or `/mode <name>` in the message box: **Write code** (default), **Fix a failing test**, **Review**, **Study the project** (below). Kept per workspace. |
 | Review comments | In **Review**, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
 | Conventions | In a trusted workspace: the repository's instruction files, its skills, its `.claude` permissions and a few facts of `.vscode/settings.json` (below). **Agent: Show What This Workspace Gives the Agent** lists what was read, applied - and ignored. |
@@ -139,8 +140,8 @@ many steps go better on a larger one, or with a hosted model as the planner.
 | `dudkoAgent.conventions.claudeSettings` | `true` | `.claude/settings.json`, `.claude/settings.local.json`, `~/.claude/settings.json` permissions as approval rules |
 | `dudkoAgent.conventions.editorFacts` | `true` | The workspace's formatter, indentation, excludes - as facts |
 | `dudkoAgent.codeIndex.enabled` | `false` | Build the code index (asked once before anything is sent). **User setting only** |
-| `dudkoAgent.codeIndex.provider` | (the chat's) | `openai`, `google`, `openai-compatible`; empty: the chat's provider - Anthropic, DeepSeek and xAI have no embeddings model, so pick one here. **User setting only** |
-| `dudkoAgent.codeIndex.model` | `text-embedding-3-small` / `gemini-embedding-001` | The embeddings model (required for an OpenAI-compatible server). **User setting only** |
+| `dudkoAgent.codeIndex.provider` | (the chat's) | `openai`, `google`, `openai-compatible`, `device` (a model on this computer - below); empty: the chat's provider - Anthropic, DeepSeek and xAI have no embeddings model, so pick one here. **User setting only** |
+| `dudkoAgent.codeIndex.model` | `text-embedding-3-small` / `gemini-embedding-001` | The embeddings model (required for an OpenAI-compatible server; not used with `device`). **User setting only** |
 | `dudkoAgent.codeIndex.baseUrl` | (the chat's, same provider) | `https://`, or `http://` on localhost. **User setting only** |
 | `dudkoAgent.codeIndex.maxFileKb` | `256` | The largest file indexed |
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
@@ -159,7 +160,7 @@ chat's Keys), **Remove API Key…**, **Sign In to an MCP Server…**, **Forget t
 Allowed or Refused**, **Open Settings**, **Show What
 This Workspace Gives the Agent** (the instructions, skills and rules read; what was ignored; the
 commands refused, always asked and run unasked), **Choose the Chat's Mode…**, **Stop the Running
-Command**, **Clear Review Comments**, **Rebuild Code Index**, **Clear Code Index**.
+Command**, **Clear Review Comments**, **Rebuild Code Index**, **Clear Code Index**, **Remove the On-Device Model**.
 
 ## The code index: what is sent, and where
 
@@ -188,6 +189,41 @@ workspace is indexed.
 - **Answers are guarded again**: every hit goes through the reading guard before it is shown, so a
   file denied after it was indexed never appears; the snippet is read from the file now, capped, as
   data.
+
+### On this device (`dudkoAgent.codeIndex.provider`: `device`)
+
+The code is embedded **on this computer** and is never sent anywhere; no key is needed. The model is
+[multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (intfloat, MIT;
+Xenova's ONNX export, 8-bit weights, about 100 languages): its four files, **129.1 MB**, are
+downloaded **once** from Hugging Face (`huggingface.co` and its CDN, `*.hf.co`) - the only network
+request this makes. The same rules decide what is indexed (above).
+
+- **Asked first**: the dialog names the model, its size and where it comes from; nothing is
+  downloaded before you agree. A download runs only right after you agree in that dialog, or when
+  you run **Agent: Rebuild Code Index** - never by itself when the chat opens, a setting changes or
+  another window starts - with its progress in a notification and a Cancel. Cancelled, it stays
+  cancelled until you rebuild.
+- **Exactly the files pinned in the extension**: the repository at a fixed commit, every address
+  checked before the first request, every redirect followed only to Hugging Face over https, each
+  file exactly its listed size with its listed SHA-256 (hashed as it arrives, cut off the moment it
+  is longer; a download that receives nothing for 60 seconds is stopped). A file is written under a
+  temporary name and kept only once whole and checked: cancelled or refused, the file in progress
+  is deleted, and the files already completed are kept and reused by the next download. Before a
+  start the files' sizes are checked; as the worker reads them it checks their SHA-256 again, so
+  what runs is exactly what was pinned - a file that is not loads nothing (rebuild to download it
+  again).
+- **Where it is kept**: the extension's global storage (`device-models/`), shared by every
+  workspace; another revision of the model is deleted when a new one is downloaded. **Agent:
+  Remove the On-Device Model** deletes it (also offered after **Agent: Clear Code Index**);
+  uninstalling the extension deletes its storage too.
+- **How it runs**: in a worker thread of the extension host (VS Code never waits on it), on
+  onnxruntime-web's WebAssembly build - part of the extension, about 14 MB, the same on every
+  platform, no native binary and nothing loaded from a CDN - with Hugging Face's tokenizer
+  (their licences: `dist/device/THIRD_PARTY_NOTICES.txt` in the extension). The thread makes no
+  requests: `fetch`, `WebSocket` and `EventSource` are replaced there so that anything that tried
+  would fail, and it gets none of VS Code's environment. Texts go in batches of 8, each cut into pieces that fit the model's
+  window whole ("passage: " for the code, "query: " for a search, as e5 needs); the thread stops
+  when idle, on Stop, and with the index.
 
 ## What reaches a model, and what never does
 
@@ -406,7 +442,8 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
                                                       → code tools (VS Code's providers, the
                                                         Problems panel, the comments API)
                                                       → code index (src/index/: chunks, vectors
-                                                        in globalStorage, the embeddings provider)
+                                                        in globalStorage, the embeddings provider
+                                                        or src/index/device/: e5 in a worker thread)
 ```
 
 - **The chat is the element's "agent on a server" mode.** `<dd-agent-chat backend>` speaks the
@@ -497,7 +534,11 @@ publisher's policy names that workflow and the `release` environment) and attach
   the modes (`modes.test.ts`); stage 4: the chunking (`index-chunk.test.ts`), what the index never
   takes (`index-filter.test.ts`), the index on real folders with a fake embedder - build, ranking,
   incremental updates, renames, saving and loading (`code-index.test.ts`), its consent and life
-  (`index-manager.test.ts`), the search tool and its fallback (`semantic-tools.test.ts`).
+  (`index-manager.test.ts`), the search tool and its fallback (`semantic-tools.test.ts`); the model
+  on this device - its download's guards (`device-download.test.ts`), its input and pooling and the
+  worker's embedder against a fake thread (`device-embedder.test.ts`), the catalogue against the
+  app's (`device-catalog.test.ts`), and, opt-in only (`DUDKO_DEVICE_MODEL=1`, after a build: it
+  downloads 129.1 MB), the real model end to end (`device-live.test.ts`).
 - `e2e/webview.spec.ts` (Playwright): the built webview page under its real HTML and policy, VS
   Code's API stood in for, the host's side in the test - a message typed into the chat becomes a
   turn; the host's context shows in the **Sharing** chip and goes with a message; an edit is asked
@@ -651,7 +692,16 @@ out or to a denied file, a file the listing ignores - none ever reaches the embe
 an update, even through a listing that ignores the filter; a file denied later leaves at its next
 sync. Consent (`index-manager.test.ts`): off by default, untrusted, a provider without embeddings,
 no key, declined - nothing sent; a consent counts for its own model only; the chat's base URL is not
-taken for another provider, and an embeddings base URL is `https://` or loopback. The search
+taken for another provider, and an embeddings base URL is `https://` or loopback. On this device
+(`index-manager.test.ts`, `device-download.test.ts`): declined - nothing downloaded; the download's
+consent made only after the yes and naming the exact size; no download on any refresh - only right
+after a fresh yes or from a rebuild, a cancelled one never resumed by itself; clear, dispose and
+remove stop a running download; the consent's id names the revision and the size; files that do
+not check out after a download never run; the worker loads a file only with its pinned hash; the download refused without the consent to that model at
+that size, at an address that is not one of its pinned files (before any request), at a redirect
+hop off Hugging Face or plain http, at a body longer than listed (cut off at once), shorter, with
+another hash or another status, stalled - and nothing, not even a part, left; a kept file changed or cut is
+deleted before use. The copy of the app's catalogue is pinned to it (`device-catalog.test.ts`). The search
 (`semantic-tools.test.ts`): read-only; every hit through the reading guard again - a denied file,
 one outside or through a link never shown, even when the index holds it; the fallback's symbols and
 matches guarded too.

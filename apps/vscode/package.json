@@ -162,6 +162,11 @@
         "category": "Agent"
       },
       {
+        "command": "dudkoAgent.removeDeviceModel",
+        "title": "Remove the On-Device Model",
+        "category": "Agent"
+      },
+      {
         "command": "dudkoAgent.codeIndexMenu",
         "title": "Code Index…",
         "category": "Agent"
@@ -530,7 +535,7 @@
             "type": "boolean",
             "default": false,
             "scope": "application",
-            "markdownDescription": "Index the code to search it by meaning - sends the code, in chunks, to an embeddings provider (asked once). Off by default.",
+            "markdownDescription": "Index the code to search it by meaning - sends the code, in chunks, to an embeddings provider, or embeds it on this computer (`#dudkoAgent.codeIndex.provider#`: `device`); asked once. Off by default.",
             "order": 1
           },
           "dudkoAgent.codeIndex.provider": {
@@ -539,24 +544,26 @@
               "",
               "openai",
               "google",
-              "openai-compatible"
+              "openai-compatible",
+              "device"
             ],
             "enumDescriptions": [
               "The chat's provider (`#dudkoAgent.model.provider#`), if it has embeddings",
               "OpenAI",
               "Google (Gemini)",
-              "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)"
+              "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)",
+              "On this device (multilingual-e5-small, 129.1 MB downloaded once from Hugging Face): the code never leaves this computer, no key"
             ],
             "default": "",
             "scope": "application",
-            "markdownDescription": "The embeddings provider. Empty: the chat's, when it has embeddings.",
+            "markdownDescription": "The embeddings provider. Empty: the chat's, when it has embeddings. `device`: a model on this computer - its weights downloaded once from Hugging Face after you agree, the code never sent anywhere.",
             "order": 2
           },
           "dudkoAgent.codeIndex.model": {
             "type": "string",
             "default": "",
             "scope": "application",
-            "markdownDescription": "The embeddings model. Empty: the provider's default.",
+            "markdownDescription": "The embeddings model. Empty: the provider's default. Not used on this device (its model is fixed).",
             "order": 3
           },
           "dudkoAgent.codeIndex.baseUrl": {
@@ -736,6 +743,7 @@
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
+    "@huggingface/tokenizers": "0.2.0",
     "@playwright/test": "^1.65.1",
     "@types/node": "^22.9.0",
     "@types/vscode": "1.101.0",
@@ -743,6 +751,7 @@
     "@vscode/vsce": "^4.1.1",
     "ai": "^7.0.184",
     "esbuild": "^0.28.2",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "prettier": "^3.10.1",
     "typescript": "^6.0.3",
     "zod": "^4.6.7"

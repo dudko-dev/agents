@@ -8,6 +8,8 @@ import type { AgentSettings, ProviderId } from './providers.ts'
 import type { Embedder } from './index/code-index.ts'
 import { INDEX_FILE_KB, type IndexSettings } from './index/embedder.ts'
 import { createIndexManager, type IndexManager, type IndexStatus } from './index/manager.ts'
+import { MB, modelMegabytes } from './index/device/catalog.ts'
+import { createDeviceRuntime } from './index/device/runtime.ts'
 import type { WorkspaceHost } from './tools/workspace-tools.ts'
 import { documentOutline } from './vscode-host.ts'
 
@@ -81,6 +83,34 @@ export const createVscodeCodeIndex = (
   }
 
   const consented = () => context.globalState.get<string[]>(CONSENT_STATE) ?? []
+  // The model on this device: kept in the extension's global storage, run from its own dist/.
+  const device = createDeviceRuntime({
+    root: vscode.Uri.joinPath(context.globalStorageUri, 'device-models').fsPath,
+    distDir: vscode.Uri.joinPath(context.extensionUri, 'dist', 'device').fsPath,
+    withProgress: (title, work) =>
+      Promise.resolve(
+        vscode.window.withProgress(
+          { location: vscode.ProgressLocation.Notification, title, cancellable: true },
+          async (progress, token) => {
+            const ctrl = new AbortController()
+            const sub = token.onCancellationRequested(() => ctrl.abort())
+            let shown = 0
+            try {
+              await work((loaded, total) => {
+                const pct = total ? (loaded / total) * 100 : 0
+                progress.report({
+                  increment: pct - shown,
+                  message: `${(loaded / MB).toFixed(1)} of ${(total / MB).toFixed(1)} MB`,
+                })
+                shown = pct
+              }, ctrl.signal)
+            } finally {
+              sub.dispose()
+            }
+          },
+        ),
+      ),
+  })
   const manager = createIndexManager({
     settings: indexSettings,
     agentSettings: opts.agentSettings,
@@ -95,13 +125,15 @@ export const createVscodeCodeIndex = (
     storageRoot: vscode.Uri.joinPath(context.globalStorageUri, 'code-index').fsPath,
     consent: {
       granted: (id) => override !== undefined || consented().includes(id),
-      ask: async (who, id) => {
-        const yes = 'Index and send'
+      ask: async (who, id, onDevice) => {
+        const yes = onDevice ? 'Download and index' : 'Index and send'
         const picked = await vscode.window.showWarningMessage(
           'Agent: build a code index of this workspace?',
           {
             modal: true,
-            detail: `To search the code by meaning, the text of the workspace's source files - in chunks, a function or a class at a time - is sent to ${who} to be embedded, with your API key for it. Nothing else is sent anywhere; the vectors stay on this computer (the extension's storage).\n\nNever sent: files on the deny list (dudkoAgent.files.deny) or a project's Read deny rules, files .gitignore or files.exclude leave out, dependencies and build output (node_modules, dist…), generated, binary and large files.\n\nYou can clear it at any time ("Agent: Clear Code Index") or turn it off (dudkoAgent.codeIndex.enabled).`,
+            detail: onDevice
+              ? `To search the code by meaning, a model runs on this computer: ${onDevice.model} (${onDevice.size}) is downloaded ONCE from huggingface.co (Hugging Face) into the extension's storage, checked byte for byte against the size and hash pinned in the extension, and kept for next time. That download is the only thing that goes over the network: the code itself never leaves this computer, no key is used, and the vectors stay in the extension's storage.\n\nNever indexed: files on the deny list (dudkoAgent.files.deny) or a project's Read deny rules, files .gitignore or files.exclude leave out, dependencies and build output (node_modules, dist…), generated, binary and large files.\n\nYou can clear the index at any time ("Agent: Clear Code Index") or turn it off (dudkoAgent.codeIndex.enabled).`
+              : `To search the code by meaning, the text of the workspace's source files - in chunks, a function or a class at a time - is sent to ${who} to be embedded, with your API key for it. Nothing else is sent anywhere; the vectors stay on this computer (the extension's storage).\n\nNever sent: files on the deny list (dudkoAgent.files.deny) or a project's Read deny rules, files .gitignore or files.exclude leave out, dependencies and build output (node_modules, dist…), generated, binary and large files.\n\nYou can clear it at any time ("Agent: Clear Code Index") or turn it off (dudkoAgent.codeIndex.enabled).`,
           },
           yes,
         )
@@ -111,6 +143,7 @@ export const createVscodeCodeIndex = (
       },
     },
     override: () => override,
+    device,
     onStatus: show,
   })
 
@@ -203,7 +236,26 @@ export const createVscodeCodeIndex = (
       }
       await withDeny(() => manager.rebuild())
     }),
-    vscode.commands.registerCommand('dudkoAgent.clearCodeIndex', () => manager.clear()),
+    vscode.commands.registerCommand('dudkoAgent.clearCodeIndex', async () => {
+      await manager.clear()
+      // The model on this device is not the index: offered apart, only when it is there.
+      if (await device.verify()) {
+        const remove = 'Remove the model too'
+        const picked = await vscode.window.showInformationMessage(
+          `Agent: the code index was cleared. The model on this device (${device.model.label}, ${modelMegabytes(device.model)}) is still kept in the extension's storage.`,
+          remove,
+        )
+        if (picked === remove) await vscode.commands.executeCommand('dudkoAgent.removeDeviceModel')
+      }
+    }),
+    vscode.commands.registerCommand('dudkoAgent.removeDeviceModel', async () => {
+      await manager.removeDeviceModel()
+      void vscode.window.showInformationMessage(
+        indexSettings().provider === 'device'
+          ? `Agent: the model on this device was removed. Until it is downloaded again ("Agent: Rebuild Code Index"), search_code_semantic falls back on find_symbol and search_text.`
+          : 'Agent: the model on this device was removed.',
+      )
+    }),
     vscode.commands.registerCommand('dudkoAgent.codeIndexMenu', () => {
       start()
       return menu()

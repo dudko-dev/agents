@@ -1,9 +1,13 @@
 // Builds the extension: `dist/extension.cjs` (the extension host's code - the Node agent, the AI
 // SDK's providers, the tools - in one CommonJS file; `vscode` is the host's) and `dist/webview/`
 // (the chat's page: `<dd-agent-chat>` and the bridge, an ES module with its language chunks, and
-// `webview.css`). With `--tests`, also `dist-test/` (the integration suite, run inside VS Code).
+// `webview.css`), and `dist/device/` (the code index's model on this device: its worker thread, an
+// ES module with onnxruntime-web's Node / WebAssembly build and the tokenizer bundled in, and the
+// runtime's own `.mjs` and `.wasm` copied next to it - loaded from the extension's folder, never a
+// CDN; no native binary). With `--tests`, also `dist-test/` (the integration suite, run inside VS Code).
 import { build } from 'esbuild'
-import { copyFile, mkdir, rm } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -54,6 +58,65 @@ await build({
   legalComments: 'none',
 })
 await copyFile(at('media/webview.css'), at('dist/webview/webview.css'))
+
+// The model on this device: one worker thread (`src/index/device/embed-worker.ts`).
+const worker = await build({
+  entryPoints: [at('src/index/device/embed-worker.ts')],
+  metafile: true,
+  outfile: at('dist/device/embed-worker.mjs'),
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  minify: true,
+  logLevel: 'warning',
+  legalComments: 'none',
+})
+// The runtime's WebAssembly and its factory, the versions the bundle was built with.
+const ortDist = path.dirname(
+  createRequire(import.meta.url).resolve('onnxruntime-web/ort-wasm-simd-threaded.wasm'),
+)
+for (const f of ['ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm']) {
+  await copyFile(path.join(ortDist, f), at('dist/device', f))
+}
+
+// The licences of the code bundled into the worker and copied next to it (onnxruntime-web and
+// what it bundles, the tokenizer): every package the worker's bundle took a file from, its
+// LICENSE as it ships - `dist/device/THIRD_PARTY_NOTICES.txt`, in the .vsix.
+const packages = new Map()
+for (const input of Object.keys(worker.metafile.inputs)) {
+  const m = /node_modules\/((?:@[^/]+\/)?[^/]+)\//.exec(input.split('node_modules/.pnpm/').pop())
+  if (!m) continue
+  const dir = path.resolve(input.slice(0, input.lastIndexOf(m[0]) + m[0].length))
+  packages.set(m[1], dir)
+}
+const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`
+const notices = []
+for (const [name, dir] of [...packages].sort(([a], [b]) => a.localeCompare(b))) {
+  const pkg = JSON.parse(await readFile(path.join(dir, 'package.json'), 'utf8'))
+  const licence = (await readdir(dir)).find((f) => /^(licen[cs]e|copying)(\.|$)/i.test(f))
+  let text
+  if (licence) text = (await readFile(path.join(dir, licence), 'utf8')).trim()
+  else if (pkg.license === 'MIT') {
+    // onnxruntime-web / -common ship no LICENSE file: the MIT text with the notice their files carry.
+    const files = Object.keys(worker.metafile.inputs).filter((i) => path.resolve(i).startsWith(dir))
+    let holder
+    for (const f of files) {
+      holder ??= /Copyright \(c\) [^\n*]+/.exec(await readFile(f, 'utf8'))?.[0].trim()
+    }
+    if (!holder) throw new Error(`no licence file or copyright notice in ${name} (${dir})`)
+    text = `${holder}\n\n${MIT}`
+  } else throw new Error(`no licence file in ${name} (${dir})`)
+  notices.push(`${name} ${pkg.version} - ${pkg.license}\n\n${text}`)
+}
+await writeFile(
+  at('dist/device/THIRD_PARTY_NOTICES.txt'),
+  `The code index's model on this device (dist/device/) bundles or ships these packages:\n\n${notices.join(`\n\n${'-'.repeat(78)}\n\n`)}\n`,
+)
 
 if (withTests) {
   await rm(at('dist-test'), { recursive: true, force: true })
