@@ -9,6 +9,7 @@ import {
 import { resolvePromptCaching, withRollingBreakpoint } from './caching.ts'
 import { resolveCompaction } from './compaction.ts'
 import { createToolResultClearer } from './context-editing.ts'
+import { createSignedThinkingGuard, isManualThinking } from './preserved-thinking.ts'
 import { observeReasoning, outputCapNotice, stageCallOptions } from './call-options.ts'
 import type { IAgentInternalContext } from './internal.ts'
 import { isPendingToolOutput, journalRoundEnd } from './journal.ts'
@@ -310,8 +311,12 @@ const runOnce = async (
   // breakpoint to the newest message.
   const caching = resolvePromptCaching(ctx.config.promptCaching)
   const compaction = resolveCompaction(ctx.config.compaction)
+  // Anthropic's manual thinking: the turn being continued must start with its thinking block, so
+  // the step's history stays append-only - no stubs, no picture taken out, the tools as they were
+  // at its start (preserved-thinking.ts).
+  const appendOnly = isManualThinking(call.providerOptions)
   const clear =
-    compaction.clearToolResultsAfterTokens > 0
+    compaction.clearToolResultsAfterTokens > 0 && !appendOnly
       ? createToolResultClearer(
           {
             triggerTokens: compaction.clearToolResultsAfterTokens,
@@ -348,6 +353,19 @@ const runOnce = async (
   const viewing = Boolean(pictures?.open)
   const editMessages = caching.enabled || Boolean(clear) || viewing
   const steered = ctx.takeRoundUpdates
+  // Whatever edits the step's history keeps the provider's signed thinking valid (or drops it):
+  // an edit before a signed block makes Anthropic refuse the whole request (preserved-thinking.ts).
+  let frozenActive: string[] | undefined
+  const guard =
+    active || clear || viewing
+      ? createSignedThinkingGuard<ModelMessage>((info) =>
+          ctx.emit({
+            type: 'log',
+            level: 'info',
+            message: `[executor] dropped the signed thinking of ${info.messages} earlier message(s): the step's history was edited before them`,
+          }),
+        )
+      : undefined
 
   // The step's time limit, on the run's clock: it does not run while a tool call of the step
   // waits for a person (a tool approval, an MCP elicitation) - see wait-clock.ts.
@@ -375,15 +393,21 @@ const runOnce = async (
                 : messages
               // A picture shown before is out of the request before its size is judged; one that
               // waits goes in last.
-              const seen = pictures ? hideShownPictures(base, pictures) : base
+              const seen = pictures && !appendOnly ? hideShownPictures(base, pictures) : base
               const cleared = clear ? clear(seen) : seen
-              const next = withRollingBreakpoint(
-                pictures ? showWaitingPictures(cleared, pictures) : cleared,
-                caching,
-              )
+              const shown = pictures ? showWaitingPictures(cleared, pictures) : cleared
+              const activeNow = active
+                ? appendOnly
+                  ? (frozenActive ??= [...active].filter((name) => name in tools))
+                  : [...active].filter((name) => name in tools)
+                : undefined
+              const guarded = guard
+                ? guard(shown, activeNow ?? activeTools ?? Object.keys(tools))
+                : shown
+              const next = withRollingBreakpoint(guarded, caching)
               return {
-                ...(active ? { activeTools: [...active].filter((name) => name in tools) } : {}),
-                ...(editMessages || said.length ? { messages: next } : {}),
+                ...(activeNow ? { activeTools: activeNow } : {}),
+                ...(editMessages || said.length || guarded !== messages ? { messages: next } : {}),
               }
             },
           }
