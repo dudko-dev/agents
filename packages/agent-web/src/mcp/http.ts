@@ -3,6 +3,7 @@ import {
   Client,
   SdkError,
   SdkErrorCode,
+  SSEClientTransport,
   StreamableHTTPClientTransport,
   UnauthorizedError,
   type CallToolResult,
@@ -10,6 +11,7 @@ import {
   type FetchLike,
   type JsonSchemaType,
   type JsonSchemaValidator,
+  type Transport,
   type OAuthClientProvider,
   type StreamableHTTPReconnectionOptions,
 } from '@modelcontextprotocol/client'
@@ -61,10 +63,12 @@ import {
   MCP_MODERN_REFUSED_HINT,
   MCP_MODERN_REQUEST_HEADERS,
   mcpInputRequiredMessage,
+  mcpHttpTransportOf,
   mcpProtocolMode,
   mcpVersionNegotiation,
   outputSchemaNote,
   withStructuredContent,
+  type McpHttpTransport,
   type McpProtocolMode,
   type McpServerInstructions,
   type McpServerProtocol,
@@ -125,6 +129,13 @@ export interface McpHttpServerConfig {
    * `onElicitation` (see `ConnectMcpOptions`).
    */
   protocol?: McpProtocolMode
+  /**
+   * The HTTP transport: `'streamable-http'` (default) or `'sse'`, the deprecated HTTP+SSE
+   * transport of 2024-11-05 (a GET stream that names where to POST) for a server that has not
+   * moved on. The same headers, `getHeaders`, `authProvider` and `fetch`; the 2025 revisions only,
+   * so `protocol` must be absent or `'legacy'`. The Node sibling's name and rules.
+   */
+  transport?: McpHttpTransport
   /**
    * EXPERIMENTAL (the Skills extension is Beta): load the skills this server serves
    * (`io.modelcontextprotocol/skills`) into the agent's skills catalog, as `<server>/<skill>`.
@@ -997,6 +1008,7 @@ const connectAndList = async (
   // configuration error, said before anything is sent.
   const mode = mcpProtocolMode(cfg.protocol, name)
   probe.mode = mode
+  const httpTransport = mcpHttpTransportOf(cfg.transport, mode, name)
   if (cfg.headers && cfg.getHeaders) {
     throw new Error(`MCP server "${name}": specify either headers or getHeaders, not both`)
   }
@@ -1011,26 +1023,34 @@ const connectAndList = async (
     assertSecureOAuthUrl(cfg.url, name)
     await refreshIfExpired(cfg.authProvider, cfg.url, cfg.fetch, log, name, opts.onLog)
   }
-  const transport = new StreamableHTTPClientTransport(new URL(cfg.url), {
-    requestInit: headers ? { headers } : undefined,
-    authProvider: cfg.authProvider,
-    // A 403 `insufficient_scope` in the middle of a session. A provider
-    // without a human step (no `redirectUrl`: the enterprise one) may ask
-    // again for the wider scope, once per request - the SDK's cap. One WITH a
-    // human step - in a browser nearly all of them - never does: the SDK would
-    // skip the refresh and start a new authorization from inside a tool call,
-    // replacing the stored state and PKCE verifier each time the model tried
-    // the tool again. The call fails with the scope the server asked for, and
-    // the host decides. The Node sibling's rule.
-    onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
-    // The enterprise provider reports a refused grant itself: a short typed
-    // error for the caller, the server's words (redacted) to the log.
-    fetch:
-      (cfg.authProvider &&
-        asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, opts.onLog)) ||
-      cfg.fetch,
-    reconnectionOptions: { ...DEFAULT_RECONNECTION, ...cfg.reconnection },
-  })
+  // The deprecated HTTP+SSE transport (2024-11-05): the same headers, OAuth and fetch.
+  const transport: Transport =
+    httpTransport === 'sse'
+      ? new SSEClientTransport(new URL(cfg.url), {
+          requestInit: headers ? { headers } : undefined,
+          authProvider: cfg.authProvider,
+          fetch: cfg.fetch,
+        })
+      : new StreamableHTTPClientTransport(new URL(cfg.url), {
+          requestInit: headers ? { headers } : undefined,
+          authProvider: cfg.authProvider,
+          // A 403 `insufficient_scope` in the middle of a session. A provider
+          // without a human step (no `redirectUrl`: the enterprise one) may ask
+          // again for the wider scope, once per request - the SDK's cap. One WITH a
+          // human step - in a browser nearly all of them - never does: the SDK would
+          // skip the refresh and start a new authorization from inside a tool call,
+          // replacing the stored state and PKCE verifier each time the model tried
+          // the tool again. The call fails with the scope the server asked for, and
+          // the host decides. The Node sibling's rule.
+          onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
+          // The enterprise provider reports a refused grant itself: a short typed
+          // error for the caller, the server's words (redacted) to the log.
+          fetch:
+            (cfg.authProvider &&
+              asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, opts.onLog)) ||
+            cfg.fetch,
+          reconnectionOptions: { ...DEFAULT_RECONNECTION, ...cfg.reconnection },
+        })
   // Without these, a dropped SSE stream or a transport-level protocol error
   // is swallowed and the agent just stops getting results.
   // The version probe asks a question a 2025 server answers with an HTTP

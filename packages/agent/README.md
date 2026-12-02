@@ -512,6 +512,22 @@ Use `getHeaders` on a server config to inject fresh credentials at connect time,
 
 `getHeaders` is resolved **once per connect**, so it cannot save a token that expires mid-run — for that, use OAuth.
 
+### MCP over HTTP+SSE
+
+A server that still speaks the deprecated HTTP+SSE transport (2024-11-05: a `GET` stream whose
+`endpoint` event names where to `POST`) is reached with `transport: 'sse'`:
+
+```ts
+mcpServers: {
+  legacy: { url: 'https://mcp.example.com/sse', transport: 'sse', headers: { Authorization: `Bearer ${process.env.MCP_TOKEN}` } },
+}
+```
+
+`headers`, `getHeaders`, `authProvider` (OAuth) and `fetch` work as for Streamable HTTP. It has no
+2026-07-28 form: with `'sse'`, `protocol` must be absent or `'legacy'` - anything else, or a
+`transport` that is neither `'streamable-http'` (the default) nor `'sse'`, fails that server with
+the reason and the others still mount.
+
 ### MCP protocol revision
 
 Per server, `protocol` says which revisions of the protocol the connection may use:

@@ -15,7 +15,7 @@ import type {
   McpElicitationReason,
   McpElicitationSchema,
 } from './mcp-elicitation.ts'
-import type { McpProtocolMode } from './mcp-shared.ts'
+import type { McpHttpTransport, McpProtocolMode } from './mcp-shared.ts'
 import type { McpSkillConsent, McpSkillConsentView, McpSkillsSetting } from './mcp-skills.ts'
 import type { IRunLease, RunLeaseLostReason } from './run-lease.ts'
 import type { ISharedLimits, ModelCallStage } from './shared-limits.ts'
@@ -382,6 +382,11 @@ export interface IToolCatalogEntry {
 // point this at a StreamableHTTP endpoint.)
 export interface IMcpHttpServerConfig {
   url: string
+  // The HTTP transport: 'streamable-http' (default) or 'sse', the deprecated HTTP+SSE transport
+  // of 2024-11-05 (a GET stream that names where to POST) for a server that has not moved on.
+  // The same headers, getHeaders, authProvider and fetch; 2025 revisions only, so `protocol`
+  // must be absent or 'legacy'. See the README, "MCP over HTTP+SSE".
+  transport?: McpHttpTransport
   headers?: Record<string, string>
   // Called at connect time (and on reconnect) to provide fresh request headers.
   // Use this when tokens rotate; combine with `agent.reconnect()` to refresh

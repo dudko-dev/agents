@@ -16,6 +16,7 @@ export {
   MCP_INSTRUCTIONS_MAX_CHARS_TOTAL,
   MCP_MODERN_PROTOCOL_VERSION,
   renderMcpInstructions,
+  type McpHttpTransport,
   type McpProtocolMode,
   type McpServerInstructions,
   type McpServerProtocol,

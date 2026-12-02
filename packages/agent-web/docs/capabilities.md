@@ -948,6 +948,16 @@ not advertise the `tools` capability. A `tools/call` answered with a JSON-RPC er
 call whose message is the server's own (`error.code` has the number). A server that speaks only
 the 2026-07-28 revision fails to connect with `Unsupported protocol version: 2025-11-25`.
 
+### The HTTP+SSE transport: `transport`
+
+`McpHttpServerConfig.transport` is `'streamable-http'` (default) or `'sse'` - the deprecated
+HTTP+SSE transport of 2024-11-05 (a `GET` stream whose `endpoint` event names where to `POST`) for
+a server that has not moved on. `headers`, `getHeaders`, `authProvider` and `fetch` work the same.
+It speaks the 2025 revisions only: with `'sse'`, `protocol` must be absent or `'legacy'`; another
+value, or another `transport`, fails that server with the reason, and the others still mount. A
+page reaches such a server only if it answers CORS for both the stream and the messages' endpoint.
+The Node sibling's name and rules.
+
 ### The protocol revision: `protocol`
 
 `McpHttpServerConfig.protocol` is `'legacy'` (default), `'auto'` or `'modern'`; any other value

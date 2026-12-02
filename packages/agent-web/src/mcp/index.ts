@@ -12,7 +12,12 @@ export {
   MCP_MODERN_REQUEST_HEADERS,
   renderMcpInstructions,
 } from './shared.js'
-export type { McpProtocolMode, McpServerInstructions, McpServerProtocol } from './shared.js'
+export type {
+  McpHttpTransport,
+  McpProtocolMode,
+  McpServerInstructions,
+  McpServerProtocol,
+} from './shared.js'
 export {
   MCP_ELICITATION_MAX_PER_RUN,
   MCP_ELICITATION_MAX_PER_TOOL_CALL,

@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
+import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { toNodeHandler, toWebRequest } from '@modelcontextprotocol/node'
 import {
@@ -84,6 +85,12 @@ export interface ILocalMcpServerOptions extends IListenOptions {
   protocol?: McpProtocol
   /** Reject requests without a currently-valid bearer token. */
   requireAuth?: boolean
+  /**
+   * Also serve the deprecated HTTP+SSE transport (2024-11-05) of the 1.x SDK: `GET /sse` opens
+   * the stream (its `endpoint` event names `/messages?sessionId=…`), `POST /messages` carries
+   * the client's messages. The same tools; `requireAuth` applies. Default off.
+   */
+  sse?: boolean
   /**
    * The issuers this server names in its protected resource metadata
    * (RFC 9728). Default: none.
@@ -179,6 +186,8 @@ export interface IMcpRequestRecord {
 export interface ILocalMcpServer {
   /** The MCP endpoint to hand to `mcpServers[name].url`. */
   url: string
+  /** The HTTP+SSE endpoint (`/sse`), with `sse: true`. */
+  sseUrl?: string
   /** The server's origin (the URL without `/mcp`). */
   origin: string
   /** The protocol revisions it speaks. */
@@ -855,6 +864,44 @@ export const startLocalMcpServer = async (
     await transport.handleRequest(req, res, message)
   }
 
+  // ── the deprecated HTTP+SSE transport (2024-11-05), with `sse: true` ──────
+  const sseSessions = new Map<string, SSEServerTransport>()
+  const serveSse = async (res: ServerResponse): Promise<void> => {
+    const transport = new SSEServerTransport('/messages', res)
+    const gone = new Promise<void>((resolve) => {
+      res.on('close', resolve)
+    })
+    const server = buildServer(
+      undefined,
+      (outgoing) => transport.send(outgoing as never).catch(() => undefined),
+      gone,
+    )
+    sseSessions.set(transport.sessionId, transport)
+    res.on('close', () => {
+      sseSessions.delete(transport.sessionId)
+      void server.close()
+    })
+    await server.connect(transport)
+  }
+  const serveSseMessage = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    sessionId: string | null,
+    message: unknown,
+  ): Promise<void> => {
+    const transport = sessionId ? sseSessions.get(sessionId) : undefined
+    if (!transport) {
+      json(res, 404, { error: 'unknown session' })
+      return
+    }
+    if (isObject(message) && message.method === 'initialize' && isObject(message.params)) {
+      initializeCapabilities.push(
+        (message.params.capabilities as Record<string, unknown> | undefined) ?? {},
+      )
+    }
+    await transport.handlePostMessage(req, res, message)
+  }
+
   // ── modern: the 2.x SDK's per-request handler ─────────────────────────────
 
   const modernRequest = new AsyncLocalStorage<IModernRequest>()
@@ -1112,9 +1159,22 @@ export const startLocalMcpServer = async (
         return
       }
     }
+    if (opts.sse && path === '/sse') {
+      // Only the stream lives here: a streamable-HTTP POST to it is not answered as one.
+      if (req.method === 'GET') await serveSse(res)
+      else json(res, 405, { error: 'GET /sse opens the stream; POST to its endpoint' })
+      return
+    }
     const raw = await readBody(req)
     const message = parse(raw)
     record(message)
+    if (opts.sse && path === '/messages' && req.method === 'POST') {
+      const sessionId = new URL(req.url ?? '/', `http://${req.headers.host}`).searchParams.get(
+        'sessionId',
+      )
+      await serveSseMessage(req, res, sessionId, message)
+      return
+    }
     if (isObject(message) && message.method === 'server/discover' && failProbe(res)) {
       return
     }
@@ -1182,6 +1242,7 @@ export const startLocalMcpServer = async (
 
   return {
     url: mcpUrl,
+    ...(opts.sse ? { sseUrl: `${mcpOrigin}/sse` } : {}),
     origin: mcpOrigin,
     protocol,
     secret,
@@ -1254,6 +1315,8 @@ export const startLocalMcpServer = async (
 export interface ILocalMcpOptions extends Pick<IListenOptions, 'host' | 'cors'> {
   /** Reject requests without a currently-valid bearer token. */
   requireAuth?: boolean
+  /** Also serve the HTTP+SSE transport (see `ILocalMcpServerOptions.sse`). */
+  sse?: boolean
   /** Seconds until an issued access token expires. Default 3600. */
   expiresIn?: number
   /** Advertise `client_id_metadata_document_supported` (CIMD). */
@@ -1339,6 +1402,7 @@ export const startLocalMcp = async (opts: ILocalMcpOptions = {}): Promise<ILocal
       host: opts.host,
       cors: opts.cors,
       requireAuth: opts.requireAuth,
+      ...(opts.sse ? { sse: true } : {}),
       authorizationServers: [as.issuer],
       validTokens: as.validTokens,
       instructions: opts.instructions,
