@@ -293,7 +293,22 @@ export const createSetupUi = (post: Post): SetupUi => {
   panel.id = 'settings-panel'
   panel.setAttribute('aria-label', 'Agent settings')
 
+  /**
+   * The panel is drawn again on every message of the host (a switch written, a server's state):
+   * where the person was - the panel's scroll and the control in focus (`data-key`) - is kept, so
+   * a switch low in the panel does not throw the panel back to its top or lose the focus.
+   */
   const renderPanel = () => {
+    const top = panel.scrollTop
+    const focused = (document.activeElement as HTMLElement | null)?.dataset?.key
+    drawPanel()
+    if (!panel.firstChild) return
+    panel.scrollTop = top
+    if (focused) {
+      panel.querySelector<HTMLElement>(`[data-key="${CSS.escape(focused)}"]`)?.focus()
+    }
+  }
+  const drawPanel = () => {
     panel.replaceChildren()
     if (!panelOpen || !state) return
     const head = el('div', 'setup-panel__head')
@@ -370,6 +385,7 @@ export const createSetupUi = (post: Post): SetupUi => {
           label.append(el('span', undefined, pref.label))
           const select = el('select', 'setup-select')
           select.dataset.pref = pref.key
+          select.dataset.key = `pref:${pref.key}`
           pref.values.forEach((v, i) => {
             const o = el('option', undefined, pref.valueLabels?.[i] ?? v)
             o.value = v
@@ -386,6 +402,7 @@ export const createSetupUi = (post: Post): SetupUi => {
           const box2 = el('input')
           box2.type = 'checkbox'
           box2.dataset.pref = pref.key
+          box2.dataset.key = `pref:${pref.key}`
           box2.checked = value === true
           box2.addEventListener('change', () =>
             post({ type: 'set-pref', key: pref.key, value: box2.checked }),
@@ -413,13 +430,15 @@ export const createSetupUi = (post: Post): SetupUi => {
       const label = el('label', 'setup-pref setup-pref--check')
       const box = el('input')
       box.type = 'checkbox'
+      box.dataset.key = `mcp:${m.name}`
       box.checked = m.enabled
       box.addEventListener('change', () =>
         post({ type: 'mcp-enable', name: m.name, enabled: box.checked }),
       )
       label.append(box, el('span', 'setup-mcp__name', m.name))
-      const state =
-        m.consent === 'refused'
+      const state = !m.enabled
+        ? 'off'
+        : m.consent === 'refused'
           ? 'refused'
           : m.consent === 'ask'
             ? 'asked on the next message'
@@ -431,6 +450,7 @@ export const createSetupUi = (post: Post): SetupUi => {
       if (m.oauth) {
         const sign = el('button', 'setup-small', 'Sign in')
         sign.type = 'button'
+        sign.dataset.key = `mcp-sign-in:${m.name}`
         sign.addEventListener('click', () => post({ type: 'mcp-sign-in', name: m.name }))
         row.append(sign)
       }

@@ -499,11 +499,25 @@ test('past chats: kept as turns end, a new chat, an old one opened again (replay
   const mcp = page2.locator('#settings-mcp')
   await expect(mcp.locator('[data-server="files"]')).toContainText('11 tools')
   await expect(mcp.locator('[data-server="tracker"]')).toContainText('asked on the next message')
+  // The section in view BEFORE anything is clicked: every answer of the host draws the panel
+  // again (new nodes), so a locator resolved earlier may be detached under an action - the
+  // panel keeps its scroll and the focus across that instead (`renderPanel`).
+  const panel = page2.locator('#settings-panel')
+  await panel.evaluate((el) => {
+    const section = el.querySelector('#settings-mcp') as HTMLElement
+    el.scrollTop = section.offsetTop - 8
+  })
+  const top = await panel.evaluate((el) => el.scrollTop)
+  expect(top).toBeGreaterThan(0)
   await mcp.locator('[data-server="tracker"]').getByRole('button', { name: 'Sign in' }).click()
   await expect.poll(() => h.signedIn).toEqual(['tracker'])
   await mcp.locator('[data-server="files"] input[type="checkbox"]').uncheck()
   await expect.poll(() => h.mcpServers[0]!.enabled).toBe(false)
-  await mcp.scrollIntoViewIfNeeded()
+  // The host's answer drawn: the server says "off" (only the re-render writes it).
+  await expect(mcp.locator('[data-server="files"]')).toContainText('off')
+  // Drawn again, the panel stayed where the person was, the switch kept the focus.
+  expect(await panel.evaluate((el) => el.scrollTop)).toBe(top)
+  await expect(mcp.locator('[data-server="files"] input[type="checkbox"]')).toBeFocused()
   await shot(page2, 'settings-mcp')
   h2.gateway.close()
   await h.runner.dispose()
