@@ -277,6 +277,11 @@ export interface IAgentSetup {
   // The agent a step builds (default the core's `createAgent`): a wrap that decides before the
   // agent runs (a gate in front of the model). Tests swap IStepDeps.createAgent, which wins.
   createAgent?: typeof createAgent
+  // Steering (a message said INTO the running turn, POST .../messages `"steer": true`): a turn's
+  // step reads what the user said into it and sends it to its run (default). `false`: never - a
+  // setup whose guards read only a fresh run's input (examples/support-cloudflare's classifier)
+  // must not let text reach the model past them; such a message waits for the next turn.
+  steering?: boolean
 }
 
 export const agentSetupFromEnv = (env: Env, extra: Partial<IAgentConfig> = {}): IAgentSetup => {

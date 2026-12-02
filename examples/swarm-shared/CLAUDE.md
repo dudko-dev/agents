@@ -15,12 +15,16 @@ with the same session semantics. **Private, never published** (not in
 - `./workflow` - what a workflow may import: the session's logic as plain functions over plain data
   (`session-state.ts`), a child's wait for a person (`child-state.ts`), the pipeline workflow's
   logic (`pipeline-state.ts`), the answer checks per kind (`answers.ts`), the ids and stream keys
-  (`session-ids.ts`), the shapes (`session-types.ts`).
+  (`session-ids.ts`), the shapes (`session-types.ts`), and `action-record-shared.ts` - a COPY of
+  the core's `neutralizeActionRecords` (the reducer builds the turn's user content in the history
+  with it; `tests/action-record.test.ts` holds it to the core's).
 - `.` - all of that, plus the event cursor (`cursor.ts`), the HTTP API as a fetch-style handler
   (`gateway.ts`: `createGatewayHandler(deps) -> { fetch(request): Promise<Response>, closeStreams }`),
   its plumbing (`http.ts`: bodies, the bearer check, CORS), the visitors' credentials and rate
   limits (`visitor.ts`: the token format, the anonymous cookie, `IRateLimiter`), what it needs
-  from a platform (`platform.ts`: `ISessionBackend`, `IEventFeed`, the row types, the errors a backend throws) and
+  from a platform (`platform.ts`: `ISessionBackend`, `IEventFeed`, the row types, the errors a backend throws),
+  a turn worker's side of steering (`steering.ts`: `createSteering` - reads the turn's steering
+  list, sends to the run's control, tags the core's events, counts what was delivered) and
   the JSON logger (`log.ts`). `index.ts` and `workflow.ts` are exports only.
 
 ## Rules
@@ -78,6 +82,21 @@ with the same session semantics. **Private, never published** (not in
   has the rest). An event stream ends on the body's `cancel` (the client is gone), the request's
   `signal`, or `closeStreams()`; a frame waits until the reader took the one before it
   (backpressure).
+- **Steering a running turn** (`"steer": true` on the messages route; `session-state.ts`
+  `acceptMessage` / `steeringFor` / `settleSteering` in `finishTurn`; `steering.ts`): a steered
+  message is marked with the turn that runs when it is ACCEPTED (never one being stopped, and a
+  `steerTurn` from outside is never trusted); a worker reads its turn's list read-only and gets
+  nothing once that turn does not run; it sends from what the resumed run already has (its
+  snapshot's `userUpdates` count), never one id twice, and reports the ids its run delivered
+  (`steeredIds`; a count, `steered`, only when it could not name them); the turn keeps those (and
+  what it had before a park) on EVERY outcome - a stop included (`acceptStop` keeps the running
+  turn's steered entries until `finishTurn`), the rest become ordinary messages in place (order
+  kept) or, for a stopped turn, are dropped. The history's user content is the reducer's
+  (`turnUserContent`: its own texts, neutralized), never a worker's. Delivered once, never lost,
+  order kept, a stale turn never receives: each has a test in `tests/steering-state.test.ts` /
+  `tests/steering.test.ts` (and the route's checks in `tests/gateway.test.ts`) and a mutation
+  check. Every port wires it (the platforms' CLAUDE.md say how); `IGatewayDeps.steer: false`
+  refuses it (`400 steer_not_allowed`); `POST /sessions` refuses it (`400 steer_not_here`).
 - Imports with `.ts` extensions; `build` (tsc, `rewriteRelativeImportExtensions`) emits `.js`.
 
 ## Packaging

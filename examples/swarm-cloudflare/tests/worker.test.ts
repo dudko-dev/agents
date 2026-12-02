@@ -90,3 +90,18 @@ test("createSwarmFetch: the admission hook is the gateway's - its refusal answer
   assert.deepEqual(admitted, ['create'])
   assert.deepEqual(calls, [])
 })
+
+test('createSwarmFetch: steer false refuses a message that asks to steer, before the session is called', async () => {
+  const calls: string[] = []
+  const res = await createSwarmFetch({ steer: false })(
+    new Request('http://w/sessions/s-1/messages', {
+      method: 'POST',
+      headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' },
+      body: '{"text":"hi","steer":true}',
+    }),
+    envOf(calls) as never,
+  )
+  assert.equal(res.status, 400)
+  assert.equal(((await res.json()) as { error: { code: string } }).error.code, 'steer_not_allowed')
+  assert.deepEqual(calls, [])
+})

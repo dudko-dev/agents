@@ -28,6 +28,10 @@ export interface ISwarmFetchOptions {
   // them in code), and swarm-shared's check of a message's context (IGatewayDeps.checkContext).
   contextKeys?: string[]
   checkContext?: (env: Env) => IGatewayDeps['checkContext']
+  // `false`: the gateway refuses a message that asks to steer the running turn (`"steer": true`,
+  // 400 steer_not_allowed) - a Worker whose guards read only a fresh turn's input (a classifier)
+  // says so, and its agent setup says `steering: false` too (IAgentSetup).
+  steer?: boolean
 }
 
 export type SwarmFetch = (request: Request, env: Env) => Promise<Response>
@@ -65,6 +69,7 @@ export const createSwarmFetch = (options: ISwarmFetchOptions = {}): SwarmFetch =
         ...(admit ? { admit } : {}),
         ...(options.corsAllowHeaders ? { corsAllowHeaders: options.corsAllowHeaders } : {}),
         ...(checkContext ? { checkContext } : {}),
+        ...(options.steer === false ? { steer: false } : {}),
       })
       gateways.set(env, g)
     }

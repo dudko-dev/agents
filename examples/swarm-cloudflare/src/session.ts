@@ -31,6 +31,7 @@ import {
   initialState,
   pipelineFinished,
   startChildren,
+  steeringFor,
   takeChildAnswers,
   takeTurn,
   view,
@@ -570,6 +571,19 @@ export class SessionCore {
     }
     const input = getBlob<ITurnInput>(this.sql, 'phase')
     return input ? { input, stopping: s.state.stopping } : { gone: true }
+  }
+
+  // Steering: the running turn's steering list from `from` on, for a step of its phase `k` (what
+  // it sends to its run's control). Null for a step of anything but the phase that runs now - a
+  // turn that is over or went on to another phase, one being stopped: a stale step is sent
+  // nothing. A read: no transaction, nothing written.
+  steering(turn: number, k: number, from: number): IUserMessage[] | null {
+    if (!this.tables()) return null
+    const s = this.loaded()
+    if (!s || s.meta.ended || s.meta.phase?.turn !== turn || s.meta.phase.k !== k) {
+      return null
+    }
+    return steeringFor(s.state, turn, from) ?? null
   }
 
   // The watchdog found the running turn's instance dead (errored, terminated, or complete without

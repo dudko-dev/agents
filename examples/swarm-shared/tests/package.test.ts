@@ -66,6 +66,7 @@ test('./workflow: the session logic, none of the HTTP API, no clock, randomness 
   }
   visit('workflow.js')
   assert.deepEqual([...closure].sort(), [
+    'action-record-shared.js',
     'answers.js',
     'child-state.js',
     'pipeline-state.js',

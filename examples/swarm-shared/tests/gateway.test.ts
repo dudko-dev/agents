@@ -1097,3 +1097,89 @@ test('closeStreams: every open stream ends (the clients reconnect elsewhere)', a
   }
   assert.equal(open(), 0)
 })
+
+// --- steering a running turn ("steer": true) -----------------------------------------------------
+
+test('steer: the message is marked for the session to offer to its running turn, and the answer says so', async () => {
+  const sent = await post(
+    '/sessions/s1/messages',
+    JSON.stringify({ text: 'use staging', id: 'st-1', steer: true }),
+  )
+  assert.equal(sent.status, 202)
+  assert.deepEqual(await sent.json(), { messageId: 'st-1', steer: true })
+  assert.deepEqual(calls.at(-1), {
+    name: 'message',
+    args: ['s1', { id: 'st-1', text: 'use staging', at: 42, steer: true }],
+  })
+  // `false` is an ordinary message, exactly as without the field.
+  const plain = await post(
+    '/sessions/s1/messages',
+    JSON.stringify({ text: 'hi', id: 'st-2', steer: false }),
+  )
+  assert.deepEqual(await plain.json(), { messageId: 'st-2' })
+  assert.deepEqual(calls.at(-1)?.args[1], { id: 'st-2', text: 'hi', at: 42 })
+})
+
+test('steer: POST /sessions refuses it (no turn runs in a new session), before anything is created', async () => {
+  const before = calls.length
+  for (const steer of [true, 'yes', 1]) {
+    assert.deepEqual(
+      await code(await post('/sessions', JSON.stringify({ message: 'hi', steer }))),
+      [400, 'steer_not_here'],
+    )
+  }
+  assert.equal(calls.length, before)
+  const ok = await post('/sessions', JSON.stringify({ message: 'hi', steer: false }))
+  assert.equal(ok.status, 201)
+})
+
+test('steer: anything but a boolean is a 400, the same caps as a message apply, nothing reaches the backend', async () => {
+  const before = calls.length
+  for (const steer of ['yes', 1, null, {}]) {
+    assert.deepEqual(
+      await code(await post('/sessions/s1/messages', JSON.stringify({ text: 'x', steer }))),
+      [400, 'invalid_steer'],
+    )
+  }
+  assert.deepEqual(
+    await code(
+      await post('/sessions/s1/messages', JSON.stringify({ text: 'x'.repeat(101), steer: true })),
+    ),
+    [413, 'message_too_long'],
+  )
+  assert.deepEqual(
+    await code(await post('/sessions/s1/messages', JSON.stringify({ text: '  ', steer: true }))),
+    [400, 'invalid_message'],
+  )
+  assert.equal(calls.length, before)
+})
+
+test('steer: a gateway that does not allow it refuses it (400) and passes nothing on; a plain message still goes', async () => {
+  const closed = createGatewayHandler({
+    config: CONFIG,
+    backend,
+    feed,
+    log,
+    now: () => 42,
+    steer: false,
+  })
+  const before = calls.length
+  const res = await closed.fetch(
+    new Request('http://gateway/sessions/s1/messages', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ text: 'x', steer: true }),
+    }),
+  )
+  assert.deepEqual(await code(res), [400, 'steer_not_allowed'])
+  assert.equal(calls.length, before)
+  const ok = await closed.fetch(
+    new Request('http://gateway/sessions/s1/messages', {
+      method: 'POST',
+      headers: json,
+      body: JSON.stringify({ text: 'x', id: 'st-3' }),
+    }),
+  )
+  assert.equal(ok.status, 202)
+  assert.equal(calls.length, before + 1)
+})

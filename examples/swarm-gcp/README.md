@@ -168,6 +168,11 @@ The platform's differences:
   reconnect with `Last-Event-ID` (an `EventSource` does it by itself).
 - An ended session answers `404` on every route once its retention has passed, whether its
   documents have been deleted yet or not.
+- **Steering** (`"steer": true`, [the semantics](../swarm/README.md#steering-a-running-turn)): an
+  attempt reads the turn's steering list from the session in a read-only transaction (the
+  session's document and its state; the turn and the phase `k` must be the current ones, else it
+  answers nothing and the attempt stops reading) once before its run and then every second - two
+  document reads per second per running turn, billed as any.
 
 ## Turns, parking, children, pipelines
 
@@ -640,8 +645,9 @@ with a short retention, or deletes it by hand:
 
 ## Limits, and what is not supported
 
-- **Interactive MCP OAuth**, MCP elicitation, `remember` on an approval, steering inside a turn:
-  as in [examples/swarm](../swarm/README.md#limits-of-this-version).
+- **Interactive MCP OAuth**, MCP elicitation, `remember` on an approval: as in
+  [examples/swarm](../swarm/README.md#limits-of-this-version). Steering a running turn reaches a
+  run at its next boundary, as there.
 - **A run that fails in the middle of a step** re-runs that step's tool calls (the core's limit,
   PR #90; see [What happens on a crash](#what-happens-on-a-crash)).
 - **One attempt is one request of at most 29 minutes.** A longer turn continues in the next

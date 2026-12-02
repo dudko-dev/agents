@@ -240,6 +240,7 @@ export class Swarm {
       leaseRelease: (runId, owner) => leaseRelease(p, sessionId, runId, owner),
       leaseLive: (runId) => leaseLive(p, sessionId, runId, clock, this.o.sleep),
       turnPhase: (turn, k) => core.turnPhase(sessionId, turn, k),
+      steering: (turn, k, from) => core.steering(sessionId, turn, k, from),
       turnOutcome: (turn, k, outcome) => this.turnOutcome(sessionId, turn, k, outcome),
       childPhase: (workflowId, k) => core.childPhase(sessionId, workflowId, k),
       childOutcome: (workflowId, k, outcome) =>

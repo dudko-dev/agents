@@ -142,6 +142,11 @@ Two differences of the platform:
   Durable Object - a request to an object is billed, and anyone can call `/readyz` - so it checks
   only the configuration the steps need: a wrong one answers `503` with `"backend": "misconfigured"`,
   one word (the detail - which can quote a value, a secret's included - is in the log).
+- **Steering** (`"steer": true`, [the semantics](../swarm/README.md#steering-a-running-turn)): a
+  turn's step reads the turn's steering list through the session's object (the RPC method
+  `steering`: the turn and the phase `k` must be the current ones, else it answers nothing and the
+  step stops reading) once before its run and then every second - a request to the object per
+  second per running turn, billed as any.
 
 ## Visitors: a chat widget on a public site
 
@@ -279,9 +284,11 @@ package's `./worker` entry (`src/worker.ts`) has what it needs:
 - `useAgentSetup((env) => setup)` - the agent the steps build, instead of the one `AGENT_*` and
   `MCP_SERVERS` describe: its `config`, and two optional hooks of `IAgentSetup` -
   `turnConfig(sessionId, config)` (a turn's config: tools that act for that session) and
-  `createAgent` (a wrap around the core's, e.g. a gate that decides before the agent runs).
+  `createAgent` (a wrap around the core's, e.g. a gate that decides before the agent runs) - and
+  `steering: false`, which gives the turns' runs no steering at all (no reads, no control: a gate
+  that decides on the run's input sees everything the run gets).
   Called at the top of the Worker's module, before any request.
-- `createSwarmFetch({ backend?, admit?, corsAllowHeaders? })` - this Worker's `fetch` as a
+- `createSwarmFetch({ backend?, admit?, corsAllowHeaders?, steer? })` - this Worker's `fetch` as a
   factory: `backend` wraps the gateway's backend (a check that needs the session - its turns so
   far - runs there), `admit` is swarm-shared's admission hook (`IGatewayDeps.admit`: run after the
   credential, the session's owner and the visitors' buckets, before the backend - a captcha, a
@@ -290,7 +297,8 @@ package's `./worker` entry (`src/worker.ts`) has what it needs:
   (e.g. a captcha token in `cf-turnstile-response`), allowed by CORS's preflight besides the API's
   own (`authorization`, `content-type`, `last-event-id`): without it a browser on a listed origin
   refuses to send such a header cross-origin and the request never reaches the Worker. Lowercase
-  header names; anything else refuses to start.
+  header names; anything else refuses to start. `steer: false` refuses `"steer"` on the messages
+  route (`400 steer_not_allowed`, before the session is called).
 - The classes are the package's own: `export { SessionDO, LimiterDO, TurnWorkflow } from
   'swarm-cloudflare'` in the Worker's entry, bound in its `wrangler.jsonc` as here.
 - For a Worker that runs agents without a session: `agentSetupFromEnv` (the agent's setup from
@@ -393,7 +401,7 @@ how they run here:
 - **No continue-as-new and no `SESSION_MAX_TURNS_PER_RUN`**: the object stores its state; nothing
   grows a history.
 - Everything [examples/swarm lists](../swarm/README.md#limits-of-this-version) that is not about
-  Temporal or Postgres: `remember` refused on an approval, no steering inside a turn, MCP
+  Temporal or Postgres: `remember` refused on an approval, steering only at a run's boundary, MCP
   elicitation not answered, at-least-once tool calls in the one window the journal cannot close.
 
 ### Long turns: the limits to raise

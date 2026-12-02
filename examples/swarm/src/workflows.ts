@@ -72,6 +72,7 @@ import {
   pipelineFinished,
   shouldContinueAsNew,
   startChildren,
+  steeringFor,
   sumUsage,
   takeChildAnswers,
   takeTurn,
@@ -105,6 +106,7 @@ import {
   PIPELINE_NODE_WORKFLOW,
   PIPELINE_WORKFLOW,
   stateQuery,
+  steeringQuery,
   stopSignal,
   SUBAGENT_WORKFLOW,
   TURN_REFUSED,
@@ -222,6 +224,9 @@ export async function session(input: ISessionInput): Promise<ISessionView> {
     }
   })
   setHandler(stateQuery, () => view(state, ended))
+  // A worker of the running turn reads what the user said into it (steering): read only, so a
+  // session recorded before it replays the same.
+  setHandler(steeringQuery, (turn, from) => steeringFor(state, turn, from) ?? null)
   // A child of the parked turn waits for a person, or goes on (behind the patch: only a child
   // new enough to wait sends it, and the markers it queues are new commands).
   setHandler(childParkSignal, (notice) => {

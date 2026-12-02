@@ -171,7 +171,7 @@ Every route but `/healthz` and `/readyz` needs `Authorization: Bearer <token>`. 
 | Route | Body | Answer |
 | --- | --- | --- |
 | `POST /sessions` | optional `{ "message": "...", "id"?: "..." }` (the first message) | `201 { sessionId, messageId? }`, `Location: /sessions/<id>` |
-| `POST /sessions/:id/messages` | `{ "text": "...", "id"?: "...", "context"?: { ... } }` | `202 { messageId }`. `id` (`[A-Za-z0-9_-]{1,64}`) makes a retried POST harmless: the session drops a repeat. `context`: what the user is looking at (a flat object, the core's page context; also on `POST /sessions` with its `message`) - only the keys `CONTEXT_KEYS` allows are kept, cleaned and capped as the core does (not an object: `400 invalid_context`; no `CONTEXT_KEYS`: ignored); the turn passes the latest of its messages' to `agent.run({ context })`. Untrusted data in the model's user prompt, never a policy input |
+| `POST /sessions/:id/messages` | `{ "text": "...", "id"?: "...", "context"?: { ... }, "steer"?: true }` | `202 { messageId }` (`202 { messageId, steer: true }` with `steer`: see [Steering a running turn](#steering-a-running-turn); not a boolean: `400 invalid_steer`; a deployment that refuses it: `400 steer_not_allowed`; on `POST /sessions`, which has no turn to steer, `400 steer_not_here`). `id` (`[A-Za-z0-9_-]{1,64}`) makes a retried POST harmless: the session drops a repeat. `context`: what the user is looking at (a flat object, the core's page context; also on `POST /sessions` with its `message`) - only the keys `CONTEXT_KEYS` allows are kept, cleaned and capped as the core does (not an object: `400 invalid_context`; no `CONTEXT_KEYS`: ignored); the turn passes the latest of its messages' to `agent.run({ context })`. Untrusted data in the model's user prompt, never a policy input |
 | `POST /sessions/:id/answers/:requestId` | the answer, by the item's kind: `{ "approved": true \| false, "reason"? }` or `{ "output": <JSON> }` / `{ "error": "..." }` | `202 { requestId, kind, child? }` (`child`: the child that waited for it - `itemId`, `workflowId`, `nodeId` / `visit`); `404` nothing of this session waits for that id, `409` `already_answered` / `answered_by_subagent` / `answered_by_pipeline`, `400` `invalid_answer` - see [Parking](#parking-a-persons-answer-a-result-from-outside). The turn's own items and those its children wait for alike |
 | `POST /sessions/:id/stop` | optional `{ "end": true }` | `202`. Stops the running turn and drops the messages queued behind it; `end` also ends the session |
 | `GET /sessions/:id` | | `200` the state: `status` (`idle` / `running` / `stopping` / `parked` / `ended`), `turn`, `running`, `queued`, `dropped`, `parked` (its `waiting`: the children that wait for a person), `history`, `turns` (the last 20: status, run id, attempt, text or error, usage) |
@@ -226,6 +226,61 @@ its events come again with the new attempt's numbers (a late event of a dead att
 the attempt that replaced it). A client that dedupes keeps the last attempt's copy of a step.
 An event larger than `EVENT_MAX_BYTES` (a huge tool output) is stored as a stub
 `{ type, runId, seq, attempt, truncated: true, bytes }`; the full result is in the snapshot.
+
+## Steering a running turn
+
+A message posted while a turn runs is, by default, the NEXT turn. With `"steer": true` it is
+offered to the turn that runs now - the way the core's `RunControl.send` adds a message to a run:
+the run takes it at its next boundary (a tool round, a step's end; the core's `message.queued`,
+then `message.delivered`) and the plan, the replanner and the answer see it.
+
+- **Which turn.** The session marks the message with the turn running when it ACCEPTS it (not
+  when it is stopping). No turn runs (the session is idle, or its turn is parked): it is an
+  ordinary message and starts or joins the next turn - it is never lost. The answer is the same either way, `202 { messageId, steer: true }`: the stream tells
+  what happened (`message.queued` / `message.delivered` carry `messageId`, the swarm's id; or a
+  later `turn.started` names it in `messageIds`).
+- **It jumps the queue.** A steered message the run takes is answered in the turn that runs now,
+  before plain messages posted EARLIER that wait for the next turn - that is what steering is for.
+  One the run does not take keeps its place among them.
+- **Delivery.** The turn's worker gives its `agent.run` a `control` (`createRunControl()`), reads
+  the turn's steering list from the session (once before the run starts, then every second -
+  `STEER_POLL_MS`) and sends what the run does not have yet, in order, each message once. It
+  stops reading when the session says the turn no longer runs there (over, stopped, or this
+  worker's attempt is not the current one): **a stale turn never receives**.
+- **What the turn keeps.** When the turn ends, the messages of its list its run delivered (the
+  worker reports their ids; the session keeps only ids of the list, in its order) are part of it: `turn.ended` and the state's `turns` carry `steered` (their
+  ids), the conversation's user message of the turn is its input and theirs, joined by a blank
+  line - built by the session from its own copy of the texts, every `[done:` look-alike made
+  harmless, whatever a worker reports. The rest - posted too late for the run's last boundary - become ordinary messages, in the
+  order they came, ahead of anything posted after them: **never lost, order kept, delivered at
+  most once**. While the turn runs, `GET /sessions/:id` lists them under `steering`, not `queued`.
+- **A park.** What the run delivered before it parked stays with the turn (it is in the run's
+  snapshot, and the resumed run goes on with it); what it had not taken is queued, as at the end
+  of a turn. A message steered while the turn is parked is an ordinary message (no run to take
+  it). A turn that fails keeps only what it had before a park; the rest is queued.
+- **A stop** keeps with the turn what its run delivered (the model acted on it; the client saw
+  `message.delivered`) - in its record, `turn.ended` and, when the stopped turn stays in the
+  history, there - and drops the rest with the queue. A parked turn that is stopped keeps what its
+  run delivered before the park.
+- **A replay or a retry never delivers twice.** A resumed run (the next attempt after a crash, or
+  the phase after a park) starts from its snapshot, whose `userUpdates` hold the messages the run
+  already has: the worker sends only the part of the list after them, in order, before the run
+  starts. The resumed run is deterministic as the core's journal makes it: its recorded calls are
+  answered from the journal while their prompts match, and the first call whose prompt differs
+  (a message that was not there before) is `journal.diverged` and runs live from there on. A
+  message the dead attempt had sent but its run had not yet taken is sent again to the new one -
+  the dead one delivered nothing that counts.
+- **The cost.** A read of the session while a turn runs: every second on the other platforms;
+  here a workflow query (no history event), every second at first and then, while nothing new
+  comes, after 2, 4 and at most 5 seconds (`STEER_MAX_POLL_MS`; a new message resets it) - a query
+  of a workflow that is not in a worker's cache replays its history, which a long session makes
+  dear. There is no Workflow Update: the worker only reads, the session's workflow stays
+  the single writer, and a message is a signal as any other.
+- **Off.** `createGatewayHandler({ steer: false })` answers `400 steer_not_allowed` (the support
+  chat does: [examples/support-cloudflare](../support-cloudflare/README.md#the-guards)). Here,
+  and on Google Cloud and AWS, that is the only switch: the worker still gives each turn a control
+  and reads the (then always empty) list. examples/swarm-cloudflare also has a worker-side one
+  (`IAgentSetup.steering: false`) for a Worker built on it.
 
 ## Parking: a person's answer, a result from outside
 
@@ -745,8 +800,10 @@ under the same names - for anything else, build the `IAgentConfig` in code
   node outputs short (each is clipped to 32,000 characters). A pipeline cannot continue-as-new.
 - **`remember` on an approval is refused**: the core's "always allow" lasts for one agent
   instance, and the next call may run on any worker.
-- **No steering inside a turn**: a message sent while a turn runs waits for the next turn (the
-  agent's `RunControl.send` is not wired to the session yet). Stop is.
+- **Steering is opt-in and reaches a run at a boundary**: a message waits for the next turn unless
+  it is posted with `"steer": true` ([Steering a running turn](#steering-a-running-turn)); a
+  steered message reaches the run at its next tool round or step's end, read within a second -
+  a turn whose last boundary has passed gets it as the next turn's message.
 - **MCP elicitation** (a server asking the user mid-call) is not answered: no `onElicitation`.
 - Tool calls of a step a crash interrupted run again (at-least-once; see the core's caveats).
 - A run that has no snapshot yet cannot be resumed (the core resumes from a snapshot; a fresh run

@@ -123,6 +123,13 @@ it out). No version bumps, no CHANGELOG.
   transaction that does not fit (`TransactionTooLargeError`) is not "busy": the phase fails saying
   so, the gateway answers 500 `too_large`. Logs go through `createLogger` of `log.ts` (redacted).
   `/healthz` and `/readyz` touch nothing.
+- **Steering** (swarm-shared's `steering.ts`, wired in `steps.ts` `runOne`): an attempt reads its
+  turn's steering list in a read-only transaction (`SessionCore.steering`) - nothing written,
+  `null` unless the turn and the phase `k` are the current ones; its poll waits on `steerSleep` (a
+  real timer by default), never the attempt's `sleep` (the lease's virtual clock in the tests).
+  Only the gateway turns it off (`IGatewayDeps.steer: false`); there is no worker-side switch
+  (Cloudflare's `IAgentSetup.steering` is for Workers built on that port).
+  `tests/steps.test.ts` ("steering: ...", on DynamoDB Local) pins it.
 - **A reader never moves its cursor past a row it did not see** (`feed.ts` `settledRead`): a Query
   is read-committed per item, so a read during a batch's commit can miss rows of it. A new kind of
   row in a stream needs its place in `follows` (the stream's numbering), with a test.

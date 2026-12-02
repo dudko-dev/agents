@@ -6,7 +6,8 @@
 // services (platform.ts says what it must provide).
 //
 //   POST /sessions                          start a session (optionally with its first message)
-//   POST /sessions/:id/messages             { text, id? }      -> the session's inbox
+//   POST /sessions/:id/messages             { text, id?, steer? } -> the session's inbox; `steer`:
+//                                           into the running turn, at its next boundary
 //   POST /sessions/:id/answers/:requestId   the answer         -> an item a parked turn waits for,
 //                                           or one a child of it waits for (signalled to that child)
 //   POST /sessions/:id/stop                 { end? }           -> stop the running turn
@@ -238,6 +239,18 @@ export const messageOf = (
   return { id, text, at: now }
 }
 
+// A message's `steer` (POST /sessions/:id/messages): absent or a boolean.
+export const steerOf = (body: Record<string, unknown>): boolean => {
+  const steer = body.steer
+  if (steer === undefined || steer === false) {
+    return false
+  }
+  if (steer !== true) {
+    throw new HttpError(400, 'invalid_steer', '"steer" must be a boolean')
+  }
+  return true
+}
+
 // A message's page context as the turn gets it, or undefined. Untrusted (the page, or the visitor,
 // writes it): not an object = 400; the operator's `contextKeys` only (none = ignored), the core's
 // own cleaning and caps (`cleanPageContext`, the same file as the core's), then the platform's
@@ -329,6 +342,10 @@ export interface IGatewayDeps {
   // path checked against the site's known pages): what it returns is what the turn gets
   // (`undefined` = none). A throw drops the context (logged), never the message.
   checkContext?: (context: PageContextRecord, o: IContextCheck) => PageContextRecord | undefined
+  // Whether a message may ask to steer the running turn (`"steer": true`). Default: yes. A
+  // gateway whose guards look at a turn's input only (a classifier in front of a fresh run, as
+  // examples/support-cloudflare's) says false: a steered message would reach the model past them.
+  steer?: boolean
 }
 
 export type PageContextRecord = Record<string, string | number | boolean>
@@ -789,6 +806,14 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
     switch (r.name) {
       case 'create': {
         const body = objectBody(await readJson(request, config.maxBodyBytes), false)
+        // A new session has no running turn to steer: a `steer` here is a mistake, said so.
+        if (body.steer !== undefined && body.steer !== false) {
+          throw new HttpError(
+            400,
+            'steer_not_here',
+            'a new session has no running turn: "steer" is for POST /sessions/:id/messages',
+          )
+        }
         const first =
           body.message !== undefined
             ? withContext(messageOf(body, 'message', maxChars(p), now()), messageContext(body, p))
@@ -818,12 +843,23 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
       }
       case 'message': {
         const body = objectBody(await readJson(request, config.maxBodyBytes), true)
+        const steer = steerOf(body)
+        if (steer && deps.steer === false) {
+          throw new HttpError(
+            400,
+            'steer_not_allowed',
+            'this gateway does not take messages into a running turn: send it without "steer"',
+          )
+        }
         const message = withContext(
           messageOf(body, 'text', maxChars(p), now()),
           messageContext(body, p, r.sessionId),
         )
-        await backend.message(r.sessionId, message)
-        return jsonResponse(202, { messageId: message.id }, cors)
+        // Offered to the running turn if one runs (the session decides, in its single writer);
+        // else an ordinary message. The stream says which: the turn's `message.queued` /
+        // `message.delivered` with this `messageId`, or a later `turn.started` naming it.
+        await backend.message(r.sessionId, steer ? { ...message, steer: true } : message)
+        return jsonResponse(202, { messageId: message.id, ...(steer ? { steer: true } : {}) }, cors)
       }
       case 'answer': {
         const value = objectBody(await readJson(request, config.maxBodyBytes), true)

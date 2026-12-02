@@ -31,6 +31,7 @@ import {
   initialState,
   pipelineFinished,
   startChildren,
+  steeringFor,
   takeChildAnswers,
   takeTurn,
   view,
@@ -1245,6 +1246,29 @@ export class SessionCore {
     // The input is the phase's own: a session that moved on meanwhile wrote another.
     if (!input || input.turn !== turn) return { gone: true }
     return { input, stopping: meta.stopping === turn }
+  }
+
+  // Steering: the running turn's steering list from `from` on, for an attempt of its phase `k`
+  // (what it sends to its run's control). Null for an attempt of anything but the phase that
+  // runs now - a turn that is over or went on to another phase, one being stopped: a stale
+  // attempt is sent nothing. One consistent read, nothing written.
+  steering(
+    sessionId: string,
+    turn: number,
+    k: number,
+    from: number,
+  ): Promise<IUserMessage[] | null> {
+    return this.tx(
+      sessionId,
+      async (t) => {
+        const s = await t.loaded()
+        if (!s || s.meta.ended || s.meta.phase?.turn !== turn || s.meta.phase.k !== k) {
+          return null
+        }
+        return steeringFor(s.state, turn, from) ?? null
+      },
+      { readOnly: true },
+    )
   }
 
   // Should an attempt of this turn's phase `k` stop (what its heartbeat and event batches

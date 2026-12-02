@@ -60,6 +60,16 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   `answers.ts`, by the gateway AND by the workflow (`acceptAnswer`); an item a subagent answers
   takes no client answer. `planTurn`: a `waiting` snapshot without an answer for its items is
   reported as parked again (nothing runs).
+- **Steering** (`"steer": true`; README "Steering a running turn"; swarm-shared's
+  `steering.ts`): the activity gives the run a `createRunControl()` and reads the turn's steering
+  list through the workflow's `steeringQuery` - a QUERY, read only: no Update, no write from the
+  activity (the workflow stays the single writer, a message stays a signal, and a query adds no
+  history event, so replays are unchanged). It sends from the resumed snapshot's `userUpdates`
+  count on, reports `steered` with the turn's result, and tags `message.queued` /
+  `message.delivered` with the swarm's `messageId`. The query backs off while nothing new comes
+  (1 s doubling to `STEER_MAX_POLL_MS`, 5 s: a query of an uncached workflow replays its history).
+  Only the gateway turns steering off (`IGatewayDeps.steer: false`); no worker-side switch. `tests/activities.test.ts` ("steering: ...")
+  and `tests/integration/steering.test.ts` pin it; a change needs a mutation check there.
 - **Children park too** (`CHILD_ASK`, worker: `park` default | `deny`; `child-ask.ts`). A child's
   agent (`childAgentConfig`, `pipelineNodeConfig`) gets `onRequest: childAskDecision` under `park`
   (it parks only when the run's turn scope says `mayPark`, which the activity sets from the
