@@ -156,12 +156,25 @@ export interface LocalGateway {
   close: () => void
   /** Sessions held (for tests). */
   sessionIds: () => string[]
+  /**
+   * A saved chat brought back (the chat's list of past chats): a session with that id, its turns
+   * as the agent's history and as a transcript the chat replays. No-op when it is held already.
+   */
+  restore: (
+    id: string,
+    turns: readonly { input: string; text: string; historyText?: string }[],
+  ) => boolean
 }
 
 export interface LocalGatewayOptions {
   runTurn: TurnRunner
   /** Makes a session id (default `crypto.randomUUID()`). */
   newId?: () => string
+  /** A turn completed (the chat's history keeps it). */
+  onTurnEnded?: (
+    sessionId: string,
+    turn: { input: string; text: string; historyText?: string },
+  ) => void
 }
 
 export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway => {
@@ -264,6 +277,15 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
             { role: 'user', content: input },
             { role: 'assistant', content: out.historyText ?? out.text },
           )
+          try {
+            options.onTurnEnded?.(s.id, {
+              input,
+              text: out.text,
+              ...(out.historyText !== undefined ? { historyText: out.historyText } : {}),
+            })
+          } catch {
+            /* keeping the chat must not fail the turn */
+          }
           end({
             status: 'completed',
             text: out.text,
@@ -352,6 +374,44 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     })
   }
 
+  const newSession = (id: string): Session => ({
+    id,
+    log: [],
+    turn: 0,
+    queue: [],
+    history: [],
+    waiting: new Map(),
+    answered: new Set(),
+    ended: false,
+    streams: new Set(),
+    touched: ++clock,
+  })
+
+  const restore: LocalGateway['restore'] = (id, turns) => {
+    if (closed || !ID.test(id) || sessions.has(id)) return false
+    forgetOldest()
+    const s = newSession(id)
+    for (const t of turns) {
+      s.turn += 1
+      append(
+        s,
+        { turn: s.turn, attempt: 0, seq: 0 },
+        { type: 'turn.started', turn: s.turn, input: t.input, messageIds: [] },
+      )
+      append(
+        s,
+        { turn: s.turn, attempt: LAST_ATTEMPT, seq: 0 },
+        { type: 'turn.ended', turn: s.turn, status: 'completed', text: t.text },
+      )
+      s.history.push(
+        { role: 'user', content: t.input },
+        { role: 'assistant', content: t.historyText ?? t.text },
+      )
+    }
+    sessions.set(id, s)
+    return true
+  }
+
   const route = async (request: Request): Promise<Response> => {
     if (closed) return problem(503, 'closed', 'the agent is shutting down')
     const url = new URL(request.url)
@@ -376,18 +436,7 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
     if (request.method === 'POST' && path === '/sessions') {
       forgetOldest()
       const id = newId()
-      const s: Session = {
-        id,
-        log: [],
-        turn: 0,
-        queue: [],
-        history: [],
-        waiting: new Map(),
-        answered: new Set(),
-        ended: false,
-        streams: new Set(),
-        touched: ++clock,
-      }
+      const s = newSession(id)
       sessions.set(id, s)
       if (body.message !== undefined) {
         const queued = enqueue(s, body.message, body.id, body.context)
@@ -449,5 +498,6 @@ export const createLocalGateway = (options: LocalGatewayOptions): LocalGateway =
       }
     },
     sessionIds: () => [...sessions.keys()],
+    restore,
   }
 }

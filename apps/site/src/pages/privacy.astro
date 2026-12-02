@@ -116,6 +116,10 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         (active file, selection, problems) is off until you turn it on. The code index is off by
         default: on, after you allow it, your source files are sent in chunks to the embeddings
         provider you chose and the vectors are kept in the extension's storage on your machine.
+        Web search is off by default: on, the query the model writes goes to your chat provider's
+        own search, with your key. MCP servers are yours: each is asked about before it starts or is
+        connected to, and what the agent sends a server's tools goes to that server; sign-in tokens
+        are kept in SecretStorage. Past chats are kept in VS Code's storage on your machine.
         Nothing is sent to us.
       </p>
 

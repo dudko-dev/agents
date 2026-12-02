@@ -17,9 +17,12 @@ import {
   type IAgent,
   type IAgentConfig,
   type ISkill,
+  type IMcpServerConfig,
   type IToolApprovalConfig,
+  type SearchEngine,
   type ToolApprovalAnswer,
 } from '@dudko.dev/agent'
+import { createWebSearchEngine } from './web-search.ts'
 import type { ComposedPermissions, InstructionSwitches } from './conventions.ts'
 import { allowedContext } from './editor-context.ts'
 import { DEFAULT_WORK_MODE, MODES, type WorkMode } from './modes.ts'
@@ -186,6 +189,15 @@ export interface AgentRunnerOptions {
   autoModel?: (provider: ProviderId) => Promise<string | undefined>
   /** The turn could not start for want of a key or a model: the chat shows its setup card. */
   onSetupNeeded?: () => void
+  /**
+   * The person's MCP servers they allowed (`extension.ts` asks about a new one first). Called
+   * only in a trusted workspace, in 'ask-writes' and "Write code".
+   */
+  loadMcpServers?: () => Promise<Record<string, IMcpServerConfig>>
+  /** `dudkoAgent.webSearch.enabled`. */
+  webSearch?: () => boolean
+  /** Tests: the search engine with `modelOverride`. */
+  searchOverride?: () => SearchEngine | undefined
 }
 
 export interface AgentRunner {
@@ -194,6 +206,8 @@ export interface AgentRunner {
   invalidate: () => void
   /** Stop every background command (the number stopped). */
   stopBackground: () => number
+  /** The MCP servers' tools of the agent now (by server; empty before the first turn). */
+  mcpTools: () => Promise<Record<string, number>>
   dispose: () => Promise<void>
 }
 
@@ -237,6 +251,10 @@ export interface BuildContext extends Pick<
   | 'semantic'
   | 'jobs'
 > {
+  /** The person's MCP servers, allowed (the core's config). */
+  mcpServers?: Record<string, IMcpServerConfig>
+  /** `web_search`'s engine. */
+  search?: SearchEngine
   trusted: boolean
   mode: ApprovalMode
   workMode?: WorkMode
@@ -461,6 +479,14 @@ export const agentConfig = (
     Object.entries(perms?.rules ?? {}).filter(([, p]) => p === 'ask' || p === 'deny'),
   ) as Record<string, 'ask' | 'deny'>
   for (const t of COMMAND_TOOL_NAMES) if (rules[t] !== 'deny') rules[t] = 'ask'
+  // The person's MCP servers: only trusted, 'ask-writes' and "Write code" (the runner decides
+  // too). EVERY call of their tools is asked - a server's own `readOnlyHint` is its claim, not
+  // the person's: a rule 'ask' per server (`<server>__*`, the core's tool names) outranks it.
+  const mcpServers =
+    mode === 'ask-writes' && trusted && work === 'write' ? (options.mcpServers ?? {}) : {}
+  for (const name of Object.keys(mcpServers)) {
+    if (rules[`${name}__*`] !== 'deny') rules[`${name}__*`] = 'ask'
+  }
   if (rules.git_push !== 'deny') rules.git_push = 'ask'
   const commandGate: CommandGate | undefined =
     options.commands && commandSettings
@@ -503,7 +529,11 @@ export const agentConfig = (
     model: m.executor,
     planner: m.planner,
     synthesizer: m.synthesizer,
-    mcpServers: {},
+    // The person's MCP servers: only trusted, 'ask-writes' and "Write code" (the runner decides);
+    // their tools are not read-only - every call is asked.
+    mcpServers,
+    // `web_search` through the chat's provider (the switch on, a provider with a search).
+    ...(options.search ? { search: { engine: options.search } } : {}),
     tools,
     maxIterations: Math.min(Math.max(maxIterations || 6, 1), 30),
     maxStepsPerTask: 8,
@@ -527,9 +557,15 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
   let current: Promise<IAgent> | undefined
   const retired: Promise<IAgent>[] = []
 
+  /** The engine of `web_search` (the chat's provider's own search), when switched on. */
+  let searchEngine: SearchEngine | undefined
   const models = async (): Promise<Record<Stage, AgentModel>> => {
+    searchEngine = undefined
     const override = options.modelOverride?.()
-    if (override) return { executor: override, planner: override, synthesizer: override }
+    if (override) {
+      searchEngine = options.searchOverride?.()
+      return { executor: override, planner: override, synthesizer: override }
+    }
     let settings = options.settings()
     if (!settings.model.id.trim() && options.autoModel && isProvider(settings.model.provider)) {
       const provider = settings.model.provider
@@ -545,6 +581,9 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       if (!key && !keyOptional(provider)) throw missingKey(provider)
       keys.set(provider, key)
     }
+    if (options.webSearch?.()) {
+      searchEngine = createWebSearchEngine(stages.executor, keys.get(stages.executor.provider))
+    }
     return {
       executor: buildModel(stages.executor, keys.get(stages.executor.provider)),
       planner: buildModel(stages.planner, keys.get(stages.planner.provider)),
@@ -558,13 +597,23 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
   const build = async (): Promise<IAgent> => {
     const trusted = options.trusted?.() === true
     const conventions = trusted ? await options.conventions?.() : undefined
+    const built = await models()
+    const mode = options.approvalMode?.() ?? 'read-only'
+    const workMode = options.workMode?.() ?? DEFAULT_WORK_MODE
+    // MCP servers: trusted, 'ask-writes', "Write code" only - asked about before they start.
+    const mcpServers =
+      trusted && mode === 'ask-writes' && workMode === 'write' && options.loadMcpServers
+        ? await options.loadMcpServers()
+        : undefined
     return createAgent(
-      agentConfig(await models(), options.settings().maxIterations, {
+      agentConfig(built, options.settings().maxIterations, {
         ...options,
         trusted,
-        mode: options.approvalMode?.() ?? 'read-only',
-        workMode: options.workMode?.() ?? DEFAULT_WORK_MODE,
+        mode,
+        workMode,
         conventions,
+        ...(mcpServers ? { mcpServers } : {}),
+        ...(searchEngine ? { search: searchEngine } : {}),
         reviews,
         commandStore,
         jobs,
@@ -627,6 +676,14 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       }
     },
     stopBackground: () => jobs.stopAll(),
+    mcpTools: async () => {
+      const out: Record<string, number> = {}
+      const a = await current?.catch(() => undefined)
+      for (const t of a?.listTools() ?? []) {
+        if (t.server && t.server !== '<native>') out[t.server] = (out[t.server] ?? 0) + 1
+      }
+      return out
+    },
     dispose: async () => {
       jobs.stopAll()
       const all = [...retired.splice(0), ...(current ? [current] : [])]

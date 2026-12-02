@@ -284,3 +284,57 @@ test('guard: setup messages from the host - a known shape only (a key never fits
   assert.equal(hostMessageOf({ type: 'setup-result', action: 'rm -rf', ok: true }), undefined)
   assert.deepEqual(hostMessageOf({ type: 'show-settings' }), { type: 'show-settings' })
 })
+
+test('guard: chats and MCP messages - ids and names from a closed set, the commands a closed list', () => {
+  assert.deepEqual(webviewMessageOf({ type: 'list-chats' }), { type: 'list-chats' })
+  assert.deepEqual(webviewMessageOf({ type: 'open-chat', id: 'abc-1' }), {
+    type: 'open-chat',
+    id: 'abc-1',
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'mcp-enable', name: 'files', enabled: false }), {
+    type: 'mcp-enable',
+    name: 'files',
+    enabled: false,
+  })
+  assert.deepEqual(webviewMessageOf({ type: 'command', command: 'editMcpServers' }), {
+    type: 'command',
+    command: 'editMcpServers',
+  })
+  for (const bad of [
+    { type: 'open-chat', id: '../x' },
+    { type: 'delete-chat', id: '' },
+    { type: 'mcp-enable', name: 'files', enabled: 'yes' },
+    { type: 'mcp-enable', name: 'a b', enabled: true },
+    { type: 'mcp-sign-in', name: 'x'.repeat(41) },
+    { type: 'command', command: 'workbench.action.terminal.new' },
+  ]) {
+    assert.equal(webviewMessageOf(bad), undefined, JSON.stringify(bad))
+  }
+  assert.deepEqual(
+    hostMessageOf({ type: 'chats', items: [{ id: 's1', title: 'Q', updatedAt: 1, turns: 2 }] }),
+    { type: 'chats', items: [{ id: 's1', title: 'Q', updatedAt: 1, turns: 2 }] },
+  )
+  assert.equal(hostMessageOf({ type: 'chats', items: [{ id: '../s', title: 'Q' }] }), undefined)
+  assert.deepEqual(hostMessageOf({ type: 'open-chat', sessionId: 's1' }), {
+    type: 'open-chat',
+    sessionId: 's1',
+  })
+  const server = {
+    name: 'files',
+    kind: 'stdio',
+    enabled: true,
+    label: 'npx -y server',
+    consent: 'allowed',
+    oauth: false,
+    tools: 3,
+  }
+  assert.deepEqual(hostMessageOf({ type: 'mcp', servers: [server], skipped: ['x: why'] }), {
+    type: 'mcp',
+    servers: [server],
+    skipped: ['x: why'],
+  })
+  assert.equal(
+    hostMessageOf({ type: 'mcp', servers: [{ ...server, consent: 'maybe' }], skipped: [] }),
+    undefined,
+  )
+})

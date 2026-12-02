@@ -67,7 +67,10 @@
         "dudkoAgent.codeIndex.enabled",
         "dudkoAgent.codeIndex.provider",
         "dudkoAgent.codeIndex.model",
-        "dudkoAgent.codeIndex.baseUrl"
+        "dudkoAgent.codeIndex.baseUrl",
+        "dudkoAgent.mcp.servers",
+        "dudkoAgent.skills.folders",
+        "dudkoAgent.webSearch.enabled"
       ]
     },
     "virtualWorkspaces": {
@@ -158,6 +161,16 @@
       {
         "command": "dudkoAgent.codeIndexMenu",
         "title": "Code Index…",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.mcpSignIn",
+        "title": "Sign In to an MCP Server…",
+        "category": "Agent"
+      },
+      {
+        "command": "dudkoAgent.mcpForgetConsent",
+        "title": "Forget the MCP Servers I Allowed or Refused",
         "category": "Agent"
       }
     ],
@@ -386,8 +399,75 @@
         }
       },
       {
-        "title": "Files",
+        "title": "Tools: MCP servers, your skills, web search",
         "order": 5,
+        "properties": {
+          "dudkoAgent.mcp.servers": {
+            "type": "object",
+            "default": {},
+            "scope": "application",
+            "order": 1,
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string",
+                  "description": "A program to run (stdio)."
+                },
+                "args": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "env": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
+                "cwd": {
+                  "type": "string",
+                  "description": "An absolute folder to run it in."
+                },
+                "url": {
+                  "type": "string",
+                  "description": "A Streamable HTTP endpoint: https://, or http://localhost."
+                },
+                "oauth": {
+                  "type": "boolean",
+                  "description": "Sign in with OAuth (Agent: Sign In to an MCP Server…)."
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "default": true
+                }
+              }
+            },
+            "markdownDescription": "Your MCP servers: `{ \"name\": { \"command\": \"npx\", \"args\": [\"-y\", \"pkg\"] } }` (stdio) or `{ \"name\": { \"url\": \"https://…/mcp\", \"oauth\": true } }`. Each is asked about once before it starts; trusted workspaces only. User setting only."
+          },
+          "dudkoAgent.skills.folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "default": [],
+            "scope": "application",
+            "order": 2,
+            "markdownDescription": "Folders of your own skills (absolute paths; each sub-folder with a `SKILL.md`), on top of `~/.claude/skills`. User setting only."
+          },
+          "dudkoAgent.webSearch.enabled": {
+            "type": "boolean",
+            "default": false,
+            "scope": "application",
+            "order": 3,
+            "markdownDescription": "Let the agent search the web through the chat's provider's own search (Anthropic, OpenAI, Google, xAI) with your key. Off by default. User setting only."
+          }
+        }
+      },
+      {
+        "title": "Files",
+        "order": 6,
         "properties": {
           "dudkoAgent.files.deny": {
             "type": "array",
@@ -416,7 +496,7 @@
       },
       {
         "title": "Code index (search by meaning)",
-        "order": 6,
+        "order": 7,
         "properties": {
           "dudkoAgent.codeIndex.enabled": {
             "type": "boolean",
@@ -470,7 +550,7 @@
       },
       {
         "title": "Advanced: a model per role",
-        "order": 7,
+        "order": 8,
         "properties": {
           "dudkoAgent.planner.provider": {
             "type": "string",

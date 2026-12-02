@@ -5,7 +5,7 @@
 > and the shared rules; this file is about this project only. The README is the user's manual and
 > lists the guards.
 
-"Agent by dudko.dev" for VS Code. STAGE 4: reads, and - in a trusted workspace - writes files, uses
+"Agent by dudko.dev" for VS Code. STAGE 5: reads, and - in a trusted workspace - writes files, uses
 git and runs commands and tests, every change and every command asked in the chat (a file change
 shown in VS Code's diff first, a command as its exact line); the Problems panel and the code's
 symbols / outline / references / definitions / implementations / call hierarchy (read-only); an
@@ -14,7 +14,9 @@ Review, Study the project); a project's conventions (instructions, skills, `.cla
 and, on request, the editor's context; a quick start IN the chat (provider buttons, the key pasted
 there, the model picked from the provider's own listing), a model chip and a settings panel in its
 header; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
-`engines.vscode` is `^1.104.0` for it), **Agent: Open Chat** (`Ctrl+Alt+A`). No MCP yet. Published to the Visual Studio Marketplace ONLY by
+`engines.vscode` is `^1.104.0` for it), **Agent: Open Chat** (`Ctrl+Alt+A`); the person's MCP
+servers (stdio and Streamable HTTP, OAuth), their own skill folders, the workspace's past chats and
+web search through the chat provider's own search. Published to the Visual Studio Marketplace ONLY by
 `.github/workflows/publish-vscode.yml` (by hand, from main, Trusted Publishing: the publisher's
 policy names that file and the `release` environment - rename neither); never from a machine, never
 to npm (`private: true`, not in `release-plan.mjs`), not yet to Open VSX. `version` is bumped only
@@ -35,8 +37,8 @@ change it with the code.
   controller) is a change to `gateway.ts` too.
 - **Both sides check what they receive** (`src/protocol.ts`): a new message type gets its check
   and its test in `tests/protocol.test.ts`.
-- **No `vscode` import outside `extension.ts`, `view.ts`, `vscode-host.ts`, `vscode-git.ts` and
-  `vscode-index.ts`**:
+- **No `vscode` import outside `extension.ts`, `view.ts`, `vscode-host.ts`, `vscode-git.ts`,
+  `vscode-index.ts` and `vscode-mcp.ts`**:
   everything else is tested in Node (`tests/`), the webview page in Chromium (`e2e/`, the same
   `view-channel.ts`), the `vscode` files in a real VS Code (`tests/integration/`).
 - **Security boundary: the workspace tools** (`src/tools/paths.ts`, `workspace-tools.ts`,
@@ -176,9 +178,23 @@ change it with the code.
 - **Finding code**: `modes.ts`'s `FIND_CODE_LINE` (in "Write code" and "Study") orders it - the
   language servers' symbols, then `search_code_semantic`, then `search_text`. A new code tool joins
   `CODE_READ_TOOLS` (every mode keeps it), `conventions.ts`'s `KNOWN_TOOLS` and `Read` mapping.
-- Stage 5+ (MCP) adds more tools that act: each goes through the same gate
-  (not read-only → asked), is mounted only in a trusted workspace, and gets its own guard tests and
-  the integration suite's case.
+- **Security boundary: MCP servers** (`src/mcp-config.ts`, `src/vscode-mcp.ts`, `agentConfig`;
+  `tests/mcp-config.test.ts`): `dudkoAgent.mcp.servers` is application-scoped AND only its USER
+  value is read (`inspect().globalValue`); checked (`readMcpServers`: names, args, env, absolute
+  cwd, an HTTP URL https or loopback http without credentials, no `headers`, at most 20); each
+  server asked about in a modal before it starts / is connected to, the answer kept by
+  `fingerprintOf` (command, args, env names AND values, cwd - or the URL: any change is asked
+  again; "Never" kept, "Not now" for the window); mounted only trusted + `ask-writes` + "Write
+  code"; `rules['<server>__*'] = 'ask'` so every call is asked (a server's `readOnlyHint` is its
+  claim) unless a rule denies; OAuth through VS Code's URI handler (`/mcp-oauth`, the flow started
+  only by "Sign in" after a modal), the tokens in SecretStorage (`dudkoAgent.mcpOAuth.*`). A new
+  MCP surface gets its guard test and a mutation check.
+- **Chats** (`src/chat-history.ts`, `gateway.ts`'s `restore` / `onTurnEnded`): kept in the
+  workspace state (never the workspace's files), bounded; a restored chat is replayed as
+  `turn.started` / `turn.ended` frames and its turns are the next turn's history.
+- **Web search** (`src/web-search.ts`): off by default (`dudkoAgent.webSearch.enabled`, user
+  setting); the core's `search.engine` running the chat provider's own server-side search tool
+  with its key; no search for a provider without one.
 
 ## Commands
 

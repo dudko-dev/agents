@@ -41,6 +41,9 @@ import { createKeyStore } from './keys.ts'
 import { PROVIDERS, PROVIDER_LABELS, isProvider, type AgentSettings } from './providers.ts'
 import { listModels } from './models.ts'
 import { createSetup } from './setup.ts'
+import { createChatHistory } from './chat-history.ts'
+import { createVscodeMcp } from './vscode-mcp.ts'
+import type { ViewCommand } from './protocol.ts'
 import { ChatViewProvider, VIEW_ID } from './view.ts'
 import {
   createReviewer,
@@ -198,12 +201,18 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     const deny = host.denyPatterns()
     const switches = instructionSwitches()
     const files = await loadRootInstructions(folders, deny, switches)
+    // The person's own skill folders: their USER setting only (a workspace cannot point here).
+    const own = vscode.workspace.getConfiguration('dudkoAgent').inspect<unknown>('skills.folders')
+    const ownFolders = Array.isArray(own?.globalValue)
+      ? own.globalValue.filter((x): x is string => typeof x === 'string')
+      : []
     const loaded = await loadSkills(
       folders,
       deny,
       {
         project: c.get<boolean>('projectSkills') !== false,
         user: c.get<boolean>('userSkills') !== false,
+        folders: ownFolders,
       },
       os.homedir(),
     )
@@ -290,7 +299,13 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     changed: () => runner.invalidate(),
   })
 
+  const mcp = createVscodeMcp(context, () => {
+    runner.invalidate()
+    view?.refreshSetup()
+  })
   const runner = createAgentRunner({
+    loadMcpServers: () => mcp.servers(),
+    webSearch: () => config().get<boolean>('webSearch.enabled') === true,
     autoModel: (provider) => setup.autoModel(provider),
     onSetupNeeded: () => view?.refreshSetup(),
     settings: readSettings,
@@ -312,7 +327,20 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     sandboxRoot: vscode.Uri.joinPath(context.globalStorageUri, 'runs').fsPath,
     ...(testing ? { modelOverride: () => override } : {}),
   })
-  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  // The chats of this workspace, kept on this machine (VS Code's workspace state).
+  const CHATS = 'dudkoAgent.chats'
+  const chats = createChatHistory({
+    get: () => context.workspaceState.get(CHATS),
+    set: (value) => context.workspaceState.update(CHATS, value),
+  })
+  const gateway = createLocalGateway({
+    runTurn: runner.runTurn,
+    onTurnEnded: (sessionId, turn) =>
+      void chats
+        .addTurn(sessionId, turn)
+        .then(() => view?.refreshChats())
+        .catch(() => {}),
+  })
 
   /** The chat, shown and focused (in the Secondary Side Bar by default). */
   const openChat = async (): Promise<void> => {
@@ -370,10 +398,42 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   view = new ChatViewProvider(
     context,
     gateway.handle,
-    (command) => (command === 'setApiKey' ? void setApiKey() : openSettings()),
+    (command: ViewCommand) => {
+      if (command === 'setApiKey') void setApiKey()
+      else if (command === 'editMcpServers')
+        void vscode.commands.executeCommand('workbench.action.openSettingsJson', {
+          revealSetting: { key: 'dudkoAgent.mcp.servers' },
+        })
+      else if (command === 'editSkillFolders')
+        void vscode.commands.executeCommand(
+          'workbench.action.openSettings',
+          'dudkoAgent.skills.folders',
+        )
+      else openSettings()
+    },
     currentContext,
     { get: workMode, set: (m) => void setMode(m) },
     setup,
+    {
+      chats: {
+        list: () => ({ type: 'chats', items: chats.list() }),
+        open: (id) => {
+          if (gateway.sessionIds().includes(id)) return id
+          const saved = chats.get(id)
+          if (!saved) return undefined
+          gateway.restore(id, saved.turns)
+          return id
+        },
+        remove: (id) => chats.remove(id),
+      },
+      mcp: {
+        state: async () => ({ type: 'mcp', ...mcp.items(await runner.mcpTools()) }),
+        enable: async (name, enabled) => {
+          await mcp.enable(name, enabled)
+        },
+        signIn: (name) => mcp.signIn(name),
+      },
+    },
   )
   let contextTimer: ReturnType<typeof setTimeout> | undefined
   const contextChanged = () => {
@@ -442,6 +502,22 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       return view?.newChat()
     }),
     vscode.commands.registerCommand('dudkoAgent.openChat', openChat),
+    vscode.commands.registerCommand('dudkoAgent.mcpSignIn', async () => {
+      const items = mcp.items({}).servers.filter((s) => s.oauth && s.enabled)
+      if (items.length === 0) {
+        void vscode.window.showInformationMessage(
+          'Agent: no MCP server signs in with OAuth (dudkoAgent.mcp.servers, "oauth": true).',
+        )
+        return
+      }
+      const picked = await vscode.window.showQuickPick(
+        items.map((s) => ({ label: s.name, description: s.label })),
+        { title: 'Agent: sign in to which MCP server?' },
+      )
+      if (picked) await mcp.signIn(picked.label)
+    }),
+    vscode.commands.registerCommand('dudkoAgent.mcpForgetConsent', () => mcp.forgetConsent()),
+    mcp,
     vscode.commands.registerCommand('dudkoAgent.chooseMode', chooseMode),
     vscode.commands.registerCommand('dudkoAgent.stopCommand', () => {
       // The host's set holds the background commands too; the runner's own are stopped with it.

@@ -239,7 +239,15 @@ export interface SkillSwitches {
   project: boolean
   /** `~/.claude/skills`, the person's own. */
   user: boolean
+  /**
+   * More folders of the person's own skills (`dudkoAgent.skills.folders`, a user setting): each
+   * an absolute path whose sub-folders hold a SKILL.md. A relative path is skipped.
+   */
+  folders?: readonly string[]
 }
+
+/** Folders of the person's own skills a setting may name (absolute, bounded). */
+export const SKILL_FOLDER_LIMITS = { folders: 10, chars: 1000 } as const
 
 export interface LoadedSkills {
   skills: ISkill[]
@@ -324,6 +332,16 @@ export const loadSkills = async (
   }
   if (switches.user && homeDir) {
     roots.push({ dir: path.join(homeDir, '.claude', 'skills'), where: '~/.claude/skills' })
+  }
+  for (const raw of (switches.folders ?? []).slice(0, SKILL_FOLDER_LIMITS.folders)) {
+    const dir = typeof raw === 'string' ? raw.trim() : ''
+    if (!dir || dir.length > SKILL_FOLDER_LIMITS.chars) continue
+    const expanded = homeDir && /^~[\\/]/.test(dir) ? path.join(homeDir, dir.slice(2)) : dir
+    if (!path.isAbsolute(expanded)) {
+      out.skipped.push(`${dir}: not an absolute path (dudkoAgent.skills.folders)`)
+      continue
+    }
+    roots.push({ dir: path.normalize(expanded), where: dir })
   }
   for (const root of roots) {
     let entries: import('node:fs').Dirent[]

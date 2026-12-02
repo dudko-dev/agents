@@ -4,7 +4,8 @@
 import * as vscode from 'vscode'
 import type { FetchHandler } from './bridge.ts'
 import type { WorkMode } from './mode-names.ts'
-import type { HostMessage } from './protocol.ts'
+import type { HostMessage, ViewCommand } from './protocol.ts'
+import type { ViewChannelOptions } from './view-channel.ts'
 import type { Setup } from './setup.ts'
 import { createViewChannel, webviewHtml } from './view-channel.ts'
 
@@ -19,15 +20,16 @@ const nonceOf = (): string => {
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
   #view: vscode.WebviewView | undefined
-  #channels = new Set<{ dispose(): void; refreshSetup(): void }>()
+  #channels = new Set<{ dispose(): void; refreshSetup(): void; refreshChats(): void }>()
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly handler: FetchHandler,
-    private readonly onCommand: (command: 'setApiKey' | 'openSettings') => void,
+    private readonly onCommand: (command: ViewCommand) => void,
     private readonly editorContext?: () => Record<string, string>,
     private readonly modes?: { get: () => WorkMode; set: (mode: WorkMode) => void },
     private readonly setup?: Setup,
+    private readonly extra: Pick<ViewChannelOptions, 'chats' | 'mcp'> = {},
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -44,6 +46,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       ...(this.editorContext ? { context: this.editorContext } : {}),
       ...(this.modes ? { mode: this.modes.get, setMode: this.modes.set } : {}),
       ...(this.setup ? { setup: this.setup } : {}),
+      ...this.extra,
     })
     this.#channels.add(channel)
     view.webview.html = webviewHtml({
@@ -81,6 +84,11 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   /** The settings or the keys changed: the chat's setup card, chip and panel show it. */
   refreshSetup(): void {
     for (const c of this.#channels) c.refreshSetup()
+  }
+
+  /** A turn ended: the list of past chats shows it. */
+  refreshChats(): void {
+    for (const c of this.#channels) c.refreshChats()
   }
 
   /** Open the chat's settings panel (the Keys section). */

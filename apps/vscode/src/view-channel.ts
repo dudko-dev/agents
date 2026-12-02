@@ -2,7 +2,7 @@
 // `WebviewView`; the browser test (`e2e/webview.spec.ts`) to a Playwright page - the same code.
 import { createHostBridge, type FetchHandler } from './bridge.ts'
 import type { WorkMode } from './mode-names.ts'
-import { webviewMessageOf, type HostMessage } from './protocol.ts'
+import { webviewMessageOf, type HostMessage, type ViewCommand } from './protocol.ts'
 import { pickDefaultModel } from './models.ts'
 import type { Setup } from './setup.ts'
 
@@ -56,7 +56,7 @@ export interface ViewChannelOptions {
   /** The session the view was on (kept per workspace), and its change. */
   session: () => string | undefined
   setSession: (sessionId: string | undefined) => void
-  onCommand: (command: 'setApiKey' | 'openSettings') => void
+  onCommand: (command: ViewCommand) => void
   /** The editor's context now (sent after `init`, and again by `view.ts` on a change). */
   context?: () => Record<string, string>
   /** The chat's mode now, and the person's pick of another (`modes.ts`). */
@@ -64,6 +64,19 @@ export interface ViewChannelOptions {
   setMode?: (mode: WorkMode) => void
   /** The quick start, the model chip and the settings panel (`setup.ts`). */
   setup?: Setup
+  /** The past chats (`chat-history.ts`, through `extension.ts`). */
+  chats?: {
+    list: () => HostMessage & { type: 'chats' }
+    /** Bring one back (the gateway's session): its id, or undefined when it is gone. */
+    open: (id: string) => string | undefined
+    remove: (id: string) => Promise<void>
+  }
+  /** The MCP servers (the panel's section). */
+  mcp?: {
+    state: () => Promise<HostMessage & { type: 'mcp' }>
+    enable: (name: string, enabled: boolean) => Promise<void>
+    signIn: (name: string) => Promise<void>
+  }
 }
 
 /** An error in words for the card (never a stack). */
@@ -129,7 +142,14 @@ export const createViewChannel = (o: ViewChannelOptions) => {
   }
   return {
     /** The settings or the keys changed elsewhere: the view shows them. */
-    refreshSetup: () => void postSetup(),
+    refreshSetup: () => {
+      void postSetup()
+      if (o.mcp) void o.mcp.state().then(o.post, () => {})
+    },
+    /** A turn ended: the list of chats shows it. */
+    refreshChats: () => {
+      if (o.chats) o.post(o.chats.list())
+    },
     receive: (raw: unknown): void => {
       const message = webviewMessageOf(raw)
       if (!message) return
@@ -140,8 +160,40 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           if (o.context) o.post({ type: 'context', context: o.context() })
           if (o.mode) o.post({ type: 'mode', mode: o.mode() })
           void postSetup()
+          if (o.chats) o.post(o.chats.list())
+          if (o.mcp) void o.mcp.state().then(o.post, () => {})
           return
         }
+        case 'list-chats':
+          if (o.chats) o.post(o.chats.list())
+          return
+        case 'open-chat': {
+          const id = o.chats?.open(message.id)
+          if (id) {
+            o.setSession(id)
+            o.post({ type: 'open-chat', sessionId: id })
+          }
+          return
+        }
+        case 'delete-chat':
+          if (o.chats) {
+            const chats = o.chats
+            void chats.remove(message.id).then(() => o.post(chats.list()))
+          }
+          return
+        case 'mcp-enable':
+        case 'mcp-sign-in':
+          if (o.mcp) {
+            const mcp = o.mcp
+            void (
+              message.type === 'mcp-enable'
+                ? mcp.enable(message.name, message.enabled)
+                : mcp.signIn(message.name)
+            )
+              .catch(() => {})
+              .then(async () => o.post(await mcp.state()))
+          }
+          return
         case 'setup-key':
         case 'remove-key':
         case 'list-models':

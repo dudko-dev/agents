@@ -8,6 +8,7 @@ import { MODE_HINTS, MODE_LABELS, WORK_MODES, isWorkMode, type WorkMode } from '
 import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol.ts'
 import { testRunView } from '../test-run.ts'
 import { createSetupUi } from './setup-ui.ts'
+import { createChatsUi } from './chats-ui.ts'
 import { applyVscodeTheme } from './theme.ts'
 
 interface VsCodeApi {
@@ -19,6 +20,7 @@ interface ChatElement extends HTMLElement {
   backend?: string
   backendFetch?: typeof fetch
   session?: string | undefined
+  reset?: () => void
   emptyState?: string
   placeholder?: string
   lang: string
@@ -31,6 +33,13 @@ interface ChatElement extends HTMLElement {
 const vscode = acquireVsCodeApi()
 const bridge = createBridgeFetch((message) => vscode.postMessage(message))
 const setup = createSetupUi((message) => vscode.postMessage(message))
+const chats = createChatsUi(
+  (message) => vscode.postMessage(message),
+  () => {
+    newConversation()
+    chats.setCurrent(undefined)
+  },
+)
 
 /** The theme VS Code draws: `vscode-light`, `vscode-dark`, `vscode-high-contrast(-light)`. */
 const themeOf = (body: HTMLElement): 'light' | 'dark' =>
@@ -39,6 +48,12 @@ const themeOf = (body: HTMLElement): 'light' | 'dark' =>
     : 'dark'
 
 let chat: ChatElement | undefined
+/** A new conversation: the chat's own reset (a new session with the next message). */
+const newConversation = (): void => {
+  if (!chat) return
+  if (typeof chat.reset === 'function') chat.reset()
+  else chat.session = undefined
+}
 /** The chat's mode as the host last said (the picker shows it; a pick goes to the host). */
 let mode: WorkMode = 'write'
 let picker: HTMLSelectElement | undefined
@@ -75,7 +90,7 @@ const header = (): HTMLElement => {
     }
   })
   picker = select
-  bar.append(setup.chip, label, select, setup.gear)
+  bar.append(chats.button, setup.chip, label, select, setup.gear)
   return bar
 }
 
@@ -152,9 +167,11 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   el.addEventListener('dd-agent-session', (event) => {
     const id = (event as CustomEvent<{ sessionId?: string }>).detail?.sessionId
     vscode.postMessage({ type: 'session', sessionId: id ?? null })
+    chats.setCurrent(id)
   })
+  chats.setCurrent(sessionId)
   el.backend = BRIDGE_BASE_URL
-  document.getElementById('root')!.append(header(), setup.panel, setup.card, el)
+  document.getElementById('root')!.append(header(), setup.panel, chats.panel, setup.card, el)
   applyVscodeTheme(el)
   // Not set up yet (no key, no model): the setup card in the chat's place, never a message
   // telling the person to run a command.
@@ -186,8 +203,15 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
       picker.title = MODE_HINTS[mode]
     }
   } else if (message.type === 'new-chat') {
-    if (chat) chat.session = undefined
+    newConversation()
+    chats.setCurrent(undefined)
+  } else if (message.type === 'chats') {
+    chats.receive(message)
+  } else if (message.type === 'open-chat') {
+    if (chat) chat.session = message.sessionId
+    chats.setCurrent(message.sessionId)
   } else if (
+    message.type === 'mcp' ||
     message.type === 'setup' ||
     message.type === 'models' ||
     message.type === 'setup-result' ||
