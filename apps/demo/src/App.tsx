@@ -503,8 +503,9 @@ export const App = () => {
         <header className="app__header">
           <a className="app__brand" href="/" aria-label="dudko.dev agents: home">
             <img className="app__logo" src={markUrl} alt="" width="28" height="28" />
-            <span className="app__name">agents</span>
-            <span className="app__badge">demo</span>
+            <span className="app__name">
+              Agent <b>Demo</b>
+            </span>
           </a>
 
           <nav className="app__links" aria-label="Project">

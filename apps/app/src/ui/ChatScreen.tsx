@@ -686,7 +686,11 @@ export const ChatScreen = ({
       title={
         <span className="brand">
           <Mark size={20} />
-          {host.features.brand && <span>Agent</span>}
+          {host.features.brand && (
+            <span>
+              Agent <b>App</b>
+            </span>
+          )}
         </span>
       }
       {...(pageContext ? { pageContext } : {})}
