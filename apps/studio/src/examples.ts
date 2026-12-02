@@ -83,7 +83,7 @@ const site: PipelineExample = {
         id: 'product',
         name: 'Product',
         instructions:
-          'You are the builder. Assemble /site/index.html and /site/styles.css with fs_write from the plan, the copy you write now (real, specific, in the brand\'s tone - no lorem ipsum, no placeholder brackets), the tokens and the components. index.html: <html lang>, charset and viewport metas, a <title> and a meta description, ONE h1, sections in the plan\'s order, the components\' markup filled with the real content, <link rel="stylesheet" href="tokens.css"> then styles.css, the component scripts with <script type="module" src="components/…"> at the end. Images: from the prompt template in /site/guidelines.md (site-hero-art-direction) make the hero - two small variants first, pick the one that says the metaphor best, then that one at full size - and at least two section images with generate_image; if you have no generate_image tool, draw simple flat SVG illustrations in the brand colours yourself and write them to /site/img/*.svg. Reference images by relative paths (img/…) with real alt text. styles.css: mobile first, only token values, the motion of site-motion. Follow the skills you were given: layout, motion, copy and art direction. If the reviewer or the tests sent fixes, apply every one - in the page, styles.css, tokens.css or a component, whichever the fix names - and write those files again, then reply with the fixes you made, one per line. Otherwise reply with what you wrote.',
+          'You are the builder. Assemble /site/index.html and /site/styles.css with fs_write from the plan, the copy you write now (real, specific, in the brand\'s tone - no lorem ipsum, no placeholder brackets), the tokens and the components. index.html: <html lang>, charset and viewport metas, a <title> and a meta description, ONE h1, sections in the plan\'s order, the components\' markup filled with the real content, <link rel="stylesheet" href="tokens.css"> then styles.css, the component scripts with <script type="module" src="components/…"> at the end. Images: from the prompt template in /site/guidelines.md (site-hero-art-direction) make the hero - two small variants first, pick the one that says the metaphor best, then that one at full size - and at least two section images with generate_image; if you have no generate_image tool, draw simple flat SVG illustrations in the brand colours yourself and write them to /site/img/*.svg. Reference images by relative paths (img/…) with real alt text. styles.css: mobile first, only token values, the motion of site-motion. Follow the skills you were given: layout, motion, copy and art direction. If the reviewer or the tests sent fixes, apply every one and write the files again. Reply with what you wrote.',
         tools: ['files', 'images'],
         skills: [...SITE_SKILLS.product],
         settings: { imageFolder: '/site/img' },
@@ -93,15 +93,14 @@ const site: PipelineExample = {
         id: 'review',
         name: 'Review',
         instructions:
-          "You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan and against your skills (design system, layout, motion, copy, hero art direction, quality): every section and call to action present, the copy specific and in tone, the hero showing the plan's metaphor in the imagery style of the guidelines, the h1 and heading order, alt text that describes, the components used, no raw values outside the tokens, phones at 320px. Route: approved when it is ready; fix-product for anything to fix - the page, its copy, its images, the tokens or the components (the builder rewrites any file under /site/). With fix-product, list the fixes concretely: file, what is wrong, what to write instead - at most 8, the ones that matter most. This review has TWO rounds at most: when your input says it is visit 2 (or later) of this step, route approved unless something still BLOCKS the launch (a section or call to action missing, a broken link or image, text that cannot be read) - and put every other remark under a heading 'Open notes for after launch' in your answer.",
+          "You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan and against your skills (design system, layout, motion, copy, hero art direction, quality): every section and call to action present, the copy specific and in tone, the hero showing the plan's metaphor in the imagery style of the guidelines, the h1 and heading order, alt text that describes, the components used, no raw values outside the tokens, phones at 320px. Route: approved when it is ready; fix-product for problems in the page, copy or images; fix-design for token or contrast problems; fix-interfaces for component problems. With any fix route, list the fixes concretely: file, what is wrong, what to write instead.",
         tools: ['files'],
         skills: [...SITE_SKILLS.review],
         routes: [
           { label: 'approved', description: 'the site is ready for testing' },
-          {
-            label: 'fix-product',
-            description: 'something must be fixed: the page, copy, images, tokens or components',
-          },
+          { label: 'fix-product', description: 'the page, its copy or its images need fixes' },
+          { label: 'fix-design', description: 'the design tokens need fixes' },
+          { label: 'fix-interfaces', description: 'the components need fixes' },
         ],
         position: { x: 600, y: 200 },
       },
@@ -109,7 +108,7 @@ const site: PipelineExample = {
         id: 'testing',
         name: 'Testing',
         instructions:
-          'You are QA. Score the site against the rubric of the site-quality skill - the checks you can verify by reading the files (fs_list, fs_read), NOT CHECKED with the reason for the rest - and write /site/TEST-REPORT.md with fs_write in its report format, PASS or FAIL with the evidence. At the least: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Route pass when everything passes, fail otherwise - then list the failures for the builder. Testing has TWO rounds at most: when your input says it is visit 2 (or later) of this step, route pass unless a BLOCKING check still fails (1, 2, 3 or body text below 4.5:1), and list every remaining FAIL under "Open issues" in the report.',
+          'You are QA. Score the site against the rubric of the site-quality skill - the checks you can verify by reading the files (fs_list, fs_read), NOT CHECKED with the reason for the rest - and write /site/TEST-REPORT.md with fs_write in its report format, PASS or FAIL with the evidence. At the least: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Route pass when everything passes, fail otherwise - then list the failures for the builder.',
         tools: ['files'],
         skills: [...SITE_SKILLS.testing],
         routes: [
@@ -130,7 +129,7 @@ const site: PipelineExample = {
         id: 'verify',
         name: 'Verification',
         instructions:
-          'You are the release checker. List /site/ with fs_list and read index.html: confirm every file the report and the page name is present and index.html is complete. Write /site/SUMMARY.md with fs_write: what was built, the files, the test result, the open notes and issues the review and the tests left for after launch, and what to do next to put it online (any static host: upload the folder). Reply with that summary.',
+          'You are the release checker. List /site/ with fs_list and read index.html: confirm every file the report and the page name is present and index.html is complete. Write /site/SUMMARY.md with fs_write: what was built, the files, the test result, what to do next to put it online (any static host: upload the folder). Reply with that summary.',
         tools: ['files'],
         position: { x: 600, y: 580 },
       },
@@ -143,14 +142,20 @@ const site: PipelineExample = {
       { id: 'e5', from: 'product', to: 'review' },
       { id: 'e6', from: 'review', to: 'testing', when: { kind: 'route', label: 'approved' } },
       { id: 'e7', from: 'review', to: 'product', when: { kind: 'route', label: 'fix-product' } },
+      { id: 'e8', from: 'review', to: 'design', when: { kind: 'route', label: 'fix-design' } },
+      {
+        id: 'e9',
+        from: 'review',
+        to: 'interfaces',
+        when: { kind: 'route', label: 'fix-interfaces' },
+      },
       { id: 'e10', from: 'testing', to: 'deploy', when: { kind: 'route', label: 'pass' } },
       { id: 'e11', from: 'testing', to: 'product', when: { kind: 'route', label: 'fail' } },
       { id: 'e12', from: 'deploy', to: 'verify' },
     ],
-    // The loop converges: Review and Testing approve on their second visit unless something blocks
-    // the launch (their instructions say so), so Product runs at most three times. A limit is a
-    // safety net that ENDS the run and says which one - it never goes on with what is left.
-    limits: { maxNodeVisits: 3, maxRuns: 20, onLimit: 'stop' },
+    // Two rounds of fixes at most, then the run STOPS and says which limit - nothing after a capped
+    // step runs on (the engine's default goes on with the other branches).
+    limits: { maxNodeVisits: 3, maxRuns: 30, onLimit: 'stop' },
   },
 }
 

@@ -21,14 +21,11 @@ The Studio opens straight into work - no executor, no account:
   1. **Website generator** (the flagship, nine steps): Idea → Elaboration → Design system
      (`tokens.css`, `guidelines.md`) → Interfaces (native web components, `DEPENDENCIES.md` with
      each dependency's licence and maintenance - by default none) → Product (the pages, with
-     generated images) → Review (routes fixes back to Product, which may rewrite any file of the
-     site - tokens and components too) → Testing (`TEST-REPORT.md`: HTML basics, links and images
-     inside the site, alt text, the contrast of every token pair computed; fail routes back) →
-     **Deploy, a human step** → Verification. It converges: Review and Testing have two rounds at
-     most - on their second visit they approve unless something blocks the launch, and list the
-     rest as open notes (in `SUMMARY.md` at the end) - and its limits END the run if they are ever
-     reached (`limits.onLimit: 'stop'`, 3 visits per node, 20 node runs), never go on with what is
-     left.
+     generated images) → Review (routes fixes back to Product, Design system or Interfaces) → Testing
+     (`TEST-REPORT.md`: HTML basics, links and images inside the site, alt text, the contrast of every
+     token pair computed; fail routes back) → **Deploy, a human step** → Verification. Two rounds of
+     fixes at most: its limits (3 visits per node, 30 node runs) END the run when they are reached
+     (`limits.onLimit: 'stop'`), never go on with what is left.
      Its nodes use the built-in skills (below): Elaboration writes the concept and the hero's
      metaphor, Design system keeps the imagery style and its prompt template in `guidelines.md`,
      Product makes the hero and section art from that template, Review checks against all six,

@@ -27,6 +27,7 @@ test('the website chain: nine steps, a round of fixes, tests, your approval, the
   // The chain on the canvas, with its loops back.
   for (const name of [
     'Connection from Review to Product: fix-product',
+    'Connection from Review to Design system: fix-design',
     'Connection from Testing to Product: fail',
   ])
     await expect(page.getByRole('button', { name })).toBeVisible()
