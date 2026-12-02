@@ -219,6 +219,7 @@ for (const [width, height] of [
     page,
   }) => {
     await page.setViewportSize({ width, height })
+    const phone = width === 390 ? 'phone' : `phone-${width}`
     await runToTheEnd(page)
     const noSideways = async () => {
       const { scroll, inner } = await page.evaluate(() => ({
@@ -232,10 +233,8 @@ for (const [width, height] of [
     await review.locator('summary.awr-pvisit__summary').click()
     await expect(review.locator('[data-part="route"]')).toContainText('opening date')
     await noSideways()
-    if (width === 390) {
-      await review.locator('[data-part="route"]').scrollIntoViewIfNeeded()
-      await shoot(page, 'editor-results-phone')
-    }
+    await review.locator('[data-part="route"]').scrollIntoViewIfNeeded()
+    await shoot(page, `editor-results-${phone}`)
     await review
       .locator('[data-part="snapshot"]')
       .getByRole('button', { name: 'Open files' })
@@ -246,13 +245,13 @@ for (const [width, height] of [
       .click()
     await expect(page.locator('.st-fileview__page')).toBeVisible()
     await noSideways()
-    if (width === 390) await shoot(page, 'files-tree-phone')
+    await shoot(page, `files-tree-${phone}`)
     await page.getByRole('button', { name: '← Back' }).click()
     await page.getByRole('button', { name: 'Full screen', exact: true }).click()
     const box = (await page.locator('.st-editor .awr-pipeline').boundingBox())!
     expect(Math.abs(box.width - width)).toBeLessThanOrEqual(1)
     await noSideways()
-    if (width === 390) await shoot(page, 'fullscreen-phone')
+    await shoot(page, `fullscreen-${phone}`)
     await page.keyboard.press('Escape')
     // The run in the history, a visit opened.
     await page.getByRole('tab', { name: 'Runs' }).click()
@@ -262,13 +261,17 @@ for (const [width, height] of [
     await pr.locator('summary.awr-pvisit__summary').click()
     await expect(pr.locator('[data-part="route"]')).toContainText('opening date')
     await noSideways()
-    if (width === 390) {
-      await pr.locator('summary.awr-pvisit__summary').scrollIntoViewIfNeeded()
-      await shoot(page, 'run-panel-phone')
-      await panel.getByTestId('run-output').getByRole('button', { name: 'Preview site' }).click()
-      await expect(page.frameLocator('iframe.st-preview__frame').locator('h1')).toBeVisible()
-      await shoot(page, 'preview-phone')
-    }
+    await pr.locator('summary.awr-pvisit__summary').scrollIntoViewIfNeeded()
+    await shoot(page, `run-panel-${phone}`)
+    await pr
+      .locator('[data-part="tools"]')
+      .evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await shoot(page, `run-panel-tools-${phone}`)
+    await panel.getByTestId('run-output').getByRole('button', { name: 'Preview site' }).click()
+    await expect(page.frameLocator('iframe.st-preview__frame').locator('h1')).toBeVisible()
+    await expect(page.locator('iframe.st-preview__frame')).toBeInViewport()
+    await noSideways()
+    await shoot(page, `preview-${phone}`)
   })
 }
 
