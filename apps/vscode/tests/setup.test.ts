@@ -157,3 +157,141 @@ test('no model set but a key (an older setup): the state picks one and keeps it'
   assert.equal(s.ready, true)
   assert.equal(f.settings.get('model.id'), 'claude-sonnet-9')
 })
+
+test('guard: a second provider added leaves the models in use as they are', async () => {
+  const f = fixture((p) =>
+    p === 'openai' ? listed('gpt-x', 'gpt-x-mini') : listed('claude-sonnet-9'),
+  )
+  await f.setup.saveKey('anthropic', 'sk-a')
+  await f.setup.setModel('planner', 'anthropic', 'claude-sonnet-9')
+  f.settings.set('model.baseUrl', 'https://proxy.example/v1')
+  const before = new Map(f.settings)
+  assert.deepEqual(await f.setup.saveKey('openai', 'sk-o'), { ok: true })
+  assert.equal(f.secrets.get('dudkoAgent.apiKey.openai'), 'sk-o')
+  assert.deepEqual(new Map(f.settings), before)
+  // Added, so it can be picked for a role.
+  assert.deepEqual(await f.setup.setModel('synthesizer', 'openai', 'gpt-x-mini'), { ok: true })
+  assert.equal(f.settings.get('model.provider'), 'anthropic')
+})
+
+test("a key added while the chat has none it can run: that provider becomes the chat's", async () => {
+  const f = fixture((p) => (p === 'openai' ? listed('gpt-x') : listed('claude-sonnet-9')))
+  // A model of a provider whose key is gone (removed, or never saved).
+  f.settings.set('model.provider', 'anthropic')
+  f.settings.set('model.id', 'claude-sonnet-9')
+  f.settings.set('model.baseUrl', 'https://proxy.example/v1')
+  await f.setup.saveKey('openai', 'sk-o')
+  assert.equal(f.settings.get('model.provider'), 'openai')
+  assert.equal(f.settings.get('model.id'), 'gpt-x')
+  // The other provider's proxy is not this one's.
+  assert.equal(f.settings.get('model.baseUrl'), undefined)
+})
+
+test("the chat's own provider re-keyed: its model kept while listed, else its default", async () => {
+  const f = fixture()
+  await f.setup.saveKey('anthropic', 'sk-1')
+  await f.setup.setModel('main', 'anthropic', 'claude-opus-9')
+  await f.setup.saveKey('anthropic', 'sk-2')
+  assert.equal(f.settings.get('model.id'), 'claude-opus-9')
+  f.settings.set('model.id', 'claude-gone')
+  await f.setup.saveKey('anthropic', 'sk-3')
+  assert.equal(f.settings.get('model.id'), 'claude-sonnet-9')
+})
+
+test('a local server added next to a provider: its address kept apart, a role can run there', async () => {
+  const f = fixture((p) =>
+    p === 'openai-compatible' ? listed('llama:8b') : listed('claude-sonnet-9'),
+  )
+  await f.setup.saveKey('anthropic', 'sk-a')
+  await f.setup.saveKey('openai-compatible', '', 'http://localhost:11434/v1')
+  assert.equal(f.settings.get('model.provider'), 'anthropic')
+  assert.equal(f.settings.get('model.baseUrl'), undefined)
+  assert.equal(f.settings.get('openaiCompatible.baseUrl'), 'http://localhost:11434/v1')
+  assert.equal((await f.setup.state()).baseUrl, 'http://localhost:11434/v1')
+  // Listed from that server.
+  await f.setup.models('openai-compatible', true)
+  assert.equal(f.listedWith.at(-1)?.baseURL, 'http://localhost:11434/v1')
+  // A role on it gets its address; the main model moved there too, and back without it.
+  await f.setup.setModel('planner', 'openai-compatible', 'llama:8b')
+  assert.equal(f.settings.get('planner.baseUrl'), 'http://localhost:11434/v1')
+  await f.setup.setModel('main', 'openai-compatible', 'llama:8b')
+  assert.equal(f.settings.get('model.baseUrl'), 'http://localhost:11434/v1')
+  await f.setup.setModel('main', 'anthropic', 'claude-sonnet-9')
+  assert.equal(f.settings.get('model.baseUrl'), undefined)
+  await f.setup.setModel('planner', 'anthropic', 'claude-sonnet-9')
+  assert.equal(f.settings.get('planner.baseUrl'), undefined)
+  // Removed: its address forgotten.
+  await f.setup.removeKey('openai-compatible')
+  assert.equal(f.settings.get('openaiCompatible.baseUrl'), undefined)
+  assert.equal((await f.setup.setModel('planner', 'openai-compatible', 'llama:8b')).ok, false)
+})
+
+test("the same provider picked again keeps the person's own address (a proxy)", async () => {
+  const f = fixture()
+  await f.setup.saveKey('anthropic', 'sk-a')
+  f.settings.set('model.baseUrl', 'https://proxy.example/v1')
+  await f.setup.setModel('main', 'anthropic', 'claude-opus-9')
+  assert.equal(f.settings.get('model.baseUrl'), 'https://proxy.example/v1')
+})
+
+test("guard: a role on the local server never takes another provider's key to its address", async () => {
+  const f = fixture((p) =>
+    p === 'openai-compatible' ? listed('llama:8b') : listed('claude-sonnet-9'),
+  )
+  const SERVER = 'https://llm.example/v1'
+  await f.setup.saveKey('openai-compatible', '', SERVER)
+  await f.setup.saveKey('anthropic', 'sk-a')
+  // The main model on the server, the planner too (the same provider as the main one).
+  await f.setup.setModel('planner', 'openai-compatible', 'llama:8b')
+  assert.equal(f.settings.get('planner.provider'), 'openai-compatible')
+  await f.setup.setModel('synthesizer', 'openai-compatible', 'llama:8b')
+  await f.setup.setModel('synthesizer', 'openai-compatible', '')
+  // The main model moves to Anthropic: whatever follows it has no address of the server.
+  await f.setup.setModel('main', 'anthropic', 'claude-sonnet-9')
+  for (const r of ['model', 'synthesizer']) {
+    assert.equal(f.settings.get(`${r}.baseUrl`), undefined, r)
+  }
+  // The planner stays on the server, by name.
+  assert.equal(f.settings.get('planner.provider'), 'openai-compatible')
+  assert.equal(f.settings.get('planner.baseUrl'), SERVER)
+  // Back to "the model's": its address goes too.
+  await f.setup.setModel('planner', 'openai-compatible', '')
+  assert.equal(f.settings.get('planner.baseUrl'), undefined)
+  // A role that followed the main model while it was on the server, with the server's address.
+  f.settings.set('synthesizer.baseUrl', SERVER)
+  await f.setup.setModel('main', 'openai-compatible', 'llama:8b')
+  await f.setup.setModel('main', 'anthropic', 'claude-sonnet-9')
+  assert.equal(f.settings.get('synthesizer.baseUrl'), undefined)
+})
+
+test('an older setup (the address only in model.baseUrl) keeps its server when the model moves', async () => {
+  const f = fixture((p) =>
+    p === 'openai-compatible' ? listed('llama:8b') : listed('claude-sonnet-9'),
+  )
+  f.settings.set('model.provider', 'openai-compatible')
+  f.settings.set('model.id', 'llama:8b')
+  f.settings.set('model.baseUrl', 'http://localhost:11434/v1')
+  await f.setup.saveKey('anthropic', 'sk-a')
+  assert.equal(f.settings.get('model.provider'), 'openai-compatible', 'it could run: kept')
+  await f.setup.setModel('main', 'anthropic', 'claude-sonnet-9')
+  assert.equal(f.settings.get('openaiCompatible.baseUrl'), 'http://localhost:11434/v1')
+  assert.equal((await f.setup.state()).baseUrl, 'http://localhost:11434/v1')
+  assert.deepEqual(await f.setup.setModel('planner', 'openai-compatible', 'llama:8b'), { ok: true })
+})
+
+test('the local server re-addressed or removed: every role on it follows', async () => {
+  const f = fixture(() => listed('llama:8b'))
+  await f.setup.saveKey('openai-compatible', '', 'http://localhost:11434/v1')
+  await f.setup.setModel('planner', 'openai-compatible', 'llama:8b')
+  await f.setup.saveKey('openai-compatible', '', 'http://127.0.0.1:1234/v1')
+  assert.equal(f.settings.get('model.baseUrl'), 'http://127.0.0.1:1234/v1')
+  assert.equal(f.settings.get('planner.baseUrl'), 'http://127.0.0.1:1234/v1')
+  await f.setup.removeKey('openai-compatible')
+  for (const k of ['model.baseUrl', 'planner.baseUrl', 'openaiCompatible.baseUrl']) {
+    assert.equal(f.settings.get(k), undefined, k)
+  }
+  const s = await f.setup.state()
+  assert.equal(s.ready, false)
+  assert.equal(s.missing, 'key')
+  assert.equal(s.baseUrl, undefined)
+})

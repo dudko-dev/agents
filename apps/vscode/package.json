@@ -57,6 +57,7 @@
       "description": "In Restricted Mode the agent only reads: it writes no file, runs no command or git, and reads none of the project's own instructions, skills or settings. The workspace's own settings never change the providers' addresses, the files never sent to a model, the approval mode, the shell, the commands that run unasked what of the editor is shared, or whether and where the code index sends the code.",
       "restrictedConfigurations": [
         "dudkoAgent.model.baseUrl",
+        "dudkoAgent.openaiCompatible.baseUrl",
         "dudkoAgent.planner.baseUrl",
         "dudkoAgent.synthesizer.baseUrl",
         "dudkoAgent.files.deny",
@@ -240,6 +241,13 @@
             "scope": "application",
             "markdownDescription": "The server's address, for an OpenAI-compatible server or a proxy (`https://…`, or `http://localhost…`). User setting only.",
             "order": 3
+          },
+          "dudkoAgent.openaiCompatible.baseUrl": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "markdownDescription": "Your OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM): its address, kept when another provider is the chat's, so a role can run there (`https://…`, or `http://localhost…`). The chat's setup card writes it. User setting only.",
+            "order": 4
           }
         }
       },

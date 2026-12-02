@@ -158,7 +158,18 @@ change it with the code.
   `pickDefaultModel` picks the newest middle-tier chat model of the listing by family NAME;
   `tests/models.test.ts` fails on an id in `src/` or `package.json`. A turn without a key or a model
   throws `SetupNeededError` and the chat shows the setup card (`onSetupNeeded`) - never text telling
-  the person to run a command.
+  the person to run a command. A key ADDED is not a provider CHOSEN: `saveKey` leaves
+  `model.*` / `planner.*` / `synthesizer.*` as they are unless the chat has no model it can run (none
+  set, or its provider's key gone) - then that provider and its default model; for the chat's own
+  provider a model it no longer lists is replaced. The local server's address is its own setting
+  (`openaiCompatible.baseUrl`, written with its listing, forgotten with Remove; the model's own
+  `model.baseUrl` only when the model runs there); `setModel` writes a role's `.baseUrl` with the
+  provider (the server's, or cleared when the provider changes - never another provider's proxy
+  carried over); a role on the server names `openai-compatible` itself (a `.baseUrl` that followed
+  the main model would carry another provider's KEY to the server), the inheriting roles' `.baseUrl`
+  is cleared when the main provider changes and when a role goes back to "the model's"; a new
+  address moves every role on the server, Remove clears them all. `tests/setup.test.ts`, each rule
+  with a mutation check.
 - **The gateway's cursor attempt is always 1** (`gateway.ts`): it never resumes a turn. An event's
   own `attempt` (the core's `retry` carries the RETRY's number) must never become the cursor's -
   it put every later event before the retry, and the chat (which drops a frame at or before the last

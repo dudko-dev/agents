@@ -75,9 +75,7 @@ export const createSetupUi = (post: Post): SetupUi => {
     return models.get(provider)
   }
   const connected = (): ProviderId[] =>
-    PROVIDERS.filter(
-      (p) => state?.keys[p] || (keyOptional(p) && state?.main?.provider === p && !!state.baseUrl),
-    )
+    PROVIDERS.filter((p) => state?.keys[p] || (keyOptional(p) && !!state?.baseUrl))
 
   // ── the chip ──
   const chip = el('button', 'setup-chip')
