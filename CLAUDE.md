@@ -32,7 +32,10 @@ package, six private apps and private examples (with their shared package):
   gateway: no model or key in the page); a browser build (`dist/browser/agent-web-element.js`) for a
   `<script type="module">` with an import map. The chat in an open shadow root by default, the light
   DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
-  `e2e/` serves test-only plain HTML pages of its own and runs every spec in both.
+  `e2e/` serves test-only plain HTML pages of its own and runs every spec in both. Its `./pipeline`
+  entry defines `<dd-pipeline-editor>`: the React package's pipeline editor (the editor only, no
+  run) in a shadow root, `dd-pipeline-change` / `dd-pipeline-select` events, a browser build of
+  its own (`dist/browser/pipeline-editor.js`).
 - `packages/agent-web-vue` — `@dudko.dev/agent-web-vue`, Vue 3 bindings: `useAgent` (and
   `provideAgent` / `injectAgent`), headless and thin - `agent-web-ui`'s controller as a
   `shallowRef` and computed refs, created at mount (never on the server), disposed with the scope.

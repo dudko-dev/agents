@@ -467,6 +467,56 @@ accepts), for a page or a wrapper that wants the same rules:
 | `ChatHistoryStore` | The ui package's saved chats, the very class the chat checks for |
 | Types: `ElementInputs`, `ElementTheme`, `ElementAgentOptions`, `ElementRemote`, `HostContent`, `RenderToolCard`, `DefineAgentChatOptions` | |
 
+## The pipeline editor: `<dd-pipeline-editor>`
+
+The React package's pipeline editor (its canvas, inspector and checks - the one
+[Pipeline Studio](https://agent.dudko.dev/studio/) is built on) as an element of its own, for a
+page that draws and edits pipeline definitions without React. It is the EDITOR only: it runs
+nothing (no run bar, no results, no agent); a page runs a definition with the core's
+`createPipeline`, or hands it to an executor.
+
+```html
+<script type="module">
+  import '@dudko.dev/agent-web-element/pipeline' // defines <dd-pipeline-editor>
+  const editor = document.querySelector('dd-pipeline-editor')
+  editor.value = definition // the core's PipelineDefinition (JSON)
+  editor.models = [{ id: 'fast', label: 'Fast model' }]
+  editor.addEventListener('dd-pipeline-change', (e) => save(e.detail.value))
+</script>
+<dd-pipeline-editor theme="dark" style="height: 600px"></dd-pipeline-editor>
+```
+
+Without a bundler: `dist/browser/pipeline-editor.js` (`@dudko.dev/agent-web-element/browser/pipeline-editor`,
+343 KiB, 104 KiB gzipped on 2026-12-02 - React inside, a build of its own beside the chat's), the core
+mapped by the same import map: the editor checks a definition with the core's `validatePipeline`,
+so - unlike the chat with `backend` - `./pipeline` imports the core statically, the whole of it
+(the AI SDK with it) for that check.
+
+| Property / attribute | What |
+| --- | --- |
+| `value` | The definition shown (none: one empty node; anything without `nodes` and `edges` arrays is refused with a warning). An edit replaces it and fires `dd-pipeline-change`. Set before the tag is defined, it is taken over at the upgrade (so are the others) |
+| `selection` | The node or edge selected (`{ kind: 'node' \| 'edge', id }`, `null`) |
+| `models`, `skills`, `tools`, `mcpServers` | What the inspector offers: `[{ id, label?, description? }]` (entries without a string `id` are left out) |
+| `labels` | Some or all of the editor's words (the React package's `PipelineLabelsOverride`, [docs](https://agent.dudko.dev/docs/react/pipeline/)) |
+| `options` | Data props only: `showToolbar`, `showInspector`, `showIssues`, `showImport`, `showExport`, `showCode`, `showZoom`, `showGrid`, `snap`, `minZoom`, `autoFitMinZoom`, `narrowWidth`, `allowFullscreen`, `fitKey` (anything else is dropped, with one warning) |
+| `theme` / `theme="light\|dark"` | The scheme (unset: the device's); `data-awr-theme` is not read here |
+| `readOnly` / `read-only` | Shown, not editable |
+
+| Event (`bubbles`, `composed`) | `detail` |
+| --- | --- |
+| `dd-pipeline-change` | `{ value }`: the definition after an edit (also the element's `value` now) |
+| `dd-pipeline-select` | `{ selection }` |
+
+It is drawn in an open shadow root (no light-DOM mode), 560 px high unless the page says
+otherwise; its theme tokens are the host's, so a page's `dd-pipeline-editor { --awr-accent: … }`
+wins - the same `--awr-*` tokens as the chat
+([Styling the chat](https://agent.dudko.dev/docs/react/styling/)). `definePipelineEditor(tag)`
+defines it under another name (never twice). Exports: `PipelineEditorElement`,
+`definePipelineEditor`, `PIPELINE_EDITOR_TAG`, `PIPELINE_OBSERVED_ATTRIBUTES`, `PIPELINE_PROPERTIES`, `isDefinition`, `EVENT_PIPELINE_CHANGE`, `EVENT_PIPELINE_SELECT`,
+`PIPELINE_OPTION_KEYS`, `pickPipelineOptions`, `pipelineOptionsOf`, `parsePipelineTheme`,
+`PIPELINE_CSS`, `shadowPipelineCss`, `pipelineHostCss` and the types `PipelineChangeDetail`,
+`PipelineSelectDetail`, `PipelineEditorOptions`.
+
 ## Security
 
 The element adds no new way in. Attributes are text (a theme or a language that is not one of the

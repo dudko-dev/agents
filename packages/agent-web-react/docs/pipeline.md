@@ -41,6 +41,10 @@ Try it in Pipeline Studio: <https://agent.dudko.dev/studio/>.
 - [Styling](#styling)
 - [Label reference](#label-reference)
 
+A page without React gets the same editor as a web component, `<dd-pipeline-editor>`
+(`@dudko.dev/agent-web-element/pipeline`: the editor only, no run - [its
+section](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor)).
+
 ## What is in the entry
 
 Two layers, kept apart:

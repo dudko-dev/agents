@@ -6,6 +6,7 @@
   "type": "module",
   "sideEffects": [
     "./dist/index.js",
+    "./dist/pipeline.js",
     "./dist/browser/*.js"
   ],
   "module": "./dist/index.js",
@@ -21,7 +22,12 @@
       "types": "./dist/element.d.ts",
       "default": "./dist/element.js"
     },
+    "./pipeline": {
+      "types": "./dist/pipeline.d.ts",
+      "default": "./dist/pipeline.js"
+    },
     "./browser": "./dist/browser/agent-web-element.js",
+    "./browser/pipeline-editor": "./dist/browser/pipeline-editor.js",
     "./package.json": "./package.json"
   },
   "files": [
