@@ -192,8 +192,10 @@ export const createSetup = (deps: SetupDeps) => {
       }
     }
     let list: ListedModel[]
+    let listed: ListedModel[]
     try {
-      list = chatModels(provider, await deps.list(provider, key, local ? baseUrl : undefined))
+      listed = await deps.list(provider, key, local ? baseUrl : undefined)
+      list = chatModels(provider, listed)
     } catch (err) {
       return {
         ok: false,
@@ -217,7 +219,8 @@ export const createSetup = (deps: SetupDeps) => {
     }
     if (before === provider) {
       const keep = str(deps.read('model.id'))
-      if (!keep || !list.some((m) => m.id === keep)) {
+      // A model the provider still lists is the person's choice, whatever its name looks like.
+      if (!keep || !listed.some((m) => m.id === keep)) {
         await deps.write('model.id', pickDefaultModel(provider, list)?.id ?? '')
       }
     } else if (!runnable) {

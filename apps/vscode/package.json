@@ -248,6 +248,14 @@
             "scope": "application",
             "markdownDescription": "Your OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM): its address, kept when another provider is the chat's, so a role can run there (`https://…`, or `http://localhost…`). The chat's setup card writes it. User setting only.",
             "order": 4
+          },
+          "dudkoAgent.model.contextWindow": {
+            "type": "number",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 2000000,
+            "markdownDescription": "The model's context window, in tokens: the conversation and the steps are compacted to fit it. `0`: 128 000. Set it for a local model - Ollama gives a model a few thousand tokens unless told more (`OLLAMA_CONTEXT_LENGTH`), and this must be what the server gives, not what the model could take. At least 4096.",
+            "order": 5
           }
         }
       },

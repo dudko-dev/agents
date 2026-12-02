@@ -295,3 +295,11 @@ test('the local server re-addressed or removed: every role on it follows', async
   assert.equal(s.missing, 'key')
   assert.equal(s.baseUrl, undefined)
 })
+
+test("the person's own model is kept while the server lists it, whatever its name", async () => {
+  const f = fixture(() => listed('my-embed-tuned-chat', 'llama:8b'))
+  await f.setup.saveKey('openai-compatible', '', 'http://localhost:11434/v1')
+  f.settings.set('model.id', 'my-embed-tuned-chat')
+  await f.setup.saveKey('openai-compatible', '', 'http://localhost:11434/v1')
+  assert.equal(f.settings.get('model.id'), 'my-embed-tuned-chat')
+})

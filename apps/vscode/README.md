@@ -68,7 +68,27 @@ Pick **OpenAI-compatible server** on the card and give its address - Ollama
 (`http://localhost:11434/v1`), LM Studio (`http://localhost:1234/v1`), llama.cpp, vLLM, or any
 `https://` service with OpenAI's API (OpenRouter: `https://openrouter.ai/api/v1`). `http://` is
 taken for this machine only (`localhost`, `127.0.0.1`, `[::1]`). Its key is optional; the model is
-the first the server lists - pick another in the chip.
+the first chat model the server lists (embedding, reranking and speech models it lists are not
+offered) - pick another in the chip. Adding the server does not change the models you use: it is
+one more provider, for the whole chat or for one role ("A model per role" - a small local planner,
+say, with a hosted model doing the steps).
+
+**Ollama, step by step.**
+
+1. Pull a model that calls tools (Ollama's library marks them **tools**) - the agent works through
+   tool calls, and a model without them cannot read a file: `ollama pull <model>`.
+2. Give it room. Ollama often runs a model with only a few thousand tokens of context (it depends
+   on the version and the GPU's memory), and the agent's instructions and tools alone take
+   several thousand: start the server with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve` (the Ollama
+   app: its Settings' context length), then set `dudkoAgent.model.contextWindow` to the same
+   number so the agent compacts the conversation to fit it. A window smaller than the server's is
+   safe; a bigger one is cut by the server without a word. The window is the whole chat's: with a
+   hosted planner next to a local model, the smaller one governs.
+3. In the chat: **OpenAI-compatible server**, address `http://localhost:11434/v1`, no key. Pick the
+   model in the chip.
+
+A model of 7-8 billion parameters answers questions about the code and makes small edits; plans of
+many steps go better on a larger one, or with a hosted model as the planner.
 
 ## What it does
 
@@ -101,6 +121,7 @@ the first the server lists - pick another in the chip.
 | `dudkoAgent.model.id` | (picked from the provider's list) | The model, as the provider names it; empty: the newest middle-tier chat model of the provider's own list, kept here once picked |
 | `dudkoAgent.model.baseUrl` | | A base URL: required for `openai-compatible`; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.openaiCompatible.baseUrl` | | Your OpenAI-compatible server's address (Ollama, LM Studio, llama.cpp, vLLM), written by the chat's setup card and kept while another provider is the chat's, so a role can run there; `https://`, or `http://` on localhost only. **User setting only** |
+| `dudkoAgent.model.contextWindow` | `0` (128 000) | The context window in tokens (at least 4096), for every role: the conversation and the steps are compacted to fit it, the output caps are shares of it. Set it for a local model - what the SERVER gives the model (Ollama: `OLLAMA_CONTEXT_LENGTH`), the smallest of the roles' |
 | `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or the chip's "A model per role") |
 | `dudkoAgent.synthesizer.provider` / `.id` / `.baseUrl` | (the model's) | The answer's model (Advanced; or the chip's "A model per role") |
 | `dudkoAgent.files.deny` | `.env*`, `*.pem`, `*.key`, `id_*` | Files never read, listed or searched (below). **User setting only** |

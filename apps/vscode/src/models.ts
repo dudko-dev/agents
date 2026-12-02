@@ -193,9 +193,18 @@ export const listModels = async (
 const NON_CHAT =
   /(embed|tts|whisper|transcri|audio|realtime|image|dall-e|moderation|search|computer-use|babbage|davinci|sora|aqa|imagen|veo|lyria|live|robotics|native-audio|banana|deep-research|gemma|guard|rerank|ocr|vision-exp)/i
 
+/**
+ * What a local server lists that is not a chat model: embedding and reranking models (Ollama and
+ * LM Studio list them with the rest), speech and vision encoders.
+ * Names of KINDS of model, never ids; anything else a server lists stays (a name we do not know is
+ * the person's model).
+ */
+const LOCAL_NON_CHAT =
+  /(embed|(^|[/:_-])(bge|e5|gte|minilm|mpnet|snowflake-arctic-embed|paraphrase)([/:_.-]|$)|rerank|whisper|(^|[/:_-])(llama-guard|shieldgemma|kokoro|outetts)|(^|[/:_-])tts([/:_-]|$)|(^|[/:_-])clip([/:_-]|$))/i
+
 /** Chat models of a listing, the ones a person may pick for the agent. */
 export const chatModels = (provider: ProviderId, models: readonly ListedModel[]): ListedModel[] =>
-  provider === 'openai-compatible' ? [...models] : models.filter((m) => !NON_CHAT.test(m.id))
+  models.filter((m) => !(provider === 'openai-compatible' ? LOCAL_NON_CHAT : NON_CHAT).test(m.id))
 
 /** The version numbers an id names, most significant first (`family-5-5` → [5, 5]). */
 export const versionOf = (id: string): number[] => {

@@ -31,7 +31,18 @@ export interface AgentSettings {
   planner: StageSetting
   synthesizer: StageSetting
   maxIterations: number
+  /** The model's context window in tokens (`dudkoAgent.model.contextWindow`); 0 / absent: the core's. */
+  contextWindow?: number
 }
+
+/** The bounds of `dudkoAgent.model.contextWindow` (below: no agent fits; above: no model has it). */
+export const CONTEXT_WINDOW_BOUNDS = { min: 4096, max: 2_000_000 } as const
+
+/** The window the agent compacts against: the setting within its bounds, else the core's own. */
+export const contextWindowOf = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0
+    ? Math.min(Math.max(Math.floor(value), CONTEXT_WINDOW_BOUNDS.min), CONTEXT_WINDOW_BOUNDS.max)
+    : undefined
 
 /** One stage, resolved. */
 export interface StageModel {

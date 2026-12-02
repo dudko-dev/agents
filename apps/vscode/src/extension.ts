@@ -124,6 +124,7 @@ const readSettings = (): AgentSettings => {
     planner: stage('planner'),
     synthesizer: stage('synthesizer'),
     maxIterations: c.get<number>('maxIterations') ?? 6,
+    contextWindow: c.get<number>('model.contextWindow') ?? 0,
   }
 }
 

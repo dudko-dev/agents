@@ -148,3 +148,10 @@ test('guard: MCP servers only trusted, "ask-writes" and "Write code"; every call
     assert.deepEqual(config(over).mcpServers, {}, JSON.stringify(over))
   }
 })
+
+test('the context window reaches the core as its compaction window; none: the core default', () => {
+  assert.equal(config({ trusted: true, mode: 'ask-writes' }).compaction, undefined)
+  assert.deepEqual(config({ trusted: true, mode: 'ask-writes', contextWindow: 32768 }).compaction, {
+    contextWindowTokens: 32768,
+  })
+})
