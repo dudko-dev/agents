@@ -328,12 +328,17 @@ h1 {
   align-items: center;
   gap: 8px;
   color: var(--c-accent);
-  font-weight: 650;
-  letter-spacing: 0.01em;
 }
 
+/* The family's name style (as "Pipeline Studio"): the first word plain, the last in the accent. */
 .brand span {
   color: var(--c-text);
+  font-weight: 500;
+}
+
+.brand b {
+  color: var(--c-accent-strong);
+  font-weight: 600;
 }
 
 .intro {

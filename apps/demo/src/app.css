@@ -164,9 +164,14 @@ a:hover {
   gap: 10px;
   justify-self: start;
   color: var(--fg);
-  font-weight: 700;
+  font-weight: 500;
   font-size: 17px;
   text-decoration: none;
+}
+/* The family's name style (as "Pipeline Studio"): the first word plain, the last in the accent. */
+.app__name b {
+  color: var(--accent-strong);
+  font-weight: 600;
 }
 .app__logo {
   flex: none;
