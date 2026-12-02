@@ -504,3 +504,4 @@ export type {
 } from './types.ts'
 // A write the escalation guard did not run twice: how to recognise its tool result.
 export { isReplayedToolOutput, REPLAY_NOTE } from './tiers.ts'
+export { CUT_STEP_NOTE } from './executor.ts'

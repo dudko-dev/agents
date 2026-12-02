@@ -69,7 +69,13 @@ export {
 export type { PlanShape, ReplanShape } from './agent/schemas.js'
 // Phase functions + helpers, for hosts building a custom loop.
 export { createPlan } from './agent/planner.js'
-export { executeStep, replanWanted, shouldReplan, splitBlocker } from './agent/executor.js'
+export {
+  CUT_STEP_NOTE,
+  executeStep,
+  replanWanted,
+  shouldReplan,
+  splitBlocker,
+} from './agent/executor.js'
 export { decideReplan } from './agent/replanner.js'
 export { synthesizeAnswer } from './agent/synthesizer.js'
 export type { AgentContext, EffectiveToolStrategy } from './agent/internal.js'

@@ -122,8 +122,13 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   this stage (a share of the 128000-token window); raise limits.perCall.executor, or set it to 0
   for no cap`); a plan or a replanner decision cut in half carries the same reason in its `retry`
   event instead of a bare "could not parse the response". `outputCapNotice` is exported.
+- **A step the cap cut off is not done.** Its result is `blocked: true` and its summary ends with
+  the reason (`CUT_STEP_NOTE`: the output reached its cap, a tool call it was writing never ran -
+  check what is there, write long content in smaller calls), so the replanner runs - after the
+  last step too - and never reads a lost file write as a success.
 - The executor's cap also bounds what it can write into **one tool call** (a long file body,
-  say): raise `perCall.executor` for an agent that writes files.
+  say): raise `perCall.executor` for an agent that writes files, or let it write in parts -
+  `fs_write` with `append: true` adds to the end of a text file.
 
 These are the Node sibling's rules; only the share sizes differ.
 
@@ -2015,7 +2020,10 @@ MIME type; `list(prefix)`, `read`, `readDataUrl`, `delete`, `clear`, and
 `onChange(listener)` for live UIs. `namespace` isolates several file systems
 in one database; `maxFileBytes` (10 MB) caps a file. `fs_list` / `fs_read` are
 read-only (no consent prompt in `ask-writes`); `fs_write` / `fs_delete` are
-not; `createFileTools(vfs, { readOnly: true })` mounts only the readers.
+not; `createFileTools(vfs, { readOnly: true })` mounts only the readers. `fs_write` replaces a
+file, or with `append: true` adds its `content` to the end of a text file (creating a missing one;
+a binary file is refused; the whole file is still under `maxFileBytes`) - a long file in parts,
+each call within the executor's output cap.
 `fs_read` reads the whole text up to `maxReadChars` (50 000), or a **line range**: `startLine` (1 is
 the first line) and `endLine` (inclusive; to the end when left out) - the part of a long file a
 search hit names, without the rest. A range's answer begins with `[<path>, lines A-B of N]`; one

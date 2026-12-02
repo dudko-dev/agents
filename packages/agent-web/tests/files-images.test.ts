@@ -104,6 +104,29 @@ test('createFileTools: list / read / write / delete, read-only tools marked, bin
   ])
 })
 
+test('fs_write append: a long file in parts - adds to a text file, creates a missing one, refuses a binary one, never past the size cap', async () => {
+  const vfs = new VirtualFileSystem({ memory: true, maxFileBytes: 16 })
+  const tools = createFileTools(vfs)
+  await callTool(tools, 'fs_write', { path: '/a.html', content: '<p>', append: true })
+  await callTool(tools, 'fs_write', { path: '/a.html', content: 'hi</p>', append: true })
+  assert.equal(await callTool(tools, 'fs_read', { path: '/a.html' }), '<p>hi</p>')
+  // Without append it replaces, as before.
+  await callTool(tools, 'fs_write', { path: '/a.html', content: 'new' })
+  assert.equal(await callTool(tools, 'fs_read', { path: '/a.html' }), 'new')
+  await assert.rejects(
+    () => callTool(tools, 'fs_write', { path: '/a.html', content: 'x'.repeat(14), append: true }),
+    /limit is 16/,
+  )
+  assert.equal(await callTool(tools, 'fs_read', { path: '/a.html' }), 'new')
+  const roomy = new VirtualFileSystem({ memory: true })
+  await roomy.writeDataUrl('/p.png', PNG)
+  await assert.rejects(
+    () =>
+      callTool(createFileTools(roomy), 'fs_write', { path: '/p.png', content: 'x', append: true }),
+    /binary file: append adds to text files only/,
+  )
+})
+
 test('fs_read takes a line range: those lines, said which of how many; the cap cuts at a whole line and says where to read on', async () => {
   const vfs = new VirtualFileSystem({ memory: true })
   const lines = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`)

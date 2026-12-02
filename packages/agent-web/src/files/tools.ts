@@ -153,19 +153,40 @@ export const createFileTools = (vfs: VirtualFileSystem, opts: FileToolsOptions =
   if (opts.readOnly) return tools
   tools[`${p}write`] = tool({
     description:
-      'Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open.',
-    inputSchema: jsonSchema<{ path: string; content: string; mimeType?: string }>({
+      'Write a text file to the workspace (creates or replaces it). Use it for reports, drafts, data the user should be able to open. A long file goes in parts: the first call writes the beginning, each next one adds a part with append: true.',
+    inputSchema: jsonSchema<{
+      path: string
+      content: string
+      mimeType?: string
+      append?: boolean
+    }>({
       type: 'object',
       properties: {
         path: { type: 'string', description: 'Absolute path, e.g. "/reports/summary.md"' },
-        content: { type: 'string', description: 'The full file content' },
+        content: {
+          type: 'string',
+          description: 'The file content (with append: true, the part to add at its end)',
+        },
         mimeType: { type: 'string', description: 'Optional MIME type (guessed from the name)' },
+        append: {
+          type: 'boolean',
+          description:
+            'true: add the content at the end of the existing text file (or create it). Leave out to replace the file.',
+        },
       },
       required: ['path', 'content'],
       additionalProperties: false,
     }),
-    execute: async ({ path, content, mimeType }, options) => {
-      const info = await vfs.write(path, content, mimeType ? { mimeType } : {})
+    execute: async ({ path, content, mimeType, append }, options) => {
+      let body = content
+      if (append === true) {
+        const before = await vfs.read(path)
+        if (before && before.encoding === 'base64') {
+          throw new Error(`"${before.path}" is a binary file: append adds to text files only`)
+        }
+        if (before) body = before.content + content
+      }
+      const info = await vfs.write(path, body, mimeType ? { mimeType } : {})
       // Tell the run what was written (a UI shows it in the turn). Only after the write succeeded.
       const run = toolRunContextOf(options)
       run?.emit({
