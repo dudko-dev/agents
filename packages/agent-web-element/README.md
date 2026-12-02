@@ -370,7 +370,7 @@ dd-agent-chat { --awr-accent: #0a7; --awr-radius: 4px; } /* the theme tokens, on
 
 `theme` / `data-awr-theme` and the `theme` property pick the scheme; a token you set wins over the
 scheme's. Every token, a palette for light and dark, skins and motion:
-[Styling the chat](../agent-web-react/docs/styling.md). Events leave the shadow root (`composed`), and from the page a click in the chat comes
+[Styling the chat](../agent-web-ui/docs/styling.md). Events leave the shadow root (`composed`), and from the page a click in the chat comes
 from the element, as with any element that has a shadow root.
 
 The chat of `@dudko.dev/agent-web-react` reads the focus, the element under a point and an event's
@@ -510,7 +510,7 @@ so - unlike the chat with `backend` - `./pipeline` imports the core statically, 
 It is drawn in an open shadow root (no light-DOM mode), 560 px high unless the page says
 otherwise; its theme tokens are the host's, so a page's `dd-pipeline-editor { --awr-accent: … }`
 wins - the same `--awr-*` tokens as the chat
-([Styling the chat](https://agent.dudko.dev/docs/react/styling/)). `definePipelineEditor(tag)`
+([Styling the chat](https://agent.dudko.dev/docs/styling/)). `definePipelineEditor(tag)`
 defines it under another name (never twice). Exports: `PipelineEditorElement`,
 `definePipelineEditor`, `PIPELINE_EDITOR_TAG`, `PIPELINE_OBSERVED_ATTRIBUTES`, `PIPELINE_PROPERTIES`, `isDefinition`, `EVENT_PIPELINE_CHANGE`, `EVENT_PIPELINE_SELECT`,
 `PIPELINE_OPTION_KEYS`, `pickPipelineOptions`, `pipelineOptionsOf`, `parsePipelineTheme`,

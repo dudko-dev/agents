@@ -384,7 +384,7 @@ Durations of 0 turn motion off the same way `none` does; distances of 0 make it 
 ## Skins
 
 How to style the chat as a whole - the tokens, a palette per scheme, type, motion, parts:
-[Styling the chat](../agent-web-react/docs/styling.md) (the React package's docs; the same for
+[Styling the chat](docs/styling.md) (the same for
 every front end).
 
 A skin is the chat's look as a whole, switched at run time: `data-awr-skin` on the chat's root.

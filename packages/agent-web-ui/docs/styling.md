@@ -171,7 +171,7 @@ attribute `data-awr-skin`), switched at run time without rebuilding anything.
   more contrast. Tune it with the `--awr-glass-*` tokens.
 - your own: a block of token overrides (and, if you want, a few rules) under
   `[data-awr-skin='<name>']`, light and dark. The ui package's README,
-  [Skins](../../agent-web-ui/README.md#skins), has the full example and the glass tokens.
+  [Skins](../README.md#skins), has the full example and the glass tokens.
 
 ## Motion
 
@@ -181,7 +181,7 @@ motion; `reduced` is that fade always; `none` turns it off. The tokens: `--awr-m
 / `-base` / `-slow` / `-exit` (150 / 220 / 320 / 160 ms; 0 turns motion off),
 `--awr-motion-ease-out` / `-ease-in-out` / `-ease-in`, and how far things travel:
 `--awr-motion-rise` (6px), `--awr-motion-shift` (16px), `--awr-motion-sheet` (100%),
-`--awr-motion-scale` (0.97). [docs/chat.md](chat.md#customising) says what moves and how.
+`--awr-motion-scale` (0.97). [docs/chat.md](../../agent-web-react/docs/chat.md#customising) says what moves and how.
 
 ## Parts: classes, slots, components
 
@@ -195,7 +195,7 @@ The tokens are the surface meant for styling; reach for the parts when a token d
 - **Whole parts of your own** (React): `components={{ Composer, MessageList, HistoryList,
   FilesPanel, ApprovalPrompt, ElicitationPrompt, QuestionPrompt }}` and the render props
   (`renderMessage`, `renderToolCall`, `renderApproval`, `renderAttachment`, …) -
-  [docs/chat.md](chat.md#customising).
+  [docs/chat.md](../../agent-web-react/docs/chat.md#customising).
 - **The parts' own selectors** (`.awr-msg__bubble`, `.awr-composer2`, …) reach the chat in React
   and in `<dd-agent-chat light-dom>`, not in its shadow root (on purpose: your page's CSS cannot
   break it there). They are the stylesheet's own names, more likely to change between versions
@@ -206,7 +206,7 @@ The tokens are the surface meant for styling; reach for the parts when a token d
 
 Every word is a label, translated into 33 languages (`@dudko.dev/agent-web-ui/locales`).
 `<dd-agent-chat lang="de">` picks a set; in React, load one with `loadAgentLabels('de')` and pass it
-as `labels` (or to `<AgentLabelsProvider>`) - [In your language](chat.md#in-your-language).
+as `labels` (or to `<AgentLabelsProvider>`) - [In your language](../../agent-web-react/docs/chat.md#in-your-language).
 `labels` overrides any word, with counted phrases as functions so plurals work:
 
 ```tsx
@@ -215,7 +215,7 @@ as `labels` (or to `<AgentLabelsProvider>`) - [In your language](chat.md#in-your
 
 The title, the message box's placeholder and what shows before the first message are the first
 words a person reads: `title`, `placeholder`, `emptyState` on `<AgentChat>`; `chatTitle`,
-`placeholder`, `emptyState` (or the `empty` slot) on `<dd-agent-chat>`. [docs/chat.md](chat.md#label-reference) lists every label.
+`placeholder`, `emptyState` (or the `empty` slot) on `<dd-agent-chat>`. [docs/chat.md](../../agent-web-react/docs/chat.md#label-reference) lists every label.
 
 ## The pipeline editor
 

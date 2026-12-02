@@ -75,7 +75,13 @@ export default defineConfig({
         { tag: 'meta', attrs: { name: 'twitter:card', content: 'summary_large_image' } },
       ],
       sidebar: [
-        { label: 'Start here', items: [{ label: 'Overview', slug: 'docs' }] },
+        {
+          label: 'Start here',
+          items: [
+            { label: 'Overview', slug: 'docs' },
+            { label: 'Styling the chat', slug: 'docs/styling' },
+          ],
+        },
         { label: 'Node agent', items: [{ label: '@dudko.dev/agent', slug: 'docs/node' }] },
         {
           label: 'Deploy',
@@ -104,7 +110,6 @@ export default defineConfig({
           items: [
             { label: '@dudko.dev/agent-web-react', slug: 'docs/react' },
             { label: 'Chat components', slug: 'docs/react/chat' },
-            { label: 'Styling the chat', slug: 'docs/react/styling' },
             { label: 'Pipeline editor', slug: 'docs/react/pipeline' },
           ],
         },
