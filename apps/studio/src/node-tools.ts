@@ -5,7 +5,33 @@
 // and, for EVERY node, the approval rule that makes `deploy` a question to the person - merged so
 // that nothing a node or a mode says can turn it off.
 import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
+import { nodeAgentSettingsOf } from '@dudko.dev/agent-web-ui/pipeline-format'
 import { DEPLOY_RULES } from './deploy.ts'
+
+/**
+ * What a node's agent runs with when its `settings.agent` says nothing. A node of a pipeline
+ * writes files - a whole page in ONE tool call - so the core's default output cap (a share of the
+ * window: 1,200 tokens at 128k) cut those calls off, and nothing was written. 16,000 fits a page
+ * and every hosted model's output limit; the plan's steps get room for a write, a check and a fix.
+ * A model ON the device keeps the core's defaults: its window is a few thousand tokens.
+ */
+export const NODE_AGENT_DEFAULTS = { maxOutputTokens: 16_000, maxSteps: 8 } as const
+
+/** A node's agent settings (`settings.agent`) as the core's config: the defaults where unset. */
+export const agentSettingsConfig = (
+  settings: Record<string, unknown> | undefined,
+  onDevice: boolean,
+): Partial<BrowserAgentConfig> => {
+  const a = nodeAgentSettingsOf(settings)
+  const out: Partial<BrowserAgentConfig> = {}
+  const cap = a.maxOutputTokens ?? (onDevice ? undefined : NODE_AGENT_DEFAULTS.maxOutputTokens)
+  if (cap !== undefined) out.limits = { perCall: { executor: cap, synthesizer: cap } }
+  const steps = a.maxSteps ?? (onDevice ? undefined : NODE_AGENT_DEFAULTS.maxSteps)
+  if (steps !== undefined) out.maxStepsPerTask = steps
+  if (a.thinking) out.thinking = a.thinking === 'off' ? false : a.thinking
+  if (a.temperature !== undefined) out.temperature = a.temperature
+  return out
+}
 
 /**
  * The folder of the workspace a node's generated images are written to: its
@@ -26,6 +52,8 @@ export interface NodeToolContext {
   files?: NonNullable<BrowserAgentConfig['media']>['files']
   /** Web search through Gemini grounding: the Google key's vault ref and the store. */
   search?: { credentialRef: string; model: string; credentials: BrowserAgentConfig['credentials'] }
+  /** The node runs on a model ON this device (a small window): the core's defaults are kept. */
+  onDevice?: boolean
   /** Answers the deploy question (the person's card). */
   onApproval: NonNullable<NonNullable<BrowserAgentConfig['toolApproval']>['onRequest']>
 }
@@ -36,8 +64,18 @@ export const configureNode = (
   ctx: NodeToolContext,
 ): BrowserAgentConfig => {
   const tools = node.tools ?? []
+  const agent = agentSettingsConfig(node.settings, ctx.onDevice === true)
   const out: BrowserAgentConfig = {
     ...config,
+    ...agent,
+    ...(agent.limits
+      ? {
+          limits: {
+            ...config.limits,
+            perCall: { ...config.limits?.perCall, ...agent.limits.perCall },
+          },
+        }
+      : {}),
     toolApproval: {
       ...config.toolApproval,
       mode: config.toolApproval?.mode ?? 'autopilot',

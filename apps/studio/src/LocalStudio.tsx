@@ -1238,10 +1238,12 @@ export const LocalStudio = ({
         tools: toolRegistry,
         mcpServers: mcpRegistry,
         skills: skillRegistry,
-        configure: (config, n) => configureNode(config, n, nodeTools),
+        // A node on the model on this device keeps the core's caps (its window is small).
+        configure: (config, n) =>
+          configureNode(config, n, { ...nodeTools, onDevice: onDevice && n.model === undefined }),
       })(node)
     },
-    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry, nodeTools],
+    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry, nodeTools, onDevice],
   )
   // What each node wrote into the workspace this run (fs_write, generate_image): on its card.
   const [produced, setProduced] = useState<Record<string, string[]>>({})

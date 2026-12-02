@@ -3,7 +3,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
-import { configureNode, imageFolderOf } from '../src/node-tools.ts'
+import {
+  agentSettingsConfig,
+  configureNode,
+  imageFolderOf,
+  NODE_AGENT_DEFAULTS,
+} from '../src/node-tools.ts'
 import { deployFolder } from '../src/deploy.ts'
 
 const onApproval = async () => true
@@ -57,4 +62,51 @@ test('folders stay inside the workspace', () => {
   assert.equal(deployFolder('/site'), '/site/')
   assert.equal(deployFolder('site/'), '/site/')
   for (const bad of ['', '/', '../site', '/site/../..']) assert.equal(deployFolder(bad), undefined)
+})
+
+test("agent settings: a node's settings.agent wins, the defaults fit a page, a model on the device keeps the core's", () => {
+  const base = { toolApproval: { mode: 'autopilot' as const }, limits: { maxTotalTokens: 9 } }
+  // Nothing set: room for a page in one call, and steps for a write, a check and a fix.
+  const plain = configureNode(base as never, {}, { onApproval })
+  assert.deepEqual(plain.limits, {
+    maxTotalTokens: 9,
+    perCall: {
+      executor: NODE_AGENT_DEFAULTS.maxOutputTokens,
+      synthesizer: NODE_AGENT_DEFAULTS.maxOutputTokens,
+    },
+  })
+  assert.equal(plain.maxStepsPerTask, NODE_AGENT_DEFAULTS.maxSteps)
+  assert.equal(plain.thinking, undefined)
+  // The node's own.
+  const own = configureNode(
+    base as never,
+    { settings: { agent: { maxOutputTokens: 0, maxSteps: 3, thinking: 'off', temperature: 0.3 } } },
+    { onApproval },
+  )
+  assert.deepEqual(own.limits?.perCall, { executor: 0, synthesizer: 0 })
+  assert.equal(own.maxStepsPerTask, 3)
+  assert.equal(own.thinking, false)
+  assert.equal(own.temperature, 0.3)
+  assert.equal(
+    configureNode(base as never, { settings: { agent: { thinking: 'high' } } }, { onApproval })
+      .thinking,
+    'high',
+  )
+  // A value the format refuses is not applied: the default instead.
+  const bad = configureNode(
+    base as never,
+    { settings: { agent: { maxSteps: -4 } } },
+    { onApproval },
+  )
+  assert.equal(bad.maxStepsPerTask, NODE_AGENT_DEFAULTS.maxSteps)
+  // On the device: the core's derived caps (no perCall), unless the node sets its own.
+  const device = configureNode(base as never, {}, { onApproval, onDevice: true })
+  assert.deepEqual(device.limits, { maxTotalTokens: 9 })
+  assert.equal(device.maxStepsPerTask, undefined)
+  assert.deepEqual(agentSettingsConfig({ agent: { maxOutputTokens: 900 } }, true).limits?.perCall, {
+    executor: 900,
+    synthesizer: 900,
+  })
+  // The deploy rule is still last.
+  assert.equal(own.toolApproval?.rules?.deploy, 'ask')
 })

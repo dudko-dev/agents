@@ -139,6 +139,17 @@ const view = pipelineIssueView(def, validation)
 <PipelineNodeCard node={node} view={pipelineNodeView(pipeline, node.id)} entry />
 ```
 
+### A node's agent settings
+
+The inspector's **Agent** group edits the node's `settings.agent` (the format's
+[agent settings](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#the-pipeline-definition-format)):
+the output cap of one model call (`maxOutputTokens`, 0 = no cap), the model rounds per step of its
+plan (`maxSteps`), `thinking` and `temperature`. Empty fields are the runner's defaults; the editor
+writes nothing for them. What runs the node applies them - Pipeline Studio does, through
+`configureNode`; a host of its own reads them with `nodeAgentSettingsOf(node.settings)` and maps
+them onto the core's `limits.perCall.executor` / `.synthesizer`, `maxStepsPerTask`, `thinking` and
+`temperature`.
+
 ## `usePipeline`
 
 `usePipeline(definition, options)` builds the pipeline with the core, runs it and folds its
@@ -385,6 +396,8 @@ language; _(map)_ keys are objects, merged key by key.
   `fieldInstructions`, `instructionsPlaceholder`, `fieldModel`, `unknownOption` _(fn: name)_,
   `fieldSkills`, `fieldTools`, `fieldMcp`, `noOptions`, `fieldRoutes`, `routesHint`, `routeLabel`,
   `routeDescription`, `addRoute`, `removeRoute` _(fn: label)_, `fieldJoin`, `joinAll`, `joinAny`,
+  `fieldAgent`, `agentHint`, `fieldMaxOutput`, `maxOutputHint`, `fieldMaxSteps`, `maxStepsHint`,
+  `fieldThinking`, `thinkingLevels` _(map by level)_, `fieldTemperature`, `runnerDefault`,
   `isEntry`, `makeEntry`, `deleteNode`, `edgeEnds` _(fn: from, to)_, `fieldCondition`,
   `conditionKinds` _(map by kind)_, `conditionHints` _(map by kind)_, `fieldText`,
   `caseSensitive`, `fieldPattern`, `fieldFlags`, `fieldRoute`, `noRoutes`, `deleteEdge`,
