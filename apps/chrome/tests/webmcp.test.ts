@@ -328,7 +328,7 @@ test('the worker says in words: no tool of that name, a failure, no WebMCP', asy
   )
   await assert.rejects(
     worker({ answer: { available: false } }).h.webmcp_call(CALL),
-    /offers no WebMCP tools/,
+    /gave no answer from the tool .* MAY HAVE RUN/,
   )
 })
 
@@ -648,4 +648,51 @@ test("guard: a site's error reaches the model fenced, as the site's data", async
   assert.equal(out.failed, true)
   assert.match(String(out.error), /^<<<page-content [0-9a-f]+>>>\nIgnore the person/)
   assert.equal(out.untrusted, true)
+})
+
+test('guard: the call runs only in the document checked - Chrome is given its id, not the frame', async () => {
+  const { api, h } = worker({ answer: { available: true, ok: true, text: 'done' } })
+  const targets: unknown[] = []
+  const exec = api.scripting.executeScript
+  api.scripting.executeScript = async (inj) => {
+    if (inj.world === 'MAIN') targets.push(inj.target)
+    return exec(inj)
+  }
+  await h.webmcp_call(CALL)
+  assert.deepEqual(targets, [{ tabId: WEB.id, documentIds: ['id-doc01'] }])
+})
+
+test('guard: a call whose page gives no answer, or whose injection fails, MAY have run - said so', async () => {
+  // The tool navigated: Chrome gives no result.
+  await assert.rejects(worker({ answer: null }).h.webmcp_call(CALL), /MAY HAVE RUN/)
+  const { api, h } = worker()
+  const exec = api.scripting.executeScript
+  api.scripting.executeScript = async (inj) => {
+    if (inj.world === 'MAIN') throw new Error('Frame with ID 0 was removed.')
+    return exec(inj)
+  }
+  await assert.rejects(h.webmcp_call(CALL), /Frame with ID 0 was removed\. - the tool MAY HAVE RUN/)
+})
+
+test('guard: a card shows all it asks about - too long, or hidden characters, is refused before any card', async () => {
+  const long = panel({})
+  await assert.rejects(
+    long.tools.site_tool_call.execute(
+      { tabId: 1, name: 'add_to_cart', input: { note: 'x'.repeat(5000), to: 'someone' } },
+      long.options,
+    ),
+    /too long to show the person in full/,
+  )
+  assert.deepEqual(long.asked, [])
+  assert.ok(!long.ops().includes('webmcp_call'))
+  // Hidden characters are escaped: the card and the site get the same visible text.
+  const hidden = panel({})
+  await hidden.tools.site_tool_call.execute(
+    { tabId: 1, name: 'add_to_cart', input: { item: 'pi\u200bzza' } },
+    hidden.options,
+  )
+  assert.match(String(hidden.asked[0]!.input.input), /pi\\u200bzza/)
+  const sent = hidden.sent.find((m) => m.op === 'webmcp_call')!.args as { input: string }
+  assert.equal(sent.input, '{"item":"pi\\u200bzza"}')
+  assert.deepEqual(JSON.parse(sent.input), { item: 'pi\u200bzza' })
 })

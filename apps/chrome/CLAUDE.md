@@ -115,10 +115,20 @@ The README is the manual; this file is the why.
   through DevTools' `Runtime.evaluate`, `cdp_evaluate`) is the kind `code`: asked EVERY time with
   the whole code on the card, whatever the site's rule and the mode (Read-only refuses it), on the
   document the card was about (`sameDocument`); what it returns and prints is fenced as page text.
-  It exists because the owner asked for it; the Web Store's remote-code rule is a grey zone here -
-  `chrome.userScripts` is the fallback if a review objects. The act carries the element the card showed (`expect`) and the
+  It exists because the owner asked for it, and it is NOT in the Chrome Web Store's build (the
+  owner's decision, 2026-12-02: the store's remote-code rule): `src/edition.ts`'s
+  `STORE_EDITION` (`__HOST_EDITION__`, esbuild's `define` and the app's Vite through
+  `APP_HOST_EDITION`, `build.mjs --store`) drops the tool, its card line, `cdp_evaluate`'s schema
+  and handler from the bundle, and `pack:store` refuses a zip that still names any of them
+  (`scripts/store-check.mjs`, `tests/store.test.ts`). Keep every piece of that tool inside a
+  `STORE_EDITION ? {} : {...}` branch. `chrome.userScripts` is the way to bring it to the store. The act carries the element the card showed (`expect`) and the
   page agent refuses a changed one. A site not granted fails BEFORE any card (`noAccessMessage`;
   the panel's bar offers "Allow on <site>").
+- **The card shows all it asks about** (`assertShowable`): a card whose text is over the core's
+  `APPROVAL_SUMMARY_CHARS` (the chat cuts there) is refused before it is shown, and so is a value
+  the model wrote (`code`, `text`, `input`) with a character the card drops (`HIDDEN_CHARS`:
+  control, zero-width, direction marks); a site tool's input has those written as `\u` escapes
+  (`escapeHidden`) - the same JSON shown and sent.
 - **Informed consent.** The card reads as text: the tab tools' words (`tabCallSummary` through the
   core's `withApprovalSummary`) and the page tools' (`pageCardSummary`, handed to `approve`) - which
   tab, which element, what is typed - built from the input, so the input says what it acts on:
@@ -184,7 +194,11 @@ The README is the manual; this file is the why.
   empty object schema, a list ≤ `MAX_SITE_LIST_CHARS` as a whole - schemas dropped first -, results
   ≤ 12 000, errors ≤ 200, a finite `more`, a timeout). A site's error is returned as data (`failed`,
   fenced), never as the error's own words; a call that timed out is said to have possibly run; a document
-  that changed during the call is reported (`pageChanged`). The core's
+  that changed during the call is reported (`pageChanged`); every outcome but a result or the
+  site's error once the call started - no answer (a tool that navigated), an injection that failed
+  - says it MAY HAVE RUN. The call is injected with Chrome's `documentIds` of the document just
+  checked (`docWithId`: the tag and the id from one answer), so it runs in that document or not
+  at all. The core's
   `@dudko.dev/agent-web/webmcp` is mirrored, not imported (it cannot run in a page's world from
   here): the same two consumer shapes - `getTools` / `executeTool` on `document.modelContext` or
   `navigator.modelContext`, and Chrome's preview `navigator.modelContextTesting` - and the same

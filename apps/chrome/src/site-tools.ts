@@ -8,8 +8,10 @@ import {
   type ToolPermission,
 } from '@dudko.dev/agent-web'
 import {
+  assertShowable,
   call,
   fencePageText,
+  HIDDEN_CHARS,
   PageToolError,
   randomNonce,
   tabLabel,
@@ -134,6 +136,11 @@ export interface SiteToolDeps {
 const noAccess = (site: string) =>
   `No access to ${site} yet: the person grants it in the side panel (the "Allow on ${site}" button, or Settings → Page access). Ask them to, then try again.`
 
+const HIDDEN_ALL = new RegExp(HIDDEN_CHARS.source, 'g')
+/** JSON text with every character the card drops written as a `\u` escape (inside strings only). */
+export const escapeHidden = (json: string): string =>
+  json.replace(HIDDEN_ALL, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
 export const createSiteTools = (deps: SiteToolDeps): Record<SiteTool, AgentTool> => {
   const consent = async (
     options: unknown,
@@ -154,6 +161,7 @@ export const createSiteTools = (deps: SiteToolDeps): Record<SiteTool, AgentTool>
     if (!ctx)
       throw new PageToolError("this call needs the person's consent, and nobody can be asked here")
     const card = { tab: tabLabel(t), ...shown }
+    assertShowable(siteCardSummary(tool, { ...card, site: t.site }), shown)
     const done = tool === 'site_tools_list' && rule === 'ask' ? deps.onAsk?.(t.site) : undefined
     try {
       await ctx.approve(pageGateName(tool, t.site), card, tool === 'site_tools_list', () =>
@@ -222,7 +230,9 @@ export const createSiteTools = (deps: SiteToolDeps): Record<SiteTool, AgentTool>
         if (!deps.enabled()) throw new PageToolError(NO_WEBMCP)
         if (!SITE_TOOL_NAME.test(name))
           throw new PageToolError('Not a WebMCP tool name: nothing was done')
-        const json = JSON.stringify(input ?? {})
+        // Characters the card cannot show are sent as \u escapes (the same value to the site),
+        // so what is shown is what is sent.
+        const json = escapeHidden(JSON.stringify(input ?? {}))
         if (json.length > MAX_SITE_INPUT_CHARS)
           throw new PageToolError(
             `The input is over ${MAX_SITE_INPUT_CHARS} characters as JSON: nothing was done`,
@@ -230,7 +240,7 @@ export const createSiteTools = (deps: SiteToolDeps): Record<SiteTool, AgentTool>
         const t = await targetOf(id)
         await consent(options, 'site_tool_call', t, {
           tool: name,
-          input: JSON.stringify(input ?? {}, null, 2),
+          input: escapeHidden(JSON.stringify(input ?? {}, null, 2)),
         })
         const done = await call(deps.send, 'webmcp_call', {
           tabId: id,

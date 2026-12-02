@@ -118,8 +118,9 @@ export const BrowserTab = () => {
         <p className="muted small">
           Off by default. Some sites offer tools for agents themselves (WebMCP). With this on, the
           agent can list them on a site you allowed, and call one - you are asked every time, with
-          the site, the tool and its input on the card, since it runs that site’s code as you. Only
-          the input goes to the site; nothing is sent anywhere else.
+          the site, the tool and its input on the card, since it runs that site’s code as you. The
+          input goes to the site; the list of its tools and what a tool returns go to the chat’s
+          model, like a page’s text.
         </p>
       </section>
 

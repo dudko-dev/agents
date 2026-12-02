@@ -110,7 +110,13 @@ export const fakePage = (opts: {
         const answer = opts.pageAgent?.(tabId, cmd) as Record<string, unknown> | undefined
         // The document tag, as the page agent says it, unless the test's agent says otherwise.
         if (cmd.cmd === 'doc' || cmd.cmd === 'viewport')
-          return [{ result: { doc: docs.get(tabId) ?? 'doc01', ...(answer ?? {}) } }]
+          return [
+            {
+              result: { doc: docs.get(tabId) ?? 'doc01', ...(answer ?? {}) },
+              // Chrome's id of the document (`InjectionResult.documentId`).
+              documentId: `id-${docs.get(tabId) ?? 'doc01'}`,
+            },
+          ]
         return [{ result: answer ?? { ok: true } }]
       },
       registerContentScripts: async (scripts) => {

@@ -1,6 +1,7 @@
 import './zod-config.ts'
 import { z } from 'zod'
 import {
+  APPROVAL_SUMMARY_CHARS,
   defineTool,
   toolRunContextOf,
   type AgentTool,
@@ -9,6 +10,7 @@ import {
 import { parseResponse, request } from './protocol.ts'
 import { KEYS, MAX_CODE_CHARS, MAX_TYPED_CHARS, ref, type PageOp } from './page-schemas.ts'
 import { NO_DEBUGGER } from './page-handlers.ts'
+import { STORE_EDITION } from './edition.ts'
 import { MAX_WAITING, toCss, type EncodedPicture, type PictureGeometry } from './pictures.ts'
 import {
   pageConsent,
@@ -205,13 +207,18 @@ export const PAGE_TOOL_SPECS = {
     input: z.object({ tabId }).strict(),
     promptHint: '{ tabId: number }',
   },
-  page_run_js: {
-    description:
-      "Run JavaScript in a page, as its DevTools console does (DevTools access): what it logs goes to the page's console and comes back in `printed`; the value of its last expression comes back in `value` (JSON, clipped), a thrown error in `exception`. Top-level await works. It runs with the person's login on that site, so the person is asked EVERY time and sees the whole code: keep it short and say in the chat what it does. Prefer the page tools for reading and acting; use this only when they cannot do it.",
-    kind: 'code',
-    input: z.object({ tabId, code: z.string().min(1).max(MAX_CODE_CHARS) }).strict(),
-    promptHint: '{ tabId: number, code: string }',
-  },
+  // Not in the Chrome Web Store's build (`edition.ts`).
+  ...((STORE_EDITION
+    ? {}
+    : {
+        page_run_js: {
+          description:
+            "Run JavaScript in a page, as its DevTools console does (DevTools access): what it logs goes to the page's console and comes back in `printed`; the value of its last expression comes back in `value` (JSON, clipped), a thrown error in `exception`. Top-level await works. It runs with the person's login on that site, so the person is asked EVERY time and sees the whole code: keep it short and say in the chat what it does. Prefer the page tools for reading and acting; use this only when they cannot do it.",
+          kind: 'code',
+          input: z.object({ tabId, code: z.string().min(1).max(MAX_CODE_CHARS) }).strict(),
+          promptHint: '{ tabId: number, code: string }',
+        },
+      }) as { page_run_js?: PageToolSpec }),
   devtools_network: {
     description:
       "The page's network requests (method, address without query, type, status) since DevTools started watching (DevTools access).",
@@ -336,7 +343,7 @@ const CARD_ACTION: Record<string, string> = {
   page_press_key: 'Press a key on the page',
   page_scroll_at: 'Scroll the page (mouse wheel)',
   devtools_console: 'Read the console (DevTools)',
-  page_run_js: 'Run JavaScript in the page (DevTools)',
+  ...(STORE_EDITION ? {} : { page_run_js: 'Run JavaScript in the page (DevTools)' }),
   devtools_network: 'Read the network requests (DevTools)',
   devtools_accessibility: 'Read the accessibility tree (DevTools)',
 }
@@ -368,6 +375,35 @@ const CARD_LINE: Record<string, string> = {
  * by the worker, the page's words quoted. The JSON input stays on the request for a host that
  * wants it.
  */
+/**
+ * Characters the chat's card drops from what it shows (the core's `cleanApprovalSummary`): control,
+ * zero-width and direction marks. A value carrying one would be sent other than shown.
+ */
+export const HIDDEN_CHARS =
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/
+
+/**
+ * A card shows EVERYTHING it asks about, or the call is refused before it is asked: the card's
+ * text is cut at the core's `APPROVAL_SUMMARY_CHARS`, so a longer one would hide its tail (the
+ * end of the code, of the text typed, of a site tool's input), and a hidden character is dropped
+ * from what is shown but not from what is sent.
+ */
+export const assertShowable = (summary: string, card: Record<string, unknown>): void => {
+  if (summary.length > APPROVAL_SUMMARY_CHARS)
+    throw new PageToolError(
+      `This is too long to show the person in full (${summary.length} characters on the card, at most ${APPROVAL_SUMMARY_CHARS}): nothing was done. Make it shorter - split it into several calls`,
+    )
+  // Only what the model wrote and the call sends (an element's name is the page's, shown as is).
+  for (const key of SENT_KEYS) {
+    const value = card[key]
+    if (typeof value === 'string' && HIDDEN_CHARS.test(value))
+      throw new PageToolError(
+        `The ${key} has characters the card cannot show (control, zero-width or direction marks): nothing was done. Leave them out, or write them as \\u escapes in code`,
+      )
+  }
+}
+const SENT_KEYS = ['code', 'text', 'input'] as const
+
 export const pageCardSummary = (
   tool: string,
   card: Record<string, unknown>,
@@ -439,6 +475,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     const gateName =
       kind === 'secret' ? pageGateName(`${tool}_secret`, gateSite) : pageGateName(tool, gateSite)
     const shown = { tab: tabLabel(target), ...card }
+    assertShowable(pageCardSummary(tool, shown, kind), card)
     const asked = decisions.find((d) => d.decision !== 'allow' && d.rule === 'ask')
     const done =
       kind !== 'secret' && kind !== 'code' && asked
@@ -513,317 +550,321 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
     }
   }
 
-  const ops: Record<PageTool, (args: never, options: unknown) => Promise<Record<string, unknown>>> =
-    {
-      page_snapshot: async ({ tabId, maxChars }: { tabId: number; maxChars?: number }, options) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        await consent(options, 'page_snapshot', t, 'read', {
-          reads: "the page's text and elements",
-        })
-        const snap = await call(deps.send, 'page_snapshot', { tabId, maxChars: maxChars ?? 8000 })
-        const nonce = randomNonce()
-        const out: Record<string, unknown> = {
-          url: snap.url,
-          title: snap.title,
-          viewport: snap.viewport,
-          outline: fencePageText(String(snap.outline ?? ''), nonce),
-          text: fencePageText(String(snap.text ?? ''), nonce),
-          ...(snap.truncated ? { truncated: true } : {}),
+  const ops: {
+    [K in PageTool]?: (args: never, options: unknown) => Promise<Record<string, unknown>>
+  } = {
+    page_snapshot: async ({ tabId, maxChars }: { tabId: number; maxChars?: number }, options) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      await consent(options, 'page_snapshot', t, 'read', {
+        reads: "the page's text and elements",
+      })
+      const snap = await call(deps.send, 'page_snapshot', { tabId, maxChars: maxChars ?? 8000 })
+      const nonce = randomNonce()
+      const out: Record<string, unknown> = {
+        url: snap.url,
+        title: snap.title,
+        viewport: snap.viewport,
+        outline: fencePageText(String(snap.outline ?? ''), nonce),
+        text: fencePageText(String(snap.text ?? ''), nonce),
+        ...(snap.truncated ? { truncated: true } : {}),
+      }
+      if (snap.canvasMode || snap.flutter) {
+        const flutter = snap.flutter as { semantics?: string } | undefined
+        out.canvas = {
+          coverage: snap.canvasCoverage,
+          ...(flutter ? { flutter: { semantics: flutter.semantics } } : {}),
+          hint:
+            flutter?.semantics === 'off'
+              ? 'A Flutter web app with its accessibility tree off: call page_enable_semantics, then page_snapshot again for refs. Without it: page_screenshot and the *_at tools.'
+              : 'This page draws on a canvas: its text and controls are mostly not in the DOM, and clicks by ref do not reach it. Use page_screenshot, then page_click_at / page_type_text / page_press_key / page_scroll_at (DevTools access), and page_zoom for small text.',
         }
-        if (snap.canvasMode || snap.flutter) {
-          const flutter = snap.flutter as { semantics?: string } | undefined
-          out.canvas = {
-            coverage: snap.canvasCoverage,
-            ...(flutter ? { flutter: { semantics: flutter.semantics } } : {}),
-            hint:
-              flutter?.semantics === 'off'
-                ? 'A Flutter web app with its accessibility tree off: call page_enable_semantics, then page_snapshot again for refs. Without it: page_screenshot and the *_at tools.'
-                : 'This page draws on a canvas: its text and controls are mostly not in the DOM, and clicks by ref do not reach it. Use page_screenshot, then page_click_at / page_type_text / page_press_key / page_scroll_at (DevTools access), and page_zoom for small text.',
-          }
-        }
-        return out
-      },
-      page_screenshot: async (
-        { tabId, fullPage }: { tabId: number; fullPage?: boolean },
-        options,
-      ) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        await consent(options, 'page_screenshot', t, 'read', {
-          reads: fullPage ? 'a picture of the whole page' : 'a picture of the visible part',
-        })
-        const capture = await call(deps.send, 'page_capture', {
-          tabId,
-          fullPage: fullPage === true,
-        })
-        return pictureResult(tabId, capture as never)
-      },
-      page_zoom: async ({
+      }
+      return out
+    },
+    page_screenshot: async (
+      { tabId, fullPage }: { tabId: number; fullPage?: boolean },
+      options,
+    ) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      await consent(options, 'page_screenshot', t, 'read', {
+        reads: fullPage ? 'a picture of the whole page' : 'a picture of the visible part',
+      })
+      const capture = await call(deps.send, 'page_capture', {
         tabId,
-        ...box
+        fullPage: fullPage === true,
+      })
+      return pictureResult(tabId, capture as never)
+    },
+    page_zoom: async ({
+      tabId,
+      ...box
+    }: {
+      tabId: number
+      x: number
+      y: number
+      width: number
+      height: number
+    }) => {
+      const last = pictures.get(tabId)
+      if (!last)
+        throw new PageToolError(`No picture of tab ${tabId} yet: call page_screenshot first`)
+      const zoomed = await deps.zoom(last, box)
+      return {
+        zoom: { ...box, width: zoomed.picture.width, height: zoomed.picture.height },
+        preview: zoomed.preview,
+        ...(deps.seesPictures() ? { imageId: hold(zoomed.picture) } : { seen: false }),
+      }
+    },
+    page_wait: async (
+      { tabId, text, seconds }: { tabId: number; text?: string; seconds?: number },
+      options,
+    ) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      await consent(options, 'page_wait', t, 'read', {
+        waits: text ? `for "${text}"` : `${seconds ?? 1} s`,
+      })
+      return call(deps.send, 'page_wait', {
+        tabId,
+        ...(text ? { text } : {}),
+        timeoutMs: Math.round((seconds ?? (text ? 10 : 1)) * 1000),
+      })
+    },
+    page_scroll: async (
+      { tabId, direction, ref: r }: { tabId: number; direction?: string; ref?: string },
+      options,
+    ) => {
+      const t = await targetOf(tabId, r)
+      needAccess(t)
+      await consent(
+        options,
+        'page_scroll',
+        t,
+        'read',
+        r && t.element ? { to: cardName(t.element) } : { direction: direction ?? 'down' },
+      )
+      return call(deps.send, 'page_scroll', {
+        tabId,
+        direction: direction ?? 'down',
+        ...(r ? { ref: r } : {}),
+      })
+    },
+    page_click: async ({ tabId, ref: r }: { tabId: number; ref: string }, options) => {
+      const t = await targetOf(tabId, r)
+      needAccess(t)
+      const element = t.element!
+      await consent(options, 'page_click', t, 'act', { click: cardName(element) })
+      return call(deps.send, 'page_act', {
+        tabId,
+        ref: r,
+        action: 'click',
+        expect: element.element,
+      })
+    },
+    page_type: async (
+      {
+        tabId,
+        ref: r,
+        text,
+        clear,
+        submit,
+      }: { tabId: number; ref: string; text: string; clear?: boolean; submit?: boolean },
+      options,
+    ) => {
+      const t = await targetOf(tabId, r)
+      needAccess(t)
+      const element = t.element!
+      const kind: PageCallKind = element.secret ? 'secret' : 'act'
+      await consent(options, 'page_type', t, kind, {
+        ...(element.secret
+          ? { secretField: `${cardName(element)} - a password, card or code field` }
+          : {}),
+        into: cardName(element),
+        text,
+        ...(submit ? { then: 'press Enter' } : {}),
+      })
+      return call(deps.send, 'page_act', {
+        tabId,
+        ref: r,
+        action: 'type',
+        expect: element.element,
+        text,
+        ...(clear === false ? { clear: false } : {}),
+        ...(submit ? { submit: true } : {}),
+        ...(element.secret ? { allowSecret: element.element } : {}),
+      })
+    },
+    page_select: async (
+      { tabId, ref: r, option }: { tabId: number; ref: string; option: string },
+      options,
+    ) => {
+      const t = await targetOf(tabId, r)
+      needAccess(t)
+      const element = t.element!
+      await consent(options, 'page_select', t, 'act', { in: cardName(element), pick: option })
+      return call(deps.send, 'page_act', {
+        tabId,
+        ref: r,
+        action: 'select',
+        expect: element.element,
+        option,
+      })
+    },
+    page_navigate: async ({ tabId, url }: { tabId: number; url: string }, options) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      const to = siteOf(url)
+      if (!to || !/^https?:/i.test(url.trim()))
+        throw new PageToolError(`That address is off limits: only http(s) pages. Nothing was done`)
+      await consent(
+        options,
+        'page_navigate',
+        t,
+        'act',
+        { open: url, ...(to !== t.site ? { site: to } : {}) },
+        url,
+      )
+      const done = await call(deps.send, 'page_navigate', { tabId, doc: t.doc, url })
+      dropPicture(tabId)
+      return done
+    },
+    page_back: async ({ tabId }: { tabId: number }, options) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      await consent(options, 'page_back', t, 'act', { go: 'back one page' })
+      const done = await call(deps.send, 'page_back', { tabId, doc: t.doc })
+      dropPicture(tabId)
+      return done
+    },
+    page_enable_semantics: async ({ tabId }: { tabId: number }, options) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      await consent(options, 'page_enable_semantics', t, 'act', {
+        click: 'the app\'s "Enable accessibility" switch',
+      })
+      return call(deps.send, 'page_semantics', { tabId })
+    },
+    page_click_at: async (
+      {
+        tabId,
+        x,
+        y,
+        button,
+        double,
       }: {
         tabId: number
         x: number
         y: number
-        width: number
-        height: number
-      }) => {
-        const last = pictures.get(tabId)
-        if (!last)
-          throw new PageToolError(`No picture of tab ${tabId} yet: call page_screenshot first`)
-        const zoomed = await deps.zoom(last, box)
-        return {
-          zoom: { ...box, width: zoomed.picture.width, height: zoomed.picture.height },
-          preview: zoomed.preview,
-          ...(deps.seesPictures() ? { imageId: hold(zoomed.picture) } : { seen: false }),
-        }
+        button?: 'left' | 'right' | 'middle'
+        double?: boolean
       },
-      page_wait: async (
-        { tabId, text, seconds }: { tabId: number; text?: string; seconds?: number },
-        options,
-      ) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        await consent(options, 'page_wait', t, 'read', {
-          waits: text ? `for "${text}"` : `${seconds ?? 1} s`,
-        })
-        return call(deps.send, 'page_wait', {
-          tabId,
-          ...(text ? { text } : {}),
-          timeoutMs: Math.round((seconds ?? (text ? 10 : 1)) * 1000),
-        })
-      },
-      page_scroll: async (
-        { tabId, direction, ref: r }: { tabId: number; direction?: string; ref?: string },
-        options,
-      ) => {
-        const t = await targetOf(tabId, r)
-        needAccess(t)
-        await consent(
-          options,
-          'page_scroll',
-          t,
-          'read',
-          r && t.element ? { to: cardName(t.element) } : { direction: direction ?? 'down' },
-        )
-        return call(deps.send, 'page_scroll', {
-          tabId,
-          direction: direction ?? 'down',
-          ...(r ? { ref: r } : {}),
-        })
-      },
-      page_click: async ({ tabId, ref: r }: { tabId: number; ref: string }, options) => {
-        const t = await targetOf(tabId, r)
-        needAccess(t)
-        const element = t.element!
-        await consent(options, 'page_click', t, 'act', { click: cardName(element) })
-        return call(deps.send, 'page_act', {
-          tabId,
-          ref: r,
-          action: 'click',
-          expect: element.element,
-        })
-      },
-      page_type: async (
-        {
-          tabId,
-          ref: r,
-          text,
-          clear,
-          submit,
-        }: { tabId: number; ref: string; text: string; clear?: boolean; submit?: boolean },
-        options,
-      ) => {
-        const t = await targetOf(tabId, r)
-        needAccess(t)
-        const element = t.element!
-        const kind: PageCallKind = element.secret ? 'secret' : 'act'
-        await consent(options, 'page_type', t, kind, {
-          ...(element.secret
-            ? { secretField: `${cardName(element)} - a password, card or code field` }
-            : {}),
-          into: cardName(element),
-          text,
-          ...(submit ? { then: 'press Enter' } : {}),
-        })
-        return call(deps.send, 'page_act', {
-          tabId,
-          ref: r,
-          action: 'type',
-          expect: element.element,
-          text,
-          ...(clear === false ? { clear: false } : {}),
-          ...(submit ? { submit: true } : {}),
-          ...(element.secret ? { allowSecret: element.element } : {}),
-        })
-      },
-      page_select: async (
-        { tabId, ref: r, option }: { tabId: number; ref: string; option: string },
-        options,
-      ) => {
-        const t = await targetOf(tabId, r)
-        needAccess(t)
-        const element = t.element!
-        await consent(options, 'page_select', t, 'act', { in: cardName(element), pick: option })
-        return call(deps.send, 'page_act', {
-          tabId,
-          ref: r,
-          action: 'select',
-          expect: element.element,
-          option,
-        })
-      },
-      page_navigate: async ({ tabId, url }: { tabId: number; url: string }, options) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        const to = siteOf(url)
-        if (!to || !/^https?:/i.test(url.trim()))
-          throw new PageToolError(
-            `That address is off limits: only http(s) pages. Nothing was done`,
-          )
-        await consent(
-          options,
-          'page_navigate',
-          t,
-          'act',
-          { open: url, ...(to !== t.site ? { site: to } : {}) },
-          url,
-        )
-        const done = await call(deps.send, 'page_navigate', { tabId, doc: t.doc, url })
-        dropPicture(tabId)
-        return done
-      },
-      page_back: async ({ tabId }: { tabId: number }, options) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        await consent(options, 'page_back', t, 'act', { go: 'back one page' })
-        const done = await call(deps.send, 'page_back', { tabId, doc: t.doc })
-        dropPicture(tabId)
-        return done
-      },
-      page_enable_semantics: async ({ tabId }: { tabId: number }, options) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        await consent(options, 'page_enable_semantics', t, 'act', {
-          click: 'the app\'s "Enable accessibility" switch',
-        })
-        return call(deps.send, 'page_semantics', { tabId })
-      },
-      page_click_at: async (
-        {
-          tabId,
-          x,
-          y,
-          button,
-          double,
-        }: {
-          tabId: number
-          x: number
-          y: number
-          button?: 'left' | 'right' | 'middle'
-          double?: boolean
-        },
-        options,
-      ) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        const css = cssPoint(tabId, t.doc, x, y)
-        await consent(options, 'page_click_at', t, 'act', {
-          click: `${double ? 'double ' : ''}${button ?? 'left'} at (${x}, ${y}) of the last picture`,
-        })
-        return inputResult(tabId, t.doc, {
-          type: 'click',
-          ...css,
-          button: button ?? 'left',
-          clickCount: double ? 2 : 1,
-        })
-      },
-      page_type_text: async ({ tabId, text }: { tabId: number; text: string }, options) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        const focused = (await call(deps.send, 'page_focused', { tabId })) as Partial<
-          Target['element']
-        > & { element?: string | null }
-        const secret = focused.secret === true
-        await consent(options, 'page_type_text', t, secret ? 'secret' : 'act', {
-          ...(secret && focused.role
-            ? {
-                secretField: `${cardName({ role: focused.role, name: focused.name ?? '' })} - a password, card or code field`,
-              }
-            : {}),
-          into: focused.role
-            ? cardName({ role: focused.role, name: focused.name ?? '' })
-            : 'what has the focus (a canvas draws its own fields)',
-          text,
-        })
-        return inputResult(tabId, t.doc, { type: 'text', text })
-      },
-      page_press_key: async ({ tabId, key }: { tabId: number; key: string }, options) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        await consent(options, 'page_press_key', t, 'act', { press: key })
-        return inputResult(tabId, t.doc, { type: 'key', key })
-      },
-      page_scroll_at: async (
-        { tabId, x, y, direction }: { tabId: number; x: number; y: number; direction: string },
-        options,
-      ) => {
-        const t = await targetOf(tabId)
-        needAccess(t)
-        const css = cssPoint(tabId, t.doc, x, y)
-        await consent(options, 'page_scroll_at', t, 'read', {
-          scroll: `${direction} at (${x}, ${y})`,
-        })
-        const step = 400
-        const delta = {
-          up: [0, -step],
-          down: [0, step],
-          left: [-step, 0],
-          right: [step, 0],
-        }[direction] ?? [0, step]
-        return inputResult(tabId, t.doc, {
-          type: 'wheel',
-          ...css,
-          deltaX: delta[0],
-          deltaY: delta[1],
-        })
-      },
-      devtools_console: async ({ tabId }: { tabId: number }, options) =>
-        devtools('devtools_console', 'cdp_console', tabId, options),
-      page_run_js: async ({ tabId, code }: { tabId: number; code: string }, options) => {
-        const state = await call(deps.send, 'debugger_state', {})
-        if (!state.granted) throw new PageToolError(NO_DEBUGGER)
-        const t = await targetOf(tabId)
-        needAccess(t)
-        await consent(options, 'page_run_js', t, 'code', { code })
-        const result = await call(deps.send, 'cdp_evaluate', {
-          tabId,
-          doc: t.doc,
-          expression: code,
-        })
-        // What the page gave back is the page's: fenced like its text.
-        const nonce = randomNonce()
-        const printed = Array.isArray(result.printed) ? result.printed : []
-        return {
-          ...result,
-          ...(typeof result.value === 'string'
-            ? { value: fencePageText(result.value, nonce) }
-            : {}),
-          ...(typeof result.exception === 'string'
-            ? { exception: fencePageText(result.exception, nonce) }
-            : {}),
-          printed: printed.map((p: { level?: unknown; text?: unknown }) => ({
-            level: String(p.level ?? 'log'),
-            text: fencePageText(String(p.text ?? ''), nonce),
-          })),
-        }
-      },
-      devtools_network: async ({ tabId }: { tabId: number }, options) =>
-        devtools('devtools_network', 'cdp_network', tabId, options),
-      devtools_accessibility: async ({ tabId }: { tabId: number }, options) =>
-        devtools('devtools_accessibility', 'cdp_accessibility', tabId, options),
-    }
+      options,
+    ) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      const css = cssPoint(tabId, t.doc, x, y)
+      await consent(options, 'page_click_at', t, 'act', {
+        click: `${double ? 'double ' : ''}${button ?? 'left'} at (${x}, ${y}) of the last picture`,
+      })
+      return inputResult(tabId, t.doc, {
+        type: 'click',
+        ...css,
+        button: button ?? 'left',
+        clickCount: double ? 2 : 1,
+      })
+    },
+    page_type_text: async ({ tabId, text }: { tabId: number; text: string }, options) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      const focused = (await call(deps.send, 'page_focused', { tabId })) as Partial<
+        Target['element']
+      > & { element?: string | null }
+      const secret = focused.secret === true
+      await consent(options, 'page_type_text', t, secret ? 'secret' : 'act', {
+        ...(secret && focused.role
+          ? {
+              secretField: `${cardName({ role: focused.role, name: focused.name ?? '' })} - a password, card or code field`,
+            }
+          : {}),
+        into: focused.role
+          ? cardName({ role: focused.role, name: focused.name ?? '' })
+          : 'what has the focus (a canvas draws its own fields)',
+        text,
+      })
+      return inputResult(tabId, t.doc, { type: 'text', text })
+    },
+    page_press_key: async ({ tabId, key }: { tabId: number; key: string }, options) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      await consent(options, 'page_press_key', t, 'act', { press: key })
+      return inputResult(tabId, t.doc, { type: 'key', key })
+    },
+    page_scroll_at: async (
+      { tabId, x, y, direction }: { tabId: number; x: number; y: number; direction: string },
+      options,
+    ) => {
+      const t = await targetOf(tabId)
+      needAccess(t)
+      const css = cssPoint(tabId, t.doc, x, y)
+      await consent(options, 'page_scroll_at', t, 'read', {
+        scroll: `${direction} at (${x}, ${y})`,
+      })
+      const step = 400
+      const delta = {
+        up: [0, -step],
+        down: [0, step],
+        left: [-step, 0],
+        right: [step, 0],
+      }[direction] ?? [0, step]
+      return inputResult(tabId, t.doc, {
+        type: 'wheel',
+        ...css,
+        deltaX: delta[0],
+        deltaY: delta[1],
+      })
+    },
+    devtools_console: async ({ tabId }: { tabId: number }, options) =>
+      devtools('devtools_console', 'cdp_console', tabId, options),
+    // Not in the Chrome Web Store's build (`edition.ts`).
+    ...(STORE_EDITION
+      ? {}
+      : {
+          page_run_js: async ({ tabId, code }: { tabId: number; code: string }, options) => {
+            const state = await call(deps.send, 'debugger_state', {})
+            if (!state.granted) throw new PageToolError(NO_DEBUGGER)
+            const t = await targetOf(tabId)
+            needAccess(t)
+            await consent(options, 'page_run_js', t, 'code', { code })
+            const result = await call(deps.send, 'cdp_evaluate', {
+              tabId,
+              doc: t.doc,
+              expression: code,
+            })
+            // What the page gave back is the page's: fenced like its text.
+            const nonce = randomNonce()
+            const printed = Array.isArray(result.printed) ? result.printed : []
+            return {
+              ...result,
+              ...(typeof result.value === 'string'
+                ? { value: fencePageText(result.value, nonce) }
+                : {}),
+              ...(typeof result.exception === 'string'
+                ? { exception: fencePageText(result.exception, nonce) }
+                : {}),
+              printed: printed.map((p: { level?: unknown; text?: unknown }) => ({
+                level: String(p.level ?? 'log'),
+                text: fencePageText(String(p.text ?? ''), nonce),
+              })),
+            }
+          },
+        }),
+    devtools_network: async ({ tabId }: { tabId: number }, options) =>
+      devtools('devtools_network', 'cdp_network', tabId, options),
+    devtools_accessibility: async ({ tabId }: { tabId: number }, options) =>
+      devtools('devtools_accessibility', 'cdp_accessibility', tabId, options),
+  }
 
   /** The tab left its page: its last picture is of another page and is dropped. */
   const dropPicture = (tabId: number) => {
@@ -907,7 +948,7 @@ export const createPageTools = (deps: PageToolDeps): Record<PageTool, AgentTool>
   const tools = {} as Record<PageTool, AgentTool>
   for (const name of PAGE_TOOLS) {
     const spec = PAGE_TOOL_SPECS[name] as PageToolSpec
-    const run = ops[name]
+    const run = ops[name]!
     tools[name] = defineTool({
       description: `${spec.description} ${PAGE_NOTE}`,
       inputSchema: spec.input,

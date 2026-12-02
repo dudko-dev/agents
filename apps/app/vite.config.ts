@@ -336,7 +336,12 @@ const devManifest = (): Plugin => ({
 
 export default defineConfig({
   base,
-  define: { __APP_VERSION__: JSON.stringify(appVersion) },
+  define: {
+    __APP_VERSION__: JSON.stringify(appVersion),
+    // The host's build variant (`APP_HOST_EDITION`): a host may leave features out of one build -
+    // the Chrome extension's store build (`apps/chrome/src/edition.ts`). '' for every other build.
+    __HOST_EDITION__: JSON.stringify(process.env.APP_HOST_EDITION ?? ''),
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

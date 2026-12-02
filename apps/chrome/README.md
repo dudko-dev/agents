@@ -44,9 +44,16 @@ Chrome 116 or newer (the side panel API).
 
 The owner's, by hand: bump `version` in `manifest.json` (a PR of its own), merge, run the
 **Package Chrome extension** workflow (`.github/workflows/package-chrome.yml`) from `main`. It
-attaches `agent-chrome.zip` (the built `dist/`, `manifest.json` at its root, no source maps) to a
-`chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer dashboard.
-Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`. The store listing's privacy
+attaches `agent-chrome.zip` (the STORE build of `dist/`, `manifest.json` at its root, no source
+maps) to a `chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer
+dashboard. Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`.
+
+**The store build has no `page_run_js`.** `pack:store` builds `dist/` again with `--store`
+(`src/edition.ts`): the tool, its card and the service worker's operation are not in the package
+at all - the store's package runs no code the model wrote, so its "remote code" answer is a plain
+No - and `pack:store` refuses to zip a build in which any of it is left
+(`scripts/store-check.mjs`). A build you load unpacked (`pnpm nx build chrome`) keeps the tool;
+run it again after `pack:store` to get that build back. The store listing's privacy
 policy is https://agent.dudko.dev/privacy/ - keep it true to what the extension does.
 
 ## The side panel is the app
@@ -118,7 +125,7 @@ Pages (on a site you allowed - see "Page access"):
 | `page_enable_semantics` | a Flutter web app: turn on its accessibility tree ("Enable accessibility"), so the snapshot has refs | **yes** |
 | `page_click_at` / `page_type_text` / `page_press_key` / `page_scroll_at` | canvas pages: real mouse and keyboard at the picture's pixels (DevTools); each answers with a new picture | **yes** (scrolling: by the site's rule) |
 | `devtools_console` / `devtools_network` / `devtools_accessibility` | the page's console, its requests (no query strings), Chrome's full accessibility tree (DevTools) | by the site's rule |
-| `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
+| `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) - not in the Chrome Web Store's build (Publishing) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
 | `site_tools_list` | the tools the page itself offers to agents (WebMCP: name, description, input schema) - only while "Use sites' own tools" is on | by the site's rule |
 | `site_tool_call` | calls one of them by name with an input - only while that switch is on | **every time**, the site, the tool and the whole input on the card - on an Allow site and in Auto too; refused in Read-only |
 

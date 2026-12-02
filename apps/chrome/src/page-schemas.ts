@@ -2,6 +2,7 @@ import './zod-config.ts'
 import { z } from 'zod'
 import { DOC_TAG, REF_PATTERN } from './page/refs.ts'
 import { MAX_SITE_INPUT_CHARS, SITE_TOOL_NAME } from './webmcp.ts'
+import { STORE_EDITION } from './edition.ts'
 
 /**
  * The service worker's operations on PAGES (stage 2), each with a STRICT schema, checked where
@@ -112,9 +113,20 @@ export const PAGE_OP_SCHEMAS = {
     })
     .strict(),
   cdp_console: z.object({ tabId }).strict(),
-  cdp_evaluate: z
-    .object({ tabId, doc, expression: z.string().min(1).max(MAX_CODE_CHARS) })
-    .strict(),
+  // Not in the Chrome Web Store's build (`edition.ts`).
+  ...((STORE_EDITION
+    ? {}
+    : {
+        cdp_evaluate: z
+          .object({ tabId, doc, expression: z.string().min(1).max(MAX_CODE_CHARS) })
+          .strict(),
+      }) as {
+    cdp_evaluate: z.ZodObject<{
+      tabId: typeof tabId
+      doc: typeof doc
+      expression: z.ZodString
+    }>
+  }),
   cdp_network: z.object({ tabId }).strict(),
   cdp_accessibility: z.object({ tabId }).strict(),
   debugger_state: z.object({}).strict(),
