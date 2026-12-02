@@ -505,7 +505,7 @@ so - unlike the chat with `backend` - `./pipeline` imports the core statically, 
 | Event (`bubbles`, `composed`) | `detail` |
 | --- | --- |
 | `dd-pipeline-change` | `{ value }`: the definition after an edit (also the element's `value` now) |
-| `dd-pipeline-select` | `{ selection }` |
+| `dd-pipeline-select` | `{ selection }`: a node or edge selected, or `null` - also when a new `value` lacks the one selected (the selection is cleared) |
 
 It is drawn in an open shadow root (no light-DOM mode), 560 px high unless the page says
 otherwise; its theme tokens are the host's, so a page's `dd-pipeline-editor { --awr-accent: … }`

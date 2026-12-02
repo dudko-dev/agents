@@ -1800,8 +1800,14 @@ a.st-btn {
   margin: 0;
 }
 
+/* Empty: out of the flow (no gap of its own) but still in the accessibility tree, so a screen
+   reader hears what is put in it later - display: none would drop the live region. */
 .st-steer__status:empty {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .st-steer__field {

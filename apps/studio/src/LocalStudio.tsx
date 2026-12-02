@@ -611,15 +611,19 @@ const RunSteer = ({
     setSaid(
       taken
         ? 'Sent to the step at work: its agent reads it before its next action (not once it is writing its answer).'
-        : 'No step is at work right now: pause, then write a note for the steps that start next.',
+        : paused
+          ? 'Not sent: no step is at work while the run is paused. Write it as the note for the steps that start next, then Resume.'
+          : 'No step is at work right now: pause, then write a note for the steps that start next.',
     )
     if (taken) setMessage('')
   }
-  const status = paused
+  // One status region: the pause (while there is one) and what Send did, both read out.
+  const pauseText = paused
     ? held.length
       ? `Paused before ${held.map(nameOf).join(', ')}.`
       : 'Pausing: the steps at work finish first.'
-    : (said ?? '')
+    : ''
+  const status = [pauseText, said].filter(Boolean).join(' ')
   return (
     <div className="st-steer" aria-label="Steer the run" role="group">
       <p className="st-muted st-small st-steer__status" role="status">
@@ -631,6 +635,8 @@ const RunSteer = ({
           onSubmit={(e) => {
             e.preventDefault()
             moveFocus.current = true
+            // What Send said was about the pause: stale once the run goes on.
+            setSaid(undefined)
             steering.resume(note)
             setNote('')
           }}

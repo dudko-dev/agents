@@ -1023,13 +1023,21 @@ const connectAndList = async (
     assertSecureOAuthUrl(cfg.url, name)
     await refreshIfExpired(cfg.authProvider, cfg.url, cfg.fetch, log, name, opts.onLog)
   }
-  // The deprecated HTTP+SSE transport (2024-11-05): the same headers, OAuth and fetch.
+  // The enterprise provider reports a refused grant itself: a short typed error for the caller,
+  // the server's words (redacted) to the log. Both transports.
+  const transportFetch =
+    (cfg.authProvider &&
+      asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, opts.onLog)) ||
+    cfg.fetch
+  // The deprecated HTTP+SSE transport (2024-11-05): the same headers, OAuth and fetch. The SDK's
+  // SSE transport has no `onInsufficientScope`: a 403 `insufficient_scope` fails the call, never a
+  // new authorization.
   const transport: Transport =
     httpTransport === 'sse'
       ? new SSEClientTransport(new URL(cfg.url), {
           requestInit: headers ? { headers } : undefined,
           authProvider: cfg.authProvider,
-          fetch: cfg.fetch,
+          fetch: transportFetch,
         })
       : new StreamableHTTPClientTransport(new URL(cfg.url), {
           requestInit: headers ? { headers } : undefined,
@@ -1043,12 +1051,7 @@ const connectAndList = async (
           // the tool again. The call fails with the scope the server asked for, and
           // the host decides. The Node sibling's rule.
           onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
-          // The enterprise provider reports a refused grant itself: a short typed
-          // error for the caller, the server's words (redacted) to the log.
-          fetch:
-            (cfg.authProvider &&
-              asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, opts.onLog)) ||
-            cfg.fetch,
+          fetch: transportFetch,
           reconnectionOptions: { ...DEFAULT_RECONNECTION, ...cfg.reconnection },
         })
   // Without these, a dropped SSE stream or a transport-level protocol error

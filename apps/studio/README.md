@@ -170,11 +170,11 @@ The Studio opens straight into work - no executor, no account:
   run has **Run again** (the whole pipeline, the same request), and every visit has **Run again
   from here**: the workspace put back as it was before that visit, and the run started at that
   node (the core's `start`) with what it was handed then.
-- **Steering a run** while it goes (its run page): **Pause before the next step** lets the steps
+- **Steering a run** while it goes (the editor and its run page): **Pause before the next step** lets the steps
   at work finish and holds the next ones; **Resume** lets them start, with an optional note that
   goes under each held step's request for that visit only. **Message to the step at work** is
   read by the step's agent before its next action (the core's steering); with no step at work
-  it is not sent, and the page says so. Both live with the page, like the run.
+  (none while every next step is held) it is not sent, and the page says so. Both live with the page, like the run.
 - **Delete pipeline** (asked first) removes a pipeline, every version of it and its runs.
 
 Nothing leaves the device except the calls to the model provider you picked, the files a live

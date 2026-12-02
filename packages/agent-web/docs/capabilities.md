@@ -952,7 +952,10 @@ the 2026-07-28 revision fails to connect with `Unsupported protocol version: 202
 
 `McpHttpServerConfig.transport` is `'streamable-http'` (default) or `'sse'` - the deprecated
 HTTP+SSE transport of 2024-11-05 (a `GET` stream whose `endpoint` event names where to `POST`) for
-a server that has not moved on. `headers`, `getHeaders`, `authProvider` and `fetch` work the same.
+a server that has not moved on. `headers`, `getHeaders`, `authProvider` and `fetch` work the same,
+the enterprise provider's refused grant included, with one difference: the SDK's SSE transport has
+no `onInsufficientScope`, so a 403 `insufficient_scope` fails the call and never asks again for a
+wider scope (whatever the provider).
 It speaks the 2025 revisions only: with `'sse'`, `protocol` must be absent or `'legacy'`; another
 value, or another `transport`, fails that server with the reason, and the others still mount. A
 page reaches such a server only if it answers CORS for both the stream and the messages' endpoint.
@@ -2033,7 +2036,8 @@ read-only (no consent prompt in `ask-writes`); `fs_write` / `fs_delete` are
 not; `createFileTools(vfs, { readOnly: true })` mounts only the readers. `fs_write` replaces a
 file, or with `append: true` adds its `content` to the end of a text file (creating a missing one;
 a binary file is refused; the whole file is still under `maxFileBytes`) - a long file in parts,
-each call within the executor's output cap.
+each call within the executor's output cap. Writes to one path (by its normalised form) run one after
+another, in call order, so two appends of one round (run at the same time) both land.
 `fs_read` reads the whole text up to `maxReadChars` (50 000), or a **line range**: `startLine` (1 is
 the first line) and `endLine` (inclusive; to the end when left out) - the part of a long file a
 search hit names, without the rest. A range's answer begins with `[<path>, lines A-B of N]`; one
@@ -3310,13 +3314,22 @@ is asked again in plain text.
 ```ts
 const control = createPipelineControl()
 let paused = false
-// Your own "Resume" button settles this with the person's note (or nothing).
-let release: (note?: string) => void = () => {}
+// Every visit held at the pause (parallel branches can hold several at once).
+const held = new Set<(note?: string) => void>()
 const resumed = (signal: AbortSignal) =>
   new Promise<string | undefined>((resolve) => {
-    release = resolve
-    signal.addEventListener('abort', () => resolve(undefined), { once: true })
+    const go = (note?: string) => {
+      held.delete(go)
+      resolve(note)
+    }
+    held.add(go)
+    signal.addEventListener('abort', () => go(undefined), { once: true })
   })
+// Your own "Resume" button lets every held visit go with the person's note (or nothing).
+const resume = (note?: string) => {
+  paused = false
+  for (const go of [...held]) go(note)
+}
 const result = await pipeline.run({
   input: 'Build the landing page',
   // Asked before every visit; the visit waits for it. A text is the person's note for that step.

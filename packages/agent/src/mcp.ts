@@ -963,15 +963,22 @@ export const connectMcpServers = async (
           assertSecureOAuthUrl(cfg.url, `MCP server "${name}"`)
           await refreshIfExpired(cfg.authProvider, cfg.url, cfg.fetch, log, name)
         }
+        // The enterprise provider reports a refused grant itself: a short typed error for the
+        // caller, the server's words (redacted) to the log. Both transports.
+        const transportFetch =
+          (cfg.authProvider &&
+            asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, log)) ||
+          cfg.fetch
         // The deprecated HTTP+SSE transport (2024-11-05): the same headers, OAuth and fetch;
         // the stream's own GET carries the headers too (`eventSourceInit` is built from
-        // `requestInit` by the SDK).
+        // `requestInit` by the SDK). The SDK's SSE transport has no `onInsufficientScope`: a
+        // 403 `insufficient_scope` fails the call, never a new authorization.
         transport =
           httpTransport === 'sse'
             ? new SSEClientTransport(new URL(cfg.url), {
                 requestInit: headers ? { headers } : undefined,
                 authProvider: cfg.authProvider,
-                fetch: cfg.fetch,
+                fetch: transportFetch,
               })
             : new StreamableHTTPClientTransport(new URL(cfg.url), {
                 requestInit: headers ? { headers } : undefined,
@@ -988,12 +995,7 @@ export const connectMcpServers = async (
                 // model tried the tool again. The call fails with the scope the
                 // server asked for, and the host decides.
                 onInsufficientScope: cfg.authProvider?.redirectUrl ? 'throw' : 'reauthorize',
-                // The enterprise provider reports a refused grant itself: a short
-                // typed error for the caller, the server's words (redacted) to the log.
-                fetch:
-                  (cfg.authProvider &&
-                    asEnterpriseProvider(cfg.authProvider)?.transportFetch(cfg.fetch, log)) ||
-                  cfg.fetch,
+                fetch: transportFetch,
                 // Built-in reconnect for transient SSE drops. Defaults are conservative;
                 // production deployments should tune via direct transport access if needed.
                 reconnectionOptions: {

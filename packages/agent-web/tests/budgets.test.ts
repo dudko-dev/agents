@@ -237,7 +237,7 @@ const stepsOf = async (reply: (info: CallInfo) => Reply) => {
 test('a step the cap cut off is blocked, says why and is replanned', async () => {
   const { done, calls } = await stepsOf(cutAt('executor', 'Writing the file now'))
   assert.equal(done[0].blocked, true)
-  assert.match(done[0].summary, /^Writing the file now\n\[cut off: .*never ran/)
+  assert.match(done[0].summary, /^Writing the file now\n\[cut off: .*may not have run/)
   assert.ok(calls.includes('replanner'), 'the replanner was asked')
 })
 

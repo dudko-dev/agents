@@ -73,7 +73,7 @@ const activeToolNames = (ctx: AgentContext, step: IPlanStep): string[] | undefin
  * 'length'`). The same words in the Node sibling (`CUT_STEP_NOTE` in its `executor.ts`).
  */
 export const CUT_STEP_NOTE =
-  "[cut off: this step's output reached its output cap before it finished. A tool call it was writing (a file's content, say) never ran - check what is really there, and write long content in several smaller calls.]"
+  "[cut off: this step's output reached the output limit before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]"
 
 const summaryOf = (text: string, toolCallCount: number): string => {
   if (text.length > 0) return text

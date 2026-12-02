@@ -183,6 +183,8 @@ export const usePipeline = (
         return undefined
       }
       running.current = true
+      // A run starts with no note of an earlier one.
+      pendingNote.current = undefined
       const abort = new AbortController()
       controller.current = abort
       const talk = createPipelineControl()
@@ -261,6 +263,8 @@ export const usePipeline = (
     setPaused(true)
   }, [])
   const resume = useCallback((note?: string) => {
+    // Outside a run there is nothing to resume - and a note kept now would reach the NEXT run.
+    if (!running.current) return
     pausedRef.current = false
     setPaused(false)
     const held = [...waiting.current.values()]

@@ -523,7 +523,10 @@ mcpServers: {
 }
 ```
 
-`headers`, `getHeaders`, `authProvider` (OAuth) and `fetch` work as for Streamable HTTP. It has no
+`headers`, `getHeaders`, `authProvider` (OAuth) and `fetch` work as for Streamable HTTP, the
+enterprise provider's refused grant included, with one difference: the SDK's SSE transport has no
+`onInsufficientScope`, so a 403 `insufficient_scope` fails the call and never asks again for a
+wider scope (whatever the provider). It has no
 2026-07-28 form: with `'sse'`, `protocol` must be absent or `'legacy'` - anything else, or a
 `transport` that is neither `'streamable-http'` (the default) nor `'sse'`, fails that server with
 the reason and the others still mount.
@@ -1944,13 +1947,22 @@ the browser sibling, so a definition runs the same in both.
 ```ts
 const control = createPipelineControl()
 let paused = false
-// Your own "Resume" button settles this with the person's note (or nothing).
-let release: (note?: string) => void = () => {}
+// Every visit held at the pause (parallel branches can hold several at once).
+const held = new Set<(note?: string) => void>()
 const resumed = (signal: AbortSignal) =>
   new Promise<string | undefined>((resolve) => {
-    release = resolve
-    signal.addEventListener('abort', () => resolve(undefined), { once: true })
+    const go = (note?: string) => {
+      held.delete(go)
+      resolve(note)
+    }
+    held.add(go)
+    signal.addEventListener('abort', () => go(undefined), { once: true })
   })
+// Your own "Resume" button lets every held visit go with the person's note (or nothing).
+const resume = (note?: string) => {
+  paused = false
+  for (const go of [...held]) go(note)
+}
 const result = await pipeline.run({
   input: 'Build the landing page',
   // Asked before every visit; the visit waits for it. A text is the person's note for that step.

@@ -39,8 +39,14 @@ test('a message to the step at work, a pause, a note for the next step', async (
   })
   // Nothing of the next step has been asked while it is held.
   expect(run.calls.some((c) => who(c) === 'elaboration')).toBe(false)
+  // Send while held: nothing is at work, and the same region says so beside the pause.
+  await steer.getByLabel('Message to the step at work').fill('Too late for anyone.')
+  await steer.getByRole('button', { name: 'Send' }).click()
+  await expect(steer.getByRole('status')).toContainText(/Paused before .*Not sent/)
   await steer.getByLabel('Note for the steps that start next (optional)').fill(NOTE)
   await steer.getByRole('button', { name: 'Resume' }).click()
+  // Resumed: what Send said about the pause is gone; the region is still there, empty.
+  await expect(steer.getByRole('status')).toHaveText('')
 
   await page
     .getByTestId('approval')

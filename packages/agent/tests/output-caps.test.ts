@@ -358,7 +358,7 @@ test('a step the cap cut off is blocked, says why and is replanned', async () =>
       (e): e is Extract<AgentEvent, { type: 'step.complete' }> => e.type === 'step.complete',
     )
     assert.equal(steps[0].result.blocked, true)
-    assert.match(steps[0].result.summary, /^Writing the file now\n\[cut off: .*never ran/)
+    assert.match(steps[0].result.summary, /^Writing the file now\n\[cut off: .*may not have run/)
     assert.equal(steps[1].result.blocked, false, 'a step that was not cut off is not blocked')
     const replans = events.filter(
       (e): e is Extract<AgentEvent, { type: 'replan.decision' }> => e.type === 'replan.decision',

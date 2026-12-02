@@ -8,9 +8,10 @@
  * not a token stays on its selector. A sheet without exactly those three rules is refused: the
  * build would ship an editor that ignores the page's colours.
  */
-import PIPELINE_CSS from 'virtual:awr-pipeline-css'
+import pipelineCss from 'virtual:awr-pipeline-css'
 
-export { PIPELINE_CSS }
+/** The ui package's `pipeline.css` as text (read at build time), before `shadowPipelineCss`. */
+export const PIPELINE_CSS: string = pipelineCss
 
 const SCOPE = ':where(.awr-pipeline, .awr-canvas:not(.awr-pipeline .awr-canvas))'
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')

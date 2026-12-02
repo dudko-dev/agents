@@ -123,7 +123,7 @@ export const executeStep = async (
 // Added to the summary of a step whose output the per-call cap cut off (finishReason 'length').
 // The same words in the browser sibling (`CUT_STEP_NOTE` in its `agent/executor.ts`).
 export const CUT_STEP_NOTE =
-  "[cut off: this step's output reached its output cap before it finished. A tool call it was writing (a file's content, say) never ran - check what is really there, and write long content in several smaller calls.]"
+  "[cut off: this step's output reached the output limit before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]"
 
 export const executeStepAttempt = async (
   input: string,

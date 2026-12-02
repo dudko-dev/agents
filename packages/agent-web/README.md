@@ -921,13 +921,22 @@ Loading a definition someone else wrote: [docs/security.md](docs/security.md#pip
 ```ts
 const control = createPipelineControl()
 let paused = false
-// Your own "Resume" button settles this with the person's note (or nothing).
-let release: (note?: string) => void = () => {}
+// Every visit held at the pause (parallel branches can hold several at once).
+const held = new Set<(note?: string) => void>()
 const resumed = (signal: AbortSignal) =>
   new Promise<string | undefined>((resolve) => {
-    release = resolve
-    signal.addEventListener('abort', () => resolve(undefined), { once: true })
+    const go = (note?: string) => {
+      held.delete(go)
+      resolve(note)
+    }
+    held.add(go)
+    signal.addEventListener('abort', () => go(undefined), { once: true })
   })
+// Your own "Resume" button lets every held visit go with the person's note (or nothing).
+const resume = (note?: string) => {
+  paused = false
+  for (const go of [...held]) go(note)
+}
 const result = await pipeline.run({
   input: 'Build the landing page',
   // Asked before every visit; the visit waits for it. A text is the person's note for that step.

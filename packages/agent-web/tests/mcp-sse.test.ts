@@ -63,3 +63,41 @@ test('sse: with protocol modern, or an unknown transport, that server fails - no
     await server.close()
   }
 })
+
+test('sse: an enterprise authProvider carries its transport fetch, as on Streamable HTTP', async () => {
+  const server = await startLocalMcpServer({ sse: true, requireAuth: true })
+  server.validTokens.add('ent3rprise')
+  let wrapped = 0
+  const provider = {
+    // The shape the core reads as the enterprise provider: no human step, its own transport fetch.
+    extension: 'urn:test:enterprise',
+    authorize: async () => {},
+    transportFetch: (base: typeof fetch | undefined) => (url: string | URL, init?: RequestInit) => {
+      wrapped++
+      return (base ?? fetch)(url, init)
+    },
+    get redirectUrl() {
+      return undefined
+    },
+    get clientMetadata() {
+      return { redirect_uris: [] }
+    },
+    clientInformation: () => ({ client_id: 'c' }),
+    tokens: () => ({ access_token: 'ent3rprise', token_type: 'Bearer' }),
+    saveTokens: () => {},
+    redirectToAuthorization: () => {},
+    saveCodeVerifier: () => {},
+    codeVerifier: () => '',
+  }
+  const mcp = await connectMcpHttp({
+    old: { url: server.sseUrl!, transport: 'sse', authProvider: provider as never },
+  })
+  try {
+    assert.equal(mcp.results[0]?.connected, true, mcp.results[0]?.error)
+    assert.match(JSON.stringify(await callTool(mcp.tools, 'old__echo', { text: 'e' })), /echo:e/)
+    assert.ok(wrapped > 0, "the SSE transport's requests went through the provider's fetch")
+  } finally {
+    await mcp.close()
+    await server.close()
+  }
+})

@@ -154,12 +154,22 @@ export class PipelineEditorElement extends Base {
     this.#value = next ?? undefined
     // A selection of something the new definition does not have is no selection.
     const sel = this.#selection
-    if (
+    const stale =
       sel &&
       !(sel.kind === 'node' ? this.value.nodes : this.value.edges).some((x) => x.id === sel.id)
-    )
-      this.#selection = null
+    if (stale) this.#selection = null
     this.#render()
+    // Said, as a click that clears it would: a page that mirrors the selection stays in step.
+    if (stale) this.#selected(null)
+  }
+  #selected(selection: PipelineSelection): void {
+    this.dispatchEvent(
+      new CustomEvent<PipelineSelectDetail>(EVENT_PIPELINE_SELECT, {
+        detail: { selection },
+        bubbles: true,
+        composed: true,
+      }),
+    )
   }
   get selection(): PipelineSelection {
     return this.#selection
@@ -304,13 +314,7 @@ export class PipelineEditorElement extends Base {
           onSelectionChange: (selection: PipelineSelection) => {
             this.#selection = selection
             this.#draw()
-            this.dispatchEvent(
-              new CustomEvent<PipelineSelectDetail>(EVENT_PIPELINE_SELECT, {
-                detail: { selection },
-                bubbles: true,
-                composed: true,
-              }),
-            )
+            this.#selected(selection)
           },
           showRunBar: false,
           showResults: false,

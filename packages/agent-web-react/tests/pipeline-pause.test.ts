@@ -88,3 +88,21 @@ test('usePipeline: a note given while the step at work still finishes goes to th
   assert.match(requests.b!, /for this step:\nKeep it short\.$/)
   await hook.unmount()
 })
+
+test('usePipeline: resume with a note outside a run keeps nothing - the next run starts without it', async () => {
+  const requests: Record<string, string> = {}
+  const options = {
+    runNode: async (node: { id: string }, input: PipelineNodeInput) => {
+      requests[node.id] = input.request
+      return { text: `${node.id} done` }
+    },
+  }
+  const hook = renderHook(() => usePipeline(chain, options), undefined)
+  await hook.settle()
+  hook.result.current.resume('A stale note.')
+  await hook.settle()
+  await hook.result.current.run('Build it')
+  assert.doesNotMatch(requests.a!, /stale note/)
+  assert.doesNotMatch(requests.b!, /stale note/)
+  await hook.unmount()
+})
