@@ -16,7 +16,10 @@
 //   with its `inputs`): read as configuration only, every one OFF until the person switches it on
 //   in the panel (and is shown what it runs); a changed definition is off again. Variables
 //   (`${env:X}`, `${X}`, `${X:-default}`, `${workspaceFolder}`, `${userHome}`, `${input:id}`) are
-//   expanded only when it starts, and the URL is checked again after that;
+//   expanded only when it starts (only a project's: the person's setting expands a header's
+//   `${env:NAME}` and nothing else), and the URL is checked again after that; a project's server
+//   is reached (variables, a connection, a sign-in) only in a trusted workspace, switched on and
+//   allowed (`mayReachMcpServer`); its `${input:id}` values are kept per server (`mcpInputKey`);
 // - a server's tools are the core's MCP tools: not read-only, so every call is asked in the chat.
 import { createHash } from 'node:crypto'
 import path from 'node:path'
@@ -424,7 +427,28 @@ export const resolveMcpServer = (
   s: McpServer,
   vars: McpVariables,
 ): { server: McpServer } | { problem: string } => {
-  const folder = s.project?.folder
+  // The person's own setting: only what its README documents - a header's `${env:NAME}`. Its
+  // command, arguments, env and URL are taken as written (a literal `${foo}` stays literal).
+  if (!s.project) {
+    if (s.kind !== 'http' || !s.headers) return { server: s }
+    const missing: string[] = []
+    const headers = Object.fromEntries(
+      Object.entries(s.headers).map(([k, v]) => [
+        k,
+        v.replace(/\$\{env:([A-Za-z_][A-Za-z0-9_]*)\}/g, (whole, n: string) => {
+          const got = vars.env[n]
+          if (got === undefined) missing.push(whole)
+          return got ?? whole
+        }),
+      ]),
+    )
+    if (Object.values(headers).some((v) => /[\0\r\n]/.test(v))) {
+      missing.push('a value with a line break')
+    }
+    if (missing.length) return { problem: `needs ${[...new Set(missing)].join(', ')}` }
+    return { server: { ...s, headers } }
+  }
+  const folder = s.project.folder
   const missing: string[] = []
   const x = (v: string): string => {
     const r = expandMcpValue(v, vars, folder)
@@ -493,15 +517,107 @@ export const fingerprintOf = (s: McpServer): string => {
     .digest('hex')
 }
 
-/** How the consent question shows a server (the command as it runs, or the URL). */
-export const describeServer = (s: McpServer): string =>
-  s.kind === 'http'
+const AUTH_SCHEME = /^(Bearer|Basic|Token|Digest|ApiKey|Api-Key)(\s+)/i
+/**
+ * A header's or an env variable's value as written, its literal text masked: a variable stays
+ * readable (`${env:OPENAI_API_KEY}`: the person sees WHAT is sent), a literal does not (it may be a
+ * secret - `Bearer ••••`), an auth scheme's word kept.
+ */
+export const maskMcpValue = (value: string): string => {
+  let rest = value
+  let out = ''
+  const scheme = AUTH_SCHEME.exec(rest)
+  if (scheme) {
+    out = scheme[0]
+    rest = rest.slice(scheme[0].length)
+  }
+  let last = 0
+  const literal = (t: string) => t.replace(/\S+/g, '••••')
+  for (const m of rest.matchAll(VARIABLE)) {
+    out += literal(rest.slice(last, m.index)) + m[0]
+    last = m.index! + m[0].length
+  }
+  return out + literal(rest.slice(last))
+}
+
+/** Every `${…}` its definition reads (the environment, inputs, folders), in order, once each. */
+export const variablesOf = (s: McpServer): string[] => {
+  const values =
+    s.kind === 'http'
+      ? [s.url, ...Object.values(s.headers ?? {})]
+      : [s.command, ...s.args, ...Object.values(s.env), s.cwd ?? '']
+  const seen = new Set<string>()
+  for (const v of values) for (const m of v.matchAll(VARIABLE)) seen.add(m[0])
+  return [...seen]
+}
+
+/**
+ * How the consent question shows a server: the command as it runs, or the URL; each header and
+ * env variable with its value as written (literals masked); every variable it reads.
+ */
+export const describeServer = (s: McpServer): string => {
+  const reads = variablesOf(s)
+  const tail = reads.length ? `  (reads ${reads.join(', ')})` : ''
+  const pairs = (r: Record<string, string>, sep: string) =>
+    Object.entries(r)
+      .map(([k, v]) => `${k}${sep}${maskMcpValue(v)}`)
+      .join('; ')
+  return s.kind === 'http'
     ? `${s.url}${s.transport === 'sse' ? ' (HTTP+SSE)' : ''}${
-        s.headers ? `  (headers: ${Object.keys(s.headers).join(', ')})` : ''
-      }${s.oauth ? (s.project ? ' (signs in with OAuth if it asks)' : ' (signs in with OAuth)') : ''}`
+        s.headers ? `  (headers: ${pairs(s.headers, ': ')})` : ''
+      }${s.oauth ? (s.project ? ' (signs in with OAuth if it asks)' : ' (signs in with OAuth)') : ''}${tail}`
     : [s.command, ...s.args.map((a) => (/\s|^$/.test(a) ? JSON.stringify(a) : a))].join(' ') +
-      (Object.keys(s.env).length ? `  (env: ${Object.keys(s.env).join(', ')})` : '') +
-      (s.cwd ? `  (in ${s.cwd})` : '')
+        (Object.keys(s.env).length ? `  (env: ${pairs(s.env, '=')})` : '') +
+        (s.cwd ? `  (in ${s.cwd})` : '') +
+        tail
+}
+
+/** The file a project's server was read from, relative to its folder (absent: the settings). */
+export const originOf = (s: McpServer): string | undefined =>
+  s.project ? path.relative(s.project.folder, s.project.file) || s.project.file : undefined
+
+/** The modal before a server first starts (or is connected to): what, from where, the button. */
+export const consentQuestion = (
+  s: McpServer,
+  project: 'start' | 'switch-on' = 'start',
+): { message: string; detail: string; allow: string } => {
+  const from = originOf(s)
+  const where = from ? `Read from ${from} in this project. ` : ''
+  const trust = from ? 'Switch on only a server you trust.' : 'Allow only a server you trust.'
+  return {
+    message:
+      from && project === 'switch-on'
+        ? `Agent: switch on the project's MCP server "${s.name}"?`
+        : `Agent: ${s.kind === 'stdio' ? 'start' : 'connect to'} the${from ? " project's" : ''} MCP server "${s.name}"${from ? ` (${from})` : ''}?`,
+    detail:
+      s.kind === 'stdio'
+        ? `${where}It runs on this computer with your rights:\n\n${describeServer(s)}\n\nIts tools are offered to the agent, and every call is asked in the chat. ${trust}`
+        : `${where}The agent will connect to:\n\n${describeServer(s)}\n\nWhat the agent sends its tools goes there; every call is asked in the chat.`,
+    allow: s.kind === 'stdio' ? 'Allow and start' : 'Allow and connect',
+  }
+}
+
+/**
+ * May the agent reach this server now - fill in its variables, connect, sign in? A project's server
+ * only in a trusted workspace, switched on (for this definition) and allowed in the switch-on
+ * modal; the person's own (a user setting) when it is on and not refused.
+ */
+export const mayReachMcpServer = (
+  s: McpServer,
+  ctx: { trusted: boolean; consent: McpConsent },
+): boolean => {
+  const answer = ctx.consent[fingerprintOf(s)]
+  if (s.project) return ctx.trusted && s.enabled && answer === 'allowed'
+  return s.enabled && answer !== 'refused'
+}
+
+/**
+ * Where a server's `${input:id}` value is kept (SecretStorage): per server AND definition (its
+ * fingerprint: the file, the name, where it connects) - a token typed for one server is never
+ * sent to another server of the same file, nor to the same name pointed elsewhere.
+ */
+export const mcpInputKey = (s: McpServer, id: string): string =>
+  `dudkoAgent.mcpInput.${fingerprintOf(s).slice(0, 32)}.${id}`
 
 /** The person's answers, by fingerprint. */
 export type McpConsent = Record<string, 'allowed' | 'refused'>

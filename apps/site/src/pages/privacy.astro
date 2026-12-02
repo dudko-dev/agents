@@ -124,8 +124,8 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         you choose "On this device" for it, your code is not sent anywhere: a model
         (multilingual-e5-small, 129.1 MB) is downloaded once from Hugging Face (huggingface.co) after
         you allow it - that request carries nothing of your project - and is kept, with the vectors,
-        in the extension's storage on your machine; "Agent: Remove the On-Device Model" deletes it
-        (uninstalling the extension does too).
+        in the extension's storage on your machine; "Agent: Remove the On-Device Model" deletes it -
+        run it before you uninstall the extension.
         Web search is off by default: on, the query the model writes goes to your chat provider's
         own search, with your key. MCP servers are yours: each is asked about before it starts or is
         connected to - a project's servers (its .mcp.json or .vscode/mcp.json) are only listed until
@@ -161,7 +161,9 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
       <p>
         Removing the Chrome extension deletes everything it stored; Settings → App and data →
         "Delete everything on this device" in its side panel deletes the app's part of it there. In VS Code, "Agent: Remove API
-        Key…" deletes a key and "Agent: Clear Code Index" the index; uninstalling removes the rest.
+        Key…" deletes a key, "Agent: Clear Code Index" the index, "Agent: Remove the On-Device Model"
+        the model on this device and "Agent: Forget the MCP Servers I Allowed or Refused" your answers about MCP
+        servers - run them before you uninstall the extension.
         What a model provider received is kept under its own policy - ask that provider.
       </p>
 

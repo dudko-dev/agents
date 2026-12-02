@@ -84,15 +84,30 @@ export const createDeviceRuntime = (o: DeviceRuntimeOptions): DeviceModelHost =>
         env: {},
         stdin: false,
       }) as unknown as WorkerLike)
-  let inFlight: Promise<boolean> | undefined
+  let inFlight: { done: Promise<boolean>; signal?: AbortSignal } | undefined
+  const download = async (consent: DownloadConsent, signal?: AbortSignal): Promise<boolean> => {
+    // One download at a time (never two writers). A second ask while one runs shares it - unless
+    // that one was stopped (a rebuild stops the old one and asks again): then it waits for the old
+    // one to settle and starts its own, never handed the stopped one's "no".
+    while (inFlight) {
+      if (!inFlight.signal?.aborted) return inFlight.done
+      await inFlight.done.catch(() => undefined)
+    }
+    const mine: { done: Promise<boolean>; signal?: AbortSignal } = {
+      done: run(consent, signal).finally(() => {
+        if (inFlight === mine) inFlight = undefined
+      }),
+      ...(signal ? { signal } : {}),
+    }
+    inFlight = mine
+    return mine.done
+  }
   return {
     model,
     verify: (opts) => (opts?.full ? verifyModel(o.root, model) : modelSizesHold(o.root, model)),
-    // One download at a time: a second ask while one runs waits for it (never two writers).
-    download: (consent, signal) =>
-      (inFlight ??= run(consent, signal).finally(() => (inFlight = undefined))),
+    download,
     remove: async () => {
-      await inFlight?.catch(() => undefined)
+      while (inFlight) await inFlight.done.catch(() => undefined)
       await removeModel(o.root, model)
     },
     embedder: (id): DeviceEmbedder => createDeviceEmbedder({ id, spawn: () => spawn(data()) }),

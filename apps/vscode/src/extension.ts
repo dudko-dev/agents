@@ -429,7 +429,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
         remove: (id) => chats.remove(id),
       },
       mcp: {
-        state: async () => ({ type: 'mcp', ...mcp.items(await runner.mcpTools()) }),
+        state: async () => ({ type: 'mcp', ...(await mcp.items(await runner.mcpTools())) }),
         enable: async (name, enabled) => {
           await mcp.enable(name, enabled)
         },
@@ -511,7 +511,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     }),
     vscode.commands.registerCommand('dudkoAgent.openChat', openChat),
     vscode.commands.registerCommand('dudkoAgent.mcpSignIn', async () => {
-      const items = mcp.items({}).servers.filter((s) => s.oauth && s.enabled)
+      const items = (await mcp.items({})).servers.filter((s) => s.oauth && s.enabled)
       if (items.length === 0) {
         void vscode.window.showInformationMessage(
           'Agent: no MCP server signs in with OAuth (dudkoAgent.mcp.servers, "oauth": true).',

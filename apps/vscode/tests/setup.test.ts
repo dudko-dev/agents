@@ -303,3 +303,19 @@ test("the person's own model is kept while the server lists it, whatever its nam
   await f.setup.saveKey('openai-compatible', '', 'http://localhost:11434/v1')
   assert.equal(f.settings.get('model.id'), 'my-embed-tuned-chat')
 })
+
+test("guard: a key added while the chat has none it can run clears the following roles' old proxy", async () => {
+  const f = fixture((p) => (p === 'anthropic' ? listed('claude-sonnet-9') : listed('gpt-x')))
+  // openai without a key; the planner follows the main model, with the old provider's proxy.
+  f.settings.set('model.provider', 'openai')
+  f.settings.set('model.id', 'gpt-x')
+  f.settings.set('planner.baseUrl', 'https://proxy.example/v1')
+  f.settings.set('synthesizer.baseUrl', 'https://proxy.example/v1')
+  // A role on a provider of its own keeps its address.
+  f.settings.set('synthesizer.provider', 'openai')
+  await f.setup.saveKey('anthropic', 'sk-a')
+  assert.equal(f.settings.get('model.provider'), 'anthropic')
+  // The new key would have gone to the old provider's proxy.
+  assert.equal(f.settings.get('planner.baseUrl'), undefined)
+  assert.equal(f.settings.get('synthesizer.baseUrl'), 'https://proxy.example/v1')
+})

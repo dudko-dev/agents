@@ -121,7 +121,7 @@ test('guard: any change to what runs or where data goes is a new server (asked a
   assert.notEqual(fingerprintOf({ ...http, url: 'https://b/mcp' }), fingerprintOf(http))
   // The hash keeps an env value out of what is stored.
   assert.doesNotMatch(fp, /a$/)
-  assert.equal(describeServer(base), 'npx -y server-files  (env: TOKEN)')
+  assert.equal(describeServer(base), 'npx -y server-files  (env: TOKEN=••••)')
 })
 
 const config = (over: Record<string, unknown>) => {

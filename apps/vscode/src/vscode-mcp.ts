@@ -8,12 +8,12 @@
 // configuration only and listed OFF; the person switches one on in the panel (a modal shows what it
 // runs or where it connects - trusted workspaces only), which is remembered for THAT definition in
 // this workspace (`PROJECT_ON`, by fingerprint: a change in the file turns it off again). Its
-// `${input:id}` values are asked once and kept in SecretStorage; its variables are filled in only
-// when it starts.
-import { closeSync, openSync, readSync, statSync } from 'node:fs'
+// `${input:id}` values are asked once and kept in SecretStorage, per server; its variables are
+// filled in only when it starts. Nothing reaches it - no variable filled in, no connection, no
+// sign-in - unless the workspace is trusted and it is switched on and allowed (`mayReachMcpServer`).
+import { open } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { createHash } from 'node:crypto'
 import * as vscode from 'vscode'
 import {
   beginMcpOAuth,
@@ -25,9 +25,13 @@ import {
   type NodeOAuthProvider,
 } from '@dudko.dev/agent'
 import {
+  consentQuestion,
   describeServer,
   fingerprintOf,
+  mayReachMcpServer,
+  mcpInputKey,
   MCP_LIMITS,
+  originOf,
   readMcpServers,
   readProjectMcpServers,
   resolveMcpServer,
@@ -40,7 +44,6 @@ import type { McpItem } from './protocol.ts'
 
 const CONSENT = 'dudkoAgent.mcpConsent'
 const SECRET_PREFIX = 'dudkoAgent.mcpOAuth.'
-const INPUT_PREFIX = 'dudkoAgent.mcpInput.'
 /** The project servers switched on in this workspace, by fingerprint (workspace state). */
 const PROJECT_ON = 'dudkoAgent.mcpProjectOn'
 export const MCP_OAUTH_PATH = '/mcp-oauth'
@@ -59,16 +62,16 @@ const PROJECT_FILES: { rel: string; kind: McpProjectFile['kind'] }[] = [
 ]
 
 /** At most the bytes the reader takes, plus one (so a larger file is said to be larger). */
-const readCapped = (file: string): string | undefined => {
+const readCapped = async (file: string): Promise<string | undefined> => {
   try {
-    if (!statSync(file).isFile()) return undefined
-    const fd = openSync(file, 'r')
+    const fh = await open(file, 'r')
     try {
+      if (!(await fh.stat()).isFile()) return undefined
       const buf = Buffer.alloc(MCP_LIMITS.projectFileBytes + 1)
-      const n = readSync(fd, buf, 0, buf.length, 0)
-      return buf.subarray(0, n).toString('utf8')
+      const { bytesRead } = await fh.read(buf, 0, buf.length, 0)
+      return buf.subarray(0, bytesRead).toString('utf8')
     } finally {
-      closeSync(fd)
+      await fh.close()
     }
   } catch {
     return undefined
@@ -79,7 +82,7 @@ export interface VscodeMcp extends vscode.Disposable {
   /** The allowed, enabled servers as the core's config (asking about new ones first). */
   servers(): Promise<Record<string, IMcpServerConfig>>
   /** The panel's list. */
-  items(tools: Record<string, number>): { servers: McpItem[]; skipped: string[] }
+  items(tools: Record<string, number>): Promise<{ servers: McpItem[]; skipped: string[] }>
   enable(name: string, enabled: boolean): Promise<void>
   signIn(name: string): Promise<void>
   /** Forget the answers (the "allow" / "never" of every server). */
@@ -99,21 +102,24 @@ export const createVscodeMcp = (
       : undefined
   }
   const projectOn = (): string[] => context.workspaceState.get<string[]>(PROJECT_ON) ?? []
-  const projectFiles = (): McpProjectFile[] => {
+  const projectFiles = async (): Promise<McpProjectFile[]> => {
     const out: McpProjectFile[] = []
     for (const f of vscode.workspace.workspaceFolders ?? []) {
       if (f.uri.scheme !== 'file') continue
       for (const { rel, kind } of PROJECT_FILES) {
         const file = path.join(f.uri.fsPath, rel)
-        const text = readCapped(file)
+        const text = await readCapped(file)
         if (text !== undefined) out.push({ file, folder: f.uri.fsPath, text, kind })
       }
     }
     return out
   }
-  const read = () => {
+  const read = async () => {
     const user = readMcpServers(userValue())
-    const project = readProjectMcpServers(projectFiles(), new Set(user.servers.map((s) => s.name)))
+    const project = readProjectMcpServers(
+      await projectFiles(),
+      new Set(user.servers.map((s) => s.name)),
+    )
     const on = new Set(projectOn())
     return {
       servers: [
@@ -170,13 +176,10 @@ export const createVscodeMcp = (
 
   /** The modal: a new server (or a changed one) is started / connected to only on a yes. */
   const ask = async (s: McpServer): Promise<boolean> => {
-    const detail =
-      s.kind === 'stdio'
-        ? `It runs on this computer with your rights:\n\n${describeServer(s)}\n\nIts tools are offered to the agent, and every call is asked in the chat. Allow only a server you trust.`
-        : `The agent will connect to:\n\n${describeServer(s)}\n\nWhat the agent sends its tools goes there; every call is asked in the chat.`
-    const allow = s.kind === 'stdio' ? 'Allow and start' : 'Allow and connect'
+    // A project's server names its file (asked again after "Forget the MCP Servers I Allowed").
+    const { message, detail, allow } = consentQuestion(s)
     const picked = await vscode.window.showWarningMessage(
-      `Agent: ${s.kind === 'stdio' ? 'start' : 'connect to'} the MCP server "${s.name}"?`,
+      message,
       { modal: true, detail },
       allow,
       'Never',
@@ -189,11 +192,8 @@ export const createVscodeMcp = (
 
   /** Why a server did not start the last time (shown in the panel), by name. */
   const problems = new Map<string, string>()
-  const inputKey = (s: McpServer, id: string): string =>
-    `${INPUT_PREFIX}${createHash('sha256')
-      .update(s.project?.file ?? '')
-      .digest('hex')
-      .slice(0, 16)}.${id}`
+  // Per server and definition: another server of the same file never gets this one's value.
+  const inputKey = mcpInputKey
   /** Its `${input:id}` values: kept ones, the rest asked (only when `ask`); undefined = not given. */
   const inputsFor = async (
     s: McpServer,
@@ -229,8 +229,11 @@ export const createVscodeMcp = (
   const servers = async (): Promise<Record<string, IMcpServerConfig>> => {
     const out: Record<string, IMcpServerConfig> = {}
     problems.clear()
-    for (const s of read().servers) {
+    const trusted = vscode.workspace.isTrusted
+    for (const s of (await read()).servers) {
       if (!s.enabled) continue
+      // A project's server: only in a trusted workspace, after its switch-on modal.
+      if (s.project && !trusted) continue
       const fp = fingerprintOf(s)
       let answer = consent()[fp]
       if (!answer && notNow.has(fp)) continue
@@ -271,8 +274,18 @@ export const createVscodeMcp = (
 
   let pending: { name: string; provider: NodeOAuthProvider } | undefined
   const signIn = async (name: string): Promise<void> => {
-    const listed = read().servers.find((x) => x.name === name)
+    const listed = (await read()).servers.find((x) => x.name === name)
     if (!listed || listed.kind !== 'http' || !listed.oauth) return
+    // Before anything - a variable filled in, a discovery, a registration: a project's server only
+    // in a trusted workspace, switched on and allowed in its modal.
+    if (!mayReachMcpServer(listed, { trusted: vscode.workspace.isTrusted, consent: consent() })) {
+      void vscode.window.showWarningMessage(
+        listed.project
+          ? `Agent: switch on "${name}" (${originOf(listed)}) in a trusted workspace first - nothing is sent to it before that.`
+          : `Agent: switch on "${name}" first.`,
+      )
+      return
+    }
     const s = await ready(listed, false)
     if (typeof s === 'string' || s.kind !== 'http') {
       void vscode.window.showWarningMessage(`Agent: "${name}" cannot sign in yet: ${s}`)
@@ -346,17 +359,8 @@ export const createVscodeMcp = (
       changed()
       return
     }
-    const from = path.relative(s.project!.folder, s.project!.file)
-    const detail =
-      s.kind === 'stdio'
-        ? `Read from ${from} in this project. It runs on this computer with your rights:\n\n${describeServer(s)}\n\nIts tools are offered to the agent, and every call is asked in the chat. Switch on only a server you trust.`
-        : `Read from ${from} in this project. The agent will connect to:\n\n${describeServer(s)}\n\nWhat the agent sends its tools goes there; every call is asked in the chat.`
-    const allow = s.kind === 'stdio' ? 'Allow and start' : 'Allow and connect'
-    const picked = await vscode.window.showWarningMessage(
-      `Agent: switch on the project's MCP server "${s.name}"?`,
-      { modal: true, detail },
-      allow,
-    )
+    const { message, detail, allow } = consentQuestion(s, 'switch-on')
+    const picked = await vscode.window.showWarningMessage(message, { modal: true, detail }, allow)
     if (picked !== allow) {
       changed()
       return
@@ -377,9 +381,10 @@ export const createVscodeMcp = (
 
   return {
     servers,
-    items: (tools) => {
-      const r = read()
+    items: async (tools) => {
+      const r = await read()
       const answers = consent()
+      const trusted = vscode.workspace.isTrusted
       return {
         servers: r.servers.map((s) => ({
           name: s.name,
@@ -387,7 +392,9 @@ export const createVscodeMcp = (
           enabled: s.enabled,
           label: describeServer(s),
           consent: answers[fingerprintOf(s)] ?? 'ask',
-          oauth: s.kind === 'http' && s.oauth,
+          // "Sign in" only where it may reach the server (a project's: trusted, on, allowed).
+          oauth:
+            s.kind === 'http' && s.oauth && mayReachMcpServer(s, { trusted, consent: answers }),
           ...(tools[s.name] !== undefined ? { tools: tools[s.name]! } : {}),
           ...(s.project ? { file: path.relative(s.project.folder, s.project.file) } : {}),
           ...(problems.has(s.name) ? { problem: problems.get(s.name)! } : {}),
@@ -396,7 +403,8 @@ export const createVscodeMcp = (
       }
     },
     enable: async (name, enabled) => {
-      const listed = read().servers.find((x) => x.name === name)
+      const all = (await read()).servers
+      const listed = all.find((x) => x.name === name)
       if (listed?.project) {
         await enableProject(listed, enabled)
         return
@@ -405,7 +413,7 @@ export const createVscodeMcp = (
       const def = value?.[name]
       if (!value || !def || typeof def !== 'object') return
       // Switched on in the panel: asked again (a "Never" or a "Not now" is taken back).
-      const server = read().servers.find((x) => x.name === name)
+      const server = listed
       if (enabled && server) {
         const fp = fingerprintOf(server)
         notNow.delete(fp)

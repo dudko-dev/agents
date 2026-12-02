@@ -237,8 +237,13 @@ change it with the code.
   only in the panel, trusted only, after a modal (`enableProject`), kept per fingerprint in the
   workspace state (`PROJECT_ON`; the fingerprint names the file: a change turns it off); their
   variables filled only at start (`resolveMcpServer`: a variable never decides a URL's scheme or
-  host - `checkWrittenUrl` - and the URL is checked again), `${input:id}` asked once into
-  SecretStorage (`dudkoAgent.mcpInput.*`), a stdio server in its folder, OAuth if it has no
+  host - `checkWrittenUrl` - and the URL is checked again; the setting's servers expand a header's
+  `${env:NAME}` and nothing else), `${input:id}` asked once into SecretStorage per server
+  (`mcpInputKey`: by fingerprint - never another server's of the same file), nothing of a project's
+  server reached - variables, connection, "Sign in" (`signIn` and the panel's button) - unless
+  trusted, switched on and allowed (`mayReachMcpServer`); the modals (`consentQuestion`, naming a
+  project server's file) show header / env values as written, literals masked (`maskMcpValue`),
+  and every variable read (`variablesOf`); a stdio server in its folder, OAuth if it has no
   Authorization header (CIMD `https://agent.dudko.dev/oauth/vscode.json` for the desktop's
   redirect - the site's build checks it - else DCR); each
   server asked about in a modal before it starts / is connected to, the answer kept by

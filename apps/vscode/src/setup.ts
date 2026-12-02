@@ -227,6 +227,13 @@ export const createSetup = (deps: SetupDeps) => {
       await deps.write('model.provider', provider)
       // Another provider's address (a proxy, a server) is not this one's.
       await deps.write('model.baseUrl', local ? baseUrl : undefined)
+      // The roles that follow the main model follow it to this provider: an address they kept was
+      // the old provider's (this key must never go to it) - as `setModel` does.
+      for (const r of ['planner', 'synthesizer'] as const) {
+        if (!str(deps.read(`${ROLE_SETTING[r]}.provider`))) {
+          await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
+        }
+      }
       await deps.write('model.id', pickDefaultModel(provider, list)?.id ?? '')
     }
     deps.changed()
