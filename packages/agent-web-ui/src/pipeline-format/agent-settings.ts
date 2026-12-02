@@ -9,7 +9,7 @@
 //   writes goes into one tool call, so this bounds the largest file it can write at once.
 // - `maxSteps`: model rounds (tool calls and their results) within one step of its plan (the
 //   core's `maxStepsPerTask`).
-// - `thinking`: `off` | `low` | `medium` | `high` (the core's `thinking`).
+// - `thinking`: `off` | `low` | `medium` | `high` (the core's `thinking`; `off` = its 'none').
 // - `temperature`: 0-2.
 // Absent = the runner's defaults. A value of the wrong kind or out of range is refused by the
 // format's validator and left out by `nodeAgentSettingsOf`.

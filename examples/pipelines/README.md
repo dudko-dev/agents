@@ -112,6 +112,16 @@ validator, the JSON Schema and the converters. In short:
   private keys, JWTs, bearer credentials, `password=...`, long random runs), or any value under a
   key such as `apiKey` / `token` / `password`, is refused with the path where it is - and the
   value is not echoed.
+- **How a node's agent runs**: `settings.agent` (`maxOutputTokens`, `maxSteps`, `thinking`,
+  `temperature`; set in Studio's inspector) is applied as Pipeline Studio applies it in the page -
+  `maxOutputTokens` caps each call of the node's steps and of its answer (0 = no cap; unset:
+  16,000 - a node writes a whole file in one tool call - except for a node that thinks, which keeps
+  the agent's own rule, since reasoning counts against the cap), `maxSteps` is the agent's
+  `maxStepsPerTask` (unset: `AGENT_MAX_STEPS_PER_TASK`), `thinking` its thinking (`off` = none,
+  unset = the provider's default; it also applies to the node's route call). `temperature` is
+  **not applied** here (the Node agent has no temperature setting; the provider's default is
+  used): the run's log says so for each visit. The swarm's own pipelines (a session agent calling
+  one) do not read `settings.agent`.
 - A save is checked three ways: this executor's zod schema (`src/format-zod.ts`, held to the
   format's validator and JSON Schema by `tests/format.test.ts`), the format's validator (references
   between nodes and edges, routes, secret values), and the core's `validatePipeline` (the engine's

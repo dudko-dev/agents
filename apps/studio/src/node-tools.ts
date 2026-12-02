@@ -17,18 +17,26 @@ import { DEPLOY_RULES } from './deploy.ts'
  */
 export const NODE_AGENT_DEFAULTS = { maxOutputTokens: 16_000, maxSteps: 8 } as const
 
-/** A node's agent settings (`settings.agent`) as the core's config: the defaults where unset. */
+/**
+ * A node's agent settings (`settings.agent`) as the core's config: the defaults where unset. The
+ * executor applies the same fields and cap (`examples/pipelines/src/agent-settings.ts`): change both.
+ */
 export const agentSettingsConfig = (
   settings: Record<string, unknown> | undefined,
   onDevice: boolean,
 ): Partial<BrowserAgentConfig> => {
   const a = nodeAgentSettingsOf(settings)
   const out: Partial<BrowserAgentConfig> = {}
-  const cap = a.maxOutputTokens ?? (onDevice ? undefined : NODE_AGENT_DEFAULTS.maxOutputTokens)
+  // A node that thinks keeps the core's rule (no cap of ours: reasoning counts against it).
+  const thinks = a.thinking !== undefined && a.thinking !== 'off'
+  const cap =
+    a.maxOutputTokens ?? (onDevice || thinks ? undefined : NODE_AGENT_DEFAULTS.maxOutputTokens)
   if (cap !== undefined) out.limits = { perCall: { executor: cap, synthesizer: cap } }
   const steps = a.maxSteps ?? (onDevice ? undefined : NODE_AGENT_DEFAULTS.maxSteps)
   if (steps !== undefined) out.maxStepsPerTask = steps
-  if (a.thinking) out.thinking = a.thinking === 'off' ? false : a.thinking
+  // `off` is the core's explicit 'none' (`false` would be "the provider's default": a model that
+  // reasons by default would go on reasoning).
+  if (a.thinking) out.thinking = a.thinking === 'off' ? 'none' : a.thinking
   if (a.temperature !== undefined) out.temperature = a.temperature
   return out
 }

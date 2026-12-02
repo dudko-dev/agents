@@ -1,6 +1,7 @@
 // The Workflow of one run attempt (`run-<runId>-<attempt>`): attempt.ts over the real `step` and
 // the run's object. Thin on purpose - the logic replays in the unit tests.
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
+import { ignoredAgentSettings } from './agent-settings.ts'
 import { runAttempt, type IRunPort, type IStep } from './attempt.ts'
 import type { Env, IAttemptParams } from './env.ts'
 import { configOf, logOf, nodeConfigOf } from './runtime.ts'
@@ -20,7 +21,13 @@ export class RunWorkflow extends WorkflowEntrypoint<Env, IAttemptParams> {
       nodeMaxAttempts: cfg.nodeMaxAttempts,
       nodeTimeoutMs: cfg.nodeTimeoutMs,
       runVisit: createVisitRunner({
-        nodeConfig: (node) => nodeConfigOf(this.env)(node),
+        nodeConfig: (node) => {
+          const ignored = ignoredAgentSettings(node.settings)
+          if (ignored.length) {
+            log.warn('node agent settings not applied here', { runId, node: node.id, ignored })
+          }
+          return nodeConfigOf(this.env)(node)
+        },
         log: (level, message, fields) => log[level](message, { runId, ...fields }),
       }),
     })

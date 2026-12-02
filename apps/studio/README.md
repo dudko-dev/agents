@@ -63,7 +63,8 @@ The Studio opens straight into work - no executor, no account:
   of its plan, thinking, temperature. Left empty, a node runs with 16,000 tokens a call and 8
   rounds a step (`NODE_AGENT_DEFAULTS` in `src/node-tools.ts`) - room for a whole page in one write
   and for a write, a check and a fix; a model on this device keeps the core's own (its window is a
-  few thousand tokens). A step whose output still hits the cap is not taken as done: the core
+  few thousand tokens), and so does the cap of a node set to think (reasoning counts against it).
+  Thinking **off** turns it off (the core's `none`), not just "unset". A step whose output still hits the cap is not taken as done: the core
   marks it blocked and replans, and the node may write a long file in parts (`fs_write` with
   `append`).
 - **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a

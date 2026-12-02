@@ -85,7 +85,7 @@ test("agent settings: a node's settings.agent wins, the defaults fit a page, a m
   )
   assert.deepEqual(own.limits?.perCall, { executor: 0, synthesizer: 0 })
   assert.equal(own.maxStepsPerTask, 3)
-  assert.equal(own.thinking, false)
+  assert.equal(own.thinking, 'none', "off is the core's explicit none, not the provider default")
   assert.equal(own.temperature, 0.3)
   assert.equal(
     configureNode(base as never, { settings: { agent: { thinking: 'high' } } }, { onApproval })

@@ -14,6 +14,7 @@ import {
 } from 'swarm-cloudflare/worker'
 import { createLogger, type ILogger } from 'swarm-shared'
 import type { IEngineIssue } from './api.ts'
+import { withNodeAgentSettings } from './agent-settings.ts'
 import { executorConfig, type IExecutorConfig } from './config.ts'
 import { NATIVE_TOOL_NAMES, nativeTools } from './tools.ts'
 
@@ -89,5 +90,6 @@ export const runProblem = (doc: PipelineDocument): string | undefined => {
 
 export const nodeConfigOf = (env: object) => {
   const setup = setupOf(env)
-  return (node: PipelineNode) => pipelineNodeConfig(setup.config, node, setup.modelOf)
+  return (node: PipelineNode) =>
+    withNodeAgentSettings(pipelineNodeConfig(setup.config, node, setup.modelOf), node.settings)
 }

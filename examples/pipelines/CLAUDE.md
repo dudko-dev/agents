@@ -44,7 +44,9 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
   thin `cloudflare:workers` classes.
 - `src/config.ts` (this executor's env), `src/runtime.ts` (the agent setup from swarm-cloudflare,
   the resolvers, the engine check), `src/tools.ts` (the native tools a node may name),
-  `src/format-zod.ts` (the format as zod; `tests/format.test.ts` holds it to the ui module).
+  `src/format-zod.ts` (the format as zod; `tests/format.test.ts` holds it to the ui module),
+  `src/agent-settings.ts` (a node's `settings.agent` over its agent config - the same fields and
+  default cap as Studio's `node-tools.ts`: change both; `tests/agent-settings.test.ts`).
 - `tests/` (`node --test`, in `pnpm check`), `e2e/` (`wrangler dev`, `test:e2e`, `pipelines.yml`).
   `e2e/harness.ts` and `tests/helpers/script.ts` are also used by `apps/studio`'s Playwright tests:
   keep their exports.
