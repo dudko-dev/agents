@@ -9,6 +9,17 @@
 // Each side checks what it RECEIVES (`webviewMessageOf` in the host, `hostMessageOf` in the
 // webview): a message is plain data of a known shape and within bounds, or it is dropped.
 import { isWorkMode, type WorkMode } from './mode-names.ts'
+import {
+  MODEL_ID,
+  MODEL_ROLES,
+  PROVIDERS,
+  isProvider,
+  prefValueOf,
+  type ModelRole,
+  type ProviderId,
+  type RoleModel,
+  type SetupState,
+} from './setup-names.ts'
 
 /** The gateway's base URL as the webview sees it: `.invalid` never resolves (RFC 2606). */
 export const BRIDGE_BASE_URL = 'https://agent.vscode.invalid'
@@ -49,6 +60,23 @@ export type WebviewMessage =
   | { type: 'command'; command: 'setApiKey' | 'openSettings' }
   /** The person picked the chat's mode (the header's picker, `/mode`). */
   | { type: 'mode'; mode: WorkMode }
+  /**
+   * The setup card's Save: the key goes to the host ONCE (it keeps it in SecretStorage; the
+   * webview clears its field) - with the server's address for an OpenAI-compatible one.
+   */
+  | { type: 'setup-key'; provider: ProviderId; key: string; baseUrl?: string }
+  | { type: 'remove-key'; provider: ProviderId }
+  /** The provider's models, for the model chip (`fresh`: read the listing again). */
+  | { type: 'list-models'; provider: ProviderId; fresh?: boolean }
+  /** A role's model ('' for the planner / the answer: the main model). */
+  | { type: 'set-model'; role: ModelRole; provider: ProviderId; model: string }
+  /** One of the settings panel's switches (`PREF_GROUPS`). */
+  | { type: 'set-pref'; key: string; value: boolean | string }
+
+/** Characters of a key the webview may send (as `keys.ts`'s `KEY_MAX_CHARS`). */
+export const SETUP_KEY_CHARS = 4096
+/** Models of one `models` message. */
+export const MODELS_MAX = 500
 
 /**
  * The keys an editor context may carry (`editor-context.ts` decides which, by the switches; the
@@ -76,6 +104,20 @@ export type HostMessage =
   | { type: 'new-chat' }
   /** The chat's mode now (the picker shows it). */
   | { type: 'mode'; mode: WorkMode }
+  /** Open the chat's settings panel (the "Agent: Set API Key…" command). */
+  | { type: 'show-settings' }
+  /** The setup now: what the setup card, the model chip and the settings panel show. */
+  | { type: 'setup'; state: SetupState }
+  /** A provider's models (for the chip); `suggested`: the default pick; `error`: why none. */
+  | {
+      type: 'models'
+      provider: ProviderId
+      models: { id: string; label: string }[]
+      suggested?: string
+      error?: string
+    }
+  /** What a setup action did (`error`: in words, for the card). */
+  | { type: 'setup-result'; action: SetupAction; ok: boolean; error?: string }
   | { type: 'response'; id: string; status: number; headers: HeaderList }
   | { type: 'chunk'; id: string; data: string }
   | { type: 'end'; id: string }
@@ -90,6 +132,54 @@ const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
+
+export const SETUP_ACTIONS = ['key', 'remove-key', 'model', 'pref'] as const
+export type SetupAction = (typeof SETUP_ACTIONS)[number]
+
+const isRole = (v: unknown): v is ModelRole =>
+  typeof v === 'string' && (MODEL_ROLES as readonly string[]).includes(v)
+const textOf = (v: unknown, max: number): string | undefined =>
+  typeof v === 'string' && v.length <= max && !/[\r\n\0]/.test(v) ? v : undefined
+
+const roleModelOf = (v: unknown): RoleModel | undefined | null => {
+  if (v === undefined) return undefined
+  if (!isRecord(v) || !isProvider(v.provider)) return null
+  if (typeof v.model !== 'string' || !MODEL_ID.test(v.model)) return null
+  return { provider: v.provider, model: v.model }
+}
+
+/** A setup state from the host, checked: every field known and bounded, no key in it. */
+export const setupStateOf = (raw: unknown): SetupState | undefined => {
+  if (!isRecord(raw) || !isRecord(raw.keys) || !isRecord(raw.prefs)) return undefined
+  if (typeof raw.ready !== 'boolean') return undefined
+  const keys = {} as Record<ProviderId, boolean>
+  for (const p of PROVIDERS) keys[p] = raw.keys[p] === true
+  for (const k of Object.keys(raw.keys)) if (!isProvider(k)) return undefined
+  const prefs: Record<string, boolean | string> = {}
+  for (const [k, v] of Object.entries(raw.prefs)) {
+    const value = prefValueOf(k, v)
+    if (value === undefined) return undefined
+    prefs[k] = value
+  }
+  const out: SetupState = { keys, ready: raw.ready, prefs }
+  for (const role of ['main', 'planner', 'synthesizer'] as const) {
+    const m = roleModelOf(raw[role])
+    if (m === null) return undefined
+    if (m) out[role] = m
+  }
+  if (raw.baseUrl !== undefined) {
+    const u = textOf(raw.baseUrl, 2048)
+    if (u === undefined) return undefined
+    out.baseUrl = u
+  }
+  if (raw.missing !== undefined) {
+    if (raw.missing !== 'provider' && raw.missing !== 'key' && raw.missing !== 'model') {
+      return undefined
+    }
+    out.missing = raw.missing
+  }
+  return out
+}
 
 /** The path of a gateway URL under {@link BRIDGE_BASE_URL}, or `undefined` for any other URL. */
 export const bridgePathOf = (url: string): string | undefined => {
@@ -158,6 +248,34 @@ export const webviewMessageOf = (raw: unknown): WebviewMessage | undefined => {
         : undefined
     case 'mode':
       return isWorkMode(raw.mode) ? { type: 'mode', mode: raw.mode } : undefined
+    case 'setup-key': {
+      if (!isProvider(raw.provider)) return undefined
+      const key = textOf(raw.key, SETUP_KEY_CHARS)
+      if (key === undefined) return undefined
+      if (raw.baseUrl !== undefined) {
+        const baseUrl = textOf(raw.baseUrl, 2048)
+        if (baseUrl === undefined) return undefined
+        return { type: 'setup-key', provider: raw.provider, key, baseUrl }
+      }
+      return { type: 'setup-key', provider: raw.provider, key }
+    }
+    case 'remove-key':
+      return isProvider(raw.provider) ? { type: 'remove-key', provider: raw.provider } : undefined
+    case 'list-models':
+      if (!isProvider(raw.provider)) return undefined
+      return raw.fresh === true
+        ? { type: 'list-models', provider: raw.provider, fresh: true }
+        : { type: 'list-models', provider: raw.provider }
+    case 'set-model':
+      if (!isRole(raw.role) || !isProvider(raw.provider) || typeof raw.model !== 'string') {
+        return undefined
+      }
+      if (!(raw.model === '' ? raw.role !== 'main' : MODEL_ID.test(raw.model))) return undefined
+      return { type: 'set-model', role: raw.role, provider: raw.provider, model: raw.model }
+    case 'set-pref': {
+      const value = prefValueOf(raw.key, raw.value)
+      return value === undefined ? undefined : { type: 'set-pref', key: raw.key as string, value }
+    }
     default:
       return undefined
   }
@@ -177,6 +295,44 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
     }
     case 'new-chat':
       return { type: 'new-chat' }
+    case 'show-settings':
+      return { type: 'show-settings' }
+    case 'setup': {
+      const state = setupStateOf(raw.state)
+      return state ? { type: 'setup', state } : undefined
+    }
+    case 'models': {
+      if (!isProvider(raw.provider) || !Array.isArray(raw.models)) return undefined
+      if (raw.models.length > MODELS_MAX) return undefined
+      const models: { id: string; label: string }[] = []
+      for (const m of raw.models) {
+        if (!isRecord(m) || typeof m.id !== 'string' || !MODEL_ID.test(m.id)) return undefined
+        const label = textOf(m.label, 200)
+        if (label === undefined) return undefined
+        models.push({ id: m.id, label })
+      }
+      const out: HostMessage = { type: 'models', provider: raw.provider, models }
+      if (raw.suggested !== undefined) {
+        if (typeof raw.suggested !== 'string' || !MODEL_ID.test(raw.suggested)) return undefined
+        out.suggested = raw.suggested
+      }
+      if (raw.error !== undefined) {
+        if (typeof raw.error !== 'string') return undefined
+        out.error = raw.error.slice(0, 500)
+      }
+      return out
+    }
+    case 'setup-result': {
+      if (!(SETUP_ACTIONS as readonly string[]).includes(raw.action as string)) return undefined
+      if (typeof raw.ok !== 'boolean') return undefined
+      if (raw.error !== undefined && typeof raw.error !== 'string') return undefined
+      return {
+        type: 'setup-result',
+        action: raw.action as SetupAction,
+        ok: raw.ok,
+        ...(typeof raw.error === 'string' ? { error: raw.error.slice(0, 500) } : {}),
+      }
+    }
     case 'mode':
       return isWorkMode(raw.mode) ? { type: 'mode', mode: raw.mode } : undefined
     case 'context': {

@@ -18,6 +18,13 @@
     cap, wrapped around every tool's `execute`), `tool-search.ts`,
     `caching.ts` (system breakpoint + rolling message breakpoint),
     `context-editing.ts` (stale tool results → stubs inside a step's loop),
+    `preserved-thinking.ts` (pure, no imports: Anthropic's signed thinking dropped after the first
+    message a round edited - stubs, a picture taken out, another tool set - or the API refuses the
+    whole request; wired in `executor.ts`'s `prepareStep` before the cache breakpoint; a COPY of
+    the browser sibling's `src/llm/preserved-thinking.ts`, byte for byte -
+    `tests/preserved-thinking.test.ts` compares them and the scripted Messages API
+    `tests/helpers/anthropic-thinking.ts`, and runs the whole agent against it; a mutation check
+    for any change),
     `subagent.ts` + `subagent-worker.ts` (worker entry, built to
     `dist/subagent-worker.js`).
   - `learning.ts` (`config.learning`: `save_skill` / `forget_skill` write the agent's own lessons

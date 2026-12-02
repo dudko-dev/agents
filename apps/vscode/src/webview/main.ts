@@ -7,6 +7,8 @@ import { createBridgeFetch } from '../bridge.ts'
 import { MODE_HINTS, MODE_LABELS, WORK_MODES, isWorkMode, type WorkMode } from '../mode-names.ts'
 import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol.ts'
 import { testRunView } from '../test-run.ts'
+import { createSetupUi } from './setup-ui.ts'
+import { applyVscodeTheme } from './theme.ts'
 
 interface VsCodeApi {
   postMessage(message: WebviewMessage): void
@@ -28,6 +30,7 @@ interface ChatElement extends HTMLElement {
 
 const vscode = acquireVsCodeApi()
 const bridge = createBridgeFetch((message) => vscode.postMessage(message))
+const setup = createSetupUi((message) => vscode.postMessage(message))
 
 /** The theme VS Code draws: `vscode-light`, `vscode-dark`, `vscode-high-contrast(-light)`. */
 const themeOf = (body: HTMLElement): 'light' | 'dark' =>
@@ -46,12 +49,13 @@ const pickMode = (next: WorkMode): void => {
   vscode.postMessage({ type: 'mode', mode: next })
 }
 
-/** The header: the mode picker (the host decides what each mode may do). */
+/** The header: the model chip, the mode picker (the host decides what each mode may do), the gear. */
 const header = (): HTMLElement => {
   const bar = document.createElement('div')
   bar.className = 'mode-bar'
   const label = document.createElement('label')
   label.htmlFor = 'mode'
+  label.className = 'visually-hidden'
   label.textContent = 'Mode'
   const select = document.createElement('select')
   select.id = 'mode'
@@ -71,7 +75,7 @@ const header = (): HTMLElement => {
     }
   })
   picker = select
-  bar.append(label, select)
+  bar.append(setup.chip, label, select, setup.gear)
   return bar
 }
 
@@ -150,7 +154,16 @@ const mount = (lang: string, sessionId: string | undefined): void => {
     vscode.postMessage({ type: 'session', sessionId: id ?? null })
   })
   el.backend = BRIDGE_BASE_URL
-  document.getElementById('root')!.append(header(), el)
+  document.getElementById('root')!.append(header(), setup.panel, setup.card, el)
+  applyVscodeTheme(el)
+  // Not set up yet (no key, no model): the setup card in the chat's place, never a message
+  // telling the person to run a command.
+  const show = (ready: boolean) => {
+    el.hidden = !ready
+    setup.card.hidden = ready
+  }
+  setup.onChange(show)
+  show(setup.state()?.ready ?? true)
   chat = el
   new MutationObserver(() => {
     chat?.setAttribute('theme', themeOf(document.body))
@@ -174,6 +187,13 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
     }
   } else if (message.type === 'new-chat') {
     if (chat) chat.session = undefined
+  } else if (
+    message.type === 'setup' ||
+    message.type === 'models' ||
+    message.type === 'setup-result' ||
+    message.type === 'show-settings'
+  ) {
+    setup.receive(message)
   } else bridge.receive(message)
 })
 

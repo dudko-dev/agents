@@ -1,33 +1,47 @@
 /* The chat in VS Code's colours: the element's theme tokens set on the element (a rule on the
-   element wins over the chat's own :host defaults), from the editor's theme variables. */
+   element wins over the chat's own :host defaults), from the editor's theme variables - so it
+   follows any light, dark or high-contrast theme. A few rules the tokens cannot reach are adopted
+   into the chat's shadow root (`src/webview/theme.ts`). */
 html,
 body {
   height: 100%;
   margin: 0;
   padding: 0;
   background: var(--vscode-sideBar-background);
+  color: var(--vscode-foreground);
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
 }
 
 #root {
   height: 100%;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
-/* The mode picker above the chat. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* The header: the model chip, the mode picker, the gear. */
 .mode-bar {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
   border-bottom: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
-  font-family: var(--vscode-font-family);
-  font-size: var(--vscode-font-size);
   color: var(--vscode-descriptionForeground);
+  position: relative;
 }
 
-.mode-bar select {
-  flex: 1;
+.mode-bar select,
+.setup-select {
   min-width: 0;
   color: var(--vscode-dropdown-foreground);
   background: var(--vscode-dropdown-background);
@@ -35,6 +49,311 @@ body {
   border-radius: 2px;
   padding: 2px 4px;
   font: inherit;
+}
+
+.mode-bar select {
+  flex: 1;
+}
+
+.setup-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 55%;
+  min-width: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--vscode-widget-border, var(--vscode-dropdown-border, transparent));
+  border-radius: 10px;
+  background: var(--vscode-badge-background, var(--vscode-input-background));
+  color: var(--vscode-badge-foreground, var(--vscode-foreground));
+  font: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.setup-chip__provider {
+  opacity: 0.8;
+}
+
+.setup-chip__model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setup-gear,
+.setup-close {
+  border: 0;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  font-size: 15px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.setup-gear:hover,
+.setup-close:hover,
+.setup-chip:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: 1px;
+}
+
+/* The chip's menu: the model (and a model per role). */
+.setup-menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 2px);
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background: var(--vscode-quickInput-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-quickInput-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgb(0 0 0 / 0.3));
+}
+
+.setup-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 4px 6px;
+  align-items: center;
+}
+
+.setup-role__label {
+  grid-column: 1 / -1;
+  color: var(--vscode-descriptionForeground);
+}
+
+.setup-more summary {
+  cursor: pointer;
+  color: var(--vscode-textLink-foreground);
+  margin-bottom: 6px;
+}
+
+.setup-more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* The quick start card, in the chat's place until the agent is set up. */
+.setup-card {
+  flex: 1;
+  overflow: auto;
+  padding: 16px;
+}
+
+.setup-card[hidden],
+dd-agent-chat[hidden] {
+  display: none;
+}
+
+.setup-title {
+  font-size: 1.15em;
+  font-weight: 600;
+  margin: 0 0 6px;
+  color: var(--vscode-foreground);
+}
+
+.setup-lead {
+  margin: 0 0 12px;
+  color: var(--vscode-descriptionForeground);
+}
+
+.setup-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.setup-provider {
+  padding: 8px 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--vscode-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-widget-border, transparent));
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.setup-provider:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.setup-provider[aria-pressed='true'] {
+  border-color: var(--vscode-focusBorder);
+  background: var(--vscode-list-activeSelectionBackground, var(--vscode-input-background));
+  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+}
+
+.setup-ok,
+.setup-key__state.is-on {
+  color: var(--vscode-testing-iconPassed, var(--vscode-foreground));
+}
+
+.setup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.setup-input {
+  font: inherit;
+  padding: 4px 6px;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, transparent);
+  border-radius: 2px;
+}
+
+.setup-input::placeholder {
+  color: var(--vscode-input-placeholderForeground);
+}
+
+.setup-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.setup-primary {
+  font: inherit;
+  padding: 4px 14px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  color: var(--vscode-button-foreground);
+  background: var(--vscode-button-background);
+  cursor: pointer;
+}
+
+.setup-primary:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+
+.setup-primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.setup-small {
+  font: inherit;
+  padding: 1px 8px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  color: var(--vscode-button-secondaryForeground);
+  background: var(--vscode-button-secondaryBackground);
+  cursor: pointer;
+}
+
+.setup-small:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+
+.setup-link {
+  color: var(--vscode-textLink-foreground);
+}
+
+.setup-link:hover {
+  color: var(--vscode-textLink-activeForeground);
+}
+
+.setup-error {
+  margin: 0;
+  color: var(--vscode-errorForeground);
+}
+
+.setup-note {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: 0.92em;
+}
+
+/* The settings panel, over the chat. */
+.setup-panel:empty {
+  display: none;
+}
+
+.setup-panel {
+  position: absolute;
+  z-index: 20;
+  inset: 0;
+  overflow: auto;
+  padding: 12px 16px 24px;
+  background: var(--vscode-sideBar-background);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.setup-panel__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.setup-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vscode-widget-border, var(--vscode-panel-border, transparent));
+}
+
+.setup-group__title {
+  margin: 0;
+  font-size: 0.85em;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vscode-foreground);
+}
+
+.setup-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.setup-key__name {
+  flex: 1;
+  min-width: 0;
+}
+
+.setup-key__state {
+  color: var(--vscode-descriptionForeground);
+}
+
+.setup-pref {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.setup-pref--check {
+  justify-content: flex-start;
+}
+
+.setup-pref input[type='checkbox'] {
+  accent-color: var(--vscode-checkbox-background, var(--vscode-button-background));
 }
 
 dd-agent-chat {
@@ -48,7 +367,8 @@ dd-agent-chat {
   --awr-subtle: var(--vscode-input-background);
   --awr-accent: var(--vscode-button-background);
   --awr-accent-fg: var(--vscode-button-foreground);
-  --awr-assistant-bg: var(--vscode-editor-inactiveSelectionBackground);
+  /* An answer is text on the panel: no slab behind it (theme.ts takes the bubble off too). */
+  --awr-assistant-bg: transparent;
   --awr-danger: var(--vscode-errorForeground);
   --awr-warn: var(--vscode-editorWarning-foreground);
   --awr-ok: var(--vscode-testing-iconPassed);

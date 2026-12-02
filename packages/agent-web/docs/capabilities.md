@@ -283,6 +283,14 @@ await agent.compact()           // manual: summarise the stored transcript now
   knows what it did. Clearing is sticky, so the cached prefix doesn't flip back.
   A picture or a file in a tool result (a host tool's `toModelOutput` content) counts
   `MEDIA_PART_TOKENS` (1 600) in the loop's estimate, never its bytes as text.
+  An edit like this would make Anthropic refuse the thinking blocks after it (a signature binds a
+  block to everything before it): the loop drops the signed thinking of the assistant turns after
+  the first edited message and keeps the rest (`createSignedThinkingGuard`,
+  `isSignedReasoningPart`; the same for a picture taken out of a tool result and for a change of
+  the active tools). Text, tool calls and other providers' reasoning are never touched. With a
+  thinking budget (Anthropic's manual mode, where the turn being continued must start with its
+  thinking) a step makes no such edit at all: nothing is cleared, a picture stays, the tools stay
+  those of the step's start (`isManualThinking`).
 
 **What "fits" means.** The threshold is a share of the window (85% by default) and it is
 judged on the **whole context** of the next call: the fixed prompt (stage instructions, tool

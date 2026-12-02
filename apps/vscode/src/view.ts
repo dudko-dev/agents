@@ -5,6 +5,7 @@ import * as vscode from 'vscode'
 import type { FetchHandler } from './bridge.ts'
 import type { WorkMode } from './mode-names.ts'
 import type { HostMessage } from './protocol.ts'
+import type { Setup } from './setup.ts'
 import { createViewChannel, webviewHtml } from './view-channel.ts'
 
 export const VIEW_ID = 'dudkoAgent.chat'
@@ -18,7 +19,7 @@ const nonceOf = (): string => {
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
   #view: vscode.WebviewView | undefined
-  #channels = new Set<{ dispose(): void }>()
+  #channels = new Set<{ dispose(): void; refreshSetup(): void }>()
 
   constructor(
     private readonly context: vscode.ExtensionContext,
@@ -26,6 +27,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     private readonly onCommand: (command: 'setApiKey' | 'openSettings') => void,
     private readonly editorContext?: () => Record<string, string>,
     private readonly modes?: { get: () => WorkMode; set: (mode: WorkMode) => void },
+    private readonly setup?: Setup,
   ) {}
 
   resolveWebviewView(view: vscode.WebviewView): void {
@@ -41,6 +43,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       onCommand: this.onCommand,
       ...(this.editorContext ? { context: this.editorContext } : {}),
       ...(this.modes ? { mode: this.modes.get, setMode: this.modes.set } : {}),
+      ...(this.setup ? { setup: this.setup } : {}),
     })
     this.#channels.add(channel)
     view.webview.html = webviewHtml({
@@ -73,6 +76,16 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
   /** The chat's mode changed (a command, the picker of another view): the picker shows it. */
   postMode(mode: WorkMode): void {
     void this.#view?.webview.postMessage({ type: 'mode', mode } satisfies HostMessage)
+  }
+
+  /** The settings or the keys changed: the chat's setup card, chip and panel show it. */
+  refreshSetup(): void {
+    for (const c of this.#channels) c.refreshSetup()
+  }
+
+  /** Open the chat's settings panel (the Keys section). */
+  showSettings(): void {
+    void this.#view?.webview.postMessage({ type: 'show-settings' } satisfies HostMessage)
   }
 
   dispose(): void {
