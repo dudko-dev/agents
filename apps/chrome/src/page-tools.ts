@@ -245,7 +245,7 @@ export const fencePageText = (text: string, nonce: string): string => {
   return `${begin}\n${text.split(nonce).join('…')}\n${end}`
 }
 
-const randomNonce = (): string => {
+export const randomNonce = (): string => {
   const bytes = new Uint8Array(6)
   crypto.getRandomValues(bytes)
   return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
@@ -289,7 +289,7 @@ export class PageToolError extends Error {
 }
 
 /** The worker's answer, or the error it gave. */
-const call = async (
+export const call = async (
   send: SendToWorker,
   op: PageOp,
   args: unknown,
@@ -301,7 +301,7 @@ const call = async (
     : {}
 }
 
-interface Target {
+export interface Target {
   site: string
   url: string
   title: string
@@ -316,7 +316,8 @@ export const cardName = (e: { role: string; name: string }): string =>
   e.name ? `${e.role} “${e.name}”` : e.role
 
 /** The tab as a card names it: its title and site. */
-const tabLabel = (t: Target): string => `${t.title ? `${t.title.slice(0, 80)} — ` : ''}${t.site}`
+export const tabLabel = (t: Target): string =>
+  `${t.title ? `${t.title.slice(0, 80)} — ` : ''}${t.site}`
 
 /** What each page tool does, as the first line of its consent card. */
 const CARD_ACTION: Record<string, string> = {

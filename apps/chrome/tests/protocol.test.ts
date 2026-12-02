@@ -56,6 +56,14 @@ test('parseRequest accepts a valid request of every operation', () => {
     debugger_state: {},
     debugger_detach: {},
     context_script: { on: true },
+    webmcp_list: { tabId: 1 },
+    webmcp_call: {
+      tabId: 1,
+      doc: 'doc01',
+      site: 'example.com',
+      name: 'add_to_cart',
+      input: '{"item":"pizza"}',
+    },
   }
   assert.deepEqual(Object.keys(valid).sort(), [...BROWSER_OPS].sort())
   for (const [op, args] of Object.entries(valid)) {

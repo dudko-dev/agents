@@ -67,8 +67,8 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         your files and chats. The models you download for search by meaning or speech to text are
         kept in the extension's cache. The app's settings and the list of your MCP servers (their addresses,
         never a secret) are in the extension's Web Storage. In <code>chrome.storage.local</code>:
-        your rule for each site (allow, ask, deny), the page-context switches and the DevTools
-        switch.
+        your rule for each site (allow, ask, deny), the page-context switches, the DevTools
+        switch and the switch for sites' own tools.
       </p>
       <p>
         <strong>Read only when the agent needs it, and only where you allowed it.</strong> The titles
@@ -79,7 +79,12 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         read. With DevTools access on, the agent can also run JavaScript it wrote in a page
         you granted - only after you see the whole code and allow it, every time; what that code
         returns goes to the model provider like the rest of the page. The page context (the active tab's address and title, the selected text, the focused
-        element's label - never what is typed in it) is off until you turn it on. Incognito windows, browser pages and the extension stores are never read or
+        element's label - never what is typed in it) is off until you turn it on. With "Use sites'
+        own tools (WebMCP)" on (off by default), the agent can read the list of tools a page you
+        granted offers to agents (their names, descriptions and inputs) and call one - only after
+        you see the site, the tool and its input and allow it, every time; that input goes to the
+        page (and from there wherever that site's own code sends it), and what the tool returns goes
+        to the model provider like the rest of the page. Incognito windows, browser pages and the extension stores are never read or
         acted on.
       </p>
       <p>

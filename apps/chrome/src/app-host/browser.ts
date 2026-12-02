@@ -14,6 +14,7 @@ import {
 import { DEVTOOLS_KEY, request } from '../protocol.ts'
 import { parseSiteRules, ruleFor, siteOf, SITE_RULES_KEY, type SiteRule } from '../site-rules.ts'
 import type { SiteRules } from '../site-rules.ts'
+import { WEBMCP_KEY } from '../webmcp.ts'
 
 /**
  * What the side panel knows of the browser, for the extension's part of the app (`index.ts`): the
@@ -46,6 +47,8 @@ export interface BrowserSnapshot {
   /** The sites with a rule or a grant, sorted. */
   sites: SiteRow[]
   devtools: boolean
+  /** The person's switch for sites' own tools (WebMCP), off by default. */
+  webmcp: boolean
   /** The microphone's permission for the extension's origin. */
   mic: 'granted' | 'denied' | 'prompt' | 'unknown'
   /** A card is waiting because this site's rule is Ask (the page tools' `onAsk`). */
@@ -59,6 +62,7 @@ const EMPTY: BrowserSnapshot = {
   siteGranted: false,
   sites: [],
   devtools: false,
+  webmcp: false,
   mic: 'unknown',
 }
 
@@ -113,7 +117,7 @@ const refresh = async (): Promise<void> => {
       rule: Object.hasOwn(snapshot.rules, s) ? snapshot.rules[s] : 'ask',
       granted: await hasAccess(s),
     })
-  const stored = await chrome.storage.local.get(DEVTOOLS_KEY).catch(() => ({}))
+  const stored = await chrome.storage.local.get([DEVTOOLS_KEY, WEBMCP_KEY]).catch(() => ({}))
   set({
     loaded: true,
     activeTab,
@@ -121,6 +125,7 @@ const refresh = async (): Promise<void> => {
     siteGranted: readable ? await hasAccess(readable) : false,
     sites,
     devtools: (stored as Record<string, unknown>)[DEVTOOLS_KEY] === true,
+    webmcp: (stored as Record<string, unknown>)[WEBMCP_KEY] === true,
   })
 }
 
@@ -175,7 +180,7 @@ export const start = (): void => {
     if (area !== 'local') return
     if (changes[SITE_RULES_KEY]) set({ rules: parseSiteRules(changes[SITE_RULES_KEY].newValue) })
     if (changes[CONTEXT_KEY]) set({ switches: parseContextSwitches(changes[CONTEXT_KEY].newValue) })
-    if (changes[SITE_RULES_KEY] || changes[DEVTOOLS_KEY]) void refresh()
+    if (changes[SITE_RULES_KEY] || changes[DEVTOOLS_KEY] || changes[WEBMCP_KEY]) void refresh()
   })
   // DevTools stays attached only while the panel is open.
   addEventListener('pagehide', () => {
@@ -218,6 +223,16 @@ export const setDevtools = async (on: boolean): Promise<void> => {
   if (!on) await chrome.runtime.sendMessage(request('debugger_detach', {})).catch(() => {})
   await refresh()
 }
+
+/** The switch for sites' own tools (`WEBMCP_KEY`, read by the worker on every use). */
+export const setWebmcp = async (on: boolean): Promise<void> => {
+  set({ webmcp: on })
+  await chrome.storage.local.set({ [WEBMCP_KEY]: on })
+  await refresh()
+}
+
+/** The site tools are mounted while this is true (`withSiteTools`). */
+export const webmcpOn = (): boolean => snapshot.webmcp
 
 /** One of the three page-context switches. */
 export const setSwitch = async (key: keyof ContextSwitches, on: boolean): Promise<void> => {

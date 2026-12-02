@@ -3,6 +3,8 @@ import type { TabLike } from './handlers.ts'
 import { runPageCommand, type PageCommand, type PageReply } from './page/commands.ts'
 import type { PAGE_OP_SCHEMAS, PageOp } from './page-schemas.ts'
 import { siteOf } from './site-rules.ts'
+import { runWebMcpCommand, type WebMcpPageCommand } from './page/webmcp-page.ts'
+import { NO_WEBMCP, sanitizeCallReply, sanitizeToolList, SITE_TOOL_TIMEOUT_MS } from './webmcp.ts'
 import type { z } from 'zod'
 
 /**
@@ -50,6 +52,7 @@ export interface PageChromeLike {
   scripting: {
     executeScript: (injection: {
       target: { tabId: number; frameIds?: number[] }
+      world?: 'MAIN' | 'ISOLATED'
       files?: string[]
       func?: (...args: never[]) => unknown
       args?: unknown[]
@@ -71,6 +74,11 @@ export interface PageChromeLike {
   }
   /** The person's DevTools switch (`DEVTOOLS_KEY` in `chrome.storage.local`), read on every use. */
   devtoolsOn: () => Promise<boolean>
+  /**
+   * The person's switch for sites' own tools (`WEBMCP_KEY` in `chrome.storage.local`), read on
+   * every use; absent = off.
+   */
+  webmcpOn?: () => Promise<boolean>
   debugger?: {
     attach: (target: Target, version: string) => Promise<void>
     detach: (target: Target) => Promise<void>
@@ -280,6 +288,32 @@ export const createPageHandlers = (api: PageChromeLike) => {
       throw new PageError(
         `The page in tab ${tabId} changed since the person was asked (it navigated or reloaded): nothing was done. Take a new page_snapshot or page_screenshot`,
       )
+  }
+
+  /**
+   * Run the WebMCP function in the page's OWN world (where `modelContext` lives), top frame only.
+   * What comes back is the page's: the caller sanitizes it.
+   */
+  const inPage = async (tabId: number, cmd: WebMcpPageCommand): Promise<unknown> =>
+    (
+      await withTimeout(
+        api.scripting.executeScript({
+          target: { tabId, frameIds: [0] },
+          world: 'MAIN',
+          func: runWebMcpCommand as never,
+          args: [cmd],
+        }),
+        SITE_TOOL_TIMEOUT_MS + 2000,
+        cmd.cmd === 'call'
+          ? `The site's tool did not answer in ${SITE_TOOL_TIMEOUT_MS / 1000} s - it MAY STILL HAVE RUN (the site's code was started): look at the page (page_snapshot) before calling it again, never call it again blindly`
+          : `The page did not list its tools in ${SITE_TOOL_TIMEOUT_MS / 1000} s`,
+      )
+    )[0]?.result
+
+  /** The switch, then the tab judged and granted: in this order, before the page is touched. */
+  const webmcpGranted = async (tabId: number) => {
+    if (!api.webmcpOn || !(await api.webmcpOn())) throw new PageError(NO_WEBMCP)
+    return granted(tabId)
   }
 
   const debuggerGranted = async () =>
@@ -651,6 +685,45 @@ export const createPageHandlers = (api: PageChromeLike) => {
         }
       }
       return { on }
+    },
+    webmcp_list: async ({ tabId }) => {
+      const { site } = await webmcpGranted(tabId)
+      return { site, ...sanitizeToolList(await inPage(tabId, { cmd: 'list' })) }
+    },
+    webmcp_call: async ({ tabId, doc, site, name, input }) => {
+      const t = await webmcpGranted(tabId)
+      // The site and the document the person was asked about: another one gets nothing.
+      if (t.site !== site)
+        throw new PageError(
+          `Tab ${tabId} is on ${t.site} now, not ${site} the person was asked about: nothing was done`,
+        )
+      await sameDocument(tabId, doc)
+      const reply = sanitizeCallReply(
+        await inPage(tabId, { cmd: 'call', name, input, timeoutMs: SITE_TOOL_TIMEOUT_MS }),
+      )
+      if (reply.kind === 'unavailable')
+        throw new PageError(`The page in tab ${tabId} offers no WebMCP tools now`)
+      if (reply.kind === 'missing')
+        throw new PageError(`${site} has no tool named ${name} now: call site_tools_list`)
+      // A navigation while the call ran: what it did, it did on a page the card was not about.
+      const after = await docOf(tabId).catch(() => undefined)
+      const changed =
+        after === doc
+          ? {}
+          : {
+              pageChanged: `The page in tab ${tabId} navigated or reloaded while the tool ran: what the result says may be about a page the person was not asked about`,
+            }
+      // The site's error text is the site's: passed on as data (the panel fences it), not as the
+      // error's own words.
+      if (reply.kind === 'failed')
+        return { site, tool: name, failed: true, error: reply.error, ...changed }
+      return {
+        site,
+        tool: name,
+        result: reply.text,
+        ...(reply.truncated ? { truncated: true } : {}),
+        ...changed,
+      }
     },
   }
   return handlers
