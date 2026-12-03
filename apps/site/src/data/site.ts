@@ -11,6 +11,16 @@ export const SITE = 'https://agent.dudko.dev'
 export const REPO = 'https://github.com/dudko-dev/agents'
 
 /**
+ * The extensions' pages in their stores: the landing page's "In your browser and your editor"
+ * band and the footer link them (the same addresses as apps/chrome/README.md and
+ * apps/vscode/README.md, from which the docs pages are generated).
+ */
+export const CHROME_STORE =
+  'https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll'
+export const VSCODE_MARKETPLACE =
+  'https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent'
+
+/**
  * Where to donate: the same list as the repository's `.github/FUNDING.yml` and the packages'
  * `funding` (one source for /support/ and the terms page). A donation buys nothing: /terms/.
  */
@@ -57,6 +67,7 @@ export const SUPPORT_LINK_HOSTS = [
   'dudko.dev',
   'agent.dudko.dev',
   'github.com/dudko-dev',
+  'chromewebstore.google.com/detail/agent-by-dudkodev',
   'npmjs.com/package/@dudko.dev',
   'www.npmjs.com/package/@dudko.dev',
   'patreon.com/dudko_dev',

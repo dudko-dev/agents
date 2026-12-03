@@ -2,7 +2,15 @@
 import { Code } from 'astro-expressive-code/components'
 import Base from '../layouts/Base.astro'
 import AgentRun from '../components/AgentRun.astro'
-import { DESCRIPTION, PACKAGES, REPO, SITE, TITLE } from '../data/site'
+import {
+  CHROME_STORE,
+  DESCRIPTION,
+  PACKAGES,
+  REPO,
+  SITE,
+  TITLE,
+  VSCODE_MARKETPLACE,
+} from '../data/site'
 import { SNIPPETS } from '../data/snippets'
 
 const loop = [
@@ -185,6 +193,40 @@ const websiteLd = {
           </p>
         </div>
         <a class="btn btn--primary" href="/app/" data-astro-reload>Open the app</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section extensions" aria-labelledby="extensions-title">
+    <div class="wrap">
+      <h2 id="extensions-title" class="section__title">In your browser and your editor</h2>
+      <div class="extensions__grid">
+        <div class="card extensions__card reveal">
+          <p class="package__where">Chrome extension</p>
+          <h3>The app in Chrome&rsquo;s side panel</h3>
+          <p>
+            It reads the pages you allow and works on them: clicks, types, scrolls, opens and
+            closes tabs. Every site is yours to allow, ask about or deny, and closing a tab is
+            asked every time.
+          </p>
+          <div class="extensions__cta">
+            <a class="btn btn--primary" href={CHROME_STORE}>Add to Chrome</a>
+            <a class="link-arrow" href="/docs/chrome/">How it works</a>
+          </div>
+        </div>
+        <div class="card extensions__card reveal">
+          <p class="package__where">VS Code extension</p>
+          <h3>An agent that works on your project</h3>
+          <p>
+            It reads and searches the code, edits files through a diff you approve, runs the
+            commands and tests you allow and follows the project&rsquo;s own conventions. Bring your
+            own key, any provider.
+          </p>
+          <div class="extensions__cta">
+            <a class="btn btn--primary" href={VSCODE_MARKETPLACE}>Install for VS Code</a>
+            <a class="link-arrow" href="/docs/vscode/">How it works</a>
+          </div>
+        </div>
       </div>
     </div>
   </section>
@@ -397,6 +439,43 @@ const websiteLd = {
 </Base>
 
 <style>
+  .extensions {
+    padding-top: 0;
+  }
+  .extensions .section__title {
+    margin-bottom: var(--space-8);
+  }
+  .extensions__grid {
+    display: grid;
+    gap: var(--space-6);
+  }
+  @media (min-width: 48rem) {
+    .extensions__grid {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  .extensions__card {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+  .extensions__card h3 {
+    margin: 0;
+    font-size: var(--text-xl);
+    line-height: var(--leading-snug);
+  }
+  .extensions__card p:not(.package__where) {
+    margin: 0;
+    color: var(--c-text-muted);
+  }
+  .extensions__cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4) var(--space-6);
+    margin-top: auto;
+    padding-top: var(--space-3);
+  }
   .app-cta {
     padding-top: 0;
   }

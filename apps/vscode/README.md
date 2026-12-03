@@ -5,6 +5,9 @@ a transparent plan you can follow step by step. It runs the Node agent of this m
 ([`@dudko.dev/agent`](https://github.com/dudko-dev/agents/tree/main/packages/agent)) in the extension host, and draws its chat with
 [`<dd-agent-chat>`](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-element) in a webview.
 
+**Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)**
+(Extensions view: search for "Agent by dudko.dev", or `code --install-extension dudko-dev.dudko-agent`).
+
 **Stage 2: it changes your project, with you.** The agent reads, lists and searches the
 workspace's files, opens a file at a line - and, in a **trusted** workspace, creates, edits,
 renames and deletes files and uses git. Every change is asked in the chat first; a file change is

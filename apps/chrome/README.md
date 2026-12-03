@@ -14,8 +14,9 @@ pictures, DevTools, canvas apps - and the page context; **stage 3** (this) is si
 [WebMCP](https://webmachinelearning.github.io/webmcp/) tools, behind a switch (see "Sites' own
 tools").
 
-Not on npm. For the Chrome Web Store the owner uploads the zip by hand (see Publishing); or build
-it and load it unpacked. Privacy: https://agent.dudko.dev/privacy/#chrome.
+**Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll)**,
+or build it and load it unpacked (below). Not on npm; the owner uploads the store's zip by hand
+(see Publishing). Privacy: https://agent.dudko.dev/privacy/#chrome.
 
 ## Build and load it
 

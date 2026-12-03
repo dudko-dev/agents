@@ -22,6 +22,7 @@ test('every link the bot is given is allowed; others are not', () => {
     'https://github.com/dudko-dev/agents/issues',
     'https://www.npmjs.com/package/@dudko.dev/agent',
     'https://agent.dudko.dev/docs/',
+    'https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll',
   ]) {
     assert.ok(linkHostAllowed(href, LINK_HOSTS), href)
   }
@@ -29,6 +30,8 @@ test('every link the bot is given is allowed; others are not', () => {
     'https://github.com/',
     'https://evil.example/',
     'https://www.npmjs.com/package/x',
+    'https://chromewebstore.google.com/detail/other-extension/aaaabbbbccccddddeeeeffffgggghhhh',
+    'https://chromewebstore.google.com/',
   ]) {
     assert.equal(linkHostAllowed(href, LINK_HOSTS), false, href)
   }
