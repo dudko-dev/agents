@@ -183,8 +183,10 @@ package, six private apps and private examples (with their shared package):
   Files for machines (`llms.txt`, `robots.txt`, the sitemap, the manifest) are never linked from the
   interface - no footer or menu entry: crawlers find them by their well-known paths. Check every
   page at phone width for sideways scroll before pushing.
-- `apps/chrome` — `chrome` (private, NEVER published - not to npm, not to the Chrome Web Store; not
-  in `release-plan.mjs`, and must stay out of it): the Manifest V3 extension "Agent by dudko.dev" -
+- `apps/chrome` — `chrome` (private, never published to npm; on the Chrome Web Store
+  (https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll)
+  only through the owner's own upload of `package-chrome.yml`'s zip - nothing here uploads; not in
+  `release-plan.mjs`, and must stay out of it): the Manifest V3 extension "Agent by dudko.dev" -
   THE APP (`apps/app`) in Chrome's side panel: `scripts/build.mjs` runs the app's Vite with the
   extension's host (`APP_HOST` → `src/app-host/`, the app's host seam `apps/app/src/host/`) into
   `dist/app/` (`side_panel.default_path` `app/index.html`) - the app's providers, models per role,

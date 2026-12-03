@@ -3,7 +3,7 @@ import '../styles/tokens.css'
 import '../styles/site.css'
 import markRaw from '../assets/mark.svg?raw'
 import SupportChat from '../components/SupportChat.astro'
-import { REPO, SITE } from '../data/site'
+import { CHROME_STORE, REPO, SITE, VSCODE_MARKETPLACE } from '../data/site'
 
 interface Props {
   title: string
@@ -130,6 +130,8 @@ const year = new Date().getFullYear()
           <a href="/docs/browser/security/">Security</a>
           <a href="/demo/" data-astro-reload>Live demo</a>
           <a href="/studio/" data-astro-reload>Pipeline Studio</a>
+          <a href={CHROME_STORE}>For Chrome</a>
+          <a href={VSCODE_MARKETPLACE}>For VS Code</a>
           <a href={REPO}>GitHub</a>
           <a href="https://www.npmjs.com/org/dudko.dev">npm</a>
           <a href="/license/">License</a>
