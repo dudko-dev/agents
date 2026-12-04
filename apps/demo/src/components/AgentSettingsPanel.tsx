@@ -575,13 +575,13 @@ export const AgentSettingsPanel = ({
             />{' '}
             Auto-compact the conversation
           </label>
-          <label title="Off by default, and the one switch that takes capabilities away: no replanning and no separate final answer (so no decision model either) - 2 model calls per turn instead of 3+. The biggest speed-up on a local model, together with Thinking “none”.">
+          <label title="Off by default, and the one switch that takes capabilities away: the plan and its steps only - no replanning after a failed step and no separate final answer (the step's own words are the answer; so no decision model either): 2 model calls per turn instead of 3+. The chess tab always runs this way. The biggest speed-up on a local model, together with Thinking “none”.">
             <input
               type="checkbox"
               checked={settings.fastAnswers}
               onChange={(e) => update({ fastAnswers: e.target.checked })}
             />{' '}
-            Fast answers (fewer model calls)
+            Skip the replanner and the final answer
           </label>
         </div>
       </div>

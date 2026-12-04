@@ -250,10 +250,10 @@ test('chess: the user’s move triggers the agent, which answers with its own', 
   await page.getByRole('button', { name: 'e2 white p' }).click()
   await page.getByRole('button', { name: 'e4' }).click()
 
-  await expect(page.locator('.awr-msg--assistant .awr-msg__bubble')).toHaveText(
-    'I answer symmetrically with e5.',
-  )
+  // The move is the answer: the chat shows the step's own words, and nothing is asked after it.
+  await expect(page.locator('.awr-msg--assistant .awr-msg__bubble')).toHaveText('Played e5.')
   expect(calls.some((c) => c.user.includes('White played e4'))).toBe(true)
+  expect(calls.map((c) => c.stage)).toEqual(['planner', 'executor', 'executor'])
   await expect(page.getByRole('button', { name: 'e5 black p' })).toBeVisible()
 })
 
@@ -439,13 +439,13 @@ test('cloud providers: Kimi and a typed OpenRouter model are called with the use
   expect(seen[0].model).toBe('zai-org/glm-5.3')
 })
 
-test('fast answers: the step’s reply is the answer — no synthesizer call', async ({ page }) => {
+test('no replanner, no final answer: the step’s reply is the answer — no synthesizer call', async ({ page }) => {
   const calls = await mockGemini(page, (c) =>
     c.stage === 'planner' ? plan('Say hi') : { text: 'Hi from the step.' },
   )
   await openWithKey(page)
   await page.locator('.agentset__title').click()
-  await page.getByLabel('Fast answers (fewer model calls)').check()
+  await page.getByLabel('Skip the replanner and the final answer').check()
   await send(page, 'hello')
   await expect(page.locator('.awr-msg--assistant .awr-msg__bubble')).toContainText(
     'Hi from the step.',

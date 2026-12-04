@@ -1,3 +1,8 @@
+# 0.0.69 / 2026-12-04
+
+### :tada: Enhancements
+- `synthesize: false`: a run ends after its last step with no synthesizer call - the answer is what the steps themselves said, empty when they said nothing (the browser core's name; for a run whose tool calls are the answer)
+
 # 0.0.68 / 2026-12-02
 
 ### :tada: Enhancements

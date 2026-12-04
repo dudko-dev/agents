@@ -56,6 +56,11 @@
     and refused credentials (`isAuthError`: 401 / 403; exported from the main entry for hosts) still
     throw. `tests/replan-failure.test.ts`.
     The browser sibling uses the same names.
+  - `config.synthesize: false` (`runner.ts`, the browser sibling's name): the run ends after its
+    last step with no synthesizer call and no trace compaction for it; the answer is the steps'
+    own words (`stepsOwnWords`: the summaries in order, the executor's stand-ins for a silent
+    step dropped, empty when nothing was said - never a stock sentence). The `final` event and
+    the `complete` snapshot are written as ever. `tests/synthesize-off.test.ts`.
   - `call-options.ts` also owns the per-call output caps (`stageOutputCap`): `limits.perCall` wins (0 = no
     cap), otherwise a share of the context window between a floor and a ceiling (`OUTPUT_CAP_SHARES`), and
     none for a stage that thinks (reasoning counts against the cap on OpenAI / Gemini) - by the config's

@@ -301,7 +301,7 @@ export const useSettingsConfig = (
         // context meter's button to see it sooner.
         keepRecentTurns: 4,
       },
-      // Fast answers: the executor's reply is the answer — no synthesizer call,
+      // "Skip the replanner and the final answer": the executor's reply is the answer — no synthesizer call,
       // no replanner call (the planner and the step remain).
       ...(s.fastAnswers ? { synthesize: false, replan: false } : {}),
       // Web access: only the listed hosts (empty list = any public https host). A browser can
