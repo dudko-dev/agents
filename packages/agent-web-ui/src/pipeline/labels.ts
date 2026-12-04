@@ -109,6 +109,11 @@ export interface PipelineLabels {
   planningHint: string
   planningOn: string
   planningOff: string
+  /** The node's final answer (`settings.agent.synthesize`): the field, its note, its choices. */
+  fieldSynthesize: string
+  synthesizeHint: string
+  synthesizeOn: string
+  synthesizeOff: string
   /** The placeholder of a setting left to the runner. */
   runnerDefault: string
   isEntry: string
@@ -295,6 +300,10 @@ export const defaultPipelineLabels: PipelineLabels = {
     'Without a plan the node works in one step with all of its tools: one model call fewer, for a node whose work is a single step.',
   planningOn: 'Plan first',
   planningOff: 'No plan: one step',
+  fieldSynthesize: 'Final answer',
+  synthesizeHint: "Without one the node's output is what its steps said: one model call fewer.",
+  synthesizeOn: 'Write it after the steps',
+  synthesizeOff: "None: the steps' own words",
   runnerDefault: 'default',
   isEntry: 'This node receives the request.',
   makeEntry: 'Make it the entry',

@@ -47,6 +47,9 @@ test("the node's settings win: cap (0 = none), steps, thinking", () => {
     true,
   )
   assert.equal('planning' in withNodeAgentSettings(base, { agent: { planning: 'off' } }), false)
+  assert.equal('synthesize' in c, false)
+  assert.equal(withNodeAgentSettings(base, { agent: { synthesize: false } }).synthesize, false)
+  assert.equal('synthesize' in withNodeAgentSettings(base, { agent: { synthesize: 0 } }), false)
   // A node that thinks gets no default cap (reasoning counts against it); its own cap stays.
   const thinks = withNodeAgentSettings(base, { agent: { thinking: 'low' } })
   assert.deepEqual(thinks.limits?.perCall, {})

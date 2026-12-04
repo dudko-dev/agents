@@ -14,6 +14,9 @@
 // - `planning`: `false` = the node's agent runs without a planner (the cores' `planning: false`):
 //   one step that is the whole task, with every tool the node has - one model call fewer, for a
 //   node whose work is a single step. `true` = a plan first, whatever the runner's default is.
+// - `synthesize`: `false` = no separate final answer (the cores' `synthesize: false`): what the
+//   node's steps said is its output - one model call fewer. `true` = an answer written after the
+//   steps, whatever the runner's default is.
 // Absent = the runner's defaults. A value of the wrong kind or out of range is refused by the
 // format's validator and left out by `nodeAgentSettingsOf`.
 
@@ -25,6 +28,7 @@ export interface PipelineNodeAgentSettings {
   thinking?: PipelineNodeThinking
   temperature?: number
   planning?: boolean
+  synthesize?: boolean
 }
 
 /** The bounds of `settings.agent`. */
@@ -41,7 +45,14 @@ export const PIPELINE_NODE_THINKING: readonly PipelineNodeThinking[] = [
   'high',
 ]
 
-const KEYS = ['maxOutputTokens', 'maxSteps', 'thinking', 'temperature', 'planning'] as const
+const KEYS = [
+  'maxOutputTokens',
+  'maxSteps',
+  'thinking',
+  'temperature',
+  'planning',
+  'synthesize',
+] as const
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -86,8 +97,8 @@ export const nodeAgentSettingsProblems = (value: unknown): [string, string][] =>
   ) {
     out.push(['temperature', `must be a number from 0 to ${L.temperature}`])
   }
-  if ('planning' in value && typeof value.planning !== 'boolean') {
-    out.push(['planning', 'must be true or false'])
+  for (const key of ['planning', 'synthesize'] as const) {
+    if (key in value && typeof value[key] !== 'boolean') out.push([key, 'must be true or false'])
   }
   return out
 }
@@ -105,6 +116,7 @@ export const nodeAgentSettingsOf = (settings: unknown): PipelineNodeAgentSetting
     out.thinking = a.thinking as PipelineNodeThinking
   if (typeof a.temperature === 'number' && !bad.has('temperature')) out.temperature = a.temperature
   if (typeof a.planning === 'boolean') out.planning = a.planning
+  if (typeof a.synthesize === 'boolean') out.synthesize = a.synthesize
   return out
 }
 

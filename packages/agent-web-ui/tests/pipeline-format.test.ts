@@ -384,6 +384,7 @@ test('settings.agent: valid fields pass and round-trip; the other settings are u
     thinking: 'low',
     temperature: 0.2,
     planning: false,
+    synthesize: false,
   }
   ;(doc.nodes[1] as { settings?: unknown }).settings = { imageFolder: '/media', agent }
   const back = documentToDefinition(valid(doc))
@@ -406,6 +407,7 @@ test('guard: settings.agent out of range, of the wrong kind or unknown is refuse
     [{ temperature: 3 }, '/temperature', 'range'],
     [{ planning: 'off' }, '/planning', 'type'],
     [{ planning: 0 }, '/planning', 'type'],
+    [{ synthesize: 'no' }, '/synthesize', 'type'],
     [{ budget: 5 }, '/budget', 'unknown_property'],
     ['fast', '', 'type'],
   ]
@@ -429,6 +431,8 @@ test('nodeAgentSettingsOf keeps only the valid fields; withNodeAgentSettings rep
   assert.deepEqual(nodeAgentSettingsOf(undefined), {})
   assert.deepEqual(nodeAgentSettingsOf({ agent: { planning: 'no' } }), {})
   assert.deepEqual(nodeAgentSettingsOf({ agent: { planning: true } }), { planning: true })
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { synthesize: 1 } }), {})
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { synthesize: false } }), { synthesize: false })
   assert.deepEqual(withNodeAgentSettings(undefined, { planning: false }), {
     agent: { planning: false },
   })

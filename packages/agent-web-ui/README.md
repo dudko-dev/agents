@@ -339,7 +339,8 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
   file it writes at once; `0` = no cap), `maxSteps` (model rounds within one step of its plan),
   `thinking` (`off` | `low` | `medium` | `high`), `temperature` (0-2), `planning` (`false` = the node's agent runs
   without a planner - the cores' `planning: false`: one step that is the whole task; `true` = a
-  plan first). Absent = the runner's
+  plan first), `synthesize` (`false` = no separate final answer - the cores' `synthesize: false`:
+  what the node's steps said is its output). Absent = the runner's
   defaults; a value of the wrong kind or out of range is an issue (`range`, `enum`, `type`,
   `unknown_property` at `/nodes/<i>/settings/agent/...`). `nodeAgentSettingsOf(settings)` reads the
   valid fields, `withNodeAgentSettings(settings, agent)` writes them back (the other keys kept),

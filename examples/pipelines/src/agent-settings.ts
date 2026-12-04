@@ -8,6 +8,8 @@
 // - `thinking` -> `thinking` (`off` = the core's 'none'; a node that thinks gets no default cap:
 //   reasoning counts against it). It also governs the node's route call (the replanner stage).
 // - `planning` -> `planning` (`false`: no planner call, one step that is the whole task).
+// - `synthesize` -> `synthesize` (`false`: no synthesizer call, the steps' own words are the
+//   node's output).
 // - `temperature` is NOT applied: the Node core has no temperature setting (the provider's
 //   default is used) - `ignoredAgentSettings` names it, and the Worker's log says so.
 //
@@ -48,6 +50,7 @@ export const withNodeAgentSettings = (
     // `off` is the core's explicit 'none' (`false` = the provider's default).
     ...(a.thinking ? { thinking: a.thinking === 'off' ? ('none' as const) : a.thinking } : {}),
     ...(a.planning !== undefined ? { planning: a.planning } : {}),
+    ...(a.synthesize !== undefined ? { synthesize: a.synthesize } : {}),
   }
 }
 
