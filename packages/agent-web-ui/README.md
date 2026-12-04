@@ -220,7 +220,11 @@ Cloud, AWS - one HTTP API). The same snapshot and the same methods, so any view 
 draws it unchanged; nothing of the agent is in the page (no model, no key, no tool). While a
 session given (`sessionId`, `loadChat`) is replayed from its stream, the snapshot says
 `restoring: true` (until the stream has been quiet `REPLAY_QUIET_MS`, 150 ms, at most
-`REPLAY_MAX_MS`, 5 s): draw a placeholder then, not the empty state.
+`REPLAY_MAX_MS`, 5 s; with a turn under way that keeps the stream busy, `REPLAY_HOLD_MS`, 1.2 s
+after its first piece): draw a placeholder then, not the empty state. The snapshot is HELD for that
+time - no message of the replay is in it and no listener is called until it is in, then once, with
+the whole conversation: a long one is never drawn piece by piece. A message sent meanwhile ends
+the hold.
 
 ```js
 import { createRemoteAgentController } from '@dudko.dev/agent-web-ui/controller'

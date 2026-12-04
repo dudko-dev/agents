@@ -715,10 +715,24 @@ const AgentChatInner = ({
   // read (hooks/use-follow-scroll.ts). A message of their own takes the view to the end. While no
   // run is under way, a part that grows by itself (an app's frame, an activity they opened)
   // unfolds where it is.
+  const arriving = agent.isRunning || agent.messages.some((m) => m.pending)
+  // A conversation READ BACK onto the screen (a saved chat, a session replayed): its first
+  // message is another one and no run of this view wrote it. Counted, so the transcript knows
+  // that what it shows was opened, not written here (a new chat's first turn is not).
+  const firstId = agent.messages[0]?.id
+  const openedRef = useRef<{ first: string | undefined; count: number }>({
+    first: undefined,
+    count: 0,
+  })
+  if (openedRef.current.first !== firstId) {
+    if (firstId !== undefined && !arriving) openedRef.current.count++
+    openedRef.current.first = firstId
+  }
   useFollowScroll(
     bodyRef,
     agent.messages.filter((m) => m.role === 'user').length,
-    agent.isRunning || agent.messages.some((m) => m.pending),
+    arriving,
+    openedRef.current.count,
   )
   const panelAllowed = appPanel !== false && appPanel !== null
   const panelTarget = typeof appPanel === 'object' && appPanel ? appPanel : undefined
