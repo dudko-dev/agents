@@ -614,6 +614,10 @@ test('AGENT_PLANNING / AGENT_SYNTHESIZE: off and on set the field, unset leaves 
   assert.equal(off.synthesize, false)
   process.env.AGENT_PLANNING = 'on'
   assert.equal(loadConfig().planning, true)
+  process.env.AGENT_PLANNING = 'Auto'
+  process.env.AGENT_SYNTHESIZE = 'auto'
+  assert.equal(loadConfig().planning, 'auto')
+  assert.equal(loadConfig().synthesize, 'auto')
   process.env.AGENT_PLANNING = 'maybe'
-  assert.throws(() => loadConfig(), /AGENT_PLANNING must be on \| off/)
+  assert.throws(() => loadConfig(), /AGENT_PLANNING must be on \| off \| auto/)
 })

@@ -1,6 +1,7 @@
 # 0.0.61 / 2026-12-04
 
 ### :tada: Enhancements
+- `planning: 'auto'` (and `run(goal, { planning: 'auto' })`): a short triage call before the run decides whether the request needs the planner or runs on one direct step - answered by `decisionModel` when there is one (`decision.triage`), else by a language model (the light tier, else the planner's model; an object where the model has structured output, one word where it has not); nobody could decide = planned; event `triage.decided`, decision point `'triage'`, exports `TRIAGE_OPTIONS` / `triageQuestion` / `Triage`. `synthesize: 'auto'`: the answering call is skipped only for a run that was one direct step that said something
 - `planning: false` (and `run(goal, { planning })` for one run): no planner call - the run starts at once on one step that is the whole goal, with every tool, asked for the answer itself; `plan.created` still fires with that one `direct` step (question answering over a knowledge base, RAG, a chat bot with a few tools). A custom `prompts.executor` gets `direct` and `history`
 
 # 0.0.60 / 2026-12-02

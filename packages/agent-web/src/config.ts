@@ -336,14 +336,25 @@ export interface BrowserAgentConfig {
    * for the tiers (the step runs on `standard`) and the planner's own answer to a message that
    * needs no tool. The replanner is as it was (`replan`, `replanAfter`, a message from the
    * user). `run(goal, { planning })` overrides it for one run. The Node sibling's name.
+   *
+   * `'auto'`: decided per request, before the run starts, by one short question - is this one
+   * piece of work, or does it need a plan? - asked of `decisionModel` when there is one
+   * (`decision.triage`), else of a language model (the light tier of `executorTiers` when it
+   * names one, else the planner's model; its usage in phase 'plan'). `triage.decided` says what
+   * was decided, by whom and why. A question nobody could answer is "plan": the safe side.
    */
-  planning?: boolean
+  planning?: boolean | 'auto'
   /** Master switch for the replan phase (default true). */
   replan?: boolean
   /** What triggers the replanner when it is on (default 'failure'). */
   replanAfter?: ReplanTrigger
-  /** Write a final natural-language summary (default true). */
-  synthesize?: boolean
+  /**
+   * Write a final natural-language summary (default true). `'auto'`: the answering call is
+   * skipped only when the whole run was ONE direct step (no planner - `planning: false`, or
+   * 'auto' that decided so - and no steps added after it) that said something: that step was
+   * asked for the answer itself. Any other run is answered as with `true`.
+   */
+  synthesize?: boolean | 'auto'
   /**
    * Legacy: compress stored history past this many chars after each run
    * (0 = off). Used only when `compaction` is not set.
@@ -376,10 +387,10 @@ export interface ResolvedConfig {
   budgets: Required<PhaseBudgets> & { compaction: number }
   limits: TokenLimits
   temperature: number | undefined
-  planning: boolean
+  planning: boolean | 'auto'
   replan: boolean
   replanAfter: ReplanTrigger
-  synthesize: boolean
+  synthesize: boolean | 'auto'
   compressAfterChars: number
   compaction: ResolvedCompaction
   logLevel: LogLevel

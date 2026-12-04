@@ -63,6 +63,8 @@ export interface IDecisionConfig {
   replan?: boolean
   // Ask it for a pipeline node's route. Default true.
   route?: boolean
+  // Ask it the triage question - does a request need a plan (`planning: 'auto'`). Default true.
+  triage?: boolean
 }
 
 // Between the two vendors' own starting points (Google's sample acts at 0.7; TypeSafe's routes
@@ -72,7 +74,7 @@ export const DEFAULT_DECISION_CONFIDENCE_THRESHOLD = 0.8
 // than the call it replaces.
 export const DEFAULT_DECISION_TIMEOUT_MS = 5_000
 
-export type DecisionPoint = 'replan' | 'route'
+export type DecisionPoint = 'replan' | 'route' | 'triage'
 
 // Why the ordinary model call ran instead. 'needs-model': the decision was confident, but what it
 // chose needs text only a language model can write (a revised plan).

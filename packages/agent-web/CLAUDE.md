@@ -87,7 +87,12 @@ behind every decision.
   goal, clipped: a UI's row). `plan.created` fires as ever, no 'plan' usage. The executor reads
   the mark (`agent/executor.ts`: every tool under 'plan-narrowed' too; `direct` + `history` in
   `ExecutorPromptContext`, `EXECUTOR_DIRECT_STEP` in place of the `STEP i/n` line - the system
-  prompt is untouched). `tests/planning-off.test.ts` (the call log per stage, MCP + host tools,
+  prompt is untouched). `planning: 'auto'` is `agent/triage.ts` (`triageRun`: the decision
+  model's closed question, else a 'planner'-stage call on the light tier or the planner's model -
+  structured in native mode, one word in prompted; any failure = plan; `triage.decided`) and
+  `synthesize: 'auto'` the `directOnly` rule at the answer; `tests/triage.test.ts`,
+  mutation-checked; the Node core has the same module, question and rule: change both.
+  `tests/planning-off.test.ts` (the call log per stage, MCP + host tools,
   the conversation, the event, `control.send`, a resume); mutations: planning forced on, the
   tool rule removed. Docs: README (config), `docs/capabilities.md` ("Running without a
   planner"), `docs/design.md`.

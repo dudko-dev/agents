@@ -405,6 +405,9 @@ export type {
   IDecisionOutcome,
   IDecisionQuestion,
 } from './decision.js'
+// Triage (`planning: 'auto'`): the question a decision model is asked, for a host that tunes one.
+export { TRIAGE_OPTIONS, triageQuestion } from './agent/triage.js'
+export type { Triage } from './agent/triage.js'
 export {
   decisionEgressPolicy,
   resolveDecisionModel,

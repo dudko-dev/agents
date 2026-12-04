@@ -187,6 +187,9 @@ export type {
   IDecisionOutcome,
   IDecisionQuestion,
 } from './decision.ts'
+// Triage (`planning: 'auto'`): the question a decision model is asked, for a host that tunes one.
+export { TRIAGE_OPTIONS, triageQuestion } from './triage.ts'
+export type { ITriage } from './triage.ts'
 export { createWebSearchTool, createSearchTools, searchEgressPolicy } from './web-search.ts'
 export type { ISearchConfig, IWebSearchOptions } from './web-search.ts'
 export {

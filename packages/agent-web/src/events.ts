@@ -93,6 +93,17 @@ type AgentEventBody =
    * made this decision (the replanner was not called) - the probability it gave its choice.
    */
   | {
+      /**
+       * The triage of `planning: 'auto'` decided how this run starts: with the planner
+       * (`planning: true`) or on one direct step. `by`: the decision model, the language model,
+       * or 'fallback' (nobody could decide: planned). Before `plan.created`; not on a resume.
+       */
+      type: 'triage.decided'
+      planning: boolean
+      reason: string
+      by: 'decision-model' | 'model' | 'fallback'
+    }
+  | {
       type: 'replan.decision'
       mode: ReplanMode
       reason: string

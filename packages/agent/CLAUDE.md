@@ -68,6 +68,12 @@
     runs on a user's message, and after the step when it FAILED (`failedLast` in the loop: a last
     step that is blocked or whose tool call stayed failed reaches the replanner while a step and a
     revision are left - for every plan, as in the browser core; a clean last step never does).
+    `planning: 'auto'` is `src/triage.ts` (`triageRun`: the decision model's closed question,
+    else a structured 'planner'-stage call on the light tier or the planner's model; any failure
+    = plan; `triage.decided`; the answer is an object so more of a run's start can be decided
+    there later) and `synthesize: 'auto'` the `directOnly` rule at the answer (one direct step
+    that said something) - `tests/triage.test.ts`, mutation-checked; the browser core has the
+    same module, question and rule (`agent-web/src/agent/triage.ts`): change both.
     `tests/planning-off.test.ts` (call log per stage, MCP + host tools, history, the event,
     `control.send`, a journaled resume, the span); mutation: an unconditional
     `createInitialPlan` fails it.

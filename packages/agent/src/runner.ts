@@ -24,6 +24,7 @@ import { runContext } from './context.ts'
 import { executeStepAttempt } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
+import { triageRun } from './triage.ts'
 import { renderTrace, renderTraceSteps } from './prompts.ts'
 import { decideNextAction, decideWithDecisionModel, type ReplanDecision } from './replanner.ts'
 import { createMcpSkillRunConsent, isMcpSkillName } from './mcp-skills.ts'
@@ -906,7 +907,18 @@ const runAgentLoopInner = async (
     proxiedCtx.emit({ type: 'plan.created', plan })
   } else {
     try {
-      plan = await createInitialPlan(input, history, proxiedCtx, signal)
+      // 'auto': one short question first - does this request need a plan at all? A stop of the
+      // run during it is handled below, as one during the planner's call.
+      let planned = true
+      if ((options.planning ?? ctx.config.planning) === 'auto') {
+        const decided = await triageRun(input, history, proxiedCtx, signal)
+        proxiedCtx.emit({ type: 'triage.decided', ...decided })
+        planned = decided.planning
+      }
+      // Without the planner: the one direct step of `planning: false` (announced below).
+      plan = planned
+        ? await createInitialPlan(input, history, proxiedCtx, signal)
+        : directPlan(input)
     } catch (caught) {
       // A failed journal append ends the run as failed, whatever the call it stopped threw.
       const fatal = journalFatal()
@@ -1547,9 +1559,17 @@ const runAgentLoopInner = async (
   try {
     // Last chance to be heard before the answer is written.
     deliver('final')
-    if (ctx.config.synthesize === false) {
-      // config.synthesize: no answering call, the steps' own words are the answer.
-      text = stepsOwnWords(trace)
+    const own = ctx.config.synthesize === true ? '' : stepsOwnWords(trace)
+    // 'auto': only a run that was one direct step - asked for the answer itself - and said
+    // something goes without the synthesizer.
+    const directOnly =
+      trace.length === 1 && currentPlan.steps.length === 1 && currentPlan.steps[0].direct === true
+    if (
+      ctx.config.synthesize === false ||
+      (ctx.config.synthesize === 'auto' && directOnly && own.length > 0)
+    ) {
+      // No answering call: the steps' own words are the answer.
+      text = own
     } else {
       await maybeCompactTrace(trace)
       text = await synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)

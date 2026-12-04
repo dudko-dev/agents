@@ -111,6 +111,8 @@ export const loadConfig = (): ICliAgentConfig => {
     maxRevisions: parseOptionalInt(process.env.AGENT_MAX_REVISIONS),
     // AGENT_PLANNING=off: no planner call, one step answers the request. AGENT_SYNTHESIZE=off: no
     // synthesizer call, the steps' own words are the answer. Both off = one model stage a turn.
+    // `auto`: a short triage call decides per request whether to plan; the synthesizer is skipped
+    // only for a run that was one direct step.
     ...parseStageSwitch('AGENT_PLANNING', 'planning'),
     ...parseStageSwitch('AGENT_SYNTHESIZE', 'synthesize'),
     maxTotalTokens: parseOptionalInt(process.env.AGENT_MAX_TOTAL_TOKENS),
@@ -164,13 +166,13 @@ export const parseThinking = (raw: string | undefined): ThinkingSetting | undefi
   )
 }
 
-// AGENT_PLANNING / AGENT_SYNTHESIZE: on | off. Nothing is returned when the variable is not set,
+// AGENT_PLANNING / AGENT_SYNTHESIZE: on | off | auto. Nothing is returned when the variable is not set,
 // so the config is what it always was.
 export const parseStageSwitch = <K extends 'planning' | 'synthesize'>(
   name: string,
   field: K,
   env: NodeJS.ProcessEnv = process.env,
-): Partial<Record<K, boolean>> => {
+): Partial<Record<K, boolean | 'auto'>> => {
   const raw = env[name]?.trim().toLowerCase()
   if (!raw) {
     return {}
@@ -181,7 +183,10 @@ export const parseStageSwitch = <K extends 'planning' | 'synthesize'>(
   if (['on', 'true', '1', 'yes'].includes(raw)) {
     return { [field]: true } as Partial<Record<K, boolean>>
   }
-  throw new Error(`${name} must be on | off, got: ${env[name]}`)
+  if (raw === 'auto') {
+    return { [field]: 'auto' } as Partial<Record<K, 'auto'>>
+  }
+  throw new Error(`${name} must be on | off | auto, got: ${env[name]}`)
 }
 
 // AGENT_EXECUTOR_LIGHT_MODEL / AGENT_EXECUTOR_STRONG_MODEL name the executor models by tier
