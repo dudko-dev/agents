@@ -1,3 +1,8 @@
+# 0.0.13 / 2026-12-04
+
+### :tada: Enhancements
+- The bundled chat is `@dudko.dev/agent-web-react` 0.0.56's; on ui 0.0.13: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 0.0.61) shows its one step and no plan thought
+
 # 0.0.12 / 2026-12-02
 
 ### :tada: Enhancements

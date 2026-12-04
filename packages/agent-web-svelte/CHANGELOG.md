@@ -1,3 +1,8 @@
+# 0.0.6 / 2026-12-04
+
+### :tada: Enhancements
+- On ui 0.0.13: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 0.0.61) shows its one step and no plan thought
+
 # 0.0.5 / 2026-12-01
 
 ### :tada: Enhancements
