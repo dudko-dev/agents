@@ -106,6 +106,7 @@ test('remote: guard - a session given is restoring until its replay is in: no em
   const gw = createScriptedGateway({ script: true })
   const first = make(gw).chat
   await first.run('one')
+  await first.run('two')
   first.dispose()
   const { chat } = make(gw, { sessionId: 'session-1' })
   // Every view a host draws, from the first one on.
@@ -113,10 +114,28 @@ test('remote: guard - a session given is restoring until its replay is in: no em
   chat.subscribe(() => views.push(chat.getSnapshot()))
   assert.equal(views[0]!.restoring, true, 'the first view is a restore, not an empty chat')
   await until(() => chat.getSnapshot().restoring === false, 'the replay to settle')
-  assert.deepEqual(texts(chat), ['user:one', 'assistant:You said: one'])
+  assert.deepEqual(texts(chat), [
+    'user:one',
+    'assistant:You said: one',
+    'user:two',
+    'assistant:You said: two',
+  ])
   // An empty transcript is only ever shown while it says it is being restored.
   const emptyShown = views.filter((v) => v.messages.length === 0 && !v.restoring)
   assert.equal(emptyShown.length, 0, 'an empty, settled view came before the transcript')
+  // The view is held while the session is read back: the first one after the placeholder is the
+  // whole conversation - never a part of it, drawn and then grown (it jumped).
+  const settled = views.find((v) => !v.restoring)!
+  assert.deepEqual(
+    settled.messages.map((m) => `${m.role}:${m.content}`),
+    ['user:one', 'assistant:You said: one', 'user:two', 'assistant:You said: two'],
+    'the first view after the placeholder is not the whole conversation',
+  )
+  assert.equal(
+    views.filter((v) => v.restoring && v.messages.length > 0).length,
+    0,
+    'a part of the conversation was shown while it was being read back',
+  )
   chat.dispose()
 
   // A session with nothing in it yet: the restore ends by itself (the stream is quiet).

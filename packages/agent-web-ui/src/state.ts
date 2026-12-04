@@ -872,6 +872,14 @@ const runDuration = (state: AgentUiState, at?: number): Partial<ChatMessage> =>
     ? { durationMs: Math.max(0, at - state.runStartedAt) }
     : {}
 
+/** A step whose words are no longer standing in for the answer. */
+const notAsAnswer = (s: StepView): StepView => {
+  if (!s.asAnswer) return s
+  const rest = { ...s }
+  delete rest.asAnswer
+  return rest
+}
+
 /** Update the trailing pending assistant message's streaming content. */
 const streamAssistant = (messages: ChatMessage[], content: string): ChatMessage[] => {
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -966,7 +974,10 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       return {
         ...state,
         plan: event.plan,
-        planThought: state.planThought || event.plan.thought,
+        // A run without a planner (the cores' `planning: false`) announces a plan of one
+        // `direct` step, whose `thought` is the runner's own note - no model thought to show.
+        planThought:
+          state.planThought || (event.plan.steps[0]?.direct === true ? '' : event.plan.thought),
       }
 
     case 'plan.revised':
@@ -1050,17 +1061,26 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
         })),
       }
 
-    case 'step.text-delta':
-      return {
-        ...state,
+    case 'step.text-delta': {
+      // The one direct step of a run without a planner was asked for the answer itself: its
+      // words are shown as the answer while they arrive (until an answering call, if there is
+      // one, writes its own), and not in the step's row as well.
+      const asAnswer = event.step.direct === true && state.finalText === ''
+      const steps = patchStep(state.steps, event.step.id, (s) => ({
+        ...s,
         // "[BLOCKER]" is the executor's signal to the core that a step cannot be completed (the
         // core strips it from the step's summary): never a word for the user. Stripped from the
         // text as it accumulates, so a marker split across two deltas goes too.
-        steps: patchStep(state.steps, event.step.id, (s) => ({
-          ...s,
-          text: (s.text + event.delta).split(BLOCKER_MARK).join(''),
-        })),
+        text: (s.text + event.delta).split(BLOCKER_MARK).join(''),
+        ...(asAnswer ? { asAnswer: true as const } : {}),
+      }))
+      const said = asAnswer ? steps.find((s) => s.id === event.step.id)?.text : undefined
+      return {
+        ...state,
+        steps,
+        ...(said !== undefined ? { messages: streamAssistant(state.messages, said) } : {}),
       }
+    }
 
     case 'step.tool-call': {
       // An app can be told before its call is (the tool runs while the stream is read): the
@@ -1287,15 +1307,31 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
 
     case 'final.text-delta': {
       const finalText = state.finalText + event.delta
-      return { ...state, finalText, messages: streamAssistant(state.messages, finalText) }
-    }
-
-    case 'final':
       return {
         ...state,
+        // An answering call writes the answer after all: a step whose words stood in for it
+        // has them back in its row.
+        ...(state.steps.some((s) => s.asAnswer) ? { steps: state.steps.map(notAsAnswer) } : {}),
+        finalText,
+        messages: streamAssistant(state.messages, finalText),
+      }
+    }
+
+    case 'final': {
+      // An answer made of the steps' own words (a run without a synthesizer - the cores'
+      // `synthesize: false` -, or one whose synthesizer failed) is not shown twice: a step whose
+      // words are in the answer as they are keeps its row and its tool calls, not its text.
+      const repeats = (s: StepView): boolean =>
+        Boolean(s.text.trim()) && event.text.includes(s.text.trim())
+      return {
+        ...state,
+        ...(state.steps.some((s) => repeats(s) || s.asAnswer)
+          ? { steps: state.steps.map((s) => notAsAnswer(repeats(s) ? { ...s, text: '' } : s)) }
+          : {}),
         finalText: event.text,
         messages: finalizeAssistant(state.messages, event.text, runDuration(state, ctx.at)),
       }
+    }
 
     case 'final.reasoning-delta':
       return { ...state, finalReasoning: state.finalReasoning + event.delta }

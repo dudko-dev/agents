@@ -82,7 +82,12 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   folded from `GET /sessions/:id/events` (SSE through `fetch`: `createSseParser`; reconnect with
   `Last-Event-ID` and a backoff, frames at or before the last cursor skipped), approvals answered
   through `POST /sessions/:id/answers/:requestId`, Stop, a session replayed / forgotten (404, 409
-  `session_ended`). The server's agent is the NODE core: its events go through the same reducer
+  `session_ended`). While a session is replayed (`restoring`) the VIEW IS HELD: the replay is folded
+  into the state, but the snapshot stays the one the restore began with and no listener is called
+  until it is in (the stream quiet `REPLAY_QUIET_MS`, at most `REPLAY_MAX_MS`, or `REPLAY_HOLD_MS`
+  after its first piece - a turn under way keeps the stream busy; a `run` ends it) - then once,
+  the whole conversation (drawn piece by piece it jumped; the restore guard in
+  `tests/remote-controller.test.ts`, mutation-checked). The server's agent is the NODE core: its events go through the same reducer
   (`remoteEventOf`: its `error` carries `{ name, message }`), the swarm's `turn.started` /
   `turn.ended` become `run.start` and `final` / `stopped` / `error`, a `tool.approval-resolved`
   with `parked: true` is NOT a refusal (dropped - the card stays), and a later attempt's copy of a

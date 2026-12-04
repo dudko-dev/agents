@@ -1,3 +1,11 @@
+# 1.0.0 / 2026-12-04
+
+### :tada: Enhancements
+- The first stable version: the public API as of 0.0.69, from here under semantic versioning
+- `planning: false` (and `run({ planning })` for one run): no planner call - the run starts at once on one step that is the whole request, with every tool, asked for the answer itself; `plan.created` still fires with that one `direct` step (question answering over a knowledge base, RAG, a chat bot with a few tools). `AGENT_PLANNING` / `AGENT_SYNTHESIZE` in the REPL
+- `planning: 'auto'` (and `run({ planning: 'auto' })`): a short triage call before the run decides whether the request needs the planner or runs on one direct step - answered by `decisionModel` when there is one (`decision.triage`), else by a language model with a structured answer (the light tier, else the planner's model); nobody could decide = planned; event `triage.decided`, decision point `'triage'`, exports `TRIAGE_OPTIONS` / `triageQuestion` / `ITriage`. `synthesize: 'auto'`: the synthesizer is skipped only for a run that was one direct step that said something. REPL: `AGENT_PLANNING=auto`, `AGENT_SYNTHESIZE=auto`
+- A failed last step reaches the replanner (blocked, or a tool call that stayed failed - the `'failure'` rule), which may add steps that repair it, while `maxIterations` and `maxRevisions` leave room; a clean last step still finishes the run without a call. Before, the last planned step always ended the plan (the browser core already asked)
+
 # 0.0.69 / 2026-12-04
 
 ### :tada: Enhancements

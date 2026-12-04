@@ -18,7 +18,7 @@ This lightweight, opinionated planning agent automates complex workflows by orch
 
 The agent runs a plan → execute → replan → synthesize loop:
 
-1. **Plan** — the planner LLM produces a structured plan (a thought + ordered steps with optional suggested tools).
+1. **Plan** — the planner LLM produces a structured plan (a thought + ordered steps with optional suggested tools). A host that needs no plan can skip this stage: with [`planning: false`](#running-without-a-planner) the run starts at once on one step that is the whole request.
 2. **Execute** — the executor LLM runs each step, calling MCP tools through the Vercel AI SDK.
 3. **Replan** — after each step the replanner decides whether to continue, revise the plan, or finish.
 4. **Synthesize** — once finished, the synthesizer LLM writes the final answer for the user. A run whose tool calls are the answer can skip this stage: with [`synthesize: false`](#configuration) it ends after its last step, and the answer is what the steps themselves said.
@@ -172,7 +172,8 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 
 | Event | When |
 | --- | --- |
-| `decision` | A [decision model](#decision-models) was asked a question: `point` (`'replan' \| 'route'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'` - why the ordinary model call ran instead), `error?`, `durationMs`, `model?`. |
+| `triage.decided` | [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts: `planning` (`true` = the planner, `false` = one direct step), `reason`, `by: 'decision-model' \| 'model' \| 'fallback'`. Before `plan.created`; not on a resume. |
+| `decision` | A [decision model](#decision-models) was asked a question: `point` (`'replan' \| 'route' \| 'triage'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'` - why the ordinary model call ran instead), `error?`, `durationMs`, `model?`. |
 | `usage` | Per LLM call; `phase` is `'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search'`. Counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). A call to a [media model](#media-images-speech-and-transcription) is a `usage` event of phase `'media'`: zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. |
 | `budget.exceeded` | A run cap was crossed; `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls'`, `tokens`, `cap`. |
 | `context.compacted` | History, trace or stale tool results were compacted (`scope: 'history' \| 'trace' \| 'tool-results'`, `beforeTokens`, `afterTokens`). |
@@ -219,6 +220,67 @@ const agent = await createAgent(config, (event) => {
 })
 ```
 
+
+### Running without a planner
+
+A host whose agent answers questions over a knowledge base - search, read, answer with links - does not need a plan: one executor step with every tool is the whole job, and the planner is a structured call paid for before the first token of every answer. `planning: false` skips it.
+
+```ts
+const agent = await createAgent({
+  // ...
+  planning: false,   // no planner call: one step is the whole request
+  synthesize: false, // no synthesizer call: that step's reply is the answer
+  maxStepsPerTask: 12, // the one step does all the tool rounds
+})
+const result = await agent.run({ input: 'How do I rotate the API key?', history })
+// one model stage: the executor - its text streams as `step.text-delta`, `result.text` is its reply
+```
+
+What happens instead of planning:
+
+- **No model call.** The run starts on a plan of ONE step, made by the runner: `{ id: 'direct', description: <the request, one line, at most 160 characters>, direct: true }`. `plan.created` still fires with it (a UI and a store see the shape they expect), there is no `usage` event of phase `'plan'`, no `sharedLimits.beforeModelCall` for a `planner` stage, no journal entry and no `agent.plan` span.
+- **The step is asked for the answer.** Its prompt is the request, the conversation history and the page context - no plan block, no "current step" - and it is told that its reply is what the user reads: the answer itself, with the facts and sources found, not a report of what it did. That reply is kept whole (a planned step's summary is clipped at 4,000 characters). With `synthesize: true` the synthesizer still writes the final answer from it.
+- **Every tool.** The step gets the agent's whole tool set, MCP tools and `tools` alike, under every `toolSelectionStrategy` - under `'plan-narrowed'` too, where there is no plan to narrow by. `'search'` works as ever (`find_tools`).
+
+What a plan gave, and is gone:
+
+- **The planner's pick of skills.** No skill is active when the step starts; the executor can still `load_skill` one from the index.
+- **Narrowed tools** (`'plan-narrowed'`) and **a `complexity` for the tiers**: the step runs on the `standard` tier (escalation to a stronger tier works as ever).
+
+A step that fails - blocked, or a tool call that stayed failed - still reaches the replanner (as a failed last step of any plan does), which may plan steps that repair it; those are ordinary planned steps. Prefer a model that recovers inside the step, and give it rounds: `maxStepsPerTask` is now the cap on the whole run's tool rounds - a step that spends them all without writing anything ends with an empty `text` (with `synthesize: false`).
+
+What stays: a message from the user during the run ([`control.send`](#steering-a-run-that-is-already-going)) still reaches the replanner, which may add planned steps; `maxIterations`, `maxRevisions`, `limits`, `maxToolCalls`, approval, compaction of the history, tiers and escalation are unchanged. A resume takes the plan from the snapshot, whatever `planning` says then: a run started without a planner resumes at its one step (replayed from the journal when there is one), and a planned run stays planned.
+
+`run({ planning })` overrides the config for one run - a host that decides per request plans the hard one and answers the simple one at once:
+
+```ts
+await agent.run({ input, history, planning: looksHard(input) })
+```
+
+In the REPL: `AGENT_PLANNING=off` (and `AGENT_SYNTHESIZE=off`).
+
+### Deciding per request: `planning: 'auto'`
+
+With `planning: 'auto'` a short **triage** call comes before every run: *is this one piece of work, or does it need a plan?* `direct` starts the run on the one direct step of `planning: false`; `plan` calls the planner as ever.
+
+```ts
+const agent = await createAgent({
+  ...config,
+  planning: 'auto',
+  synthesize: 'auto', // skip the synthesizer only for a run that was one direct step
+  // Optional: a decision model answers the triage in milliseconds.
+  decisionModel: decisionModelFromAiSdk(google.decisionModel('gemini-decision-1')),
+})
+```
+
+- **Who answers.** [`decisionModel`](#decision-models) when there is one (`decision.triage`, default on): a closed question with the options `direct` / `plan` (`TRIAGE_OPTIONS`, `triageQuestion(context)` are exported for tuning one). Otherwise - and when the decision model is unsure, slow or wrong - a language model with a structured answer: the `light` tier of `executorTiers` when it names one, else the planner's model. It is a `'planner'` stage call (its thinking and cap, `sharedLimits`, the journal), counted in usage phase `'plan'`.
+- **What it reads.** The request (4,000 characters), the last four turns of the conversation (400 each) and the names of the tools (40) - a short call, whatever the conversation is.
+- **When nobody can decide** - an error, a timeout, an answer that is not an option - the run is **planned**: the full loop is the safe side. Only a stop of the run ends it.
+- **The event.** `triage.decided` (`planning`, `reason`, `by: 'decision-model' | 'model' | 'fallback'`) comes before `plan.created`; with a decision model there is a `decision` event of point `'triage'` too. A resume makes no triage: the plan is the snapshot's.
+- **`synthesize: 'auto'`** needs no call of its own: the synthesizer is skipped only when the whole run was one direct step that said something (it was asked for the answer itself); a planned run, a direct step that wrote nothing and a run whose plan was revised are answered by the synthesizer.
+- `run({ planning: 'auto' })` works for one run too. Today the triage decides the planner; its answer is an object so that more of how a run starts can be decided there later.
+
+In the REPL: `AGENT_PLANNING=auto`, `AGENT_SYNTHESIZE=auto`.
 
 ### When the replanner fails
 
@@ -448,7 +510,7 @@ await agent.run({
 
 ### OpenTelemetry
 
-The agent emits OTel spans for `agent.run`, `agent.plan`, `agent.execute_step`, `agent.replan`, and `agent.synthesize` via the `@opentelemetry/api` package. With no SDK installed, the calls are no-ops; install your favorite OTel exporter (jaeger, otlp, console) and you get traces and parent-child relationships out of the box. Span attributes are documented in [`src/tracing.ts`](./src/tracing.ts).
+The agent emits OTel spans for `agent.run`, `agent.plan`, `agent.execute_step`, `agent.replan`, and `agent.synthesize` via the `@opentelemetry/api` package (no `agent.plan` span for a run with [`planning: false`](#running-without-a-planner), no `agent.synthesize` with `synthesize: false`: a stage that does not run opens none). With no SDK installed, the calls are no-ops; install your favorite OTel exporter (jaeger, otlp, console) and you get traces and parent-child relationships out of the box. Span attributes are documented in [`src/tracing.ts`](./src/tracing.ts).
 
 ### Conversation history
 
@@ -765,7 +827,7 @@ The run caps are **soft**: they are checked between steps *and* inside an execut
 - **Yours wins.** Any `limits.perCall.<stage>` replaces the default, and **`0` means no cap** (the provider's own maximum applies — what Node did before these defaults existed).
 - **A stage that thinks gets no default cap.** On OpenAI and Gemini the reasoning counts against `max_output_tokens`, so a default sized for the answer alone could leave a thinking model no room to write it. Set `perCall` yourself if you want a cap there (Anthropic adds the thinking budget on top of it).
 - **A model that thinks without being asked to is noticed.** Gemini 2.5+, GPT-5 and others reason by default, with no `thinking` in the config, so the config alone cannot say that a stage thinks. The usage of every call does: once a call of a stage reports reasoning tokens, that stage has no default cap for this agent any more, and a plan, a replanner decision or a pipeline's route call that the default cap **cut off while the model reasoned** is asked for once more, without the cap - a `retry` event says why, and what the cut attempt cost is counted. It is not one of the `llmMaxRetries`. An executor step is not repeated (its tools may have run); its next step is uncapped. A cap you set yourself stays, and the call is not repeated.
-- **A step the cap cut off is not done.** Its result is `blocked: true` and its summary ends with the reason (`CUT_STEP_NOTE`: the output reached its cap, a tool call it was writing never ran), so the default `replanAfter: 'failure'` trigger asks the replanner - a lost tool call never reads as a success. (Here, as before, the last planned step finishes the run without a replan.)
+- **A step the cap cut off is not done.** Its result is `blocked: true` and its summary ends with the reason (`CUT_STEP_NOTE`: the output reached its cap, a tool call it was writing never ran), so the default `replanAfter: 'failure'` trigger asks the replanner - a lost tool call never reads as a success. (After the last planned step too: a failed last step reaches the replanner, a clean one finishes the run without a call.)
 - **A call the cap cuts off says so.** The executor and synthesizer emit a `log` warning (`[synthesizer] the model's output was cut off at 4000 tokens, the default cap for this stage …`); a plan or a replanner decision cut in half fails with the same reason in its error instead of a bare "could not parse the response" (the run survives both: see [When the replanner fails](#when-the-replanner-fails)).
 - The browser sibling `@dudko.dev/agent-web` follows the same rules (yours wins and `0` is no cap, none for a stage that thinks or is seen to, a cut-off call says so), with its own, smaller shares (800 / 1,200 / 400 / 3,000 at 128k).
 
@@ -2110,7 +2172,7 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 | `executorTiers` | Off by default. `{ light?, standard?, strong? }`, each a stage override like `planner` (a block or a model object): the planner rates every step `low` / `medium` / `high` and the executor runs it on that tier's model; a tier that is not configured falls back to the nearest one. See [Model tiers and escalation](#model-tiers-and-escalation). |
 | `escalation` | `true` (default once `executorTiers` is on) \| `false` \| `{ maxPerStep?, maxPerRun? }` (defaults 1 / 3). A step that fails in a way a stronger model could fix is retried on the next stronger tier before the replanner is consulted. Nothing without tiers. |
 | `decisionModel` | Off by default. A [decision model](#decision-models): an object with `decide(question, { abortSignal })` that answers a closed question with `{ choice, confidence }` (`decisionModelFromAiSdk(...)` adapts Gemini Decision 1, TypeSafe's Jev or any AI SDK decision model). Where it is confident it replaces the replanner's continue / finish call and a pipeline node's route call. Never consulted for tool approval or egress. |
-| `decision` | `{ confidenceThreshold?, timeoutMs?, replan?, route? }` (defaults `0.8`, `5000`, `true`, `true`). Below the threshold, on an error, a timeout or an answer that is not an option, the ordinary model call runs unchanged. |
+| `decision` | `{ confidenceThreshold?, timeoutMs?, replan?, route?, triage? }` (defaults `0.8`, `5000`, `true`, `true`, `true`; `triage`: ask it the question of [`planning: 'auto'`](#deciding-per-request-planning-auto)). Below the threshold, on an error, a timeout or an answer that is not an option, the ordinary model call runs unchanged. |
 | `plannerModel` / `synthesizerModel` | **Deprecated** model-only shortcuts. Equivalent to `planner: { model }` / `synthesizer: { model }`. The override block, if present, wins. |
 | `mcpServers` | `Record<name, { url, headers?, getHeaders?, authProvider?, fetch?, connectTimeoutMs?, protocol? } \| { command, args?, env?, cwd?, connectTimeoutMs?, protocol? }>` — StreamableHTTP for remote (legacy HTTP+SSE servers are **not** supported), stdio for locally-spawned servers. `protocol`: `'legacy'` (default) \| `'auto'` \| `'modern'` - the 2025 revisions, 2026-07-28 when the server offers it, or 2026-07-28 only; see [MCP protocol revision](#mcp-protocol-revision). `skills: true` or `{ consent: 'once-per-skill' \| 'ask' \| 'never', dynamic?: boolean }` (**experimental**, needs `'auto'` / `'modern'`): load the server's skills into the catalog as `<server>/<skill>`, each let into the model's context only once a person allowed it (`consent`); `dynamic: true` also takes its generated skills (no checksums: each read whole into a snapshot before anyone is asked, and only that copy used); off by default - see [MCP skills](#mcp-skills-experimental). |
 | `tools` | Optional `ToolSet` of native AI-SDK tools registered alongside MCP-discovered ones. Names must not collide with MCP-prefixed names or the built-in tools (`createAgent` throws on conflict). Mark read-only tools with `markReadOnly(tool)`, and tools that run code with `markCodeExecution(tool)` (always asked while a run acts on an MCP server's skill). |
@@ -2118,8 +2180,9 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 | `maxIterations` | Cap on **executed steps** across the run (every step counts, including those run after a `revise`). |
 | `maxStepsPerTask` | Cap on LLM steps inside a single executor call (multi-step tool calling). |
 | `maxRevisions` | Cap on `revise` decisions the replanner can make per run. Default `2`. |
-| `replanAfter` | Replan trigger: `'failure'` (default; blocked step or a tool failure that stayed failed) \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` (bounded by `llmTimeoutMs`; falls back to `'failure'` on error). |
-| `synthesize` | Write the final answer with the synthesizer. Default `true`. With `false` the run ends after its last step - no synthesizer call, no compaction of the trace for it - and `text` (and the `final` event's) is what the steps themselves said: their summaries in order, each at most 4,000 characters, joined by a blank line; empty when no step said anything (never a stock sentence). For a run whose tool calls are the answer - a move on a board, a record written. Not kept in a run's snapshot: a resume follows the config it runs with. The browser sibling's name (there, a run whose steps said nothing answers with a fixed sentence). |
+| `replanAfter` | Replan trigger: `'failure'` (default; blocked step or a tool failure that stayed failed) \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` (bounded by `llmTimeoutMs`; falls back to `'failure'` on error). After the **last** planned step the replanner runs only when that step failed by the `'failure'` rule (it may add steps that repair it), while `maxIterations` and `maxRevisions` leave room - never after a clean one. |
+| `planning` | Make a plan with the planner: `true` (default) \| `false` \| `'auto'` (a triage call decides per request - [Deciding per request](#deciding-per-request-planning-auto)). With `false` the planner is never called: the run starts on one `direct` step that is the whole request, with every tool, asked for the answer itself; `plan.created` still fires with that step. Gone with the plan: its pick of skills, `'plan-narrowed'`, a `complexity` for the tiers, a replan after a failed step. `run({ planning })` overrides it for one run; a resume follows the snapshot's plan. See [Running without a planner](#running-without-a-planner). The browser sibling's name. |
+| `synthesize` | Write the final answer with the synthesizer: `true` (default) \| `false` \| `'auto'` (skipped only for a run that was one direct step that said something). With `false` the run ends after its last step - no synthesizer call, no compaction of the trace for it - and `text` (and the `final` event's) is what the steps themselves said: their summaries in order, each at most 4,000 characters, joined by a blank line; empty when no step said anything (never a stock sentence). For a run whose tool calls are the answer - a move on a board, a record written. Not kept in a run's snapshot: a resume follows the config it runs with. The browser sibling's name (there, a run whose steps said nothing answers with a fixed sentence). |
 | `maxTotalTokens` | Soft cap on cumulative input + output tokens; checked between steps and triggers an early jump to synthesis when crossed. Legacy shortcut for `limits.maxTotalTokens` (which wins). |
 | `limits` | `{ maxInputTokens?, maxOutputTokens?, maxReasoningTokens?, maxTotalTokens?, perCall?: { planner?, executor?, replanner?, synthesizer?, compaction? } }` — cumulative per-run caps (also enforced inside an executor step) and per-call output caps (default: a share of the context window; `0` = none). See [Token limits](#token-limits-and-step-caps). |
 | `maxToolCalls` | Cap on tool calls per run; further calls fail with "tool-call budget exhausted" and the run goes to synthesis. |
@@ -2387,6 +2450,7 @@ The CLI source lives in [`src/cli`](./src/cli) — [`env.example`](./env.example
 | `AGENT_ESCALATION`, `AGENT_ESCALATION_MAX_PER_STEP`, `AGENT_ESCALATION_MAX_PER_RUN` | `off` keeps a failed step on its tier (with tier models the default is to retry it on a stronger one); the caps on those retries (default 1 / 3). Setting them without a tier model is an error. |
 | `AGENT_PROVIDER_OPTIONS` | JSON spread into the provider factory (`{"region":"us-east-1"}`, Azure's `resourceName`, …). |
 | `AGENT_MAX_ITERATIONS`, `AGENT_MAX_STEPS_PER_TASK`, `AGENT_MAX_REVISIONS` | Loop caps: plan/execute/replan rounds, LLM steps inside one executor call, replanner "revise" decisions. |
+| `AGENT_PLANNING`, `AGENT_SYNTHESIZE` | `off` skips the planner (one step answers the request with every tool - [Running without a planner](#running-without-a-planner)) / the synthesizer (the steps' own words are the answer); `auto` decides per request ([Deciding per request](#deciding-per-request-planning-auto)). Default `on`. |
 | `AGENT_LLM_TIMEOUT_MS`, `AGENT_LLM_MAX_RETRIES` | Per-call timeout (`0` = off; it stops while you answer an approval or an MCP question at the prompt) and retries on 5xx / 429 / network errors (default 2). |
 | `AGENT_AVAILABLE_TOOLS`, `AGENT_EXCLUDED_TOOLS` | Comma lists of MCP tool names to offer / withhold (available wins). |
 | `AGENT_CLIENT_NAME`, `AGENT_LOG_LEVEL` | The `User-Agent` sent on MCP / provider requests; `none \| error \| warn \| info \| debug`. |

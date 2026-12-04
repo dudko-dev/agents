@@ -75,6 +75,13 @@ export interface ExecutorPromptContext {
    */
   pageContext?: string
   step: string
+  /**
+   * The one step of a run without a planner (`planning: false`): the step IS the goal - there
+   * is no plan around it - and its reply is the answer the user reads. Absent otherwise.
+   */
+  direct?: boolean
+  /** With `direct`: the conversation so far (a planned run's planner reads it instead). */
+  history?: { role: string; content: string }[]
   index: number
   total: number
   toolCatalog: string
@@ -291,6 +298,10 @@ ${EXECUTOR_RULES}
 - After your actions run you will see their TOOL RESULTS and may continue the same step; finish with "actions": [] once it is done.
 - If you truly CANNOT complete the step, set "actions": [] and put the token [BLOCKER] in "reply" with a short reason.`
 
+// In place of "STEP i/n: ..." for the one step of a run without a planner (`planning: false`):
+// the reply is written for the user (the Node sibling says the same).
+const EXECUTOR_DIRECT_STEP = `There is no separate plan: this one step is the whole GOAL. Carry it out now, using the tools when they help. Your reply is the answer the user reads - answer the GOAL itself, completely and in the user's language, with the facts and sources you found, rather than reporting what you did.`
+
 const EXECUTOR_SEARCH = `\n- If a tool you need is not in your current tool list, call find_tools with keywords; the tools it returns become callable right after.`
 
 const EXECUTOR_SKILLS = `\n- If a skill from the SKILLS list covers this step, call load_skill to read it first (read_skill_file for its bundled files).`
@@ -375,11 +386,12 @@ export const defaultPrompts: Prompts = {
     prompt: [
       `GOAL: ${ctx.goal}${noteLine(ctx.attachments)}`,
       ctx.pageContext ?? '',
+      ctx.direct ? historyBlock(ctx.history, DIRECT_HISTORY_CHARS).trimStart() : '',
       stateBlock(ctx.state).trimStart(),
       ctx.mode === 'prompted' ? `TOOLS:\n${ctx.toolCatalog}` : '',
       updatesBlock(ctx.updates),
       ctx.done.length ? `Already done:\n${numbered(ctx.done, '')}` : '',
-      `STEP ${ctx.index}/${ctx.total}: ${ctx.step}`,
+      ctx.direct ? EXECUTOR_DIRECT_STEP : `STEP ${ctx.index}/${ctx.total}: ${ctx.step}`,
     ]
       .filter(Boolean)
       .join('\n\n'),

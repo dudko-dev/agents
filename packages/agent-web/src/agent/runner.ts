@@ -129,6 +129,7 @@ import type { IDecisionModel } from '../decision.js'
 import { resolveDecisionModel } from '../decision-provider.js'
 import { decideReplan, decideReplanWithDecisionModel } from './replanner.js'
 import { synthesizeAnswer } from './synthesizer.js'
+import { triageRun } from './triage.js'
 import { createLogger } from '../logger.js'
 import { splitComplexityTag } from '../parse.js'
 import {
@@ -178,6 +179,34 @@ import { currentTab, lockManager } from '../sync/tab.js'
 /** `askUser` resolved, with its handler (the agent's own). */
 type AskUserSettingsOf = NonNullable<ReturnType<typeof resolveAskUser>>
 
+/**
+ * The plan of a run without a planner (`planning: false`): one step that is the whole goal.
+ * `direct` gives it every tool under 'plan-narrowed' too and makes the executor's prompt ask for
+ * the answer itself, not for a step report. The step's description is the goal itself (one line,
+ * clipped): what a UI shows on the step's row, in the user's own words and language - the
+ * executor's prompt does not use it. A new object per run: a checkpoint keeps it.
+ */
+const DIRECT_DESCRIPTION_CHARS = 160
+
+export const directPlan = (goal: string): IPlan => {
+  const line = goal.replace(/\s+/g, ' ').trim()
+  return {
+    thought: 'Planning is off: one step carries out the request.',
+    steps: [
+      {
+        id: 'direct',
+        description:
+          line.length > DIRECT_DESCRIPTION_CHARS
+            ? `${line.slice(0, DIRECT_DESCRIPTION_CHARS)}…`
+            : line || "Carry out the user's request.",
+        expectedOutcome: "The complete answer to the user's request.",
+        requiresTools: true,
+        direct: true,
+      },
+    ],
+  }
+}
+
 export interface RunOptions {
   onEvent?: AgentEventHandler
   signal?: AbortSignal
@@ -225,6 +254,12 @@ export interface RunOptions {
    * resume (the checkpoint's context wins, like its goal). See docs/capabilities.md, "Page context".
    */
   context?: PageContext
+  /**
+   * This run with or without the planner, whatever `config.planning` says (a host that plans a
+   * hard request and answers a simple one at once). Ignored on resume: the plan is the
+   * checkpoint's.
+   */
+  planning?: boolean | 'auto'
 }
 
 export interface RunResult {
@@ -1511,10 +1546,28 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
 
     try {
       // 1) PLAN — or, resuming, the plan already made: the planner does not run again.
+      // `planning: false`: no planner call (no usage of phase 'plan') - one step is the goal.
+      // 'auto': one short question first - does this request need a plan at all (triage.ts)?
+      let planning = (opts.planning ?? cfg.planning) !== false
+      if (!resumed && (opts.planning ?? cfg.planning) === 'auto') {
+        const triage = await triageRun(ctx, text)
+        if (triage.decisionUsage) bumpUsage(triage.decisionUsage, 'decision')
+        if (triage.usage.totalTokens > 0) bumpUsage(triage.usage, 'plan')
+        if (isAborted()) return stop()
+        emit({
+          type: 'triage.decided',
+          planning: triage.planning,
+          reason: triage.reason,
+          by: triage.by,
+        })
+        planning = triage.planning
+      }
       let planned: PlanOutcome = resumed
         ? { plan: resumed.plan, usage: emptyUsage(), skills: [] }
-        : await createPlan(ctx, text)
-      if (!resumed) bumpUsage(planned.usage, 'plan')
+        : planning
+          ? await createPlan(ctx, text)
+          : { plan: directPlan(text), usage: emptyUsage(), skills: [] }
+      if (!resumed && planning) bumpUsage(planned.usage, 'plan')
       if (isAborted()) return stop()
 
       // The planner produced nothing to read (no text, or text cut off): that is a failure, not
@@ -1605,6 +1658,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       let remaining: IPlanStep[] = resumed ? [...resumed.remaining] : [...planned.plan.steps]
       let iter = resumed?.iterations ?? 0
       let revisions = resumed?.revisions ?? 0
+      // The plan was rewritten in this run (by a failure or by a message): for `synthesize: 'auto'`.
+      let revised = false
       // The step being executed, until its result is in the trace. A run that is stopped (or
       // fails) there is recorded as it stood at the step's start - the step still to run, and
       // not counted - so that a resume runs it, instead of skipping a step that never finished.
@@ -1966,6 +2021,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
                 id: `r${iter}-${i + 1}`,
                 ...(tiers ? splitComplexityTag(raw) : { description: raw }),
               }))
+            revised = true
             emit({
               type: 'plan.revised',
               plan: { thought: planned.plan.thought, steps: remaining },
@@ -1998,7 +2054,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       let summary = stepWords.length
         ? stepWords.join('\n\n')
         : 'Done — the changes have been applied.'
-      if (cfg.synthesize) {
+      // 'auto': only a run that was one direct step - asked for the answer itself - and said
+      // something goes without the answering call.
+      const directOnly =
+        result.trace.length === 1 &&
+        !revised &&
+        planned.plan.steps.length === 1 &&
+        planned.plan.steps[0].direct === true
+      if (
+        cfg.synthesize === true ||
+        (cfg.synthesize === 'auto' && !(directOnly && stepWords.length))
+      ) {
         // Last chance to be heard before the answer is written.
         deliver('final')
         try {

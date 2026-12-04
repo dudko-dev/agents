@@ -229,6 +229,11 @@ class GatewayError extends Error {
 export const REPLAY_QUIET_MS = 150
 /** …and at the latest this long after it opened (ms): a view never waits on a placeholder. */
 export const REPLAY_MAX_MS = 5000
+/**
+ * …or this long after its first piece came (ms): a turn under way keeps the stream busy, and what
+ * was read by then is shown, the rest as it arrives.
+ */
+export const REPLAY_HOLD_MS = 1200
 
 /** The snapshot of a remote controller before anything happened (what a view shows first). */
 export const createInitialRemoteSnapshot = (
@@ -309,26 +314,39 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   // A session given (`sessionId`, `loadChat`) is read back from its stream: until the replay has
   // come in - the stream quiet for `REPLAY_QUIET_MS` after it opened or after its last piece, or
   // ended, failed, forgotten; at most `REPLAY_MAX_MS` - the view shows a placeholder, never the
-  // empty state that flashed before the transcript.
+  // empty state that flashed before the transcript. And the view is HELD for that time: the
+  // replay is folded into the state piece by piece, but a host is told once, when it is in - a
+  // long conversation drawn message by message jumped as it grew (reported by the owner).
   let restoring = Boolean(sessionId)
   let quietTimer: ReturnType<typeof setTimeout> | undefined
   let maxTimer: ReturnType<typeof setTimeout> | undefined
+  let holdTimer: ReturnType<typeof setTimeout> | undefined
   const restored = (): void => {
     if (quietTimer !== undefined) clearTimeout(quietTimer)
     if (maxTimer !== undefined) clearTimeout(maxTimer)
-    quietTimer = maxTimer = undefined
+    if (holdTimer !== undefined) clearTimeout(holdTimer)
+    quietTimer = maxTimer = holdTimer = undefined
     if (!restoring) return
     restoring = false
     changed()
   }
-  const quietSoon = (): void => {
+  /** `piece`: a piece of the stream was read (not only its opening). */
+  const quietSoon = (piece = false): void => {
     if (!restoring) return
     if (quietTimer !== undefined) clearTimeout(quietTimer)
     quietTimer = setTimeout(restored, REPLAY_QUIET_MS)
     maxTimer ??= setTimeout(restored, REPLAY_MAX_MS)
+    if (piece) holdTimer ??= setTimeout(restored, REPLAY_HOLD_MS)
   }
 
+  // What the view shows while a session is read back: the state the restore began with.
+  let held: AgentUiState = state
   const changed = (): void => {
+    // While a session is read back, the view stays what it was (`restored` tells it all at once).
+    if (restoring) return
+    notify()
+  }
+  const notify = (): void => {
     snapshot = undefined
     for (const listener of [...listeners]) {
       try {
@@ -611,7 +629,7 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
         const { done, value } = await reader.read()
         if (done || generation !== streamGeneration) break
         parser.push(decoder.decode(value, { stream: true }))
-        quietSoon()
+        quietSoon(true)
       }
     } catch (err) {
       if (generation === streamGeneration && !disposed) {
@@ -659,7 +677,10 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
 
   // ── the methods ──
   const run = async (goal: string, runOptions?: RunGoalOptions): Promise<RunResult | undefined> => {
-    if (disposed || state.status === 'running') return undefined
+    if (disposed) return undefined
+    // The person acts: what was read of the session so far is shown, the rest as it arrives.
+    restored()
+    if (state.status === 'running') return undefined
     if (runOptions?.images?.length || runOptions?.files?.length) {
       sayError(new Error('this agent takes text only: attachments are not sent'))
       return undefined
@@ -801,8 +822,11 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
     const next = chat.sessionId?.trim()
     if (!next || next === sessionId) return
     reset()
+    held = state
     restoring = true
     setSession(next)
+    // The view held while this session is read back: the placeholder, from now.
+    notify()
     void openStream()
   }
 
@@ -825,7 +849,8 @@ export const createRemoteAgentController = (options: RemoteAgentOptions): AgentC
   }
 
   return {
-    getSnapshot: () => (snapshot ??= snapshotOf(state, sessionId ?? '', answering, restoring)),
+    getSnapshot: () =>
+      (snapshot ??= snapshotOf(restoring ? held : state, sessionId ?? '', answering, restoring)),
     subscribe: (listener) => {
       if (disposed) return () => {}
       listeners.add(listener)

@@ -38,6 +38,8 @@ const CONFIG_KEYS = [
   'AGENT_PLANNER_PROVIDER_OPTIONS',
   'AGENT_SYNTHESIZER_PROVIDER_OPTIONS',
   'AGENT_THINKING',
+  'AGENT_PLANNING',
+  'AGENT_SYNTHESIZE',
   'AGENT_MAX_INPUT_TOKENS',
   'AGENT_MAX_OUTPUT_TOKENS',
   'AGENT_MAX_REASONING_TOKENS',
@@ -597,4 +599,25 @@ test('AGENT_PER_CALL_TOKENS: per-stage output caps, 0 meaning "no cap", validate
   assert.deepEqual(loadConfig().limits, { perCall: { planner: 3000 } })
   process.env.AGENT_PER_CALL_TOKENS = '{"plannr":1}'
   assert.throws(() => loadConfig(), /unknown stage "plannr"/)
+})
+
+test('AGENT_PLANNING / AGENT_SYNTHESIZE: off and on set the field, unset leaves the config as it was', () => {
+  process.env.AGENT_PROVIDER_TYPE = 'openai'
+  process.env.AGENT_API_KEY = 'k'
+  process.env.AGENT_MODEL = 'm'
+  const plain = loadConfig()
+  assert.ok(!('planning' in plain) && !('synthesize' in plain))
+  process.env.AGENT_PLANNING = 'off'
+  process.env.AGENT_SYNTHESIZE = 'OFF'
+  const off = loadConfig()
+  assert.equal(off.planning, false)
+  assert.equal(off.synthesize, false)
+  process.env.AGENT_PLANNING = 'on'
+  assert.equal(loadConfig().planning, true)
+  process.env.AGENT_PLANNING = 'Auto'
+  process.env.AGENT_SYNTHESIZE = 'auto'
+  assert.equal(loadConfig().planning, 'auto')
+  assert.equal(loadConfig().synthesize, 'auto')
+  process.env.AGENT_PLANNING = 'maybe'
+  assert.throws(() => loadConfig(), /AGENT_PLANNING must be on \| off \| auto/)
 })

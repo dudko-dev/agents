@@ -263,7 +263,8 @@ test('remote: the usage dispatch returns is charged once - forwarded usage event
     const error = ofType(events, 'subagent.error')[0]
     assert.equal(error.error, 'remote crashed')
     assert.equal(error.usage?.totalTokens, 10)
-    assert.equal(result.usage.totalTokens, 4 * 15 + 10)
+    // A failed call on the last step: the replanner is asked too (5 calls of the parent).
+    assert.equal(result.usage.totalTokens, 5 * 15 + 10)
   })
 })
 

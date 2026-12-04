@@ -38,6 +38,8 @@ export const agentSettingsConfig = (
   // reasons by default would go on reasoning).
   if (a.thinking) out.thinking = a.thinking === 'off' ? 'none' : a.thinking
   if (a.temperature !== undefined) out.temperature = a.temperature
+  if (a.planning !== undefined) out.planning = a.planning
+  if (a.synthesize !== undefined) out.synthesize = a.synthesize
   return out
 }
 

@@ -60,7 +60,9 @@ The Studio opens straight into work - no executor, no account:
   in the browser's cache, then no call leaves the device; its licence is linked beside it.
 - **How a node's agent runs** (its inspector's **Agent** group, the format's `settings.agent`):
   the output of one model call (the largest file it can write at once), the model rounds per step
-  of its plan, thinking, temperature. Left empty, a node runs with 16,000 tokens a call and 8
+  of its plan, thinking, temperature, and whether it plans at all ("No plan: one step" - the
+  core's `planning: false` - for a node whose work is a single step) and whether it writes a separate final answer ("None:
+  the steps' own words" - `synthesize: false`). Left empty, a node runs with 16,000 tokens a call and 8
   rounds a step (`NODE_AGENT_DEFAULTS` in `src/node-tools.ts`) - room for a whole page in one write
   and for a write, a check and a fix; a model on this device keeps the core's own (its window is a
   few thousand tokens), and so does the cap of a node set to think (reasoning counts against it).

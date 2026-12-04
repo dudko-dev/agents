@@ -24,6 +24,7 @@ import { runContext } from './context.ts'
 import { executeStepAttempt } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
+import { triageRun } from './triage.ts'
 import { renderTrace, renderTraceSteps } from './prompts.ts'
 import { decideNextAction, decideWithDecisionModel, type ReplanDecision } from './replanner.ts'
 import { createMcpSkillRunConsent, isMcpSkillName } from './mcp-skills.ts'
@@ -179,6 +180,32 @@ export const stepsOwnWords = (trace: readonly IStepResult[]): string =>
     .map((r) => r.summary.trim())
     .filter((t) => t.length > 0 && !NO_STEP_WORDS.test(t))
     .join('\n\n')
+
+// The plan of a run without a planner (config.planning: false): one step that is the whole
+// request. `requiresTools` gives it every tool under 'plan-narrowed' too (nothing narrowed it);
+// `direct` makes the executor's prompt ask for the answer itself, not for a step report. The
+// step's description is the request itself (one line, clipped): what a UI shows on the step's
+// row, in the user's own words and language - the executor's prompt does not use it.
+// A new object per run: a plan is kept in snapshots and must not be shared.
+const DIRECT_DESCRIPTION_CHARS = 160
+export const directPlan = (request: string): IPlan => {
+  const line = request.replace(/\s+/g, ' ').trim()
+  return {
+    thought: 'Planning is off: one step carries out the request.',
+    steps: [
+      {
+        id: 'direct',
+        description:
+          line.length > DIRECT_DESCRIPTION_CHARS
+            ? `${line.slice(0, DIRECT_DESCRIPTION_CHARS)}…`
+            : line || "Carry out the user's request.",
+        expectedOutcome: "The complete answer to the user's request.",
+        requiresTools: true,
+        direct: true,
+      },
+    ],
+  }
+}
 
 const isAbortError = (err: unknown): boolean =>
   Boolean(err) && typeof err === 'object' && (err as { name?: string }).name === 'AbortError'
@@ -873,9 +900,25 @@ const runAgentLoopInner = async (
       message: `[resume] continuing run ${runId} from step ${resumed.stepIndex}/${plan.steps.length} (iterations=${resumed.iterations}, revisions=${resumed.revisions})`,
     })
     proxiedCtx.emit({ type: 'plan.created', plan })
+  } else if ((options.planning ?? ctx.config.planning) === false) {
+    // No planner: no model call, no 'plan' usage, no shared-limits admission, no journal entry,
+    // no `agent.plan` span - and no skills picked (the executor can still load one).
+    plan = directPlan(input)
+    proxiedCtx.emit({ type: 'plan.created', plan })
   } else {
     try {
-      plan = await createInitialPlan(input, history, proxiedCtx, signal)
+      // 'auto': one short question first - does this request need a plan at all? A stop of the
+      // run during it is handled below, as one during the planner's call.
+      let planned = true
+      if ((options.planning ?? ctx.config.planning) === 'auto') {
+        const decided = await triageRun(input, history, proxiedCtx, signal)
+        proxiedCtx.emit({ type: 'triage.decided', ...decided })
+        planned = decided.planning
+      }
+      // Without the planner: the one direct step of `planning: false` (announced below).
+      plan = planned
+        ? await createInitialPlan(input, history, proxiedCtx, signal)
+        : directPlan(input)
     } catch (caught) {
       // A failed journal append ends the run as failed, whatever the call it stopped threw.
       const fatal = journalFatal()
@@ -1358,7 +1401,17 @@ const runAgentLoopInner = async (
     const nextStep = currentPlan.steps[stepIndex + 1] ?? null
     const isLastPlannedStep = nextStep === null
 
-    if (isLastPlannedStep && !byUser) {
+    // A last step that FAILED (the 'failure' rule: blocked, or a tool call that stayed failed)
+    // still reaches the replanner, which may add steps that repair it - as in the browser
+    // sibling - while a step and a revision are left for it. A clean last step ends the plan
+    // without a call, whatever `replanAfter` says.
+    const failedLast =
+      isLastPlannedStep &&
+      shouldCallReplanner(result) &&
+      iterations < ctx.config.maxIterations &&
+      revisions < maxRevisions &&
+      !signal?.aborted
+    if (isLastPlannedStep && !byUser && !failedLast) {
       proxiedCtx.emit({
         type: 'replan.decision',
         mode: 'finish',
@@ -1489,7 +1542,8 @@ const runAgentLoopInner = async (
       continue
     }
     if (isLastPlannedStep) {
-      // Forced by a message, and the replanner found nothing to add: nothing left to run.
+      // Forced by a message or by a failed last step, and the replanner found nothing to add:
+      // nothing left to run.
       break
     }
     stepIndex++
@@ -1505,9 +1559,17 @@ const runAgentLoopInner = async (
   try {
     // Last chance to be heard before the answer is written.
     deliver('final')
-    if (ctx.config.synthesize === false) {
-      // config.synthesize: no answering call, the steps' own words are the answer.
-      text = stepsOwnWords(trace)
+    const own = ctx.config.synthesize === true ? '' : stepsOwnWords(trace)
+    // 'auto': only a run that was one direct step - asked for the answer itself - and said
+    // something goes without the synthesizer.
+    const directOnly =
+      trace.length === 1 && currentPlan.steps.length === 1 && currentPlan.steps[0].direct === true
+    if (
+      ctx.config.synthesize === false ||
+      (ctx.config.synthesize === 'auto' && directOnly && own.length > 0)
+    ) {
+      // No answering call: the steps' own words are the answer.
+      text = own
     } else {
       await maybeCompactTrace(trace)
       text = await synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)

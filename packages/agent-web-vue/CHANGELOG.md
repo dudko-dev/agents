@@ -1,3 +1,9 @@
+# 1.0.0 / 2026-12-04
+
+### :tada: Enhancements
+- The first stable version: the public API as it was, from here under semantic versioning
+- On ui 1.0.0: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 1.0.0) shows its one step and no plan thought
+
 # 0.0.5 / 2026-12-01
 
 ### :tada: Enhancements

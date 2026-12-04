@@ -1951,7 +1951,7 @@ interface IDecisionModel {
 
 Not wired, on purpose, yet: answering directly instead of planning, the tier of a step (the planner already rates steps in the call it makes anyway, so there is no call to save), and picking tools or skills from a large catalogue (that needs ranking many options per step, a different shape from one closed question).
 
-**Events and usage.** Every question emits one `decision` event: `point` (`'replan'` | `'route'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (why it fell back), `error?`, `durationMs`, `model?`. A replanner decision the decision model made is a `replan.decision` with its `confidence` set and its `confidence`. Usage is counted without pretending a call is a token: each question is a `usage` event of phase `'decision'` whose `usage.decisionCalls` is `1` and whose token fields are what the API reported (zero when it reported nothing - nothing is estimated). `result.usage.decisionCalls` / `agent.usage.decisionCalls` are the totals; the field is absent when no decision model was called. Reported tokens count against `limits` like any others.
+**Events and usage.** Every question emits one `decision` event: `point` (`'replan'` | `'route'` | `'triage'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (why it fell back), `error?`, `durationMs`, `model?`. A replanner decision the decision model made is a `replan.decision` with its `confidence` set and its `confidence`. Usage is counted without pretending a call is a token: each question is a `usage` event of phase `'decision'` whose `usage.decisionCalls` is `1` and whose token fields are what the API reported (zero when it reported nothing - nothing is estimated). `result.usage.decisionCalls` / `agent.usage.decisionCalls` are the totals; the field is absent when no decision model was called. Reported tokens count against `limits` like any others.
 
 **Never a security control.** The decision model is not consulted for tool approval, for egress, for the sandbox or for anything else that lets the model do more: those are decided in code. A decision model that says "approve" with confidence 1 approves nothing (`tests/decision.test.ts` runs exactly that). The worst a wrong answer does is end a plan early or take the wrong route of a pipeline - which is why the threshold is yours to set. See [security.md](security.md#decision-models).
 
@@ -3375,6 +3375,87 @@ bundled orchestrator, a workflow sandbox, anything with the language and nothing
 the engine the main entry carries, not the same objects: an error thrown by one is not
 `instanceof` the other's class - compare `error.name`.
 
+## Running without a planner
+
+A chat that answers questions over a knowledge base - search, read, answer with links - does not
+need a plan: one executor step with every tool is the whole job, and the planner is a structured
+call paid for before the first token of every answer. `planning: false` skips it.
+
+```ts
+const agent = await createAgent({
+  model,
+  tools,
+  planning: false, // no planner call: one step is the whole goal
+  synthesize: false, // no synthesizer call: that step's reply is the answer
+  maxStepsPerTask: 12, // the one step does all the tool rounds
+})
+const result = await agent.run('How do I rotate the API key?')
+// one model stage: the executor - its text streams as `step.text-delta`, `result.final` is its reply
+```
+
+Instead of planning:
+
+- **No model call.** The run starts on a plan of ONE step, made by the runner:
+  `{ id: 'direct', description: <the goal, one line, at most 160 characters>, direct: true }`.
+  `plan.created` (and `plan.step-added`) still fire with it, there is no `usage` of phase `'plan'`.
+- **The step is asked for the answer.** Its prompt is the goal, the page context, the
+  conversation so far (which a planned run's planner reads instead) and the state - no
+  `STEP 1/1` line - and it is told that its reply is what the user reads: the answer itself, with
+  the facts and sources found, not a report of what it did. With `synthesize: true` the
+  synthesizer still writes the final answer from it. A custom `prompts.executor` gets `direct`
+  and `history` in its context and must handle them.
+- **Every tool.** The step gets the agent's whole tool set under every `toolSelectionStrategy` -
+  under `'plan-narrowed'` too, where there is no plan to narrow by.
+
+What a plan gave, and is gone: the planner's **pick of skills** (the executor can still
+`load_skill` one), **narrowed tools**, a **`complexity` for the tiers** (the step runs on
+`standard`; escalation works as ever), and the planner's **empty plan** for a greeting - the step
+answers that too, in one call instead of two. `maxStepsPerTask` (default 4) is now the cap on the
+whole run's tool rounds: raise it.
+
+What stays: the replanner (`replan`, `replanAfter` - here it may run after the step and add
+remedial steps - and a message from the user through `control.send`), `maxIterations`,
+`maxRevisions`, `limits`, `maxToolCalls`, approval, memory and compaction, tiers and escalation.
+A resume takes the plan from the checkpoint, whatever `planning` says then.
+
+`run(goal, { planning })` overrides the config for one run - a host that decides per message
+plans the hard one and answers the simple one at once. The Node sibling has the same names.
+
+## Deciding per request: `planning: 'auto'`
+
+With `planning: 'auto'` a short **triage** call comes before every run: *is this one piece of work,
+or does it need a plan?* `direct` starts the run on the one direct step of `planning: false`;
+`plan` calls the planner as ever.
+
+```ts
+const agent = await createAgent({
+  ...config,
+  planning: 'auto',
+  synthesize: 'auto', // skip the answering call only for a run that was one direct step
+})
+```
+
+- **Who answers.** [`decisionModel`](#decision-models) when there is one (`decision.triage`,
+  default on): a closed question with the options `direct` / `plan` (`TRIAGE_OPTIONS`,
+  `triageQuestion(context)` are exported). Otherwise - and when the decision model is unsure, slow
+  or wrong - a language model: the `light` tier of `executorTiers` when it names one, else the
+  planner's model. A model with structured output answers with an object; one without (a small
+  model on the device, `toolMode: 'prompted'`) with one word. Its usage is counted in phase
+  `'plan'`.
+- **What it reads.** The request (4,000 characters), the last four turns of the conversation (400
+  each) and the names of the tools (40).
+- **When nobody can decide** - an error, a timeout, an answer that is not an option - the run is
+  **planned**: the full loop is the safe side.
+- **The event.** `triage.decided` (`planning`, `reason`, `by: 'decision-model' | 'model' |
+  'fallback'`) comes before `plan.created`; with a decision model there is a `decision` event of
+  point `'triage'` too. A resume makes no triage.
+- **`synthesize: 'auto'`** needs no call of its own: the answering call is skipped only when the
+  whole run was one direct step that said something; a planned run, a direct step that wrote
+  nothing and a run whose plan was revised are answered as with `synthesize: true`.
+- `run(goal, { planning: 'auto' })` works for one run too. Today the triage decides the planner;
+  its answer is an object so that more of how a run starts can be decided there later. The Node
+  sibling has the same names, question and rule.
+
 ## Autonomy
 
 The default prompts make the agent act on its own:
@@ -3439,6 +3520,7 @@ neither.
 | `step.reasoning-delta` / `final.reasoning-delta` | `step, delta` / `delta` — the executor's / synthesizer's thoughts ([thinking](#thinking)) |
 | `step.tool-call` / `step.tool-result` | `step, name, input` / `step, name, output, ok` |
 | `step.complete` | `step, result` - with tiers the result carries `tier`, `model` and `escalations` |
+| `triage.decided` | `planning, reason, by: 'decision-model' \| 'model' \| 'fallback'` — [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts (`planning: false` = one direct step); before `plan.created`, not on a resume |
 | `replan.decision` | `mode: 'continue' \| 'revise' \| 'finish', reason, byUser?, failed?, confidence?` — `confidence` when a [decision model](#decision-models) made the decision and the replanner was not called; `byUser` when the replanner ran because the user sent a message; `failed: true` when the replanner call itself failed (its structured attempt and the prompted fallback) and `continue` is the fallback: the run carries on with the plan it has, an `error` event of phase `replan` comes just before, and the messages it was to weigh are weighed at the next boundary |
 | `final.text-delta` | `delta` — the answer, streamed |
 | `final` | `text` — the answer, whole |

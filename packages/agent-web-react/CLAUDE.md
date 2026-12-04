@@ -530,6 +530,13 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   no render) is followed only while a run is under way (`live`): with none, a part that grows by
   itself - an app's frame being clicked in, an activity opened - unfolds where it is (followed, it
   moved away from the click: `e2e/apps.spec.ts` / `demo-server-app.spec.ts` missed their clicks).
+  The exception is a conversation READ BACK (`opened`: `AgentChat` counts a first message that is
+  another one with no run under way - a saved chat, a replayed session; never a new chat's first
+  turn): its parts come in after the first drawing with no run (a picture read from the workspace,
+  file chips), and are followed until the person touches the transcript (a press, the wheel, a key,
+  the focus into it or into a frame - `focusin`, the window's `blur`) or 10 s pass - without it the
+  chat opened at its end and was left above it (`apps/app/e2e/restore.spec.ts`, pictures made late
+  on purpose; mutation-checked).
   What they read is then kept in place
   by an anchor of the hook's own (the browser's scroll anchoring is turned off on the element:
   Safari has none, and one keeper behaves the same everywhere): several marks - the smallest elements

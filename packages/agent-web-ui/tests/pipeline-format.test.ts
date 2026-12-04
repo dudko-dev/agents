@@ -378,7 +378,14 @@ test('the entry imports nothing (a Worker, Node and a page load it alike)', () =
 
 test('settings.agent: valid fields pass and round-trip; the other settings are untouched', () => {
   const doc = fullDocument()
-  const agent = { maxOutputTokens: 16000, maxSteps: 8, thinking: 'low', temperature: 0.2 }
+  const agent = {
+    maxOutputTokens: 16000,
+    maxSteps: 8,
+    thinking: 'low',
+    temperature: 0.2,
+    planning: false,
+    synthesize: false,
+  }
   ;(doc.nodes[1] as { settings?: unknown }).settings = { imageFolder: '/media', agent }
   const back = documentToDefinition(valid(doc))
   assert.deepEqual(nodeAgentSettingsOf(back.nodes[1]!.settings), agent)
@@ -398,6 +405,9 @@ test('guard: settings.agent out of range, of the wrong kind or unknown is refuse
     [{ maxSteps: '8' }, '/maxSteps', 'range'],
     [{ thinking: 'max' }, '/thinking', 'enum'],
     [{ temperature: 3 }, '/temperature', 'range'],
+    [{ planning: 'off' }, '/planning', 'type'],
+    [{ planning: 0 }, '/planning', 'type'],
+    [{ synthesize: 'no' }, '/synthesize', 'type'],
     [{ budget: 5 }, '/budget', 'unknown_property'],
     ['fast', '', 'type'],
   ]
@@ -419,6 +429,13 @@ test('nodeAgentSettingsOf keeps only the valid fields; withNodeAgentSettings rep
     thinking: 'high',
   })
   assert.deepEqual(nodeAgentSettingsOf(undefined), {})
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { planning: 'no' } }), {})
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { planning: true } }), { planning: true })
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { synthesize: 1 } }), {})
+  assert.deepEqual(nodeAgentSettingsOf({ agent: { synthesize: false } }), { synthesize: false })
+  assert.deepEqual(withNodeAgentSettings(undefined, { planning: false }), {
+    agent: { planning: false },
+  })
   assert.deepEqual(nodeAgentSettingsOf({ agent: 'x' }), {})
   assert.deepEqual(withNodeAgentSettings({ imageFolder: '/m', agent: { maxSteps: 2 } }, {}), {
     imageFolder: '/m',

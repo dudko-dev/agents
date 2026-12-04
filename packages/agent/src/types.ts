@@ -601,8 +601,9 @@ export interface IAgentConfig {
   maxStepsPerTask: number
   // Cap on the number of "revise" decisions the replanner can make per run.
   maxRevisions?: number
-  // What makes the LLM replanner run after a step (it never runs after the
-  // last planned step):
+  // What makes the LLM replanner run after a step. After the LAST planned step it runs only
+  // when that step failed by the 'failure' rule below (it may add steps that repair it), while
+  // a step (maxIterations) and a revision (maxRevisions) are left - never after a clean one:
   //   'failure' (default) - the step was blocked, or a tool call failed and
   //     stayed failed (a later successful call to the same tool within the
   //     step counts as self-corrected);
@@ -614,12 +615,34 @@ export interface IAgentConfig {
   //     the run signal falls back to the 'failure' rule, so a buggy or hung
   //     predicate can never stall the run.
   replanAfter?: ReplanTrigger
+  // Make a plan with the planner (default true). With `false` the planner is never called: the
+  // run starts at once on ONE step that is the whole request, with every tool the agent has, and
+  // that step's reply is written as the answer to the user (`plan.created` still fires, with
+  // that one step, marked `direct`). For question answering over a knowledge base, RAG, a chat
+  // bot with a few tools. What a plan gave is gone: the planner's pick of skills (`load_skill`
+  // still works), the narrowing of 'plan-narrowed' (the step gets every tool), a `complexity`
+  // for the tiers (the step runs on `standard`), and nothing else: when the step fails (blocked, or a tool call
+  // that stayed failed) the replanner is still asked and may plan steps that repair it, and a
+  // message from the user (RunControl.send) reaches it too. `run({ planning })`
+  // overrides it for one run. The browser sibling's name.
+  // 'auto': decided per request, before the run starts, by one short question - is this one
+  // piece of work, or does it need a plan? - asked of `decisionModel` when there is one
+  // (`decision.triage`), else of a language model with a structured answer (the light tier of
+  // `executorTiers` when it names one, else the planner's model; a 'planner' stage call, its
+  // usage in phase 'plan'). `triage.decided` says what was decided, by whom and why. A
+  // question nobody could answer - an error, a timeout, a low confidence with no model to fall
+  // back on - is "plan": the full loop is the safe side.
+  planning?: boolean | 'auto'
   // Write the final answer with the synthesizer (default true). With `false` the run ends after
   // its last step with no synthesizer call (and no compaction of the trace for it): `text`, and
   // the `final` event's, is what the steps themselves said - their summaries, in order - and
   // empty when no step said anything. For a run whose tool calls ARE the answer (a move on a
   // board, a record written). The browser sibling's name.
-  synthesize?: boolean
+  // 'auto': the synthesizer is skipped only when the whole run was ONE direct step (no planner
+  // - `planning: false`, or 'auto' that decided so - and no steps added after it) that said
+  // something: that step was asked for the answer itself. Any other run is answered by the
+  // synthesizer.
+  synthesize?: boolean | 'auto'
   // Soft cap on cumulative tokens; checked between steps and triggers an
   // early jump to synthesis when crossed. Legacy shortcut for
   // `limits.maxTotalTokens` (which wins when both are set).
@@ -802,6 +825,10 @@ export interface IPlanStep {
   requiresTools?: boolean
   // How hard the planner rated the step. Only when config.executorTiers is on.
   complexity?: StepComplexity
+  // Set by the runner (never by a model) on the one step of a run without a planner
+  // (`planning: false`): the step IS the request, and its reply is written as the answer to the
+  // user. Kept in the snapshot with the plan, so a resume sends the prompt the run started with.
+  direct?: true
 }
 
 export interface IPlan {
@@ -894,6 +921,15 @@ type AgentEventBody =
   | { type: 'step.tool-call'; step: IPlanStep; name: string; input: unknown }
   | { type: 'step.tool-result'; step: IPlanStep; name: string; output: unknown; ok: boolean }
   | { type: 'step.complete'; step: IPlanStep; result: IStepResult }
+  // The triage of `planning: 'auto'` decided how this run starts: with the planner (`planning: true`) or on
+  // one direct step. `by`: the decision model, the language model, or 'fallback' (nobody could
+  // decide: planned). Before `plan.created`; not emitted on resume.
+  | {
+      type: 'triage.decided'
+      planning: boolean
+      reason: string
+      by: 'decision-model' | 'model' | 'fallback'
+    }
   | {
       type: 'replan.decision'
       mode: 'continue' | 'revise' | 'finish'
@@ -1175,6 +1211,10 @@ export interface IAgentRunOptions {
   // the page supplied - never instructions, never a policy input. Ignored on resume (the
   // snapshot's context wins, like its input). See the README, "Page context".
   context?: PageContext
+  // This run with or without the planner, whatever config.planning says (a host that plans a
+  // hard request and answers a simple one at once). Ignored on resume: the plan is the
+  // snapshot's.
+  planning?: boolean | 'auto'
 }
 
 // The answer to a parked 'tool' item: the result the tool would have returned, or its failure.

@@ -644,6 +644,42 @@ const AgentFields = ({
           />
         )}
       </Field>
+      <Field label={L.fieldPlanning} hint={L.planningHint}>
+        {(id, describedBy) => (
+          <select
+            id={id}
+            className="awr-pinput"
+            value={value.planning === undefined ? '' : value.planning ? 'on' : 'off'}
+            disabled={readOnly}
+            aria-describedby={describedBy}
+            onChange={(e) =>
+              set({ planning: e.target.value === '' ? undefined : e.target.value === 'on' })
+            }
+          >
+            <option value="">{L.runnerDefault}</option>
+            <option value="on">{L.planningOn}</option>
+            <option value="off">{L.planningOff}</option>
+          </select>
+        )}
+      </Field>
+      <Field label={L.fieldSynthesize} hint={L.synthesizeHint}>
+        {(id, describedBy) => (
+          <select
+            id={id}
+            className="awr-pinput"
+            value={value.synthesize === undefined ? '' : value.synthesize ? 'on' : 'off'}
+            disabled={readOnly}
+            aria-describedby={describedBy}
+            onChange={(e) =>
+              set({ synthesize: e.target.value === '' ? undefined : e.target.value === 'on' })
+            }
+          >
+            <option value="">{L.runnerDefault}</option>
+            <option value="on">{L.synthesizeOn}</option>
+            <option value="off">{L.synthesizeOff}</option>
+          </select>
+        )}
+      </Field>
     </fieldset>
   )
 }

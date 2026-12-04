@@ -1,3 +1,12 @@
+# 1.0.0 / 2026-12-04
+
+### :tada: Enhancements
+- The first stable version: the public API as it was, from here under semantic versioning
+- `createRemoteAgentController`: while a session is replayed (`restoring`) the snapshot is held and listeners are told once, with the whole conversation - a long one was drawn piece by piece and jumped (`REPLAY_HOLD_MS`: at most 1.2 s after the first piece when a turn under way keeps the stream busy; a message sent ends the hold)
+- A run without a planner (the cores' `planning: false`): the one-step plan is kept in the state, and its note is not shown as the plan's thought
+- A direct step's words (a run without a planner) are shown as the answer while they arrive, not in its row (`StepView.asAnswer`); an answer made of a step's own words is not shown twice (the step keeps its row and tool calls, not its text)
+- Pipeline format: `planning` and `synthesize` in a node's agent settings (`settings.agent`, booleans: `planning: false` runs the node without a planner, `synthesize: false` without a separate final answer) - the types, the schema, the validator; labels `fieldPlanning`, `planningHint`, `planningOn`, `planningOff`, `fieldSynthesize`, `synthesizeHint`, `synthesizeOn`, `synthesizeOff`
+
 # 0.0.12 / 2026-12-02
 
 ### :tada: Enhancements

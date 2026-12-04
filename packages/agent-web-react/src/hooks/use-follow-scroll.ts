@@ -47,6 +47,9 @@ const anchorOf = (el: HTMLElement): Anchor | undefined => {
   return marks.length ? { marks, top: el.scrollTop } : undefined
 }
 
+/** How long the parts of a conversation just opened are followed, at most (ms). */
+const OPENED_SETTLE_MS = 10_000
+
 /**
  * Keeps a scrolling transcript where it should be while content arrives (`follow-scroll.ts` has
  * the rule):
@@ -68,13 +71,24 @@ const anchorOf = (el: HTMLElement): Anchor | undefined => {
  * `turn`: a value that changes when the person sends a message - the view goes to the end.
  * `live`: whether content is arriving (a run is under way); default true - every change of size
  * is followed.
+ * `opened`: a value that changes when a conversation is READ BACK onto the screen (a saved chat,
+ * a session replayed; falsy: none was - a new chat's first turn is not one, and an app's frame
+ * that grows after it unfolds where it is). What is opened is shown at its end, and its parts keep arriving
+ * after the first drawing with no run under way - a picture read from the workspace, the chips of
+ * the files it names, an app's frame: until the person touches the transcript (a press, the
+ * wheel, a key, the focus into it or into a frame - the window's blur) or `OPENED_SETTLE_MS`
+ * pass, those are followed too. Without it the chat opened at its end and was left above it one
+ * frame later, its last message under the message box.
  */
 export const useFollowScroll = (
   ref: RefObject<HTMLElement | null>,
   turn?: unknown,
   live = true,
+  opened?: unknown,
 ): void => {
   const following = useRef(true)
+  const settling = useRef(false)
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const last = useRef<ScrollMeasure | undefined>(undefined)
   const anchor = useRef<Anchor | undefined>(undefined)
   const settle = useRef<() => void>(() => {})
@@ -102,7 +116,13 @@ export const useFollowScroll = (
       // A move of the person's whose scroll event has not come yet is theirs all the same.
       if (before) following.current = followsAfterResize(following.current, before, now)
       if (following.current) {
-        if (render || arriving.current || !before || now.clientHeight !== before.clientHeight)
+        if (
+          render ||
+          arriving.current ||
+          settling.current ||
+          !before ||
+          now.clientHeight !== before.clientHeight
+        )
           toEnd()
         // Nothing arrives, and a part grew by itself: the person's own doing - it unfolds where
         // it is, and the view is theirs, as if they had moved up.
@@ -137,9 +157,21 @@ export const useFollowScroll = (
       anchor.current = following.current ? undefined : anchorOf(el)
     }
     el.addEventListener('scroll', onScroll, { passive: true })
+    // The person's own doing ends the settling of what was opened: from then on a part that
+    // grows by itself unfolds where it is. A press inside a frame is not an event of this page:
+    // the focus going into it is (`focusin` on the frame's element, the window's `blur`).
+    const touched = () => {
+      settling.current = false
+    }
+    const TOUCHES = ['pointerdown', 'wheel', 'touchstart', 'keydown', 'focusin'] as const
+    for (const type of TOUCHES) el.addEventListener(type, touched, { capture: true, passive: true })
+    const view = el.ownerDocument.defaultView
+    view?.addEventListener('blur', touched)
 
     const restore = () => {
       el.removeEventListener('scroll', onScroll)
+      for (const type of TOUCHES) el.removeEventListener(type, touched, { capture: true })
+      view?.removeEventListener('blur', touched)
       if (anchoring) el.style.setProperty('overflow-anchor', anchoring)
       else el.style.removeProperty('overflow-anchor')
     }
@@ -172,6 +204,21 @@ export const useFollowScroll = (
     following.current = true
     anchor.current = undefined
   }, [turn])
+  // Another conversation is drawn: shown at its end, and followed while its parts arrive.
+  useIsoLayoutEffect(() => {
+    if (!opened) return
+    following.current = true
+    anchor.current = undefined
+    settling.current = true
+    if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+    settleTimer.current = setTimeout(() => {
+      settling.current = false
+    }, OPENED_SETTLE_MS)
+    return () => {
+      if (settleTimer.current !== undefined) clearTimeout(settleTimer.current)
+      settleTimer.current = undefined
+    }
+  }, [opened])
   // Every render that changed the transcript, before it is painted.
   useIsoLayoutEffect(() => settle.current())
 }

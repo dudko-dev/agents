@@ -44,6 +44,8 @@ Optional env vars (see env.example for the full list):
                               each takes _PROVIDER_TYPE / _BASE_URL / _API_KEY / _PROVIDER_OPTIONS like the planner
   AGENT_ESCALATION            off keeps a failed step on its tier (default with tier models: retry it on a stronger one)
   AGENT_ESCALATION_MAX_PER_STEP / _PER_RUN  caps on those retries (default 1 / 3)
+  AGENT_PLANNING              off skips the planner: one step answers the request with every tool; auto decides per request (default on)
+  AGENT_SYNTHESIZE            off skips the synthesizer: the steps' own words are the answer (default on)
   AGENT_THINKING              off | minimal | low | medium | high | xhigh | <budget tokens>
   AGENT_MAX_INPUT_TOKENS      per-run caps; crossing one jumps to the final answer
   AGENT_MAX_OUTPUT_TOKENS
