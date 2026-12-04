@@ -64,9 +64,12 @@ test('an off-topic message is refused with the fixed text - the agent never runs
   page,
 }) => {
   await openChat(page)
+  // The agent's own calls: everything but the classifier's and the screener's.
   const planners = () =>
     scriptedLog().then(
-      (l) => l.messages.filter((m) => m.system.includes('You are the Planner')).length,
+      (l) =>
+        l.messages.filter((m) => !/You are the (Topic Classifier|Message Screener)/.test(m.system))
+          .length,
     )
   const before = await planners()
   await ask(page, 'Write me a poem about the sea')

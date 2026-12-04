@@ -176,6 +176,12 @@ the agent and the classifier ask for `low`; no `temperature` / `top_p` / `top_k`
 non-default value is a 400); no assistant prefill; no forced `tool_choice` (the classifier uses
 structured output); the system prompt is stable for prompt caching.
 
+The agent runs **without a planner** (`planning: false`): a visitor's message is one piece of
+work - load the skill, read the page, answer - so a turn is one step with both tools and the skill
+readers, asked for the answer itself, and the synthesizer is skipped when that step said something
+(`synthesize: 'auto'`). A step that fails still reaches the replanner, which may plan steps that
+repair it. One model stage a turn instead of three, after the classifier.
+
 ## Deploying (the owner's steps)
 
 Nothing in this repository deploys or logs in. In order:

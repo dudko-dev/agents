@@ -1983,3 +1983,38 @@ test('an answer made of a step`s own words is not shown twice: the step keeps it
   const written = run('Black answered with the king`s pawn.')
   assert.equal(written.steps[0].text, ' Played e5. ')
 })
+
+test('a direct step`s words are shown as the answer while they arrive, not in its row', () => {
+  const direct = { id: 'direct', description: 'What is in the base?', direct: true as const }
+  const start = () => {
+    let s = createInitialAgentState()
+    s = agentStateReducer(s, { type: 'submitted', goal: 'What is in the base?' })
+    s = event(s, { type: 'run.start', goal: 'What is in the base?' })
+    s = event(s, { type: 'plan.created', plan: { thought: '', steps: [direct] } })
+    s = event(s, { type: 'step.start', step: direct, index: 1, total: 1 })
+    s = event(s, { type: 'step.text-delta', step: direct, delta: 'Three ' })
+    return event(s, { type: 'step.text-delta', step: direct, delta: 'notes.' })
+  }
+  const live = start()
+  assert.equal(live.messages.at(-1)?.content, 'Three notes.')
+  assert.equal(live.messages.at(-1)?.pending, true)
+  assert.equal(live.steps[0].asAnswer, true)
+  // No answering call: the words are the answer, once.
+  const own = event(live, { type: 'final', text: 'Three notes.' })
+  assert.equal(own.messages.at(-1)?.content, 'Three notes.')
+  assert.equal(own.steps[0].text, '')
+  assert.equal(own.steps[0].asAnswer, undefined)
+  // An answering call writes its own: the step has its words back in its row.
+  const written = event(live, { type: 'final.text-delta', delta: 'The base holds' })
+  assert.equal(written.messages.at(-1)?.content, 'The base holds')
+  assert.equal(written.steps[0].text, 'Three notes.')
+  assert.equal(written.steps[0].asAnswer, undefined)
+  // A planned step's words never stand in for the answer.
+  let planned = createInitialAgentState()
+  planned = agentStateReducer(planned, { type: 'submitted', goal: 'go' })
+  planned = event(planned, { type: 'run.start', goal: 'go' })
+  planned = event(planned, { type: 'step.start', step, index: 1, total: 1 })
+  planned = event(planned, { type: 'step.text-delta', step, delta: 'Did it.' })
+  assert.equal(planned.messages.at(-1)?.content, '')
+  assert.equal(planned.steps[0].asAnswer, undefined)
+})

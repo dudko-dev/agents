@@ -520,6 +520,11 @@ export interface StepView {
   step: IPlanStep
   /** Streamed executor text for this step (step.text-delta). */
   text: string
+  /**
+   * The step's text is being shown as the ANSWER (the one direct step of a run without a
+   * planner, while no answering call has written anything): its row does not draw it too.
+   */
+  asAnswer?: true
   /** Streamed executor thoughts for this step (step.reasoning-delta). */
   reasoning: string
   toolCalls: ToolCallView[]

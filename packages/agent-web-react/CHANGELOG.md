@@ -2,6 +2,7 @@
 
 ### :tada: Enhancements
 - On ui 0.0.13: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 0.0.61) shows its one step and no plan thought
+- A direct step's words stream as the answer, not in the step's row (`StepList` skips a step marked `asAnswer`), and an answer made of a step's own words is not shown twice
 - `PipelineEditor`: **Planning** (default / Plan first / No plan: one step) and **Final answer** (default / Write it after the steps / None: the steps' own words) in a node's agent settings - the format's `settings.agent.planning` / `.synthesize`
 
 # 0.0.55 / 2026-12-02

@@ -36,7 +36,9 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
 - `src/config.ts` - every `SUPPORT_AGENT_*`; `swarmConfigProblem` (the gateway must be visitor +
   anonymous + exact origins + no answer kinds). `src/model.ts` - the providers, AI Gateway (by id, or a custom domain behind Access: its
   credentials go only to the gateway - a security boundary).
-- `src/agent.ts` - the agent's config and setup (TWO tools). `src/prompt.ts` - the system prompt
+- `src/agent.ts` - the agent's config and setup (TWO tools; `planning: false` and
+  `synthesize: 'auto'`: a turn is one direct step whose reply is the answer - `e2e/scripted.ts`
+  answers as that step). `src/prompt.ts` - the system prompt
   (run-stable) and the fixed refusals. `src/skills.ts` - the four skills. `src/site.ts` -
   open_site_page (the generated list of the site's pages; a security boundary).
   `src/knowledge.generated.json` - GENERATED, not committed (gitignored): `scripts/knowledge.mjs`,

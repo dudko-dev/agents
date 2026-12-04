@@ -51,7 +51,7 @@ export const parseMessages = (body: Record<string, unknown>): IMessagesRequest =
   }
 }
 
-// The visitor's own message: the classifier's <message>, else the planner's request.
+// The visitor's own message: the classifier's <message>, else the agent's request.
 const visitorText = (r: IMessagesRequest): string =>
   /<message>\n?([\s\S]*?)\n?<\/message>/.exec(r.user)?.[1] ?? r.user
 
@@ -66,6 +66,16 @@ const topicOf = (text: string): string => {
   if (/sponsor|donate/.test(t)) return 'sponsorship'
   if (/\bopen the (editor|server)/.test(t)) return 'site'
   return 'library'
+}
+
+// The answer to the visitor, from what the tools said (their results are in the request).
+const answerOf = (r: IMessagesRequest): string => {
+  const notSent = /not_sent: (.*)/.exec(r.user)?.[1]
+  if (/sent: the author got the message/.test(r.user)) return 'Your message was sent to the author.'
+  if (/"url":"https:\/\/agent\.dudko\.dev\//.test(r.user)) return 'Opening it for you.'
+  if (/not_opened/.test(r.user)) return 'That is not a page I can open.'
+  if (notSent) return `It was not sent: ${notSent}`
+  return LIBRARY_ANSWER
 }
 
 export const script = (r: IMessagesRequest): Reply => {
@@ -104,15 +114,10 @@ export const script = (r: IMessagesRequest): Reply => {
     return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
   }
   if (r.system.includes('You are the Synthesizer')) {
-    const sent = /sent: the author got the message/.test(r.user)
-    const notSent = /not_sent: (.*)/.exec(r.user)?.[1]
-    if (sent) return { text: 'Your message was sent to the author.' }
-    if (/"url":"https:\/\/agent\.dudko\.dev\//.test(r.user)) return { text: 'Opening it for you.' }
-    if (/not_opened/.test(r.user)) return { text: 'That is not a page I can open.' }
-    if (notSent) return { text: `It was not sent: ${notSent}` }
-    return { text: LIBRARY_ANSWER }
+    return { text: answerOf(r) }
   }
-  // The executor.
+  // The executor: the agent runs without a planner (`planning: false`), so its one step calls a
+  // tool when the topic needs one, then writes the answer itself.
   if (r.tools.includes('contact_author') && r.toolResults === 0 && topicOf(r.user) === 'contact') {
     return {
       tool: { name: 'contact_author', input: { summary: 'The visitor writes to the author.' } },
@@ -123,7 +128,7 @@ export const script = (r: IMessagesRequest): Reply => {
     const path = /open the server/i.test(visitorText(r)) ? '/mcp/demo' : '/studio/'
     return { tool: { name: 'open_site_page', input: { path } } }
   }
-  return { text: 'Done.' }
+  return { text: answerOf(r) }
 }
 
 const usage = { input_tokens: 12, output_tokens: 6 }

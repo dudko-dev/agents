@@ -36,6 +36,12 @@ export const supportAgentConfig = (cfg: ISupportConfig, models: IModels): IAgent
   systemPrompt: SYSTEM_PROMPT,
   // Claude Haiku 5.5 thinks adaptively by default at effort `medium`: `low` for a chat.
   thinking: 'low',
+  // A visitor's message is one piece of work - load the skill, read the page, answer: no
+  // planner call (one direct step with both tools and the skill readers, asked for the answer
+  // itself), and no synthesizer call when that step said something. A failed step still reaches
+  // the replanner, which may plan steps that repair it (`maxIterations`).
+  planning: false,
+  synthesize: 'auto',
   maxIterations: 3,
   maxStepsPerTask: 6,
   maxPlanSteps: 3,

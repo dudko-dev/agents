@@ -320,7 +320,7 @@ const StepItem = ({
         <p className="awr-thought__text">{step.reasoning.trim()}</p>
       </details>
     )}
-    {step.text.trim() && <p className="awr-step__text">{step.text.trim()}</p>}
+    {step.text.trim() && !step.asAnswer && <p className="awr-step__text">{step.text.trim()}</p>}
     {showToolCalls && step.toolCalls.length > 0 && (
       <ul className="awr-step__tools">
         {step.toolCalls.map((call, i) => {
