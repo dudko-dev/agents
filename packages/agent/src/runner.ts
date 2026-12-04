@@ -1389,7 +1389,17 @@ const runAgentLoopInner = async (
     const nextStep = currentPlan.steps[stepIndex + 1] ?? null
     const isLastPlannedStep = nextStep === null
 
-    if (isLastPlannedStep && !byUser) {
+    // A last step that FAILED (the 'failure' rule: blocked, or a tool call that stayed failed)
+    // still reaches the replanner, which may add steps that repair it - as in the browser
+    // sibling - while a step and a revision are left for it. A clean last step ends the plan
+    // without a call, whatever `replanAfter` says.
+    const failedLast =
+      isLastPlannedStep &&
+      shouldCallReplanner(result) &&
+      iterations < ctx.config.maxIterations &&
+      revisions < maxRevisions &&
+      !signal?.aborted
+    if (isLastPlannedStep && !byUser && !failedLast) {
       proxiedCtx.emit({
         type: 'replan.decision',
         mode: 'finish',
@@ -1520,7 +1530,8 @@ const runAgentLoopInner = async (
       continue
     }
     if (isLastPlannedStep) {
-      // Forced by a message, and the replanner found nothing to add: nothing left to run.
+      // Forced by a message or by a failed last step, and the replanner found nothing to add:
+      // nothing left to run.
       break
     }
     stepIndex++

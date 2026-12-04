@@ -3419,9 +3419,7 @@ remedial steps - and a message from the user through `control.send`), `maxIterat
 A resume takes the plan from the checkpoint, whatever `planning` says then.
 
 `run(goal, { planning })` overrides the config for one run - a host that decides per message
-plans the hard one and answers the simple one at once. The Node sibling has the same names
-(there the replanner is never consulted after a run's last step, so a failed direct step is not
-replanned).
+plans the hard one and answers the simple one at once. The Node sibling has the same names.
 
 ## Autonomy
 

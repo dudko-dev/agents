@@ -65,7 +65,9 @@
     the request, the history, no plan block; the reply is asked for as the answer - the SYSTEM
     prompt is untouched, it is measured on the 3B) and the summary is kept whole, not clipped at
     4,000. `requiresTools` gives the step every tool under 'plan-narrowed'. The replanner still
-    runs on a user's message; after the step it does not (a last step never has one).
+    runs on a user's message, and after the step when it FAILED (`failedLast` in the loop: a last
+    step that is blocked or whose tool call stayed failed reaches the replanner while a step and a
+    revision are left - for every plan, as in the browser core; a clean last step never does).
     `tests/planning-off.test.ts` (call log per stage, MCP + host tools, history, the event,
     `control.send`, a journaled resume, the span); mutation: an unconditional
     `createInitialPlan` fails it.

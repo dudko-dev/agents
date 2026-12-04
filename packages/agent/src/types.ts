@@ -601,8 +601,9 @@ export interface IAgentConfig {
   maxStepsPerTask: number
   // Cap on the number of "revise" decisions the replanner can make per run.
   maxRevisions?: number
-  // What makes the LLM replanner run after a step (it never runs after the
-  // last planned step):
+  // What makes the LLM replanner run after a step. After the LAST planned step it runs only
+  // when that step failed by the 'failure' rule below (it may add steps that repair it), while
+  // a step (maxIterations) and a revision (maxRevisions) are left - never after a clean one:
   //   'failure' (default) - the step was blocked, or a tool call failed and
   //     stayed failed (a later successful call to the same tool within the
   //     step counts as self-corrected);
@@ -620,9 +621,9 @@ export interface IAgentConfig {
   // that one step, marked `direct`). For question answering over a knowledge base, RAG, a chat
   // bot with a few tools. What a plan gave is gone: the planner's pick of skills (`load_skill`
   // still works), the narrowing of 'plan-narrowed' (the step gets every tool), a `complexity`
-  // for the tiers (the step runs on `standard`), and the replanner after a failed step - it is
-  // never consulted after a run's last step, and this step is the last. A message from the user
-  // (RunControl.send) still reaches the replanner, which may plan more steps. `run({ planning })`
+  // for the tiers (the step runs on `standard`), and nothing else: when the step fails (blocked, or a tool call
+  // that stayed failed) the replanner is still asked and may plan steps that repair it, and a
+  // message from the user (RunControl.send) reaches it too. `run({ planning })`
   // overrides it for one run. The browser sibling's name.
   planning?: boolean
   // Write the final answer with the synthesizer (default true). With `false` the run ends after
