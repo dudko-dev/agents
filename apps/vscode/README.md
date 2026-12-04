@@ -1,4 +1,4 @@
-# Agent by dudko.dev — VS Code extension (stage 5)
+# Agent by dudko.dev — VS Code extension
 
 An agent inside VS Code that works on your project with you: **bring your own key, any provider**,
 a transparent plan you can follow step by step. It runs the Node agent of this monorepo
