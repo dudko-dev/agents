@@ -332,6 +332,9 @@ export const App = () => {
       // board (it then found White to move and "waited"), no replanner calls.
       maxPlanSteps: 1,
       replan: false,
+      // The move on the board is the answer: no synthesizer call after it - the chat shows what
+      // the step itself said. Always, whatever the settings' "Skip the replanner and the final answer" says.
+      synthesize: false,
       // The board waits for the agent's move, not for an answer: no questions here.
       askUser: undefined,
     },

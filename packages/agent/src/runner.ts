@@ -166,6 +166,20 @@ export const replanTriggered = async (
   })
 }
 
+// What the executor writes in place of a summary when the model said nothing (executor.ts):
+// never part of an answer.
+const NO_STEP_WORDS =
+  /^(Executed \d+ tool call\(s\) without producing a final message; consider raising maxStepsPerTask\.|Step produced no output\.|Stopped early: the run's (token|tool-call) budget was reached after \d+ tool call\(s\)\.)$/
+
+// The answer of a run without a synthesizer (config.synthesize: false): what its steps said,
+// in order - the model's own words, never a stock sentence; empty when no step said anything.
+// Exported for direct unit testing.
+export const stepsOwnWords = (trace: readonly IStepResult[]): string =>
+  trace
+    .map((r) => r.summary.trim())
+    .filter((t) => t.length > 0 && !NO_STEP_WORDS.test(t))
+    .join('\n\n')
+
 const isAbortError = (err: unknown): boolean =>
   Boolean(err) && typeof err === 'object' && (err as { name?: string }).name === 'AbortError'
 
@@ -1491,8 +1505,13 @@ const runAgentLoopInner = async (
   try {
     // Last chance to be heard before the answer is written.
     deliver('final')
-    await maybeCompactTrace(trace)
-    text = await synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)
+    if (ctx.config.synthesize === false) {
+      // config.synthesize: no answering call, the steps' own words are the answer.
+      text = stepsOwnWords(trace)
+    } else {
+      await maybeCompactTrace(trace)
+      text = await synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)
+    }
   } catch (err) {
     const stopped = await journalStop('synthesize')
     if (stopped) {

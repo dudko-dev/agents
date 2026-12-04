@@ -614,6 +614,12 @@ export interface IAgentConfig {
   //     the run signal falls back to the 'failure' rule, so a buggy or hung
   //     predicate can never stall the run.
   replanAfter?: ReplanTrigger
+  // Write the final answer with the synthesizer (default true). With `false` the run ends after
+  // its last step with no synthesizer call (and no compaction of the trace for it): `text`, and
+  // the `final` event's, is what the steps themselves said - their summaries, in order - and
+  // empty when no step said anything. For a run whose tool calls ARE the answer (a move on a
+  // board, a record written). The browser sibling's name.
+  synthesize?: boolean
   // Soft cap on cumulative tokens; checked between steps and triggers an
   // early jump to synthesis when crossed. Legacy shortcut for
   // `limits.maxTotalTokens` (which wins when both are set).

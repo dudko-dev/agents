@@ -122,8 +122,9 @@ attachments, "/" commands, a run timer, the running-agents count, the model +
 thinking chip, the consent chip and a speech-to-text mic.
 
 For quick answers: a fast provider (Groq, Cerebras, Flash-Lite), a small local
-model with Thinking "none", and **Fast answers** in the agent settings (no
-replanner, no separate final answer: 2 model calls per turn instead of 3+).
+model with Thinking "none", and **Skip the replanner and the final answer** in the agent
+settings (2 model calls per turn instead of 3+; the chess tab always runs this
+way: the move on the board is the answer).
 
 Local models: pick one and press "Download & load". Switching to another one
 shows it as not loaded (the loaded one stays in memory, so switching back is

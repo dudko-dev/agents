@@ -21,7 +21,7 @@ The agent runs a plan → execute → replan → synthesize loop:
 1. **Plan** — the planner LLM produces a structured plan (a thought + ordered steps with optional suggested tools).
 2. **Execute** — the executor LLM runs each step, calling MCP tools through the Vercel AI SDK.
 3. **Replan** — after each step the replanner decides whether to continue, revise the plan, or finish.
-4. **Synthesize** — once finished, the synthesizer LLM writes the final answer for the user.
+4. **Synthesize** — once finished, the synthesizer LLM writes the final answer for the user. A run whose tool calls are the answer can skip this stage: with [`synthesize: false`](#configuration) it ends after its last step, and the answer is what the steps themselves said.
 
 Multi-provider out of the box: OpenAI, Anthropic, Google (Gemini), xAI (Grok), Azure OpenAI, Amazon Bedrock, Google Vertex, DeepSeek, Vercel AI Gateway, Cloudflare Workers AI, and any OpenAI-compatible endpoint. Streaming events, per-run cancellation via `AbortSignal`, retry/timeout, and concurrent runs on a single agent instance.
 
@@ -2119,6 +2119,7 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 | `maxStepsPerTask` | Cap on LLM steps inside a single executor call (multi-step tool calling). |
 | `maxRevisions` | Cap on `revise` decisions the replanner can make per run. Default `2`. |
 | `replanAfter` | Replan trigger: `'failure'` (default; blocked step or a tool failure that stayed failed) \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` (bounded by `llmTimeoutMs`; falls back to `'failure'` on error). |
+| `synthesize` | Write the final answer with the synthesizer. Default `true`. With `false` the run ends after its last step - no synthesizer call, no compaction of the trace for it - and `text` (and the `final` event's) is what the steps themselves said: their summaries in order, each at most 4,000 characters, joined by a blank line; empty when no step said anything (never a stock sentence). For a run whose tool calls are the answer - a move on a board, a record written. Not kept in a run's snapshot: a resume follows the config it runs with. The browser sibling's name (there, a run whose steps said nothing answers with a fixed sentence). |
 | `maxTotalTokens` | Soft cap on cumulative input + output tokens; checked between steps and triggers an early jump to synthesis when crossed. Legacy shortcut for `limits.maxTotalTokens` (which wins). |
 | `limits` | `{ maxInputTokens?, maxOutputTokens?, maxReasoningTokens?, maxTotalTokens?, perCall?: { planner?, executor?, replanner?, synthesizer?, compaction? } }` — cumulative per-run caps (also enforced inside an executor step) and per-call output caps (default: a share of the context window; `0` = none). See [Token limits](#token-limits-and-step-caps). |
 | `maxToolCalls` | Cap on tool calls per run; further calls fail with "tool-call budget exhausted" and the run goes to synthesis. |

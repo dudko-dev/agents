@@ -103,7 +103,7 @@ test('a fresh profile without a key: everything is switched on, and what needs a
   }
   await expect(page.getByLabel('Saved chats (IndexedDB)')).toBeChecked()
   await expect(page.getByLabel('Auto-compact the conversation')).toBeChecked()
-  await expect(page.getByLabel('Fast answers')).not.toBeChecked()
+  await expect(page.getByLabel('Skip the replanner and the final answer')).not.toBeChecked()
 
   // Consent is what it was, and the panel's first lines say what that now covers.
   await expect(page.getByText('Autopilot: the agent runs every tool on its own.')).toBeVisible()
