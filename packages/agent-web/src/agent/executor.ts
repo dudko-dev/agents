@@ -62,6 +62,8 @@ const activeToolNames = (ctx: AgentContext, step: IPlanStep): string[] | undefin
     return [...new Set([...builtins, ...notebook, ...known, ...discovered])]
   }
   if (strategy !== 'plan-narrowed') return undefined
+  // The one step of a run without a planner: no plan narrowed it, it gets every tool.
+  if (step.direct) return Object.keys(ctx.tools)
   // A step that named tools but all were unknown still wants tools: fall back to
   // the full set rather than stalling with zero.
   if (known.length === 0 && suggested.length > 0) return Object.keys(ctx.tools)
@@ -146,6 +148,9 @@ export const executeStep = async (
     ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
     state,
     step: step.description,
+    // A run without a planner: the step is the goal, shown with the conversation (which the
+    // planner would have read) and asked for as the answer.
+    ...(step.direct ? { direct: true as const, history: ctx.history } : {}),
     index,
     total,
     toolCatalog,

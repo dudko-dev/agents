@@ -1,3 +1,8 @@
+# 0.0.13 / 2026-12-04
+
+### :tada: Enhancements
+- A run without a planner (the cores' `planning: false`): the one-step plan is kept in the state, and its note is not shown as the plan's thought
+
 # 0.0.12 / 2026-12-02
 
 ### :tada: Enhancements

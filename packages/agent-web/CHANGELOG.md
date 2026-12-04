@@ -1,3 +1,8 @@
+# 0.0.61 / 2026-12-04
+
+### :tada: Enhancements
+- `planning: false` (and `run(goal, { planning })` for one run): no planner call - the run starts at once on one step that is the whole goal, with every tool, asked for the answer itself; `plan.created` still fires with that one `direct` step (question answering over a knowledge base, RAG, a chat bot with a few tools). A custom `prompts.executor` gets `direct` and `history`
+
 # 0.0.60 / 2026-12-02
 
 ### :tada: Enhancements

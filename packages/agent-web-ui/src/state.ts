@@ -966,7 +966,10 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       return {
         ...state,
         plan: event.plan,
-        planThought: state.planThought || event.plan.thought,
+        // A run without a planner (the cores' `planning: false`) announces a plan of one
+        // `direct` step, whose `thought` is the runner's own note - no model thought to show.
+        planThought:
+          state.planThought || (event.plan.steps[0]?.direct === true ? '' : event.plan.thought),
       }
 
     case 'plan.revised':

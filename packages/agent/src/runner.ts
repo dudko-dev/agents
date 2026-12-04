@@ -180,6 +180,32 @@ export const stepsOwnWords = (trace: readonly IStepResult[]): string =>
     .filter((t) => t.length > 0 && !NO_STEP_WORDS.test(t))
     .join('\n\n')
 
+// The plan of a run without a planner (config.planning: false): one step that is the whole
+// request. `requiresTools` gives it every tool under 'plan-narrowed' too (nothing narrowed it);
+// `direct` makes the executor's prompt ask for the answer itself, not for a step report. The
+// step's description is the request itself (one line, clipped): what a UI shows on the step's
+// row, in the user's own words and language - the executor's prompt does not use it.
+// A new object per run: a plan is kept in snapshots and must not be shared.
+const DIRECT_DESCRIPTION_CHARS = 160
+export const directPlan = (request: string): IPlan => {
+  const line = request.replace(/\s+/g, ' ').trim()
+  return {
+    thought: 'Planning is off: one step carries out the request.',
+    steps: [
+      {
+        id: 'direct',
+        description:
+          line.length > DIRECT_DESCRIPTION_CHARS
+            ? `${line.slice(0, DIRECT_DESCRIPTION_CHARS)}…`
+            : line || "Carry out the user's request.",
+        expectedOutcome: "The complete answer to the user's request.",
+        requiresTools: true,
+        direct: true,
+      },
+    ],
+  }
+}
+
 const isAbortError = (err: unknown): boolean =>
   Boolean(err) && typeof err === 'object' && (err as { name?: string }).name === 'AbortError'
 
@@ -872,6 +898,11 @@ const runAgentLoopInner = async (
       level: 'info',
       message: `[resume] continuing run ${runId} from step ${resumed.stepIndex}/${plan.steps.length} (iterations=${resumed.iterations}, revisions=${resumed.revisions})`,
     })
+    proxiedCtx.emit({ type: 'plan.created', plan })
+  } else if ((options.planning ?? ctx.config.planning) === false) {
+    // No planner: no model call, no 'plan' usage, no shared-limits admission, no journal entry,
+    // no `agent.plan` span - and no skills picked (the executor can still load one).
+    plan = directPlan(input)
     proxiedCtx.emit({ type: 'plan.created', plan })
   } else {
     try {

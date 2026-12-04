@@ -49,6 +49,12 @@ export interface IPlanStep {
   requiresTools?: boolean
   /** How hard the planner rated the step. Only when `config.executorTiers` is on. */
   complexity?: StepComplexity
+  /**
+   * Set by the runner (never by a model) on the one step of a run without a planner
+   * (`planning: false`): the step IS the goal, and its reply is written as the answer to the
+   * user. Kept in the checkpoint with the plan. The Node sibling's name.
+   */
+  direct?: true
 }
 
 export interface IPlan {

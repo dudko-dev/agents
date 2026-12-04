@@ -109,6 +109,10 @@ export const loadConfig = (): ICliAgentConfig => {
     maxIterations: parsePositiveInt(process.env.AGENT_MAX_ITERATIONS, 10),
     maxStepsPerTask: parsePositiveInt(process.env.AGENT_MAX_STEPS_PER_TASK, 8),
     maxRevisions: parseOptionalInt(process.env.AGENT_MAX_REVISIONS),
+    // AGENT_PLANNING=off: no planner call, one step answers the request. AGENT_SYNTHESIZE=off: no
+    // synthesizer call, the steps' own words are the answer. Both off = one model stage a turn.
+    ...parseStageSwitch('AGENT_PLANNING', 'planning'),
+    ...parseStageSwitch('AGENT_SYNTHESIZE', 'synthesize'),
     maxTotalTokens: parseOptionalInt(process.env.AGENT_MAX_TOTAL_TOKENS),
     limits: parseLimits(),
     maxToolCalls: parseOptionalInt(process.env.AGENT_MAX_TOOL_CALLS),
@@ -158,6 +162,26 @@ export const parseThinking = (raw: string | undefined): ThinkingSetting | undefi
   throw new Error(
     `AGENT_THINKING must be off | ${THINKING_LEVELS.join(' | ')} | <budget tokens>, got: ${raw}`,
   )
+}
+
+// AGENT_PLANNING / AGENT_SYNTHESIZE: on | off. Nothing is returned when the variable is not set,
+// so the config is what it always was.
+export const parseStageSwitch = <K extends 'planning' | 'synthesize'>(
+  name: string,
+  field: K,
+  env: NodeJS.ProcessEnv = process.env,
+): Partial<Record<K, boolean>> => {
+  const raw = env[name]?.trim().toLowerCase()
+  if (!raw) {
+    return {}
+  }
+  if (['off', 'false', '0', 'no'].includes(raw)) {
+    return { [field]: false } as Partial<Record<K, boolean>>
+  }
+  if (['on', 'true', '1', 'yes'].includes(raw)) {
+    return { [field]: true } as Partial<Record<K, boolean>>
+  }
+  throw new Error(`${name} must be on | off, got: ${env[name]}`)
 }
 
 // AGENT_EXECUTOR_LIGHT_MODEL / AGENT_EXECUTOR_STRONG_MODEL name the executor models by tier

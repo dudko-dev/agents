@@ -3375,6 +3375,54 @@ bundled orchestrator, a workflow sandbox, anything with the language and nothing
 the engine the main entry carries, not the same objects: an error thrown by one is not
 `instanceof` the other's class - compare `error.name`.
 
+## Running without a planner
+
+A chat that answers questions over a knowledge base - search, read, answer with links - does not
+need a plan: one executor step with every tool is the whole job, and the planner is a structured
+call paid for before the first token of every answer. `planning: false` skips it.
+
+```ts
+const agent = await createAgent({
+  model,
+  tools,
+  planning: false, // no planner call: one step is the whole goal
+  synthesize: false, // no synthesizer call: that step's reply is the answer
+  maxStepsPerTask: 12, // the one step does all the tool rounds
+})
+const result = await agent.run('How do I rotate the API key?')
+// one model stage: the executor - its text streams as `step.text-delta`, `result.final` is its reply
+```
+
+Instead of planning:
+
+- **No model call.** The run starts on a plan of ONE step, made by the runner:
+  `{ id: 'direct', description: <the goal, one line, at most 160 characters>, direct: true }`.
+  `plan.created` (and `plan.step-added`) still fire with it, there is no `usage` of phase `'plan'`.
+- **The step is asked for the answer.** Its prompt is the goal, the page context, the
+  conversation so far (which a planned run's planner reads instead) and the state - no
+  `STEP 1/1` line - and it is told that its reply is what the user reads: the answer itself, with
+  the facts and sources found, not a report of what it did. With `synthesize: true` the
+  synthesizer still writes the final answer from it. A custom `prompts.executor` gets `direct`
+  and `history` in its context and must handle them.
+- **Every tool.** The step gets the agent's whole tool set under every `toolSelectionStrategy` -
+  under `'plan-narrowed'` too, where there is no plan to narrow by.
+
+What a plan gave, and is gone: the planner's **pick of skills** (the executor can still
+`load_skill` one), **narrowed tools**, a **`complexity` for the tiers** (the step runs on
+`standard`; escalation works as ever), and the planner's **empty plan** for a greeting - the step
+answers that too, in one call instead of two. `maxStepsPerTask` (default 4) is now the cap on the
+whole run's tool rounds: raise it.
+
+What stays: the replanner (`replan`, `replanAfter` - here it may run after the step and add
+remedial steps - and a message from the user through `control.send`), `maxIterations`,
+`maxRevisions`, `limits`, `maxToolCalls`, approval, memory and compaction, tiers and escalation.
+A resume takes the plan from the checkpoint, whatever `planning` says then.
+
+`run(goal, { planning })` overrides the config for one run - a host that decides per message
+plans the hard one and answers the simple one at once. The Node sibling has the same names
+(there the replanner is never consulted after a run's last step, so a failed direct step is not
+replanned).
+
 ## Autonomy
 
 The default prompts make the agent act on its own:

@@ -464,6 +464,32 @@ export const buildExecutorUserPrompt = (
     .filter(Boolean)
     .join('\n')
 
+// The one step of a run without a planner (`planning: false`, the runner's `directPlan`): there is
+// no plan to show and no step to stay inside - the request is the task, and the reply is written
+// for the user (with `synthesize: false` it IS the answer; the synthesizer answers from it
+// otherwise). The trace is shown only when it has something: steps a message from the user added.
+export const buildDirectStepPrompt = (
+  input: string,
+  trace: IStepResult[],
+  history?: IConversationTurn[],
+  view?: ITraceView,
+  updates?: string[],
+  earlier?: IEarlierAttempt[],
+  pageContext?: CleanPageContext,
+): string =>
+  [
+    history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
+    `Original user request:\n${input}`,
+    pageContextSection(pageContext),
+    updates?.length ? `\n${renderUserUpdates(updates)}` : '',
+    trace.length ? `\nTrace so far:\n${renderTrace(trace, view)}` : '',
+    earlier?.length ? `\n${renderEarlierAttempts(earlier)}` : '',
+    '',
+    "There is no separate plan: this one step is the whole request. Carry it out now, using the available tools when they help. Your full reply is the answer the user reads - answer the request itself, completely and in the user's language, with the facts and sources you found, rather than reporting what you did.",
+  ]
+    .filter(Boolean)
+    .join('\n')
+
 export const REPLANNER_SYSTEM = `You are the Replanner of an autonomous multi-step agent system. After an Executor step you decide what should happen next.
 
 You have three options:

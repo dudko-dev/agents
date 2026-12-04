@@ -56,6 +56,19 @@
     and refused credentials (`isAuthError`: 401 / 403; exported from the main entry for hosts) still
     throw. `tests/replan-failure.test.ts`.
     The browser sibling uses the same names.
+  - `config.planning: false` / `run({ planning })` (`runner.ts`, the browser sibling's names): no
+    planner call - `directPlan(input)` is the plan, ONE step marked `direct` (`IPlanStep.direct`,
+    set by the runner only, kept in the snapshot so a resume - and a journal replay - sends the
+    prompt the run started with; its description is the request, clipped: a UI's row).
+    `plan.created` fires as ever; no 'plan' usage, no shared-limits call, no journal entry, no
+    `agent.plan` span. The executor reads `step.direct`: `buildDirectStepPrompt` (`prompts.ts`:
+    the request, the history, no plan block; the reply is asked for as the answer - the SYSTEM
+    prompt is untouched, it is measured on the 3B) and the summary is kept whole, not clipped at
+    4,000. `requiresTools` gives the step every tool under 'plan-narrowed'. The replanner still
+    runs on a user's message; after the step it does not (a last step never has one).
+    `tests/planning-off.test.ts` (call log per stage, MCP + host tools, history, the event,
+    `control.send`, a journaled resume, the span); mutation: an unconditional
+    `createInitialPlan` fails it.
   - `config.synthesize: false` (`runner.ts`, the browser sibling's name): the run ends after its
     last step with no synthesizer call and no trace compaction for it; the answer is the steps'
     own words (`stepsOwnWords`: the summaries in order, the executor's stand-ins for a silent

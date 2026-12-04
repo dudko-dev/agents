@@ -1204,6 +1204,7 @@ Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 | `budgets` | — | legacy per-phase output caps; `limits.perCall` wins, `0` = no cap, and the defaults are shares of the model's window (none for a phase that thinks - by `thinking`, or seen to: a model that reasons by default) |
 | `clientName` | — | sent as the openai-compatible provider name and the MCP client name |
 | `logLevel` / `logger` | `'warn'` / `console` | verbosity (`'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'`) and the console-like sink the logs go to |
+| `planning` | `true` | `false`: no planner call - the run starts on one `direct` step that is the whole goal, with every tool, asked for the answer itself (`plan.created` still fires); gone with the plan: its pick of skills, `'plan-narrowed'`, a `complexity` for the tiers. `run(goal, { planning })` overrides it for one run. See [Running without a planner](docs/capabilities.md#running-without-a-planner) |
 | `replan` / `synthesize` | `true` | toggle phases |
 | `replanAfter` | `'failure'` | replan trigger: `'failure'` \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` |
 | `compressAfterChars` | 12000 | legacy: summarize old history past this size (when `compaction` is unset) |

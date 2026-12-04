@@ -25,7 +25,12 @@ import {
 import { hasTokenLimits, limitsStopCondition, resolveLimits } from './limits.ts'
 import { effectiveToolStrategy } from './planner.ts'
 import { WEB_FETCH_TOOL } from './web-fetch.ts'
-import { buildExecutorUserPrompt, composeExecutorSystem, renderUserMessages } from './prompts.ts'
+import {
+  buildDirectStepPrompt,
+  buildExecutorUserPrompt,
+  composeExecutorSystem,
+  renderUserMessages,
+} from './prompts.ts'
 import { stageModel } from './shared-limits.ts'
 import { stageEmitsThoughts } from './thinking.ts'
 import type { IAttemptOutcome, IEarlierAttempt } from './tiers.ts'
@@ -421,17 +426,27 @@ const runOnce = async (
         : {}),
       stopWhen,
       ...call,
-      prompt: buildExecutorUserPrompt(
-        input,
-        plan,
-        step,
-        trace,
-        history,
-        view,
-        run?.userUpdates.map((u) => u.text),
-        attempt.earlier,
-        run?.pageContext,
-      ),
+      prompt: step.direct
+        ? buildDirectStepPrompt(
+            input,
+            trace,
+            history,
+            view,
+            run?.userUpdates.map((u) => u.text),
+            attempt.earlier,
+            run?.pageContext,
+          )
+        : buildExecutorUserPrompt(
+            input,
+            plan,
+            step,
+            trace,
+            history,
+            view,
+            run?.userUpdates.map((u) => u.text),
+            attempt.earlier,
+            run?.pageContext,
+          ),
       abortSignal: deadline.signal ?? new AbortController().signal,
     })
 
@@ -525,7 +540,10 @@ const runOnce = async (
     const { summary: cleaned, blocked } = splitBlockerSentinel(text.trim())
     const summary =
       cleaned.length > 0
-        ? truncateForTrace(cleaned)
+        ? // A direct step's reply is the answer the user reads (planning: false): kept whole.
+          step.direct
+          ? cleaned
+          : truncateForTrace(cleaned)
         : stoppedBy
           ? `Stopped early: the run's ${stoppedBy === 'tokens' ? 'token' : 'tool-call'} budget was reached after ${toolCalls.length} tool call(s).`
           : toolCalls.length > 0

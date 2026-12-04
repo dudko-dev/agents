@@ -1,6 +1,7 @@
 # 0.0.69 / 2026-12-04
 
 ### :tada: Enhancements
+- `planning: false` (and `run({ planning })` for one run): no planner call - the run starts at once on one step that is the whole request, with every tool, asked for the answer itself; `plan.created` still fires with that one `direct` step (question answering over a knowledge base, RAG, a chat bot with a few tools). `AGENT_PLANNING` / `AGENT_SYNTHESIZE` in the REPL
 - `synthesize: false`: a run ends after its last step with no synthesizer call - the answer is what the steps themselves said, empty when they said nothing (the browser core's name; for a run whose tool calls are the answer)
 
 # 0.0.68 / 2026-12-02

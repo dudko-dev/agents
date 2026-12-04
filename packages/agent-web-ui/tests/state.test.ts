@@ -1942,3 +1942,24 @@ test('the executor’s "[BLOCKER]" signal never shows in a step’s text, even s
   s = event(s, { type: 'step.text-delta', step, delta: 'CKER] I did not try again. [BLOCKER]' })
   assert.equal(s.steps[0].text, 'The service refused.  I did not try again. ')
 })
+
+test('a run without a planner: the direct plan is kept, its note is not shown as a thought', () => {
+  const direct = { id: 'direct', description: 'What is in the base?', direct: true as const }
+  let s = createInitialAgentState()
+  s = event(s, { type: 'run.start', goal: 'What is in the base?' })
+  s = event(s, {
+    type: 'plan.created',
+    plan: { thought: 'Planning is off: one step carries out the request.', steps: [direct] },
+  })
+  assert.equal(s.planThought, '', 'the runner`s note is not a model`s thought')
+  assert.deepEqual(s.plan?.steps, [direct])
+  s = event(s, { type: 'step.start', step: direct, index: 1, total: 1 })
+  assert.equal(s.steps[0].step.description, 'What is in the base?')
+  // A planner's thought is shown as ever.
+  let planned = createInitialAgentState()
+  planned = event(planned, {
+    type: 'plan.created',
+    plan: { thought: 'I will look', steps: [step] },
+  })
+  assert.equal(planned.planThought, 'I will look')
+})

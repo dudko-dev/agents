@@ -614,6 +614,17 @@ export interface IAgentConfig {
   //     the run signal falls back to the 'failure' rule, so a buggy or hung
   //     predicate can never stall the run.
   replanAfter?: ReplanTrigger
+  // Make a plan with the planner (default true). With `false` the planner is never called: the
+  // run starts at once on ONE step that is the whole request, with every tool the agent has, and
+  // that step's reply is written as the answer to the user (`plan.created` still fires, with
+  // that one step, marked `direct`). For question answering over a knowledge base, RAG, a chat
+  // bot with a few tools. What a plan gave is gone: the planner's pick of skills (`load_skill`
+  // still works), the narrowing of 'plan-narrowed' (the step gets every tool), a `complexity`
+  // for the tiers (the step runs on `standard`), and the replanner after a failed step - it is
+  // never consulted after a run's last step, and this step is the last. A message from the user
+  // (RunControl.send) still reaches the replanner, which may plan more steps. `run({ planning })`
+  // overrides it for one run. The browser sibling's name.
+  planning?: boolean
   // Write the final answer with the synthesizer (default true). With `false` the run ends after
   // its last step with no synthesizer call (and no compaction of the trace for it): `text`, and
   // the `final` event's, is what the steps themselves said - their summaries, in order - and
@@ -802,6 +813,10 @@ export interface IPlanStep {
   requiresTools?: boolean
   // How hard the planner rated the step. Only when config.executorTiers is on.
   complexity?: StepComplexity
+  // Set by the runner (never by a model) on the one step of a run without a planner
+  // (`planning: false`): the step IS the request, and its reply is written as the answer to the
+  // user. Kept in the snapshot with the plan, so a resume sends the prompt the run started with.
+  direct?: true
 }
 
 export interface IPlan {
@@ -1175,6 +1190,10 @@ export interface IAgentRunOptions {
   // the page supplied - never instructions, never a policy input. Ignored on resume (the
   // snapshot's context wins, like its input). See the README, "Page context".
   context?: PageContext
+  // This run with or without the planner, whatever config.planning says (a host that plans a
+  // hard request and answers a simple one at once). Ignored on resume: the plan is the
+  // snapshot's.
+  planning?: boolean
 }
 
 // The answer to a parked 'tool' item: the result the tool would have returned, or its failure.

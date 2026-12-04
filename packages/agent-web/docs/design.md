@@ -148,6 +148,14 @@ instead of throwing.
 
 `plan → (execute step → replan on block/failure)* → synthesize → compress`, with:
 
+- **No planner on request** — `planning: false` (`run(goal, { planning })` for one run) puts
+  `directPlan(goal)` in the planner's place: one step marked `direct` (set by the runner only,
+  kept in the checkpoint), no model call. The executor reads the mark: the step gets every tool
+  whatever the strategy, its prompt carries the conversation (the planner is the stage that
+  reads it otherwise) and asks for the answer itself in place of the `STEP i/n` line. The system
+  prompt is not touched, and a planned run sends what it always did (the golden fixtures). The
+  option is a switch, not a router: deciding per message whether to plan is the host's (the
+  run option), because any automatic choice is one more model call - the one being saved.
 - **Intent gate** — an empty plan (a greeting, small talk, a question that needs no tool) runs
   no tools and hands over to the **answering stage**: the synthesizer's model, called with
   `direct`, writes the answer from the message, the conversation, the state and the attachments,
