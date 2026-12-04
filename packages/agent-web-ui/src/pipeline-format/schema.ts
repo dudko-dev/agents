@@ -96,6 +96,7 @@ export const pipelineDocumentJsonSchema = {
                   minimum: 0,
                   maximum: NODE_AGENT_SETTINGS_LIMITS.temperature,
                 },
+                planning: { type: 'boolean' },
               },
               additionalProperties: false,
             },

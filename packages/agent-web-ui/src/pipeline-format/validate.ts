@@ -252,7 +252,9 @@ const checkSettings = (c: Collector, path: string, v: unknown): void => {
           ? 'unknown_property'
           : key === 'thinking'
             ? 'enum'
-            : 'range'
+            : key === 'planning'
+              ? 'type'
+              : 'range'
     c.add(`${path}/agent${key === '' ? '' : seg(key)}`, code, message)
   }
 }

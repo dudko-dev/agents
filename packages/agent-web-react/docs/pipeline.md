@@ -148,11 +148,13 @@ const view = pipelineIssueView(def, validation)
 The inspector's **Agent** group edits the node's `settings.agent` (the format's
 [agent settings](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-ui#the-pipeline-definition-format)):
 the output cap of one model call (`maxOutputTokens`, 0 = no cap), the model rounds per step of its
-plan (`maxSteps`), `thinking` and `temperature`. Empty fields are the runner's defaults; the editor
+plan (`maxSteps`), `thinking`, `temperature` and **Planning** (`planning`: "No plan: one step"
+runs the node without a planner - the core's `planning: false` - one model call fewer for a node
+whose work is a single step). Empty fields are the runner's defaults; the editor
 writes nothing for them. What runs the node applies them - Pipeline Studio does, through
 `configureNode`; a host of its own reads them with `nodeAgentSettingsOf(node.settings)` and maps
-them onto the core's `limits.perCall.executor` / `.synthesizer`, `maxStepsPerTask`, `thinking` and
-`temperature`.
+them onto the core's `limits.perCall.executor` / `.synthesizer`, `maxStepsPerTask`, `thinking`,
+`temperature` and `planning`.
 
 ## `usePipeline`
 
@@ -403,7 +405,8 @@ language; _(map)_ keys are objects, merged key by key.
   `fieldSkills`, `fieldTools`, `fieldMcp`, `noOptions`, `fieldRoutes`, `routesHint`, `routeLabel`,
   `routeDescription`, `addRoute`, `removeRoute` _(fn: label)_, `fieldJoin`, `joinAll`, `joinAny`,
   `fieldAgent`, `agentHint`, `fieldMaxOutput`, `maxOutputHint`, `fieldMaxSteps`, `maxStepsHint`,
-  `fieldThinking`, `thinkingLevels` _(map by level)_, `fieldTemperature`, `runnerDefault`,
+  `fieldThinking`, `thinkingLevels` _(map by level)_, `fieldTemperature`, `fieldPlanning`,
+  `planningHint`, `planningOn`, `planningOff`, `runnerDefault`,
   `isEntry`, `makeEntry`, `deleteNode`, `edgeEnds` _(fn: from, to)_, `fieldCondition`,
   `conditionKinds` _(map by kind)_, `conditionHints` _(map by kind)_, `fieldText`,
   `caseSensitive`, `fieldPattern`, `fieldFlags`, `fieldRoute`, `noRoutes`, `deleteEdge`,

@@ -253,7 +253,8 @@ test('chess: the user’s move triggers the agent, which answers with its own', 
   // The move is the answer: the chat shows the step's own words, and nothing is asked after it.
   await expect(page.locator('.awr-msg--assistant .awr-msg__bubble')).toHaveText('Played e5.')
   expect(calls.some((c) => c.user.includes('White played e4'))).toBe(true)
-  expect(calls.map((c) => c.stage)).toEqual(['planner', 'executor', 'executor'])
+  // No planner either: the turn is one step (`planning: false`).
+  expect(calls.map((c) => c.stage)).toEqual(['executor', 'executor'])
   await expect(page.getByRole('button', { name: 'e5 black p' })).toBeVisible()
 })
 
@@ -291,13 +292,14 @@ test('chess: the rules end the game — a mating move is not answered by the age
     await expect(page.locator(`[data-square="${reply}"]`)).toHaveAttribute('aria-label', / black /)
     await expect(page.getByText('Your move (White).')).toBeVisible()
   }
-  const planned = calls.filter((c) => c.stage === 'planner').length
+  // No model call at all after the mate (a turn has no planner call: its step is the first).
+  const asked = calls.length
   await playWhite(page, 'h5', 'f7')
 
   await expect(page.locator('.cboard__result')).toContainText('Checkmate — you win (1-0)')
   await expect(page.locator('.chess-note--result')).toContainText('Checkmate — you win')
   await expect(page.locator('.cboard__sq.is-movable')).toHaveCount(0)
-  expect(calls.filter((c) => c.stage === 'planner').length).toBe(planned)
+  expect(calls.length).toBe(asked)
 
   await page.locator('.cboard__result').getByRole('button', { name: 'New game' }).click()
   await expect(page.locator('.cboard__result')).toHaveCount(0)

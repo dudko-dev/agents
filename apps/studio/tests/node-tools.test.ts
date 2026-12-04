@@ -87,6 +87,17 @@ test("agent settings: a node's settings.agent wins, the defaults fit a page, a m
   assert.equal(own.maxStepsPerTask, 3)
   assert.equal(own.thinking, 'none', "off is the core's explicit none, not the provider default")
   assert.equal(own.temperature, 0.3)
+  assert.equal('planning' in own, false, 'unset: the core decides')
+  assert.equal(
+    configureNode(base as never, { settings: { agent: { planning: false } } }, { onApproval })
+      .planning,
+    false,
+  )
+  assert.equal(
+    'planning' in
+      configureNode(base as never, { settings: { agent: { planning: 'off' } } }, { onApproval }),
+    false,
+  )
   assert.equal(
     configureNode(base as never, { settings: { agent: { thinking: 'high' } } }, { onApproval })
       .thinking,

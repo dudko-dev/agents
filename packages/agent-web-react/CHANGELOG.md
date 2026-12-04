@@ -2,6 +2,7 @@
 
 ### :tada: Enhancements
 - On ui 0.0.13: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 0.0.61) shows its one step and no plan thought
+- `PipelineEditor`: **Planning** in a node's agent settings (default / Plan first / No plan: one step - the format's `settings.agent.planning`)
 
 # 0.0.55 / 2026-12-02
 

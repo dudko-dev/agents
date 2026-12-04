@@ -337,8 +337,10 @@ const doc = definitionToDocument(editedDefinition, { base: loadedDocument }) // 
   it (Pipeline Studio applies them in the page): `maxOutputTokens` (the output cap of one model
   call of its steps and its answer - a file it writes goes into one call, so this bounds the largest
   file it writes at once; `0` = no cap), `maxSteps` (model rounds within one step of its plan),
-  `thinking` (`off` | `low` | `medium` | `high`), `temperature` (0-2). Absent = the runner's
-  defaults; a value of the wrong kind or out of range is an issue (`range`, `enum`,
+  `thinking` (`off` | `low` | `medium` | `high`), `temperature` (0-2), `planning` (`false` = the node's agent runs
+  without a planner - the cores' `planning: false`: one step that is the whole task; `true` = a
+  plan first). Absent = the runner's
+  defaults; a value of the wrong kind or out of range is an issue (`range`, `enum`, `type`,
   `unknown_property` at `/nodes/<i>/settings/agent/...`). `nodeAgentSettingsOf(settings)` reads the
   valid fields, `withNodeAgentSettings(settings, agent)` writes them back (the other keys kept),
   `NODE_AGENT_SETTINGS_LIMITS` holds the bounds.

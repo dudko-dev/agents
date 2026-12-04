@@ -11,6 +11,9 @@
 //   core's `maxStepsPerTask`).
 // - `thinking`: `off` | `low` | `medium` | `high` (the core's `thinking`; `off` = its 'none').
 // - `temperature`: 0-2.
+// - `planning`: `false` = the node's agent runs without a planner (the cores' `planning: false`):
+//   one step that is the whole task, with every tool the node has - one model call fewer, for a
+//   node whose work is a single step. `true` = a plan first, whatever the runner's default is.
 // Absent = the runner's defaults. A value of the wrong kind or out of range is refused by the
 // format's validator and left out by `nodeAgentSettingsOf`.
 
@@ -21,6 +24,7 @@ export interface PipelineNodeAgentSettings {
   maxSteps?: number
   thinking?: PipelineNodeThinking
   temperature?: number
+  planning?: boolean
 }
 
 /** The bounds of `settings.agent`. */
@@ -37,7 +41,7 @@ export const PIPELINE_NODE_THINKING: readonly PipelineNodeThinking[] = [
   'high',
 ]
 
-const KEYS = ['maxOutputTokens', 'maxSteps', 'thinking', 'temperature'] as const
+const KEYS = ['maxOutputTokens', 'maxSteps', 'thinking', 'temperature', 'planning'] as const
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -82,6 +86,9 @@ export const nodeAgentSettingsProblems = (value: unknown): [string, string][] =>
   ) {
     out.push(['temperature', `must be a number from 0 to ${L.temperature}`])
   }
+  if ('planning' in value && typeof value.planning !== 'boolean') {
+    out.push(['planning', 'must be true or false'])
+  }
   return out
 }
 
@@ -97,6 +104,7 @@ export const nodeAgentSettingsOf = (settings: unknown): PipelineNodeAgentSetting
   if (typeof a.thinking === 'string' && !bad.has('thinking'))
     out.thinking = a.thinking as PipelineNodeThinking
   if (typeof a.temperature === 'number' && !bad.has('temperature')) out.temperature = a.temperature
+  if (typeof a.planning === 'boolean') out.planning = a.planning
   return out
 }
 

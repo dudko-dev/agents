@@ -328,8 +328,10 @@ export const App = () => {
       tools: { ...game.tools, ...analysts },
       describeState: game.describeState,
       systemPrompt: chessPrompt(settings.analysts),
-      // A turn is one step: read, weigh, move. No second step to re-read the
-      // board (it then found White to move and "waited"), no replanner calls.
+      // A turn is one step: read, weigh, move - so no planner call to say so (`planning: false`:
+      // the one step is the turn itself, with every tool), no second step to re-read the board
+      // (it then found White to move and "waited"), no replanner calls.
+      planning: false,
       maxPlanSteps: 1,
       replan: false,
       // The move on the board is the answer: no synthesizer call after it - the chat shows what

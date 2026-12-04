@@ -1293,12 +1293,24 @@ const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): 
       return { ...state, finalText, messages: streamAssistant(state.messages, finalText) }
     }
 
-    case 'final':
+    case 'final': {
+      // An answer made of the steps' own words (a run without a synthesizer - the cores'
+      // `synthesize: false` -, or one whose synthesizer failed) is not shown twice: a step whose
+      // words are in the answer as they are keeps its row and its tool calls, not its text.
+      const said = state.steps.some((s) => s.text.trim() && event.text.includes(s.text.trim()))
       return {
         ...state,
+        ...(said
+          ? {
+              steps: state.steps.map((s) =>
+                s.text.trim() && event.text.includes(s.text.trim()) ? { ...s, text: '' } : s,
+              ),
+            }
+          : {}),
         finalText: event.text,
         messages: finalizeAssistant(state.messages, event.text, runDuration(state, ctx.at)),
       }
+    }
 
     case 'final.reasoning-delta':
       return { ...state, finalReasoning: state.finalReasoning + event.delta }

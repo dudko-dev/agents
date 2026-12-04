@@ -1963,3 +1963,23 @@ test('a run without a planner: the direct plan is kept, its note is not shown as
   })
   assert.equal(planned.planThought, 'I will look')
 })
+
+test('an answer made of a step`s own words is not shown twice: the step keeps its row, not its text', () => {
+  const run = (final: string) => {
+    let s = createInitialAgentState()
+    s = agentStateReducer(s, { type: 'submitted', goal: 'move' })
+    s = event(s, { type: 'run.start', goal: 'move' })
+    s = event(s, { type: 'plan.created', plan: { thought: '', steps: [step] } })
+    s = event(s, { type: 'step.start', step, index: 1, total: 1 })
+    s = event(s, { type: 'step.text-delta', step, delta: ' Played e5. ' })
+    return event(s, { type: 'final', text: final })
+  }
+  // No synthesizer: the answer is the step's words.
+  const own = run('Played e5.')
+  assert.equal(own.steps[0].text, '')
+  assert.equal(own.messages.at(-1)?.content, 'Played e5.')
+  assert.equal(own.messages.at(-1)?.steps?.[0].text, '', 'the saved turn too')
+  // A synthesizer's own answer: the step's words stay where they were.
+  const written = run('Black answered with the king`s pawn.')
+  assert.equal(written.steps[0].text, ' Played e5. ')
+})

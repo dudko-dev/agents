@@ -2,6 +2,7 @@
 
 ### :tada: Enhancements
 - A run without a planner (the cores' `planning: false`): the one-step plan is kept in the state, and its note is not shown as the plan's thought
+- Pipeline format: `planning` in a node's agent settings (`settings.agent.planning`, a boolean: `false` runs the node without a planner) - the types, the schema, the validator; labels `fieldPlanning`, `planningHint`, `planningOn`, `planningOff`
 
 # 0.0.12 / 2026-12-02
 
