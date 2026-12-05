@@ -15,21 +15,21 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\""
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.111",
-    "@ai-sdk/google": "^4.0.128",
-    "@ai-sdk/openai": "^4.0.125",
-    "@ai-sdk/openai-compatible": "^3.0.96",
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
+    "@ai-sdk/openai-compatible": "^3.0.100",
     "@dudko.dev/agent": "workspace:*",
     "swarm-shared": "workspace:*"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261127.1",
+    "@cloudflare/workers-types": "5.20261203.1",
     "@dudko.dev/test-servers": "workspace:*",
     "@types/node": "^22.9.0",
-    "ai": "^7.0.184",
-    "prettier": "^3.10.1",
+    "ai": "^7.1.1",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3",
-    "wrangler": "4.169.0",
+    "wrangler": "4.171.0",
     "zod": "^4.6.7"
   },
   "engines": {
