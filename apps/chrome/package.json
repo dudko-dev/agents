@@ -20,13 +20,13 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "@types/chrome": "^0.1.32",
+    "@playwright/test": "^1.65.2",
+    "@types/chrome": "^0.3.9",
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.3",
     "app": "workspace:*",
     "esbuild": "^0.28.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "react": "^19.3.1",
     "typescript": "^6.0.3"
   },

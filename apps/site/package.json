@@ -18,20 +18,20 @@
   },
   "dependencies": {
     "@astrojs/starlight": "^0.43.2",
-    "astro": "^7.4.13",
+    "astro": "^7.4.14",
     "astro-expressive-code": "^0.44.4",
-    "sharp": "^0.35.5",
+    "sharp": "^0.35.6",
     "starlight-llms-txt": "^0.12.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "app": "workspace:*",
     "demo": "workspace:*",
-    "playwright": "^1.65.1",
-    "prettier": "^3.10.1",
+    "playwright": "^1.65.2",
+    "prettier": "^3.10.2",
     "studio": "workspace:*",
     "typescript": "^6.0.3",
     "worker": "workspace:*"

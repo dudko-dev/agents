@@ -22,13 +22,13 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"scripts/*.ts\""
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.111",
-    "@ai-sdk/google": "^4.0.128",
-    "@ai-sdk/openai": "^4.0.125",
-    "@ai-sdk/openai-compatible": "^3.0.96",
-    "@aws-sdk/client-dynamodb": "^3.1179.0",
-    "@aws-sdk/client-secrets-manager": "^3.1179.0",
-    "@aws-sdk/client-sqs": "^3.1179.0",
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
+    "@ai-sdk/openai-compatible": "^3.0.100",
+    "@aws-sdk/client-dynamodb": "^3.1185.0",
+    "@aws-sdk/client-secrets-manager": "^3.1185.0",
+    "@aws-sdk/client-sqs": "^3.1185.0",
     "@aws-sdk/util-dynamodb": "^3.996.9",
     "@dudko.dev/agent": "workspace:*",
     "swarm-shared": "workspace:*"
@@ -37,9 +37,9 @@
     "@dudko.dev/test-servers": "workspace:*",
     "@types/aws-lambda": "^8.10.164",
     "@types/node": "^22.9.0",
-    "ai": "^7.0.184",
+    "ai": "^7.1.1",
     "esbuild": "^0.28.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "zod": "^4.6.7"
   },
