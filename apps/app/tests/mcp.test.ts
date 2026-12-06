@@ -614,7 +614,7 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
     const holders = sources.filter((s) => /\.fetch\.bind\(|globalThis\.fetch\b/.test(s.code))
     assert.deepEqual(holders.map((s) => s.path).sort(), [
       'device-chat/device-chat.worker.ts',
-      'device-models/device-models.worker.ts',
+      'device-models/worker-main.ts',
     ])
     // "Chat on this device"'s worker: its real fetch goes straight into the consent gate, which is
     // its fetch from then on (above).
@@ -624,7 +624,7 @@ describe('the Content-Security-Policy of /app/*, and what it relies on', () => {
       chat,
       /const \{ fetch: guarded, gate \} = guardFetch\(self\.fetch\.bind\(self\)\)\nself\.fetch = guarded\n/,
     )
-    const worker = read('device-models/device-models.worker.ts')
+    const worker = read('device-models/worker-main.ts')
     assert.equal(worker.match(/const network = scope\.fetch\.bind\(scope\)/g)?.length, 1)
     assert.equal(worker.match(/\bnetwork\(/g)?.length, 1)
     assert.match(

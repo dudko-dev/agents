@@ -517,11 +517,11 @@ its own.
   Sizes - here, in the README and in Settings, as `formatBytes` says every size of the app: a kB
   is 1,024 bytes and a MB 1,048,576, as Chrome's and Firefox's storage pages count (`MB` in
   `models.ts`; Safari's settings count by thousands, about 5 % more) - of the build (2026-11-30):
-  the worker 13.3 kB (6 kB gzip), transformers.js with the runtime's JS a chunk of 525 kB (146 kB
+  the worker 15.7 kB, transformers.js with the runtime's JS a chunk of 525 kB (146 kB
   gzip), the WebAssembly 13.6 MB (3.5 MB gzip): 14.1 MB in all (`RUNTIME_BYTES`, what the consent
   says; the build fails when its files are more than 1 % away from it) - fetched at the first use
   only; nothing for a person who never chooses it. The models: e5 129.1 MB, Whisper base 76 MB,
-  small 240.2 MB (`modelBytes`); the 200 MB / 100 MB bounds of `deviceFit` / `fitTogether` are in
+  small 240.2 MB, large v3 turbo 726.6 MB (4-bit, `q4`: on WebGPU, below) (`modelBytes`); the 200 MB / 100 MB bounds of `deviceFit` / `fitTogether` are in
   the same MB.
   `models` (pure): the catalogue - multilingual-e5-small (Xenova's ONNX, 8-bit, 384 dimensions,
   `query: ` / `passage: ` - `e5Input`, applied by the worker), Whisper base (default) and small
@@ -569,11 +569,39 @@ its own.
   huggingface.co, `cacheKey` the app's, `wasmPaths` the app's own hashed
   `ort-wasm-simd-threaded-*.wasm` (`?url` import) - and FAIL CLOSED: no `env.backends.onnx.wasm`, or
   not ours after setting it, and nothing loads (never transformers.js's jsDelivr default); one
-  thread, device `wasm`; the pipelines built from their parts at the pinned revision. WebAssembly
-  only, not WebGPU: `vite.config.ts` aliases `onnxruntime-web/webgpu` to its `/wasm` bundle - the
-  WebGPU build's WebAssembly is 25.6 MiB, over Cloudflare's 25 MiB a static asset (its JSPI build,
-  16.8 MB, would need JSPI: Chrome only - a follow-up). No CSP change: the worker is same-origin,
-  `'wasm-unsafe-eval'` was there, HF is `https:`.
+  thread, device `m.device`; the pipelines built from their parts at the pinned revision.
+  WEBGPU (checked 2026-12-06): TWO builds of one worker module (`worker-main.ts`, `serveDeviceModels`):
+  `device-models.worker.ts` (device `wasm`) and `device-models-gpu.worker.ts` (device `webgpu`) - a
+  worker runs only its own device's models (`RuntimeRefused` otherwise), the page starts the one the
+  model needs (`makeWorker(device)`; a job whose next model is of the other device gets a fresh
+  worker) and the host names both (`onDeviceModels` / `onDeviceModelsGpu` - the Chrome extension
+  names only the first: no model for the graphics chip there). transformers.js imports
+  `onnxruntime-web/webgpu` itself: `vite.config.ts`' `ortForTransformers` resolves that import to the
+  `/wasm` bundle in every bundle BUT the GPU worker's (read from the bundle's entry). The WebGPU
+  build's WebAssembly (`ort-wasm-simd-threaded.asyncify.wasm`, 25.6 MiB) is over Cloudflare's 25 MiB
+  a static asset: the build gzips the installed file (checked against `WEBGPU_WASM`, size and
+  SHA-256) into `node_modules/.cache/ort-webgpu/` and the GPU worker imports it as `#ort-webgpu-wasm?url`
+  (a hashed asset, 6.3 MB); its plain copy is never emitted (`WEBGPU_WASM_RAW`), and the build fails
+  on any file over 25 MiB. The GPU worker asks `navigator.gpu.requestAdapter()` first (`NoGpu` →
+  `no-gpu`), fetches the .gz through `assetsOnlyFetch`, and `gate.ts`' `ownWebgpuWasm` (unpacks a
+  gzip answer, refuses past the size, then EXACTLY the size and SHA-256 - tested with mutation
+  checks) gives the bytes to `onnx.wasm.wasmBinary`, with `wasmPaths` the app's own address - both
+  checked after setting, or nothing loads. (Handing transformers.js another runtime through
+  `Symbol.for('onnxruntime')` does NOT work in 4.3.2: it then lists no device at all -
+  "Unsupported device".) Per model `device` (`models.ts`): e5, Whisper base / small `wasm`;
+  Whisper large v3 turbo `webgpu` only - never on WebAssembly instead (`deviceFit` → `no-webgpu`
+  without an adapter, `od.gpuOnly`; the screen leaves it out - `hideGpuOnly` -, Voice's select too).
+  The page's probe: `probeWebgpu` (an adapter, never the user agent), `useWebgpu` (with the host's
+  GPU worker). `WEBGPU_RUNTIME_BYTES` (6.9 MB: worker, transformers.js with the WebGPU build, the
+  .gz; held within 1 % by the build) is the GPU model's runtime (`runtimeBytesOf`), and the consent
+  of the FIRST model for the graphics chip says it (`od.gpuFirst`, `firstOnGpu`). The service
+  worker keeps it (`ShellPlan.ondeviceGpu`) only while a model under `plan.gpuModels` is on the
+  device (`gpuModelAmong`, `runtimeFilesOf`); `assetTypeOk` takes `application/gzip`. e2e:
+  `device-models.spec.ts` runs the GPU path FOR REAL in a browser of its own with Chromium's
+  software adapter (`--enable-unsafe-webgpu --enable-features=Vulkan --use-angle=swiftshader
+  --use-webgpu-adapter=swiftshader`: the tiny Whisper under turbo's addresses), and the no-adapter
+  path in the default headless browser (`navigator.gpu` there, `requestAdapter()` null). No CSP
+  change: the workers are same-origin, `'wasm-unsafe-eval'` was there, HF is `https:`.
   OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
   `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
   worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
@@ -742,9 +770,12 @@ its own.
   `ui/settings/DeviceModel.tsx`) are DRAWN by the React package's `<DeviceModels>` - the look
   Studio shares: the app keeps its probe, catalogue, words (its `device.*` / `od.*` as label
   overrides), downloads and every guard; the component asks in the row before a download (only its
-  confirm calls `onDownload`) and before a deletion, and warns past 5 GB (the chat's screen counts
-  #178's models on the device too, `extraBytes`; its limit is `5e9`, as it writes sizes by
-  thousands). Two features still, two caches. The "Models on this device" screen
+  confirm calls `onDownload`) and before a deletion, and warns past 5 GB (the component's
+  `DEVICE_MODELS_WARN_BYTES`, 5 GiB; the chat's screen counts #178's models on the device too,
+  `extraBytes`). Every size on that screen and in its consents is in ONE unit, the app's
+  (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
+  `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
+  still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Speech to text - Whisper -, Search by meaning -
   e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. No text to

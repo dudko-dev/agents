@@ -350,8 +350,10 @@ export const tinyFiles = (id: DeviceModelId): Map<string, Uint8Array> => {
       }),
     )
     files.set('tokenizer.json', json(whisperTokenizer()))
-    files.set('onnx/encoder_model_quantized.onnx', whisperEncoder())
-    files.set('onnx/decoder_model_merged_quantized.onnx', whisperDecoder())
+    // The model for the graphics chip names its 4-bit files (`dtype: 'q4'`): the same tiny graphs.
+    const q = DEVICE_MODELS[id].dtype === 'q4' ? 'q4' : 'quantized'
+    files.set(`onnx/encoder_model_${q}.onnx`, whisperEncoder())
+    files.set(`onnx/decoder_model_merged_${q}.onnx`, whisperDecoder())
   }
   for (const f of DEVICE_MODELS[id].files)
     if (!files.has(f.path)) throw new Error(`tiny ${id}: no ${f.path}`)

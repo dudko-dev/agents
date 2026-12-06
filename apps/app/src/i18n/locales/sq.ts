@@ -435,9 +435,9 @@ const sq: Catalog = {
     'Punon në çipin grafik të pajisjes (WebGPU). Më i vogël dhe më i ngadaltë se modelet në re, me kujtesë të shkurtër të bisedës. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
   'device.checking': 'Po kontrollojmë çfarë mund të ekzekutojë kjo pajisje…',
   'device.noWebgpu':
-    'Modelet e bisedës nuk mund të punojnë në këtë shfletues: nuk ka WebGPU. E kanë versionet e reja të Chrome dhe Edge, si dhe Safari 26. Nuk u shkarkua asgjë. Nga zëri në tekst dhe kërkimi sipas kuptimit, më poshtë, punojnë edhe pa të.',
+    'Modelet që kanë nevojë për çipin grafik - modelet e bisedës dhe Whisper large v3 turbo - nuk mund të punojnë në këtë shfletues: nuk ka WebGPU. E kanë Chrome dhe Edge të rinj, si edhe Safari 26. Nuk u shkarkua asgjë. Të folurit në tekst dhe kërkimi sipas kuptimit, më poshtë, punojnë edhe pa të.',
   'device.noAdapter':
-    'Ky shfletues ka WebGPU, por asnjë çip grafik që mund ta përdorë për një model (mund të jetë i fikur ose çipi nuk mbështetet). Nuk u shkarkua asgjë.',
+    'Modelet që kanë nevojë për çipin grafik - modelet e bisedës dhe Whisper large v3 turbo - nuk mund të punojnë këtu: ky shfletues ka WebGPU, por asnjë çip grafik që mund ta përdorë (ndoshta është i fikur, ose çipi nuk mbështetet). Nuk u shkarkua asgjë. Të folurit në tekst dhe kërkimi sipas kuptimit, më poshtë, punojnë edhe pa të.',
   'device.memoryUnknown':
     'Ky shfletues nuk tregon sa memorie ka pajisja, prandaj ofrohen vetëm modelet që kanë nevojë për jo më shumë se {limit} memorie grafike.',
   'device.size': 'Shkarkim {size} · kërkon {memory} memorie grafike',
@@ -595,6 +595,12 @@ const sq: Catalog = {
   'od.sttAbsent':
     'Njohja e të folurit është vendosur në këtë pajisje, por {model} nuk është këtu - u fshi, e pastroi shfletuesi ose kjo është një pajisje tjetër. Shkarkojeni më poshtë ose zgjidhni një ofrues: deri atëherë nuk ka njohje të të folurit.',
   'od.offline': 'Punon pa rrjet: modeli dhe mjedisi i tij i ekzekutimit ruhen këtu.',
+  'od.gpuOnly':
+    '{model} punon vetëm në çipin grafik (WebGPU), dhe ky shfletues nuk ka asnjë që mund ta përdorë: nuk ofrohet këtu - në procesor do të ishte shumë i ngadaltë. Zgjidhni një model tjetër.',
+  'od.gpuFirst':
+    'Punon në çipin grafik (WebGPU), me mjedisin e vet të ekzekutimit ({size}) nga ky sajt: shkarkohet me modelin e parë që ka nevojë për të dhe ruhet bashkë me të.',
+  'od.sttGpu':
+    'Whisper large v3 turbo bën më pak gabime nga të tria; punon në çipin grafik (WebGPU) dhe është shkarkimi më i madh ({size}).',
   'od.mayEvict':
     'Shfletuesi mund ta heqë kur pajisjes i mbaron hapësira - dhe Safari, për një sajt që nuk është shtuar në Ekranin bazë, pas 7 ditësh pa vizitë. Mund të shkarkohet përsëri.',
   'od.noSpace':

@@ -19,7 +19,7 @@ import {
   whisperLanguage,
   type DeviceModelId,
 } from '../../device-models/models.ts'
-import { deviceModelsBuilt, useDeviceModel } from '../../device-models/client.ts'
+import { deviceModelsBuilt, useDeviceModel, useWebgpu } from '../../device-models/client.ts'
 import { DeviceModel } from './DeviceModel.tsx'
 import { Switch } from './Switch.tsx'
 
@@ -135,7 +135,10 @@ export default function VoiceSection({
   const autoVoice = voiceFor(voices, locale)
   const usesProvider = voice.readAloudEngine === 'provider' && Boolean(tts.provider)
   // Speech to text on this device (the downloaded Whisper), where the browser can run it.
-  const ability = browserAbility()
+  // A model for the graphics chip (Whisper large v3 turbo) only where WebGPU gives an adapter.
+  const webgpu = useWebgpu()
+  const ability = { ...browserAbility(), webgpu: webgpu === true }
+  const sttOffered = DEVICE_STT_MODELS.filter((id) => deviceFit(id, ability) !== 'no-webgpu')
   const deviceOffered =
     deviceModelsBuilt() && DEVICE_STT_MODELS.some((id) => deviceFit(id, ability) !== 'unsupported')
   // Chosen (here, or in a backup restored here): shown as chosen even where it cannot run, so the
@@ -192,7 +195,10 @@ export default function VoiceSection({
                 value={voice.deviceSttModel}
                 onChange={(e) => voice.onDeviceSttModel(e.target.value as DeviceModelId)}
               >
-                {DEVICE_STT_MODELS.map((id) => (
+                {DEVICE_STT_MODELS.filter(
+                  // The one chosen stays listed (a backup restored here): its card says why not.
+                  (id) => sttOffered.includes(id) || id === voice.deviceSttModel,
+                ).map((id) => (
                   <option key={id} value={id}>
                     {`${DEVICE_MODELS[id].label} · ${formatBytes(locale, modelBytes(id))}`}
                   </option>
@@ -204,6 +210,8 @@ export default function VoiceSection({
                 language: languageName(locale, whisperLanguage(locale) ?? 'en'),
                 where: `${t('set.title')} → ${t('set.tabApp')}`,
               })}
+              {sttOffered.includes('whisper-large-v3-turbo') &&
+                ` ${t('od.sttGpu', { size: formatBytes(locale, modelBytes('whisper-large-v3-turbo')) })}`}
             </p>
             {deviceState === 'missing' && (
               <p className="note" data-testid="stt-device-absent">

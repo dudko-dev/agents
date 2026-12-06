@@ -439,9 +439,9 @@ const cs: Catalog = {
     'Běží na grafickém čipu zařízení (WebGPU). Menší a pomalejší než cloudové modely, s krátkou pamětí chatu. Jen chat - bez obrázků, hledání na webu a hlasu přes něj.',
   'device.checking': 'Zjišťujeme, co toto zařízení zvládne…',
   'device.noWebgpu':
-    'Chatovací modely v tomto prohlížeči nepoběží: nemá WebGPU. Mají ho nové verze Chrome a Edge a Safari 26. Nic se nestáhlo. Převod řeči na text a hledání podle významu níže fungují i bez něj.',
+    'Modely, které potřebují grafický čip - modely chatu a Whisper large v3 turbo - v tomto prohlížeči běžet nemohou: nemá WebGPU. Mají ho nové Chrome a Edge a také Safari 26. Nic se nestáhlo. Převod řeči na text a vyhledávání podle významu níže fungují i bez něj.',
   'device.noAdapter':
-    'Tento prohlížeč má WebGPU, ale žádný grafický čip, který by mohl pro model použít (možná je vypnutý nebo čip není podporován). Nic se nestáhlo.',
+    'Modely, které potřebují grafický čip - modely chatu a Whisper large v3 turbo - tady běžet nemohou: tento prohlížeč má WebGPU, ale žádný grafický čip, který smí použít (možná je vypnutý, nebo čip není podporovaný). Nic se nestáhlo. Převod řeči na text a vyhledávání podle významu níže fungují i bez něj.',
   'device.memoryUnknown':
     'Tento prohlížeč neuvádí, kolik paměti zařízení má, proto se nabízejí jen modely, které potřebují nejvýš {limit} grafické paměti.',
   'device.size': 'Stažení {size} · potřebuje {memory} grafické paměti',
@@ -595,6 +595,12 @@ const cs: Catalog = {
   'od.sttAbsent':
     'Rozpoznávání řeči je nastavené na toto zařízení, ale {model} tu není - byl smazán, prohlížeč ho vymazal, nebo je to jiné zařízení. Stáhněte ho níže, nebo zvolte poskytovatele: do té doby rozpoznávání řeči není.',
   'od.offline': 'Funguje offline: model a jeho běhové prostředí jsou uložené tady.',
+  'od.gpuOnly':
+    '{model} běží jen na grafickém čipu (WebGPU) a tento prohlížeč žádný, který smí použít, nemá: tady se nenabízí - na procesoru by byl příliš pomalý. Vyberte jiný model.',
+  'od.gpuFirst':
+    'Běží na grafickém čipu (WebGPU) s vlastním běhovým prostředím ({size}) z tohoto webu: stáhne se s prvním modelem, který ho potřebuje, a zůstane uložené s ním.',
+  'od.sttGpu':
+    'Whisper large v3 turbo dělá ze všech tří nejméně chyb; běží na grafickém čipu (WebGPU) a je to největší stahování ({size}).',
   'od.mayEvict':
     'Prohlížeč ho může odstranit, když v zařízení dojde místo - a Safari u webu, který není přidaný na plochu, po 7 dnech bez návštěvy. Lze ho stáhnout znovu.',
   'od.noSpace':

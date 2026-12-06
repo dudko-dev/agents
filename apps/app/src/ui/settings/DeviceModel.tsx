@@ -13,20 +13,24 @@ import {
   deleteDeviceModel,
   downloadDeviceModel,
   roomFor,
+  deviceModelStatus,
   stopDeviceDownload,
   storageKept,
   storageRoom,
   useDeviceModel,
   useRuntimeOffline,
+  useWebgpu,
   type StorageRoom,
 } from '../../device-models/client.ts'
 import {
   DEVICE_MODELS,
-  RUNTIME_BYTES,
+  DEVICE_MODEL_IDS,
+  WEBGPU_RUNTIME_BYTES,
   browserAbility,
   deviceFit,
   isDeviceModelId,
   modelBytes,
+  runtimeBytesOf,
   type DeviceModelId,
 } from '../../device-models/models.ts'
 
@@ -70,6 +74,17 @@ export interface OnDeviceRows {
 }
 
 /**
+ * Whether a model for the graphics chip would be the FIRST here to need the WebGPU runtime: no
+ * other such model is on the device (its consent then says the runtime's size, `od.gpuFirst`).
+ */
+export const firstOnGpu = (id: DeviceModelId): boolean =>
+  DEVICE_MODELS[id].device === 'webgpu' &&
+  !DEVICE_MODEL_IDS.some(
+    (o) =>
+      o !== id && DEVICE_MODELS[o].device === 'webgpu' && deviceModelStatus(o).state === 'ready',
+  )
+
+/**
  * The models of search and speech on this device (#178: transformers.js, `device-models/`) as rows
  * of the React package's `<DeviceModels>` - used by Settings' cards below and by the "Models on this
  * device" screen (`ui/OnDeviceSetup.tsx`), which lists them beside the chat's. The download is ONE
@@ -80,11 +95,21 @@ export interface OnDeviceRows {
  */
 export const useOnDeviceRows = (
   ids: readonly DeviceModelId[],
-  { consentNote = false }: { consentNote?: boolean } = {},
+  {
+    consentNote = false,
+    hideGpuOnly = false,
+  }: {
+    consentNote?: boolean
+    /** A model for the graphics chip is left out of the list where there is no WebGPU adapter. */
+    hideGpuOnly?: boolean
+  } = {},
 ): OnDeviceRows => {
   const { t, locale } = useI18n()
   // The same ids for the component's life (a hook per model).
   const states = ids.map((id) => [id, useDeviceModel(id)] as const)
+  // WebGPU with an adapter, asked once (not known yet = no): a model for the graphics chip is
+  // offered only on a yes.
+  const webgpu = useWebgpu()
   const offline = useRuntimeOffline()
   const [room, setRoom] = useState<StorageRoom | undefined>()
   const [kept, setKept] = useState<boolean | undefined>()
@@ -97,40 +122,44 @@ export const useOnDeviceRows = (
       live = false
     }
   }, [anyReady])
-  const ability = browserAbility()
+  const ability = useMemo(() => ({ ...browserAbility(), webgpu: webgpu === true }), [webgpu])
   const models = useMemo<DeviceModelInfo[]>(
     () =>
-      ids.map((id) => {
-        const model = DEVICE_MODELS[id]
-        const bytes = modelBytes(id)
-        // Not offered where it cannot run or does not fit; heavy: offered, said.
-        const fit = deviceFit(id, ability)
-        return {
-          id,
-          name: model.label,
-          bytes,
-          group: GROUP[model.kind],
-          licence: { url: model.licenseUrl, linkText: licenceSource(model.licenseUrl) },
-          ...(fit === 'unsupported'
-            ? { fit: 'unsupported', fitNote: t('od.unsupported') }
-            : fit === 'too-big'
-              ? { fit: 'too-big', fitNote: t('od.tooBig') }
-              : fit === 'heavy'
-                ? { fit: 'heavy', fitNote: t('od.heavy') }
-                : {}),
-          ...(consentNote
-            ? {
-                consentNote: t('od.consentWhat', {
-                  size: formatBytes(locale, bytes),
-                  runtime: formatBytes(locale, RUNTIME_BYTES),
-                }),
-              }
-            : {}),
-        }
-      }),
+      ids
+        .filter((id) => !hideGpuOnly || deviceFit(id, ability) !== 'no-webgpu')
+        .map((id) => {
+          const model = DEVICE_MODELS[id]
+          const bytes = modelBytes(id)
+          // Not offered where it cannot run or does not fit; heavy: offered, said.
+          const fit = deviceFit(id, ability)
+          return {
+            id,
+            name: model.label,
+            bytes,
+            group: GROUP[model.kind],
+            licence: { url: model.licenseUrl, linkText: licenceSource(model.licenseUrl) },
+            ...(fit === 'unsupported'
+              ? { fit: 'unsupported', fitNote: t('od.unsupported') }
+              : fit === 'no-webgpu'
+                ? { fit: 'unsupported', fitNote: t('od.gpuOnly', { model: model.label }) }
+                : fit === 'too-big'
+                  ? { fit: 'too-big', fitNote: t('od.tooBig') }
+                  : fit === 'heavy'
+                    ? { fit: 'heavy', fitNote: t('od.heavy') }
+                    : {}),
+            ...(consentNote
+              ? {
+                  consentNote: t('od.consentWhat', {
+                    size: formatBytes(locale, bytes),
+                    runtime: formatBytes(locale, runtimeBytesOf(id)),
+                  }),
+                }
+              : {}),
+          }
+        }),
     // `ids` is the same list for the component's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ids.join('|'), ability, consentNote, t, locale],
+    [ids.join('|'), ability, consentNote, hideGpuOnly, t, locale],
   )
   const statuses: Record<string, DeviceModelStatus> = {}
   for (const [id, status] of states) {
@@ -165,15 +194,24 @@ export const useOnDeviceRows = (
     // The room the browser states, read when a consent opens.
     onConsentOpen: () => void storageRoom().then(setRoom),
     canConfirm: (row) => enough(row.model.id),
-    renderConsentExtra: (row) =>
-      !enough(row.model.id) && room?.free !== undefined ? (
-        <p className="note" data-testid="device-no-space">
-          {t('od.noSpace', {
-            size: formatBytes(locale, row.model.bytes),
-            free: formatBytes(locale, room.free),
-          })}
-        </p>
-      ) : null,
+    renderConsentExtra: (row) => (
+      <>
+        {isDeviceModelId(row.model.id) && firstOnGpu(row.model.id) && (
+          // The first model for the graphics chip brings the WebGPU runtime with it: said here.
+          <p className="note" data-testid="device-gpu-runtime">
+            {t('od.gpuFirst', { size: formatBytes(locale, WEBGPU_RUNTIME_BYTES) })}
+          </p>
+        )}
+        {!enough(row.model.id) && room?.free !== undefined && (
+          <p className="note" data-testid="device-no-space">
+            {t('od.noSpace', {
+              size: formatBytes(locale, row.model.bytes),
+              free: formatBytes(locale, room.free),
+            })}
+          </p>
+        )}
+      </>
+    ),
     renderRowExtra: (row) =>
       row.onDevice && offline ? (
         <p className="small" data-testid="device-offline">
@@ -226,7 +264,7 @@ export const DeviceModel = ({ id }: { id: DeviceModelId }) => {
         mayEvict: t('od.mayEvict'),
         consentTitle: (m) => t('od.consentAsk', { model: m }),
         consentText: (s) =>
-          t('od.consentWhat', { size: s, runtime: formatBytes(locale, RUNTIME_BYTES) }),
+          t('od.consentWhat', { size: s, runtime: formatBytes(locale, runtimeBytesOf(id)) }),
         consentLicence: t('od.license', { license: model.license }),
         licence: t('od.license', { license: model.license }),
         consentOk: (s) => t('od.download', { size: s }),

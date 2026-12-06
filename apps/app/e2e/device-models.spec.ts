@@ -3,7 +3,12 @@ import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import type { BrowserContext, Page, Request } from '@playwright/test'
 import { formatBytes } from '../src/i18n/format.ts'
-import { DEVICE_MODELS, modelUrls, type DeviceModelId } from '../src/device-models/models.ts'
+import {
+  DEVICE_MODELS,
+  WEBGPU_RUNTIME_BYTES,
+  modelUrls,
+  type DeviceModelId,
+} from '../src/device-models/models.ts'
 import {
   connectGoogle,
   mockGemini,
@@ -52,7 +57,7 @@ test.use({
 
 const CACHE = 'agent-app-device-models'
 const RENDERS = process.env.ONDEVICE_RENDERS
-const USED: DeviceModelId[] = ['multilingual-e5-small', 'whisper-base']
+const USED: DeviceModelId[] = ['multilingual-e5-small', 'whisper-base', 'whisper-large-v3-turbo']
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 
 /** The tiny models' sizes, as the rewritten catalogue lists them. */
@@ -474,6 +479,121 @@ test('speech to text on this device: Whisper downloaded, dictation lands in the 
   await expect(card.getByTestId('device-download')).toBeVisible()
   await backToChat(page)
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
+})
+
+test('Whisper large v3 turbo is not offered without a WebGPU adapter (this browser has none) - the small ones are, nothing fetched', async ({
+  page,
+  context,
+}) => {
+  await fixtureCatalogue(context)
+  const { requests } = await hub(context)
+  await mockGemini(page, script)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  // As this headless browser is: `navigator.gpu` there, `requestAdapter()` null.
+  expect(await page.evaluate(async () => !!(await (navigator as any).gpu?.requestAdapter()))).toBe(
+    false,
+  )
+  await openTab(page, 'Voice')
+  await page.getByTestId('stt-engine').getByLabel('On this device').check()
+  const options = page.getByTestId('stt-device-model').locator('option')
+  await expect(options).toHaveText([/^Whisper base/, /^Whisper small/])
+  await expect(page.getByTestId('stt-sends')).not.toContainText('large v3 turbo')
+  expect(requests).toEqual([])
+})
+
+test('Whisper large v3 turbo: offered, its consent says the WebGPU runtime, downloaded, a dictation transcribed on WebGPU - its WebAssembly the app’s own, gzipped, nothing else', async ({
+  playwright,
+  baseURL,
+}) => {
+  test.setTimeout(180_000)
+  // A WebGPU adapter in a headless browser: Chromium's software one (SwiftShader), in a browser
+  // of this test's own (the file's other tests run without one).
+  const browser = await playwright.chromium.launch({
+    ...(existsSync(PREINSTALLED_CHROMIUM) ? { executablePath: PREINSTALLED_CHROMIUM } : {}),
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--enable-unsafe-webgpu',
+      '--enable-features=Vulkan',
+      '--use-angle=swiftshader',
+      '--use-webgpu-adapter=swiftshader',
+    ],
+  })
+  const context = await browser.newContext({
+    baseURL,
+    permissions: ['microphone'],
+    colorScheme: 'dark',
+    serviceWorkers: 'block',
+    locale: 'en-US',
+  })
+  const page = await context.newPage()
+  try {
+    const origin = new URL(baseURL!).origin
+    await fixtureCatalogue(context)
+    const { requests } = await hub(context)
+    const elsewhere = watchElsewhere(context, origin)
+    const assets: string[] = []
+    context.on('request', (r) => {
+      if (r.url().startsWith(`${origin}/app/assets/`)) assets.push(new URL(r.url()).pathname)
+    })
+    const gemini = await mockGemini(page, script, { transcribe: () => 'from Google' })
+    await page.goto('./')
+    await connectGoogle(page)
+    await page.getByRole('button', { name: 'Start chatting' }).click()
+    test.skip(
+      !(await page.evaluate(async () => !!(await (navigator as any).gpu?.requestAdapter()))),
+      'this browser gives no WebGPU adapter even with SwiftShader',
+    )
+    await openTab(page, 'Voice')
+    await page.getByTestId('stt-engine').getByLabel('On this device').check()
+    const select = page.getByTestId('stt-device-model')
+    await expect(select.locator('option')).toHaveText([
+      /^Whisper base/,
+      /^Whisper small/,
+      /^Whisper large v3 turbo/,
+    ])
+    await expect(page.getByTestId('stt-sends')).toContainText(
+      'Whisper large v3 turbo makes the fewest mistakes',
+    )
+    await select.selectOption('whisper-large-v3-turbo')
+    const card = page.getByTestId('device-model-whisper-large-v3-turbo')
+    await card.getByTestId('device-download').click()
+    const consent = card.getByTestId('device-consent')
+    await expect(consent).toContainText(formatBytes('en-US', tinySize('whisper-large-v3-turbo')))
+    await expect(consent).toContainText('MIT')
+    // The first model for the graphics chip: the WebGPU runtime's size, before the yes.
+    await expect(consent.getByTestId('device-gpu-runtime')).toContainText(
+      `It runs on the graphics chip (WebGPU), with a runtime of its own (${formatBytes('en-US', WEBGPU_RUNTIME_BYTES)}) from this site`,
+    )
+    expect(requests).toEqual([])
+    await card.getByTestId('device-consent-ok').click()
+    await expect(card.getByTestId('device-ready')).toBeVisible()
+    const downloaded = [...requests].sort()
+    expect(downloaded).toEqual(modelUrls('whisper-large-v3-turbo').sort())
+
+    await backToChat(page)
+    await page.getByRole('button', { name: 'Dictate', exact: true }).click()
+    const listening = page.getByRole('button', { name: 'Listening — tap to finish' })
+    await expect(listening).toBeVisible()
+    await page.waitForTimeout(900)
+    await listening.click()
+    await expect(box(page)).toHaveValue(HEARD_ON_DEVICE, { timeout: 90_000 })
+    expect(gemini.transcriptions).toHaveLength(0)
+    expect(elsewhere.seen).toEqual([])
+    expect([...requests].sort()).toEqual(downloaded)
+    // The WebGPU worker and its WebAssembly - gzipped, the app's own; never the plain 25.6 MiB
+    // file, and the CPU worker's WebAssembly not at all for this model.
+    expect(assets.some((a) => /\/device-models-gpu\.worker-[\w-]+\.js$/.test(a))).toBe(true)
+    expect(assets.some((a) => /\/ort-wasm-simd-threaded\.asyncify\.wasm-[\w-]+\.gz$/.test(a))).toBe(
+      true,
+    )
+    expect(assets.filter((a) => /asyncify[^/]*\.wasm$/.test(a))).toEqual([])
+    expect(assets.filter((a) => /\/ort-wasm-simd-threaded-[\w-]+\.wasm$/.test(a))).toEqual([])
+  } finally {
+    await browser.close()
+  }
 })
 
 test.describe('offline', () => {

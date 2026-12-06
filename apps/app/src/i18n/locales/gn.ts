@@ -431,9 +431,9 @@ const gn: Catalog = {
     'Omba’apo mba’e’oka chip gráfico-pe (WebGPU). Michĩve ha mbegueve umi modelo nube-pegua ndive, imandu’a mbykymi ñemongetáre. Ñemongeta añoite - ndaipóri ta’ãnga, jeheka web-pe térã ñe’ẽ hese.',
   'device.checking': 'Jahecha mba’épa ikatu omongu’e ko mba’e’oka…',
   'device.noWebgpu':
-    'Umi ñemongeta modelo ndaikatúi omba’apo ko kundahárape: ndorekói WebGPU. Oreko Chrome ha Edge pyahu, ha Safari 26. Mba’eve noñemboguejýi. Ñe’ẽ jehai ha jeheka he’iséicha, iguýpe, omba’apo hese’ỹre avei.',
+    'Umi modelo oikotevẽva chip gráfico - umi modelo chat rehegua ha Whisper large v3 turbo - ndaikatúi omba’apo ko navegador-pe: ndorekói WebGPU. Chrome ha Edge pyahu, ha Safari 26 oguereko. Ndojeguejyi mba’eve. Ñe’ẽ jehai ha jeheka he’iséva rupi, oĩva yvy gotyo, omba’apo hese’ỹ.',
   'device.noAdapter':
-    'Ko kundahára oreko WebGPU, ha katu ndorekói chip gráfico ikatúva oipuru peteĩ modelo-pe (ikatu ojeipe’a térã chip noñepytyvõi). Mba’eve noñemboguejýi.',
+    'Umi modelo oikotevẽva chip gráfico - umi modelo chat rehegua ha Whisper large v3 turbo - ndaikatúi omba’apo ko’ápe: ko navegador oguereko WebGPU, ha katu ndorekói chip gráfico ikatúva oipuru (ikatu ojedesactiva térã pe chip ndojeguerohorýi). Ndojeguejyi mba’eve. Ñe’ẽ jehai ha jeheka he’iséva rupi, oĩva yvy gotyo, omba’apo hese’ỹ.',
   'device.memoryUnknown':
     'Ko kundahára nomombe’úi mboy mandu’arenda oguereko ko mba’e’oka, upévare oñeikuave’ẽ umi modelo oikotevẽva {limit} mandu’arenda gráfica peve añoite.',
   'device.size': 'Ñemboguejy {size} · oikotevẽ {memory} mandu’arenda gráfica',
@@ -591,6 +591,12 @@ const gn: Catalog = {
   'od.sttAbsent':
     'Ñe’ẽ ñehendu oñemoĩ ko mba’e’okápe, ha katu {model} ndaipóri ko’ápe - oñembogue, kundahára omopotĩ térã kóva ambue mba’e’oka. Emboguejy iguýpe, térã eiporavo peteĩ me’ẽhára: upe peve ndaipóri ñe’ẽ ñehendu.',
   'od.offline': 'Omba’apo ñanduti’ỹre: pe modelo ha iñemomba’apoha oñeñongatu ko’ápe.',
+  'od.gpuOnly':
+    '{model} omba’apo chip gráfico (WebGPU) rehe añoite, ha ko navegador ndorekói peteĩva ikatúva oipuru: ndojeikuave’ẽi ko’ápe - procesador-pe ipererĩtaiterei. Eiporavo ambue modelo.',
+  'od.gpuFirst':
+    'Omba’apo chip gráfico (WebGPU) rehe, imba’e apo’ápe teéva ({size}) ko sitio-gui: ojeguejy modelo peteĩha oikotevẽva ndive, ha oñeñongatu hendive.',
+  'od.sttGpu':
+    'Whisper large v3 turbo ojavy sa’ive mbohapyvégui; omba’apo chip gráfico (WebGPU) rehe ha ha’e pe ñeguejy tuichavéva ({size}).',
   'od.mayEvict':
     'Kundahára ikatu oipe’a mba’e’oka ndorekovéirõ tenda - ha Safari, peteĩ tenda ndojemoĩriva pantalla de inicio-pe, 7 ára rire ojeike’ỹre. Ikatu oñemboguejy jey.',
   'od.noSpace':

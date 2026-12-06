@@ -64,12 +64,15 @@ describe('the service worker never caches what is not the app', () => {
       [cacheNameOf('new'), cacheNameOf('old')],
     )
   })
-  test('a hashed file is kept only as a script, a style, WebAssembly, a font or an image - never a page', () => {
+  test('a hashed file is kept only as a script, a style, WebAssembly (gzipped too), a font or an image - never a page', () => {
     for (const ok of [
       'text/javascript',
       'application/javascript; charset=utf-8',
       'text/css',
       'application/wasm',
+      // The on-device WebGPU runtime's WebAssembly, served gzipped (over 25 MiB as it is).
+      'application/gzip',
+      'application/x-gzip',
       'font/woff2',
       'image/svg+xml',
     ])

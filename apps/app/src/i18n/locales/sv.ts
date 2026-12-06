@@ -439,9 +439,9 @@ const sv: Catalog = {
     'Körs på enhetens grafikkrets (WebGPU). Mindre och långsammare än molnmodellerna, med kort minne av chatten. Bara chatt - inga bilder, webbsökning eller röst genom den.',
   'device.checking': 'Kontrollerar vad den här enheten kan köra…',
   'device.noWebgpu':
-    'Chattmodellerna kan inte köras i den här webbläsaren: den har inte WebGPU. Nya Chrome och Edge samt Safari 26 har det. Inget har laddats ner. Tal till text och sökning efter betydelse nedan fungerar även utan.',
+    'Modellerna som behöver grafikkretsen - chattmodellerna och Whisper large v3 turbo - kan inte köras i den här webbläsaren: den har inte WebGPU. Nya Chrome och Edge, och Safari 26, har det. Inget har laddats ned. Tal till text och sökning efter betydelse nedan fungerar utan.',
   'device.noAdapter':
-    'Den här webbläsaren har WebGPU, men ingen grafikkrets den får använda för en modell (den kan vara avstängd, eller kretsen stöds inte). Inget har laddats ner.',
+    'Modellerna som behöver grafikkretsen - chattmodellerna och Whisper large v3 turbo - kan inte köras här: den här webbläsaren har WebGPU, men ingen grafikkrets den får använda (den kan vara avstängd, eller så stöds inte kretsen). Inget har laddats ned. Tal till text och sökning efter betydelse nedan fungerar utan.',
   'device.memoryUnknown':
     'Den här webbläsaren säger inte hur mycket minne enheten har, så bara modeller som behöver högst {limit} grafikminne erbjuds.',
   'device.size': 'Nedladdning {size} · behöver {memory} grafikminne',
@@ -599,6 +599,12 @@ const sv: Catalog = {
   'od.sttAbsent':
     'Taligenkänning är inställd på den här enheten, men {model} finns inte här - raderad, rensad av webbläsaren, eller så är det här en annan enhet. Hämta den nedan, eller välj en leverantör: tills dess finns ingen taligenkänning.',
   'od.offline': 'Den fungerar offline: modellen och dess körmiljö sparas här.',
+  'od.gpuOnly':
+    '{model} körs bara på grafikkretsen (WebGPU), och den här webbläsaren har ingen den får använda: den erbjuds inte här - på processorn skulle den vara alldeles för långsam. Välj en annan modell.',
+  'od.gpuFirst':
+    'Den körs på grafikkretsen (WebGPU), med en egen körmiljö ({size}) från den här webbplatsen: den laddas ned med den första modellen som behöver den och sparas med den.',
+  'od.sttGpu':
+    'Whisper large v3 turbo gör minst fel av de tre; den körs på grafikkretsen (WebGPU) och är den största nedladdningen ({size}).',
   'od.mayEvict':
     'Webbläsaren kan ta bort den när enheten får ont om utrymme - och Safari, för en webbplats som inte lagts till på hemskärmen, efter 7 dagar utan besök. Den kan hämtas igen.',
   'od.noSpace':

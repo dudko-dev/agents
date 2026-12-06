@@ -13,7 +13,13 @@ import {
   modelKept,
   type ModelCache,
 } from '../src/device-models/download.ts'
-import { assetsOnlyFetch, catalogueFileOf, runtimeFetch } from '../src/device-models/gate.ts'
+import {
+  RuntimeFileRefused,
+  assetsOnlyFetch,
+  catalogueFileOf,
+  ownWebgpuWasm,
+  runtimeFetch,
+} from '../src/device-models/gate.ts'
 import {
   DEFAULT_DEVICE_STT,
   DEVICE_EMBEDDING_KEY,
@@ -25,6 +31,8 @@ import {
   MB,
   RUNTIME_BYTES,
   SIMD_PROBE,
+  WEBGPU_RUNTIME_BYTES,
+  WEBGPU_WASM,
   deviceEmbeddingKey,
   deviceFit,
   e5Input,
@@ -33,6 +41,7 @@ import {
   modelFileUrl,
   modelPrefix,
   modelUrls,
+  runtimeBytesOf,
   transcribeBoundMs,
   whisperLanguage,
   type DeviceAbility,
@@ -47,6 +56,7 @@ import {
   deviceModelStatus,
   downloadDeviceModel,
   embedOnDevice,
+  probeWebgpu,
   resetDeviceModelsForTests,
   runningJobsForTests,
   transcribeOnDevice,
@@ -67,7 +77,8 @@ import { toUserError } from '../src/providers/user-error.ts'
 import { VoiceInputError } from '../src/providers/voice-error.ts'
 import { createTranslator, formatBytes } from '../src/i18n/format.ts'
 import { en } from '../src/i18n/en.ts'
-import { installList } from '../src/pwa/sw-core.ts'
+import { gpuModelAmong, installList, runtimeFilesOf } from '../src/pwa/sw-core.ts'
+import { gzipSync } from 'node:zlib'
 
 /**
  * The on-device models (`src/device-models/`): the catalogue Settings shows before a download, the
@@ -127,6 +138,7 @@ const fixture = (over: Partial<DeviceModel> = {}) => {
       sha256: createHash('sha256').update(b).digest('hex'),
     })),
     dtype: 'q8',
+    device: 'wasm',
     ...over,
   }
   const byUrl = new Map<string, Uint8Array>()
@@ -192,8 +204,18 @@ describe('the catalogue', () => {
       }
       assert.ok(m.license === 'MIT' || m.license === 'Apache-2.0', m.license)
       assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
-      assert.equal(m.dtype, 'q8')
+      // The small ones on WebAssembly at 8 bits; the one for the graphics chip at 4 bits (32-bit
+      // math: any WebGPU adapter, no `shader-f16`) - and its files are the `_q4` ones.
+      if (m.device === 'webgpu') {
+        assert.equal(m.dtype, 'q4')
+        for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
+          assert.match(f.path, /_q4\.onnx$/)
+      } else assert.equal(m.dtype, 'q8')
     }
+    assert.deepEqual(
+      DEVICE_MODEL_IDS.filter((id) => DEVICE_MODELS[id].device === 'webgpu'),
+      ['whisper-large-v3-turbo'],
+    )
     // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
     // bytes, as Chrome's and Firefox's storage pages count).
     assert.equal(modelBytes('multilingual-e5-small'), 135_392_016)
@@ -202,6 +224,16 @@ describe('the catalogue', () => {
     assert.equal(formatBytes('en', modelBytes('multilingual-e5-small')), '129.1 MB')
     assert.equal(formatBytes('en', modelBytes('whisper-base')), '76 MB')
     assert.equal(formatBytes('en', modelBytes('whisper-small')), '240.2 MB')
+    assert.equal(modelBytes('whisper-large-v3-turbo'), 761_859_026)
+    assert.equal(formatBytes('en', modelBytes('whisper-large-v3-turbo')), '726.6 MB')
+    // Pinned 2026-12-06: the listing's LFS ids, and the git files' hashes as served.
+    const turbo = DEVICE_MODELS['whisper-large-v3-turbo']
+    assert.equal(turbo.revision, '360ebcde2559d60bb474678be3c1de9ef347d01a')
+    assert.equal(turbo.license, 'MIT')
+    assert.equal(
+      turbo.files.find((f) => f.path === 'onnx/encoder_model_q4.onnx')?.sha256,
+      '7e64b20dd7b556cb7a2c1c65d9fbf31af985323c006f993d2a9dd10083547d78',
+    )
     assert.equal(MB, 1024 * 1024)
     // The weights' hashes are the listing's LFS ids (2026-11-30).
     const e5 = DEVICE_MODELS['multilingual-e5-small'].files.find((f) => f.path.endsWith('.onnx'))
@@ -240,7 +272,7 @@ describe('the catalogue', () => {
     assert.equal(e5Input('query', 'счёт за трубы'), 'query: счёт за трубы')
     assert.equal(e5Input('document', 'Оплата ремонта'), 'passage: Оплата ремонта')
     assert.match(
-      src('device-models/device-models.worker.ts'),
+      src('device-models/worker-main.ts'),
       /req\.texts\.map\(\(t\) => e5Input\(req\.purpose, t\)\)/,
     )
   })
@@ -255,6 +287,13 @@ describe('the catalogue', () => {
     // Settings says it, with the language and where to change it.
     assert.match(en['od.sttNote'], /\{language\}/)
     assert.match(en['od.sttNote'], /\{where\}/)
+  })
+
+  test('Whisper large v3 turbo is bounded too: two minutes (its load onto the graphics chip) plus four times the recording', () => {
+    assert.equal(transcribeBoundMs('whisper-large-v3-turbo', 0), 120_000)
+    assert.equal(transcribeBoundMs('whisper-large-v3-turbo', 30), 240_000)
+    // Multilingual, as the others: the app's language is given to it the same way.
+    assert.doesNotMatch(DEVICE_MODELS['whisper-large-v3-turbo'].repo, /\.en$/)
   })
 
   test('a transcription is bounded: a minute plus a multiple of the recording, small longer than base', () => {
@@ -294,7 +333,8 @@ describe('whether a model fits - said before the download', () => {
     ios: false,
   }
   test('a desktop: every model, and any two together', () => {
-    for (const id of DEVICE_MODEL_IDS) assert.equal(deviceFit(id, desktop), 'ok')
+    for (const id of DEVICE_MODEL_IDS)
+      assert.equal(deviceFit(id, { ...desktop, webgpu: true }), 'ok')
     assert.equal(fitTogether(['multilingual-e5-small', 'whisper-small'], desktop), true)
   })
   test('an iPhone: the warning for the small ones, Whisper small not offered, two never together', () => {
@@ -313,6 +353,52 @@ describe('whether a model fits - said before the download', () => {
     assert.equal(deviceFit('whisper-small', small), 'too-big')
     assert.equal(fitTogether(['multilingual-e5-small', 'whisper-base'], small), false)
   })
+  test('a model for the graphics chip: only with a WebGPU adapter - never on WebAssembly instead, never before the answer', () => {
+    // Not asked yet, or no adapter: not offered; the small ones are, as before.
+    for (const ability of [desktop, { ...desktop, webgpu: false }]) {
+      assert.equal(deviceFit('whisper-large-v3-turbo', ability), 'no-webgpu')
+      assert.equal(deviceFit('whisper-base', ability), 'ok')
+    }
+    assert.equal(deviceFit('whisper-large-v3-turbo', { ...desktop, webgpu: true }), 'ok')
+    // Big as it is: not on an iPhone or a device of 2 GB, even with WebGPU.
+    assert.equal(
+      deviceFit('whisper-large-v3-turbo', { ...desktop, webgpu: true, ios: true }),
+      'too-big',
+    )
+    assert.equal(
+      deviceFit('whisper-large-v3-turbo', { ...desktop, webgpu: true, memoryGb: 2 }),
+      'too-big',
+    )
+    // The screen leaves it out without an adapter; Settings says why in words.
+    const ui = src('ui/settings/DeviceModel.tsx')
+    assert.match(
+      ui,
+      /\.filter\(\(id\) => !hideGpuOnly \|\| deviceFit\(id, ability\) !== 'no-webgpu'\)/,
+    )
+    assert.match(ui, /fit === 'no-webgpu'\s*\?\s*\{ fit: 'unsupported', fitNote: t\('od\.gpuOnly'/)
+    assert.match(ui, /webgpu: webgpu === true/)
+    assert.match(src('ui/OnDeviceSetup.tsx'), /hideGpuOnly: true/)
+    const voice = src('ui/settings/VoiceSection.tsx')
+    assert.match(voice, /deviceFit\(id, ability\) !== 'no-webgpu'/)
+    assert.match(voice, /webgpu: webgpu === true/)
+  })
+
+  test('the WebGPU probe: an adapter is a yes; no `navigator.gpu`, no adapter or an error is a no - never the user agent', async () => {
+    const answers: [unknown, boolean][] = [
+      [undefined, false],
+      [{}, false],
+      [{ gpu: { requestAdapter: async () => null } }, false],
+      [{ gpu: { requestAdapter: async () => Promise.reject(new Error('lost')) } }, false],
+      [{ gpu: { requestAdapter: async () => ({}) } }, true],
+    ]
+    for (const [nav, yes] of answers) {
+      resetDeviceModelsForTests()
+      assert.equal(await probeWebgpu(nav as Parameters<typeof probeWebgpu>[0]), yes)
+    }
+    resetDeviceModelsForTests()
+    assert.doesNotMatch(src('device-models/client.ts'), /userAgent/)
+  })
+
   test('no WebAssembly, no SIMD (iOS before 16.4), no worker or no Cache API: unsupported - before any download', () => {
     for (const k of ['webAssembly', 'simd', 'worker', 'caches'] as const)
       assert.equal(deviceFit('whisper-base', { ...desktop, [k]: false }), 'unsupported')
@@ -662,11 +748,11 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
   })
 
   test('the worker: the gate in place before the runtime is imported, the runtime set up as the app needs or not at all', () => {
-    const worker = src('device-models/device-models.worker.ts')
+    const worker = src('device-models/worker-main.ts')
     // The real fetch is taken first, for the download alone; the global one is gated.
     const network = worker.indexOf('const network = scope.fetch.bind(scope)')
     const gate = worker.indexOf('scope.fetch = assetsOnlyFetch(network, assets)')
-    const runtime = worker.indexOf("import('@huggingface/transformers')")
+    const runtime = worker.indexOf("await import('@huggingface/transformers')")
     assert.ok(network > 0 && gate > network && runtime > gate)
     assert.equal(worker.match(/\bnetwork\(/g)?.length, 1)
     assert.match(worker, /fetch: \(url, init\) => network\(url, init\)/)
@@ -683,16 +769,60 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     )
     assert.match(worker, /onnx\.wasm\.wasmPaths = \{ wasm: own \}/)
     assert.match(worker, /\.wasm !== own\) throw new RuntimeRefused\(\)/)
-    assert.match(worker, /import wasmUrl from 'onnxruntime-web\/ort-wasm-simd-threaded\.wasm\?url'/)
     assert.match(worker, /numThreads = 1/)
-    assert.match(worker, /device: 'wasm'/)
-    // The pinned commit, as the cache keeps the files.
+    // The pinned commit, as the cache keeps the files - on the device the entry names.
     assert.match(worker, /const options = \{ revision: m\.revision \}/)
     assert.match(
       worker,
-      /const model = \{ revision: m\.revision, dtype: m\.dtype, device: 'wasm' as const \}/,
+      /const model = \{ revision: m\.revision, dtype: m\.dtype, device: m\.device \}/,
     )
-    assert.doesNotMatch(worker, /jsdelivr|unpkg|cdn\./)
+    assert.match(worker, /await loadRuntime\(m\.device\)/)
+    // A worker runs the models of its own device only (the page starts the other kind).
+    assert.match(
+      worker,
+      /if \(!served \|\| served\.device !== device\) return Promise\.reject\(new RuntimeRefused\(\)\)/,
+    )
+    // The WebGPU WebAssembly: an adapter first; then through the gated fetch, checked byte for
+    // byte, and handed over as those bytes - with the app's own address as its place.
+    assert.match(
+      worker,
+      /if \(!gpu \|\| !\(await gpu\.requestAdapter\(\)\.catch\(\(\) => null\)\)\) throw new NoGpu\(\)/,
+    )
+    assert.match(worker, /return ownWebgpuWasm\(await scope\.fetch\(own\)\)/)
+    assert.match(
+      worker,
+      /const binary = device === 'webgpu' \? await webgpuWasm\(own\) : undefined/,
+    )
+    assert.ok(worker.indexOf('await webgpuWasm(own)') < runtime, 'checked before the runtime loads')
+    assert.match(worker, /if \(binary\) onnx\.wasm\.wasmBinary = binary/)
+    assert.match(
+      worker,
+      /if \(binary && onnx\.wasm\.wasmBinary !== binary\) throw new RuntimeRefused\(\)/,
+    )
+    // The two entries: each its device and the WebAssembly its build carries.
+    const cpu = src('device-models/device-models.worker.ts')
+    assert.match(cpu, /import wasmUrl from 'onnxruntime-web\/ort-wasm-simd-threaded\.wasm\?url'/)
+    assert.match(cpu, /serveDeviceModels\(\{ device: 'wasm', wasmUrl \}\)/)
+    const gpu = src('device-models/device-models-gpu.worker.ts')
+    assert.match(gpu, /import wasmUrl from '#ort-webgpu-wasm\?url'/)
+    assert.match(gpu, /serveDeviceModels\(\{ device: 'webgpu', wasmUrl \}\)/)
+    // The page starts the worker of the model's device.
+    assert.match(
+      src('device-models/client.ts'),
+      /device === 'webgpu' \? host\.workers\.onDeviceModelsGpu : host\.workers\.onDeviceModels/,
+    )
+    // A host without the WebGPU worker offers nothing for the graphics chip (the Chrome extension
+    // names only the WebAssembly one).
+    assert.match(
+      src('device-models/client.ts'),
+      /return value === undefined \? undefined : value && deviceModelsGpuBuilt\(\)/,
+    )
+    const chrome = readFileSync(
+      new URL('../../chrome/src/app-host/index.ts', import.meta.url),
+      'utf8',
+    )
+    assert.doesNotMatch(chrome, /onDeviceModelsGpu|device-models-gpu/)
+    for (const f of [worker, cpu, gpu]) assert.doesNotMatch(f, /jsdelivr|unpkg|cdn\./)
   })
 
   test('transformers.js is the version these settings were checked on, exactly; its own network calls are the ones gated', () => {
@@ -718,6 +848,45 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     assert.match(web, /cdn\.jsdelivr\.net\/npm\/onnxruntime-web@/)
   })
 
+  test('the WebGPU WebAssembly is EXACTLY the pinned build’s, or nothing is loaded - gzipped or not', async () => {
+    const real = new Uint8Array(randomBytes(50_000))
+    const expected = {
+      bytes: real.byteLength,
+      sha256: createHash('sha256').update(real).digest('hex'),
+    }
+    const ok = (body: Uint8Array) => new Response(body as BlobPart, { status: 200 })
+    // As the site serves it (gzipped), and as a server that unpacked it on the way gives it.
+    assert.deepEqual(await ownWebgpuWasm(ok(new Uint8Array(gzipSync(real))), expected), real)
+    assert.deepEqual(await ownWebgpuWasm(ok(real), expected), real)
+    const refused = async (res: Response, reason: string) =>
+      assert.rejects(
+        () => ownWebgpuWasm(res, expected),
+        (e: unknown) => e instanceof RuntimeFileRefused && e.reason === reason,
+      )
+    // Other bytes of the same size: the hash.
+    const other = real.slice()
+    other[100] ^= 1
+    await refused(ok(new Uint8Array(gzipSync(other))), 'hash')
+    // Longer (refused while it unpacks) or shorter.
+    await refused(ok(new Uint8Array(gzipSync(new Uint8Array([...real, 0])))), 'size')
+    await refused(ok(real.subarray(1)), 'size')
+    // Not a 200 (a page's 404, a server's HTML fallback still fails the hash).
+    await refused(new Response(real as BlobPart, { status: 404 }), 'status')
+    await refused(ok(new TextEncoder().encode('<!doctype html>')), 'size')
+    // The pinned build: the installed file of the onnxruntime-web transformers.js names.
+    const file = readFileSync(
+      new URL(
+        '../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm',
+        import.meta.url,
+      ),
+    )
+    assert.equal(file.byteLength, WEBGPU_WASM.bytes)
+    assert.equal(createHash('sha256').update(file).digest('hex'), WEBGPU_WASM.sha256)
+    // Over the 25 MiB Cloudflare serves as one file - hence gzipped, which is under it.
+    assert.ok(file.byteLength > 25 * 1024 * 1024)
+    assert.ok(gzipSync(file).byteLength < 25 * 1024 * 1024)
+  })
+
   test('the runtime’s size the consent says is its files’, and the build holds it so', () => {
     // The WebAssembly alone is most of it - and only part of it.
     const wasm = statSync(
@@ -727,14 +896,44 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     assert.equal(formatBytes('en', RUNTIME_BYTES), '14.1 MB')
     const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
     assert.match(vite, /if \(Math\.abs\(runtime - RUNTIME_BYTES\) > RUNTIME_BYTES \/ 100\)/)
-  })
-
-  test('the build swaps the WebGPU runtime for the WebAssembly one (the WebGPU file is over 25 MiB)', () => {
-    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    // The WebGPU runtime: its worker, transformers.js with the WebGPU build, the gzipped
+    // WebAssembly - held by the build the same way.
+    assert.equal(formatBytes('en', WEBGPU_RUNTIME_BYTES), '6.9 MB')
     assert.match(
       vite,
-      /find: \/\^onnxruntime-web\\\/webgpu\$\/,\s*replacement: fileURLToPath\(import\.meta\.resolve\('onnxruntime-web\/wasm'\)\)/,
+      /if \(Math\.abs\(gpuRuntime - WEBGPU_RUNTIME_BYTES\) > WEBGPU_RUNTIME_BYTES \/ 100\)/,
     )
+    // What a model's consent says it loads: its own device's runtime.
+    assert.equal(runtimeBytesOf('whisper-base'), RUNTIME_BYTES)
+    assert.equal(runtimeBytesOf('whisper-large-v3-turbo'), WEBGPU_RUNTIME_BYTES)
+    // The first model for the graphics chip says the WebGPU runtime's size in its consent.
+    const ui = src('ui/settings/DeviceModel.tsx')
+    assert.match(ui, /firstOnGpu\(row\.model\.id\) && \(/)
+    assert.match(ui, /t\('od\.gpuFirst', \{ size: formatBytes\(locale, WEBGPU_RUNTIME_BYTES\) \}\)/)
+    assert.match(ui, /runtime: formatBytes\(locale, runtimeBytesOf\(id\)\)/)
+    assert.doesNotMatch(ui, /[^_]RUNTIME_BYTES\)/)
+  })
+
+  test('the build: transformers.js gets the WebAssembly runtime, the worker the WebGPU one, its WebAssembly gzipped - no file over 25 MiB', () => {
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    // transformers.js's own import of the WebGPU build is the WebAssembly one - but in the WebGPU
+    // worker's bundle, read from its entry.
+    assert.match(
+      vite,
+      /!gpuWorker &&\s*source === 'onnxruntime-web\/webgpu' &&\s*\/\[\\\\\/\]@huggingface\[\\\\\/\]transformers\[\\\\\/\]\/\.test\(importer \?\? ''\)\s*\?\s*ORT_WASM_BUILD/,
+    )
+    assert.match(vite, /gpuWorker = entries\.some\(\(e\) => GPU_WORKER_ENTRY\.test\(e\)\)/)
+    assert.match(
+      vite,
+      /const ORT_WASM_BUILD = fileURLToPath\(import\.meta\.resolve\('onnxruntime-web\/wasm'\)\)/,
+    )
+    assert.match(vite, /plugins: \(\) => \[ortForTransformers\(\), workerFiles\(\)/)
+    // The WebGPU WebAssembly: made from the pinned file (checked), served gzipped, its plain copy
+    // never emitted, and the build refuses any file Cloudflare would.
+    assert.match(vite, /source\.byteLength !== WEBGPU_WASM\.bytes \|\| sha !== WEBGPU_WASM\.sha256/)
+    assert.match(vite, /if \(WEBGPU_WASM_RAW\.test\(name\)\) deadNames\.add\(name\)/)
+    assert.match(vite, /assetBytes\(f\) > MAX_ASSET_BYTES/)
+    assert.match(vite, /const MAX_ASSET_BYTES = 25 \* 1024 \* 1024/)
     // (With "Chat on this device"'s worker beside them: tests/device-chat.test.ts.)
     assert.match(vite, /LAZY_WORKER_ENTRY =\s+\/\\\/src\\\/\(\(tools\\\/docs\|device-models\)\\\//)
   })
@@ -749,22 +948,45 @@ describe('offline: the runtime kept by the service worker while a model is on th
       '/app/assets/device-models.worker-1.js',
       '/app/assets/ort-wasm-simd-threaded-1.wasm',
     ],
+    ondeviceGpu: [
+      '/app/assets/ort-wasm-simd-threaded.asyncify.wasm-1.gz',
+      '/app/assets/ort.webgpu.bundle.min-1.js',
+    ],
+    gpuModels: ['https://huggingface.co/onnx-community/whisper-large-v3-turbo/resolve/'],
     deviceChat: ['/app/assets/device-chat.worker-1.js'],
   }
   test('a new version installs the runtime with the shell while a model is kept - and never for everyone', () => {
     assert.deepEqual(installList(plan, false, false), plan.precache)
     assert.deepEqual(installList(plan, true, false), [...plan.precache, ...plan.ondevice])
+    // The WebGPU part only while a model for the graphics chip is kept.
+    assert.deepEqual(installList(plan, true, false, true), [
+      ...plan.precache,
+      ...plan.ondevice,
+      ...plan.ondeviceGpu,
+    ])
+    assert.deepEqual(installList(plan, false, false, true), plan.precache)
+    const e5 = 'https://huggingface.co/Xenova/multilingual-e5-small/resolve/abc/config.json'
+    const turbo =
+      'https://huggingface.co/onnx-community/whisper-large-v3-turbo/resolve/abc/config.json'
+    assert.equal(gpuModelAmong(plan, [e5]), false)
+    assert.equal(gpuModelAmong(plan, [e5, turbo]), true)
+    assert.deepEqual(runtimeFilesOf(plan, false), plan.ondevice)
+    assert.deepEqual(runtimeFilesOf(plan, true), [...plan.ondevice, ...plan.ondeviceGpu])
     const sw = src('pwa/sw.ts')
-    assert.match(sw, /installList\(plan, await deviceModelsKept\(\), await deviceChatKept\(\)\)/)
+    assert.match(sw, /installList\(plan, models\.any, await deviceChatKept\(\), models\.gpu\)/)
     // The models' cache is only looked at: never answered from, written or deleted by the worker.
     assert.equal(sw.match(/DEVICE_MODELS_CACHE/g)?.length, 3)
     assert.match(
       sw,
-      /\(await \(await caches\.open\(DEVICE_MODELS_CACHE\)\)\.keys\(\)\)\.length > 0/,
+      /const keys = \(await \(await caches\.open\(DEVICE_MODELS_CACHE\)\)\.keys\(\)\)\.map\(\(r\) => r\.url\)/,
     )
+    assert.match(sw, /return \{ any: keys\.length > 0, gpu: gpuModelAmong\(plan, keys\) \}/)
     // After a download the page asks it to keep the runtime now - the plan's files only.
     assert.match(sw, /type !== 'keep-ondevice' && type !== 'ondevice-kept'/)
-    assert.match(sw, /for \(const url of plan\.ondevice\)/)
+    assert.match(sw, /for \(const url of runtimeFilesOf\(plan, gpu\)\)/)
+    // The build names them: what only a model for the graphics chip needs, apart.
+    const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
+    assert.match(vite, /\.filter\(\(m\) => m\.device === 'webgpu'\)/)
     assert.match(src('device-models/client.ts'), /void keepRuntimeOffline\(\)/)
   })
 })
@@ -904,6 +1126,42 @@ describe('the page’s workers: Stop, the bound, idle, one model at a time', () 
     assert.equal(t.posted[0].op, 'transcribe')
     t.reply({ rid: t.posted[0].rid, op: 'ok', text: 'да' })
     assert.equal(await dictation, 'да')
+  })
+
+  test('a worker holds ONE runtime: a model for the other device (WebAssembly ↔ WebGPU) gets a fresh worker', async () => {
+    use()
+    const base = transcribeOnDevice('whisper-base', new Float32Array(16), 'ru', undefined, 60_000)
+    await tick()
+    const wasm = FakeWorker.made[0]
+    wasm.reply({ rid: wasm.posted[0].rid, op: 'ok', text: 'a' })
+    assert.equal(await base, 'a')
+    // Whisper small runs on WebAssembly too: the same worker.
+    const small = transcribeOnDevice('whisper-small', new Float32Array(16), 'ru', undefined, 60_000)
+    await tick()
+    assert.equal(FakeWorker.made.length, 1)
+    wasm.reply({ rid: wasm.posted[1].rid, op: 'ok', text: 'b' })
+    assert.equal(await small, 'b')
+    // Large v3 turbo runs on the graphics chip: that worker goes, a fresh one takes it.
+    const turbo = transcribeOnDevice(
+      'whisper-large-v3-turbo',
+      new Float32Array(16),
+      'ru',
+      undefined,
+      60_000,
+    )
+    await tick()
+    assert.equal(wasm.terminated, true)
+    assert.equal(FakeWorker.made.length, 2)
+    const gpu = FakeWorker.made[1]
+    assert.equal(gpu.posted[0].model, 'whisper-large-v3-turbo')
+    gpu.reply({ rid: gpu.posted[0].rid, op: 'ok', text: 'c' })
+    assert.equal(await turbo, 'c')
+    // And a failure of the graphics chip is its own kind, read as sent.
+    assert.deepEqual(readResponse({ rid: 1, op: 'error', kind: 'no-gpu' }), {
+      rid: 1,
+      op: 'error',
+      kind: 'no-gpu',
+    })
   })
 
   test('on a desktop they run side by side', async () => {

@@ -426,9 +426,9 @@ const ht: Catalog = {
     'Li mache sou chip grafik aparèy la (WebGPU). Pi piti e pi dousman pase modèl nwaj yo, ak yon memwa kout sou chat la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
   'device.checking': 'N ap tcheke sa aparèy sa a ka fè mache…',
   'device.noWebgpu':
-    'Modèl chat yo pa ka mache nan navigatè sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa t telechaje. Vwa an tèks ak rechèch pa sans, anba a, mache san li.',
+    'Modèl ki bezwen chip grafik la - modèl chat yo ak Whisper large v3 turbo - pa ka mache nan navigatè sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa telechaje. Pawòl an tèks ak rechèch pa sans, anba a, mache san li.',
   'device.noAdapter':
-    'Navigatè sa a gen WebGPU, men li pa gen okenn chip grafik li ka sèvi pou yon modèl (petèt li fèmen, oswa chip la pa sipòte). Anyen pa t telechaje.',
+    'Modèl ki bezwen chip grafik la - modèl chat yo ak Whisper large v3 turbo - pa ka mache isit la: navigatè sa a gen WebGPU, men li pa gen okenn chip grafik li gen dwa sèvi (petèt li etenn, oswa chip la pa sipòte). Anyen pa telechaje. Pawòl an tèks ak rechèch pa sans, anba a, mache san li.',
   'device.memoryUnknown':
     'Navigatè sa a pa di konbyen memwa aparèy la genyen, kidonk se sèlman modèl ki bezwen pi plis {limit} memwa grafik yo ofri.',
   'device.size': 'Telechajman {size} · bezwen {memory} memwa grafik',
@@ -581,6 +581,12 @@ const ht: Catalog = {
   'od.sttAbsent':
     'Rekonesans vwa mete sou aparèy sa a, men {model} pa la - yo efase l, navigatè a netwaye l, oswa se yon lòt aparèy. Telechaje l anba a, oswa chwazi yon founisè: jiska lè sa a pa gen rekonesans vwa.',
   'od.offline': 'Li mache san entènèt: modèl la ak motè li rete isit la.',
+  'od.gpuOnly':
+    '{model} mache sèlman sou chip grafik la (WebGPU), e navigatè sa a pa gen okenn li gen dwa sèvi: yo pa ofri l isit la - sou processeur a li ta twò dousman. Chwazi yon lòt modèl.',
+  'od.gpuFirst':
+    'Li mache sou chip grafik la (WebGPU), ak pwòp anviwònman egzekisyon li ({size}) ki soti sou sit sa a: li telechaje ak premye modèl ki bezwen l, epi yo kenbe l avè l.',
+  'od.sttGpu':
+    'Whisper large v3 turbo fè mwens erè pase twa yo; li mache sou chip grafik la (WebGPU) e se pi gwo telechajman an ({size}).',
   'od.mayEvict':
     'Navigatè a ka retire l lè aparèy la manke espas - epi Safari, pou yon sit ki pa sou ekran Akèy la, apre 7 jou san vizit. Ou ka telechaje l ankò.',
   'od.noSpace':

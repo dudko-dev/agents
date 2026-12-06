@@ -430,9 +430,9 @@ const da: Catalog = {
     'Kører på enhedens grafikchip (WebGPU). Mindre og langsommere end skymodellerne, med kort hukommelse af samtalen. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'device.checking': 'Undersøger, hvad denne enhed kan køre…',
   'device.noWebgpu':
-    'Chatmodellerne kan ikke køre i denne browser: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet. Tale til tekst og søgning efter betydning herunder virker også uden.',
+    'De modeller, der skal bruge grafikchippen - chatmodellerne og Whisper large v3 turbo - kan ikke køre i denne browser: den har ikke WebGPU. Nye Chrome og Edge samt Safari 26 har det. Intet er hentet. Tale til tekst og søgning efter betydning nedenfor virker uden.',
   'device.noAdapter':
-    'Denne browser har WebGPU, men ingen grafikchip, den må bruge til en model (den kan være slået fra, eller chippen understøttes ikke). Intet blev hentet.',
+    'De modeller, der skal bruge grafikchippen - chatmodellerne og Whisper large v3 turbo - kan ikke køre her: denne browser har WebGPU, men ingen grafikchip, den må bruge (den er måske slået fra, eller chippen understøttes ikke). Intet er hentet. Tale til tekst og søgning efter betydning nedenfor virker uden.',
   'device.memoryUnknown':
     'Denne browser oplyser ikke, hvor meget hukommelse enheden har, så kun modeller, der højst kræver {limit} grafikhukommelse, tilbydes.',
   'device.size': 'Hent {size} · kræver {memory} grafikhukommelse',
@@ -589,6 +589,12 @@ const da: Catalog = {
   'od.sttAbsent':
     'Talegenkendelse er sat til denne enhed, men {model} er her ikke - slettet, ryddet af browseren, eller det er en anden enhed. Hent den herunder, eller vælg en udbyder: indtil da er der ingen talegenkendelse.',
   'od.offline': 'Den virker offline: modellen og dens afviklingsmiljø gemmes her.',
+  'od.gpuOnly':
+    '{model} kører kun på grafikchippen (WebGPU), og denne browser har ingen, den må bruge: den tilbydes ikke her - på processoren ville den være alt for langsom. Vælg en anden model.',
+  'od.gpuFirst':
+    'Den kører på grafikchippen (WebGPU) med sit eget kørselsmiljø ({size}) fra dette websted: det hentes med den første model, der skal bruge det, og gemmes sammen med den.',
+  'od.sttGpu':
+    'Whisper large v3 turbo laver færrest fejl af de tre; den kører på grafikchippen (WebGPU) og er den største download ({size}).',
   'od.mayEvict':
     'Browseren kan fjerne den, når enheden mangler plads - og Safari, for et websted der ikke er føjet til hjemmeskærmen, efter 7 dage uden besøg. Den kan hentes igen.',
   'od.noSpace':

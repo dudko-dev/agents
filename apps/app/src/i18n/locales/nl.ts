@@ -441,9 +441,9 @@ const nl: Catalog = {
     'Draait op de grafische chip van het apparaat (WebGPU). Kleiner en trager dan de cloudmodellen, met een kort geheugen van het gesprek. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
   'device.checking': 'Nagaan wat dit apparaat kan draaien…',
   'device.noWebgpu':
-    'De chatmodellen kunnen niet in deze browser draaien: hij heeft geen WebGPU. Recente versies van Chrome en Edge, en Safari 26, hebben het wel. Er is niets gedownload. Spraak naar tekst en zoeken op betekenis hieronder werken ook zonder.',
+    'De modellen die de grafische chip nodig hebben - de chatmodellen en Whisper large v3 turbo - kunnen niet werken in deze browser: hij heeft geen WebGPU. Recente Chrome en Edge, en Safari 26, hebben het. Er is niets gedownload. Spraak naar tekst en zoeken op betekenis hieronder werken zonder.',
   'device.noAdapter':
-    'Deze browser heeft WebGPU, maar geen grafische chip die hij voor een model mag gebruiken (misschien uitgeschakeld, of de chip wordt niet ondersteund). Er is niets gedownload.',
+    'De modellen die de grafische chip nodig hebben - de chatmodellen en Whisper large v3 turbo - kunnen hier niet werken: deze browser heeft WebGPU, maar geen grafische chip die hij mag gebruiken (misschien staat hij uit, of wordt de chip niet ondersteund). Er is niets gedownload. Spraak naar tekst en zoeken op betekenis hieronder werken zonder.',
   'device.memoryUnknown':
     'Deze browser zegt niet hoeveel geheugen het apparaat heeft, dus alleen modellen die hoogstens {limit} grafisch geheugen nodig hebben, worden aangeboden.',
   'device.size': 'Download {size} · heeft {memory} grafisch geheugen nodig',
@@ -604,6 +604,12 @@ const nl: Catalog = {
   'od.sttAbsent':
     'Spraakherkenning staat op dit apparaat, maar {model} is hier niet - verwijderd, door de browser gewist, of dit is een ander apparaat. Download het hieronder, of kies een aanbieder: tot dan is er geen spraakherkenning.',
   'od.offline': 'Het werkt offline: het model en de runtime worden hier bewaard.',
+  'od.gpuOnly':
+    '{model} werkt alleen op de grafische chip (WebGPU), en deze browser heeft er geen die hij mag gebruiken: het wordt hier niet aangeboden - op de processor zou het veel te traag zijn. Kies een ander model.',
+  'od.gpuFirst':
+    'Het werkt op de grafische chip (WebGPU), met een eigen runtime ({size}) van deze site: die wordt gedownload met het eerste model dat hem nodig heeft en daarbij bewaard.',
+  'od.sttGpu':
+    'Whisper large v3 turbo maakt de minste fouten van de drie; het werkt op de grafische chip (WebGPU) en is de grootste download ({size}).',
   'od.mayEvict':
     'De browser kan het verwijderen als het apparaat ruimte tekortkomt - en Safari, voor een site die niet op het beginscherm staat, na 7 dagen zonder bezoek. Het kan opnieuw worden gedownload.',
   'od.noSpace':

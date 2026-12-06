@@ -5,6 +5,7 @@ import {
   type DeviceModelInfo,
   type DeviceModelStatus,
 } from '@dudko.dev/agent-web-react'
+import { formatBytes } from '../i18n/format.ts'
 import { useI18n } from '../i18n/react.tsx'
 import type { MessageKey } from '../i18n/en.ts'
 import {
@@ -18,10 +19,8 @@ import {
 import {
   DOWNLOAD_HOSTS,
   UNKNOWN_MEMORY_MB,
-  memoryText,
   otherRows,
   shortlistRows,
-  sizeText,
   type CatalogueRow,
 } from '../device-chat/catalogue.ts'
 import type { DeviceModelError } from '../device-chat/client.ts'
@@ -32,6 +31,9 @@ import { DEVICE_MODEL_IDS, type DeviceModelId } from '../device-models/models.ts
 import { useOnDeviceRows } from './settings/DeviceModel.tsx'
 
 const NO_IDS: readonly DeviceModelId[] = []
+
+/** A MB as WebLLM's memory figures count it (and the app's sizes): 1,048,576 bytes. */
+const MIB = 1024 * 1024
 
 /**
  * "Chat on this device" (Settings → Providers, and the start screen): which models of WebLLM's
@@ -82,12 +84,19 @@ const OnDeviceSetup = ({
   /** Continue to the models (the roles). */
   onDone: () => void
 }) => {
-  const { t, labels } = useI18n()
+  const { t, labels, locale } = useI18n()
+  // Every size on this screen and in its consents in ONE unit: the app's (`formatBytes`, a MB of
+  // 1,048,576 bytes - as Settings and the models of search and speech say them). WebLLM's memory
+  // figures are MB of that size too (`vram_required_MB`, as Studio reads them).
+  const size = useCallback((n: number) => formatBytes(locale, n), [locale])
   // The models of search and speech (#178, `device-models/`: their own worker, cache, download
   // and guards - `useOnDeviceRows`) in their own sections of the same list: one place for every
   // model on this device, and the 5 GB total counts them all. Only where the host builds them.
+  // A model for the graphics chip only where WebGPU gives an adapter (never shown as offered
+  // without one: the notice says what cannot run here).
   const odRows = useOnDeviceRows(deviceModelsBuilt() ? DEVICE_MODEL_IDS : NO_IDS, {
     consentNote: true,
+    hideGpuOnly: true,
   })
   const odIds = useMemo(() => new Set(odRows.models.map((m) => m.id)), [odRows.models])
   const [probe, setProbe] = useState<GpuProbe | undefined>()
@@ -151,7 +160,7 @@ const OnDeviceSetup = ({
   }
 
   // The catalogue as the component draws it: the short list, and "Show all" for the rest (with a
-  // build on the device even when it is not this GPU's). Sizes as the app writes them (`sizeText`).
+  // build on the device even when it is not this GPU's). Sizes as the app writes them (`size`).
   const rows = useMemo(
     () =>
       probe?.kind === 'ok'
@@ -171,7 +180,7 @@ const OnDeviceSetup = ({
         id: row.record.id,
         name: row.label,
         bytes: row.record.download,
-        memoryBytes: row.record.vram * 1e6,
+        memoryBytes: row.record.vram * MIB,
         notes: [
           t('device.bits', { bits: row.build.bits }),
           ...(row.build.window1k ? [t('device.window1k')] : []),
@@ -191,11 +200,11 @@ const OnDeviceSetup = ({
         group: 'chat' as const,
         // What leaves the device and what does not, in the chat model's consent.
         consentNote: t('device.consentText', {
-          size: sizeText(row.record.download),
+          size: size(row.record.download),
           hosts: DOWNLOAD_HOSTS.join(', '),
         }),
       })),
-    [rows, short, t],
+    [rows, short, t, size],
   )
   const allModels = useMemo(() => [...models, ...odRows.models], [models, odRows.models])
   const statuses = useMemo(() => {
@@ -227,7 +236,7 @@ const OnDeviceSetup = ({
     () => ({
       deviceModels: {
         ...labels.deviceModels,
-        bytes: sizeText,
+        bytes: size,
         // A chat model reports a share; search's and speech's report bytes (`progressBytes`).
         progress: (percent) => t('device.progress', { percent }),
         progressBytes: (loaded, total) => t('od.downloading', { loaded, total }),
@@ -240,7 +249,7 @@ const OnDeviceSetup = ({
         cancel: t('common.cancel'),
       },
     }),
-    [labels, t, odRows],
+    [labels, t, odRows, size],
   )
 
   return (
@@ -249,8 +258,6 @@ const OnDeviceSetup = ({
         models={allModels}
         statuses={statuses}
         labels={deviceLabels}
-        // 5 GB as this screen writes sizes (by thousands, `sizeText`).
-        limitBytes={5e9}
         lead={<p>{t('device.lead')}</p>}
         // What the chat models can and cannot do, under their own heading (the lead is the page's).
         renderGroupNote={(group) =>
@@ -267,7 +274,7 @@ const OnDeviceSetup = ({
             </p>
           ) : probe.gpu.memoryMB === undefined ? (
             <p className="note" data-testid="device-memory-unknown">
-              {t('device.memoryUnknown', { limit: memoryText(UNKNOWN_MEMORY_MB) })}
+              {t('device.memoryUnknown', { limit: size(UNKNOWN_MEMORY_MB * MIB) })}
             </p>
           ) : undefined
         }
@@ -290,7 +297,7 @@ const OnDeviceSetup = ({
             odRows.renderConsentExtra(row)
           ) : (
             <p className="muted small" data-testid="device-consent-runtime">
-              {t('device.consentRuntime', { size: sizeText(CHAT_RUNTIME_BYTES) })}
+              {t('device.consentRuntime', { size: size(CHAT_RUNTIME_BYTES) })}
             </p>
           )
         }

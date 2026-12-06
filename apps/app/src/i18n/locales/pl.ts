@@ -441,9 +441,9 @@ const pl: Catalog = {
     'Działa na układzie graficznym urządzenia (WebGPU). Mniejszy i wolniejszy od modeli w chmurze, z krótką pamięcią rozmowy. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
   'device.checking': 'Sprawdzamy, co to urządzenie może uruchomić…',
   'device.noWebgpu':
-    'Modele czatu nie mogą działać w tej przeglądarce: nie ma WebGPU. Mają je nowe wersje Chrome i Edge oraz Safari 26. Nic nie zostało pobrane. Mowa na tekst i wyszukiwanie według znaczenia poniżej działają i bez niego.',
+    'Modele, które potrzebują układu graficznego - modele czatu i Whisper large v3 turbo - nie mogą działać w tej przeglądarce: nie ma ona WebGPU. Mają je nowe Chrome i Edge oraz Safari 26. Nic nie zostało pobrane. Mowa na tekst i wyszukiwanie według znaczenia poniżej działają bez niego.',
   'device.noAdapter':
-    'Ta przeglądarka ma WebGPU, ale żadnego układu graficznego, którego może użyć dla modelu (może być wyłączony albo układ nie jest obsługiwany). Nic nie zostało pobrane.',
+    'Modele, które potrzebują układu graficznego - modele czatu i Whisper large v3 turbo - nie mogą tu działać: ta przeglądarka ma WebGPU, ale żadnego układu graficznego, którego może użyć (może jest wyłączony albo układ nie jest obsługiwany). Nic nie zostało pobrane. Mowa na tekst i wyszukiwanie według znaczenia poniżej działają bez niego.',
   'device.memoryUnknown':
     'Ta przeglądarka nie podaje, ile pamięci ma urządzenie, więc proponowane są tylko modele, które potrzebują najwyżej {limit} pamięci graficznej.',
   'device.size': 'Pobieranie {size} · wymaga {memory} pamięci graficznej',
@@ -603,6 +603,12 @@ const pl: Catalog = {
   'od.sttAbsent':
     'Rozpoznawanie mowy jest ustawione na tym urządzeniu, ale {model} tu nie ma - usunięto go, przeglądarka go wyczyściła albo to inne urządzenie. Pobierz go poniżej albo wybierz dostawcę: do tego czasu nie ma rozpoznawania mowy.',
   'od.offline': 'Działa bez sieci: model i jego środowisko uruchomieniowe są przechowywane tutaj.',
+  'od.gpuOnly':
+    '{model} działa tylko na układzie graficznym (WebGPU), a ta przeglądarka nie ma żadnego, którego może użyć: nie jest tu oferowany - na procesorze byłby zdecydowanie za wolny. Wybierz inny model.',
+  'od.gpuFirst':
+    'Działa na układzie graficznym (WebGPU), z własnym środowiskiem wykonawczym ({size}) z tej witryny: pobieranym z pierwszym modelem, który go potrzebuje, i przechowywanym razem z nim.',
+  'od.sttGpu':
+    'Whisper large v3 turbo myli się najrzadziej z trzech; działa na układzie graficznym (WebGPU) i to największe pobranie ({size}).',
   'od.mayEvict':
     'Przeglądarka może go usunąć, gdy na urządzeniu zabraknie miejsca - a Safari, dla witryny niedodanej do ekranu początkowego, po 7 dniach bez odwiedzin. Można go pobrać ponownie.',
   'od.noSpace':

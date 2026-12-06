@@ -10,10 +10,13 @@
  * SHA-256 of the file as served there - whose git blob id matched the tree's `oid`. The download
  * keeps a file only when it is exactly that many bytes with exactly that hash (`download.ts`).
  *
- * They run with transformers.js on onnxruntime-web's WebAssembly build (CPU), in a worker of the
- * app's own (`device-models.worker.ts`). Not WebGPU: the WebGPU build's WebAssembly is 25.6 MiB, over
- * the 25 MiB a file Cloudflare serves as a static asset - and the app loads its runtime from its
- * own address only, never from a CDN.
+ * They run with transformers.js in a worker of the app's own (`device-models.worker.ts`), each on
+ * the device its entry names (`device`): the small ones on onnxruntime-web's WebAssembly build
+ * (CPU, every browser with SIMD), a big one on its WebGPU build (the graphics chip) - offered only
+ * where WebGPU gives an adapter, never on WebAssembly instead (too slow to be of use: said in
+ * words, `od.gpuOnly`). The WebGPU build's WebAssembly is 25.6 MiB, over the 25 MiB a file
+ * Cloudflare serves as a static asset: the app serves it gzipped (`WEBGPU_WASM`, 6.3 MB) and its
+ * worker unpacks and checks it - the app loads its runtimes from its own address only, never a CDN.
  */
 
 /** Where the files are: the host every model file is requested from (redirects to its CDN). */
@@ -28,11 +31,38 @@ export const MB = 1_048_576
 
 /**
  * The runtime, served by this site (`/app/assets/`) and fetched at the first use: the worker
- * (13,572 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
+ * (16,065 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
  * (14,264,838) - 14.1 MB, what the consent says. The build fails when the files it makes are more
  * than 1 % away from this (`vite.config.ts`), so the consent never says a stale size.
  */
-export const RUNTIME_BYTES = 14_816_020
+export const RUNTIME_BYTES = 14_818_513
+
+/**
+ * onnxruntime-web's WebGPU build's WebAssembly (`ort-wasm-simd-threaded.asyncify.wasm` of the
+ * pinned build transformers.js names), as the worker must find it once unpacked: exactly these
+ * bytes with exactly this SHA-256 (`gate.ts`' `ownWebgpuWasm`) - the test reads the installed file.
+ * The site serves it gzipped (`vite.config.ts`: one file under 25 MiB).
+ */
+export const WEBGPU_WASM = {
+  bytes: 26_861_777,
+  sha256: '49871f5a4409519797e127440868a6d1923339d9185907f301a5b2a1d90af082',
+} as const
+
+/**
+ * The WebGPU runtime, a worker of its own (`device-models-gpu.worker.ts`), served by this site and
+ * fetched with the first model for the graphics chip: the worker (16,079 bytes), transformers.js with
+ * onnxruntime-web's WebGPU build (582,396) and that build's WebAssembly gzipped (6,625,019) - 6.9 MB,
+ * what that model's consent
+ * says (`od.gpuFirst` while it is the first). The build fails when its files are more than 1 % away
+ * from this (`vite.config.ts`). Never fetched for a model on the CPU.
+ */
+export const WEBGPU_RUNTIME_BYTES = 7_223_494
+
+/** What a model's worker loads from this site to run it (`od.consentWhat`'s runtime). */
+export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number =>
+  (typeof id === 'string' ? DEVICE_MODELS[id] : id).device === 'webgpu'
+    ? WEBGPU_RUNTIME_BYTES
+    : RUNTIME_BYTES
 
 export type DeviceModelKind = 'embeddings' | 'transcription'
 
@@ -58,11 +88,25 @@ export interface DeviceModel {
   licenseUrl: string
   /** Every file downloaded - exactly what the worker loads, nothing else. */
   files: readonly ModelFile[]
-  /** transformers.js's `dtype` for these files (`q8`: the `*_quantized.onnx` weights). */
-  dtype: 'q8'
+  /**
+   * transformers.js's `dtype` for these files (`q8`: the `*_quantized.onnx` weights; `q4`: the
+   * `*_q4.onnx` ones - 4-bit weights, 32-bit math: no `shader-f16` needed).
+   */
+  dtype: 'q8' | 'q4'
+  /**
+   * Where it runs: `wasm` - onnxruntime-web's WebAssembly (CPU), any browser with SIMD; `webgpu` -
+   * its WebGPU build, the graphics chip: offered only where WebGPU gives an adapter, and NOT on
+   * WebAssembly instead (`deviceFit` says `no-webgpu`).
+   */
+  device: 'wasm' | 'webgpu'
 }
 
-export const DEVICE_MODEL_IDS = ['multilingual-e5-small', 'whisper-base', 'whisper-small'] as const
+export const DEVICE_MODEL_IDS = [
+  'multilingual-e5-small',
+  'whisper-base',
+  'whisper-small',
+  'whisper-large-v3-turbo',
+] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
 export const isDeviceModelId = (v: unknown): v is DeviceModelId =>
@@ -120,6 +164,7 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
       },
     ],
     dtype: 'q8',
+    device: 'wasm',
   },
   /**
    * Speech to text, the default: Whisper base, multilingual (never a `.en` model), 8-bit weights
@@ -163,6 +208,7 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
       },
     ],
     dtype: 'q8',
+    device: 'wasm',
   },
   /**
    * Speech to text, the better one: Whisper small, 8-bit (240.2 MB, three times base's
@@ -205,13 +251,73 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
       },
     ],
     dtype: 'q8',
+    device: 'wasm',
+  },
+  /**
+   * Speech to text, the best: Whisper large v3 turbo (OpenAI's large v3 with 4 decoder layers
+   * instead of 32), multilingual, onnx-community's ONNX, the 4-bit weights of both halves (726.6
+   * MB; `q4`: no 16-bit math needed, so any WebGPU adapter). On the GRAPHICS CHIP only: on
+   * WebAssembly it would take minutes a sentence - not offered without WebGPU, never run there
+   * instead. MIT (OpenAI's card).
+   */
+  'whisper-large-v3-turbo': {
+    id: 'whisper-large-v3-turbo',
+    kind: 'transcription',
+    label: 'Whisper large v3 turbo',
+    repo: 'onnx-community/whisper-large-v3-turbo',
+    revision: '360ebcde2559d60bb474678be3c1de9ef347d01a',
+    license: 'MIT',
+    licenseUrl: 'https://huggingface.co/openai/whisper-large-v3-turbo',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 1_332,
+        sha256: '35cd83669f75bc2867f3b3a4461850392d5e308cd6ea951c3700539883c28df1',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 3_897,
+        sha256: '16f95291d2f47c944d3c2b19390bba7965666555c1ea2a0bdc850d1fab45612f',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 340,
+        sha256: '7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 2_480_617,
+        sha256: '6d8cbd7cd0d8d5815e478dac67b85a26bbe77c1f5e0c6d76d1ce2abc0e5f21ca',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 282_843,
+        sha256: '844b642c73a91359722f47b35705f7174686df33d252695d8572cf9ac03a6389',
+      },
+      {
+        path: 'onnx/encoder_model_q4.onnx',
+        bytes: 424_942_775,
+        sha256: '7e64b20dd7b556cb7a2c1c65d9fbf31af985323c006f993d2a9dd10083547d78',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4.onnx',
+        bytes: 334_147_222,
+        sha256: '8b933ac24074a24a1635084d06a4ed37e387ef22d980f184a5fc27418e9ceeb8',
+      },
+    ],
+    dtype: 'q4',
+    device: 'webgpu',
   },
 }
 
 /** The embedding model (one is offered) and the default speech-to-text model. */
 export const DEVICE_EMBEDDING_MODEL: DeviceModelId = 'multilingual-e5-small'
 export const DEFAULT_DEVICE_STT: DeviceModelId = 'whisper-base'
-export const DEVICE_STT_MODELS: readonly DeviceModelId[] = ['whisper-base', 'whisper-small']
+export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
+  'whisper-base',
+  'whisper-small',
+  'whisper-large-v3-turbo',
+]
 
 /** The e5 model's vectors: 384 numbers. */
 export const DEVICE_EMBEDDING_DIMENSIONS = 384
@@ -308,7 +414,11 @@ export const whisperLanguage = (locale: string): string | undefined => {
  * Whisper's own decoding is bounded too (448 tokens a 30-second window).
  */
 export const transcribeBoundMs = (id: DeviceModelId, seconds: number): number =>
-  60_000 + Math.max(0, seconds) * (id === 'whisper-small' ? 8_000 : 3_000)
+  id === 'whisper-large-v3-turbo'
+    ? // On the graphics chip: two minutes (its 726.6 MB read from the cache and handed to the GPU,
+      // its shaders compiled the first time), plus four times the recording.
+      120_000 + Math.max(0, seconds) * 4_000
+    : 60_000 + Math.max(0, seconds) * (id === 'whisper-small' ? 8_000 : 3_000)
 
 /** What a browser can do, as Settings reads it before offering a download. */
 export interface DeviceAbility {
@@ -322,6 +432,11 @@ export interface DeviceAbility {
   memoryGb?: number
   /** An iPhone or iPad (Safari kills a tab that takes too much memory, without a warning). */
   ios: boolean
+  /**
+   * WebGPU with an adapter (`navigator.gpu.requestAdapter()` gave one - `probeWebgpu`); absent
+   * while not asked yet, which is not a yes.
+   */
+  webgpu?: boolean
 }
 
 export type DeviceFit =
@@ -331,6 +446,8 @@ export type DeviceFit =
   | 'heavy'
   /** This browser cannot run it at all (no WebAssembly with SIMD, worker or Cache API). */
   | 'unsupported'
+  /** It runs on the graphics chip only, and this browser has no WebGPU adapter: not offered. */
+  | 'no-webgpu'
   /** Too big for this device: not offered (Settings says why, before any download). */
   | 'too-big'
 
@@ -352,6 +469,7 @@ const tight = (ability: DeviceAbility) =>
 export const deviceFit = (id: DeviceModelId, ability: DeviceAbility): DeviceFit => {
   if (!ability.webAssembly || !ability.simd || !ability.worker || !ability.caches)
     return 'unsupported'
+  if (DEVICE_MODELS[id].device === 'webgpu' && ability.webgpu !== true) return 'no-webgpu'
   const mb = modelBytes(id) / MB
   const small = ability.memoryGb !== undefined && ability.memoryGb <= 2
   if ((ability.ios || small) && mb > RESIDENT_LIMIT_MB) return 'too-big'

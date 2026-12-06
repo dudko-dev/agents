@@ -1,11 +1,20 @@
 import { execSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gzipSync } from 'node:zlib'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin, type Rolldown } from 'vite'
 import { buildManifest } from './src/pwa/manifest.ts'
 import type { ShellPlan } from './src/pwa/sw-core.ts'
-import { RUNTIME_BYTES } from './src/device-models/models.ts'
+import {
+  DEVICE_MODELS,
+  RUNTIME_BYTES,
+  WEBGPU_RUNTIME_BYTES,
+  WEBGPU_WASM,
+  modelPrefix,
+} from './src/device-models/models.ts'
 import { CHAT_RUNTIME_BYTES } from './src/device-chat/offline.ts'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url))
@@ -79,6 +88,79 @@ const noCdn = (): Plugin => ({
 })
 
 /**
+ * The on-device models' WebGPU runtime (`src/device-models/`): onnxruntime-web's WebGPU build's
+ * WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on Cloudflare, so the site
+ * cannot serve it as it is. The app serves it GZIPPED (6.3 MB, one hashed file of its own under
+ * `/app/assets/`, never a CDN): made here from the installed file - the pinned build transformers.js
+ * names, checked against `WEBGPU_WASM` - and imported by the worker by its address
+ * (`#ort-webgpu-wasm?url`), which unpacks it and checks it byte for byte (`gate.ts`'
+ * `ownWebgpuWasm`) before the runtime gets it.
+ */
+const WEBGPU_WASM_SOURCE = fileURLToPath(
+  import.meta.resolve('onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm'),
+)
+const WEBGPU_WASM_GZ = at('node_modules/.cache/ort-webgpu/ort-wasm-simd-threaded.asyncify.wasm.gz')
+const webgpuWasmGz = (): string => {
+  const source = readFileSync(WEBGPU_WASM_SOURCE)
+  const sha = createHash('sha256').update(source).digest('hex')
+  if (source.byteLength !== WEBGPU_WASM.bytes || sha !== WEBGPU_WASM.sha256)
+    throw new Error(
+      `on-device runtime: ${WEBGPU_WASM_SOURCE} is not the build WEBGPU_WASM names (src/device-models/models.ts)`,
+    )
+  const stamp = `${WEBGPU_WASM_GZ}.sha256`
+  if (!existsSync(WEBGPU_WASM_GZ) || !existsSync(stamp) || readFileSync(stamp, 'utf8') !== sha) {
+    mkdirSync(dirname(WEBGPU_WASM_GZ), { recursive: true })
+    // gzip's header carries no time from Node: the same file makes the same bytes, the same hash.
+    writeFileSync(WEBGPU_WASM_GZ, gzipSync(source, { level: 9 }))
+    writeFileSync(stamp, sha)
+  }
+  return WEBGPU_WASM_GZ
+}
+
+/**
+ * transformers.js imports onnxruntime-web's WebGPU build itself, for every model. The on-device
+ * models have two workers, built apart (`src/device-models/`): in the WebAssembly one
+ * (`device-models.worker.ts`) that import is the WebAssembly-only build (13.6 MB, its factory
+ * bundled) - a model on the CPU never fetches the WebGPU runtime; in the WebGPU one
+ * (`device-models-gpu.worker.ts`) it stays the WebGPU build, whose WebAssembly the worker gets
+ * gzipped (`webgpuWasmGz`). Vite builds each worker as a bundle of its own: the plugin reads which
+ * from the bundle's entry.
+ */
+const ORT_WASM_BUILD = fileURLToPath(import.meta.resolve('onnxruntime-web/wasm'))
+const GPU_WORKER_ENTRY = /[\\/]src[\\/]device-models[\\/]device-models-gpu\.worker\.ts$/
+const ortForTransformers = (): Plugin => {
+  let gpuWorker = false
+  return {
+    name: 'app-ort-for-transformers',
+    enforce: 'pre',
+    buildStart(options) {
+      const input = options.input
+      const entries = Array.isArray(input) ? input : Object.values(input ?? {})
+      gpuWorker = entries.some((e) => GPU_WORKER_ENTRY.test(e))
+    },
+    resolveId: (source, importer) =>
+      !gpuWorker &&
+      source === 'onnxruntime-web/webgpu' &&
+      /[\\/]@huggingface[\\/]transformers[\\/]/.test(importer ?? '')
+        ? ORT_WASM_BUILD
+        : null,
+  }
+}
+
+/** The WebGPU build's WebAssembly as onnxruntime-web references it: never emitted (it is served gzipped). */
+const WEBGPU_WASM_RAW = /(^|\/)ort-wasm-simd-threaded\.asyncify-[\w-]+\.wasm$/
+/** The gzipped one the worker fetches. */
+const WEBGPU_WASM_ASSET = /(^|\/)ort-wasm-simd-threaded\.asyncify\.wasm-[\w-]+\.gz$/
+/** Cloudflare refuses a deploy with a file over 25 MiB: said here, at build time, with its name. */
+const MAX_ASSET_BYTES = 25 * 1024 * 1024
+const assetBytes = (f: Rolldown.OutputBundle[string]): number =>
+  f.type === 'chunk'
+    ? Buffer.byteLength(f.code)
+    : typeof f.source === 'string'
+      ? Buffer.byteLength(f.source)
+      : f.source.byteLength
+
+/**
  * What the Web Workers (run_sql's SQLite, run_js's QuickJS, the search index of the person's files
  * and chats) need to start, by file name - read from their own builds, which Vite runs before the
  * page's bundle is written - so the service worker can precache them: a tab left open across a
@@ -105,6 +187,13 @@ const LAZY_WORKER_ENTRY =
  */
 const ONDEVICE_WORKER_ENTRY = /\/src\/device-models\/device-models\.worker\.ts$/
 const ONDEVICE_FILES = new Set<string>()
+/**
+ * The WebGPU worker's files - its entry, transformers.js with onnxruntime-web's WebGPU build, and
+ * that build's WebAssembly gzipped (`WEBGPU_RUNTIME_BYTES`): named apart
+ * (`ShellPlan.ondeviceGpu`), kept only while a model for the graphics chip is on the device.
+ */
+const ONDEVICE_GPU_FILES = new Set<string>()
+const ONDEVICE_GPU_WORKER_ENTRY = /\/src\/device-models\/device-models-gpu\.worker\.ts$/
 /**
  * "Chat on this device"'s worker files (`device-chat.worker.ts`: WebLLM bundled, no WebAssembly of
  * its own - the model library comes with the model): not in the shell, but named in the plan
@@ -136,6 +225,8 @@ const workerFiles = (): Plugin => ({
     const dead = (id: string | null | undefined) =>
       !!id && DEAD_WORKER_MODULES.some((r) => r.test(id))
     const deadNames = new Set<string>()
+    // The WebGPU build's own WebAssembly (25.6 MiB) is served gzipped: its plain copy goes.
+    for (const name of Object.keys(bundle)) if (WEBGPU_WASM_RAW.test(name)) deadNames.add(name)
     for (const f of Object.values(bundle)) {
       // A worker build's own entry stays (Vite emits it); what a build only carries along goes.
       if (f.type === 'chunk' && !f.isEntry && dead(f.facadeModuleId)) {
@@ -151,18 +242,23 @@ const workerFiles = (): Plugin => ({
     for (const f of Object.values(bundle))
       if (f.type === 'chunk' && f.isEntry && dead(f.facadeModuleId))
         DEAD_WORKER_ENTRIES.add(f.fileName)
-    // The on-device runtime: named for the plan's `ondevice`, not the shell.
-    if (
-      Object.values(bundle).some(
-        (f) =>
-          f.type === 'chunk' && f.isEntry && ONDEVICE_WORKER_ENTRY.test(f.facadeModuleId ?? ''),
+    // The on-device runtime: named for the plan's `ondevice`, not the shell - the WebGPU worker's
+    // apart (`ondeviceGpu`, with its gzipped WebAssembly).
+    for (const [entry, files] of [
+      [ONDEVICE_WORKER_ENTRY, ONDEVICE_FILES],
+      [ONDEVICE_GPU_WORKER_ENTRY, ONDEVICE_GPU_FILES],
+    ] as const) {
+      if (
+        !Object.values(bundle).some(
+          (f) => f.type === 'chunk' && f.isEntry && entry.test(f.facadeModuleId ?? ''),
+        )
       )
-    ) {
+        continue
       for (const f of Object.values(bundle)) {
         if (f.type !== 'chunk' || DEAD_WORKER_ENTRIES.has(f.fileName)) continue
-        ONDEVICE_FILES.add(f.fileName)
+        files.add(f.fileName)
         for (const a of f.viteMetadata?.importedAssets ?? [])
-          if (a.endsWith('.wasm') && bundle[a]) ONDEVICE_FILES.add(a)
+          if ((a.endsWith('.wasm') || WEBGPU_WASM_ASSET.test(a)) && bundle[a]) files.add(a)
       }
       return
     }
@@ -280,6 +376,14 @@ const appShell = (): Plugin => ({
         .filter((f) => bundle[f])
         .sort()
         .map((f) => `${base}${f}`),
+      ondeviceGpu: [...ONDEVICE_GPU_FILES]
+        .filter((f) => bundle[f])
+        .sort()
+        .map((f) => `${base}${f}`),
+      gpuModels: Object.values(DEVICE_MODELS)
+        .filter((m) => m.device === 'webgpu')
+        .map((m) => modelPrefix(m))
+        .sort(),
       deviceChat: [...DEVICE_CHAT_FILES]
         .filter((f) => bundle[f])
         .sort()
@@ -316,6 +420,27 @@ const appShell = (): Plugin => ({
     if (Math.abs(runtime - RUNTIME_BYTES) > RUNTIME_BYTES / 100)
       throw new Error(
         `app-shell: the on-device runtime is ${runtime} bytes, RUNTIME_BYTES says ${RUNTIME_BYTES} (src/device-models/models.ts)`,
+      )
+    // The WebGPU runtime's: what a model on the graphics chip's consent says on top, within 1 %.
+    if (
+      !plan.ondeviceGpu.some((u) => WEBGPU_WASM_ASSET.test(u)) ||
+      !plan.ondeviceGpu.some((u) => /\/assets\/device-models-gpu\.worker-[\w-]+\.js$/.test(u)) ||
+      plan.ondeviceGpu.some((u) => u.endsWith('.wasm'))
+    )
+      throw new Error('app-shell: the on-device WebGPU runtime is not in the plan as it should be')
+    const gpuRuntime = [...ONDEVICE_GPU_FILES].reduce(
+      (n, f) => n + (bundle[f] ? assetBytes(bundle[f]) : 0),
+      0,
+    )
+    if (Math.abs(gpuRuntime - WEBGPU_RUNTIME_BYTES) > WEBGPU_RUNTIME_BYTES / 100)
+      throw new Error(
+        `app-shell: the on-device WebGPU runtime is ${gpuRuntime} bytes, WEBGPU_RUNTIME_BYTES says ${WEBGPU_RUNTIME_BYTES} (src/device-models/models.ts)`,
+      )
+    // No file Cloudflare would refuse to serve.
+    const tooBig = Object.values(bundle).filter((f) => assetBytes(f) > MAX_ASSET_BYTES)
+    if (tooBig.length)
+      throw new Error(
+        `app-shell: files over 25 MiB cannot be served by Cloudflare: ${tooBig.map((f) => f.fileName).join(', ')}`,
       )
     if (!sw.code.includes('__APP_SHELL__')) throw new Error('app-shell: no __APP_SHELL__ in sw.js')
     sw.code = sw.code.replaceAll('__APP_SHELL__', JSON.stringify(plan))
@@ -354,7 +479,9 @@ export default defineConfig({
       external: ['@mlc-ai/web-llm', '@browser-ai/web-llm'],
     },
   },
-  plugins: hostModule ? [react(), hostPage()] : [react(), appShell(), devManifest()],
+  plugins: hostModule
+    ? [ortForTransformers(), react(), hostPage()]
+    : [ortForTransformers(), react(), appShell(), devManifest()],
   resolve: {
     // The React package's dist sits outside this app: one copy of each (two Reacts break hooks).
     // A host module outside the app (`APP_HOST`) resolves them from here too.
@@ -365,14 +492,9 @@ export default defineConfig({
         find: '@dudko.dev/agent-web-react/styles.css',
         replacement: at('../../packages/agent-web-react/dist/styles.css'),
       },
-      // The on-device models (`src/device-models/`): transformers.js imports onnxruntime-web's WebGPU
-      // build, whose WebAssembly is 25.6 MiB - over the 25 MiB a static asset may be on
-      // Cloudflare. Its WebAssembly-only build instead (CPU; 13.6 MB, its factory bundled): the
-      // file is the app's own, hashed under `/app/assets/`, never a CDN.
-      {
-        find: /^onnxruntime-web\/webgpu$/,
-        replacement: fileURLToPath(import.meta.resolve('onnxruntime-web/wasm')),
-      },
+      // The on-device models' WebGPU runtime's WebAssembly, gzipped (`webgpuWasmGz`; transformers.js's
+      // own import of the WebGPU build is the WebAssembly one: `ortForTransformers`).
+      { find: /^#ort-webgpu-wasm/, replacement: webgpuWasmGz() },
       // The `./markdown` entry (the answers' Markdown): its own file. Its import of the main entry
       // is the alias below - the same module as the app's, one listing context.
       {
@@ -393,7 +515,10 @@ export default defineConfig({
   // run_js's sandbox, run_sql's database, the two document converters and the search index are
   // module Web Workers (same origin, no eval) that import the core / SQLite / the converters / the
   // app's own index.
-  worker: { format: 'es', plugins: () => [workerFiles(), ...(hostModule ? [noCdn()] : [])] },
+  worker: {
+    format: 'es',
+    plugins: () => [ortForTransformers(), workerFiles(), ...(hostModule ? [noCdn()] : [])],
+  },
   // All ship WebAssembly found next to their JS (`new URL(…, import.meta.url)`): not pre-bundled.
   optimizeDeps: {
     exclude: [

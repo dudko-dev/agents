@@ -534,6 +534,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (8-bit) | Search by meaning | 129 MB | MIT |
 | [Whisper base](https://huggingface.co/openai/whisper-base) (8-bit, the default) | Speech to text | 76 MB | Apache-2.0 |
 | [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
+| [Whisper large v3 turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (4-bit, on the graphics chip) | Speech to text | 726.6 MB | MIT |
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
 size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
@@ -541,7 +542,7 @@ site, at the first use: 14.1 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB
 transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - nothing of it for
 anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
 Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so
-there the same files read about 5 % larger. Both models are multilingual. Whisper small makes about
+there the same files read about 5 % larger. Every model is multilingual. Whisper small makes about
 half the mistakes of base in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on
 FLEURS) for three times the download and the work. The app tells Whisper the app's language and
 Whisper detects no other: to dictate in another language, switch the app's language (Settings →
@@ -549,9 +550,17 @@ App and data) or choose a provider; for a language Whisper does not know it assu
 long text is embedded in pieces that the model reads whole (it reads 512 tokens), its vector their
 mean.
 
-They run in workers of the app (never on the page's thread) on the CPU, through WebAssembly - not
-WebGPU: onnxruntime-web's WebGPU build is a 25.6 MiB file, over what the site's host serves as one
-file, and the app loads code from its own address only. A model's worker stops after two minutes
+They run in workers of the app (never on the page's thread). The small ones on the CPU, through
+WebAssembly. Whisper large v3 turbo on the **graphics chip**, through WebGPU (onnx-community's
+4-bit build of OpenAI's large v3 with 4 decoder layers - the fewest mistakes of the three): it is
+listed only where the browser has WebGPU and gives it a graphics chip (recent Chrome and Edge,
+Safari 26), and never runs on the CPU instead (it would take minutes a sentence); not on an iPhone
+or a device of 2 GB. Its runtime is a worker of its own, fetched from this site with the first
+model that needs it - 6.9 MB: onnxruntime-web's WebGPU build with transformers.js (569 kB), and
+that build's WebAssembly, a 25.6 MiB file - over what the site's host serves as one file - served
+gzipped (6.3 MB) and unpacked in the worker, which uses it only when it is byte for byte the
+pinned build's (its size and SHA-256). Its consent says that size. The app loads code from its own
+address only. A model's worker stops after two minutes
 without work (its memory freed); **Stop** on a dictation stops its model at once. After the
 download it works offline: the app's service worker keeps the runtime, on this version and every
 later one while a model is on the device (Settings says "It works offline" once it is kept). A

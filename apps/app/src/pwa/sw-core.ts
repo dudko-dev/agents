@@ -20,6 +20,14 @@ export interface ShellPlan {
    */
   ondevice: string[]
   /**
+   * Of the on-device runtime, what only a model on the GRAPHICS CHIP needs (onnxruntime-web's
+   * WebGPU build and its gzipped WebAssembly): kept like `ondevice`, but only while such a model is
+   * on the device - one whose files are under a prefix of `gpuModels` (`deviceGpuModelKept`).
+   */
+  ondeviceGpu: string[]
+  /** Where the files of the models for the graphics chip are kept (their repositories' prefixes). */
+  gpuModels: string[]
+  /**
    * "Chat on this device"'s worker (`device-chat/device-chat.worker.ts`: WebLLM, ~6 MB of
    * JavaScript): cached on install ONLY while a chat model's download is recorded on the device
    * (`deviceChatKept`), at a download (`sync-device-chat`), and taken out of the app's caches when
@@ -74,14 +82,37 @@ export const DEVICE_CHAT_DOWNLOADS_CACHE = 'agent-app-device-chat-downloads'
 
 /**
  * What a new version caches on install: the shell, the on-device models' runtime while one of
- * those models is kept, and the chat's worker while a chat model is - each only then.
+ * those models is kept (and its WebGPU part while a model for the graphics chip is), and the chat's
+ * worker while a chat model is - each only then.
  */
-export const installList = (plan: ShellPlan, modelKept: boolean, chatKept: boolean): string[] => {
+export const installList = (
+  plan: ShellPlan,
+  modelKept: boolean,
+  chatKept: boolean,
+  gpuModelKept = false,
+): string[] => {
   const out = [...plan.precache]
-  for (const url of [...(modelKept ? plan.ondevice : []), ...(chatKept ? plan.deviceChat : [])])
+  for (const url of [
+    ...(modelKept ? plan.ondevice : []),
+    ...(modelKept && gpuModelKept ? plan.ondeviceGpu : []),
+    ...(chatKept ? plan.deviceChat : []),
+  ])
     if (!out.includes(url)) out.push(url)
   return out
 }
+
+/**
+ * Whether a model for the graphics chip is among the addresses the models' cache holds (its keys,
+ * only looked at): one under a prefix of `plan.gpuModels`.
+ */
+export const gpuModelAmong = (plan: ShellPlan, keys: readonly string[]): boolean =>
+  keys.some((k) => plan.gpuModels.some((p) => k.startsWith(p)))
+
+/** The runtime files a kept model needs: the WebGPU part only with a model for the graphics chip. */
+export const runtimeFilesOf = (plan: ShellPlan, gpuModelKept: boolean): string[] => [
+  ...plan.ondevice,
+  ...(gpuModelKept ? plan.ondeviceGpu : []),
+]
 
 /** The app's own caches among the origin's: this version's first, then the earlier ones. */
 export const ownCaches = (names: string[], version: string): string[] => [
@@ -103,10 +134,10 @@ export const cacheable = (res: { ok: boolean; status: number; type: string }): b
 
 /**
  * Whether a file under `/assets/` may be kept under its hashed name: a script, a style sheet,
- * WebAssembly, a font or an image - never a page (a server's 200 HTML fallback for a missing
+ * WebAssembly (or gzipped WebAssembly - the on-device WebGPU runtime's), a font or an image - never a page (a server's 200 HTML fallback for a missing
  * file would otherwise be cached for good under the name of a script).
  */
 export const assetTypeOk = (contentType: string | null): boolean =>
-  /^(text\/javascript|application\/javascript|text\/css|application\/wasm|font\/|image\/)/i.test(
+  /^(text\/javascript|application\/javascript|text\/css|application\/wasm|application\/(x-)?gzip|font\/|image\/)/i.test(
     (contentType ?? '').trim(),
   )
