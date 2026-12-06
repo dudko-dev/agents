@@ -3,6 +3,9 @@
 // `angular-core-17` dev dependency (`npm:@angular/core@^17`).
 import { register } from 'node:module'
 
+// What `tests/angular-version.test.ts` checks: in this run, `@angular/core` IS Angular 17.
+process.env.AGENT_WEB_ANGULAR_EXPECT_MAJOR = '17'
+
 register(
   'data:text/javascript,' +
     encodeURIComponent(`

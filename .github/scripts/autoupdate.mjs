@@ -3,7 +3,8 @@
 //   node .github/scripts/autoupdate.mjs            update, bump, write changelogs
 //   node .github/scripts/autoupdate.mjs --dry-run  the same, but print what would be bumped
 //
-// 1. `pnpm update -r --latest` for everything except IGNORE (updates known to break the build).
+// 1. `pnpm update -r --latest` for everything except IGNORE (updates known to break the build) and
+//    the `npm:` aliases (`compatAliases`: each one pins an OLD major on purpose).
 // 2. A published package gets a patch bump and a CHANGELOG entry only when its own `dependencies`
 //    changed: that is what its users install. A dev-only or lockfile-only change ships nothing
 //    new, so it is committed without a release.
@@ -13,8 +14,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
 // - onnxruntime-web: the app's copy must be the very build transformers.js names (apps/app/CLAUDE.md).
 // - @types/vscode: never above the extension's `engines.vscode` (vsce refuses to package).
-// - svelte4: an alias that must stay Svelte 4 (`--latest` rewrote it to Svelte 5).
-const IGNORE = ['typescript', '@types/node', 'onnxruntime-web', '@types/vscode', 'svelte4']
+// (The `npm:` aliases are never updated either - see `compatAliases`.)
+const IGNORE = ['typescript', '@types/node', 'onnxruntime-web', '@types/vscode']
 const DRY = process.argv.includes('--dry-run')
 const root = new URL('../../', import.meta.url)
 
@@ -24,6 +25,26 @@ const manifests = () =>
       .filter((e) => e.isDirectory() && existsSync(new URL(`${group}/${e.name}/package.json`, root)))
       .map((e) => `${group}/${e.name}`),
   )
+
+/**
+ * The names of a manifest's `npm:` aliases (`"angular-core-17": "npm:@angular/core@^17.3.12"`,
+ * `"svelte4": "npm:svelte@^4.2.20"`). Each exists to test a package on an OLD major - the floor of
+ * its peer range - next to the newest one under the real name. `pnpm update --latest` rewrites an
+ * alias to the target's newest major (it turned `svelte4` into Svelte 5, and `angular-core-17`
+ * into Angular 22 in #275), and the "tested on the old major" check then silently tests the new
+ * one. So no alias is ever updated here; moving one is a deliberate, hand-made change.
+ */
+export const compatAliases = (manifest) =>
+  [
+    ...new Set(
+      ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'].flatMap(
+        (field) =>
+          Object.entries(manifest[field] ?? {})
+            .filter(([, spec]) => typeof spec === 'string' && spec.startsWith('npm:'))
+            .map(([name]) => name),
+      ),
+    ),
+  ].sort()
 
 const read = (dir) => JSON.parse(readFileSync(new URL(`${dir}/package.json`, root), 'utf8'))
 
@@ -48,7 +69,8 @@ const main = () => {
   const dirs = manifests()
   const before = Object.fromEntries(dirs.map((d) => [d, read(d)]))
 
-  execFileSync('pnpm', ['update', '-r', '--latest', ...IGNORE.map((name) => `!${name}`)], {
+  const skip = [...new Set([...IGNORE, ...dirs.flatMap((d) => compatAliases(before[d]))])]
+  execFileSync('pnpm', ['update', '-r', '--latest', ...skip.map((name) => `!${name}`)], {
     cwd: root,
     // pnpm's report goes to stderr: this script's stdout is the step's outputs (GITHUB_OUTPUT), and
     // a line of the report there ("Scope: all 6 workspace projects") fails the step.
