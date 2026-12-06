@@ -145,6 +145,14 @@ The Studio opens straight into work - no executor, no account:
   after a visit. A Preview or the Files view opens where you are looking (scrolled into view under
   the header and focused), and the sidebar scrolls by itself on a wide screen, so a long list never
   makes the canvas taller.
+- **Delete all files** (the Files panel and the workspace's Files view; `src/clear-files.ts`): empties
+  the workspace in this browser - ONE workspace for every pipeline here, so the question says "in
+  this browser", with how many files and how large, Cancel focused (a modal dialog, never
+  `window.confirm`). Off while a run goes (it writes there), gone with no files. Only the
+  workspace's files go: the pipelines, their versions, the runs and the files each run kept after
+  its steps, the keys and the model stay. A Preview of the workspace open at that moment says there
+  is nothing to show. The executor mode has no such action: an executor keeps no workspace, and its
+  API has no route to delete a run's files.
 - **Deploy is asked of you.** A node with the `deploy` tool stops on a card - "Deploy needs your
   approval" - through the core's tool-approval gate (`deploy` is `ask` on every node, whatever else;
   `src/node-tools.ts`). On the card you choose where it goes (`src/DeployCard.tsx`): **This

@@ -1559,6 +1559,58 @@ a.st-btn {
   max-height: 22rem;
   overflow: auto;
 }
+.st-files__note {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* "Delete all files": its question, a modal dialog (ui.tsx's ConfirmDialog). */
+.st-btn--destructive {
+  border-color: var(--c-danger);
+  color: var(--c-danger);
+}
+.st-btn--destructive:hover:not(:disabled) {
+  border-color: var(--c-danger);
+  background: rgb(248 113 113 / 0.12);
+}
+.st-confirm {
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 32px));
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+}
+.st-confirm::backdrop {
+  background: rgb(4 7 14 / 0.72);
+}
+.st-confirm__body {
+  display: grid;
+  gap: 12px;
+  padding: 18px 18px 16px;
+  min-width: 0;
+}
+.st-confirm__title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.st-confirm__body p {
+  margin: 0;
+  color: var(--c-text-muted);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.st-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
 
 .st-tree,
 .st-tree__list {

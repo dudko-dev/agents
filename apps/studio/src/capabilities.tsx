@@ -14,7 +14,7 @@ import { BUILTIN_SKILLS, isBuiltinSkill } from './builtin-skills.ts'
 import type { StoredSkill } from './skills-store.ts'
 import { entryPagesOf } from './file-tree.ts'
 import { workspaceSource } from './file-source.ts'
-import { downloadZip, FileTree } from './FilesView.tsx'
+import { DeleteAllFiles, downloadZip, FileTree } from './FilesView.tsx'
 
 const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -372,6 +372,8 @@ export const FilesPanel = ({
   onPreview,
   onBrowse,
   refreshKey,
+  onDeleteAll,
+  deleteAllDisabledReason,
 }: {
   vfs: VirtualFileSystem
   /** Open a site's page in the Preview pane. */
@@ -380,6 +382,10 @@ export const FilesPanel = ({
   onBrowse?: (path?: string) => void
   /** Changes when the workspace may have: a run ended, a node finished. */
   refreshKey?: string | number
+  /** "Delete all files": empty the workspace, after its question. */
+  onDeleteAll?: () => Promise<void>
+  /** Why "Delete all files" is off now (a run is going). */
+  deleteAllDisabledReason?: string
 }) => {
   const files = useVirtualFiles(vfs)
   const refresh = files.refresh
@@ -423,8 +429,21 @@ export const FilesPanel = ({
           <button type="button" className="st-btn st-btn--small" onClick={() => void refresh()}>
             Refresh
           </button>
+          {onDeleteAll ? (
+            <DeleteAllFiles
+              small
+              files={files.files}
+              onDeleteAll={() => onDeleteAll().then(refresh)}
+              {...(deleteAllDisabledReason ? { disabledReason: deleteAllDisabledReason } : {})}
+              onError={setError}
+            />
+          ) : null}
         </div>
-      ) : null}
+      ) : files.loading ? null : (
+        <p className="st-muted st-small st-files__note" data-testid="files-empty">
+          No files in the workspace.
+        </p>
+      )}
       {error ? <small className="st-error">{error}</small> : null}
       <div className="st-files__tree">
         <FileTree

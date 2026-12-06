@@ -2,8 +2,9 @@
 // (FileTree, in the Files panel and in the Files view) and the Files view itself: the tree beside a
 // preview of the file picked (a page opens in the live Preview; a picture as a picture; Markdown
 // rendered; anything else as text), each file and the whole folder to download (.zip).
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { bringIntoView } from './ui.tsx'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { bringIntoView, ConfirmDialog } from './ui.tsx'
+import { clearQuestion, filesTotal } from './clear-files.ts'
 import { Markdown } from '@dudko.dev/agent-web-react/markdown'
 import {
   buildFileTree,
@@ -46,6 +47,84 @@ const Thumb = ({ source, path }: { source: FileSource; path: string }) => {
     }
   }, [source, path])
   return src ? <img className="st-thumb" src={src} alt="" width={28} height={28} /> : null
+}
+
+export interface DeleteAllFilesProps {
+  /** The files that would go (their count and size are in the question). */
+  files: readonly { size: number }[]
+  /** Empty the workspace; called after the person confirmed. */
+  onDeleteAll: () => Promise<void>
+  /** Why it cannot be done now ("a run is going"): the button is off and says so. */
+  disabledReason?: string
+  onError?: (message: string) => void
+  small?: boolean
+}
+
+/**
+ * "Delete all files": the workspace emptied after a question naming how many files and how large
+ * (Cancel focused). Nothing with no files; off, with the reason beside it, while a run goes.
+ */
+export const DeleteAllFiles = ({
+  files,
+  onDeleteAll,
+  disabledReason,
+  onError,
+  small,
+}: DeleteAllFilesProps) => {
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const opener = useRef<HTMLButtonElement>(null)
+  const noteId = useId()
+  // Back to the button once the question is gone (while the modal is open the page is inert).
+  const refocus = useRef(false)
+  useEffect(() => {
+    if (asking || !refocus.current) return
+    refocus.current = false
+    opener.current?.focus()
+  }, [asking])
+  if (!files.length && !asking) return null
+  const q = clearQuestion(filesTotal(files))
+  const close = () => {
+    refocus.current = true
+    setAsking(false)
+  }
+  return (
+    <>
+      <button
+        ref={opener}
+        type="button"
+        className={`st-btn st-btn--destructive${small ? ' st-btn--small' : ''}`}
+        disabled={Boolean(disabledReason) || busy}
+        aria-describedby={disabledReason ? noteId : undefined}
+        onClick={() => setAsking(true)}
+      >
+        Delete all files
+      </button>
+      {disabledReason ? (
+        <small id={noteId} className="st-muted st-small st-files__note">
+          {disabledReason}
+        </small>
+      ) : null}
+      {asking ? (
+        <ConfirmDialog
+          title={q.title}
+          confirm={q.confirm}
+          testId="delete-all-files"
+          onCancel={close}
+          onConfirm={() => {
+            setAsking(false)
+            setBusy(true)
+            void onDeleteAll()
+              .catch((e: unknown) => onError?.(errorText(e)))
+              .finally(() => setBusy(false))
+          }}
+        >
+          <p>{q.body}</p>
+          <p>{q.stays}</p>
+        </ConfirmDialog>
+      ) : null}
+    </>
+  )
 }
 
 export interface FileTreeProps {
@@ -220,6 +299,10 @@ export interface FilesViewProps {
   onPreview: (path: string) => void
   /** Delete a file (the workspace only). */
   onDelete?: (path: string) => Promise<void>
+  /** Delete every file (the workspace only), after its question. */
+  onDeleteAll?: () => Promise<void>
+  /** Why "Delete all files" is off now (a run is going). */
+  deleteAllDisabledReason?: string
   /** Changes when the source's files may have. */
   refreshKey?: string | number
   /** For a .zip of a snapshot ("-after-product-2"). */
@@ -234,6 +317,8 @@ export const FilesView = ({
   onClose,
   onPreview,
   onDelete,
+  onDeleteAll,
+  deleteAllDisabledReason,
   refreshKey,
   zipSuffix = '',
 }: FilesViewProps) => {
@@ -254,6 +339,10 @@ export const FilesView = ({
     }
   }, [source, refreshKey, tick])
   useEffect(() => setSelected(initialPath), [initialPath])
+  // A file that is not there any more (deleted, the workspace emptied) is no longer shown.
+  useEffect(() => {
+    if (files && selected && !files.some((f) => f.path === selected)) setSelected(undefined)
+  }, [files, selected])
   const entry = files ? entryPagesOf(files.map((f) => f.path))[0] : undefined
   return (
     <section ref={section} tabIndex={-1} className="st-fileview" aria-label={`Files: ${title}`}>
@@ -277,6 +366,14 @@ export const FilesView = ({
         >
           Download all (.zip)
         </button>
+        {onDeleteAll && files?.length ? (
+          <DeleteAllFiles
+            files={files}
+            onDeleteAll={() => onDeleteAll().then(() => setTick((n) => n + 1))}
+            {...(deleteAllDisabledReason ? { disabledReason: deleteAllDisabledReason } : {})}
+            onError={setError}
+          />
+        ) : null}
       </header>
       {error ? (
         <p className="st-error" role="alert">
