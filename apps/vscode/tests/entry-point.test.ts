@@ -37,6 +37,24 @@ test('where the chat is: told once to someone who set it up before, never in a t
   assert.match(entryTooltip('win32'), /Ctrl\+Alt\+A.*Secondary Side Bar/)
 })
 
+test('the status bar entry names the model in use (the header has no model control)', () => {
+  assert.match(
+    entryTooltip('linux', { provider: 'anthropic', id: 'claude-x' }),
+    /\nModel: Anthropic · claude-x$/,
+  )
+  // A local server: its model as the server names it.
+  assert.match(
+    entryTooltip('linux', { provider: 'openai-compatible', id: 'qwen3-coder:30b' }),
+    /Model: .* · qwen3-coder:30b$/,
+  )
+  assert.match(
+    entryTooltip('linux', { provider: 'openai', id: '' }),
+    /Model: OpenAI · none chosen yet$/,
+  )
+  assert.match(entryTooltip('linux', { provider: '', id: '' }), /Model: none chosen yet$/)
+  assert.match(entryTooltip('linux'), /Model: none chosen yet$/)
+})
+
 test('the chat is reachable from the editor title bar, the status bar and a key (package.json)', async () => {
   const { readFile } = await import('node:fs/promises')
   const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))

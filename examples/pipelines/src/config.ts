@@ -25,6 +25,14 @@ export interface IExecutorConfig {
   nodeTimeoutMs: number
   // The runs one listing returns at most.
   maxRunsListed: number
+  // Triggers (triggers.ts): how many there may be, how often a schedule may fire at most.
+  maxTriggers: number
+  maxSchedules: number
+  scheduleMinIntervalMs: number
+  // A webhook's body, a file trigger's file, and how many runs a minute one hook may start.
+  webhookMaxBodyBytes: number
+  fileMaxBytes: number
+  hookRatePerMinute: number
 }
 
 const intOf = (env: Env, name: string, fallback: number, min: number, max: number): number => {
@@ -87,5 +95,12 @@ export const executorConfig = (raw: object): IExecutorConfig => {
     nodeMaxAttempts: intOf(env, 'NODE_MAX_ATTEMPTS', 2, 1, 10),
     nodeTimeoutMs: intOf(env, 'NODE_TIMEOUT_MS', 10 * 60_000, 1000, 60 * 60_000),
     maxRunsListed: intOf(env, 'MAX_RUNS_LISTED', 100, 1, 1000),
+    maxTriggers: intOf(env, 'MAX_TRIGGERS', 50, 1, 500),
+    maxSchedules: intOf(env, 'MAX_SCHEDULES', 20, 1, 200),
+    scheduleMinIntervalMs: intOf(env, 'SCHEDULE_MIN_INTERVAL_MINUTES', 60, 1, 7 * 24 * 60) * 60_000,
+    webhookMaxBodyBytes: intOf(env, 'WEBHOOK_MAX_BODY_BYTES', 64 * 1024, 256, 1024 * 1024),
+    // A file is kept in the run's object as base64 in one row (rows hold 2 MB): 1 MiB at most.
+    fileMaxBytes: intOf(env, 'FILE_MAX_BYTES', 1024 * 1024, 1024, 1024 * 1024),
+    hookRatePerMinute: intOf(env, 'HOOK_RATE_PER_MINUTE', 6, 1, 600),
   }
 }

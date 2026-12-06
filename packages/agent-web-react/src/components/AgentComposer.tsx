@@ -2139,7 +2139,10 @@ export const AgentComposer = ({
             disabled={!canSend}
             aria-label={starting ? L.sendWhenReadyButton : L.send}
           >
-            {agent.status === 'initializing' ? <SpinnerIcon size={16} /> : <SendIcon size={16} />}
+            {/* A spinner only while a send of the person's waits for the agent: the agent merely
+                starting (a cold first load builds for seconds) is no message on its way - a spinner
+                in the Send button then read as one being sent. */}
+            {waiting !== undefined ? <SpinnerIcon size={16} /> : <SendIcon size={16} />}
           </button>
         )}
       </div>

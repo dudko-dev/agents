@@ -139,3 +139,82 @@ test('the start fails while a send waits: nothing sent, the text kept, and it sa
   await expect(waitingNotice(page)).toHaveCount(0)
   expect(await runs(page)).toEqual([])
 })
+
+// Every frame of the composer's send area, as the person sees it: how many send-row buttons, and
+// whether the one there is Stop or spins. Recorded on each animation frame by the page itself.
+interface SendFrame {
+  buttons: number
+  stop: boolean
+  spinning: boolean
+  waiting: boolean
+  status: string
+}
+
+test('guard - while the agent starts, one Send button in every frame: no Stop, no spinner unless a send waits', async ({
+  page,
+}) => {
+  // Reported on an iPhone: on a cold first load the button sat in a "sending" state for the
+  // seconds the agent took to build (a spinner in the Send button, where a message in flight
+  // shows), with nothing sent. The start is held here as long as that load.
+  await page.goto(site.url)
+  await expect(page.locator('#status')).toHaveText('ready')
+  await page.evaluate(() => {
+    const w = window as unknown as {
+      sendFrames: SendFrame[]
+      readyPage: { status: () => string }
+    }
+    w.sendFrames = []
+    const tick = () => {
+      const composer = document.querySelector('#composer .awr-composer2')
+      if (composer) {
+        const buttons = [...composer.querySelectorAll('.awr-sendbtn')]
+        w.sendFrames.push({
+          buttons: buttons.length,
+          stop: buttons.some((b) => b.classList.contains('awr-sendbtn--stop')),
+          spinning: buttons.some((b) => b.querySelector('.awr-spin') !== null),
+          waiting: [...composer.querySelectorAll('.awr-notice--info')].some((n) =>
+            n.textContent?.includes('Sends when the agent is ready'),
+          ),
+          status: w.readyPage.status(),
+        })
+      }
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  const frames = () =>
+    page.evaluate(() => (window as unknown as { sendFrames: SendFrame[] }).sendFrames)
+
+  await call(page, 'show')
+  await expect(box(page)).toBeVisible()
+  await expect.poll(() => call<string>(page, 'status')).toBe('initializing')
+  // The start held: what a slow first load shows for its whole length.
+  await page.waitForTimeout(600)
+  const send = page.getByRole('button', { name: 'Send when the agent is ready' })
+  await expect(send).toBeVisible()
+  await expect(send.locator('.awr-spin')).toHaveCount(0)
+
+  // A send now IS on its way: the spinner says so, with the notice.
+  await box(page).fill('two plus two')
+  await box(page).press('Enter')
+  await expect(waitingNotice(page)).toBeVisible()
+  await expect(send.locator('.awr-spin')).toHaveCount(1)
+  await page.waitForTimeout(300)
+
+  await call(page, 'release')
+  await expect.poll(() => runs(page)).toEqual([{ goal: 'two plus two' }])
+  await expect.poll(() => call<string>(page, 'status')).toBe('ready')
+  await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+
+  const seen = await frames()
+  const starting = seen.filter((f) => f.status === 'initializing')
+  expect(starting.length).toBeGreaterThan(10)
+  // One button in every frame of the whole sequence: never a Send beside a Stop.
+  expect(seen.filter((f) => f.buttons !== 1)).toEqual([])
+  // While the agent only starts: never Stop, and a spinner only while a send waits.
+  expect(starting.filter((f) => f.stop)).toEqual([])
+  expect(starting.filter((f) => f.spinning && !f.waiting)).toEqual([])
+  expect(starting.some((f) => f.spinning && f.waiting)).toBe(true)
+  // Once it is over: the paper plane.
+  expect(seen.at(-1)).toMatchObject({ buttons: 1, stop: false, spinning: false })
+})

@@ -30,10 +30,30 @@ import {
   type ExecutorClient,
   type PipelineSummary,
   type RunRecord,
+  type RunView,
   type VersionSummary,
-  type VisitView,
 } from './executor.ts'
 import { emptyFold, foldEvent, type RunEvent, type RunFold } from './run-fold.ts'
+import { HumanCard, TriggersPanel, useWaiting, WaitingList } from './ExecutorTriggers.tsx'
+import { originLabel } from './triggers-view.ts'
+import { stackForNarrow } from './run-layout.ts'
+
+/** A phone's width: the run's graph is stacked and the Pipelines list folds away. */
+const NARROW = '(max-width: 600px)'
+const useNarrow = (): boolean => {
+  const [narrow, setNarrow] = useState(
+    () => typeof matchMedia === 'function' && matchMedia(NARROW).matches,
+  )
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const q = matchMedia(NARROW)
+    const on = () => setNarrow(q.matches)
+    on()
+    q.addEventListener('change', on)
+    return () => q.removeEventListener('change', on)
+  }, [])
+  return narrow
+}
 import { tokenForAddress, type SavedConnection } from './binding.ts'
 import { executorStartup, type StudioMode } from './mode.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
@@ -46,7 +66,7 @@ import {
   saveExecutorUrl,
 } from './settings.ts'
 
-type Tab = 'editor' | 'runs'
+type Tab = 'editor' | 'runs' | 'triggers'
 
 const errorText = (err: unknown): string =>
   err instanceof ExecutorError
@@ -185,7 +205,7 @@ const useRunFollow = (
   onUnauthorised?: () => void,
 ) => {
   const [fold, setFold] = useState<RunFold>(emptyFold)
-  const [view, setView] = useState<{ run: RunRecord; visits: VisitView[] }>()
+  const [view, setView] = useState<RunView>()
   const [epoch, setEpoch] = useState(0)
   const foldRef = useRef(fold)
   foldRef.current = fold
@@ -218,7 +238,8 @@ const useRunFollow = (
         if (
           e.type.startsWith('run.') ||
           e.type === 'pipeline.node.finished' ||
-          e.type === 'pipeline.node.failed'
+          e.type === 'pipeline.node.failed' ||
+          e.type.startsWith('human.')
         )
           refresh()
       },
@@ -289,6 +310,12 @@ const RunPanel = ({
     [fold, client, runId],
   )
   const failed = run?.status === 'failed' ? run.failedNode : undefined
+  // On a phone the graph is stacked top to bottom (display only) and the canvas takes its shape.
+  const narrow = useNarrow()
+  const stacked = useMemo(
+    () => (narrow && definition ? stackForNarrow(definition) : undefined),
+    [narrow, definition],
+  )
   return (
     <section className="st-run" aria-label={`Run ${runId}`}>
       <header className="st-run__head">
@@ -337,10 +364,13 @@ const RunPanel = ({
       ) : null}
       {run?.error ? <p className="st-error st-run__error">{run.error}</p> : null}
       <div className="st-run__body">
-        <div className="st-run__canvas">
+        <div
+          className={`st-run__canvas${stacked ? ' st-run__canvas--fit' : ''}`}
+          {...(stacked ? { style: { aspectRatio: `${stacked.width} / ${stacked.height}` } } : {})}
+        >
           {definition ? (
             <PipelineEditor
-              value={definition}
+              value={stacked?.definition ?? definition}
               onChange={() => {}}
               readOnly
               // The whole graph on every width: a phone opens on all of it, not on the entry alone.
@@ -352,7 +382,7 @@ const RunPanel = ({
               showInspector={false}
               showIssues={false}
               showResults={false}
-              fitKey={runId}
+              fitKey={`${runId}${stacked ? ':stacked' : ''}`}
               theme="dark"
             />
           ) : (
@@ -360,6 +390,34 @@ const RunPanel = ({
           )}
         </div>
         <div className="st-run__side">
+          {(view?.human ?? [])
+            .filter((h) => h.status === 'waiting' && run?.status === 'running')
+            .map((h) => (
+              <HumanCard
+                key={`${h.nodeId}.${h.visit}`}
+                client={client}
+                runId={runId}
+                step={h}
+                onAnswered={refollow}
+              />
+            ))}
+          {run?.origin && run.origin.kind !== 'api' ? (
+            <p className="st-muted" data-testid="run-origin">
+              Started by {originLabel(run.origin)}
+            </p>
+          ) : null}
+          {view?.files?.length ? (
+            <div className="st-block">
+              <h3>Files</h3>
+              <ul className="st-visits">
+                {view.files.map((f) => (
+                  <li key={f.name} className="st-muted">
+                    <code>{f.name}</code> · {f.type} · {f.size} bytes
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {run?.input ? (
             <div className="st-block">
               <h3>Request</h3>
@@ -377,6 +435,13 @@ const RunPanel = ({
                     <Status status={v.status} />
                   </div>
                   {v.route ? <span className="st-muted">route: {v.route}</span> : null}
+                  {(view?.human ?? [])
+                    .filter((h) => h.nodeId === v.nodeId && h.visit === v.visit && h.decision)
+                    .map((h) => (
+                      <span key="d" className="st-muted">
+                        {h.decision === 'approve' ? 'approved' : 'rejected'} by a person
+                      </span>
+                    ))}
                   {v.error ? <p className="st-error">{v.error}</p> : null}
                   {v.text ? <p className="st-text st-text--clip">{v.text}</p> : null}
                 </li>
@@ -636,6 +701,15 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
     }
   }, [client, selected, tab])
 
+  const waiting = useWaiting(client)
+  // On a phone, the Pipelines list folds away once one is open (wider, it always shows).
+  const [listShown, setListShown] = useState(false)
+  const openWaiting = async (r: RunRecord) => {
+    await open(r.pipeline)
+    setTab('runs')
+    await openRunPanel(r)
+  }
+
   const toolOptions: PipelineOption[] = useMemo(
     () => (caps?.tools ?? []).map((id) => ({ id })),
     [caps],
@@ -687,34 +761,55 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
             </button>
           </div>
         ) : null}
-        <aside className="st-side" aria-label="Pipelines">
-          <div className="st-side__head">
-            <h2>Pipelines</h2>
-            <button type="button" className="st-btn st-btn--small" onClick={newPipeline}>
-              New
-            </button>
-          </div>
-          <ul className="st-list">
-            {pipelines.map((p) => (
-              <li key={p.name}>
+        <div className="st-sidecol">
+          <WaitingList runs={waiting} onOpen={(r) => void openWaiting(r)} />
+          <aside
+            className="st-side st-side--exec"
+            aria-label="Pipelines"
+            data-open={!selected || listShown ? '' : undefined}
+          >
+            <div className="st-side__head">
+              <h2>Pipelines</h2>
+              {selected ? (
                 <button
                   type="button"
-                  className={`st-item${selected === p.name ? ' is-active' : ''}`}
-                  onClick={() => void open(p.name)}
-                  aria-current={selected === p.name ? 'true' : undefined}
+                  className="st-btn st-btn--small st-btn--ghost st-side__toggle"
+                  aria-expanded={listShown}
+                  aria-controls="st-pipeline-list"
+                  onClick={() => setListShown((v) => !v)}
                 >
-                  <span className="st-item__name">{p.title ?? p.name}</span>
-                  <span className="st-muted">
-                    {p.name} · v{p.latestVersion}
-                  </span>
+                  {listShown ? 'Hide list' : `All ${pipelines.length}`}
                 </button>
-              </li>
-            ))}
-            {!pipelines.length ? (
-              <li className="st-muted st-pad">No pipelines yet: draw one and save it.</li>
-            ) : null}
-          </ul>
-        </aside>
+              ) : null}
+              <button type="button" className="st-btn st-btn--small" onClick={newPipeline}>
+                New
+              </button>
+            </div>
+            <ul className="st-list" id="st-pipeline-list">
+              {pipelines.map((p) => (
+                <li key={p.name}>
+                  <button
+                    type="button"
+                    className={`st-item${selected === p.name ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setListShown(false)
+                      void open(p.name)
+                    }}
+                    aria-current={selected === p.name ? 'true' : undefined}
+                  >
+                    <span className="st-item__name">{p.title ?? p.name}</span>
+                    <span className="st-muted">
+                      {p.name} · v{p.latestVersion}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {!pipelines.length ? (
+                <li className="st-muted st-pad">No pipelines yet: draw one and save it.</li>
+              ) : null}
+            </ul>
+          </aside>
+        </div>
         <section className="st-main">
           {definition ? (
             <>
@@ -766,6 +861,18 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
                   >
                     Runs
                   </button>
+                  {caps?.triggers?.length ? (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === 'triggers'}
+                      className={`st-tab${tab === 'triggers' ? ' is-active' : ''}`}
+                      onClick={() => setTab('triggers')}
+                      disabled={!selected}
+                    >
+                      Triggers
+                    </button>
+                  ) : null}
                 </div>
                 <button
                   type="button"
@@ -827,6 +934,8 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
                     }}
                   />
                 </div>
+              ) : tab === 'triggers' && selected ? (
+                <TriggersPanel client={client} pipeline={selected} />
               ) : openRun ? (
                 <RunPanel
                   client={client}
@@ -843,6 +952,7 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
                         <th>Run</th>
                         <th>Version</th>
                         <th>Status</th>
+                        <th className="st-hide-narrow">By</th>
                         <th className="st-hide-narrow">Started</th>
                       </tr>
                     </thead>
@@ -860,8 +970,13 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
                           </td>
                           <td>v{r.version}</td>
                           <td>
-                            <Status status={r.status} />
+                            {r.waiting && r.status === 'running' ? (
+                              <Status status="waiting" />
+                            ) : (
+                              <Status status={r.status} />
+                            )}
                           </td>
+                          <td className="st-hide-narrow">{originLabel(r.origin)}</td>
                           <td className="st-hide-narrow">{timeOf(r.createdAt)}</td>
                         </tr>
                       ))}

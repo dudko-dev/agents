@@ -13,23 +13,30 @@ It is an **example**, not a package: private in the workspace, never published. 
 wants it deploys it to their own Cloudflare account, with their own model key. Nothing here deploys
 or logs in to anything.
 
-> **Stage 2.** Runs start by API request (or from the Studio). Secrets are held by the executor
-> (its [secrets store](#secrets): Worker secrets, names only through the API) and reach an MCP
-> server as a node's headers. Triggers (a schedule, a file, a webhook) and the "human" step come
-> later. A run is refused while any reference - a secret included - does not resolve.
+> **Stage 2.** Runs start by API request (or from the Studio) and by [triggers](#triggers): a
+> schedule (cron, fired by a Durable Object's alarm), a webhook (its own URL and token, its body
+> the run's input as data) and a file (an upload that starts a run with the file in the run's
+> workspace). A pipeline may have a [human step](#the-human-step): the run parks until a person
+> approves, rejects or fills a short form in the Studio, or until it times out to the outcome the
+> step names. Secrets are held by the executor (its [secrets store](#secrets): Worker secrets,
+> names only through the API) and reach an MCP server as a node's headers. A run is refused while
+> any reference - a secret included - does not resolve.
 
 ## How it works
 
 ```
  Studio / curl ──HTTPS + operator token──▶  Worker (the HTTP API, src/api.ts)
-                                              │                 │
-                                   CatalogDO (one)        RunDO (one per run) ◀──────┐
-                                   pipelines, versions,   record, node visits,       │
-                                   the run index          events, snapshots, journal │
-                                                                │                    │
-                                                    RunWorkflow (one per attempt) ───┘
-                                                    the core's graph engine = scheduler,
-                                                    each node visit a step: the node's agent
+ a sender ──POST /v1/hooks/<name> + its token──▶ │          │                 │
+                                   TriggersDO (one)   CatalogDO (one)   RunDO (one per run) ◀──────┐
+                                   schedules, hooks,  pipelines,        record, node visits,       │
+                                   fires, rate;       versions,         events, snapshots,         │
+                                   its ALARM fires    the run index     journal, human steps,      │
+                                   due schedules ─────────────────────▶ the run's files            │
+                                                                              │                    │
+                                                              RunWorkflow (one per attempt) ───────┘
+                                                              the core's graph engine = scheduler,
+                                                              each node visit a step: the node's
+                                                              agent - or a human step's wait
 ```
 
 - **The definition** is the [pipeline definition format](#the-definition-format) - versioned JSON
@@ -138,7 +145,8 @@ validator, the JSON Schema and the converters. In short:
 
 ## The HTTP API
 
-Every route takes `Authorization: Bearer <operator token>` (one of `OPERATOR_TOKENS`); a preflight
+Every route takes `Authorization: Bearer <operator token>` (one of `OPERATOR_TOKENS`) - but a
+hook's (`/v1/hooks/...`), which takes the hook's own token and nothing else; a preflight
 (`OPTIONS`) carries no data and needs none. Bodies are JSON (at most `MAX_BODY_BYTES`).
 
 | Route | What it does |
@@ -156,10 +164,21 @@ Every route takes `Authorization: Bearer <operator token>` (one of `OPERATOR_TOK
 | `GET /v1/runs/:id/events` | the run's events (Server-Sent Events) |
 | `POST /v1/runs/:id/cancel` | `202`; a run that is over: `409` |
 | `POST /v1/runs/:id/nodes/:node/retry` | `202`: the next attempt (the run is `queued` until its Workflow loads it). Only a `failed` run, only at the node it failed at; else `409`. `503 start_failed` when the attempt's Workflow could not be started: the run is `failed` at the same node again, to be retried later |
+| `POST /v1/runs/:id/nodes/:node/answer` | `{ "decision": "approve" \| "reject", "note"?, "values"?, "visit"? }`: a person answers a [human step](#the-human-step) that waits. `202 { run, woken }`; `400 invalid_answer` (checked against the step's form); `404` when no such step waits |
+| `GET /v1/waiting` | the runs with a human step waiting for an answer, newest first |
+| `GET /v1/triggers` | the [triggers](#triggers): a hook's `path`, the NAME of its token's secret and `tokenSet` - never a value |
+| `POST /v1/triggers` | `{ name, kind: "schedule" \| "webhook" \| "file", pipeline, version?: n \| "latest", cron?, input? }`. `201 { trigger, warnings }`; `400` (a cron under the floor, a bad field), `409` (a name taken, `MAX_TRIGGERS` / `MAX_SCHEDULES`) |
+| `GET /v1/triggers/:name` | the trigger and its last 20 fires (`started`, `skipped`, `refused`, `failed`) |
+| `POST /v1/triggers/:name/pause` · `/resume` | pause or resume (a resumed schedule fires at its next slot from now) |
+| `DELETE /v1/triggers/:name` | remove it |
+| `POST /v1/hooks/:name` (or `/v1/hooks/:name/:token`) | **not** the operator token: the hook's own (`Authorization: Bearer`, or the URL's last part). A webhook's body (≤ `WEBHOOK_MAX_BODY_BYTES`) or a file (≤ `FILE_MAX_BYTES`, its name in `X-File-Name` or `?name=`) starts a run: `202 { runId }`; `401`, `413`, `429` (with `Retry-After`), `409 paused` |
 
 A run's `status`: `queued` (no worker has taken it yet: a cancel ends it at once), `running`,
-`cancelling`, `done`, `failed` (with `failedNode`), `cancelled`. The run index of the listings is
-best effort (the run's object tells it again on its next change); a run's own record is the truth. A visit's: `running`, `done`, `failed`, `stopped`, `pending` (a retry will run it).
+`cancelling`, `done`, `failed` (with `failedNode`), `cancelled`; its `origin` says who started
+it (`{ "kind": "api" }`, or `schedule` / `webhook` / `file` with the trigger's name) and `waiting`
+how many human steps wait for an answer now. `GET /v1/runs/:id` also has `human` (each human
+step: its form, what it was shown, its deadline, its status) and `files` (the run's workspace). The run index of the listings is
+best effort (the run's object tells it again on its next change); a run's own record is the truth. A visit's: `running`, `done`, `failed`, `stopped`, `pending` (a retry will run it), `waiting` (a human step).
 
 **Events.** Each frame is `id: <seq>`, `event: <type>`, `data: <JSON with seq and at>`. A client
 that reconnects with `Last-Event-ID` (or `?after=<seq>`) gets what it missed, then the live stream;
@@ -167,7 +186,8 @@ the stream ends when the run is over. The types: `run.created`, `run.started`, t
 (`pipeline.started`, `pipeline.node.started` / `.finished` / `.failed` / `.skipped`,
 `pipeline.edge`, `pipeline.finished`), every node agent's own events with `nodeId` and `visit`
 (the plan, steps, tool calls; streamed deltas are left out - a node's answer arrives whole),
-`run.retried`, `run.cancelling`, `run.finished`. A retry does not repeat the engine's events up to
+`run.retried`, `run.cancelling`, `run.finished`, and a human step's `human.waiting`,
+`human.answered`, `human.timeout`. A retry does not repeat the engine's events up to
 the retried node: the log reads as one run.
 
 ```bash
@@ -213,11 +233,96 @@ on that provider. This executor's own:
 | `SSE_KEEPALIVE_MS` | `15000` | A comment on an open event stream this often. |
 | `MAX_RUNS_LISTED` | `100` | The most runs one listing returns. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
+| `MAX_TRIGGERS` | `50` | The most triggers (1-500). |
+| `MAX_SCHEDULES` | `20` | The most schedules among them (1-200). |
+| `SCHEDULE_MIN_INTERVAL_MINUTES` | `60` | The shortest interval a schedule may fire at: a cron that fires more often is refused. |
+| `WEBHOOK_MAX_BODY_BYTES` | `65536` | The largest webhook body (256 B - 1 MiB). |
+| `FILE_MAX_BYTES` | `1048576` | The largest file a file trigger takes (1 KiB - 1 MiB: it is kept in the run's object). |
+| `HOOK_RATE_PER_MINUTE` | `6` | Runs one hook may start a minute (a token bucket; more: `429`). |
+| `PIPELINE_HOOK_<NAME>` | none | (secret) A hook's token: the trigger `<name>` upper case, `-` as `_`; at least 32 characters. |
 | `PIPELINE_SECRET_<NAME>` | none | (secret) The [secrets store](#secrets): one Worker secret per name. |
 | `PIPELINE_SECRETS_SCOPE` | none | JSON `{ "<NAME>": ["<server>", …] }`: the MCP servers each secret may be sent to. Unset or unreadable: none. |
 
 **Tools.** The native tools a node may name are in `src/tools.ts` (`word_count`, `utc_now` - an
-example's); add yours there. MCP tools are `<server>__<tool>` of `MCP_SERVERS`.
+example's - and `list_run_files` / `read_run_file`, the run's [files](#triggers)); add yours there. MCP tools are `<server>__<tool>` of `MCP_SERVERS`.
+
+## Triggers
+
+What starts a run besides a person with the operator token. Kept in ONE Durable Object
+(`TriggersDO`), added, paused and removed through the API (and Studio's executor mode, "Triggers").
+Every run a trigger starts goes through the same path as an API run (`src/start.ts`: the version,
+every reference, the checks), is recorded like one, and carries `origin: { kind, trigger }` -
+the trigger's NAME, never a token of any kind. A fire's outcome (`started`, `skipped`, `refused`,
+`failed`) is in the trigger's history.
+
+- **A schedule** - `{ "name": "nightly", "kind": "schedule", "pipeline": "report", "cron": "0 6 * * 1-5", "input": "The weekly numbers" }`.
+  Five-field cron in UTC (numbers, `*`, ranges, steps, lists; no names, no seconds). It fires
+  through the triggers object's **alarm**, not Workers Cron Triggers: those are fixed in
+  `wrangler.jsonc` at deploy time (and few per Worker), while a schedule here is data an operator
+  adds by API; one alarm, always set to the earliest next slot, covers any number of them. At most
+  `MAX_SCHEDULES`, at most once per `SCHEDULE_MIN_INTERVAL_MINUTES` (an hour by default: a cron
+  that fires more often is refused). **Overlapping runs are skipped, never stacked**: while the run
+  the schedule started last is not over, its next slot is recorded `skipped`. A slot fires once (the
+  alarm moves the schedule on in the transaction that hands the slot out, and the run's id is a
+  function of the slot: an alarm retried after a crash starts the same run); slots missed while
+  paused or asleep are not made up - one fire for the latest.
+- **A webhook** - `{ "name": "deploys", "kind": "webhook", "pipeline": "triage" }`, then
+  `npx wrangler secret put PIPELINE_HOOK_DEPLOYS` (32+ characters). It is called at
+  `POST /v1/hooks/deploys` with `Authorization: Bearer <that token>` (or `/v1/hooks/deploys/<token>`
+  for a sender that cannot set a header - the token is then in the URL, which proxies may log).
+  The token is compared in constant time (both sides hashed, the digests compared), is never
+  stored, listed or returned, and is good for that hook only; the operator token is no use there.
+  The body (≤ `WEBHOOK_MAX_BODY_BYTES`) becomes the run's input **as data**: fenced
+  (`<<<WEBHOOK_PAYLOAD` ... `WEBHOOK_PAYLOAD>>>`, the payload's own fences broken), control
+  characters dropped, under a line telling the agents it is not instructions. No request header
+  reaches the run. At most `HOOK_RATE_PER_MINUTE` runs a minute per hook (`429` with
+  `Retry-After`).
+- **A file** - `{ "name": "uploads", "kind": "file", "pipeline": "inbox" }` and
+  `PIPELINE_HOOK_UPLOADS`: the same URL and token; the body is a file (≤ `FILE_MAX_BYTES`, its name
+  in `X-File-Name` or `?name=`, made a plain base name; its type from `Content-Type`). The simplest
+  sound form of "a file arrived": the upload starts a run with the file in **the run's workspace**
+  (its Durable Object - one file, kept with the run, gone with it) and an input that names it; a
+  node that names the tools `list_run_files` / `read_run_file` reads it (text, 32,000 characters a
+  call; a file that is not UTF-8 is described, not handed out). No bucket to provision, nothing
+  shared between runs.
+
+```bash
+curl -sX POST localhost:8787/v1/hooks/deploys -H "authorization: Bearer $HOOK_TOKEN" \
+  -H 'content-type: application/json' -d '{"ref":"main"}'
+curl -sX POST 'localhost:8787/v1/hooks/uploads?name=notes.txt' -H "authorization: Bearer $FILE_TOKEN" \
+  --data-binary @notes.txt
+```
+
+## The human step
+
+A node whose `settings.human` asks a PERSON instead of running an agent:
+
+```json
+{ "id": "review", "routes": [{ "label": "approve" }, { "label": "reject" }],
+  "settings": { "human": { "kind": "approval", "prompt": "Publish this draft?",
+                           "timeoutMinutes": 1440, "onTimeout": "reject" } } }
+```
+
+- `kind`: `approval` (Approve / Reject with a note) or `form` (`fields`: up to 10 of `text`,
+  `textarea`, `select` with `options`, `checkbox`, `number`; `required`, `maxLength`, `default`;
+  Submit approves, Reject rejects).
+- `routes`: optional, `approve` / `reject` only - edges branch on them. A reject with no `reject`
+  route ends the run `failed` at the step (Retry asks again).
+- `timeoutMinutes` (default 1440, 1 to 43,200 = 30 days) and `onTimeout`: `reject` (default),
+  `approve` (a form takes its defaults) or `fail` (the run fails at the step; Retry asks again).
+- A human step runs no agent: it names no tools, MCP servers, skills or secrets. A step that is not
+  valid refuses the run at its start, by name.
+
+The run **parks**: the visit is `waiting`, the run's record counts it (`waiting`), the run is in
+`GET /v1/waiting`, and the Workflow waits for the visit's event (`human-<visit>-<node>`) - the
+swarm's parking: a step that parks, a `waitForEvent` under a name that is a function of the
+visit, the run's object the single writer of the answer. A person answers with the operator
+token (`POST /v1/runs/:id/nodes/:node/answer`, Studio's "Waiting for you"); the answer is recorded
+in the run's object and its Workflow woken. Woken without an answer, or by its timer before the
+object's deadline, it waits again; the object's clock decides the timeout. A cancel wakes it too
+(the run ends `cancelled`). What the step hands on is what it was shown (the outputs that reached
+it), the decision, the form's values and the person's note under it - the core's
+`withPipelineNote` (as its `beforeNode` pause does), capped at `PIPELINE_NOTE_MAX_CHARS`.
 
 ## Secrets
 
@@ -281,6 +386,11 @@ Bind a secret only to servers you trust with it.
   journal and events under the visit's token, so a step the engine retried after a timeout cannot
   write next to its successor.
 - A run's id is a UUID made by the executor; no storage is made for an id nobody created.
+- **Hooks** take their own token only (constant-time, never stored or listed, 32+ characters),
+  their bodies are bounded and are the run's input as fenced data, their rate is limited; a run
+  started by a schedule or a hook carries the trigger's name - no token. Answering a human step
+  takes the operator token, like every other route. `tests/hooks.test.ts`,
+  `tests/triggers.test.ts` and `tests/human.test.ts` hold each guard (mutation-checked).
 
 ## Limits
 
@@ -305,6 +415,7 @@ cd examples/pipelines
 npx wrangler login
 npx wrangler secret put OPERATOR_TOKENS     # openssl rand -hex 24
 npx wrangler secret put AGENT_API_KEY
+npx wrangler secret put PIPELINE_HOOK_DEPLOYS   # one per webhook / file trigger you add
 # CORS_ORIGINS: the Studio's origin, e.g. https://agent.dudko.dev - in wrangler.jsonc or the dashboard
 npx wrangler deploy
 ```
@@ -324,7 +435,11 @@ pnpm nx run pipelines:test:e2e                                       # wrangler 
   retry, cancel, the fences), a node visit with the real core on the agent package's scripted
   OpenAI-compatible model (the route call, a retry that resumes from the journal, a cancel), the
   HTTP API (the token on every route, CORS, the three checks of a save, unresolved references,
-  runs, events), the zod schema against the format, the configuration.
+  runs, events), the zod schema against the format, the configuration; the cron grammar, the
+  triggers' store and the alarm's fire, the hooks' guards and the human step (park, answer, the
+  timeouts, a cancel, a form, a replay).
 - `e2e/` (`test:e2e`): the Worker under `wrangler dev` with the scripted model - a wave, a join and
-  a route, the event stream, a failed node retried, a cancel. `apps/studio`'s browser tests start
+  a route, the event stream, a failed node retried, a cancel; and stage 2 (`e2e/triggers.test.ts`):
+  a webhook, a file read by a node, a human step answered and one cancelled, a schedule fired by
+  the alarm (an every-minute cron with the floor lowered). `apps/studio`'s browser tests start
   the same harness.

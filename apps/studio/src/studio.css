@@ -1817,3 +1817,160 @@ a.st-btn {
   flex: 1 1 16rem;
   min-width: 0;
 }
+
+/* ── The executor's stage 2: triggers, human steps waiting ───────────────── */
+.st-chip--waiting {
+  color: var(--c-warn);
+}
+
+.st-triggers {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  min-width: 0;
+}
+.st-trigger-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.st-trigger {
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.st-trigger__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.st-trigger__detail {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+}
+.st-trigger__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.st-trigger-form {
+  display: grid;
+  gap: 10px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-md);
+  padding: 14px;
+  min-width: 0;
+}
+.st-trigger-form h3 {
+  margin: 0;
+}
+.st-trigger-form__row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+.st-trigger-form p,
+.st-triggers code {
+  overflow-wrap: anywhere;
+}
+
+.st-human {
+  display: grid;
+  gap: 10px;
+  border-color: rgb(251 191 36 / 0.55);
+  background: rgb(251 191 36 / 0.06);
+  margin-bottom: 12px;
+  min-width: 0;
+}
+.st-human h3 {
+  margin: 0;
+}
+.st-human__prompt {
+  margin: 0;
+  font-weight: 600;
+}
+.st-human__context .st-text {
+  max-height: 220px;
+  overflow: auto;
+}
+.st-human__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.st-waiting {
+  border: 1px solid rgb(251 191 36 / 0.55);
+  border-radius: var(--radius-md);
+  background: rgb(251 191 36 / 0.06);
+  padding: 10px;
+  margin-bottom: 12px;
+}
+.st-waiting h2 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.st-count {
+  display: inline-flex;
+  min-width: 1.5em;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  background: var(--c-warn);
+  color: var(--c-bg);
+  font-size: 0.75rem;
+  padding: 0 6px;
+}
+@media (min-width: 700px) {
+  .st-trigger-form > .st-btn {
+    justify-self: start;
+  }
+}
+
+/* The executor's left column: "Waiting for you" above the Pipelines list, never inside its box. */
+.st-sidecol {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.st-sidecol > .st-waiting {
+  margin-bottom: 12px;
+}
+.st-side__toggle {
+  display: none;
+}
+@media (max-width: 600px) {
+  /* A phone: the list is whole when it shows (no box that cuts a row), folded once one is open. */
+  .st-side.st-side--exec {
+    max-height: none;
+  }
+  .st-side--exec .st-list {
+    overflow: visible;
+  }
+  .st-side--exec:not([data-open]) .st-list {
+    display: none;
+  }
+  .st-side--exec:not([data-open]) .st-side__head {
+    border-bottom: 0;
+  }
+  .st-side__toggle {
+    display: inline-flex;
+  }
+  /* The run's canvas takes the stacked graph's shape (its aspect-ratio set inline). */
+  .st-run__canvas.st-run__canvas--fit {
+    height: auto;
+    min-height: 200px;
+    max-height: 75dvh;
+  }
+}

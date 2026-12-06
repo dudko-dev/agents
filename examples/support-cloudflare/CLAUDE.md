@@ -85,6 +85,11 @@ The runtime is `swarm-cloudflare`'s, re-exported as it is (`SessionDO`, `Limiter
   same `dependsOn`, never a `pre*` script (several tasks writing one file race). By hand:
   `pnpm nx knowledge support-cloudflare`. Its caps (`TOTAL_MAX` etc.) still fail the task.
 - The prompt stays run-stable: nothing per call in `SYSTEM_PROMPT`.
+- **A docs question fits one turn's budget**: `tests/budget.test.ts` runs the real agent over the
+  generated knowledge (the skill, two indexes, the two longest sections, the answer) and holds the
+  core's high estimate under `SUPPORT_AGENT_RUN_MAX_TOKENS`. Each call of the step carries the step
+  so far: what a read leaves in the context is paid again by every later call. A failure means the
+  knowledge, the sections or the prompt grew - shrink them before raising the cap (a cost guard).
 
 ## Commands
 

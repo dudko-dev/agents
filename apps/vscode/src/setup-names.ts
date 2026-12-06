@@ -139,7 +139,7 @@ export const prefValueOf = (key: unknown, value: unknown): boolean | string | un
   return typeof value === 'boolean' ? value : undefined
 }
 
-/** One role's model as the chip shows it. */
+/** One role's model as the settings panel shows it. */
 export interface RoleModel {
   provider: ProviderId
   model: string

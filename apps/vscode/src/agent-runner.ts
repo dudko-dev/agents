@@ -25,7 +25,14 @@ import {
 import { createWebSearchEngine } from './web-search.ts'
 import type { ComposedPermissions, InstructionSwitches } from './conventions.ts'
 import { allowedContext } from './editor-context.ts'
-import { DEFAULT_WORK_MODE, MODES, type WorkMode } from './modes.ts'
+import {
+  GENERAL_PREAMBLE,
+  REVIEW_COMMENT_TOOL,
+  REVIEW_PREAMBLE,
+  REVIEW_TOOLS,
+  reviewGoal,
+  reviewRequestOf,
+} from './review.ts'
 import { createCodeTools, type CodeHost, type ReviewHost } from './tools/code-tools.ts'
 import { createSemanticTools, type SemanticSearch } from './tools/semantic-tools.ts'
 import { exactlyAllowed, matchesCommandPattern } from './tools/command-policy.ts'
@@ -90,15 +97,15 @@ const READ_LINE =
   'You can read it: list_files, search_text, read_file, and open_file to show the user a place in the editor.'
 
 /**
- * The system prompt's fixed part, by the approval mode, the tools mounted and the chat's mode
- * (run-stable for one agent: prompt caching).
+ * The system prompt's fixed part, by the approval mode, the tools mounted and whether the agent
+ * is a `/review` turn's (run-stable for one agent: prompt caching).
  */
 export const systemPromptFor = (
   mode: ApprovalMode,
   tools?: readonly string[],
-  work: WorkMode = DEFAULT_WORK_MODE,
+  review = false,
 ): string => {
-  const preamble = tools ? `\n\n${MODES[work].preamble}` : ''
+  const preamble = tools ? `\n\n${review ? REVIEW_PREAMBLE : GENERAL_PREAMBLE}` : ''
   if (mode === 'read-only') {
     return (
       [
@@ -166,15 +173,13 @@ export interface AgentRunnerOptions {
   commandSettings?: () => CommandSettings
   /** What the editor knows of the code (problems, symbols). Without it, no code tool. */
   code?: CodeHost
-  /** Review findings shown in the editor (the "Review" mode's comments). */
+  /** Review findings shown in the editor (a `/review` turn's comments). */
   reviewComments?: ReviewHost
   /**
    * The code index (`dudkoAgent.codeIndex.enabled`): `search_code_semantic` is mounted only with
    * it. It answers, or says why not (the tool then falls back on symbols and ripgrep).
    */
   semantic?: (SemanticSearch & { enabled?(): boolean }) | undefined
-  /** The chat's mode (`modes.ts`). Default 'write'. */
-  workMode?: () => WorkMode
   /** The project's conventions, read when the agent is built (only called when trusted). */
   conventions?: () => Promise<ProjectConventions | undefined>
   /** The editor's context now (the switches and the deny list applied: `editorContextOf`). */
@@ -192,7 +197,7 @@ export interface AgentRunnerOptions {
   onSetupNeeded?: () => void
   /**
    * The person's MCP servers they allowed (`extension.ts` asks about a new one first). Called
-   * only in a trusted workspace, in 'ask-writes' and "Write code".
+   * only in a trusted workspace, in 'ask-writes', never for a `/review` turn.
    */
   loadMcpServers?: () => Promise<Record<string, IMcpServerConfig>>
   /** `dudkoAgent.webSearch.enabled`. */
@@ -258,7 +263,8 @@ export interface BuildContext extends Pick<
   search?: SearchEngine
   trusted: boolean
   mode: ApprovalMode
-  workMode?: WorkMode
+  /** A `/review` turn's agent (`review.ts`): its tools only, the core read-only. */
+  reviewTurn?: boolean
   conventions?: ProjectConventions | undefined
   reviews?: ReviewStore
   commandStore?: CommandStore
@@ -280,7 +286,6 @@ export const createApprovalHandler =
     ctx: Pick<BuildContext, 'host' | 'write' | 'review'> & {
       reviews: ReviewStore
       writeDeny: () => readonly string[]
-      markdownOnly?: boolean
       commands?: CommandGate
     },
   ): NonNullable<IToolApprovalConfig['onRequest']> =>
@@ -340,7 +345,6 @@ export const createApprovalHandler =
               host: ctx.host,
               write: ctx.write,
               writeDeny: ctx.writeDeny,
-              ...(ctx.markdownOnly ? { markdownOnly: true } : {}),
             },
             req.toolName,
             req.input,
@@ -405,13 +409,10 @@ export const agentConfig = (
   options: Pick<AgentRunnerOptions, 'host' | 'sandboxRoot'> & Partial<BuildContext>,
 ): IAgentConfig => {
   const trusted = options.trusted === true
-  const work = options.workMode ?? DEFAULT_WORK_MODE
-  const spec = MODES[work]
-  // Restricted Mode is read-only whatever the setting says; a mode only ever narrows.
+  const review = options.reviewTurn === true
+  // Restricted Mode is read-only whatever the setting says; a `/review` turn is read-only always.
   const mode: ApprovalMode =
-    trusted && options.mode === 'ask-writes' && spec.approval === 'ask-writes'
-      ? 'ask-writes'
-      : 'read-only'
+    trusted && options.mode === 'ask-writes' && !review ? 'ask-writes' : 'read-only'
   const conventions = trusted ? options.conventions : undefined
   const perms = conventions?.permissions
   const host: WorkspaceHost = perms?.readDeny.length
@@ -452,7 +453,6 @@ export const agentConfig = (
         reviews,
         writeDeny,
         ...(nested ? { nested } : {}),
-        ...(spec.markdownOnly ? { markdownOnly: true } : {}),
       }),
     }
   }
@@ -472,8 +472,13 @@ export const agentConfig = (
       }),
     }
   }
-  // The mode takes away what it does not use - never adds.
-  tools = Object.fromEntries(Object.entries(tools).filter(([name]) => spec.keeps(name)))
+  // A `/review` turn keeps only its own tools; every other turn all but the review comments.
+  // Only ever takes away - never adds.
+  tools = Object.fromEntries(
+    Object.entries(tools).filter(([name]) =>
+      review ? REVIEW_TOOLS.has(name) : name !== REVIEW_COMMENT_TOOL,
+    ),
+  )
 
   // Only rules that narrow are passed on, in either mode: no 'allow' ever lets a write, a git
   // change or a command run without being shown and asked (`composePermissions` makes none; this
@@ -482,11 +487,10 @@ export const agentConfig = (
     Object.entries(perms?.rules ?? {}).filter(([, p]) => p === 'ask' || p === 'deny'),
   ) as Record<string, 'ask' | 'deny'>
   for (const t of COMMAND_TOOL_NAMES) if (rules[t] !== 'deny') rules[t] = 'ask'
-  // The person's MCP servers: only trusted, 'ask-writes' and "Write code" (the runner decides
+  // The person's MCP servers: only trusted and 'ask-writes', never a review (the runner decides
   // too). EVERY call of their tools is asked - a server's own `readOnlyHint` is its claim, not
   // the person's: a rule 'ask' per server (`<server>__*`, the core's tool names) outranks it.
-  const mcpServers =
-    mode === 'ask-writes' && trusted && work === 'write' ? (options.mcpServers ?? {}) : {}
+  const mcpServers = mode === 'ask-writes' && trusted && !review ? (options.mcpServers ?? {}) : {}
   for (const name of Object.keys(mcpServers)) {
     if (rules[`${name}__*`] !== 'deny') rules[`${name}__*`] = 'ask'
   }
@@ -513,7 +517,6 @@ export const agentConfig = (
             ...(options.review ? { review: options.review } : {}),
             reviews,
             writeDeny,
-            ...(spec.markdownOnly ? { markdownOnly: true } : {}),
             ...(commandGate ? { commands: commandGate } : {}),
           }),
           timeoutMs: options.approvalTimeoutMs ?? 600_000,
@@ -521,7 +524,7 @@ export const agentConfig = (
       : { mode: 'read-only', rules }
 
   const systemPrompt = [
-    systemPromptFor(mode, Object.keys(tools), work),
+    systemPromptFor(mode, Object.keys(tools), review),
     conventions?.instructions,
     conventions?.facts,
   ]
@@ -532,7 +535,7 @@ export const agentConfig = (
     model: m.executor,
     planner: m.planner,
     synthesizer: m.synthesizer,
-    // The person's MCP servers: only trusted, 'ask-writes' and "Write code" (the runner decides);
+    // The person's MCP servers: only trusted and 'ask-writes', never a review (the runner decides);
     // their tools are not read-only - every call is asked.
     mcpServers,
     // `web_search` through the chat's provider (the switch on, a provider with a search).
@@ -568,17 +571,20 @@ const windowOf = (value: unknown): { contextWindow?: number } => {
 }
 
 export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
-  let current: Promise<IAgent> | undefined
-  const retired: Promise<IAgent>[] = []
+  /** The chat's agent, and a `/review` turn's (built on its first review). */
+  const current: { chat?: Promise<IAgent>; review?: Promise<IAgent> } = {}
 
-  /** The engine of `web_search` (the chat's provider's own search), when switched on. */
-  let searchEngine: SearchEngine | undefined
-  const models = async (): Promise<Record<Stage, AgentModel>> => {
-    searchEngine = undefined
+  /** The stages' models, and the engine of `web_search` (the chat's provider's own search). */
+  const models = async (): Promise<{
+    models: Record<Stage, AgentModel>
+    search?: SearchEngine | undefined
+  }> => {
     const override = options.modelOverride?.()
     if (override) {
-      searchEngine = options.searchOverride?.()
-      return { executor: override, planner: override, synthesizer: override }
+      return {
+        models: { executor: override, planner: override, synthesizer: override },
+        search: options.searchOverride?.(),
+      }
     }
     let settings = options.settings()
     if (!settings.model.id.trim() && options.autoModel && isProvider(settings.model.provider)) {
@@ -595,28 +601,30 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       if (!key && !keyOptional(provider)) throw missingKey(provider)
       keys.set(provider, key)
     }
-    if (options.webSearch?.()) {
-      searchEngine = createWebSearchEngine(stages.executor, keys.get(stages.executor.provider))
-    }
     return {
-      executor: buildModel(stages.executor, keys.get(stages.executor.provider)),
-      planner: buildModel(stages.planner, keys.get(stages.planner.provider)),
-      synthesizer: buildModel(stages.synthesizer, keys.get(stages.synthesizer.provider)),
+      models: {
+        executor: buildModel(stages.executor, keys.get(stages.executor.provider)),
+        planner: buildModel(stages.planner, keys.get(stages.planner.provider)),
+        synthesizer: buildModel(stages.synthesizer, keys.get(stages.synthesizer.provider)),
+      },
+      search: options.webSearch?.()
+        ? createWebSearchEngine(stages.executor, keys.get(stages.executor.provider))
+        : undefined,
     }
   }
 
   const reviews = createReviewStore()
   const commandStore = createCommandStore()
   const jobs = options.jobs ?? createBackgroundJobs()
-  const build = async (): Promise<IAgent> => {
+  const build = async (kind: 'chat' | 'review'): Promise<IAgent> => {
     const trusted = options.trusted?.() === true
     const conventions = trusted ? await options.conventions?.() : undefined
-    const built = await models()
+    const { models: built, search } = await models()
     const mode = options.approvalMode?.() ?? 'read-only'
-    const workMode = options.workMode?.() ?? DEFAULT_WORK_MODE
-    // MCP servers: trusted, 'ask-writes', "Write code" only - asked about before they start.
+    const review = kind === 'review'
+    // MCP servers: trusted, 'ask-writes', never a review - asked about before they start.
     const mcpServers =
-      trusted && mode === 'ask-writes' && workMode === 'write' && options.loadMcpServers
+      trusted && mode === 'ask-writes' && !review && options.loadMcpServers
         ? await options.loadMcpServers()
         : undefined
     return createAgent(
@@ -625,10 +633,10 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
         ...windowOf(options.settings().contextWindow),
         trusted,
         mode,
-        workMode,
+        ...(review ? { reviewTurn: true } : {}),
         conventions,
         ...(mcpServers ? { mcpServers } : {}),
-        ...(searchEngine ? { search: searchEngine } : {}),
+        ...(search ? { search } : {}),
         reviews,
         commandStore,
         jobs,
@@ -639,20 +647,31 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
     )
   }
 
-  const agent = (): Promise<IAgent> => {
-    if (!current) {
-      const made = build()
-      current = made
-      made.catch(() => {
-        if (current === made) current = undefined
+  const agent = (kind: 'chat' | 'review'): Promise<IAgent> => {
+    let made = current[kind]
+    if (!made) {
+      const built = build(kind)
+      made = built
+      current[kind] = built
+      built.catch(() => {
+        if (current[kind] === built) delete current[kind]
       })
     }
-    return current
+    return made
+  }
+  const retireAll = (): Promise<IAgent>[] => {
+    const all = [current.chat, current.review].filter((p): p is Promise<IAgent> => !!p)
+    delete current.chat
+    delete current.review
+    return all
   }
 
   return {
-    runTurn: async ({ input, history, signal, emit, context, waitForAnswer }) => {
-      const a = await agent().catch((err: unknown) => {
+    runTurn: async ({ input: said, history, signal, emit, context, waitForAnswer }) => {
+      // `/review`: this turn only, on the review's own agent (read-only, its tools only).
+      const review = reviewRequestOf(said)
+      const input = review ? reviewGoal(review.args) : said
+      const a = await agent(review ? 'review' : 'chat').catch((err: unknown) => {
         if (err instanceof SetupNeededError) options.onSetupNeeded?.()
         throw err
       })
@@ -683,17 +702,15 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
       }
     },
     invalidate: () => {
-      if (current) retired.push(current)
-      current = undefined
       // A retired agent closes once its runs are done.
-      for (const old of retired.splice(0)) {
+      for (const old of retireAll()) {
         void old.then((a) => a.close({ waitForRuns: true, timeoutMs: 600_000 })).catch(() => {})
       }
     },
     stopBackground: () => jobs.stopAll(),
     mcpTools: async () => {
       const out: Record<string, number> = {}
-      const a = await current?.catch(() => undefined)
+      const a = await current.chat?.catch(() => undefined)
       for (const t of a?.listTools() ?? []) {
         if (t.server && t.server !== '<native>') out[t.server] = (out[t.server] ?? 0) + 1
       }
@@ -701,9 +718,7 @@ export const createAgentRunner = (options: AgentRunnerOptions): AgentRunner => {
     },
     dispose: async () => {
       jobs.stopAll()
-      const all = [...retired.splice(0), ...(current ? [current] : [])]
-      current = undefined
-      await Promise.all(all.map((p) => p.then((a) => a.close()).catch(() => {})))
+      await Promise.all(retireAll().map((p) => p.then((a) => a.close()).catch(() => {})))
       await reviews.closeAll()
     },
   }

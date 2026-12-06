@@ -174,6 +174,7 @@ test('an eviction in the middle: the replay answers done steps from the cache an
         if (name === 'visit d.1') return new Promise(() => {})
         return step.do(name, cfg, fn)
       },
+      waitForEvent: (name, o) => step.waitForEvent(name, o),
     },
     runVisit: runner(dying, calls),
     nodeMaxAttempts: 1,

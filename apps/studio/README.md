@@ -236,8 +236,24 @@ The [pipelines executor](../../examples/pipelines/README.md) you deploy with you
   ending means the run ended only when the run says so (`done`, `failed`, `cancelled`); otherwise
   the page reads the run again and reconnects from the last event it saw, with a backoff. A 401 /
   403 stops it and says **Not authorised**, with the way to the executor settings.
-- **Runs**: the pipeline's runs; a run's panel shows its canvas live, every node visit (status,
-  route, answer, error), **Retry** the node a failed run failed at, **Cancel** a running one.
+- **Runs**: the pipeline's runs (with who started each: by hand, a schedule, a webhook, a file);
+  a run's panel shows its canvas live, every node visit (status, route, answer, error), the files it
+  started with, **Retry** the node a failed run failed at, **Cancel** a running one.
+- **Triggers** (an executor with stage 2: its capabilities list `triggers`): the pipeline's
+  triggers - a **schedule** (a cron in UTC and the request each run gets; the executor refuses one
+  more frequent than its floor, an hour by default, and skips a slot while the last run goes on),
+  a **webhook** and a **file upload** (each at its own URL on the executor, `/v1/hooks/<name>`,
+  with its own token: a Worker secret the owner sets, `PIPELINE_HOOK_<NAME>` - the page shows the
+  secret's NAME and whether it is set, never a value). Add, **Pause** / **Resume**, **Remove**.
+- **Waiting for you**: the runs whose [human step](../../examples/pipelines/README.md#the-human-step)
+  waits for an answer, across every pipeline, at the top of the sidebar (polled). Open one: its
+  panel has the step's card - the question, what the step was given, how long is left and what a
+  timeout does - with **Approve** / **Reject** and a note, or the step's short form (**Submit** /
+  **Reject**; a required field is asked for before anything is sent). The answer goes with the
+  operator token, like every call; the run goes on at once.
+- **On a phone** the run's graph is shown top to bottom (each column of the drawing a row; the
+  version itself is unchanged) in a canvas the graph's own shape, and the Pipelines list folds
+  away once a pipeline is open (**All N** shows it again, whole).
 
 In this mode nothing runs in the page: no model, no key of a provider. It talks to the executor
 only, and only once you connect.
@@ -276,7 +292,8 @@ pnpm nx run-many -t typecheck format:check build test -p studio
 pnpm nx test:e2e studio      # Playwright over the built page against a local executor
 ```
 
-`tests/` (`node --test`): the CSP of /studio/* (`csp.test.ts`), the event fold, the event follow (drops, the run's end, a refused token),
+`tests/` (`node --test`): the CSP of /studio/* (`csp.test.ts`), the triggers' and human steps'
+words, form and client calls (`triggers-view.test.ts`), the event fold, the event follow (drops, the run's end, a refused token),
 the token's binding to its address, the mode (in this browser by default; no executor contacted
 in it), the local store on `fake-indexeddb` (versions, a refused secret value, runs capped, a run a
 closed page left running marked interrupted) and the model choice (what is stored, the node model
@@ -286,7 +303,11 @@ harness; its CORS allows the preview's origin only); the spec connects (a wrong 
 token kept in the vault, not in localStorage; another address in localStorage is never sent the
 saved token), saves versions (a secret value refused), runs from
 the editor and watches it, retries a failed node, cancels a run, and checks every screen at 390 px
-for sideways scroll - failing on any CSP violation. `e2e/local.spec.ts` covers the in-browser mode
+for sideways scroll - failing on any CSP violation. `e2e/triggers.spec.ts`: the Triggers tab (a
+schedule and a webhook added, a cron under the floor refused, pause, resume, remove, a webhook call
+listed with its origin, the hook's token never on the page) and a human step answered from
+"Waiting for you" (a required field asked for, the run ends), at 320 px with no sideways scroll;
+with `EXEC_RENDERS=<folder>` it writes `exec-*.png` at 1280 and 320 for review. `e2e/local.spec.ts` covers the in-browser mode
 against a scripted Gemini (`e2e/gemini.ts`, `page.route`: the real provider SDK, only the HTTP
 answers scripted, no real key): the first screen and the switch, nothing sent to an executor with a
 saved connection, an example saved as versions (a secret value refused), a run watched live, its

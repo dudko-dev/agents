@@ -17,6 +17,7 @@ const STATUS_WORD: Record<string, string> = {
   cancelled: 'Cancelled',
   stopped: 'Stopped',
   pending: 'Pending',
+  waiting: 'Waiting for you',
   interrupted: 'Interrupted',
   limit: 'Stopped at a limit',
 }

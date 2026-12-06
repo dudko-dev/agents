@@ -459,7 +459,7 @@ test('the editor context: the host values for the keys the chat sent, nothing el
     modelOverride: () => model,
     editorContext: () => ({ file: 'src/main.ts', cursor: '3:1' }),
   })
-  // The chat sends what its chip showed; one value is not the host's, one key is unknown.
+  // The chat sends what its "Sharing" chip showed; one value is not the host's, one key is unknown.
   await chat.run('What is here?', {
     context: { file: 'src/OTHER.ts', cursor: '3:1', secret: 'x' },
   } as never)

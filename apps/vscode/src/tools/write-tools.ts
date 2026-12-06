@@ -114,8 +114,6 @@ export interface WriteToolsOptions {
   writeDeny?: () => readonly string[]
   /** Instructions of nested folders for a file the agent touches (`conventions.ts`), once a turn. */
   nested?: (folder: WorkspaceFolder, relative: string) => Promise<string | undefined>
-  /** Only Markdown files (`.md`) may be written (the "Study the project" mode). */
-  markdownOnly?: boolean
 }
 
 const editSchema = z.object({
@@ -192,22 +190,6 @@ export const applyEdits = (before: string, edits: z.infer<typeof editSchema>[]):
  * tool runs.
  */
 export const planChange = async (
-  options: Pick<WriteToolsOptions, 'host' | 'write' | 'writeDeny' | 'markdownOnly'>,
-  name: WriteToolName,
-  rawInput: unknown,
-): Promise<FileChange> => {
-  const change = await planAny(options, name, rawInput)
-  if (options.markdownOnly) {
-    for (const p of pathsOf(change)) {
-      if (!/\.md$/i.test(p)) {
-        throw new PathRefusedError('in this mode only a Markdown file (.md) is written')
-      }
-    }
-  }
-  return change
-}
-
-const planAny = async (
   options: Pick<WriteToolsOptions, 'host' | 'write' | 'writeDeny'>,
   name: WriteToolName,
   rawInput: unknown,

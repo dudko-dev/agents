@@ -269,7 +269,7 @@ export const createSetup = (deps: SetupDeps) => {
     deps.changed()
   }
 
-  /** A role's model (the chip). `''` for the planner / the answer: the main model again. */
+  /** A role's model (the settings panel's Models). `''` for the planner / the answer: the main model again. */
   const setModel = async (
     role: ModelRole,
     provider: ProviderId,

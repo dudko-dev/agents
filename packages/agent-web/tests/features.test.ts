@@ -550,6 +550,76 @@ test('skills: a planner-picked skill is activated; load_skill activates another 
   assert.match(synth.system, /USE-BULLETS/)
 })
 
+test('skills: load_skill of a skill with many files lists its top level; a directory is read for the rest', async () => {
+  // A documentation set cut into sections (the support bot's, ~370 files): every path in the
+  // load_skill result stayed in each later call of the step - thousands of tokens of paths.
+  const files = ['agent', 'agent-web', 'app'].flatMap((dir) =>
+    Array.from({ length: 30 }, (_, i) => ({
+      path: `${dir}/${String(i).padStart(2, '0')}.md`,
+      content: `${dir} ${i}`,
+    })),
+  )
+  files.push({ path: 'README.md', content: 'root' })
+  const results: unknown[] = []
+  const { model } = scriptedModel((info) => {
+    switch (stageOf(info)) {
+      case 'planner':
+        return { text: plan(['Read the docs']) }
+      case 'executor':
+        if (info.toolResults === 0)
+          return { toolCalls: [{ name: 'load_skill', args: { name: 'docs' } }] }
+        if (info.toolResults === 1)
+          return {
+            toolCalls: [{ name: 'read_skill_file', args: { name: 'docs', path: 'agent/' } }],
+          }
+        return { text: 'Read.' }
+      default:
+        return { text: 'Done.' }
+    }
+  })
+  const agent = await createAgent({
+    model,
+    skills: [{ name: 'docs', description: 'The docs', content: 'Read agent/ first.', files }],
+  })
+  await agent.run('read the docs', {
+    onEvent: (e) => {
+      if (e.type === 'step.tool-result') results.push(e.output)
+    },
+  })
+  assert.deepEqual(results[0], {
+    name: 'docs',
+    content: 'Read agent/ first.',
+    files: ['README.md'],
+    directories: ['agent', 'agent-web', 'app'],
+    note: '91 files: only the top level is listed - read_skill_file with a directory lists its files',
+  })
+  const listing = results[1] as { directory: string; files: string[] }
+  assert.equal(listing.directory, 'agent')
+  assert.equal(listing.files.length, 30)
+})
+
+test('skills: load_skill of a skill with up to 64 files lists every path, as before', async () => {
+  const files = Array.from({ length: 64 }, (_, i) => ({ path: `d/${i}.md`, content: String(i) }))
+  const results: unknown[] = []
+  const { model } = scriptedModel((info) =>
+    stageOf(info) === 'planner'
+      ? { text: plan(['Read']) }
+      : stageOf(info) === 'executor'
+        ? executorReply(info, [{ name: 'load_skill', args: { name: 'docs' } }])
+        : { text: 'Done.' },
+  )
+  const agent = await createAgent({
+    model,
+    skills: [{ name: 'docs', description: 'The docs', content: 'c', files }],
+  })
+  await agent.run('read', {
+    onEvent: (e) => {
+      if (e.type === 'step.tool-result') results.push(e.output)
+    },
+  })
+  assert.deepEqual(results[0], { name: 'docs', content: 'c', files: files.map((f) => f.path) })
+})
+
 test('tool search: a large catalogue starts small and find_tools activates the tool next step', async () => {
   const hit: string[] = []
   const tools = Object.fromEntries(

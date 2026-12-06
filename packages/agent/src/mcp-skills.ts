@@ -673,6 +673,31 @@ export const skillDirectoryListing = (
   }
 }
 
+/**
+ * What `load_skill` lists of a host's skill or a lesson: every file path while there are at most
+ * {@link MCP_SKILL_FILES_SHOWN_MAX}; past that, its top level - the root's files and its
+ * directories ({@link skillDirectoryListing}), each directory listed by `read_skill_file` - and a
+ * `note` that says so. The listing is a tool result: it stays in every later call of the step, and
+ * a skill of a few hundred files (a documentation set cut into sections) put thousands of tokens
+ * of paths into each of those calls.
+ */
+export const loadedSkillFiles = (
+  paths: readonly string[],
+): { files: string[]; directories?: string[]; more?: number; note?: string } => {
+  if (paths.length <= MCP_SKILL_FILES_SHOWN_MAX) return { files: [...paths] }
+  const top = skillDirectoryListing(
+    '',
+    '',
+    skillDirectoryChildren(paths, '') ?? { files: [], directories: [] },
+  )
+  return {
+    files: top.files,
+    directories: top.directories,
+    ...(top.more ? { more: top.more } : {}),
+    note: `${paths.length} files: only the top level is listed - read_skill_file with a directory lists its files`,
+  }
+}
+
 // ── a skill a server names by its URI (`skills/get`) ──────────────────────────
 //
 // The listing may be partial (Listing Skills: a host "MUST support loading a skill given only its

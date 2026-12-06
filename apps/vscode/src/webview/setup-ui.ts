@@ -1,7 +1,7 @@
 // The chat's own setup in the webview: the quick start card (pick a provider, paste its key - the
-// model is then picked from the provider's listing by the host), the model chip in the header
-// (switch the provider / the model, a model per role), and the settings panel (keys: connected,
-// replace, remove; what the agent may do, what it shares, which project instructions it reads).
+// model is then picked from the provider's listing by the host), the gear in the header, and the
+// settings panel (the models - a model per role -, keys: connected, replace, remove; what the agent
+// may do, what it shares, which project instructions it reads).
 // Plain DOM, every text through `textContent` - nothing here is markup from anyone. The key is
 // read from its field once, sent to the host and the field cleared: the webview keeps no key.
 import {
@@ -18,6 +18,7 @@ import {
   type SetupState,
 } from '../setup-names.ts'
 import type { HostMessage, WebviewMessage } from '../protocol.ts'
+import { QUICK_ALL, quickChoiceOf, quickModelChip, type QuickChip } from '../quick-model.ts'
 
 type Post = (message: WebviewMessage) => void
 type ModelsMessage = Extract<HostMessage, { type: 'models' }>
@@ -37,9 +38,15 @@ const el = <K extends keyof HTMLElementTagNameMap>(
 const shortModel = (id: string): string => (id.length > 28 ? `${id.slice(0, 27)}…` : id)
 
 export interface SetupUi {
-  /** The chip and the gear, for the header. */
-  chip: HTMLButtonElement
+  /** The gear, for the header. */
   gear: HTMLButtonElement
+  /**
+   * The quick model switch under the message box (the composer's model chip): undefined until
+   * the chat is set up. Reads the connected providers' listings (once each).
+   */
+  quickModel: () => QuickChip | undefined
+  /** A row of its menu picked: the main model changed as ⚙ → Models does, or Models opened. */
+  pickQuick: (id: string) => void
   /** The quick start card and the settings panel (placed by the page). */
   card: HTMLElement
   panel: HTMLElement
@@ -61,7 +68,6 @@ export const createSetupUi = (post: Post): SetupUi => {
   let saving = false
   let cardError = ''
   let panelOpen = false
-  let menuOpen = false
   /** The panel's "Replace" / "Add" of one provider's key, open in place. */
   let replacing: ProviderId | undefined
   let panelError = ''
@@ -77,19 +83,6 @@ export const createSetupUi = (post: Post): SetupUi => {
   const connected = (): ProviderId[] =>
     PROVIDERS.filter((p) => state?.keys[p] || (keyOptional(p) && !!state?.baseUrl))
 
-  // ── the chip ──
-  const chip = el('button', 'setup-chip')
-  chip.type = 'button'
-  chip.id = 'model-chip'
-  chip.addEventListener('click', () => {
-    if (!state?.ready) {
-      panelOpen = false
-      render()
-      return
-    }
-    menuOpen = !menuOpen
-    render()
-  })
   const gear = el('button', 'setup-gear')
   gear.type = 'button'
   gear.id = 'settings-button'
@@ -98,11 +91,10 @@ export const createSetupUi = (post: Post): SetupUi => {
   gear.textContent = '⚙'
   gear.addEventListener('click', () => {
     panelOpen = !panelOpen
-    menuOpen = false
     render()
   })
 
-  // ── the model rows (the chip's menu and the panel) ──
+  // ── the model rows (the settings panel) ──
   const roleRow = (role: ModelRole): HTMLElement => {
     const row = el('div', 'setup-role')
     const label = el('label', 'setup-role__label', ROLE_LABELS[role])
@@ -174,11 +166,6 @@ export const createSetupUi = (post: Post): SetupUi => {
   /** A role whose provider was switched before its listing came: set when it comes. */
   const pendingProvider = new Map<ModelRole, ProviderId>()
 
-  const menu = el('div', 'setup-menu')
-  menu.id = 'model-menu'
-  menu.setAttribute('role', 'dialog')
-  menu.setAttribute('aria-label', 'Models')
-
   // ── the card ──
   const card = el('section', 'setup-card')
   card.id = 'setup-card'
@@ -237,7 +224,7 @@ export const createSetupUi = (post: Post): SetupUi => {
       el(
         'p',
         'setup-note',
-        "Kept in VS Code's secret storage (your OS keychain) and sent only to that provider. The model is picked from its list for you - change it in the chip above.",
+        "Kept in VS Code's secret storage (your OS keychain) and sent only to that provider. The model is picked from its list for you - change it in the settings (⚙).",
       ),
     )
     form.addEventListener('submit', (event) => {
@@ -419,7 +406,7 @@ export const createSetupUi = (post: Post): SetupUi => {
       el(
         'p',
         'setup-note',
-        'Trusted workspaces, "Write code" mode. A new server is asked about before it starts; every call of its tools is asked in the chat. The project\'s servers (.mcp.json, .vscode/mcp.json) are listed off: switch on the ones you need.',
+        "Trusted workspaces, when the agent may ask for changes (not in a /review). A new server is asked about before it starts; every call of its tools is asked in the chat. The project's servers (.mcp.json, .vscode/mcp.json) are listed off: switch on the ones you need.",
       ),
     )
     for (const m of mcp?.servers ?? []) {
@@ -492,42 +479,7 @@ export const createSetupUi = (post: Post): SetupUi => {
     panel.append(more)
   }
 
-  const renderChip = () => {
-    const main = state?.main
-    chip.replaceChildren()
-    if (state?.ready && main) {
-      chip.append(
-        el('span', 'setup-chip__provider', PROVIDER_LABELS[main.provider]),
-        el('span', 'setup-chip__model', shortModel(main.model)),
-      )
-      chip.title = `${PROVIDER_LABELS[main.provider]} · ${main.model} - switch the model`
-      chip.setAttribute('aria-expanded', String(menuOpen))
-    } else {
-      chip.append(el('span', 'setup-chip__model', 'Set up'))
-      chip.title = 'Set up the agent'
-    }
-    menu.replaceChildren()
-    if (menuOpen && state?.ready) {
-      menu.append(roleRow('main'))
-      const details = el('details', 'setup-more')
-      details.append(el('summary', undefined, 'A model per role'))
-      details.append(roleRow('planner'), roleRow('synthesizer'))
-      if (state.planner || state.synthesizer) details.open = true
-      menu.append(details)
-      const keysLink = el('button', 'setup-small', 'Keys and settings…')
-      keysLink.type = 'button'
-      keysLink.addEventListener('click', () => {
-        menuOpen = false
-        panelOpen = true
-        render()
-      })
-      menu.append(keysLink)
-      chip.after(menu)
-    } else menu.remove()
-  }
-
   const render = () => {
-    renderChip()
     renderCard()
     renderPanel()
     const ready = state?.ready === true
@@ -535,14 +487,30 @@ export const createSetupUi = (post: Post): SetupUi => {
   }
 
   return {
-    chip,
     gear,
+    quickModel: () => {
+      if (!state?.ready) return undefined
+      return quickModelChip(state.main, connected(), (p) => modelsOf(p)?.models)
+    },
+    pickQuick: (id) => {
+      if (id === QUICK_ALL) {
+        panelOpen = true
+        render()
+        return
+      }
+      const choice = quickChoiceOf(id)
+      if (
+        !choice ||
+        (state?.main?.provider === choice.provider && state.main.model === choice.model)
+      )
+        return
+      post({ type: 'set-model', role: 'main', provider: choice.provider, model: choice.model })
+    },
     card,
     panel,
     state: () => state,
     openSettings: () => {
       panelOpen = true
-      menuOpen = false
       render()
     },
     onChange: (fn) => {

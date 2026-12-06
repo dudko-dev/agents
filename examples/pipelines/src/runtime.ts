@@ -24,6 +24,7 @@ import {
 } from './secrets.ts'
 import { executorConfig, type IExecutorConfig } from './config.ts'
 import { NATIVE_TOOL_NAMES, nativeTools } from './tools.ts'
+import { humanSpecOf, isHumanNode } from './human.ts'
 
 const cached = <T>(make: (env: object) => T) => {
   const seen = new WeakMap<object, T>()
@@ -105,6 +106,12 @@ export const engineIssues = (definition: unknown): IEngineIssue[] =>
 export const runProblemFor =
   (store: ISecretStore, servers: Readonly<Record<string, string>>) =>
   (doc: PipelineDocument): string | undefined => {
+    // A human step (`settings.human`, human.ts) is checked whole before a run reaches it.
+    for (const n of doc.nodes) {
+      if (!isHumanNode(n)) continue
+      const h = humanSpecOf(n)
+      if ('problem' in h) return h.problem
+    }
     for (const n of doc.nodes) {
       if (needsCatalog(n as PipelineNode) && n.mcpServers?.length) {
         return `node "${n.id}": name whole MCP servers or single tools of servers, not both`

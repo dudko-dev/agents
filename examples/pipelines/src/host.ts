@@ -3,8 +3,11 @@
 // Worker and the attempt's Workflow call. No `cloudflare:*`: the unit tests drive it in Node.
 import type { IJournalEntry, IRunSnapshot } from '@dudko.dev/agent'
 import type { IRunPort } from './attempt.ts'
+import type { IHumanAnswer } from './human.ts'
 import {
   RunCore,
+  type IFileView,
+  type IHumanParkInit,
   type IEventRow,
   type IRunInit,
   type IRunRecord,
@@ -78,7 +81,35 @@ export class RunHost implements IRunPort {
     return this.core.startFailed(attempt, error)
   }
 
+  async humanAnswer(nodeId: string, visit: number, answer: IHumanAnswer) {
+    return this.core.humanAnswer(nodeId, visit, answer)
+  }
+  async waitingHuman() {
+    return this.core.waitingHuman()
+  }
+  async putFile(file: IFileView & { base64: string }) {
+    return this.core.putFile(file)
+  }
+  async readFile(name: string, offset?: number) {
+    return this.core.readFile(name, offset)
+  }
+  async files() {
+    return this.core.files()
+  }
+
   // ── The attempt's port ─────────────────────────────────────────────────────
+  async humanPark(
+    attempt: number,
+    nodeId: string,
+    visit: number,
+    from: string[],
+    init: IHumanParkInit,
+  ) {
+    return this.core.humanPark(attempt, nodeId, visit, from, init)
+  }
+  async humanResolve(attempt: number, nodeId: string, visit: number) {
+    return this.core.humanResolve(attempt, nodeId, visit)
+  }
   async load(attempt: number) {
     return this.core.load(attempt)
   }
@@ -135,6 +166,13 @@ export const RUN_RPC_METHODS = [
   'cancel',
   'retry',
   'startFailed',
+  'humanAnswer',
+  'waitingHuman',
+  'putFile',
+  'readFile',
+  'files',
+  'humanPark',
+  'humanResolve',
   'load',
   'writeEngineEvents',
   'visitBegin',

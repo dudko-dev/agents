@@ -165,7 +165,7 @@ Every variable of this Worker is `SUPPORT_AGENT_*`; the swarm runtime underneath
 | `SUPPORT_AGENT_SESSION_MAX_TOKENS` | var | `300000` | Tokens of one chat |
 | `SUPPORT_AGENT_TURNS_PER_DAY` | var | `2000` | Turns a UTC day, everyone together (exact) |
 | `SUPPORT_AGENT_ASN_PER_MINUTE` / `_ASN_BURST` | var | `120` / `60` | Per network (ASN); `0` turns it off |
-| `SUPPORT_AGENT_RUN_MAX_TOKENS` | var | `60000` | One turn's token budget (the core's `limits.maxTotalTokens`) |
+| `SUPPORT_AGENT_RUN_MAX_TOKENS` | var | `60000` | One turn's token budget (the core's `limits.maxTotalTokens`; every call of the step counts the whole step so far, cached or not). A question about two packages - the skill, both indexes, the two longest sections, the answer - measures ~52k by the core's high estimate, ~40k real (`tests/budget.test.ts`); keep it so when the knowledge or the prompt grows |
 | `VISITOR_SECRET` | secret | - | The swarm gateway's: signs the anonymous cookie (32+ random characters) |
 
 Bindings keep plain names: `SESSION`, `LIMITER`, `COUNTER` (Durable Objects), `TURN` (Workflow),

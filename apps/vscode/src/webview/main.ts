@@ -4,7 +4,7 @@
 // `--awr-*` tokens to the editor's colours).
 import '@dudko.dev/agent-web-element'
 import { createBridgeFetch } from '../bridge.ts'
-import { MODE_HINTS, MODE_LABELS, WORK_MODES, isWorkMode, type WorkMode } from '../mode-names.ts'
+import { REVIEW_COMMAND, REVIEW_DESCRIPTION } from '../review-command.ts'
 import { BRIDGE_BASE_URL, hostMessageOf, type WebviewMessage } from '../protocol.ts'
 import { testRunView } from '../test-run.ts'
 import { createSetupUi } from './setup-ui.ts'
@@ -28,6 +28,7 @@ interface ChatElement extends HTMLElement {
   pageContext?: { extra: () => Record<string, string> } | undefined
   composer?: unknown
   renderToolCard?: (call: { name: string; status: string; output?: unknown }) => Node | undefined
+  run?: (goal: string) => Promise<unknown>
 }
 
 const vscode = acquireVsCodeApi()
@@ -54,58 +55,24 @@ const newConversation = (): void => {
   if (typeof chat.reset === 'function') chat.reset()
   else chat.session = undefined
 }
-/** The chat's mode as the host last said (the picker shows it; a pick goes to the host). */
-let mode: WorkMode = 'write'
-let picker: HTMLSelectElement | undefined
-
-const pickMode = (next: WorkMode): void => {
-  mode = next
-  if (picker) picker.value = next
-  vscode.postMessage({ type: 'mode', mode: next })
-}
-
-/** The header: the model chip, the mode picker (the host decides what each mode may do), the gear. */
+/** The header: past chats and the gear (the models are in its settings panel). */
 const header = (): HTMLElement => {
   const bar = document.createElement('div')
-  bar.className = 'mode-bar'
-  const label = document.createElement('label')
-  label.htmlFor = 'mode'
-  label.className = 'visually-hidden'
-  label.textContent = 'Mode'
-  const select = document.createElement('select')
-  select.id = 'mode'
-  for (const m of WORK_MODES) {
-    const option = document.createElement('option')
-    option.value = m
-    option.textContent = MODE_LABELS[m]
-    option.title = MODE_HINTS[m]
-    select.append(option)
-  }
-  select.value = mode
-  select.title = MODE_HINTS[mode]
-  select.addEventListener('change', () => {
-    if (isWorkMode(select.value)) {
-      select.title = MODE_HINTS[select.value]
-      pickMode(select.value)
-    }
-  })
-  picker = select
-  bar.append(chats.button, setup.chip, label, select, setup.gear)
+  bar.className = 'chat-bar'
+  bar.append(chats.button, setup.gear)
   return bar
 }
 
-/** `/mode <name>`: the same pick from the message box. */
-const modeCommand = {
-  name: 'mode',
-  description: `Switch the mode: ${WORK_MODES.join(' | ')}`,
+/**
+ * `/review [what]`: sent as it is - the host sees `/review` at the start of the turn and runs that
+ * turn alone on its read-only review agent (`review.ts`). The next message is the normal chat.
+ */
+const reviewCommand = {
+  name: REVIEW_COMMAND,
+  description: REVIEW_DESCRIPTION,
   group: 'Agent',
-  run: (args: string) => {
-    const want = args.trim().toLowerCase()
-    const found = WORK_MODES.find(
-      (m) => m === want || MODE_LABELS[m].toLowerCase() === want || m.split('-')[0] === want,
-    )
-    if (found) pickMode(found)
-  },
+  kind: 'prefix' as const,
+  transform: (args: string) => `/${REVIEW_COMMAND}${args.trim() ? ` ${args.trim()}` : ''}`,
 }
 /**
  * A test run under the answer: passed or failed, the counts, the first failure places - from the
@@ -143,6 +110,21 @@ const testRunCard = (output: unknown): Node | undefined => {
   return card
 }
 
+/** The quick model chip as last given to the chat (JSON: set again only when it changed). */
+let shownQuick = ''
+/**
+ * The composer: `/review`, and the quick model switch under the message box - the main model's
+ * name, its menu the connected providers' models and "All models…" (`quick-model.ts`).
+ */
+const composerOf = () => {
+  const quick = setup.quickModel()
+  shownQuick = JSON.stringify(quick ?? null)
+  return {
+    commands: [reviewCommand],
+    ...(quick ? { model: { ...quick, onSelect: (id: string) => setup.pickQuick(id) } } : {}),
+  }
+}
+
 /** The editor's context the host sent last (empty: nothing is shared). */
 let editorContext: Record<string, string> = {}
 const sharing = () => ({ extra: () => editorContext })
@@ -160,7 +142,7 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   // What the person is looking at in the editor, as the host gives it (each piece a switch of the
   // settings, all off by default): the chat's "Sharing" chip shows it before a message goes.
   el.pageContext = sharing()
-  el.composer = { commands: [modeCommand] }
+  el.composer = composerOf()
   el.renderToolCard = (call) =>
     call.name === 'run_tests' && call.status === 'done' ? testRunCard(call.output) : undefined
   if (sessionId) el.session = sessionId
@@ -180,6 +162,12 @@ const mount = (lang: string, sessionId: string | undefined): void => {
     setup.card.hidden = ready
   }
   setup.onChange(show)
+  // The quick model switch follows the host's setup (⚙ → Models changes it too).
+  setup.onChange(() => {
+    const next = JSON.stringify(setup.quickModel() ?? null)
+    if (next === shownQuick || !chat) return
+    chat.composer = composerOf()
+  })
   show(setup.state()?.ready ?? true)
   chat = el
   new MutationObserver(() => {
@@ -194,14 +182,11 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
   else if (message.type === 'context') {
     if (JSON.stringify(message.context) === JSON.stringify(editorContext)) return
     editorContext = message.context
-    // A new object: the chat draws the chip again.
+    // A new object: the chat draws its "Sharing" chip again.
     if (chat) chat.pageContext = sharing()
-  } else if (message.type === 'mode') {
-    mode = message.mode
-    if (picker) {
-      picker.value = mode
-      picker.title = MODE_HINTS[mode]
-    }
+  } else if (message.type === 'review') {
+    // "Agent: Review Changes": the same as typing `/review`.
+    void chat?.run?.(`/${REVIEW_COMMAND}`)
   } else if (message.type === 'new-chat') {
     newConversation()
     chats.setCurrent(undefined)

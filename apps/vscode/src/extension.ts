@@ -4,7 +4,7 @@
 // conventions, the write and git tools only when the workspace is trusted), the project's files
 // read for its conventions (`conventions.ts`), the diff review and the WorkspaceEdit
 // (`vscode-host.ts`), git (`vscode-git.ts`), the editor's context (`editor-context.ts`), the
-// commands' terminals, the code's symbols and problems, review comments, the chat's mode.
+// commands' terminals, the code's symbols and problems, review comments (`/review`).
 import {
   WELCOMED_STATE,
   WHERE_HINT_STATE,
@@ -35,14 +35,6 @@ import {
 } from './conventions.ts'
 import { CONTEXT_SWITCH_KEYS, editorContextOf, type ContextSwitches } from './editor-context.ts'
 import { createLocalGateway } from './gateway.ts'
-import {
-  DEFAULT_WORK_MODE,
-  MODE_HINTS,
-  MODE_LABELS,
-  WORK_MODES,
-  isWorkMode,
-  type WorkMode,
-} from './mode-names.ts'
 import { COMMAND_LIMITS } from './tools/command-policy.ts'
 import type { CommandSettings } from './tools/command-tools.ts'
 import { shellOf } from './tools/process.ts'
@@ -141,8 +133,6 @@ const readSettings = (): AgentSettings => {
 export interface TestApi {
   setModel(model: AgentModel | undefined): void
   handle(request: Request): Promise<Response>
-  /** The chat's mode, as the picker sets it. */
-  setMode(mode: WorkMode): Promise<void>
   /** The review findings shown as comments now. */
   reviewComments(): { fsPath: string; line: number; body: string }[]
   /** The code index's embedder (a fake: consent taken as given), and its status now. */
@@ -158,11 +148,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   const reviewer = createReviewer()
   const commands = createVscodeCommandHost()
   const reviewComments = createVscodeReviewHost()
-  const MODE_STATE = 'dudkoAgent.mode'
-  const workMode = (): WorkMode => {
-    const m = context.workspaceState.get<string>(MODE_STATE)
-    return isWorkMode(m) ? m : DEFAULT_WORK_MODE
-  }
   let report: ConventionsReport | undefined
 
   /** The `.claude` settings' permissions (deny / ask only), when that switch is on. */
@@ -331,7 +316,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     code: createVscodeCodeHost(),
     reviewComments,
     semantic,
-    workMode,
     conventions: loadConventions,
     editorContext: currentContext,
     sandboxRoot: vscode.Uri.joinPath(context.globalStorageUri, 'runs').fsPath,
@@ -382,28 +366,10 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       '@ext:dudko-dev.dudko-agent',
     )
 
-  /** The chat's mode: kept per workspace; the next turn's agent is built for it. */
-  const setMode = async (mode: WorkMode): Promise<void> => {
-    if (mode === workMode()) {
-      view?.postMode(mode)
-      return
-    }
-    await context.workspaceState.update(MODE_STATE, mode)
-    runner.invalidate()
-    view?.postMode(mode)
-  }
-  const chooseMode = async (): Promise<void> => {
-    const now = workMode()
-    const picked = await vscode.window.showQuickPick(
-      WORK_MODES.map((m) => ({
-        label: MODE_LABELS[m],
-        description: m === now ? 'now' : '',
-        detail: MODE_HINTS[m],
-        mode: m,
-      })),
-      { title: "Agent: the chat's mode" },
-    )
-    if (picked) await setMode(picked.mode)
+  /** "Agent: Review Changes": the chat opened, and `/review` sent in it (one read-only turn). */
+  const reviewChanges = async (): Promise<void> => {
+    await openChat()
+    view?.review()
   }
   view = new ChatViewProvider(
     context,
@@ -422,7 +388,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
       else openSettings()
     },
     currentContext,
-    { get: workMode, set: (m) => void setMode(m) },
     setup,
     {
       chats: {
@@ -495,7 +460,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
           : '- run unasked: none (dudkoAgent.terminal.allowedCommands is empty)',
       )
       lines.push(`- shell: ${commandSettings().shell.label}`)
-      lines.push('', `Mode: ${MODE_LABELS[workMode()]}`)
       lines.push('', `Editor facts from .vscode/settings.json: ${r.facts ? 'yes' : 'none'}`)
     }
     const doc = await vscode.workspace.openTextDocument({
@@ -534,7 +498,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     }),
     vscode.commands.registerCommand('dudkoAgent.mcpForgetConsent', () => mcp.forgetConsent()),
     mcp,
-    vscode.commands.registerCommand('dudkoAgent.chooseMode', chooseMode),
+    vscode.commands.registerCommand('dudkoAgent.reviewChanges', reviewChanges),
     vscode.commands.registerCommand('dudkoAgent.stopCommand', () => {
       // The host's set holds the background commands too; the runner's own are stopped with it.
       const n = Math.max(commands.stopAll(), runner.stopBackground())
@@ -603,8 +567,13 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   )
   entry.name = 'Agent: Open Chat'
   entry.text = '$(comment-discussion) Agent'
-  entry.tooltip = entryTooltip(process.platform)
   entry.command = 'dudkoAgent.openChat'
+  // The tooltip names the model in use (no control in the chat's header: the models are in ⚙).
+  const tooltipEntry = () => {
+    const { provider, id } = readSettings().model
+    entry.tooltip = entryTooltip(process.platform, { provider, id })
+  }
+  tooltipEntry()
   const showEntry = () => {
     if (statusBarEntryShown(vscode.workspace.getConfiguration('dudkoAgent').get('statusBar')))
       entry.show()
@@ -615,6 +584,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     entry,
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dudkoAgent.statusBar')) showEntry()
+      if (e.affectsConfiguration('dudkoAgent.model')) tooltipEntry()
     }),
   )
   void (async () => {
@@ -644,7 +614,6 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
         runner.invalidate()
       },
       handle: gateway.handle,
-      setMode,
       reviewComments: () => reviewComments.shown(),
       setIndexEmbedder: (embedder) => {
         codeIndex.setOverride(embedder)
