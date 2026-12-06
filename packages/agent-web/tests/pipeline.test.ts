@@ -8,7 +8,9 @@ import {
   PipelineNodeError,
   PipelineValidationError,
   preparePipeline,
+  PIPELINE_ROUTER_SYSTEM,
   renderPipelineNodeInput,
+  renderPipelineRoutePrompt,
   runPipelineGraph,
   testPipelineCondition,
   validatePipeline,
@@ -81,11 +83,12 @@ test('pipeline: a linear chain passes each output to the next node', async () =>
   const result = await p.run('do it')
 
   assert.deepEqual(p.order(), ['a', 'b', 'c'])
-  assert.deepEqual(p.calls[0].input, { request: 'do it', from: [], visit: 1 })
+  assert.deepEqual(p.calls[0].input, { request: 'do it', from: [], visit: 1, maxVisits: 3 })
   assert.deepEqual(p.calls[1].input, {
     request: 'do it',
     from: [{ nodeId: 'a', text: 'a output' }],
     visit: 1,
+    maxVisits: 3,
   })
   assert.equal(result.text, 'c output')
   assert.equal(result.runs, 3)
@@ -415,6 +418,7 @@ test('pipeline: a review loop ends when the condition is met', async () => {
     request: 'the request',
     from: [{ nodeId: 'reviewer', text: 'more detail please' }],
     visit: 2,
+    maxVisits: 3,
   })
 })
 
@@ -688,6 +692,91 @@ test('pipeline: the node input reads as plain text', () => {
       '(This is visit 2 of this step.)',
     ].join('\n\n'),
   )
+})
+
+// The website generator on a real model (Haiku): the reviewer's third and last visit sent the work
+// back towards a node whose visits were used up, and the run stopped at the limit with nothing
+// deployed - the node was never told where it stood. A visit knows its number against the cap, and
+// which of its routes lead only to nodes that cannot run again; the route call is told the same.
+test('pipeline: a visit knows its last visit and its closed routes', async () => {
+  const def = graph(
+    'writer',
+    [
+      { id: 'writer', name: 'Writer' },
+      {
+        id: 'reviewer',
+        routes: [{ label: 'approved' }, { label: 'revise' }],
+      },
+      { id: 'publisher' },
+    ],
+    [
+      edge('writer', 'reviewer'),
+      edge('reviewer', 'publisher', { kind: 'route', label: 'approved' }),
+      edge('reviewer', 'writer', { kind: 'route', label: 'revise' }),
+    ],
+    { maxNodeVisits: 2 },
+  )
+  const p = stubbed(def, {
+    reviewer: (input) => ({ text: 'more', route: input.visit < 2 ? 'revise' : 'approved' }),
+  })
+  await p.run()
+  assert.deepEqual(p.order(), ['writer', 'reviewer', 'writer', 'reviewer', 'publisher'])
+  const reviews = p.calls.filter((c) => c.nodeId === 'reviewer').map((c) => c.input)
+  // The first review: every route open.
+  assert.equal(reviews[0].closedRoutes, undefined)
+  assert.equal(reviews[0].maxVisits, 2)
+  // The second: its last visit, and "revise" leads only to the writer, whose 2 visits are used.
+  assert.deepEqual(reviews[1].closedRoutes, [{ label: 'revise', to: ['Writer'] }])
+  const text = renderPipelineNodeInput(reviews[1])
+  assert.match(text, /\(This is visit 2 of this step, of at most 2: its LAST visit in this run\.\)/)
+  assert.match(text, /Closed routes - [^\n]*"revise" \(to Writer\)/)
+  assert.doesNotMatch(text, /"approved"/)
+  // The router reads the same facts.
+  const route = renderPipelineRoutePrompt(def.nodes[1], 'Verdict: approved', reviews[1])
+  assert.match(route, /its LAST visit in this run/)
+  assert.match(route, /"revise" \(to Writer\)/)
+  assert.ok(route.indexOf('Closed routes') < route.indexOf("The step's answer"))
+  // Without a visit given, the route prompt is as it was.
+  assert.doesNotMatch(renderPipelineRoutePrompt(def.nodes[1], 'x'), /Closed routes|visit/)
+  // A first visit with a closed route still says so (it is not the bare request).
+  assert.match(
+    renderPipelineNodeInput({
+      request: 'r',
+      from: [],
+      visit: 1,
+      closedRoutes: [{ label: 'fix', to: ['Builder'] }],
+    }),
+    /^Request:\nr\n\n\(Closed routes - .*"fix" \(to Builder\)/s,
+  )
+  // A middle visit names the cap; one without a cap reads as before.
+  assert.match(
+    renderPipelineNodeInput({ request: 'r', from: [], visit: 2, maxVisits: 3 }),
+    /\(This is visit 2 of this step, of at most 3\.\)$/,
+  )
+  assert.match(
+    renderPipelineNodeInput({ request: 'r', from: [], visit: 2 }),
+    /\(This is visit 2 of this step\.\)$/,
+  )
+})
+
+test('pipeline: a route closes when the run itself has no visit left (maxRuns)', async () => {
+  const def = graph(
+    'a',
+    [{ id: 'a', routes: [{ label: 'go' }, { label: 'stay' }] }, { id: 'b' }],
+    [edge('a', 'b', { kind: 'route', label: 'go' })],
+    { maxRuns: 1 },
+  )
+  const p = stubbed(def, { a: { text: 'x', route: 'go' } })
+  await p.run()
+  // "stay" leads nowhere: not a closed route, just no edge.
+  assert.deepEqual(p.calls[0].input.closedRoutes, [{ label: 'go', to: ['b'] }])
+})
+
+test('pipeline: the route call reads the stated verdict, not the work again', () => {
+  // The router overruled "Verdict: approved" on a last round because a finding listed as a note
+  // fitted another route's description.
+  assert.match(PIPELINE_ROUTER_SYSTEM, /do not judge the work again/)
+  assert.match(PIPELINE_ROUTER_SYSTEM, /Verdict: <label>/)
 })
 
 // ── the scheduler, with a runner of your own ─────────────────────────────────
@@ -1395,6 +1484,7 @@ test('pipeline: a run may start at a node, handed the outputs it got before', as
     request: 'the request',
     from: [{ nodeId: 'writer', name: 'Writer', text: 'draft 2' }],
     visit: 1,
+    maxVisits: 3,
   })
   assert.equal(result.runs, 2)
   assert.equal(result.text, 'publisher output')

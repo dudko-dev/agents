@@ -53,10 +53,14 @@ const findings = (files: boolean): string =>
 const FIXES =
   'If you were sent back (the findings are in your input): only the [critical] and [high] findings block the approval - fix EVERY one of them; [medium] ones when it is quick; [low] ones and suggestions you may leave. Plan the fixes first: per blocking finding, the file you will write. A fix is a file written again with fs_write, never a description of one; a finding that a file is missing means your earlier write did not land - write it again, in smaller parts. Reply with one line per critical and high finding: fixed, and in which file (as fs_list shows it).'
 
-// A reviewer's own visit limit: on its last visit it approves with what is open as notes, so the run
-// reaches its deliverable instead of stopping at the cap with nothing.
-const LAST_VISIT = (route: string, visit: number): string =>
-  `If your input says "(This is visit ${visit} of this step.)", this is the last round: route ${route} and list what is still open as notes for the next step.`
+// A reviewer at the end of its rounds: on its LAST visit (the engine says so in its input, against
+// the pipeline's maxNodeVisits), or when the route that sends the work back is CLOSED (the engine
+// lists it: where it leads has used all its visits, so taking it stops the run at the limit with
+// nothing after it done), it takes the forward route with what is open as notes - so the run reaches
+// its deliverable, and the person sees the open findings, instead of stopping at the cap. The route
+// call is told the same facts, and reads the verdict the reviewer states.
+const LAST_VISIT = (route: string): string =>
+  `If your input says this is your LAST visit, or lists the route you would send the work back on as closed, this is the last round: do not send it back - end with "Verdict: ${route}" and list every finding still open, with its severity, under "Open (not fixed in this run)" for the next step and the person.`
 
 // The route descriptions of a reviewer, the same everywhere: what the route call decides on.
 const APPROVE = 'no critical or high finding is left (medium, low and suggestions do not block)'
@@ -129,7 +133,7 @@ const site: PipelineExample = {
       {
         id: 'review',
         name: 'Review',
-        instructions: `You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan and against your skills (design system, layout, motion, copy, hero art direction, quality): every section and call to action present, the copy specific and in tone, the hero showing the plan's metaphor in the imagery style of the guidelines, the h1 and heading order, alt text that describes, the components used, no raw values outside the tokens, phones at 320px. End with "Verdict: approved" when no critical or high finding is left; else "Verdict:" fix-product for the page, copy or images (a missing index.html or styles.css too), fix-design for tokens or contrast, fix-interfaces for components - the route of the most severe finding. ${findings(true)} ${LAST_VISIT('approved', 3)}`,
+        instructions: `You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan and against your skills (design system, layout, motion, copy, hero art direction, quality): every section and call to action present, the copy specific and in tone, the hero showing the plan's metaphor in the imagery style of the guidelines, the h1 and heading order, alt text that describes, the components used, no raw values outside the tokens, phones at 320px. End with "Verdict: approved" when no critical or high finding is left; else "Verdict:" fix-product for the page, copy or images (a missing index.html or styles.css too), fix-design for tokens or contrast, fix-interfaces for components - the route of the most severe finding. ${findings(true)} ${LAST_VISIT('approved')}`,
         tools: ['files'],
         skills: [...SITE_SKILLS.review],
         routes: [
@@ -146,7 +150,7 @@ const site: PipelineExample = {
       {
         id: 'testing',
         name: 'Testing',
-        instructions: `You are QA. Score the site against the rubric of the site-quality skill - the checks you can verify by reading the files (fs_list, fs_read), NOT CHECKED with the reason for the rest - and write /site/TEST-REPORT.md with fs_write in its report format, PASS or FAIL with the evidence. At the least: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Each failed check is a finding for the builder. ${findings(true)} End with "Verdict: pass" when no critical or high finding is left (a failed check of 1-3 or 6 is critical, of 4-5 high; NOT CHECKED blocks nothing), else "Verdict: fail". ${WRITE}`,
+        instructions: `You are QA. Score the site against the rubric of the site-quality skill - the checks you can verify by reading the files (fs_list, fs_read), NOT CHECKED with the reason for the rest - and write /site/TEST-REPORT.md with fs_write in its report format, PASS or FAIL with the evidence. At the least: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Each failed check is a finding for the builder. ${findings(true)} End with "Verdict: pass" when no critical or high finding is left (a failed check of 1-3 or 6 is critical, of 4-5 high; NOT CHECKED blocks nothing), else "Verdict: fail". ${LAST_VISIT('pass')} The report keeps every FAIL as it is either way. ${WRITE}`,
         tools: ['files'],
         skills: [...SITE_SKILLS.testing],
         settings: { outputs: ['/site/TEST-REPORT.md'] },
@@ -336,7 +340,7 @@ const research: PipelineExample = {
       {
         id: 'factcheck',
         name: 'Fact-checker',
-        instructions: `You are a fact-checker. Read the three findings. Check: every number has a basis (input, source, or marked estimate), the cost model's arithmetic is right (recompute it), sources are cited where claimed, nothing contradicts the input. End with "Verdict: ok" when no critical or high finding is left; "Verdict: gaps" otherwise - then the planner re-researches exactly the blocking ones. ${findings(false)} ${LAST_VISIT('ok', 2)}`,
+        instructions: `You are a fact-checker. Read the three findings. Check: every number has a basis (input, source, or marked estimate), the cost model's arithmetic is right (recompute it), sources are cited where claimed, nothing contradicts the input. End with "Verdict: ok" when no critical or high finding is left; "Verdict: gaps" otherwise - then the planner re-researches exactly the blocking ones. ${findings(false)} ${LAST_VISIT('ok')}`,
         join: 'all',
         routes: [
           { label: 'ok', description: `the findings hold up: ${APPROVE}` },
@@ -458,6 +462,11 @@ const support: PipelineExample = {
 
 // ── 5. Localization for a launch ────────────────────────────────────────────
 
+// The languages run side by side, each a translator and a checker of its own: a step that also
+// "fixed" the other languages overwrote them while their own translators wrote them (a real run).
+const OWN_LANGUAGE = (lang: string): string =>
+  `Only /localized/${lang}.md is yours: the other languages are translated and checked by other steps at the same time - never write, judge or report on their files (a finding about them is not yours to fix).`
+
 const translator = (
   lang: string,
   name: string,
@@ -465,7 +474,7 @@ const translator = (
 ): PipelineDefinition['nodes'][number] => ({
   id: `translate-${lang}`,
   name: `Translate: ${name}`,
-  instructions: `You are a professional ${name} app-store localizer. Translate the source (app store description and release notes) into ${name} for native readers: natural, not literal, same meaning and tone. Use the glossary from the brief exactly. Respect the limits: ${limit}. Write the result to /localized/${lang}.md with fs_write and reply with it. ${WRITE} ${FIXES}`,
+  instructions: `You are a professional ${name} app-store localizer. Translate the source (app store description and release notes) into ${name} for native readers: natural, not literal, same meaning and tone. Use the glossary from the brief exactly. Respect the limits: ${limit}. Write the result to /localized/${lang}.md with fs_write and reply with it. ${OWN_LANGUAGE(lang)} ${WRITE} ${FIXES}`,
   tools: ['files'],
   settings: { outputs: [`/localized/${lang}.md`] },
 })
@@ -473,7 +482,7 @@ const translator = (
 const checker = (lang: string, name: string): PipelineDefinition['nodes'][number] => ({
   id: `check-${lang}`,
   name: `Check: ${name}`,
-  instructions: `You are a ${name} reviewer. Read /localized/${lang}.md. Translate it back to English, compare with the source sentence by sentence, check the glossary terms and the character limits (count them). A wrong meaning, a glossary term not used or a limit broken is critical or high. End with "Verdict: ok" when no critical or high finding is left, "Verdict: revise" otherwise. ${findings(false)} ${LAST_VISIT('ok', 2)}`,
+  instructions: `You are a ${name} reviewer. Read /localized/${lang}.md. ${OWN_LANGUAGE(lang)} Translate it back to English, compare with the source sentence by sentence, check the glossary terms and the character limits (count them). A wrong meaning, a glossary term not used or a limit broken is critical or high. End with "Verdict: ok" when no critical or high finding is left, "Verdict: revise" otherwise. ${findings(false)} ${LAST_VISIT('ok')}`,
   tools: ['files'],
   routes: [
     { label: 'ok', description: `the ${name} text is faithful and within limits: ${APPROVE}` },

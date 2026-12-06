@@ -2,7 +2,12 @@
 // checked by both validators, its tools ones the in-browser mode has, its card complete.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { preparePipeline, runPipelineGraph, validatePipeline } from '@dudko.dev/agent-web'
+import {
+  preparePipeline,
+  renderPipelineNodeInput,
+  runPipelineGraph,
+  validatePipeline,
+} from '@dudko.dev/agent-web'
 import { validatePipelineDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
 import { EXAMPLES, exampleDocument } from '../src/examples.ts'
 
@@ -101,6 +106,57 @@ test('the website generator: a reviewer that never approves ends the run at a li
   assert.equal(order.filter((o) => o.startsWith('product#')).length, 3)
   assert.equal(order.at(-1), 'review#3')
   assert.ok(result.runs <= 30)
+})
+
+// The website generator on a real model (Haiku 5.5, Studio, 2026-12): Review sent the work back on
+// each of its three visits - fix-product, fix-product, then fix-design on the third, though it had
+// written "Verdict: approved" there (the route call judged the work again) - and the run stopped at
+// Product's cap with nothing tested or deployed. Now the engine tells a visit it is the LAST one and
+// which of its routes are CLOSED, and every reviewer of the examples sends nothing back then: a
+// reviewer and tests that keep finding blocking issues still reach Deploy, with them as notes.
+test('the website generator: a reviewer and tests that never approve on their own reach Deploy on their last round', async () => {
+  const site = EXAMPLES.find((e) => e.id === 'website')!.definition
+  const order: string[] = []
+  const inputs: Record<string, string> = {}
+  const result = await runPipelineGraph(
+    preparePipeline(site),
+    async (node, input) => {
+      order.push(`${node.id}#${input.visit}`)
+      const text = renderPipelineNodeInput(input)
+      inputs[`${node.id}#${input.visit}`] = text
+      // As the model was told: on the last round, the forward route.
+      const lastRound = /its LAST visit/.test(text) || /Closed routes/.test(text)
+      const route =
+        node.id === 'review'
+          ? lastRound
+            ? 'approved'
+            : input.visit === 2
+              ? 'fix-design'
+              : 'fix-product'
+          : node.id === 'testing'
+            ? lastRound
+              ? 'pass'
+              : 'fail'
+            : undefined
+      return { text: `${node.id} ${input.visit}`, ...(route ? { route } : {}) }
+    },
+    { input: 'a site' },
+  )
+  assert.equal(result.stoppedBy, undefined, order.join(' '))
+  assert.deepEqual(order.slice(-3), ['testing#1', 'deploy#1', 'verify#1'])
+  assert.match(inputs['review#3'], /of at most 3: its LAST visit/)
+  // Product has had its three visits: the tests' "fail" is closed, and they are told so.
+  assert.match(inputs['testing#1'], /Closed routes - [^\n]*"fail" \(to Product\)/)
+  // Each example's reviewers and testers are told what to do then.
+  for (const e of EXAMPLES) {
+    for (const n of e.definition.nodes.filter((x) => (x.routes?.length ?? 0) >= 2)) {
+      assert.match(
+        n.instructions ?? '',
+        /LAST visit, or lists the route .* as closed/,
+        `${e.id}/${n.id}`,
+      )
+    }
+  }
 })
 
 // ── Every example converges and makes its deliverable ────────────────────────

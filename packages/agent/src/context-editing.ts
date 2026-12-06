@@ -75,6 +75,27 @@ const estimate = (messages: ModelMessage[]): number => {
   }
 }
 
+// The results the model has not read yet: those of the last tool message (the round that just
+// ran). They are never cleared: a round that read seven files and was shown three of them and four
+// stubs read the four again, round after round - a real model re-read a site 25 times in one step
+// and never wrote its report.
+const unreadOf = (messages: ModelMessage[]): Set<string> => {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i] as ModelMessage
+    if (m.role === 'tool') {
+      return new Set(
+        Array.isArray(m.content)
+          ? (m.content as { type: string }[]).flatMap((p, j) =>
+              p.type === 'tool-result' ? [`${i}:${j}`] : [],
+            )
+          : [],
+      )
+    }
+    if (m.role === 'assistant') return new Set()
+  }
+  return new Set()
+}
+
 // A stateful clearer for one loop: call it with each round's messages.
 export const createToolResultClearer = (
   opts: IToolResultClearing,
@@ -107,9 +128,13 @@ export const createToolResultClearer = (
     if (before <= opts.triggerTokens) {
       return edited
     }
-    const positions = positionsOf(messages)
+    // The `keep` most recent results stay, and every result of the last round, which the model
+    // has not seen yet.
+    const unread = unreadOf(messages)
+    const positions = positionsOf(messages).filter((pos) => !unread.has(pos))
+    const keepRead = Math.max(0, keep - unread.size)
     let added = 0
-    for (const pos of positions.slice(0, Math.max(0, positions.length - keep))) {
+    for (const pos of positions.slice(0, Math.max(0, positions.length - keepRead))) {
       if (!cleared.has(pos)) {
         cleared.add(pos)
         added += 1

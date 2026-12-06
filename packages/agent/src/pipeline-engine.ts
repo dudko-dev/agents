@@ -127,6 +127,20 @@ export interface PipelineNodeInput {
   from: PipelineNodeSource[]
   // 1 for the first visit of this node.
   visit: number
+  // The most visits a node may have in this run (limits.maxNodeVisits): with `visit`, the node
+  // knows its last one. Set by runPipelineGraph.
+  maxVisits?: number
+  // The node's routes that can no longer go anywhere when this visit starts: every node the route
+  // leads to has used all its visits (or the run all of its), so taking it ends that way at the
+  // limit. A fact for the node and its route call, never a change to what the route does. Set by
+  // runPipelineGraph; absent when none is closed.
+  closedRoutes?: PipelineClosedRoute[]
+}
+
+export interface PipelineClosedRoute {
+  label: string
+  // The nodes it leads to, by name (their id when unnamed).
+  to: string[]
 }
 
 export interface PipelineNodeOutput {
@@ -1053,13 +1067,42 @@ const titleOf = (source: { nodeId: string; name?: string }): string => source.na
 // The node's input as the plain text its agent reads: the request, then each predecessor's output
 // under its name.
 export const renderPipelineNodeInput = (input: PipelineNodeInput): string => {
-  if (input.from.length === 0 && input.visit <= 1) return input.request
+  const limits = renderPipelineVisitLimits(input)
+  if (input.from.length === 0 && input.visit <= 1 && !limits) return input.request
   const parts = [`Request:\n${input.request}`]
   for (const source of input.from) {
     parts.push(`Output of "${titleOf(source)}":\n${source.text}`)
   }
-  if (input.visit > 1) parts.push(`(This is visit ${input.visit} of this step.)`)
+  if (limits) parts.push(limits)
   return parts.join('\n\n')
+}
+
+// Where a visit stands against the run's limits, in words the node and its route call both read:
+// which visit this is (and whether it is the last one), and which of its routes are closed. Empty
+// on a first visit with every route open.
+export const renderPipelineVisitLimits = (
+  input: Pick<PipelineNodeInput, 'visit' | 'maxVisits' | 'closedRoutes'>,
+): string => {
+  const lines: string[] = []
+  if (input.visit > 1) {
+    const max = input.maxVisits
+    lines.push(
+      max === undefined
+        ? `(This is visit ${input.visit} of this step.)`
+        : input.visit >= max
+          ? `(This is visit ${input.visit} of this step, of at most ${max}: its LAST visit in this run.)`
+          : `(This is visit ${input.visit} of this step, of at most ${max}.)`,
+    )
+  }
+  const closed = (input.closedRoutes ?? []).filter((r) => r && typeof r.label === 'string')
+  if (closed.length) {
+    lines.push(
+      `(Closed routes - where they lead has used all its visits, so taking one stops that way at the limit and the steps after it do not run: ${closed
+        .map((r) => `"${r.label}"${r.to.length ? ` (to ${r.to.join(', ')})` : ''}`)
+        .join('; ')}.)`,
+    )
+  }
+  return lines.join('\n')
 }
 
 // The check after a node answered (`checkNode` of createPipeline): what the host found the answer
@@ -1101,16 +1144,26 @@ export const withPipelineCheckNote = (text: string, problems: string[]): string 
 
 export const PIPELINE_ROUTER_SYSTEM =
   'You are the Router of one step in a pipeline of agents. The step has answered. Pick the ONE ' +
-  'route label that fits its answer, from the list you are given. Answer with a label exactly as ' +
-  'it is written in the list, and nothing else. Where the answer has a `reason` field, say in it, ' +
-  "in one short sentence, what in the step's answer decided the route."
+  'route label that fits its answer, from the list you are given. You read the decision, you do ' +
+  'not judge the work again: when the answer states its decision with one of the labels (a ' +
+  'closing "Verdict: <label>", say), that label is the route, even where findings it lists as ' +
+  "notes would fit another route's description; the descriptions decide only when the answer " +
+  'names no label. Answer with a label exactly as it is written in the list, and nothing else. ' +
+  'Where the answer has a `reason` field, say in it, in one short sentence, what in the ' +
+  "step's answer decided the route."
 
 // Enough of a long answer to judge it by: verdicts tend to sit at the end.
 const ROUTER_HEAD_CHARS = 2000
 const ROUTER_TAIL_CHARS = 6000
 
 // The prompt of the small call that picks a route.
-export const renderPipelineRoutePrompt = (node: PipelineNode, text: string): string => {
+export const renderPipelineRoutePrompt = (
+  node: PipelineNode,
+  text: string,
+  // The visit the answer comes from (`PipelineNodeInput`): its role may say what to do on its last
+  // visit, or when a route is closed - the route call is told the same facts as the step was.
+  input?: Pick<PipelineNodeInput, 'visit' | 'maxVisits' | 'closedRoutes'>,
+): string => {
   const routes = (node.routes ?? [])
     .map((r) => `- ${r.label}${r.description ? `: ${r.description}` : ''}`)
     .join('\n')
@@ -1122,6 +1175,7 @@ export const renderPipelineRoutePrompt = (node: PipelineNode, text: string): str
     `Step: ${titleOf({ nodeId: node.id, name: node.name })}`,
     node.instructions ? `Its role:\n${node.instructions}` : '',
     `Routes:\n${routes}`,
+    input ? renderPipelineVisitLimits(input) : '',
     `The step's answer:\n${answer}`,
     'Which route? Answer with one label from the list.',
   ]
@@ -1498,6 +1552,26 @@ export const runPipelineGraph = async <E = never>(
     halt(abortError())
   }
 
+  // The node's routes whose every target can no longer run (its visits used, or the run's), as
+  // this visit starts - the visit itself counted.
+  const closedRoutesOf = (node: PipelineNode): { closedRoutes?: PipelineClosedRoute[] } => {
+    const closed: PipelineClosedRoute[] = []
+    const full = (id: string) => (visits.get(id) ?? 0) >= plan.maxNodeVisits || runs >= plan.maxRuns
+    for (const { label } of node.routes ?? []) {
+      const to = (plan.outgoing.get(node.id) ?? [])
+        .map(({ edge }) => edge)
+        .filter((e) => e.when?.kind === 'route' && e.when.label === label)
+        .map((e) => e.to)
+      if (to.length && to.every(full)) {
+        closed.push({
+          label,
+          to: [...new Set(to)].map((id) => titleOf({ nodeId: id, name: plan.nodes.get(id)?.name })),
+        })
+      }
+    }
+    return closed.length ? { closedRoutes: closed } : {}
+  }
+
   const visit = async (nodeId: string, activations: Activation[]): Promise<void> => {
     const node = plan.nodes.get(nodeId) as PipelineNode
     const number = (visits.get(nodeId) ?? 0) + 1
@@ -1510,7 +1584,13 @@ export const runPipelineGraph = async <E = never>(
     try {
       output = await runNode(
         node,
-        { request: options.input, from: activations.map((a) => ({ ...a.source })), visit: number },
+        {
+          request: options.input,
+          from: activations.map((a) => ({ ...a.source })),
+          visit: number,
+          maxVisits: plan.maxNodeVisits,
+          ...closedRoutesOf(node),
+        },
         {
           signal: stopper.signal,
           pipeline: definition,

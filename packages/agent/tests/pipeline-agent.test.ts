@@ -194,6 +194,42 @@ test('pipeline: two agents and a routed edge, through the real createAgent', asy
   }
 })
 
+// A reviewer on its last visit, whose "revise" leads only to a writer with no visit left: the node
+// and its route call are both told (a real run on Haiku stopped at the cap because neither was).
+test('pipeline: the node and its route call are told the last visit and the closed routes', async () => {
+  let routed = 0
+  const llm = await startLocalOpenAI((req) =>
+    systemOf(req).includes('You are the Router')
+      ? { text: JSON.stringify({ route: routed++ === 0 ? 'revise' : 'approve' }) }
+      : script('')(req),
+  )
+  const loop: PipelineDefinition = {
+    ...definition,
+    entry: 'writer',
+    edges: [...definition.edges, { id: 'back', from: 'writer', to: 'reviewer' }],
+    limits: { maxNodeVisits: 2 },
+  }
+  const pipeline = createPipeline(loop, {
+    resolveNode: nodeResolver({ base: baseConfig(llm.baseURL) }),
+  })
+  try {
+    const result = await pipeline.run({ input: 'Check my text' })
+    assert.equal(result.text, 'publisher says done')
+    const routes = llm.requests.filter((r) => systemOf(r).includes('You are the Router'))
+    assert.equal(routes.length, 2)
+    assert.doesNotMatch(userOf(routes[0]), /Closed routes|LAST visit/)
+    assert.match(userOf(routes[1]), /visit 2 of this step, of at most 2: its LAST visit/)
+    assert.match(userOf(routes[1]), /Closed routes - [^\n]*"revise" \(to writer\)/)
+    const plans = llm.requests.filter(
+      (r) => roleOf(r) === 'reviewer' && systemOf(r).includes('You are the Planner'),
+    )
+    assert.match(userOf(plans[1]), /"revise" \(to writer\)/)
+  } finally {
+    await pipeline.close()
+    await llm.close()
+  }
+})
+
 test('pipeline: an answer that is not a label is no route', async () => {
   const llm = await startLocalOpenAI(script('ship-it'))
   const pipeline = createPipeline(definition, {

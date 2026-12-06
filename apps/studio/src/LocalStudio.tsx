@@ -92,7 +92,7 @@ import { SitePreview } from './SitePreview.tsx'
 import { createDeployTools, deployFolder, type Deployment } from './deploy.ts'
 import { DeployCard } from './DeployCard.tsx'
 import { publish, PublishGate, tokenRef, type PublishTarget } from './publish.ts'
-import { checkNodeOutputs, configureNode } from './node-tools.ts'
+import { checkNodeOutputs, concurrentOutputsOf, configureNode } from './node-tools.ts'
 
 type Tab = 'editor' | 'runs'
 
@@ -1424,6 +1424,9 @@ export const LocalStudio = ({
     [keyed],
   )
 
+  // The files of the nodes that may run at the same time as each node: its writes to them are
+  // refused (node-tools.ts, concurrentOutputsOf).
+  const foreignOutputs = useMemo(() => concurrentOutputsOf(definition ?? EMPTY), [definition])
   const resolveNode = useCallback(
     async (node: PipelineNode) => {
       const models: Record<string, ModelInput> = {}
@@ -1448,10 +1451,23 @@ export const LocalStudio = ({
         skills: skillRegistry,
         // A node on the model on this device keeps the core's caps (its window is small).
         configure: (config, n) =>
-          configureNode(config, n, { ...nodeTools, onDevice: onDevice && n.model === undefined }),
+          configureNode(config, n, {
+            ...nodeTools,
+            onDevice: onDevice && n.model === undefined,
+            foreignOutputs: foreignOutputs.get(n.id),
+          }),
       })(node)
     },
-    [defaultModel, keys, toolRegistry, mcpRegistry, skillRegistry, nodeTools, onDevice],
+    [
+      defaultModel,
+      keys,
+      toolRegistry,
+      mcpRegistry,
+      skillRegistry,
+      nodeTools,
+      onDevice,
+      foreignOutputs,
+    ],
   )
   // What each node wrote into the workspace this run (fs_write, generate_image): on its card.
   const [produced, setProduced] = useState<Record<string, string[]>>({})

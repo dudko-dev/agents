@@ -78,6 +78,35 @@ const config = (baseURL: string, extra: Partial<IAgentConfig>): IAgentConfig => 
   ...extra,
 })
 
+// A real model read seven files in one round and was shown three of them and four stubs: it read
+// the four again, round after round, and never wrote what it read them for. The round the model
+// has not seen yet is never cleared.
+test('createToolResultClearer: never clears the results of the round the model has not seen', () => {
+  const clear = createToolResultClearer({ triggerTokens: 30, keep: 1 })
+  const big = 'x'.repeat(200)
+  const part = (id: string) => ({
+    type: 'tool-result' as const,
+    toolCallId: id,
+    toolName: 'read',
+    output: { type: 'text' as const, value: big },
+  })
+  const round = (...ids: string[]): ModelMessage => ({ role: 'tool', content: ids.map(part) })
+  const call: ModelMessage = { role: 'assistant', content: 'reading' }
+  const first: ModelMessage[] = [{ role: 'user', content: 'go' }, call, round('a', 'b', 'c', 'd')]
+  const values = (msgs: ModelMessage[]) =>
+    msgs
+      .filter((m) => m.role === 'tool')
+      .flatMap((m) =>
+        (m.content as { output?: { value: unknown } }[]).map((p) => p.output?.value as string),
+      )
+  // All four results of the round just run stay, though only one is "kept".
+  assert.deepEqual(values(clear(first)), [big, big, big, big])
+  // The next round: the earlier ones (now read) are cleared, the new one stays.
+  const after = values(clear([...first, call, round('e')]))
+  assert.equal(after.filter((v) => /cleared/.test(v)).length, 4)
+  assert.equal(after.at(-1), big)
+})
+
 test('tool loop: stale results are cleared on the wire, reported; tools keep declaration order', async () => {
   const big = 'y'.repeat(4000)
   const executorRequests: IChatRequest[] = []

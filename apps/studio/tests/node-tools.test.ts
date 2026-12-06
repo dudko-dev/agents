@@ -2,11 +2,18 @@
 // question to the person, whatever the base config or a mode says.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
+import {
+  createFileTools,
+  fileToolBindingOf,
+  VirtualFileSystem,
+  type BrowserAgentConfig,
+} from '@dudko.dev/agent-web'
 import {
   agentSettingsConfig,
   checkNodeOutputs,
+  concurrentOutputsOf,
   configureNode,
+  guardConcurrentWrites,
   imageFolderOf,
   MAX_NODE_OUTPUTS,
   NODE_AGENT_DEFAULTS,
@@ -180,4 +187,65 @@ test('the check: a declared file that is missing or empty is a problem, with how
   // A read that throws is a missing file, not a failed node.
   const broken = { read: async () => Promise.reject(new Error('gone')) }
   assert.equal((await checkNodeOutputs(broken, node)).length, 3)
+})
+
+// A real run of the localization example: the Russian translator, sent back with a finding about
+// the German and Spanish files, rewrote them while their own translators wrote them, and the German
+// checker judged the Russian translator's German. A node may not write a file another node that
+// runs at the same time declares.
+test('a node cannot write the files of a node that runs at the same time as it', async () => {
+  const { EXAMPLES } = await import('../src/examples.ts')
+  const def = (id: string) => EXAMPLES.find((e) => e.id === id)!.definition
+  const loc = concurrentOutputsOf(def('localize'))
+  assert.equal(loc.get('translate-ru')?.get('/localized/de.md'), 'Translate: German')
+  assert.equal(loc.get('translate-ru')?.has('/localized/ru.md'), false, 'its own file')
+  assert.equal(loc.get('check-de')?.get('/localized/ru.md'), 'Translate: Russian')
+  assert.equal(
+    loc.get('check-de')?.has('/localized/de.md'),
+    false,
+    'its own translator runs before',
+  )
+  assert.equal(loc.has('handoff'), false, 'after the join, nothing runs beside it')
+  // The desks share the replies file they each declare; the bug desk's bug file is its own.
+  const desks = concurrentOutputsOf(def('support'))
+  assert.equal(desks.get('billing')?.has('/support/replies.md'), false)
+  assert.equal(desks.get('billing')?.get('/support/bugs.md'), 'Bug desk')
+  // The launch editor runs after the writers: it may rewrite their files.
+  assert.equal(concurrentOutputsOf(def('launch')).has('editor'), false)
+  // A chain with a loop has nothing concurrent.
+  assert.equal(concurrentOutputsOf(def('website')).size, 0)
+
+  const vfs = new VirtualFileSystem({ memory: true })
+  const tools = createFileTools(vfs) as Record<
+    string,
+    { execute: (i: unknown, o: unknown) => Promise<unknown> }
+  >
+  const guarded = guardConcurrentWrites(tools, loc.get('translate-ru'))
+  const opts = { toolCallId: 't', messages: [] }
+  await assert.rejects(
+    guarded.fs_write.execute({ path: 'localized//de.md', content: 'x' }, opts),
+    /"\/localized\/de.md" is the work of "Translate: German"/,
+  )
+  await assert.rejects(guarded.fs_delete.execute({ path: '/localized/es.md' }, opts), /Spanish/)
+  assert.equal(await vfs.read('/localized/de.md'), undefined)
+  await guarded.fs_write.execute({ path: '/localized/ru.md', content: 'ru' }, opts)
+  assert.equal((await vfs.read('/localized/ru.md'))?.content, 'ru')
+  // Reading is as before, and the tools keep the binding the runner reads.
+  assert.equal(guarded.fs_read, tools.fs_read)
+  assert.deepEqual(fileToolBindingOf(guarded.fs_write), fileToolBindingOf(tools.fs_write))
+  assert.ok(fileToolBindingOf(guarded.fs_write))
+  // configureNode applies it to the node's tools; no foreign files, the tools are untouched.
+  const config = configureNode(
+    { ...base, tools: tools as never },
+    { tools: ['files'] },
+    { onApproval, foreignOutputs: loc.get('translate-ru') },
+  )
+  await assert.rejects(
+    (config.tools as typeof tools).fs_write.execute(
+      { path: '/localized/de.md', content: 'x' },
+      opts,
+    ),
+    /Translate: German/,
+  )
+  assert.equal(guardConcurrentWrites(tools, undefined), tools)
 })

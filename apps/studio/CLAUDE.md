@@ -44,7 +44,12 @@
   them first and declares them (`settings.outputs`, checked after every visit by `checkNodeOutputs`
   in `node-tools.ts` - the core's `checkNode`: asked again once, then the facts under its answer),
   and every reviewer grades findings critical / high / medium / low / suggestion with ONE rule (only
-  critical and high send work back - `findings()`, `FIXES`, `APPROVE` in `examples.ts`). A node's
+  critical and high send work back - `findings()`, `FIXES`, `APPROVE` in `examples.ts`); on its LAST
+visit, or with the route that sends work back CLOSED (the engine says both in the node's input and
+to its route call), a reviewer sends nothing back and lists what is open (`LAST_VISIT`). A node may
+not write a file that a node which can run at the same time declares (`concurrentOutputsOf`,
+`guardConcurrentWrites` in `node-tools.ts`: parallel translators overwrote each other's files on a
+real model). A node's
   step has `NODE_STEP_TIMEOUT_MS` (10 minutes), not the core's 120 s: a page written in one call ran
   past it and was lost. Node tools
   beyond files (`src/node-tools.ts`, `configureNode`): `images` -> the core's `media` (generate_image

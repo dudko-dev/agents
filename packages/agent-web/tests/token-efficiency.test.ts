@@ -62,6 +62,34 @@ test('createToolResultClearer: clears the oldest results past the trigger, stick
   assert.match(shrunk[1].content[0].output?.value as string, /cleared/)
 })
 
+// A real model read seven files in one round and was shown three of them and four stubs: it read
+// the four again, round after round, and never wrote what it read them for. The round the model
+// has not seen yet is never cleared.
+test('createToolResultClearer: never clears the results of the round the model has not seen', () => {
+  const clear = createToolResultClearer({ triggerTokens: 30, keep: 1 })
+  const big = 'x'.repeat(200)
+  const part = (id: string) => ({
+    type: 'tool-result',
+    toolCallId: id,
+    toolName: 'read',
+    output: { type: 'text', value: big },
+  })
+  const round = (...ids: string[]) => ({ role: 'tool', content: ids.map(part) }) as never
+  const call = { role: 'assistant', content: 'reading' } as never
+  const first = [{ role: 'user', content: 'go' } as never, call, round('a', 'b', 'c', 'd')]
+  const values = (msgs: unknown) =>
+    (msgs as { role: string; content: RawPart[] }[])
+      .filter((m) => m.role === 'tool')
+      .flatMap((m) => m.content.map((p) => p.output?.value as string))
+  // All four results of the round just run stay, though only one is "kept".
+  assert.deepEqual(values(clear(first)), [big, big, big, big])
+  // The next round: the earlier ones (now read) are cleared, the new one stays.
+  const second = [...first, call, round('e')]
+  const after = values(clear(second))
+  assert.equal(after.filter((v) => /cleared/.test(v)).length, 4)
+  assert.equal(after.at(-1), big)
+})
+
 test('tool loop: the cache breakpoint rolls to the newest message every round; tools keep declaration order', async () => {
   const route = (info: CallInfo): Reply => {
     if (stageOf(info) === 'planner') return { text: plan(['Look it up']) }
