@@ -716,6 +716,9 @@ const qu: Catalog = {
   'od.start': 'Modelota uraykachiy ({size})…',
   'od.semNote':
     'Ñiqichasqa willañiqikunapa rimanakuykunapa qillqanqa vector-man tukun {model} nisqawan kay antawapi: manam imapas chaypaq kachakunchu, mana qullqiyuqmi. Maskay tarisqanqa rimanakuypa modelonmanmi rillanpuni, ima qukuqwanpas hina. Ñawpaq kutipiqa unayllan.',
+  'od.semSwitchAsk':
+    'Kay aparatupi {model} nisqaman tikraykuchu? Tukuy índiceyki wakmanta vectorkunaman tukun paywan - manam imapas kachakunchu, ichaqa unaykun - kunankama ruwasqa vectorkunataq qullusqa kanqa.',
+  'od.semSwitch': 'Tikray hinaspa wakmanta ruway',
   'od.first': 'Kayta hap’ichinapaq ñawpaqta modelota uraykachiy.',
   'od.sttModel': 'Kay antawapi modelo',
   'od.sttNote':

@@ -694,6 +694,9 @@ const tr: Catalog = {
   'od.start': 'Modeli indir ({size})…',
   'od.semNote':
     'Dizinlenen dosyaların ve sohbetlerin metnini bu cihazda {model} vektörlere çevirir: bunun için hiçbir şey gönderilmez ve ücretsizdir. Bir aramanın bulduğu şey, her sağlayıcıda olduğu gibi yine sohbetin modeline gider. İlk seferde biraz sürer.',
+  'od.semSwitchAsk':
+    'Bu cihazdaki {model} modeline geçilsin mi? Tüm dizininiz onunla yeniden vektörlere dönüştürülür - hiçbir şey gönderilmez ama biraz zaman alır - ve şimdiye kadar yapılan vektörler silinir.',
+  'od.semSwitch': 'Geç ve yeniden oluştur',
   'od.first': 'Bunu açmak için önce modeli indirin.',
   'od.sttModel': 'Bu cihazdaki model',
   'od.sttNote':

@@ -691,6 +691,9 @@ const da: Catalog = {
   'od.start': 'Hent modellen ({size})…',
   'od.semNote':
     'Teksten i de indekserede filer og chats gøres til vektorer af {model} på denne enhed: intet sendes for det, og det er gratis. Det, en søgning finder, går stadig til chattens model, som med enhver udbyder. Første gang tager det et stykke tid.',
+  'od.semSwitchAsk':
+    'Skift til {model} på denne enhed? Hele dit indeks laves om til vektorer igen af den - intet sendes, men det tager et stykke tid - og de vektorer, der er lavet indtil nu, slettes.',
+  'od.semSwitch': 'Skift og lav igen',
   'od.first': 'Hent først modellen for at slå det til.',
   'od.sttModel': 'Model på denne enhed',
   'od.sttNote':

@@ -692,6 +692,9 @@ const gn: Catalog = {
   'od.start': 'Emboguejy pe modelo ({size})…',
   'od.semNote':
     'Umi marandurenda ha ñomongeta oñemohendáva moñe’ẽrã oiko vector-ramo {model} rupive ko mba’e’okápe: ndojeguerahaukái mba’eve upévarã, ndahepýi. Jeheka ojuhúva oho gueteri ñomongeta modelo-pe, oimeraẽ me’ẽhára ndive ojehoháicha. Peteĩha jey ohasa sapy’ami.',
+  'od.semSwitchAsk':
+    "Emoambue {model} ko mba'e'okápe? Ne índice kompletoite oñembojere jey vectores-pe hese - ndojeguerahaukái mba'eve, ha katu ohasa aravo - ha umi vector ojejapo va'ekue oñemboguéta.",
+  'od.semSwitch': 'Emoambue ha ejapo jey',
   'od.first': 'Emboguejy raẽ pe modelo emyandy hag̃ua.',
   'od.sttModel': 'Modelo ko mba’e’okápe',
   'od.sttNote':

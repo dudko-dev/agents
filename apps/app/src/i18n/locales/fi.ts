@@ -698,6 +698,9 @@ const fi: Catalog = {
   'od.start': 'Lataa malli ({size})…',
   'od.semNote':
     '{model} muuttaa indeksoitujen tiedostojen ja keskustelujen tekstin vektoreiksi tällä laitteella: sitä varten ei lähetetä mitään, ja se on ilmaista. Haun löytämä menee silti keskustelun mallille, kuten minkä tahansa tarjoajan kanssa. Ensimmäisellä kerralla se kestää hetken.',
+  'od.semSwitchAsk':
+    'Vaihdetaanko tämän laitteen {model}-malliin? Koko hakemistosi muunnetaan sillä uudelleen vektoreiksi – mitään ei lähetetä, mutta se vie aikaa – ja tähän asti tehdyt vektorit poistetaan.',
+  'od.semSwitch': 'Vaihda ja tee uudelleen',
   'od.first': 'Lataa ensin malli, jotta voit ottaa tämän käyttöön.',
   'od.sttModel': 'Malli tällä laitteella',
   'od.sttNote':

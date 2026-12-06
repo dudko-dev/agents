@@ -712,6 +712,9 @@ const pt: Catalog = {
   'od.start': 'Transferir o modelo ({size})…',
   'od.semNote':
     'O texto dos ficheiros e conversas indexados é transformado em vetores pelo {model} neste dispositivo: nada é enviado para isso e é gratuito. O que uma pesquisa encontra continua a ir para o modelo da conversa, como com qualquer fornecedor. Da primeira vez demora um pouco.',
+  'od.semSwitchAsk':
+    'Mudar para {model} neste dispositivo? Todo o seu índice é novamente transformado em vetores por ele (nada é enviado, mas demora algum tempo) e os vetores feitos até agora são apagados.',
+  'od.semSwitch': 'Mudar e fazer de novo',
   'od.first': 'Transfira primeiro o modelo para ligar isto.',
   'od.sttModel': 'Modelo neste dispositivo',
   'od.sttNote':

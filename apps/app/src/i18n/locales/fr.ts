@@ -720,6 +720,9 @@ const fr: Catalog = {
   'od.start': 'Télécharger le modèle ({size})…',
   'od.semNote':
     'Le texte des fichiers et conversations indexés est transformé en vecteurs par {model} sur cet appareil : rien n’est envoyé pour cela, et c’est gratuit. Ce qu’une recherche trouve va toujours au modèle de la conversation, comme avec tout fournisseur. La première fois, cela prend un moment.',
+  'od.semSwitchAsk':
+    'Passer à {model} sur cet appareil ? Tout votre index est de nouveau converti en vecteurs par ce modèle (rien n’est envoyé, mais cela prend un moment) et les vecteurs faits jusqu’ici sont supprimés.',
+  'od.semSwitch': 'Changer et refaire',
   'od.first': 'Téléchargez d’abord le modèle pour l’activer.',
   'od.sttModel': 'Modèle sur cet appareil',
   'od.sttNote':

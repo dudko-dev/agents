@@ -696,6 +696,9 @@ const nb: Catalog = {
   'od.start': 'Last ned modellen ({size})…',
   'od.semNote':
     'Teksten i de indekserte filene og chattene gjøres om til vektorer av {model} på denne enheten: ingenting sendes for det, og det er gratis. Det et søk finner, går fortsatt til chattens modell, som med enhver leverandør. Første gang tar det litt tid.',
+  'od.semSwitchAsk':
+    'Bytte til {model} på denne enheten? Hele indeksen din gjøres om til vektorer igjen av den – ingenting sendes, men det tar litt tid – og vektorene som er laget så langt, slettes.',
+  'od.semSwitch': 'Bytt og lag på nytt',
   'od.first': 'Last ned modellen først for å slå dette på.',
   'od.sttModel': 'Modell på denne enheten',
   'od.sttNote':

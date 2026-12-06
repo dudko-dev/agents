@@ -700,6 +700,9 @@ const sv: Catalog = {
   'od.start': 'Hämta modellen ({size})…',
   'od.semNote':
     'Texten i de indexerade filerna och chattarna görs om till vektorer av {model} på den här enheten: inget skickas för det, och det är gratis. Det en sökning hittar går fortfarande till chattens modell, som med vilken leverantör som helst. Första gången tar det en stund.',
+  'od.semSwitchAsk':
+    'Byta till {model} på den här enheten? Hela ditt index görs om till vektorer igen av den – inget skickas, men det tar en stund – och de vektorer som gjorts hittills raderas.',
+  'od.semSwitch': 'Byt och gör om',
   'od.first': 'Hämta modellen först för att slå på det här.',
   'od.sttModel': 'Modell på den här enheten',
   'od.sttNote':

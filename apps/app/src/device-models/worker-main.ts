@@ -5,7 +5,7 @@ import { assetsOnlyFetch, ownWebgpuWasm, runtimeFetch, sessionDevices } from './
 import {
   DEVICE_MODELS,
   MODEL_HOST,
-  e5Input,
+  embeddingInput,
   modelFileUrl,
   type DeviceModel,
   type DeviceModelId,
@@ -167,9 +167,17 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
     const options = { revision: m.revision }
     const model = { revision: m.revision, dtype: m.dtype, device: sessionDevices(m) }
     if (m.kind === 'embeddings') {
+      // A multimodal model on text only: its encoders of pictures and sound dropped from its
+      // config, so the runtime loads (and asks for) its text model alone.
+      const config = m.textOnly
+        ? Object.assign(await tf.AutoConfig.from_pretrained(m.repo, options), {
+            vision_config: null,
+            audio_config: null,
+          })
+        : undefined
       const [tokenizer, net] = await Promise.all([
         tf.AutoTokenizer.from_pretrained(m.repo, options),
-        tf.AutoModel.from_pretrained(m.repo, model),
+        tf.AutoModel.from_pretrained(m.repo, { ...model, ...(config ? { config } : {}) }),
       ])
       return new tf.FeatureExtractionPipeline({
         task: 'feature-extraction',
@@ -448,7 +456,7 @@ const onMessage = async (event: MessageEvent) => {
     const pipe = await pipeOf(req.model)
     if (req.op === 'embed') {
       const out = (await pipe(
-        req.texts.map((t) => e5Input(req.purpose, t)),
+        req.texts.map((t) => embeddingInput(req.model, req.purpose, t)),
         { pooling: 'mean', normalize: true },
       )) as { tolist(): number[][] }
       return post({ rid, op: 'ok', vectors: out.tolist() })

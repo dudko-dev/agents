@@ -678,6 +678,9 @@ const ht: Catalog = {
   'od.start': 'Telechaje modèl la ({size})…',
   'od.semNote':
     '{model} sou aparèy sa a fè tèks fichye ak chat ki endekse yo tounen vektè: yo pa voye anyen pou sa, epi li gratis. Sa yon rechèch jwenn toujou ale bay modèl chat la, tankou ak nenpòt founisè. Premye fwa a li pran yon ti tan.',
+  'od.semSwitchAsk':
+    'Chanje pou {model} sou aparèy sa a? Tout endèks ou a ap tounen vektè ankò avèk li - anyen pa voye, men sa pran yon ti tan - epi vektè ki te fèt jiskaprezan yo ap efase.',
+  'od.semSwitch': 'Chanje epi refè',
   'od.first': 'Telechaje modèl la anvan pou w ka limen sa a.',
   'od.sttModel': 'Modèl sou aparèy sa a',
   'od.sttNote':

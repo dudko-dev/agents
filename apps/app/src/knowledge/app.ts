@@ -1,5 +1,6 @@
 import { embedderFor } from '../agent/embed.ts'
 import { deviceEmbedder } from '../device-models/adapters.ts'
+import { deviceEmbeddingModelOf } from '../device-models/models.ts'
 import { getWorkspace } from '../files/workspace.ts'
 import { getCredential } from '../state/vault.ts'
 import { isFrozen, onFreeze } from '../state/other-tabs.ts'
@@ -40,7 +41,7 @@ export const getKnowledge = (chats: ChatSource): KnowledgeService => {
         : choice === 'off'
           ? undefined
           : choice.provider === 'device'
-            ? deviceEmbedder()
+            ? deviceEmbedder(undefined, choice.key, deviceEmbeddingModelOf(choice.modelId))
             : embedderFor(choice, { credential: getCredential }),
     )
   follow(semanticChoice())

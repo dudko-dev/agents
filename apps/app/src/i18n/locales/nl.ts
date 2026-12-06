@@ -706,6 +706,9 @@ const nl: Catalog = {
   'od.start': 'Het model downloaden ({size})…',
   'od.semNote':
     'De tekst van de geïndexeerde bestanden en chats wordt door {model} op dit apparaat omgezet in vectoren: daarvoor wordt niets verstuurd, en het is gratis. Wat een zoekopdracht vindt, gaat nog steeds naar het model van de chat, zoals bij elke aanbieder. De eerste keer duurt het even.',
+  'od.semSwitchAsk':
+    'Overschakelen naar {model} op dit apparaat? Je hele index wordt er opnieuw mee omgezet in vectoren – er wordt niets verzonden, maar het duurt even – en de vectoren die tot nu toe zijn gemaakt, worden verwijderd.',
+  'od.semSwitch': 'Overschakelen en opnieuw maken',
   'od.first': 'Download eerst het model om dit aan te zetten.',
   'od.sttModel': 'Model op dit apparaat',
   'od.sttNote':

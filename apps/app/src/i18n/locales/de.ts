@@ -720,6 +720,9 @@ const de: Catalog = {
   'od.start': 'Modell laden ({size})…',
   'od.semNote':
     'Der Text der indexierten Dateien und Chats wird von {model} auf diesem Gerät in Vektoren umgewandelt: Dafür wird nichts gesendet, und es ist kostenlos. Was eine Suche findet, geht weiterhin an das Modell des Chats, wie bei jedem Anbieter. Beim ersten Mal dauert es eine Weile.',
+  'od.semSwitchAsk':
+    'Zu {model} auf diesem Gerät wechseln? Dein ganzer Index wird damit erneut in Vektoren umgewandelt – es wird nichts gesendet, aber es dauert eine Weile –, und die bisherigen Vektoren werden gelöscht.',
+  'od.semSwitch': 'Wechseln und neu erstellen',
   'od.first': 'Laden Sie zuerst das Modell, um dies einzuschalten.',
   'od.sttModel': 'Modell auf diesem Gerät',
   'od.sttNote':

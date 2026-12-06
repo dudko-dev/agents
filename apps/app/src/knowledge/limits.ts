@@ -165,6 +165,11 @@ export const EMBEDDING_LIMITS = {
  *   same 0.8 - one figure for e5 with the prefixes and without. The card's range comes from the
  *   training temperature, not from the prefixes, and nothing read says the prefixes move where
  *   unrelated text sits: two numbers would claim a measurement nobody made.
+ * - On this device, `embeddinggemma-2` (`device|embeddinggemma-2@<commit>|768`, with its search
+ *   prefixes) - MEASURED here (2026-12-06, the pinned 4-bit text model in Node, its card's own
+ *   example): the query and its answer 0.854, a passage about the same subject that does not answer
+ *   it 0.752, unrelated passages 0.685 and 0.649 (Russian) - compressed high, like e5. So 0.75:
+ *   over the unrelated, at the edge of the merely related.
  * - A model not named here: 0.65, the highest of the modern ones.
  */
 export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
@@ -179,6 +184,7 @@ export const SEMANTIC_FLOORS: readonly { match: RegExp; floor: number }[] = [
   { match: /^openrouter\|intfloat\/(?:multilingual-)?e5-/, floor: 0.8 },
   { match: /^openrouter\|qwen\/qwen3-embedding-/, floor: 0.5 },
   { match: /^device\|multilingual-e5-small[@|]/, floor: 0.8 },
+  { match: /^device\|embeddinggemma-2[@|]/, floor: 0.75 },
 ]
 export const DEFAULT_SEMANTIC_FLOOR = 0.65
 

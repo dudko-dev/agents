@@ -23,6 +23,7 @@ import {
 } from '../providers/servers.ts'
 import {
   DEFAULT_DEVICE_STT,
+  DEVICE_EMBEDDING_MODELS,
   DEVICE_STT_MODELS,
   DEVICE_TTS_MODELS,
   type DeviceModelId,
@@ -232,6 +233,11 @@ export interface AppSettings {
    * (absent: the app's); while on, the one saved when it was turned on - it never changes by itself.
    */
   embeddingModel?: RoleModel
+  /**
+   * Which model ON THIS DEVICE embeds (`semanticEngine` `device`; `DEVICE_EMBEDDING_MODELS`), saved
+   * at turn-on or at a switch Settings asked first. Added without a version: absent = e5.
+   */
+  deviceEmbeddingModel?: DeviceModelId
   /**
    * Why "Search by meaning" turned itself off - the provider that made the vectors is no longer
    * connected or can no longer make them (`provider`), the model is gone from its listing
@@ -462,6 +468,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
     // The device only when it was chosen; anything else is the provider, as before.
     semanticEngine: value.semanticEngine === 'device' ? 'device' : 'provider',
     ...(embeddingModel ? { embeddingModel } : {}),
+    ...(DEVICE_EMBEDDING_MODELS.includes(value.deviceEmbeddingModel as DeviceModelId)
+      ? { deviceEmbeddingModel: value.deviceEmbeddingModel as DeviceModelId }
+      : {}),
     ...(semanticOff ? { semanticOff } : {}),
     ...(searchModel ? { searchModel } : {}),
     // Off only when turned off; the browser's dictation or the provider's voice only when chosen.

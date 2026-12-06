@@ -708,6 +708,9 @@ const it: Catalog = {
   'od.start': 'Scarica il modello ({size})…',
   'od.semNote':
     'Il testo dei file e delle chat indicizzati viene trasformato in vettori da {model} su questo dispositivo: per farlo non si invia nulla ed è gratis. Ciò che una ricerca trova va comunque al modello della chat, come con qualsiasi fornitore. La prima volta ci vuole un po’.',
+  'od.semSwitchAsk':
+    'Passare a {model} su questo dispositivo? Tutto il tuo indice viene di nuovo trasformato in vettori da questo modello (non viene inviato nulla, ma richiede un po’ di tempo) e i vettori creati finora vengono eliminati.',
+  'od.semSwitch': 'Cambia e rifai',
   'od.first': 'Scarica prima il modello per attivarlo.',
   'od.sttModel': 'Modello su questo dispositivo',
   'od.sttNote':

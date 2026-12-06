@@ -706,6 +706,9 @@ const hu: Catalog = {
   'od.start': 'A modell letöltése ({size})…',
   'od.semNote':
     'Az indexelt fájlok és csevegések szövegét a {model} alakítja vektorokká ezen az eszközön: ehhez semmi nem megy el, és ingyenes. Amit a keresés talál, továbbra is a csevegés modelljéhez kerül, mint bármely szolgáltatónál. Először eltart egy ideig.',
+  'od.semSwitchAsk':
+    'Átvált erre az eszközön futó modellre: {model}? A teljes indexed újra vektorokká alakul vele – semmi sem kerül elküldésre, de eltart egy ideig –, és az eddig készült vektorok törlődnek.',
+  'od.semSwitch': 'Váltás és újrakészítés',
   'od.first': 'A bekapcsoláshoz előbb töltse le a modellt.',
   'od.sttModel': 'Modell ezen az eszközön',
   'od.sttNote':

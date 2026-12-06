@@ -250,6 +250,11 @@ describe('the catalogue', () => {
         assert.equal(m.dtype, 'q4')
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
           assert.match(f.path, /_q4\.onnx$/)
+      } else if (m.textOnly) {
+        // EmbeddingGemma's text model: its 4-bit build, on WebAssembly.
+        assert.equal(m.dtype, 'q4')
+        for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
+          assert.match(f.path, /_q4\.onnx$/)
       } else assert.equal(m.dtype, 'q8')
     }
     assert.deepEqual(
@@ -325,7 +330,7 @@ describe('the catalogue', () => {
     assert.equal(e5Input('document', 'Оплата ремонта'), 'passage: Оплата ремонта')
     assert.match(
       src('device-models/worker-main.ts'),
-      /req\.texts\.map\(\(t\) => e5Input\(req\.purpose, t\)\)/,
+      /req\.texts\.map\(\(t\) => embeddingInput\(req\.model, req\.purpose, t\)\)/,
     )
   })
 
