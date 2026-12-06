@@ -19,6 +19,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./pipeline": {
+      "import": {
+        "types": "./dist/pipeline.d.ts",
+        "default": "./dist/pipeline.js"
+      },
+      "require": {
+        "types": "./dist/pipeline.d.cts",
+        "default": "./dist/pipeline.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -97,12 +107,13 @@
     "@dudko.dev/agent-web-ui": "workspace:*"
   },
   "peerDependencies": {
-    "@dudko.dev/agent-web": ">=0.0.46",
+    "@dudko.dev/agent-web": ">=0.0.60",
     "vue": ">=3.4"
   },
   "devDependencies": {
     "@ai-sdk/google": "^4.0.133",
     "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-element": "workspace:*",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.9.0",
     "esbuild": "^0.28.2",

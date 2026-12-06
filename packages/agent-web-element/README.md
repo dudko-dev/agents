@@ -473,7 +473,12 @@ The React package's pipeline editor (its canvas, inspector and checks - the one
 [Pipeline Studio](https://agent.dudko.dev/studio/) is built on) as an element of its own, for a
 page that draws and edits pipeline definitions without React. It is the EDITOR only: it runs
 nothing (no run bar, no results, no agent); a page runs a definition with the core's
-`createPipeline`, or hands it to an executor.
+`createPipeline` - or a binding's run controller: `usePipeline` in
+[Vue](https://agent.dudko.dev/docs/vue/#pipelines-usepipeline), `injectPipeline` in
+[Angular](https://agent.dudko.dev/docs/angular/#pipelines-injectpipeline), `createPipeline` in
+[Svelte](https://agent.dudko.dev/docs/svelte/#pipelines-createpipeline), the ui package's
+`createPipelineRunController` anywhere - or hands it to an executor, and shows the run on the
+canvas through `state`.
 
 ```html
 <script type="module">
@@ -495,6 +500,7 @@ so - unlike the chat with `backend` - `./pipeline` imports the core statically, 
 | Property / attribute | What |
 | --- | --- |
 | `value` | The definition shown (none: one empty node; anything without `nodes` and `edges` arrays is refused with a warning). An edit replaces it and fires `dd-pipeline-change`. Set before the tag is defined, it is taken over at the upgrade (so are the others) |
+| `state` | A run to show on the cards: its state as data (the ui package's `PipelineUiState` - a binding's pipeline snapshot, `pipelineStateReducer`'s state, an executor's run folded by it): each node's status, the edges that fired, what its agent is doing. `null` shows none; anything without a `status` string, `nodes` / `edges` objects and `visits` / `lastFired` arrays is refused with a warning. Never a controller: the element still runs nothing |
 | `selection` | The node or edge selected (`{ kind: 'node' \| 'edge', id }`, `null`) |
 | `models`, `skills`, `tools`, `mcpServers` | What the inspector offers: `[{ id, label?, description? }]` (entries without a string `id` are left out) |
 | `labels` | Some or all of the editor's words (the React package's `PipelineLabelsOverride`, [docs](https://agent.dudko.dev/docs/react/pipeline/)) |
@@ -512,7 +518,7 @@ otherwise; its theme tokens are the host's, so a page's `dd-pipeline-editor { --
 wins - the same `--awr-*` tokens as the chat
 ([Styling the chat](https://agent.dudko.dev/docs/styling/)). `definePipelineEditor(tag)`
 defines it under another name (never twice). Exports: `PipelineEditorElement`,
-`definePipelineEditor`, `PIPELINE_EDITOR_TAG`, `PIPELINE_OBSERVED_ATTRIBUTES`, `PIPELINE_PROPERTIES`, `isDefinition`, `EVENT_PIPELINE_CHANGE`, `EVENT_PIPELINE_SELECT`,
+`definePipelineEditor`, `PIPELINE_EDITOR_TAG`, `PIPELINE_OBSERVED_ATTRIBUTES`, `PIPELINE_PROPERTIES`, `isDefinition`, `isPipelineState`, `shownRunOf`, `EVENT_PIPELINE_CHANGE`, `EVENT_PIPELINE_SELECT`,
 `PIPELINE_OPTION_KEYS`, `pickPipelineOptions`, `pipelineOptionsOf`, `parsePipelineTheme`,
 `PIPELINE_CSS`, `shadowPipelineCss`, `pipelineHostCss` and the types `PipelineChangeDetail`,
 `PipelineSelectDetail`, `PipelineEditorOptions`.

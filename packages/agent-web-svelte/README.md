@@ -328,6 +328,121 @@ in the browser (`import { browser } from '$app/environment'`, or in `onMount`) -
 client-side only. This package's tests render a component with Svelte 5's and Svelte 4's server
 renderers and check that nothing was built.
 
+## Pipelines: `createPipeline`
+
+A pipeline (the core's `createPipeline`: a graph of agents, a node's output handed along its
+edges) as a Svelte store - from its own entry, `@dudko.dev/agent-web-svelte/pipeline`, so a chat
+never carries the core's pipeline engine. It is the ui package's `createPipelineRunController`
+(the same one React's `usePipeline` wraps) with the same store contract and lifecycle as
+`createAgent`. The editor is the web component `<dd-pipeline-editor>`
+(`@dudko.dev/agent-web-element/pipeline`, `npm i @dudko.dev/agent-web-element`): this package adds
+no component. In Svelte 5 (`definition`: a `PipelineDefinition`; `options`: `{ base, tools }` or
+the other registries):
+
+```svelte
+<script>
+  import '@dudko.dev/agent-web-element/pipeline'
+  import { createPipeline } from '@dudko.dev/agent-web-svelte/pipeline'
+
+  let { definition: initial, options } = $props()
+  let definition = $state.raw(initial)
+  const pipeline = createPipeline(definition, options)
+  const { paused, held } = pipeline
+  // A new definition object is checked again; the same one changes nothing.
+  $effect(() => pipeline.update(definition))
+  let note = $state('')
+</script>
+
+<main>
+  <h1>Svelte 5: createPipeline</h1>
+  <dd-pipeline-editor
+    id="editor"
+    value={definition}
+    state={$pipeline}
+    ondd-pipeline-change={(e) => (definition = e.detail.value)}
+  ></dd-pipeline-editor>
+  <div class="bar">
+    <button id="run" disabled={$pipeline.isRunning} onclick={() => pipeline.run('Go')}>Run</button>
+    <button id="pause" disabled={!$pipeline.isRunning} onclick={pipeline.pause}>Pause</button>
+    <input id="note" aria-label="Note" bind:value={note} />
+    <button id="resume" disabled={!$paused} onclick={() => pipeline.resume(note)}>Resume</button>
+  </div>
+  <p id="status">{$pipeline.status}</p>
+  <p id="paused">{$paused ? 'paused' : ''}</p>
+  <p id="held">{$held.join(',')}</p>
+  <p id="answer">{$pipeline.result?.text ?? ''}</p>
+</main>
+```
+
+The same in Svelte 4:
+
+```svelte
+<script>
+  import '@dudko.dev/agent-web-element/pipeline'
+  import { createPipeline } from '@dudko.dev/agent-web-svelte/pipeline'
+
+  export let definition
+  export let options
+  const pipeline = createPipeline(definition, options)
+  const { paused, held } = pipeline
+  // A new definition object is checked again; the same one changes nothing.
+  $: pipeline.update(definition)
+  let note = ''
+</script>
+
+<main>
+  <h1>Svelte 4: createPipeline</h1>
+  <dd-pipeline-editor
+    id="editor"
+    value={definition}
+    state={$pipeline}
+    on:dd-pipeline-change={(e) => (definition = e.detail.value)}
+  ></dd-pipeline-editor>
+  <div class="bar">
+    <button id="run" disabled={$pipeline.isRunning} on:click={() => pipeline.run('Go')}>Run</button>
+    <button id="pause" disabled={!$pipeline.isRunning} on:click={pipeline.pause}>Pause</button>
+    <input id="note" aria-label="Note" bind:value={note} />
+    <button id="resume" disabled={!$paused} on:click={() => pipeline.resume(note)}>Resume</button>
+  </div>
+  <p id="status">{$pipeline.status}</p>
+  <p id="paused">{$paused ? 'paused' : ''}</p>
+  <p id="held">{$held.join(',')}</p>
+  <p id="answer">{$pipeline.result?.text ?? ''}</p>
+</main>
+```
+
+(Both are this package's browser test pages, compiled at test time.) The element draws the run on
+its cards - each node's status, the edges that fired, what its agent is doing - from `state`; it
+runs nothing itself (no run bar): your buttons call the methods. Svelte sets `value` and `state`
+as properties (the element has them). `dd-pipeline-change` carries the edited definition;
+`dd-pipeline-select` the selection. Its other properties (`models`, `skills`, `tools`,
+`mcpServers`, `labels`, `options`, `theme`, `read-only`) are in
+[its README](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor).
+
+`createPipeline(definition, options?)` - `options` the run controller's
+(`PipelineRunControllerOptions`: the registries a definition's names resolve to - `base`,
+`models`, `skills`, `tools`, `mcpServers`, `configure` -, or `resolveNode` / `runNode`,
+`checkNode` / `checkRetries`, `onEvent`). Keep them stable: the node agents live while they do.
+
+| | What |
+| --- | --- |
+| `$pipeline` | The snapshot (`PipelineRunSnapshot`): the reducer's `PipelineUiState` (per-node status and visits, the edges' decisions, outputs, usage, `text`, `error`) plus `paused`, `held`, `isRunning`, `validation`, `result` - what `<dd-pipeline-editor>`'s `state` takes |
+| `status`, `isRunning`, `paused`, `held`, `validation`, `result`, `select(pick)` | Derived stores, called only when their value changes |
+| `run(input, { start }?)` | Run on a request (or from a node: `start`). Resolves with the result, or `undefined` when it could not start or a node failed (see `$pipeline.error`) |
+| `stop()` | Abort the run: it ends `stoppedBy: 'aborted'` |
+| `pause()` / `resume(note?)` | Hold before the next step; let it go, `note` under its request for that visit |
+| `send(text, nodeId?)` | A message to the steps at work (or one node's); `false` when none took it |
+| `reset()` | Forget the last run |
+| `update(definition, options?)` | A NEW definition object is checked again and the next run is built from it; the same object only applies the options |
+| `destroy()`, `destroyed` | End the store for good: the run aborted, the node agents closed |
+
+The lifecycle is `createAgent`'s: the controller made a microtask after the first subscriber and
+disposed a microtask after the last one leaves (the run aborted) - so the component that reads
+`$pipeline` owns it; `get(pipeline)` and a server render make none; until there is one, `run`
+resolves `undefined` and the other methods do nothing. Needs the core 0.0.60 or later
+(`createPipelineControl`). More on pipelines:
+[the pipeline docs](https://agent.dudko.dev/docs/react/pipeline/).
+
 ## In your language
 
 The chat's labels in 33 languages come with `@dudko.dev/agent-web-ui` - the strings for statuses,
@@ -401,7 +516,7 @@ changing its kind or getting shorter. Every node kind and rule:
 
 ## What it does not do
 
-- **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
+- **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`; a pipeline editor: `<dd-pipeline-editor>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
 - **No logic of its own.** What the agent does in a view is the controller's
   (`@dudko.dev/agent-web-ui/controller`); a fix or a feature there reaches React, the web component
   and this package at once.

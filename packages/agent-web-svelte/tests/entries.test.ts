@@ -11,11 +11,34 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const importsOf = (code: string): string[] =>
   [...code.matchAll(/(?:from\s*|import\s*\(?\s*|require\()\s*['"]([^'"]+)['"]/g)].map((m) => m[1])
 
+/** A built file and the package's own chunks it imports, followed: every specifier but the chunks. */
+const graphImports = (file: string): string[] => {
+  const out = new Set<string>()
+  for (const target of importsOf(read(file))) {
+    if (target.startsWith('./')) for (const t of graphImports(`dist/${target.slice(2)}`)) out.add(t)
+    else out.add(target)
+  }
+  return [...out]
+}
+
 test('entries: the ESM and CJS builds import the controller and nothing else', () => {
   for (const file of ['dist/index.js', 'dist/index.cjs']) {
     const code = read(file)
-    assert.deepEqual([...new Set(importsOf(code))], ['@dudko.dev/agent-web-ui/controller'], file)
-    assert.doesNotMatch(code, /agentStateReducer|createApprovalQueue|BroadcastChannel/, file)
+    assert.deepEqual(graphImports(file), ['@dudko.dev/agent-web-ui/controller'], file)
+    assert.doesNotMatch(
+      code,
+      /agentStateReducer|createApprovalQueue|BroadcastChannel|pipeline/i,
+      file,
+    )
+  }
+  for (const file of ['dist/pipeline.js', 'dist/pipeline.cjs']) {
+    const code = read(file)
+    assert.deepEqual(graphImports(file), ['@dudko.dev/agent-web-ui/pipeline'], file)
+    assert.doesNotMatch(
+      code,
+      /pipelineStateReducer|createPipelineControl/,
+      `${file}: imported, not copied`,
+    )
   }
   const types = read('dist/index.d.ts')
   assert.doesNotMatch(types, /from ['"]svelte/, 'the types need no svelte either')
@@ -41,4 +64,6 @@ test('entries: the manifest - the core and svelte are peers, the ui package a de
   // CommonJS loads too.
   const cjs = createRequire(import.meta.url)('../dist/index.cjs')
   assert.equal(typeof cjs.createAgent, 'function')
+  const pipeline = createRequire(import.meta.url)('../dist/pipeline.cjs')
+  assert.equal(typeof pipeline.createPipeline, 'function')
 })

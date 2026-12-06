@@ -30,7 +30,32 @@ const HTML = `<!doctype html>
 </html>
 `
 
-export const startPageServer = async (fixture: string): Promise<IPageServer> => {
+/** The pipeline page: the editor and its bar in a column, a 16 px gutter, nothing wider than a phone. */
+export const PIPELINE_HTML = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>vue pipeline fixture</title>
+    <style>
+      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; }
+      main { display: flex; flex-direction: column; gap: 12px; }
+      h1 { font-size: 18px; margin: 0; }
+      dd-pipeline-editor { display: block; height: 420px; }
+      .bar { display: flex; flex-wrap: wrap; gap: 8px; }
+      .bar input { flex: 1 1 140px; min-width: 0; }
+      p { margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./page.js"></script>
+  </body>
+</html>
+`
+
+export const startPageServer = async (fixture: string, html = HTML): Promise<IPageServer> => {
   const bundle = await build({
     entryPoints: [fileURLToPath(new URL(`./fixtures/${fixture}`, import.meta.url))],
     bundle: true,
@@ -55,7 +80,7 @@ export const startPageServer = async (fixture: string): Promise<IPageServer> => 
       res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' })
       res.end(body)
     }
-    if (path === '/') send('text/html; charset=utf-8', HTML)
+    if (path === '/') send('text/html; charset=utf-8', html)
     else if (path === '/page.js') send('text/javascript; charset=utf-8', script)
     else {
       res.writeHead(404)

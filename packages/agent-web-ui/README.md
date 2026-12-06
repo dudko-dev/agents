@@ -30,6 +30,11 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
 - **The security cores**, as strings and plain objects: the sandboxed frame for untrusted HTML,
   the MCP Apps frame (its policy, its shell, the extension's JSON-RPC bridge) and the MCP Apps
   sandbox page a server serves on an origin of its own.
+- **A pipeline run as a store** - `createPipelineRunController(definition, options)`
+  (`./pipeline`): the core's `createPipeline` built from a definition, run, paused, resumed with a
+  note, steered, its events folded by `pipelineStateReducer` into one snapshot (`getSnapshot`,
+  `subscribe`, `update`, `dispose`). React's `usePipeline` and the Vue / Angular / Svelte bindings'
+  pipeline runs are this controller; `<dd-pipeline-editor>` draws its snapshot (`state`).
 - **The stylesheets** - `styles.css` (the chat) and `pipeline.css` (the pipeline editor): plain
   CSS, `awr-` classes and `--awr-*` custom properties, light and dark, with soft motion built in
   (see [Motion](#motion)) and skins switched at run time (see [Skins](#skins)).
@@ -76,7 +81,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 | `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame | the core, dynamically (saved chats, other tabs) |
 | `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | nothing |
 | `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
-| `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |
+| `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the run controller (`createPipelineRunController`, `createInitialPipelineRunSnapshot`, `PipelineRunSnapshot`, … - [the docs](https://agent.dudko.dev/docs/react/pipeline/#vue-angular-svelte-the-run-controller)), the editing helpers, the code generator, the editor's strings | the core (0.0.60 or later for the run controller: `createPipelineControl`) |
 | `@dudko.dev/agent-web-ui/pipeline-format` | the pipeline DEFINITION format an editor writes and an executor reads: its types, the validator (refuses secret values), references by name, the JSON Schema, the converters to and from the engine's definition (see [The pipeline definition format](#the-pipeline-definition-format)) | nothing |
 | `@dudko.dev/agent-web-ui/canvas` | the generic canvas's maths (viewport, curves, edge routing, hit tests, layout order) and its strings | nothing |
 | `@dudko.dev/agent-web-ui/controller` | the agent as a store any front end wraps: `createAgentController`, and `createRemoteAgentController` for an agent on a server (see [Controller](#controller)) | the core, dynamically, when an agent is built in the page |

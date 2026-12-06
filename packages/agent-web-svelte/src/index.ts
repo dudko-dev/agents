@@ -29,14 +29,9 @@ const noPageContext = createPageContextCollector(() => undefined)
 
 export type { PendingQuestion } from '@dudko.dev/agent-web-ui'
 
-/**
- * Svelte's store contract (`svelte/store`'s `Readable`, the same in Svelte 4 and 5): `subscribe`
- * calls `run` at once with the current value, then after every change, and returns the
- * unsubscribe. `invalidate` (what `svelte/store`'s `derived` passes) is called before `run`.
- */
-export interface Readable<T> {
-  subscribe: (run: (value: T) => void, invalidate?: () => void) => () => void
-}
+import { controllerStore, type Readable } from './store.js'
+
+export type { Readable } from './store.js'
 
 /**
  * The controller's options (`autoStart`, `onEvent`, `maxEvents`, `appToolGrants`, `approvals`,
@@ -87,32 +82,6 @@ export interface AgentStore extends Readable<AgentControllerSnapshot>, AgentCont
   readonly destroyed: boolean
 }
 
-type Listener = {
-  run: (value: AgentControllerSnapshot) => void
-  invalidate?: (next: AgentControllerSnapshot) => void
-  /** The last value this subscriber was given (so it never hears the same one twice). */
-  seen?: AgentControllerSnapshot
-}
-
-/** `Object.is`, and arrays with the same items are the same. */
-const same = (a: unknown, b: unknown): boolean =>
-  Object.is(a, b) ||
-  (Array.isArray(a) &&
-    Array.isArray(b) &&
-    a.length === b.length &&
-    a.every((item, i) => Object.is(item, b[i])))
-
-/** A listener's throw must not keep the others from hearing of the change (as the controller). */
-const safely = (fn: () => void): void => {
-  try {
-    fn()
-  } catch (err) {
-    queueMicrotask(() => {
-      throw err
-    })
-  }
-}
-
 /**
  * The agent as a Svelte store. `$agent` is the controller's snapshot (`messages`, `status`,
  * `isReady`, `isRunning`, `pendingApprovals`, `pendingQuestions`, the plan, the steps, usage, …);
@@ -139,115 +108,16 @@ export const createAgent = (
 ): AgentStore => {
   let latestConfig = config
   let latestOptions = options
-  let controller: AgentController | undefined
-  let unlisten: (() => void) | undefined
-  let destroyed = false
-  let value: AgentControllerSnapshot = createInitialAgentSnapshot(config)
-  const listeners = new Set<Listener>()
-  // Calls that change the view or the agent to come, made while there is no controller (between
-  // a subscriber's arrival and the controller's making - an `onMount` runs there): they reach
-  // the next controller, in order.
-  const early: ((made: AgentController) => void)[] = []
-
-  const set = (next: AgentControllerSnapshot): void => {
-    if (next === value) return
-    value = next
-    const now = [...listeners]
-    for (const l of now) if (l.invalidate) safely(() => l.invalidate?.(next))
-    for (const l of now) {
-      // Gone meanwhile, or already given this value (a subscriber changed the store again).
-      if (!listeners.has(l) || l.seen === value) continue
-      l.seen = value
-      const given = value
-      safely(() => l.run(given))
-    }
-  }
-
-  // ── the controller's life: made for the first subscriber, disposed after the last ──
-  const make = (): void => {
-    const made = createAgentController(latestConfig, latestOptions)
-    controller = made
-    unlisten = made.subscribe(() => set(made.getSnapshot()))
-    for (const call of early.splice(0)) call(made)
-    set(made.getSnapshot())
-  }
-  const teardown = (): void => {
-    const made = controller
-    if (!made) return
-    unlisten?.()
-    unlisten = undefined
-    controller = undefined
-    made.dispose()
-  }
-  // One reconcile a microtask after the subscribers changed: a leave and a return in the same
-  // tick (a `{#key}` block, `get(agent)`) keep the controller; a server render makes none.
-  let ticket = 0
-  const reconcile = (): void => {
-    const mine = (ticket += 1)
-    queueMicrotask(() => {
-      if (mine !== ticket || destroyed) return
-      if (listeners.size > 0 && !controller) make()
-      else if (listeners.size === 0 && controller) {
-        teardown()
-        // Without a controller the store is what a new one starts from.
-        value = createInitialAgentSnapshot(latestConfig)
-      }
-    })
-  }
-
-  const listen = (listener: Listener): (() => void) => {
-    if (destroyed) {
-      listener.run(value)
-      return () => {}
-    }
-    listeners.add(listener)
-    listener.seen = value
-    listener.run(value)
-    if (listeners.size === 1 || !controller) reconcile()
-    let on = true
-    return () => {
-      if (!on) return
-      on = false
-      listeners.delete(listener)
-      if (listeners.size === 0) reconcile()
-    }
-  }
-
-  const subscribe: AgentStore['subscribe'] = (run, invalidate) =>
-    listen({ run, ...(invalidate ? { invalidate: () => invalidate() } : {}) })
-
-  const select = <T>(pick: (snapshot: AgentControllerSnapshot) => T): Readable<T> => ({
-    subscribe: (run, invalidate) => {
-      let last: T
-      let has = false
-      return listen({
-        run: (snapshot) => {
-          const next = pick(snapshot)
-          if (has && same(next, last)) return
-          has = true
-          last = next
-          run(next)
-        },
-        // `derived` counts an invalidate as a change to wait for: only when there will be one.
-        ...(invalidate
-          ? {
-              invalidate: (next: AgentControllerSnapshot) => {
-                if (!has || !same(pick(next), last)) invalidate()
-              },
-            }
-          : {}),
-      })
-    },
-  })
+  const store = controllerStore<AgentControllerSnapshot, AgentController>(
+    () => createAgentController(latestConfig, latestOptions),
+    () => createInitialAgentSnapshot(latestConfig),
+  )
+  const { select, set, later } = store
+  const live = store.live
 
   // ── the methods: the controller's, reached through whichever one is live ──
-  const live = (): AgentController | undefined => controller
-  const later = (call: (made: AgentController) => void): void => {
-    if (destroyed) return
-    if (controller) call(controller)
-    else early.push(call)
-  }
   const needed = (): AgentController => {
+    const controller = live()
     if (!controller) throw new Error('The agent is not ready')
     return controller
   }
@@ -277,25 +147,17 @@ export const createAgent = (
   }
 
   const update: AgentStore['update'] = (nextConfig, nextOptions) => {
-    if (destroyed) return
+    if (store.destroyed) return
     const rebuild = nextConfig !== latestConfig
     latestConfig = nextConfig
     if (nextOptions) latestOptions = nextOptions
+    const controller = live()
     if (controller) controller.update(nextConfig, { options: latestOptions, rebuild })
     else if (rebuild) set(createInitialAgentSnapshot(nextConfig))
   }
 
-  const destroy = (): void => {
-    if (destroyed) return
-    destroyed = true
-    ticket += 1
-    early.length = 0
-    teardown()
-    listeners.clear()
-  }
-
   return {
-    subscribe,
+    subscribe: store.subscribe,
     ...actions,
     isReady: select((s) => s.isReady),
     isRunning: select((s) => s.isRunning),
@@ -305,12 +167,12 @@ export const createAgent = (
     status: select((s) => s.status),
     select,
     update,
-    destroy,
+    destroy: store.destroy,
     get agent() {
-      return controller?.agent
+      return live()?.agent
     },
     get destroyed() {
-      return destroyed
+      return store.destroyed
     },
   }
 }

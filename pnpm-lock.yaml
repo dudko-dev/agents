@@ -988,6 +988,9 @@ importers:
       '@dudko.dev/agent-web':
         specifier: workspace:*
         version: link:../agent-web
+      '@dudko.dev/agent-web-element':
+        specifier: workspace:*
+        version: link:../agent-web-element
       '@playwright/test':
         specifier: ^1.65.2
         version: 1.65.2
@@ -1129,6 +1132,9 @@ importers:
       '@dudko.dev/agent-web':
         specifier: workspace:*
         version: link:../agent-web
+      '@dudko.dev/agent-web-element':
+        specifier: workspace:*
+        version: link:../agent-web-element
       '@playwright/test':
         specifier: ^1.65.2
         version: 1.65.2
@@ -1193,6 +1199,9 @@ importers:
       '@dudko.dev/agent-web':
         specifier: workspace:*
         version: link:../agent-web
+      '@dudko.dev/agent-web-element':
+        specifier: workspace:*
+        version: link:../agent-web-element
       '@playwright/test':
         specifier: ^1.65.2
         version: 1.65.2

@@ -48,3 +48,19 @@ test('entries: the types name what the README documents', () => {
     assert.match(dts, new RegExp(`\\b${name}\\b`), name)
   }
 })
+
+test('entries: ./pipeline imports only @angular/core and the ui package’s ./pipeline; the main entry none of it', () => {
+  for (const name of ['pipeline.js', 'pipeline.cjs']) {
+    const code = read(name)
+    assert.deepEqual(
+      [...new Set(specifiers(code))].sort(),
+      ['@angular/core', '@dudko.dev/agent-web-ui/pipeline'],
+      name,
+    )
+    assert.ok(!code.includes('ɵ'), `${name}: no private Angular API`)
+    assert.ok(!code.includes('pipelineStateReducer'), `${name}: the controller is imported`)
+  }
+  for (const code of [esm, cjs])
+    assert.doesNotMatch(code, /pipeline/i, 'a chat carries no pipeline')
+  assert.match(read('pipeline.d.ts'), /\binjectPipeline\b/)
+})

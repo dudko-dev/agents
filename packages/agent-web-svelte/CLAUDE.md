@@ -21,7 +21,13 @@ store. The README is the user's manual; this file is the why.
   (types included: `Readable` is this package's own, structurally Svelte's store contract). So
   it needs no compiler or preprocessor and serves Svelte 4 and 5 alike. `svelte` is a peer (`>=4`)
   because the store contract is what a host relies on. `tests/entries.test.ts` pins the built
-  files: the only import is `@dudko.dev/agent-web-ui/controller`.
+  files: the main entry imports only `@dudko.dev/agent-web-ui/controller` (and its own chunk), the
+  `./pipeline` entry only `@dudko.dev/agent-web-ui/pipeline`.
+- **One store, two controllers.** `src/store.ts` (`controllerStore`, internal) is the store
+  contract, the derived stores and the lifecycle below over any controller; `createAgent`
+  (`src/index.ts`) and `createPipeline` (`src/pipeline.ts`, the `./pipeline` entry: the ui
+  package's `createPipelineRunController`; `update(definition, options?)` - a new definition read
+  at once) are built on it. A change to the contract is made there, for both.
 - **What is bundled:** nothing a host already has. The core is a peer (one core per page, same
   range as the ui package's), `@dudko.dev/agent-web-ui` a dependency (one copy on a page), `svelte`
   a peer (`tsup.config.ts`).
@@ -70,7 +76,10 @@ store. The README is the user's manual; this file is the why.
   aborted, no channel left), in Svelte 5 and in Svelte 4. `pnpm nx test:e2e
   @dudko.dev/agent-web-svelte`; CI runs it in `ci.yml`'s `e2e-svelte`.
 - The README's two examples ARE `e2e/fixtures/Chat5.svelte` / `Chat4.svelte` (minus the test-only
-  `globalThis.agentStore` line): change them together.
+  `globalThis.agentStore` line): change them together. So are its pipeline examples
+  (`e2e/fixtures/Pipeline5.svelte` / `Pipeline4.svelte`, minus their first comment line).
+- `tests/pipeline.test.ts` and `e2e/pipeline.spec.ts` - the pipeline store; the browser test runs
+  the element's `e2e/pipeline-run.ts` scenario on both Svelte versions' pages.
 
 ## Docs
 

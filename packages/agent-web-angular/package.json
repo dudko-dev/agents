@@ -19,6 +19,16 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./pipeline": {
+      "import": {
+        "types": "./dist/pipeline.d.ts",
+        "default": "./dist/pipeline.js"
+      },
+      "require": {
+        "types": "./dist/pipeline.d.cts",
+        "default": "./dist/pipeline.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -97,7 +107,7 @@
   },
   "peerDependencies": {
     "@angular/core": ">=17",
-    "@dudko.dev/agent-web": ">=0.0.46"
+    "@dudko.dev/agent-web": ">=0.0.60"
   },
   "devDependencies": {
     "@ai-sdk/google": "^4.0.133",
@@ -106,6 +116,7 @@
     "@angular/core": "^22.3.2",
     "@angular/platform-browser": "^22.3.2",
     "@dudko.dev/agent-web": "workspace:*",
+    "@dudko.dev/agent-web-element": "workspace:*",
     "@playwright/test": "^1.65.2",
     "@types/node": "^22.9.0",
     "angular-core-17": "npm:@angular/core@^22.3.2",

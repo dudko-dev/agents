@@ -155,3 +155,30 @@ test('a property set before the tag is defined is taken over', async ({ page }) 
   })
   await expect(page.locator('#editor .awr-canvas__node')).toHaveCount(1)
 })
+
+test("state: a run's state is drawn on the cards; null shows none", async ({ page }) => {
+  site.page('pipeline-state.html', editorPage())
+  await page.goto(site.url('pipeline-state.html'))
+  const cards = page.locator('#editor .awr-pnode')
+  await expect(cards).toHaveCount(2)
+  await page.evaluate(() => {
+    const el = document.getElementById('editor') as any
+    const node = (status: string) => ({ status, visits: 1, from: [], outputs: [] })
+    el.state = {
+      status: 'running',
+      nodes: { writer: node('done'), judge: node('running') },
+      edges: {},
+      lastFired: [],
+      visits: [],
+      text: '',
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      runs: 2,
+    }
+  })
+  await expect(page.locator('#editor .awr-pnode[data-status="done"]')).toHaveCount(1)
+  await expect(page.locator('#editor .awr-pnode[data-status="running"]')).toHaveCount(1)
+  // The element runs nothing: no run bar even with a run shown.
+  await expect(page.locator('#editor .awr-pipeline__dock')).toHaveCount(0)
+  await page.evaluate(() => ((document.getElementById('editor') as any).state = null))
+  await expect(page.locator('#editor .awr-pnode[data-status="idle"]')).toHaveCount(2)
+})

@@ -22,7 +22,8 @@ package, six private apps and private examples (with their shared package):
 - `packages/agent-web-angular` — `@dudko.dev/agent-web-angular`, Angular bindings: `injectAgent` -
   the ui package's controller with its snapshot as signals, disposed with the injector; headless,
   plain functions over `@angular/core` (no decorators, no ng-packagr), tested on Angular 17 and the
-  newest. `agent-web-ui` a dependency, the core and `@angular/core` peers.
+  newest. `agent-web-ui` a dependency, the core and `@angular/core` peers. Its `./pipeline` entry:
+  `injectPipeline`, a pipeline run (the ui package's `createPipelineRunController`) as signals.
 - `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its
   `e2e/` drives the demo.
 - `packages/agent-web-element` — `@dudko.dev/agent-web-element`, `<dd-agent-chat>`: the React
@@ -34,18 +35,22 @@ package, six private apps and private examples (with their shared package):
   DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
   `e2e/` serves test-only plain HTML pages of its own and runs every spec in both. Its `./pipeline`
   entry defines `<dd-pipeline-editor>`: the React package's pipeline editor (the editor only, no
-  run) in a shadow root, `dd-pipeline-change` / `dd-pipeline-select` events, a browser build of
+  run bar; a run the page drives drawn from its `state` property) in a shadow root, `dd-pipeline-change` / `dd-pipeline-select` events, a browser build of
   its own (`dist/browser/pipeline-editor.js`).
 - `packages/agent-web-vue` — `@dudko.dev/agent-web-vue`, Vue 3 bindings: `useAgent` (and
   `provideAgent` / `injectAgent`), headless and thin - `agent-web-ui`'s controller as a
   `shallowRef` and computed refs, created at mount (never on the server), disposed with the scope.
-  No components (the whole chat for Vue is `<dd-agent-chat>`); `vue` and the core peers,
+  Its `./pipeline` entry: `usePipeline` (and `providePipeline` / `injectPipeline`), a pipeline run
+  as refs. No components (the whole chat for Vue is `<dd-agent-chat>`, the pipeline editor
+  `<dd-pipeline-editor>`); `vue` and the core peers,
   `agent-web-ui` a dependency. Its `e2e/` serves a test-only Vue page of its own.
 - `packages/agent-web-svelte` — `@dudko.dev/agent-web-svelte`, Svelte bindings (4 and 5): `createAgent`,
   the agent as a Svelte store (`$agent`) with the methods and derived stores - a thin, headless wrap
   of `agent-web-ui`'s controller (no logic of its own, no `.svelte` file, plain ESM). `agent-web-ui`
   a dependency, the core and `svelte` peers; its `e2e/` compiles a Svelte 5 and a Svelte 4
-  component at test time.
+  component at test time. Its `./pipeline` entry: `createPipeline`, a pipeline run as a store.
+  The three bindings' pipeline runs are the ui package's `createPipelineRunController` (React's
+  `usePipeline` too), shown in `<dd-pipeline-editor>` through its `state` property.
 - `packages/test-servers` — `@dudko.dev/test-servers` (private, never published): the test
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback

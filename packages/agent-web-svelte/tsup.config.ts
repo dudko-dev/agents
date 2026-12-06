@@ -10,7 +10,7 @@ const EXTERNAL = [
 ]
 
 export default defineConfig({
-  entry: { index: 'src/index.ts' },
+  entry: { index: 'src/index.ts', pipeline: 'src/pipeline.ts' },
   format: ['esm', 'cjs'],
   dts: true,
   // No source maps: they were about half of the package's unpacked size, and nothing reads them

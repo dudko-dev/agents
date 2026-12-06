@@ -2,7 +2,9 @@
  * `<dd-pipeline-editor>`: the React package's pipeline editor (`PipelineEditor`, its canvas and
  * inspector) as a custom element, for a page without React - the EDITOR only: it draws and edits a
  * definition and tells the page; it runs nothing (no run bar, no results, no agent). A page runs a
- * definition with the core's `createPipeline`, or hands it to an executor.
+ * definition with the core's `createPipeline` (or a binding's pipeline controller), or hands it to
+ * an executor - and may show that run on the canvas: `state`, the run's state as DATA (the ui
+ * package's `PipelineUiState`), never a controller.
  *
  * Like `<dd-agent-chat>`: data in (properties), events out, React bundled, the core a peer (the
  * editor checks a definition with its `validatePipeline`), drawn in an open shadow root with the
@@ -15,7 +17,9 @@ import { createRoot, type Root } from 'react-dom/client'
 import {
   emptyPipeline,
   PipelineEditor,
+  type PipelineController,
   type PipelineEditorProps,
+  type PipelineUiState,
   type PipelineLabelsOverride,
   type PipelineOption,
   type PipelineSelection,
@@ -106,9 +110,40 @@ export const isDefinition = (value: unknown): value is PipelineDefinition =>
   Array.isArray((value as PipelineDefinition).nodes) &&
   Array.isArray((value as PipelineDefinition).edges)
 
+/**
+ * Whether a value can be shown as a run's state: an object with a `status` string and `nodes`,
+ * `edges` objects and a `visits` array - the ui package's `PipelineUiState`, which its
+ * `pipelineStateReducer` and every binding's pipeline controller give.
+ */
+export const isPipelineState = (value: unknown): value is PipelineUiState => {
+  if (!value || typeof value !== 'object') return false
+  const s = value as Record<string, unknown>
+  return (
+    typeof s.status === 'string' &&
+    !!s.nodes &&
+    typeof s.nodes === 'object' &&
+    !!s.edges &&
+    typeof s.edges === 'object' &&
+    Array.isArray(s.visits) &&
+    Array.isArray(s.lastFired)
+  )
+}
+
+/**
+ * What the editor draws a run from: the state as it is, with a run and a stop that do nothing
+ * (the element shows no run bar - the page runs the pipeline).
+ */
+export const shownRunOf = (state: PipelineUiState): PipelineController => ({
+  ...state,
+  run: async () => undefined,
+  stop: () => {},
+  isRunning: state.status === 'running',
+})
+
 /** The properties a page may set before the tag is defined (an upgrade takes them over). */
 export const PIPELINE_PROPERTIES = [
   'value',
+  'state',
   'selection',
   'models',
   'skills',
@@ -136,6 +171,7 @@ export class PipelineEditorElement extends Base {
   #mcpServers: PipelineOption[] | undefined
   #labels: PipelineLabelsOverride | undefined
   #options: PipelineEditorOptions = {}
+  #state: PipelineUiState | undefined
   #warned = false
   #root: Root | undefined
   #mount: HTMLElement | undefined
@@ -170,6 +206,23 @@ export class PipelineEditorElement extends Base {
         composed: true,
       }),
     )
+  }
+  /**
+   * A run to show on the canvas: its state (the ui package's `PipelineUiState` - a binding's
+   * pipeline snapshot, `pipelineStateReducer`'s state, an executor's run folded by it). Statuses,
+   * the edges that fired and what each node's agent is doing are drawn; `null` shows none.
+   * Anything else is refused with a warning.
+   */
+  get state(): PipelineUiState | undefined {
+    return this.#state
+  }
+  set state(next: PipelineUiState | null | undefined) {
+    if (next != null && !isPipelineState(next)) {
+      console.warn('<dd-pipeline-editor> state: not a pipeline run state; kept')
+      return
+    }
+    this.#state = next ?? undefined
+    this.#render()
   }
   get selection(): PipelineSelection {
     return this.#selection
@@ -318,6 +371,7 @@ export class PipelineEditorElement extends Base {
           },
           showRunBar: false,
           showResults: false,
+          ...(this.#state ? { controller: shownRunOf(this.#state) } : {}),
           readOnly: this.readOnly,
           ...(theme ? { theme } : {}),
           ...(this.#models ? { models: this.#models } : {}),

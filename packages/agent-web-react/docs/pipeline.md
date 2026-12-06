@@ -33,6 +33,7 @@ Try it in Pipeline Studio: <https://agent.dudko.dev/studio/>.
 - [What is in the entry](#what-is-in-the-entry)
 - [`PipelineEditor`](#pipelineeditor)
 - [`usePipeline`](#usepipeline)
+- [Vue, Angular, Svelte: the run controller](#vue-angular-svelte-the-run-controller)
 - [The reducer](#the-reducer)
 - [Editing helpers](#editing-helpers)
 - [Copy as code](#copy-as-code)
@@ -42,8 +43,9 @@ Try it in Pipeline Studio: <https://agent.dudko.dev/studio/>.
 - [Label reference](#label-reference)
 
 A page without React gets the same editor as a web component, `<dd-pipeline-editor>`
-(`@dudko.dev/agent-web-element/pipeline`: the editor only, no run - [its
-section](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor)).
+(`@dudko.dev/agent-web-element/pipeline`: the editor only, no run bar - [its
+section](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor)), and the
+run from the Vue, Angular or Svelte binding ([below](#vue-angular-svelte-the-run-controller)).
 
 ## What is in the entry
 
@@ -184,6 +186,50 @@ It returns the state (below) plus:
 The node agents live as long as the definition and the options stay **the same objects**, so keep
 them stable (`useMemo`) if a node should remember across runs; a change builds the pipeline anew at
 the next run.
+
+`usePipeline` is `@dudko.dev/agent-web-ui/pipeline`'s `createPipelineRunController` and React
+(`useSyncExternalStore`): the controller is given the latest definition and options at every
+render and disposed when the component unmounts (the run aborted, the node agents closed). What
+it returns is the controller's snapshot (`PipelineRunSnapshot`) and its methods.
+
+## Vue, Angular, Svelte: the run controller
+
+What a pipeline run does in a view - building the pipeline, running, pausing, resuming with a
+note, messages to the steps at work, folding the events - is the ui package's
+`createPipelineRunController(definition, options)` (`@dudko.dev/agent-web-ui/pipeline`), with no
+framework: `getSnapshot()` (frozen, the same object until a change), `subscribe(listener)`,
+`run` / `stop` / `reset` / `pause` / `resume` / `send` (the table above),
+`update(definition, options?)` (a new definition object is checked again at once - the listeners
+hear of it a microtask later - and the next run is built from it) and `dispose()` (the run
+aborted, the held steps let go, the node agents closed, the listeners dropped, the snapshot
+frozen). `createInitialPipelineRunSnapshot(definition)` is what a view shows before one.
+
+Each binding wraps it in its own way, from a `./pipeline` entry of its own (a chat never carries
+the core's pipeline engine), with the editor as the web component `<dd-pipeline-editor>`: the
+definition as its `value`, the snapshot as its `state` (the cards show each node's status, the
+edges that fired, what its agent is doing), `dd-pipeline-change` back into the definition. The
+element runs nothing; your buttons call the methods. The bindings add no component.
+
+| Framework | Import | The run |
+| --- | --- | --- |
+| Vue 3 | `usePipeline`, `providePipeline` / `injectPipeline` from `@dudko.dev/agent-web-vue/pipeline` | `state` a `shallowRef` of the snapshot, computed refs (`status`, `isRunning`, `paused`, `held`, `validation`, `result`), the methods - [docs](https://agent.dudko.dev/docs/vue/#pipelines-usepipeline) |
+| Angular | `injectPipeline` from `@dudko.dev/agent-web-angular/pipeline` | `state` a signal of the snapshot, computed signals, the methods, disposed with the injector - [docs](https://agent.dudko.dev/docs/angular/#pipelines-injectpipeline) |
+| Svelte 4 / 5 | `createPipeline` from `@dudko.dev/agent-web-svelte/pipeline` | a store (`$pipeline` is the snapshot), derived stores, the methods, `update`, `destroy` - [docs](https://agent.dudko.dev/docs/svelte/#pipelines-createpipeline) |
+
+```html
+<!-- Vue -->
+<dd-pipeline-editor :value.prop="definition" :state.prop="pipeline.state.value"
+  @dd-pipeline-change="definition = $event.detail.value" />
+<!-- Angular (CUSTOM_ELEMENTS_SCHEMA) -->
+<dd-pipeline-editor [value]="definition()" [state]="pipeline.state()"
+  (dd-pipeline-change)="definition.set($any($event).detail.value)"></dd-pipeline-editor>
+<!-- Svelte 5 -->
+<dd-pipeline-editor value={definition} state={$pipeline}
+  ondd-pipeline-change={(e) => (definition = e.detail.value)}></dd-pipeline-editor>
+```
+
+The binding pages of the Vue, Angular and Svelte packages' browser tests run exactly this: a
+scripted run shown in the element, paused and resumed with a note.
 
 ## The reducer
 

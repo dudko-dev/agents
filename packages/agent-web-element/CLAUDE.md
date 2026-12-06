@@ -117,7 +117,9 @@ this file is the why.
 - **`<dd-pipeline-editor>`** (`./pipeline`, `src/pipeline.ts` defines it on import;
   `src/pipeline-element.ts`, `src/pipeline-styles.ts`): the React package's `PipelineEditor` as an
   element - the editor only (`showRunBar` / `showResults` off, no controller, no agent). Data in
-  (`value`, the option lists through `pipelineOptionsOf`, `options` through `PIPELINE_OPTION_KEYS`
+  (`value`; `state` - a run's `PipelineUiState` as DATA, checked by `isPipelineState`, drawn
+  through `shownRunOf` as a controller whose run and stop do nothing: the cards show a run the PAGE
+  drives, e.g. through a binding's pipeline controller; the option lists through `pipelineOptionsOf`, `options` through `PIPELINE_OPTION_KEYS`
   - never a render prop, a controller or `className`), `dd-pipeline-change` / `dd-pipeline-select`
   out; the element keeps the edited value and draws an edit IN its event (`#draw`: a render a
   microtask later let React restore the controlled field, and the caret jumped to the end -
@@ -129,6 +131,11 @@ this file is the why.
   and no chat entry loads the editor. Its browser build is a tsup block of its own
   (`splitting: false`): in the chat's block, splitting moved React out of the chat's file.
   `tests/pipeline.test.ts`, `e2e/pipeline-editor.spec.ts` (shadow project only).
+  `e2e/pipeline-run.ts` is the scenario the Vue, Angular and Svelte packages' `e2e/pipeline.spec.ts`
+  import (a scripted run in the element, paused and resumed with a note, the page at 1280 and
+  320 px with no sideways scroll - `BINDINGS_RENDERS=<dir>` saves `bindings-<framework>-<width>.png`):
+  keep its page contract (`#editor`, `#run`, `#pause`, `#note`, `#resume`, `#status`, `#paused`,
+  `#held`, `#answer`, `window.finish` / `window.requests`) in step with their pages.
 
 ## Layout
 
