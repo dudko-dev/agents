@@ -26,7 +26,12 @@ export default async function globalSetup() {
       if (node === 'wait' && stage === 'executor') return { text: 'late', delayMs: 30_000 }
       return nodeReply(req, { answer: `${node} says ok`, route: 'approve' })
     },
-    { CORS_ORIGINS: STUDIO_ORIGIN, NODE_MAX_ATTEMPTS: '1' },
+    {
+      CORS_ORIGINS: STUDIO_ORIGIN,
+      NODE_MAX_ATTEMPTS: '1',
+      // A hook's token (a Worker secret on a real executor): the Triggers tab shows it is set.
+      PIPELINE_HOOK_DEPLOYS: 'studio-e2e-hook-token-0123456789abcdef',
+    },
   )
   process.env.EXECUTOR_URL = executor.base
   process.env.EXECUTOR_TOKEN = TOKEN

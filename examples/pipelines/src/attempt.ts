@@ -22,7 +22,17 @@ import {
   type PipelineNodeRunner,
 } from '@dudko.dev/agent/pipeline-engine'
 import type { IJournalEntry, IRunSnapshot } from '@dudko.dev/agent'
-import type { RunOutcome, VisitBegin, VisitEnd, IUsageView } from './run.ts'
+import { humanEventOf, humanSpecOf, isHumanNode } from './human.ts'
+import { renderPipelineNodeInput } from '@dudko.dev/agent'
+import type {
+  HumanPark,
+  HumanResolve,
+  IHumanParkInit,
+  RunOutcome,
+  VisitBegin,
+  VisitEnd,
+  IUsageView,
+} from './run.ts'
 
 // What the attempt needs of the run's object (an RPC stub in the Worker, RunCore in the tests).
 export interface IRunPort {
@@ -48,6 +58,18 @@ export interface IRunPort {
   // The step gave up on a visit (every attempt failed): its record says so.
   visitFailed(attempt: number, nodeId: string, visit: number, error: string): Promise<boolean>
   shouldStop(attempt: number): Promise<boolean>
+  // A human step (human.ts): park the visit, then read what it came to once woken.
+  humanPark(
+    attempt: number,
+    nodeId: string,
+    visit: number,
+    from: string[],
+    init: IHumanParkInit,
+  ): Promise<HumanPark>
+  humanResolve(attempt: number, nodeId: string, visit: number): Promise<HumanResolve>
+  // The run's files (a file trigger's upload), for the run-file tools.
+  files(): Promise<{ name: string; type: string; size: number; sha256: string }[]>
+  readFile(name: string, offset?: number): Promise<unknown>
   finish(attempt: number, outcome: RunOutcome): Promise<boolean>
   saveSnapshot(runId: string, token: number, snapshot: IRunSnapshot): Promise<boolean>
   loadSnapshot(runId: string): Promise<IRunSnapshot | null>
@@ -66,7 +88,15 @@ export interface IStepConfig {
 }
 export interface IStep {
   do<T>(name: string, config: IStepConfig, fn: () => Promise<T>): Promise<T>
+  // Wait for an event of `type` (sent to the instance, before or during the wait); rejects when
+  // `timeout` (ms) passes first. Named: a replay answers it from its cached result.
+  waitForEvent(name: string, o: { type: string; timeout: number }): Promise<unknown>
 }
+
+// A human step waits at most this long per wait (Workflows' own bound): a longer timeout waits again.
+export const HUMAN_WAIT_MAX_MS = 30 * 24 * 60 * 60_000
+// The waits of one human visit (each woken early with no answer - a stray event - waits again).
+export const HUMAN_WAIT_ROUNDS = 50
 
 // What a visit step returns (small: the answer is also on the run's record).
 export type VisitResult =
@@ -151,15 +181,56 @@ export const runAttempt = async (o: IAttemptOptions): Promise<{ status: string }
     timeout: o.nodeTimeoutMs,
   }
 
+  // A human step (human.ts): park the visit, wait for its event (an answer, a cancel) or its
+  // timeout, then ask the run's object what it came to. Step names: `park <key>`,
+  // `answer <key>.<round>` (the wait), `resolve <key>.<round>`.
+  const humanVisit = async (
+    node: Parameters<PipelineNodeRunner>[0],
+    input: Parameters<PipelineNodeRunner>[1],
+    key: string,
+  ): Promise<VisitResult> => {
+    const checked = humanSpecOf(node)
+    if ('problem' in checked) throw new Error(checked.problem)
+    const from = input.from.map((f) => f.nodeId)
+    const context = input.from.length ? renderPipelineNodeInput(input) : input.request
+    const parked = await step.do(`park ${key}`, REPORT, () =>
+      port.humanPark(attempt, node.id, input.visit, from, {
+        spec: checked.spec,
+        routes: (node.routes ?? []).map((r) => r.label),
+        context,
+      }),
+    )
+    let state: HumanPark | HumanResolve = parked
+    for (let round = 0; state.kind === 'wait'; round++) {
+      if (round >= HUMAN_WAIT_ROUNDS) throw new Error('the human step woke too often')
+      try {
+        await step.waitForEvent(`answer ${key}.${round}`, {
+          type: humanEventOf(node.id, input.visit),
+          timeout: Math.max(1000, Math.min(state.waitMs, HUMAN_WAIT_MAX_MS)),
+        })
+      } catch {
+        // The wait ran out: the object's clock says whether the step timed out.
+      }
+      state = await step.do(`resolve ${key}.${round}`, REPORT, () =>
+        port.humanResolve(attempt, node.id, input.visit),
+      )
+    }
+    if (state.kind === 'done') return { status: 'done', ...state.output }
+    if (state.kind === 'fail') throw new Error(state.error)
+    return { status: 'stopped' }
+  }
+
   const runNode: PipelineNodeRunner = async (node, input) => {
     const key = `${node.id}.${input.visit}`
     await flush(`before ${key}`)
-    const visit = step
-      .do(`visit ${key}`, visitConfig, () => o.runVisit(port, attempt, node, input))
-      .then(
-        (r) => ({ ok: true as const, r }),
-        (err: unknown) => ({ ok: false as const, error: messageOf(err) }),
-      )
+    const visit = (
+      isHumanNode(node)
+        ? humanVisit(node, input, key)
+        : step.do(`visit ${key}`, visitConfig, () => o.runVisit(port, attempt, node, input))
+    ).then(
+      (r) => ({ ok: true as const, r }),
+      (err: unknown) => ({ ok: false as const, error: messageOf(err) }),
+    )
     visits.push(visit)
     const outcome = await ordered(visit)
     if (!outcome.ok) {

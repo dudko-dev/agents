@@ -3,7 +3,7 @@
 // shows; the run's own object is the truth about it). Pure but for the storage and the clock: the
 // unit tests drive it over node:sqlite.
 import type { PipelineDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
-import type { IRunRecord, RunStatus } from './run.ts'
+import type { IRunRecord, RunOrigin, RunStatus } from './run.ts'
 import type { IStorage } from './sql.ts'
 
 export interface IPipelineSummary {
@@ -33,6 +33,9 @@ export interface IRunSummary {
   endedAt?: number
   error?: string
   failedNode?: { nodeId: string; visit: number }
+  origin?: RunOrigin
+  // Human steps waiting for a person now.
+  waiting?: number
 }
 
 // The versions one pipeline may have, and the pipelines one executor keeps: an example's bounds.
@@ -65,6 +68,14 @@ export class CatalogCore {
   private get sql() {
     if (!this.ready) {
       for (const s of SCHEMA) this.storage.sql.exec(s)
+      // Added with the triggers and the human step: a catalog made before them gets the columns.
+      for (const col of ['origin TEXT', 'waiting INTEGER']) {
+        try {
+          this.storage.sql.exec(`ALTER TABLE runs ADD COLUMN ${col}`)
+        } catch {
+          // there already
+        }
+      }
       this.ready = true
     }
     return this.storage.sql
@@ -172,11 +183,11 @@ export class CatalogCore {
   // The run index: written when a run starts and whenever its object reports a change.
   indexRun(run: IRunRecord): void {
     this.sql.exec(
-      `INSERT INTO runs (run_id, pipeline, version, status, attempt, created_at, updated_at, ended_at, error, failed_node)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO runs (run_id, pipeline, version, status, attempt, created_at, updated_at, ended_at, error, failed_node, origin, waiting)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(run_id) DO UPDATE SET status = excluded.status, attempt = excluded.attempt,
          updated_at = excluded.updated_at, ended_at = excluded.ended_at, error = excluded.error,
-         failed_node = excluded.failed_node
+         failed_node = excluded.failed_node, origin = excluded.origin, waiting = excluded.waiting
        WHERE excluded.updated_at >= runs.updated_at`,
       run.runId,
       run.pipeline,
@@ -188,21 +199,28 @@ export class CatalogCore {
       run.endedAt ?? null,
       run.error ?? null,
       run.failedNode ? JSON.stringify(run.failedNode) : null,
+      JSON.stringify(run.origin ?? { kind: 'api' }),
+      run.waiting ?? 0,
     )
   }
 
-  runs(o: { pipeline?: string; limit: number }): IRunSummary[] {
+  runs(o: { pipeline?: string; limit: number; waiting?: boolean }): IRunSummary[] {
     const rows = (
-      o.pipeline
+      o.waiting
         ? this.sql.exec<Record<string, string | number | null>>(
-            'SELECT * FROM runs WHERE pipeline = ? ORDER BY created_at DESC LIMIT ?',
-            o.pipeline,
+            `SELECT * FROM runs WHERE waiting > 0 AND status IN ('running', 'cancelling') ORDER BY created_at DESC LIMIT ?`,
             o.limit,
           )
-        : this.sql.exec<Record<string, string | number | null>>(
-            'SELECT * FROM runs ORDER BY created_at DESC LIMIT ?',
-            o.limit,
-          )
+        : o.pipeline
+          ? this.sql.exec<Record<string, string | number | null>>(
+              'SELECT * FROM runs WHERE pipeline = ? ORDER BY created_at DESC LIMIT ?',
+              o.pipeline,
+              o.limit,
+            )
+          : this.sql.exec<Record<string, string | number | null>>(
+              'SELECT * FROM runs ORDER BY created_at DESC LIMIT ?',
+              o.limit,
+            )
     ).toArray()
     return rows.map((r) => ({
       runId: String(r.run_id),
@@ -217,6 +235,8 @@ export class CatalogCore {
       ...(r.failed_node !== null
         ? { failedNode: JSON.parse(String(r.failed_node)) as IRunSummary['failedNode'] }
         : {}),
+      ...(r.origin ? { origin: JSON.parse(String(r.origin)) as RunOrigin } : {}),
+      ...(Number(r.waiting) > 0 ? { waiting: Number(r.waiting) } : {}),
     }))
   }
 }

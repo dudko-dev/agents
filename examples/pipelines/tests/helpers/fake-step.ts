@@ -10,16 +10,69 @@ export interface IFakeStep extends IStep {
   names: string[]
   // Names whose callback ran (not answered from the cache).
   ran: string[]
+  // An event sent to the instance (buffered until a wait for its type takes it), as `sendEvent`.
+  send(type: string, payload?: unknown): void
+  // Every wait in progress (by its event type) runs out now: its timeout.
+  expire(type?: string): void
+  // The waits in progress: name -> type, and the timeout each was given.
+  waits: Map<string, { type: string; timeout: number }>
 }
 
 export const fakeStep = (cache = new Map<string, unknown>()): IFakeStep => {
   const names: string[] = []
   const ran: string[] = []
   const seen = new Set<string>()
+  const inbox = new Map<string, unknown[]>()
+  const waits = new Map<string, { type: string; timeout: number }>()
+  const pending = new Map<
+    string,
+    { type: string; resolve: (v: unknown) => void; reject: (e: Error) => void }
+  >()
+  const deliver = (): void => {
+    for (const [name, w] of [...pending]) {
+      const q = inbox.get(w.type)
+      if (q?.length) {
+        const payload = q.shift()
+        pending.delete(name)
+        waits.delete(name)
+        cache.set(name, { payload })
+        w.resolve({ payload })
+      }
+    }
+  }
   return {
     cache,
     names,
     ran,
+    waits,
+    send(type, payload) {
+      inbox.set(type, [...(inbox.get(type) ?? []), payload ?? null])
+      deliver()
+    },
+    expire(type) {
+      for (const [name, w] of [...pending]) {
+        if (type !== undefined && w.type !== type) continue
+        pending.delete(name)
+        waits.delete(name)
+        cache.set(name, { timeout: true })
+        w.reject(new Error(`waitForEvent ${name} timed out`))
+      }
+    },
+    async waitForEvent(name: string, o: { type: string; timeout: number }): Promise<unknown> {
+      if (seen.has(name)) throw new Error(`step name used twice: ${name}`)
+      seen.add(name)
+      names.push(name)
+      if (cache.has(name)) {
+        const c = cache.get(name) as { timeout?: true; payload?: unknown }
+        if (c.timeout) throw new Error(`waitForEvent ${name} timed out`)
+        return { payload: c.payload }
+      }
+      return new Promise((resolve, reject) => {
+        pending.set(name, { type: o.type, resolve, reject })
+        waits.set(name, { type: o.type, timeout: o.timeout })
+        deliver()
+      })
+    },
     async do<T>(name: string, config: IStepConfig, fn: () => Promise<T>): Promise<T> {
       if (seen.has(name)) throw new Error(`step name used twice: ${name}`)
       seen.add(name)

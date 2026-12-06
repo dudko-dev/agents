@@ -63,3 +63,34 @@ test('numbers are bounded', () => {
   )
   assert.throws(() => executorConfig({ OPERATOR_TOKENS: TOKEN, LOG_LEVEL: 'loud' }), /LOG_LEVEL/)
 })
+
+test('triggers: the limits, the schedule floor (hourly unless configured), hooks and files', () => {
+  const c = executorConfig({ OPERATOR_TOKENS: TOKEN })
+  assert.equal(c.maxTriggers, 50)
+  assert.equal(c.maxSchedules, 20)
+  assert.equal(c.scheduleMinIntervalMs, 60 * 60_000)
+  assert.equal(c.webhookMaxBodyBytes, 64 * 1024)
+  assert.equal(c.fileMaxBytes, 1024 * 1024)
+  assert.equal(c.hookRatePerMinute, 6)
+  const set = executorConfig({
+    OPERATOR_TOKENS: TOKEN,
+    MAX_TRIGGERS: '5',
+    MAX_SCHEDULES: '2',
+    SCHEDULE_MIN_INTERVAL_MINUTES: '1',
+    WEBHOOK_MAX_BODY_BYTES: '2048',
+    FILE_MAX_BYTES: '4096',
+    HOOK_RATE_PER_MINUTE: '60',
+  })
+  assert.equal(set.scheduleMinIntervalMs, 60_000)
+  assert.equal(set.maxSchedules, 2)
+  assert.equal(set.hookRatePerMinute, 60)
+  for (const [k, v] of [
+    ['SCHEDULE_MIN_INTERVAL_MINUTES', '0'],
+    ['MAX_SCHEDULES', '201'],
+    ['FILE_MAX_BYTES', String(1024 * 1024 + 1)],
+    ['WEBHOOK_MAX_BODY_BYTES', '10'],
+    ['HOOK_RATE_PER_MINUTE', 'many'],
+  ]) {
+    assert.throws(() => executorConfig({ OPERATOR_TOKENS: TOKEN, [k!]: v }), new RegExp(k!))
+  }
+})

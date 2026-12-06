@@ -14,10 +14,17 @@
       { "name": "RUN", "class_name": "RunDO" },
       // One (idFromName("catalog")): the pipelines, their versions, the run index.
       { "name": "CATALOG", "class_name": "CatalogDO" },
+      // One (idFromName("triggers")): schedules, webhooks, file triggers, their fires, the hooks'
+      // rate buckets - and the alarm that fires the due schedules (not Workers Cron Triggers:
+      // those are fixed here at deploy time; a schedule is data the operator adds by API).
+      { "name": "TRIGGERS", "class_name": "TriggersDO" },
     ],
   },
   // SQLite-backed objects. Never edit an applied migration: add the next tag.
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RunDO", "CatalogDO"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["RunDO", "CatalogDO"] },
+    { "tag": "v2", "new_sqlite_classes": ["TriggersDO"] },
+  ],
   "workflows": [
     // One instance per run attempt: run-<runId>-<attempt>. A visit is about three steps; raise the
     // steps an instance may take for a long graph (README, "Limits"): "limits": { "steps": 10000 }

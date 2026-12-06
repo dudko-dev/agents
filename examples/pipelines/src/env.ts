@@ -1,6 +1,6 @@
 // The Worker's bindings (wrangler.jsonc). Vars and secrets are strings beside them (config.ts and
 // swarm-cloudflare's agent setup read them).
-import type { CatalogDO, RunDO } from './durable.ts'
+import type { CatalogDO, RunDO, TriggersDO } from './durable.ts'
 
 export interface IAttemptParams {
   runId: string
@@ -10,6 +10,7 @@ export interface IAttemptParams {
 export interface Env {
   RUN: DurableObjectNamespace<RunDO>
   CATALOG: DurableObjectNamespace<CatalogDO>
+  TRIGGERS: DurableObjectNamespace<TriggersDO>
   ATTEMPT: Workflow<IAttemptParams>
 }
 

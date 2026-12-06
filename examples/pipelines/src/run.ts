@@ -16,9 +16,14 @@
 // timed out and was retried cannot write next to its successor.
 import type { IJournalEntry, IRunSnapshot } from '@dudko.dev/agent'
 import type { IStorage, SqlValue } from './sql.ts'
+import { HUMAN_LIMITS, humanOutcomeOf, type IHumanAnswer, type IHumanSpec } from './human.ts'
 
 export type RunStatus = 'queued' | 'running' | 'cancelling' | 'done' | 'failed' | 'cancelled'
-export type VisitStatus = 'running' | 'done' | 'failed' | 'stopped' | 'pending'
+export type VisitStatus = 'running' | 'done' | 'failed' | 'stopped' | 'pending' | 'waiting'
+
+// Who started a run: the API (a person with the operator token) or one of the executor's triggers.
+// A trigger's run carries its name only - never a token of any kind.
+export type RunOrigin = { kind: 'api' } | { kind: 'schedule' | 'webhook' | 'file'; trigger: string }
 
 export interface IUsageView {
   inputTokens: number
@@ -42,6 +47,9 @@ export interface IRunRecord {
   stoppedBy?: string
   error?: string
   failedNode?: { nodeId: string; visit: number }
+  origin?: RunOrigin
+  // Human steps waiting for an answer now (absent: none).
+  waiting?: number
 }
 
 export interface IVisitView {
@@ -58,9 +66,33 @@ export interface IVisitView {
   error?: string
 }
 
+export type HumanStatus = 'waiting' | 'answered' | 'timeout' | 'cancelled'
+
+export interface IHumanView {
+  nodeId: string
+  visit: number
+  status: HumanStatus
+  spec: IHumanSpec
+  // What the person is shown of the step's input.
+  context: string
+  askedAt: number
+  deadline: number
+  answeredAt?: number
+  decision?: 'approve' | 'reject'
+}
+
+export interface IFileView {
+  name: string
+  type: string
+  size: number
+  sha256: string
+}
+
 export interface IRunView {
   run: IRunRecord
   visits: IVisitView[]
+  human: IHumanView[]
+  files: IFileView[]
   // The last event's number: a stream opened after this view starts from it.
   lastSeq: number
 }
@@ -139,6 +171,51 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS snapshots (run_id TEXT PRIMARY KEY, json TEXT NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS journal (run_id TEXT NOT NULL, n INTEGER NOT NULL, json TEXT NOT NULL, PRIMARY KEY (run_id, n))`,
 ]
+// Added with the triggers and the human step (an object made before them gets them on first use).
+const SCHEMA_2 = [
+  `CREATE TABLE IF NOT EXISTS human (node_id TEXT NOT NULL, visit INTEGER NOT NULL,
+     status TEXT NOT NULL, spec TEXT NOT NULL, routes TEXT NOT NULL, context TEXT NOT NULL,
+     asked_at INTEGER NOT NULL, deadline INTEGER NOT NULL, answer TEXT, answered_at INTEGER,
+     PRIMARY KEY (node_id, visit))`,
+  `CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, type TEXT NOT NULL, size INTEGER NOT NULL,
+     sha256 TEXT NOT NULL, data TEXT NOT NULL)`,
+]
+
+// A run's files (the trigger's upload) and how much a read hands back at once.
+export const RUN_FILES_MAX = 1
+export const FILE_READ_MAX_CHARS = 32_000
+
+interface IHumanRow {
+  node_id: string
+  visit: number
+  status: HumanStatus
+  spec: string
+  routes: string
+  context: string
+  asked_at: number
+  deadline: number
+  answer: string | null
+  answered_at: number | null
+}
+
+export type HumanPark =
+  | { kind: 'done'; output: IVisitOutput }
+  | { kind: 'stop' }
+  | { kind: 'stale' }
+  | { kind: 'wait'; waitMs: number }
+
+export type HumanResolve =
+  | { kind: 'done'; output: IVisitOutput }
+  | { kind: 'fail'; error: string }
+  | { kind: 'stop' }
+  | { kind: 'stale' }
+  | { kind: 'wait'; waitMs: number }
+
+export interface IHumanParkInit {
+  spec: IHumanSpec
+  routes: string[]
+  context: string
+}
 
 interface IVisitRow {
   node_id: string
@@ -156,6 +233,7 @@ interface IVisitRow {
 
 export interface IRunInit {
   runId: string
+  origin?: RunOrigin
   pipeline: string
   version: number
   input: string
@@ -186,6 +264,7 @@ export class RunCore {
         this.sql
           .exec<{ n: number }>(`SELECT count(*) AS n FROM sqlite_master WHERE name = 'meta'`)
           .one().n > 0
+      if (this.hasTables) for (const s of SCHEMA_2) this.sql.exec(s)
     }
     return this.hasTables
   }
@@ -241,7 +320,7 @@ export class RunCore {
 
   create(init: IRunInit): Result<IRunRecord> {
     if (!this.tables()) {
-      for (const s of SCHEMA) this.sql.exec(s)
+      for (const s of [...SCHEMA, ...SCHEMA_2]) this.sql.exec(s)
       this.hasTables = true
     }
     return this.tx((emit) => {
@@ -261,6 +340,7 @@ export class RunCore {
         attempt: 1,
         createdAt: at,
         updatedAt: at,
+        origin: init.origin ?? { kind: 'api' },
       }
       this.setMeta('run', run)
       this.setMeta('definition', init.definition)
@@ -271,6 +351,7 @@ export class RunCore {
         pipeline: init.pipeline,
         version: init.version,
         input: init.input,
+        origin: run.origin,
       })
       return { ok: true as const, value: run }
     })
@@ -284,7 +365,103 @@ export class RunCore {
       .toArray()
       .map(visitView)
     const last = this.sql.exec<{ s: number | null }>('SELECT max(seq) AS s FROM events').one().s
-    return { run, visits, lastSeq: Number(last ?? 0) }
+    const human = this.sql
+      .exec<IHumanRow>('SELECT * FROM human ORDER BY asked_at, node_id, visit')
+      .toArray()
+      .map(humanView)
+    return { run, visits, human, files: this.files(), lastSeq: Number(last ?? 0) }
+  }
+
+  // ── The run's files (a file trigger's upload) ───────────────────────────────
+
+  // Only while the run is queued (its attempt not started): a run's workspace is what it began with.
+  putFile(file: IFileView & { base64: string }): Result<IFileView> {
+    return this.storage.transactionSync(() => {
+      const run = this.record()
+      if (!run) return { ok: false, error: 'not_found', message: 'no such run' }
+      if (run.status !== 'queued') {
+        return { ok: false, error: 'conflict', message: 'a file is added before the run starts' }
+      }
+      const n = this.sql.exec<{ n: number }>('SELECT count(*) AS n FROM files').one().n
+      const there = this.sql
+        .exec<{ name: string }>('SELECT name FROM files WHERE name = ?', file.name)
+        .toArray()[0]
+      if (!there && Number(n) >= RUN_FILES_MAX) {
+        return { ok: false, error: 'conflict', message: `at most ${RUN_FILES_MAX} file per run` }
+      }
+      this.sql.exec(
+        'INSERT INTO files (name, type, size, sha256, data) VALUES (?, ?, ?, ?, ?) ON CONFLICT(name) DO NOTHING',
+        file.name,
+        file.type,
+        file.size,
+        file.sha256,
+        file.base64,
+      )
+      const { base64: _data, ...view } = file
+      void _data
+      return { ok: true, value: view }
+    })
+  }
+
+  files(): IFileView[] {
+    if (!this.tables()) return []
+    return this.sql
+      .exec<IFileView>('SELECT name, type, size, sha256 FROM files ORDER BY name')
+      .toArray()
+      .map((f) => ({ name: f.name, type: f.type, size: Number(f.size), sha256: f.sha256 }))
+  }
+
+  // A part of a file: text from `offset` (characters), at most FILE_READ_MAX_CHARS; a file that is
+  // not UTF-8 text is described, not handed out.
+  readFile(
+    name: string,
+    offset = 0,
+  ):
+    | {
+        ok: true
+        name: string
+        type: string
+        size: number
+        text?: string
+        binary?: true
+        offset: number
+        more: boolean
+      }
+    | { ok: false; message: string } {
+    if (!this.tables()) return { ok: false, message: 'no such file' }
+    const r = this.sql
+      .exec<{ type: string; size: number; data: string }>(
+        'SELECT type, size, data FROM files WHERE name = ?',
+        name,
+      )
+      .toArray()[0]
+    if (!r) return { ok: false, message: 'no such file' }
+    const bytes = Uint8Array.from(atob(r.data), (c) => c.charCodeAt(0))
+    let text: string
+    try {
+      text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)
+    } catch {
+      return {
+        ok: true,
+        name,
+        type: r.type,
+        size: Number(r.size),
+        binary: true,
+        offset: 0,
+        more: false,
+      }
+    }
+    const from = Math.max(0, Math.min(Math.floor(offset), text.length))
+    const part = text.slice(from, from + FILE_READ_MAX_CHARS)
+    return {
+      ok: true,
+      name,
+      type: r.type,
+      size: Number(r.size),
+      text: part,
+      offset: from,
+      more: from + part.length < text.length,
+    }
   }
 
   events(after: number, limit = 500): IEventRow[] {
@@ -634,6 +811,223 @@ export class RunCore {
     })
   }
 
+  // ── The human step (human.ts): park, answer, resolve ─────────────────────────
+
+  private humanRow(nodeId: string, visit: number): IHumanRow | undefined {
+    return this.sql
+      .exec<IHumanRow>('SELECT * FROM human WHERE node_id = ? AND visit = ?', nodeId, visit)
+      .toArray()[0]
+  }
+
+  // The record's count of steps waiting for a person (what the listings show).
+  private countWaiting(run: IRunRecord): void {
+    const n = Number(
+      this.sql.exec<{ n: number }>(`SELECT count(*) AS n FROM human WHERE status = 'waiting'`).one()
+        .n,
+    )
+    if (n) run.waiting = n
+    else delete run.waiting
+  }
+
+  // The attempt reached a human step: the visit waits for a person until `deadline`. A visit done
+  // (a retry's replay) is answered from its record; a step already waiting (a retried report)
+  // keeps its deadline; a failed one (a timeout that failed the run, then a retry) asks again.
+  humanPark(
+    attempt: number,
+    nodeId: string,
+    visit: number,
+    from: string[],
+    init: IHumanParkInit,
+  ): HumanPark {
+    return this.tx((emit) => {
+      const run = this.meta<IRunRecord>('run')
+      if (!run || run.attempt !== attempt) return { kind: 'stale' as const }
+      const row = this.visitRow(nodeId, visit)
+      if (row?.status === 'done') {
+        return { kind: 'done' as const, output: JSON.parse(row.output ?? '{}') as IVisitOutput }
+      }
+      if (run.status !== 'running') return { kind: 'stop' as const }
+      const at = this.now()
+      const asked = this.humanRow(nodeId, visit)
+      if (
+        asked?.status === 'waiting' ||
+        (asked?.status === 'answered' && row?.status === 'waiting')
+      ) {
+        return { kind: 'wait' as const, waitMs: Math.max(0, Number(asked.deadline) - at) }
+      }
+      const deadline = at + init.spec.timeoutMinutes * 60_000
+      const context = init.context.slice(0, HUMAN_LIMITS.contextChars)
+      if (!row) {
+        this.sql.exec(
+          `INSERT INTO visits (node_id, visit, status, from_json, attempts, run_id, run_no, started_at)
+           VALUES (?, ?, 'waiting', ?, 1, NULL, 0, ?)`,
+          nodeId,
+          visit,
+          JSON.stringify(from),
+          at,
+        )
+      } else {
+        this.sql.exec(
+          `UPDATE visits SET status = 'waiting', attempts = attempts + 1, started_at = ?, ended_at = NULL,
+             error = NULL WHERE node_id = ? AND visit = ?`,
+          at,
+          nodeId,
+          visit,
+        )
+      }
+      this.sql.exec(
+        `INSERT INTO human (node_id, visit, status, spec, routes, context, asked_at, deadline)
+         VALUES (?, ?, 'waiting', ?, ?, ?, ?, ?)
+         ON CONFLICT(node_id, visit) DO UPDATE SET status = 'waiting', spec = excluded.spec,
+           routes = excluded.routes, context = excluded.context, asked_at = excluded.asked_at,
+           deadline = excluded.deadline, answer = NULL, answered_at = NULL`,
+        nodeId,
+        visit,
+        JSON.stringify(init.spec),
+        JSON.stringify(init.routes),
+        context,
+        at,
+        deadline,
+      )
+      this.countWaiting(run)
+      this.save(run)
+      emit({
+        type: 'human.waiting',
+        nodeId,
+        visit,
+        kind: init.spec.kind,
+        prompt: init.spec.prompt,
+        deadline,
+      })
+      return { kind: 'wait' as const, waitMs: deadline - at }
+    })
+  }
+
+  // A person's answer (the API, with the operator token; human.ts checked it). Recorded once: the
+  // step's Workflow is woken by an event and reads it from here (`humanResolve`).
+  humanAnswer(
+    nodeId: string,
+    visit: number,
+    answer: IHumanAnswer,
+  ): Result<{ run: IRunRecord; attempt: number }> {
+    return this.tx((emit) => {
+      const run = this.meta<IRunRecord>('run')
+      if (!run) return { ok: false, error: 'not_found', message: 'no such run' }
+      const row = this.tables() ? this.humanRow(nodeId, visit) : undefined
+      if (!row) return { ok: false, error: 'not_found', message: 'no such human step' }
+      if (row.status !== 'waiting') {
+        return { ok: false, error: 'conflict', message: `the step is ${row.status}` }
+      }
+      if (run.status !== 'running') {
+        return { ok: false, error: 'conflict', message: `the run is ${run.status}` }
+      }
+      const at = this.now()
+      this.sql.exec(
+        `UPDATE human SET status = 'answered', answer = ?, answered_at = ? WHERE node_id = ? AND visit = ?`,
+        JSON.stringify(answer),
+        at,
+        nodeId,
+        visit,
+      )
+      this.countWaiting(run)
+      this.save(run)
+      emit({ type: 'human.answered', nodeId, visit, decision: answer.decision })
+      return { ok: true, value: { run, attempt: run.attempt } }
+    })
+  }
+
+  // The waiting step's Workflow woke (an answer, a cancel, its timeout): what the step comes to.
+  // The object's clock decides the timeout: woken early with no answer, it waits again.
+  humanResolve(attempt: number, nodeId: string, visit: number): HumanResolve {
+    return this.tx((emit) => {
+      const run = this.meta<IRunRecord>('run')
+      if (!run || run.attempt !== attempt) return { kind: 'stale' as const }
+      const row = this.visitRow(nodeId, visit)
+      const h = this.humanRow(nodeId, visit)
+      if (!row || !h) return { kind: 'stale' as const }
+      if (row.status === 'done') {
+        return { kind: 'done' as const, output: JSON.parse(row.output ?? '{}') as IVisitOutput }
+      }
+      const at = this.now()
+      if (run.status !== 'running') {
+        this.sql.exec(
+          `UPDATE human SET status = 'cancelled' WHERE node_id = ? AND visit = ? AND status = 'waiting'`,
+          nodeId,
+          visit,
+        )
+        this.sql.exec(
+          `UPDATE visits SET status = 'stopped', ended_at = ? WHERE node_id = ? AND visit = ?`,
+          at,
+          nodeId,
+          visit,
+        )
+        this.countWaiting(run)
+        this.save(run)
+        return { kind: 'stop' as const }
+      }
+      let answer: IHumanAnswer | undefined
+      if (h.status === 'answered') answer = JSON.parse(h.answer ?? '{}') as IHumanAnswer
+      else if (at < Number(h.deadline)) {
+        return { kind: 'wait' as const, waitMs: Number(h.deadline) - at }
+      } else {
+        this.sql.exec(
+          `UPDATE human SET status = 'timeout', answered_at = ? WHERE node_id = ? AND visit = ?`,
+          at,
+          nodeId,
+          visit,
+        )
+        emit({ type: 'human.timeout', nodeId, visit })
+      }
+      const spec = JSON.parse(h.spec) as IHumanSpec
+      const out = humanOutcomeOf(spec, JSON.parse(h.routes) as string[], h.context, answer)
+      if (out.kind === 'fail') {
+        this.sql.exec(
+          `UPDATE visits SET status = 'failed', ended_at = ?, error = ? WHERE node_id = ? AND visit = ?`,
+          at,
+          out.error.slice(0, 2000),
+          nodeId,
+          visit,
+        )
+      } else {
+        const output: IVisitOutput = {
+          text: out.text.slice(0, OUTPUT_MAX_CHARS),
+          ...(out.route !== undefined ? { route: out.route } : {}),
+        }
+        this.sql.exec(
+          `UPDATE visits SET status = 'done', ended_at = ?, output = ?, error = NULL WHERE node_id = ? AND visit = ?`,
+          at,
+          JSON.stringify(output),
+          nodeId,
+          visit,
+        )
+      }
+      this.countWaiting(run)
+      this.save(run)
+      return out.kind === 'fail'
+        ? { kind: 'fail' as const, error: out.error }
+        : {
+            kind: 'done' as const,
+            output: {
+              text: out.text.slice(0, OUTPUT_MAX_CHARS),
+              ...(out.route ? { route: out.route } : {}),
+            },
+          }
+    })
+  }
+
+  // The steps that wait now (a cancel wakes each).
+  waitingHuman(): { nodeId: string; visit: number; attempt: number }[] {
+    const run = this.record()
+    if (!run) return []
+    return this.sql
+      .exec<{ node_id: string; visit: number }>(
+        `SELECT node_id, visit FROM human WHERE status = 'waiting' OR status = 'answered'`,
+      )
+      .toArray()
+      .filter((r) => this.visitRow(r.node_id, Number(r.visit))?.status === 'waiting')
+      .map((r) => ({ nodeId: r.node_id, visit: Number(r.visit), attempt: run.attempt }))
+  }
+
   // ── A visit agent's persistence (the core's IPersistence, fenced by the visit's token) ─────
 
   private visitOfRun(runId: string): IVisitRow | undefined {
@@ -715,6 +1109,21 @@ const visitView = (r: IVisitRow): IVisitView => {
     ...(out?.route !== undefined ? { route: out.route } : {}),
     ...(out?.usage ? { usage: out.usage } : {}),
     ...(r.error ? { error: r.error } : {}),
+  }
+}
+
+const humanView = (r: IHumanRow): IHumanView => {
+  const answer = r.answer ? (JSON.parse(r.answer) as IHumanAnswer) : undefined
+  return {
+    nodeId: r.node_id,
+    visit: Number(r.visit),
+    status: r.status,
+    spec: JSON.parse(r.spec) as IHumanSpec,
+    context: r.context,
+    askedAt: Number(r.asked_at),
+    deadline: Number(r.deadline),
+    ...(r.answered_at !== null ? { answeredAt: Number(r.answered_at) } : {}),
+    ...(answer ? { decision: answer.decision } : {}),
   }
 }
 
