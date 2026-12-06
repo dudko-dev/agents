@@ -37,6 +37,16 @@ const GITHUB = 'https://github.com/dudko-dev/agents/blob/main/'
 // [source in the repo, folder in the skill, what it is]
 export const SOURCES = [
   ['packages/agent/README.md', 'agent', '@dudko.dev/agent: the Node / server agent'],
+  [
+    'packages/agent/docs/capabilities.md',
+    'agent-capabilities',
+    '@dudko.dev/agent: capabilities (planning, resume, consent, MCP, subagents, media, pipelines)',
+  ],
+  [
+    'packages/agent/docs/cli.md',
+    'agent-cli',
+    '@dudko.dev/agent: the dd-agent CLI and its env vars',
+  ],
   ['packages/agent-web/README.md', 'agent-web', '@dudko.dev/agent-web: the in-browser agent'],
   [
     'packages/agent-web/docs/capabilities.md',

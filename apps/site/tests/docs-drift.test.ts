@@ -33,6 +33,12 @@ const section = (markdown: string, heading: string) => {
   return markdown.slice(start, end < 0 ? undefined : end)
 }
 
+/** The Node agent's docs: its README (also on npm), its capabilities and its CLI page. */
+const nodeDocs = () =>
+  ['packages/agent/README.md', 'packages/agent/docs/capabilities.md', 'packages/agent/docs/cli.md']
+    .map(read)
+    .join('\n')
+
 const named = (markdown: string, name: string) =>
   markdown.includes(`\`${name}\``) || new RegExp(`\\b${name}\\??:`).test(markdown)
 
@@ -58,10 +64,10 @@ test('every field of the browser agent’s config has a row in its README’s ta
   )
 })
 
-test('every field of the Node agent’s config is documented on its page', () => {
+test('every field of the Node agent’s config is documented on its pages', () => {
   const fields = fieldsOf(read('packages/agent/src/types.ts'), 'IAgentConfig')
   assert.ok(fields.length > 40, 'the interface was read')
-  const readme = read('packages/agent/README.md')
+  const readme = nodeDocs()
   assert.deepEqual(
     fields.filter((f) => !named(readme, f)),
     [],
@@ -73,7 +79,7 @@ test('every AGENT_* variable the Node CLI reads is documented, and none that it 
     .filter((f) => f.endsWith('.ts'))
     .map(read)
     .join('\n')
-  const readme = read('packages/agent/README.md')
+  const readme = nodeDocs()
   const inCode = new Set([...code.matchAll(/\bAGENT_[A-Z0-9_]*[A-Z0-9]\b/g)].map((m) => m[0]))
   const inDocs = new Set([...readme.matchAll(/\bAGENT_[A-Z0-9_]*[A-Z0-9]\b/g)].map((m) => m[0]))
   // A family the README writes as `AGENT_PLANNER_*` (with its suffixes) covers its members, and a
@@ -123,10 +129,10 @@ test('every event the browser agent emits is in the capabilities’ event refere
   )
 })
 
-test('every event the Node agent emits is on its page', () => {
+test('every event the Node agent emits is on its pages', () => {
   const events = eventTypes('packages/agent/src')
   assert.ok(events.size > 40, 'the events were read')
-  const readme = read('packages/agent/README.md')
+  const readme = nodeDocs()
   assert.deepEqual(
     [...events].filter((e) => !readme.includes(`\`${e}\``) && !readme.includes(`'${e}'`)),
     [],

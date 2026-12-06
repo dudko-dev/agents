@@ -136,8 +136,10 @@ package, six private apps and private examples (with their shared package):
   `e2e/redirects.spec.ts`; `assemble.mjs` refuses a build without the rules or with a page at
   `/pipeline/`). The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
   and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
-  and the Extensions section from `apps/vscode/README.md` and `apps/chrome/README.md`
-  (`scripts/sync-docs.mjs`): edit the source file, never the copy. A page is for the people who USE what it
+  and the Apps section from `apps/app/README.md`, `apps/chrome/README.md`, `apps/vscode/README.md`
+  and `apps/studio/README.md`; the Node agent's pages are its README, `docs/capabilities.md` and
+  `docs/cli.md` (`scripts/sync-docs.mjs`): edit the source file, never the copy. The sidebar's
+  order: Start here, Apps, Node agent, Browser agent, React, Any framework, Deploy. A page is for the people who USE what it
   describes: building, testing, publishing, CI, store uploads, version bumps and how the pictures
   are made go in that project's `MAINTAINERS.md` (or `CLAUDE.md`), which the site does not publish
   and neither npm (`files`) nor the `.vsix` (`.vscodeignore`) ships. `sync-docs.mjs` refuses a page

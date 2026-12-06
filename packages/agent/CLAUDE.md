@@ -8,6 +8,11 @@
 > [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
 > `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
 
+> **The docs are three files**, published on the site: `README.md` (on npm too: install, the quick
+> start, MCP connections, the configuration table, the API), `docs/capabilities.md` (every feature)
+> and `docs/cli.md` (the REPL and its env vars). `docs/` is not in the npm package (`files`). A new
+> feature goes in `docs/capabilities.md`, linked from the README's list where it belongs.
+
 ## Project
 
 `@dudko.dev/agent` — tool-using planning agent over MCP servers, built on the Vercel AI SDK. TypeScript, ESM, Node ≥22.6.
@@ -106,7 +111,7 @@
   - `web-search.ts` (`config.search`: the `web_search` tool - the host's `engine` function, or the
     ONE built-in provider, `'google'`: Google Search through Gemini grounding, a separate
     `generateContent` call with `google_search`, because the API refuses built-in tools next to
-    function declarations. Third-party search APIs are not built in - they are README recipes for
+    function declarations. Third-party search APIs are not built in - they are recipes in `docs/capabilities.md` for
     `engine`; do not add adapters back. The provider's request goes through `createSafeFetch`
     under `searchEgressPolicy` - the allow list is exactly the API's host, POST only, no redirect -
     its tokens are a `usage` event of phase `'search'` - and so are an `engine`'s when it answers
@@ -203,7 +208,7 @@
     'tool'` item (id = the question's) and the resume's answer is checked by the tool
     (`IJournalToolHooks.answer`). The REPL's numbered question is `cli/ask.ts` (`AGENT_ASK_USER`).
     A consent-like boundary: every guard has a test (`tests/ask-user*.test.ts`) and a mutation check.
-  - Scale-out HOOKS (README, "Running on many workers"): small optional hooks, the host brings the
+  - Scale-out HOOKS (`docs/capabilities.md`, "Running on many workers"): small optional hooks, the host brings the
     broker / store - NO broker code, no runtime dependency here. Without them nothing changes: no
     timer, the models not even wrapped, the golden fixtures untouched (`tests/model-tiers.test.ts`
     also runs the golden requests WITH both hooks on and gets the same wire).
@@ -335,7 +340,7 @@
     is passed on with a note, never thrown (`outputSchemaViolation` in `mcp.ts`).
   - MCP Apps (`io.modelcontextprotocol/ui`) are NOT here, deliberately: the browser sibling has
     them (`apps` on its connection, `mcp.app`, `approveAppToolCall`) and its React package draws
-    them; this package renders nothing (README, "MCP Apps: not in this package"). If they are
+    them; this package renders nothing (`docs/capabilities.md`, "MCP Apps: not in this package"). If they are
     added, keep the browser's names, its "off = the recorded wire" test and its guards.
   - `mcp-elicitation.ts` (pure, no imports; `config.onElicitation` / `config.elicitation`): MCP
     elicitation - a server asks the USER for input during a tool call and the host's callback
@@ -503,7 +508,7 @@
     the MAIN block's dts build (`dts.entry`) - the dts build of a block with `clean` deletes every
     d.ts in dist when it starts, so a d.ts from another block can vanish. The same determinism test
     resolves the subpath through `exports`, checks the built files import / require nothing (a
-    chunk counts) and runs them in the sandbox. Docs: README ("Running the graph yourself").
+    chunk counts) and runs them in the sandbox. Docs: `docs/capabilities.md` ("Running the graph yourself").
   - `orchestrator.ts` + `orchestrator-shared.ts` (`config.mode: 'orchestrator'` / `'auto'`,
     `config.orchestrator`): the planner ("You are the Orchestrator") writes a GRAPH
     (`GraphPlanSchema`, no `maxItems`), the shared file (pure, no imports; a COPY of the browser
@@ -591,7 +596,7 @@
     time, and one the agent stops waiting for - its `signal` aborted - closed with one line, the
     event's own line skipped via `closedAtPrompt`; `tests/cli-questions.test.ts` drives it over a
     real `readline/promises` interface and the real REPL). A new env var / flag / command goes in `args.ts` (help), `config.ts` /
-    `run.ts`, `env.example` **and** the README's CLI section.
+    `run.ts`, `env.example` **and** `docs/cli.md`.
   - `index.ts` is exports only.
 - `tests/` — `node:test` suites, run via `node --experimental-strip-types`
 - `dist/` — `tsup` build output (do not edit)
