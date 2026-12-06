@@ -280,12 +280,18 @@ export const renderOrchestratorCatalog = (
 
 /** A node id as the engine and a person read it: a short lowercase slug. */
 export const slugNodeId = (raw: unknown): string => {
-  const slug = String(raw ?? '')
+  // Linear: one pass over the characters, no backtracking pattern.
+  let slug = ''
+  for (const ch of String(raw ?? '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, ORCHESTRATOR_TEXT_LIMITS.id)
-    .replace(/-+$/g, '')
+    .slice(0, 1000)) {
+    const word = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9')
+    if (word) slug += ch
+    else if (slug && !slug.endsWith('-')) slug += '-'
+    if (slug.length >= ORCHESTRATOR_TEXT_LIMITS.id) break
+  }
+  slug = slug.slice(0, ORCHESTRATOR_TEXT_LIMITS.id)
+  while (slug.endsWith('-')) slug = slug.slice(0, -1)
   return slug || 'node'
 }
 

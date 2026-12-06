@@ -47,7 +47,6 @@ import {
   type PipelineNodeRunner,
   type PipelineResult,
 } from './pipeline-engine.ts'
-import { renderHistory } from './prompts.ts'
 import { reasoningCut } from './planner.ts'
 import { runAgentLoop } from './runner.ts'
 import { RUN_JS_TOOL } from './sandbox-engine.ts'
@@ -241,7 +240,14 @@ export const createGraphPlan = async (
 ): Promise<IGraphPlanOutcome> => {
   const resources = orchestratorResources(ctx)
   const system = orchestratorSystemPrompt(renderOrchestratorCatalog(resources), settings)
-  const base = renderGraphPlanPrompt(input, history?.length ? renderHistory(history) : '', [])
+  const recent = (history ?? [])
+    .slice(-8)
+    .map((t) => {
+      const text = String(t.content)
+      return `${t.role}: ${text.length > 1500 ? `${text.slice(0, 1500)}…` : text}`
+    })
+    .join('\n')
+  const base = renderGraphPlanPrompt(input, recent, [])
   const call = async (prompt: string): Promise<unknown> => {
     const once = () =>
       generateStructured({
