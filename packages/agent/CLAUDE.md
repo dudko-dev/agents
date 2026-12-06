@@ -598,7 +598,8 @@
     into tools). Neither is public API.
   - `cli/` — the `dd-agent` REPL (`start.ts` entry, `args.ts` flags + `--help`, `config.ts` env →
     `IAgentConfig`, `run.ts` the REPL and its slash commands, `live.ts` what a line typed *while* a
-    run goes means, `questions.ts` the approval / elicitation / skill questions at the prompt -
+    run goes means, `graph.ts` the graph of agents as text (`AGENT_MODE=orchestrator`, `/graph`; the
+    model's ids and labels one line each, control characters dropped - `tests/cli-graph.test.ts`), `questions.ts` the approval / elicitation / skill questions at the prompt -
     `skillApprovalPrompt` says a generated skill's "no checksums" and "SKILL.md alone": one at a
     time, and one the agent stops waiting for - its `signal` aborted - closed with one line, the
     event's own line skipped via `closedAtPrompt`; `tests/cli-questions.test.ts` drives it over a

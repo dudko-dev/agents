@@ -115,6 +115,9 @@ export const loadConfig = (): ICliAgentConfig => {
     // only for a run that was one direct step.
     ...parseStageSwitch('AGENT_PLANNING', 'planning'),
     ...parseStageSwitch('AGENT_SYNTHESIZE', 'synthesize'),
+    // AGENT_MODE=orchestrator: the planner lays the work out as a graph of agents (AGENT_ORCHESTRATOR
+    // tunes it); auto: a triage call picks the plan, one direct step or a graph per request.
+    ...parseMode(),
     maxTotalTokens: parseOptionalInt(process.env.AGENT_MAX_TOTAL_TOKENS),
     limits: parseLimits(),
     maxToolCalls: parseOptionalInt(process.env.AGENT_MAX_TOOL_CALLS),
@@ -164,6 +167,36 @@ export const parseThinking = (raw: string | undefined): ThinkingSetting | undefi
   throw new Error(
     `AGENT_THINKING must be off | ${THINKING_LEVELS.join(' | ')} | <budget tokens>, got: ${raw}`,
   )
+}
+
+// AGENT_MODE: plan | orchestrator | auto. AGENT_ORCHESTRATOR: JSON settings of the Orchestrator mode
+// (`maxNodes`, `maxEdits`, `reviseOn`, ...; createAgent checks them). Nothing is returned when
+// neither is set, so the config is what it always was.
+export const parseMode = (
+  env: NodeJS.ProcessEnv = process.env,
+): Pick<IAgentConfig, 'mode' | 'orchestrator'> => {
+  const out: Pick<IAgentConfig, 'mode' | 'orchestrator'> = {}
+  const raw = env.AGENT_MODE?.trim().toLowerCase()
+  if (raw) {
+    if (raw !== 'plan' && raw !== 'orchestrator' && raw !== 'auto') {
+      throw new Error(`AGENT_MODE must be plan | orchestrator | auto, got: ${env.AGENT_MODE}`)
+    }
+    out.mode = raw
+  }
+  const settings = env.AGENT_ORCHESTRATOR?.trim()
+  if (settings) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(settings)
+    } catch {
+      throw new Error('AGENT_ORCHESTRATOR must be a JSON object, e.g. {"maxNodes":8}')
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('AGENT_ORCHESTRATOR must be a JSON object, e.g. {"maxNodes":8}')
+    }
+    out.orchestrator = parsed as NonNullable<IAgentConfig['orchestrator']>
+  }
+  return out
 }
 
 // AGENT_PLANNING / AGENT_SYNTHESIZE: on | off | auto. Nothing is returned when the variable is not set,
