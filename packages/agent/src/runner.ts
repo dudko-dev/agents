@@ -909,6 +909,7 @@ const runAgentLoopInner = async (
       graph: snap.graph,
       definition: snap.definition,
       thought: snap.graph.thought,
+      maxEdits: orchestratorSettings.maxEdits,
     })
   }
   if (resumed) {

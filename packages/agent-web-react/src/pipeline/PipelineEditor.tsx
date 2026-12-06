@@ -170,6 +170,8 @@ export interface PipelineEditorProps {
    * otherwise. `0` fits the whole graph on every width; a number given here always holds.
    */
   autoFitMinZoom?: number
+  /** The largest zoom the canvas fits to (default 1): a small graph drawn larger. */
+  autoFitMaxZoom?: number
   /** The smallest zoom of the canvas (default 0.25): lower lets a wide graph fit a phone whole. */
   minZoom?: number
   /** Under this width the inspector is a bottom sheet and the toolbar is icons (default 760). */
@@ -1295,6 +1297,7 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
             ? { autoFitWholeZoom: NARROW_WHOLE_ZOOM }
             : {})}
           {...(props.minZoom !== undefined ? { minZoom: props.minZoom } : {})}
+          {...(props.autoFitMaxZoom !== undefined ? { autoFitMaxZoom: props.autoFitMaxZoom } : {})}
           labels={L.canvas}
           renderNode={(canvasNode, nodeState) => {
             const node = def.nodes.find((n) => n.id === canvasNode.id) as PipelineNode

@@ -37,6 +37,9 @@ export {
 } from './pipeline/PipelineNodeCard.js'
 export type { PipelineNodeCardProps } from './pipeline/PipelineNodeCard.js'
 export { PipelineInspector, inspectorTitle } from './pipeline/PipelineInspector.js'
+// The Orchestrator mode's graph of agents in a sheet over the chat (`<AgentChat renderGraph>`).
+export { GraphSheet, staticPipelineController } from './pipeline/GraphSheet.js'
+export type { GraphSheetProps, GraphTimelineContext } from './pipeline/GraphSheet.js'
 export type { PipelineInspectorProps, PipelineOption } from './pipeline/PipelineInspector.js'
 
 // ── The hook and the headless state (the pure event → UI reducer) ────────────

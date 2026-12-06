@@ -48,6 +48,7 @@ import {
   emptyPipelineDocument,
   PIPELINE_NAME_PATTERN,
   pipelineDocumentsEqual,
+  takeStudioHandoff,
   validatePipelineDocument,
   type PipelineDocument,
   type PipelineFormatIssue,
@@ -1098,6 +1099,28 @@ export const LocalStudio = ({
     [store],
   )
 
+  // "Open in Studio" from the app (agent.dudko.dev/app/, the same origin): a graph of agents
+  // handed through the origin's shared storage - taken once, validated, saved here as a pipeline
+  // of its own and opened.
+  useEffect(() => {
+    let handed: PipelineDocument | undefined
+    try {
+      handed = takeStudioHandoff(window.localStorage, Date.now())
+    } catch {
+      handed = undefined
+    }
+    if (!handed) return
+    void store
+      .save(handed)
+      .then(async (r) => {
+        await refreshPipelines()
+        await open(r.name, r.version)
+        setNotice(`Opened ${r.name} v${r.version} from the app.`)
+      })
+      .catch((err: unknown) => setError(errorText(err)))
+    // Once, on the page's first drawing: the slot is empty after it.
+  }, [store])
+
   const freeName = (base: string) => {
     const taken = new Set(pipelines.map((p) => p.name))
     if (!taken.has(base)) return base
@@ -1545,7 +1568,6 @@ export const LocalStudio = ({
       if (!path) return
       const id = e.nodeId
       setProduced((p) => ({ ...p, [id]: [...new Set([...(p[id] ?? []), path])] }))
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     },
     [snapshotNow],
   )
@@ -1610,7 +1632,6 @@ export const LocalStudio = ({
       void store.putRun({ ...live.run, state: snapshotOf(pipeline) }).catch(() => {})
     }, 300)
     return () => clearTimeout(timer)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pipeline.runs, pipeline.visits, store])
 
   const startRun = async (
@@ -1673,7 +1694,6 @@ export const LocalStudio = ({
 
   const editorController = useMemo<PipelineController>(
     () => ({ ...pipeline, run: (input: string) => startRun(input), stop: pipeline.stop }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [pipeline, loaded, dirty, docNow, defaultModel, choice],
   )
 
@@ -1688,7 +1708,6 @@ export const LocalStudio = ({
     if (pendingRun === undefined || !loaded?.version || dirty) return
     setPendingRun(undefined)
     void startRun(pendingRun)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingRun, loaded, dirty])
 
   // Run again from a visit: the workspace as it was before it, the node handed what it got then.
@@ -1739,7 +1758,6 @@ export const LocalStudio = ({
       start: { nodeId: p.nodeId, from: p.from },
       fromRun: p.run.runId,
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingFrom, loaded, dirty])
 
   // A visit's extra details: the files after it, and Run again from here.
