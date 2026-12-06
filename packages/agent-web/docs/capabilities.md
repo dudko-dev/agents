@@ -126,6 +126,12 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   the reason (`CUT_STEP_NOTE`: the output reached its cap, a tool call it was writing never ran -
   check what is there, write long content in smaller calls), so the replanner runs - after the
   last step too - and never reads a lost file write as a success.
+- **A step its time limit ended is not done either.** `chatTimeoutMs` (120 s) bounds a WHOLE
+  executor step, its rounds included: a model still streaming a long `fs_write` when it runs out
+  is stopped in the middle of the call, and the call never runs. Its summary ends with
+  `TIMED_OUT_STEP_NOTE` (the same advice) and it is blocked, so the replanner hears of it. (The
+  Node sibling has no step limit by default; its `llmTimeoutMs` fails the run instead.) Writing a
+  page takes minutes on some models: raise the limit for agents that write long files.
 - The executor's cap also bounds what it can write into **one tool call** (a long file body,
   say): raise `perCall.executor` for an agent that writes files, or let it write in parts -
   `fs_write` with `append: true` adds to the end of a text file.
@@ -3288,6 +3294,7 @@ order, `usage` is the sum over all nodes.
 | `pipeline.node.started` | `nodeId, visit, from` - the ids of the nodes whose outputs it got |
 | `pipeline.node.finished` | `nodeId, visit, text, route?, reason?, usage?` - `reason`: why that route, in the router's words |
 | `pipeline.node.failed` | `nodeId, visit, error` (a string) |
+| `pipeline.node.checked` | `nodeId, visit, problems, attempt, retrying` - `checkNode` found the answer not done: asked again (`retrying`), or the problems put under its output |
 | `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` - an edge fired towards the node, a cap refused the visit |
 | `pipeline.edge` | `from, to, edgeId, visit, fired` - one per outgoing edge, right after the source finished; `visit` is the visit of the source node |
 | `pipeline.finished` | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs` |
@@ -3352,6 +3359,38 @@ step (the answer being written) is not read by it - the agent's own rule (`RunRe
 - so `true` means "taken", not "read". A
 `control` must come from `createPipelineControl()`; `control.active()` names the nodes at work.
 Both are the Node sibling's names and rules.
+
+**Checking what a node says it did.** A node's answer is its model's account of its work, and a
+model can say "both files written and verified" of files that were never written (a write cut off
+by the output cap or the step's time limit never ran; a small model may only describe it).
+`createPipeline(definition, { resolveNode, checkNode, checkRetries })` holds the answer against
+facts the host can see:
+
+```ts
+const pipeline = createPipeline(definition, {
+  resolveNode,
+  // After a node's agent answered, before its route is picked. One line per problem; [] = done.
+  checkNode: async (node, { text, visit, attempt }, signal) => {
+    const outputs = (node.settings?.outputs ?? []) as string[] // your own convention
+    const missing = []
+    for (const path of outputs) if (!(await files.read(path))) missing.push(path)
+    return missing.map((p) => `"${p}" is not in the workspace: write it, in parts if it is long`)
+  },
+  checkRetries: 1, // the default (0-5)
+})
+```
+
+With problems, the SAME agent runs again on its input plus the problems
+(`renderPipelineCheckRequest`: "Your previous answer to this step was CHECKED, and the work is not
+done ..."), up to `checkRetries` times, its usage added to the visit's. Still not done, the
+problems go under its output (`withPipelineCheckNote`: "[Checked after this step - NOT done,
+whatever is said above: ...]"), so the route call and the next node read the facts, not only the
+claim. Each failed check is a `pipeline.node.checked` event (`nodeId, visit, problems, attempt,
+retrying`). Problems are cleaned before they reach a prompt (`normalizePipelineProblems`: strings
+only, one line each, at most `PIPELINE_CHECK_LIMITS.maxProblems` = 20 of
+`maxProblemChars` = 500). A check that throws fails the node. Agents only: a `runNode` of your own
+checks for itself; `runPipelineGraph` hosts call their own check where the node ran. What
+`node.settings` means stays the host's: the engine never reads it.
 
 **Running the graph yourself.** The scheduler and the route call are public: `preparePipeline(definition)`
 validates and compiles, `runPipelineGraph(plan, runNode, { input, signal?, onEvent?, onAbort?, start? })` runs

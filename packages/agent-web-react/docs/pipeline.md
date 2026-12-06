@@ -168,6 +168,7 @@ events into state.
 | `base`, `models`, `skills`, `tools`, `mcpServers`, `configure` | The registries of the core's `nodeResolver`, used when there is no `resolveNode`. A name that is not registered fails its node: a definition cannot reach anything you did not put here. |
 | `runNode`                                                      | Run a node yourself - the pipeline then only schedules. Also how to drive the UI without a model.                                                                                        |
 | `onEvent`                                                      | Every raw event, after the reducer folded it.                                                                                                                                            |
+| `checkNode`, `checkRetries`                                    | The core's check after a node's agent answered: what it still lacks, as facts you verified (a file it had to write that is not there). The node is asked again with them (`checkRetries`, default 1), then they go under its output. |
 
 It returns the state (below) plus:
 

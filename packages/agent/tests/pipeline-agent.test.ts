@@ -495,3 +495,86 @@ test('runPipelineGraph + pickPipelineRoute: a host runs the nodes itself and rou
     await llm.close()
   }
 })
+
+// The check after a node answered (`checkNode`, the browser sibling's names and rules): the claim
+// held against what the host can see, the node asked again with what is missing, and - still not
+// done - the facts under its output, where the route call reads them.
+test('pipeline: checkNode asks a node again with what is missing, then notes what is still missing', async () => {
+  const llm = await startLocalOpenAI((req) => {
+    const system = systemOf(req)
+    if (system.includes('You are the Router')) {
+      return {
+        text: JSON.stringify({ route: userOf(req).includes('NOT done') ? 'revise' : 'approve' }),
+      }
+    }
+    if (system.includes('You are the Planner')) {
+      return {
+        text: JSON.stringify({
+          thought: 'One step.',
+          steps: [{ id: 's1', description: 'Do the work', expectedOutcome: 'Done' }],
+        }),
+      }
+    }
+    if (system.includes('You are the Synthesizer'))
+      return { text: 'Both files written and verified.' }
+    return { text: 'Wrote the page.' }
+  })
+  const reviewerOnly: PipelineDefinition = {
+    version: 1,
+    entry: 'reviewer',
+    nodes: [definition.nodes[0]],
+    edges: [],
+  }
+  try {
+    for (const [doneAt, expectNote] of [
+      [2, false],
+      [Infinity, true],
+    ] as const) {
+      const seen: { attempt: number; text: string }[] = []
+      const pipeline = createPipeline(reviewerOnly, {
+        resolveNode: nodeResolver({ base: baseConfig(llm.baseURL) }),
+        checkNode: (_node, answer) => {
+          seen.push({ attempt: answer.attempt, text: answer.text })
+          return answer.attempt >= doneAt ? [] : ['"/site/index.html" is not in the workspace']
+        },
+      })
+      const events: AgentEvent[] = []
+      const before = llm.requests.length
+      const result = await pipeline.run({ input: 'Build it', onEvent: (e) => events.push(e) })
+      await pipeline.close()
+      const checked = events.filter((e) => e.type === 'pipeline.node.checked')
+      assert.deepEqual(
+        checked.map((e) => (e.type === 'pipeline.node.checked' ? [e.attempt, e.retrying] : [])),
+        expectNote
+          ? [
+              [1, true],
+              [2, false],
+            ]
+          : [[1, true]],
+      )
+      assert.deepEqual(
+        seen.map((s) => s.attempt),
+        expectNote ? [1, 2] : [1, 2],
+      )
+      // The second run of the agent was told what is missing.
+      const asked = llm.requests
+        .slice(before)
+        .filter((r) => systemOf(r).includes('You are the Planner') && /CHECKED/.test(userOf(r)))
+      assert.equal(asked.length, 1)
+      assert.match(userOf(asked[0]), /site\/index\.html\\?" is not in the workspace/)
+      const out = result.outputs.reviewer[0]
+      if (expectNote) {
+        assert.match(
+          out.text,
+          /^Both files written and verified\.\n\n\[Checked after this step - NOT done/,
+        )
+        assert.equal(out.route, 'revise', 'the route call read the facts')
+      } else {
+        assert.equal(out.text, 'Both files written and verified.')
+        assert.equal(out.route, 'approve')
+      }
+    }
+  } finally {
+    await llm.close()
+  }
+})

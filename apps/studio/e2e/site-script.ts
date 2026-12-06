@@ -94,7 +94,15 @@ export const scripted = ({ reviewApproves = true }: { reviewApproves?: boolean }
             '/site/components/hero-banner.js',
             'customElements.define("hero-banner", class extends HTMLElement { connectedCallback() { this.dataset.live = "yes" } })',
           )
-        if (n === 1) return write('/site/DEPENDENCIES.md', 'Runtime dependencies: none.')
+        // Every component the node declares (`settings.outputs`), so the check finds them all.
+        if (n >= 1 && n <= 3) {
+          const name = ['site-header', 'feature-card', 'site-footer'][n - 1]
+          return write(
+            `/site/components/${name}.js`,
+            `customElements.define("${name}", class extends HTMLElement {})`,
+          )
+        }
+        if (n === 4) return write('/site/DEPENDENCIES.md', 'Runtime dependencies: none.')
         break
       case 'product': {
         if (n === 0)

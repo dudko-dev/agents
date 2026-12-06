@@ -102,3 +102,90 @@ test('the website generator: a reviewer that never approves ends the run at a li
   assert.equal(order.at(-1), 'review#3')
   assert.ok(result.runs <= 30)
 })
+
+// ── Every example converges and makes its deliverable ────────────────────────
+// The nodes that write the deliverable declare their files (`settings.outputs`, checked after each
+// visit - node-tools.ts), and every reviewer reports by severity with one rule: only critical /
+// high send work back.
+
+const outputsOf = (n: { settings?: Record<string, unknown> }): string[] =>
+  Array.isArray(n.settings?.outputs) ? (n.settings.outputs as string[]) : []
+
+// Nodes that write files whose names they cannot know beforehand (generated images).
+const FREE_NAMES = new Set(['launch/cover', 'explainer/illustrator'])
+
+for (const e of EXAMPLES) {
+  test(`${e.id}: every node that writes files declares them, and plans them first`, () => {
+    for (const n of e.definition.nodes) {
+      const writes = (n.tools ?? []).includes('files') && /fs_write/.test(n.instructions ?? '')
+      if (!writes) continue
+      assert.match(n.instructions ?? '', /FIRST step is the plan of the files/, `${e.id}/${n.id}`)
+      if (FREE_NAMES.has(`${e.id}/${n.id}`) || n.routes?.length) continue
+      const outputs = outputsOf(n)
+      assert.ok(outputs.length > 0, `${e.id}/${n.id} declares the files it writes`)
+      for (const p of outputs) {
+        assert.match(p, /^\/[\w./-]+$/, `${e.id}/${n.id}: ${p}`)
+        assert.ok((n.instructions ?? '').includes(p.split('/').pop()!), `${e.id}/${n.id}: ${p}`)
+      }
+    }
+  })
+
+  test(`${e.id}: its reviewers grade by severity, and only critical / high block`, () => {
+    for (const n of e.definition.nodes.filter((n) => (n.routes?.length ?? 0) >= 2)) {
+      const text = n.instructions ?? ''
+      for (const s of ['critical', 'high', 'medium', 'low', 'suggestion'])
+        assert.ok(text.includes(s), `${e.id}/${n.id}: ${s}`)
+      assert.match(text, /ONLY for critical or high/, `${e.id}/${n.id}`)
+      // The route that approves says what decides it, for the route call.
+      assert.match(n.routes![0].description ?? '', /no critical or high finding is left/)
+    }
+  })
+
+  // A reviewer that sends the work back once and approves the next time; the triage names every
+  // desk. The run ends by itself, at its end, and every node that declares files ran.
+  test(`${e.id}: one round of fixes converges, and every node with a deliverable runs`, async () => {
+    const ran = new Set<string>()
+    const result = await runPipelineGraph(
+      preparePipeline(e.definition),
+      async (node, input) => {
+        ran.add(node.id)
+        const labels = (node.routes ?? []).map((r) => r.label)
+        const route = labels.length >= 2 ? (input.visit === 1 ? labels[1] : labels[0]) : undefined
+        const text =
+          node.id === 'triage'
+            ? 'DESK: billing\nDESK: bug\nDESK: refund\nDESK: other'
+            : `${node.id} ${input.visit}`
+        return { text, ...(route ? { route } : {}) }
+      },
+      { input: e.request },
+    )
+    assert.equal(result.stoppedBy, undefined, `${e.id}: ${result.stoppedBy}`)
+    for (const n of e.definition.nodes)
+      if (outputsOf(n).length) assert.ok(ran.has(n.id), `${e.id}/${n.id} ran`)
+  })
+}
+
+test('support: the triage names desks, and every desk named runs, side by side, then one summary', async () => {
+  const support = EXAMPLES.find((e) => e.id === 'support')!.definition
+  const order: string[] = []
+  await runPipelineGraph(
+    preparePipeline(support),
+    async (node) => {
+      order.push(node.id)
+      return { text: node.id === 'triage' ? 'DESK: bug\nDESK: other' : 'done' }
+    },
+    { input: 'tickets' },
+  )
+  assert.deepEqual(order, ['triage', 'bug', 'other', 'summary'])
+  // No desk named: the product desk takes them.
+  const none: string[] = []
+  await runPipelineGraph(
+    preparePipeline(support),
+    async (node) => {
+      none.push(node.id)
+      return { text: 'no lines' }
+    },
+    { input: 'tickets' },
+  )
+  assert.deepEqual(none, ['triage', 'other', 'summary'])
+})

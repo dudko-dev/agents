@@ -25,7 +25,9 @@ The Studio opens straight into work - no executor, no account:
      (`TEST-REPORT.md`: HTML basics, links and images inside the site, alt text, the contrast of every
      token pair computed; fail routes back) → **Deploy, a human step** → Verification. Two rounds of
      fixes at most: its limits (3 visits per node, 30 node runs) END the run when they are reached
-     (`limits.onLimit: 'stop'`), never go on with what is left.
+     (`limits.onLimit: 'stop'`), never go on with what is left. Every node that writes files starts
+     with a plan of them (each path, what is in it, the parts of a long one) and writes a long file
+     in parts; Product's page goes out part by part (`fs_write`, then `append: true`).
      Its nodes use the built-in skills (below): Elaboration writes the concept and the hero's
      metaphor, Design system keeps the imagery style and its prompt template in `guidelines.md`,
      Product makes the hero and section art from that template, Review checks against all six,
@@ -35,8 +37,9 @@ The Studio opens straight into work - no executor, no account:
   3. **Market research memo**: planner → market, costs and risks researchers (web search on a
      Google key; otherwise they say they cannot browse) → a fact-checker loop → a decision memo with
      estimates marked, and an SVG chart.
-  4. **Support inbox triage**: five tickets → billing / bug / refund / product desks → drafted replies,
-     bug reports, a table for the team lead.
+  4. **Support inbox triage**: five tickets → the billing / bug / refund / product desks the triage
+     names (`DESK: …` lines, `contains` edges: every desk with tickets runs, side by side) → drafted
+     replies, bug reports, a table for the team lead.
   5. **Localization for launch**: ru, de, es in parallel, each back-translation checked with a revise
      loop, glossary and character limits.
   6. **Sales outreach**: three leads → account research → first emails and follow-ups → `leads.csv`.
@@ -44,6 +47,14 @@ The Studio opens straight into work - no executor, no account:
      picture book.
   8. **Meeting to action plan**: a transcript → decisions, owners, deadlines, risks → `tasks.csv` and
      the follow-up email.
+  **Every reviewer grades the same way** (Review and Testing of the website, the fact-checker, the
+  translation checkers): each finding `- [severity] where - what is wrong - what to write
+  instead`, the severity one of critical / high / medium / low / suggestion, and ONE rule - only
+  critical and high send the work back; with none left the work is approved and the rest are notes
+  (the routes' descriptions say so, for the route call). The nodes sent back are told the same
+  scale: fix every critical and high finding, medium when quick, low and suggestions may stay. A
+  reviewer with a visit limit approves on its last visit with what is open as notes (the
+  fact-checker, the translation checkers), so its run reaches the deliverable.
   Each example is laid out to read at **Fit** on a laptop (three columns, no edge over a card).
   The canvas, saved or not, is kept across a reload.
 - **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
@@ -68,7 +79,16 @@ The Studio opens straight into work - no executor, no account:
   few thousand tokens), and so does the cap of a node set to think (reasoning counts against it).
   Thinking **off** turns it off (the core's `none`), not just "unset". A step whose output still hits the cap is not taken as done: the core
   marks it blocked and replans, and the node may write a long file in parts (`fs_write` with
-  `append`).
+  `append`). A step of a node has **10 minutes** (`NODE_STEP_TIMEOUT_MS`, the core's
+  `chatTimeoutMs`, which bounds a whole step): the core's 120 s stopped a model in the middle of
+  writing a page, and the write never ran.
+- **What a node says it wrote is checked.** A node may declare the files it must leave in the
+  workspace (`settings.outputs`, a list of paths: the examples' nodes do; set it in the definition's
+  JSON). After it answers, each one must be there and not empty (`checkNodeOutputs` in
+  `src/node-tools.ts`, the core's `checkNode`): a missing one is asked for again, once, with what is
+  missing and how to write it (in parts); still missing, the facts go under the node's answer -
+  "[Checked after this step - NOT done ...]" - so the review and the route call read them, not
+  only "both files written and verified". The executor mode has no workspace and ignores it.
 - **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
   workspace kept on this device; the Files panel shows them as a tree of folders - pictures with a
   thumbnail -, **Preview site** at its top when there is an `index.html` (and **Open preview** on

@@ -78,3 +78,40 @@ export const importDefinition = async (
     buffer: Buffer.from(JSON.stringify(definition)),
   })
 }
+
+// A builder that must leave /site/index.html (its `settings.outputs`) and a reviewer that sends it
+// back: the check of a node's declared files (a node that only CLAIMS a page is asked again, and
+// what is still missing goes under its output for the review).
+export const CLAIMED_PAGE = {
+  version: 1,
+  name: 'Claimed page',
+  entry: 'builder',
+  nodes: [
+    {
+      id: 'builder',
+      name: 'Builder',
+      instructions:
+        'Build the page: write /site/index.html with fs_write - a long page in parts with append: true - then fs_list /site and reply with what is really there.',
+      tools: ['files'],
+      settings: { outputs: ['/site/index.html'] },
+      position: { x: 0, y: 40 },
+    },
+    {
+      id: 'reviewer',
+      name: 'Reviewer',
+      instructions:
+        'Review the page: fs_list /site first. Each finding with its severity; only critical or high ones block.',
+      tools: ['files'],
+      routes: [
+        { label: 'approved', description: 'no critical or high finding is left' },
+        { label: 'fix', description: 'at least one critical or high finding' },
+      ],
+      position: { x: 380, y: 40 },
+    },
+  ],
+  edges: [
+    { id: 'e0', from: 'builder', to: 'reviewer' },
+    { id: 'e1', from: 'reviewer', to: 'builder', when: { kind: 'route', label: 'fix' } },
+  ],
+  limits: { maxNodeVisits: 2 },
+}
