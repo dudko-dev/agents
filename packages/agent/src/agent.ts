@@ -1,6 +1,6 @@
 import type { LanguageModel, ToolSet } from 'ai'
 import { createApprovalController, isReadOnlyTool } from './approval.ts'
-import { compactionMaxTokens } from './call-options.ts'
+import { compactionMaxTokens, noteStageModels } from './call-options.ts'
 import { compactHistory, resolveCompaction } from './compaction.ts'
 import type { IAgentInternalContext, IExecutorTiers } from './internal.ts'
 import { runContext } from './context.ts'
@@ -570,6 +570,14 @@ export const createAgent = async (
         escalation: resolveEscalation(config.escalation, true),
       }
     }
+    // A stage on a model that reasons by default has no default output cap from its first call
+    // (the planner's stage also covers triage, which may run on the light tier).
+    noteStageModels(config, {
+      planner: [plannerModel, tiers?.models.light],
+      replanner: [plannerModel],
+      executor: [executorModel, tiers?.models.light, tiers?.models.strong],
+      synthesizer: [synthesizerModel],
+    })
   } catch (err) {
     await connected.connection.close().catch(() => {})
     emit({

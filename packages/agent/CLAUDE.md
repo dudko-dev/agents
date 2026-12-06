@@ -95,7 +95,10 @@
   - `call-options.ts` also owns the per-call output caps (`stageOutputCap`): `limits.perCall` wins (0 = no
     cap), otherwise a share of the context window between a floor and a ceiling (`OUTPUT_CAP_SHARES`), and
     none for a stage that thinks (reasoning counts against the cap on OpenAI / Gemini) - by the config's
-    `thinking`, or seen to: `observeReasoning` marks a stage whose call reported reasoning tokens (models
+    `thinking`, by its model (`reasonsByDefault` in `thinking.ts` - Claude 5, the o-series, GPT-5,
+    Gemini 2.5+ ...; the same table as the browser sibling's, compared by
+    `tests/reasons-by-default.test.ts` - applied before the first call by `noteStageModels` at
+    `createAgent`: without it a pipeline paid one wasted call per node), or seen to: `observeReasoning` marks a stage whose call reported reasoning tokens (models
     that reason by default), and a plan / replanner decision / route call the DEFAULT cap cut off while
     reasoning is repeated once without it (`withReasoningRoom`; the browser sibling's names). A call the cap cut
     off is reported (`outputCapNotice`, `withCapHint`). Never add a fixed default number: it is wrong at one

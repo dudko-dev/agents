@@ -516,14 +516,23 @@ ever having set a limit.
 
 "A stage that thinks" cannot be read from the config alone: Gemini 2.5+ and GPT-5 reason by
 default, with no `thinking` set, and the planner's 2000-token cap was spent on thoughts in
-production ("cut off at 2000 tokens, the default cap", then no plan). A table of models that
-reason by default would be out of date with every release, so the rule looks at what a call
+production ("cut off at 2000 tokens, the default cap", then no plan). The rule looks at what a call
 reports: reasoning tokens in a call's usage mark the stage (`observeReasoning`, per agent - a
 WeakMap keyed by the config object, so neither package's call signatures changed), a marked
 stage has no default cap, and a planner / replanner / answering / route call that the default
 cap cut off while the model reasoned is repeated once without it. The first cut costs one
-wasted call per agent; a host that knows its model thinks avoids it with `thinking` or
-`limits.perCall.<stage>: 0`. Only the share sizes differ between the two packages (the browser ones
+wasted call per agent - and a pipeline builds an agent per node, so on Claude Haiku 5.5 (adaptive
+thinking unless told otherwise) Studio paid one wasted planner call per NODE. So a table of the
+families that reason by default (`reasonsByDefault`, in `thinking.ts`, the same in both packages)
+marks a stage before its first call (`noteStageModels`, at `createAgent`, from the models the
+stages really run on - the light tier counts for the planner, which triage runs on). The table is
+a prior, not the rule: a model it does not know still falls back to what its usage shows, and a
+model it wrongly lists only loses a DEFAULT cap (the provider's own maximum applies, as on the
+repeat) - neither breaks a call, so the cost of the table going stale is the one call it was
+meant to spare. A stage whose thinking the config sets is the config's: `'none'` keeps the
+default cap. Not chosen: sending "thinking off" for small calls (Claude Opus 5.5 / Sonnet 5.5
+refuse `disabled`; thinking off changes the answers) and sizing the cap for the reasoning (a
+number guessed for the thoughts is the fixed default the caps were built to avoid). Only the share sizes differ between the two packages (the browser ones
 are smaller: a page talks to small windows more often).
 
 ## Model tiers and escalation

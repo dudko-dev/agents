@@ -218,7 +218,7 @@ export type {
 } from './sandbox/engine.js'
 
 // ── Thinking, limits, caching ────────────────────────────────────────────────
-export { resolveThinking, thinkingFor, mergeProviderOptions } from './thinking.js'
+export { reasonsByDefault, resolveThinking, thinkingFor, mergeProviderOptions } from './thinking.js'
 export type {
   ThinkingConfig,
   ThinkingLevel,

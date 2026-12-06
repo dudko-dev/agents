@@ -2,7 +2,12 @@ import { NoObjectGeneratedError, type JSONValue, type SystemModelMessage } from 
 import { buildInstructions, cacheProviderOptions, resolvePromptCaching } from './caching.ts'
 import { resolveCompaction } from './compaction.ts'
 import { resolveLimits } from './limits.ts'
-import { mergeProviderOptions, resolveThinking, stageThinkingSetting } from './thinking.ts'
+import {
+  mergeProviderOptions,
+  reasonsByDefault,
+  resolveThinking,
+  stageThinkingSetting,
+} from './thinking.ts'
 import type { AgentStage, IAgentConfig, IUsage, ThinkingLevel } from './types.ts'
 import { normalizeUsage, usageOfError, type ISdkUsageLike } from './utils.ts'
 
@@ -42,14 +47,40 @@ export interface IOutputCap {
   derived: boolean
 }
 
-// The stages of an agent (keyed by its config object) whose model was SEEN to reason: a call's
-// usage reported reasoning tokens. Gemini 2.5+, GPT-5 and others think by default, with no
-// `thinking` in the config, so "a stage that thinks" cannot be read from the config alone.
+// The stages of an agent (keyed by its config object) that think with no `thinking` in the
+// config: the model is known to reason by default (`noteStageModels`, at createAgent), or a call
+// was SEEN to reason (its usage reported reasoning tokens). Gemini 2.5+, GPT-5, Claude 5 and
+// others think by default, so "a stage that thinks" cannot be read from the config alone.
 const reasoningStages = new WeakMap<object, Set<AgentStage>>()
 
 // True once a call of `stage` reported reasoning tokens (see observeReasoning).
 export const stageReasons = (config: IAgentConfig, stage: AgentStage): boolean =>
   reasoningStages.get(config)?.has(stage) === true
+
+/**
+ * Tell the caps which models the agent's stages run on, before the first call: a stage whose
+ * model reasons by default (`reasonsByDefault`: Claude 5, the o-series, GPT-5, Gemini 2.5+ ...)
+ * with nothing about thinking in the config is marked as one that thinks, exactly as a call seen
+ * to reason would mark it - so its FIRST call has no default cap either, instead of being cut
+ * off by the reasoning and made again (`withReasoningRoom`). That repeat cost one call per stage
+ * per agent, and a pipeline builds an agent per node: one wasted call per node. A stage whose
+ * thinking the config sets (on, or `'none'`) is left to the config. Called by `createAgent`.
+ */
+export const noteStageModels = (
+  config: IAgentConfig,
+  models: Partial<Record<AgentStage, readonly unknown[]>>,
+): void => {
+  for (const [stage, list] of Object.entries(models) as [AgentStage, readonly unknown[]][]) {
+    if (resolveThinking(stageThinkingSetting(config, stage)).reasoning !== undefined) {
+      continue
+    }
+    if (list.some(reasonsByDefault)) {
+      const seen = reasoningStages.get(config) ?? new Set<AgentStage>()
+      seen.add(stage)
+      reasoningStages.set(config, seen)
+    }
+  }
+}
 
 /**
  * Tell the caps what a call of `stage` showed - the same rule as the browser sibling's. A call
@@ -82,8 +113,8 @@ export const observeReasoning = (
  * alone would leave a thinking model with no room to write it (Anthropic adds the thinking
  * budget on top, but that is the provider's rule, not a portable one). A stage that thinks keeps
  * the provider's own limit unless the host sets one. A stage thinks when the config says so
- * (`thinking` / `stageThinking`) or when a call of it was seen to (`observeReasoning`: a model
- * that reasons by default).
+ * (`thinking` / `stageThinking`), when its model reasons by default (`noteStageModels`), or when
+ * a call of it was seen to (`observeReasoning`: a model the table does not know).
  */
 export const stageOutputCap = (config: IAgentConfig, stage: AgentStage): IOutputCap => {
   const set = resolveLimits(config).perCall?.[stage]
