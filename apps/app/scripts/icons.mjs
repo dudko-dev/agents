@@ -6,8 +6,8 @@
 //
 // Chromium through Playwright (the app's dev dependency). It writes the app's icons AND the site's
 // (apps/site/public: the same mark, the same background), so the two never drift apart either.
-// Every icon is the mark on the theme's background, centred on its own box (not the SVG's
-// 64 x 64 frame, which leaves it right of centre), with room around it:
+// Every icon is the mark on the theme's background, centred on its INK box, then moved right by
+// OPTICAL_SHIFT (not the SVG's 64 x 64 frame, which leaves it right of centre), with room around it:
 // - `any` and the Apple touch icon: the mark at MARK_ANY of the side - iOS and Android round the
 //   corners of the square, nothing more. Measured on the home screen: 0.72 (the first raster)
 //   put the brackets' corners into iOS's rounded corners, 0.6 left a small mark in a big dark
@@ -28,6 +28,14 @@ const BACKGROUND = '#04070e' // THEME_COLOR in src/pwa/manifest.ts
 // The mark's box in the SVG's units, stroke and round joins included (measured below too).
 const MARK_ANY = 0.68
 const MARK_MASKABLE = 0.6
+// Optical centring, as a share of the side: the mark's ink box is centred exactly (the box below,
+// measured as drawn - never the SVG's 64 x 64 viewBox, whose ink sits right of its centre), but
+// its weight is not: the bracket and the dot are heavy, the chevron light, so the ink's centre of
+// mass lies at ~42 % of the width and the mark read as shifted left on a home screen (reported on
+// #279). Moved right by about half of that: the ink's margins 32 / 32 px of 180 became 39 / 25.
+// The chevron's tip stays well inside every mask (the maskable icons' farthest point is still a
+// bracket corner, now nearer the centre).
+const OPTICAL_SHIFT = 0.04
 
 const APP = join(root, 'public/icons')
 const SITE = join(root, '../site/public')
@@ -73,7 +81,7 @@ try {
   const side = Math.max(box.x1 - box.x0, box.y1 - box.y0)
   for (const { file, size, mark } of ICONS) {
     const frame = side / mark
-    const viewBox = `${cx - frame / 2} ${cy - frame / 2} ${frame} ${frame}`
+    const viewBox = `${cx - frame / 2 - OPTICAL_SHIFT * frame} ${cy - frame / 2} ${frame} ${frame}`
     const drawn = svg.replace(
       /viewBox="[^"]*"/,
       `viewBox="${viewBox}" width="${size}" height="${size}"`,
