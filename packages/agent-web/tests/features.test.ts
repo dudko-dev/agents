@@ -781,6 +781,37 @@ test('step results flow into later steps and the answer (with tool findings)', a
   assert.match(synth.user, /FINDINGS \(tool results\):\n- list_notes: \{"notes":\[\]\}/)
 })
 
+// A reviewer on a real model read a 650-character file in full; the answer it wrote from the step
+// log, which showed the read in 600 characters ending in "…", reported the file as cut off on disk
+// and sent it back. The log's own cut says it is the log's.
+test("a tool result the step log shows in part says the rest is the log's cut, not the source's", async () => {
+  const file = `${'Line of the file. '.repeat(40)}LAST WORDS`
+  const { model, calls } = scriptedModel((info) => {
+    const stage = stageOf(info)
+    if (stage === 'planner') return { text: plan(['Read it']) }
+    if (stage === 'executor') return executorReply(info, [{ name: 'read_file', args: {} }], 'Read.')
+    return { text: 'ok' }
+  })
+  const agent = await createAgent({
+    model,
+    tools: {
+      read_file: defineTool({
+        description: 'Read the file',
+        inputSchema: z.object({}),
+        readOnly: true,
+        execute: async () => file,
+      }),
+    },
+  })
+  await agent.run('read the file')
+  const synth = calls.find((c) => stageOf(c) === 'synthesizer')!
+  assert.match(
+    synth.user,
+    /- read_file: Line of the file\.[^\n]*… \[\d+ more characters not shown in this log - not missing from the result itself\]/,
+  )
+  assert.doesNotMatch(synth.user, /LAST WORDS/)
+})
+
 // ── subagents ───────────────────────────────────────────────────────────────
 
 test('subagent (in-process): the child runs the task and its usage is charged to the parent', async () => {

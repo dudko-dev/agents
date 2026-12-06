@@ -35,6 +35,7 @@ import {
   withPipelineCheckNote,
   type PipelineDefinition,
   type PipelineNode,
+  type PipelineNodeInput,
   type PipelineNodeRunner,
   type PipelineResult,
   type PipelineStart,
@@ -230,6 +231,11 @@ export interface PipelineRouteOptions {
   signal?: AbortSignal
   /** A decision model's `usage` and `decision` events. A handler that throws breaks nothing. */
   onEvent?: AgentEventHandler
+  /**
+   * The visit the answer comes from (the node's `PipelineNodeInput`): the route call is told which
+   * visit it was, whether it was the last, and which routes are closed - as the node was.
+   */
+  input?: Pick<PipelineNodeInput, 'visit' | 'maxVisits' | 'closedRoutes'>
 }
 
 export interface PipelineRouteResult {
@@ -253,6 +259,7 @@ const pickRoute = async (
   node: PipelineNode,
   text: string,
   signal: AbortSignal,
+  input?: PipelineRouteOptions['input'],
 ): Promise<PipelineRouteResult> => {
   const cfg = resolveConfig(config)
   const labels = (node.routes ?? []).map((r) => r.label)
@@ -262,7 +269,7 @@ const pickRoute = async (
     const cap = stageOutputCap(config, 'replanner', window).tokens
     return {
       system: PIPELINE_ROUTER_SYSTEM,
-      prompt: renderPipelineRoutePrompt(node, text),
+      prompt: renderPipelineRoutePrompt(node, text, input),
       // No cap: the host turned it off, or the stage thinks.
       ...(cap ? { maxOutputTokens: cap } : {}),
       temperature: cfg.temperature,
@@ -323,11 +330,12 @@ const pickRouteWithDecisionModel = async (
   text: string,
   signal: AbortSignal,
   emit: (event: AgentEvent) => void,
+  input?: PipelineRouteOptions['input'],
 ): Promise<PipelineRouteResult | undefined> => {
   const model = agent.decisionModel
   const routes = node.routes ?? []
   if (!model || config.decision?.route === false || routes.length < 2) return undefined
-  const question = routeDecisionQuestion(routes, renderPipelineRoutePrompt(node, text))
+  const question = routeDecisionQuestion(routes, renderPipelineRoutePrompt(node, text, input))
   let outcome
   try {
     outcome = await askDecisionModel(model, question, config.decision, signal)
@@ -367,9 +375,9 @@ export const pickPipelineRoute = async (
       // A handler that throws must not change the route.
     }
   }
-  const quick = await pickRouteWithDecisionModel(entry, node, text, signal, emit)
+  const quick = await pickRouteWithDecisionModel(entry, node, text, signal, emit, options.input)
   if (quick?.route) return quick
-  const slow = await pickRoute(entry, node, text, signal)
+  const slow = await pickRoute(entry, node, text, signal, options.input)
   return quick ? { ...slow, usage: addUsage(quick.usage, slow.usage) } : slow
 }
 
@@ -456,6 +464,7 @@ export const createPipeline = (
         ...entry,
         signal: ctx.signal,
         onEvent: ctx.emit,
+        input,
       })
       return {
         text,

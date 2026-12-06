@@ -120,7 +120,7 @@ const truncateOutput = (output: unknown): string => {
     s = String(output)
   }
   return s.length > TOOL_OUTPUT_BUDGET
-    ? `${s.slice(0, TOOL_OUTPUT_BUDGET)}... [truncated, ${s.length - TOOL_OUTPUT_BUDGET} chars]`
+    ? `${s.slice(0, TOOL_OUTPUT_BUDGET)}... [${s.length - TOOL_OUTPUT_BUDGET} more characters not shown in this log - not missing from the result itself]`
     : s
 }
 

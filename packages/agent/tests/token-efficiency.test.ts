@@ -78,6 +78,88 @@ const config = (baseURL: string, extra: Partial<IAgentConfig>): IAgentConfig => 
   ...extra,
 })
 
+// A real model read seven files in one round and was shown three of them and four stubs: it read
+// the four again, round after round, and never wrote what it read them for. The round the model
+// has not seen yet is never cleared.
+test('createToolResultClearer: never clears the results of the round the model has not seen', () => {
+  const clear = createToolResultClearer({ triggerTokens: 30, keep: 1 })
+  const big = 'x'.repeat(200)
+  const part = (id: string) => ({
+    type: 'tool-result' as const,
+    toolCallId: id,
+    toolName: 'read',
+    output: { type: 'text' as const, value: big },
+  })
+  const round = (...ids: string[]): ModelMessage => ({ role: 'tool', content: ids.map(part) })
+  const call: ModelMessage = { role: 'assistant', content: 'reading' }
+  const first: ModelMessage[] = [{ role: 'user', content: 'go' }, call, round('a', 'b', 'c', 'd')]
+  const values = (msgs: ModelMessage[]) =>
+    msgs
+      .filter((m) => m.role === 'tool')
+      .flatMap((m) =>
+        (m.content as { output?: { value: unknown } }[]).map((p) => p.output?.value as string),
+      )
+  // All four results of the round just run stay, though only one is "kept".
+  assert.deepEqual(values(clear(first)), [big, big, big, big])
+  // The next round: the earlier ones (now read) are cleared, the new one stays.
+  const after = values(clear([...first, call, round('e')]))
+  assert.equal(after.filter((v) => /cleared/.test(v)).length, 4)
+  assert.equal(after.at(-1), big)
+})
+
+// A reviewer reading a whole site needed more than the trigger left it: what was cleared it read
+// again, and that was cleared in turn, round after round. A call made again for a cleared result
+// raises the trigger (up to three times it): what is in view stays in view.
+test('createToolResultClearer: a call made again for a cleared result backs the clearing off', () => {
+  const clear = createToolResultClearer({ triggerTokens: 600, keep: 1 })
+  const text = 'x'.repeat(600)
+  const call = (id: string, path: string): ModelMessage => ({
+    role: 'assistant',
+    content: [{ type: 'tool-call', toolCallId: id, toolName: 'read', input: { path } }],
+  })
+  const result = (id: string): ModelMessage => ({
+    role: 'tool',
+    content: [
+      {
+        type: 'tool-result',
+        toolCallId: id,
+        toolName: 'read',
+        output: { type: 'text', value: text },
+      },
+    ],
+  })
+  const values = (msgs: ModelMessage[]) =>
+    msgs
+      .filter((m) => m.role === 'tool')
+      .map((m) => (m.content as { output: { value: string } }[])[0].output.value)
+  const two: ModelMessage[] = [
+    { role: 'user', content: 'go' },
+    call('1', 'a'),
+    result('1'),
+    call('2', 'b'),
+    result('2'),
+  ]
+  // Past the trigger: the older result (a) is cleared, the unread one (b) stays.
+  assert.deepEqual(
+    values(clear(two)).map((v) => v === text),
+    [false, true],
+  )
+  // The model reads a again: the clearing backs off, and b - read, older - stays in view.
+  const again = [...two, call('3', 'a'), result('3')]
+  assert.deepEqual(
+    values(clear(again)).map((v) => v === text),
+    [false, true, true],
+  )
+  // A new file is not a re-read: a fresh clearer clears b in the same position.
+  const fresh = createToolResultClearer({ triggerTokens: 600, keep: 1 })
+  fresh(two)
+  const other = [...two, call('3', 'c'), result('3')]
+  assert.deepEqual(
+    values(fresh(other)).map((v) => v === text),
+    [false, false, true],
+  )
+})
+
 test('tool loop: stale results are cleared on the wire, reported; tools keep declaration order', async () => {
   const big = 'y'.repeat(4000)
   const executorRequests: IChatRequest[] = []

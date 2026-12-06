@@ -170,6 +170,21 @@ test('renderTrace with a summary view renders the summary + the recent steps ver
   assert.equal(renderTrace(trace, { upTo: 2 }), renderTrace(trace), 'no summary, no view')
 })
 
+// A long tool result in the trace is cut for the prompt: the cut says it is the log's, so a model
+// does not report the source (a file it read in full) as cut off.
+test('renderTrace: a long tool result says the rest is not shown here, not missing at its source', () => {
+  const step: IStepResult = {
+    ...stepResult(0),
+    toolCalls: [{ name: 'fs_read', input: {}, output: `${'x'.repeat(1600)}END`, ok: true }],
+  }
+  const out = renderTrace([step])
+  assert.match(
+    out,
+    /x\.\.\. \[103 more characters not shown in this log - not missing from the result itself\]/,
+  )
+  assert.doesNotMatch(out, /END|truncated/)
+})
+
 test('summarizeTrace folds steps (and an earlier summary) into one summary; undefined on failure', async () => {
   const { model, prompts } = summarizer('steps 1-2 found X')
   const r = await summarizeTrace([stepResult(1)], 'earlier: found W', model, {

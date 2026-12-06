@@ -6,6 +6,17 @@ export const clip = (s: string, max: number): string =>
   s.length > max ? `${s.slice(0, max - 1)}…` : s
 
 /**
+ * `clip` for a log a model reads (the step results and tool results the synthesizer answers from):
+ * the cut says it is this log's, so a model does not take it for content cut off at its source. A
+ * file read in full and shown here in 600 characters was reported as "truncated on disk" by a
+ * reviewer on a real model, and sent back to be fixed.
+ */
+export const clipForLog = (s: string, max: number): string =>
+  s.length > max
+    ? `${s.slice(0, max)}… [${s.length - max} more characters not shown in this log - not missing from the result itself]`
+    : s
+
+/**
  * The AI SDK prompt is `{ prompt } XOR { messages }` — passing both keys (even
  * with one undefined) breaks the discriminated union. Pick exactly one.
  */

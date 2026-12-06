@@ -1018,6 +1018,16 @@ the same in both. Only the adapter that runs a node with `createAgent` differs.
   "start over". `'stop'` ends the run at the first refused activation and says which cap. The
   default is not changed: an executor replays a run from its log, and the same definition must
   schedule as it did.
+- **A visit is told its last visit and its closed routes - facts, never a changed route.** On a
+  real model (Haiku) the website generator's reviewer wrote "Verdict: approved" on its third and
+  last round, as its role said; the route call, which saw the role but not the visit, judged that
+  a [high] finding listed as a note fitted "fix-design" and sent the work back, and the run stopped
+  at the builder's cap with nothing tested. The engine knows both facts when a visit starts (its
+  number against `maxNodeVisits`, and which routes lead only to nodes with no visit left), so it
+  says them to the node and to its route call, and the router reads a stated verdict instead of
+  judging again. Taking a closed route anyway, or never approving, still ends at the cap: the
+  engine decides nothing for the node, and a replay schedules as before (the input is computed
+  from the run's own counts, deterministically).
 - **A route says why.** The route call asks for a one-sentence `reason` beside the label (an
   optional field: a model that gives none, or the plain-text fallback, still routes). Without it
   a person watching a loop sees only "fix-product" again and again; with it, what the review
