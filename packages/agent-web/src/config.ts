@@ -25,6 +25,7 @@ import type { IMediaConfig } from './tools/media.js'
 import type { IDecisionConfig, IDecisionModel } from './decision.js'
 import type { IDecisionModelSpec } from './decision-provider.js'
 import {
+  reasonsByDefault,
   resolveThinking,
   thinkingFor,
   type ThinkingSetting,
@@ -419,14 +420,41 @@ export interface OutputCap {
   derived: boolean
 }
 
-// The stages of an agent (keyed by its config object) whose model was SEEN to reason: a call's
-// usage reported reasoning tokens. Gemini 2.5+, GPT-5 and others think by default, with no
-// `thinking` in the config, so "a stage that thinks" cannot be read from the config alone.
+// The stages of an agent (keyed by its config object) that think with no `thinking` in the
+// config: the model is known to reason by default (`noteStageModels`, at createAgent), or a call
+// was SEEN to reason (its usage reported reasoning tokens). Gemini 2.5+, GPT-5, Claude 5 and
+// others think by default, so "a stage that thinks" cannot be read from the config alone.
 const reasoningStages = new WeakMap<object, Set<ThinkingStage>>()
 
 /** True once a call of `stage` reported reasoning tokens (see `observeReasoning`). */
 export const stageReasons = (c: BrowserAgentConfig, stage: ThinkingStage): boolean =>
   reasoningStages.get(c)?.has(stage) === true
+
+/**
+ * Tell the caps which models the agent's stages run on, before the first call - the same rule as
+ * the Node sibling's. A stage whose model reasons by default (`reasonsByDefault`: Claude 5, the
+ * o-series, GPT-5, Gemini 2.5+ ...) with nothing about thinking in the config is marked as one
+ * that thinks, exactly as a call seen to reason would mark it - so its FIRST call has no default
+ * cap either, instead of being cut off by the reasoning and made again (`withReasoningRoom`).
+ * That repeat cost one call per stage per agent, and a pipeline builds an agent per node: one
+ * wasted call per node. A stage whose thinking the config sets (on, or `'none'`) is left to the
+ * config. Called by `createAgent`.
+ */
+export const noteStageModels = (
+  c: BrowserAgentConfig,
+  models: Partial<Record<ThinkingStage, readonly unknown[]>>,
+): void => {
+  for (const [stage, list] of Object.entries(models) as [ThinkingStage, readonly unknown[]][]) {
+    if (resolveThinking(thinkingFor(stage, c.thinking, c.stageThinking)).reasoning !== undefined) {
+      continue
+    }
+    if (list.some(reasonsByDefault)) {
+      const seen = reasoningStages.get(c) ?? new Set<ThinkingStage>()
+      seen.add(stage)
+      reasoningStages.set(c, seen)
+    }
+  }
+}
 
 /**
  * Tell the caps what a call of `stage` showed - the same rule as the Node sibling's. A call
@@ -458,8 +486,8 @@ export const observeReasoning = (
  * and Gemini the reasoning counts against the cap, so a default sized for the answer alone would
  * leave a thinking model no room to write it (or to finish a tool call's arguments). A stage that
  * thinks keeps the provider's own limit unless the host sets one. A stage thinks when the config
- * says so (`thinking` / `stageThinking`) or when a call of it was seen to (`observeReasoning`: a
- * model that reasons by default).
+ * says so (`thinking` / `stageThinking`), when its model reasons by default (`noteStageModels`),
+ * or when a call of it was seen to (`observeReasoning`: a model the table does not know).
  */
 export const stageOutputCap = (
   c: BrowserAgentConfig,

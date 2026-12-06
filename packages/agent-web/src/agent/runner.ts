@@ -11,7 +11,7 @@ import {
 import type { LanguageModel, ToolSet } from 'ai'
 import { resolveCaching } from '../caching.js'
 import type { BrowserAgentConfig } from '../config.js'
-import { resolveBudgets, resolveConfig, stageOutputCap } from '../config.js'
+import { noteStageModels, resolveBudgets, resolveConfig, stageOutputCap } from '../config.js'
 import type { AgentEvent, AgentEventHandler, UsagePhase } from '../events.js'
 import { checkLimits, type LimitBreach } from '../limits.js'
 import {
@@ -638,6 +638,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   cfg.compaction = fitCompactionToWindow(cfg.compaction, config.compaction, modelWindow)
   // The per-call output caps follow the window that is really in use (a 4k local model cannot
   // hold a 3000-token answer next to its prompt); what the host set explicitly still wins.
+  // A stage on a model that reasons by default has no default cap from its first call (the
+  // planner's stage also covers triage, which may run on the light tier).
+  noteStageModels(config, {
+    planner: [plannerModel, lightModel],
+    replanner: [plannerModel],
+    executor: [executorModel, lightModel, strongModel],
+    synthesizer: [synthesizerModel],
+  })
   cfg.budgets = resolveBudgets(config, cfg.compaction.contextWindowTokens)
   // Each tier's own tool-mode and output cap. The PROMPT of a step is fitted to the smallest
   // window (above); how much the step may WRITE follows the model that writes it: its own window

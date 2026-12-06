@@ -109,9 +109,14 @@ and `stageOutputCap(config, stage, window)` says where one came from.
   the cap, so a default sized for the answer alone could leave a thinking model no room to write
   it. With `thinking` (or `stageThinking.<phase>`) on, that phase is sent without
   `maxOutputTokens` unless you set `perCall` for it yourself.
-- **A model that thinks without being asked to is noticed.** Gemini 2.5+, GPT-5 and others
-  reason by default, with no `thinking` in the config - so the config alone cannot say that a
-  phase thinks. The usage of every call does: once a call of a phase reports reasoning tokens,
+- **A model that thinks without being asked to is known, or noticed.** Claude 5 (Haiku 5.5,
+  Sonnet 5 / 5.5, Opus 5 / 5.5, Fable, Mythos), the o-series, GPT-5, Gemini 2.5 Pro / Flash and
+  Gemini 3+, DeepSeek's reasoner and Grok 4 reason by default, with no `thinking` in the config. A
+  phase on one of those models (`reasonsByDefault(model)`, exported: by its model id) thinks from
+  its **first** call: no default cap, so no call is cut off by the reasoning and made again - which
+  otherwise cost one wasted call per phase per agent, and a pipeline builds an agent per node. A
+  phase whose `thinking` / `stageThinking` you set (`'none'` included) follows your setting. For a
+  model the table does not know, the usage of every call does: once a call of a phase reports reasoning tokens,
   that phase has no default cap for this agent any more (`stageReasons(config, stage)`). And a
   planner, replanner, answering or route call that the default cap **cut off while the model
   reasoned** is made once more, without the cap (a `retry` event says why; what the cut attempt

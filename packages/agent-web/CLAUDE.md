@@ -347,7 +347,8 @@ behind every decision.
   arrives (`charge`), not at the end of a run; per-call output caps default to shares of the window
   (`stageOutputCap` in `config.ts`, the Node sibling's rules: the host's value wins, 0 = no cap, none for a
   stage that thinks, a cut-off call is reported with `outputCapNotice`; only the share sizes differ). "Thinks"
-  is the config's `thinking` OR what a call's usage showed (`observeReasoning`: reasoning tokens mark the
+  is the config's `thinking` OR the stage's model (`reasonsByDefault` in `thinking.ts`, the Node sibling's
+  table, compared there; `noteStageModels` at `createAgent`; `tests/reasons-by-default.test.ts`) OR what a call's usage showed (`observeReasoning`: reasoning tokens mark the
   stage for the agent - Gemini 2.5+ / GPT-5 reason by default - and a planner / replanner / answering /
   route call the DEFAULT cap cut off while reasoning is repeated once without it, `withReasoningRoom`;
   the Node sibling's names, `tests/direct-answer.test.ts` here and `tests/output-caps.test.ts` there). An
