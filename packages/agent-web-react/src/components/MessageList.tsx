@@ -12,6 +12,7 @@ import type {
 import { enteringMessageIds, formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
 import {
   BookIcon,
+  BotIcon,
   BrainIcon,
   FileIcon,
   GlobeIcon,
@@ -50,6 +51,14 @@ export interface ReadAloudOptions {
 
 export interface MessageListProps {
   messages: ChatMessage[]
+  /**
+   * A run in the Orchestrator mode (`ChatMessage.graph`): the "Graph of agents" button under its
+   * answer opens it - `AgentChat` draws the sheet with its `renderGraph`. Without a handler (or
+   * with `showGraph={false}`) there is no button.
+   */
+  onOpenGraph?: (messageId: string) => void
+  /** The graph button (default true; nothing without `onOpenGraph`). */
+  showGraph?: boolean
   /** Rendered when there are no messages yet. */
   empty?: ReactNode
   /** Each answer's steps, thoughts, subagents and consent decisions (default true). */
@@ -331,6 +340,8 @@ const useEnteringMessages = (messages: readonly ChatMessage[]): ReadonlySet<stri
  */
 export const MessageList = ({
   messages,
+  onOpenGraph,
+  showGraph = true,
   empty,
   showActivity = true,
   showToolCalls = true,
@@ -403,6 +414,16 @@ export const MessageList = ({
               className={`awr-msg awr-msg--${m.role}${m.error ? ' awr-msg--error' : ''}${m.pending ? ' is-pending' : ''}${entering.has(m.id) ? ' awr-msg--enter' : ''}`}
             >
               <div className="awr-msg__col">
+                {m.role === 'assistant' && m.graph && showGraph && onOpenGraph && (
+                  <button
+                    type="button"
+                    className="awr-graph-open"
+                    onClick={() => onOpenGraph(m.id)}
+                  >
+                    <BotIcon size={14} /> {L.graphOpen} ·{' '}
+                    {L.graphVersion(m.graph.versions[m.graph.versions.length - 1]?.version ?? 1)}
+                  </button>
+                )}
                 {m.role === 'assistant' && hasActivity && (
                   <details className="awr-activity" open={m.pending || activityOpen}>
                     <summary className="awr-activity__summary">

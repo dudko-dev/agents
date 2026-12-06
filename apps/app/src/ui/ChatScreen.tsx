@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
-import { DEVICE_MODELS } from '../device-models/models.ts'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { speakOnDevice, stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
+import { deviceClip } from '../voice-clone/device-voices.ts'
+import { DEVICE_MODELS, DEVICE_SPEECH_MODEL, speakBoundMs } from '../device-models/models.ts'
 import type {
   ComposerModelOption,
   McpAppsConnectionLike,
@@ -19,7 +20,13 @@ import {
 import { Markdown, isMarkdownPath } from '@dudko.dev/agent-web-react/markdown'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
-import { synthesizeWith, transcribeWith, withReadFallback } from '../agent/voice.ts'
+import {
+  byCloneLanguage,
+  synthesizeOnDeviceWith,
+  synthesizeWith,
+  transcribeWith,
+  withReadFallback,
+} from '../agent/voice.ts'
 import { MAKE_VOICE_TOOL, madeVoiceOf } from '../voice-clone/tool.ts'
 import { transcribeOnDeviceWith } from '../device-models/adapters.ts'
 import {
@@ -65,6 +72,10 @@ import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { HTML_PREVIEW } from './HtmlFilePreview.tsx'
 import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
+import { openInStudio } from './open-in-studio.ts'
+
+// The graph sheet of an Orchestrator run: a chunk of its own, loaded when a graph is opened.
+const GraphView = lazy(() => import('./GraphView.tsx'))
 
 const SUGGESTIONS = ['chat.try1', 'chat.try2', 'chat.try3'] as const
 
@@ -614,9 +625,31 @@ export const ChatScreen = ({
             : createAudioSpeaker({
                 synthesize: synthesizeWith(reading.choice, { credential: getCredential, t }),
               })
-          : createBrowserSpeaker({ voice: reading.voice }),
-    [reading, t],
+          : reading.engine === 'clone'
+            ? // The person's voice on this device reads English; any other language the device's.
+              byCloneLanguage(
+                createAudioSpeaker({
+                  synthesize: synthesizeOnDeviceWith(reading.voice, {
+                    t,
+                    clip: deviceClip,
+                    speak: (text, voice, signal) =>
+                      speakOnDevice(
+                        DEVICE_SPEECH_MODEL,
+                        text,
+                        voice,
+                        signal,
+                        speakBoundMs(text.length),
+                      ),
+                  }),
+                }),
+                createBrowserSpeaker({ voice: reading.deviceVoice }),
+                locale,
+                () => setReadOther(true),
+              )
+            : createBrowserSpeaker({ voice: reading.voice }),
+    [reading, t, locale],
   )
+  const [readOther, setReadOther] = useState(false)
   const [readFellBack, setReadFellBack] = useState(false)
   // A PDF becomes Markdown in a Web Worker (a lazy chunk, fetched with the first PDF); a file the
   // chat model cannot read is refused in the UI's words. The PDF is held in memory until its
@@ -819,7 +852,31 @@ export const ChatScreen = ({
       }}
       showLearned={false}
       readAloud={speak ? { speak, lang: locale } : undefined}
+      // A run in the Orchestrator mode (`/orchestrate <task>`): its graph of agents in a sheet.
+      renderGraph={(p) => (
+        <Suspense fallback={null}>
+          <GraphView
+            {...p}
+            labels={labels}
+            {...(host.features.studio
+              ? { onOpenInStudio: (definition, version) => void openInStudio(definition, version) }
+              : {})}
+          />
+        </Suspense>
+      )}
       composer={{
+        // `/orchestrate <task>`: this one run lays the task out as a graph of agents.
+        commands: [
+          {
+            name: 'orchestrate',
+            description:
+              (labels as { graphOpen?: string } | undefined)?.graphOpen ?? 'Graph of agents',
+            kind: 'action',
+            run: (args) => {
+              if (args.trim()) void controller.run(args.trim(), { mode: 'orchestrator' })
+            },
+          },
+        ],
         model: {
           // What will answer: the one chosen model, Auto across providers, or Auto (the three roles).
           label: !picks
@@ -884,6 +941,19 @@ export const ChatScreen = ({
             <ScanReadingLine readings={readings} />
             <DeviceImageLine />
             <WriteProblem files={files} />
+            {readOther && (
+              <p className="notice notice--bar" role="status" data-testid="read-other-language">
+                <InfoIcon />
+                <span>{t('voice.cloneOther')}</span>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  onClick={() => setReadOther(false)}
+                >
+                  {t('common.dismiss')}
+                </button>
+              </p>
+            )}
             {readFellBack && (
               <p className="notice notice--bar" role="status" data-testid="read-fallback">
                 <InfoIcon />

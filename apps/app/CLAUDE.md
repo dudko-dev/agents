@@ -635,6 +635,24 @@ its own.
   native CPU ~3 min a good picture; a real GPU not measured here. Guards: `tests/device-images.test.ts`;
   e2e `e2e/device-images.spec.ts` runs a TINY Janus (`tiny-models.ts`) for real on SwiftShader -
   consent, download, a picture in the chat, the progress line, Stop (`DIMG_RENDERS=<dir>`).
+  YOUR VOICE (checked 2026-12-06): Chatterbox (`chatterbox`, kind `speech`, group
+  `text-to-speech`; onnx-community's English ONNX at a pinned commit, its four parts with their
+  `.onnx_data`, `fp32` except the language model's `q4`, all on WebGPU - 1.4 GB; MIT; character
+  BPE, no phonemizer). The multilingual ONNX ships no transformers.js config and needs CFG that
+  4.3.2 lacks: English only (`cloneSpeaks`). Worker `speakerOf` / op `speak` (the clip's speaker read
+  ONCE per voice - `encode_speech`, kept by the voice's name - then `generate`, at most
+  `MAX_SPEECH_TOKENS`); the page's `speakOnDevice` (job `speech`; Stop / `speakBoundMs` terminate);
+  `agent/voice.ts`' `synthesizeOnDeviceWith` (pieces of `SPEAK_MAX_CHARS`, one WAV) and
+  `byCloneLanguage` (English pieces in the clone, the rest the device's voice, `voice.cloneOther`
+  said once); `voice-clone/device-voices.ts` (the clip kept under `device:<name>` in the voices'
+  database - apart from the server voices' -, 24 kHz, 10 s); `settings.deviceVoices` / `cloneVoice`
+  / `readAloudEngine` `clone` (`use-voice.ts`: the clone only while its model is here, else the
+  device's voice); Settings → Voice: `ui/settings/DeviceVoices.tsx` (WebGPU only; #293's one
+  instruction line `own.consent`, record or pick, nothing sent; `dv.*`). Measured: SwiftShader 48 min
+  for 1.4 s of speech (decoder 39 min); real GPU not measured. No watermark on this path. Guards:
+  `tests/device-voice.test.ts`; e2e `e2e/device-voice.spec.ts` (a TINY Chatterbox for real on
+  SwiftShader: consent, a voice from a picked clip, Listen PLAYED, no speech synthesis, no host;
+  `DVOICE_RENDERS=<dir>`).
   OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
   `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
   worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
@@ -811,9 +829,7 @@ its own.
   still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper -, Search by meaning -
   e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
-  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. No text to
-  speech group: the app has no on-device speech engine (Kokoro / Qwen3-TTS / VoxCPM 2 would need
-  one - the PR says what).
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device", above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that

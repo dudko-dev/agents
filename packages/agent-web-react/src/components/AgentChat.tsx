@@ -23,7 +23,7 @@ import {
   type McpAppsConnectionLike,
 } from '../hooks/use-mcp-app-host.js'
 import type { McpAppSandboxOptions } from '@dudko.dev/agent-web-ui/mcp-app'
-import type { AppView, ChatMessage } from '@dudko.dev/agent-web-ui'
+import type { AppView, ChatMessage, GraphView } from '@dudko.dev/agent-web-ui'
 import { AppRequestPrompt } from './AppRequestPrompt.js'
 import { McpAppFrame, McpAppLine } from './McpAppFrame.js'
 import { AgentLabelsProvider, useLabels, type AgentLabelsOverride } from '../labels.js'
@@ -351,6 +351,23 @@ export interface AgentChatProps {
   renderApp?: (app: AppView, message: ChatMessage, fallback: ReactNode) => ReactNode
   /** A link / message an app asks for, yourself: `fallback` is the built-in card. */
   renderAppRequest?: (request: AppRequestView, fallback: ReactNode) => ReactNode
+  /**
+   * The graph of agents of a run in the Orchestrator mode, in a sheet: the pipeline entry's
+   * `GraphSheet` (`renderGraph={(p) => <GraphSheet {...p} />}` - it is not in this entry, a chat
+   * carries no canvas). With it, an answer with a graph has a "Graph of agents" button and the
+   * composer's agents chip opens the live run's. Without it there are neither.
+   */
+  renderGraph?: (props: GraphSheetRenderProps) => ReactNode
+  /** The graph's buttons (default true; nothing without `renderGraph`). */
+  showGraph?: boolean
+}
+
+/** What `renderGraph` is given. */
+export interface GraphSheetRenderProps {
+  graph: GraphView
+  onClose: () => void
+  /** The answer whose graph it is (absent: the run under way). */
+  message?: ChatMessage
 }
 
 /** Follows the OS colour scheme (for `theme="auto"`): what an app is told. */
@@ -512,15 +529,30 @@ const AgentChatInner = ({
   onAppPanel,
   renderApp,
   renderAppRequest,
+  renderGraph,
+  showGraph = true,
 }: AgentChatProps) => {
   const ctx = useOptionalAgentContext()
   const agent = controller ?? ctx
+  // The graph sheet: an answer's graph (its message id), or the run under way's ('live').
+  const [graphOf, setGraphOf] = useState<string | undefined>(undefined)
   if (!agent) {
     throw new Error(
       '<AgentChat> needs a `controller` prop from useAgent(), or an enclosing <AgentProvider>.',
     )
   }
   const L = useLabels()
+  const graphButtons = Boolean(renderGraph) && showGraph
+  const graphShown: { graph: GraphView; message?: ChatMessage } | undefined = !graphOf
+    ? undefined
+    : graphOf === 'live'
+      ? agent.graph
+        ? { graph: agent.graph }
+        : undefined
+      : (() => {
+          const message = agent.messages.find((m) => m.id === graphOf)
+          return message?.graph ? { graph: message.graph, message } : undefined
+        })()
 
   // History: an external hook result, or our own over the given / default store.
   const external = isHistoryHook(history) ? history : undefined
@@ -1021,6 +1053,7 @@ const AgentChatInner = ({
           ) : (
             <Messages
               messages={agent.messages}
+              {...(graphButtons ? { onOpenGraph: (id: string) => setGraphOf(id) } : {})}
               empty={emptyState ?? L.emptyState}
               showActivity={showActivity}
               showToolCalls={showToolCalls}
@@ -1137,6 +1170,7 @@ const AgentChatInner = ({
           ) : (
             <Composer
               controller={agent}
+              {...(graphButtons ? { onOpenGraph: () => setGraphOf('live') } : {})}
               showApprovalMode={showApprovalMode}
               files={files}
               dropZone={rootRef}
@@ -1180,6 +1214,14 @@ const AgentChatInner = ({
         ) : (
           <aside className="awr-chat__apppanel">{appPanelNode}</aside>
         ))}
+
+      {graphShown && renderGraph
+        ? renderGraph({
+            graph: graphShown.graph,
+            onClose: () => setGraphOf(undefined),
+            ...(graphShown.message ? { message: graphShown.message } : {}),
+          })
+        : null}
 
       {files && filesShown.shown && (
         <aside

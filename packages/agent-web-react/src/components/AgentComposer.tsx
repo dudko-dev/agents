@@ -237,6 +237,11 @@ export interface AgentComposerProps {
   showTimer?: boolean
   /** Running-subagents chip (default true). */
   showAgents?: boolean
+  /**
+   * The run's graph of agents (the Orchestrator mode): with it and a run that has one, the agents
+   * chip is a button that opens the graph (`AgentChat` passes it with `renderGraph`).
+   */
+  onOpenGraph?: () => void
   /** Consent-mode chip — "⚡ Auto" for autopilot (default true). */
   showApprovalMode?: boolean
   /** Banners for limits, compaction and errors above the input (default true). */
@@ -490,6 +495,7 @@ export const AgentComposer = ({
   textOnly = false,
   showTimer = true,
   showAgents = true,
+  onOpenGraph,
   showApprovalMode = true,
   showNotices = true,
   steering = true,
@@ -1944,7 +1950,21 @@ export const AgentComposer = ({
             <ClockIcon size={14} /> {formatElapsed(elapsed)}
           </span>
         )}
-        {showAgents && (
+        {showAgents && onOpenGraph && agent.graph && (
+          <button
+            type="button"
+            className={`awr-tchip awr-tchip--btn awr-agents${runningAgents.length ? ' is-busy' : ''}`}
+            title={L.graphOpen}
+            onClick={onOpenGraph}
+          >
+            <span className="awr-agents__dot" aria-hidden="true" />
+            <BotIcon size={14} />{' '}
+            {compactBar
+              ? runningAgents.length
+              : `${L.agents(runningAgents.length)} · ${L.graphVersion(agent.graph.versions[agent.graph.versions.length - 1]?.version ?? 1)}`}
+          </button>
+        )}
+        {showAgents && !(onOpenGraph && agent.graph) && (
           <span
             className={`awr-tchip awr-agents${runningAgents.length ? ' is-busy' : ''}`}
             title={

@@ -5,8 +5,12 @@ import type {
   DecisionFallbackReason,
   DecisionPoint,
   EscalationReason,
+  GraphEditTrigger,
+  IGraphEditOp,
+  IGraphPlan,
   IPlan,
   IPlanStep,
+  PipelineDefinition,
   IUsage,
   McpAppToolResult,
   McpSkillConsentView,
@@ -16,6 +20,7 @@ import type {
   SessionHolder,
 } from '@dudko.dev/agent-web'
 import type { McpElicitationSchema } from './mcp-types.js'
+import type { PipelineUiState } from './pipeline/state.js'
 
 /** Why a run stopped early (a `budget.exceeded` event). */
 export interface BudgetView {
@@ -105,6 +110,8 @@ export interface ChatMessage {
    * result for the app - never the app's HTML, which is read from its server when it is shown.
    */
   apps?: AppView[]
+  /** Assistant turn: the graph of agents of a run in the Orchestrator mode. */
+  graph?: GraphView
   /** Assistant turn ended with an error. */
   error?: boolean
   /**
@@ -646,6 +653,8 @@ export interface AgentUiState {
   writtenFiles?: WrittenFileView[]
   /** MCP Apps this run's tool calls came with (`mcp.app`). Absent until the first one. */
   apps?: AppView[]
+  /** The graph of agents of the run (the Orchestrator mode), as on its message. */
+  graph?: GraphView
   /**
    * Questions put to `config.decisionModel` before any step existed (a decision that follows a
    * step is on that step). Absent until the first one.
@@ -720,4 +729,45 @@ export interface RemoteRunView {
    * (its answer, if any, is what had arrived).
    */
   ended?: 'done' | 'stopped' | 'gone'
+}
+
+/** One version of a run's graph: 1 is the planner's, every applied edit one more. */
+export interface GraphVersionView {
+  version: number
+  graph: IGraphPlan
+  definition: PipelineDefinition
+  /** Who made it: the planner, or the graph editor at a pause between waves. */
+  by: 'planner' | 'editor'
+  /** The editor's reason and what made it be asked (an edit only). */
+  reason?: string
+  trigger?: GraphEditTrigger
+  ops?: IGraphEditOp[]
+  /** What changed against the version before, as lines (`+ node x`, `- edge a→b`). */
+  diff?: string[]
+}
+
+/** An edit that was not applied: refused by the rules or the person, or waiting for the person. */
+export interface GraphEditView {
+  /** The version it would have followed. */
+  version: number
+  status: 'refused' | 'pending-approval'
+  reason: string
+  trigger: GraphEditTrigger
+  diff?: string[]
+  issues?: string[]
+  widens?: string[]
+  tainted?: boolean
+}
+
+/**
+ * The graph of agents of a run in the Orchestrator mode: its versions in order, the edits that were
+ * not applied, and the run of the graph as the pipeline view folds it (`pipelineStateReducer`: the
+ * nodes' status and visits, the edges that fired) - what a graph sheet draws.
+ */
+export interface GraphView {
+  versions: GraphVersionView[]
+  edits: GraphEditView[]
+  /** The edits the graph editor may make in the run, at most (`orchestrator.maxEdits`). */
+  maxEdits?: number
+  run: PipelineUiState
 }

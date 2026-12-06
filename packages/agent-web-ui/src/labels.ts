@@ -280,6 +280,30 @@ export interface AgentLabels {
   escalatedAttemptText: string
   /** "1 escalation" in the activity summary. */
   escalations: (n: number) => string
+  /** The Orchestrator mode: opens the run's graph of agents (the activity line, the composer). */
+  graphOpen: string
+  /** A version of the graph in its timeline: "v2". */
+  graphVersion: (version: number) => string
+  /** Who made a version: the planner, or the graph editor while it ran. */
+  graphByPlanner: string
+  graphByEditor: string
+  /** Why the graph editor was asked. */
+  graphTriggers: Record<'failure' | 'review' | 'message' | 'wave', string>
+  /** An edit the rules or the person refused; one that waits for the person. */
+  graphEditRefused: string
+  graphEditPending: string
+  /** Hand the graph's version to Pipeline Studio; save it as a pipeline document. */
+  graphOpenStudio: string
+  graphDownload: string
+  /** The graph sheet's summary (a viewer's facts, not fields): its heading and its rows. */
+  graphSummary: string
+  graphNodes: string
+  graphConnections: string
+  graphVisitsPerNode: string
+  graphTotalRuns: string
+  graphMaxEdits: string
+  graphVisitsUsed: string
+  graphNote: string
   /** On a tool call made by an attempt that was escalated. */
   attemptTag: (n: number) => string
   /** On a write the core did not run a second time (it succeeded in an earlier attempt). */
@@ -957,6 +981,28 @@ export const defaultLabels: AgentLabels = {
   escalated: (from, to, reason) => `Escalated: ${from} → ${to} (${reason})`,
   escalatedAttemptText: 'What the earlier attempt wrote',
   escalations: (n) => plural(n, 'escalation', 'escalations'),
+  graphOpen: 'Graph of agents',
+  graphVersion: (version) => `v${version}`,
+  graphByPlanner: 'Planned',
+  graphByEditor: 'Edited',
+  graphTriggers: {
+    failure: 'a node failed',
+    review: 'a review sent work back',
+    message: 'your message',
+    wave: 'after a wave',
+  },
+  graphEditRefused: 'Edit refused',
+  graphEditPending: 'Edit waits for your approval',
+  graphOpenStudio: 'Open in Studio',
+  graphDownload: 'Download JSON',
+  graphSummary: 'About this graph',
+  graphNodes: 'Nodes',
+  graphConnections: 'Connections',
+  graphVisitsPerNode: 'Visits per node',
+  graphTotalRuns: 'Runs in total',
+  graphMaxEdits: 'Edits',
+  graphVisitsUsed: 'Visits so far',
+  graphNote: 'Note',
   attemptTag: (n) => `attempt ${n}`,
   replayed: 'not run again',
   replayedTitle:

@@ -329,6 +329,10 @@ const gn: Catalog = {
     "Kundaharaha ñe'ẽ hetavéva oĩ ko dispositivo-pe ha omba'apo red'ỹre; peteĩ en línea (oñemarkáva) omondo jehai kundaharaha apohára-pe.",
   'voice.online': 'en línea',
   'voice.readProvider': "{provider} ñe'ẽ",
+  'voice.readClone': 'Ne ñe’ẽ ko mba’e’okápe',
+  'voice.cloneNote':
+    '{voice} omoñe’ẽ inglés-pe ko mba’e’okápe: ndojemondói mba’eve. Ambue ñe’ẽ omoñe’ẽ mba’e’oka ñe’ẽ iguýpe. Peteĩha pehẽ oipyhy aravo.',
+  'voice.cloneOther': 'Ne ñe’ẽ ko mba’e’okápe oñe’ẽ inglés-pe añoite: kóva omoñe’ẽ mba’e’oka ñe’ẽ.',
   'voice.readSends': 'Mbohovái jehai oho {provider}-pe ne clave reheve opa jey rejopy jave Ehendu.',
   'voice.ttsModel': "Jehai ñe'ẽme modelo",
   'voice.ttsCostOpenai':
@@ -507,6 +511,14 @@ const gn: Catalog = {
   'own.deletedNamed': '{name} oñenohẽ ko lístagui; ñe’ẽ opyta nde servidórpe.',
   'own.deleteUnreached':
     '{name} oñembogue ko’ápe, ha katu nde servidor ndombohováiri: ñe’ẽ ikatu oĩ gueteri upépe.',
+  'dv.title': 'Ne ñe’ẽ ko mba’e’okápe',
+  'dv.lead':
+    'Ejapo peteĩ ñe’ẽ mbovy aravo’i ne jehaipyrégui ha ehendu umi mbohovái hese - ojejapo ko’ápe, chip gráfico-pe, Chatterbox rupive. Jehaipyre opyta ko mba’e’okápe ha noñemondói mamove. Inglés añoite.',
+  'dv.clipReady': 'Jehaipyre oĩma ({size}). Opyta ko mba’e’okápe.',
+  'dv.created': 'Ñe’ẽ {name} oĩma. Eiporavo “{option}” Moñe’ẽ hatãme yvate.',
+  'dv.notKept': 'Ñe’ẽ ndojejapói: ko navegador ndaikatúi oñongatu jehaipyre.',
+  'dv.deleted': '{name} ha ijehaipyre oñembogue ko mba’e’okágui.',
+  'dv.deleteAsk': '¿Embogue {name} ha ijehaipyre ko mba’e’okágui?',
   'common.cancel': 'Eheja',
   'common.close': 'Emboty',
   'common.delete': 'Embogue',
@@ -661,6 +673,8 @@ const gn: Catalog = {
     '{size} Hugging Face (huggingface.co) guive, oñeñongatu ko kundahárape ko mba’e’okápe. Omba’apo ko’ápe: ne ñe’ẽ ñongatupy ha ne marandurenda ha ñomongeta moñe’ẽrã ndojeguerahaukái mamove hese g̃uarã. Umi ojapóva oho tenonde ojehaiháicha: pe moñe’ẽrã ne marandúpe, umi jeheka ojuhúva oho ñomongeta modelo-pe. Iñemomba’apoha ({runtime}) ou ko tendágui.',
   'od.consentImages':
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái 384 × 384 píxel mbovy aravo’ípe. Ijapopyrã ({runtime}) ou ko tenda guive. Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.',
+  'od.consentSpeech':
+    '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne jehaipyre ha moñe’ẽrã omoñe’ẽva noñemondói mamove, ha ndojehepymeẽi. Oñe’ẽ inglés-pe añoite. Ijapopyrã ({runtime}) ou ko tenda guive.',
   'od.license': 'Ñemoneĩ: {license}.',
   'od.imageLicence':
     '{license}: oimeraẽ jeporu léipe oĩva, ñemuhápe avei, ndaha’éi katu umi jeporu Attachment A ojokóva - umíva apytépe tembiporu ñorairõrã, mitãnguérape mba’evai jejapo, jejopy, marandu japu ha jeheja rei.',
@@ -699,6 +713,9 @@ const gn: Catalog = {
     'Embogue {model} ({size}) ko mba’e’okágui? Ñe’ẽ ñehendu ko mba’e’okápe opyta remboguejy jey peve - ndaipóri me’ẽhára oikéva hendaguépe.',
   'od.deleteAskImages':
     '¿Embogue {model} ({size}) ko mba’e’okágui? Ta’ãnga ko mba’e’okápe opa remboguejy jey peve - ndaipóri proveedor ojapóva hendaguépe.',
+  'od.deleteAskSpeech':
+    '¿Embogue {model} ({size}) ko mba’e’okágui? Ne ñe’ẽnguéra ko mba’e’okápe nomoñe’ẽmo’ãi remboguejy jey peve; omoñe’ẽ hendaguépe mba’e’oka ñe’ẽ.',
+  'od.cloneFailed': 'ne ñe’ẽ ko mba’e’okápe ndaikatúi omoñe’ẽ (ikatu ndaipóri memoria)',
   'od.errMissing':
     'Ndaikatúi ojehai pe ñe’ẽ marandu: pe modelo ndaipóri ko mba’e’okápe (emboguejy Ñemboheko → Ñe’ẽ-pe).',
   'od.errTimeout':

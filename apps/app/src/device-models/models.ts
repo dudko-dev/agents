@@ -64,9 +64,9 @@ export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number =>
     ? WEBGPU_RUNTIME_BYTES
     : RUNTIME_BYTES
 
-export type DeviceModelKind = 'embeddings' | 'transcription' | 'image'
+export type DeviceModelKind = 'embeddings' | 'transcription' | 'image' | 'speech'
 
-export type ModelDtype = 'q8' | 'q4'
+export type ModelDtype = 'q8' | 'q4' | 'fp32'
 
 export interface ModelFile {
   /** The path in the repository. */
@@ -116,6 +116,7 @@ export const DEVICE_MODEL_IDS = [
   'whisper-small',
   'whisper-large-v3-turbo',
   'janus-pro-1b',
+  'chatterbox',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -426,6 +427,102 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     },
     device: 'webgpu',
   },
+  /**
+   * A voice of your own ON THIS DEVICE (read aloud, "A voice of your own"): Resemble AI's
+   * Chatterbox, onnx-community's ONNX for transformers.js (`ChatterboxModel`): zero-shot - a few
+   * seconds of the person's clip (24 kHz) give the speaker; the language model writes speech
+   * tokens (25 a second) and the conditional decoder makes the 24 kHz waveform. ENGLISH only:
+   * transformers.js 4.3.2 runs this English checkpoint; the multilingual one ships no config for
+   * it and needs classifier-free guidance it does not have. MIT (Resemble AI's card and its
+   * repository's LICENSE; parts it is built on - CosyVoice's decoder, S3Tokenizer - are Apache-2.0,
+   * which is where the "Apache-2.0" some listings show comes from); its text tokenizer is a plain
+   * character BPE - no phonemizer, no eSpeak (GPL) anywhere. The language model at 4 bits, the
+   * rest in 32-bit floats, all on the graphics chip - 1.4 GB. Resemble's own package watermarks
+   * what it makes (PerTh); this ONNX path has no watermark.
+   */
+  chatterbox: {
+    id: 'chatterbox',
+    kind: 'speech',
+    label: 'Chatterbox',
+    repo: 'onnx-community/chatterbox-ONNX',
+    revision: '3cab09af388d3f02bba43443fce88c1f4525ac43',
+    license: 'MIT',
+    licenseUrl: 'https://huggingface.co/ResembleAI/chatterbox',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 1_097,
+        sha256: 'a7d8518edd1cf6346e4d2be33201747ea4c476718db756f42e6959e4828f4955',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 93,
+        sha256: '1b6fbb953861089ebe7da64df46eeef570d53f47a44b7cc1b4d543669fc9cd50',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 130,
+        sha256: '1c320b2eea5f45678d17d891d51c38467775091dbf26a074635ba5e98ede5950',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 28_543,
+        sha256: 'ecddf6aaae85e271610a2743409f7e447886957d0b0836687c1eaec5ccac2891',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 244,
+        sha256: 'b35967f93e30313d05fc9d520721ca9f671aaa5b3edbb03059aed3ff68b4c4c0',
+      },
+      {
+        path: 'onnx/embed_tokens.onnx',
+        bytes: 13_286,
+        sha256: '160722ec14789f616abdb1e31916cbbf9223c03fde0ab546d64ca74fb72e430b',
+      },
+      {
+        path: 'onnx/embed_tokens.onnx_data',
+        bytes: 61_640_704,
+        sha256: '898c563c3a5ca1b9ea10ce89b0cdcf252b0bb5ab460dfc4eadea003b56e5d2ee',
+      },
+      {
+        path: 'onnx/speech_encoder.onnx',
+        bytes: 1_184_608,
+        sha256: '8f1c8a0f89b77bf9cd5dd8f2e034eb2c79dc00fe70d41196b28c257643b00ccb',
+      },
+      {
+        path: 'onnx/speech_encoder.onnx_data',
+        bytes: 591_274_880,
+        sha256: '04431dcef6325c54b02de2219845888b464bcd1f1ac2f8839c2fecd1ed2ef294',
+      },
+      {
+        path: 'onnx/language_model_q4.onnx',
+        bytes: 227_911,
+        sha256: '7f8cdca83b2493536cbf3acf421199808a3d68736f55f4eabd20ef8a99da4313',
+      },
+      {
+        path: 'onnx/language_model_q4.onnx_data',
+        bytes: 353_621_248,
+        sha256: '5203d1e83c159316f9923c5c83759f6a34f87be1322ce4ad0facd9fc4aef4790',
+      },
+      {
+        path: 'onnx/conditional_decoder.onnx',
+        bytes: 6_350_448,
+        sha256: '1656d0d31332bae1854839959a3139300ebb67c178651dfa3f8c5fbfa5351351',
+      },
+      {
+        path: 'onnx/conditional_decoder.onnx_data',
+        bytes: 533_970_816,
+        sha256: '51d58345a272747665ec9d5bb61e01835258a940e321a288582ac4c18cf01b5a',
+      },
+    ],
+    dtype: {
+      embed_tokens: 'fp32',
+      speech_encoder: 'fp32',
+      language_model: 'q4',
+      conditional_decoder: 'fp32',
+    },
+    device: 'webgpu',
+  },
 }
 
 /** The embedding model (one is offered) and the default speech-to-text model. */
@@ -651,3 +748,24 @@ export const DEVICE_IMAGE_SIZE = 384
  * shaders).
  */
 export const IMAGE_BOUND_MS = 15 * 60_000
+
+/** The voice of your own on this device (one model is offered), and what it speaks. */
+export const DEVICE_SPEECH_MODEL: DeviceModelId = 'chatterbox'
+/** Chatterbox speaks English only (this checkpoint): any other language is read by the device. */
+export const CLONE_LANGUAGES: readonly string[] = ['en']
+/** Whether the cloned voice reads in the app's language (`en`, `en-GB`: yes). */
+export const cloneSpeaks = (locale: string): boolean =>
+  CLONE_LANGUAGES.includes(locale.toLowerCase().split(/[-_]/)[0])
+/** Its clip and its voice: 24 kHz mono. */
+export const SPEECH_RATE = 24_000
+/** At most this much of the clip is given to the speaker (Chatterbox's own example: ~10 s). */
+export const CLIP_SECONDS = 10
+/** The longest one piece of text may be, for one call (a piece of an answer read aloud). */
+export const SPEAK_MAX_CHARS = 600
+/**
+ * The longest a piece may take before its worker is stopped: a bound, not a measurement. On this
+ * sandbox's SOFTWARE adapter (SwiftShader) "Hello there, my friend." (1.4 s of speech) took 48
+ * minutes (2026-12-06: 34 speech tokens in 9 minutes, the decoder 39); a real graphics chip is far
+ * faster - not measured here. Three minutes and five seconds a character.
+ */
+export const speakBoundMs = (chars: number): number => 180_000 + Math.max(0, chars) * 5_000

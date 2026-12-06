@@ -13,6 +13,7 @@ export const host: AppHost = {
     docTools: true,
     mcpOAuth: true,
     brand: true,
+    studio: true,
   },
   workers: {
     pdf: () =>

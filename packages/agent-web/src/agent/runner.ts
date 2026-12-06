@@ -1766,6 +1766,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           graph: orchestrator.graph,
           definition: orchestrator.definition,
           thought: orchestrator.graph.thought,
+          maxEdits: orchestratorSettings.maxEdits,
         })
       }
       emit({ type: 'plan.created', plan: announced })

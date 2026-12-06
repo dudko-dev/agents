@@ -333,6 +333,11 @@ const sv: Catalog = {
     'De flesta av webbläsarens röster finns på enheten och fungerar offline; en onlineröst (markerad) skickar texten till webbläsarens tillverkare.',
   'voice.online': 'online',
   'voice.readProvider': 'En röst från {provider}',
+  'voice.readClone': 'Din röst på den här enheten',
+  'voice.cloneNote':
+    '{voice} läser engelska på den här enheten: inget skickas. Andra språk läses av enhetens röst nedan. Första biten tar en stund.',
+  'voice.cloneOther':
+    'Din röst på den här enheten talar bara engelska: detta lästes av enhetens röst.',
   'voice.readSends':
     'Svarets text går till {provider} med din nyckel varje gång du trycker på Lyssna.',
   'voice.ttsModel': 'Text-till-tal-modell',
@@ -513,6 +518,14 @@ const sv: Catalog = {
   'own.deletedNamed': '{name} är borttagen från listan; rösten finns kvar på din server.',
   'own.deleteUnreached':
     '{name} är raderad här, men din server svarade inte: rösten kan finnas kvar där.',
+  'dv.title': 'Din röst på den här enheten',
+  'dv.lead':
+    'Gör en röst av några sekunder av ditt eget klipp och hör svar i den - görs här, på grafikkretsen, av Chatterbox. Klippet stannar på den här enheten och skickas aldrig någonstans. Endast engelska.',
+  'dv.clipReady': 'Klippet är klart ({size}). Det stannar på den här enheten.',
+  'dv.created': 'Rösten {name} är klar. Välj ”{option}” under Läs upp ovan.',
+  'dv.notKept': 'Rösten skapades inte: den här webbläsaren kunde inte spara klippet.',
+  'dv.deleted': '{name} och dess klipp är raderade från den här enheten.',
+  'dv.deleteAsk': 'Radera {name} och dess klipp från den här enheten?',
   'common.cancel': 'Avbryt',
   'common.close': 'Stäng',
   'common.delete': 'Radera',
@@ -668,6 +681,8 @@ const sv: Catalog = {
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här: dina inspelningar och texten i dina filer och chattar skickas ingenstans för den. Det den gör går vidare som allt du skriver: en transkription in i ditt meddelande, de avsnitt en sökning hittar till chattens modell. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.consentImages':
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: beskrivningarna av dina bilder skickas ingenstans, och det är gratis. Den gör en kvadratisk bild på 384 × 384 pixlar på några minuter. Dess körmiljö ({runtime}) kommer från den här webbplatsen. Bilden den gör går vidare som vilken bild som helst: till chattens modell, om den läser bilder.',
+  'od.consentSpeech':
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: ditt klipp och texten den läser skickas ingenstans, och det är gratis. Den talar bara engelska. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.license': 'Licens: {license}.',
   'od.imageLicence':
     '{license}: all laglig användning, även kommersiell, men inte den användning som bilaga A förbjuder - bland annat militär användning, att skada minderåriga, trakasserier, desinformation och diskriminering.',
@@ -705,6 +720,10 @@ const sv: Catalog = {
     'Radera {model} ({size}) från den här enheten? Taligenkänning på den här enheten upphör tills du hämtar den igen - ingen leverantör tar över.',
   'od.deleteAskImages':
     'Radera {model} ({size}) från den här enheten? Bilder på den här enheten stannar tills du laddar ned den igen - ingen leverantör tar över.',
+  'od.deleteAskSpeech':
+    'Radera {model} ({size}) från den här enheten? Dina röster på den här enheten slutar läsa tills du laddar ned den igen; enhetens röst läser i stället.',
+  'od.cloneFailed':
+    'din röst på den här enheten kunde inte läsa det (enheten har kanske för lite minne)',
   'od.errMissing':
     'Röstmeddelandet kunde inte transkriberas: modellen finns inte på den här enheten (hämta den under Inställningar → Röst).',
   'od.errTimeout':

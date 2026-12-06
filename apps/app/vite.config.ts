@@ -501,6 +501,16 @@ export default defineConfig({
         find: '@dudko.dev/agent-web-react/markdown',
         replacement: at('../../packages/agent-web-react/dist/markdown.js'),
       },
+      // The `./pipeline` entry (the graph sheet of an Orchestrator run, loaded when it opens) and
+      // its stylesheet: their own files.
+      {
+        find: /^@dudko\.dev\/agent-web-react\/pipeline\.css$/,
+        replacement: at('../../packages/agent-web-react/dist/pipeline.css'),
+      },
+      {
+        find: /^@dudko\.dev\/agent-web-react\/pipeline$/,
+        replacement: at('../../packages/agent-web-react/dist/pipeline.js'),
+      },
       // The `./mcp` entry (the elicitation queue the MCP manager hands the core): its own file.
       {
         find: '@dudko.dev/agent-web-react/mcp',

@@ -245,6 +245,7 @@ export type {
 export { AgentChat } from './components/AgentChat.js'
 export type {
   AgentChatProps,
+  GraphSheetRenderProps,
   AgentChatSlots,
   AgentChatComponents,
   AgentChatClassNames,

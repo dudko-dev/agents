@@ -215,6 +215,38 @@ test('controller: a run’s events reach the snapshot - status, the plan, the an
   c.dispose()
 })
 
+test('controller: run(goal, { mode }) reaches the core - an Orchestrator run folds its graph', async () => {
+  const graph = {
+    thought: 'One node.',
+    entry: 'answer',
+    nodes: [{ id: 'answer', role: 'Answers', instructions: 'Answer it.' }],
+    edges: [],
+  }
+  const model = scriptedModel((info): Reply => {
+    if (info.system.includes('You are the Orchestrator')) return { text: JSON.stringify(graph) }
+    switch (stageOf(info)) {
+      case 'planner':
+        return { text: JSON.stringify({ thought: 'Say it.', steps: [{ description: 'Say' }] }) }
+      case 'replanner':
+        return { text: JSON.stringify({ decision: 'finish', reason: 'done' }) }
+      case 'synthesizer':
+        return { text: 'Synthesized.' }
+      default:
+        return { text: 'From the node.' }
+    }
+  })
+  const c = createAgentController(base(model.model))
+  await ready(c)
+  await c.run('Do it', { mode: 'orchestrator' })
+  const message = c.getSnapshot().messages.at(-1)
+  assert.equal(message?.graph?.versions[0]?.version, 1)
+  assert.equal(message?.graph?.run.nodes.answer?.status, 'done')
+  // Without the option, the config's mode: no graph.
+  await c.run('Again')
+  assert.equal(c.getSnapshot().messages.at(-1)?.graph, undefined)
+  c.dispose()
+})
+
 test('controller: snapshots are immutable, the same object while nothing changes, a new one on every change', async () => {
   const c = createAgentController(base(plain('ok').model))
   await ready(c)

@@ -340,6 +340,11 @@ const qu: Catalog = {
     'Navegadorpa kunkankunamanta astawanqa kay dispositivopim kachkan, mana internetwanpas llamk’an; internetpi kunkaqa (marcasqa) qillqata navegador ruraqman kachan.',
   'voice.online': 'internetpi',
   'voice.readProvider': '{provider}-pa kunkan',
+  'voice.readClone': 'Kunkaykiqa kay antaypi',
+  'voice.cloneNote':
+    '{voice} kay antaypi inglés simipi ñawinchan: mana imapas kachakunchu. Huk simikunataqa uraypi antaypa kunkan ñawinchan. Ñawpaq rakiqa unanmi.',
+  'voice.cloneOther':
+    'Kunkaykiqa kay antaypi inglés simipi rimallanmi: kaytaqa antaypa kunkanmi ñawinchan.',
   'voice.readSends':
     'Kutichiypa qillqanqa {provider}-man llavekiwan rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.ttsModel': 'Qillqa rimayman modelo',
@@ -527,6 +532,14 @@ const qu: Catalog = {
   'own.deletedNamed': '{name} kay listamanta urquchisqa; kunka servidorniykipi qhepakun.',
   'own.deleteUnreached':
     '{name} kaypi qullusqa, ichaqa servidorniyki mana kutichirqanchu: kunka chaypi kachkanmanraq.',
+  'dv.title': 'Kunkaykiqa kay antaypi',
+  'dv.lead':
+    'Wakin segundo takiykimanta huk kunkata ruway, kutichiykunatataq chaywan uyariy - kaypi ruwakun, gráfico chippi, Chatterboxwan. Takiqa kay antaypi qhepan, manataq maymanpas kachakunchu. Inglés simillapi.',
+  'dv.clipReady': 'Takiqa listum ({size}). Kay antaypim qhepan.',
+  'dv.created': 'Kunka {name} listum. Hawapi «Kunkawan ñawinchay»-pi «{option}» akllay.',
+  'dv.notKept': 'Kunkaqa mana ruwakunchu: kay navegadorqa mana takita waqaychayta atirqanchu.',
+  'dv.deleted': '{name}-qa, takinpas, kay antaymanta qullusqañam.',
+  'dv.deleteAsk': '¿{name}-ta, takinpas, kay antaymanta qulluchinkichu?',
   'common.cancel': 'Saqiy',
   'common.close': 'Wichq’ay',
   'common.delete': 'Pichay',
@@ -684,6 +697,8 @@ const qu: Catalog = {
     '{size} Hugging Face (huggingface.co) nisqamanta, kay maskanapi kay antawapi waqaychasqa. Kaypim llamk’an: grabacionniykikuna, willañiqikunaykipa rimanakuyniykikunapa qillqanpas manam maymanpas paypaq kachakunchu. Ruwasqanqa qillqasqaykihinam purin: transcripcionqa willakuyniykiman, maskay tarisqan rakikunataq rimanakuypa modelonman. Llamk’achiqnin ({runtime}) kay k’itimanta hamun.',
   'od.consentImages':
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 384 × 384 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
+  'od.consentSpeech':
+    '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: takiykipas ñawinchasqan qillqapas mana maymanpas kachakunchu, mana qullqiyuqchu. Inglés simillapim riman. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun.',
   'od.license': 'Saqillay: {license}.',
   'od.imageLicence':
     '{license}: kamachikuyman hina ima llamk’aypas, qhatuypaqpas, ichaqa mana Attachment A hark’asqankunachu - chaykunapi awqanakuypaq, wawakunata k’irichiy, ñak’arichiy, llulla willakuy, t’aqanakuypas.',
@@ -722,6 +737,9 @@ const qu: Catalog = {
     '¿{model} ({size}) kay antawamanta qulluykuchu? Kay antawapi rimay riqsiyqa sayan wakmanta uraykachinaykikama - manam mayqan qukuqpas rantinchu.',
   'od.deleteAskImages':
     '¿{model} ({size}) kay antaymanta qulluchinkichu? Kay antaypi rikch’aykuna sayanqa yapamanta uraykachinaykikama - mana ima proveedorpas rantinqachu.',
+  'od.deleteAskSpeech':
+    '¿{model} ({size}) kay antaymanta qulluchinkichu? Kunkaykikuna kay antaypi mana ñawinchanqachu yapamanta uraykachinaykikama; antaypa kunkanmi rantinpi ñawinchanqa.',
+  'od.cloneFailed': 'kunkaykiqa kay antaypi mana ñawinchayta atirqanchu (yaqa memoria pisin)',
   'od.errMissing':
     'Kunka willakuyqa manam qillqakuyta atirqanchu: modeloqa manam kay antawapichu (Kamachinakuna → Kunka nisqapi uraykachiy).',
   'od.errTimeout':

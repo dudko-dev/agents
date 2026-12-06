@@ -137,6 +137,11 @@ export interface RunGoalOptions {
    * turned sharing off for this message), or absent - collected now from `options.pageContext`.
    */
   context?: PageContext | false
+  /**
+   * This run in another mode than the config's: `'orchestrator'` lays the work out as a graph of
+   * agents (the core's `run(goal, { mode })`; the app's `/orchestrate`).
+   */
+  mode?: 'plan' | 'orchestrator' | 'auto'
 }
 
 /** `send`'s options. */
@@ -659,6 +664,7 @@ export const createAgentController = (
         ...(context && Object.keys(context).length ? { context } : {}),
         ...(runOptions?.images?.length ? { images: runOptions.images } : {}),
         ...(runOptions?.files?.length ? { files: runOptions.files } : {}),
+        ...(runOptions?.mode ? { mode: runOptions.mode } : {}),
         onEvent: (event) => {
           const start = event.type === 'run.start'
           // From here the session is this run's: whatever the run before it still sends is late.

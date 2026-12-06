@@ -60,6 +60,7 @@ const GROUP = {
   embeddings: 'embeddings',
   transcription: 'speech-to-text',
   image: 'images',
+  speech: 'text-to-speech',
 } as const
 
 /** What a model's consent says stays here and goes where: pictures have their own words. */
@@ -67,6 +68,7 @@ const CONSENT_WHAT = {
   embeddings: 'od.consentWhat',
   transcription: 'od.consentWhat',
   image: 'od.consentImages',
+  speech: 'od.consentSpeech',
 } as const
 
 /** The question before a model is deleted: it turns its feature off - which one, said. */
@@ -74,6 +76,7 @@ const DELETE_ASK = {
   embeddings: 'od.deleteAskSearch',
   transcription: 'od.deleteAskVoice',
   image: 'od.deleteAskImages',
+  speech: 'od.deleteAskSpeech',
 } as const
 
 export interface OnDeviceRows {

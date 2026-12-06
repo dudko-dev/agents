@@ -335,6 +335,11 @@ const hr: Catalog = {
     'Većina glasova preglednika nalazi se na ovom uređaju i radi bez mreže; mrežni glas (označen) šalje tekst proizvođaču preglednika.',
   'voice.online': 'mrežni',
   'voice.readProvider': 'Glas pružatelja {provider}',
+  'voice.readClone': 'Vaš glas na ovom uređaju',
+  'voice.cloneNote':
+    '{voice} čita engleski na ovom uređaju: ništa se ne šalje. Ostale jezike čita glas uređaja u nastavku. Prvi dio potraje.',
+  'voice.cloneOther':
+    'Vaš glas na ovom uređaju govori samo engleski: ovo je pročitao glas uređaja.',
   'voice.readSends':
     'Tekst odgovora ide na {provider} s vašim ključem svaki put kad pritisnete Poslušaj.',
   'voice.ttsModel': 'Model teksta u govor',
@@ -517,6 +522,14 @@ const hr: Catalog = {
   'own.deletedNamed': '{name} je uklonjen s popisa; glas ostaje na vašem poslužitelju.',
   'own.deleteUnreached':
     '{name} je izbrisan ovdje, ali vaš poslužitelj nije odgovorio: glas je možda još ondje.',
+  'dv.title': 'Vaš glas na ovom uređaju',
+  'dv.lead':
+    'Izradite glas od nekoliko sekundi vlastitog isječka i slušajte odgovore njime - izrađuje se ovdje, na grafičkom čipu, uz Chatterbox. Isječak ostaje na ovom uređaju i nikamo se ne šalje. Samo engleski.',
+  'dv.clipReady': 'Isječak je spreman ({size}). Ostaje na ovom uređaju.',
+  'dv.created': 'Glas {name} je spreman. Gore pod Čitanje naglas odaberite „{option}”.',
+  'dv.notKept': 'Glas nije izrađen: ovaj preglednik nije mogao spremiti isječak.',
+  'dv.deleted': '{name} i njegov isječak izbrisani su s ovog uređaja.',
+  'dv.deleteAsk': 'Izbrisati {name} i njegov isječak s ovog uređaja?',
   'common.cancel': 'Odustani',
   'common.close': 'Zatvori',
   'common.delete': 'Izbriši',
@@ -672,6 +685,8 @@ const hr: Catalog = {
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje: vaše snimke i tekst vaših datoteka i razgovora ne šalju se nikamo zbog njega. Ono što napravi ide dalje kao sve što pišete: transkript u vašu poruku, odlomci koje pretraga nađe modelu razgovora. Njegovo okruženje za izvođenje ({runtime}) dolazi s ove stranice.',
   'od.consentImages':
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: opisi vaših slika nikamo se ne šalju i besplatno je. Za nekoliko minuta izradi kvadratnu sliku od 384 × 384 piksela. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice. Izrađena slika ide dalje kao svaka slika: modelu razgovora, ako čita slike.',
+  'od.consentSpeech':
+    '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: vaš isječak i tekst koji čita nikamo se ne šalju i besplatno je. Govori samo engleski. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice.',
   'od.license': 'Licenca: {license}.',
   'od.imageLicence':
     '{license}: svaka zakonita uporaba, i komercijalna, ali ne one koje zabranjuje njegov Prilog A - među njima vojna uporaba, nanošenje štete maloljetnicima, uznemiravanje, dezinformacije i diskriminacija.',
@@ -710,6 +725,10 @@ const hr: Catalog = {
     'Obrisati {model} ({size}) s ovog uređaja? Prepoznavanje govora na ovom uređaju prestaje dok ga ponovno ne preuzmete - nijedan pružatelj ne preuzima.',
   'od.deleteAskImages':
     'Izbrisati {model} ({size}) s ovog uređaja? Slike na ovom uređaju prestaju dok ga ponovno ne preuzmete - nijedan pružatelj ne preuzima.',
+  'od.deleteAskSpeech':
+    'Izbrisati {model} ({size}) s ovog uređaja? Vaši glasovi na ovom uređaju prestaju čitati dok ga ponovno ne preuzmete; umjesto njih čita glas uređaja.',
+  'od.cloneFailed':
+    'vaš glas na ovom uređaju to nije mogao pročitati (uređaju možda nedostaje memorije)',
   'od.errMissing':
     'Glasovna poruka nije se mogla transkribirati: model nije na ovom uređaju (preuzmite ga u Postavke → Glas).',
   'od.errTimeout':

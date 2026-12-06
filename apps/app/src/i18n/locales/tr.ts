@@ -326,6 +326,10 @@ const tr: Catalog = {
     'Tarayıcının seslerinin çoğu bu cihazdadır ve çevrimdışı çalışır; çevrimiçi bir ses (işaretli) metni tarayıcıyı yapana gönderir.',
   'voice.online': 'çevrimiçi',
   'voice.readProvider': '{provider} sesi',
+  'voice.readClone': 'Bu cihazdaki sesiniz',
+  'voice.cloneNote':
+    '{voice} bu cihazda İngilizce okur: hiçbir şey gönderilmez. Diğer dilleri aşağıdaki cihaz sesi okur. İlk parça biraz sürer.',
+  'voice.cloneOther': 'Bu cihazdaki sesiniz yalnızca İngilizce konuşur: bunu cihazın sesi okudu.',
   'voice.readSends':
     'Dinle’ye her bastığınızda yanıtın metni anahtarınızla {provider} sağlayıcısına gider.',
   'voice.ttsModel': 'Metinden konuşmaya modeli',
@@ -508,6 +512,14 @@ const tr: Catalog = {
   'own.deletedNamed': '{name} bu listeden kaldırıldı; ses sunucunuzda kalıyor.',
   'own.deleteUnreached':
     '{name} burada silindi, ama sunucunuz yanıt vermedi: ses hâlâ orada olabilir.',
+  'dv.title': 'Bu cihazdaki sesiniz',
+  'dv.lead':
+    'Kendi kaydınızın birkaç saniyesinden bir ses yapın ve yanıtları onunla dinleyin - burada, grafik çipinde, Chatterbox ile yapılır. Kayıt bu cihazda kalır ve hiçbir yere gönderilmez. Yalnızca İngilizce.',
+  'dv.clipReady': 'Kayıt hazır ({size}). Bu cihazda kalır.',
+  'dv.created': '{name} sesi hazır. Yukarıda Sesli okuma altında “{option}” seçin.',
+  'dv.notKept': 'Ses oluşturulmadı: bu tarayıcı kaydı saklayamadı.',
+  'dv.deleted': '{name} ve kaydı bu cihazdan silindi.',
+  'dv.deleteAsk': '{name} ve kaydı bu cihazdan silinsin mi?',
   'common.cancel': 'İptal',
   'common.close': 'Kapat',
   'common.delete': 'Sil',
@@ -663,6 +675,8 @@ const tr: Catalog = {
     'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: kayıtlarınız ve dosyalarınızla sohbetlerinizin metni bunun için hiçbir yere gönderilmez. Ürettiği şey, yazdığınız her şey gibi yoluna devam eder: döküm mesajınıza, bir aramanın bulduğu parçalar sohbetin modeline. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.consentImages':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 384 × 384 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
+  'od.consentSpeech':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: kaydınız ve okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Yalnızca İngilizce konuşur. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.license': 'Lisans: {license}.',
   'od.imageLicence':
     '{license}: ticari dahil her türlü yasal kullanım; ancak Ek A’nın yasakladığı kullanımlar hariç - aralarında askerî kullanım, reşit olmayanlara zarar, taciz, dezenformasyon ve ayrımcılık var.',
@@ -700,6 +714,9 @@ const tr: Catalog = {
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki konuşma tanıma, siz onu yeniden indirene kadar durur - hiçbir sağlayıcı devralmaz.',
   'od.deleteAskImages':
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki görseller, onu yeniden indirene kadar durur - hiçbir sağlayıcı yerine geçmez.',
+  'od.deleteAskSpeech':
+    '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki sesleriniz, onu yeniden indirene kadar okumaz; yerine cihazın sesi okur.',
+  'od.cloneFailed': 'bu cihazdaki sesiniz bunu okuyamadı (cihazın belleği yetmiyor olabilir)',
   'od.errMissing':
     'Sesli mesajın dökümü çıkarılamadı: model bu cihazda değil (Ayarlar → Ses bölümünden indirin).',
   'od.errTimeout':

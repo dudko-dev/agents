@@ -331,6 +331,10 @@ const fi: Catalog = {
     'Useimmat selaimen äänet ovat tällä laitteella ja toimivat ilman verkkoa; verkkoääni (merkitty) lähettää tekstin selaimen valmistajalle.',
   'voice.online': 'verkossa',
   'voice.readProvider': 'Palvelun {provider} ääni',
+  'voice.readClone': 'Oma äänesi tällä laitteella',
+  'voice.cloneNote':
+    '{voice} lukee englantia tällä laitteella: mitään ei lähetetä. Muut kielet lukee laitteen ääni alla. Ensimmäinen pala vie hetken.',
+  'voice.cloneOther': 'Oma äänesi tällä laitteella puhuu vain englantia: tämän luki laitteen ääni.',
   'voice.readSends':
     'Vastauksen teksti menee palveluun {provider} avaimellasi aina, kun painat Kuuntele.',
   'voice.ttsModel': 'Teksti puheeksi -malli',
@@ -512,6 +516,14 @@ const fi: Catalog = {
   'own.deletedNamed': '{name} on poistettu listasta; ääni jää palvelimellesi.',
   'own.deleteUnreached':
     '{name} on poistettu täältä, mutta palvelimesi ei vastannut: ääni voi olla siellä yhä.',
+  'dv.title': 'Oma äänesi tällä laitteella',
+  'dv.lead':
+    'Tee ääni muutaman sekunnin omasta leikkeestäsi ja kuuntele vastaukset sillä - tehdään täällä, grafiikkasirulla, Chatterboxilla. Leike pysyy tällä laitteella eikä sitä lähetetä minnekään. Vain englanti.',
+  'dv.clipReady': 'Leike valmis ({size}). Se pysyy tällä laitteella.',
+  'dv.created': 'Ääni {name} on valmis. Valitse ”{option}” kohdasta Lue ääneen yllä.',
+  'dv.notKept': 'Ääntä ei tehty: tämä selain ei voinut tallentaa leikettä.',
+  'dv.deleted': '{name} ja sen leike on poistettu tältä laitteelta.',
+  'dv.deleteAsk': 'Poistetaanko {name} ja sen leike tältä laitteelta?',
   'common.cancel': 'Peruuta',
   'common.close': 'Sulje',
   'common.delete': 'Poista',
@@ -667,6 +679,8 @@ const fi: Catalog = {
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä: tallenteitasi ja tiedostojesi ja keskustelujesi tekstiä ei lähetetä sitä varten minnekään. Se, mitä se tuottaa, kulkee eteenpäin kuten kaikki mitä kirjoitat: litterointi viestiisi, haun löytämät kohdat keskustelun mallille. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
   'od.consentImages':
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: kuviesi kuvauksia ei lähetetä minnekään, ja se on maksutonta. Se tekee neliön muotoisen 384 × 384 pikselin kuvan muutamassa minuutissa. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta. Sen tekemä kuva menee eteenpäin kuten mikä tahansa kuva: keskustelun mallille, jos se lukee kuvia.',
+  'od.consentSpeech':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: leikettäsi ja sen lukemaa tekstiä ei lähetetä minnekään, ja se on maksutonta. Se puhuu vain englantia. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
   'od.license': 'Lisenssi: {license}.',
   'od.imageLicence':
     '{license}: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei sen liitteen A kieltämiä käyttötapoja - niiden joukossa sotilaallinen käyttö, alaikäisten vahingoittaminen, häirintä, disinformaatio ja syrjintä.',
@@ -704,6 +718,10 @@ const fi: Catalog = {
     'Poistetaanko {model} ({size}) tältä laitteelta? Puheentunnistus tällä laitteella lakkaa, kunnes lataat sen uudelleen - mikään tarjoaja ei tule tilalle.',
   'od.deleteAskImages':
     'Poistetaanko {model} ({size}) tältä laitteelta? Kuvat tällä laitteella loppuvat, kunnes lataat sen uudelleen - mikään palveluntarjoaja ei korvaa sitä.',
+  'od.deleteAskSpeech':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Äänesi tällä laitteella lakkaavat lukemasta, kunnes lataat sen uudelleen; laitteen ääni lukee sen sijaan.',
+  'od.cloneFailed':
+    'oma äänesi tällä laitteella ei voinut lukea sitä (laitteelta voi puuttua muistia)',
   'od.errMissing':
     'Ääniviestiä ei voitu litteroida: malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni).',
   'od.errTimeout':

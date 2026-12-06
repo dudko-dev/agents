@@ -328,6 +328,11 @@ const da: Catalog = {
     'De fleste af browserens stemmer ligger på enheden og virker offline; en onlinestemme (markeret) sender teksten til browserens producent.',
   'voice.online': 'online',
   'voice.readProvider': 'En stemme fra {provider}',
+  'voice.readClone': 'Din stemme på denne enhed',
+  'voice.cloneNote':
+    '{voice} læser engelsk på denne enhed: intet sendes. Andre sprog læses af enhedens stemme nedenfor. Første stykke tager et stykke tid.',
+  'voice.cloneOther':
+    'Din stemme på denne enhed taler kun engelsk: dette blev læst af enhedens stemme.',
   'voice.readSends': 'Svarets tekst sendes til {provider} med din nøgle, hver gang du trykker Lyt.',
   'voice.ttsModel': 'Tekst-til-tale-model',
   'voice.ttsCostOpenai':
@@ -505,6 +510,14 @@ const da: Catalog = {
   'own.deletedNamed': '{name} er fjernet fra listen; stemmen bliver på din server.',
   'own.deleteUnreached':
     '{name} er slettet her, men din server svarede ikke: stemmen kan stadig være der.',
+  'dv.title': 'Din stemme på denne enhed',
+  'dv.lead':
+    'Lav en stemme af et par sekunder af dit eget klip, og hør svar i den - lavet her, på grafikchippen, af Chatterbox. Klippet gemmes på denne enhed og sendes aldrig nogen steder hen. Kun engelsk.',
+  'dv.clipReady': 'Klippet er klar ({size}). Det bliver på denne enhed.',
+  'dv.created': 'Stemmen {name} er klar. Vælg “{option}” under Oplæsning ovenfor.',
+  'dv.notKept': 'Stemmen blev ikke lavet: denne browser kunne ikke gemme klippet.',
+  'dv.deleted': '{name} og dens klip er slettet fra denne enhed.',
+  'dv.deleteAsk': 'Slet {name} og dens klip fra denne enhed?',
   'common.cancel': 'Annuller',
   'common.close': 'Luk',
   'common.delete': 'Slet',
@@ -659,6 +672,8 @@ const da: Catalog = {
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her: dine optagelser og teksten i dine filer og chats sendes ingen steder hen for den. Det, den laver, går videre som alt, hvad du skriver: en transskription ind i din besked, de passager en søgning finder til chattens model. Dens afviklingsmiljø ({runtime}) kommer fra dette websted.',
   'od.consentImages':
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: beskrivelserne af dine billeder sendes ingen steder hen, og det er gratis. Den laver et kvadratisk billede på 384 × 384 pixel på et par minutter. Dens kørselsmiljø ({runtime}) kommer fra dette websted. Billedet, den laver, går videre som ethvert billede: til chattens model, hvis den læser billeder.',
+  'od.consentSpeech':
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: dit klip og teksten, den læser, sendes ingen steder hen, og det er gratis. Den taler kun engelsk. Dens kørselsmiljø ({runtime}) kommer fra dette websted.',
   'od.license': 'Licens: {license}.',
   'od.imageLicence':
     '{license}: enhver lovlig brug, også kommerciel, men ikke de former for brug, som bilag A forbyder - blandt andet militær brug, skade på mindreårige, chikane, desinformation og diskrimination.',
@@ -696,6 +711,10 @@ const da: Catalog = {
     'Slet {model} ({size}) fra denne enhed? Talegenkendelse på denne enhed stopper, til du henter den igen - ingen udbyder tager over.',
   'od.deleteAskImages':
     'Slet {model} ({size}) fra denne enhed? Billeder på denne enhed stopper, indtil du henter den igen - ingen udbyder tager over.',
+  'od.deleteAskSpeech':
+    'Slet {model} ({size}) fra denne enhed? Dine stemmer på denne enhed holder op med at læse, til du henter den igen; enhedens stemme læser i stedet.',
+  'od.cloneFailed':
+    'din stemme på denne enhed kunne ikke læse det (enheden mangler måske hukommelse)',
   'od.errMissing':
     'Talebeskeden kunne ikke transskriberes: modellen er ikke på denne enhed (hent den under Indstillinger → Stemme).',
   'od.errTimeout':

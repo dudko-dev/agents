@@ -4818,6 +4818,32 @@ details:is(
     box-shadow var(--awr-motion-duration-fast, 150ms) var(--awr-motion-ease-out, ease-out);
 }
 
+/* ── The Orchestrator mode: the graph button under an answer ─────────────────── */
+.awr-graph-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  max-width: 100%;
+  min-height: 32px;
+  margin: 0 0 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--awr-border);
+  border-radius: 999px;
+  background: var(--awr-bg);
+  color: var(--awr-fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.awr-graph-open:hover {
+  border-color: var(--awr-accent);
+}
+.awr-graph-open:focus-visible {
+  outline: 2px solid var(--awr-accent);
+  outline-offset: 2px;
+}
+
 /* ── Skins ────────────────────────────────────────────────────────────────────
  * The chat's look as a whole, switched at run time: `data-awr-skin` on its root
  * (`<AgentChat skin>`, `<dd-agent-chat skin>`). No attribute (`skin="default"`) is the look

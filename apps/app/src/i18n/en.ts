@@ -349,6 +349,11 @@ export const en = {
     "Most of the browser's voices are on this device and work offline; an online one (marked) sends the text to the browser's maker.",
   'voice.online': 'online',
   'voice.readProvider': 'A voice of {provider}',
+  'voice.readClone': 'Your voice on this device',
+  'voice.cloneNote':
+    '{voice} reads English on this device: nothing is sent. Other languages are read by the device’s voice below. The first piece takes a while.',
+  'voice.cloneOther':
+    'Your voice on this device speaks English only: this was read by the device’s voice.',
   'voice.readSends':
     "The answer's text goes to {provider} with your key each time you press Listen.",
   'voice.ttsModel': 'Text-to-speech model',
@@ -529,6 +534,14 @@ export const en = {
   'own.deletedNamed': '{name} is removed from this list; the voice stays on your server.',
   'own.deleteUnreached':
     '{name} is deleted here, but your server did not answer: the voice may still be on it.',
+  'dv.title': 'Your voice on this device',
+  'dv.lead':
+    'Make a voice from a few seconds of your own clip and hear answers in it - made here, on the graphics chip, by Chatterbox. The clip is kept on this device to make the voice and is never sent anywhere. English only.',
+  'dv.clipReady': 'Clip ready ({size}). It stays on this device.',
+  'dv.created': 'The voice {name} is ready. Choose “{option}” under Read aloud above.',
+  'dv.notKept': 'The voice was not made: this browser could not keep the clip.',
+  'dv.deleted': '{name} and its clip are deleted from this device.',
+  'dv.deleteAsk': 'Delete {name} and its clip from this device?',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
   'common.delete': 'Delete',
@@ -685,6 +698,8 @@ export const en = {
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: your recordings and the text of your files and chats are not sent anywhere for it. What it makes goes on like anything you write: a transcript into your message, the passages a search finds to the chat’s model. Its runtime ({runtime}) comes from this site.',
   'od.consentImages':
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 384 × 384 pixels in a few minutes. Its runtime ({runtime}) comes from this site. The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.',
+  'od.consentSpeech':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: your clip and the text it reads are not sent anywhere for it, and it is free. It speaks English only. Its runtime ({runtime}) comes from this site.',
   'od.license': 'Licence: {license}.',
   'od.imageLicence':
     '{license}: any lawful use, commercial too, but not the uses its Attachment A forbids - among them military use, harming minors, harassment, disinformation and discrimination.',
@@ -722,6 +737,10 @@ export const en = {
     'Delete {model} ({size}) from this device? Speech to text on this device stops until you download it again - no provider takes over.',
   'od.deleteAskImages':
     'Delete {model} ({size}) from this device? Pictures on this device stop until you download it again - no provider takes over.',
+  'od.deleteAskSpeech':
+    'Delete {model} ({size}) from this device? Your voices on this device stop reading until you download it again; the device’s voice reads instead.',
+  'od.cloneFailed':
+    'your voice on this device could not read it (the device may be short of memory)',
   'od.errMissing':
     'The voice message could not be transcribed: the model is not on this device (download it in Settings → Voice).',
   'od.errTimeout':
