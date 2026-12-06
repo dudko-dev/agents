@@ -23,7 +23,7 @@ import {
   taskStateOf,
   type ICloudTasksConfig,
 } from '../src/tasks.ts'
-import { startTasksFake, type ITasksFake } from './helpers/tasks-fake.ts'
+import { MAX_TIMER_MS, startTasksFake, type ITasksFake } from './helpers/tasks-fake.ts'
 import { until } from './helpers/time.ts'
 import { manualTimers, type IManualTimers } from './helpers/timers.ts'
 
@@ -253,6 +253,16 @@ test('a scheduled task is delivered at its time, not before; one beyond 30 days 
     )
     const scheduled = Date.parse(String(fake.created.at(-1)!.task.scheduleTime))
     assert.equal(scheduled - timers.now(), MAX_SCHEDULE_AHEAD_MS, 'the last day it may be')
+    // The stand-in waits for it in steps setTimeout can hold (a longer delay fires after 1 ms:
+    // the task was delivered at once, re-armed itself, and was delivered again, in a loop).
+    assert.deepEqual(timers.pending(), [MAX_TIMER_MS], 'no timer longer than setTimeout holds')
+    await step(MAX_TIMER_MS)
+    assert.equal(received.length, 1, 'not at the first step')
+    await step(MAX_SCHEDULE_AHEAD_MS - MAX_TIMER_MS - 1)
+    assert.equal(received.length, 1, 'not before its time')
+    await step(1)
+    assert.equal(received.length, 2, 'at its time')
+    assert.equal(fake.deliveries.at(-1)!.at, scheduled)
     // A time in the past is "now".
     await queue.enqueue({
       queue: 'control',

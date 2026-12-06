@@ -65,6 +65,9 @@ export interface IFakeTimers {
   clear: (handle: unknown) => void
 }
 
+// The longest delay setTimeout holds (a longer one fires after 1 ms).
+export const MAX_TIMER_MS = 2 ** 31 - 1
+
 const REAL_TIMERS: IFakeTimers = {
   set: (fire, ms) => setTimeout(fire, ms).unref(),
   clear: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
@@ -207,14 +210,20 @@ export const startTasksFake = async (
   const schedule = (t: IFakeTask): void => {
     if (closed) return
     if (t.timer !== undefined) timers.clear(t.timer)
-    t.timer = timers.set(
-      () => {
-        const p = dispatch(t)
-        inFlight.add(p)
-        void p.finally(() => inFlight.delete(p))
-      },
-      Math.max(0, t.scheduleAt - now()),
-    )
+    const delay = Math.max(0, t.scheduleAt - now())
+    // A timer longer than setTimeout holds fires after 1 ms: a task scheduled that far ahead (a
+    // session's retention timer, up to MAX_SCHEDULE_AHEAD_MS) waits in steps instead - delivered
+    // at once, it re-armed itself at once, a loop on the session's document for as long as the
+    // stand-in ran.
+    if (delay > MAX_TIMER_MS) {
+      t.timer = timers.set(() => schedule(t), MAX_TIMER_MS)
+      return
+    }
+    t.timer = timers.set(() => {
+      const p = dispatch(t)
+      inFlight.add(p)
+      void p.finally(() => inFlight.delete(p))
+    }, delay)
   }
 
   const dispatch = async (t: IFakeTask): Promise<void> => {
