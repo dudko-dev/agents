@@ -128,7 +128,9 @@ package, six private apps and private examples (with their shared package):
   `/pipeline/`). The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
   and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
   and the Extensions section from `apps/vscode/README.md` and `apps/chrome/README.md`
-  (`scripts/sync-docs.mjs`): edit the source file, never the copy.
+  (`scripts/sync-docs.mjs`): edit the source file, never the copy. The pictures they show (a
+  relative path, or the repository's own `raw.githubusercontent.com/.../main/` address) are copied
+  into `public/docs-media/` (git-ignored) and served from there (`tests/sync-docs.test.ts`).
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
   Dark theme only; colours, type and motion come from `src/styles/tokens.css`. Its service bar
   (`--svc-bar-*`: 12 px from the top, 12 / 20 px from the sides, 62 px, a 24 px mark 16 px in) is

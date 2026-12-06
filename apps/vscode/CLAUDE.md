@@ -267,7 +267,16 @@ pnpm nx run-many -t typecheck format:check build test -p vscode
 pnpm nx test:e2e vscode                                # Playwright over dist/webview
 cd apps/vscode && xvfb-run -a pnpm test:integration    # a real VS Code (downloaded to .vscode-test/)
 cd apps/vscode && pnpm package                         # dist/agent.vsix (publishing: the workflow)
+cd apps/vscode && node scripts/screenshots.mjs         # the README's docs/screenshots/ (not as root)
 ```
+
+The README's screenshots are rendered from a REAL VS Code (`scripts/screenshots.mjs`: the pinned
+version, the built extension installed in a fresh profile, Playwright over the DevTools protocol, a
+scripted OpenAI-compatible server on loopback - no key, no network), quantized by sharp. The
+README names them by absolute `raw.githubusercontent.com/.../main/...` addresses (the Marketplace;
+the site's `sync-docs.mjs` copies them into its own `public/docs-media/`); `.vscodeignore` ships
+none. After a visible change to the chat, the setup card or the model chip, render them again and
+commit the PNGs. The editor title bar's Agent button is pictured once the build has it.
 
 `test` needs `rg` on PATH (or `RG_PATH`) for the listing and search tests and `git` for the git
 tools' tests; without them those skip. The process and command tests run real child processes

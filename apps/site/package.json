@@ -45,7 +45,12 @@
           "{workspaceRoot}/packages/*/README.md",
           "{workspaceRoot}/packages/*/docs/*.md",
           "{workspaceRoot}/examples/README.md",
-          "{workspaceRoot}/examples/*/README.md"
+          "{workspaceRoot}/examples/*/README.md",
+          "{workspaceRoot}/examples/*/docs/**",
+          "{workspaceRoot}/apps/vscode/README.md",
+          "{workspaceRoot}/apps/vscode/docs/**",
+          "{workspaceRoot}/apps/chrome/README.md",
+          "{workspaceRoot}/apps/chrome/docs/**"
         ]
       },
       "typecheck": {

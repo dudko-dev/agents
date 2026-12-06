@@ -33,7 +33,9 @@ export interface Extension {
  * permission prompt is browser UI that a headless test cannot press. The real `dist/` (the
  * default) is what the person loads; `tests/manifest.test.ts` pins it.
  */
-export const launchExtension = async (opts: { granted?: boolean } = {}): Promise<Extension> => {
+export const launchExtension = async (
+  opts: { granted?: boolean; deviceScaleFactor?: number; args?: string[] } = {},
+): Promise<Extension> => {
   if (!existsSync(join(DIST, 'manifest.json')))
     throw new Error('dist/ is missing: build the extension first (pnpm nx build chrome)')
   const profile = mkdtempSync(join(tmpdir(), 'dd-agent-chrome-'))
@@ -55,7 +57,9 @@ export const launchExtension = async (opts: { granted?: boolean } = {}): Promise
     ...(existsSync(PREINSTALLED) && !process.env.DD_CHROME_PLAYWRIGHT_BROWSER
       ? { executablePath: PREINSTALLED }
       : { channel: 'chromium' }),
-    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
+    args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`, ...(opts.args ?? [])],
+    // The docs' screenshots (`screenshots.spec.ts`) render at twice the pixels.
+    ...(opts.deviceScaleFactor ? { deviceScaleFactor: opts.deviceScaleFactor } : {}),
   })
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
   const id = new URL(worker.url()).hostname

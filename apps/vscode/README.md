@@ -5,6 +5,8 @@ a transparent plan you can follow step by step. It runs the Node agent of this m
 ([`@dudko.dev/agent`](https://github.com/dudko-dev/agents/tree/main/packages/agent)) in the extension host, and draws its chat with
 [`<dd-agent-chat>`](https://github.com/dudko-dev/agents/tree/main/packages/agent-web-element) in a webview.
 
+![VS Code in the Dark Modern theme: the Agent chat in the Secondary Side Bar was asked "The cart total ignores quantities. Fix it.", read src/cart.ts and now asks before it runs edit_file (+1 -1 lines, with Allow once and Deny), while VS Code's diff view beside it shows the change, item.price becoming item.price * item.quantity](https://raw.githubusercontent.com/dudko-dev/agents/main/apps/vscode/docs/screenshots/vscode-approval.png)
+
 **Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)**
 (Extensions view: search for "Agent by dudko.dev", or `code --install-extension dudko-dev.dudko-agent`).
 
@@ -61,12 +63,21 @@ Secondary Side Bar, which an extension can contribute to from 1.104 on).
    lists (its Sonnet, GPT mini, Gemini Flash…) - no model id is written in the extension, so the
    pick never points at a retired model. Ask your first question.
 
+<img src="https://raw.githubusercontent.com/dudko-dev/agents/main/apps/vscode/docs/screenshots/vscode-setup.png" width="400" alt="The chat's setup card in VS Code's Dark Modern theme: Set up the agent, pick a provider and paste your API key to start, with buttons for Anthropic, OpenAI, Google (Gemini), DeepSeek, xAI and an OpenAI-compatible server">
+
 Then: the **model chip** in the chat's header switches the provider or the model (and, under "A
 model per role", gives the planner or the answer a model of their own); **⚙** opens the chat's
 settings - **Keys** (connected ✓, Replace, Remove), what the agent may do, what it shares with a
 message, which of the project's instructions it reads. Everything else is in VS Code's settings,
 grouped (Model, Approvals and commands, Sharing, Project instructions, Files, Code index,
 Advanced) - every one has a working default.
+
+<img src="https://raw.githubusercontent.com/dudko-dev/agents/main/apps/vscode/docs/screenshots/vscode-model-chip.png" width="400" alt="The model chip open in the chat's header: the provider (an OpenAI-compatible server) and its model picked from the server's own list, marked suggested, with A model per role and Keys and settings below it">
+
+The chat takes VS Code's own colours, light, dark or high contrast. Here in Light Modern, after the
+change was allowed: the step unfolded with its `read_file` and `edit_file` calls and the answer.
+
+![VS Code in the Light Modern theme: src/cart.ts now multiplies each price by its quantity; the Agent chat shows the step with its read_file and edit_file calls, edit_file allowed, and the answer explaining the fix](https://raw.githubusercontent.com/dudko-dev/agents/main/apps/vscode/docs/screenshots/vscode-answer-light.png)
 
 ### A local or other server
 
@@ -518,6 +529,14 @@ the **Publish VS Code extension** workflow (`.github/workflows/publish-vscode.ym
 publishes through the Marketplace's Trusted Publishing (`vsce publish --oidc`: no token stored; the
 publisher's policy names that workflow and the `release` environment) and attaches the `.vsix` to a
 `vscode-v<version>` GitHub release. Never `vsce publish` from a machine.
+
+**The screenshots** in this README (`docs/screenshots/`) are rendered by `node scripts/screenshots.mjs`
+after `pnpm nx build vscode`: a real VS Code (the version pinned in the script, downloaded once into
+`.vscode-test/`; `xvfb-run` where there is no display) with the built extension installed in a
+fresh profile, a sample project in a temporary folder, and a scripted OpenAI-compatible server on
+loopback as the model - no key, nothing leaves the machine. Playwright drives the window over the
+DevTools protocol at twice the pixels; the PNGs are quantized (sharp). Run it as a user other than
+root (VS Code marks a root window "Superuser"). They are docs: `.vscodeignore` ships none of them.
 
 ## Tests
 

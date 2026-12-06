@@ -18,6 +18,8 @@ tools").
 or build it and load it unpacked (below). Not on npm; the owner uploads the store's zip by hand
 (see Publishing). Privacy: https://agent.dudko.dev/privacy/#chrome.
 
+![A shop's product page for an Arc desk lamp with Chrome's side panel beside it: asked "Is this lamp bright enough for reading? What does it cost?", the agent read the page (1 step, 1 tool call) and answers that at 800 lm with five levels it is bright enough, and that it costs $89.00](docs/screenshots/chrome-side-panel.png)
+
 ## Build and load it
 
 ```bash
@@ -144,6 +146,10 @@ DeepSeek, Qwen, Kimi or a local server in a role the agent is told it cannot see
 snapshots.
 
 ## Page access
+
+<img src="docs/screenshots/chrome-consent.png" width="400" alt="The side panel asking before the agent reads the page: The assistant wants to run page_snapshot@shop.test (read only), naming the tab Arc desk lamp - Northwind Home and what it reads, with Allow once and Deny; the bar above the message box says the site's rule is Ask and offers Always allow on shop.test">
+<img src="docs/screenshots/chrome-settings.png" width="400" alt="Settings, Browser tab: Page access explains the rules and lists shop.test set to Allow with Remove; below, DevTools access and sites' own tools (WebMCP), both off">
+
 
 - **Sites are granted one by one, by you.** The extension asks for no site at install. "Allow on
   <site>" (the bar above the message box) asks Chrome for that site
@@ -308,6 +314,13 @@ listing tabs, closing one after the consent card (in Auto too), refusing the ext
 and Settings → Browser (DevTools, sharing, the microphone page). `CHROME_RENDERS=<dir>` writes
 the panel's renders.
 Every other request is aborted and fails the test - no real model, no real key.
+
+**The screenshots** in this README (`docs/screenshots/`) are `e2e/screenshots.spec.ts`, run by
+`node scripts/screenshots.mjs` after `pnpm nx build chrome` (skipped in `test:e2e` unless
+`CHROME_SCREENSHOTS=<dir>` is set): the same scripted Gemini and dummy key, a sample shop page
+(`e2e/pages/lamp.html`, named `shop.test` by Chromium's host rules), at twice the pixels; the
+script puts the page and the panel side by side and quantizes the PNGs (sharp). They are docs:
+`pack:store` zips `dist/` only.
 
 `e2e/pages.spec.ts` drives the page tools against local pages (`e2e/pages/`): a form (reading,
 typing, picking, clicking - each card; a site set to Allow, Deny, not granted; the password field
