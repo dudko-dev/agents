@@ -61,6 +61,8 @@ Secondary Side Bar, which an extension can contribute to from 1.104 on).
    | Command Palette | **Agent: Open Chat** |
    | The code index's status bar menu | **Open Chat** |
 
+   <img src="https://raw.githubusercontent.com/dudko-dev/agents/main/apps/vscode/docs/screenshots/vscode-editor-button.png" width="622" alt="An open file's title bar in VS Code's Dark Modern theme: the cart.ts tab on the left and, at the top right, the Agent button with its tooltip Open Chat (Ctrl+Alt+A), next to Split Editor and More Actions">
+
    Drag its icon to the Activity Bar if you prefer it on the left. Updated from an earlier version?
    A notification says where the chat is, once. The **Get started with Agent** walkthrough (Welcome
    page) shows the rest.
@@ -82,7 +84,7 @@ message, which of the project's instructions it reads. Everything else is in VS 
 grouped (Model, Approvals and commands, Sharing, Project instructions, Files, Code index,
 Advanced) - every one has a working default.
 
-<img src="https://raw.githubusercontent.com/dudko-dev/agents/main/apps/vscode/docs/screenshots/vscode-model-chip.png" width="400" alt="The model chip open in the chat's header: the provider (an OpenAI-compatible server) and its model picked from the server's own list, marked suggested, with A model per role and Keys and settings below it">
+<img src="https://raw.githubusercontent.com/dudko-dev/agents/main/apps/vscode/docs/screenshots/vscode-settings-models.png" width="400" alt="The chat's settings panel (⚙) in Dark Modern: the Models section - a model for each role (the model, the planner, the answer) picked from the provider's own list - and the Keys section below it">
 
 The chat takes VS Code's own colours, light, dark or high contrast. Here in Light Modern, after the
 change was allowed: the step unfolded with its `read_file` and `edit_file` calls and the answer.

@@ -269,6 +269,12 @@ const WORKBENCH = {
   'editor.minimap.enabled': false,
   'editor.occurrencesHighlight': 'off',
   'editor.cursorBlinking': 'solid',
+  // What the language server adds arrives at its own pace: the grammar's colours only, and no
+  // symbols in the breadcrumbs, so every run draws the code the same.
+  'editor.semanticHighlighting.enabled': false,
+  'breadcrumbs.symbolPath': 'off',
+  'editor.hover.enabled': false,
+  'editor.lightbulb.enabled': 'off',
   'git.enabled': false,
   'typescript.disableAutomaticTypeAcquisition': true,
   'files.autoSave': 'off',
@@ -348,14 +354,14 @@ const runCommand = async (page, title) => {
   await page.keyboard.press('Enter')
 }
 
-/** The chat's webview frame (the one that draws `#model-chip`), opened if it is not. */
+/** The chat's webview frame (the one that draws `#settings-button`), opened if it is not. */
 const chatFrame = async (page) => {
   for (let i = 0; i < 200; i++) {
     if (i === 25) await runCommand(page, 'Agent: Open Chat')
     for (const frame of page.frames()) {
       if (
         await frame
-          .locator('#model-chip')
+          .locator('#settings-button')
           .count()
           .catch(() => 0)
       ) {
@@ -367,6 +373,22 @@ const chatFrame = async (page) => {
   }
   throw new Error('the chat view did not open')
 }
+
+/**
+ * The chat's clock, pinned: the chat stamps each event with `Date.now()` as it arrives and draws
+ * durations from those stamps (a tool call's, the turn's, the composer's running time). Pinned to
+ * `ms` (moved only by the script, between the moments it waits for), every picture shows the
+ * same durations on every run.
+ */
+const pinClock = (frame, ms) =>
+  frame.evaluate((t) => {
+    globalThis.__ddShotsNow = t
+    if (!globalThis.__ddShotsPinned) {
+      globalThis.__ddShotsPinned = true
+      Date.now = () => globalThis.__ddShotsNow
+    }
+  }, ms)
+const T0 = Date.UTC(2026, 0, 5, 10, 0, 0)
 
 /** Drag the sash nearest to a part's edge by `dx` CSS pixels, as a person widens a side bar. */
 const dragEdge = async (page, part, edge, dx) => {
@@ -410,7 +432,7 @@ const settle = async (page) => {
       el.style.display = 'none'
   })
   await page.mouse.move(WINDOW.width / 2, WINDOW.height - 2)
-  await page.waitForTimeout(600)
+  await page.waitForTimeout(1_200)
 }
 
 const shots = []
@@ -519,21 +541,32 @@ try {
     const box = chat.getByRole('textbox')
     await box.waitFor()
     await box.fill('The cart total ignores quantities. Fix it.')
+    // Everything up to the card happens "at" T0; the card waits 3 s; the person allows it at 4.2 s.
+    await pinClock(frame, T0)
     await box.press('Enter')
     const allow = chat.getByRole('button', { name: 'Allow once' })
     await allow.waitFor({ timeout: 60_000 })
     await page.locator('.monaco-diff-editor').first().waitFor()
+    await pinClock(frame, T0 + 3_000)
+    await page.waitForTimeout(1_500) // the composer's running time ticks once a second
     if (dark) await capture(page, 'vscode-approval')
+    await pinClock(frame, T0 + 4_200)
     await allow.click()
     await chat.getByText(/Fixed: /).waitFor({ timeout: 60_000 })
     if (dark) {
-      await frame.locator('#model-chip').click()
-      await frame.locator('#model-menu').waitFor()
-      await capture(
-        page,
-        'vscode-model-chip',
-        await boxOf(page.locator('.part.auxiliarybar'), 0, 360),
-      )
+      // The chat's ⚙ settings: its Models section (a model per role) and the keys below it.
+      await frame.locator('#settings-button').click()
+      const settings = frame.locator('#settings-panel')
+      await settings.getByText('Models', { exact: true }).waitFor()
+      const top = (await settings.boundingBox()).y
+      const keys = await frame.locator('#settings-keys').boundingBox()
+      const side = await boxOf(page.locator('.part.auxiliarybar'))
+      await capture(page, 'vscode-settings-models', {
+        x: side.x,
+        y: Math.floor(top),
+        width: side.width,
+        height: Math.ceil(keys.y + keys.height - top + 12),
+      })
     } else {
       // The answer with its step unfolded: the plan's step and the two tool calls.
       await chat.getByText(/1 step · 2 tool calls/).click()

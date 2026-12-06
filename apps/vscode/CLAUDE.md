@@ -289,8 +289,9 @@ version, the built extension installed in a fresh profile, Playwright over the D
 scripted OpenAI-compatible server on loopback - no key, no network), quantized by sharp. The
 README names them by absolute `raw.githubusercontent.com/.../main/...` addresses (the Marketplace;
 the site's `sync-docs.mjs` copies them into its own `public/docs-media/`); `.vscodeignore` ships
-none. After a visible change to the chat, the setup card or the model chip, render them again and
-commit the PNGs. The editor title bar's Agent button is pictured once the build has it.
+none. The chat's clock is pinned in the run (`pinClock`), so the durations it draws are the same on
+every run and so are the PNGs. After a visible change to the chat, the setup card, the ⚙ panel or
+the editor's Agent button, render them again and commit the PNGs.
 
 `test` needs `rg` on PATH (or `RG_PATH`) for the listing and search tests and `git` for the git
 tools' tests; without them those skip. The process and command tests run real child processes

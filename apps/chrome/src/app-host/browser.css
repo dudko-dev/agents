@@ -15,12 +15,34 @@
 }
 
 .browser-bar__site {
-  flex: 1 1 0;
+  /* The words keep a readable width: when they and the button do not fit on one line, the
+     button goes to the next one (the bar wraps) instead of squeezing them into a column. */
+  flex: 1 1 12rem;
   min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .browser-bar .btn,
 .browser-bar .select {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.browser-bar .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  white-space: nowrap;
+}
+
+/* A site's name: one line, an ellipsis when it is longer than the room (the full name in its
+   title). */
+.browser-bar__host {
+  display: inline-block;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
 }

@@ -4,6 +4,16 @@ import { RULE_LABEL } from './BrowserTab.tsx'
 import { activeRule, getSnapshot, grant, setRule, subscribe } from './browser.ts'
 
 /**
+ * A site's name in the bar: one line, cut with an ellipsis when it is longer than the room (the
+ * whole name in its tooltip) - a long host never squeezes the bar's words into a narrow column.
+ */
+const Host = ({ name }: { name: string }) => (
+  <span className="browser-bar__host" title={name}>
+    {name}
+  </span>
+)
+
+/**
  * Above the composer:
  *
  * - while a page tool's card waits because a site's rule is Ask (every read and action on that
@@ -25,14 +35,14 @@ export const SiteBar = () => {
         data-testid="site-asking"
       >
         <span className="browser-bar__site">
-          The agent asks before each read and action on {asking}: its rule is Ask.
+          The agent asks before each read and action on <Host name={asking} />: its rule is Ask.
         </span>
         <button
           type="button"
           className="btn btn--small"
           onClick={() => void setRule(asking, 'allow')}
         >
-          Always allow on {asking}
+          Always allow on <Host name={asking} />
         </button>
       </div>
     )
@@ -41,7 +51,8 @@ export const SiteBar = () => {
   return (
     <div className="browser-bar" role="group" aria-label="This tab’s site" data-testid="site-bar">
       <span className="browser-bar__site">
-        {s.siteGranted ? `Agent on ${site}` : `The agent cannot read ${site}`}
+        {s.siteGranted ? 'Agent on ' : 'The agent cannot read '}
+        <Host name={site} />
       </span>
       {s.siteGranted ? (
         <select
@@ -60,7 +71,7 @@ export const SiteBar = () => {
         </select>
       ) : (
         <button type="button" className="btn btn--small" onClick={() => void grant(site)}>
-          Allow on {site}
+          Allow on <Host name={site} />
         </button>
       )}
     </div>

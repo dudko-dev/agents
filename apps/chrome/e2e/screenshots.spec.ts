@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { launchExtension, startSite, type Extension, type Site } from './extension.ts'
@@ -41,6 +41,21 @@ const ANSWER = [
   'It costs **$89.00**: USB-C powered (9 W), a 48 cm arm, a 2-year warranty.',
 ].join('\n')
 
+/**
+ * The panel's clock, pinned (`clock.setFixedTime`: timers still run): the chat stamps each event
+ * with `Date.now()` and draws durations from the stamps, so every run shows the same ones.
+ */
+const T0 = Date.UTC(2026, 0, 5, 10, 0, 0)
+
+/** The tool-call row shows the tab's id, which Chrome numbers anew in every run: shown as 1042. */
+const pinTabId = (panel: Page, tabId: number) =>
+  panel.evaluate((id) => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+    for (let n = walker.nextNode(); n; n = walker.nextNode())
+      if (n.nodeValue?.includes(`"tabId":${id}`))
+        n.nodeValue = n.nodeValue.replaceAll(`"tabId":${id}`, '"tabId":1042')
+  }, tabId)
+
 let ext: Extension
 let site: Site
 let leaked: string[]
@@ -77,23 +92,30 @@ test('the side panel on a page: the consent card, the answer, Settings → Brows
   )
 
   const panel = await openPanel(ext)
+  // Everything up to the card happens "at" T0; the card waits 2 s; the person allows it at 2.6 s.
+  await panel.clock.setFixedTime(T0)
   await send(panel, 'Is this lamp bright enough for reading? What does it cost?')
   // The card before the agent reads the page: the tool, the site, the tab.
   await expect(allowOnce(panel)).toBeVisible()
   await expect(chatOf(panel)).toContainText('Arc desk lamp')
+  await panel.clock.setFixedTime(T0 + 2_000)
+  await panel.waitForTimeout(1_500) // the composer's running time ticks once a second
+  await pinTabId(panel, tabId)
   await panel.mouse.move(0, 0)
-  await panel.screenshot({ path: join(dir, 'chrome-consent.png') })
+  await panel.screenshot({ path: join(dir, 'chrome-consent.png'), animations: 'disabled' })
 
+  await panel.clock.setFixedTime(T0 + 2_600)
   await allowOnce(panel).click()
   await expect(lastAnswer(panel)).toContainText('It costs $89.00')
+  await pinTabId(panel, tabId)
   await panel.mouse.move(0, 0)
-  await panel.screenshot({ path: join(dir, 'panel-answer.png') })
-  await page.screenshot({ path: join(dir, 'page.png') })
+  await panel.screenshot({ path: join(dir, 'panel-answer.png'), animations: 'disabled' })
+  await page.screenshot({ path: join(dir, 'page.png'), animations: 'disabled' })
 
   // Settings → Browser with the shop's rule in the list (as "Always allow on" leaves it).
   await setSiteRule(ext, SHOP, 'allow')
   await openSettings(panel, 'Browser')
   await expect(panel.getByRole('heading', { name: 'Page access' })).toBeVisible()
   await panel.mouse.move(0, 0)
-  await panel.screenshot({ path: join(dir, 'chrome-settings.png') })
+  await panel.screenshot({ path: join(dir, 'chrome-settings.png'), animations: 'disabled' })
 })

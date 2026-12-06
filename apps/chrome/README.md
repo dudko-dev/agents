@@ -315,6 +315,10 @@ and Settings → Browser (DevTools, sharing, the microphone page). `CHROME_RENDE
 the panel's renders.
 Every other request is aborted and fails the test - no real model, no real key.
 
+`e2e/site-bar.spec.ts` holds the bar above the message box tidy with a long site name: the name
+cut with an ellipsis (the whole name in its tooltip), the words never squeezed into a column beside
+the button (a 400 px panel and a 320 px one).
+
 **The screenshots** in this README (`docs/screenshots/`) are `e2e/screenshots.spec.ts`, run by
 `node scripts/screenshots.mjs` after `pnpm nx build chrome` (skipped in `test:e2e` unless
 `CHROME_SCREENSHOTS=<dir>` is set): the same scripted Gemini and dummy key, a sample shop page
