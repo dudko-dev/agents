@@ -151,6 +151,10 @@ export interface PipelineNodeOutput {
   // Why that route, in a sentence (the router's own words). Kept only with a route; cut at
   // PIPELINE_LIMITS.maxRouteReasonChars.
   reason?: string
+  // The visit failed, said as a result instead of a throw - only with `revise` (runPipelineGraph):
+  // no edge fires from it, it is not a last node, and the reviser is asked at the wave's boundary
+  // (`failed` in its view). Without `revise` it fails the run, as a throw does.
+  failed?: string
 }
 
 export interface PipelineNodeContext<E = never> {
@@ -182,6 +186,8 @@ export type PipelineEvent =
       route?: string
       reason?: string
       usage?: PipelineUsage
+      // The visit failed and said so (`PipelineNodeOutput.failed`, with `revise` only).
+      failed?: string
     }
   | { type: 'pipeline.node.failed'; nodeId: string; visit: number; error: string }
   // The host's check after the node's agent answered found problems (createPipeline's
@@ -195,12 +201,21 @@ export type PipelineEvent =
       attempt: number
       retrying: boolean
     }
-  // An activation a cap refused: the node does not start.
+  // An activation a cap refused, or one a revision removed (its node, or `finish`): the node does
+  // not start.
   | {
       type: 'pipeline.node.skipped'
       nodeId: string
       from: string[]
-      reason: 'maxRuns' | 'maxNodeVisits'
+      reason: 'maxRuns' | 'maxNodeVisits' | 'removed'
+    }
+  // The reviser (`revise`) changed the graph at a wave's boundary: `version` counts from 1 (the
+  // definition the run started with), `definition` is the one the run goes on with.
+  | {
+      type: 'pipeline.revised'
+      version: number
+      definition: PipelineDefinition
+      reason?: string
     }
   // `visit` is the visit of the SOURCE node whose output decided the edge.
   | {
@@ -227,10 +242,18 @@ export type PipelineTraceEntry =
       route?: string
       reason?: string
       usage?: PipelineUsage
+      failed?: string
     }
   | { type: 'edge'; from: string; to: string; edgeId: string; visit: number; fired: boolean }
-  // An activation a cap refused: the node did not run.
-  | { type: 'dropped'; nodeId: string; from: string[]; reason: 'maxRuns' | 'maxNodeVisits' }
+  // An activation a cap refused, or a revision removed: the node did not run.
+  | {
+      type: 'dropped'
+      nodeId: string
+      from: string[]
+      reason: 'maxRuns' | 'maxNodeVisits' | 'removed'
+    }
+  // A revision applied at the boundary before `wave` (`revise`).
+  | { type: 'revised'; version: number; wave: number; reason?: string }
 
 export interface PipelineResult {
   // The output of the last terminal node to finish; several of the same wave are joined under
@@ -1369,7 +1392,49 @@ export interface PipelineGraphRunOptions<E = never> {
   // that activated it, and the run goes on from there by the same rules. Default: the entry,
   // with nothing.
   start?: PipelineStart
+  // Asked at every wave's boundary - the wave has settled, its edges are decided, nothing is in
+  // flight, the next has not started (and once more when nothing is left to run) - with a
+  // read-only view of the run. Resolves with nothing (go on as it is) or a revision: a new
+  // definition, activations of nodes from visits that already finished (`enqueue`), or `finish`
+  // (nothing more starts). Its answer is one more INPUT of the run, applied in the order it comes:
+  // the same answers of the runner and the reviser give the same run. Without it a visit's
+  // `failed` fails the run; with it, a wave with a failed visit asks it, and no revision then fails
+  // the run as a throw does. A reviser that throws fails the run.
+  revise?: PipelineReviser
 }
+
+// What the reviser sees at a boundary. Copies: nothing it changes reaches the run.
+export interface PipelineRevisionView {
+  // 1 for the definition the run started with, one more per applied revision.
+  version: number
+  definition: PipelineDefinition
+  // The wave about to start (0 = before the first).
+  wave: number
+  // Visits so far, per node.
+  visits: Record<string, number>
+  runs: number
+  // Activated nodes that have not started, and the nodes whose outputs activated them.
+  pending: { nodeId: string; from: string[] }[]
+  // The visits of the wave that just settled that failed (`PipelineNodeOutput.failed`).
+  failed: { nodeId: string; visit: number; error: string }[]
+  trace: PipelineTraceEntry[]
+}
+
+export interface PipelineRevision {
+  // The graph from here on. Its nodes' visit counts carry over; an activation of a node it no
+  // longer has is dropped (`reason: 'removed'`).
+  definition?: PipelineDefinition
+  // Activate `nodeId` with the LAST outputs of nodes that already ran (`from`): an edge added from
+  // a finished node fires only through this.
+  enqueue?: { nodeId: string; from: string[] }[]
+  // Nothing more starts: every pending activation is dropped (`reason: 'removed'`).
+  finish?: boolean
+  reason?: string
+}
+
+export type PipelineReviser = (
+  view: PipelineRevisionView,
+) => PipelineRevision | undefined | void | Promise<PipelineRevision | undefined | void>
 
 // Where a run starts when not at the entry, and what that node is handed.
 export interface PipelineStart {
@@ -1485,11 +1550,14 @@ const addUsage = (into: PipelineUsage, usage: PipelineUsage | undefined): void =
 // - `ctx.emit(event)` forwards one of the node's own events, with `nodeId` and `visit`, until the
 //   run is over.
 export const runPipelineGraph = async <E = never>(
-  plan: PipelinePlan,
+  prepared: PipelinePlan,
   runNode: PipelineNodeRunner<E>,
   options: PipelineGraphRunOptions<E>,
 ): Promise<PipelineResult> => {
-  const { definition } = plan
+  // A revision replaces both (`revise`); without one they are what the run was given.
+  let plan = prepared
+  let definition = prepared.definition
+  let version = 1
   const onAbort = options.onAbort ?? 'reject'
   const stopper = createStopper()
   // Set once the run is over for the nodes still in flight: their events and results are ignored.
@@ -1514,6 +1582,10 @@ export const runPipelineGraph = async <E = never>(
   const trace: PipelineTraceEntry[] = []
   const terminals: VisitRecord[] = []
   const capped = new Set<'maxRuns' | 'maxNodeVisits'>()
+  // The last finished visit of each node (`enqueue` hands its output on), and the failed visits
+  // of the wave in flight (`revise`).
+  const lastRecord = new Map<string, { record: VisitRecord; source: PipelineNodeSource }>()
+  let failedNow: { nodeId: string; visit: number; error: string }[] = []
   let runs = 0
   let wave = 0
   // Activated nodes that have not started, in the order they were first activated.
@@ -1617,6 +1689,49 @@ export const runPipelineGraph = async <E = never>(
     if (halted) return
 
     const text = typeof output?.text === 'string' ? output.text : ''
+    // A failure said as a result: without a reviser it is a throw; with one, the visit is on
+    // record but nothing fires from it, and the boundary asks the reviser.
+    const failedWith =
+      typeof output?.failed === 'string' && output.failed ? output.failed.slice(0, 2000) : undefined
+    if (failedWith !== undefined && !options.revise) {
+      halted = 'failed'
+      emit({ type: 'pipeline.node.failed', nodeId, visit: number, error: failedWith })
+      stopper.abort()
+      halt(new PipelineNodeError(nodeId, number, new Error(failedWith)))
+      return
+    }
+    if (failedWith !== undefined) {
+      addUsage(usage, output?.usage)
+      trace.push({
+        type: 'node',
+        nodeId,
+        visit: number,
+        wave,
+        from,
+        text,
+        ...(output?.usage ? { usage: output.usage } : {}),
+        failed: failedWith,
+      })
+      emit({
+        type: 'pipeline.node.finished',
+        nodeId,
+        visit: number,
+        text,
+        ...(output?.usage ? { usage: output.usage } : {}),
+        failed: failedWith,
+      })
+      failedNow.push({ nodeId, visit: number, error: failedWith })
+      // What a node enqueued after it is handed: the failure, in words.
+      lastRecord.set(nodeId, {
+        record: { nodeId, name: node.name, text, wave, live: 0 },
+        source: {
+          nodeId,
+          ...(node.name ? { name: node.name } : {}),
+          text: text || `[failed] ${failedWith}`,
+        },
+      })
+      return
+    }
     const route = (node.routes ?? []).some((r) => r.label === output?.route)
       ? output.route
       : undefined
@@ -1647,6 +1762,10 @@ export const runPipelineGraph = async <E = never>(
     )
     const anyFired = fired.some(Boolean)
     const record: VisitRecord = { nodeId, name: node.name, text, wave, live: 0 }
+    lastRecord.set(nodeId, {
+      record,
+      source: { nodeId, ...(node.name ? { name: node.name } : {}), text },
+    })
     const targets = new Set<string>()
     edges.forEach(({ edge }, index) => {
       const fires = edge.when?.kind === 'otherwise' ? !anyFired : fired[index]
@@ -1671,9 +1790,14 @@ export const runPipelineGraph = async <E = never>(
     if (record.live === 0) terminals.push(record)
   }
 
-  // A cap refused the activation: the visits that fired it may have become terminal.
-  const drop = (nodeId: string, activations: Activation[], reason: 'maxRuns' | 'maxNodeVisits') => {
-    capped.add(reason)
+  // A cap refused the activation (or a revision removed it): the visits that fired it may have
+  // become terminal.
+  const drop = (
+    nodeId: string,
+    activations: Activation[],
+    reason: 'maxRuns' | 'maxNodeVisits' | 'removed',
+  ) => {
+    if (reason !== 'removed') capped.add(reason)
     const from = activations.map((a) => a.source.nodeId)
     trace.push({ type: 'dropped', nodeId, from, reason })
     emit({ type: 'pipeline.node.skipped', nodeId, from, reason })
@@ -1692,11 +1816,103 @@ export const runPipelineGraph = async <E = never>(
   // Made the first time every waiting node waits for another (passReach).
   let inPass: ((from: string, to: string) => boolean) | undefined
 
+  // The reviser's turn at a boundary (`revise`): its answer applied, or the failures of the wave
+  // that just settled fail the run.
+  const boundary = async (): Promise<void> => {
+    const failed = failedNow
+    failedNow = []
+    if (!options.revise) return
+    const view: PipelineRevisionView = {
+      version,
+      definition: JSON.parse(JSON.stringify(definition)) as PipelineDefinition,
+      wave,
+      visits: Object.fromEntries(visits),
+      runs,
+      pending: [...pending].map(([nodeId, acts]) => ({
+        nodeId,
+        from: acts.map((a) => a.source.nodeId),
+      })),
+      failed: failed.map((f) => ({ ...f })),
+      trace: JSON.parse(JSON.stringify(trace)) as PipelineTraceEntry[],
+    }
+    const revision = await Promise.race([Promise.resolve(options.revise(view)), haltPromise])
+    if (halted) return
+    if (!revision || (!revision.definition && !revision.enqueue?.length && !revision.finish)) {
+      if (failed.length) {
+        const first = failed[0]
+        halted = 'failed'
+        stopper.abort()
+        halt(new PipelineNodeError(first.nodeId, first.visit, new Error(first.error)))
+      }
+      return
+    }
+    const reason =
+      typeof revision.reason === 'string' && revision.reason.trim()
+        ? revision.reason.trim().slice(0, PIPELINE_LIMITS.maxRouteReasonChars)
+        : undefined
+    if (revision.definition) {
+      // Throws PipelineValidationError: a reviser must hand a valid definition.
+      plan = preparePipeline(revision.definition)
+      definition = plan.definition
+      inPass = undefined
+      version += 1
+      trace.push({ type: 'revised', version, wave, ...(reason ? { reason } : {}) })
+      emit({
+        type: 'pipeline.revised',
+        version,
+        definition: JSON.parse(JSON.stringify(definition)) as PipelineDefinition,
+        ...(reason ? { reason } : {}),
+      })
+      for (const nodeId of [...pending.keys()]) {
+        if (plan.nodes.has(nodeId)) continue
+        const activations = pending.get(nodeId) as Activation[]
+        pending.delete(nodeId)
+        drop(nodeId, activations, 'removed')
+      }
+    }
+    if (revision.finish) {
+      for (const nodeId of [...pending.keys()]) {
+        const activations = pending.get(nodeId) as Activation[]
+        pending.delete(nodeId)
+        drop(nodeId, activations, 'removed')
+      }
+      return
+    }
+    for (const item of revision.enqueue ?? []) {
+      if (!plan.nodes.has(item.nodeId)) continue
+      for (const fromId of item.from ?? []) {
+        const last = lastRecord.get(fromId)
+        if (!last) continue
+        // The visit hands its output on again: it is no longer a last node.
+        const at = terminals.indexOf(last.record)
+        if (at >= 0) terminals.splice(at, 1)
+        last.record.live += 1
+        const waiting = pending.get(item.nodeId) ?? []
+        if (waiting.some((a) => a.source.nodeId === fromId)) {
+          last.record.live -= 1
+          if (last.record.live === 0) terminals.push(last.record)
+          continue
+        }
+        waiting.push({ source: { ...last.source }, record: last.record })
+        pending.set(item.nodeId, waiting)
+      }
+    }
+  }
+
   emit({ type: 'pipeline.started', ...(definition.name ? { pipeline: definition.name } : {}) })
   options.signal?.addEventListener('abort', onOuterAbort, { once: true })
   try {
     if (options.signal?.aborted) onOuterAbort()
-    while (pending.size > 0 && !halted) {
+    // Set when a wave settled: the reviser is asked once per boundary.
+    let settled = false
+    for (;;) {
+      if (halted) break
+      if (options.revise && settled) {
+        settled = false
+        await boundary()
+        if (halted) break
+      }
+      if (pending.size === 0) break
       const waiting = [...pending.keys()]
       let ready = waiting.filter((nodeId) => !deferred(nodeId, waiting))
       // Everybody waits for somebody: they reach each other through a loop. A wait that goes back
@@ -1742,6 +1958,7 @@ export const runPipelineGraph = async <E = never>(
       if (starting.length === 0) continue
       await Promise.race([Promise.all(starting), haltPromise])
       wave++
+      settled = true
     }
     if (halted) await haltPromise
   } catch (err) {

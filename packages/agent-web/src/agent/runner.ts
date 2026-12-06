@@ -132,6 +132,7 @@ import { synthesizeAnswer } from './synthesizer.js'
 import { triageRun } from './triage.js'
 import {
   createGraphPlan,
+  createGraphReviser,
   isTierWorker,
   orchestratorResources,
   runAgentNode,
@@ -1623,7 +1624,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       }
       // The Orchestrator mode: the graph this run runs (laid out here, or the checkpoint's).
       orchestrator = resumed?.orchestrator
-        ? { ...resumed.orchestrator, visits: [...resumed.orchestrator.visits] }
+        ? (JSON.parse(JSON.stringify(resumed.orchestrator)) as OrchestratorSnapshot)
         : undefined
       const resources = () =>
         orchestratorResources({
@@ -1790,12 +1791,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         remaining: inFlight ? [inFlight, ...remaining] : [...remaining],
         trace: [...result.trace],
         ...(orchestrator
-          ? {
-              orchestrator: {
-                ...orchestrator,
-                visits: orchestrator.visits.map((v) => ({ ...v })),
-              },
-            }
+          ? { orchestrator: JSON.parse(JSON.stringify(orchestrator)) as OrchestratorSnapshot }
           : {}),
         done: [...done],
         findings: [...findings],
@@ -1859,6 +1855,45 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         remaining = []
         const graphResources = resources()
         const running: ISpawnReservation[] = []
+        // Edits while it runs (orchestrator.reviseOn): the person's messages are taken at each
+        // pause between waves; a risky edit passes the run's consent gate as `orchestrator.edit`.
+        const untrusted = new Set([
+          ...graphResources.tools.filter((t) => t.untrusted).map((t) => t.name),
+          ...graphResources.workers.filter((w) => w.kind === 'remote').map((w) => w.name),
+        ])
+        const untrustedSince = new Set<string>()
+        const revise = createGraphReviser(ctx, {
+          snapshot: graph,
+          takeMessages: () => deliver('step'),
+          onRevision: async () => {
+            if (config.persistence) await persist('onStepComplete', buildSnapshot('executing'))
+          },
+          request: text,
+          resources: graphResources,
+          settings: orchestratorSettings,
+          untrustedSince,
+          approve: (input) =>
+            gateToolCall(
+              approval,
+              { toolName: 'orchestrator.edit', input, readOnly: false },
+              {
+                requested: (req) =>
+                  emit({
+                    type: 'tool.approval-requested',
+                    id: req.id,
+                    name: req.toolName,
+                    input: req.input,
+                    readOnly: req.readOnly,
+                    step: req.step,
+                    ...(req.rule ? { rule: req.rule } : {}),
+                  }),
+                resolved: (res) => emit({ type: 'tool.approval-resolved', ...res }),
+                wait: clock.pause,
+              },
+              opts.signal,
+            ),
+          addUsage: (u) => bumpUsage(u, 'replan'),
+        })
         const nodeRun = {
           scope: spawnRun as NonNullable<typeof spawnRun>,
           run: {
@@ -1909,6 +1944,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             },
             emit,
             ...(opts.signal ? { signal: opts.signal } : {}),
+            revise,
+            untrusted,
+            untrustedSince,
           })
         } catch (err) {
           if (isAborted()) return stop()

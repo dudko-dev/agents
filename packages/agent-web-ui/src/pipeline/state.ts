@@ -435,16 +435,28 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent, at?: number): Pi
     }
 
     case 'pipeline.node.skipped': {
+      // Removed by a revision of the graph (the Orchestrator mode's edits): not a cap.
+      if (event.reason === 'removed') {
+        return {
+          ...withNode(state, event.nodeId, (node) => ({
+            ...node,
+            status: 'skipped',
+            from: event.from,
+          })),
+          edges: quiet(state, event.nodeId),
+        }
+      }
+      const cap = event.reason
       const next = withNode(state, event.nodeId, (node) => ({
         ...node,
         status: 'skipped',
-        skipped: event.reason,
+        skipped: cap,
         from: event.from,
       }))
       return {
         ...next,
         edges: quiet(state, event.nodeId),
-        ...(state.capped ? {} : { capped: { nodeId: event.nodeId, reason: event.reason } }),
+        ...(state.capped ? {} : { capped: { nodeId: event.nodeId, reason: cap } }),
       }
     }
 

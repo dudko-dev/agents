@@ -4,7 +4,14 @@ import type { RunControl } from './control.ts'
 import type { CleanPageContext, PageContext, PageContextConfig } from './page-context-shared.ts'
 import type { IDecisionConfig, IDecisionEvent, IDecisionModel } from './decision.ts'
 import type { PipelineDefinition, PipelineEvent } from './pipeline-engine.ts'
-import type { AgentMode, IGraphPlan, IOrchestratorConfig } from './orchestrator-shared.ts'
+import type {
+  AgentMode,
+  GraphEditTrigger,
+  IGraphEditOp,
+  IGraphPlan,
+  IGraphVersion,
+  IOrchestratorConfig,
+} from './orchestrator-shared.ts'
 import type { IEgressPolicy } from './safe-fetch.ts'
 import type { ISearchConfig } from './web-search.ts'
 import type { ISandboxConfig } from './sandbox-engine.ts'
@@ -955,6 +962,26 @@ type AgentEventBody =
   // The Orchestrator mode could not lay out a graph that runs (the call failed, or the graph was
   // still invalid after one repair): the run goes on in the plan mode. `issues` are what was wrong.
   | { type: 'orchestrator.fallback'; reason: string; issues?: string[] }
+  // The graph editor decided at a pause between waves (`orchestrator.reviseOn`): an edit that was
+  // `applied` (the graph is now `version`), `refused` (it broke a rule - `issues` - or the person
+  // said no), or `pending-approval` (it widens what the run does, or follows untrusted input, and
+  // waits for the person: `widens`, `tainted`, `diff`). 'finish' ends the graph. A replay of a
+  // resumed run announces its applied edits again.
+  | {
+      type: 'orchestrator.edit'
+      version: number
+      mode: 'edit' | 'finish'
+      ops: IGraphEditOp[]
+      reason: string
+      trigger: GraphEditTrigger
+      status: 'applied' | 'refused' | 'pending-approval'
+      graph?: IGraphPlan
+      definition?: PipelineDefinition
+      diff?: string[]
+      issues?: string[]
+      widens?: string[]
+      tainted?: boolean
+    }
   | {
       type: 'replan.decision'
       mode: 'continue' | 'revise' | 'finish'
@@ -1502,9 +1529,26 @@ export type IJournalEntry =
 
 // What a run in the Orchestrator mode keeps in its snapshot.
 export interface IOrchestratorSnapshot {
+  // The planner's graph and its definition: a resume starts the engine from them.
   graph: IGraphPlan
   definition: PipelineDefinition
   visits: IGraphVisitRecord[]
+  // The versions after the planner's (applied edits), and what the engine was handed for each, by
+  // the wave it was applied before: a resume hands them again at the same waves.
+  versions?: IGraphVersion[]
+  revisions?: IGraphRevisionRecord[]
+  // The last wave boundary the run passed: up to it a resume replays, never asking the editor.
+  wave?: number
+}
+
+// An applied edit as the engine was handed it.
+export interface IGraphRevisionRecord {
+  atWave: number
+  version: number
+  definition?: PipelineDefinition
+  enqueue?: { nodeId: string; from: string[] }[]
+  finish?: boolean
+  reason?: string
 }
 
 // A finished visit of a node: a resume answers it from here instead of running it again.
@@ -1514,4 +1558,8 @@ export interface IGraphVisitRecord {
   text: string
   route?: string
   reason?: string
+  // The visit failed (the graph's editor was asked).
+  failed?: string
+  // Tools it called that read what the run does not control (an edit after it is tainted).
+  untrusted?: string[]
 }

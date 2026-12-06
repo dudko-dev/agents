@@ -13,7 +13,7 @@ import type { McpAppToolResult } from './mcp/apps.js'
 import type { McpElicitationReason, McpElicitationSchema } from './mcp/elicitation.js'
 import type { McpSkillConsentView } from './mcp/skills.js'
 import type { PipelineDefinition, PipelineEvent } from './pipeline/engine.js'
-import type { IGraphPlan } from './agent/orchestrator-shared.js'
+import type { GraphEditTrigger, IGraphEditOp, IGraphPlan } from './agent/orchestrator-shared.js'
 import type { SessionHolder } from './sync/session.js'
 import type { ToolApprovalApp } from './tools/approval.js'
 import type { AskUserEvent } from './tools/ask-user-shared.js'
@@ -123,6 +123,28 @@ type AgentEventBody =
    * still invalid after one repair): the run goes on in the plan mode. `issues`: what was wrong.
    */
   | { type: 'orchestrator.fallback'; reason: string; issues?: string[] }
+  /**
+   * The graph editor decided at a pause between waves (`orchestrator.reviseOn`): an edit that was
+   * `applied` (the graph is now `version`), `refused` (it broke a rule - `issues` - or the person
+   * said no), or `pending-approval` (it widens what the run does, or follows untrusted input, and
+   * waits for the person: `widens`, `tainted`, `diff`). 'finish' ends the graph. A replay of a
+   * resumed run announces its applied edits again.
+   */
+  | {
+      type: 'orchestrator.edit'
+      version: number
+      mode: 'edit' | 'finish'
+      ops: IGraphEditOp[]
+      reason: string
+      trigger: GraphEditTrigger
+      status: 'applied' | 'refused' | 'pending-approval'
+      graph?: IGraphPlan
+      definition?: PipelineDefinition
+      diff?: string[]
+      issues?: string[]
+      widens?: string[]
+      tainted?: boolean
+    }
   | {
       type: 'replan.decision'
       mode: ReplanMode

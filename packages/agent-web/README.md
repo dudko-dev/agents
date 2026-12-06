@@ -1096,6 +1096,20 @@ sibling's `@dudko.dev/agent/pipeline-engine` is the same file. It is a copy of t
 entry carries, not the same objects: an error thrown by one is not `instanceof` the other's class -
 compare `error.name`. More: [docs/capabilities.md](docs/capabilities.md#pipelines-a-graph-of-agents).
 
+
+**Revising the graph while it runs.** `runPipelineGraph(plan, runNode, { revise })`: a reviser asked
+at every wave's boundary - the wave settled, its edges decided, nothing in flight - with a read-only
+view (`version`, `definition`, `wave`, `visits`, `runs`, `pending`, the wave's `failed` visits, the
+`trace`). It resolves with nothing, or `{ definition?, enqueue?, finish?, reason? }`: a new
+definition (visit counts carry over; an activation of a node it no longer has is dropped with
+`reason: 'removed'`; event `pipeline.revised`, trace entry `revised`), activations from the LAST
+answers of nodes that already ran (`enqueue`: an edge added from a finished node fires only through
+it), or `finish` (nothing more starts). With a reviser a runner may answer `{ failed }` instead of
+throwing: no edge fires from that visit, it is not a last node, and the boundary asks the reviser -
+which, answering nothing, fails the run as a throw does. The answer is one more input of the run:
+the same answers of runner and reviser give the same run (the determinism test runs a reviser in
+the sandbox). Without `revise` nothing changes.
+
 ## Memory: what a turn said, and what it did
 
 With `memory` (`IndexedDBStore` / `MemoryStore`) every run keeps its turn in the session: the user's
@@ -1293,7 +1307,7 @@ instructions are fixed.
 | `clientName` | — | sent as the openai-compatible provider name and the MCP client name |
 | `logLevel` / `logger` | `'warn'` / `console` | verbosity (`'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'`) and the console-like sink the logs go to |
 | `mode` | `'plan'` | `'orchestrator'`: the work is laid out as a graph of agents over this agent's workers, tools, MCP servers and skills and run on the pipeline engine; `'auto'`: the triage picks one direct step, a plan or a graph. `run(goal, { mode })` overrides it for one run. See [Orchestrator mode](docs/capabilities.md#orchestrator-mode-the-agent-lays-out-its-own-pipeline) |
-| `orchestrator` | see below | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`) |
+| `orchestrator` | see below | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`), `reviseOn` (`['failure', 'review', 'message']`) |
 | `planning` | `true` | `'auto'`: a short triage call decides per request whether to plan (the decision model when there is one, else a language model; nobody could decide = planned; event `triage.decided`) - see [capabilities](docs/capabilities.md#deciding-per-request-planning-auto). `false`: no planner call - the run starts on one `direct` step that is the whole goal, with every tool, asked for the answer itself (`plan.created` still fires); gone with the plan: its pick of skills, `'plan-narrowed'`, a `complexity` for the tiers. `run(goal, { planning })` overrides it for one run. See [Running without a planner](docs/capabilities.md#running-without-a-planner) |
 | `replan` / `synthesize` | `true` | toggle phases; `synthesize: 'auto'` skips the answering call only for a run that was one direct step that said something (`planning: false`, or `'auto'` that decided so) |
 | `replanAfter` | `'failure'` | replan trigger: `'failure'` \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` |

@@ -1573,7 +1573,8 @@ order, `usage` is the sum over all nodes.
 | `pipeline.node.finished` | `nodeId, visit, text, route?, reason?, usage?` - `reason`: why that route, in the router's words |
 | `pipeline.node.failed` | `nodeId, visit, error` (a string) |
 | `pipeline.node.checked` | `nodeId, visit, problems, attempt, retrying` - `checkNode` found the answer not done: asked again (`retrying`), or the problems put under its output |
-| `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` - an edge fired towards the node, a cap refused the visit |
+| `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits' \| 'removed'` - an edge fired towards the node, a cap refused the visit (or a revision removed it) |
+| `pipeline.revised` | `version, definition, reason?` - the reviser (`revise`) changed the graph at a wave's boundary |
 | `pipeline.edge` | `from, to, edgeId, visit, fired` - one per outgoing edge, right after the source finished; `visit` is the visit of the source node |
 | `pipeline.finished` | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs` |
 
@@ -1775,6 +1776,19 @@ context with only the language's globals. It is a copy of the engine the main en
 the same objects: an error thrown by one is not `instanceof` the other's class - compare
 `error.name`.
 
+**Revising the graph while it runs.** `runPipelineGraph(plan, runNode, { revise })`: a reviser asked
+at every wave's boundary - the wave settled, its edges decided, nothing in flight - with a read-only
+view (`version`, `definition`, `wave`, `visits`, `runs`, `pending`, the wave's `failed` visits, the
+`trace`). It resolves with nothing, or `{ definition?, enqueue?, finish?, reason? }`: a new
+definition (visit counts carry over; an activation of a node it no longer has is dropped with
+`reason: 'removed'`; event `pipeline.revised`, trace entry `revised`), activations from the LAST
+answers of nodes that already ran (`enqueue`: an edge added from a finished node fires only through
+it), or `finish` (nothing more starts). With a reviser a runner may answer `{ failed }` instead of
+throwing: no edge fires from that visit, it is not a last node, and the boundary asks the reviser -
+which, answering nothing, fails the run as a throw does. The answer is one more input of the run:
+the same answers of runner and reviser give the same run (the determinism test runs a reviser in
+the sandbox). Without `revise` nothing changes.
+
 ## Autonomy
 
 The stage prompts are written for an agent that acts on its own:
@@ -1825,6 +1839,30 @@ const agent = await createAgent({
   problems; still invalid (or the call failed, or the planner's model has no structured output) the
   run goes on in the plan mode and says so (`orchestrator.fallback`) - it does not fail. An empty
   graph (small talk) is answered at once.
+- **Edits while it runs.** At a pause between waves the GRAPH EDITOR ("You are the Graph Editor",
+  the planner's model) may change the rest of the graph - on a trigger of `orchestrator.reviseOn`
+  (default: a visit FAILED - its run threw, or its last step said it could not be done; a `review`
+  node sent work back; the person sent a message with `RunControl.send`; `'wave'`: after every
+  wave). It answers `keep`, `finish` (nothing more starts) or `edit` with operations: `add_node`,
+  `update_node` / `remove_node` (only a node that has NOT run: a node that has run is frozen - to
+  do it differently, add a node), `add_edge` / `remove_edge`, `add_review` (a review loop around a
+  node, the reviewer enqueued with its last answer when it has run), `enqueue` (a node started with
+  the last answers of nodes that ran), `set_visits` (≤ the cap). An edit is checked like a planned
+  graph (`applyGraphEdit`: the same catalogue and narrowing, at most `maxTotalNodes` nodes, a last
+  node, loops with a way out, no secret) and refused with its issues otherwise - the editor is told
+  them next time. At most `maxEdits` (8) applied edits per run. An editor that fails is "keep".
+- **Risky edits are asked.** An edit that WIDENS what the run does (a node gets a tool that writes
+  or reads the open web, a subagent worker, every tool by default, more visits; a node that writes
+  runs again) or comes after a visit that read untrusted input (`web_fetch`, `web_search`, a remote
+  worker: *tainted*) passes the run's tool approval as the call `orchestrator.edit`, input `{ reason,
+  diff, widens?, tainted? }`: `'autopilot'` never asks, `'read-only'` refuses, `'ask-writes'` /
+  `'ask-all'` ask (a rule on `orchestrator.edit` wins). A narrowing edit is applied without a
+  question. Every decision is an `orchestrator.edit` event (`status: 'applied' | 'refused' |
+  'pending-approval'`, `version`, `ops`, `diff`, `issues?`, `widens?`, `tainted?`); an applied one
+  is the engine's `pipeline.revised` too.
+- **Resume replays the edits.** The snapshot keeps every version and what the engine was handed at
+  which wave (`orchestrator.versions`, `revisions`, `wave`): a resume hands them again at the same
+  waves and never asks the editor for a boundary it had passed.
 - **A cap ends the run.** The definition's limits are `maxNodeVisits` (3, at most 10), `maxRuns`
   (48) and `onLimit: 'stop'`: a paid run never loops on.
 - **The answer.** Each finished visit is a step of the trace (`<node>#<visit>`) and a checkpoint; the
@@ -1837,12 +1875,13 @@ const agent = await createAgent({
 - **Events.** `orchestrator.graph` (`version`, `graph`, `definition`, `thought`) then `plan.created`
   with the nodes as steps, for consumers that do not know graphs; the engine's `pipeline.*` events;
   each node agent's events as a helper's (`subagent.start` / `subagent.event` / `subagent.complete`,
-  tagged with `nodeId` / `visit`). `orchestrator.fallback` (`reason`, `issues?`). With `mode: 'auto'`,
+  tagged with `nodeId` / `visit`). `orchestrator.fallback` (`reason`, `issues?`), `orchestrator.edit` (above). With `mode: 'auto'`,
   `triage.decided` carries `mode: 'orchestrator'` when it chose a graph.
 - Settings (`orchestrator`): `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8, for the graph's
   edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
-  direct step that writes its answer; `true` / `'auto'`: its own plan). A bad value throws at
+  direct step that writes its answer; `true` / `'auto'`: its own plan), `reviseOn`
+  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited). A bad value throws at
   `createAgent`.
 
 ## Model tiers and escalation
