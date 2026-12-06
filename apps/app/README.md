@@ -17,13 +17,14 @@ a model of your own - and ask.
   proxy. These three make no images here. Cloudflare Workers AI / AI Gateway is not offered
   either: neither endpoint answers a browser's preflight (checked 2026-11-28), so it cannot be
   called without a server in between (see "A provider that was removed").
-- **Or models of your own** (see "Models of your own"): **Local server** - Ollama, LM Studio,
-  llama.cpp's `llama-server`, vLLM or any OpenAI-compatible server, on your computer (then nothing
-  leaves it, and usually no key is needed) or at an https address of yours; or **On this
+- **Or models of your own** (see "Models of your own"): **Your server (OpenAI-compatible)** - one
+  or several: Ollama, LM Studio, llama.cpp's `llama-server`, vLLM, LocalAI, vLLM-Omni, a gateway or
+  any OpenAI-compatible server, on your computer (then nothing leaves it, and usually no key is
+  needed) or at an https address of yours; or **On this
   device** - one model of WebLLM's catalogue, downloaded once from Hugging Face and run in the
   browser on the device's graphics chip (WebGPU), offline too: no key, and what you write to it
-  stays on the device. Chat only, small and slower. A local server can also make the assistant's pictures
-  ([images it makes](#a-local-server)).
+  stays on the device. Chat only, small and slower. Your servers can also make the assistant's pictures
+  and read its answers aloud ([your servers](#your-server-openai-compatible)).
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
   to a model of ANY connected provider. With two or more providers, **Auto across providers**
@@ -107,31 +108,64 @@ a model of your own - and ask.
 1. Open https://agent.dudko.dev/app/. To keep it as an app, install it from the browser's menu
    (it opens offline; answers need the network).
 2. **Choose a provider**: Google (Gemini - there is a free tier), Anthropic, OpenAI, OpenRouter,
-   DeepSeek, Qwen or Kimi with your own API key, a **Local server** of yours (Ollama, LM Studio,
-   llama.cpp, vLLM - usually no key), or **Chat on this device**. A key is encrypted, kept on this
+   DeepSeek, Qwen or Kimi with your own API key, **Your server** - one or several of
+   your own (Ollama, LM Studio, llama.cpp, vLLM - usually no key), or **Chat on this device**. A key is encrypted, kept on this
    device and sent only to that provider. More providers later in Settings.
 3. Ask. The model chip under the message box switches the model; Settings has images, voice,
    memory, web search, skills, MCP servers and backups.
 
 ## Models of your own
 
-Two providers run models that are yours, each with its own rules: **Local server** - your own
-server, which the page calls over HTTP - and **Chat on this device** - a model in the browser itself.
+Two kinds of provider run models that are yours, each with its own rules: **Your server
+(OpenAI-compatible)** - your own servers, which the page calls over HTTP - and **Chat on this device** - a model in the browser itself.
 Both are free, neither is a cloud provider, and both call tools through the agent's prompted
 protocol by default; Auto across providers ranks them by the same rules (a cloud model is always
 Smart while one is connected; a model with native tool calls comes first in every role).
 
-### A local server
+### Your server (OpenAI-compatible)
 
-"Local server" on the start screen (or Settings → Providers) connects the app to an
-OpenAI-compatible server of your own. The page calls it straight from the browser, like any
-provider - there is no relay of ours - so a server on your computer sees requests from the origin
-`https://agent.dudko.dev`, and must be told to accept them (CORS). The form has the address, an
-optional key (only if the server asks for one; kept in the vault, sent to that address only), the
-context window, how tools are called and whether the models read pictures; "Test connection"
+"Your server (OpenAI-compatible)" on the start screen (or Settings → Providers → **Add a server**)
+connects the app to an OpenAI-compatible server of your own - and you may add **several**: Ollama
+for the chat, ComfyUI or LocalAI for pictures, vLLM-Omni for speech, a vLLM behind TLS on another
+machine, an OpenAI-compatible gateway. Each is a provider of its own, with its own name (yours to
+give; empty, its address), address, optional key, extra headers, context window, tool-call mode,
+pictures, image model, reference images, speech model and voices - and it shows as a section of its
+own in every model picker (the roles, the composer's model menu, Settings → Images, Settings →
+Voice), and Auto across providers ranks each one as a provider. **Edit** opens a server's form
+again (no secret is shown: an empty key or header value keeps the stored one - only while the
+address stays the same; with another address type it again); **Delete** asks first, then deletes
+its address, key and headers, its model list, and its own voices (here, and on the server where
+its API can delete them).
+
+The address: **https:// works for any host**; plain **http:// works only for `localhost` and
+`127.0.0.1`** - the page is served over https, and the browser blocks its requests to any other
+plain-http address (mixed content); the app's Content-Security-Policy names those two only.
+("Local server" is what one at those two addresses is - the rest is "your server".)
+
+The page calls each server straight from the browser, like any provider - there is no relay of
+ours - so a server on your computer sees requests from the origin `https://agent.dudko.dev`, and
+must be told to accept them (CORS). The form has the address, an optional key (only if the server
+asks for one; kept in the vault, sent to that address only), **extra headers** (optional, below),
+the context window, how tools are called and whether the models read pictures; "Test connection"
 lists the models (how many, the first few, and the address as the app will use it) and stores
 nothing. A server on this computer keeps everything on it; a server elsewhere (any https
 address) gets what any provider gets - the chat, the files sent with it, the key if there is one.
+A server may list only image models or only speech models: it is then a server of pictures or of
+speech, never the chat's.
+
+- **Extra headers** - a name and a value each, for a gateway that wants its own: a Cloudflare
+  Access-protected endpoint takes `CF-Access-Client-Id` and `CF-Access-Client-Secret` (a service
+  token). Kept in the vault like the key (in a backup only under its passphrase), shown masked,
+  sent only to that server's address. A name must be a plain HTTP token the browser lets a page
+  set: the browser's forbidden headers, the hop-by-hop ones, `Host`, `Cookie`, `Origin`,
+  `Authorization` (that is the key's field) and `Content-Type` are refused, and a value is one
+  line (no CR / LF). An Access-protected endpoint must also allow this site's origin
+  (`https://agent.dudko.dev`) in its CORS settings - the browser asks it first (a preflight)
+  before it sends the headers.
+- **An install from before several servers**: its one "Local server" becomes the first of your
+  servers when the app opens (named by its address), with everything it had - and its "Speech on
+  another server" a second server at that address, with read aloud, the speech model and your own
+  voices moved to it (it never had the first one's key, and still has not).
 
 How to start each server for the app (from each server's docs, read 2026-11-30; what was not
 checked is said below the table):
@@ -189,7 +223,7 @@ not).
   (the default once two providers are connected), Smart is always a cloud model, and a local
   model takes Balanced or Fast only when its tool calls are native and its window is at least
   128k. With Auto across providers off, Auto is the three of the provider that answers in the
-  chat - all three local when that is the local server.
+  chat - all three of that server when it is one of yours.
 - **Browsers.** Chrome / Edge (the prompt since 142) and Firefox (rolled out from 151, on by
   default since 153) may ask whether the site may reach this device or your network: allow it (a
   refusal is said in words, with where to turn it back on; the app asks the browser only for a
@@ -267,7 +301,7 @@ removing the one never deletes the other's.
   chat with leaves the GPU after a minute.
 - **Roles**: alone, its model plays every role. With a cloud provider, or any model that calls
   tools natively, connected, Auto across providers gives it no role - only when you choose it
-  (Settings → Models, the model menu, or "Use for chat"). Beside a local server whose tools are
+  (Settings → Models, the model menu, or "Use for chat"). Beside a server of yours whose tools are
   prompted too, the server's models rank first.
 - **Kept**: the files sit in the browser's Cache Storage under the app's own names
   (`agent-app-device-chat-webllm/…`, and the app's record of what was downloaded). A backup never
@@ -803,13 +837,13 @@ the app on iOS, installed or not, has not been tried).
 
 ### A voice of your own (your server, your consent)
 
-With the **Local server** connected and a speech model on it, read aloud can use your own server
+With one of your servers connected and a speech model on it, read aloud can use your own server
 (`POST /v1/audio/speech`, OpenAI's shape): the app finds the model by its name in the server's
 list (`tts-1` / `tts-1-hd`, Qwen3-TTS, VoxCPM, Chatterbox, CosyVoice, Kokoro, …) or you name it in
-the server's form ("Speech model"). Speech may run on another server of yours ("Speech on another
-server": its address by the same rules as the chat's - http only at `localhost` / `127.0.0.1`);
-that server never gets the chat server's key. Settings → Voice → **A voice of your own** adds a
-voice to that server:
+the server's form ("Speech model"). Speech on another machine is simply another of your servers:
+pick which one speaks in Settings → Voice ("Read by"); each server gets its own key only. Settings
+→ Voice → **A voice of your own** adds a voice to the server that speaks (else the first of yours
+that can):
 
 - **Made from a clip** - recorded with the mic (up to 30 seconds) or an audio file (10 MB at most),
   sent to your server's own voice API: vLLM-Omni's `POST /v1/audio/voices` (`audio_sample`, `name`,
@@ -831,8 +865,8 @@ The rules, each in the code and tested (`tests/voice-clone.test.ts`, `e2e/voice-
   voice, or one whose speaker has allowed you to copy it." - with nothing to tick. vLLM-Omni is told
   where it was asked (`consent: asked-in-chat-with-own-recording:<date>` or
   `made-in-app-settings:<date>`).
-- **Your server only.** The clip goes to the address shown above the form - the local server's,
-  or its speech server's - and nowhere else; every request goes through the same guard as the
+- **Your server only.** The clip goes to the address shown above the form - that one server's -
+  and nowhere else; every request goes through the same guard as the
   chat (nothing outside that address, no redirect, no cookies). Nothing goes to us or to any
   cloud provider.
 - **Kept only if you choose.** By default the clip is gone once the voice is made. "Keep the clip
@@ -1052,7 +1086,8 @@ the start screen, or in Settings → App and data) and pick the file.
 | MCP servers | the list: names, addresses, how they sign in, header NAMES |
 | Memory | the assistant's notes (since backup version 2) and its lessons (since version 3), as data - not under the passphrase (see "Memory") |
 | Files | the workspace, when "Include files" is ticked (the default); up to 512 MB together, as "Download all" |
-| Keys | ONLY with a passphrase: every connected provider's key (and region) and the MCP header values |
+| Your servers | their list - each one's id and name - is in the settings; their addresses and forms with the keys (below) |
+| Keys | ONLY with a passphrase: every connected provider's key (and region), each of your servers' form with its key and extra headers, and the MCP header values |
 
 Not in it: the search index of your files and chats - it is built again from them after a restore.
 

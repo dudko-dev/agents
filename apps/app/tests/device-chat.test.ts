@@ -53,7 +53,7 @@ import { parseAnthropicModels } from '../src/providers/list/anthropic.ts'
 import { parseLocalModels } from '../src/providers/list/local.ts'
 import {
   ON_DEVICE_PROVIDERS,
-  PROVIDER_IDS,
+  PROVIDER_KINDS,
   isOnDeviceProvider,
   type ProviderId,
 } from '../src/providers/types.ts'
@@ -1121,7 +1121,9 @@ describe('the model the core gets, and the provider', () => {
   test('the provider: on the device, no key, chat only, its name translated like the local server’s', () => {
     assert.deepEqual(ON_DEVICE_PROVIDERS, ['webllm'])
     assert.ok(
-      isOnDeviceProvider('webllm') && !isOnDeviceProvider('local') && !isOnDeviceProvider('google'),
+      isOnDeviceProvider('webllm') &&
+        !isOnDeviceProvider('local:main') &&
+        !isOnDeviceProvider('google'),
     )
     assert.deepEqual(webllm.fields, [])
     assert.equal(webllm.onDevice, true)
@@ -1151,7 +1153,10 @@ describe('the model the core gets, and the provider', () => {
   })
   test('its helper handle is its own: no two providers share one', () => {
     assert.equal(PROVIDER_HANDLE.webllm, 'device')
-    assert.equal(new Set(PROVIDER_IDS.map((id) => PROVIDER_HANDLE[id])).size, PROVIDER_IDS.length)
+    assert.equal(
+      new Set(PROVIDER_KINDS.map((id) => PROVIDER_HANDLE[id])).size,
+      PROVIDER_KINDS.length,
+    )
   })
 })
 
@@ -1162,7 +1167,7 @@ describe('roles: #177’s keys decide - no Auto role while a cloud or native mod
     models: fixture('anthropic-models.json').pages.flatMap((p: unknown) => parseAnthropicModels(p)),
   }
   const server = {
-    provider: 'local' as const,
+    provider: 'local:main' as const,
     models: parseLocalModels(fixture('local-models.json').ollama),
   }
 
@@ -1209,7 +1214,7 @@ describe('roles: #177’s keys decide - no Auto role while a cloud or native mod
 
   test('WebLLM beside the person’s own server (both prompted, neither cloud): the server’s first', () => {
     const picks = acrossPicks([device, server])!
-    assert.equal(picks.smart.provider, 'local')
+    assert.equal(picks.smart.provider, 'local:main')
   })
 
   test('the person’s choice of an on-device model for a role is kept', () => {

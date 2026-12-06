@@ -100,7 +100,7 @@ test('the start screen: nine providers in order, tidy at 1280, 390 and 320 px', 
     'DeepSeek',
     'Qwen',
     'Kimi',
-    'Local server',
+    'Your server (OpenAI-compatible)',
     'Chat on this device',
   ])
   for (const [width, columns] of [

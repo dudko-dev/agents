@@ -1,8 +1,9 @@
 import { useCallback, useMemo } from 'react'
 import type { SpeechChoice, TranscriptionChoice } from '../agent/voice.ts'
 import { useListings, useModels } from '../models/store.ts'
-import type { OwnVoice, VoiceApi } from '../voice-clone/own.ts'
+import { ownVoiceServer, voicesOn, type OwnVoice, type VoiceApi } from '../voice-clone/own.ts'
 import {
+  canSpeak,
   pickVoiceModel,
   providerVoice,
   resolveVoiceProvider,
@@ -10,7 +11,12 @@ import {
 } from '../models/voice.ts'
 import { useDeviceModel } from '../device-models/client.ts'
 import type { DeviceModelId } from '../device-models/models.ts'
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import {
+  isServerProvider,
+  type ModelInfo,
+  type ProviderId,
+  type ServerProviderId,
+} from '../providers/types.ts'
 import type {
   AppSettings,
   DictationEngine,
@@ -49,6 +55,8 @@ export interface ChatVoice {
         deviceVoice: string | undefined
       }
     | undefined
+  /** The person's server a voice of their own is made on (`make_voice`); none without a server. */
+  ownServer: ServerProviderId | undefined
 }
 
 /** Settings → Voice: what it shows and changes. */
@@ -78,7 +86,9 @@ export interface VoiceSettings {
   onTtsVoice: (voice: string | undefined) => void
   deviceVoice: string | undefined
   onDeviceVoice: (voiceURI: string | undefined) => void
-  /** The person's own voices on their local server ("A voice of your own"). */
+  /** The person's server "A voice of your own" is about (`ownVoiceServer`), if any. */
+  ownServer: ServerProviderId | undefined
+  /** The person's own voices on every one of their servers ("A voice of your own"). */
   ownVoices: OwnVoice[]
   /** The list changed: written over the settings as stored (another tab's change kept). */
   onOwnVoices: (change: (stored: OwnVoice[]) => OwnVoice[]) => void
@@ -139,7 +149,12 @@ export const useVoice = (input: {
   }
   const stt = sideOf('transcription', sttProvider, sttModels, settings.transcriptionModel)
   const tts = sideOf('speech', ttsProvider, ttsModels, settings.speechModel)
-  const ownNames = settings.ownVoices.map((v) => v.name)
+  const ownServer = ownVoiceServer(ttsProvider, connected, (p) => canSpeak(p, listings))
+  // The voices of the server that reads - another server's voice is not its.
+  const ownNames = voicesOn(
+    settings.ownVoices,
+    ttsProvider && isServerProvider(ttsProvider) ? ttsProvider : undefined,
+  ).map((v) => v.name)
   const ttsVoice = ttsProvider ? providerVoice(ttsProvider, settings.speechVoice, ownNames) : ''
 
   const sttId = stt.pick?.model.id
@@ -214,8 +229,9 @@ export const useVoice = (input: {
       dictation,
       voiceMessages: settings.voiceMessages ? sttOf : undefined,
       readAloud,
+      ownServer,
     }),
-    [dictation, settings.voiceMessages, sttOf, readAloud],
+    [dictation, settings.voiceMessages, sttOf, readAloud, ownServer],
   )
 
   const set = useCallback((patch: SettingsPatch) => update(patch), [update])
@@ -247,6 +263,7 @@ export const useVoice = (input: {
       onTtsVoice: (speechVoice) => set({ speechVoice }),
       deviceVoice: settings.deviceVoice,
       onDeviceVoice: (deviceVoice) => set({ deviceVoice }),
+      ownServer,
       ownVoices: settings.ownVoices,
       onOwnVoices: (change) => set((stored) => ({ ownVoices: change(stored.ownVoices) })),
       voiceApi: settings.voiceApi,

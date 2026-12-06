@@ -15,8 +15,25 @@ const tr: Catalog = {
   'prov.qwen': 'Alibaba Cloud’un Qwen modelleri.',
   'prov.kimi': 'Moonshot AI’ın Kimi modelleri.',
   'prov.local':
-    'Kendi sunucunuz: Ollama, LM Studio, llama.cpp, vLLM. Genellikle anahtar gerekmez; bu bilgisayarda çalışıyorsa hiçbir şey bilgisayardan çıkmaz.',
-  'prov.localName': 'Yerel sunucu',
+    'Kendi OpenAI uyumlu sunucularınız - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, bir ağ geçidi: bir veya birkaç tane, sohbet, görsel ya da konuşma için. Genellikle anahtarsız; bu bilgisayarda hiçbir şey bilgisayardan çıkmaz.',
+  'prov.localName': 'Sunucunuz (OpenAI uyumlu)',
+  'srv.add': 'Sunucu ekle',
+  'srv.edit': 'Düzenle',
+  'srv.editTitle': '{server} düzenle',
+  'srv.rowBlurb': 'Kendi OpenAI uyumlu sunucunuz.',
+  'srv.removeConfirm':
+    '{server} kaldırılsın mı? Adresi, anahtarı, ek başlıkları, model listesi ve kendi sesleri bu cihazdan silinir; üzerinde yapılan sesler de API’si izin verdiği yerde sunucuda silinir.',
+  'srv.name': 'Ad',
+  'srv.nameHint': 'Uygulamanın bu sunucuya verdiği ad, örneğin “Ollama” veya “Görseller”.',
+  'srv.nameTaken': 'Başka bir sunucunuz bu adı zaten kullanıyor.',
+  'srv.addressHelp':
+    'https:// her ana bilgisayarla çalışır. Düz http:// yalnızca localhost ve 127.0.0.1 ile çalışır: bu sayfa https üzerinden açılır ve tarayıcı buradan başka herhangi bir http adresine yapılan istekleri engeller (karışık içerik).',
+  'srv.keepSecret':
+    'Kayıtlı değeri korumak için boş bırakın. Yalnızca adres aynı kaldıkça korunur.',
+  'srv.headerName': 'Başlık adı',
+  'srv.headerValue': 'Değer',
+  'srv.headerAdd': 'Başlık ekle',
+  'srv.headerRemove': 'Bu başlığı kaldır',
   'prov.webllmName': 'Bu cihazda sohbet',
   'prov.webllm':
     'Tarayıcınızda bir sohbet modeli, Hugging Face ve GitHub’dan bir kez indirilir: anahtar yok ve ona yazdıklarınız cihazda kalır. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
@@ -50,9 +67,9 @@ const tr: Catalog = {
   'key.speechModel': 'Konuşma modeli (isteğe bağlı)',
   'key.speechModelHint':
     'Sunucunuzun sesli okuduğu model (POST /v1/audio/speech), örneğin tts-1-hd. Boş: listesinde adı bunu söyleyen bir model aranır.',
-  'key.voiceUrl': 'Ses sunucusu adresi (isteğe bağlı)',
-  'key.voiceUrlHint':
-    'Konuşma başka bir sunucunuzda çalışıyorsa (openedai-speech, Chatterbox, vLLM-Omni): onun adresi, aynı kurallarla. Ona anahtar gitmez. Boş: bu sunucu.',
+  'key.headers': 'Ek başlıklar (isteğe bağlı)',
+  'key.headersHint':
+    'Yalnızca bu sunucunun adresine gönderilir - örneğin Cloudflare Access arkasındaki bir ağ geçidi için CF-Access-Client-Id ve CF-Access-Client-Secret. Böyle bir ağ geçidi CORS ayarlarında bu sitenin kaynağına da izin vermelidir.',
   'region.international': 'Uluslararası',
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
@@ -127,9 +144,11 @@ const tr: Catalog = {
     'Sunucunuz başka bir adresteki bir görselle yanıt verdi. Uygulama görselleri yalnızca sunucunun kendisinden alır.',
   'err.localWindow': 'Bağlam penceresi bir token sayısıdır, 2.048 ve üzeri.',
   'err.localNoModels':
-    'Sunucu yanıt veriyor ama sohbet modeli yok. Önce bir tane indirin veya yükleyin (örneğin ollama pull llama3.2).',
+    'Sunucu yanıt veriyor ama kullanılabilir bir model listelemiyor - ne sohbet, ne görsel, ne konuşma modeli. Önce birini yükleyin (örneğin ollama pull llama3.2).',
+  'err.localHeader':
+    'Bu başlık gönderilemez: {name}. Tarayıcının izin verdiği basit bir ad (harf, rakam, tire) ve tek satırlık bir değer kullanın.',
   'err.localRun':
-    'Yerel sunucunuz yanıt vermedi. Hâlâ çalıştığını ve bu sayfayı kabul ettiğini denetleyin (Ayarlar → Sağlayıcılar → Yerel sunucu).',
+    'Sunucunuz yanıt vermedi. Hâlâ çalıştığını ve bu sayfayı kabul ettiğini kontrol edin (Ayarlar → Sağlayıcılar).',
   'err.run':
     'Yanıt tamamlanamadı. Tekrar deneyin; yinelenirse ayarlardan sağlayıcıyı ve modellerini kontrol edin.',
   'tiers.title': 'Modeller',

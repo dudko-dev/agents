@@ -15,8 +15,25 @@ const it: Catalog = {
   'prov.qwen': 'Modelli Qwen di Alibaba Cloud.',
   'prov.kimi': 'Modelli Kimi di Moonshot AI.',
   'prov.local':
-    'Il tuo server: Ollama, LM Studio, llama.cpp, vLLM. Di solito senza chiave; se gira su questo computer, nulla lascia il computer.',
-  'prov.localName': 'Server locale',
+    'I tuoi server compatibili OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, un gateway: uno o più, per chat, immagini o voce. Di solito senza chiave; su questo computer nulla ne esce.',
+  'prov.localName': 'Il tuo server (compatibile OpenAI)',
+  'srv.add': 'Aggiungi un server',
+  'srv.edit': 'Modifica',
+  'srv.editTitle': 'Modifica {server}',
+  'srv.rowBlurb': 'Il tuo server compatibile OpenAI.',
+  'srv.removeConfirm':
+    'Rimuovere {server}? Indirizzo, chiave, intestazioni aggiuntive, elenco dei modelli e le sue voci vengono eliminati da questo dispositivo, e le voci create su di esso vengono eliminate sul server dove la sua API lo consente.',
+  'srv.name': 'Nome',
+  'srv.nameHint': 'Come l’app chiama questo server, per esempio «Ollama» o «Immagini».',
+  'srv.nameTaken': 'Un altro dei tuoi server ha questo nome.',
+  'srv.addressHelp':
+    'https:// funziona con qualsiasi host. Il semplice http:// funziona solo con localhost e 127.0.0.1: questa pagina è servita in https e il browser blocca le sue richieste a qualsiasi altro indirizzo http (contenuto misto).',
+  'srv.keepSecret':
+    'Lascia vuoto per mantenere il valore salvato. Resta solo finché l’indirizzo è lo stesso.',
+  'srv.headerName': 'Nome dell’intestazione',
+  'srv.headerValue': 'Valore',
+  'srv.headerAdd': 'Aggiungi un’intestazione',
+  'srv.headerRemove': 'Rimuovi questa intestazione',
   'prov.webllmName': 'Chat su questo dispositivo',
   'prov.webllm':
     'Un modello di chat nel tuo browser, scaricato una volta da Hugging Face e GitHub: nessuna chiave, e ciò che gli scrivi resta sul dispositivo. Solo chat: niente immagini, ricerca web o voce tramite esso.',
@@ -51,9 +68,9 @@ const it: Catalog = {
   'key.speechModel': 'Modello vocale (facoltativo)',
   'key.speechModelHint':
     'Il modello con cui il tuo server legge ad alta voce (POST /v1/audio/speech), per esempio tts-1-hd. Vuoto: se ne cerca uno nella lista il cui nome lo indica.',
-  'key.voiceUrl': 'Indirizzo del server vocale (facoltativo)',
-  'key.voiceUrlHint':
-    'Se la voce gira su un altro tuo server (openedai-speech, Chatterbox, vLLM-Omni): il suo indirizzo, con le stesse regole. Non riceve nessuna chiave. Vuoto: questo server.',
+  'key.headers': 'Intestazioni aggiuntive (facoltative)',
+  'key.headersHint':
+    'Inviate solo all’indirizzo di questo server - per esempio CF-Access-Client-Id e CF-Access-Client-Secret per un gateway dietro Cloudflare Access. Un gateway del genere deve anche consentire l’origine di questo sito nelle impostazioni CORS.',
   'region.international': 'Internazionale',
   'region.singapore': 'Internazionale (Singapore)',
   'region.china': 'Cina',
@@ -129,9 +146,11 @@ const it: Catalog = {
     'Il tuo server ha risposto con un’immagine a un altro indirizzo. L’app prende immagini solo dal server stesso.',
   'err.localWindow': 'La finestra di contesto è un numero di token, da 2.048 in su.',
   'err.localNoModels':
-    'Il server risponde ma non elenca alcun modello di chat. Scaricane o caricane uno prima (per esempio ollama pull llama3.2).',
+    'Il server risponde, ma non elenca alcun modello utilizzabile: né chat, né immagini, né voce. Caricane prima uno (per esempio ollama pull llama3.2).',
+  'err.localHeader':
+    'Questa intestazione non può essere inviata: {name}. Usa un nome semplice (lettere, cifre, trattini) che il browser consente, con un valore su una sola riga.',
   'err.localRun':
-    'Il tuo server locale non ha risposto. Controlla che sia ancora attivo e accetti questa pagina (Impostazioni → Fornitori → Server locale).',
+    'Il tuo server non ha risposto. Controlla che sia ancora in esecuzione e accetti questa pagina (Impostazioni → Fornitori).',
   'err.run':
     'Non è stato possibile completare la risposta. Riprova; se succede ancora, controlla il fornitore e i suoi modelli nelle impostazioni.',
   'tiers.title': 'Modelli',

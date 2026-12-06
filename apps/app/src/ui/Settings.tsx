@@ -10,8 +10,8 @@ import type { RolePicks } from '../models/rank.ts'
 import type { RoleFallback, RoleModel } from '../models/roles.ts'
 import { useListings, useModels } from '../models/store.ts'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
-import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
-import type { ProviderId } from '../providers/types.ts'
+import { PROVIDERS, newServerProvider, providerRows } from '../providers/registry.ts'
+import { isServerProvider, type ProviderId } from '../providers/types.ts'
 import { deviceModelsGpuBuilt } from '../device-models/client.ts'
 import { DEVICE_IMAGE_MODEL, DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
 import type { useInstall } from '../pwa/use-install.ts'
@@ -164,6 +164,7 @@ const ProviderRow = ({
   const [state, setState] = useState<'idle' | 'checking' | 'ok'>('idle')
   const [error, setError] = useState<ProviderError | undefined>()
   const onDevice = PROVIDERS[id].onDevice === true
+  const server = isServerProvider(id)
   const recheck = async () => {
     setState('checking')
     setError(undefined)
@@ -185,7 +186,7 @@ const ProviderRow = ({
           </span>
         ) : null}
       </div>
-      <p className="muted small">{t(PROVIDERS[id].blurb)}</p>
+      <p className="muted small">{t(server ? 'srv.rowBlurb' : PROVIDERS[id].blurb)}</p>
       {connected ? (
         <div className="prow__actions">
           {!operator && (
@@ -196,6 +197,17 @@ const ProviderRow = ({
           <button type="button" className="btn btn--small" onClick={onModels}>
             {t('set.models')}
           </button>
+          {server && (
+            // One of the person's servers: its form again - the address, the name, the rest.
+            <button
+              type="button"
+              className="btn btn--small"
+              data-testid="server-edit"
+              onClick={onConnect}
+            >
+              {t('srv.edit')}
+            </button>
+          )}
           {onDevice ? (
             // The models on the device: download another, delete one.
             <button type="button" className="btn btn--small" onClick={onConnect}>
@@ -217,11 +229,13 @@ const ProviderRow = ({
             onClick={() => {
               const question = onDevice
                 ? t('device.removeConfirm')
-                : t('set.removeConfirm', { provider: PROVIDERS[id].label })
+                : server
+                  ? t('srv.removeConfirm', { server: PROVIDERS[id].label })
+                  : t('set.removeConfirm', { provider: PROVIDERS[id].label })
               if (window.confirm(question)) void onRemove()
             }}
           >
-            {t(onDevice ? 'device.remove' : 'set.remove')}
+            {t(onDevice ? 'device.remove' : server ? 'common.delete' : 'set.remove')}
           </button>
         </div>
       ) : (
@@ -237,6 +251,27 @@ const ProviderRow = ({
         </p>
       )}
       {error && <ErrorText error={error} />}
+    </li>
+  )
+}
+
+/**
+ * "Your server (OpenAI-compatible)": the row that adds one more of the person's servers - each
+ * one added is a row of its own above it.
+ */
+const AddServerRow = ({ onAdd }: { onAdd: () => void }) => {
+  const { t } = useI18n()
+  return (
+    <li className="card prow" data-provider="add-server">
+      <div className="prow__head">
+        <span className="prow__name">{PROVIDERS.local.label}</span>
+      </div>
+      <p className="muted small">{t('prov.local')}</p>
+      <div className="prow__actions">
+        <button type="button" className="btn btn--small" data-testid="add-server" onClick={onAdd}>
+          {t('srv.add')}
+        </button>
+      </div>
     </li>
   )
 }
@@ -679,19 +714,23 @@ export const SettingsScreen = ({
               {t('set.providers')}
             </h2>
             <ul className="prows" role="list">
-              {PROVIDER_ORDER.map((id) => (
-                <ProviderRow
-                  key={id}
-                  id={id}
-                  connected={connected.includes(id)}
-                  operator={operator === id}
-                  onUse={() => onUse(id)}
-                  onConnect={() => onConnect(id)}
-                  onModels={() => onModels(id)}
-                  onRecheck={() => onRecheck(id)}
-                  onRemove={() => onRemove(id)}
-                />
-              ))}
+              {providerRows(connected).map((id) =>
+                id === 'add-server' ? (
+                  <AddServerRow key={id} onAdd={() => onConnect(newServerProvider())} />
+                ) : (
+                  <ProviderRow
+                    key={id}
+                    id={id}
+                    connected={connected.includes(id)}
+                    operator={operator === id}
+                    onUse={() => onUse(id)}
+                    onConnect={() => onConnect(id)}
+                    onModels={() => onModels(id)}
+                    onRecheck={() => onRecheck(id)}
+                    onRemove={() => onRemove(id)}
+                  />
+                ),
+              )}
             </ul>
           </section>
         )}

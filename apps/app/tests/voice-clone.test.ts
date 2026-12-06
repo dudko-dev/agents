@@ -5,12 +5,7 @@ import { VoiceServerUnreached, isServerUnreached, withReadFallback } from '../sr
 import { canSpeak, providerVoice, resolveVoiceProvider, voiceModels } from '../src/models/voice.ts'
 import { ProviderError } from '../src/providers/errors.ts'
 import { parseLocalModels } from '../src/providers/list/local.ts'
-import {
-  LOCAL_SPEECH_ID,
-  local,
-  localVoiceBaseOf,
-  localVoiceKeyOf,
-} from '../src/providers/local.ts'
+import { LOCAL_SPEECH_ID, local } from '../src/providers/local.ts'
 import { CLIP_LIMITS, MAX_OWN_VOICES, parseOwnVoices } from '../src/voice-clone/own.ts'
 import {
   VoiceInputRefused,
@@ -29,7 +24,7 @@ import type { OwnVoice } from '../src/voice-clone/own.ts'
 /**
  * "A voice of your own" (Settings → Voice, or `make_voice` in the chat): a voice made on the
  * person's OWN server from their clip, read aloud with. The chat's guard (only a recording the
- * person sent in this chat, unchanged), where the clip goes (the voice server only - the
+ * person sent in this chat, unchanged), where the clip goes (that one server only - the
  * key only to the server itself), the two server shapes (vLLM-Omni, Chatterbox TTS API), the
  * speech model of the listing, the voices a reading may use, and the fallback to the device's
  * voice when the server does not answer.
@@ -60,7 +55,7 @@ const makeVoice = (deps: Partial<VoiceToolDeps> & Pick<VoiceToolDeps, 'clips'>) 
   const tools = createVoiceTools({
     chat: () => 'chat-1',
     read: async () => undefined,
-    credential: async () => ({ baseUrl: BASE }),
+    server: async () => ({ id: 'main', credential: { baseUrl: BASE } }),
     api: () => 'vllm',
     voices: () => [],
     add: () => {},
@@ -154,8 +149,8 @@ describe("make_voice: only the person's own recording of this chat, at their req
       /takes no recordings/,
     )
     await assert.rejects(
-      makeVoice({ clips, read, create, credential: async () => undefined })(ok),
-      /no local server/,
+      makeVoice({ clips, read, create, server: async () => undefined })(ok),
+      /none of the user's own servers/,
     )
     assert.equal(sent, 0)
   })
@@ -163,20 +158,21 @@ describe("make_voice: only the person's own recording of this chat, at their req
     const clips = new PersonClips()
     await clips.note('chat-1', '/attachments/voice-1.webm', RECORDING)
     const { calls, fetchImpl } = recorder()
+    const added: OwnVoice[] = []
+    // The server that speaks (`ownVoiceServer`): the clip goes there, the record names it.
     await makeVoice({
       clips,
       read,
-      credential: async () => ({
-        baseUrl: 'http://localhost:11434/v1',
-        voiceUrl: 'http://127.0.0.1:8004',
-      }),
+      server: async () => ({ id: 'voice', credential: { baseUrl: 'http://127.0.0.1:8004' } }),
       api: () => 'chatterbox',
+      add: (v) => added.push(v),
       create: (input) => createServerVoice({ ...input, fetchImpl }),
     })({ path: '/attachments/voice-1.webm', name: 'Me' })
     assert.deepEqual(
       calls.map((c) => c.url),
       ['http://127.0.0.1:8004/v1/voices'],
     )
+    assert.equal(added[0]?.server, 'voice')
   })
   test('the registry: a clip by its chat, its path and its bytes', async () => {
     const clips = new PersonClips()
@@ -301,16 +297,11 @@ describe('the server shapes', () => {
   })
 })
 
-describe('where the clip goes: the voice server only', () => {
-  test('a separate voice server: every request there, never the key', async () => {
-    const credential = {
-      baseUrl: 'http://localhost:11434/v1',
-      apiKey: KEY,
-      voiceUrl: 'http://127.0.0.1:8004',
-    }
-    assert.equal(localVoiceBaseOf(credential), 'http://127.0.0.1:8004/v1')
-    assert.equal(localVoiceKeyOf(credential), undefined)
-    assert.equal(localVoiceKeyOf({ baseUrl: BASE, apiKey: KEY }), KEY)
+describe('where the clip goes: that server only', () => {
+  test("another of the person's servers: every request there, never the first one's key", async () => {
+    // Speech on another address is another server (`local:<id>`) with a credential of its own:
+    // the first server's key is nowhere in it.
+    const credential = { baseUrl: 'http://127.0.0.1:8004' }
     const { calls, fetchImpl } = recorder()
     await createServerVoice({
       credential,
@@ -330,12 +321,12 @@ describe('where the clip goes: the voice server only', () => {
       assert.ok(!JSON.stringify([...new Headers(c.init?.headers)]).includes(KEY))
     }
   })
-  test('the voice server address by the same rules: a LAN http address is refused, nothing sent', async () => {
+  test("the server's address by the same rules: a LAN http address is refused, nothing sent", async () => {
     const { calls, fetchImpl } = recorder()
-    for (const voiceUrl of ['http://192.168.1.2:8000', 'ftp://localhost', 'http://u:p@localhost:1'])
+    for (const baseUrl of ['http://192.168.1.2:8000', 'ftp://localhost', 'http://u:p@localhost:1'])
       await assert.rejects(
         createServerVoice({
-          credential: { baseUrl: BASE, voiceUrl },
+          credential: { baseUrl },
           api: 'vllm',
           name: 'me',
           clip: clip(),
@@ -343,7 +334,7 @@ describe('where the clip goes: the voice server only', () => {
           fetchImpl,
         }),
         (e) => e instanceof ProviderError && e.code.startsWith('local-url-'),
-        voiceUrl,
+        baseUrl,
       )
     assert.equal(calls.length, 0)
   })
@@ -399,40 +390,40 @@ describe('the speech model and the voices', () => {
       assert.ok(!LOCAL_SPEECH_ID.test(id), id)
     const models = parseLocalModels(LISTED)
     assert.deepEqual(
-      voiceModels('speech', 'local', models).map((m) => m.id),
+      voiceModels('speech', 'local:main', models).map((m) => m.id),
       ['tts-1-hd', 'Qwen/Qwen3-TTS-12Hz-1.7B-Base'],
     )
     for (const m of models.filter((x) => x.speech)) assert.equal(local.isChat(m), false, m.id)
     const named = parseLocalModels(LISTED, { speechModel: 'chatterbox-v2' })
     assert.deepEqual(
-      voiceModels('speech', 'local', named).map((m) => m.id),
+      voiceModels('speech', 'local:main', named).map((m) => m.id),
       ['chatterbox-v2'],
     )
   })
   test('it reads aloud only with a listed speech model - then under Auto as any provider', () => {
     const chatOnly = parseLocalModels({ data: [{ id: 'llama3.1:70b' }] })
     const speaks = parseLocalModels(LISTED)
-    assert.equal(canSpeak('local'), false)
-    assert.equal(canSpeak('local', [{ provider: 'local', models: chatOnly }]), false)
-    assert.equal(canSpeak('local', [{ provider: 'local', models: speaks }]), true)
+    assert.equal(canSpeak('local:main'), false)
+    assert.equal(canSpeak('local:main', [{ provider: 'local:main', models: chatOnly }]), false)
+    assert.equal(canSpeak('local:main', [{ provider: 'local:main', models: speaks }]), true)
     const of = (models: typeof speaks) =>
       resolveVoiceProvider({
         kind: 'speech',
         chosen: undefined,
-        operator: 'local',
-        connected: ['local', 'openai'],
-        listings: [{ provider: 'local', models }],
+        operator: 'local:main',
+        connected: ['local:main', 'openai'],
+        listings: [{ provider: 'local:main', models }],
       })
-    assert.equal(of(speaks), 'local')
+    assert.equal(of(speaks), 'local:main')
     assert.equal(of(chatOnly), 'openai')
   })
-  test("the voices: the person's own on the local server only; another provider never takes them", () => {
-    assert.equal(providerVoice('local', 'My voice', ['My voice']), 'My voice')
-    assert.equal(providerVoice('local', 'nova'), 'nova')
-    assert.equal(providerVoice('local', 'stranger', ['My voice']), 'alloy')
+  test("the voices: the person's own on one of their servers only; another provider never takes them", () => {
+    assert.equal(providerVoice('local:main', 'My voice', ['My voice']), 'My voice')
+    assert.equal(providerVoice('local:main', 'nova'), 'nova')
+    assert.equal(providerVoice('local:main', 'stranger', ['My voice']), 'alloy')
     assert.equal(providerVoice('openai', 'My voice', ['My voice']), 'alloy')
   })
-  test('read aloud: POST {voice server}/audio/speech with the voice; the key only to the server itself', async () => {
+  test("read aloud: POST {server}/audio/speech with the voice; each server's key only to itself", async () => {
     const seen: { url: string; auth: string | null; body: Record<string, unknown> }[] = []
     const realFetch = globalThis.fetch
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -450,11 +441,8 @@ describe('the speech model and the voices', () => {
       const { generateSpeech } = await import('ai')
       const same = await local.speech!.build('tts-1-hd', { baseUrl: BASE, apiKey: KEY })
       await generateSpeech({ model: same, text: 'Hello', voice: 'My voice', outputFormat: 'mp3' })
-      const apart = await local.speech!.build('tts-1-hd', {
-        baseUrl: BASE,
-        apiKey: KEY,
-        voiceUrl: 'http://127.0.0.1:8004',
-      })
+      // Another of the person's servers, without a key: its own address, no key at all.
+      const apart = await local.speech!.build('tts-1-hd', { baseUrl: 'http://127.0.0.1:8004' })
       await generateSpeech({ model: apart, text: 'Hello', voice: 'My voice', outputFormat: 'mp3' })
       const open = await local.speech!.build('tts-1', { baseUrl: BASE })
       await generateSpeech({ model: open, text: 'Hi', voice: 'alloy' })
@@ -466,7 +454,7 @@ describe('the speech model and the voices', () => {
           [`${BASE}/audio/speech`, null, 'alloy', 'tts-1'],
         ],
       )
-      // Its fetch is the guarded one: nothing outside the voice server leaves.
+      // Its fetch is the guarded one: nothing outside that server leaves.
       const config = (apart as unknown as { config: { fetch: typeof fetch } }).config
       seen.length = 0
       await assert.rejects(
@@ -567,7 +555,7 @@ describe("read aloud when the server does not answer: the device's voice", () =>
     assert.deepEqual(log, ['server:Hi', 'server:Yo', 'server:stop'])
   })
   test('"did not answer" is the local server\'s no-answer marker only', () => {
-    assert.equal(isServerUnreached('local', new TypeError('Failed to fetch')), true)
+    assert.equal(isServerUnreached('local:main', new TypeError('Failed to fetch')), true)
     assert.equal(isServerUnreached('openai', new TypeError('Failed to fetch')), false)
     const status = Object.assign(new Error('x'), {
       name: 'AI_APICallError',
@@ -577,6 +565,6 @@ describe("read aloud when the server does not answer: the device's voice", () =>
       requestBodyValues: {},
       isRetryable: false,
     })
-    assert.equal(isServerUnreached('local', status), false)
+    assert.equal(isServerUnreached('local:main', status), false)
   })
 })

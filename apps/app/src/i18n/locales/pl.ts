@@ -15,8 +15,25 @@ const pl: Catalog = {
   'prov.qwen': 'Modele Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi od Moonshot AI.',
   'prov.local':
-    'Twój własny serwer: Ollama, LM Studio, llama.cpp, vLLM. Zwykle bez klucza; jeśli działa na tym komputerze, nic nie opuszcza komputera.',
-  'prov.localName': 'Serwer lokalny',
+    'Twoje własne serwery zgodne z OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, brama: jeden lub kilka, do czatu, obrazów lub mowy. Zwykle bez klucza; na tym komputerze nic go nie opuszcza.',
+  'prov.localName': 'Twój serwer (zgodny z OpenAI)',
+  'srv.add': 'Dodaj serwer',
+  'srv.edit': 'Edytuj',
+  'srv.editTitle': 'Edytuj {server}',
+  'srv.rowBlurb': 'Twój własny serwer zgodny z OpenAI.',
+  'srv.removeConfirm':
+    'Usunąć {server}? Jego adres, klucz, dodatkowe nagłówki, lista modeli i własne głosy zostaną usunięte z tego urządzenia, a głosy utworzone na nim zostaną usunięte na serwerze, jeśli jego API na to pozwala.',
+  'srv.name': 'Nazwa',
+  'srv.nameHint': 'Jak aplikacja nazywa ten serwer, na przykład „Ollama” albo „Obrazy”.',
+  'srv.nameTaken': 'Inny z Twoich serwerów ma już tę nazwę.',
+  'srv.addressHelp':
+    'https:// działa z każdym hostem. Zwykłe http:// działa tylko z localhost i 127.0.0.1: ta strona jest wczytana przez https, a przeglądarka blokuje jej żądania do każdego innego adresu http (treść mieszana).',
+  'srv.keepSecret':
+    'Zostaw puste, aby zachować zapisaną wartość. Zostaje tylko, dopóki adres jest ten sam.',
+  'srv.headerName': 'Nazwa nagłówka',
+  'srv.headerValue': 'Wartość',
+  'srv.headerAdd': 'Dodaj nagłówek',
+  'srv.headerRemove': 'Usuń ten nagłówek',
   'prov.webllmName': 'Czat na tym urządzeniu',
   'prov.webllm':
     'Model czatu w twojej przeglądarce, pobrany raz z Hugging Face i GitHuba: bez klucza, a to, co do niego piszesz, zostaje na urządzeniu. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
@@ -50,9 +67,9 @@ const pl: Catalog = {
   'key.speechModel': 'Model mowy (opcjonalnie)',
   'key.speechModelHint':
     'Model, którym Twój serwer czyta na głos (POST /v1/audio/speech), na przykład tts-1-hd. Puste: na liście szukany jest model, którego nazwa to mówi.',
-  'key.voiceUrl': 'Adres serwera głosu (opcjonalnie)',
-  'key.voiceUrlHint':
-    'Jeśli mowa działa na innym Twoim serwerze (openedai-speech, Chatterbox, vLLM-Omni): jego adres, według tych samych zasad. Nie dostaje żadnego klucza. Puste: ten serwer.',
+  'key.headers': 'Dodatkowe nagłówki (opcjonalnie)',
+  'key.headersHint':
+    'Wysyłane tylko na adres tego serwera - na przykład CF-Access-Client-Id i CF-Access-Client-Secret dla bramy za Cloudflare Access. Taka brama musi też zezwalać na pochodzenie tej witryny w ustawieniach CORS.',
   'region.international': 'Międzynarodowy',
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
@@ -127,9 +144,11 @@ const pl: Catalog = {
     'Twój serwer odpowiedział obrazem pod innym adresem. Aplikacja pobiera obrazy tylko z samego serwera.',
   'err.localWindow': 'Okno kontekstu to liczba tokenów, od 2048 w górę.',
   'err.localNoModels':
-    'Serwer odpowiada, ale nie ma żadnego modelu czatu. Najpierw pobierz lub wczytaj jakiś (na przykład ollama pull llama3.2).',
+    'Serwer odpowiada, ale nie podaje żadnego przydatnego modelu - ani do czatu, ani do obrazów, ani do mowy. Najpierw wczytaj jakiś (na przykład ollama pull llama3.2).',
+  'err.localHeader':
+    'Tego nagłówka nie można wysłać: {name}. Użyj prostej nazwy (litery, cyfry, łączniki), na którą pozwala przeglądarka, z wartością w jednym wierszu.',
   'err.localRun':
-    'Twój serwer lokalny nie odpowiedział. Sprawdź, czy nadal działa i przyjmuje tę stronę (Ustawienia → Dostawcy → Serwer lokalny).',
+    'Twój serwer nie odpowiedział. Sprawdź, czy nadal działa i akceptuje tę stronę (Ustawienia → Dostawcy).',
   'err.run':
     'Nie udało się dokończyć odpowiedzi. Spróbuj ponownie; jeśli to się powtarza, sprawdź dostawcę i jego modele w ustawieniach.',
   'tiers.title': 'Modele',

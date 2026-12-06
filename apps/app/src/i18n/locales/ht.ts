@@ -15,8 +15,25 @@ const ht: Catalog = {
   'prov.qwen': 'Modèl Qwen ki soti nan Alibaba Cloud.',
   'prov.kimi': 'Modèl Kimi ki soti nan Moonshot AI.',
   'prov.local':
-    'Pwòp sèvè pa w: Ollama, LM Studio, llama.cpp, vLLM. Souvan pa gen kle; si l sou òdinatè sa a, anyen pa kite òdinatè a.',
-  'prov.localName': 'Sèvè lokal',
+    'Pwòp sèvè ou yo ki konpatib ak OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, yon pòtay: youn oswa plizyè, pou chat, imaj oswa vwa. Anjeneral san kle; sou òdinatè sa a, anyen pa kite òdinatè a.',
+  'prov.localName': 'Sèvè ou (konpatib ak OpenAI)',
+  'srv.add': 'Ajoute yon sèvè',
+  'srv.edit': 'Modifye',
+  'srv.editTitle': 'Modifye {server}',
+  'srv.rowBlurb': 'Pwòp sèvè ou ki konpatib ak OpenAI.',
+  'srv.removeConfirm':
+    'Retire {server}? Adrès li, kle li, antèt anplis yo, lis modèl yo ak pwòp vwa li yo efase sou aparèy sa a, epi vwa ki te fèt sou li yo efase sou sèvè a kote API li kapab.',
+  'srv.name': 'Non',
+  'srv.nameHint': 'Kijan aplikasyon an rele sèvè sa a, pa egzanp “Ollama” oswa “Imaj”.',
+  'srv.nameTaken': 'Yon lòt nan sèvè ou yo deja gen non sa a.',
+  'srv.addressHelp':
+    'https:// mache ak nenpòt lame. http:// senp mache sèlman ak localhost ak 127.0.0.1: paj sa a chaje an https, epi navigatè a bloke demann li yo pou nenpòt lòt adrès http (kontni melanje).',
+  'srv.keepSecret':
+    'Kite l vid pou kenbe valè ki anrejistre a. Li rete sèlman toutotan adrès la pa chanje.',
+  'srv.headerName': 'Non antèt la',
+  'srv.headerValue': 'Valè',
+  'srv.headerAdd': 'Ajoute yon antèt',
+  'srv.headerRemove': 'Retire antèt sa a',
   'prov.webllmName': 'Chat sou aparèy sa a',
   'prov.webllm':
     'Yon modèl chat nan navigatè ou, ou telechaje yon sèl fwa nan Hugging Face ak GitHub: pa gen kle, e sa ou ekri l rete sou aparèy la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
@@ -50,9 +67,9 @@ const ht: Catalog = {
   'key.speechModel': 'Modèl pawòl (si ou vle)',
   'key.speechModelHint':
     'Modèl sèvè w la itilize pou li fò (POST /v1/audio/speech), pa egzanp tts-1-hd. Vid: yo chèche nan lis li youn ki gen sa nan non li.',
-  'key.voiceUrl': 'Adrès sèvè vwa a (si ou vle)',
-  'key.voiceUrlHint':
-    'Si pawòl la ap mache sou yon lòt sèvè ou (openedai-speech, Chatterbox, vLLM-Omni): adrès li, ak menm règ yo. Li pa resevwa okenn kle. Vid: sèvè sa a.',
+  'key.headers': 'Antèt anplis (opsyonèl)',
+  'key.headersHint':
+    'Yo voye yo sèlman bay adrès sèvè sa a - pa egzanp CF-Access-Client-Id ak CF-Access-Client-Secret pou yon pòtay dèyè Cloudflare Access. Yon pòtay konsa dwe pèmèt orijin sit sa a tou nan paramèt CORS li.',
   'region.international': 'Entènasyonal',
   'region.singapore': 'Entènasyonal (Sengapou)',
   'region.china': 'Lachin',
@@ -126,9 +143,11 @@ const ht: Catalog = {
     'Sèvè w la reponn ak yon imaj nan yon lòt adrès. Aplikasyon an pran imaj sèlman nan sèvè a menm.',
   'err.localWindow': 'Fenèt kontèks la se yon kantite token, apati 2 048.',
   'err.localNoModels':
-    'Sèvè a reponn, men li pa gen okenn modèl chat. Telechaje oswa chaje youn anvan (pa egzanp ollama pull llama3.2).',
+    'Sèvè a reponn, men li pa bay okenn modèl ki ka sèvi - ni pou chat, ni pou imaj, ni pou vwa. Chaje youn anvan (pa egzanp ollama pull llama3.2).',
+  'err.localHeader':
+    'Antèt sa a pa ka voye: {name}. Sèvi ak yon non senp (lèt, chif, tirè) navigatè a pèmèt, ak yon valè sou yon sèl liy.',
   'err.localRun':
-    'Sèvè lokal ou a pa reponn. Tcheke si l ap mache toujou epi si l aksepte paj sa a (Paramèt → Founisè yo → Sèvè lokal).',
+    'Sèvè ou pa reponn. Verifye li toujou ap mache epi li aksepte paj sa a (Paramèt → Founisè).',
   'err.run':
     'Repons lan pa t ka fini. Eseye ankò; si sa kontinye rive, verifye founisè a ak modèl li yo nan paramèt yo.',
   'tiers.title': 'Modèl yo',

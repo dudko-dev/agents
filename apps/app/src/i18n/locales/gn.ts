@@ -18,8 +18,26 @@ const gn: Catalog = {
   'prov.qwen': 'Qwen modelokuéra, Alibaba Cloud mba’éva.',
   'prov.kimi': 'Kimi modelokuéra, Moonshot AI mba’éva.',
   'prov.local':
-    'Nde servidor tee: Ollama, LM Studio, llama.cpp, vLLM. Jepi ndaipóri clave; oĩramo ko computadora-pe, mba’eve nosẽi computadora-gui.',
-  'prov.localName': 'Servidor ko’ápeguáva',
+    'Nde servidor tee OpenAI ndive oñondivepáva - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, peteĩ okẽ: peteĩ térã hetave, ñomongeta, ta’ãnga térã ñe’ẽ rehe. Py’ỹinte ndaijaveguái; ko computadora-pe, mba’eve nosẽi.',
+  'prov.localName': 'Nde servidor (OpenAI ndive oñondivepáva)',
+  'srv.add': 'Embojuaju servidor',
+  'srv.edit': 'Mbosako’i',
+  'srv.editTitle': 'Mbosako’i {server}',
+  'srv.rowBlurb': 'Nde servidor tee OpenAI ndive oñondivepáva.',
+  'srv.removeConfirm':
+    '¿Embogue {server}? Hendaite, iklave, umi encabezado ambue, modelo lista ha ijehe ñe’ẽnguéra oñembogue ko mba’e’okápe guive, ha umi ñe’ẽ ojejapova’ekue ipype oñembogue servidor-pe pe API ikatúrõ.',
+  'srv.name': 'Téra',
+  'srv.nameHint':
+    'Mba’éicha ombohéra aplicación ko servidor-pe, techapyrã “Ollama” térã “Ta’ãngakuéra”.',
+  'srv.nameTaken': 'Ambue nde servidor oguereko ko téra.',
+  'srv.addressHelp':
+    'https:// omba’apo oimeraẽ host ndive. http:// mbykymi omba’apo localhost ha 127.0.0.1 ndive año: ko kuatiarogue ojehupi https rupive, ha navegador ojoko umi mba’ejerure ambue http hendaitépe (tembiaporã ojehe’áva).',
+  'srv.keepSecret':
+    'Ehejamínte nandi eñongatu hag̃ua pe valor oñeñongatúva. Opyta hendaite ndojeheróiramo añoite.',
+  'srv.headerName': 'Encabezado réra',
+  'srv.headerValue': 'Valor',
+  'srv.headerAdd': 'Embojuaju encabezado',
+  'srv.headerRemove': 'Embogue ko encabezado',
   'prov.webllmName': 'Ñemongeta ko mba’e’okápe',
   'prov.webllm':
     'Peteĩ modelo ñemongetarã nde kundahárape, oñemboguejýva peteĩ jey Hugging Face ha GitHub-gui: ndaipóri clave, ha ne remoñe’ẽva chupe opyta mba’e’okápe. Ñemongeta añoite - ndaipóri ta’ãnga, jeheka web-pe térã ñe’ẽ hese.',
@@ -53,9 +71,9 @@ const gn: Catalog = {
   'key.speechModel': 'Ñe’ẽ modelo (ndaha’éi tekotevẽ)',
   'key.speechModelHint':
     'Pe modelo nde servidor omoñe’ẽ hatãva (POST /v1/audio/speech), techapyrã tts-1-hd. Nandi: ojeheka ilístape peteĩ héra he’íva upéva.',
-  'key.voiceUrl': 'Servidor ñe’ẽ kundaharape (ndaha’éi tekotevẽ)',
-  'key.voiceUrlHint':
-    'Ñe’ẽ oñemboguatárõ ambue nde servidórpe (openedai-speech, Chatterbox, vLLM-Omni): ikundaharape, umi tekome’ẽ peteĩchapegua reheve. Ndohupytýi mba’e’oka. Nandi: ko servidor.',
+  'key.headers': 'Encabezado ambue (ndaha’éi tekotevẽ)',
+  'key.headersHint':
+    'Oñemondo ko servidor hendaitépe añoite - techapyrã CF-Access-Client-Id ha CF-Access-Client-Secret peteĩ okẽ Cloudflare Access rapykuépe g̃uarã. Upéicha okẽ omoneĩ avei ko tenda ypy CORS ñemboheko-pe.',
   'region.international': 'Tetãnguéra pa’ũ',
   'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
   'region.china': 'China',
@@ -128,9 +146,11 @@ const gn: Catalog = {
     'Nde servidor ombohovái peteĩ ta’ãnga ambue kundaharápe. Aplicación ogueru ta’ãnga servidor voi-gui año.',
   'err.localWindow': 'Contexto ovetã ha’e token papapy, 2048 guive.',
   'err.localNoModels':
-    'Servidor ombohovái, ha katu ndorekói modelo chat-pe g̃uarã. Emboguejy térã emyenyhẽ peteĩ raẽ (techapyrãrõ ollama pull llama3.2).',
+    'Servidor ombohovái, ha katu ndohechaukái mba’eveichagua modelo ojeporukuaáva - ni ñomongetarã, ni ta’ãngarã, ni ñe’ẽrã. Emoinge peteĩ raẽ (techapyrã ollama pull llama3.2).',
+  'err.localHeader':
+    'Ko encabezado ndaikatúi oñemondo: {name}. Eipuru téra mbykymi (taipykuéra, papapy, guion) navegador omoneĩva, peteĩ línea-pe valor ndive.',
   'err.localRun':
-    'Nde servidor ko’ápeguáva ndombohováiri. Ehecha oikoveha ha omoneĩha ko kuatiarogue (Ñemboheko → Me’ẽhárakuéra → Servidor ko’ápeguáva).',
+    'Nde servidor ndombohováiri. Ehecha omba’apopa gueteri ha omoneĩpa ko kuatiarogue (Ñemboheko → Me’ẽhára).',
   'err.run':
     'Mbohovái ndaikatúi oñembopaha. Eñeha’ã jey; ojejapo jeýramo, ehesa’ỹijo proveedor ha imodelokuéra ñemboheko-pe.',
   'tiers.title': 'Modelokuéra',

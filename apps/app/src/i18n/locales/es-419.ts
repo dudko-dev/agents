@@ -11,7 +11,25 @@ const es419: Catalog = {
     'No se pudo transcribir el mensaje de voz: el modelo no está en este dispositivo (descárgalo en Configuración → Voz).',
   'od.sttMissing': es['od.sttMissing'].replace('Ajustes', 'Configuración'),
   'prov.local':
-    'Tu propio servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalmente sin clave; si está en esta computadora, nada sale de la computadora.',
+    'Tus propios servidores compatibles con OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, una pasarela: uno o varios, para chat, imágenes o voz. Normalmente sin clave; en esta computadora, nada sale de la computadora.',
+  'prov.localName': 'Tu servidor (compatible con OpenAI)',
+  'srv.add': 'Añadir un servidor',
+  'srv.edit': 'Editar',
+  'srv.editTitle': 'Editar {server}',
+  'srv.rowBlurb': 'Tu propio servidor compatible con OpenAI.',
+  'srv.removeConfirm':
+    '¿Quitar {server}? Su dirección, clave, cabeceras adicionales, lista de modelos y sus propias voces se borran de este dispositivo, y las voces creadas en él se borran en el servidor cuando su API lo permite.',
+  'srv.name': 'Nombre',
+  'srv.nameHint': 'Cómo llama la app a este servidor, por ejemplo «Ollama» o «Imágenes».',
+  'srv.nameTaken': 'Otro de tus servidores tiene este nombre.',
+  'srv.addressHelp':
+    'https:// funciona con cualquier host. El http:// simple solo funciona con localhost y 127.0.0.1: esta página se sirve por https y el navegador bloquea sus solicitudes a cualquier otra dirección http (contenido mixto).',
+  'srv.keepSecret':
+    'Déjalo vacío para conservar el valor guardado. Solo se conserva mientras la dirección sea la misma.',
+  'srv.headerName': 'Nombre de la cabecera',
+  'srv.headerValue': 'Valor',
+  'srv.headerAdd': 'Añadir una cabecera',
+  'srv.headerRemove': 'Quitar esta cabecera',
   'local.help.ollamaLinux':
     'Servicio de Linux: ejecuta systemctl edit ollama.service, agrega esta línea bajo [Service], luego systemctl daemon-reload y reinicia Ollama:',
   'voice.notTranscript':

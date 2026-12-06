@@ -155,7 +155,10 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
       }
       cors(res)
       res.setHeader('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS')
-      res.setHeader('access-control-allow-headers', 'authorization, content-type')
+      res.setHeader(
+        'access-control-allow-headers',
+        req.headers['access-control-request-headers'] ?? 'authorization, content-type',
+      )
       res.writeHead(204)
       return res.end()
     }

@@ -11,7 +11,7 @@ import {
   localFactsOf,
   unreachableError,
 } from '../local.ts'
-import type { Credential, Listing, ModelInfo } from '../types.ts'
+import type { Credential, Listing, ModelInfo, ServerProviderId } from '../types.ts'
 import { id, name, tokens } from './common.ts'
 
 /**
@@ -108,6 +108,7 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
 }
 
 export const listLocal = async (
+  provider: ServerProviderId,
   credential: Credential,
   fetchImpl: Fetch,
   now = Date.now(),
@@ -127,7 +128,9 @@ export const listLocal = async (
   }
   const models = parseLocalModels(body, credential)
   // A server that answers but has no model loaded / pulled: said as that, not as a key problem.
-  if (!models.some((m) => !m.image && !m.speech && !FAMILY_DATA.local.nonChat.test(m.id)))
+  // A server of pictures only (ComfyUI / LocalAI behind a bridge) or of speech only (vLLM-Omni)
+  // is one: each of the person's servers does what its listing has - chat, pictures, speech.
+  if (!models.some((m) => m.image || m.speech || !FAMILY_DATA.local.nonChat.test(m.id)))
     throw new ProviderError('local-no-models')
-  return { provider: 'local', models, fetchedAt: now }
+  return { provider, models, fetchedAt: now }
 }

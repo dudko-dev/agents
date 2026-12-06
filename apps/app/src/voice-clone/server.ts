@@ -1,8 +1,8 @@
 import { ProviderError, errorOfStatus } from '../providers/errors.ts'
 import {
   guardedFetch,
-  localVoiceBaseOf,
-  localVoiceKeyOf,
+  localBaseUrlOf,
+  localHeadersOf,
   unreachableError,
   type AnyFetch,
 } from '../providers/local.ts'
@@ -22,8 +22,8 @@ import { CLIP_LIMITS, VOICE_NAME, type VoiceApi } from './own.ts'
  *   XTTS v2 clip, Chatterbox TTS Server's predefined voices, a CosyVoice speaker): nothing is sent;
  *   deleting it only forgets it here.
  *
- * Every request goes through the server's guarded fetch (under the voice server's address only,
- * no redirect), with the key only when the voice server IS the server (`localVoiceKeyOf`).
+ * Every request goes through THAT server's guarded fetch (under its address only, no redirect),
+ * with its own key only - the server of the voice is one of the person's servers, chosen.
  * Who may start one (the owner's call, 2026-12-06: the person's explicit instruction and their own
  * recording are the consent): the person in Settings → Voice, or the person's explicit request in
  * the chat with a clip THEY attached or recorded there (`make_voice`, `tool.ts` - its guard).
@@ -66,16 +66,16 @@ const fileNameOf = (clip: Blob): string => {
   return `clip.${ext}`
 }
 
-/** The voice server's fetch: under its address only; its key only when it is the server itself. */
+/** The server's fetch: under its address only, with its own key only. */
 const voiceFetch = (
   credential: Credential,
   fetchImpl: AnyFetch,
 ): { base: string; send: AnyFetch; headers: Record<string, string> } => {
-  const base = localVoiceBaseOf(credential)
-  const key = localVoiceKeyOf(credential)
+  const base = localBaseUrlOf(credential)
+  const key = credential.apiKey || undefined
   return {
     base,
-    send: guardedFetch(base, fetchImpl),
+    send: guardedFetch(base, fetchImpl, localHeadersOf(credential)),
     headers: key ? { authorization: `Bearer ${key}` } : {},
   }
 }

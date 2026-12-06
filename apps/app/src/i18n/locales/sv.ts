@@ -15,8 +15,25 @@ const sv: Catalog = {
   'prov.qwen': 'Qwen-modeller från Alibaba Cloud.',
   'prov.kimi': 'Kimi-modeller från Moonshot AI.',
   'prov.local':
-    'Din egen server: Ollama, LM Studio, llama.cpp, vLLM. Oftast ingen nyckel; körs den på den här datorn lämnar inget datorn.',
-  'prov.localName': 'Lokal server',
+    'Dina egna OpenAI-kompatibla servrar - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, en gateway: en eller flera, för chatt, bilder eller tal. Oftast utan nyckel; på den här datorn lämnar inget datorn.',
+  'prov.localName': 'Din server (OpenAI-kompatibel)',
+  'srv.add': 'Lägg till en server',
+  'srv.edit': 'Redigera',
+  'srv.editTitle': 'Redigera {server}',
+  'srv.rowBlurb': 'Din egen OpenAI-kompatibla server.',
+  'srv.removeConfirm':
+    'Ta bort {server}? Adress, nyckel, extra rubriker, modellista och egna röster raderas från den här enheten, och rösterna som skapats på den raderas på servern där dess API kan.',
+  'srv.name': 'Namn',
+  'srv.nameHint': 'Vad appen kallar servern, till exempel ”Ollama” eller ”Bilder”.',
+  'srv.nameTaken': 'En annan av dina servrar har det här namnet.',
+  'srv.addressHelp':
+    'https:// fungerar med alla värdar. Vanlig http:// fungerar bara med localhost och 127.0.0.1: den här sidan hämtas över https, och webbläsaren blockerar dess förfrågningar till alla andra http-adresser (blandat innehåll).',
+  'srv.keepSecret':
+    'Lämna tomt för att behålla det sparade värdet. Det behålls bara så länge adressen är densamma.',
+  'srv.headerName': 'Rubriknamn',
+  'srv.headerValue': 'Värde',
+  'srv.headerAdd': 'Lägg till en rubrik',
+  'srv.headerRemove': 'Ta bort den här rubriken',
   'prov.webllmName': 'Chatt på den här enheten',
   'prov.webllm':
     'En chattmodell i din webbläsare, nedladdad en gång från Hugging Face och GitHub: ingen nyckel, och det du skriver till den stannar på enheten. Bara chatt - inga bilder, webbsökning eller röst genom den.',
@@ -51,9 +68,9 @@ const sv: Catalog = {
   'key.speechModel': 'Talmodell (valfritt)',
   'key.speechModelHint':
     'Modellen din server läser upp med (POST /v1/audio/speech), till exempel tts-1-hd. Tomt: en vars namn säger det hittas i listan.',
-  'key.voiceUrl': 'Adress till talserver (valfritt)',
-  'key.voiceUrlHint':
-    'Om tal körs på en annan av dina servrar (openedai-speech, Chatterbox, vLLM-Omni): dess adress, enligt samma regler. Den får ingen nyckel. Tomt: den här servern.',
+  'key.headers': 'Extra rubriker (valfritt)',
+  'key.headersHint':
+    'Skickas bara till den här serverns adress - till exempel CF-Access-Client-Id och CF-Access-Client-Secret för en gateway bakom Cloudflare Access. En sådan gateway måste också tillåta den här webbplatsens ursprung i sina CORS-inställningar.',
   'region.international': 'Internationell',
   'region.singapore': 'Internationell (Singapore)',
   'region.china': 'Kina',
@@ -130,9 +147,11 @@ const sv: Catalog = {
     'Din server svarade med en bild på en annan adress. Appen hämtar bilder bara från själva servern.',
   'err.localWindow': 'Kontextfönstret är ett antal token, från 2 048 och uppåt.',
   'err.localNoModels':
-    'Servern svarar men har ingen chattmodell. Hämta eller läs in en först (till exempel ollama pull llama3.2).',
+    'Servern svarar men listar ingen användbar modell - varken för chatt, bilder eller tal. Läs in en först (till exempel ollama pull llama3.2).',
+  'err.localHeader':
+    'Den här rubriken kan inte skickas: {name}. Använd ett enkelt namn (bokstäver, siffror, bindestreck) som webbläsaren tillåter, med ett värde på en rad.',
   'err.localRun':
-    'Din lokala server svarade inte. Kontrollera att den fortfarande körs och godtar den här sidan (Inställningar → Leverantörer → Lokal server).',
+    'Din server svarade inte. Kontrollera att den fortfarande körs och accepterar den här sidan (Inställningar → Leverantörer).',
   'err.run':
     'Svaret kunde inte slutföras. Försök igen; händer det igen, kontrollera leverantören och dess modeller under Inställningar.',
   'tiers.title': 'Modeller',

@@ -7,7 +7,7 @@ import {
 import { useI18n } from '../../i18n/react.tsx'
 import { canSpeak, canTranscribe } from '../../models/voice.ts'
 import { PROVIDERS } from '../../providers/registry.ts'
-import type { ProviderId } from '../../providers/types.ts'
+import { isServerProvider, type ProviderId } from '../../providers/types.ts'
 import type { VoiceSettings, VoiceSide } from '../../state/use-voice.ts'
 import { formatBytes } from '../../i18n/format.ts'
 import {
@@ -22,6 +22,7 @@ import {
 import { deviceModelsBuilt, useDeviceModel, useWebgpu } from '../../device-models/client.ts'
 import { DeviceModel } from './DeviceModel.tsx'
 import { OwnVoices } from './OwnVoices.tsx'
+import { voicesOn } from '../../voice-clone/own.ts'
 import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
 
@@ -133,8 +134,12 @@ export default function VoiceSection({
   const sttCost = stt.provider ? PROVIDERS[stt.provider].transcription?.cost : undefined
   const ttsCost = tts.provider ? PROVIDERS[tts.provider].speech?.cost : undefined
   const ttsVoices = tts.provider ? (PROVIDERS[tts.provider].speech?.voices ?? []) : []
-  // The local server's voices also the person's own - a cloned one says so.
-  const ownVoices = tts.provider === 'local' ? voice.ownVoices : []
+  // One of the person's servers reads: its voices are also the person's own there - a cloned
+  // one says so.
+  const ownVoices = voicesOn(
+    voice.ownVoices,
+    tts.provider && isServerProvider(tts.provider) ? tts.provider : undefined,
+  )
   const canBrowser = browserRecognizes()
   const canRead = speechSynthesisSupported()
   const ofLanguage = voicesOf(voices, locale)
@@ -433,7 +438,7 @@ export default function VoiceSection({
         )}
       </div>
       <OwnVoices
-        localConnected={connected.includes('local')}
+        server={voice.ownServer}
         voices={voice.ownVoices}
         onVoices={voice.onOwnVoices}
         api={voice.voiceApi}

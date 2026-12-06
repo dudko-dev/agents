@@ -4,7 +4,8 @@ import { FILE_LIMITS } from '../files/limits.ts'
 import { MCP_LIMITS } from '../mcp/servers.ts'
 import { UNZIP_LIMITS, type UnzipLimits } from '../files/unzip.ts'
 import { ZIP_LIMITS } from '../files/zip.ts'
-import { PROVIDER_IDS } from '../providers/types.ts'
+import { PROVIDER_IDS, isProviderId, type ProviderId } from '../providers/types.ts'
+import { MAX_SERVERS } from '../providers/servers.ts'
 
 /**
  * The backup file: ONE ZIP archive (`agent-backup-2026-11-29.zip`) made by the app's own writer
@@ -394,7 +395,13 @@ const modelId = label(200).min(1)
 export const ModelsSchema = z
   .array(
     z.strictObject({
-      provider: z.enum(PROVIDER_IDS),
+      // A built-in provider, one of the person's servers (`local:<id>`), or - a backup from
+      // before several servers - its one `local`, restored as the first server.
+      provider: z
+        .string()
+        .max(64)
+        .refine((p) => isProviderId(p) || p === 'local')
+        .transform((p) => p as ProviderId),
       overrides: z.strictObject({
         smart: modelId.optional(),
         medium: modelId.optional(),
@@ -403,7 +410,7 @@ export const ModelsSchema = z
       imageModel: modelId.optional(),
     }),
   )
-  .max(PROVIDER_IDS.length)
+  .max(PROVIDER_IDS.length + MAX_SERVERS + 1)
 export type ModelChoices = z.infer<typeof ModelsSchema>[number]
 
 export const SkillsSchema = z.array(

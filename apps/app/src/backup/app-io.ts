@@ -5,7 +5,7 @@ import { getLessonsStore } from '../memory/lesson-store.ts'
 import { getFactsStore } from '../memory/store.ts'
 import { readRecords, writeRecords } from '../mcp/records.ts'
 import { modelsStore } from '../models/store.ts'
-import { PROVIDER_IDS, isOnDeviceProvider } from '../providers/types.ts'
+import { PROVIDER_IDS, isOnDeviceProvider, isServerProvider } from '../providers/types.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { getSkillsStore } from '../skills/store.ts'
 import { getModels, type ModelsRecord } from '../state/models-db.ts'
@@ -69,7 +69,9 @@ export const appBackupSource = (): BackupSource => ({
   settings: () => readSettings(),
   models: async () => {
     const out: ModelChoices[] = []
-    for (const provider of PROVIDER_IDS) {
+    // Every built-in provider's record and every connected server's.
+    const servers = (await connectedProviders()).filter(isServerProvider)
+    for (const provider of [...PROVIDER_IDS, ...servers]) {
       // "Chat on this device": its models are this device's downloads, never in a backup.
       if (isOnDeviceProvider(provider)) continue
       const record = await getModels(provider)

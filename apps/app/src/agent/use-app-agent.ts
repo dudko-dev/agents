@@ -24,7 +24,7 @@ import { deviceImageModel, deviceTranscriptionModel } from '../device-models/ada
 import { DEVICE_MODELS, IMAGE_BOUND_MS, type DeviceModelId } from '../device-models/models.ts'
 import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
-import type { ProviderId } from '../providers/types.ts'
+import { serverIdOf, type ProviderId, type ServerProviderId } from '../providers/types.ts'
 import { onFreeze } from '../state/other-tabs.ts'
 import { getCredential } from '../state/vault.ts'
 import { STORAGE } from '../storage.ts'
@@ -181,10 +181,11 @@ export const useAppAgent = (options: {
   locale: string
   languageName: string
   /**
-   * The person's local server is connected: `make_voice` is mounted (a voice for read aloud from
-   * the person's own recording in this chat - `voice-clone/tool.ts`).
+   * The person's server a voice of their own is made on (`ownVoiceServer`): with one,
+   * `make_voice` is mounted (a voice for read aloud from the person's own recording in this chat -
+   * `voice-clone/tool.ts`), and it goes to THAT server with ITS key only.
    */
-  ownVoice?: boolean
+  ownServer?: ServerProviderId
 }) => {
   const { picks, image, transcription, listings, versions } = options
   // The helpers' profiles: from the listings of more than one provider (none with one).
@@ -362,12 +363,18 @@ export const useAppAgent = (options: {
   // A voice of the person's own from THEIR recording in this chat, on their own server - only
   // a clip the person sent here (`getPersonClips`, filled by `ChatRoute`'s send), never a file a
   // tool, a page or an MCP server wrote (`voice-clone/tool.ts`).
+  const ownServerRef = useRef(options.ownServer)
+  ownServerRef.current = options.ownServer
   const [voiceTools] = useState(() =>
     createVoiceTools({
       clips: getPersonClips(),
       chat: () => session.current,
       read: (path) => readBytes(files, path),
-      credential: () => getCredential('local'),
+      server: async () => {
+        const server = ownServerRef.current
+        const credential = server ? await getCredential(server) : undefined
+        return server && credential ? { id: serverIdOf(server), credential } : undefined
+      },
       api: () => readSettings().voiceApi,
       voices: () => readSettings().ownVoices,
       add: (voice) =>
@@ -486,7 +493,7 @@ export const useAppAgent = (options: {
         ...(extras.facts ? memoryTools : {}),
         // Read-only: the core's default lets them run without a card - not in CONSENT_RULES.
         ...(extras.localSearch ? knowledgeTools : {}),
-        ...(options.ownVoice ? voiceTools : {}),
+        ...(options.ownServer ? voiceTools : {}),
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
@@ -588,13 +595,13 @@ export const useAppAgent = (options: {
       learning,
       knowledgeTools,
       hosted,
-      options.ownVoice,
+      options.ownServer,
       voiceTools,
     ],
   )
 
   const agent = useAgent(config, {
-    deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey, Boolean(options.ownVoice)],
+    deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey, options.ownServer ?? ''],
   })
   session.current = agent.sessionId
   modeRef.current = agent.approvalMode as ToolApprovalMode

@@ -3,7 +3,18 @@ import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
 import type { RoleModel, RoleModels } from '../models/roles.ts'
-import { REMOVED_PROVIDERS, isProviderId, type ProviderId } from '../providers/types.ts'
+import {
+  REMOVED_PROVIDERS,
+  isProviderId,
+  serverProvider,
+  type ProviderId,
+} from '../providers/types.ts'
+import {
+  MIGRATED_SERVER_ID,
+  parseServers,
+  setServers,
+  type ServerEntry,
+} from '../providers/servers.ts'
 import {
   DEFAULT_DEVICE_STT,
   DEVICE_STT_MODELS,
@@ -59,7 +70,7 @@ export const MODEL_ENGINES = ['provider', 'device'] as const
 export type ModelEngine = (typeof MODEL_ENGINES)[number]
 
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
-export const SETTINGS_VERSION = 4
+export const SETTINGS_VERSION = 5
 
 /**
  * What the user chose that is not a secret: the UI language, the provider for each capability,
@@ -102,6 +113,12 @@ export interface AppSettings {
    * when more than one provider is connected (`acrossOn`); with one, nothing changes.
    */
   autoAcross?: boolean
+  /**
+   * The person's own OpenAI-compatible servers ("Your server"), in the order they were added: each
+   * one's id (its provider is `local:<id>`) and the name the person gave it. Their addresses and
+   * keys are each one's credential in the vault. Since version 5 (one server, `local`, before).
+   */
+  servers: ServerEntry[]
   /** The skills switched off (built-in or the person's own), by name. */
   skillsOff: string[]
   /**
@@ -214,6 +231,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   v: SETTINGS_VERSION,
   language: 'auto',
   roles: {},
+  servers: [],
   approvalMode: 'ask-writes',
   imageGeneration: true,
   imageEngine: 'provider',
@@ -277,7 +295,50 @@ export const migrateSettings = (stored: Record<string, unknown>): Record<string,
       ...(typeof id === 'string' && id ? { chatModel: { provider: chat, id } } : {}),
     }
   }
+  if (value.v === 4) value = { ...withServerIds(value), v: 5 }
   return value
+}
+
+/**
+ * Version 5: the one "Local server" (`local`) became the first of the person's servers,
+ * `local:main` (`MIGRATED_SERVER_ID`): every place a provider is named - a role, a model choice,
+ * why Search by meaning turned off - names it so, and its own voices are that server's. Its name
+ * and, when it had "Speech on another server", the second server come with its credential
+ * (`state/servers-migrate.ts`: the vault is not read here).
+ */
+export const withServerIds = (value: Record<string, unknown>): Record<string, unknown> => {
+  const moved = serverProvider(MIGRATED_SERVER_ID)
+  const provider = (p: unknown) => (p === 'local' ? moved : p)
+  const choice = (c: unknown) =>
+    c && typeof c === 'object' && !Array.isArray(c)
+      ? {
+          ...(c as Record<string, unknown>),
+          provider: provider((c as Record<string, unknown>).provider),
+        }
+      : c
+  const out: Record<string, unknown> = { ...value }
+  if (value.roles && typeof value.roles === 'object' && !Array.isArray(value.roles))
+    out.roles = Object.fromEntries(
+      Object.entries(value.roles as Record<string, unknown>).map(([k, v]) => [k, provider(v)]),
+    )
+  if (value.roleModels && typeof value.roleModels === 'object' && !Array.isArray(value.roleModels))
+    out.roleModels = Object.fromEntries(
+      Object.entries(value.roleModels as Record<string, unknown>).map(([k, v]) => [k, choice(v)]),
+    )
+  for (const key of [
+    'chatModel',
+    'searchModel',
+    'transcriptionModel',
+    'speechModel',
+    'embeddingModel',
+    'semanticOff',
+  ])
+    if (key in value) out[key] = choice(value[key])
+  if (Array.isArray(value.ownVoices))
+    out.ownVoices = value.ownVoices.map((v) =>
+      v && typeof v === 'object' && !('server' in v) ? { ...v, server: MIGRATED_SERVER_ID } : v,
+    )
+  return out
 }
 
 /** A stored `{ provider, id }`, checked: a provider the app offers, an id of a sane length. */
@@ -399,6 +460,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     voiceApi: VOICE_APIS.includes(value.voiceApi as VoiceApi)
       ? (value.voiceApi as VoiceApi)
       : 'vllm',
+    servers: parseServers(value.servers),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,
@@ -409,11 +471,15 @@ export const parseSettings = (raw: string | null): AppSettings => {
 }
 
 export const readSettings = (): AppSettings => {
+  let settings: AppSettings
   try {
-    return parseSettings(localStorage.getItem(KEY))
+    settings = parseSettings(localStorage.getItem(KEY))
   } catch {
-    return { ...DEFAULT_SETTINGS }
+    settings = { ...DEFAULT_SETTINGS }
   }
+  // The servers' names, wherever a provider's name is shown, are the settings' as read now.
+  setServers(settings.servers)
+  return settings
 }
 
 export const writeSettings = (settings: AppSettings): void => {
@@ -442,6 +508,7 @@ export const updateSettings = (patch: SettingsPatch): AppSettings => {
     v: SETTINGS_VERSION,
   }
   writeSettings(next)
+  setServers(next.servers)
   for (const listener of written) listener(next)
   return next
 }

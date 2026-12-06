@@ -53,7 +53,7 @@ const LISTINGS: Record<ProviderId, ModelInfo[]> = {
   deepseek: parseDeepSeekModels(fixture('deepseek-models.json')),
   qwen: parseQwenModels(fixture('qwen-models.json')),
   kimi: parseKimiModels(fixture('kimi-models.json')),
-  local: parseLocalModels(fixture('local-models.json').ollama),
+  'local:main': parseLocalModels(fixture('local-models.json').ollama),
   webllm: deviceModels(DEVICE_DOWNLOADED),
 }
 const listingsOf = (...ids: ProviderId[]): ProviderListing[] =>

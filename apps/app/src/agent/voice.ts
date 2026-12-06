@@ -8,7 +8,7 @@ import type {
 import type { Translate } from '../i18n/format.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import type { Credential, ProviderId } from '../providers/types.ts'
+import { isServerProvider, type Credential, type ProviderId } from '../providers/types.ts'
 import { providerMarker, toUserError } from '../providers/user-error.ts'
 
 /**
@@ -60,9 +60,12 @@ export class VoiceServerUnreached extends Error {
   override readonly name = 'VoiceServerUnreached'
 }
 
-/** Whether a failed speech call is the local server not answering (`[provider local no-answer]`). */
+/**
+ * Whether a failed speech call is one of the person's servers not answering
+ * (`[provider local:<id> no-answer]`).
+ */
 export const isServerUnreached = (provider: ProviderId, err: unknown): boolean =>
-  provider === 'local' && providerMarker(provider, err) === '[provider local no-answer]'
+  isServerProvider(provider) && providerMarker(provider, err) === `[provider ${provider} no-answer]`
 
 const noKey = (t: Translate, what: MessageKey) =>
   new Error(t(what, { reason: t('err.unauthorized', { status: 401 }) }))

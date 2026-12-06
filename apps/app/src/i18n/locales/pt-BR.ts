@@ -15,8 +15,25 @@ const ptBR: Catalog = {
   'prov.qwen': 'Modelos Qwen da Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi da Moonshot AI.',
   'prov.local':
-    'Seu próprio servidor: Ollama, LM Studio, llama.cpp, vLLM. Em geral sem chave; se ele roda neste computador, nada sai do computador.',
-  'prov.localName': 'Servidor local',
+    'Seus próprios servidores compatíveis com OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, um gateway: um ou vários, para chat, imagens ou voz. Normalmente sem chave; neste computador, nada sai dele.',
+  'prov.localName': 'Seu servidor (compatível com OpenAI)',
+  'srv.add': 'Adicionar um servidor',
+  'srv.edit': 'Editar',
+  'srv.editTitle': 'Editar {server}',
+  'srv.rowBlurb': 'Seu próprio servidor compatível com OpenAI.',
+  'srv.removeConfirm':
+    'Remover {server}? O endereço, a chave, os cabeçalhos extras, a lista de modelos e as vozes próprias são excluídos deste dispositivo, e as vozes criadas nele são excluídas no servidor quando a API dele permite.',
+  'srv.name': 'Nome',
+  'srv.nameHint': 'Como o app chama este servidor, por exemplo “Ollama” ou “Imagens”.',
+  'srv.nameTaken': 'Outro dos seus servidores tem este nome.',
+  'srv.addressHelp':
+    'https:// funciona com qualquer host. O http:// simples só funciona com localhost e 127.0.0.1: esta página é servida por https e o navegador bloqueia as solicitações dela para qualquer outro endereço http (conteúdo misto).',
+  'srv.keepSecret':
+    'Deixe vazio para manter o valor salvo. Ele só é mantido enquanto o endereço for o mesmo.',
+  'srv.headerName': 'Nome do cabeçalho',
+  'srv.headerValue': 'Valor',
+  'srv.headerAdd': 'Adicionar um cabeçalho',
+  'srv.headerRemove': 'Remover este cabeçalho',
   'prov.webllmName': 'Chat neste dispositivo',
   'prov.webllm':
     'Um modelo de chat no seu navegador, baixado uma vez do Hugging Face e do GitHub: sem chave, e o que você escreve para ele fica no dispositivo. Só chat - sem imagens, busca na web ou voz por ele.',
@@ -50,9 +67,9 @@ const ptBR: Catalog = {
   'key.speechModel': 'Modelo de voz (opcional)',
   'key.speechModelHint':
     'O modelo com que o seu servidor lê em voz alta (POST /v1/audio/speech), por exemplo tts-1-hd. Vazio: procura-se na lista um cujo nome indique isso.',
-  'key.voiceUrl': 'Endereço do servidor de voz (opcional)',
-  'key.voiceUrlHint':
-    'Se a voz roda em outro servidor seu (openedai-speech, Chatterbox, vLLM-Omni): o endereço dele, pelas mesmas regras. Ele não recebe nenhuma chave. Vazio: este servidor.',
+  'key.headers': 'Cabeçalhos extras (opcional)',
+  'key.headersHint':
+    'Enviados só para o endereço deste servidor - por exemplo CF-Access-Client-Id e CF-Access-Client-Secret para um gateway atrás do Cloudflare Access. Esse gateway também precisa permitir a origem deste site nas configurações de CORS.',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
@@ -128,9 +145,11 @@ const ptBR: Catalog = {
     'Seu servidor respondeu com uma imagem em outro endereço. O app só pega imagens do próprio servidor.',
   'err.localWindow': 'A janela de contexto é um número de tokens, a partir de 2.048.',
   'err.localNoModels':
-    'O servidor responde, mas não tem nenhum modelo de chat. Baixe ou carregue um primeiro (por exemplo, ollama pull llama3.2).',
+    'O servidor responde, mas não lista nenhum modelo utilizável - nem de chat, nem de imagens, nem de voz. Carregue um primeiro (por exemplo ollama pull llama3.2).',
+  'err.localHeader':
+    'Este cabeçalho não pode ser enviado: {name}. Use um nome simples (letras, números, hifens) que o navegador permita, com um valor em uma linha só.',
   'err.localRun':
-    'Seu servidor local não respondeu. Verifique se ele ainda está rodando e aceita esta página (Configurações → Provedores → Servidor local).',
+    'Seu servidor não respondeu. Verifique se ele ainda está rodando e aceita esta página (Configurações → Provedores).',
   'err.run':
     'Não foi possível concluir a resposta. Tente de novo; se continuar acontecendo, confira o provedor e os modelos dele nas configurações.',
   'tiers.title': 'Modelos',

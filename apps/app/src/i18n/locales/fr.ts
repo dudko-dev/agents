@@ -15,8 +15,25 @@ const fr: Catalog = {
   'prov.qwen': "Modèles Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Modèles Kimi de Moonshot AI.',
   'prov.local':
-    'Votre propre serveur : Ollama, LM Studio, llama.cpp, vLLM. En général sans clé ; s’il tourne sur cet ordinateur, rien ne quitte l’ordinateur.',
-  'prov.localName': 'Serveur local',
+    'Vos propres serveurs compatibles OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, une passerelle : un ou plusieurs, pour le chat, les images ou la voix. En général sans clé ; sur cet ordinateur, rien n’en sort.',
+  'prov.localName': 'Votre serveur (compatible OpenAI)',
+  'srv.add': 'Ajouter un serveur',
+  'srv.edit': 'Modifier',
+  'srv.editTitle': 'Modifier {server}',
+  'srv.rowBlurb': 'Votre propre serveur compatible OpenAI.',
+  'srv.removeConfirm':
+    'Retirer {server} ? Son adresse, sa clé, ses en-têtes supplémentaires, sa liste de modèles et ses propres voix sont supprimés de cet appareil, et les voix créées sur lui sont supprimées sur le serveur quand son API le permet.',
+  'srv.name': 'Nom',
+  'srv.nameHint': 'Le nom de ce serveur dans l’app, par exemple « Ollama » ou « Images ».',
+  'srv.nameTaken': 'Un autre de vos serveurs porte ce nom.',
+  'srv.addressHelp':
+    'https:// fonctionne avec n’importe quel hôte. Le http:// simple ne fonctionne qu’avec localhost et 127.0.0.1 : cette page est servie en https, et le navigateur bloque ses requêtes vers toute autre adresse http (contenu mixte).',
+  'srv.keepSecret':
+    'Laissez vide pour garder la valeur enregistrée. Elle n’est gardée que si l’adresse reste la même.',
+  'srv.headerName': 'Nom de l’en-tête',
+  'srv.headerValue': 'Valeur',
+  'srv.headerAdd': 'Ajouter un en-tête',
+  'srv.headerRemove': 'Retirer cet en-tête',
   'prov.webllmName': 'Discussion sur cet appareil',
   'prov.webllm':
     'Un modèle de discussion dans votre navigateur, téléchargé une fois depuis Hugging Face et GitHub : pas de clé, et ce que vous lui écrivez reste sur l’appareil. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
@@ -52,9 +69,9 @@ const fr: Catalog = {
   'key.speechModel': 'Modèle vocal (facultatif)',
   'key.speechModelHint':
     'Le modèle avec lequel votre serveur lit à voix haute (POST /v1/audio/speech), par exemple tts-1-hd. Vide : un modèle dont le nom l’indique est trouvé dans sa liste.',
-  'key.voiceUrl': 'Adresse du serveur vocal (facultatif)',
-  'key.voiceUrlHint':
-    'Si la voix tourne sur un autre de vos serveurs (openedai-speech, Chatterbox, vLLM-Omni) : son adresse, selon les mêmes règles. Il ne reçoit aucune clé. Vide : ce serveur.',
+  'key.headers': 'En-têtes supplémentaires (facultatif)',
+  'key.headersHint':
+    'Envoyés uniquement à l’adresse de ce serveur - par exemple CF-Access-Client-Id et CF-Access-Client-Secret pour une passerelle derrière Cloudflare Access. Une telle passerelle doit aussi autoriser l’origine de ce site dans ses réglages CORS.',
   'region.international': 'International',
   'region.singapore': 'International (Singapour)',
   'region.china': 'Chine',
@@ -131,9 +148,11 @@ const fr: Catalog = {
     'Votre serveur a répondu avec une image à une autre adresse. L’app ne prend les images que du serveur lui-même.',
   'err.localWindow': 'La fenêtre de contexte est un nombre de jetons, à partir de 2 048.',
   'err.localNoModels':
-    'Le serveur répond, mais ne liste aucun modèle de discussion. Téléchargez ou chargez-en un d’abord (par exemple ollama pull llama3.2).',
+    'Le serveur répond, mais ne liste aucun modèle utilisable - ni chat, ni images, ni voix. Chargez-en un d’abord (par exemple ollama pull llama3.2).',
+  'err.localHeader':
+    'Cet en-tête ne peut pas être envoyé : {name}. Utilisez un nom simple (lettres, chiffres, tirets) que le navigateur autorise, avec une valeur sur une ligne.',
   'err.localRun':
-    'Votre serveur local n’a pas répondu. Vérifiez qu’il tourne toujours et accepte cette page (Réglages → Fournisseurs → Serveur local).',
+    'Votre serveur n’a pas répondu. Vérifiez qu’il tourne toujours et accepte cette page (Réglages → Fournisseurs).',
   'err.run':
     'La réponse n’a pas pu être terminée. Réessayez ; si cela se répète, vérifiez le fournisseur et ses modèles dans les paramètres.',
   'tiers.title': 'Modèles',

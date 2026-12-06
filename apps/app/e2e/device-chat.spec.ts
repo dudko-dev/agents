@@ -21,7 +21,7 @@ import { expect, test } from './test.ts'
  * - someone who never opens it never loads the chunk (and the chunk's name is proved real by the
  *   flow that does open it);
  * - a browser that does not say the device's memory: only the models up to 2 GB, and why;
- * - beside a "Local server": both in Settings.
+ * - beside one of the person's servers: both in Settings.
  * `DEVICE_RENDERS=<dir>` writes the renders at 320 / 390 / 1280 px.
  */
 
@@ -504,7 +504,7 @@ test.afterEach(async () => {
   server = undefined
 })
 
-test('beside a Local server: both in Settings, each its own provider', async ({
+test("beside one of the person's servers: both in Settings, each its own provider", async ({
   page,
   baseURL,
 }) => {
@@ -513,7 +513,7 @@ test('beside a Local server: both in Settings, each its own provider', async ({
   await fakeGpu(page)
   await scriptedWorker(page)
   await page.goto('./')
-  await page.getByRole('button', { name: /^Local server/ }).click()
+  await page.getByRole('button', { name: /^Your server/ }).click()
   await page.getByLabel('Server address').fill(server.url)
   await page.getByRole('button', { name: 'Connect', exact: true }).click()
   await page.getByRole('button', { name: 'Start chatting' }).click()
@@ -527,11 +527,14 @@ test('beside a Local server: both in Settings, each its own provider', async ({
   // Both prompted, neither cloud: Smart is the person's own server's (a larger model of any size).
   await expect(page.locator('[data-tier="smart"]').first()).toHaveAttribute(
     'data-provider',
-    'local',
+    /^local:/,
   )
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
-  await expect(page.locator('[data-provider="local"] .prow__name')).toHaveText('Local server')
+  // No name typed: the server is named by its address.
+  await expect(page.locator('[data-provider^="local:"] .prow__name')).toHaveText(
+    new URL(server.url).host,
+  )
   await expect(page.locator('[data-provider="webllm"] .prow__name')).toHaveText(
     'Chat on this device',
   )

@@ -6,6 +6,14 @@
  * person chose to keep it - the clip itself on this device (`voice-clone/clips.ts`).
  */
 
+import {
+  SERVER_ID,
+  isServerProvider,
+  serverIdOf,
+  type ProviderId,
+  type ServerProviderId,
+} from '../providers/types.ts'
+
 /** How a voice was made: by which server API, or named. */
 export const VOICE_APIS = ['vllm', 'chatterbox', 'named'] as const
 export type VoiceApi = (typeof VOICE_APIS)[number]
@@ -13,6 +21,11 @@ export type VoiceApi = (typeof VOICE_APIS)[number]
 export interface OwnVoice {
   /** The voice's name on the server - what `/audio/speech` gets as `voice`. */
   name: string
+  /**
+   * Which of the person's servers holds it (its id: the provider `local:<id>`). Absent only on a
+   * record from before several servers, which the settings' version 5 gave the first one.
+   */
+  server?: string
   api: VoiceApi
   /** Made from a clip (a cloned voice), not one the server already had. */
   cloned: boolean
@@ -36,6 +49,27 @@ export const CLIP_LIMITS = {
   minRecordMs: 3_000,
 } as const
 
+/** The voices of ONE of the person's servers (none without a server). */
+export const voicesOn = (
+  voices: readonly OwnVoice[],
+  server: ServerProviderId | undefined,
+): OwnVoice[] => (server ? voices.filter((v) => v.server === serverIdOf(server)) : [])
+
+/**
+ * The server "A voice of your own" makes and keeps voices on: the one that reads aloud when it is
+ * one of the person's servers; else the first connected server that can speak (`canSpeak`), else
+ * the first connected server; none without one.
+ */
+export const ownVoiceServer = (
+  speaking: ProviderId | undefined,
+  connected: readonly ProviderId[],
+  canSpeak: (provider: ProviderId) => boolean,
+): ServerProviderId | undefined => {
+  if (speaking && isServerProvider(speaking) && connected.includes(speaking)) return speaking
+  const servers = connected.filter(isServerProvider)
+  return servers.find(canSpeak) ?? servers[0]
+}
+
 /** The stored list, checked again when read: a record that does not fit is left out. */
 export const parseOwnVoices = (value: unknown): OwnVoice[] => {
   if (!Array.isArray(value)) return []
@@ -50,6 +84,7 @@ export const parseOwnVoices = (value: unknown): OwnVoice[] => {
     seen.add(v.name)
     out.push({
       name: v.name,
+      ...(typeof v.server === 'string' && SERVER_ID.test(v.server) ? { server: v.server } : {}),
       api,
       // A named voice is never "cloned" by the app's record; a made one always is.
       cloned: api !== 'named',

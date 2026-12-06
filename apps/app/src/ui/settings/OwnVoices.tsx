@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { MessageKey } from '../../i18n/en.ts'
 import { formatBytes } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
-import { localVoiceBaseOf } from '../../providers/local.ts'
+import { localBaseUrlOf } from '../../providers/local.ts'
 import { PROVIDERS } from '../../providers/registry.ts'
 import { toUserError } from '../../providers/user-error.ts'
 import { getCredential } from '../../state/vault.ts'
@@ -11,9 +11,11 @@ import {
   CLIP_LIMITS,
   MAX_OWN_VOICES,
   VOICE_NAME,
+  voicesOn,
   type OwnVoice,
   type VoiceApi,
 } from '../../voice-clone/own.ts'
+import { serverIdOf, serverProvider, type ServerProviderId } from '../../providers/types.ts'
 import {
   VoiceInputRefused,
   createServerVoice,
@@ -46,13 +48,15 @@ const HOWS: { value: VoiceApi; label: MessageKey }[] = [
  * and asks the server to delete the voice where its API can.
  */
 export function OwnVoices({
-  localConnected,
-  voices,
+  server: serverId,
+  voices: allVoices,
   onVoices,
   api,
   onApi,
 }: {
-  localConnected: boolean
+  /** The person's server the voices are made on and kept for (`ownVoiceServer`); none: none. */
+  server: ServerProviderId | undefined
+  /** Every server's voices (a name is one voice across all of them). */
   voices: OwnVoice[]
   onVoices: (change: (stored: OwnVoice[]) => OwnVoice[]) => void
   /** Which voice API the server has (kept: the chat's `make_voice` uses it too). */
@@ -74,14 +78,17 @@ export function OwnVoices({
   const recorder = useRef<MediaRecorder | undefined>(undefined)
   const fileInput = useRef<HTMLInputElement>(null)
   const fromClip = how !== 'named'
+  const localConnected = serverId !== undefined
+  const voices = voicesOn(allVoices, serverId)
 
   // The address the clip would go to, said before anything is sent.
   useEffect(() => {
     let live = true
-    if (localConnected)
-      void getCredential('local').then((c) => {
+    setWhere('')
+    if (serverId)
+      void getCredential(serverId).then((c) => {
         try {
-          if (live && c) setWhere(localVoiceBaseOf(c))
+          if (live && c) setWhere(localBaseUrlOf(c))
         } catch {
           if (live) setWhere('')
         }
@@ -89,7 +96,7 @@ export function OwnVoices({
     return () => {
       live = false
     }
-  }, [localConnected])
+  }, [serverId])
 
   const dropClip = () => {
     recorder.current?.stop()
@@ -134,24 +141,25 @@ export function OwnVoices({
     window.setTimeout(() => rec.state === 'recording' && rec.stop(), CLIP_LIMITS.maxRecordMs)
   }
 
-  const taken = voices.some((v) => v.name === name.trim())
+  const taken = allVoices.some((v) => v.name === name.trim())
   const nameOk = VOICE_NAME.test(name.trim()) && !taken
   const ready =
     localConnected &&
     nameOk &&
     !busy &&
     !recording &&
-    voices.length < MAX_OWN_VOICES &&
+    allVoices.length < MAX_OWN_VOICES &&
     (!fromClip || !!clip)
 
   const create = async () => {
-    if (!ready) return
+    if (!ready || !serverId) return
     setBusy(true)
     setSaid(undefined)
     setError(false)
     const voiceName = name.trim()
     try {
-      const credential = await getCredential('local')
+      // This server's credential: the clip and its key go to this server only.
+      const credential = await getCredential(serverId)
       if (!credential) throw new Error('no credential')
       await createServerVoice({
         credential,
@@ -163,7 +171,14 @@ export function OwnVoices({
       const kept = fromClip && keep && clip ? await keepClip(voiceName, clip) : false
       onVoices((stored) => [
         ...stored.filter((v) => v.name !== voiceName),
-        { name: voiceName, api: how, cloned: fromClip, kept, createdAt: Date.now() },
+        {
+          name: voiceName,
+          server: serverIdOf(serverId),
+          api: how,
+          cloned: fromClip,
+          kept,
+          createdAt: Date.now(),
+        },
       ])
       dropClip()
       setName('')
@@ -188,7 +203,10 @@ export function OwnVoices({
     setError(false)
     let result: MessageKey = voice.api === 'named' ? 'own.deletedNamed' : 'own.deleted'
     try {
-      const credential = await getCredential('local')
+      // The server that holds it, with its own key.
+      const credential = voice.server
+        ? await getCredential(serverProvider(voice.server))
+        : undefined
       if (credential && voice.api !== 'named')
         await deleteServerVoice({ credential, api: voice.api, name: voice.name })
     } catch {
@@ -202,7 +220,7 @@ export function OwnVoices({
     setBusy(false)
   }
 
-  const server = PROVIDERS.local.label
+  const server = serverId ? PROVIDERS[serverId].label : PROVIDERS.local.label
   return (
     <div className="ownvoices" data-testid="own-voices">
       <h3 className="subsection-title">{t('own.title')}</h3>
