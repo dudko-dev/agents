@@ -431,7 +431,7 @@ const gn: Catalog = {
     'Omba’apo mba’e’oka chip gráfico-pe (WebGPU). Michĩve ha mbegueve umi modelo nube-pegua ndive, imandu’a mbykymi ñemongetáre. Ñemongeta añoite - ndaipóri ta’ãnga, jeheka web-pe térã ñe’ẽ hese.',
   'device.checking': 'Jahecha mba’épa ikatu omongu’e ko mba’e’oka…',
   'device.noWebgpu':
-    'Ko kundahára ndaikatúi omongu’e modelo ko mba’e’okápe: ndorekói WebGPU. Oreko Chrome ha Edge pyahu, ha Safari 26. Mba’eve noñemboguejýi.',
+    'Umi ñemongeta modelo ndaikatúi omba’apo ko kundahárape: ndorekói WebGPU. Oreko Chrome ha Edge pyahu, ha Safari 26. Mba’eve noñemboguejýi. Ñe’ẽ jehai ha jeheka he’iséicha, iguýpe, omba’apo hese’ỹre avei.',
   'device.noAdapter':
     'Ko kundahára oreko WebGPU, ha katu ndorekói chip gráfico ikatúva oipuru peteĩ modelo-pe (ikatu ojeipe’a térã chip noñepytyvõi). Mba’eve noñemboguejýi.',
   'device.memoryUnknown':

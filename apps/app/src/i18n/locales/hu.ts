@@ -443,7 +443,7 @@ const hu: Catalog = {
     'Az eszköz grafikus chipjén fut (WebGPU). Kisebb és lassabb a felhős modelleknél, rövid emlékezettel a csevegésről. Csak csevegés - képek, webes keresés és hang nélkül.',
   'device.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
   'device.noWebgpu':
-    'Ez a böngésző nem tud modellt futtatni ezen az eszközön: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le.',
+    'A csevegőmodellek nem futhatnak ebben a böngészőben: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le. A beszédből szöveg és a jelentés szerinti keresés lent nélküle is működik.',
   'device.noAdapter':
     'Ebben a böngészőben van WebGPU, de nincs olyan grafikus chip, amelyet modellhez használhatna (talán ki van kapcsolva, vagy a chip nem támogatott). Semmi sem töltődött le.',
   'device.memoryUnknown':

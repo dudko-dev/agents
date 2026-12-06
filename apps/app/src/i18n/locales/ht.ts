@@ -426,7 +426,7 @@ const ht: Catalog = {
     'Li mache sou chip grafik aparèy la (WebGPU). Pi piti e pi dousman pase modèl nwaj yo, ak yon memwa kout sou chat la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
   'device.checking': 'N ap tcheke sa aparèy sa a ka fè mache…',
   'device.noWebgpu':
-    'Navigatè sa a pa ka fè yon modèl mache sou aparèy sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa t telechaje.',
+    'Modèl chat yo pa ka mache nan navigatè sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa t telechaje. Vwa an tèks ak rechèch pa sans, anba a, mache san li.',
   'device.noAdapter':
     'Navigatè sa a gen WebGPU, men li pa gen okenn chip grafik li ka sèvi pou yon modèl (petèt li fèmen, oswa chip la pa sipòte). Anyen pa t telechaje.',
   'device.memoryUnknown':

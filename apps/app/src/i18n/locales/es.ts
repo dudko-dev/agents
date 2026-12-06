@@ -450,7 +450,7 @@ const es: Catalog = {
     'Funciona en el chip gráfico del dispositivo (WebGPU). Más pequeño y lento que los modelos en la nube, con poca memoria de la conversación. Solo chat: sin imágenes, búsqueda web ni voz a través de él.',
   'device.checking': 'Comprobando qué puede ejecutar este dispositivo…',
   'device.noWebgpu':
-    'Este navegador no puede ejecutar un modelo en este dispositivo: no tiene WebGPU. Lo tienen las versiones recientes de Chrome y Edge, y Safari 26. No se descargó nada.',
+    'Los modelos de chat no pueden funcionar en este navegador: no tiene WebGPU. Lo tienen las versiones recientes de Chrome y Edge, y Safari 26. No se descargó nada. De voz a texto y la búsqueda por significado, más abajo, funcionan sin él.',
   'device.noAdapter':
     'Este navegador tiene WebGPU, pero ningún chip gráfico que pueda usar para un modelo (puede estar desactivado o el chip no es compatible). No se descargó nada.',
   'device.memoryUnknown':

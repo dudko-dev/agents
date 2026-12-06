@@ -435,7 +435,7 @@ const sq: Catalog = {
     'Punon në çipin grafik të pajisjes (WebGPU). Më i vogël dhe më i ngadaltë se modelet në re, me kujtesë të shkurtër të bisedës. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
   'device.checking': 'Po kontrollojmë çfarë mund të ekzekutojë kjo pajisje…',
   'device.noWebgpu':
-    'Ky shfletues nuk mund të ekzekutojë një model në këtë pajisje: nuk ka WebGPU. E kanë versionet e reja të Chrome dhe Edge, si dhe Safari 26. Nuk u shkarkua asgjë.',
+    'Modelet e bisedës nuk mund të punojnë në këtë shfletues: nuk ka WebGPU. E kanë versionet e reja të Chrome dhe Edge, si dhe Safari 26. Nuk u shkarkua asgjë. Nga zëri në tekst dhe kërkimi sipas kuptimit, më poshtë, punojnë edhe pa të.',
   'device.noAdapter':
     'Ky shfletues ka WebGPU, por asnjë çip grafik që mund ta përdorë për një model (mund të jetë i fikur ose çipi nuk mbështetet). Nuk u shkarkua asgjë.',
   'device.memoryUnknown':

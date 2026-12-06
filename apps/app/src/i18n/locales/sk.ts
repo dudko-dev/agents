@@ -439,7 +439,7 @@ const sk: Catalog = {
     'Beží na grafickom čipe zariadenia (WebGPU). Menší a pomalší než cloudové modely, s krátkou pamäťou chatu. Len chat - bez obrázkov, hľadania na webe a hlasu cez neho.',
   'device.checking': 'Zisťujeme, čo toto zariadenie zvládne…',
   'device.noWebgpu':
-    'Tento prehliadač nemôže spustiť model v tomto zariadení: nemá WebGPU. Majú ho nové verzie Chrome a Edge a Safari 26. Nič sa nestiahlo.',
+    'Chatové modely v tomto prehliadači nepobežia: nemá WebGPU. Majú ho nové verzie Chrome a Edge a Safari 26. Nič sa nestiahlo. Prevod reči na text a vyhľadávanie podľa významu nižšie fungujú aj bez neho.',
   'device.noAdapter':
     'Tento prehliadač má WebGPU, ale žiadny grafický čip, ktorý by mohol pre model použiť (možno je vypnutý alebo čip nie je podporovaný). Nič sa nestiahlo.',
   'device.memoryUnknown':

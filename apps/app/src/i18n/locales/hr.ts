@@ -442,7 +442,7 @@ const hr: Catalog = {
     'Radi na grafičkom čipu uređaja (WebGPU). Manji i sporiji od modela u oblaku, s kratkim pamćenjem razgovora. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
   'device.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
   'device.noWebgpu':
-    'Ovaj preglednik ne može pokrenuti model na ovom uređaju: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto.',
+    'Modeli za razgovor ne mogu raditi u ovom pregledniku: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto. Govor u tekst i pretraživanje po značenju u nastavku rade i bez njega.',
   'device.noAdapter':
     'Ovaj preglednik ima WebGPU, ali nema grafički čip koji smije koristiti za model (možda je isključen ili čip nije podržan). Ništa nije preuzeto.',
   'device.memoryUnknown':
