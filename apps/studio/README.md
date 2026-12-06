@@ -251,6 +251,9 @@ The [pipelines executor](../../examples/pipelines/README.md) you deploy with you
   timeout does - with **Approve** / **Reject** and a note, or the step's short form (**Submit** /
   **Reject**; a required field is asked for before anything is sent). The answer goes with the
   operator token, like every call; the run goes on at once.
+- **On a phone** the run's graph is shown top to bottom (each column of the drawing a row; the
+  version itself is unchanged) in a canvas the graph's own shape, and the Pipelines list folds
+  away once a pipeline is open (**All N** shows it again, whole).
 
 In this mode nothing runs in the page: no model, no key of a provider. It talks to the executor
 only, and only once you connect.

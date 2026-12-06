@@ -1937,3 +1937,40 @@ a.st-btn {
     justify-self: start;
   }
 }
+
+/* The executor's left column: "Waiting for you" above the Pipelines list, never inside its box. */
+.st-sidecol {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.st-sidecol > .st-waiting {
+  margin-bottom: 12px;
+}
+.st-side__toggle {
+  display: none;
+}
+@media (max-width: 600px) {
+  /* A phone: the list is whole when it shows (no box that cuts a row), folded once one is open. */
+  .st-side.st-side--exec {
+    max-height: none;
+  }
+  .st-side--exec .st-list {
+    overflow: visible;
+  }
+  .st-side--exec:not([data-open]) .st-list {
+    display: none;
+  }
+  .st-side--exec:not([data-open]) .st-side__head {
+    border-bottom: 0;
+  }
+  .st-side__toggle {
+    display: inline-flex;
+  }
+  /* The run's canvas takes the stacked graph's shape (its aspect-ratio set inline). */
+  .st-run__canvas.st-run__canvas--fit {
+    height: auto;
+    min-height: 200px;
+    max-height: 75dvh;
+  }
+}

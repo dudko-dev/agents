@@ -188,6 +188,41 @@ test('a human step: the run waits, "Waiting for you" opens it, the form is answe
   await expect(card).toContainText('draft says ok')
   await expect(page.locator('.st-visit[data-node="signoff"]')).toContainText('Waiting for you')
   await render(page, 'human-step')
+  // At 320 px: the Pipelines list folds (no box that cuts a row) and the run's graph is readable.
+  await page.setViewportSize({ width: 320, height: 700 })
+  const side = page.getByRole('complementary', { name: 'Pipelines' })
+  const toggle = side.getByRole('button', { name: /^All \d+$/ })
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(side.getByRole('button', { name: /^reports/ })).toBeHidden()
+  await toggle.click()
+  for (const name of [/^release/, /^reports/]) {
+    const row = await side.getByRole('button', { name }).boundingBox()
+    const box = (await side.boundingBox())!
+    expect(row!.y).toBeGreaterThanOrEqual(box.y - 1)
+    expect(row!.y + row!.height).toBeLessThanOrEqual(box.y + box.height + 1)
+  }
+  await side.getByRole('button', { name: 'Hide list' }).click()
+  await expect(async () => {
+    const r = await page.evaluate(() => {
+      const canvas = document.querySelector('.st-run__canvas')!.getBoundingClientRect()
+      const cards = [...document.querySelectorAll('.st-run__canvas [data-awr-node]')].map((n) =>
+        n.getBoundingClientRect(),
+      )
+      return {
+        height: canvas.height,
+        narrowest: Math.min(...cards.map((c) => c.width)),
+        outside: cards.filter((c) => c.left < canvas.left - 1 || c.right > canvas.right + 1).length,
+        bottom: Math.max(...cards.map((c) => c.bottom)) - canvas.top,
+      }
+    })
+    // Cards at a readable size, all inside; the canvas no taller than the graph with its room.
+    expect(r.narrowest).toBeGreaterThan(150)
+    expect(r.outside).toBe(0)
+    expect(r.height).toBeGreaterThanOrEqual(199)
+    expect(r.height - r.bottom).toBeLessThan(120)
+  }).toPass({ timeout: 15_000 })
+  await noSidewaysScroll(page)
+  await page.setViewportSize({ width: 1280, height: 800 })
   // A required field: refused in the page before anything is sent.
   await card.getByRole('button', { name: 'Submit' }).click()
   await expect(card.getByRole('alert')).toHaveText('Release title is required.')

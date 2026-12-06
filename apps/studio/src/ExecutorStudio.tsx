@@ -36,6 +36,24 @@ import {
 import { emptyFold, foldEvent, type RunEvent, type RunFold } from './run-fold.ts'
 import { HumanCard, TriggersPanel, useWaiting, WaitingList } from './ExecutorTriggers.tsx'
 import { originLabel } from './triggers-view.ts'
+import { stackForNarrow } from './run-layout.ts'
+
+/** A phone's width: the run's graph is stacked and the Pipelines list folds away. */
+const NARROW = '(max-width: 600px)'
+const useNarrow = (): boolean => {
+  const [narrow, setNarrow] = useState(
+    () => typeof matchMedia === 'function' && matchMedia(NARROW).matches,
+  )
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return
+    const q = matchMedia(NARROW)
+    const on = () => setNarrow(q.matches)
+    on()
+    q.addEventListener('change', on)
+    return () => q.removeEventListener('change', on)
+  }, [])
+  return narrow
+}
 import { tokenForAddress, type SavedConnection } from './binding.ts'
 import { executorStartup, type StudioMode } from './mode.ts'
 import { DEPLOY_GUIDE, Issues, Status, timeOf } from './ui.tsx'
@@ -292,6 +310,12 @@ const RunPanel = ({
     [fold, client, runId],
   )
   const failed = run?.status === 'failed' ? run.failedNode : undefined
+  // On a phone the graph is stacked top to bottom (display only) and the canvas takes its shape.
+  const narrow = useNarrow()
+  const stacked = useMemo(
+    () => (narrow && definition ? stackForNarrow(definition) : undefined),
+    [narrow, definition],
+  )
   return (
     <section className="st-run" aria-label={`Run ${runId}`}>
       <header className="st-run__head">
@@ -340,10 +364,13 @@ const RunPanel = ({
       ) : null}
       {run?.error ? <p className="st-error st-run__error">{run.error}</p> : null}
       <div className="st-run__body">
-        <div className="st-run__canvas">
+        <div
+          className={`st-run__canvas${stacked ? ' st-run__canvas--fit' : ''}`}
+          {...(stacked ? { style: { aspectRatio: `${stacked.width} / ${stacked.height}` } } : {})}
+        >
           {definition ? (
             <PipelineEditor
-              value={definition}
+              value={stacked?.definition ?? definition}
               onChange={() => {}}
               readOnly
               // The whole graph on every width: a phone opens on all of it, not on the entry alone.
@@ -355,7 +382,7 @@ const RunPanel = ({
               showInspector={false}
               showIssues={false}
               showResults={false}
-              fitKey={runId}
+              fitKey={`${runId}${stacked ? ':stacked' : ''}`}
               theme="dark"
             />
           ) : (
@@ -675,6 +702,8 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
   }, [client, selected, tab])
 
   const waiting = useWaiting(client)
+  // On a phone, the Pipelines list folds away once one is open (wider, it always shows).
+  const [listShown, setListShown] = useState(false)
   const openWaiting = async (r: RunRecord) => {
     await open(r.pipeline)
     setTab('runs')
@@ -732,35 +761,55 @@ export const ExecutorStudio = ({ mode }: { mode: StudioMode }) => {
             </button>
           </div>
         ) : null}
-        <aside className="st-side" aria-label="Pipelines">
+        <div className="st-sidecol">
           <WaitingList runs={waiting} onOpen={(r) => void openWaiting(r)} />
-          <div className="st-side__head">
-            <h2>Pipelines</h2>
-            <button type="button" className="st-btn st-btn--small" onClick={newPipeline}>
-              New
-            </button>
-          </div>
-          <ul className="st-list">
-            {pipelines.map((p) => (
-              <li key={p.name}>
+          <aside
+            className="st-side st-side--exec"
+            aria-label="Pipelines"
+            data-open={!selected || listShown ? '' : undefined}
+          >
+            <div className="st-side__head">
+              <h2>Pipelines</h2>
+              {selected ? (
                 <button
                   type="button"
-                  className={`st-item${selected === p.name ? ' is-active' : ''}`}
-                  onClick={() => void open(p.name)}
-                  aria-current={selected === p.name ? 'true' : undefined}
+                  className="st-btn st-btn--small st-btn--ghost st-side__toggle"
+                  aria-expanded={listShown}
+                  aria-controls="st-pipeline-list"
+                  onClick={() => setListShown((v) => !v)}
                 >
-                  <span className="st-item__name">{p.title ?? p.name}</span>
-                  <span className="st-muted">
-                    {p.name} · v{p.latestVersion}
-                  </span>
+                  {listShown ? 'Hide list' : `All ${pipelines.length}`}
                 </button>
-              </li>
-            ))}
-            {!pipelines.length ? (
-              <li className="st-muted st-pad">No pipelines yet: draw one and save it.</li>
-            ) : null}
-          </ul>
-        </aside>
+              ) : null}
+              <button type="button" className="st-btn st-btn--small" onClick={newPipeline}>
+                New
+              </button>
+            </div>
+            <ul className="st-list" id="st-pipeline-list">
+              {pipelines.map((p) => (
+                <li key={p.name}>
+                  <button
+                    type="button"
+                    className={`st-item${selected === p.name ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setListShown(false)
+                      void open(p.name)
+                    }}
+                    aria-current={selected === p.name ? 'true' : undefined}
+                  >
+                    <span className="st-item__name">{p.title ?? p.name}</span>
+                    <span className="st-muted">
+                      {p.name} · v{p.latestVersion}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {!pipelines.length ? (
+                <li className="st-muted st-pad">No pipelines yet: draw one and save it.</li>
+              ) : null}
+            </ul>
+          </aside>
+        </div>
         <section className="st-main">
           {definition ? (
             <>

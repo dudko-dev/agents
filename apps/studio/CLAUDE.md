@@ -105,6 +105,11 @@
   other (the operator token, `executor.ts`'s `answer`); the form's required fields are checked in
   the page first (`answerOf`), and the executor checks the answer again. "Waiting for you" polls
   `GET /v1/waiting` every 5 s while connected (executor mode only).
+  On a phone (`max-width: 600px`) the run panel STACKS the graph's columns top to bottom for
+  display only (`src/run-layout.ts`, `stackForNarrow`; `tests/run-layout.test.ts`) and the canvas
+  takes that graph's aspect ratio (200 px to 75dvh), so its cards are readable at 320 px; the
+  Pipelines list folds once one is open ("All N" / "Hide list") and is never a box that cuts a
+  row; "Waiting for you" sits above it, outside its box.
 - **A run's stream ending is not the run's end** unless the run says it is over
   (`executor.ts`'s `follow`): a drop re-reads the run and reconnects from the last event; a 401 /
   403 stops for good (`onUnauthorised`: the page says Not authorised). `tests/executor.test.ts`.
