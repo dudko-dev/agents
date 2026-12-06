@@ -66,6 +66,8 @@ export interface DeviceModelsProps {
   lead?: ReactNode
   /** Above the list: the host's notice (no WebGPU, the memory unknown, …). */
   notice?: ReactNode
+  /** Under a section's heading: the host's note on that group (what its models can and cannot do). */
+  renderGroupNote?: (group: DeviceModelGroup | 'other') => ReactNode
   /** In a row, after its state: anything of the host's (works offline, …). */
   renderRowExtra?: (row: DeviceModelRowView) => ReactNode
   /** In a row's buttons, after the component's (Continue, Use, Unload, …). */
@@ -113,6 +115,7 @@ export const DeviceModels = ({
   showGroupTitles,
   lead,
   notice,
+  renderGroupNote,
   renderRowExtra,
   renderRowActions,
   renderConsentExtra,
@@ -451,6 +454,14 @@ export const DeviceModels = ({
                 {GROUP_TITLE[g.key](L)}
               </Sub>
             )}
+            {(() => {
+              const note = renderGroupNote?.(g.key)
+              return note ? (
+                <div className="awr-dm__group-note" data-testid="device-group-note">
+                  {note}
+                </div>
+              ) : null
+            })()}
             {short.length > 0 && (
               <ul className="awr-dm__list" role="list" data-testid="device-shortlist">
                 {short.map(rowItem)}

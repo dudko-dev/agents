@@ -2097,7 +2097,7 @@ consent markup, and only its confirm calls `onDownload`.
 Props: `consent`, `showGroupTitles`, `selected`, `statusesRead` (until true, nothing is offered as missing), `onConsentOpen`
 (read the room the browser states, say), `canConfirm` (false: the confirm is disabled - no room),
 `hosts`, `extraBytes`, `limitBytes`, `labels`, `headingLevel`, `showTitle`, `showTotals`,
-`showLicence`, `showSize`, `showFit`, `showPersistence`, `showAll`, `lead`, `notice`,
+`showLicence`, `showSize`, `showFit`, `showPersistence`, `showAll`, `lead`, `notice`, `renderGroupNote` (under a section's heading: the host's note on that group),
 `renderRowExtra`, `renderRowActions`, `renderConsentExtra` (the host's own lines in a consent),
 `theme`, `className`. The view model behind it is the ui package's (`deviceModelsView`,
 `deviceModelConsent`, `deviceModelsReducer` for a host that keeps the statuses with it). Test ids:

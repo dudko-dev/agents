@@ -431,7 +431,9 @@ const fi: Catalog = {
   'common.working': 'Työskentelen…',
   'device.title': 'Mallit tällä laitteella',
   'device.lead':
-    'Keskustele mallin kanssa, joka toimii tässä selaimessa laitteen grafiikkapiirillä (WebGPU): lataa se kerran Hugging Facesta ja GitHubista, niin se toimii myös ilman verkkoa. Pienempi ja hitaampi kuin pilvimallit, ja sen muisti keskustelusta on lyhyt. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
+    'Malleja, jotka toimivat tässä selaimessa, tällä laitteella. Kukin ladataan kerran - Hugging Facesta, keskustelumallien koodi myös GitHubista - ja sen jälkeen se toimii myös ilman verkkoa.',
+  'device.chatNote':
+    'Toimii laitteen grafiikkapiirillä (WebGPU). Pienempi ja hitaampi kuin pilvimallit, ja sen muisti keskustelusta on lyhyt. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
   'device.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
   'device.noWebgpu':
     'Tämä selain ei voi ajaa mallia tällä laitteella: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu.',

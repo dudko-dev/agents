@@ -429,7 +429,9 @@ const tr: Catalog = {
   'common.working': 'Çalışıyor…',
   'device.title': 'Bu cihazdaki modeller',
   'device.lead':
-    'Bu tarayıcıda, cihazın grafik çipinde (WebGPU) çalışan bir modelle sohbet edin: Hugging Face ve GitHub’dan bir kez indirin, çevrimdışı da çalışır. Bulut modellerinden daha küçük ve yavaş, sohbeti kısa süre hatırlar. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
+    'Bu tarayıcıda, bu cihazda çalışan modeller. Her biri bir kez indirilir - Hugging Face’ten, sohbet modellerinin kodu ayrıca GitHub’dan - ve sonra çevrimdışı da çalışır.',
+  'device.chatNote':
+    'Cihazın grafik çipinde çalışır (WebGPU). Bulut modellerinden daha küçük ve yavaş, sohbeti kısa süre hatırlar. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'device.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
   'device.noWebgpu':
     'Bu tarayıcı bu cihazda model çalıştıramaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi.',

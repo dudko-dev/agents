@@ -434,7 +434,9 @@ const sv: Catalog = {
   'common.working': 'Arbetar…',
   'device.title': 'Modeller på den här enheten',
   'device.lead':
-    'Chatta med en modell som körs i den här webbläsaren, på enhetens grafikkrets (WebGPU): ladda ner den en gång från Hugging Face och GitHub, så fungerar den även offline. Mindre och långsammare än molnmodellerna, med kort minne av chatten. Bara chatt - inga bilder, webbsökning eller röst genom den.',
+    'Modeller som körs i den här webbläsaren, på den här enheten. Var och en laddas ner en gång - från Hugging Face, chattmodellernas kod även från GitHub - och fungerar sedan även offline.',
+  'device.chatNote':
+    'Körs på enhetens grafikkrets (WebGPU). Mindre och långsammare än molnmodellerna, med kort minne av chatten. Bara chatt - inga bilder, webbsökning eller röst genom den.',
   'device.checking': 'Kontrollerar vad den här enheten kan köra…',
   'device.noWebgpu':
     'Den här webbläsaren kan inte köra en modell på enheten: den har inte WebGPU. Nya Chrome och Edge samt Safari 26 har det. Inget har laddats ner.',

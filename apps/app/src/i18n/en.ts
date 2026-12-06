@@ -450,7 +450,9 @@ export const en = {
   'common.working': 'Working…',
   'device.title': 'Models on this device',
   'device.lead':
-    'Chat with a model that runs in this browser, on this device’s graphics chip (WebGPU): download it once from Hugging Face and GitHub, and it works offline too. Smaller and slower than the cloud models, with a short memory of the chat. Chat only - no pictures, web search or voice through it.',
+    'Models that run in this browser, on this device. Each is downloaded once - from Hugging Face, the chat models’ code from GitHub too - and then works offline as well.',
+  'device.chatNote':
+    'Runs on this device’s graphics chip (WebGPU). Smaller and slower than the cloud models, with a short memory of the chat. Chat only - no pictures, web search or voice through it.',
   'device.checking': 'Checking what this device can run…',
   'device.noWebgpu':
     'This browser cannot run a model on this device: it has no WebGPU. Recent Chrome and Edge, and Safari 26, have it. Nothing was downloaded.',

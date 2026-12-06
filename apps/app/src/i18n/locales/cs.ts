@@ -434,7 +434,9 @@ const cs: Catalog = {
   'common.working': 'Pracuji…',
   'device.title': 'Modely v tomto zařízení',
   'device.lead':
-    'Chatujte s modelem, který běží v tomto prohlížeči na grafickém čipu zařízení (WebGPU): stáhněte ho jednou z Hugging Face a GitHubu a funguje i offline. Menší a pomalejší než cloudové modely, s krátkou pamětí chatu. Jen chat - bez obrázků, hledání na webu a hlasu přes něj.',
+    'Modely, které běží v tomto prohlížeči, na tomto zařízení. Každý se stáhne jednou - z Hugging Face, kód chatovacích modelů také z GitHubu - a pak funguje i offline.',
+  'device.chatNote':
+    'Běží na grafickém čipu zařízení (WebGPU). Menší a pomalejší než cloudové modely, s krátkou pamětí chatu. Jen chat - bez obrázků, hledání na webu a hlasu přes něj.',
   'device.checking': 'Zjišťujeme, co toto zařízení zvládne…',
   'device.noWebgpu':
     'Tento prohlížeč nemůže spustit model v tomto zařízení: nemá WebGPU. Mají ho nové verze Chrome a Edge a Safari 26. Nic se nestáhlo.',

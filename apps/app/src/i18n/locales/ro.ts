@@ -439,7 +439,9 @@ const ro: Catalog = {
   'common.working': 'Lucrez…',
   'device.title': 'Modele pe acest dispozitiv',
   'device.lead':
-    'Vorbește cu un model care rulează în acest browser, pe cipul grafic al dispozitivului (WebGPU): descarcă-l o dată de pe Hugging Face și GitHub și funcționează și offline. Mai mic și mai lent decât modelele din cloud, cu o memorie scurtă a conversației. Doar chat - fără imagini, căutare pe web sau voce prin el.',
+    'Modele care rulează în acest browser, pe acest dispozitiv. Fiecare se descarcă o singură dată - de pe Hugging Face, iar codul modelelor de chat și de pe GitHub - și apoi funcționează și offline.',
+  'device.chatNote':
+    'Rulează pe cipul grafic al dispozitivului (WebGPU). Mai mic și mai lent decât modelele din cloud, cu o memorie scurtă a conversației. Doar chat - fără imagini, căutare pe web sau voce prin el.',
   'device.checking': 'Verificăm ce poate rula acest dispozitiv…',
   'device.noWebgpu':
     'Acest browser nu poate rula un model pe acest dispozitiv: nu are WebGPU. Îl au versiunile recente de Chrome și Edge, precum și Safari 26. Nu s-a descărcat nimic.',

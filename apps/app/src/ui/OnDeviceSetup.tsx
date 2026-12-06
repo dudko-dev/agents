@@ -252,6 +252,10 @@ const OnDeviceSetup = ({
         // 5 GB as this screen writes sizes (by thousands, `sizeText`).
         limitBytes={5e9}
         lead={<p>{t('device.lead')}</p>}
+        // What the chat models can and cannot do, under their own heading (the lead is the page's).
+        renderGroupNote={(group) =>
+          group === 'chat' ? <p data-testid="device-chat-note">{t('device.chatNote')}</p> : null
+        }
         notice={
           !probe ? (
             <p className="muted small" aria-busy="true">

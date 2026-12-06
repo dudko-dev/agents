@@ -444,7 +444,9 @@ const de: Catalog = {
   'common.working': 'Arbeite…',
   'device.title': 'Modelle auf diesem Gerät',
   'device.lead':
-    'Chatten Sie mit einem Modell, das in diesem Browser auf dem Grafikchip des Geräts läuft (WebGPU): einmal von Hugging Face und GitHub laden, dann funktioniert es auch offline. Kleiner und langsamer als die Cloud-Modelle, mit kurzem Gedächtnis für den Chat. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
+    'Modelle, die in diesem Browser auf diesem Gerät laufen. Jedes wird einmal geladen - von Hugging Face, der Code der Chat-Modelle auch von GitHub - und funktioniert danach auch offline.',
+  'device.chatNote':
+    'Läuft auf dem Grafikchip des Geräts (WebGPU). Kleiner und langsamer als die Cloud-Modelle, mit kurzem Gedächtnis für den Chat. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'device.checking': 'Prüfe, was dieses Gerät ausführen kann…',
   'device.noWebgpu':
     'Dieser Browser kann kein Modell auf diesem Gerät ausführen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen.',

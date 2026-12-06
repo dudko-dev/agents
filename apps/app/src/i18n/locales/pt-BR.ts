@@ -439,7 +439,9 @@ const ptBR: Catalog = {
   'common.working': 'Trabalhando…',
   'device.title': 'Modelos neste dispositivo',
   'device.lead':
-    'Converse com um modelo que roda neste navegador, no chip gráfico do dispositivo (WebGPU): baixe-o uma vez do Hugging Face e do GitHub e ele funciona até offline. Menor e mais lento que os modelos na nuvem, com memória curta da conversa. Só chat - sem imagens, busca na web ou voz por ele.',
+    'Modelos que rodam neste navegador, neste dispositivo. Cada um é baixado uma vez - do Hugging Face, e o código dos modelos de chat também do GitHub - e depois funciona até offline.',
+  'device.chatNote':
+    'Roda no chip gráfico do dispositivo (WebGPU). Menor e mais lento que os modelos na nuvem, com memória curta da conversa. Só chat - sem imagens, busca na web ou voz por ele.',
   'device.checking': 'Verificando o que este dispositivo consegue rodar…',
   'device.noWebgpu':
     'Este navegador não consegue rodar um modelo neste dispositivo: ele não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi baixado.',

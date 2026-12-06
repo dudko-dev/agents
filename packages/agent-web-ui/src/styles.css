@@ -4394,6 +4394,14 @@ button.awr-frame__state:focus-visible {
   font-weight: 600;
   line-height: 1.3;
 }
+.awr-dm__group-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--awr-muted);
+}
+.awr-dm__group-note > p {
+  margin: 0;
+}
 /* The consent as a modal (`consent="dialog"`): over the page, the page inert behind it. */
 .awr-dm__dialog {
   box-sizing: border-box;

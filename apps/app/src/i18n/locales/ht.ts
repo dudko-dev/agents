@@ -421,7 +421,9 @@ const ht: Catalog = {
   'common.working': 'M ap travay…',
   'device.title': 'Modèl sou aparèy sa a',
   'device.lead':
-    'Chat ak yon modèl ki mache nan navigatè sa a, sou chip grafik aparèy la (WebGPU): telechaje l yon sèl fwa nan Hugging Face ak GitHub, epi li mache menm san entènèt. Pi piti e pi dousman pase modèl nwaj yo, ak yon memwa kout sou chat la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
+    'Modèl ki mache nan navigatè sa a, sou aparèy sa a. Ou telechaje chak yon sèl fwa - nan Hugging Face, epi kòd modèl chat yo nan GitHub tou - epi apre sa li mache menm san entènèt.',
+  'device.chatNote':
+    'Li mache sou chip grafik aparèy la (WebGPU). Pi piti e pi dousman pase modèl nwaj yo, ak yon memwa kout sou chat la. Chat sèlman - pa gen imaj, rechèch sou entènèt oswa vwa atravè l.',
   'device.checking': 'N ap tcheke sa aparèy sa a ka fè mache…',
   'device.noWebgpu':
     'Navigatè sa a pa ka fè yon modèl mache sou aparèy sa a: li pa gen WebGPU. Chrome ak Edge resan, ak Safari 26, genyen l. Anyen pa t telechaje.',

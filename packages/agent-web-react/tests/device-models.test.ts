@@ -270,6 +270,22 @@ test('groups: a section each, titled when there are several; "Show all" per grou
   assert.match(html({ models: [grouped[0]!], showGroupTitles: true }).out, /awr-dm__group-title/)
 })
 
+test('a group’s note: under its heading, only for the groups the host gives one', () => {
+  const grouped: DeviceModelInfo[] = [
+    { ...MODELS[0]!, group: 'chat' },
+    { id: 'e5', name: 'multilingual-e5-small', bytes: 129 * MB, group: 'embeddings' },
+  ]
+  const out = html({
+    models: grouped,
+    renderGroupNote: (g) => (g === 'chat' ? createElement('p', null, 'Chat only.') : null),
+  }).out
+  assert.equal(out.match(/data-testid="device-group-note"/g)?.length, 1)
+  const chat = out.slice(out.indexOf('device-group-chat'), out.indexOf('device-group-embeddings'))
+  assert.ok(chat.indexOf('awr-dm__group-title') < chat.indexOf('Chat only.'))
+  assert.ok(chat.indexOf('Chat only.') < chat.indexOf('device-shortlist'))
+  assert.ok(!html({ models: grouped }).out.includes('device-group-note'))
+})
+
 test('a row’s own consent note (the host’s words) is data, and its text', () => {
   const src = readFileSync(new URL('../src/components/DeviceModels.tsx', import.meta.url), 'utf8')
   assert.match(

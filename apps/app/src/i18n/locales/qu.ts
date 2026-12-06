@@ -445,7 +445,9 @@ const qu: Catalog = {
   'common.working': 'Llamk’achkani…',
   'device.title': 'Kay aparatopi modelokuna',
   'device.lead':
-    'Kay navegadorpi, aparatoq siq’i chip-ninpi (WebGPU) llamk’aq modelowan rimanakuy: huk kutilla Hugging Face, GitHub-manta uraykachiy, mana llikayuqpas llamk’anmi. Phuyu modelokunamanta aswan huch’uy, aswan llasa, rimanakuymanta pisi yuyayniyuq. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
+    'Kay navegadorpi, kay aparatopi llamk’aq modelokuna. Sapankaqta huk kutilla uraykachina - Hugging Face-manta, rimanakuy modelokunaq código-nta GitHub-mantapas - chaymantaqa mana llikayuqpas llamk’anmi.',
+  'device.chatNote':
+    'Aparatoq siq’i chip-ninpi llamk’an (WebGPU). Phuyu modelokunamanta aswan huch’uy, aswan llasa, rimanakuymanta pisi yuyayniyuq. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
   'device.checking': 'Kay aparato ima ruranata atisqanta qhawachkanchik…',
   'device.noWebgpu':
     'Kay navegadorqa manam kay aparatopi modelota llamk’achiyta atinchu: mana WebGPU-yuqchu. Chrome, Edge musuqkunapi, Safari 26-pipas kan. Manam imapas uraykachisqachu.',
