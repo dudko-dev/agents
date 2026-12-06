@@ -4,30 +4,44 @@
 //
 //   node apps/app/scripts/icons.mjs
 //
-// Chromium through Playwright (the app's dev dependency). Every icon is the mark on the theme's
-// background, centred on its own box (not the SVG's 64 x 64 frame, which leaves it right of
-// centre), with room around it:
+// Chromium through Playwright (the app's dev dependency). It writes the app's icons AND the site's
+// (apps/site/public: the same mark, the same background), so the two never drift apart either.
+// Every icon is the mark on the theme's background, centred on its own box (not the SVG's
+// 64 x 64 frame, which leaves it right of centre), with room around it:
 // - `any` and the Apple touch icon: the mark at MARK_ANY of the side - iOS and Android round the
-//   corners of the square, nothing more;
+//   corners of the square, nothing more. Measured on the home screen: 0.72 (the first raster)
+//   put the brackets' corners into iOS's rounded corners, 0.6 left a small mark in a big dark
+//   square; 0.68 is between them - its farthest point at 0.86 of the half side, well inside iOS's
+//   squircle (whose corner reaches ~1.2 on the diagonal), the mark 2/3 of the tile;
 // - `maskable`: at MARK_MASKABLE, so the whole mark sits inside the safe zone (a circle of 80 %
-//   of the side, which every launcher's mask keeps).
+//   of the side, which every launcher's mask keeps): 0.6 puts its farthest point at 0.76 of the
+//   half side - inside the 0.8 circle with a little to spare (0.52 left it at 0.66, small again).
+// Before shipping a change here, look at the result on iOS's rounded square and on Android's
+// circle / squircle masks.
 import { readFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const BACKGROUND = '#04070e' // THEME_COLOR in src/pwa/manifest.ts
 // The mark's box in the SVG's units, stroke and round joins included (measured below too).
-const MARK_ANY = 0.6
-const MARK_MASKABLE = 0.52
+const MARK_ANY = 0.68
+const MARK_MASKABLE = 0.6
 
+const APP = join(root, 'public/icons')
+const SITE = join(root, '../site/public')
 const ICONS = [
-  { file: 'icon-192.png', size: 192, mark: MARK_ANY },
-  { file: 'icon-512.png', size: 512, mark: MARK_ANY },
-  { file: 'apple-touch-icon.png', size: 180, mark: MARK_ANY },
-  { file: 'icon-maskable-192.png', size: 192, mark: MARK_MASKABLE },
-  { file: 'icon-maskable-512.png', size: 512, mark: MARK_MASKABLE },
+  { file: join(APP, 'icon-192.png'), size: 192, mark: MARK_ANY },
+  { file: join(APP, 'icon-512.png'), size: 512, mark: MARK_ANY },
+  { file: join(APP, 'apple-touch-icon.png'), size: 180, mark: MARK_ANY },
+  { file: join(APP, 'icon-maskable-192.png'), size: 192, mark: MARK_MASKABLE },
+  { file: join(APP, 'icon-maskable-512.png'), size: 512, mark: MARK_MASKABLE },
+  // The site (apps/site/public/manifest.webmanifest, the layout's apple-touch-icon).
+  { file: join(SITE, 'apple-touch-icon.png'), size: 180, mark: MARK_ANY },
+  { file: join(SITE, 'icons/icon-192.png'), size: 192, mark: MARK_ANY },
+  { file: join(SITE, 'icons/icon-512.png'), size: 512, mark: MARK_ANY },
+  { file: join(SITE, 'icons/icon-maskable-512.png'), size: 512, mark: MARK_MASKABLE },
 ]
 
 const svg = await readFile(join(root, 'public/favicon.svg'), 'utf8')
@@ -68,8 +82,10 @@ try {
     await page.setContent(
       `<body style="margin:0;background:${BACKGROUND}"><div style="display:block;line-height:0">${drawn}</div></body>`,
     )
-    await page.screenshot({ path: join(root, 'public/icons', file), omitBackground: false })
-    console.log(`${file} ${size}px, the mark ${Math.round(mark * 100)} %`)
+    await page.screenshot({ path: file, omitBackground: false })
+    console.log(
+      `${relative(join(root, '..'), file)} ${size}px, the mark ${Math.round(mark * 100)} %`,
+    )
   }
 } finally {
   await browser.close()

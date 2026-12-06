@@ -438,7 +438,12 @@ Progressive disclosure:
 2. The planner lists the skills that apply (`plan.skills`); their full
    instructions enter the executor, replanner and synthesizer prompts.
 3. The executor can pull one in later with the built-in `load_skill` tool and
-   read bundled files with `read_skill_file` (both read-only, never gated). Given a directory of
+   read bundled files with `read_skill_file` (both read-only, never gated). `load_skill` returns
+   `{ name, content, files }`, every file's path - for a skill of more than 64 files only its top
+   level: `{ name, content, files, directories, more?, note }`, the root's files and its
+   directories (the listing is a tool result that stays in every later call of the step: a
+   documentation set of a few hundred sections put thousands of tokens of paths into each).
+   Given a directory of
    the skill instead of a file (`templates/`, `./templates`, `.` / `''` / `/` for the root),
    `read_skill_file` returns its listing: `{ name, directory, files, directories, more? }`
    (`SkillDirectoryListing`) - the direct children, by their paths inside the skill, sorted,

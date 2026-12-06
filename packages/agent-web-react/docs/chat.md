@@ -386,7 +386,9 @@ A send - Enter or the Send button - never does nothing in silence:
   what is in the box THEN, by the same path as Enter (slash commands, attachments written to the
   workspace, the long-text rule). An empty box by then sends nothing. One send waits at a time:
   a second Enter keeps the notice and changes nothing. The Send button takes the click while the
-  agent starts (its spinner stays) and is named "Send when the agent is ready";
+  agent starts and is named "Send when the agent is ready"; it shows a spinner only while a send
+  waits - the agent merely starting keeps the paper plane (a spinner there, for the seconds a
+  cold first load builds, read as a message being sent: reported on an iPhone);
 - **the agent could not start** (`status === 'error'`) while a send waited: the wait ends,
   nothing is sent, the text stays, and a notice says the message was not sent because the agent
   could not start (the error itself is the error notice, as before);

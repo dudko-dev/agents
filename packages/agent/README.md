@@ -33,6 +33,7 @@ On top of the loop:
 - **[Skills](#skills)** — agentskills.io-style `SKILL.md` instructions the planner picks and the executor loads on demand.
 - **[Tool approval](#tool-approval-and-autopilot)** — autopilot, ask-for-writes, ask-for-all or read-only, with glob rules and a runtime toggle.
 - **[Large MCP catalogs](#large-mcp-catalogs)** — tool search for hundreds of tools, `tools/list` pagination, connect timeouts.
+- **[The stages' prompts](#the-stages-prompts-what-you-can-change)** — `systemPrompt` reaches all four stages; what else shapes them.
 - **[Prompt caching](#prompt-caching)** — run-stable system prompts, Anthropic cache breakpoints, OpenAI cache keys.
 - **[Subagents](#subagents-worker_threads)** — a whole agent exposed as one tool, isolated in a `worker_thread`.
 - **[Images, speech, transcription](#media-images-speech-and-transcription)** — three optional tools, each mounted only when its model is configured; files on disk, never bytes in the context.
@@ -891,7 +892,7 @@ Progressive disclosure keeps them cheap:
 
 1. The planner and executor system prompts carry only an index: `- name: description`.
 2. The planner's plan has an optional `skills` field naming the skills that apply (unknown names are dropped with a warning). Their instructions are injected into the executor, replanner and synthesizer system prompts for the rest of the run (24k chars in total, clipped beyond that).
-3. The executor gets two read-only built-in tools: `load_skill({ name })` returns `{ name, content, files }` and activates the skill for later steps; `read_skill_file({ name, path })` returns a bundled file - or, when `path` names a directory of the skill (`templates/`, `.` for the root), its listing: `{ name, directory, files, directories, more? }`, the direct children by their paths inside the skill, sorted, at most 64 (`more` counts the rest; a file of that name wins). Both always run without approval (an MCP server's skill is the one exception: a person sees it first - [MCP skills](#mcp-skills-experimental)).
+3. The executor gets two read-only built-in tools: `load_skill({ name })` returns `{ name, content, files }` and activates the skill for later steps (a skill of more than 64 files lists only its top level - `{ name, content, files, directories, more?, note }`, the root's files and its directories, each listed by `read_skill_file`: the listing stays in every later call of the step); `read_skill_file({ name, path })` returns a bundled file - or, when `path` names a directory of the skill (`templates/`, `.` for the root), its listing: `{ name, directory, files, directories, more? }`, the direct children by their paths inside the skill, sorted, at most 64 (`more` counts the rest; a file of that name wins). Both always run without approval (an MCP server's skill is the one exception: a person sees it first - [MCP skills](#mcp-skills-experimental)).
 
 Every activation emits `skill.activated` (`by: 'plan' | 'tool'`). A host or MCP tool named `load_skill` / `read_skill_file` is a configuration error. `parseSkillMarkdown(markdown, files?)` and `defineSkill(skill)` validate skills you build yourself (names match `[a-z0-9-]{1,64}`). `loadSkillsFromDir` bundles text files (`.md .txt .json .yaml .yml .csv .ts .js .py .sh .html .css .xml .toml`, up to 256 KB each).
 
@@ -1190,6 +1191,30 @@ This package renders nothing, declares no extension and mounts every tool as bef
 `_meta.ui` is not read, and its result reaches the model as it always did. A server-side host that
 streams the events to a browser would need the bridge in the page and a round trip for every call
 an app makes; the names above are kept for when it is added here.
+
+## The stages' prompts: what you can change
+
+Can I customise the system instructions of the loop - the planner, the executor, the replanner,
+the synthesizer? In this package: **add to them, not replace them.**
+
+- **`systemPrompt`** - your text is appended to the system prompt of **all four** stages, under
+  `Domain context:`: a persona, the language and tone, house rules, domain knowledge. It is
+  run-stable, so it stays in the cached prefix ([Prompt caching](#prompt-caching)). A
+  [subagent profile](#profiles-other-models-params-and-context-per-call) can have a
+  `systemPrompt` of its own.
+- **The stages' own instructions** (each one's role and the shape of its answer: the plan's
+  schema, the replanner's verdict, the synthesizer's job) are fixed here: there is no option to
+  replace them or to give one stage text the others do not get. The browser package has one:
+  `prompts` replaces a stage's prompt builder (`@dudko.dev/agent-web`'s README, "The stages'
+  prompts").
+- **Knowledge and procedures that apply sometimes** go into [skills](#skills): only their index
+  is in the prompts, their instructions only once the run loads one.
+- **What the loop does** is configured, not prompted: [`planning: false` /
+  `'auto'`](#running-without-a-planner) (no planner call), `synthesize: false` / `'auto'` (no
+  synthesizer call), `replanAfter` and `maxRevisions` (when the replanner is asked, how often it
+  may revise), [`thinking` / `stageThinking`](#thinking-reasoning) per stage, [a model per
+  stage](#picking-models-per-stage) (`planner`, `synthesizer`, `executorTiers`), per-call output
+  caps (`limits.perCall`).
 
 ## Prompt caching
 
@@ -2206,7 +2231,7 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 | `media` | Off by default. `{ imageModel, imageInputs, fitReference, fitTimeoutMs, viewGenerated, speechModel, transcriptionModel, maxCalls, timeoutMs, dir, voice, speechFormat }`: each model mounts its tool (`generate_image` - with reference pictures for a model that takes them; one over 4096 px / 8 MiB refused, or made smaller by your `fitReference` (no codec here: `sharp`, or `fitReferenceInWorker(module)`; it must not block the event loop) -, `generate_speech`, `transcribe_audio` + audio attachments). Files on disk, never bytes in the context - except the picture `generate_image` made, shown once to an executor model that reads pictures (`viewGenerated`); calls counted in `usage.mediaCalls` (and the other media fields) and capped per run. See [Media](#media-images-speech-and-transcription). |
 | `sandboxRoot` | Per-run sandbox subdirs are created at `<sandboxRoot>/<runId>/` for tools that spill binary content (images, audio, blob resources). Defaults to `<os.tmpdir()>/agent-sandbox`. |
 | `keepSandbox` | When `true`, the per-run directory is not removed after the run completes. Default `false`. |
-| `systemPrompt` | Appended to the planner, executor, replanner, and synthesizer system prompts so the same domain context (persona, language, tone) reaches every stage. |
+| `systemPrompt` | Appended to the planner, executor, replanner, and synthesizer system prompts so the same domain context (persona, language, tone) reaches every stage. The stages' own instructions are fixed - see [The stages' prompts](#the-stages-prompts-what-you-can-change). |
 | `failOnNoTools` | When `true`, `createAgent` throws if every configured MCP server failed to connect (otherwise the agent starts with zero tools and emits an `error`-level log). Default `false`. |
 | `maxConcurrentRuns` | Hard cap on concurrent `agent.run()` calls. When reached, further calls reject synchronously. Default: unlimited. Intentionally a throw, not a queue — back-pressure belongs on the caller. |
 | `persistence` | Optional `IPersistence` facade. Receives `IRunSnapshot` at run start, at every iteration boundary, and at run completion, `onRunResume` when a resume starts (the new `attempt`, before any event; else that write goes to `onStepComplete`) and `onRunPark` when a run parks (status `'waiting'`; else `onStepComplete`; not fail-open). With `journal`, `onRunStart` is not fail-open either (a throw fails the run before its first step). Implementing the optional `loadRun(runId)` enables resume via `agent.run({ resumeFromRunId })`. `journal: { append(runId, entry), load(runId) }` (needs `loadRun`): the [call journal](#the-call-journal-exact-resume) - a resume replays the interrupted step instead of running it again, and a run can [park](#parking-a-run-a-persons-answer-or-a-result-from-outside). See [`examples/persistence-sqlite.ts`](./examples/persistence-sqlite.ts) for a `node:sqlite`-backed adapter. |
