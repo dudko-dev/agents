@@ -1,3 +1,9 @@
+# 1.2.0 / 2026-12-06
+
+### :tada: Enhancements
+- `<dd-device-models>`: the `images` group (#298)
+- The bundled chat is `@dudko.dev/agent-web-react` 1.2.0's; on ui 1.2.0 (the Orchestrator mode's graph in the state: `ChatMessage.graph`); peer `@dudko.dev/agent-web` `>=1.2.0` (was `>=1.0.1`)
+
 # 1.1.0 / 2026-12-06
 
 ### :tada: Enhancements

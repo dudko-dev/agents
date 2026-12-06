@@ -653,7 +653,7 @@ Two notes:
   and is loaded with a **dynamic import**, so the SDK stays out of your initial
   bundle until `connect` runs. Install `@modelcontextprotocol/client` alongside the
   core — importing these hooks is what puts it in your build.
-- The core's peer floor is `>=1.0.1` — the first core with `createPipeline`'s `checkNode` / `checkRetries` (`usePipeline` passes them), after `createPipelineControl` (steering a pipeline run: `usePipeline`'s `pause` / `resume` / `send`), after `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
+- The core's peer floor is `>=1.2.0` — the first core with the Orchestrator mode (`run(goal, { mode })`, the `orchestrator.*` events the chat's graph of agents folds), after `createPipeline`'s `checkNode` / `checkRetries` (`usePipeline` passes them), after `createPipelineControl` (steering a pipeline run: `usePipeline`'s `pause` / `resume` / `send`), after `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
   `sampleForApp`), MCP skills with consent, `file.written`, elicitation and the
   OAuth `registration` choice this package's chat and hooks use, on top of model
   tiers, dynamic subagents, media and decision models, pipelines, the learning

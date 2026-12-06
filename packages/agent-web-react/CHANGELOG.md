@@ -1,3 +1,11 @@
+# 1.2.0 / 2026-12-06
+
+### :tada: Enhancements
+- The Orchestrator mode's graph of agents: `<AgentChat renderGraph>` (`GraphSheetRenderProps`) and `showGraph` - a "Graph of agents" button under an answer with a graph and on the composer's agents chip for the run under way; `./pipeline`'s `GraphSheet` draws it read-only - a version timeline with the diff of each edit, a viewer's summary, Open in Studio / Download JSON, full screen on a phone - and `staticPipelineController`; `MessageList`'s `onOpenGraph` / `showGraph` (#306)
+- `Canvas`: `autoFitMaxZoom` - the largest zoom the canvas fits to (default 1) (#306)
+- `<DeviceModels>`: the Images section (#298)
+- On ui 1.2.0; peer `@dudko.dev/agent-web` `>=1.2.0` (was `>=1.0.1`)
+
 # 1.1.0 / 2026-12-06
 
 ### :tada: Enhancements

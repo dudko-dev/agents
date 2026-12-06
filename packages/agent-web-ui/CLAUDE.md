@@ -213,7 +213,8 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   `injectPipeline` and Svelte's `createPipeline` wrap it - a change to what a run does is made
   here, with its test in `tests/pipeline-controller.test.ts` (dispose's quiet and the microtask
   notice each with a mutation check). It imports the core statically (as `./pipeline` does), so
-  `./pipeline` needs a core with `createPipelineControl` and `checkNode` (1.0.1: the peer floor).
+  `./pipeline` needs a core with `createPipelineControl` and `checkNode` (1.0.1; the peer floor is
+  1.2.0, for the reducer's `orchestrator.*` events and the controller's `mode`).
 - `src/pipeline/` — `state.ts` (`pipelineStateReducer`, `pipelineNodeView`), `edit.ts` (pure
   editing helpers: edges and the entry kept consistent, the same object back when nothing
   changes), `codegen.ts` (`pipelineToCode`), `labels.ts` (`PipelineLabels`, its own object, not

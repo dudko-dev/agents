@@ -1,3 +1,17 @@
+# 1.2.0 / 2026-12-06
+
+### :tada: Enhancements
+- Orchestrator mode: `mode: 'orchestrator' | 'auto' | 'plan'` (default `'plan'`; `run(goal, { mode })` for one run) and `config.orchestrator` (`maxNodes`, `maxEdits`, `reviseOn`, ...): the planner lays the work out as a GRAPH of agents over the agent's own workers, tools, MCP servers and skills - nodes with tools narrowed by name, parallel branches, review loops - and the pipeline engine runs it; `'auto'` lets the triage pick one direct step, a plan or a graph; a graph that cannot be laid out after one repair falls back to the plan loop. Events `orchestrator.graph`, `orchestrator.fallback`; visits are trace steps and checkpoints, and a resume replays them (`RunSnapshot.orchestrator`). Exports `GraphPlanSchema`, `GraphNodeSchema`, `GraphEdgeSchema`, `GraphEditSchema`, `ORCHESTRATOR_DEFAULTS`, `ORCHESTRATOR_CEILINGS`, `normalizeGraph`, `checkOrchestratorGraph`, `graphToPipeline`, `graphAsPlan`, `renderOrchestratorCatalog`, `resolveAgentMode`, `resolveOrchestrator`, `TRIAGE_GRAPH_OPTIONS` and the graph types (#297)
+- `agent.planGraph` and `agent.proposeGraphEdit`: the Orchestrator mode's two decisions as calls of their own, for a host that runs each node as a job - the graph with every node's tools spelled out (`portableDefinition`), and the graph editor's answer at one pause, nothing applied or approved (`widens` / `tainted` said for the host to ask); their usage counts in `agent.usage` (#312)
+- The graph editor: at a pause between waves (a failed visit, a review sent back, a person's message - `orchestrator.reviseOn`) it may keep, finish or edit the rest of the graph; a node that has run is frozen, an edit is checked like a planned graph, one that widens what runs or follows untrusted input goes through the run's approval; at most `maxEdits` per run. Event `orchestrator.edit`; `applyGraphEdit`, `graphDiff`, `renderGraphDiff`, `graphEditWidens` (#305)
+- Pipelines: the engine's `revise` hook at each wave's boundary (`PipelineReviser`, `PipelineRevisionView`, `PipelineRevision`): event `pipeline.revised`, a skip reason `'removed'`, a trace entry `'revised'`, a node's output may carry `failed`; without the hook nothing changes (#305)
+- `reasonsByDefault` (exported): the model families that think when `thinking` is omitted (Claude 5+, the o-series, GPT-5, gpt-oss, Gemini 2.5 Pro / Flash and 3+, DeepSeek reasoner, Grok 3 Mini / 4, QwQ); a stage on such a model gets no default output cap from its first call (#307)
+- CLI: `AGENT_MODE` (`--mode`: plan | orchestrator | auto) and `AGENT_ORCHESTRATOR` (JSON settings); the REPL prints the graph when it is laid out and after every edit, each editor decision as one line, and `/graph` shows it between runs and while one goes (#309)
+
+### :bug: Bug Fixes
+- A stage on a model that reasons by default (Claude Haiku 5.5 with `thinking` omitted) was cut off by its default output cap and made again without it - one wasted planner call per agent, so per pipeline node; a cap the host set, and a stage whose `thinking` the config sets (`'none'` included), are unchanged (#307)
+- Docs: the README split into the README (install, quick start, MCP, configuration, API), the capabilities page and the CLI page on the site; maintainer-only material out of the published README; the config tables match the code (#299, #303, #304)
+
 # 1.1.0 / 2026-12-06
 
 ### :tada: Enhancements
