@@ -87,7 +87,8 @@ Two of the app's features work differently here:
   their runtime - transformers.js and onnxruntime-web's WebAssembly - is in the package; only the
   models' weights are downloaded, from Hugging Face at pinned commits and checked by size and
   SHA-256, after your yes. No code is fetched (`wasmPaths` is the extension's own file, and
-  transformers.js' CDN default is cut out of the build).
+  transformers.js' CDN default is cut out of the build). They run on WebAssembly only: a model that needs
+  the graphics chip (WebGPU) - Whisper large v3 turbo, in the app - is not offered here.
 - **Signing in to an MCP server (OAuth)** goes through Chrome's own sign-in window
   (`chrome.identity.launchWebAuthFlow`, the `identity` permission): the authorization server
   sends you back to `https://<extension id>.chromiumapp.org/mcp`, an address only this extension
