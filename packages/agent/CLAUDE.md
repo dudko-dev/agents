@@ -95,7 +95,10 @@
   - `call-options.ts` also owns the per-call output caps (`stageOutputCap`): `limits.perCall` wins (0 = no
     cap), otherwise a share of the context window between a floor and a ceiling (`OUTPUT_CAP_SHARES`), and
     none for a stage that thinks (reasoning counts against the cap on OpenAI / Gemini) - by the config's
-    `thinking`, or seen to: `observeReasoning` marks a stage whose call reported reasoning tokens (models
+    `thinking`, by its model (`reasonsByDefault` in `thinking.ts` - Claude 5, the o-series, GPT-5,
+    Gemini 2.5+ ...; the same table as the browser sibling's, compared by
+    `tests/reasons-by-default.test.ts` - applied before the first call by `noteStageModels` at
+    `createAgent`: without it a pipeline paid one wasted call per node), or seen to: `observeReasoning` marks a stage whose call reported reasoning tokens (models
     that reason by default), and a plan / replanner decision / route call the DEFAULT cap cut off while
     reasoning is repeated once without it (`withReasoningRoom`; the browser sibling's names). A call the cap cut
     off is reported (`outputCapNotice`, `withCapHint`). Never add a fixed default number: it is wrong at one
@@ -598,7 +601,8 @@
     into tools). Neither is public API.
   - `cli/` — the `dd-agent` REPL (`start.ts` entry, `args.ts` flags + `--help`, `config.ts` env →
     `IAgentConfig`, `run.ts` the REPL and its slash commands, `live.ts` what a line typed *while* a
-    run goes means, `questions.ts` the approval / elicitation / skill questions at the prompt -
+    run goes means, `graph.ts` the graph of agents as text (`AGENT_MODE=orchestrator`, `/graph`; the
+    model's ids and labels one line each, control characters dropped - `tests/cli-graph.test.ts`), `questions.ts` the approval / elicitation / skill questions at the prompt -
     `skillApprovalPrompt` says a generated skill's "no checksums" and "SKILL.md alone": one at a
     time, and one the agent stops waiting for - its `signal` aborted - closed with one line, the
     event's own line skipped via `closedAtPrompt`; `tests/cli-questions.test.ts` drives it over a

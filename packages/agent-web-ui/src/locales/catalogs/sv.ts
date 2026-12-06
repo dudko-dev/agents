@@ -397,6 +397,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Chatt',
   'dm.groupSpeechToText': 'Tal till text',
   'dm.groupTextToSpeech': 'Text till tal',
+  'dm.groupImages': 'Bilder',
   'dm.groupEmbeddings': 'Sökning efter betydelse',
   'dm.groupOther': 'Andra modeller',
   graphOpen: 'Graf av agenter',

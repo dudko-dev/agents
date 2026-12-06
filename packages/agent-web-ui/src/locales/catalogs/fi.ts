@@ -399,6 +399,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Keskustelu',
   'dm.groupSpeechToText': 'Puhe tekstiksi',
   'dm.groupTextToSpeech': 'Tekstistä puheeksi',
+  'dm.groupImages': 'Kuvat',
   'dm.groupEmbeddings': 'Haku merkityksen mukaan',
   'dm.groupOther': 'Muut mallit',
   graphOpen: 'Agenttien graafi',

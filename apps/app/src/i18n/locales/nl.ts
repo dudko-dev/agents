@@ -239,6 +239,14 @@ const nl: Catalog = {
   'img.picturesDraw': 'Altijd tekenen',
   'img.picturesNote':
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (dat gebruikt het afbeeldingsquotum van deze sleutel) of tekenen als SVG.',
+  'img.deviceNote':
+    'Afbeeldingen worden gemaakt door {model} op dit apparaat: de beschrijving wordt nergens heen gestuurd en het is gratis. Een afbeelding is 384 × 384 pixels en duurt een paar minuten; de chat toont hoe ver het is, met Stoppen.',
+  'img.deviceOffer':
+    'Afbeeldingen kunnen ook op dit apparaat worden gemaakt, zonder provider en zonder iets te versturen: download {model} ({size}) hieronder en kies dan hierboven ‘{option}’. Het draait op de grafische chip en duurt een paar minuten per afbeelding.',
+  'img.deviceAbsent':
+    'Afbeeldingen moeten op dit apparaat worden gemaakt, maar {model} is hier niet - verwijderd, gewist door de browser, of dit is een ander apparaat. Download het hieronder of kies een provider: tot die tijd worden er geen afbeeldingen gemaakt.',
+  'img.deviceMaking': 'De afbeelding wordt op dit apparaat gemaakt: {percent}%',
+  'img.deviceLoading': '{model} wordt op dit apparaat geladen…',
   'img.references':
     'Voor een afbeelding van jou of van iets wat je laat zien (een bijgevoegde foto, een afbeelding uit je bestanden) stuurt de assistent die afbeelding samen met de beschrijving naar {provider}, zodat het resultaat erop lijkt.',
   'img.noReferences':
@@ -645,7 +653,11 @@ const nl: Catalog = {
   'od.consentAsk': '{model} naar dit apparaat downloaden?',
   'od.consentWhat':
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier: je opnamen en de tekst van je bestanden en chats worden er nergens heen voor gestuurd. Wat het maakt, gaat verder zoals alles wat je schrijft: een transcriptie in je bericht, de passages die een zoekopdracht vindt naar het model van de chat. De runtime ({runtime}) komt van deze site.',
+  'od.consentImages':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van 384 × 384 pixels. De runtime ({runtime}) komt van deze site. De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.',
   'od.license': 'Licentie: {license}.',
+  'od.imageLicence':
+    '{license}: elk rechtmatig gebruik, ook commercieel, maar niet het gebruik dat bijlage A verbiedt - waaronder militair gebruik, minderjarigen schaden, intimidatie, desinformatie en discriminatie.',
   'od.heavy':
     'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
   'od.download': 'Downloaden ({size})',
@@ -679,6 +691,8 @@ const nl: Catalog = {
     '{model} ({size}) van dit apparaat verwijderen? Zoeken op betekenis gaat uit en de vectoren worden verwijderd. Je kunt het opnieuw downloaden en het weer aanzetten.',
   'od.deleteAskVoice':
     '{model} ({size}) van dit apparaat verwijderen? Spraakherkenning op dit apparaat stopt tot je het opnieuw downloadt - geen aanbieder neemt het over.',
+  'od.deleteAskImages':
+    '{model} ({size}) van dit apparaat verwijderen? Afbeeldingen op dit apparaat stoppen tot u het opnieuw downloadt - geen enkele provider neemt het over.',
   'od.errMissing':
     'Het spraakbericht kon niet worden getranscribeerd: het model staat niet op dit apparaat (download het in Instellingen → Spraak).',
   'od.errTimeout':

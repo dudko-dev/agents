@@ -243,6 +243,14 @@ const pl: Catalog = {
   'img.picturesDraw': 'Zawsze rysuj',
   'img.picturesNote':
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (zużywa to limit obrazów tego klucza), czy narysować go jako SVG.',
+  'img.deviceNote':
+    'Obrazy tworzy {model} na tym urządzeniu: opis nie jest nigdzie wysyłany i to nic nie kosztuje. Obraz ma 384 × 384 piksele i powstaje kilka minut; czat pokazuje postęp, z przyciskiem Zatrzymaj.',
+  'img.deviceOffer':
+    'Obrazy mogą też powstawać na tym urządzeniu, bez dostawcy i bez wysyłania czegokolwiek: pobierz {model} ({size}) poniżej, a potem wybierz wyżej „{option}”. Działa na układzie graficznym, a jeden obraz zajmuje kilka minut.',
+  'img.deviceAbsent':
+    'Obrazy mają powstawać na tym urządzeniu, ale {model} go tu nie ma - usunięty, wyczyszczony przez przeglądarkę albo to inne urządzenie. Pobierz go poniżej lub wybierz dostawcę: do tego czasu obrazy nie powstają.',
+  'img.deviceMaking': 'Obraz powstaje na tym urządzeniu: {percent}%',
+  'img.deviceLoading': 'Wczytywanie {model} na tym urządzeniu…',
   'img.references':
     'Przy obrazie z tobą lub z czymś, co pokazujesz (załączone zdjęcie, obraz z twoich plików), asystent wysyła ten obraz do {provider} razem z opisem, aby wynik był do niego podobny.',
   'img.noReferences':
@@ -643,7 +651,11 @@ const pl: Catalog = {
   'od.consentAsk': 'Pobrać {model} na to urządzenie?',
   'od.consentWhat':
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: twoje nagrania i tekst twoich plików i czatów nie są nigdzie dla niego wysyłane. To, co tworzy, idzie dalej jak wszystko, co piszesz: transkrypcja do twojej wiadomości, fragmenty znalezione przez wyszukiwanie do modelu czatu. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
+  'od.consentImages':
+    '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz 384 × 384 piksele. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny. Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.',
   'od.license': 'Licencja: {license}.',
+  'od.imageLicence':
+    '{license}: każde zgodne z prawem użycie, także komercyjne, ale nie użycia zakazane w jego załączniku A - wśród nich użycie wojskowe, krzywdzenie nieletnich, nękanie, dezinformacja i dyskryminacja.',
   'od.heavy':
     'Duży model dla tego urządzenia: na iPhonie lub urządzeniu z małą pamięcią przeglądarka może zamknąć kartę podczas jego działania. Najpierw wypróbuj go na czymś krótkim.',
   'od.download': 'Pobierz ({size})',
@@ -676,6 +688,8 @@ const pl: Catalog = {
     'Usunąć {model} ({size}) z tego urządzenia? Wyszukiwanie według znaczenia się wyłączy, a jego wektory zostaną usunięte. Możesz pobrać go ponownie i włączyć je.',
   'od.deleteAskVoice':
     'Usunąć {model} ({size}) z tego urządzenia? Rozpoznawanie mowy na tym urządzeniu ustanie, dopóki nie pobierzesz go ponownie - żaden dostawca go nie zastąpi.',
+  'od.deleteAskImages':
+    'Usunąć {model} ({size}) z tego urządzenia? Obrazy na tym urządzeniu przestaną powstawać, dopóki nie pobierzesz go ponownie - żaden dostawca go nie zastąpi.',
   'od.errMissing':
     'Nie udało się przetranskrybować wiadomości głosowej: modelu nie ma na tym urządzeniu (pobierz go w Ustawienia → Głos).',
   'od.errTimeout':

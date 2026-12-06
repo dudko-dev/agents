@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Arată toate modelele",
  "deviceModels.showFewer": "Arată mai puține modele",
  "deviceModels.groupChat": "Chat",
+ "deviceModels.groupImages": "Imagini",
  "deviceModels.groupSpeechToText": "Vorbire în text",
  "deviceModels.groupTextToSpeech": "Text în vorbire",
  "deviceModels.groupEmbeddings": "Căutare după sens",

@@ -603,6 +603,38 @@ its own.
   --use-webgpu-adapter=swiftshader`: the tiny Whisper under turbo's addresses), and the no-adapter
   path in the default headless browser (`navigator.gpu` there, `requestAdapter()` null). No CSP
   change: the workers are same-origin, `'wasm-unsafe-eval'` was there, HF is `https:`.
+  PICTURES (checked 2026-12-06): `generate_image` "On this device" - Janus-Pro-1B
+  (`janus-pro-1b`, kind `image`, group `images`; onnx-community's ONNX at a pinned commit, its six
+  parts - transformers.js 4.3.2 loads all six for `MultiModalityCausalLM`, the text head too -
+  1.5 GB; the weights under the DeepSeek Model License, its Attachment A's use restrictions said in
+  the consent - `od.imageLicence` - and on `/terms/`; the code MIT). Chosen over SD-Turbo: the
+  Stability AI Community License (a revenue cap, registration for commercial use, "Powered by
+  Stability AI", an AUP; the web ONNX builds still say non-commercial) and a UNet that needs
+  `shader-f16` to fit - SwiftShader has none. Per-part `dtype` and device (`DeviceModel.dtype` as a
+  record, `sessions`): the language model, `gen_head`, `gen_img_embeds`, `image_decode` at `q4` on
+  WebGPU, `prepare_inputs_embeds` at `q8` and `lm_head` at `q4` on the CPU of the SAME runtime
+  (the WebGPU build carries the WebAssembly backend) - `gate.ts`' `sessionDevices` refuses a part
+  on any device but the worker's or `wasm` (tested, mutation-checked). The worker's `painterOf`
+  (kept first, then `loadRuntime(m.device)`), `unconditionalAsJanus` (CFG as DeepSeek's code: the
+  unconditional row is the prompt's first and last token with pads between, ATTENDED - 4.3.2 masks
+  the whole row, which onnxruntime's CPU GroupQueryAttention refuses, "seqlens_k = -1"), guidance
+  5, progress by image tokens (`op: 'progress'`), the PNG back as bytes (`MAX_IMAGE_BYTES`). The
+  page: job `image`, `generateImageOnDevice` (Stop / the bound `IMAGE_BOUND_MS` TERMINATE its
+  worker, `useDeviceImageProgress` / `stopDeviceImage` for `ChatScreen`'s `DeviceImageLine`);
+  `adapters.ts`' `deviceImageModel` (the core's image model: one 384 × 384 picture, size / ratio as
+  warnings, no references; failures `[device image stopped|missing|timeout|no-gpu|failed]` in
+  words for the model); `settings.imageEngine` (`provider` | `device`), `models/image.ts`'
+  `resolveImageSource` (device chosen: the device while it can run, else NOBODY; Auto: a provider
+  first, the device when none makes images); `App.tsx` offers it only while the model is `ready`,
+  the host builds the GPU worker and `useWebgpu(deviceImageHere)` answered yes (asked only once
+  the model is here); `use-app-agent.ts` - `ImageChoice` is a provider's or `{ device }`, the
+  core's `media.timeoutMs` the bound + a minute, `pictureRule(..., onDevice)` and
+  `DEVICE_PICTURE_LINE` (no key or quota; English prompts; square only). Settings → Images:
+  "On this device · Janus-Pro-1B" in the provider select, and `ui/settings/ImagesOnDevice.tsx`
+  (lazy: the card, `img.device*`). Measured: SwiftShader ~23 s an image token (hours a picture);
+  native CPU ~3 min a good picture; a real GPU not measured here. Guards: `tests/device-images.test.ts`;
+  e2e `e2e/device-images.spec.ts` runs a TINY Janus (`tiny-models.ts`) for real on SwiftShader -
+  consent, download, a picture in the chat, the progress line, Stop (`DIMG_RENDERS=<dir>`).
   OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
   `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
   worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
@@ -777,7 +809,7 @@ its own.
   (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
   `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
   still, two caches. The "Models on this device" screen
-  is ONE grouped list (`group`: Chat - WebLLM -, Speech to text - Whisper -, Search by meaning -
+  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper -, Search by meaning -
   e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. No text to
   speech group: the app has no on-device speech engine (Kokoro / Qwen3-TTS / VoxCPM 2 would need

@@ -391,6 +391,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Chat',
   'dm.groupSpeechToText': 'Vwa an tèks',
   'dm.groupTextToSpeech': 'Tèks an vwa',
+  'dm.groupImages': 'Imaj',
   'dm.groupEmbeddings': 'Rechèch pa sans',
   'dm.groupOther': 'Lòt modèl',
   graphOpen: 'Graf ajan yo',

@@ -390,6 +390,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Chat',
   'dm.groupSpeechToText': 'Tale til tekst',
   'dm.groupTextToSpeech': 'Tekst til tale',
+  'dm.groupImages': 'Billeder',
   'dm.groupEmbeddings': 'Søgning efter betydning',
   'dm.groupOther': 'Andre modeller',
   graphOpen: 'Graf af agenter',

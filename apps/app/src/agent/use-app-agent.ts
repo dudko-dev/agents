@@ -20,7 +20,8 @@ import { TIERS } from '../models/families.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { runFacts } from '../models/roles.ts'
 import { watchImageModel, watchModel, watchTranscriptionModel } from '../models/watch.ts'
-import { deviceTranscriptionModel } from '../device-models/adapters.ts'
+import { deviceImageModel, deviceTranscriptionModel } from '../device-models/adapters.ts'
+import { DEVICE_MODELS, IMAGE_BOUND_MS, type DeviceModelId } from '../device-models/models.ts'
 import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
@@ -84,8 +85,18 @@ export const FIT_REFERENCE = fitReferenceInWorker(
   () => new Worker(new URL('../fit-reference.worker.ts', import.meta.url), { type: 'module' }),
 )
 
-/** The image model in use: whose it is and which (`models/image.ts` picks it). */
-export interface ImageChoice {
+/** The image model in use: whose it is and which (`models/image.ts` picks it) - or the device's. */
+export type ImageChoice = ProviderImageChoice | DeviceImageChoice
+
+/** The model of pictures on this device (`device-models/`), run in its worker on the GPU. */
+export interface DeviceImageChoice {
+  device: DeviceModelId
+}
+
+export const isDeviceImage = (c: ImageChoice | undefined): c is DeviceImageChoice =>
+  !!c && 'device' in c
+
+export interface ProviderImageChoice {
   provider: ProviderId
   modelId: string
   /** Its name in the listing (what the instruction calls it); the id when there is none. */
@@ -189,9 +200,11 @@ export const useAppAgent = (options: {
     ? [
         buildKey(slots, versions),
         `helpers:${profiles.map((p) => p.name).join(',')}`,
-        image
-          ? `image:${image.provider}:${image.modelId}:${image.references ? 'refs' : 'text'}:v${image.credentialVersion}`
-          : '',
+        isDeviceImage(image)
+          ? `image:device:${image.device}`
+          : image
+            ? `image:${image.provider}:${image.modelId}:${image.references ? 'refs' : 'text'}:v${image.credentialVersion}`
+            : '',
         isDeviceStt(transcription)
           ? `stt:device:${transcription.device}:${options.locale}`
           : transcription
@@ -245,18 +258,20 @@ export const useAppAgent = (options: {
       })
       // The image model, with its own provider's credential. One that cannot be built (the key
       // is gone) leaves the chat as it is, without the tool.
-      const imageModel = image
-        ? await (async () => {
-            const own = await getCredential(image.provider)
-            const factory = PROVIDERS[image.provider].image
-            if (!own || !factory) return undefined
-            return watchImageModel(
-              await factory.build(image.modelId, own),
-              image.provider,
-              (marker) => imageRefusals.current.push(marker),
-            )
-          })().catch(() => undefined)
-        : undefined
+      const imageModel = isDeviceImage(image)
+        ? deviceImageModel(image.device)
+        : image
+          ? await (async () => {
+              const own = await getCredential(image.provider)
+              const factory = PROVIDERS[image.provider].image
+              if (!own || !factory) return undefined
+              return watchImageModel(
+                await factory.build(image.modelId, own),
+                image.provider,
+                (marker) => imageRefusals.current.push(marker),
+              )
+            })().catch(() => undefined)
+          : undefined
       // The speech-to-text model, likewise with its own provider's credential (voice messages).
       const transcriptionModel = isDeviceStt(transcription)
         ? deviceTranscriptionModel(transcription.device, options.locale)
@@ -390,14 +405,19 @@ export const useAppAgent = (options: {
   const ready = built && built.key === key ? built : undefined
   // The picture rule of the setting, for the image model in use - one fixed sentence: the
   // instruction changes only when the setting or the model does (a rebuild), never between runs.
-  const imageName = ready?.image ? (image?.label ?? image?.modelId) : undefined
+  const imageName = ready?.image
+    ? isDeviceImage(image)
+      ? DEVICE_MODELS[image.device].label
+      : (image?.label ?? image?.modelId)
+    : undefined
   const appInstruction = systemInstruction(
     options.pictures,
     imageName,
     Boolean(searching),
-    Boolean(image?.references),
+    !isDeviceImage(image) && Boolean(image?.references),
     extras.facts?.list,
     extras.localSearch,
+    isDeviceImage(image),
   )
   // Without the converters (a host that names no worker for them) neither tool is named.
   const instruction = withHostInstruction(
@@ -492,10 +512,13 @@ export const useAppAgent = (options: {
               ...(ready.image
                 ? {
                     imageModel: ready.image,
-                    imageInputs: Boolean(image?.references),
+                    imageInputs: !isDeviceImage(image) && Boolean(image?.references),
                     fitReference: FIT_REFERENCE,
                   }
                 : {}),
+              // A picture on this device takes minutes, not seconds (its worker has a bound of its
+              // own, `IMAGE_BOUND_MS`, and stops itself there): the core waits that long.
+              ...(isDeviceImage(image) ? { timeoutMs: IMAGE_BOUND_MS + 60_000 } : {}),
               ...(ready.transcription ? { transcriptionModel: ready.transcription } : {}),
               files,
               maxCalls: MAX_IMAGES_PER_RUN,

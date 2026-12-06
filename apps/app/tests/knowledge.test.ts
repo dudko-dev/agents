@@ -962,7 +962,11 @@ describe('helpers get no search; with the switch off there is none at all', () =
     assert.match(helper, /tools: \{ \.\.\.extras\.mcp\.tools, \.\.\.tools \},/)
     assert.doesNotMatch(helper, /knowledge|search_files/i)
     assert.match(src, /\.\.\.\(extras\.localSearch \? knowledgeTools : \{\}\)/)
-    assert.match(src, /extras\.localSearch,\n\s*\)/, 'the instruction takes the switch from extras')
+    assert.match(
+      src,
+      /extras\.localSearch,\n\s*isDeviceImage\(image\),\n\s*\)/,
+      'the instruction takes the switch from extras',
+    )
     assert.doesNotMatch(src, /options\.knowledge\.on \?/)
   })
   test('the instruction: the sentence only with the switch on, and the same every run', () => {

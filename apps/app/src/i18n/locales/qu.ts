@@ -247,6 +247,14 @@ const qu: Catalog = {
   'img.picturesDraw': 'Sapa kuti siqiy',
   'img.picturesNote':
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay llavepa rikch’ay cuotantam utilizan) utaq SVG hina siqinanta.',
+  'img.deviceNote':
+    'Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 384 × 384 píxelniyuq, wakin minutokunatam unan; chatmi rikuchin hayk’akama chayasqanta, «Sayachiy» nisqawan.',
+  'img.deviceOffer':
+    'Rikch’aykunataqa kay antaypipas ruwakunmanmi, mana proveedorwan, mana imatapas kachaspa: uraypi {model} ({size}) uraykachiy, chaymanta hawapi «{option}» akllay. Gráfico chippi llamk’an, sapa rikch’aypaq wakin minutokunata unan.',
+  'img.deviceAbsent':
+    'Rikch’aykuna kay antaypi ruwakunanmi, ichaqa {model} mana kaypichu - qullusqa, navegador pichasqa, utaq huk antaymi. Uraypi uraykachiy utaq huk proveedorta akllay: chaykama mana rikch’aykuna ruwakunchu.',
+  'img.deviceMaking': 'Kay antaypi rikch’ayta ruwachkan: {percent}%',
+  'img.deviceLoading': '{model} kay antaypi apakuchkan…',
   'img.references':
     'Qampa rikch’ayniykipaq utaq rikuchisqayki imapaqpas (huk foto churasqayki, huk rikch’ay archivoykikunamanta), yanapaqqa chay rikch’ayta {provider}-man apachin willakuywan kuska, ruwasqa rikch’ay chayman rikch’akunanpaq.',
   'img.noReferences':
@@ -655,7 +663,11 @@ const qu: Catalog = {
   'od.consentAsk': '¿{model} kay antawaman uraykachinkichu?',
   'od.consentWhat':
     '{size} Hugging Face (huggingface.co) nisqamanta, kay maskanapi kay antawapi waqaychasqa. Kaypim llamk’an: grabacionniykikuna, willañiqikunaykipa rimanakuyniykikunapa qillqanpas manam maymanpas paypaq kachakunchu. Ruwasqanqa qillqasqaykihinam purin: transcripcionqa willakuyniykiman, maskay tarisqan rakikunataq rimanakuypa modelonman. Llamk’achiqnin ({runtime}) kay k’itimanta hamun.',
+  'od.consentImages':
+    '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 384 × 384 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
   'od.license': 'Saqillay: {license}.',
+  'od.imageLicence':
+    '{license}: kamachikuyman hina ima llamk’aypas, qhatuypaqpas, ichaqa mana Attachment A hark’asqankunachu - chaykunapi awqanakuypaq, wawakunata k’irichiy, ñak’arichiy, llulla willakuy, t’aqanakuypas.',
   'od.heavy':
     'Kay antawapaq hatun modelo: iPhone-pi, utaq pisi yuyayniyuq antawapi, maskanaqa llamk’ashaqtin wichq’anmanmi. Ñawpaqta huk pisi kaqwan pruebay.',
   'od.download': 'Uraykachiy ({size})',
@@ -689,6 +701,8 @@ const qu: Catalog = {
     '¿{model} ({size}) kay antawamanta qulluykuchu? Ima niyasqanman hina maskayqa wañun, vectorninkunataq qullukun. Wakmanta uraykachispa prendeyta atinki.',
   'od.deleteAskVoice':
     '¿{model} ({size}) kay antawamanta qulluykuchu? Kay antawapi rimay riqsiyqa sayan wakmanta uraykachinaykikama - manam mayqan qukuqpas rantinchu.',
+  'od.deleteAskImages':
+    '¿{model} ({size}) kay antaymanta qulluchinkichu? Kay antaypi rikch’aykuna sayanqa yapamanta uraykachinaykikama - mana ima proveedorpas rantinqachu.',
   'od.errMissing':
     'Kunka willakuyqa manam qillqakuyta atirqanchu: modeloqa manam kay antawapichu (Kamachinakuna → Kunka nisqapi uraykachiy).',
   'od.errTimeout':

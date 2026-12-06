@@ -516,6 +516,7 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       showAll: t('dm.showAll'),
       showFewer: t('dm.showFewer'),
       groupChat: t('dm.groupChat'),
+      groupImages: t('dm.groupImages'),
       groupSpeechToText: t('dm.groupSpeechToText'),
       groupTextToSpeech: t('dm.groupTextToSpeech'),
       groupEmbeddings: t('dm.groupEmbeddings'),

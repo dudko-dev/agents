@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Visa alla modeller",
  "deviceModels.showFewer": "Visa färre modeller",
  "deviceModels.groupChat": "Chatt",
+ "deviceModels.groupImages": "Bilder",
  "deviceModels.groupSpeechToText": "Tal till text",
  "deviceModels.groupTextToSpeech": "Text till tal",
  "deviceModels.groupEmbeddings": "Sökning efter betydelse",

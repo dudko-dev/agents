@@ -78,6 +78,14 @@ export interface AppSettings {
    */
   imageGeneration: boolean
   /**
+   * Who makes the pictures (Settings → Images): a provider (`roles.image`, or Auto; the default)
+   * or `device` - the model of pictures downloaded to this device (`device-models/`, on the
+   * graphics chip), chosen by the person. Offered, and used, only while that model is here and
+   * WebGPU gives an adapter (`resolveImageProvider`); otherwise the providers decide as before.
+   * Added without a version: a record without it reads as `provider`.
+   */
+  imageEngine: ModelEngine
+  /**
    * The ONE model that answers in the chat (the composer's menu), of any connected provider.
    * Absent: Auto - the three roles. Since version 4 (versions 2 and 3 kept one id per provider:
    * the chat provider's became this).
@@ -208,6 +216,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   roles: {},
   approvalMode: 'ask-writes',
   imageGeneration: true,
+  imageEngine: 'provider',
   skillsOff: [],
   pictures: 'ask',
   webSearch: false,
@@ -352,6 +361,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? (value.approvalMode as ToolApprovalMode)
       : DEFAULT_SETTINGS.approvalMode,
     imageGeneration: value.imageGeneration !== false,
+    // The device only when it was chosen; anything else is a provider, as before.
+    imageEngine: value.imageEngine === 'device' ? 'device' : 'provider',
     ...(chatModel ? { chatModel } : {}),
     ...(roleModels ? { roleModels } : {}),
     ...(typeof value.autoAcross === 'boolean' ? { autoAcross: value.autoAcross } : {}),

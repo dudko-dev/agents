@@ -245,6 +245,14 @@ const ro: Catalog = {
   'img.picturesDraw': 'Să deseneze mereu',
   'img.picturesNote':
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (folosește cota de imagini a acestei chei) sau să o deseneze ca SVG.',
+  'img.deviceNote':
+    'Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 384 × 384 pixeli și durează câteva minute; chatul arată cât s-a făcut, cu Oprește.',
+  'img.deviceOffer':
+    'Imaginile se pot face și pe acest dispozitiv, fără furnizor și fără să se trimită ceva: descărcați {model} ({size}) mai jos, apoi alegeți „{option}” mai sus. Rulează pe cipul grafic și durează câteva minute pe imagine.',
+  'img.deviceAbsent':
+    'Imaginile trebuie făcute pe acest dispozitiv, dar {model} nu este aici - șters, curățat de browser sau acesta este alt dispozitiv. Descărcați-l mai jos sau alegeți un furnizor: până atunci nu se fac imagini.',
+  'img.deviceMaking': 'Imaginea se face pe acest dispozitiv: {percent}%',
+  'img.deviceLoading': 'Se încarcă {model} pe acest dispozitiv…',
   'img.references':
     'Pentru o imagine cu dumneavoastră sau cu ceva ce arătați (o fotografie atașată, o imagine din fișierele dumneavoastră), asistentul trimite acea imagine la {provider} împreună cu descrierea, ca rezultatul să semene cu ea.',
   'img.noReferences':
@@ -643,7 +651,11 @@ const ro: Catalog = {
   'od.consentAsk': 'Descărcați {model} pe acest dispozitiv?',
   'od.consentWhat':
     '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: înregistrările tale și textul fișierelor și conversațiilor tale nu sunt trimise nicăieri pentru el. Ce produce merge mai departe ca orice scrii: o transcriere în mesajul tău, pasajele găsite de o căutare către modelul conversației. Mediul său de execuție ({runtime}) vine de pe acest site.',
+  'od.consentImages':
+    '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 384 × 384 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
   'od.license': 'Licență: {license}.',
+  'od.imageLicence':
+    '{license}: orice utilizare legală, inclusiv comercială, dar nu și utilizările interzise de Anexa A - printre ele utilizarea militară, rănirea minorilor, hărțuirea, dezinformarea și discriminarea.',
   'od.heavy':
     'Un model mare pentru acest dispozitiv: pe un iPhone sau pe un dispozitiv cu puțină memorie, browserul poate închide fila în timp ce rulează. Încercați-l mai întâi pe ceva scurt.',
   'od.download': 'Descarcă ({size})',
@@ -677,6 +689,8 @@ const ro: Catalog = {
     'Ștergi {model} ({size}) de pe acest dispozitiv? Căutarea după sens se oprește și vectorii ei se șterg. Îl poți descărca din nou și o poți porni.',
   'od.deleteAskVoice':
     'Ștergi {model} ({size}) de pe acest dispozitiv? Recunoașterea vorbirii pe acest dispozitiv se oprește până îl descarci din nou - niciun furnizor nu preia.',
+  'od.deleteAskImages':
+    'Ștergeți {model} ({size}) de pe acest dispozitiv? Imaginile pe acest dispozitiv se opresc până îl descărcați din nou - niciun furnizor nu preia.',
   'od.errMissing':
     'Mesajul vocal nu a putut fi transcris: modelul nu e pe acest dispozitiv (descarcă-l din Setări → Voce).',
   'od.errTimeout':

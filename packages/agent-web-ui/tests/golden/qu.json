@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Llapan modelokunata qawachiy",
  "deviceModels.showFewer": "Aswan pisi modelokunata rikuchiy",
  "deviceModels.groupChat": "Rimanakuy",
+ "deviceModels.groupImages": "Rikch’aykuna",
  "deviceModels.groupSpeechToText": "Rimaymanta qillqaman",
  "deviceModels.groupTextToSpeech": "Qillqamanta rimayman",
  "deviceModels.groupEmbeddings": "Ima niyasqanman hina maskay",

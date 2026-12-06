@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Zobrazit všechny modely",
  "deviceModels.showFewer": "Zobrazit méně modelů",
  "deviceModels.groupChat": "Chat",
+ "deviceModels.groupImages": "Obrázky",
  "deviceModels.groupSpeechToText": "Řeč na text",
  "deviceModels.groupTextToSpeech": "Převod textu na řeč",
  "deviceModels.groupEmbeddings": "Hledání podle významu",

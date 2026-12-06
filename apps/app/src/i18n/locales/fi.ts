@@ -240,6 +240,14 @@ const fi: Catalog = {
   'img.picturesDraw': 'Piirrä aina',
   'img.picturesNote':
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (se kuluttaa tämän avaimen kuvakiintiötä) vai piirretäänkö se SVG:nä.',
+  'img.deviceNote':
+    'Kuvat tekee {model} tällä laitteella: kuvausta ei lähetetä minnekään, ja se on maksutonta. Kuva on 384 × 384 pikseliä ja vie muutaman minuutin; keskustelu näyttää edistymisen ja Pysäytä-painikkeen.',
+  'img.deviceOffer':
+    'Kuvia voi tehdä myös tällä laitteella, ilman palveluntarjoajaa ja lähettämättä mitään: lataa {model} ({size}) alta ja valitse sitten yltä ”{option}”. Se toimii grafiikkasirulla ja vie muutaman minuutin kuvaa kohden.',
+  'img.deviceAbsent':
+    'Kuvat on asetettu tehtäviksi tällä laitteella, mutta {model} ei ole täällä - poistettu, selaimen tyhjentämä tai tämä on eri laite. Lataa se alta tai valitse palveluntarjoaja: siihen asti kuvia ei tehdä.',
+  'img.deviceMaking': 'Kuvaa tehdään tällä laitteella: {percent} %',
+  'img.deviceLoading': 'Ladataan {model} tällä laitteella…',
   'img.references':
     'Kun pyydät kuvaa itsestäsi tai jostain, mitä näytät (liitetty valokuva, kuva tiedostoistasi), avustaja lähettää sen kuvan kuvauksen kanssa palveluun {provider}, jotta tulos muistuttaa sitä.',
   'img.noReferences':
@@ -638,7 +646,11 @@ const fi: Catalog = {
   'od.consentAsk': 'Ladataanko {model} tälle laitteelle?',
   'od.consentWhat':
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä: tallenteitasi ja tiedostojesi ja keskustelujesi tekstiä ei lähetetä sitä varten minnekään. Se, mitä se tuottaa, kulkee eteenpäin kuten kaikki mitä kirjoitat: litterointi viestiisi, haun löytämät kohdat keskustelun mallille. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
+  'od.consentImages':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: kuviesi kuvauksia ei lähetetä minnekään, ja se on maksutonta. Se tekee neliön muotoisen 384 × 384 pikselin kuvan muutamassa minuutissa. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta. Sen tekemä kuva menee eteenpäin kuten mikä tahansa kuva: keskustelun mallille, jos se lukee kuvia.',
   'od.license': 'Lisenssi: {license}.',
+  'od.imageLicence':
+    '{license}: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei sen liitteen A kieltämiä käyttötapoja - niiden joukossa sotilaallinen käyttö, alaikäisten vahingoittaminen, häirintä, disinformaatio ja syrjintä.',
   'od.heavy':
     'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
   'od.download': 'Lataa ({size})',
@@ -671,6 +683,8 @@ const fi: Catalog = {
     'Poistetaanko {model} ({size}) tältä laitteelta? Merkityshaku kytkeytyy pois ja sen vektorit poistetaan. Voit ladata sen uudelleen ja kytkeä haun päälle.',
   'od.deleteAskVoice':
     'Poistetaanko {model} ({size}) tältä laitteelta? Puheentunnistus tällä laitteella lakkaa, kunnes lataat sen uudelleen - mikään tarjoaja ei tule tilalle.',
+  'od.deleteAskImages':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Kuvat tällä laitteella loppuvat, kunnes lataat sen uudelleen - mikään palveluntarjoaja ei korvaa sitä.',
   'od.errMissing':
     'Ääniviestiä ei voitu litteroida: malli ei ole tällä laitteella (lataa se kohdassa Asetukset → Ääni).',
   'od.errTimeout':

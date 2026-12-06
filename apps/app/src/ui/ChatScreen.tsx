@@ -1,4 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
+import { DEVICE_MODELS } from '../device-models/models.ts'
 import type {
   ComposerModelOption,
   McpAppsConnectionLike,
@@ -260,6 +262,32 @@ const WriteProblem = ({ files }: { files: Workspace }) => {
  * A scan being read into the composer: "Reading the scan scan.pdf: page 3 of 20", and Stop - the
  * pages read so far go with the message, the note says which did not (`files/attach.ts`).
  */
+/**
+ * A picture being made on this device (`generate_image` "On this device", minutes, not seconds):
+ * how far it is - the model loading, then the share of its image tokens made - with Stop, which
+ * stops that picture only (its worker is terminated; the tool says it was stopped and the answer
+ * goes on). The chat's own Stop stops it too.
+ */
+const DeviceImageLine = () => {
+  const { t } = useI18n()
+  const progress = useDeviceImageProgress()
+  if (!progress) return null
+  const percent = progress.total > 0 ? Math.floor((progress.done / progress.total) * 100) : 0
+  return (
+    <p className="notice notice--bar" role="status" data-testid="device-image-progress">
+      <InfoIcon />
+      <span>
+        {progress.total > 0
+          ? t('img.deviceMaking', { percent })
+          : t('img.deviceLoading', { model: DEVICE_MODELS[progress.model].label })}
+      </span>
+      <button type="button" className="btn btn--small" onClick={() => stopDeviceImage()}>
+        {t('od.stop')}
+      </button>
+    </p>
+  )
+}
+
 const ScanReadingLine = ({ readings }: { readings: ScanReadings }) => {
   const { t } = useI18n()
   const state = useSyncExternalStore(readings.subscribe, readings.snapshot)
@@ -882,6 +910,7 @@ export const ChatScreen = ({
           <>
             {HostBar && <HostBar />}
             <ScanReadingLine readings={readings} />
+            <DeviceImageLine />
             <WriteProblem files={files} />
             {readFellBack && (
               <p className="notice notice--bar" role="status" data-testid="read-fallback">

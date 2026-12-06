@@ -6,6 +6,8 @@ export type LiveLine =
   | { kind: 'say'; text: string }
   // /agents - list the running subagents.
   | { kind: 'agents' }
+  // /graph - the graph of agents as it stands (AGENT_MODE=orchestrator).
+  | { kind: 'graph' }
   // /stop [n|id] - stop one subagent (not the run: Ctrl-C does that).
   | { kind: 'stop'; target: string }
   // Some other /command: those work between runs, not during one.
@@ -19,6 +21,9 @@ export const parseLiveLine = (raw: string): LiveLine => {
   }
   if (text === '/agents') {
     return { kind: 'agents' }
+  }
+  if (text === '/graph') {
+    return { kind: 'graph' }
   }
   if (text === '/stop' || text.startsWith('/stop ')) {
     return { kind: 'stop', target: text.slice('/stop'.length).trim() }

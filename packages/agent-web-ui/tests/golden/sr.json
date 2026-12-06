@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Прикажи све моделе",
  "deviceModels.showFewer": "Прикажи мање модела",
  "deviceModels.groupChat": "Ћаскање",
+ "deviceModels.groupImages": "Слике",
  "deviceModels.groupSpeechToText": "Говор у текст",
  "deviceModels.groupTextToSpeech": "Текст у говор",
  "deviceModels.groupEmbeddings": "Претрага по значењу",

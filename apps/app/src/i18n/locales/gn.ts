@@ -237,6 +237,14 @@ const gn: Catalog = {
   'img.picturesDraw': 'Eta’ãngaha’i tapiaite',
   'img.picturesNote':
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (oipuru ko clave ta’ãnga cuota) térã ohaíta SVG ramo.',
+  'img.deviceNote':
+    'Ta’ãnga ojapo {model} ko mba’e’okápe: pe ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Peteĩ ta’ãnga oguereko 384 × 384 píxel ha oipyhy mbovy aravo’i; chat ohechauka mboy ojejapóma, “Ejoko” reheve.',
+  'img.deviceOffer':
+    'Ta’ãnga ikatu avei ojejapo ko mba’e’okápe, proveedor’ỹre ha ndojemondói mba’eve: emboguejy {model} ({size}) iguýpe, upéi eiporavo “{option}” yvate. Omba’apo chip gráfico-pe ha oipyhy mbovy aravo’i peteĩ ta’ãngápe.',
+  'img.deviceAbsent':
+    'Ta’ãnga ojejapova’erã ko mba’e’okápe, {model} katu ndaipóri ko’ápe - oñembogue, navegador omopotĩ térã ambue mba’e’oka. Emboguejy iguýpe térã eiporavo peteĩ proveedor: upe peve ndojejapói ta’ãnga.',
+  'img.deviceMaking': 'Ta’ãnga ojejapo ko mba’e’okápe: {percent}%',
+  'img.deviceLoading': 'Ojehupi {model} ko mba’e’okápe…',
   'img.references':
     'Peteĩ ta’ãnga nde rehegua térã peteĩ mba’e ehechaukáva rehegua (peteĩ foto rembojoajúva, peteĩ ta’ãnga nde archivo-gui), pytyvõhára omondo upe ta’ãnga {provider}-pe ñemombe’u ndive, ojogua hag̃ua chupe.',
   'img.noReferences':
@@ -631,7 +639,11 @@ const gn: Catalog = {
   'od.consentAsk': '¿Emboguejy {model} ko mba’e’okápe?',
   'od.consentWhat':
     '{size} Hugging Face (huggingface.co) guive, oñeñongatu ko kundahárape ko mba’e’okápe. Omba’apo ko’ápe: ne ñe’ẽ ñongatupy ha ne marandurenda ha ñomongeta moñe’ẽrã ndojeguerahaukái mamove hese g̃uarã. Umi ojapóva oho tenonde ojehaiháicha: pe moñe’ẽrã ne marandúpe, umi jeheka ojuhúva oho ñomongeta modelo-pe. Iñemomba’apoha ({runtime}) ou ko tendágui.',
+  'od.consentImages':
+    '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái 384 × 384 píxel mbovy aravo’ípe. Ijapopyrã ({runtime}) ou ko tenda guive. Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.',
   'od.license': 'Ñemoneĩ: {license}.',
+  'od.imageLicence':
+    '{license}: oimeraẽ jeporu léipe oĩva, ñemuhápe avei, ndaha’éi katu umi jeporu Attachment A ojokóva - umíva apytépe tembiporu ñorairõrã, mitãnguérape mba’evai jejapo, jejopy, marandu japu ha jeheja rei.',
   'od.heavy':
     'Peteĩ modelo tuicháva ko mba’e’okápe guarã: iPhone-pe, térã mba’e’oka imandu’a michĩvape, kundahára ikatu omboty tendayke omba’apo aja. Eha’ã raẽ peteĩ mba’e mbykývape.',
   'od.download': 'Emboguejy ({size})',
@@ -665,6 +677,8 @@ const gn: Catalog = {
     'Embogue {model} ({size}) ko mba’e’okágui? Jeheka he’iséicha rupi oñembogue ha umi ivector oñemboguepa. Ikatu remboguejy jey ha emyendy jey.',
   'od.deleteAskVoice':
     'Embogue {model} ({size}) ko mba’e’okágui? Ñe’ẽ ñehendu ko mba’e’okápe opyta remboguejy jey peve - ndaipóri me’ẽhára oikéva hendaguépe.',
+  'od.deleteAskImages':
+    '¿Embogue {model} ({size}) ko mba’e’okágui? Ta’ãnga ko mba’e’okápe opa remboguejy jey peve - ndaipóri proveedor ojapóva hendaguépe.',
   'od.errMissing':
     'Ndaikatúi ojehai pe ñe’ẽ marandu: pe modelo ndaipóri ko mba’e’okápe (emboguejy Ñemboheko → Ñe’ẽ-pe).',
   'od.errTimeout':

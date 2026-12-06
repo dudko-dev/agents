@@ -88,7 +88,7 @@ export type {
 } from './mcp-enterprise-oauth.ts'
 
 // Thinking
-export { mergeProviderOptions, resolveThinking } from './thinking.ts'
+export { mergeProviderOptions, reasonsByDefault, resolveThinking } from './thinking.ts'
 export type { IResolvedThinking } from './thinking.ts'
 // Token limits
 export { checkLimits, resolveLimits } from './limits.ts'

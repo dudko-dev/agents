@@ -242,6 +242,14 @@ const cs: Catalog = {
   'img.picturesDraw': 'Vždy kreslit',
   'img.picturesNote':
     '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (čerpá kvótu obrázků tohoto klíče), nebo ho nakreslit jako SVG.',
+  'img.deviceNote':
+    'Obrázky vytváří {model} v tomto zařízení: popis se nikam neposílá a je to zdarma. Obrázek má 384 × 384 pixelů a trvá několik minut; chat ukazuje, jak daleko je, s tlačítkem Zastavit.',
+  'img.deviceOffer':
+    'Obrázky lze vytvářet i v tomto zařízení, bez poskytovatele a bez odesílání: stáhněte {model} ({size}) níže a pak nahoře zvolte „{option}“. Běží na grafickém čipu a jeden obrázek trvá několik minut.',
+  'img.deviceAbsent':
+    'Obrázky se mají vytvářet v tomto zařízení, ale {model} tu není - byl smazán, vymazal jej prohlížeč, nebo jde o jiné zařízení. Stáhněte jej níže, nebo zvolte poskytovatele: do té doby se žádné obrázky nevytvářejí.',
+  'img.deviceMaking': 'Obrázek se vytváří v tomto zařízení: {percent} %',
+  'img.deviceLoading': 'Načítá se {model} v tomto zařízení…',
   'img.references':
     'U obrázku s vámi nebo s něčím, co ukážete (přiložená fotka, obrázek z vašich souborů), asistent pošle tento obrázek spolu s popisem službě {provider}, aby se mu výsledek podobal.',
   'img.noReferences':
@@ -636,7 +644,11 @@ const cs: Catalog = {
   'od.consentAsk': 'Stáhnout {model} do tohoto zařízení?',
   'od.consentWhat':
     '{size} z Hugging Face (huggingface.co), uložené v tomto prohlížeči v tomto zařízení. Běží tady: vaše nahrávky a text vašich souborů a chatů se kvůli němu nikam neposílají. Co vytvoří, jde dál jako všechno, co napíšete: přepis do vaší zprávy, pasáže, které najde hledání, modelu chatu. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
+  'od.consentImages':
+    '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na grafickém čipu: popisy vašich obrázků se nikam neposílají a je to zdarma. Za několik minut vytvoří čtvercový obrázek 384 × 384 pixelů. Jeho běhové prostředí ({runtime}) pochází z tohoto webu. Vytvořený obrázek jde dál jako každý obrázek: k modelu chatu, pokud čte obrázky.',
   'od.license': 'Licence: {license}.',
+  'od.imageLicence':
+    '{license}: jakékoli zákonné použití, i komerční, ale ne použití, která zakazuje jeho příloha A - mezi nimi vojenské použití, ubližování nezletilým, obtěžování, dezinformace a diskriminace.',
   'od.heavy':
     'Velký model pro toto zařízení: na iPhonu nebo zařízení s malou pamětí může prohlížeč kartu během běhu zavřít. Zkuste ho nejdřív na něčem krátkém.',
   'od.download': 'Stáhnout ({size})',
@@ -669,6 +681,8 @@ const cs: Catalog = {
     'Smazat {model} ({size}) z tohoto zařízení? Hledání podle významu se vypne a jeho vektory se smažou. Můžete ho stáhnout znovu a zapnout.',
   'od.deleteAskVoice':
     'Smazat {model} ({size}) z tohoto zařízení? Rozpoznávání řeči v tomto zařízení skončí, dokud ho znovu nestáhnete - žádný poskytovatel ho nenahradí.',
+  'od.deleteAskImages':
+    'Smazat {model} ({size}) z tohoto zařízení? Obrázky v tomto zařízení se zastaví, dokud jej znovu nestáhnete - žádný poskytovatel je nepřevezme.',
   'od.errMissing':
     'Hlasovou zprávu se nepodařilo přepsat: model není v tomto zařízení (stáhněte ho v Nastavení → Hlas).',
   'od.errTimeout':

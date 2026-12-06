@@ -63,10 +63,10 @@ export class DeviceModelError extends Error {
 /** How long a model's worker stays when nothing asks it anything. */
 export const IDLE_MS = 120_000
 
-type Job = 'download' | 'embeddings' | 'transcription'
+type Job = 'download' | 'embeddings' | 'transcription' | 'image'
 
 interface Pending {
-  resolve: (m: { vectors?: number[][]; text?: string }) => void
+  resolve: (m: { vectors?: number[][]; text?: string; image?: Uint8Array }) => void
   reject: (e: Error) => void
   progress?: (loaded: number, total: number) => void
 }
@@ -124,8 +124,12 @@ export const probeWebgpu = (
     return yes
   }))
 
-/** WebGPU with an adapter, for React: undefined until asked, then the answer. */
-export const useWebgpu = (): boolean | undefined => {
+/**
+ * WebGPU with an adapter, for React: undefined until asked, then the answer. `ask` false: not
+ * asked by this caller (a model for the graphics chip that is not on the device needs no answer) -
+ * an answer another caller got is still given.
+ */
+export const useWebgpu = (ask = true): boolean | undefined => {
   const value = useSyncExternalStore(
     (l) => {
       webgpuListeners.add(l)
@@ -135,8 +139,8 @@ export const useWebgpu = (): boolean | undefined => {
     () => webgpuNow,
   )
   useEffect(() => {
-    void probeWebgpu()
-  }, [])
+    if (ask) void probeWebgpu()
+  }, [ask])
   // A host without the WebGPU worker (the Chrome extension) runs nothing on the graphics chip.
   return value === undefined ? undefined : value && deviceModelsGpuBuilt()
 }
@@ -243,7 +247,7 @@ const post = (
   options: { progress?: (loaded: number, total: number) => void; onRid?: (rid: number) => void },
   transfer: Transferable[],
 ) =>
-  new Promise<{ vectors?: number[][]; text?: string }>((resolve, reject) => {
+  new Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array }>((resolve, reject) => {
     // A worker holds one runtime (WebAssembly or WebGPU): a model of the other kind gets a fresh one.
     const was = jobs.get(job)
     if (
@@ -276,7 +280,7 @@ const call = async (
     signal?: AbortSignal
   } = {},
   transfer: Transferable[] = [],
-): Promise<{ vectors?: number[][]; text?: string }> => {
+): Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array }> => {
   const other = OTHER[job]
   const model = 'model' in body ? body.model : undefined
   const otherModel = other ? jobs.get(other)?.model : undefined
@@ -465,6 +469,91 @@ export const transcribeOnDevice = async (
   })
 }
 
+/** A picture being made on this device: how far it is (image tokens made of all), for the chat. */
+export interface DeviceImageProgress {
+  model: DeviceModelId
+  /** Image tokens made so far, and of how many (0 of 0 while the model is loaded). */
+  done: number
+  total: number
+}
+
+let imageProgress: DeviceImageProgress | undefined
+let imageSeq = 0
+const imageListeners = new Set<() => void>()
+const noteImage = (next: DeviceImageProgress | undefined) => {
+  imageProgress = next
+  for (const l of [...imageListeners]) l()
+}
+
+/** The picture being made now (undefined when none is). */
+export const deviceImageProgress = (): DeviceImageProgress | undefined => imageProgress
+
+/** The picture being made now, for React (undefined when none is). */
+export const useDeviceImageProgress = (): DeviceImageProgress | undefined =>
+  useSyncExternalStore(
+    (l) => {
+      imageListeners.add(l)
+      return () => imageListeners.delete(l)
+    },
+    () => imageProgress,
+    () => imageProgress,
+  )
+
+/**
+ * Stop the picture being made: its worker is TERMINATED (the only way to stop a model mid-run -
+ * its memory goes with it), the call fails as stopped, and the next picture starts a fresh one.
+ */
+export const stopDeviceImage = (): void => stop('image', 'aborted')
+
+/**
+ * A picture (PNG bytes) from a description, by an on-device model of pictures (in its worker, on
+ * the graphics chip). Its progress is published (`useDeviceImageProgress`); Stop - the run's
+ * signal, the chat's Stop on the line - or a run over `boundMs` TERMINATES its worker.
+ */
+export const generateImageOnDevice = async (
+  id: DeviceModelId,
+  prompt: string,
+  signal: AbortSignal | undefined,
+  boundMs: number,
+): Promise<Uint8Array> => {
+  if (signal?.aborted) throw abortReason(signal)
+  const mine = ++imageSeq
+  const note = (next: DeviceImageProgress | undefined) => {
+    if (imageSeq === mine) noteImage(next)
+  }
+  note({ model: id, done: 0, total: 0 })
+  const running = call(
+    'image',
+    { op: 'image', model: id, prompt },
+    {
+      ...(signal ? { signal } : {}),
+      progress: (done, total) => note({ model: id, done, total }),
+    },
+  )
+  return new Promise<Uint8Array>((resolve, reject) => {
+    const onAbort = () => {
+      reject(abortReason(signal!))
+      stop('image', 'aborted')
+    }
+    const timer = later(() => {
+      reject(new DeviceModelError('timeout'))
+      stop('image', 'timeout')
+    }, boundMs)
+    signal?.addEventListener('abort', onAbort, { once: true })
+    running.then(
+      (r) => (r.image ? resolve(r.image) : reject(new DeviceModelError('failed'))),
+      (e: unknown) => reject(e),
+    )
+    void running
+      .finally(() => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+        note(undefined)
+      })
+      .catch(() => undefined)
+  })
+}
+
 /** Whether every file of the on-device runtime is kept by the service worker (offline use). */
 let runtimeOffline: boolean | undefined
 const offlineListeners = new Set<() => void>()
@@ -598,6 +687,7 @@ export const resetDeviceModelsForTests = (replace: Partial<ClientEnv> = {}): voi
   for (const job of [...jobs.keys()]) stop(job, 'aborted')
   downloadsInFlight.clear()
   runtimeOffline = undefined
+  imageProgress = undefined
   webgpuAnswer = undefined
   webgpuNow = undefined
   turn = Promise.resolve()

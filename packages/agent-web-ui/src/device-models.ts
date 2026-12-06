@@ -41,14 +41,17 @@ export type DeviceModelPersistence = 'kept' | 'may-evict' | 'unknown'
 
 /**
  * What a model is for - each its own section of the list, in this order: chat models (that drive
- * the agent), speech to text, text to speech, embeddings (search by meaning). A model with none is
+ * the agent), images (that make pictures), speech to text, text to speech, embeddings (search by
+ * meaning). A model with none is
  * in a last section of its own (`other`).
  */
-export type DeviceModelGroup = 'chat' | 'speech-to-text' | 'text-to-speech' | 'embeddings'
+export type DeviceModelGroup =
+  'chat' | 'images' | 'speech-to-text' | 'text-to-speech' | 'embeddings'
 
 /** The sections' order. */
 export const DEVICE_MODEL_GROUPS: readonly DeviceModelGroup[] = [
   'chat',
+  'images',
   'speech-to-text',
   'text-to-speech',
   'embeddings',

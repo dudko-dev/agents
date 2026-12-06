@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Mostra tutti i modelli",
  "deviceModels.showFewer": "Mostra meno modelli",
  "deviceModels.groupChat": "Chat",
+ "deviceModels.groupImages": "Immagini",
  "deviceModels.groupSpeechToText": "Dalla voce al testo",
  "deviceModels.groupTextToSpeech": "Sintesi vocale",
  "deviceModels.groupEmbeddings": "Ricerca per significato",

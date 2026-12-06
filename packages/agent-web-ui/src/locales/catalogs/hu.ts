@@ -404,6 +404,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Csevegés',
   'dm.groupSpeechToText': 'Beszédből szöveg',
   'dm.groupTextToSpeech': 'Szövegfelolvasás',
+  'dm.groupImages': 'Képek',
   'dm.groupEmbeddings': 'Keresés jelentés szerint',
   'dm.groupOther': 'További modellek',
   graphOpen: 'Ügynökgráf',

@@ -13,6 +13,10 @@ import { DEVICE_MODELS, modelFileUrl, type DeviceModelId } from '../src/device-m
  * - a "Whisper" (`automatic-speech-recognition`): the encoder transposes the features, the decoder
  *   is a bigram table - `logits = Gather(next, input_ids)` - that after `<|notimestamps|>` writes
  *   " on this device" and ends. Whatever it hears.
+ * - a "Janus" (`MultiModalityCausalLM.generate_images`): its six parts, each a graph of a few
+ *   nodes - the prompt's embeddings one vector whatever the words, the language model the
+ *   identity, the image head a cycle of four image tokens, the decoder the tokens as a 24 × 24
+ *   pattern tiled to 384 × 384 - so 576 tokens make the same striped picture, whatever it is asked.
  *
  * Served by `page.route` under the catalogue's own Hugging Face addresses (`modelFileUrl`).
  */
@@ -269,6 +273,126 @@ const whisperGeneration = () => ({
   begin_suppress_tokens: [],
 })
 
+// ── the Janus ───────────────────────────────────────────────────────────────────────────────────
+
+/** TensorProto of int64 values. */
+const int64Tensor = (name: string, dims: number[], values: number[]) => {
+  const raw = new Uint8Array(new BigInt64Array(values.map(BigInt)).buffer)
+  return msg(5, ...dims.map((d) => vInt(1, d)), vInt(2, INT64), str(8, name), bytes(9, raw))
+}
+
+const J_SPECIAL = [
+  '<｜begin▁of▁sentence｜>',
+  '<｜end▁of▁sentence｜>',
+  '<｜▁pad▁｜>',
+  '<image_placeholder>',
+  '<begin_of_image>',
+  '<end_of_image>',
+]
+const J_WORDS = ['<|User|>', '<|Assistant|>', ':', '[UNK]']
+const J_VOCAB = [...J_SPECIAL, ...J_WORDS]
+const jid = (t: string) => J_VOCAB.indexOf(t)
+const J_DIM = 4
+/** Image tokens of the tiny Janus: four, in a cycle (0 → 1 → 2 → 3 → 0). */
+const J_IMAGE_TOKENS = 4
+/** As the real one: 576 tokens a picture (24 × 24), each a 16 × 16 tile of a 384 × 384 picture. */
+export const TINY_IMAGE_TOKENS = 576
+
+/** Every word of the prompt: the same embedding (image token 0's), so the first token made is 1. */
+const janusPromptEmbeds = () =>
+  model([
+    node('Gather', ['table', 'input_ids'], ['inputs_embeds'], [intAttr('axis', 0)]),
+    str(2, 'tiny-janus-prepare'),
+    floatTensor(
+      'table',
+      [J_VOCAB.length, J_DIM],
+      J_VOCAB.flatMap(() => [1, 0, 0, 0]),
+    ),
+    valueInfo(11, 'input_ids', INT64, ['batch', 'seq']),
+    valueInfo(12, 'inputs_embeds', FLOAT, ['batch', 'seq', J_DIM]),
+  ])
+
+/** The language model: the identity (no cache - every step gets the newest token's embedding). */
+const janusLanguageModel = () =>
+  model([
+    node('Identity', ['inputs_embeds'], ['hidden_states']),
+    str(2, 'tiny-janus-language-model'),
+    valueInfo(11, 'inputs_embeds', FLOAT, ['batch', 'seq', J_DIM]),
+    valueInfo(11, 'attention_mask', INT64, ['batch', 'total']),
+    valueInfo(12, 'hidden_states', FLOAT, ['batch', 'seq', J_DIM]),
+  ])
+
+/** A head: `logits = hidden_states × weights` (`vocab` wide). */
+const janusHead = (name: string, vocab: number, weights: number[]) =>
+  model([
+    node('MatMul', ['hidden_states', 'weights'], ['logits']),
+    str(2, name),
+    floatTensor('weights', [J_DIM, vocab], weights),
+    valueInfo(11, 'hidden_states', FLOAT, ['batch', 'seq', J_DIM]),
+    valueInfo(12, 'logits', FLOAT, ['batch', 'seq', vocab]),
+  ])
+
+/** The image head: token i's embedding points at token i + 1 (mod 4), by far. */
+const janusGenHead = () => {
+  const w: number[] = []
+  for (let i = 0; i < J_DIM; i++)
+    for (let j = 0; j < J_IMAGE_TOKENS; j++) w.push(j === (i + 1) % J_IMAGE_TOKENS ? 60 : 0)
+  return janusHead('tiny-janus-gen-head', J_IMAGE_TOKENS, w)
+}
+
+/** Image token i's embedding: the i-th unit vector. */
+const janusImageEmbeds = () =>
+  model([
+    node('Gather', ['table', 'image_ids'], ['inputs_embeds'], [intAttr('axis', 0)]),
+    str(2, 'tiny-janus-gen-img-embeds'),
+    floatTensor(
+      'table',
+      [J_IMAGE_TOKENS, J_DIM],
+      Array.from({ length: J_IMAGE_TOKENS * J_DIM }, (_, k) =>
+        Math.floor(k / J_DIM) === k % J_DIM ? 1 : 0,
+      ),
+    ),
+    valueInfo(11, 'image_ids', INT64, ['batch', 'seq']),
+    valueInfo(12, 'inputs_embeds', FLOAT, ['batch', 'seq', J_DIM]),
+  ])
+
+/** The decoder: the 576 tokens as a 24 × 24 pattern in [-1, 1], three colours, tiled 16 times. */
+const janusDecoder = () =>
+  model([
+    node('Cast', ['generated_tokens'], ['t'], [intAttr('to', FLOAT)]),
+    node('Div', ['t', 'three_halves'], ['t2']),
+    node('Sub', ['t2', 'one'], ['v']),
+    node('Reshape', ['v', 'grid'], ['red']),
+    node('Neg', ['red'], ['green']),
+    node('Mul', ['red', 'tenth'], ['blue']),
+    node('Concat', ['red', 'green', 'blue'], ['small'], [intAttr('axis', 1)]),
+    node('Tile', ['small', 'repeats'], ['decoded_image']),
+    str(2, 'tiny-janus-image-decode'),
+    floatTensor('three_halves', [], [1.5]),
+    floatTensor('one', [], [1]),
+    floatTensor('tenth', [], [0.1]),
+    int64Tensor('grid', [4], [1, 1, 24, 24]),
+    int64Tensor('repeats', [4], [1, 1, 16, 16]),
+    valueInfo(11, 'generated_tokens', INT64, ['batch', 'seq']),
+    valueInfo(12, 'decoded_image', FLOAT, [1, 3, 384, 384]),
+  ])
+
+const janusTokenizer = () => ({
+  version: '1.0',
+  truncation: null,
+  padding: null,
+  added_tokens: J_SPECIAL.map((s) => special(jid(s), s)),
+  normalizer: null,
+  pre_tokenizer: { type: 'WhitespaceSplit' },
+  post_processor: null,
+  decoder: null,
+  model: {
+    type: 'WordLevel',
+    unk_token: '[UNK]',
+    vocab: Object.fromEntries(J_VOCAB.map((w, i) => [w, i])),
+  },
+})
+
 const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v))
 
 /** Every file of a model of the catalogue, as the tiny stand-in (by its path in the repository). */
@@ -298,6 +422,99 @@ export const tinyFiles = (id: DeviceModelId): Map<string, Uint8Array> => {
     )
     files.set('tokenizer.json', json(bertTokenizer()))
     files.set('onnx/model_quantized.onnx', bertOnnx())
+  } else if (DEVICE_MODELS[id].kind === 'image') {
+    files.set(
+      'config.json',
+      json({
+        model_type: 'multi_modality',
+        architectures: ['MultiModalityCausalLM'],
+        language_config: {
+          model_type: 'llama',
+          hidden_size: J_DIM,
+          num_attention_heads: 1,
+          num_key_value_heads: 1,
+          num_hidden_layers: 1,
+          vocab_size: J_VOCAB.length,
+        },
+      }),
+    )
+    files.set(
+      'generation_config.json',
+      json({
+        bos_token_id: jid('<｜begin▁of▁sentence｜>'),
+        // Past the image tokens: the image head never names it.
+        eos_token_id: 99,
+        pad_token_id: jid('<｜▁pad▁｜>'),
+        do_sample: true,
+        temperature: 0.7,
+        top_p: 0.95,
+      }),
+    )
+    files.set(
+      'preprocessor_config.json',
+      json({
+        image_processor_type: 'VLMImageProcessor',
+        processor_class: 'VLChatProcessor',
+        image_size: 384,
+        min_size: 14,
+        image_mean: [0.5, 0.5, 0.5],
+        image_std: [0.5, 0.5, 0.5],
+        do_normalize: true,
+        rescale_factor: 1 / 255,
+        background_color: [127, 127, 127],
+      }),
+    )
+    files.set(
+      'processor_config.json',
+      json({
+        processor_class: 'VLChatProcessor',
+        image_tag: '<image_placeholder>',
+        image_start_tag: '<begin_of_image>',
+        image_end_tag: '<end_of_image>',
+        num_image_tokens: TINY_IMAGE_TOKENS,
+        add_special_token: false,
+        sft_format: 'deepseek',
+        mask_prompt: true,
+        ignore_id: -100,
+      }),
+    )
+    files.set(
+      'special_tokens_map.json',
+      json({
+        bos_token: '<｜begin▁of▁sentence｜>',
+        eos_token: '<｜end▁of▁sentence｜>',
+        pad_token: '<｜▁pad▁｜>',
+      }),
+    )
+    files.set('tokenizer.json', json(janusTokenizer()))
+    files.set(
+      'tokenizer_config.json',
+      json({
+        tokenizer_class: 'LlamaTokenizer',
+        bos_token: '<｜begin▁of▁sentence｜>',
+        eos_token: '<｜end▁of▁sentence｜>',
+        pad_token: '<｜▁pad▁｜>',
+        unk_token: '[UNK]',
+        add_bos_token: false,
+        model_max_length: 16384,
+        chat_template: [
+          {
+            name: 'text_to_image',
+            template:
+              "{% for message in messages %}{{ message['role'] + ' : ' + message['content'] + ' ' }}{% endfor %}{% if add_generation_prompt %}{{ '<|Assistant|> : <begin_of_image>' }}{% endif %}",
+          },
+        ],
+      }),
+    )
+    files.set('onnx/prepare_inputs_embeds_quantized.onnx', janusPromptEmbeds())
+    files.set('onnx/language_model_q4.onnx', janusLanguageModel())
+    files.set(
+      'onnx/lm_head_q4.onnx',
+      janusHead('tiny-janus-lm-head', J_VOCAB.length, new Array(J_DIM * J_VOCAB.length).fill(0)),
+    )
+    files.set('onnx/gen_head_q4.onnx', janusGenHead())
+    files.set('onnx/gen_img_embeds_q4.onnx', janusImageEmbeds())
+    files.set('onnx/image_decode_q4.onnx', janusDecoder())
   } else {
     files.set(
       'config.json',

@@ -2056,7 +2056,7 @@ fit for this device, what is on the device now, and the total. The ENGINES are t
 package imports neither WebLLM nor transformers.js. The host describes the catalogue
 (`DeviceModelInfo`: `id`, `name`, `bytes`, `memoryBytes?`, `licence?` - `name`, `url`, `linkText`,
 `commercial: 'no' | 'limited'` -, `fit?`, `fitNote?`, `notes?`, `more?` for the rows behind "Show
-all", `group?` - `chat` / `speech-to-text` / `text-to-speech` / `embeddings`, a section each in that
+all", `group?` - `chat` / `images` / `speech-to-text` / `text-to-speech` / `embeddings`, a section each in that
 order, headed when there is more than one (`showGroupTitles`), each with its own "Show all" -,
 `consentNote?` - the host's own words for that model's consent), reads what is on the device (`statuses`: `DeviceModelStatus` by id - `phase` `absent` /
 `partial` / `downloading` / `stopped` / `failed` / `ready` / `unknown`, `loaded` / `total` or
@@ -2489,7 +2489,7 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   `consentTitle` *(fn: model)*, `consentText` *(fn: size)*, `consentFrom` *(fn: hosts)*,
   `consentLicence`, `consentOk` *(fn: size)*, `deleteAsk` *(fn: model, size)*, `total` *(fn: size)*,
   `overLimit` *(fn: total, limit)*, `overLimitAfter` *(fn: total, limit)*, `showAll`, `showFewer`,
-  `groupChat`, `groupSpeechToText`, `groupTextToSpeech`, `groupEmbeddings`, `groupOther` (the
+  `groupChat`, `groupImages`, `groupSpeechToText`, `groupTextToSpeech`, `groupEmbeddings`, `groupOther` (the
   sections' headings).
 
 `tests/chat.test.ts` fails if a key is added to `AgentLabels` and not listed here.

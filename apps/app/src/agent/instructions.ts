@@ -71,12 +71,19 @@ const modelName = (name: string): string => JSON.stringify(name.replace(/\s+/g, 
  * run (a provider's prompt cache holds it) and changes only when the person changes either. Empty
  * without an image model: then `generate_image` is not mounted and the rule above draws.
  */
-export const pictureRule = (choice: PictureChoice, imageModel: string | undefined): string => {
+export const pictureRule = (
+  choice: PictureChoice,
+  imageModel: string | undefined,
+  onDevice = false,
+): string => {
   if (!imageModel) return ''
   const model = modelName(imageModel)
+  const made = onDevice
+    ? `made on this device by the image model ${model}; it takes a few minutes and costs nothing`
+    : `made by the image model ${model} with their key; it uses that key's image quota`
   switch (choice) {
     case 'ask':
-      return `- When the user asks for a picture and has not said how it should be made, ask them ONCE with ask_user before making anything: one short question in their language with two options - "Generate an image" (description: made by the image model ${model} with their key; it uses that key's image quota) and "Draw it as SVG" (description: a vector illustration you draw; no image quota) - both labels in their language. Then do what they chose. Remember the choice for the rest of the conversation and do not ask again: say in your answer which way you made it. If they skip the question or do not answer, draw it as SVG. When they chose drawing, draw it yourself as SVG the way the rule above says (an SVG file in /media), without the sentence about why a generated picture could not be made. If they already said how - a photo or a generated image, or a drawing, an SVG or a vector - do that without asking.`
+      return `- When the user asks for a picture and has not said how it should be made, ask them ONCE with ask_user before making anything: one short question in their language with two options - "Generate an image" (description: ${made}) and "Draw it as SVG" (description: a vector illustration you draw; no image quota) - both labels in their language. Then do what they chose. Remember the choice for the rest of the conversation and do not ask again: say in your answer which way you made it. If they skip the question or do not answer, draw it as SVG. When they chose drawing, draw it yourself as SVG the way the rule above says (an SVG file in /media), without the sentence about why a generated picture could not be made. If they already said how - a photo or a generated image, or a drawing, an SVG or a vector - do that without asking.`
     case 'generate':
       return `- When the user asks for a picture, make it with generate_image (the image model ${model}) without asking how. Draw it as SVG instead only when they ask for a drawing, an SVG or a vector, or when generate_image failed for good.`
     case 'draw':
@@ -99,6 +106,13 @@ export const referenceRule = (imageModel: string | undefined, references: boolea
 }
 
 /**
+ * The model of pictures on THIS device (`generate_image` "On this device"): what it makes and how
+ * to ask it - one fixed sentence, only while it is the image model.
+ */
+export const DEVICE_PICTURE_LINE =
+  '- generate_image runs on this device: it makes one square picture of 384 x 384 pixels and takes a few minutes; it takes no size, aspect ratio or reference picture - say so when the user wants another shape or size. Write its prompt in English (the model understands English best), a short concrete description of what is seen and its style, even when the user writes in another language.'
+
+/**
  * The instruction with the picture rule of the setting (none without an image model), the rule
  * about the person's own pictures (by whether the image model takes references) and the sentence
  * about the web of the search setting, the sentence about searching the person's files and chats
@@ -114,9 +128,11 @@ export const systemInstruction = (
   references = false,
   facts?: readonly Fact[],
   localSearch = false,
+  onDevice = false,
 ): string => {
   const rules = [
-    pictureRule(choice, imageModel),
+    pictureRule(choice, imageModel, onDevice),
+    imageModel && onDevice ? DEVICE_PICTURE_LINE : '',
     referenceRule(imageModel, references),
     localSearch ? LOCAL_SEARCH_LINE : '',
   ].filter(Boolean)

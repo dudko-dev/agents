@@ -412,6 +412,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Συνομιλία',
   'dm.groupSpeechToText': 'Ομιλία σε κείμενο',
   'dm.groupTextToSpeech': 'Κείμενο σε ομιλία',
+  'dm.groupImages': 'Εικόνες',
   'dm.groupEmbeddings': 'Αναζήτηση με βάση το νόημα',
   'dm.groupOther': 'Άλλα μοντέλα',
   graphOpen: 'Γράφος πρακτόρων',

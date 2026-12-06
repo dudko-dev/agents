@@ -422,6 +422,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Chat',
   'dm.groupSpeechToText': 'De voz a texto',
   'dm.groupTextToSpeech': 'Texto a voz',
+  'dm.groupImages': 'Imágenes',
   'dm.groupEmbeddings': 'Búsqueda por significado',
   'dm.groupOther': 'Otros modelos',
   graphOpen: 'Grafo de agentes',

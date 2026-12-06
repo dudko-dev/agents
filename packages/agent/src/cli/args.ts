@@ -22,6 +22,7 @@ Options:
   --max-iterations=<n>          AGENT_MAX_ITERATIONS
   --max-steps-per-task=<n>      AGENT_MAX_STEPS_PER_TASK
   --tool-strategy=<v>           AGENT_TOOL_SELECTION_STRATEGY (auto|all|plan-narrowed|search)
+  --mode=<m>                    AGENT_MODE (plan|orchestrator|auto)
   -h, --help                    Show this help
 
 API keys are still read from env (AGENT_API_KEY etc.) - we deliberately do
@@ -46,6 +47,10 @@ Optional env vars (see env.example for the full list):
   AGENT_ESCALATION_MAX_PER_STEP / _PER_RUN  caps on those retries (default 1 / 3)
   AGENT_PLANNING              off skips the planner: one step answers the request with every tool; auto decides per request (default on)
   AGENT_SYNTHESIZE            off skips the synthesizer: the steps' own words are the answer (default on)
+  AGENT_MODE                  orchestrator: the planner lays the work out as a graph of agents (nodes with
+                              their own tools, review loops) and an editor may change it while it runs;
+                              auto: decided per request; plan (default): the step plan
+  AGENT_ORCHESTRATOR          JSON settings of that mode, e.g. {"maxNodes":8,"maxEdits":4,"reviseOn":["failure"]}
   AGENT_THINKING              off | minimal | low | medium | high | xhigh | <budget tokens>
   AGENT_MAX_INPUT_TOKENS      per-run caps; crossing one jumps to the final answer
   AGENT_MAX_OUTPUT_TOKENS
@@ -100,6 +105,9 @@ Commands inside the REPL:
   /skills, /forget <name>     list skills (the agent's own marked) / delete one the agent learned
   /agents, /stop [n]          while a run goes: list running subagents / stop one (the run goes on);
                               any other text you type then is said to the running agent
+  /graph                      the graph of agents the run laid out (AGENT_MODE=orchestrator): each node's
+                              status (· waits, ▶ runs, ✓ done, ✗ failed, ⊘ skipped), visits and edges, and
+                              the edits; also while a run goes
   /autopilot                  toggle autopilot (no tool approval prompts)
   /approval <mode>            autopilot | ask-writes | ask-all | read-only
 
@@ -129,6 +137,7 @@ const FLAG_TO_ENV: Record<string, string> = {
   'max-iterations': 'AGENT_MAX_ITERATIONS',
   'max-steps-per-task': 'AGENT_MAX_STEPS_PER_TASK',
   'tool-strategy': 'AGENT_TOOL_SELECTION_STRATEGY',
+  mode: 'AGENT_MODE',
 }
 
 export const parseCliArgs = (argv: string[]): ICliArgs => {
@@ -146,6 +155,7 @@ export const parseCliArgs = (argv: string[]): ICliArgs => {
       'max-iterations': { type: 'string' },
       'max-steps-per-task': { type: 'string' },
       'tool-strategy': { type: 'string' },
+      mode: { type: 'string' },
     },
     strict: true,
     allowPositionals: false,

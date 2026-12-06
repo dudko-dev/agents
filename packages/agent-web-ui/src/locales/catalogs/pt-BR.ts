@@ -420,6 +420,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Chat',
   'dm.groupSpeechToText': 'Fala para texto',
   'dm.groupTextToSpeech': 'Texto para fala',
+  'dm.groupImages': 'Imagens',
   'dm.groupEmbeddings': 'Busca por significado',
   'dm.groupOther': 'Outros modelos',
   graphOpen: 'Grafo de agentes',

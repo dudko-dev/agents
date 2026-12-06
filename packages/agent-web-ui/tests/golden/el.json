@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Εμφάνιση όλων των μοντέλων",
  "deviceModels.showFewer": "Λιγότερα μοντέλα",
  "deviceModels.groupChat": "Συνομιλία",
+ "deviceModels.groupImages": "Εικόνες",
  "deviceModels.groupSpeechToText": "Ομιλία σε κείμενο",
  "deviceModels.groupTextToSpeech": "Κείμενο σε ομιλία",
  "deviceModels.groupEmbeddings": "Αναζήτηση με βάση το νόημα",

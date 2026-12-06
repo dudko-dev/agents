@@ -403,6 +403,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Bisedë',
   'dm.groupSpeechToText': 'Nga zëri në tekst',
   'dm.groupTextToSpeech': 'Tekst në të folur',
+  'dm.groupImages': 'Figura',
   'dm.groupEmbeddings': 'Kërkim sipas kuptimit',
   'dm.groupOther': 'Modele të tjera',
   graphOpen: 'Grafi i agjentëve',

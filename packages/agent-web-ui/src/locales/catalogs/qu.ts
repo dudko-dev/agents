@@ -418,6 +418,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Rimanakuy',
   'dm.groupSpeechToText': 'Rimaymanta qillqaman',
   'dm.groupTextToSpeech': 'Qillqamanta rimayman',
+  'dm.groupImages': 'Rikch’aykuna',
   'dm.groupEmbeddings': 'Ima niyasqanman hina maskay',
   'dm.groupOther': 'Huk modelokuna',
   graphOpen: 'Agentekunap grafon',

@@ -235,6 +235,14 @@ const tr: Catalog = {
   'img.picturesDraw': 'Her zaman çiz',
   'img.picturesNote':
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu anahtarın görsel kotasını kullanır) yoksa SVG olarak mı çizeceğini sorar.',
+  'img.deviceNote':
+    'Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 384 × 384 pikseldir ve birkaç dakika sürer; sohbet ne kadarının bittiğini Durdur düğmesiyle gösterir.',
+  'img.deviceOffer':
+    'Görseller bu cihazda da, sağlayıcı olmadan ve hiçbir şey gönderilmeden oluşturulabilir: aşağıdan {model} ({size}) indirin, sonra yukarıda “{option}” seçin. Grafik çipinde çalışır ve görsel başına birkaç dakika sürer.',
+  'img.deviceAbsent':
+    'Görseller bu cihazda oluşturulacak şekilde ayarlı, ama {model} burada değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz. Aşağıdan indirin veya bir sağlayıcı seçin: o zamana kadar görsel oluşturulmaz.',
+  'img.deviceMaking': 'Görsel bu cihazda oluşturuluyor: %{percent}',
+  'img.deviceLoading': '{model} bu cihazda yükleniyor…',
   'img.references':
     'Sizin ya da gösterdiğiniz bir şeyin görseli için (eklenmiş bir fotoğraf, dosyalarınızdaki bir görsel) asistan, sonuç ona benzesin diye bu görseli açıklamayla birlikte {provider} hizmetine gönderir.',
   'img.noReferences':
@@ -634,7 +642,11 @@ const tr: Catalog = {
   'od.consentAsk': '{model} bu cihaza indirilsin mi?',
   'od.consentWhat':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: kayıtlarınız ve dosyalarınızla sohbetlerinizin metni bunun için hiçbir yere gönderilmez. Ürettiği şey, yazdığınız her şey gibi yoluna devam eder: döküm mesajınıza, bir aramanın bulduğu parçalar sohbetin modeline. Çalışma ortamı ({runtime}) bu siteden gelir.',
+  'od.consentImages':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 384 × 384 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
   'od.license': 'Lisans: {license}.',
+  'od.imageLicence':
+    '{license}: ticari dahil her türlü yasal kullanım; ancak Ek A’nın yasakladığı kullanımlar hariç - aralarında askerî kullanım, reşit olmayanlara zarar, taciz, dezenformasyon ve ayrımcılık var.',
   'od.heavy':
     'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
   'od.download': 'İndir ({size})',
@@ -667,6 +679,8 @@ const tr: Catalog = {
     '{model} ({size}) bu cihazdan silinsin mi? Anlama göre arama kapanır ve vektörleri silinir. Yeniden indirip açabilirsiniz.',
   'od.deleteAskVoice':
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki konuşma tanıma, siz onu yeniden indirene kadar durur - hiçbir sağlayıcı devralmaz.',
+  'od.deleteAskImages':
+    '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki görseller, onu yeniden indirene kadar durur - hiçbir sağlayıcı yerine geçmez.',
   'od.errMissing':
     'Sesli mesajın dökümü çıkarılamadı: model bu cihazda değil (Ayarlar → Ses bölümünden indirin).',
   'od.errTimeout':
