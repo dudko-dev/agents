@@ -142,6 +142,13 @@ validator, the JSON Schema and the converters. In short:
   between nodes and edges, routes, secret values), and the core's `validatePipeline` (the engine's
   own rules: the `otherwise` rule, a pattern's size, ...). Every problem comes back at once, each
   with a JSON Pointer.
+- **A graph from the Orchestrator mode.** A graph of agents the agent laid out for itself
+  (`mode: 'orchestrator'`), opened in Studio from the chat ("Open in Studio") or downloaded as JSON,
+  is a pipeline document like any other: saved here, it runs as a STATIC pipeline - the nodes, the
+  review loops and the caps it was laid out with (`onLimit: 'stop'`), each node's kind kept under
+  `settings.orchestrator` (read by nothing here). What the agent's run did while it went does not
+  happen here: no graph editor changes it mid-run, and a node's tools are the ones the definition
+  names (check them in Studio before you save).
 
 ## The HTTP API
 

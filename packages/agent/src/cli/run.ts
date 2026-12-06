@@ -18,6 +18,7 @@ import { loadConfig, skillsDirFromEnv } from './config.ts'
 import { applyFitReference, describeFitReference, parseFitReferenceMode } from './fit-reference.ts'
 import { parseElicitationMode } from './elicit.ts'
 import { createPromptQuestions, type IPromptQuestions } from './questions.ts'
+import { createGraphTracker, renderGraphLines } from './graph.ts'
 import { describeSubagents, parseLiveLine, resolveSubagent, shortId } from './live.ts'
 
 const HISTORY_LIMIT = 16
@@ -144,7 +145,7 @@ export const runRepl = async (): Promise<void> => {
     console.log(fitLine)
   }
   console.log(
-    '[hint]    commands: /status, /usage, /tools, /history, /audio <file>, /reset, /compact, /autopilot, /approval <mode>, /reconnect, /exit\n',
+    '[hint]    commands: /status, /usage, /tools, /history, /graph, /audio <file>, /reset, /compact, /autopilot, /approval <mode>, /reconnect, /exit\n',
   )
 
   // Which stream (if any) currently owns the output line.
@@ -161,7 +162,23 @@ export const runRepl = async (): Promise<void> => {
     }
   }
 
+  // AGENT_MODE=orchestrator: the graph of agents a run laid out, as text (graph.ts), and `/graph`.
+  const graph = createGraphTracker()
+  const printGraph = (): void => {
+    const view = graph.view()
+    console.log(
+      view
+        ? `[graph]   ${[...renderGraphLines(view), ...view.edits].join('\n          ')}`
+        : '[graph]   (none - the last run laid out no graph; AGENT_MODE=orchestrator or auto)',
+    )
+  }
+
   const onEvent = (event: AgentEvent): void => {
+    const graphLines = graph.onEvent(event)
+    if (graphLines.length > 0) {
+      endLine()
+      console.log(`\n[graph]   ${graphLines.join('\n          ')}`)
+    }
     switch (event.type) {
       case 'log':
         endLine()
@@ -505,8 +522,12 @@ export const runRepl = async (): Promise<void> => {
       case 'hint':
         endLine()
         console.log(
-          '[hint]    commands work between runs. During a run: type text to tell the agent something, /agents, /stop <n>, Ctrl-C to cancel',
+          '[hint]    commands work between runs. During a run: type text to tell the agent something, /agents, /stop <n>, /graph, Ctrl-C to cancel',
         )
+        return
+      case 'graph':
+        endLine()
+        printGraph()
         return
       case 'agents': {
         endLine()
@@ -695,6 +716,10 @@ export const runRepl = async (): Promise<void> => {
         console.log('[agents]  (none running - subagents show here while a run goes)')
         continue
       }
+      if (prompt === '/graph') {
+        printGraph()
+        continue
+      }
       if (prompt === '/reconnect') {
         try {
           await agent.reconnect()
@@ -730,6 +755,7 @@ export const runRepl = async (): Promise<void> => {
       }
 
       streaming = 'none'
+      graph.reset()
       runController = new AbortController()
       control = createRunControl()
       deliveredNow.length = 0
