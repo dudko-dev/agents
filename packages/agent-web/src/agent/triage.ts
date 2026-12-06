@@ -10,6 +10,7 @@ import { generate, generateStructured } from '../llm/generate.js'
 import { clip, normalizeUsage, usageOfError } from '../llm/util.js'
 import type { StoredMessage } from '../memory/store.js'
 import { stageCall, type AgentContext } from './internal.js'
+import { ORCHESTRATOR_TRIAGE_OPTION } from './orchestrator-shared.js'
 import { addUsage, type IUsage } from './loop-types.js'
 
 // Triage (`planning: 'auto'`) - one short question before a run starts, about HOW it will be
@@ -42,10 +43,19 @@ export const TRIAGE_OPTIONS: readonly IDecisionOption[] = [
 const PROMPT =
   'An agent received a request. Can it be carried out as ONE piece of work, or does it need a plan of several steps first?'
 
-export const triageQuestion = (context: string): IDecisionQuestion => ({
+/** `mode: 'auto'`: a third answer - a graph of agents (the Orchestrator mode). */
+export const TRIAGE_GRAPH_OPTIONS: readonly IDecisionOption[] = [
+  ...TRIAGE_OPTIONS,
+  { ...ORCHESTRATOR_TRIAGE_OPTION },
+]
+
+const GRAPH_PROMPT =
+  'An agent received a request. Can it be carried out as ONE piece of work, does it need a plan of several steps first, or work for several agents (a graph)?'
+
+export const triageQuestion = (context: string, graph = false): IDecisionQuestion => ({
   id: 'triage',
-  prompt: PROMPT,
-  options: TRIAGE_OPTIONS,
+  prompt: graph ? GRAPH_PROMPT : PROMPT,
+  options: graph ? TRIAGE_GRAPH_OPTIONS : TRIAGE_OPTIONS,
   context,
 })
 
@@ -95,10 +105,31 @@ When in doubt, answer "plan".`
 const ONE_WORD = `${SYSTEM}
 Answer with ONE word and nothing else: direct or plan.`
 
+/** A SEPARATE schema for `mode: 'auto'`: a run without it sends what it always did. */
+export const TriageGraphSchema = z.object({
+  route: z
+    .enum(['direct', 'plan', 'graph'])
+    .describe('direct = one piece of work; plan = needs a plan; graph = work for several agents'),
+  reason: z.string().describe('One short sentence'),
+})
+
+const GRAPH_SYSTEM = `You are the Triage of an agent. You do not answer the request and you call no tools: you only decide how it will be carried out.
+${GRAPH_PROMPT}
+${TRIAGE_GRAPH_OPTIONS.map((o) => `- "${o.id}": ${o.description}`).join('\n')}
+A graph costs more than a plan: choose it only when the work really splits into parts for different agents, or needs a reviewer. When in doubt between "plan" and "graph", answer "plan".`
+
+const GRAPH_ONE_WORD = `${GRAPH_SYSTEM}
+Answer with ONE word and nothing else: direct, plan or graph.`
+
 /** The route in a one-word answer: the first of the two words it says, if it says one. */
 export const triageWordOf = (text: string): 'direct' | 'plan' | undefined => {
   const word = /\b(direct|plan)\b/i.exec(text)?.[1]?.toLowerCase()
   return word === 'direct' || word === 'plan' ? word : undefined
+}
+
+const graphWordOf = (text: string): 'direct' | 'plan' | 'graph' | undefined => {
+  const word = /\b(direct|plan|graph)\b/i.exec(text)?.[1]?.toLowerCase()
+  return word === 'direct' || word === 'plan' || word === 'graph' ? word : undefined
 }
 
 export interface Triage {
@@ -107,7 +138,12 @@ export interface Triage {
   reason: string
   /** Who decided: the decision model, the language model, or neither (the call failed: plan). */
   by: 'decision-model' | 'model' | 'fallback'
+  /** `mode: 'auto'` only: a graph of agents (then `planning` is true). */
+  mode?: 'orchestrator'
 }
+
+const decided = (choice: string): Pick<Triage, 'planning' | 'mode'> =>
+  choice === 'graph' ? { planning: true, mode: 'orchestrator' } : { planning: choice === 'plan' }
 
 export interface TriageOutcome extends Triage {
   /** What the language model's call cost (zero when it was not made). */
@@ -116,22 +152,32 @@ export interface TriageOutcome extends Triage {
   decisionUsage?: IUsage
 }
 
-export const triageRun = async (ctx: AgentContext, goal: string): Promise<TriageOutcome> => {
+export const triageRun = async (
+  ctx: AgentContext,
+  goal: string,
+  /** `mode: 'auto'`: the graph is a third answer. */
+  graph = false,
+): Promise<TriageOutcome> => {
   const context = triageContext(goal, ctx.history, Object.keys(ctx.tools))
   let decisionUsage: IUsage | undefined
   const decider = ctx.decisionModel
   if (decider && ctx.raw.decision?.triage !== false) {
     const outcome = await askDecisionModel(
       decider,
-      triageQuestion(context),
+      triageQuestion(context, graph),
       ctx.raw.decision,
       ctx.signal,
     )
     decisionUsage = decisionUsageOf(outcome)
     ctx.emit(decisionEventOf('triage', outcome, decider))
-    if (outcome.accepted && (outcome.choice === 'direct' || outcome.choice === 'plan')) {
+    if (
+      outcome.accepted &&
+      (outcome.choice === 'direct' ||
+        outcome.choice === 'plan' ||
+        (graph && outcome.choice === 'graph'))
+    ) {
       return {
-        planning: outcome.choice === 'plan',
+        ...decided(outcome.choice),
         reason: `decision model: ${outcome.choice} (confidence ${(outcome.confidence ?? 0).toFixed(2)})`,
         by: 'decision-model',
         usage: normalizeUsage(),
@@ -164,23 +210,28 @@ export const triageRun = async (ctx: AgentContext, goal: string): Promise<Triage
     }
   }
   try {
-    let route: 'direct' | 'plan'
+    let route: 'direct' | 'plan' | 'graph'
     let reason: string
-    if (mode === 'native') {
+    if (mode === 'native' && graph) {
+      const r = await generateStructured(model, TriageGraphSchema, call(GRAPH_SYSTEM))
+      usage = addUsage(usage, normalizeUsage(r.usage))
+      route = r.object.route
+      reason = r.object.reason
+    } else if (mode === 'native') {
       const r = await generateStructured(model, TriageSchema, call(SYSTEM))
       usage = addUsage(usage, normalizeUsage(r.usage))
       route = r.object.route
       reason = r.object.reason
     } else {
-      const r = await generate(model, call(ONE_WORD))
+      const r = await generate(model, call(graph ? GRAPH_ONE_WORD : ONE_WORD))
       usage = addUsage(usage, normalizeUsage(r.usage))
-      const word = triageWordOf(r.text)
+      const word = graph ? graphWordOf(r.text) : triageWordOf(r.text)
       if (!word) throw new Error(`not an answer: ${clip(r.text, 120)}`)
       route = word
       reason = `the model answered "${word}"`
     }
     return {
-      planning: route === 'plan',
+      ...decided(route),
       reason,
       by: 'model',
       usage,

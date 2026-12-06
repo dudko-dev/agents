@@ -3440,6 +3440,63 @@ bundled orchestrator, a workflow sandbox, anything with the language and nothing
 the engine the main entry carries, not the same objects: an error thrown by one is not
 `instanceof` the other's class - compare `error.name`.
 
+## Orchestrator mode: the agent lays out its own pipeline
+
+`mode: 'orchestrator'` (or `run(goal, { mode: 'orchestrator' })`) replaces the linear plan with a
+**graph of agents**: the planner ("You are the Orchestrator") lays the work out over the agent's own
+resources - nodes with a role, instructions, a worker, tools, MCP servers and skills; edges with
+routes; review loops with a visit cap - and the [pipeline engine](#pipelines-a-graph-of-agents) runs it. Parts
+that do not depend on each other run in parallel; a `review` node sends work back (`revise`) or on
+(`approve`). The default stays `'plan'`, byte for byte the loop it always was.
+
+```ts
+const agent = await createAgent({
+  ...config,
+  mode: 'orchestrator', // or 'auto': the triage picks one direct step, a plan or a graph
+  orchestrator: { maxNodes: 16, maxTotalNodes: 32, maxNodeVisits: 3 }, // the defaults
+})
+```
+
+- **What a graph may name.** The planner sees a catalogue of WORKERS (the executor's tiers -
+  `light` / `standard` / `strong` - and every subagent tool the host made with `createSubagentTool`,
+  each profile as `<tool>:<profile>`), TOOLS (with `[read-only]` marked), MCP
+  SERVERS (all the tools of one) and SKILLS, bounded by characters ("…and N more"). A name the agent
+  does not have is dropped, with a `log` warning; a graph never names a model, a provider, a limit or
+  an approval mode - the schema has no such field.
+- **A node can only have less.** An agent node runs like a helper of `spawn_subagent`: the agent's
+  own models, approval state and skills, the tool objects it names picked from the agent's own (none
+  named: the read-only ones - `orchestrator.defaultTools`), a share of what is LEFT of the run's
+  budgets (`nodeBudgetShare`, 0.5). Its usage is charged to the run as it arrives. A node is never an
+  orchestrator itself, and starts no helper. A subagent worker runs the node through that tool's own
+  call, gate included.
+- **Checked before it runs.** Ids are made slugs (a repeated one renamed), at most `maxNodes` nodes,
+  the visit cap clamped; then the engine's `validatePipeline`, and the orchestrator's own checks:
+  every node reachable from the entry, a last node to give the answer, a loop has a way out other
+  than its cap and a condition on its way round, a review node has two routes, no secret in a role,
+  instructions or the thought. On a problem the planner is asked ONCE more with the graph and the
+  problems; still invalid (or the call failed, or the planner's model has no structured output) the
+  run goes on in the plan mode and says so (`orchestrator.fallback`) - it does not fail. An empty
+  graph (small talk) is answered at once.
+- **A cap ends the run.** The definition's limits are `maxNodeVisits` (3, at most 10), `maxRuns`
+  (48) and `onLimit: 'stop'`: a paid run never loops on.
+- **The answer.** Each finished visit is a step of the trace (`<node>#<visit>`) and a checkpoint; the
+  synthesizer writes the answer from them. `synthesize: 'auto'` skips it when ONE last node answered
+  (its words are the answer); `false` answers with what the last node(s) said. A node that fails ends
+  the graph, not the run: an `error` event, and the answer from what was done.
+- **Resume.** The snapshot keeps the graph and the finished visits (`orchestrator`); a resume
+  answers them from there, in order (the engine is deterministic), and runs the rest. Granularity is
+  the visit: a visit in flight runs again.
+- **Events.** `orchestrator.graph` (`version`, `graph`, `definition`, `thought`) then `plan.created`
+  with the nodes as steps, for consumers that do not know graphs; the engine's `pipeline.*` events;
+  each node agent's events as a helper's (`subagent.start` / `subagent.event` / `subagent.complete`,
+  tagged with `nodeId` / `visit`). `orchestrator.fallback` (`reason`, `issues?`). With `mode: 'auto'`,
+  `triage.decided` carries `mode: 'orchestrator'` when it chose a graph.
+- Settings (`orchestrator`): `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8, for the graph's
+  edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
+  `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
+  direct step that writes its answer; `true` / `'auto'`: its own plan). A bad value throws at
+  `createAgent`.
+
 ## Running without a planner
 
 A chat that answers questions over a knowledge base - search, read, answer with links - does not
@@ -3586,6 +3643,8 @@ neither.
 | `step.tool-call` / `step.tool-result` | `step, name, input` / `step, name, output, ok` |
 | `step.complete` | `step, result` - with tiers the result carries `tier`, `model` and `escalations` |
 | `triage.decided` | `planning, reason, by: 'decision-model' \| 'model' \| 'fallback'` — [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts (`planning: false` = one direct step); before `plan.created`, not on a resume |
+| `orchestrator.graph` | `version, graph, definition, thought` — [`mode: 'orchestrator'`](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) laid the work out as a graph; before `plan.created` (the nodes as steps), again on a resume |
+| `orchestrator.fallback` | `reason, issues?` — no graph that runs could be laid out; the run goes on in the plan mode |
 | `replan.decision` | `mode: 'continue' \| 'revise' \| 'finish', reason, byUser?, failed?, confidence?` — `confidence` when a [decision model](#decision-models) made the decision and the replanner was not called; `byUser` when the replanner ran because the user sent a message; `failed: true` when the replanner call itself failed (its structured attempt and the prompted fallback) and `continue` is the fallback: the run carries on with the plan it has, an `error` event of phase `replan` comes just before, and the messages it was to weigh are weighed at the next boundary |
 | `final.text-delta` | `delta` — the answer, streamed |
 | `final` | `text` — the answer, whole |

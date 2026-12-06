@@ -188,7 +188,37 @@ export type {
   IDecisionQuestion,
 } from './decision.ts'
 // Triage (`planning: 'auto'`): the question a decision model is asked, for a host that tunes one.
-export { TRIAGE_OPTIONS, triageQuestion } from './triage.ts'
+export { TRIAGE_GRAPH_OPTIONS, TRIAGE_OPTIONS, triageQuestion } from './triage.ts'
+export {
+  GraphEdgeSchema,
+  GraphNodeSchema,
+  GraphPlanSchema,
+  createGraphPlan,
+  orchestratorResources,
+} from './orchestrator.ts'
+export {
+  ORCHESTRATOR_CEILINGS,
+  ORCHESTRATOR_DEFAULTS,
+  checkOrchestratorGraph,
+  graphAsPlan,
+  graphToPipeline,
+  normalizeGraph,
+  renderOrchestratorCatalog,
+  resolveAgentMode,
+  resolveOrchestrator,
+} from './orchestrator-shared.ts'
+export type {
+  AgentMode,
+  GraphEdgeWhen,
+  GraphNodeKind,
+  IGraphEdge,
+  IGraphIssue,
+  IGraphNode,
+  IGraphPlan,
+  IOrchestratorConfig,
+  IOrchestratorResources,
+  IResolvedOrchestrator,
+} from './orchestrator-shared.ts'
 export type { ITriage } from './triage.ts'
 export { createWebSearchTool, createSearchTools, searchEgressPolicy } from './web-search.ts'
 export type { ISearchConfig, IWebSearchOptions } from './web-search.ts'
@@ -478,6 +508,8 @@ export type {
   IMcpSkillOrigin,
   IMcpStdioServerConfig,
   IPersistence,
+  IGraphVisitRecord,
+  IOrchestratorSnapshot,
   IRunSnapshot,
   IRunJournal,
   IJournalEntry,
