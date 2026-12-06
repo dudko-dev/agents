@@ -434,6 +434,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Chat',
   'dm.groupSpeechToText': 'Reč na text',
   'dm.groupTextToSpeech': 'Prevod textu na reč',
+  'dm.groupImages': 'Obrázky',
   'dm.groupEmbeddings': 'Vyhľadávanie podľa významu',
   'dm.groupOther': 'Ďalšie modely',
 }

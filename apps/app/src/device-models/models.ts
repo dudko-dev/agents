@@ -31,11 +31,11 @@ export const MB = 1_048_576
 
 /**
  * The runtime, served by this site (`/app/assets/`) and fetched at the first use: the worker
- * (16,065 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
+ * (20,059 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
  * (14,264,838) - 14.1 MB, what the consent says. The build fails when the files it makes are more
  * than 1 % away from this (`vite.config.ts`), so the consent never says a stale size.
  */
-export const RUNTIME_BYTES = 14_818_513
+export const RUNTIME_BYTES = 14_822_507
 
 /**
  * onnxruntime-web's WebGPU build's WebAssembly (`ort-wasm-simd-threaded.asyncify.wasm` of the
@@ -50,13 +50,13 @@ export const WEBGPU_WASM = {
 
 /**
  * The WebGPU runtime, a worker of its own (`device-models-gpu.worker.ts`), served by this site and
- * fetched with the first model for the graphics chip: the worker (16,079 bytes), transformers.js with
+ * fetched with the first model for the graphics chip: the worker (20,073 bytes), transformers.js with
  * onnxruntime-web's WebGPU build (582,396) and that build's WebAssembly gzipped (6,625,019) - 6.9 MB,
  * what that model's consent
  * says (`od.gpuFirst` while it is the first). The build fails when its files are more than 1 % away
  * from this (`vite.config.ts`). Never fetched for a model on the CPU.
  */
-export const WEBGPU_RUNTIME_BYTES = 7_223_494
+export const WEBGPU_RUNTIME_BYTES = 7_227_488
 
 /** What a model's worker loads from this site to run it (`od.consentWhat`'s runtime). */
 export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number =>
@@ -64,7 +64,9 @@ export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number =>
     ? WEBGPU_RUNTIME_BYTES
     : RUNTIME_BYTES
 
-export type DeviceModelKind = 'embeddings' | 'transcription'
+export type DeviceModelKind = 'embeddings' | 'transcription' | 'image'
+
+export type ModelDtype = 'q8' | 'q4'
 
 export interface ModelFile {
   /** The path in the repository. */
@@ -90,9 +92,16 @@ export interface DeviceModel {
   files: readonly ModelFile[]
   /**
    * transformers.js's `dtype` for these files (`q8`: the `*_quantized.onnx` weights; `q4`: the
-   * `*_q4.onnx` ones - 4-bit weights, 32-bit math: no `shader-f16` needed).
+   * `*_q4.onnx` ones - 4-bit weights, 32-bit math: no `shader-f16` needed) - or one per part of a
+   * model of several (`sessions`).
    */
-  dtype: 'q8' | 'q4'
+  dtype: ModelDtype | Readonly<Record<string, ModelDtype>>
+  /**
+   * A model of several parts (Janus: six ONNX sessions) may run a part on the CPU of the same
+   * runtime (onnxruntime-web's WebGPU build carries its WebAssembly backend too): a part that runs
+   * once, or never, kept off the graphics chip's memory. Absent: every part on `device`.
+   */
+  sessions?: Readonly<Record<string, 'wasm' | 'webgpu'>>
   /**
    * Where it runs: `wasm` - onnxruntime-web's WebAssembly (CPU), any browser with SIMD; `webgpu` -
    * its WebGPU build, the graphics chip: offered only where WebGPU gives an adapter, and NOT on
@@ -106,6 +115,7 @@ export const DEVICE_MODEL_IDS = [
   'whisper-base',
   'whisper-small',
   'whisper-large-v3-turbo',
+  'janus-pro-1b',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -306,6 +316,114 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
       },
     ],
     dtype: 'q4',
+    device: 'webgpu',
+  },
+  /**
+   * Pictures (`generate_image` "On this device"): DeepSeek's Janus-Pro-1B, onnx-community's ONNX
+   * for transformers.js (`MultiModalityCausalLM.generate_images`): 576 image tokens, one at a
+   * time, with classifier-free guidance, then the VQ decoder - a 384 × 384 picture. Its parts:
+   * the language model (4-bit, 32-bit math - any adapter, no `shader-f16`), the image head, the
+   * image tokens' embeddings and the decoder on the graphics chip; the prompt's embeddings (8-bit,
+   * run once a picture) and the text head (never run for a picture, loaded by the runtime all the
+   * same) on the CPU of the same runtime - 1.5 GB in all. Chosen over SD-Turbo (2026-12-06):
+   * SD-Turbo is under the Stability AI Community License (a revenue cap, registration for
+   * commercial use, "Powered by Stability AI", an acceptable-use policy; its ONNX builds for the
+   * web still carry the earlier non-commercial licence) and its UNet needs 16-bit math to fit
+   * (1.7 GB fp16, 3.4 GB fp32). Janus-Pro's code is MIT; the weights are under the DeepSeek Model
+   * License (commercial use allowed, with the use restrictions of its Attachment A - named in the
+   * consent).
+   */
+  'janus-pro-1b': {
+    id: 'janus-pro-1b',
+    kind: 'image',
+    label: 'Janus-Pro-1B',
+    repo: 'onnx-community/Janus-Pro-1B-ONNX',
+    revision: '04efdf2e36cb07a034b0d94f7322356b292f0418',
+    license: 'DeepSeek Model License',
+    licenseUrl: 'https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 1_888,
+        sha256: '211520b35aa61bbc07db2cbdc9584abceb2b19d26ae5219998ad50037d6a9d71',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 167,
+        sha256: '44328aebd31137f591cce9bf3c82a290785e18cb293e99f2410de52b78f04066',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 346,
+        sha256: '4dae4dc1bda762bdc84b887b2d3339f21935a15ff716b3049490d96935f7f12a',
+      },
+      {
+        path: 'processor_config.json',
+        bytes: 288,
+        sha256: '0e9cc77ac444a91691215ac4e61d2c832b25c44ab006f1b7c85b91880478c5c4',
+      },
+      {
+        path: 'special_tokens_map.json',
+        bytes: 344,
+        sha256: '0db13daead5880bf635018dd15996e4dbe7b4333860794cee2b5d6559edaecae',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 4_718_995,
+        sha256: 'cd187abdb6927a04ff0214b2d3fa05f4131de66298c8b3b75fbc25ce5f7faff2',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 1_355,
+        sha256: 'e72af0754f6460a71590afaae8e9666e709eabc35cd2a68fcd2a349f06bbd53e',
+      },
+      {
+        path: 'onnx/prepare_inputs_embeds_quantized.onnx',
+        bytes: 523_040_991,
+        sha256: '2975673222d1522f3a5a9847c3c35376c7e476d5000c419fccb8217f3bf7e92a',
+      },
+      {
+        path: 'onnx/language_model_q4.onnx',
+        bytes: 779_633_963,
+        sha256: 'acdf40d04c8b0a42afbc1289332ac706b9ff2a9d7dd4bbd4806a5e5c9e388ca0',
+      },
+      {
+        path: 'onnx/lm_head_q4.onnx',
+        bytes: 131_072_477,
+        sha256: 'b1436d760db25589d6f27528e3841500b3294b47e69c15318182baa1aa6470e4',
+      },
+      {
+        path: 'onnx/gen_head_q4.onnx',
+        bytes: 23_669_258,
+        sha256: 'f447b2f77cdfa88c0675553423fce2401a3612ee87707cd258827fa315f4c657',
+      },
+      {
+        path: 'onnx/gen_img_embeds_q4.onnx',
+        bytes: 3_205_586,
+        sha256: '159725b8d897c65d83448fa098259096893410189866e78fd61750048ce0d29f',
+      },
+      {
+        path: 'onnx/image_decode_q4.onnx',
+        bytes: 170_460_670,
+        sha256: '850954e84b253682a8ad8c582ffe07f0b295fbed5ff3e69e02e33f64aafd358d',
+      },
+    ],
+    dtype: {
+      prepare_inputs_embeds: 'q8',
+      language_model: 'q4',
+      lm_head: 'q4',
+      gen_head: 'q4',
+      gen_img_embeds: 'q4',
+      image_decode: 'q4',
+    },
+    sessions: {
+      prepare_inputs_embeds: 'wasm',
+      language_model: 'webgpu',
+      lm_head: 'wasm',
+      gen_head: 'webgpu',
+      gen_img_embeds: 'webgpu',
+      image_decode: 'webgpu',
+    },
     device: 'webgpu',
   },
 }
@@ -516,3 +634,20 @@ export const browserAbility = (): DeviceAbility => {
     ios: /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && (nav?.maxTouchPoints ?? 0) > 1),
   }
 }
+
+/** The model of pictures on this device (one is offered). */
+export const DEVICE_IMAGE_MODEL: DeviceModelId = 'janus-pro-1b'
+
+/** The picture it makes, in pixels (Janus-Pro: 576 tokens of 16 × 16 → 384 × 384). */
+export const DEVICE_IMAGE_SIZE = 384
+
+/**
+ * The longest a picture may take before its worker is stopped (`client.ts`): a bound against a
+ * run that never ends, NOT a measurement. Measured 2026-12-06 on this sandbox (4 CPU cores, no
+ * GPU): Chromium's SOFTWARE adapter (SwiftShader) made about one image token in 23 s - some 3.7
+ * hours a picture, which no person waits for -; the same parts on onnxruntime's native CPU about
+ * 3 minutes. A real graphics chip is far faster than the software one; 15 minutes leaves a slow
+ * integrated one its time (the first picture also reads 1.5 GB from the cache and compiles its
+ * shaders).
+ */
+export const IMAGE_BOUND_MS = 15 * 60_000

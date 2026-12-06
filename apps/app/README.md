@@ -554,6 +554,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [Whisper base](https://huggingface.co/openai/whisper-base) (8-bit, the default) | Speech to text | 76 MB | Apache-2.0 |
 | [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
 | [Whisper large v3 turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (4-bit, on the graphics chip) | Speech to text | 726.6 MB | MIT |
+| [Janus-Pro-1B](https://huggingface.co/deepseek-ai/Janus-Pro-1B) (on the graphics chip) | Pictures | 1.5 GB | [DeepSeek Model License](https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL) (code MIT) |
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
 size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
@@ -588,6 +589,33 @@ meaning turns itself off and says why, and dictation loses its mic - no provider
 files are kept in the browser's Cache Storage (`agent-app-device-models`); **Delete everything on
 this device** removes them; a backup does not carry them (they can be downloaded again - a backup
 restored on another device says the model is not there).
+
+### Pictures on this device
+
+`generate_image` can make pictures on this device too: download **Janus-Pro-1B** (Settings →
+Images, or "Models on this device" → Images; its consent names the size, that it comes from
+Hugging Face, its licence and that licence's use restrictions), then choose **On this device** in
+Settings → Images. It is offered there only once it is downloaded and the browser gives WebGPU a
+graphics chip - also under Auto, when no connected provider makes pictures. Chosen and then gone
+(deleted, cleared, another device), no picture is made and Settings says why - no provider takes
+over. The description goes to the model's worker and nowhere else, and it costs nothing; the
+picture goes on like any picture made (into `/media`, and to the chat's model when it reads
+pictures). One square picture of 384 × 384 pixels a call: Janus writes 576 image tokens one at a
+time (with DeepSeek's classifier-free guidance) and decodes them; a size or an aspect ratio is not
+taken (said to the assistant), nor a reference picture. While it is made, the chat shows how far it
+is with **Stop** (it stops that picture: its worker ends); the chat's own Stop stops it too; a
+picture that runs over 15 minutes is stopped. Not offered on an iPhone or a device of 2 GB or less. Its parts: the language model, the image head, the
+image tokens' embeddings and the decoder on the graphics chip at 4 bits (32-bit math: no
+`shader-f16` needed), the prompt's embeddings (8-bit, run once a picture) and the text head (never
+run, loaded all the same) on the CPU of the same runtime.
+
+Measured on 2026-12-06 in this project's sandbox (4 CPU cores, no graphics chip): the same model on
+onnxruntime's native CPU makes a picture in about 3 minutes, and a good one (a fox in the snow, a
+cabin by a lake at sunset); on Chromium's SOFTWARE WebGPU adapter (SwiftShader) one image token
+takes about 23 s - some 3.7 hours a picture. A real graphics chip is far faster than either; the
+time on one was not measured here. It was chosen over SD-Turbo, whose licence (the Stability AI
+Community License: a revenue cap, registration for commercial use, "Powered by Stability AI" shown,
+an acceptable-use policy) and size (its UNet needs 16-bit math to fit) do not suit the app.
 
 On an iPhone the browser closes a tab that takes too much memory, without a warning and at a
 limit it does not publish: Settings warns before the download of any model there, and does not

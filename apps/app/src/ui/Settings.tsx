@@ -12,6 +12,8 @@ import { useListings, useModels } from '../models/store.ts'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
+import { deviceModelsGpuBuilt } from '../device-models/client.ts'
+import { DEVICE_IMAGE_MODEL, DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
 import type { VoiceSettings } from '../state/use-voice.ts'
@@ -34,6 +36,8 @@ const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
 const VoiceSection = lazy(() => import('./settings/VoiceSection.tsx'))
 /** Memory brings the core's credential scan and token estimate: a chunk of its own. */
 const MemorySection = lazy(() => import('./settings/MemorySection.tsx'))
+/** Pictures on this device bring the React package's model list (in the chat's chunk): lazy too. */
+const ImagesOnDevice = lazy(() => import('./settings/ImagesOnDevice.tsx'))
 
 export { SETTINGS_TABS, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 
@@ -248,17 +252,29 @@ const PICTURE_LABEL: Record<PictureChoice, MessageKey> = {
   draw: 'img.picturesDraw',
 }
 
+/** The model of pictures on this device, as Settings → Images offers it. */
+export interface ImageDeviceSettings {
+  /** The person chose the device (`settings.imageEngine`). */
+  chosen: boolean
+  /** Its model when it can run now (downloaded, a WebGPU adapter): only then is it offered. */
+  ready: DeviceModelId | undefined
+  /** It makes the pictures now (`resolveImageSource`). */
+  inUse: boolean
+}
+
 const ImagesSection = ({
   connected,
   provider,
   onProvider,
+  device,
   pictures,
   onPictures,
 }: {
   connected: ProviderId[]
   /** The provider in use (resolved: the person's choice, or the first that can), or none. */
   provider: ProviderId | undefined
-  onProvider: (id: ProviderId | undefined) => void
+  onProvider: (id: ProviderId | 'device' | undefined) => void
+  device: ImageDeviceSettings
   /** When the person asks for a picture: ask, always generate, always draw. */
   pictures: PictureChoice
   onPictures: (choice: PictureChoice) => void
@@ -272,13 +288,18 @@ const ImagesSection = ({
   // What the app would pick by itself (the "Automatic" choice names it).
   const auto =
     provider && models.record ? pickImageModel(provider, models.record.listing.models) : undefined
+  // "On this device" is offered only while its model can run here - or while it is the person's
+  // choice (then the select says so, and the part below says why nothing is made).
+  const offerDevice = device.ready !== undefined || device.chosen
+  const deviceModel = device.ready ?? (device.chosen ? DEVICE_IMAGE_MODEL : undefined)
+  const value = device.inUse || (device.chosen && !provider) ? 'device' : (provider ?? '')
   return (
     <section className="settings__section" aria-labelledby="set-images">
       <h2 id="set-images" className="section-title">
         {t('img.title')}
       </h2>
       <p className="muted">{t('img.lead')}</p>
-      {able.length === 0 ? (
+      {able.length === 0 && !offerDevice ? (
         <p className="note">{t('img.none')}</p>
       ) : (
         <div className="fields">
@@ -287,8 +308,10 @@ const ImagesSection = ({
             <select
               className="select"
               data-testid="image-provider"
-              value={provider ?? ''}
-              onChange={(e) => onProvider((e.target.value || undefined) as ProviderId | undefined)}
+              value={value}
+              onChange={(e) =>
+                onProvider((e.target.value || undefined) as ProviderId | 'device' | undefined)
+              }
             >
               <option value="">{t('img.off')}</option>
               {able.map((id) => (
@@ -296,6 +319,11 @@ const ImagesSection = ({
                   {PROVIDERS[id].label}
                 </option>
               ))}
+              {offerDevice && deviceModel && (
+                <option value="device">
+                  {`${t('od.title')} · ${DEVICE_MODELS[deviceModel].label}`}
+                </option>
+              )}
             </select>
           </label>
           {provider && pick && auto && (
@@ -328,7 +356,7 @@ const ImagesSection = ({
             </p>
           )}
           {/* Only with an image model: without one the assistant always draws. */}
-          {provider && pick && (
+          {((provider && pick) || device.inUse) && (
             <fieldset className="field choice" data-testid="image-pictures">
               <legend>{t('img.pictures')}</legend>
               <div className="choice__options">
@@ -349,6 +377,13 @@ const ImagesSection = ({
             </fieldset>
           )}
         </div>
+      )}
+      {/* The model of pictures on this device: its download and what it does (lazy). Only in a
+          build that runs models on the graphics chip. */}
+      {deviceModelsGpuBuilt() && (
+        <Suspense fallback={null}>
+          <ImagesOnDevice chosen={device.chosen} inUse={device.inUse} />
+        </Suspense>
       )}
     </section>
   )
@@ -529,6 +564,7 @@ export const SettingsScreen = ({
   operator,
   imageProvider,
   onImageProvider,
+  imageDevice,
   pictures,
   onPictures,
   search,
@@ -560,7 +596,9 @@ export const SettingsScreen = ({
   connected: ProviderId[]
   operator: ProviderId | undefined
   imageProvider: ProviderId | undefined
-  onImageProvider: (id: ProviderId | undefined) => void
+  onImageProvider: (id: ProviderId | 'device' | undefined) => void
+  /** The model of pictures on this device: chosen, able to run, in use. */
+  imageDevice: ImageDeviceSettings
   pictures: PictureChoice
   onPictures: (choice: PictureChoice) => void
   /** Web search: on or off, the provider that searches (or would), the person's model. */
@@ -687,6 +725,7 @@ export const SettingsScreen = ({
             connected={connected}
             provider={imageProvider}
             onProvider={onImageProvider}
+            device={imageDevice}
             pictures={pictures}
             onPictures={onPictures}
           />

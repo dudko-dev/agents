@@ -1,5 +1,5 @@
 import type { TranscribeAudio } from '@dudko.dev/agent-web-react'
-import type { MediaTranscriptionModel } from '@dudko.dev/agent-web'
+import type { MediaImageModel, MediaTranscriptionModel } from '@dudko.dev/agent-web'
 import type { Translate } from '../i18n/format.ts'
 import { EMBEDDING_LIMITS } from '../knowledge/limits.ts'
 import { EmbedError, type Embedder } from '../knowledge/progress.ts'
@@ -11,11 +11,18 @@ import {
   type DecodeAudio,
 } from '../providers/openrouter-voice.ts'
 import { VoiceInputError } from '../providers/voice-error.ts'
-import { DeviceModelError, embedOnDevice, transcribeOnDevice } from './client.ts'
+import {
+  DeviceModelError,
+  embedOnDevice,
+  generateImageOnDevice,
+  transcribeOnDevice,
+} from './client.ts'
 import {
   DEVICE_EMBEDDING_KEY,
   DEVICE_EMBEDDING_MODEL,
+  DEVICE_IMAGE_SIZE,
   E5_WINDOW,
+  IMAGE_BOUND_MS,
   transcribeBoundMs,
   whisperLanguage,
   type DeviceModelId,
@@ -230,3 +237,80 @@ export const deviceTranscriptionModel = (
   }
   return m
 }
+
+type ImageV4 = Extract<MediaImageModel, { specificationVersion: 'v4' }>
+
+/** Why a picture on this device failed, as one word (`[device image <word>]`). */
+export type DeviceImageFailure = 'stopped' | 'missing' | 'timeout' | 'no-gpu' | 'failed'
+
+export const deviceImageFailureOf = (err: unknown): DeviceImageFailure =>
+  err instanceof DeviceModelError && err.kind === 'aborted'
+    ? 'stopped'
+    : err instanceof DeviceModelError &&
+        (err.kind === 'missing' || err.kind === 'timeout' || err.kind === 'no-gpu')
+      ? err.kind
+      : 'failed'
+
+/** What the model reads when a picture on this device failed: plain words, and the marker. */
+const IMAGE_FAILURE_TEXT: Record<DeviceImageFailure, string> = {
+  stopped: 'the person stopped the picture while it was made (do not make it again unless asked)',
+  missing: 'the model of pictures is not on this device (it can be downloaded in Settings)',
+  timeout: 'the model of pictures on this device took too long and was stopped',
+  'no-gpu': 'this browser gives no graphics chip (WebGPU) to run the model of pictures on',
+  failed: 'the model of pictures on this device could not run (the device may be short of memory)',
+}
+
+/**
+ * `generate_image` "On this device": the core's image model, run by the on-device model of
+ * pictures in its worker on the graphics chip - the description goes to that worker and nowhere
+ * else, the picture (a 384 × 384 PNG) comes back as a provider's would. One picture a call; a
+ * size or an aspect ratio asked for is not taken (said as a warning), nor reference pictures
+ * (`supportsFileInputs` false). The run's Stop stops it (its signal terminates the worker).
+ */
+export const deviceImageModel = (
+  model: DeviceModelId,
+  run: typeof generateImageOnDevice = generateImageOnDevice,
+  boundMs: number = IMAGE_BOUND_MS,
+): MediaImageModel => {
+  const m: ImageV4 = {
+    specificationVersion: 'v4',
+    provider: 'device.image',
+    modelId: model,
+    maxImagesPerCall: 1,
+    supportsFileInputs: false,
+    doGenerate: async (options: Parameters<ImageV4['doGenerate']>[0]) => {
+      if (options.abortSignal?.aborted)
+        throw options.abortSignal.reason ?? new DOMException('Aborted', 'AbortError')
+      const prompt = (options.prompt ?? '').trim()
+      if (!prompt) throw new Error('a picture on this device needs a description')
+      const warnings: ImageV4Warning[] = []
+      if (options.size && options.size !== `${DEVICE_IMAGE_SIZE}x${DEVICE_IMAGE_SIZE}`)
+        warnings.push({
+          type: 'unsupported',
+          feature: 'size',
+          details: `this model makes ${DEVICE_IMAGE_SIZE}x${DEVICE_IMAGE_SIZE} pictures only`,
+        })
+      if (options.aspectRatio && options.aspectRatio !== '1:1')
+        warnings.push({
+          type: 'unsupported',
+          feature: 'aspectRatio',
+          details: 'this model makes square pictures only',
+        })
+      try {
+        const image = await run(model, prompt, options.abortSignal, boundMs)
+        return {
+          images: [image],
+          warnings,
+          response: { timestamp: new Date(), modelId: model, headers: undefined },
+        }
+      } catch (err) {
+        if ((err as Error)?.name === 'AbortError' || options.abortSignal?.aborted) throw err
+        const why = deviceImageFailureOf(err)
+        throw new Error(`picture failed: ${IMAGE_FAILURE_TEXT[why]} [device image ${why}]`)
+      }
+    },
+  }
+  return m
+}
+
+type ImageV4Warning = Awaited<ReturnType<ImageV4['doGenerate']>>['warnings'][number]

@@ -395,6 +395,7 @@ export const catalog = {
   'dm.groupChat': 'Chat',
   'dm.groupSpeechToText': 'Speech to text',
   'dm.groupTextToSpeech': 'Text to speech',
+  'dm.groupImages': 'Images',
   'dm.groupEmbeddings': 'Search by meaning',
   'dm.groupOther': 'Other models',
 } satisfies Record<string, AgentLabelEntry>

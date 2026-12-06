@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Az összes modell",
  "deviceModels.showFewer": "Kevesebb modell",
  "deviceModels.groupChat": "Csevegés",
+ "deviceModels.groupImages": "Képek",
  "deviceModels.groupSpeechToText": "Beszédből szöveg",
  "deviceModels.groupTextToSpeech": "Szövegfelolvasás",
  "deviceModels.groupEmbeddings": "Keresés jelentés szerint",

@@ -3,7 +3,8 @@ import { flushSync } from 'react-dom'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { useI18n } from './i18n/react.tsx'
 import type { Tier } from './models/families.ts'
-import { imagesTakeReferences, resolveImageProvider } from './models/image.ts'
+import type { ImageChoice } from './agent/use-app-agent.ts'
+import { imagesTakeReferences, resolveImageSource } from './models/image.ts'
 import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
 import { useVoice } from './state/use-voice.ts'
 import { effectivePicks } from './models/quick.ts'
@@ -43,8 +44,12 @@ import {
   resolveSemantic,
   semanticOffOf,
 } from './models/embeddings.ts'
-import { useDeviceModel } from './device-models/client.ts'
-import { DEVICE_EMBEDDING_KEY, DEVICE_EMBEDDING_MODEL } from './device-models/models.ts'
+import { deviceModelsGpuBuilt, useDeviceModel, useWebgpu } from './device-models/client.ts'
+import {
+  DEVICE_EMBEDDING_KEY,
+  DEVICE_EMBEDDING_MODEL,
+  DEVICE_IMAGE_MODEL,
+} from './device-models/models.ts'
 import { KeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
@@ -261,39 +266,65 @@ export const App = ({
       }),
     [choices, update],
   )
-  // Who makes images (Settings: Images), and with which model of its listing.
-  const imageProvider = resolveImageProvider({
+  // Who makes images (Settings: Images), and with which model of its listing - or the model of
+  // pictures on this device, only while it is here AND WebGPU gives an adapter (asked only once
+  // the model is here: nothing is probed for a person who never downloaded it).
+  const deviceImageState = useDeviceModel(DEVICE_IMAGE_MODEL).state
+  const deviceImageHere = deviceImageState === 'ready' && deviceModelsGpuBuilt()
+  const deviceImageGpu = useWebgpu(deviceImageHere)
+  const deviceImage = deviceImageHere && deviceImageGpu === true ? DEVICE_IMAGE_MODEL : undefined
+  const imageSource = resolveImageSource({
     enabled: settings.imageGeneration,
+    engine: settings.imageEngine,
     chosen: settings.roles.image,
     operator,
     connected,
     listings: all.listings,
+    device: deviceImage,
   })
+  const imageProvider = imageSource?.kind === 'provider' ? imageSource.provider : undefined
   const imageModels = useModels(imageProvider)
   const imageModelId = imageModels.imagePick?.model.id
   const imageLabel = imageModels.imagePick?.model.label
   // Whether that model takes the person's picture with the prompt (`ProviderDef.image.references`).
   const imageReferences = imagesTakeReferences(imageProvider, imageModels.imagePick?.model)
   const imageVersion = imageProvider ? (connections.versions[imageProvider] ?? 0) : 0
-  const image = useMemo(
+  const imageDevice = imageSource?.kind === 'device' ? imageSource.model : undefined
+  const image = useMemo<ImageChoice | undefined>(
     () =>
-      imageProvider && imageModelId
-        ? {
-            provider: imageProvider,
-            modelId: imageModelId,
-            ...(imageLabel ? { label: imageLabel } : {}),
-            references: imageReferences,
-            credentialVersion: imageVersion,
-          }
-        : undefined,
-    [imageProvider, imageModelId, imageLabel, imageReferences, imageVersion],
+      imageDevice
+        ? { device: imageDevice }
+        : imageProvider && imageModelId
+          ? {
+              provider: imageProvider,
+              modelId: imageModelId,
+              ...(imageLabel ? { label: imageLabel } : {}),
+              references: imageReferences,
+              credentialVersion: imageVersion,
+            }
+          : undefined,
+    [imageDevice, imageProvider, imageModelId, imageLabel, imageReferences, imageVersion],
+  )
+  const imageDeviceSettings = useMemo(
+    () => ({
+      chosen: settings.imageEngine === 'device',
+      ready: deviceImage,
+      inUse: imageDevice !== undefined,
+    }),
+    [settings.imageEngine, deviceImage, imageDevice],
   )
   const setImageProvider = useCallback(
-    (id: ProviderId | undefined) =>
+    (id: ProviderId | 'device' | undefined) =>
       update((stored) =>
-        id
-          ? { imageGeneration: true, roles: { ...stored.roles, image: id } }
-          : { imageGeneration: false },
+        id === 'device'
+          ? { imageGeneration: true, imageEngine: 'device' }
+          : id
+            ? {
+                imageGeneration: true,
+                imageEngine: 'provider',
+                roles: { ...stored.roles, image: id },
+              }
+            : { imageGeneration: false },
       ),
     [update],
   )
@@ -704,6 +735,7 @@ export const App = ({
           operator={operator}
           imageProvider={imageProvider}
           onImageProvider={setImageProvider}
+          imageDevice={imageDeviceSettings}
           pictures={settings.pictures}
           onPictures={setPictures}
           search={searchSettings}

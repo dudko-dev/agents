@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Mostra tots els models",
  "deviceModels.showFewer": "Mostra menys models",
  "deviceModels.groupChat": "Xat",
+ "deviceModels.groupImages": "Imatges",
  "deviceModels.groupSpeechToText": "De veu a text",
  "deviceModels.groupTextToSpeech": "Text a veu",
  "deviceModels.groupEmbeddings": "Cerca per significat",

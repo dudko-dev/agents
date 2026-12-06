@@ -202,11 +202,29 @@ describe('the catalogue', () => {
         // Every address of the catalogue is one the download takes.
         assert.equal(isModelFileUrl(m, modelFileUrl(m, f.path)), true, f.path)
       }
-      assert.ok(m.license === 'MIT' || m.license === 'Apache-2.0', m.license)
-      assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
-      // The small ones on WebAssembly at 8 bits; the one for the graphics chip at 4 bits (32-bit
-      // math: any WebGPU adapter, no `shader-f16`) - and its files are the `_q4` ones.
-      if (m.device === 'webgpu') {
+      if (m.kind === 'image') {
+        // Janus-Pro: the weights under the DeepSeek Model License (its code is MIT), linked to
+        // the licence's own text in DeepSeek's repository - the card names no file of its own.
+        assert.equal(m.license, 'DeepSeek Model License')
+        assert.equal(m.licenseUrl, 'https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL')
+      } else {
+        assert.ok(m.license === 'MIT' || m.license === 'Apache-2.0', m.license)
+        assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
+      }
+      // The small ones on WebAssembly at 8 bits; the ones for the graphics chip at 4 bits (32-bit
+      // math: any WebGPU adapter, no `shader-f16`) - and their files are the `_q4` ones; a model
+      // of parts names each part's (Janus: the prompt's embeddings at 8 bits, run on the CPU).
+      if (m.device === 'webgpu' && typeof m.dtype === 'object') {
+        for (const f of m.files.filter((f) => f.path.endsWith('.onnx'))) {
+          const part = f.path.replace(/^onnx\//, '').replace(/_(q4|quantized)\.onnx$/, '')
+          const dtype = m.dtype[part]
+          assert.ok(dtype, f.path)
+          assert.match(f.path, dtype === 'q4' ? /_q4\.onnx$/ : /_quantized\.onnx$/)
+          // A part at 8 bits runs on the CPU (the WebGPU backend has no 8-bit integer kernels).
+          if (dtype === 'q8') assert.equal(m.sessions?.[part], 'wasm', part)
+        }
+        assert.deepEqual(Object.keys(m.dtype).sort(), Object.keys(m.sessions ?? {}).sort())
+      } else if (m.device === 'webgpu') {
         assert.equal(m.dtype, 'q4')
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
           assert.match(f.path, /_q4\.onnx$/)
@@ -214,7 +232,7 @@ describe('the catalogue', () => {
     }
     assert.deepEqual(
       DEVICE_MODEL_IDS.filter((id) => DEVICE_MODELS[id].device === 'webgpu'),
-      ['whisper-large-v3-turbo'],
+      ['whisper-large-v3-turbo', 'janus-pro-1b'],
     )
     // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
     // bytes, as Chrome's and Firefox's storage pages count).
@@ -774,7 +792,7 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     assert.match(worker, /const options = \{ revision: m\.revision \}/)
     assert.match(
       worker,
-      /const model = \{ revision: m\.revision, dtype: m\.dtype, device: m\.device \}/,
+      /const model = \{ revision: m\.revision, dtype: m\.dtype, device: sessionDevices\(m\) \}/,
     )
     assert.match(worker, /await loadRuntime\(m\.device\)/)
     // A worker runs the models of its own device only (the page starts the other kind).
@@ -1427,7 +1445,12 @@ describe('the choice: saved at turn-on, never changed by itself', () => {
       /onDelete: async \(id\) => \{\s+if \(isDeviceModelId\(id\)\) await deleteDeviceModel\(id\)/,
     )
     assert.match(ui, /onDelete=\{rows\.onDelete\}/)
-    assert.match(ui, /'od\.deleteAskSearch' : 'od\.deleteAskVoice'/)
+    assert.match(
+      ui,
+      /embeddings: 'od\.deleteAskSearch',\s+transcription: 'od\.deleteAskVoice',\s+image: 'od\.deleteAskImages',/,
+    )
+    assert.match(ui, /t\(DELETE_ASK\[DEVICE_MODELS\[id\]\.kind\]/)
+    assert.match(en['od.deleteAskImages'], /no provider takes over/)
     assert.match(en['od.deleteAskSearch'], /Search by meaning turns off/)
   })
 

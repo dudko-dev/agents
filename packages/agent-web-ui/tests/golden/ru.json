@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Показать все модели",
  "deviceModels.showFewer": "Показать меньше моделей",
  "deviceModels.groupChat": "Чат",
+ "deviceModels.groupImages": "Изображения",
  "deviceModels.groupSpeechToText": "Речь в текст",
  "deviceModels.groupTextToSpeech": "Озвучивание текста",
  "deviceModels.groupEmbeddings": "Поиск по смыслу",

@@ -246,6 +246,14 @@ const ptBR: Catalog = {
   'img.picturesDraw': 'Sempre desenhar',
   'img.picturesNote':
     '“Perguntar para mim”: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (usa a cota de imagens desta chave) ou desenhá-la em SVG.',
+  'img.deviceNote':
+    'As imagens são criadas por {model} neste dispositivo: a descrição não é enviada a lugar nenhum, e é grátis. Uma imagem tem 384 × 384 pixels e leva alguns minutos; o chat mostra o andamento, com Parar.',
+  'img.deviceOffer':
+    'As imagens também podem ser criadas neste dispositivo, sem provedor e sem enviar nada: baixe {model} ({size}) abaixo e depois escolha “{option}” acima. Ele roda no chip gráfico e leva alguns minutos por imagem.',
+  'img.deviceAbsent':
+    'As imagens devem ser criadas neste dispositivo, mas {model} não está aqui - excluído, limpo pelo navegador, ou este é outro dispositivo. Baixe-o abaixo ou escolha um provedor: até lá, nenhuma imagem é criada.',
+  'img.deviceMaking': 'Criando a imagem neste dispositivo: {percent}%',
+  'img.deviceLoading': 'Carregando {model} neste dispositivo…',
   'img.references':
     'Para uma imagem sua ou de algo que você mostrar (uma foto anexada, uma imagem dos seus arquivos), o assistente envia essa imagem para {provider} junto com a descrição, para que o resultado se pareça com ela.',
   'img.noReferences':
@@ -646,7 +654,11 @@ const ptBR: Catalog = {
   'od.consentAsk': 'Baixar {model} neste dispositivo?',
   'od.consentWhat':
     '{size} do Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Ele roda aqui: suas gravações e o texto dos seus arquivos e conversas não são enviados para lugar nenhum por causa dele. O que ele produz segue como tudo o que você escreve: uma transcrição para a sua mensagem, os trechos que uma busca encontra para o modelo da conversa. O ambiente de execução ({runtime}) vem deste site.',
+  'od.consentImages':
+    '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Roda aqui, no chip gráfico: as descrições das suas imagens não são enviadas a lugar nenhum, e é grátis. Cria uma imagem quadrada de 384 × 384 pixels em alguns minutos. Seu ambiente de execução ({runtime}) vem deste site. A imagem criada segue como qualquer imagem: para o modelo do chat, se ele lê imagens.',
   'od.license': 'Licença: {license}.',
+  'od.imageLicence':
+    '{license}: qualquer uso lícito, inclusive comercial, mas não os usos que o Anexo A proíbe - entre eles uso militar, prejudicar menores, assédio, desinformação e discriminação.',
   'od.heavy':
     'Um modelo grande para este dispositivo: em um iPhone, ou um aparelho com pouca memória, o navegador pode fechar a aba enquanto ele roda. Teste primeiro com algo curto.',
   'od.download': 'Baixar ({size})',
@@ -680,6 +692,8 @@ const ptBR: Catalog = {
     'Excluir {model} ({size}) deste dispositivo? A busca por significado é desligada e os vetores dela são excluídos. Você pode baixá-lo de novo e ligá-la outra vez.',
   'od.deleteAskVoice':
     'Excluir {model} ({size}) deste dispositivo? O reconhecimento de voz neste dispositivo para até você baixá-lo de novo - nenhum provedor assume.',
+  'od.deleteAskImages':
+    'Excluir {model} ({size}) deste dispositivo? As imagens neste dispositivo param até você baixá-lo de novo - nenhum provedor assume.',
   'od.errMissing':
     'Não foi possível transcrever a mensagem de voz: o modelo não está neste dispositivo (baixe-o em Configurações → Voz).',
   'od.errTimeout':

@@ -247,6 +247,14 @@ const de: Catalog = {
   'img.picturesDraw': 'Immer zeichnen',
   'img.picturesNote':
     '„Mich fragen“: Einmal pro Chat fragt der Assistent, ob er ein Bild generieren (das verbraucht das Bildkontingent dieses Schlüssels) oder es als SVG zeichnen soll.',
+  'img.deviceNote':
+    'Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat 384 × 384 Pixel und dauert ein paar Minuten; der Chat zeigt, wie weit es ist, mit Stopp.',
+  'img.deviceOffer':
+    'Bilder können auch auf diesem Gerät entstehen, ohne Anbieter und ohne dass etwas gesendet wird: Laden Sie {model} ({size}) unten herunter und wählen Sie dann oben „{option}“. Es läuft auf dem Grafikchip und braucht ein paar Minuten pro Bild.',
+  'img.deviceAbsent':
+    'Bilder sollen auf diesem Gerät entstehen, aber {model} ist nicht da - gelöscht, vom Browser entfernt oder ein anderes Gerät. Laden Sie es unten herunter oder wählen Sie einen Anbieter: bis dahin entstehen keine Bilder.',
+  'img.deviceMaking': 'Das Bild entsteht auf diesem Gerät: {percent} %',
+  'img.deviceLoading': '{model} wird auf diesem Gerät geladen…',
   'img.references':
     'Für ein Bild von Ihnen oder von etwas, das Sie zeigen (ein angehängtes Foto, ein Bild aus Ihren Dateien), sendet der Assistent dieses Bild zusammen mit der Beschreibung an {provider}, damit das Ergebnis ihm ähnelt.',
   'img.noReferences':
@@ -658,7 +666,11 @@ const de: Catalog = {
   'od.consentAsk': '{model} auf dieses Gerät laden?',
   'od.consentWhat':
     '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Es läuft hier: Ihre Aufnahmen und der Text Ihrer Dateien und Chats werden dafür nirgendwohin gesendet. Was es erzeugt, geht weiter wie alles, was Sie schreiben: ein Transkript in Ihre Nachricht, die Stellen, die eine Suche findet, an das Modell des Chats. Die Laufzeit ({runtime}) kommt von dieser Website.',
+  'od.consentImages':
+    '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 384 × 384 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
   'od.license': 'Lizenz: {license}.',
+  'od.imageLicence':
+    '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter militärische Nutzung, Schaden für Minderjährige, Belästigung, Desinformation und Diskriminierung.',
   'od.heavy':
     'Ein großes Modell für dieses Gerät: Auf einem iPhone oder einem Gerät mit wenig Speicher kann der Browser den Tab schließen, während es läuft. Probieren Sie es zuerst mit etwas Kurzem.',
   'od.download': 'Laden ({size})',
@@ -693,6 +705,8 @@ const de: Catalog = {
     '{model} ({size}) von diesem Gerät löschen? Die Suche nach Bedeutung wird ausgeschaltet und ihre Vektoren werden gelöscht. Sie können es erneut herunterladen und sie wieder einschalten.',
   'od.deleteAskVoice':
     '{model} ({size}) von diesem Gerät löschen? Die Spracherkennung auf diesem Gerät endet, bis Sie es erneut herunterladen - kein Anbieter springt ein.',
+  'od.deleteAskImages':
+    '{model} ({size}) von diesem Gerät löschen? Bilder auf diesem Gerät gibt es dann nicht mehr, bis Sie es wieder herunterladen - kein Anbieter springt ein.',
   'od.errMissing':
     'Die Sprachnachricht konnte nicht transkribiert werden: Das Modell ist nicht auf diesem Gerät (laden Sie es unter Einstellungen → Sprache).',
   'od.errTimeout':

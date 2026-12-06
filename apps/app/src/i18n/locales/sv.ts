@@ -241,6 +241,14 @@ const sv: Catalog = {
   'img.picturesDraw': 'Rita alltid',
   'img.picturesNote':
     '”Fråga mig”: en gång per chatt frågar assistenten om den ska generera en bild (det använder den här nyckelns bildkvot) eller rita den som SVG.',
+  'img.deviceNote':
+    'Bilder skapas av {model} på den här enheten: beskrivningen skickas ingenstans, och det är gratis. En bild är 384 × 384 pixlar och tar några minuter; chatten visar hur långt den har kommit, med Stoppa.',
+  'img.deviceOffer':
+    'Bilder kan också skapas på den här enheten, utan leverantör och utan att något skickas: ladda ned {model} ({size}) nedan och välj sedan ”{option}” ovan. Den körs på grafikkretsen och tar några minuter per bild.',
+  'img.deviceAbsent':
+    'Bilder ska skapas på den här enheten, men {model} finns inte här - raderad, rensad av webbläsaren eller så är det en annan enhet. Ladda ned den nedan eller välj en leverantör: tills dess skapas inga bilder.',
+  'img.deviceMaking': 'Bilden skapas på den här enheten: {percent} %',
+  'img.deviceLoading': 'Läser in {model} på den här enheten…',
   'img.references':
     'För en bild av dig eller av något du visar (ett bifogat foto, en bild från dina filer) skickar assistenten den bilden till {provider} tillsammans med beskrivningen, så att resultatet liknar den.',
   'img.noReferences':
@@ -639,7 +647,11 @@ const sv: Catalog = {
   'od.consentAsk': 'Hämta {model} till den här enheten?',
   'od.consentWhat':
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här: dina inspelningar och texten i dina filer och chattar skickas ingenstans för den. Det den gör går vidare som allt du skriver: en transkription in i ditt meddelande, de avsnitt en sökning hittar till chattens modell. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
+  'od.consentImages':
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: beskrivningarna av dina bilder skickas ingenstans, och det är gratis. Den gör en kvadratisk bild på 384 × 384 pixlar på några minuter. Dess körmiljö ({runtime}) kommer från den här webbplatsen. Bilden den gör går vidare som vilken bild som helst: till chattens modell, om den läser bilder.',
   'od.license': 'Licens: {license}.',
+  'od.imageLicence':
+    '{license}: all laglig användning, även kommersiell, men inte den användning som bilaga A förbjuder - bland annat militär användning, att skada minderåriga, trakasserier, desinformation och diskriminering.',
   'od.heavy':
     'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
   'od.download': 'Hämta ({size})',
@@ -672,6 +684,8 @@ const sv: Catalog = {
     'Radera {model} ({size}) från den här enheten? Sökning efter betydelse stängs av och dess vektorer raderas. Du kan hämta den igen och slå på den.',
   'od.deleteAskVoice':
     'Radera {model} ({size}) från den här enheten? Taligenkänning på den här enheten upphör tills du hämtar den igen - ingen leverantör tar över.',
+  'od.deleteAskImages':
+    'Radera {model} ({size}) från den här enheten? Bilder på den här enheten stannar tills du laddar ned den igen - ingen leverantör tar över.',
   'od.errMissing':
     'Röstmeddelandet kunde inte transkriberas: modellen finns inte på den här enheten (hämta den under Inställningar → Röst).',
   'od.errTimeout':

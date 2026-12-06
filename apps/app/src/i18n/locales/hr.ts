@@ -242,6 +242,14 @@ const hr: Catalog = {
   'img.picturesDraw': 'Uvijek nacrtaj',
   'img.picturesNote':
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (troši kvotu slika ovog ključa) ili je nacrtati kao SVG.',
+  'img.deviceNote':
+    'Slike izrađuje {model} na ovom uređaju: opis se nikamo ne šalje i besplatno je. Slika ima 384 × 384 piksela i traje nekoliko minuta; razgovor pokazuje koliko je gotovo, uz Zaustavi.',
+  'img.deviceOffer':
+    'Slike se mogu izrađivati i na ovom uređaju, bez pružatelja i bez slanja: preuzmite {model} ({size}) u nastavku, zatim gore odaberite „{option}”. Radi na grafičkom čipu i treba nekoliko minuta po slici.',
+  'img.deviceAbsent':
+    'Slike se trebaju izrađivati na ovom uređaju, ali {model} nije ovdje - izbrisan, preglednik ga je očistio ili je ovo drugi uređaj. Preuzmite ga u nastavku ili odaberite pružatelja: do tada se slike ne izrađuju.',
+  'img.deviceMaking': 'Slika se izrađuje na ovom uređaju: {percent} %',
+  'img.deviceLoading': 'Učitava se {model} na ovom uređaju…',
   'img.references':
     'Za sliku vas ili nečega što pokažete (priložena fotografija, slika iz vaših datoteka) asistent šalje tu sliku usluzi {provider} zajedno s opisom, kako bi joj rezultat bio sličan.',
   'img.noReferences':
@@ -643,7 +651,11 @@ const hr: Catalog = {
   'od.consentAsk': 'Preuzeti {model} na ovaj uređaj?',
   'od.consentWhat':
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje: vaše snimke i tekst vaših datoteka i razgovora ne šalju se nikamo zbog njega. Ono što napravi ide dalje kao sve što pišete: transkript u vašu poruku, odlomci koje pretraga nađe modelu razgovora. Njegovo okruženje za izvođenje ({runtime}) dolazi s ove stranice.',
+  'od.consentImages':
+    '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: opisi vaših slika nikamo se ne šalju i besplatno je. Za nekoliko minuta izradi kvadratnu sliku od 384 × 384 piksela. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice. Izrađena slika ide dalje kao svaka slika: modelu razgovora, ako čita slike.',
   'od.license': 'Licenca: {license}.',
+  'od.imageLicence':
+    '{license}: svaka zakonita uporaba, i komercijalna, ali ne one koje zabranjuje njegov Prilog A - među njima vojna uporaba, nanošenje štete maloljetnicima, uznemiravanje, dezinformacije i diskriminacija.',
   'od.heavy':
     'Velik model za ovaj uređaj: na iPhoneu ili uređaju s malo memorije preglednik može zatvoriti karticu dok radi. Isprobajte ga najprije na nečem kratkom.',
   'od.download': 'Preuzmi ({size})',
@@ -677,6 +689,8 @@ const hr: Catalog = {
     'Obrisati {model} ({size}) s ovog uređaja? Pretraga po značenju se isključuje i njezini se vektori brišu. Možete ga ponovno preuzeti i uključiti je.',
   'od.deleteAskVoice':
     'Obrisati {model} ({size}) s ovog uređaja? Prepoznavanje govora na ovom uređaju prestaje dok ga ponovno ne preuzmete - nijedan pružatelj ne preuzima.',
+  'od.deleteAskImages':
+    'Izbrisati {model} ({size}) s ovog uređaja? Slike na ovom uređaju prestaju dok ga ponovno ne preuzmete - nijedan pružatelj ne preuzima.',
   'od.errMissing':
     'Glasovna poruka nije se mogla transkribirati: model nije na ovom uređaju (preuzmite ga u Postavke → Glas).',
   'od.errTimeout':

@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { STORAGE } from '../storage.ts'
 import { DownloadRefused, downloadModel, modelKept, type ModelCache } from './download.ts'
-import { assetsOnlyFetch, ownWebgpuWasm, runtimeFetch } from './gate.ts'
+import { assetsOnlyFetch, ownWebgpuWasm, runtimeFetch, sessionDevices } from './gate.ts'
 import {
   DEVICE_MODELS,
   MODEL_HOST,
@@ -136,13 +136,15 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
   if (had) return had
   const made = (async () => {
     const m = DEVICE_MODELS[id]
+    // A model of pictures is no pipeline of these (`painterOf`): asked as one, it is refused.
+    if (m.kind === 'image') throw new RuntimeRefused()
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     const tf = await loadRuntime(m.device)
     // Built from its parts (its `pipeline()` looks files up on the network first), at the pinned
     // commit: the cache keeps each file under that address (`modelFileUrl`) - on the device its
     // entry names, never another.
     const options = { revision: m.revision }
-    const model = { revision: m.revision, dtype: m.dtype, device: m.device }
+    const model = { revision: m.revision, dtype: m.dtype, device: sessionDevices(m) }
     if (m.kind === 'embeddings') {
       const [tokenizer, net] = await Promise.all([
         tf.AutoTokenizer.from_pretrained(m.repo, options),
@@ -172,6 +174,77 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
 }
 
 class Missing extends Error {}
+
+/** A model that makes pictures, built from its parts (Janus: the processor and the six sessions). */
+interface Painter {
+  processor: ((conversation: unknown, options: Record<string, unknown>) => Promise<unknown>) & {
+    num_image_tokens?: unknown
+  }
+  model: {
+    generate_images(
+      options: Record<string, unknown>,
+    ): Promise<{ toBlob(type?: string): Promise<Blob> }[]>
+    prepare_inputs_for_generation(...args: unknown[]): Record<string, unknown>
+  }
+  tf: typeof import('@huggingface/transformers')
+}
+
+const painters = new Map<DeviceModelId, Promise<Painter>>()
+const painterOf = (id: DeviceModelId): Promise<Painter> => {
+  const had = painters.get(id)
+  if (had) return had
+  const made = (async () => {
+    const m = DEVICE_MODELS[id]
+    if (m.kind !== 'image') throw new Missing()
+    if (!(await modelKept(m, await openCache()))) throw new Missing()
+    const tf = await loadRuntime(m.device)
+    const [processor, model] = await Promise.all([
+      tf.AutoProcessor.from_pretrained(m.repo, { revision: m.revision }),
+      tf.MultiModalityCausalLM.from_pretrained(m.repo, {
+        revision: m.revision,
+        dtype: m.dtype,
+        device: sessionDevices(m),
+      } as never),
+    ])
+    const painter = { processor, model, tf } as unknown as Painter
+    unconditionalAsJanus(painter)
+    return painter
+  })()
+  painters.set(id, made)
+  made.catch(() => painters.delete(id))
+  return made
+}
+
+/**
+ * Classifier-free guidance as DeepSeek's own Janus generation does it: the unconditional row is
+ * the prompt with every token but the first and the last replaced by the pad token, ATTENDED.
+ * transformers.js 4.3.2 pads the whole row and masks it out (`attention_mask` 0) - onnxruntime's
+ * GroupQueryAttention then has no position for it (its CPU kernel refuses outright: "seqlens_k
+ * = -1 is out of range", checked 2026-12-06), so the guidance has nothing to subtract.
+ */
+const unconditionalAsJanus = ({ model, tf }: Painter) => {
+  const prepare = model.prepare_inputs_for_generation.bind(model)
+  model.prepare_inputs_for_generation = (...args: unknown[]) => {
+    const inputs = args[1] as { past_key_values?: unknown }
+    const config = args[2] as { pad_token_id?: unknown }
+    const first = !inputs.past_key_values
+    const out = prepare(...args) as {
+      input_ids: { dims: number[]; data: BigInt64Array }
+      attention_mask: unknown
+    }
+    if (!first || out.input_ids.dims[0] !== 2 || typeof config.pad_token_id !== 'number') return out
+    const [rows, n] = out.input_ids.dims
+    const ids = out.input_ids.data.slice()
+    for (let j = 0; j < n; j++)
+      ids[n + j] = j === 0 || j === n - 1 ? ids[j] : BigInt(config.pad_token_id)
+    out.input_ids = new tf.Tensor('int64', ids, [rows, n]) as never
+    out.attention_mask = tf.ones([rows, n])
+    return out
+  }
+}
+
+/** The guidance DeepSeek's Janus-Pro examples use (`cfg_weight`). */
+const GUIDANCE = 5
 
 const failureOf = (err: unknown): DeviceFailure =>
   err instanceof Missing
@@ -216,6 +289,34 @@ const onMessage = async (event: MessageEvent) => {
         downloads.delete(rid)
       }
       return post({ rid, op: 'ok' })
+    }
+    if (req.op === 'image') {
+      const { processor, model, tf } = await painterOf(req.model)
+      const inputs = (await processor([{ role: '<|User|>', content: req.prompt }], {
+        chat_template: 'text_to_image',
+      })) as Record<string, unknown>
+      const total = typeof processor.num_image_tokens === 'number' ? processor.num_image_tokens : 0
+      if (!(total > 0)) throw new Error('no image tokens')
+      let steps = -1 // the first `put` is the prompt
+      class Progress extends tf.BaseStreamer {
+        put() {
+          steps += 1
+          if (steps > 0 && (steps % 8 === 0 || steps === total))
+            post({ rid, op: 'progress', loaded: steps, total })
+        }
+        end() {}
+      }
+      const [picture] = await model.generate_images({
+        ...inputs,
+        min_new_tokens: total,
+        max_new_tokens: total,
+        do_sample: true,
+        guidance_scale: GUIDANCE,
+        streamer: new Progress(),
+      })
+      if (!picture) throw new Error('no picture')
+      const png = new Uint8Array(await (await picture.toBlob('image/png')).arrayBuffer())
+      return scope.postMessage({ rid, op: 'ok', image: png } satisfies DeviceResponse, [png.buffer])
     }
     const pipe = await pipeOf(req.model)
     if (req.op === 'embed') {

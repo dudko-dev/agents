@@ -397,6 +397,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Ñomongeta',
   'dm.groupSpeechToText': "Ñe'ẽ jehai",
   'dm.groupTextToSpeech': 'Moñe’ẽrã ñe’ẽme',
+  'dm.groupImages': 'Ta’ãngakuéra',
   'dm.groupEmbeddings': 'Jeheka he’iséicha',
   'dm.groupOther': 'Ambue modelo',
 }

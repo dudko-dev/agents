@@ -417,6 +417,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Razgovor',
   'dm.groupSpeechToText': 'Govor u tekst',
   'dm.groupTextToSpeech': 'Tekst u govor',
+  'dm.groupImages': 'Slike',
   'dm.groupEmbeddings': 'Pretraživanje po značenju',
   'dm.groupOther': 'Ostali modeli',
 }

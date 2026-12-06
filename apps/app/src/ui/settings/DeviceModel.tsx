@@ -37,7 +37,9 @@ import {
 /** The repository a licence link names (`https://huggingface.co/intfloat/multilingual-e5-small`). */
 const licenceSource = (url: string): string => {
   try {
-    return new URL(url).pathname.replace(/^\/+|\/+$/g, '')
+    const path = new URL(url).pathname.replace(/^\/+|\/+$/g, '')
+    // A file in a repository (`deepseek-ai/Janus/blob/main/LICENSE-MODEL`): the repository.
+    return path.replace(/^([^/]+\/[^/]+)\/blob\/.*$/, '$1')
   } catch {
     return url
   }
@@ -54,7 +56,25 @@ const PHASE = {
 } as const
 
 /** What a model of search or speech is for: its section of "Models on this device". */
-const GROUP = { embeddings: 'embeddings', transcription: 'speech-to-text' } as const
+const GROUP = {
+  embeddings: 'embeddings',
+  transcription: 'speech-to-text',
+  image: 'images',
+} as const
+
+/** What a model's consent says stays here and goes where: pictures have their own words. */
+const CONSENT_WHAT = {
+  embeddings: 'od.consentWhat',
+  transcription: 'od.consentWhat',
+  image: 'od.consentImages',
+} as const
+
+/** The question before a model is deleted: it turns its feature off - which one, said. */
+const DELETE_ASK = {
+  embeddings: 'od.deleteAskSearch',
+  transcription: 'od.deleteAskVoice',
+  image: 'od.deleteAskImages',
+} as const
 
 export interface OnDeviceRows {
   models: DeviceModelInfo[]
@@ -137,7 +157,13 @@ export const useOnDeviceRows = (
             name: model.label,
             bytes,
             group: GROUP[model.kind],
-            licence: { url: model.licenseUrl, linkText: licenceSource(model.licenseUrl) },
+            licence: {
+              // A licence of its own text (Janus's, in DeepSeek's repository) is named too: the
+              // link alone would name only the repository.
+              ...(model.kind === 'image' ? { name: model.license } : {}),
+              url: model.licenseUrl,
+              linkText: licenceSource(model.licenseUrl),
+            },
             ...(fit === 'unsupported'
               ? { fit: 'unsupported', fitNote: t('od.unsupported') }
               : fit === 'no-webgpu'
@@ -149,7 +175,7 @@ export const useOnDeviceRows = (
                     : {}),
             ...(consentNote
               ? {
-                  consentNote: t('od.consentWhat', {
+                  consentNote: t(CONSENT_WHAT[model.kind], {
                     size: formatBytes(locale, bytes),
                     runtime: formatBytes(locale, runtimeBytesOf(id)),
                   }),
@@ -202,6 +228,12 @@ export const useOnDeviceRows = (
             {t('od.gpuFirst', { size: formatBytes(locale, WEBGPU_RUNTIME_BYTES) })}
           </p>
         )}
+        {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].kind === 'image' && (
+          // A licence that limits USE (not only commercial use): its Attachment A, said before the yes.
+          <p className="small" data-testid="device-use-restrictions">
+            {t('od.imageLicence', { license: DEVICE_MODELS[row.model.id].license })}
+          </p>
+        )}
         {!enough(row.model.id) && room?.free !== undefined && (
           <p className="note" data-testid="device-no-space">
             {t('od.noSpace', {
@@ -220,7 +252,7 @@ export const useOnDeviceRows = (
       ) : null,
     deleteAsk: (id, size) =>
       isDeviceModelId(id)
-        ? t(DEVICE_MODELS[id].kind === 'embeddings' ? 'od.deleteAskSearch' : 'od.deleteAskVoice', {
+        ? t(DELETE_ASK[DEVICE_MODELS[id].kind], {
             model: DEVICE_MODELS[id].label,
             size,
           })
@@ -264,7 +296,10 @@ export const DeviceModel = ({ id }: { id: DeviceModelId }) => {
         mayEvict: t('od.mayEvict'),
         consentTitle: (m) => t('od.consentAsk', { model: m }),
         consentText: (s) =>
-          t('od.consentWhat', { size: s, runtime: formatBytes(locale, runtimeBytesOf(id)) }),
+          t(CONSENT_WHAT[model.kind], {
+            size: s,
+            runtime: formatBytes(locale, runtimeBytesOf(id)),
+          }),
         consentLicence: t('od.license', { license: model.license }),
         licence: t('od.license', { license: model.license }),
         consentOk: (s) => t('od.download', { size: s }),

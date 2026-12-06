@@ -249,6 +249,14 @@ const fr: Catalog = {
   'img.picturesDraw': 'Toujours dessiner',
   'img.picturesNote':
     '« Me demander » : une fois par discussion, l’assistant demande s’il faut générer une image (cela utilise le quota d’images de cette clé) ou la dessiner en SVG.',
+  'img.deviceNote':
+    'Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 384 × 384 pixels et prend quelques minutes ; la discussion montre où elle en est, avec Arrêter.',
+  'img.deviceOffer':
+    'Les images peuvent aussi être faites sur cet appareil, sans fournisseur et sans rien envoyer : téléchargez {model} ({size}) ci-dessous, puis choisissez « {option} » ci-dessus. Il fonctionne sur la puce graphique et prend quelques minutes par image.',
+  'img.deviceAbsent':
+    'Les images doivent être faites sur cet appareil, mais {model} n’y est pas : supprimé, effacé par le navigateur, ou c’est un autre appareil. Téléchargez-le ci-dessous ou choisissez un fournisseur : d’ici là, aucune image n’est faite.',
+  'img.deviceMaking': 'Image en cours sur cet appareil : {percent} %',
+  'img.deviceLoading': 'Chargement de {model} sur cet appareil…',
   'img.references':
     'Pour une image de vous ou de quelque chose que vous montrez (une photo jointe, une image de vos fichiers), l’assistant envoie cette image à {provider} avec la description, afin que le résultat lui ressemble.',
   'img.noReferences':
@@ -658,7 +666,11 @@ const fr: Catalog = {
   'od.consentAsk': 'Télécharger {model} sur cet appareil ?',
   'od.consentWhat':
     '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Il fonctionne ici : vos enregistrements et le texte de vos fichiers et conversations ne sont envoyés nulle part pour lui. Ce qu’il produit poursuit son chemin comme tout ce que vous écrivez : une transcription dans votre message, les passages qu’une recherche trouve au modèle de la conversation. Son moteur d’exécution ({runtime}) vient de ce site.',
+  'od.consentImages':
+    '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 384 × 384 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
   'od.license': 'Licence : {license}.',
+  'od.imageLicence':
+    '{license} : tout usage licite, commercial compris, sauf les usages que son annexe A interdit - entre autres l’usage militaire, nuire à des mineurs, le harcèlement, la désinformation et la discrimination.',
   'od.heavy':
     'Un gros modèle pour cet appareil : sur un iPhone, ou un appareil avec peu de mémoire, le navigateur peut fermer l’onglet pendant qu’il tourne. Essayez-le d’abord sur quelque chose de court.',
   'od.download': 'Télécharger ({size})',
@@ -692,6 +704,8 @@ const fr: Catalog = {
     'Supprimer {model} ({size}) de cet appareil ? La recherche par le sens se désactive et ses vecteurs sont supprimés. Vous pourrez le télécharger de nouveau et la réactiver.',
   'od.deleteAskVoice':
     'Supprimer {model} ({size}) de cet appareil ? La reconnaissance vocale sur cet appareil s’arrête jusqu’à ce que vous le téléchargiez de nouveau - aucun fournisseur ne prend le relais.',
+  'od.deleteAskImages':
+    'Supprimer {model} ({size}) de cet appareil ? Les images sur cet appareil s’arrêtent jusqu’à ce que vous le téléchargiez de nouveau ; aucun fournisseur ne prend le relais.',
   'od.errMissing':
     'Le message vocal n’a pas pu être transcrit : le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix).',
   'od.errTimeout':

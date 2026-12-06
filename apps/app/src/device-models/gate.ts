@@ -105,7 +105,7 @@ export const assetsOnlyFetch =
 
 /** The WebGPU WebAssembly the app serves was not the pinned build's: nothing is loaded. */
 export class RuntimeFileRefused extends Error {
-  readonly reason: 'status' | 'size' | 'hash'
+  readonly reason: 'status' | 'size' | 'hash' | 'device'
   constructor(reason: RuntimeFileRefused['reason']) {
     super(`runtime file refused: ${reason}`)
     this.name = 'RuntimeFileRefused'
@@ -148,5 +148,23 @@ export const ownWebgpuWasm = async (
   }
   if (got !== expected.bytes) throw new RuntimeFileRefused('size')
   if (hash.hex() !== expected.sha256) throw new RuntimeFileRefused('hash')
+  return out
+}
+
+/**
+ * Where each part of a model runs, as the runtime is given it: its entry's `device`, or one per
+ * part (`sessions`). A part may run only on the device of the model's own worker or on the CPU of
+ * that worker's runtime (onnxruntime-web's WebGPU build carries its WebAssembly backend too) -
+ * a part named for any other device refuses the model before anything loads.
+ */
+export const sessionDevices = (
+  m: Pick<DeviceModel, 'device' | 'sessions'>,
+): DeviceModel['device'] | Record<string, DeviceModel['device']> => {
+  if (!m.sessions) return m.device
+  const out: Record<string, DeviceModel['device']> = {}
+  for (const [part, d] of Object.entries(m.sessions)) {
+    if (d !== m.device && d !== 'wasm') throw new RuntimeFileRefused('device')
+    out[part] = d
+  }
   return out
 }

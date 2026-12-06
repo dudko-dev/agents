@@ -513,6 +513,7 @@ export const DeviceModels = ({
 
 const GROUP_TITLE: Record<DeviceModelGroup | 'other', (l: DeviceModelsLabelsOf) => string> = {
   chat: (l) => l.groupChat,
+  images: (l) => l.groupImages,
   'speech-to-text': (l) => l.groupSpeechToText,
   'text-to-speech': (l) => l.groupTextToSpeech,
   embeddings: (l) => l.groupEmbeddings,

@@ -428,6 +428,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Discussion',
   'dm.groupSpeechToText': 'Parole en texte',
   'dm.groupTextToSpeech': 'Synthèse vocale',
+  'dm.groupImages': 'Images',
   'dm.groupEmbeddings': 'Recherche par le sens',
   'dm.groupOther': 'Autres modèles',
 }
