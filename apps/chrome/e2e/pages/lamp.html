@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Arc desk lamp - Northwind Home</title>
+    <style>
+      body {
+        margin: 0;
+        font: 15px/1.5 system-ui, sans-serif;
+        color: #1d2433;
+        background: #f6f4f0;
+      }
+      header {
+        display: flex;
+        gap: 24px;
+        align-items: center;
+        padding: 14px 32px;
+        background: #fff;
+        border-bottom: 1px solid #e4e0d8;
+      }
+      header b {
+        font-size: 18px;
+        margin-right: auto;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 32px;
+        padding: 32px;
+      }
+      .photo {
+        height: 300px;
+        border-radius: 14px;
+        background: linear-gradient(160deg, #f3d9a4, #e6a85c);
+        display: grid;
+        place-items: center;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 28px;
+      }
+      .price {
+        font-size: 24px;
+        font-weight: 600;
+        margin: 8px 0 16px;
+      }
+      table {
+        border-collapse: collapse;
+        margin: 12px 0 20px;
+      }
+      td {
+        padding: 6px 18px 6px 0;
+        border-bottom: 1px solid #e4e0d8;
+      }
+      td:first-child {
+        color: #6b7280;
+      }
+      button {
+        font: inherit;
+        padding: 10px 22px;
+        border: 0;
+        border-radius: 999px;
+        background: #1d2433;
+        color: #fff;
+      }
+    </style>
+  </head>
+  <body>
+    <header><b>Northwind Home</b><span>Lighting</span><span>Desks</span><span>Cart (0)</span></header>
+    <main>
+      <div class="photo">
+        <svg width="140" height="180" viewBox="0 0 140 180" aria-label="A desk lamp">
+          <path d="M30 170h80" stroke="#1d2433" stroke-width="8" stroke-linecap="round" />
+          <path d="M70 170 50 90l40-40" stroke="#1d2433" stroke-width="6" fill="none" />
+          <path d="M78 30l40 40-30 10-20-20z" fill="#1d2433" />
+        </svg>
+      </div>
+      <section>
+        <h1>Arc desk lamp</h1>
+        <div>★★★★☆ 4.6 · 212 reviews</div>
+        <div class="price">$89.00</div>
+        <p>A warm, dimmable LED lamp with an arm that folds flat.</p>
+        <table>
+          <tr><td>Brightness</td><td>800 lm, 5 levels</td></tr>
+          <tr><td>Colour</td><td>2700-5000 K</td></tr>
+          <tr><td>Power</td><td>9 W, USB-C</td></tr>
+          <tr><td>Reach</td><td>48 cm arm</td></tr>
+          <tr><td>Warranty</td><td>2 years</td></tr>
+        </table>
+        <button type="button">Add to cart</button>
+      </section>
+    </main>
+  </body>
+</html>

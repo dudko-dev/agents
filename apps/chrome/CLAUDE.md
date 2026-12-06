@@ -279,7 +279,13 @@ pnpm nx test chrome
 pnpm nx test:e2e chrome
 pnpm --filter chrome icons  # re-render public/icons from apps/site/public/favicon.svg
 pnpm --filter chrome pack:store  # agent-chrome.zip from dist/ (the store's upload)
+node apps/chrome/scripts/screenshots.mjs  # the README's docs/screenshots/ (e2e/screenshots.spec.ts)
 ```
+
+The README's screenshots (`docs/screenshots/`) come from `e2e/screenshots.spec.ts` (skipped
+unless `CHROME_SCREENSHOTS=<dir>`), run by `scripts/screenshots.mjs`, which composes the page and
+the panel and quantizes the PNGs; the zip (`pack.mjs`, `dist/` only) carries none. Render them
+again after a visible change to the panel and commit them.
 
 ## Conventions
 

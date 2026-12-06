@@ -2,13 +2,28 @@
 // READMEs and docs/) and with the examples (their READMEs: the Deploy section), so there is one
 // text to maintain and the site cannot drift from npm or from the repository.
 // Output: src/content/docs/docs/<section>/*.md (git-ignored). Run by `dev`, `build`, `typecheck`.
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+// The pictures those files show (a README's screenshots) are copied into public/docs-media/ (also
+// git-ignored), so a page shows them from the site itself - before a merge too, and without
+// reaching GitHub.
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(here, '../../..')
 const out = resolve(here, '../src/content/docs/docs')
+const media = resolve(here, '../public/docs-media')
+/** Where the copied pictures are served: `/docs-media/<their path in the repository>`. */
+export const MEDIA_PREFIX = '/docs-media/'
+const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i
 const GITHUB = 'https://github.com/dudko-dev/agents'
 
 /** source file (repo-relative) -> page. `route` is the URL under /docs/. */
@@ -174,6 +189,26 @@ const pageOf = (path) => {
   return routeOf.get(clean) ?? routeOf.get(`${clean}/README.md`)
 }
 
+/**
+ * The repository path of a picture a page shows, if it is a file of this repository: a path
+ * relative to the source, or an absolute address of it on GitHub at `main` (the VS Code
+ * Marketplace README must use one: `raw.githubusercontent.com/dudko-dev/agents/main/<path>`, or
+ * `github.com/dudko-dev/agents/raw/main/<path>`). Only an image file that exists, inside the
+ * repository; anything else is not copied.
+ */
+export const repoImage = (target, source) => {
+  const [bare] = target.split(/[?#]/)
+  const absolute =
+    /^https:\/\/raw\.githubusercontent\.com\/dudko-dev\/agents\/(?:main|HEAD)\/(.+)$/.exec(bare) ??
+    /^https:\/\/github\.com\/dudko-dev\/agents\/(?:raw|blob)\/(?:main|HEAD)\/(.+)$/.exec(bare)
+  let path
+  if (absolute) path = posix.normalize(decodeURIComponent(absolute[1]))
+  else if (/^([a-z][a-z0-9+.-]*:|\/|#)/i.test(bare)) return undefined
+  else path = posix.normalize(posix.join(posix.dirname(source), bare))
+  if (path.startsWith('..') || path.startsWith('/') || !IMAGE.test(path)) return undefined
+  return statSync(join(repo, path), { throwIfNoEntry: false })?.isFile() ? path : undefined
+}
+
 /** Rewrite one Markdown link target that appears in `source` (`image`: the target of `![]()`). */
 export const rewriteLink = (target, source, image = false) => {
   // An absolute GitHub link to a file that is a page here (the React docs point at the core's
@@ -195,8 +230,18 @@ export const rewriteLink = (target, source, image = false) => {
   return `${GITHUB}/${kind}/main/${resolved}${anchor}`
 }
 
-/** README/docs Markdown -> a Starlight page body. */
-export const transform = (markdown, source) => {
+/**
+ * README/docs Markdown -> a Starlight page body. The pictures of the repository it shows (`![]()`
+ * and `<img src>`) point at `MEDIA_PREFIX` and are added to `pictures` (repository paths), for
+ * `main` to copy.
+ */
+export const transform = (markdown, source, pictures = new Set()) => {
+  const picture = (target) => {
+    const path = repoImage(target, source)
+    if (!path) return undefined
+    pictures.add(path)
+    return MEDIA_PREFIX + path
+  }
   const lines = markdown.split('\n')
   const body = []
   let inFence = false
@@ -226,11 +271,18 @@ export const transform = (markdown, source) => {
     .map((part, i) =>
       i % 2 === 1
         ? part
-        : part.replace(
-            /(!?\[[^\]]*\]\()([^)\s]+)(\s+"[^"]*")?\)/g,
-            (_m, open, target, title = '') =>
-              `${open}${rewriteLink(target, source, open.startsWith('!'))}${title})`,
-          ),
+        : part
+            .replace(
+              /(!?\[[^\]]*\]\()([^)\s]+)(\s+"[^"]*")?\)/g,
+              (_m, open, target, title = '') =>
+                `${open}${(open.startsWith('!') && picture(target)) || rewriteLink(target, source, open.startsWith('!'))}${title})`,
+            )
+            // A picture as HTML (a README sets its width so: GitHub and the Marketplace show it at
+            // that size, and so does the site).
+            .replace(
+              /(<img\b[^>]*?\ssrc=")([^"]+)(")/g,
+              (_m, open, target, close) => `${open}${picture(target) ?? target}${close}`,
+            ),
     )
     .join('')
   return text.replace(/^\n+/, '')
@@ -244,13 +296,22 @@ const main = () => {
   for (const section of new Set(PAGES.map((p) => p.route.split('/')[0]))) {
     rmSync(join(out, section), { recursive: true, force: true })
   }
+  rmSync(media, { recursive: true, force: true })
+  const pictures = new Set()
   for (const page of PAGES) {
     const file = join(out, `${page.route}.md`)
     mkdirSync(dirname(file), { recursive: true })
     const source = readFileSync(join(repo, page.source), 'utf8')
-    writeFileSync(file, frontmatter(page) + transform(source, page.source))
+    writeFileSync(file, frontmatter(page) + transform(source, page.source, pictures))
   }
-  console.log(`synced ${PAGES.length} documentation pages into ${relative(repo, out)}`)
+  for (const path of pictures) {
+    mkdirSync(dirname(join(media, path)), { recursive: true })
+    copyFileSync(join(repo, path), join(media, path))
+  }
+  console.log(
+    `synced ${PAGES.length} documentation pages into ${relative(repo, out)}` +
+      (pictures.size ? ` and ${pictures.size} pictures into ${relative(repo, media)}` : ''),
+  )
 }
 
 if (import.meta.url === new URL(process.argv[1], 'file:').href) main()
