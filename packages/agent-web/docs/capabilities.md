@@ -3641,6 +3641,7 @@ neither.
 | `pipeline.started` | `pipeline?` — the definition's name |
 | `pipeline.node.started` | `nodeId, visit, from` — a node visit began; `from` = the nodes whose outputs it got |
 | `pipeline.node.finished` | `nodeId, visit, text, route?, reason?, usage?` - `reason`: why that route, in the router's words |
+| `pipeline.node.checked` | `nodeId, visit, problems, attempt, retrying` — `checkNode` found the answer not done: asked again (`retrying`) or, out of retries, the problems go with the output |
 | `pipeline.node.failed` | `nodeId, visit, error` — the run rejects; no `pipeline.finished` follows |
 | `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` — an edge fired towards the node, a cap refused the visit |
 | `pipeline.edge` | `from, to, edgeId, visit, fired` — one per outgoing edge of a node that finished; `visit` is the source node's |

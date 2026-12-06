@@ -241,7 +241,7 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 | `run(goal, { images, files, attachments, label, context })` | Start a run (with attachments; `context`: a page context you collected, `false` for none - absent, it is read now from the `pageContext` option); resolves with the `RunResult`. When the conversation is running in another tab it waits for that run (`sessionBusy`), then goes with that turn in its memory |
 | `stop()` | Abort this tab's in-flight run (going, or waiting for the session). Never another tab's: that is `stopRemote()` |
 | `stopRemote()`, `sendRemote(text)` | Stop / write to the conversation's run in another tab (`remote?.running`). A text waits in `queued` (`sentTo: 'another-tab'`, "waiting for the other tab to pick it up") until that tab answers - with no time limit: a tab the browser froze answers when it wakes. Taken, that run's own entry takes its place; refused, or that run ended without it, it comes back as `undelivered`. `<AgentComposer>` uses them while it follows such a run |
-| `agent` | the core `Agent` itself (or `undefined` until built): `agent.usage` / `agent.sessionUsage()` (tokens spent, counted live; core ≥ 0.0.32), `agent.listLearnedSkills()`, `agent.capabilities` |
+| `agent` | the core `Agent` itself (or `undefined` until built): `agent.usage` / `agent.sessionUsage()` (tokens spent, counted live), `agent.listLearnedSkills()`, `agent.capabilities` |
 | `forgetSkill(name)` | delete one of the agent's own lessons from its notebook |
 | `previewPageContext()`, `pageContextCollector()` | What the next message would share (the `pageContext` option, read without asking anything), and the collector behind it - see [Page context](docs/chat.md#page-context-what-the-person-is-looking-at) |
 | `sendUndelivered()` / `discardUndelivered()` | send, or drop, what a stopped run never showed the agent |
@@ -258,7 +258,7 @@ See [docs/chat.md](docs/chat.md#page-context-what-the-person-is-looking-at).
 | `pendingApprovals`, `approve(id, { remember })`, `deny(id)` | tool consent (a request made by a helper the model started carries `subagent: { id, depth, name?, role? }`). A request the core stops waiting for - no decision within `toolApproval.timeoutMs` (default five minutes), the run stopped - is settled by the core and leaves the list; a late `approve` does nothing |
 | `pendingQuestions`, `answerQuestion(id, answer)` | the model's questions to the person (the core's `ask_user`, with `askUser` on in the config - see [Questions from the agent](#questions-from-the-agent--ask_user)): the ones waiting in THIS tab, oldest first (`PendingQuestion`: the core's request - `id`, `question`, `options`, `multiple`, `allowOther`, `step?`, `subagent?` - plus `expiresAt`). `answerQuestion` takes `{ choice: [label] }`, `{ other: text }` or `{ declined: true }` and returns false when the question is no longer waiting. How each ended is `questions` (`QuestionView[]`; never what was typed) |
 | `approvalMode` / `setApprovalMode(mode)` | the autopilot switch, live |
-| `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call (`AppToolCall`: the core's request plus `frame`, the asking frame's id, put on the request's `app`) through the agent's consent gate (its mode and rules, as for the model - autopilot asks nothing with core 0.0.53 or later, an older core still asks before an app's write; a `'deny'` rule and Read-only decided before "Always allow", which is kept per app and connection for the page's life, `appToolGrants`); an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
+| `approveAppToolCall(call, signal)` / `sampleForApp(request, approve, signal)` | for MCP Apps: an app's tool call (`AppToolCall`: the core's request plus `frame`, the asking frame's id, put on the request's `app`) through the agent's consent gate (its mode and rules, as for the model - autopilot asks nothing; a `'deny'` rule and Read-only decided before "Always allow", which is kept per app and connection for the page's life, `appToolGrants`); an app's `sampling/createMessage` answered by the agent's model (the core's `Agent.sampleForApp`: checked, rate-limited, put to `approve`, no tools, none of the chat; its tokens count in `totalUsage` only, the answer goes to the caller only) - `<AgentChat>` wires both |
 | `compact()` | summarise the stored transcript now |
 | `sessionId` / `loadChat(chat)` | the memory session; switch conversations |
 | `subagents`, `skills`, `discoveredTools`, `compactions`, `budget` | the rest of the run, folded. `subagents` is a **tree**: static subagents and the helpers the model started (`subagents.dynamic`), each node with `parentId` / `depth`, status, model, tokens, tool calls and time; `subagentTree(subagents)` nests it - see [docs/chat.md](docs/chat.md#subagents-and-helpers-the-tree) |
@@ -477,13 +477,9 @@ subpath the decision is yours:
 - **Use MCP** → import from `…/mcp` and `npm install @modelcontextprotocol/client`
   next to the core (it is bundled into an async chunk, loaded when you connect).
 
-> **The MCP SDK is the core's peer, and it was renamed.** A core on the 2.x MCP
-> SDK (`@dudko.dev/agent-web@0.0.40` and later) imports
-> `@modelcontextprotocol/client` (`^2.4.0`); cores up to 0.0.39 import
-> `@modelcontextprotocol/sdk` 1.x. Install the one your core asks for — when you
-> upgrade the core: `npm uninstall @modelcontextprotocol/sdk && npm install
-> @modelcontextprotocol/client`. This package imports neither, and its hooks
-> work with both. Nothing changes in the hooks' API: `ConnectedMcp`,
+> **The MCP SDK is the core's peer.** The core imports `@modelcontextprotocol/client`
+> (`^2.4.0`; the 1.x SDK was `@modelcontextprotocol/sdk`): install it next to the core. This package
+> imports no SDK itself. Nothing changes in the hooks' API: `ConnectedMcp`,
 > `BrowserOAuthProviderOptions`, `McpServerResult` and the other types exported
 > from `…/mcp` are structural types of this package, not the SDK's. The one
 > difference you can observe: `isUnauthorizedError(err)` now also recognises the
@@ -492,11 +488,6 @@ subpath the decision is yours:
 > `InsufficientScopeError`, which is **not** an authorization failure for
 > `isUnauthorizedError` — the status stays `connected`. See the core's
 > [upgrade notes](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/README.md#upgrading-to-the-2x-mcp-sdk).
-
-> **Migrating from ≤ 0.0.18.** `useMcp`, `useMcpServers` and their helpers
-> (`readCallbackParams`, `claimOAuthCallback`, `stripOAuthParams`,
-> `describeMcpResult`, `isUnauthorizedError`) and types (`McpStatus`,
-> `McpAuthMode`, `McpServerView`, …) moved: change the import path, nothing else.
 
 ## Markdown answers live in their own subpath
 
@@ -661,17 +652,13 @@ Two notes:
 - The connector lives in the core's optional `@dudko.dev/agent-web/mcp` subpath
   and is loaded with a **dynamic import**, so the SDK stays out of your initial
   bundle until `connect` runs. Install `@modelcontextprotocol/client` alongside the
-  core (`@modelcontextprotocol/sdk` for a core up to 0.0.39) — importing these
-  hooks is what puts it in your build.
-- `oauthSupported` is `false` on cores older than `@dudko.dev/agent-web@0.0.9`,
-  which introduced `BrowserOAuthProvider`; header auth still works there. The
-  peer floor is `>=1.0.1` — the first core with `createPipeline`'s `checkNode` / `checkRetries` (`usePipeline` passes them), after `createPipelineControl` (steering a pipeline run: `usePipeline`'s `pause` / `resume` / `send`), after `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
+  core — importing these hooks is what puts it in your build.
+- The core's peer floor is `>=1.0.1` — the first core with `createPipeline`'s `checkNode` / `checkRetries` (`usePipeline` passes them), after `createPipelineControl` (steering a pipeline run: `usePipeline`'s `pause` / `resume` / `send`), after `askUser` (the model's questions: `ask_user`, `user.question-*`), after several tabs (`onStorageChange`, `watchSession`, the session lock), MCP Apps (`approveAppToolCall`,
   `sampleForApp`), MCP skills with consent, `file.written`, elicitation and the
   OAuth `registration` choice this package's chat and hooks use, on top of model
   tiers, dynamic subagents, media and decision models, pipelines, the learning
   notebook, the virtual file system, attachments, consent, tool search, subagents,
-  steering and context editing. `skills: { dynamic: true }` needs a core 0.0.42 or
-  later: an older one declines those skills.
+  steering and context editing.
 
 ## Several MCP servers — `useMcpServers`
 
@@ -1069,7 +1056,7 @@ HTML preview's boundary and adds a bridge:
 | full screen only for an app that declared it, right after a click or a key inside its frame; the host's chrome (who asked, Exit, Esc) on top, the focus kept inside; what it waits for drawn in that chrome, above the frame, outside its box (in the panel and the sheet too) | an app taking over the chat unasked, or hiding a prompt |
 | a file: one per request, its name sanitized, programs / scripts / HTML / SVG / XML refused by name and type, 20 MB, a linked file read through its own server only, saved by your page as `application/octet-stream` on the click | path tricks, a page or a program saved in the user's name, a fetch to an address the app chose |
 | sampling: the core's rules (text, no tools, caps, a rate per app), the user shown exactly what the model gets, the answer to the app only | an app spending the user's model unasked, or reading the conversation through it |
-| tool calls through the agent's consent gate - its mode as the person chose it (Auto asks nothing, with core 0.0.53 or later; Ask asks before a write; Read-only refuses it), a per-tool rule over every mode; "always allow" is that app's alone (the tool, the app, that connection of its server), for the page's life, and never outranks a `'deny'` rule or Read-only - only tools of its own server that let apps call them; links only on the user's click; messages only as a draft | an app acting with the user's authority without the person's choice |
+| tool calls through the agent's consent gate - its mode as the person chose it (Auto asks nothing; Ask asks before a write; Read-only refuses it), a per-tool rule over every mode; "always allow" is that app's alone (the tool, the app, that connection of its server), for the page's life, and never outranks a `'deny'` rule or Read-only - only tools of its own server that let apps call them; links only on the user's click; messages only as a draft | an app acting with the user's authority without the person's choice |
 | every "yes" to an app (Allow once / Always allow, Open, Save file, sampling's Allow) armed: it takes a press only after 500 ms on screen, uncovered and still (`PROMPT_ARM_MS`), disarmed when it moves; a press that began before the arming, a key repeat, a key typed elsewhere never count; the focus goes to the prompt's region, never to a button, and never from the message box | a request timed to a keystroke, a held key or a double-click on the app approving itself |
 | the label, the controls, the menu and every prompt drawn by the host outside the frame; inline, the height the app's whole wish (one scroller: the transcript) up to a cap of three heights of the chat, at least 800 px, at most 6000 | an app imitating or covering a control of the chat |
 
