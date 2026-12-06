@@ -15,8 +15,25 @@ const hu: Catalog = {
   'prov.qwen': 'Az Alibaba Cloud Qwen-modelljei.',
   'prov.kimi': 'A Moonshot AI Kimi-modelljei.',
   'prov.local':
-    'A saját szervere: Ollama, LM Studio, llama.cpp, vLLM. Általában kulcs nélkül; ha ezen a számítógépen fut, semmi sem hagyja el a számítógépet.',
-  'prov.localName': 'Helyi szerver',
+    'Saját OpenAI-kompatibilis szervereid - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, egy átjáró: egy vagy több, csevegéshez, képekhez vagy beszédhez. Általában kulcs nélkül; ezen a számítógépen semmi sem hagyja el a gépet.',
+  'prov.localName': 'Saját szerver (OpenAI-kompatibilis)',
+  'srv.add': 'Szerver hozzáadása',
+  'srv.edit': 'Szerkesztés',
+  'srv.editTitle': '{server} szerkesztése',
+  'srv.rowBlurb': 'Saját OpenAI-kompatibilis szerver.',
+  'srv.removeConfirm':
+    'Eltávolítod: {server}? A címe, kulcsa, további fejlécei, modellistája és saját hangjai törlődnek erről az eszközről, a rajta készült hangok pedig a szerveren is törlődnek, ahol az API-ja képes rá.',
+  'srv.name': 'Név',
+  'srv.nameHint': 'Ahogy az app ezt a szervert hívja, például „Ollama” vagy „Képek”.',
+  'srv.nameTaken': 'Egy másik szerverednek már ez a neve.',
+  'srv.addressHelp':
+    'A https:// bármely gazdagéppel működik. A sima http:// csak a localhost és a 127.0.0.1 címmel: ez az oldal https-en fut, és a böngésző letiltja a kéréseit minden más http-címre (vegyes tartalom).',
+  'srv.keepSecret':
+    'Hagyd üresen a mentett érték megtartásához. Csak addig marad, amíg a cím ugyanaz.',
+  'srv.headerName': 'Fejléc neve',
+  'srv.headerValue': 'Érték',
+  'srv.headerAdd': 'Fejléc hozzáadása',
+  'srv.headerRemove': 'Fejléc eltávolítása',
   'prov.webllmName': 'Csevegés ezen az eszközön',
   'prov.webllm':
     'Csevegőmodell a böngészőjében, egyszer letöltve a Hugging Face-ről és a GitHubról: nincs kulcs, és amit neki ír, az eszközön marad. Csak csevegés - képek, webes keresés és hang nélkül.',
@@ -50,9 +67,9 @@ const hu: Catalog = {
   'key.speechModel': 'Beszédmodell (nem kötelező)',
   'key.speechModelHint':
     'A modell, amellyel a szervered felolvas (POST /v1/audio/speech), például tts-1-hd. Üresen: a listából olyat keres, amelynek a neve ezt mondja.',
-  'key.voiceUrl': 'Hangszerver címe (nem kötelező)',
-  'key.voiceUrlHint':
-    'Ha a beszéd egy másik szervereden fut (openedai-speech, Chatterbox, vLLM-Omni): annak a címe, ugyanazokkal a szabályokkal. Kulcsot nem kap. Üresen: ez a szerver.',
+  'key.headers': 'További fejlécek (nem kötelező)',
+  'key.headersHint':
+    'Csak ennek a szervernek a címére mennek - például CF-Access-Client-Id és CF-Access-Client-Secret egy Cloudflare Access mögötti átjáróhoz. Az ilyen átjárónak a CORS-beállításaiban is engedélyeznie kell ennek az oldalnak az eredetét.',
   'region.international': 'Nemzetközi',
   'region.singapore': 'Nemzetközi (Szingapúr)',
   'region.china': 'Kína',
@@ -128,9 +145,11 @@ const hu: Catalog = {
     'A szervered egy másik címen lévő képpel válaszolt. Az app csak magától a szervertől vesz át képeket.',
   'err.localWindow': 'A kontextusablak tokenek száma, legalább 2048.',
   'err.localNoModels':
-    'A szerver válaszol, de nincs csevegőmodellje. Előbb töltsön le vagy be egyet (például ollama pull llama3.2).',
+    'A szerver válaszol, de nem sorol fel használható modellt - sem csevegéshez, sem képekhez, sem beszédhez. Előbb tölts be egyet (például ollama pull llama3.2).',
+  'err.localHeader':
+    'Ez a fejléc nem küldhető el: {name}. Használj egyszerű nevet (betűk, számjegyek, kötőjelek), amit a böngésző enged, egysoros értékkel.',
   'err.localRun':
-    'A helyi szervere nem válaszolt. Ellenőrizze, hogy még fut-e és elfogadja-e ezt az oldalt (Beállítások → Szolgáltatók → Helyi szerver).',
+    'A szervered nem válaszolt. Ellenőrizd, hogy még fut-e, és elfogadja-e ezt az oldalt (Beállítások → Szolgáltatók).',
   'err.run':
     'A választ nem sikerült befejezni. Próbálja újra; ha ismétlődik, ellenőrizze a szolgáltatót és modelljeit a beállításokban.',
   'tiers.title': 'Modellek',

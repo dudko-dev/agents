@@ -139,7 +139,7 @@ export default function ChatRoute(props: {
       mcp,
       facts,
       knowledge: { on: props.localSearch, index: knowledge, chats: CHATS },
-      ownVoice: props.connected.includes('local'),
+      ownServer: props.voice.ownServer,
       approvalMode: props.approvalMode,
       pictures: props.pictures,
       locale,

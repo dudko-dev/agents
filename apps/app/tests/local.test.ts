@@ -41,6 +41,9 @@ import {
 import { eligibleModels } from '../src/models/tiers.ts'
 import type { ModelInfo } from '../src/providers/types.ts'
 
+/** One of the person's servers (`local:<id>`): every guard holds for each of them. */
+const S = 'local:main' as const
+
 /**
  * "Local server" (`providers/local.ts`, `local-url.ts`, `list/local.ts`): the person's own
  * OpenAI-compatible server. The address rules (each refusal), the listing variants of Ollama,
@@ -385,8 +388,8 @@ const stubPermissions = (state: (name: string) => PermissionState): (() => void)
 describe('the key goes only to the base URL', () => {
   test('the listing: one GET to {base}/models, the key in a header, no redirect followed', async () => {
     const { calls, fetchImpl } = recorder(() => Response.json(LOCAL.ollama))
-    const listing = await listLocal({ baseUrl: BASE, apiKey: KEY }, fetchImpl, 5)
-    assert.equal(listing.provider, 'local')
+    const listing = await listLocal(S, { baseUrl: BASE, apiKey: KEY }, fetchImpl, 5)
+    assert.equal(listing.provider, S)
     assert.equal(listing.fetchedAt, 5)
     assert.equal(calls.length, 1)
     assert.equal(calls[0].url, `${BASE}/models`)
@@ -396,14 +399,14 @@ describe('the key goes only to the base URL', () => {
   })
   test('no key: no Authorization header at all', async () => {
     const { calls, fetchImpl } = recorder(() => Response.json(LOCAL.ollama))
-    await listLocal({ baseUrl: BASE }, fetchImpl)
+    await listLocal(S, { baseUrl: BASE }, fetchImpl)
     assert.equal(headersOf(calls[0].init).authorization, undefined)
     assert.deepEqual(localAuthHeaders({ apiKey: '' }), {})
   })
   test('a refused address never reaches fetch', async () => {
     const { calls, fetchImpl } = recorder(() => Response.json(LOCAL.ollama))
     await assert.rejects(
-      listLocal({ baseUrl: 'http://192.168.1.2:11434', apiKey: KEY }, fetchImpl),
+      listLocal(S, { baseUrl: 'http://192.168.1.2:11434', apiKey: KEY }, fetchImpl),
       /local-url-insecure/,
     )
     assert.equal(calls.length, 0)
@@ -529,7 +532,7 @@ describe('why there was no answer', () => {
       if (init?.mode === 'no-cors') return new Response(null, { status: 200 })
       throw new TypeError('Failed to fetch')
     })
-    await assert.rejects(listLocal({ baseUrl: BASE, apiKey: KEY }, fetchImpl), (e) => {
+    await assert.rejects(listLocal(S, { baseUrl: BASE, apiKey: KEY }, fetchImpl), (e) => {
       assert.ok(e instanceof ProviderError)
       assert.equal(e.code, 'local-cors')
       assert.equal(e.detail?.url, BASE)
@@ -587,7 +590,7 @@ describe('why there was no answer', () => {
       const { calls, fetchImpl } = recorder(() => {
         throw new TypeError('Failed to fetch')
       })
-      await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), (e) => {
+      await assert.rejects(listLocal(S, { baseUrl: BASE }, fetchImpl), (e) => {
         assert.ok(e instanceof ProviderError)
         assert.equal(e.code, 'local-blocked')
         assert.equal(e.detail?.url, BASE)
@@ -601,7 +604,7 @@ describe('why there was no answer', () => {
       assert.equal(params?.url, BASE)
       // A public https server that does not answer: nothing listens there - never "blocked".
       const remote = 'https://llm.example.org/v1'
-      await assert.rejects(listLocal({ baseUrl: remote }, fetchImpl), /local-unreachable/)
+      await assert.rejects(listLocal(S, { baseUrl: remote }, fetchImpl), /local-unreachable/)
     } finally {
       restore()
     }
@@ -610,7 +613,7 @@ describe('why there was no answer', () => {
     const { fetchImpl } = recorder(() => {
       throw new TypeError('Failed to fetch')
     })
-    await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), /local-unreachable/)
+    await assert.rejects(listLocal(S, { baseUrl: BASE }, fetchImpl), /local-unreachable/)
   })
   test('the setting by the usual port, else every server’s', () => {
     const o = 'https://agent.dudko.dev'
@@ -624,16 +627,16 @@ describe('why there was no answer', () => {
   })
   test('a status is said as a status (401: the key), not as unreachable', async () => {
     const { fetchImpl } = recorder(() => new Response('{}', { status: 401 }))
-    await assert.rejects(listLocal({ baseUrl: BASE, apiKey: KEY }, fetchImpl), /unauthorized/)
+    await assert.rejects(listLocal(S, { baseUrl: BASE, apiKey: KEY }, fetchImpl), /unauthorized/)
   })
   test('a server with no chat model: said as that', async () => {
     const { fetchImpl } = recorder(() =>
       Response.json({ data: [{ id: 'nomic-embed-text:latest' }] }),
     )
-    await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), /local-no-models/)
+    await assert.rejects(listLocal(S, { baseUrl: BASE }, fetchImpl), /local-no-models/)
   })
   test('a run’s call that got no answer: the local server’s own sentence', () => {
-    assert.equal(toUserError('[provider local no-answer]').key, 'err.localRun')
+    assert.equal(toUserError('[provider local:main no-answer]').key, 'err.localRun')
     assert.equal(toUserError('[provider qwen no-answer]').key, 'err.network')
   })
 })
@@ -642,28 +645,28 @@ describe('how its models rank', () => {
   const google = parseGoogleModels(fixture('google-models.json'))
   const localModels = parseLocalModels(LOCAL.ollama)
   test('its own three: the biggest is Smart, the smallest Fast; never the embedding model', () => {
-    const picks = pickTiers('local', localModels)!
+    const picks = pickTiers(S, localModels)!
     assert.deepEqual(
       TIERS.map((t) => picks[t].model.id),
       ['llama3.1:70b', 'qwen2.5:7b', 'llama3.2:3b'],
     )
   })
   test('free and of unknown quality', () => {
-    assert.deepEqual(classesOf('local', localModels[0]), {
+    assert.deepEqual(classesOf(S, localModels[0]), {
       quality: RANK_DATA.own.quality,
       cost: 0,
     })
   })
   test('alone: Auto across is its own three', () => {
-    const across = acrossPicks([{ provider: 'local', models: localModels }])!
-    const own = providerPicks('local', localModels)!
+    const across = acrossPicks([{ provider: S, models: localModels }])!
+    const own = providerPicks(S, localModels)!
     for (const t of TIERS) assert.equal(across[t].model.id, own[t].model.id)
   })
   test('with a cloud provider: Smart is never local - even with a big window', () => {
     const big = localModels.map((m) => ({ ...m, contextWindow: 1_000_000 }))
     for (const models of [localModels, big]) {
       const across = acrossPicks([
-        { provider: 'local', models },
+        { provider: S, models },
         { provider: 'google', models: google },
       ])!
       assert.equal(across.smart.provider, 'google')
@@ -682,15 +685,15 @@ describe('how its models rank', () => {
       tools: true,
     }))
     const across = acrossPicks([
-      { provider: 'local', models: strong },
+      { provider: S, models: strong },
       { provider: 'google', models: lite },
     ])!
     assert.equal(across.smart.provider, 'google')
-    assert.equal(across.cheap.provider, 'local')
+    assert.equal(across.cheap.provider, S)
   })
   test('with a cloud provider and the default window: nothing local (the window does not fit)', () => {
     const across = acrossPicks([
-      { provider: 'local', models: localModels },
+      { provider: S, models: localModels },
       { provider: 'google', models: google },
     ])!
     for (const t of TIERS) assert.equal(across[t].provider, 'google', t)
@@ -698,10 +701,10 @@ describe('how its models rank', () => {
   test('with a window that fits and native tool calls, the free model may be Fast', () => {
     const big = localModels.map((m) => ({ ...m, contextWindow: 200_000, tools: true }))
     const across = acrossPicks([
-      { provider: 'local', models: big },
+      { provider: S, models: big },
       { provider: 'google', models: google },
     ])!
-    assert.equal(across.cheap.provider, 'local')
+    assert.equal(across.cheap.provider, S)
     assert.equal(across.smart.provider, 'google')
     assert.equal(runFacts(across).prompted, false)
   })
@@ -720,7 +723,7 @@ describe('how its models rank', () => {
       ['google', google, big],
     ] as const) {
       const across = acrossPicks([
-        { provider: 'local', models: own },
+        { provider: S, models: own },
         { provider: cloud, models },
       ])!
       for (const t of TIERS) assert.equal(across[t].provider, cloud, `${cloud} ${t}`)
@@ -732,7 +735,7 @@ describe('how its models rank', () => {
     const lite = google.filter((m) => /flash-lite/.test(m.id) && local.isChat(m)).slice(0, 1)
     const big = localModels.map((m) => ({ ...m, contextWindow: 1_000_000 }))
     const across = acrossPicks([
-      { provider: 'local', models: big },
+      { provider: S, models: big },
       { provider: 'google', models: lite },
     ])!
     for (const t of TIERS) assert.equal(across[t].model.id, lite[0].id, t)
@@ -742,13 +745,13 @@ describe('how its models rank', () => {
     const vllm = parseLocalModels(LOCAL.vllm)
     for (const models of [localModels, vllm]) {
       const { picks } = resolveRoles({
-        operator: 'local',
-        connected: ['local'],
-        listings: [{ provider: 'local', models }],
+        operator: S,
+        connected: [S],
+        listings: [{ provider: S, models }],
         choices: {},
         across: true,
       })
-      for (const t of TIERS) assert.equal(picks![t].provider, 'local', t)
+      for (const t of TIERS) assert.equal(picks![t].provider, S, t)
       assert.equal(runFacts(picks!).prompted, true)
     }
   })
@@ -756,28 +759,28 @@ describe('how its models rank', () => {
     // With the local server answering in the chat, all three are its own, Smart too (README:
     // "Roles"); with the switch on - the default with two providers - Smart is the cloud's.
     const input = {
-      operator: 'local' as const,
-      connected: ['local', 'google'] as const,
+      operator: S,
+      connected: [S, 'google'] as const,
       listings: [
-        { provider: 'local' as const, models: localModels },
+        { provider: S, models: localModels },
         { provider: 'google' as const, models: google },
       ],
       choices: {},
     }
     const off = resolveRoles({ ...input, across: false }).picks!
-    for (const t of TIERS) assert.equal(off[t].provider, 'local', t)
+    for (const t of TIERS) assert.equal(off[t].provider, S, t)
     const on = resolveRoles({ ...input, across: true }).picks!
     assert.equal(on.smart.provider, 'google')
   })
   test('a run with a model without native tools is prompted; the window is the smallest', () => {
-    const picks = providerPicks('local', localModels)!
+    const picks = providerPicks(S, localModels)!
     assert.deepEqual(runFacts(picks), {
       window: LOCAL_DEFAULT_WINDOW,
       images: false,
       prompted: true,
     })
     const native: ModelInfo[] = localModels.map((m) => ({ ...m, tools: true }))
-    assert.equal(runFacts(providerPicks('local', native)!).prompted, false)
+    assert.equal(runFacts(providerPicks(S, native)!).prompted, false)
     assert.equal(runFacts(providerPicks('google', google)!).prompted, false)
   })
   test('the helpers: a model without native tool calls runs its loop prompted', () => {
@@ -830,10 +833,10 @@ describe('pictures through the server (POST /images/generations)', () => {
     assert.equal(image.imageEdits, undefined, 'reference pictures only on the person’s word')
     assert.equal(local.isChat(image), false)
     assert.deepEqual(
-      eligibleModels('local', models).map((m) => m.id),
+      eligibleModels(S, models).map((m) => m.id),
       ['llama3.2:3b'],
     )
-    assert.ok(!JSON.stringify(pickTiers('local', models)).includes('z-image'), 'no role')
+    assert.ok(!JSON.stringify(pickTiers(S, models)).includes('z-image'), 'no role')
   })
   test('named in the form: that model only (added when the listing lacks it), with edits on the person’s word', () => {
     const named = parseLocalModels(OLLAMA, { imageModel: ' sdxl ' })
@@ -846,10 +849,10 @@ describe('pictures through the server (POST /images/generations)', () => {
     const edits = parseLocalModels(OLLAMA, { imageEdits: 'yes' })
     const m = edits.find((x) => x.image)!
     assert.equal(m.imageEdits, true)
-    assert.equal(imagesTakeReferences('local', m), true)
+    assert.equal(imagesTakeReferences(S, m), true)
     assert.equal(
       imagesTakeReferences(
-        'local',
+        S,
         parseLocalModels(OLLAMA).find((x) => x.image),
       ),
       false,
@@ -858,16 +861,27 @@ describe('pictures through the server (POST /images/generations)', () => {
     assert.equal(localFactsOf({ imageEdits: 'true' }).imageEdits, false)
     assert.equal(localFactsOf({ imageModel: '   ' }).imageModel, undefined)
   })
-  test('a server with an image model only: still "no chat model"', async () => {
-    const { fetchImpl } = recorder(() => Response.json({ data: [{ id: 'stablediffusion' }] }))
-    await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), /local-no-models/)
+  test("a server of pictures (or speech) only is one of the person's servers: listed, no role", async () => {
+    const pictures = recorder(() => Response.json({ data: [{ id: 'stablediffusion' }] }))
+    const listing = await listLocal(S, { baseUrl: BASE }, pictures.fetchImpl)
+    assert.equal(listing.provider, S)
+    assert.deepEqual(
+      listing.models.map((m) => [m.id, m.image === true]),
+      [['stablediffusion', true]],
+    )
+    assert.equal(pickTiers(S, listing.models), undefined, 'never a chat role')
+    const speech = recorder(() => Response.json({ data: [{ id: 'tts-1-hd' }] }))
+    assert.equal((await listLocal(S, { baseUrl: BASE }, speech.fetchImpl)).models[0]?.speech, true)
+    // Nothing it could do at all (an embedding model only): said as that.
+    const none = recorder(() => Response.json({ data: [{ id: 'nomic-embed-text' }] }))
+    await assert.rejects(listLocal(S, { baseUrl: BASE }, none.fetchImpl), /local-no-models/)
   })
   test('it makes pictures only with an image model in its listing - then under Auto as any provider', () => {
     const chatOnly = parseLocalModels({ data: [{ id: 'llama3.2:3b' }] })
     const withImage = parseLocalModels(OLLAMA)
-    assert.equal(canMakeImages('local'), false, 'no listing read: not yet')
-    assert.equal(canMakeImages('local', [{ provider: 'local', models: chatOnly }]), false)
-    assert.equal(canMakeImages('local', [{ provider: 'local', models: withImage }]), true)
+    assert.equal(canMakeImages(S), false, 'no listing read: not yet')
+    assert.equal(canMakeImages(S, [{ provider: S, models: chatOnly }]), false)
+    assert.equal(canMakeImages(S, [{ provider: S, models: withImage }]), true)
     assert.equal(canMakeImages('openai', []), true, 'a cloud provider: as before')
     const of = (
       models: ModelInfo[],
@@ -876,22 +890,18 @@ describe('pictures through the server (POST /images/generations)', () => {
       resolveImageProvider({
         enabled: true,
         chosen: undefined,
-        operator: 'local',
-        connected: ['local', 'openai'],
-        listings: [{ provider: 'local', models }],
+        operator: S,
+        connected: [S, 'openai'],
+        listings: [{ provider: S, models }],
         ...over,
       })
-    assert.equal(of(withImage), 'local', 'the chat’s provider makes them')
+    assert.equal(of(withImage), S, 'the chat’s provider makes them')
     assert.equal(of(chatOnly), 'openai', 'no image model on the server: the next that can')
     assert.equal(of(withImage, { operator: 'openai' }), 'openai')
-    assert.equal(
-      of(withImage, { operator: 'openai', chosen: 'local' }),
-      'local',
-      'the person’s choice',
-    )
-    assert.equal(of(chatOnly, { connected: ['local'] }), undefined)
-    assert.equal(pickImageModel('local', withImage)?.model.id, 'x/z-image-turbo')
-    assert.equal(pickImageModel('local', chatOnly), undefined)
+    assert.equal(of(withImage, { operator: 'openai', chosen: S }), S, 'the person’s choice')
+    assert.equal(of(chatOnly, { connected: [S] }), undefined)
+    assert.equal(pickImageModel(S, withImage)?.model.id, 'x/z-image-turbo')
+    assert.equal(pickImageModel(S, chatOnly), undefined)
   })
   test('its fetch: the base with the key; a picture URL of the server’s own origin without it; nothing elsewhere', async () => {
     const { calls, fetchImpl } = recorder(() => new Response('{}'))
@@ -926,10 +936,10 @@ describe('pictures through the server (POST /images/generations)', () => {
     await assert.rejects(f(new Request('http://localhost:11434/x.png')), /local-image-elsewhere/)
     assert.equal(calls.length, 2)
     // In words: the app's own refusal, not "the server did not answer".
-    const marker = providerMarker('local', new ProviderError('local-image-elsewhere'))
-    assert.equal(marker, '[provider local elsewhere]')
+    const marker = providerMarker(S, new ProviderError('local-image-elsewhere'))
+    assert.equal(marker, '[provider local:main elsewhere]')
     assert.equal(toUserError(`Image failed ${marker}`).key, 'err.localImageElsewhere')
-    assert.equal(toUserError('[provider local no-answer]').key, 'err.localRun')
+    assert.equal(toUserError('[provider local:main no-answer]').key, 'err.localRun')
   })
   test('the image model: b64_json and url answers, the key to the base only, edits as multipart', async () => {
     const seen: { url: string; method: string; auth: string | null; body: unknown }[] = []

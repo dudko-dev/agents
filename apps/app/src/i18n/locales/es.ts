@@ -15,8 +15,25 @@ const es: Catalog = {
   'prov.qwen': 'Modelos Qwen de Alibaba Cloud.',
   'prov.kimi': 'Modelos Kimi de Moonshot AI.',
   'prov.local':
-    'Tu propio servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalmente sin clave; si está en este ordenador, nada sale del ordenador.',
-  'prov.localName': 'Servidor local',
+    'Tus propios servidores compatibles con OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, una pasarela: uno o varios, para chat, imágenes o voz. Normalmente sin clave; en este ordenador, nada sale de él.',
+  'prov.localName': 'Tu servidor (compatible con OpenAI)',
+  'srv.add': 'Añadir un servidor',
+  'srv.edit': 'Editar',
+  'srv.editTitle': 'Editar {server}',
+  'srv.rowBlurb': 'Tu propio servidor compatible con OpenAI.',
+  'srv.removeConfirm':
+    '¿Quitar {server}? Su dirección, clave, cabeceras adicionales, lista de modelos y sus propias voces se borran de este dispositivo, y las voces creadas en él se borran en el servidor cuando su API lo permite.',
+  'srv.name': 'Nombre',
+  'srv.nameHint': 'Cómo llama la app a este servidor, por ejemplo «Ollama» o «Imágenes».',
+  'srv.nameTaken': 'Otro de tus servidores tiene este nombre.',
+  'srv.addressHelp':
+    'https:// funciona con cualquier host. El http:// simple solo funciona con localhost y 127.0.0.1: esta página se sirve por https y el navegador bloquea sus solicitudes a cualquier otra dirección http (contenido mixto).',
+  'srv.keepSecret':
+    'Déjalo vacío para conservar el valor guardado. Solo se conserva mientras la dirección sea la misma.',
+  'srv.headerName': 'Nombre de la cabecera',
+  'srv.headerValue': 'Valor',
+  'srv.headerAdd': 'Añadir una cabecera',
+  'srv.headerRemove': 'Quitar esta cabecera',
   'prov.webllmName': 'Chat en este dispositivo',
   'prov.webllm':
     'Un modelo de chat en tu navegador, descargado una vez de Hugging Face y GitHub: sin clave, y lo que le escribes se queda en el dispositivo. Solo chat: sin imágenes, búsqueda web ni voz a través de él.',
@@ -51,9 +68,9 @@ const es: Catalog = {
   'key.speechModel': 'Modelo de voz (opcional)',
   'key.speechModelHint':
     'El modelo con el que tu servidor lee en voz alta (POST /v1/audio/speech), por ejemplo tts-1-hd. Vacío: se busca en su lista uno cuyo nombre lo indique.',
-  'key.voiceUrl': 'Dirección del servidor de voz (opcional)',
-  'key.voiceUrlHint':
-    'Si la voz funciona en otro servidor tuyo (openedai-speech, Chatterbox, vLLM-Omni): su dirección, con las mismas reglas. No recibe ninguna clave. Vacío: este servidor.',
+  'key.headers': 'Cabeceras adicionales (opcional)',
+  'key.headersHint':
+    'Se envían solo a la dirección de este servidor - por ejemplo CF-Access-Client-Id y CF-Access-Client-Secret para una pasarela tras Cloudflare Access. Esa pasarela también debe permitir el origen de este sitio en su configuración CORS.',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'China',
@@ -131,9 +148,11 @@ const es: Catalog = {
     'Tu servidor respondió con una imagen en otra dirección. La app solo toma imágenes del propio servidor.',
   'err.localWindow': 'La ventana de contexto es un número de tokens, desde 2048.',
   'err.localNoModels':
-    'El servidor responde, pero no tiene ningún modelo de chat. Descarga o carga uno primero (por ejemplo, ollama pull llama3.2).',
+    'El servidor responde, pero no lista ningún modelo utilizable: ni de chat, ni de imágenes, ni de voz. Carga uno primero (por ejemplo ollama pull llama3.2).',
+  'err.localHeader':
+    'Esta cabecera no se puede enviar: {name}. Usa un nombre sencillo (letras, cifras, guiones) que el navegador permita, con un valor en una sola línea.',
   'err.localRun':
-    'Tu servidor local no respondió. Comprueba que siga en marcha y acepte esta página (Ajustes → Proveedores → Servidor local).',
+    'Tu servidor no respondió. Comprueba que sigue en marcha y acepta esta página (Ajustes → Proveedores).',
   'err.run':
     'No se pudo terminar la respuesta. Vuelve a intentarlo; si sigue pasando, revisa el proveedor y sus modelos en los ajustes.',
   'tiers.title': 'Modelos',

@@ -15,8 +15,25 @@ const ca: Catalog = {
   'prov.qwen': "Models Qwen d'Alibaba Cloud.",
   'prov.kimi': 'Models Kimi de Moonshot AI.',
   'prov.local':
-    'El vostre propi servidor: Ollama, LM Studio, llama.cpp, vLLM. Normalment sense clau; si és en aquest ordinador, res no surt de l’ordinador.',
-  'prov.localName': 'Servidor local',
+    'Els teus propis servidors compatibles amb OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, una passarel·la: un o diversos, per a xat, imatges o veu. Normalment sense clau; en aquest ordinador, res no en surt.',
+  'prov.localName': 'El teu servidor (compatible amb OpenAI)',
+  'srv.add': 'Afegeix un servidor',
+  'srv.edit': 'Edita',
+  'srv.editTitle': 'Edita {server}',
+  'srv.rowBlurb': 'El teu propi servidor compatible amb OpenAI.',
+  'srv.removeConfirm':
+    'Vols treure {server}? L’adreça, la clau, les capçaleres addicionals, la llista de models i les seves veus s’esborren d’aquest dispositiu, i les veus creades en ell s’esborren al servidor quan la seva API ho permet.',
+  'srv.name': 'Nom',
+  'srv.nameHint': 'Com anomena l’app aquest servidor, per exemple «Ollama» o «Imatges».',
+  'srv.nameTaken': 'Un altre dels teus servidors ja té aquest nom.',
+  'srv.addressHelp':
+    'https:// funciona amb qualsevol amfitrió. L’http:// simple només funciona amb localhost i 127.0.0.1: aquesta pàgina se serveix per https i el navegador bloqueja les seves sol·licituds a qualsevol altra adreça http (contingut mixt).',
+  'srv.keepSecret':
+    'Deixa-ho buit per conservar el valor desat. Només es conserva mentre l’adreça sigui la mateixa.',
+  'srv.headerName': 'Nom de la capçalera',
+  'srv.headerValue': 'Valor',
+  'srv.headerAdd': 'Afegeix una capçalera',
+  'srv.headerRemove': 'Treu aquesta capçalera',
   'prov.webllmName': 'Xat en aquest dispositiu',
   'prov.webllm':
     'Un model de xat al vostre navegador, baixat una vegada de Hugging Face i GitHub: sense clau, i el que li escriviu es queda al dispositiu. Només xat: sense imatges, cerca web ni veu a través seu.',
@@ -51,9 +68,9 @@ const ca: Catalog = {
   'key.speechModel': 'Model de veu (opcional)',
   'key.speechModelHint':
     'El model amb què el teu servidor llegeix en veu alta (POST /v1/audio/speech), per exemple tts-1-hd. Buit: se’n cerca un a la llista amb un nom que ho indiqui.',
-  'key.voiceUrl': 'Adreça del servidor de veu (opcional)',
-  'key.voiceUrlHint':
-    'Si la veu funciona en un altre servidor teu (openedai-speech, Chatterbox, vLLM-Omni): la seva adreça, amb les mateixes regles. No rep cap clau. Buit: aquest servidor.',
+  'key.headers': 'Capçaleres addicionals (opcional)',
+  'key.headersHint':
+    'S’envien només a l’adreça d’aquest servidor - per exemple CF-Access-Client-Id i CF-Access-Client-Secret per a una passarel·la darrere de Cloudflare Access. Aquesta passarel·la també ha de permetre l’origen d’aquest lloc a la configuració CORS.',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
@@ -131,9 +148,11 @@ const ca: Catalog = {
     'El teu servidor ha respost amb una imatge en una altra adreça. L’app només pren imatges del mateix servidor.',
   'err.localWindow': 'La finestra de context és un nombre de tokens, a partir de 2.048.',
   'err.localNoModels':
-    'El servidor respon, però no té cap model de xat. Primer baixeu-ne o carregueu-ne un (per exemple, ollama pull llama3.2).',
+    'El servidor respon, però no llista cap model utilitzable: ni de xat, ni d’imatges, ni de veu. Carrega’n un primer (per exemple ollama pull llama3.2).',
+  'err.localHeader':
+    'Aquesta capçalera no es pot enviar: {name}. Fes servir un nom senzill (lletres, xifres, guions) que el navegador permeti, amb un valor en una sola línia.',
   'err.localRun':
-    'El servidor local no ha respost. Comproveu que encara s’executa i accepta aquesta pàgina (Configuració → Proveïdors → Servidor local).',
+    'El teu servidor no ha respost. Comprova que encara funciona i accepta aquesta pàgina (Configuració → Proveïdors).',
   'err.run':
     'No s’ha pogut acabar la resposta. Torna-ho a provar; si continua passant, revisa el proveïdor i els seus models a la configuració.',
   'tiers.title': 'Models',

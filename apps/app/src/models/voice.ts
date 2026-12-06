@@ -1,6 +1,6 @@
 import type { ProviderSpeech, ProviderTranscription } from '../providers/def.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
 
 /**
  * Voice (Settings: Voice): which connected provider turns speech into text (dictation, voice
@@ -101,7 +101,8 @@ export const resolveVoiceProvider = (input: {
 
 /**
  * The voice a provider reads with: the person's while the provider has it - its own voices, or for
- * the local server also the person's own voices (`own`: their names) - else its default.
+ * one of the person's servers also the person's own voices there (`own`: their names) - else its
+ * default.
  */
 export const providerVoice = (
   provider: ProviderId,
@@ -110,7 +111,7 @@ export const providerVoice = (
 ): string => {
   const speech = PROVIDERS[provider].speech
   if (!speech) return ''
-  const mine = provider === 'local' ? own : []
+  const mine = isServerProvider(provider) ? own : []
   return chosen && (speech.voices.includes(chosen) || mine.includes(chosen))
     ? chosen
     : speech.defaultVoice

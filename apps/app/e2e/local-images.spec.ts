@@ -82,7 +82,7 @@ const workspacePaths = (page: Page) =>
 /** Connect the server (its test first: it names the image model it found). */
 const connect = async (page: Page, server: LocalLlm, key?: string) => {
   await page.goto('./')
-  await page.getByRole('button', { name: /^Local server/ }).click()
+  await page.getByRole('button', { name: /^Your server/ }).click()
   await page.getByLabel('Server address').fill(server.url)
   if (key) await page.getByLabel('API key (optional)').fill(key)
   await page.getByRole('button', { name: 'Test connection' }).click()
@@ -120,7 +120,7 @@ for (const form of ['b64_json', 'url'] as const)
     // Settings → Images: the server is the provider (the chat's own), its model picked.
     await page.getByRole('button', { name: 'Settings' }).click()
     await page.getByRole('tab', { name: 'Images' }).click()
-    await expect(page.getByTestId('image-provider')).toHaveValue('local')
+    await expect(page.getByTestId('image-provider')).toHaveValue(/^local:/)
     await expect(page.getByTestId('image-model').locator('option').first()).toHaveText(
       `Automatic: ${IMAGE_MODEL}`,
     )
@@ -194,7 +194,7 @@ test('the server cannot be reached for the picture: said as the local server, no
   await send(page, 'Make me a picture of a fox')
   await expect(answer(page)).toBeVisible()
   await expect(page.locator('.notices .notice')).toContainText(
-    'The picture was not made. Your local server did not answer.',
+    'The picture was not made. Your server did not answer.',
   )
 })
 
@@ -239,7 +239,7 @@ test.describe('renders', () => {
       })
       await page.setViewportSize({ width, height: 900 })
       await page.goto('./')
-      await page.getByRole('button', { name: /^Local server/ }).click()
+      await page.getByRole('button', { name: /^Your server/ }).click()
       await page.getByLabel('Server address').fill(server.url)
       await page.getByRole('button', { name: 'Test connection' }).click()
       await expect(page.getByTestId('tested-images')).toBeVisible()
@@ -249,7 +249,7 @@ test.describe('renders', () => {
       await page.getByRole('button', { name: 'Start chatting' }).click()
       await page.getByRole('button', { name: 'Settings' }).click()
       await page.getByRole('tab', { name: 'Images' }).click()
-      await expect(page.getByTestId('image-provider')).toHaveValue('local')
+      await expect(page.getByTestId('image-provider')).toHaveValue(/^local:/)
       await page.screenshot({ path: join(RENDERS!, `lsimg-settings-${width}.png`) })
       await page.getByRole('button', { name: 'Back to the chat' }).click()
       await send(page, 'Make me a picture of a fox')

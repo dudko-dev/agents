@@ -1,5 +1,12 @@
-/** The model providers the app can drive. Each is called straight from the page with the user's key. */
-export const PROVIDER_IDS = [
+/**
+ * The KINDS of provider the app can drive. Each is called straight from the page with the user's
+ * key. Every kind is one provider except `local` - "Your server (OpenAI-compatible)" -, of which
+ * the person may connect several, each a provider of its own: `local:<server id>`
+ * (`providers/servers.ts`). The bare `local` is the kind (its template `ProviderDef`), never a
+ * connected provider - an install from before several servers is moved to `local:main` when the
+ * app opens (`state/servers-migrate.ts`).
+ */
+export const PROVIDER_KINDS = [
   'google',
   'anthropic',
   'openai',
@@ -10,15 +17,45 @@ export const PROVIDER_IDS = [
   'local',
   'webllm',
 ] as const
-export type ProviderId = (typeof PROVIDER_IDS)[number]
+export type ProviderKind = (typeof PROVIDER_KINDS)[number]
+
+/** The providers that are one of a kind (every kind but the person's own servers). */
+export const PROVIDER_IDS = PROVIDER_KINDS.filter(
+  (id): id is Exclude<ProviderKind, 'local'> => id !== 'local',
+)
+export type BuiltinProviderId = Exclude<ProviderKind, 'local'>
+
+/** One of the person's own servers: `local:` and the server's id (`SERVER_ID`). */
+export type ServerProviderId = `local:${string}`
+
+/** A connected (or connectable) provider: a built-in one, or one of the person's servers. */
+export type ProviderId = BuiltinProviderId | ServerProviderId
+
+/** A server's own id: lowercase letters and digits - safe in a vault ref, a marker and a URL. */
+export const SERVER_ID = /^[a-z0-9]{1,24}$/
+
+/** Whether a value is one of the person's servers as a provider (`local:<id>`). */
+export const isServerProvider = (value: unknown): value is ServerProviderId =>
+  typeof value === 'string' && value.startsWith('local:') && SERVER_ID.test(value.slice(6))
+
+/** The server's id of `local:<id>`. */
+export const serverIdOf = (provider: ServerProviderId): string => provider.slice(6)
+
+/** The provider of a server's id. */
+export const serverProvider = (serverId: string): ServerProviderId => `local:${serverId}`
+
+/** A provider's kind: its own id, or `local` for every one of the person's servers. */
+export const kindOf = (provider: ProviderId): ProviderKind =>
+  isServerProvider(provider) ? 'local' : (provider as BuiltinProviderId)
 
 export const isProviderId = (value: unknown): value is ProviderId =>
-  typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value)
+  isServerProvider(value) ||
+  (typeof value === 'string' && (PROVIDER_IDS as readonly string[]).includes(value))
 
 /**
  * Providers whose models run IN THIS BROWSER, on the device's GPU (no key; the model makes no
  * request): WebLLM on WebGPU (`providers/webllm.ts`, `device-chat/`). Not the "Local server"
- * (`'local'`, the person's own server over HTTP). Ranked by `RANK_DATA.onDevice` (`models/rank.ts`:
+ * (`local:<id>`, the person's own servers over HTTP). Ranked by `RANK_DATA.onDevice` (`models/rank.ts`:
  * free, not cloud, prompted-only - no Auto role while a cloud or native model is connected), one
  * model for every role (`pickTiers`), never a role's provider by being connected (`App.tsx`).
  */
@@ -113,7 +150,7 @@ export interface CredentialField {
     | 'key.imageModel'
     | 'key.imageEdits'
     | 'key.speechModel'
-    | 'key.voiceUrl'
+    | 'key.headers'
   /** A password field, never shown unless the user asks. */
   secret: boolean
   required: boolean
@@ -128,7 +165,12 @@ export interface CredentialField {
     | 'key.toolsHint'
     | 'key.imageModelHint'
     | 'key.speechModelHint'
-    | 'key.voiceUrlHint'
+    | 'key.headersHint'
+  /**
+   * Name → value pairs (a server's extra headers): kept as a JSON object in the one field, drawn
+   * as rows of a name and a masked value.
+   */
+  headers?: true
   /** A number (a window in tokens): the phone shows its number pad. */
   numeric?: boolean
   /** A choice instead of a text input (a region): the values, each with the catalog key of its name. */

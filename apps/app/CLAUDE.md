@@ -12,13 +12,13 @@ its own.
 
 - **Everything in the browser.** Each model call goes from the page straight to the provider
   with the user's own key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen on Alibaba
-  Cloud Model Studio, Kimi on Moonshot AI) - or to the person's own server ("Local server",
-  below). No relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser calls is not offered, and never routed around
+  Cloud Model Studio, Kimi on Moonshot AI) - or to the person's own servers ("Your server
+  (OpenAI-compatible)", below). No relay, no proxy, no Worker route of any kind - do not add one. A provider that refuses browser calls is not offered, and never routed around
   (Cloudflare Workers AI / AI Gateway was removed on 2026-11-28: neither endpoint answers a
   browser's preflight; `REMOVED_PROVIDERS`, below).
-- **Models of the person's own: two providers, each with its own rules.** "Local server"
-  (`local`: the person's own OpenAI-compatible server, called over HTTP from the page - its rules
-  are "Local server" under Conventions) and "Chat on this device" (`webllm`, `device-chat/`: a model
+- **Models of the person's own: two kinds, each with its own rules.** "Your server
+  (OpenAI-compatible)" (the `local` KIND: the person's own servers, several, each a provider
+  `local:<id>`, called over HTTP from the page - its rules are "Your servers" under Conventions) and "Chat on this device" (`webllm`, `device-chat/`: a model
   IN this browser, below). Both are free, not cloud and prompted by default, and they share #177's
   ranking keys (`rank.ts`: `cloud` leads Smart, `native` leads every role) - nothing else is
   shared: never call one the other's name (`ON_DEVICE_PROVIDERS` is `['webllm']`, never `local`).
@@ -133,13 +133,13 @@ its own.
     voice, embeddings or pictures through it.
   - Roles, by #177's keys (`RANK_DATA.onDevice`: free, quality 1, not cloud): prompted-only, it
     takes no Auto-across role while a cloud model or any model with native tool calls is
-    connected (`native` leads every role); beside a prompted local server, the server's models
+    connected (`native` leads every role); beside a prompted server of the person's, the server's models
     rank first (quality 2). Alone it plays every role with ONE model - the strongest downloaded
     (`pickTiers`: medium and cheap `reused` of smart): another model per stage would be a reload
     of gigabytes. The person's choice of one (a role in Settings → Models, the menu, "Use for
     chat") is kept. Connecting it (a download) never sets `roles.chat` (`App.tsx`). Its size
-    class is by the id (`onDeviceClass`); its helper handle is `device` (the local server's is
-    `local`: no two providers share one).
+    class is by the id (`onDeviceClass`); its helper handle is `device` (a server's is `local-<id>`:
+    no two providers share one).
   - What leaves the device, said exactly (`prov.webllm`, `device.consentText`): the download, from
     huggingface.co and raw.githubusercontent.com, named in the consent; then nothing from the
     model - but what the person turned on still goes out (another provider's models in a role or
@@ -153,7 +153,7 @@ its own.
     hash it, which this change did not do (no request to the model hosts from its session). The
     library is WebAssembly, run in the worker with the imports WebLLM gives it, under the app's CSP.
   - Its name is a word ("Chat on this device"): `PROVIDERS.webllm.label` is a getter set by the i18n
-    provider (`setOnDeviceName`), as the local server's is (`setLocalServerName`).
+    provider (`setOnDeviceName`), as the servers' kind's is (`setServerKindName`).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
@@ -788,7 +788,7 @@ its own.
   over the cap, one file at a time, the page gets a turn between two; names that differ only by
   case are made different in the archive).
 - `src/providers/` — one module per provider (`google.ts`, `anthropic.ts`, `openai.ts`,
-  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`, `local.ts` - "Local server", below), each a `ProviderDef`
+  `openrouter.ts`, `deepseek.ts`, `qwen.ts`, `kimi.ts`, `local.ts` - "Your servers", below), each a `ProviderDef`
   (`def.ts`: fields, `list`, `chat`, `classify`, `isChat`, `isUnavailable`, `explain`, `image`, `search`, `transcription`, `speech`, `embeddings`; later phases add their factories there); `registry.ts` is a record
   of them - nothing else branches on a provider's name. A region (Qwen, Kimi) is a non-secret
   field of the credential, a `<select>` in the key form (`regionField`), and becomes a host only
@@ -863,7 +863,7 @@ its own.
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
-  Google - the Gemini image models -, OpenAI, OpenRouter, the local server with a listed image
+  Google - the Gemini image models -, OpenAI, OpenRouter, each of the person's servers with a listed image
   model (`onlyListed`); not Anthropic). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
   rethrown - one request, no retry, no other model. Reference pictures (the person's photo with
   `generate_image`'s `images`): `ProviderDef.image.references(model)` - from the providers' docs,
@@ -1493,7 +1493,68 @@ pnpm nx typecheck app && pnpm nx format:check app
 - **A picture opens in the app.** The React package's image viewer (`imageViewer`, on by
   default): never a new window - in the installed app that is the browser. Its labels are
   `awr.image*` in every language of the package; `e2e/viewer.spec.ts` (also under the site's CSP).
-- **Local server** (`providers/local.ts`, `local-url.ts`, `list/local.ts`; the owner's "local
+- **Your servers** (the owner's "several servers", 2026-12-06): the person may connect SEVERAL
+  OpenAI-compatible servers (Ollama for chat, ComfyUI / LocalAI for pictures, vLLM-Omni for voice,
+  a remote vLLM behind TLS, a gateway). The kind is `local` (`PROVIDER_KINDS`; "Your server
+  (OpenAI-compatible)", `prov.localName` - "Local server" only where it means a loopback address);
+  each server is the provider `local:<id>` (`ServerProviderId`, `SERVER_ID` `[a-z0-9]{1,24}`,
+  `isServerProvider`, `kindOf`). `ProviderId` is the built-in ids plus `local:<id>` - the bare
+  `local` is NOT one (`isProviderId('local')` is false): it is the template `ProviderDef`
+  (`PROVIDERS.local`, id `local:`), and `PROVIDERS['local:<id>']` is made from it on demand
+  (`registry.ts`' Proxy, `local.ts`' `serverDef`: its id, its listing filed under it, its name).
+  Tables by kind (`PROVIDER_HANDLE`, `VENDOR`, `RANK_DATA.own.kinds`) are read with `kindOf`; a
+  server's helper handle is `local-<id>` (`handleOf`). What is known of each WITHOUT decrypting is
+  `settings.servers` (`{ id, name }[]`, `providers/servers.ts`: `parseServers`, `MAX_SERVERS` 12;
+  `readSettings` / `updateSettings` call `setServers`, so `label` is the person's name everywhere;
+  an unnamed one is "Your server (<id>)"); its address, key, extra headers and the rest of its form
+  are its credential, `app:local:<id>` in the vault. Order: `orderProviders` (the servers in the
+  place of `local`, in the list's order); `providerRows` adds "Add a server" (`AddServerRow`,
+  `newServerProvider`). Settings → Providers: a row per server - Models, **Edit** (its form again:
+  `ServerKeyForm` - `serverFormOf` shows no secret; an empty key / header value is the stored one
+  ONLY while the checked base URL is the same: `mergeServerEdit`), Check the key, **Delete**
+  (asked: `srv.removeConfirm`; `use-connections`' `remove` deletes its own voices on the server
+  where its API can with ITS key, the clips, the credential, the model record and its entry and
+  voices in the settings). A server may list only image or only speech models (`listLocal`:
+  `local-no-models` only when it has nothing to use; `connect` skips `pickTiers` for a server):
+  it never answers in the chat (`App.tsx`' `chatting`). Each server is a section of every picker
+  by its own label, and a provider of Auto across. "Speech on another server" (`voiceUrl`) is
+  GONE: speech on another address is another server, picked in Settings → Voice; "A voice of your
+  own" is per server (`OwnVoice.server`, `voicesOn`, `ownVoiceServer`: the server that speaks,
+  else the first that can, else the first; `make_voice` gets that server through `server()` -
+  `ChatVoice.ownServer`). Names of voices stay unique across servers (the clips are kept by name).
+  - THE MOVE of an older install (`state/servers-migrate.ts`, pure; `state/vault.ts`'
+    `moveLegacyServer`, run by `connectedProviders` while `app:local` is in the vault - a restored
+    backup of then too): `splitLegacyServer` - the one server is `local:main` with every field but
+    `voiceUrl` (listing and choices under `local:main`); with a `voiceUrl`, `local:voice` at that
+    address - NO key (none was ever sent there), its speech model the named one, its listing the
+    speech models - and `adoptLegacyServers` names them by address and moves read aloud's role,
+    model and the own voices to it. Settings version 5 (`withServerIds`) points every provider
+    named `local` at `local:main`. Order of writes: listing, credentials, settings, then the old
+    records deleted (a page closed half-way moves again; fixed ids, so two tabs write the same).
+    A backup: `checkKeys` takes a legacy `local` (with `voiceUrl`) and restores it under its old
+    ref, moved at the next start; `restoreModels` files a legacy `local` under `local:main`; a
+    restore's `servers` keep the ones here and add the backup's.
+  - EXTRA HEADERS (`headers`, a JSON object in the credential - the vault only, in a backup only
+    under the passphrase; drawn as rows with masked values, `HeadersField`): `localHeadersOf`
+    checks every name and value where each request is made - an HTTP token, not a forbidden one
+    (`FORBIDDEN_HEADERS`: the browser's forbidden request headers, hop-by-hop, `Host`, `Cookie`,
+    `Origin`, plus `Authorization` and `Content-Type`; `Proxy-*`, `Sec-*`), one line (no CR / LF /
+    control), at most `HEADER_LIMITS` - else `local-header` (`err.localHeader`, with the name)
+    before anything is sent. They are added by `guardedFetch` AFTER its base check (and by the
+    listing's `localAuthHeaders` to `{base}/models`), never by an SDK option, and `imageFetch`'s
+    GET of a picture URL on the server's origin drops them with the key. `checkKeys` refuses a
+    backup whose headers break a rule. A Cloudflare Access endpoint must allow the site's origin
+    in its CORS (`key.headersHint`).
+  - Guards (`tests/servers.test.ts`, 13 mutation checks in the PR): a key never to another
+    server's address (`mergeServerEdit`, `serverFormOf`, two servers' listings side by side, the
+    split), each request only under its own checked base (`guardedFetch`), a picture URL only from
+    that server's origin (`imageFetch`), the headers' rules, the backup's check, the settings' move,
+    the address rules unchanged. `e2e/servers.spec.ts`: two scripted servers on loopback (the chat
+    on A, a picture on B, every request of each read for the other's key and header), Edit,
+    Delete, the move of a single-server install, 320 px (`SERVERS_RENDERS=<dir>` writes the
+    providers, the forms, the roles, Images and the composer's menu, dark, 320 / 390 / 1280).
+- **One server's rules** (`providers/local.ts`, `local-url.ts`, `list/local.ts`; the owner's "local
+
   models, phase A", 2026-11-30): the person's own OpenAI-compatible server (Ollama, LM Studio,
   llama.cpp's `llama-server`, vLLM, any other), called from the page on `@ai-sdk/openai-compatible`
   like every provider - no relay. Its credential is the form's fields, all in the vault:
@@ -1540,10 +1601,10 @@ pnpm nx typecheck app && pnpm nx format:check app
     role from a native one by being unused (`acrossPicks`): a prompted-only model takes an Auto
     role only when nothing native is connected, so connecting one never makes a cloud run
     prompted. With "Auto across providers" off - the person's choice - Auto is the chat
-    provider's own three (`autoPicks`), the local server's included, Smart too.
-  - Its name is a word ("Local server"): `PROVIDERS.local.label` is a getter set by the i18n
-    provider (`setLocalServerName`), so every place that shows a provider's name shows it
-    translated. The key form shows its help (`LocalServerHelp`: each server's setting with the
+    provider's own three (`autoPicks`), a server of the person's included, Smart too.
+  - Its name is the person's (`settings.servers`); the kind's ("Your server (OpenAI-compatible)")
+    is a getter set by the i18n provider (`setServerKindName`), so every place that shows a
+    provider's name shows it translated. The key form shows its help (`LocalServerHelp`: each server's setting with the
     page's origin; the sentences around the commands are `local.help.*`, the commands and
     LM Studio's own menu words are not translated) and "Test connection" (`ProviderDef.form`:
     lists, stores nothing; says the address as used, how many models and the first few).
@@ -1573,17 +1634,16 @@ pnpm nx typecheck app && pnpm nx format:check app
   - Read aloud and "A voice of your own" (the owner's "voice cloning", 2026-12-06): `local.speech`
     with `onlyListed` (`canSpeak(id, listings)`, `resolveVoiceProvider({ listings })`), its model
     found by id (`LOCAL_SPEECH_ID`) or named (`speechModel`); `@ai-sdk/openai`'s speech model at
-    `localVoiceBaseOf` (the `voiceUrl` field - checked by `checkLocalUrl` - else the base), its
-    fetch `guardedFetch` of that base, the key ONLY when it is the server itself
-    (`localVoiceKeyOf`; else `withoutAuthorization`). Voices: OpenAI's six names plus
+    the server's base, its fetch `guardedFetch` of that base, its own key only (none:
+    `withoutAuthorization`). Voices: OpenAI's six names plus
     `settings.ownVoices` (`voice-clone/own.ts`, `parseOwnVoices`; `providerVoice(…, own)` takes
-    them for `local` only). `voice-clone/server.ts`: `createServerVoice` (name / clip checks, then
+    them for the person's servers only). `voice-clone/server.ts`: `createServerVoice` (name / clip checks, then
     vLLM-Omni's `POST /audio/voices` or Chatterbox TTS API's `POST /voices`; `consent` says where it
     was asked) and `deleteServerVoice` (404 = gone; `named` sends nothing). THE CONSENT is the
     person's own action (the owner's call, 2026-12-06: "a recording in the chat plus an explicit
     instruction is enough"): Settings says one plain line, nothing to tick; in the chat
-    `make_voice` (`voice-clone/tool.ts`, in `CONSENT_RULES`, mounted only with the local server
-    connected, never a helper's) takes ONLY a clip of `PersonClips` (`person-clips.ts`: noted by
+    `make_voice` (`voice-clone/tool.ts`, in `CONSENT_RULES`, mounted only with one of the
+    person's servers connected - `ownServer` -, never a helper's) takes ONLY a clip of `PersonClips` (`person-clips.ts`: noted by
     `ChatRoute`'s `run` from the person's own message as it is sent - its chat, path and SHA-256 -
     and checked again at the call: another chat's, a tool's / a page's / an MCP server's file, or
     the person's changed since are refused before anything is read or sent - a security boundary);
@@ -1591,11 +1651,11 @@ pnpm nx typecheck app && pnpm nx format:check app
     `settings.voiceApi` (Settings' "How") is what it uses. `voice-clone/clips.ts`: the clip kept
     only on the person's choice, `STORAGE.voices` (in `DATABASES`, never a backup). UI
     `ui/settings/OwnVoices.tsx`. `withReadFallback` (`agent/voice.ts`): `VoiceServerUnreached`
-    (`[provider local no-answer]`) before anything was heard → the device's voice, said once
+    (`[provider local:<id> no-answer]`) before anything was heard → the device's voice, said once
     (`voice.readFallback`). Guards: `tests/voice-clone.test.ts` (10 mutation checks in the PR),
     `e2e/voice-clone.spec.ts` (`LSVOICE_RENDERS=<dir>`). `LISTING_SCHEMA` 7.
   How to run each server for the app, what was checked (with the source and date) and what was
-  not: the README's "A local server".
+  not: the README's "Your server (OpenAI-compatible)".
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with
   `capabilities: CHAT_AND_IMAGES`, its listing keeping the image models (bump `LISTING_SCHEMA` in
   `models/tiers.ts` when what is kept of a listing changes: stored listings are then read again),

@@ -1,7 +1,7 @@
 import '../zod-config.ts'
 import { z } from 'zod'
 import { defineTool, type AgentToolSet } from '@dudko.dev/agent-web'
-import { localVoiceBaseOf } from '../providers/local.ts'
+import { localBaseUrlOf } from '../providers/local.ts'
 import type { Credential } from '../providers/types.ts'
 import { MAX_OWN_VOICES, VOICE_NAME, type OwnVoice, type VoiceApi } from './own.ts'
 import { isAudioType, type PersonClips } from './person-clips.ts'
@@ -59,8 +59,11 @@ export interface VoiceToolDeps {
   chat: () => string | undefined
   /** A workspace file's bytes and type, or undefined. */
   read: (path: string) => Promise<{ bytes: Uint8Array; mimeType: string } | undefined>
-  /** The local server's credential, decrypted for this call. */
-  credential: () => Promise<Credential | undefined>
+  /**
+   * The person's server the voice is made on (its id) with ITS credential, decrypted for this
+   * call; undefined without one.
+   */
+  server: () => Promise<{ id: string; credential: Credential } | undefined>
   /** Which voice API the person's server has (Settings → Voice: "How"). */
   api: () => VoiceApi
   /** The person's voices as stored now. */
@@ -113,8 +116,9 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
         refuse(
           `refused: the user has ${MAX_OWN_VOICES} voices - they can delete one in Settings → Voice`,
         )
-      const credential = await deps.credential()
-      if (!credential) refuse('refused: no local server is connected')
+      const target = await deps.server()
+      if (!target) refuse("refused: none of the user's own servers is connected")
+      const credential = target!.credential
       const api = deps.api()
       if (api === 'named')
         refuse(
@@ -122,9 +126,9 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
         )
       let server = ''
       try {
-        server = localVoiceBaseOf(credential!)
+        server = localBaseUrlOf(credential!)
       } catch {
-        refuse("refused: the local server's address is not one the app may use")
+        refuse("refused: the server's address is not one the app may use")
       }
       try {
         await (deps.create ?? createServerVoice)({
@@ -140,7 +144,14 @@ export const createVoiceTools = (deps: VoiceToolDeps): AgentToolSet => ({
           refuse(`refused: the recording cannot be used (${err.problem}) - at most 10 MB of audio`)
         refuse("the user's server did not make the voice - tell them to check that it is running")
       }
-      deps.add({ name: voiceName, api, cloned: true, kept: false, createdAt: Date.now() })
+      deps.add({
+        name: voiceName,
+        server: target!.id,
+        api,
+        cloned: true,
+        kept: false,
+        createdAt: Date.now(),
+      })
       return {
         made: true,
         voice: voiceName,

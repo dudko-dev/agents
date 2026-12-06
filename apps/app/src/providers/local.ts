@@ -10,7 +10,13 @@ import {
   type AddressSpace,
   type LocalUrlProblem,
 } from './local-url.ts'
-import { CHAT_AND_IMAGES, type Credential, type CredentialField } from './types.ts'
+import { serverKindName, serverName } from './servers.ts'
+import {
+  CHAT_AND_IMAGES,
+  type Credential,
+  type CredentialField,
+  type ServerProviderId,
+} from './types.ts'
 
 /** Chat, images and speech (read aloud) - each of the last two only with a listed model. */
 const LOCAL_CAPABILITIES = { ...CHAT_AND_IMAGES, speech: true } as const
@@ -108,20 +114,20 @@ export const LOCAL_FIELDS: CredentialField[] = [
     ],
   },
   {
+    name: 'headers',
+    label: 'key.headers',
+    secret: true,
+    required: false,
+    hint: 'key.headersHint',
+    headers: true,
+  },
+  {
     name: 'speechModel',
     label: 'key.speechModel',
     secret: false,
     required: false,
     placeholder: 'tts-1-hd',
     hint: 'key.speechModelHint',
-  },
-  {
-    name: 'voiceUrl',
-    label: 'key.voiceUrl',
-    secret: false,
-    required: false,
-    placeholder: 'http://localhost:8000/v1',
-    hint: 'key.voiceUrlHint',
   },
 ]
 
@@ -130,7 +136,8 @@ export const LOCAL_FIELDS: CredentialField[] = [
  * servers of speech call theirs (read 2026-12-06): openedai-speech (`tts-1`, `tts-1-hd`: XTTS v2
  * and Piper), Chatterbox TTS API, vLLM-Omni (`Qwen3-TTS`, `VoxCPM2`, Fish Speech), CosyVoice,
  * F5-TTS, Kokoro, Orpheus. A model the person names in the form (`speechModel`) is one whatever
- * its id - a separate voice server (`voiceUrl`) is not listed at all.
+ * its id. Speech on another address is another of the person's servers (`local:<id>`), chosen
+ * in Settings → Voice like any provider.
  */
 export const LOCAL_SPEECH_ID =
   /((?:^|[/:_.-])tts(?:$|[/:_.-]|\d)|text-?to-?speech|xtts|chatterbox|voxcpm|cosyvoice|f5-?tts|kokoro|orpheus|fish-?speech|openaudio|piper)/i
@@ -165,9 +172,104 @@ export const localBaseUrlOf = (credential: Credential): string => {
   return checked.url
 }
 
-/** The key, when there is one, as a header - never in the URL. */
-export const localAuthHeaders = (credential: Credential): Record<string, string> =>
-  credential.apiKey ? { authorization: `Bearer ${credential.apiKey}` } : {}
+/**
+ * Header names a server's extra headers may never have: the ones the browser forbids a page to
+ * set (Fetch's "forbidden request-header" list - it would drop them or fail the request),
+ * the hop-by-hop ones, `Host`, `Cookie` and `Origin`, and the two the app sets itself
+ * (`Authorization` is the key's field; `Content-Type` is the request's). `Proxy-*` and `Sec-*`
+ * by their prefix.
+ */
+export const FORBIDDEN_HEADERS: ReadonlySet<string> = new Set([
+  'accept-charset',
+  'accept-encoding',
+  'access-control-request-headers',
+  'access-control-request-method',
+  'access-control-request-private-network',
+  'authorization',
+  'connection',
+  'content-length',
+  'content-type',
+  'cookie',
+  'cookie2',
+  'date',
+  'dnt',
+  'expect',
+  'host',
+  'keep-alive',
+  'origin',
+  'permissions-policy',
+  'referer',
+  'set-cookie',
+  'te',
+  'trailer',
+  'transfer-encoding',
+  'upgrade',
+  'via',
+])
+
+/** A header name: an HTTP token (RFC 9110), not too long. */
+export const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,64}$/
+
+/** At most this many extra headers, each value at most this long. */
+export const HEADER_LIMITS = { count: 8, valueChars: 4096 } as const
+
+/** Whether a name may be one of a server's extra headers. */
+export const headerNameAllowed = (name: string): boolean => {
+  if (!HEADER_NAME.test(name)) return false
+  const lower = name.toLowerCase()
+  return !FORBIDDEN_HEADERS.has(lower) && !lower.startsWith('proxy-') && !lower.startsWith('sec-')
+}
+
+/**
+ * Whether a value may be sent: one line - no CR, LF or NUL (a header split in two, or a request
+ * smuggled behind it), no other control character, nothing around it, within the limit.
+ */
+export const headerValueAllowed = (value: string): boolean =>
+  value.length > 0 &&
+  value.length <= HEADER_LIMITS.valueChars &&
+  value === value.trim() &&
+  // eslint-disable-next-line no-control-regex
+  !/[\u0000-\u001f\u007f]/.test(value)
+
+/**
+ * The server's extra headers (`headers`: a JSON object of name → value in its credential, in the
+ * vault - never in the settings), each checked here, where every request is made: a name or value
+ * that breaks a rule refuses the whole call, with the name (`local-header`), before anything is
+ * sent. Two names that differ only by case are one header, refused.
+ */
+export const localHeadersOf = (credential: Credential): Record<string, string> => {
+  const raw = credential.headers?.trim()
+  if (!raw) return {}
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw new ProviderError('local-header', undefined, { name: '?' })
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    throw new ProviderError('local-header', undefined, { name: '?' })
+  const entries = Object.entries(parsed as Record<string, unknown>)
+  if (entries.length > HEADER_LIMITS.count)
+    throw new ProviderError('local-header', undefined, { name: '…' })
+  const out: Record<string, string> = {}
+  const seen = new Set<string>()
+  for (const [name, value] of entries) {
+    const shown = name.slice(0, 64)
+    if (!headerNameAllowed(name) || seen.has(name.toLowerCase()))
+      throw new ProviderError('local-header', undefined, { name: shown })
+    if (typeof value !== 'string' || !headerValueAllowed(value))
+      throw new ProviderError('local-header', undefined, { name: shown })
+    seen.add(name.toLowerCase())
+    out[name] = value
+  }
+  return out
+}
+
+/** The key, when there is one, as a header - never in the URL - and the server's extra headers. */
+export const localAuthHeaders = (credential: Credential): Record<string, string> => ({
+  ...localHeadersOf(credential),
+  ...(credential.apiKey ? { authorization: `Bearer ${credential.apiKey}` } : {}),
+})
 
 /** What the person said of the server's models, from the form. */
 export const localFactsOf = (
@@ -203,25 +305,7 @@ export const localFactsOf = (
   }
 }
 
-/**
- * Where speech goes (read aloud, a voice of your own): the voice server the person named
- * (`voiceUrl`, checked by the same rules as the server's address), else the server itself.
- */
-export const localVoiceBaseOf = (credential: Credential): string => {
-  if (!credential.voiceUrl?.trim()) return localBaseUrlOf(credential)
-  const checked = checkLocalUrl(credential.voiceUrl)
-  if (!checked.ok) throw new ProviderError(URL_CODES[checked.problem])
-  return checked.url
-}
-
-/**
- * The key for the voice server: the server's own key when speech goes to the server itself -
- * NEVER to a voice server at another address (the key was given for the server's address only).
- */
-export const localVoiceKeyOf = (credential: Credential): string | undefined =>
-  credential.voiceUrl?.trim() ? undefined : credential.apiKey || undefined
-
-/** A fetch that sends no `Authorization` header (a voice server without the key). */
+/** A fetch that sends no `Authorization` header (a speech model of a server without a key). */
 export const withoutAuthorization =
   (fetchImpl: AnyFetch) =>
   (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -237,16 +321,23 @@ export type AnyFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise
  * The page's `fetch` for this server only: a request to anything but the checked base URL is
  * refused before it leaves (the key would go with it) - in words, `local-url-outside` -, and
  * redirects are errors (`providerFetch`). A `Request` goes on as it is, with its own headers and
- * body (only its URL is read here).
+ * body (only its URL is read here). The server's extra headers (`extra`, `localHeadersOf`) are
+ * added HERE, after the check - so they reach this base and nothing else.
  */
 export const guardedFetch =
-  (base: string, fetchImpl: AnyFetch = providerFetch) =>
+  (base: string, fetchImpl: AnyFetch = providerFetch, extra: Record<string, string> = {}) =>
   (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url =
       typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url
     if (!isUnderBase(url, base))
       return Promise.reject(new ProviderError('local-url-outside', undefined, { base }))
-    return fetchImpl(input instanceof URL ? input.href : input, init)
+    const target = input instanceof URL ? input.href : input
+    if (Object.keys(extra).length === 0) return fetchImpl(target, init)
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    )
+    for (const [name, value] of Object.entries(extra)) headers.set(name, value)
+    return fetchImpl(target, { ...init, headers })
   }
 
 /**
@@ -258,11 +349,11 @@ export const guardedFetch =
  * to a host the person did not name.
  */
 export const imageFetch =
-  (base: string, fetchImpl: AnyFetch = providerFetch) =>
+  (base: string, fetchImpl: AnyFetch = providerFetch, extra: Record<string, string> = {}) =>
   (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url =
       typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url
-    if (isUnderBase(url, base)) return guardedFetch(base, fetchImpl)(input, init)
+    if (isUnderBase(url, base)) return guardedFetch(base, fetchImpl, extra)(input, init)
     const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
     let sameOrigin = false
     try {
@@ -272,8 +363,10 @@ export const imageFetch =
     }
     if (!sameOrigin || method !== 'GET' || input instanceof Request)
       return Promise.reject(new ProviderError('local-image-elsewhere', undefined, { base }))
+    // Outside the base: neither the key nor the server's extra headers go with it.
     const headers = new Headers(init?.headers)
     headers.delete('authorization')
+    for (const name of Object.keys(extra)) headers.delete(name)
     return fetchImpl(url, { ...init, method: 'GET', headers, body: undefined })
   }
 
@@ -371,24 +464,23 @@ export const unreachableError = async (base: string, fetchImpl: Fetch): Promise<
     : new ProviderError('local-unreachable', undefined, { url: base })
 }
 
-/** The name in the UI ("Local server"), in the UI's language: set by the i18n provider. */
-let localName = 'Local server'
-export const setLocalServerName = (name: string): void => {
-  localName = name
-}
-
+/**
+ * The `local` KIND - "Your server (OpenAI-compatible)" - as a `ProviderDef`: the template every
+ * one of the person's servers is made from (`serverDef`). Never a connected provider itself: its
+ * `id` is that of no server, and its listing says so (`list` needs a server's id).
+ */
 export const local: ProviderDef = {
-  id: 'local',
+  id: 'local:',
   get label() {
-    return localName
+    return serverKindName()
   },
   blurb: 'prov.local',
-  keyUrl: 'https://github.com/dudko-dev/agents/tree/main/apps/app#a-local-server',
+  keyUrl: 'https://github.com/dudko-dev/agents/tree/main/apps/app#your-server-openai-compatible',
   fields: LOCAL_FIELDS,
   form: { test: true, help: 'local' },
   capabilities: LOCAL_CAPABILITIES,
   list: async (credential, fetchImpl, now) =>
-    (await import('./list/local.ts')).listLocal(credential, fetchImpl, now),
+    (await import('./list/local.ts')).listLocal('local:', credential, fetchImpl, now),
   chat: async (modelId, credential) => {
     const base = localBaseUrlOf(credential)
     const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible')
@@ -397,7 +489,7 @@ export const local: ProviderDef = {
       baseURL: base,
       // No key: no Authorization header at all (the SDK sends one only with a key).
       ...(credential.apiKey ? { apiKey: credential.apiKey } : {}),
-      fetch: guardedFetch(base),
+      fetch: guardedFetch(base, providerFetch, localHeadersOf(credential)),
       includeUsage: true,
     }).chatModel(modelId)
   },
@@ -440,14 +532,14 @@ export const local: ProviderDef = {
         name: 'local',
         baseURL: base,
         ...(credential.apiKey ? { apiKey: credential.apiKey } : {}),
-        fetch: imageFetch(base),
+        fetch: imageFetch(base, providerFetch, localHeadersOf(credential)),
       }).imageModel(modelId)
     },
   },
   // Read aloud through the server's own `POST /audio/speech` (OpenAI's shape: openedai-speech,
-  // Chatterbox TTS API, vLLM-Omni), on `@ai-sdk/openai`'s speech model - at the voice server
-  // when the person named one (`localVoiceBaseOf`), every request under it (`guardedFetch`), the
-  // key only to the server itself. Only where the listing has a speech model (`onlyListed`).
+  // Chatterbox TTS API, vLLM-Omni), on `@ai-sdk/openai`'s speech model - every request under the
+  // server's base (`guardedFetch`), its own key only. Only where the listing has a speech model
+  // (`onlyListed`). Speech on another address is another server, picked in Settings → Voice.
   // The voices: OpenAI's names (the two servers that take them) and the person's own
   // (Settings → Voice, "A voice of your own": `settings.ownVoices`).
   speech: {
@@ -455,10 +547,10 @@ export const local: ProviderDef = {
     is: (m) => m.speech === true,
     rank: (m) => [/-hd/.test(m.id) ? 1 : 0, ...versionOfId(m.id)],
     build: async (modelId, credential) => {
-      const base = localVoiceBaseOf(credential)
-      const key = localVoiceKeyOf(credential)
+      const base = localBaseUrlOf(credential)
+      const key = credential.apiKey || undefined
       const { createOpenAI } = await import('@ai-sdk/openai')
-      const fetch = guardedFetch(base)
+      const fetch = guardedFetch(base, providerFetch, localHeadersOf(credential))
       return createOpenAI({
         baseURL: base,
         // The package needs a key to build: with none, a placeholder that never leaves - the
@@ -472,4 +564,76 @@ export const local: ProviderDef = {
     format: 'mp3',
     cost: 'voice.ttsCostLocal',
   },
+}
+
+/**
+ * One of the person's servers as a provider: the kind's every rule (`local`), its own id - the
+ * listing is filed under it, a marker names it - and its own name, the person's
+ * (`servers.ts`). Its credential is its own (`app:local:<id>` in the vault): what it builds sends
+ * to ITS base URL only, with ITS key only.
+ */
+export const serverDef = (id: ServerProviderId): ProviderDef => {
+  const def: ProviderDef = Object.create(local) as ProviderDef
+  Object.defineProperties(def, {
+    id: { value: id, enumerable: true },
+    label: { get: () => serverName(id), enumerable: true },
+    list: {
+      value: async (credential: Credential, fetchImpl: Fetch, now?: number) =>
+        (await import('./list/local.ts')).listLocal(id, credential, fetchImpl, now),
+      enumerable: true,
+    },
+  })
+  return def
+}
+
+const headersObject = (raw: string | undefined): Record<string, unknown> => {
+  try {
+    const parsed: unknown = raw ? JSON.parse(raw) : {}
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {}
+  } catch {
+    return {}
+  }
+}
+
+/**
+ * What a server's form shows again when it is edited: its values with NO secret (the key and the
+ * headers' values stay in the vault), and its extra headers' names.
+ */
+export const serverFormOf = (
+  stored: Credential,
+): { values: Credential; headerNames: string[] } => ({
+  values: Object.fromEntries(
+    LOCAL_FIELDS.filter((f) => !f.secret && stored[f.name] !== undefined).map((f) => [
+      f.name,
+      stored[f.name]!,
+    ]),
+  ),
+  headerNames: Object.keys(headersObject(stored.headers)),
+})
+
+/**
+ * A server's form as typed over its stored credential: a secret left empty (the key, a header's
+ * value) is the stored one ONLY while the address is the same checked base URL - a key given for
+ * one address never goes to another because a field was left empty. With another address it is
+ * dropped (the person types it again). A header removed from the form is gone.
+ */
+export const mergeServerEdit = (stored: Credential, typed: Credential): Credential => {
+  const before = checkLocalUrl(stored.baseUrl ?? '')
+  const now = checkLocalUrl(typed.baseUrl ?? '')
+  const sameAddress = before.ok && now.ok && before.url === now.url
+  const out: Credential = { ...typed }
+  if (!out.apiKey && sameAddress && stored.apiKey) out.apiKey = stored.apiKey
+  if (typed.headers !== undefined) {
+    const kept = headersObject(stored.headers)
+    const merged: Record<string, unknown> = {}
+    for (const [name, value] of Object.entries(headersObject(typed.headers))) {
+      if (value !== '') merged[name] = value
+      else if (sameAddress && typeof kept[name] === 'string') merged[name] = kept[name]
+    }
+    if (Object.keys(merged).length) out.headers = JSON.stringify(merged)
+    else delete out.headers
+  }
+  return out
 }

@@ -3,7 +3,14 @@ import { toolRunContextOf } from '@dudko.dev/agent-web'
 import type { Tool } from 'ai'
 import { DEFAULT_WINDOW } from '../models/families.ts'
 import { acrossPicks, providerPicks, type ProviderListing } from '../models/rank.ts'
-import type { ModelInfo, ProviderId } from '../providers/types.ts'
+import {
+  isServerProvider,
+  kindOf,
+  serverIdOf,
+  type ModelInfo,
+  type ProviderId,
+  type ProviderKind,
+} from '../providers/types.ts'
 
 /**
  * Helpers on other providers' models, on the agent's request: the core's subagent tool
@@ -44,7 +51,7 @@ export const HELPER_LIMITS = {
 } as const
 
 /** The short name a provider's profile has: what a person and the agent call its models. */
-export const PROVIDER_HANDLE: Record<ProviderId, string> = {
+export const PROVIDER_HANDLE: Record<ProviderKind, string> = {
   google: 'gemini',
   anthropic: 'claude',
   openai: 'gpt',
@@ -56,8 +63,17 @@ export const PROVIDER_HANDLE: Record<ProviderId, string> = {
   webllm: 'device',
 }
 
+/**
+ * A provider's handle: the kind's, and for each of the person's servers `local-<its id>` - two
+ * servers never share one (the profile's description names the server by the person's name).
+ */
+export const handleOf = (provider: ProviderId): string =>
+  isServerProvider(provider)
+    ? `${PROVIDER_HANDLE.local}-${serverIdOf(provider)}`
+    : PROVIDER_HANDLE[kindOf(provider)]
+
 /** The vendor's own name for its models, in a profile's description. */
-const VENDOR: Record<ProviderId, string> = {
+const VENDOR: Record<ProviderKind, string> = {
   google: 'Gemini',
   anthropic: 'Claude',
   openai: 'GPT',
@@ -65,7 +81,7 @@ const VENDOR: Record<ProviderId, string> = {
   deepseek: 'DeepSeek',
   qwen: 'Qwen',
   kimi: 'Kimi',
-  local: "the person's own local server",
+  local: "the person's own server",
   webllm: 'a model on this device',
 }
 
@@ -92,6 +108,8 @@ export const helperProfiles = (
   if (own.length < 2) return []
   const across = acrossPicks(listings)
   if (!across) return []
+  const vendorOf = (provider: ProviderId) =>
+    isServerProvider(provider) ? `${VENDOR.local} "${label(provider)}"` : VENDOR[kindOf(provider)]
   const on = (provider: ProviderId, model: ModelInfo) => `${model.label} (${label(provider)})`
   const out: HelperProfile[] = [
     {
@@ -110,10 +128,10 @@ export const helperProfiles = (
   for (const { provider, picks } of own) {
     const model = picks!.smart.model
     out.push({
-      name: PROVIDER_HANDLE[provider],
+      name: handleOf(provider),
       provider,
       model,
-      description: `${on(provider, model)}. When the person asks for ${VENDOR[provider]} (e.g. "ask ${VENDOR[provider]} to check this"), or for an independent opinion from another vendor's model.`,
+      description: `${on(provider, model)}. When the person asks for ${vendorOf(provider)} (e.g. "ask ${vendorOf(provider)} to check this"), or for an independent opinion from another vendor's model.`,
     })
   }
   return out

@@ -1,8 +1,10 @@
 import {
   ON_DEVICE_PROVIDERS,
-  PROVIDER_IDS,
+  PROVIDER_KINDS,
+  kindOf,
   type ModelInfo,
   type ProviderId,
+  type ProviderKind,
 } from '../providers/types.ts'
 import { classify } from './classify.ts'
 import { DEFAULT_WINDOW, TIERS, type Tier } from './families.ts'
@@ -80,14 +82,14 @@ export const RANK_DATA = {
    */
   resellers: ['openrouter'] as readonly ProviderId[],
   /**
-   * The person's own server ("Local server"): free (cost 0, below every cloud class) and of a
+   * The person's own servers ("Your server", each `local:<id>`): free (cost 0, below every cloud class) and of a
    * quality nobody can know from a name - ranked 2, a vendor's light class. Smart never goes to one
    * while a cloud provider is connected (`cloud` leads Smart's keys); Balanced and Fast may, by the
    * same rules as any model - native tool calls first (`native`: a model without them makes the
    * whole run prompted, cloud roles too), then a window that fits, so a server whose listing gives
    * no window (the 4,096 default) or whose tools are prompted loses to every cloud model.
    */
-  own: { providers: ['local'] as readonly ProviderId[], quality: 2, cost: 0 },
+  own: { kinds: ['local'] as readonly ProviderKind[], quality: 2, cost: 0 },
   /**
    * A model ON this device ("Chat on this device", WebLLM): free (cost 0) and small - quality 1, below
    * the person's own server, whose models may be of any size. Not cloud (`cloud`), and never with
@@ -100,7 +102,7 @@ export const RANK_DATA = {
 
 /** A provider whose models are the person's own (a local server, or this device): never cloud. */
 export const ownModels = (provider: ProviderId): boolean =>
-  RANK_DATA.own.providers.includes(provider) || RANK_DATA.onDevice.providers.includes(provider)
+  RANK_DATA.own.kinds.includes(kindOf(provider)) || RANK_DATA.onDevice.providers.includes(provider)
 
 /** One provider's pick for a role: a candidate of Auto across providers. */
 export interface Candidate {
@@ -113,7 +115,7 @@ export const classesOf = (
   provider: ProviderId,
   model: ModelInfo,
 ): { quality: number; cost: number } => {
-  if (RANK_DATA.own.providers.includes(provider))
+  if (RANK_DATA.own.kinds.includes(kindOf(provider)))
     return { quality: RANK_DATA.own.quality, cost: RANK_DATA.own.cost }
   if (RANK_DATA.onDevice.providers.includes(provider))
     return { quality: RANK_DATA.onDevice.quality, cost: RANK_DATA.onDevice.cost }
@@ -145,7 +147,7 @@ const factsOf = (c: Candidate) => {
     vision: c.pick.model.vision === true ? 2 : c.pick.model.vision === false ? 0 : 1,
     window,
     direct: RANK_DATA.resellers.includes(c.provider) ? 0 : 1,
-    order: -PROVIDER_IDS.indexOf(c.provider),
+    order: -PROVIDER_KINDS.indexOf(kindOf(c.provider)),
   }
 }
 

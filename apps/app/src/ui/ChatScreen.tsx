@@ -63,7 +63,7 @@ import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
 import { toUserError } from '../providers/user-error.ts'
-import type { ProviderId } from '../providers/types.ts'
+import { isServerProvider, type ProviderId } from '../providers/types.ts'
 import type { Translate } from '../i18n/format.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { host } from '#app-host'
@@ -613,7 +613,7 @@ export const ChatScreen = ({
       !reading
         ? undefined
         : reading.engine === 'provider'
-          ? reading.choice.provider === 'local'
+          ? isServerProvider(reading.choice.provider)
             ? // The person's own server: when it does not answer, the device's voice reads.
               withReadFallback(
                 createAudioSpeaker({

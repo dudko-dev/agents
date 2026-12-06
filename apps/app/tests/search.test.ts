@@ -35,7 +35,11 @@ import { parseLocalModels } from '../src/providers/list/local.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
 import { parseOpenRouterModels } from '../src/providers/list/openrouter.ts'
 import { parseQwenModels } from '../src/providers/list/qwen.ts'
-import { PROVIDERS, PROVIDER_ORDER } from '../src/providers/registry.ts'
+import { PROVIDERS, PROVIDER_ORDER as KINDS } from '../src/providers/registry.ts'
+import type { ProviderId as Id } from '../src/providers/types.ts'
+
+/** The picker's order, the person's server as one of them (`local:main`). */
+const PROVIDER_ORDER = KINDS.map((k) => (k === 'local' ? 'local:main' : k)) as Id[]
 import { citedSentence, searchPrompt } from '../src/providers/search/common.ts'
 import type { SearchApi } from '../src/providers/search/types.ts'
 import { deviceModels } from '../src/device-chat/catalogue.ts'
@@ -66,7 +70,7 @@ const LISTINGS: Record<ProviderId, ModelInfo[]> = {
   deepseek: parseDeepSeekModels(fixture('deepseek-models.json')),
   qwen: parseQwenModels(fixture('qwen-models.json')),
   kimi: parseKimiModels(fixture('kimi-models.json')),
-  local: parseLocalModels(fixture('local-models.json').ollama),
+  'local:main': parseLocalModels(fixture('local-models.json').ollama),
   webllm: deviceModels(DEVICE_DOWNLOADED),
 }
 
@@ -79,7 +83,7 @@ const KEYS: Record<ProviderId, string> = {
   deepseek: 'sk-deepseek-search-test',
   qwen: 'sk-qwen-search-test',
   kimi: 'sk-kimi-search-test',
-  local: 'sk-local-search-test',
+  'local:main': 'sk-local-search-test',
   webllm: 'no-key-on-this-device',
 }
 const credentialOf = (provider: ProviderId): Credential => ({

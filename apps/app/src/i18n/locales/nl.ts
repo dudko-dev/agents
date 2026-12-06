@@ -15,8 +15,25 @@ const nl: Catalog = {
   'prov.qwen': 'Qwen-modellen van Alibaba Cloud.',
   'prov.kimi': 'Kimi-modellen van Moonshot AI.',
   'prov.local':
-    'Je eigen server: Ollama, LM Studio, llama.cpp, vLLM. Meestal geen sleutel; draait hij op deze computer, dan verlaat niets de computer.',
-  'prov.localName': 'Lokale server',
+    'Je eigen OpenAI-compatibele servers - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, een gateway: één of meer, voor chat, afbeeldingen of spraak. Meestal zonder sleutel; op deze computer verlaat niets de computer.',
+  'prov.localName': 'Je server (OpenAI-compatibel)',
+  'srv.add': 'Server toevoegen',
+  'srv.edit': 'Bewerken',
+  'srv.editTitle': '{server} bewerken',
+  'srv.rowBlurb': 'Je eigen OpenAI-compatibele server.',
+  'srv.removeConfirm':
+    '{server} verwijderen? Het adres, de sleutel, extra headers, de modellenlijst en de eigen stemmen worden van dit apparaat verwijderd, en de stemmen die erop gemaakt zijn worden op de server verwijderd waar de API dat kan.',
+  'srv.name': 'Naam',
+  'srv.nameHint': 'Hoe de app deze server noemt, bijvoorbeeld ‘Ollama’ of ‘Afbeeldingen’.',
+  'srv.nameTaken': 'Een andere server van je heeft deze naam.',
+  'srv.addressHelp':
+    'https:// werkt met elke host. Gewoon http:// werkt alleen met localhost en 127.0.0.1: deze pagina wordt via https geladen en de browser blokkeert verzoeken ervan naar elk ander http-adres (gemengde inhoud).',
+  'srv.keepSecret':
+    'Laat leeg om de opgeslagen waarde te houden. Die blijft alleen zolang het adres hetzelfde is.',
+  'srv.headerName': 'Headernaam',
+  'srv.headerValue': 'Waarde',
+  'srv.headerAdd': 'Header toevoegen',
+  'srv.headerRemove': 'Deze header verwijderen',
   'prov.webllmName': 'Chat op dit apparaat',
   'prov.webllm':
     'Een chatmodel in je browser, één keer gedownload van Hugging Face en GitHub: geen sleutel, en wat je ernaar schrijft blijft op het apparaat. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
@@ -50,9 +67,9 @@ const nl: Catalog = {
   'key.speechModel': 'Spraakmodel (optioneel)',
   'key.speechModelHint':
     'Het model waarmee je server voorleest (POST /v1/audio/speech), bijvoorbeeld tts-1-hd. Leeg: een model waarvan de naam het zegt wordt in de lijst gezocht.',
-  'key.voiceUrl': 'Adres van de spraakserver (optioneel)',
-  'key.voiceUrlHint':
-    'Als spraak op een andere server van je draait (openedai-speech, Chatterbox, vLLM-Omni): het adres daarvan, volgens dezelfde regels. Die krijgt geen sleutel. Leeg: deze server.',
+  'key.headers': 'Extra headers (optioneel)',
+  'key.headersHint':
+    'Alleen naar het adres van deze server gestuurd - bijvoorbeeld CF-Access-Client-Id en CF-Access-Client-Secret voor een gateway achter Cloudflare Access. Zo’n gateway moet in zijn CORS-instellingen ook de herkomst van deze site toestaan.',
   'region.international': 'Internationaal',
   'region.singapore': 'Internationaal (Singapore)',
   'region.china': 'China',
@@ -127,9 +144,11 @@ const nl: Catalog = {
     'Je server antwoordde met een afbeelding op een ander adres. De app haalt afbeeldingen alleen van de server zelf.',
   'err.localWindow': 'Het contextvenster is een aantal tokens, vanaf 2.048.',
   'err.localNoModels':
-    'De server antwoordt, maar heeft geen chatmodel. Download of laad er eerst een (bijvoorbeeld ollama pull llama3.2).',
+    'De server antwoordt, maar noemt geen bruikbaar model - geen chat-, beeld- of spraakmodel. Laad er eerst een (bijvoorbeeld ollama pull llama3.2).',
+  'err.localHeader':
+    'Deze header kan niet worden verstuurd: {name}. Gebruik een eenvoudige naam (letters, cijfers, streepjes) die de browser toestaat, met een waarde op één regel.',
   'err.localRun':
-    'Je lokale server antwoordde niet. Controleer of hij nog draait en deze pagina toestaat (Instellingen → Aanbieders → Lokale server).',
+    'Je server antwoordde niet. Controleer of hij nog draait en deze pagina accepteert (Instellingen → Aanbieders).',
   'err.run':
     'Het antwoord kon niet worden afgemaakt. Probeer het opnieuw; gebeurt het vaker, controleer dan de aanbieder en zijn modellen bij Instellingen.',
   'tiers.title': 'Modellen',

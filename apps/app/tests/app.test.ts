@@ -173,7 +173,8 @@ describe('stored state', () => {
         '{"v":1,"language":"de","roles":{"chat":"anthropic"},"approvalMode":"autopilot"}',
       ),
       {
-        v: 4,
+        v: 5,
+        servers: [],
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
@@ -254,7 +255,8 @@ describe('stored state', () => {
     assert.deepEqual(
       parseSettings('{"language":"de","operator":"anthropic","approvalMode":"autopilot"}'),
       {
-        v: 4,
+        v: 5,
+        servers: [],
         language: 'de',
         roles: { chat: 'anthropic' },
         approvalMode: 'autopilot',
@@ -279,12 +281,12 @@ describe('stored state', () => {
         semanticEngine: 'provider',
       },
     )
-    assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 4, roles: {} })
+    assert.deepEqual(migrateSettings({ language: 'fr' }), { language: 'fr', v: 5, roles: {} })
     // Version 1 → 2: the model choice of the composer's menu starts as Auto for every provider,
     // whatever a version-1 record held under that name.
     assert.deepEqual(
       migrateSettings({ v: 1, roles: { chat: 'google' }, chatModel: { google: 'x' } }),
-      { v: 4, roles: { chat: 'google' } },
+      { v: 5, roles: { chat: 'google' } },
     )
     assert.deepEqual(
       parseSettings(
@@ -313,7 +315,7 @@ describe('stored state', () => {
         approvalMode: 'ask-all',
       }),
       {
-        v: 4,
+        v: 5,
         language: 'ru',
         roles: { chat: 'google', image: 'google' },
         chatModel: { provider: 'google', id: 'gemini-3.8-flash' },
@@ -326,7 +328,7 @@ describe('stored state', () => {
         roles: { chat: 'cloudflare', image: 'google' },
         chatModel: { cloudflare: 'x' },
       }),
-      { v: 4, roles: { image: 'google' } },
+      { v: 5, roles: { image: 'google' } },
     )
     // No chat provider is left chosen: the app takes the first connected one, or the start screen.
     assert.deepEqual(
@@ -340,12 +342,12 @@ describe('stored state', () => {
     })
     // A record that is not one is not trusted.
     assert.deepEqual(migrateSettings({ v: 2, roles: 'cloudflare', chatModel: ['cloudflare'] }), {
-      v: 4,
+      v: 5,
       roles: {},
     })
   })
   test("settings migrate: version 3 → 4 - the chat provider's one model becomes { provider, id }; the per-role choices stay where they were", () => {
-    assert.equal(SETTINGS_VERSION, 4)
+    assert.equal(SETTINGS_VERSION, 5)
     assert.deepEqual(
       migrateSettings({
         v: 3,
@@ -353,7 +355,7 @@ describe('stored state', () => {
         chatModel: { anthropic: 'claude-opus-5-5', google: 'gemini-3.8-flash' },
       }),
       {
-        v: 4,
+        v: 5,
         roles: { chat: 'anthropic' },
         chatModel: { provider: 'anthropic', id: 'claude-opus-5-5' },
       },

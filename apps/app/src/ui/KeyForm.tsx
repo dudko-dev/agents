@@ -1,10 +1,20 @@
-import { Fragment, useId, useState, type FormEvent } from 'react'
+import { Fragment, useEffect, useId, useState, type FormEvent } from 'react'
 import { useI18n } from '../i18n/react.tsx'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { toUserError } from '../providers/user-error.ts'
 import { checkLocalUrl } from '../providers/local-url.ts'
 import { PROVIDERS, listModels } from '../providers/registry.ts'
-import type { Credential, ProviderId } from '../providers/types.ts'
+import {
+  serverIdOf,
+  type Credential,
+  type Listing,
+  type ProviderId,
+  type ServerProviderId,
+} from '../providers/types.ts'
+import { HEADER_LIMITS, mergeServerEdit, serverFormOf } from '../providers/local.ts'
+import { MAX_SERVER_NAME, cleanServerName, serverEntries } from '../providers/servers.ts'
+import { getCredential } from '../state/vault.ts'
+import { addressName } from '../state/servers-migrate.ts'
 
 /** The error of a provider, in words. */
 export const ErrorText = ({ error }: { error: ProviderError }) => {
@@ -52,16 +62,34 @@ export const RevealButton = ({ shown, onToggle }: { shown: boolean; onToggle: ()
  */
 export const KeyForm = ({
   provider,
+  server,
   onConnect,
 }: {
   provider: ProviderId
-  onConnect: (credential: Credential) => Promise<void>
+  /**
+   * One of the person's servers (`local:<id>`): its name, and - when it is edited - what its form
+   * held, the secrets left out (`serverFormOf`): a secret left empty keeps the stored one, ONLY
+   * while the address stays the same (`mergeServerEdit`).
+   */
+  server?: ServerForm
+  onConnect: (credential: Credential, name?: string) => Promise<void>
 }) => {
   const { t } = useI18n()
   const def = PROVIDERS[provider]
   const base = useId()
+  const editing = Boolean(server?.editing)
   const [values, setValues] = useState<Credential>(() =>
-    Object.fromEntries(def.fields.map((f) => [f.name, f.defaultValue ?? ''])),
+    Object.fromEntries(
+      def.fields.map((f) => [f.name, server?.values[f.name] ?? f.defaultValue ?? '']),
+    ),
+  )
+  const [name, setName] = useState(server?.name ?? '')
+  const [headerRows, setHeaderRows] = useState<{ name: string; value: string }[]>(() =>
+    (server?.headerNames ?? []).map((n) => ({ name: n, value: '' })),
+  )
+  const nameClean = cleanServerName(name)
+  const nameTaken = Boolean(
+    server && server.taken.some((n) => n.toLowerCase() === nameClean.toLowerCase()),
   )
   const [shown, setShown] = useState<Record<string, boolean>>({})
   const [missing, setMissing] = useState<string[]>([])
@@ -76,12 +104,20 @@ export const KeyForm = ({
   const filled = (): Credential | undefined => {
     const trimmed = Object.fromEntries(
       Object.entries(values)
+        .filter(([k]) => !def.fields.find((f) => f.name === k)?.headers)
         .map(([k, v]) => [k, v.trim()])
         .filter(([, v]) => v),
     ) as Credential
+    // The extra headers: the rows with a name, as one JSON object (an empty value of a header
+    // being edited keeps the stored one - `mergeServerEdit`).
+    const rows = headerRows.filter((r) => r.name.trim())
+    if (rows.length)
+      trimmed.headers = JSON.stringify(
+        Object.fromEntries(rows.map((r) => [r.name.trim(), r.value.trim()])),
+      )
     const empty = def.fields.filter((f) => f.required && !trimmed[f.name]).map((f) => f.name)
     setMissing(empty)
-    return empty.length ? undefined : trimmed
+    return empty.length || nameTaken ? undefined : trimmed
   }
 
   const submit = async (event: FormEvent) => {
@@ -92,7 +128,7 @@ export const KeyForm = ({
     setError(undefined)
     setTested(undefined)
     try {
-      await onConnect(credential)
+      await onConnect(credential, server ? nameClean : undefined)
     } catch (err) {
       setError(asProviderError(err))
     } finally {
@@ -108,7 +144,10 @@ export const KeyForm = ({
     setError(undefined)
     setTested(undefined)
     try {
-      const listing = await listModels(provider, credential)
+      // Editing: the secrets left empty are the stored ones - the screen's `test` merges them.
+      const listing = server?.test
+        ? await server.test(credential)
+        : await listModels(provider, credential)
       // The address as the app will use it (a pasted endpoint is cut to its base, no path → /v1).
       const checked = checkLocalUrl(credential.baseUrl ?? '')
       setTested({
@@ -131,9 +170,42 @@ export const KeyForm = ({
       noValidate
       aria-label={t('key.title', { provider: def.label })}
     >
+      {server && (
+        <div className="field">
+          <label htmlFor={`${base}-serverName`}>{t('srv.name')}</label>
+          <div className="field__row">
+            <input
+              id={`${base}-serverName`}
+              name="serverName"
+              className="input"
+              data-testid="server-name"
+              autoComplete="off"
+              maxLength={MAX_SERVER_NAME}
+              value={name}
+              aria-invalid={nameTaken || undefined}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <p className="hint">{t('srv.nameHint')}</p>
+          {nameTaken && <p className="error">{t('srv.nameTaken')}</p>}
+        </div>
+      )}
       {def.fields.map((f) => {
         const id = `${base}-${f.name}`
         const invalid = missing.includes(f.name)
+        if (f.headers)
+          return (
+            <HeadersField
+              key={f.name}
+              id={id}
+              rows={headerRows}
+              onRows={(rows) => {
+                setHeaderRows(rows)
+                setTested(undefined)
+              }}
+              editing={editing}
+            />
+          )
         return (
           <div className="field" key={f.name}>
             <label htmlFor={id}>{t(f.label)}</label>
@@ -179,6 +251,12 @@ export const KeyForm = ({
               )}
             </div>
             {f.hint && <p className="hint">{t(f.hint)}</p>}
+            {f.name === 'baseUrl' && server && (
+              <p className="hint" data-testid="address-help">
+                {t('srv.addressHelp')}
+              </p>
+            )}
+            {f.secret && editing && <p className="hint">{t('srv.keepSecret')}</p>}
             {missing.includes(f.name) && <p className="error">{t('key.required')}</p>}
           </div>
         )
@@ -229,6 +307,104 @@ export const KeyForm = ({
         </button>
       </div>
     </form>
+  )
+}
+
+/** What the key form knows of one of the person's servers (no secret). */
+export interface ServerForm {
+  name: string
+  /** It is connected, and this is its form again. */
+  editing: boolean
+  /** Its form's values, no secret (`serverFormOf`). */
+  values: Credential
+  /** The names of its extra headers (their values are secrets: left empty, kept). */
+  headerNames: string[]
+  /** The names of the person's other servers (a name is one server's). */
+  taken: string[]
+  /** "Test connection" while editing: with the stored secrets merged in (`mergeServerEdit`). */
+  test?: (typed: Credential) => Promise<Listing>
+}
+
+/**
+ * A server's extra headers: rows of a name and a value - the value masked like a key (the eye
+ * shows it), added and removed one by one. While a server is edited its names are shown and the
+ * values are empty: empty keeps the stored value (while the address stays the same).
+ */
+const HeadersField = ({
+  id,
+  rows,
+  onRows,
+  editing,
+}: {
+  id: string
+  rows: { name: string; value: string }[]
+  onRows: (rows: { name: string; value: string }[]) => void
+  editing: boolean
+}) => {
+  const { t } = useI18n()
+  const [shown, setShown] = useState<Record<number, boolean>>({})
+  const set = (at: number, patch: Partial<{ name: string; value: string }>) =>
+    onRows(rows.map((r, i) => (i === at ? { ...r, ...patch } : r)))
+  return (
+    <fieldset className="field headers" data-testid="server-headers">
+      <legend className="field__label">{t('key.headers')}</legend>
+      {rows.map((r, i) => (
+        <div className="headers__row" key={i}>
+          <input
+            id={i === 0 ? id : undefined}
+            className="input headers__name"
+            data-testid="header-name"
+            aria-label={t('srv.headerName')}
+            placeholder={t('srv.headerName')}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            maxLength={64}
+            value={r.name}
+            onChange={(e) => set(i, { name: e.target.value })}
+          />
+          <div className="field__row headers__value">
+            <input
+              className="input"
+              data-testid="header-value"
+              aria-label={t('srv.headerValue')}
+              placeholder={t('srv.headerValue')}
+              type={shown[i] ? 'text' : 'password'}
+              autoComplete="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              value={r.value}
+              onChange={(e) => set(i, { value: e.target.value })}
+            />
+            <RevealButton
+              shown={Boolean(shown[i])}
+              onToggle={() => setShown((v) => ({ ...v, [i]: !v[i] }))}
+            />
+          </div>
+          <button
+            type="button"
+            className="btn btn--small headers__remove"
+            aria-label={t('srv.headerRemove')}
+            title={t('srv.headerRemove')}
+            onClick={() => onRows(rows.filter((_, j) => j !== i))}
+          >
+            ×
+          </button>
+        </div>
+      ))}
+      {rows.length < HEADER_LIMITS.count && (
+        <button
+          type="button"
+          className="btn btn--small"
+          data-testid="header-add"
+          onClick={() => onRows([...rows, { name: '', value: '' }])}
+        >
+          {t('srv.headerAdd')}
+        </button>
+      )}
+      <p className="hint">{t('key.headersHint')}</p>
+      {editing && rows.length > 0 && <p className="hint">{t('srv.keepSecret')}</p>}
+    </fieldset>
   )
 }
 
@@ -312,5 +488,69 @@ const LocalServerHelp = ({ more }: { more: string }) => {
         </a>
       </p>
     </details>
+  )
+}
+
+/**
+ * The form of one of the person's servers: a new one, or - connected - its form again, with what
+ * it holds but no secret (decrypted here for the moment it takes to read the non-secret fields:
+ * nothing secret is put in React state). Connect checks the server (its listing) with the secrets
+ * left empty taken from the stored credential only while the address is the same
+ * (`mergeServerEdit`), then keeps it and the name.
+ */
+export const ServerKeyForm = ({
+  provider,
+  connected,
+  onConnect,
+  onName,
+}: {
+  provider: ServerProviderId
+  connected: boolean
+  onConnect: (credential: Credential) => Promise<void>
+  /** The name the person gave it: kept in the list of servers. */
+  onName: (name: string) => void
+}) => {
+  const [form, setForm] = useState<ServerForm | undefined>()
+  useEffect(() => {
+    let live = true
+    const others = serverEntries()
+      .filter((s) => s.id !== serverIdOf(provider))
+      .map((s) => s.name)
+    const named = serverEntries().find((s) => s.id === serverIdOf(provider))?.name ?? ''
+    const stored = connected ? getCredential(provider) : Promise.resolve(undefined)
+    void stored
+      .catch(() => undefined)
+      .then((credential) => {
+        if (!live) return
+        const shown = credential ? serverFormOf(credential) : { values: {}, headerNames: [] }
+        setForm({
+          name: named,
+          editing: Boolean(credential),
+          values: shown.values,
+          headerNames: shown.headerNames,
+          taken: others,
+          // Decrypted again at the call, merged, and dropped.
+          test: async (typed) => {
+            const now = credential ? await getCredential(provider) : undefined
+            return listModels(provider, now ? mergeServerEdit(now, typed) : typed)
+          },
+        })
+      })
+    return () => {
+      live = false
+    }
+  }, [provider, connected])
+  if (!form) return <p className="muted">…</p>
+  return (
+    <KeyForm
+      provider={provider}
+      server={form}
+      onConnect={async (typed, name) => {
+        const stored = form.editing ? await getCredential(provider) : undefined
+        await onConnect(stored ? mergeServerEdit(stored, typed) : typed)
+        // No name given: its address (`host:port`), which the person may change later.
+        onName(name || addressName(typed.baseUrl))
+      }}
+    />
   )
 }

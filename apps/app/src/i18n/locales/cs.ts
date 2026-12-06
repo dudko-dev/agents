@@ -15,8 +15,25 @@ const cs: Catalog = {
   'prov.qwen': 'Modely Qwen od Alibaba Cloud.',
   'prov.kimi': 'Modely Kimi od Moonshot AI.',
   'prov.local':
-    'Váš vlastní server: Ollama, LM Studio, llama.cpp, vLLM. Obvykle bez klíče; běží-li na tomto počítači, nic počítač neopustí.',
-  'prov.localName': 'Místní server',
+    'Vaše vlastní servery kompatibilní s OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, brána: jeden nebo více, pro chat, obrázky nebo řeč. Obvykle bez klíče; na tomto počítači nic počítač neopustí.',
+  'prov.localName': 'Váš server (kompatibilní s OpenAI)',
+  'srv.add': 'Přidat server',
+  'srv.edit': 'Upravit',
+  'srv.editTitle': 'Upravit {server}',
+  'srv.rowBlurb': 'Váš vlastní server kompatibilní s OpenAI.',
+  'srv.removeConfirm':
+    'Odebrat {server}? Jeho adresa, klíč, další hlavičky, seznam modelů a vlastní hlasy se smažou z tohoto zařízení a hlasy vytvořené na něm se smažou na serveru, pokud to jeho API umí.',
+  'srv.name': 'Název',
+  'srv.nameHint': 'Jak aplikace tento server nazývá, například „Ollama“ nebo „Obrázky“.',
+  'srv.nameTaken': 'Tento název má už jiný z vašich serverů.',
+  'srv.addressHelp':
+    'https:// funguje s jakýmkoli hostitelem. Prosté http:// funguje jen s localhost a 127.0.0.1: tato stránka běží přes https a prohlížeč blokuje její požadavky na jakoukoli jinou http adresu (smíšený obsah).',
+  'srv.keepSecret':
+    'Nechte prázdné, abyste zachovali uloženou hodnotu. Zůstane jen, dokud je adresa stejná.',
+  'srv.headerName': 'Název hlavičky',
+  'srv.headerValue': 'Hodnota',
+  'srv.headerAdd': 'Přidat hlavičku',
+  'srv.headerRemove': 'Odebrat tuto hlavičku',
   'prov.webllmName': 'Chat v tomto zařízení',
   'prov.webllm':
     'Model pro chat ve vašem prohlížeči, stažený jednou z Hugging Face a GitHubu: bez klíče a to, co mu napíšete, zůstane v zařízení. Jen chat - bez obrázků, hledání na webu a hlasu přes něj.',
@@ -51,9 +68,9 @@ const cs: Catalog = {
   'key.speechModel': 'Model řeči (volitelné)',
   'key.speechModelHint':
     'Model, kterým váš server čte nahlas (POST /v1/audio/speech), například tts-1-hd. Prázdné: v seznamu se najde model, jehož název to říká.',
-  'key.voiceUrl': 'Adresa hlasového serveru (volitelné)',
-  'key.voiceUrlHint':
-    'Pokud řeč běží na jiném vašem serveru (openedai-speech, Chatterbox, vLLM-Omni): jeho adresa, podle stejných pravidel. Nedostane žádný klíč. Prázdné: tento server.',
+  'key.headers': 'Další hlavičky (volitelné)',
+  'key.headersHint':
+    'Posílají se jen na adresu tohoto serveru - například CF-Access-Client-Id a CF-Access-Client-Secret pro bránu za Cloudflare Access. Taková brána musí v nastavení CORS povolit i původ tohoto webu.',
   'region.international': 'Mezinárodní',
   'region.singapore': 'Mezinárodní (Singapur)',
   'region.china': 'Čína',
@@ -127,9 +144,11 @@ const cs: Catalog = {
     'Váš server odpověděl obrázkem na jiné adrese. Aplikace bere obrázky jen ze samotného serveru.',
   'err.localWindow': 'Kontextové okno je počet tokenů, od 2 048 výše.',
   'err.localNoModels':
-    'Server odpovídá, ale nemá žádný model pro chat. Nejdřív nějaký stáhněte nebo načtěte (například ollama pull llama3.2).',
+    'Server odpovídá, ale neuvádí žádný použitelný model - ani pro chat, ani pro obrázky, ani pro řeč. Nejprve nějaký načtěte (například ollama pull llama3.2).',
+  'err.localHeader':
+    'Tuto hlavičku nelze odeslat: {name}. Použijte jednoduchý název (písmena, číslice, pomlčky), který prohlížeč povoluje, s hodnotou na jednom řádku.',
   'err.localRun':
-    'Váš místní server neodpověděl. Zkontrolujte, že stále běží a přijímá tuto stránku (Nastavení → Poskytovatelé → Místní server).',
+    'Váš server neodpověděl. Zkontrolujte, že stále běží a přijímá tuto stránku (Nastavení → Poskytovatelé).',
   'err.run':
     'Odpověď se nepodařilo dokončit. Zkuste to znovu; pokud se to opakuje, zkontrolujte poskytovatele a jeho modely v nastavení.',
   'tiers.title': 'Modely',

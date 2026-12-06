@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, listModels } from '../providers/registry.ts'
-import type { Credential, ProviderId } from '../providers/types.ts'
+import {
+  isServerProvider,
+  serverIdOf,
+  type Credential,
+  type ProviderId,
+  type ServerProviderId,
+} from '../providers/types.ts'
+import { voicesOn } from '../voice-clone/own.ts'
+import { readSettings, updateSettings } from './settings.ts'
 import { modelsStore } from '../models/store.ts'
 import { pickTiers } from '../models/tiers.ts'
 import { onOtherTabChange } from '../storage.ts'
@@ -12,6 +20,27 @@ import {
   removeCredential,
   saveCredential,
 } from './vault.ts'
+
+/**
+ * A server's own voices, before the server is removed: each made one deleted on the server where
+ * its API can (`deleteServerVoice`, with that server's credential - a failure is not a reason to
+ * keep the server), and each kept clip deleted here. The records go with the server's entry.
+ */
+const forgetServerVoices = async (provider: ServerProviderId): Promise<void> => {
+  const voices = voicesOn(readSettings().ownVoices, provider)
+  if (voices.length === 0) return
+  const credential = await getCredential(provider).catch(() => undefined)
+  // Lazy: the voice APIs and the clips' store are not part of the first script.
+  const [{ deleteServerVoice }, { forgetClip }] = await Promise.all([
+    import('../voice-clone/server.ts'),
+    import('../voice-clone/clips.ts'),
+  ])
+  for (const voice of voices) {
+    if (credential && voice.api !== 'named')
+      await deleteServerVoice({ credential, api: voice.api, name: voice.name }).catch(() => {})
+    await forgetClip(voice.name).catch(() => {})
+  }
+}
 
 /** Ask the browser not to evict the app's storage (keys, chats) under pressure: once, after a first key. */
 export const requestPersistence = (): void => {
@@ -61,7 +90,10 @@ export const useConnections = () => {
   /** Check the credential (a listing), then keep it and the listing. Throws a ProviderError. */
   const connect = useCallback(async (provider: ProviderId, credential: Credential) => {
     const listing = await listModels(provider, credential)
-    if (!pickTiers(provider, listing.models)) throw new ProviderError('no-models')
+    // One of the person's servers may make pictures or speak only (its listing said it has
+    // something to use); every other provider is for chat.
+    if (!isServerProvider(provider) && !pickTiers(provider, listing.models))
+      throw new ProviderError('no-models')
     const first = (await connectedProviders()).length === 0
     // The listing first, then the key: another tab that hears of the key finds the listing
     // there, and never asks the provider for it itself.
@@ -80,10 +112,20 @@ export const useConnections = () => {
   }, [])
 
   const remove = useCallback(async (provider: ProviderId) => {
+    // One of the person's servers: its own voices go with it - deleted on the server where its
+    // API can (with ITS key, before the key is deleted), and here.
+    if (isServerProvider(provider)) await forgetServerVoices(provider)
     await removeCredential(provider)
     await modelsStore.forget(provider)
     // A local provider's models go with it (gigabytes on the device).
     await PROVIDERS[provider].forget?.()
+    if (isServerProvider(provider)) {
+      const id = serverIdOf(provider)
+      updateSettings((stored) => ({
+        servers: stored.servers.filter((s) => s.id !== id),
+        ownVoices: stored.ownVoices.filter((v) => v.server !== id),
+      }))
+    }
     setConnected(await connectedProviders())
     bump(provider)
   }, [])

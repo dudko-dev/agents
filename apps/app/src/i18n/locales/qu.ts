@@ -18,8 +18,25 @@ const qu: Catalog = {
   'prov.qwen': 'Alibaba Cloudpa Qwen modelonkuna.',
   'prov.kimi': 'Moonshot AIpa Kimi modelonkuna.',
   'prov.local':
-    'Kikiykipa servidorniyki: Ollama, LM Studio, llama.cpp, vLLM. Sapanmanta mana llaveyuq; kay computadorapi kaptinqa, imapas mana computadoramanta lluqsinchu.',
-  'prov.localName': 'Kaypi servidor',
+    'Kikiykipa OpenAI-wan tupaq servidorkunayki - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, huk punku: huk otaq achkakuna, rimanakuypaq, siq’ikunapaq otaq rimaypaq. Sapa kuti mana llaveyuq; kay computadorapi, mana imapas lluqsinchu.',
+  'prov.localName': 'Servidorniyki (OpenAI-wan tupaq)',
+  'srv.add': 'Servidorta yapay',
+  'srv.edit': 'Allichay',
+  'srv.editTitle': '{server} allichay',
+  'srv.rowBlurb': 'Kikiykipa OpenAI-wan tupaq servidorniyki.',
+  'srv.removeConfirm':
+    '¿{server} qichuyta munankichu? Direccionnin, llavin, yapasqa umankuna, modelonkunap listan, kikinpa kunkankunapas kay aparatomanta pichasqa kanqa, chaypi ruwasqa kunkakunataq servidorpi pichasqa kanqa API-n atiptinqa.',
+  'srv.name': 'Suti',
+  'srv.nameHint': 'Imaynatam app kay servidorta sutichan, ahinata “Ollama” otaq “Siq’ikuna”.',
+  'srv.nameTaken': 'Huk servidorniykiña kay sutiyuq.',
+  'srv.addressHelp':
+    'https:// mayqin hostwanpas llamk’an. Ch’uya http:// localhost hinallataq 127.0.0.1-wan llamk’an: kay p’anqa https-wan kichakun, navegadortaq huk http direccionman mañakuyninkunata hark’an (chaqrusqa contenido).',
+  'srv.keepSecret':
+    'Ch’usaqta saqiy waqaychasqa chaninta hap’inaykipaq. Direccion kaqllam kaptinlla hap’ikun.',
+  'srv.headerName': 'Umap sutin',
+  'srv.headerValue': 'Chanin',
+  'srv.headerAdd': 'Umata yapay',
+  'srv.headerRemove': 'Kay umata qichuy',
   'prov.webllmName': 'Kay aparatopi rimanakuy',
   'prov.webllm':
     'Navegadoriykipi rimanakuy modelo, huk kutilla Hugging Face, GitHub-manta uraykachisqa: mana llaveyuq, qillqasqaykitaq aparatopi qhepakun. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
@@ -53,9 +70,9 @@ const qu: Catalog = {
   'key.speechModel': 'Rimay modelo (munaspaqa)',
   'key.speechModelHint':
     'Servidorniyki kunkawan ñawinchanan modelo (POST /v1/audio/speech), ahinataq tts-1-hd. Ch’usaq: listanpi chayta sutinpi niq maskakun.',
-  'key.voiceUrl': 'Kunka servidorpa tiyanan (munaspaqa)',
-  'key.voiceUrlHint':
-    'Rimay huk servidorniykipi llamk’aptinqa (openedai-speech, Chatterbox, vLLM-Omni): tiyanan, kikin kamachikunawan. Mana llavetachu chaskin. Ch’usaq: kay servidor.',
+  'key.headers': 'Yapasqa umakuna (munaspa)',
+  'key.headersHint':
+    'Kay servidorpa direccionninmanlla apachisqa - ahinata CF-Access-Client-Id, CF-Access-Client-Secret ima Cloudflare Access qhipanpi kaq punkupaq. Chay hina punkuqa CORS churanakuyninpi kay sitiop qallariynintapas saqinan.',
   'region.international': 'Hawa suyukuna',
   'region.singapore': 'Hawa suyukuna (Singapur)',
   'region.china': 'China',
@@ -131,9 +148,11 @@ const qu: Catalog = {
     'Servidorniyki huk tiyanapi siq’iwan kutichirqan. App-qa siq’ikunata servidor kikinmanta sapalla hap’in.',
   'err.localWindow': 'Contexto ventanaqa tokenkunap yupaynin, 2048-manta hanaqman.',
   'err.localNoModels':
-    'Servidorqa kutichin, ichaqa mana chat modelonnchu kan. Ñawpaqta hukta uraykachiy utaq churay (ollama pull llama3.2 hina).',
+    'Servidorqa kutichin, ichaqa mana ima llamk’achinapaq modelotapas rikuchinchu - nitaq rimanakuypaq, nitaq siq’ikunapaq, nitaq rimaypaq. Ñawpaqta hukta churay (ahinata ollama pull llama3.2).',
+  'err.localHeader':
+    'Kay umaqa mana apachiy atikunchu: {name}. Navegador saqisqan ch’uya sutita (qillqakuna, yupaykuna, siq’ikuna) huk siq’illapi chaninwan churay.',
   'err.localRun':
-    'Kaypi servidorniyki mana kutichirqanchu. Qhaway purichkanraqchus kay p’anqatapas chaskinchus (Kamachinakuna → Quqkuna → Kaypi servidor).',
+    'Servidorniyki mana kutichirqanchu. Qhaway llamk’achkanraqchu, kay p’anqatapas chaskichkanchu (Churanakuykuna → Quqkuna).',
   'err.run':
     'Kutichiyqa manam tukusqachu. Yapamanta ruway; sapa kuti kaqlla kaptinqa, proveedorta modelonkunatapas qhawariy configuracionpi.',
   'tiers.title': 'Modelokuna',

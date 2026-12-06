@@ -15,8 +15,25 @@ const sq: Catalog = {
   'prov.qwen': 'Modelet Qwen nga Alibaba Cloud.',
   'prov.kimi': 'Modelet Kimi nga Moonshot AI.',
   'prov.local':
-    'Serveri juaj: Ollama, LM Studio, llama.cpp, vLLM. Zakonisht pa çelës; nëse punon në këtë kompjuter, asgjë nuk largohet nga kompjuteri.',
-  'prov.localName': 'Server lokal',
+    'Serverat tuaj të përputhshëm me OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, një portë: një ose disa, për bisedë, figura ose të folur. Zakonisht pa çelës; në këtë kompjuter asgjë nuk largohet nga kompjuteri.',
+  'prov.localName': 'Serveri juaj (i përputhshëm me OpenAI)',
+  'srv.add': 'Shto një server',
+  'srv.edit': 'Ndrysho',
+  'srv.editTitle': 'Ndrysho {server}',
+  'srv.rowBlurb': 'Serveri juaj i përputhshëm me OpenAI.',
+  'srv.removeConfirm':
+    'Të hiqet {server}? Adresa, çelësi, kokat shtesë, lista e modeleve dhe zërat e vet fshihen nga kjo pajisje, dhe zërat e krijuar në të fshihen në server aty ku API i tij mundet.',
+  'srv.name': 'Emri',
+  'srv.nameHint': 'Si e quan aplikacioni këtë server, për shembull “Ollama” ose “Figura”.',
+  'srv.nameTaken': 'Një tjetër server i juaji e ka këtë emër.',
+  'srv.addressHelp':
+    'https:// funksionon me çdo host. http:// i thjeshtë funksionon vetëm me localhost dhe 127.0.0.1: kjo faqe ngarkohet me https dhe shfletuesi bllokon kërkesat e saj drejt çdo adrese tjetër http (përmbajtje e përzier).',
+  'srv.keepSecret':
+    'Lëreni bosh për të mbajtur vlerën e ruajtur. Mbahet vetëm sa kohë që adresa mbetet e njëjtë.',
+  'srv.headerName': 'Emri i kokës',
+  'srv.headerValue': 'Vlera',
+  'srv.headerAdd': 'Shto një kokë',
+  'srv.headerRemove': 'Hiqe këtë kokë',
   'prov.webllmName': 'Bisedë në këtë pajisje',
   'prov.webllm':
     'Një model bisede në shfletuesin tuaj, i shkarkuar një herë nga Hugging Face dhe GitHub: pa çelës, dhe ajo që i shkruani mbetet në pajisje. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
@@ -51,9 +68,9 @@ const sq: Catalog = {
   'key.speechModel': 'Modeli i të folurit (opsional)',
   'key.speechModelHint':
     'Modeli me të cilin serveri juaj lexon me zë (POST /v1/audio/speech), për shembull tts-1-hd. Bosh: në listë kërkohet një, emri i të cilit e thotë.',
-  'key.voiceUrl': 'Adresa e serverit të zërit (opsional)',
-  'key.voiceUrlHint':
-    'Nëse e folura punon në një server tjetër tuajin (openedai-speech, Chatterbox, vLLM-Omni): adresa e tij, me të njëjtat rregulla. Nuk merr asnjë çelës. Bosh: ky server.',
+  'key.headers': 'Koka shtesë (opsionale)',
+  'key.headersHint':
+    'Dërgohen vetëm te adresa e këtij serveri - për shembull CF-Access-Client-Id dhe CF-Access-Client-Secret për një portë pas Cloudflare Access. Një portë e tillë duhet të lejojë edhe origjinën e këtij sajti në parametrat CORS.',
   'region.international': 'Ndërkombëtar',
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
@@ -126,9 +143,11 @@ const sq: Catalog = {
     'Serveri juaj u përgjigj me një figurë në një adresë tjetër. Aplikacioni merr figura vetëm nga vetë serveri.',
   'err.localWindow': 'Dritarja e kontekstit është një numër tokenësh, nga 2.048 e lart.',
   'err.localNoModels':
-    'Serveri përgjigjet, por nuk ka asnjë model bisede. Shkarkoni ose ngarkoni një më parë (p.sh. ollama pull llama3.2).',
+    'Serveri përgjigjet, por nuk liston asnjë model të përdorshëm - as për bisedë, as për figura, as për të folur. Ngarkoni një më parë (për shembull ollama pull llama3.2).',
+  'err.localHeader':
+    'Kjo kokë nuk mund të dërgohet: {name}. Përdorni një emër të thjeshtë (shkronja, shifra, viza) që e lejon shfletuesi, me një vlerë në një rresht.',
   'err.localRun':
-    'Serveri juaj lokal nuk u përgjigj. Kontrolloni që ende punon dhe e pranon këtë faqe (Cilësimet → Ofruesit → Server lokal).',
+    'Serveri juaj nuk u përgjigj. Kontrolloni që punon ende dhe e pranon këtë faqe (Cilësimet → Ofruesit).',
   'err.run':
     'Përgjigjja nuk mund të përfundohej. Provoni sërish; nëse përsëritet, kontrolloni ofruesin dhe modelet e tij te cilësimet.',
   'tiers.title': 'Modelet',

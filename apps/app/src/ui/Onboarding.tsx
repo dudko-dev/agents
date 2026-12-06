@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { host } from '#app-host'
 import { useI18n } from '../i18n/react.tsx'
-import { PROVIDERS, PROVIDER_ORDER } from '../providers/registry.ts'
+import { PROVIDERS, newServerProvider, providerRows } from '../providers/registry.ts'
 import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { InstallButton } from './Install.tsx'
@@ -61,15 +61,27 @@ export const ProviderPicker = ({
         {t('onb.pick')}
       </h2>
       <ul className="providers" role="list">
-        {PROVIDER_ORDER.map((id) => (
-          <li key={id}>
-            <button type="button" className="provider" onClick={() => onPick(id)}>
-              <span className="provider__name">{PROVIDERS[id].label}</span>
-              <span className="provider__blurb">{t(PROVIDERS[id].blurb)}</span>
-              {connected.includes(id) && <span className="badge">{t('set.connected')}</span>}
-            </button>
-          </li>
-        ))}
+        {providerRows(connected).map((row) => {
+          // "Your server": a new one of the person's servers, with an id of its own.
+          const id = row === 'add-server' ? undefined : row
+          const def = id ? PROVIDERS[id] : PROVIDERS.local
+          return (
+            <li key={row}>
+              <button
+                type="button"
+                className="provider"
+                data-testid={row === 'add-server' ? 'add-server' : undefined}
+                onClick={() => onPick(id ?? newServerProvider())}
+              >
+                <span className="provider__name">{def.label}</span>
+                <span className="provider__blurb">{t(def.blurb)}</span>
+                {id && connected.includes(id) && (
+                  <span className="badge">{t('set.connected')}</span>
+                )}
+              </button>
+            </li>
+          )
+        })}
       </ul>
     </section>
   )

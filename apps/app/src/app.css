@@ -682,6 +682,51 @@ h1 {
   overflow-wrap: anywhere;
 }
 
+/* A server's extra headers: a name and a masked value per row - one line on a wide screen, the
+   name above its value on a phone (no sideways scroll at 320 px). */
+.headers {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.headers > legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.headers__row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.headers__row .input {
+  min-width: 0;
+}
+
+/* Every control of Settings' forms at least 40 px tall. */
+.headers .btn {
+  min-height: 40px;
+}
+
+.headers__remove {
+  min-width: 40px;
+}
+
+@media (max-width: 480px) {
+  .headers__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .headers__value {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
 /* The local server's help: commands wrap at any width (no sideways scroll at 320 px). */
 .localhelp {
   border: 1px solid var(--c-border);

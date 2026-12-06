@@ -287,7 +287,7 @@ describe("Google's section: the newest models, not the listing's order", () => {
   test("the person's own models keep the order their listing gives (a size is not a release)", () => {
     const listed = (...ids: string[]) => ids.map((id) => ({ id, label: id, tools: true }))
     for (const [provider, own] of [
-      ['local', listed('qwen2.5:7b', 'llama3.1:70b', 'phi4:14b')],
+      ['local:main', listed('qwen2.5:7b', 'llama3.1:70b', 'phi4:14b')],
       // On this device every model is in a size class (`onDeviceClass`): still not a release.
       [
         'webllm',

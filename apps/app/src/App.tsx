@@ -16,10 +16,16 @@ import {
   type RoleModel,
 } from './models/roles.ts'
 import { useListings, useModels } from './models/store.ts'
+import { pickTiers } from './models/tiers.ts'
 import { host } from '#app-host'
 import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen } from './nav.ts'
 import { PROVIDERS } from './providers/registry.ts'
-import type { Credential, ProviderId } from './providers/types.ts'
+import {
+  isServerProvider,
+  serverIdOf,
+  type Credential,
+  type ProviderId,
+} from './providers/types.ts'
 import { useInstall } from './pwa/use-install.ts'
 import { useUpdate } from './pwa/use-update.ts'
 import type { Replaced } from './state/other-tabs.ts'
@@ -50,7 +56,7 @@ import {
   DEVICE_EMBEDDING_MODEL,
   DEVICE_IMAGE_MODEL,
 } from './device-models/models.ts'
-import { KeyForm } from './ui/KeyForm.tsx'
+import { KeyForm, ServerKeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
 import { LegalLinks, OnboardingIntro, Page, ProviderPicker } from './ui/Onboarding.tsx'
 import { ScreenHead } from './ui/ScreenHead.tsx'
@@ -208,9 +214,22 @@ export const App = ({
   )
 
   const { connected } = connections
+  // The listings of every connected provider: each role may be any of their models.
+  const all = useListings(connected)
+  // The providers that can chat: every one but a server of pictures or speech only (its listing,
+  // once read, has no chat model) - such a server never answers in the chat.
+  const chatting = useMemo(
+    () =>
+      connected.filter((p) => {
+        if (!isServerProvider(p)) return true
+        const listing = all.listings.find((l) => l.provider === p)
+        return !listing || Boolean(pickTiers(p, listing.models))
+      }),
+    [connected, all.listings],
+  )
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
   const chosen = settings.roles.chat
-  const operator = chosen && connected.includes(chosen) ? chosen : connected[0]
+  const operator = chosen && chatting.includes(chosen) ? chosen : chatting[0]
 
   // Where to start, once the vault is read: the chat if a provider is connected.
   const [started, setStarted] = useState(false)
@@ -221,8 +240,6 @@ export const App = ({
     if (openMcp) open({ name: 'settings' })
   }, [connections.loaded, started, start, open, openMcp])
 
-  // The listings of every connected provider: each role may be any of their models.
-  const all = useListings(connected)
   const operatorRecord = operator ? all.entries[connected.indexOf(operator)]?.record : undefined
   // The person's choice per role; before settings version 4, ids of the chat provider's own.
   const choices = useMemo(
@@ -544,6 +561,17 @@ export const App = ({
   const [running, setRunning] = useState(false)
   const updating = useUpdate(running)
 
+  // One of the person's servers named (added, or renamed in its form): its entry in the list.
+  const nameServer = (provider: ProviderId, name: string) => {
+    if (!isServerProvider(provider)) return
+    const id = serverIdOf(provider)
+    update((stored) => ({
+      servers: stored.servers.some((s) => s.id === id)
+        ? stored.servers.map((s) => (s.id === id ? { ...s, name } : s))
+        : [...stored.servers, { id, name }],
+    }))
+  }
+
   const connect = async (provider: ProviderId, credential: Credential) => {
     await connections.connect(provider, credential)
     // Connecting "Chat on this device" is a download, not a choice: it becomes the chat's provider only
@@ -648,13 +676,27 @@ export const App = ({
     return (
       <Page
         install={install}
-        head={head(t('key.title', { provider: PROVIDERS[screen.provider].label }))}
+        head={head(
+          isServerProvider(screen.provider) && connected.includes(screen.provider)
+            ? t('srv.editTitle', { server: PROVIDERS[screen.provider].label })
+            : t('key.title', { provider: PROVIDERS[screen.provider].label }),
+        )}
       >
         {banner}
-        <KeyForm
-          provider={screen.provider}
-          onConnect={(credential) => connect(screen.provider, credential)}
-        />
+        {isServerProvider(screen.provider) ? (
+          <ServerKeyForm
+            key={screen.provider}
+            provider={screen.provider}
+            connected={connected.includes(screen.provider)}
+            onConnect={(credential) => connect(screen.provider, credential)}
+            onName={(name) => nameServer(screen.provider, name)}
+          />
+        ) : (
+          <KeyForm
+            provider={screen.provider}
+            onConnect={(credential) => connect(screen.provider, credential)}
+          />
+        )}
       </Page>
     )
   }

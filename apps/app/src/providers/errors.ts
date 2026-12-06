@@ -35,6 +35,7 @@ export type ProviderErrorCode =
   | 'local-no-models'
   /** The window typed is not a number of tokens in range. */
   | 'local-window'
+  | 'local-header'
 
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode
@@ -100,6 +101,7 @@ export const errorMessageKey = (code: ProviderErrorCode): MessageKey =>
       'local-url-outside': 'err.localUrlOutside',
       'local-image-elsewhere': 'err.localImageElsewhere',
       'local-window': 'err.localWindow',
+      'local-header': 'err.localHeader',
       'local-no-models': 'err.localNoModels',
     }) as const
   )[code]

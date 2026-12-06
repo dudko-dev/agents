@@ -15,7 +15,7 @@ import { loadCatalog } from './catalogs.ts'
 import { detectLocale, type Locale } from './detect.ts'
 import { en, type Catalog } from './en.ts'
 import { createTranslator, type Translate } from './format.ts'
-import { setLocalServerName } from '../providers/local.ts'
+import { setServerKindName } from '../providers/servers.ts'
 import { setOnDeviceName } from '../providers/webllm.ts'
 
 export interface I18n {
@@ -70,9 +70,10 @@ export const I18nProvider = ({
   const detected = useMemo(browserLocale, [])
   const t = useMemo(() => {
     const translate = createTranslator(state.locale, state.catalog, en)
-    // The providers whose names are words, not brands ("Local server", "On this device"): read in
-    // this language wherever a provider's name is shown (`PROVIDERS.local.label`, `.webllm.label`).
-    setLocalServerName(translate('prov.localName'))
+    // The providers whose names are words, not brands ("Your server", "On this device"): read in
+    // this language wherever a provider's name is shown (`PROVIDERS.local.label` - and a server
+    // the person did not name -, `.webllm.label`).
+    setServerKindName(translate('prov.localName'))
     setOnDeviceName(translate('prov.webllmName'))
     return translate
   }, [state])

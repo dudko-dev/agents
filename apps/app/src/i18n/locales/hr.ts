@@ -15,8 +15,25 @@ const hr: Catalog = {
   'prov.qwen': 'Modeli Qwen tvrtke Alibaba Cloud.',
   'prov.kimi': 'Modeli Kimi tvrtke Moonshot AI.',
   'prov.local':
-    'Vaš vlastiti poslužitelj: Ollama, LM Studio, llama.cpp, vLLM. Obično bez ključa; ako radi na ovom računalu, ništa ne napušta računalo.',
-  'prov.localName': 'Lokalni poslužitelj',
+    'Vaši vlastiti poslužitelji kompatibilni s OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, pristupnik: jedan ili više, za razgovor, slike ili govor. Obično bez ključa; na ovom računalu ništa ne napušta računalo.',
+  'prov.localName': 'Vaš poslužitelj (kompatibilan s OpenAI)',
+  'srv.add': 'Dodaj poslužitelj',
+  'srv.edit': 'Uredi',
+  'srv.editTitle': 'Uredi {server}',
+  'srv.rowBlurb': 'Vaš vlastiti poslužitelj kompatibilan s OpenAI.',
+  'srv.removeConfirm':
+    'Ukloniti {server}? Njegova adresa, ključ, dodatna zaglavlja, popis modela i vlastiti glasovi brišu se s ovog uređaja, a glasovi stvoreni na njemu brišu se na poslužitelju gdje to njegov API može.',
+  'srv.name': 'Naziv',
+  'srv.nameHint': 'Kako aplikacija zove ovaj poslužitelj, na primjer „Ollama” ili „Slike”.',
+  'srv.nameTaken': 'Drugi vaš poslužitelj već ima ovaj naziv.',
+  'srv.addressHelp':
+    'https:// radi s bilo kojim hostom. Obični http:// radi samo s localhost i 127.0.0.1: ova se stranica učitava preko https-a, a preglednik blokira njezine zahtjeve na bilo koju drugu http adresu (miješani sadržaj).',
+  'srv.keepSecret':
+    'Ostavite prazno da zadržite spremljenu vrijednost. Ostaje samo dok je adresa ista.',
+  'srv.headerName': 'Naziv zaglavlja',
+  'srv.headerValue': 'Vrijednost',
+  'srv.headerAdd': 'Dodaj zaglavlje',
+  'srv.headerRemove': 'Ukloni ovo zaglavlje',
   'prov.webllmName': 'Razgovor na ovom uređaju',
   'prov.webllm':
     'Model za razgovor u vašem pregledniku, jednom preuzet s Hugging Facea i GitHuba: bez ključa, a ono što mu napišete ostaje na uređaju. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
@@ -51,9 +68,9 @@ const hr: Catalog = {
   'key.speechModel': 'Govorni model (neobavezno)',
   'key.speechModelHint':
     'Model kojim vaš poslužitelj čita naglas (POST /v1/audio/speech), na primjer tts-1-hd. Prazno: na popisu se traži model čiji naziv to kaže.',
-  'key.voiceUrl': 'Adresa glasovnog poslužitelja (neobavezno)',
-  'key.voiceUrlHint':
-    'Ako govor radi na drugom vašem poslužitelju (openedai-speech, Chatterbox, vLLM-Omni): njegova adresa, po istim pravilima. Ne dobiva ključ. Prazno: ovaj poslužitelj.',
+  'key.headers': 'Dodatna zaglavlja (neobavezno)',
+  'key.headersHint':
+    'Šalju se samo na adresu ovog poslužitelja - na primjer CF-Access-Client-Id i CF-Access-Client-Secret za pristupnik iza Cloudflare Accessa. Takav pristupnik mora u postavkama CORS-a dopustiti i podrijetlo ove stranice.',
   'region.international': 'Međunarodna',
   'region.singapore': 'Međunarodna (Singapur)',
   'region.china': 'Kina',
@@ -126,9 +143,11 @@ const hr: Catalog = {
     'Vaš je poslužitelj odgovorio slikom na drugoj adresi. Aplikacija uzima slike samo sa samog poslužitelja.',
   'err.localWindow': 'Kontekstni prozor je broj tokena, od 2.048 naviše.',
   'err.localNoModels':
-    'Poslužitelj odgovara, ali nema nijedan model za razgovor. Najprije preuzmite ili učitajte jedan (npr. ollama pull llama3.2).',
+    'Poslužitelj odgovara, ali ne navodi nijedan upotrebljiv model - ni za razgovor, ni za slike, ni za govor. Najprije učitajte neki (na primjer ollama pull llama3.2).',
+  'err.localHeader':
+    'Ovo se zaglavlje ne može poslati: {name}. Koristite jednostavan naziv (slova, znamenke, crtice) koji preglednik dopušta, s vrijednošću u jednom retku.',
   'err.localRun':
-    'Vaš lokalni poslužitelj nije odgovorio. Provjerite radi li još i prihvaća li ovu stranicu (Postavke → Pružatelji → Lokalni poslužitelj).',
+    'Vaš poslužitelj nije odgovorio. Provjerite radi li još i prihvaća li ovu stranicu (Postavke → Pružatelji).',
   'err.run':
     'Odgovor nije bilo moguće dovršiti. Pokušajte ponovno; ako se ponavlja, provjerite pružatelja i njegove modele u postavkama.',
   'tiers.title': 'Modeli',

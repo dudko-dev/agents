@@ -15,8 +15,25 @@ const de: Catalog = {
   'prov.qwen': 'Qwen-Modelle von Alibaba Cloud.',
   'prov.kimi': 'Kimi-Modelle von Moonshot AI.',
   'prov.local':
-    'Ihr eigener Server: Ollama, LM Studio, llama.cpp, vLLM. Meist ohne Schlüssel; läuft er auf diesem Computer, verlässt nichts den Computer.',
-  'prov.localName': 'Lokaler Server',
+    'Ihre eigenen OpenAI-kompatiblen Server - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, ein Gateway: einer oder mehrere, für Chat, Bilder oder Sprache. Meist ohne Schlüssel; auf diesem Computer verlässt nichts den Computer.',
+  'prov.localName': 'Ihr Server (OpenAI-kompatibel)',
+  'srv.add': 'Server hinzufügen',
+  'srv.edit': 'Bearbeiten',
+  'srv.editTitle': '{server} bearbeiten',
+  'srv.rowBlurb': 'Ihr eigener OpenAI-kompatibler Server.',
+  'srv.removeConfirm':
+    '{server} entfernen? Adresse, Schlüssel, zusätzliche Header, Modellliste und eigene Stimmen werden von diesem Gerät gelöscht, und die dort erstellten Stimmen werden auf dem Server gelöscht, wo seine API das kann.',
+  'srv.name': 'Name',
+  'srv.nameHint': 'Wie die App diesen Server nennt, zum Beispiel „Ollama“ oder „Bilder“.',
+  'srv.nameTaken': 'Einer Ihrer anderen Server hat diesen Namen.',
+  'srv.addressHelp':
+    'https:// funktioniert mit jedem Host. Einfaches http:// nur mit localhost und 127.0.0.1: Diese Seite wird über https geladen, und der Browser blockiert von dort Anfragen an jede andere http-Adresse (gemischte Inhalte).',
+  'srv.keepSecret':
+    'Leer lassen, um den gespeicherten Wert zu behalten. Er bleibt nur, solange die Adresse gleich bleibt.',
+  'srv.headerName': 'Header-Name',
+  'srv.headerValue': 'Wert',
+  'srv.headerAdd': 'Header hinzufügen',
+  'srv.headerRemove': 'Diesen Header entfernen',
   'prov.webllmName': 'Chat auf diesem Gerät',
   'prov.webllm':
     'Ein Chatmodell in Ihrem Browser, einmal von Hugging Face und GitHub geladen: kein Schlüssel, und was Sie ihm schreiben, bleibt auf dem Gerät. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
@@ -52,9 +69,9 @@ const de: Catalog = {
   'key.speechModel': 'Sprachmodell (optional)',
   'key.speechModelHint':
     'Das Modell, mit dem Ihr Server vorliest (POST /v1/audio/speech), zum Beispiel tts-1-hd. Leer: eines, dessen Name es sagt, wird in seiner Liste gefunden.',
-  'key.voiceUrl': 'Adresse des Sprachservers (optional)',
-  'key.voiceUrlHint':
-    'Wenn die Sprache auf einem anderen Ihrer Server läuft (openedai-speech, Chatterbox, vLLM-Omni): seine Adresse, nach denselben Regeln. Er erhält keinen Schlüssel. Leer: dieser Server.',
+  'key.headers': 'Zusätzliche Header (optional)',
+  'key.headersHint':
+    'Nur an die Adresse dieses Servers gesendet - zum Beispiel CF-Access-Client-Id und CF-Access-Client-Secret für ein Gateway hinter Cloudflare Access. Ein solches Gateway muss in seinen CORS-Einstellungen auch die Herkunft dieser Seite erlauben.',
   'region.international': 'International',
   'region.singapore': 'International (Singapur)',
   'region.china': 'China',
@@ -132,9 +149,11 @@ const de: Catalog = {
     'Ihr Server hat mit einem Bild unter einer anderen Adresse geantwortet. Die App holt Bilder nur vom Server selbst.',
   'err.localWindow': 'Das Kontextfenster ist eine Anzahl Token, ab 2.048.',
   'err.localNoModels':
-    'Der Server antwortet, nennt aber kein Chatmodell. Laden Sie zuerst eines (zum Beispiel ollama pull llama3.2).',
+    'Der Server antwortet, nennt aber kein nutzbares Modell - kein Chat-, Bild- oder Sprachmodell. Laden Sie zuerst eines (zum Beispiel ollama pull llama3.2).',
+  'err.localHeader':
+    'Dieser Header kann nicht gesendet werden: {name}. Verwenden Sie einen einfachen Namen (Buchstaben, Ziffern, Bindestriche), den der Browser erlaubt, mit einem Wert in einer Zeile.',
   'err.localRun':
-    'Ihr lokaler Server hat nicht geantwortet. Prüfen Sie, ob er noch läuft und diese Seite erlaubt (Einstellungen → Anbieter → Lokaler Server).',
+    'Ihr Server hat nicht geantwortet. Prüfen Sie, ob er noch läuft und diese Seite erlaubt (Einstellungen → Anbieter).',
   'err.run':
     'Die Antwort konnte nicht fertiggestellt werden. Versuchen Sie es erneut; passiert es wieder, prüfen Sie den Anbieter und seine Modelle in den Einstellungen.',
   'tiers.title': 'Modelle',

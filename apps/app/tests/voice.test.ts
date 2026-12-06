@@ -13,7 +13,11 @@ import {
 } from '../src/models/voice.ts'
 import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { parseOpenAIModels } from '../src/providers/list/openai.ts'
-import { PROVIDERS, PROVIDER_ORDER } from '../src/providers/registry.ts'
+import { PROVIDERS, PROVIDER_ORDER as KINDS } from '../src/providers/registry.ts'
+import type { ProviderId as Id } from '../src/providers/types.ts'
+
+/** The picker's order, the person's server as one of them (`local:main`). */
+const PROVIDER_ORDER = KINDS.map((k) => (k === 'local' ? 'local:main' : k)) as Id[]
 import type { Credential, ProviderId } from '../src/providers/types.ts'
 import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
 

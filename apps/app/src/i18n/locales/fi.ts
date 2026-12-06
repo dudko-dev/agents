@@ -15,8 +15,25 @@ const fi: Catalog = {
   'prov.qwen': 'Alibaba Cloudin Qwen-mallit.',
   'prov.kimi': 'Moonshot AI:n Kimi-mallit.',
   'prov.local':
-    'Oma palvelimesi: Ollama, LM Studio, llama.cpp, vLLM. Yleensä ei avainta; jos se on tällä tietokoneella, mikään ei lähde tietokoneelta.',
-  'prov.localName': 'Paikallinen palvelin',
+    'Omat OpenAI-yhteensopivat palvelimesi - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, yhdyskäytävä: yksi tai useampi, keskusteluun, kuviin tai puheeseen. Yleensä ilman avainta; tällä tietokoneella mikään ei poistu koneelta.',
+  'prov.localName': 'Oma palvelimesi (OpenAI-yhteensopiva)',
+  'srv.add': 'Lisää palvelin',
+  'srv.edit': 'Muokkaa',
+  'srv.editTitle': 'Muokkaa: {server}',
+  'srv.rowBlurb': 'Oma OpenAI-yhteensopiva palvelimesi.',
+  'srv.removeConfirm':
+    'Poistetaanko {server}? Sen osoite, avain, lisäotsakkeet, malliluettelo ja omat äänet poistetaan tältä laitteelta, ja sillä tehdyt äänet poistetaan palvelimelta, jos sen API pystyy siihen.',
+  'srv.name': 'Nimi',
+  'srv.nameHint': 'Millä nimellä sovellus kutsuu palvelinta, esimerkiksi ”Ollama” tai ”Kuvat”.',
+  'srv.nameTaken': 'Toisella palvelimellasi on jo tämä nimi.',
+  'srv.addressHelp':
+    'https:// toimii minkä tahansa isännän kanssa. Pelkkä http:// toimii vain osoitteilla localhost ja 127.0.0.1: tämä sivu ladataan https:n kautta, ja selain estää sen pyynnöt kaikkiin muihin http-osoitteisiin (sekasisältö).',
+  'srv.keepSecret':
+    'Jätä tyhjäksi säilyttääksesi tallennetun arvon. Se säilyy vain, niin kauan kuin osoite on sama.',
+  'srv.headerName': 'Otsakkeen nimi',
+  'srv.headerValue': 'Arvo',
+  'srv.headerAdd': 'Lisää otsake',
+  'srv.headerRemove': 'Poista tämä otsake',
   'prov.webllmName': 'Keskustelu tällä laitteella',
   'prov.webllm':
     'Keskustelumalli selaimessasi, ladattu kerran Hugging Facesta ja GitHubista: ei avainta, ja mitä sille kirjoitat, pysyy laitteella. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
@@ -51,9 +68,9 @@ const fi: Catalog = {
   'key.speechModel': 'Puhemalli (valinnainen)',
   'key.speechModelHint':
     'Malli, jolla palvelimesi lukee ääneen (POST /v1/audio/speech), esimerkiksi tts-1-hd. Tyhjä: listasta etsitään malli, jonka nimi kertoo sen.',
-  'key.voiceUrl': 'Puhepalvelimen osoite (valinnainen)',
-  'key.voiceUrlHint':
-    'Jos puhe toimii toisella palvelimellasi (openedai-speech, Chatterbox, vLLM-Omni): sen osoite samoin säännöin. Se ei saa avainta. Tyhjä: tämä palvelin.',
+  'key.headers': 'Lisäotsakkeet (valinnainen)',
+  'key.headersHint':
+    'Lähetetään vain tämän palvelimen osoitteeseen - esimerkiksi CF-Access-Client-Id ja CF-Access-Client-Secret Cloudflare Accessin takana olevalle yhdyskäytävälle. Sellaisen yhdyskäytävän on myös sallittava tämän sivuston alkuperä CORS-asetuksissaan.',
   'region.international': 'Kansainvälinen',
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
@@ -129,9 +146,11 @@ const fi: Catalog = {
     'Palvelimesi vastasi kuvalla toisessa osoitteessa. Sovellus hakee kuvia vain itse palvelimelta.',
   'err.localWindow': 'Konteksti-ikkuna on tokenien määrä, vähintään 2 048.',
   'err.localNoModels':
-    'Palvelin vastaa, mutta siinä ei ole keskustelumallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',
+    'Palvelin vastaa, mutta ei luettele yhtään käyttökelpoista mallia - ei keskustelu-, kuva- eikä puhemallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',
+  'err.localHeader':
+    'Tätä otsaketta ei voi lähettää: {name}. Käytä yksinkertaista nimeä (kirjaimia, numeroita, väliviivoja), jonka selain sallii, ja yksirivistä arvoa.',
   'err.localRun':
-    'Paikallinen palvelimesi ei vastannut. Tarkista, että se on yhä käynnissä ja sallii tämän sivun (Asetukset → Tarjoajat → Paikallinen palvelin).',
+    'Palvelimesi ei vastannut. Tarkista, että se on yhä käynnissä ja hyväksyy tämän sivun (Asetukset → Palveluntarjoajat).',
   'err.run':
     'Vastausta ei voitu viedä loppuun. Yritä uudelleen; jos sama toistuu, tarkista palveluntarjoaja ja sen mallit asetuksista.',
   'tiers.title': 'Mallit',

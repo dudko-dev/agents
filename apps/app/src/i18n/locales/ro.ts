@@ -15,8 +15,25 @@ const ro: Catalog = {
   'prov.qwen': 'Modele Qwen de la Alibaba Cloud.',
   'prov.kimi': 'Modele Kimi de la Moonshot AI.',
   'prov.local':
-    'Propriul tău server: Ollama, LM Studio, llama.cpp, vLLM. De obicei fără cheie; dacă rulează pe acest computer, nimic nu iese din computer.',
-  'prov.localName': 'Server local',
+    'Propriile tale servere compatibile OpenAI - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, un gateway: unul sau mai multe, pentru chat, imagini sau voce. De obicei fără cheie; pe acest computer nimic nu iese din computer.',
+  'prov.localName': 'Serverul tău (compatibil OpenAI)',
+  'srv.add': 'Adaugă un server',
+  'srv.edit': 'Editează',
+  'srv.editTitle': 'Editează {server}',
+  'srv.rowBlurb': 'Propriul tău server compatibil OpenAI.',
+  'srv.removeConfirm':
+    'Elimini {server}? Adresa, cheia, antetele suplimentare, lista de modele și vocile proprii sunt șterse de pe acest dispozitiv, iar vocile create pe el sunt șterse pe server acolo unde API-ul său poate.',
+  'srv.name': 'Nume',
+  'srv.nameHint': 'Cum numește aplicația acest server, de exemplu „Ollama” sau „Imagini”.',
+  'srv.nameTaken': 'Alt server al tău are deja acest nume.',
+  'srv.addressHelp':
+    'https:// funcționează cu orice gazdă. http:// simplu funcționează doar cu localhost și 127.0.0.1: această pagină e servită prin https, iar browserul blochează cererile ei către orice altă adresă http (conținut mixt).',
+  'srv.keepSecret':
+    'Lasă gol pentru a păstra valoarea salvată. Rămâne doar cât timp adresa e aceeași.',
+  'srv.headerName': 'Numele antetului',
+  'srv.headerValue': 'Valoare',
+  'srv.headerAdd': 'Adaugă un antet',
+  'srv.headerRemove': 'Elimină acest antet',
   'prov.webllmName': 'Chat pe acest dispozitiv',
   'prov.webllm':
     'Un model de chat în browserul tău, descărcat o dată de pe Hugging Face și GitHub: fără cheie, iar ce îi scrii rămâne pe dispozitiv. Doar chat - fără imagini, căutare pe web sau voce prin el.',
@@ -51,9 +68,9 @@ const ro: Catalog = {
   'key.speechModel': 'Model de vorbire (opțional)',
   'key.speechModelHint':
     'Modelul cu care serverul tău citește cu voce tare (POST /v1/audio/speech), de exemplu tts-1-hd. Gol: se caută în listă unul al cărui nume o spune.',
-  'key.voiceUrl': 'Adresa serverului de voce (opțional)',
-  'key.voiceUrlHint':
-    'Dacă vorbirea rulează pe alt server al tău (openedai-speech, Chatterbox, vLLM-Omni): adresa lui, după aceleași reguli. Nu primește nicio cheie. Gol: acest server.',
+  'key.headers': 'Antete suplimentare (opțional)',
+  'key.headersHint':
+    'Trimise doar la adresa acestui server - de exemplu CF-Access-Client-Id și CF-Access-Client-Secret pentru un gateway în spatele Cloudflare Access. Un astfel de gateway trebuie să permită și originea acestui site în setările CORS.',
   'region.international': 'Internațional',
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
@@ -129,9 +146,11 @@ const ro: Catalog = {
     'Serverul tău a răspuns cu o imagine la altă adresă. Aplicația ia imagini doar de la serverul însuși.',
   'err.localWindow': 'Fereastra de context este un număr de tokeni, de la 2.048 în sus.',
   'err.localNoModels':
-    'Serverul răspunde, dar nu are niciun model de chat. Descarcă sau încarcă unul mai întâi (de exemplu ollama pull llama3.2).',
+    'Serverul răspunde, dar nu listează niciun model utilizabil - nici de chat, nici de imagini, nici de voce. Încarcă mai întâi unul (de exemplu ollama pull llama3.2).',
+  'err.localHeader':
+    'Acest antet nu poate fi trimis: {name}. Folosește un nume simplu (litere, cifre, cratime) permis de browser, cu o valoare pe un singur rând.',
   'err.localRun':
-    'Serverul tău local nu a răspuns. Verifică dacă încă rulează și acceptă această pagină (Setări → Furnizori → Server local).',
+    'Serverul tău nu a răspuns. Verifică dacă încă rulează și acceptă această pagină (Setări → Furnizori).',
   'err.run':
     'Răspunsul nu a putut fi terminat. Încercați din nou; dacă se repetă, verificați furnizorul și modelele lui în setări.',
   'tiers.title': 'Modele',

@@ -3,6 +3,10 @@ import type { LessonProblem } from '../memory/lessons.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
 import { MCP_LIMITS, serverNameOf } from '../mcp/servers.ts'
 import { isOnDeviceProvider, type Credential, type ProviderId } from '../providers/types.ts'
+import { MAX_SERVERS } from '../providers/servers.ts'
+import { LEGACY_PROVIDER, MAIN } from '../state/servers-migrate.ts'
+
+const LEGACY = LEGACY_PROVIDER as unknown as ProviderId
 import type { AppSettings } from '../state/settings.ts'
 import type { BackupLesson, BackupSkill, ModelChoices } from './format.ts'
 import { backupFiles, type BackupChat, type CheckedKeys, type OpenedBackup } from './read.ts'
@@ -336,7 +340,10 @@ const restoreModels = (models: ModelChoices[], target: RestoreTarget) =>
   allOrNothing(async (undo) => {
     // Never the choices of "Chat on this device": its models are the ones downloaded to the device the
     // backup was made on (`checkKeys` leaves its connection out the same way).
-    models = models.filter((choices) => !isOnDeviceProvider(choices.provider))
+    models = models
+      .filter((choices) => !isOnDeviceProvider(choices.provider))
+      // The one "Local server" of a backup from before several servers is the first of them.
+      .map((choices) => (choices.provider === LEGACY ? { ...choices, provider: MAIN } : choices))
     for (const choices of models) {
       const before = await target.models.get(choices.provider)
       undo(() => target.models.reset(choices.provider, before))
@@ -350,7 +357,10 @@ const restoreKeys = (keys: CheckedKeys, target: RestoreTarget) =>
     const counts = { added: 0, kept: 0 }
     const here = await target.credentials.connected()
     for (const [id, credential] of Object.entries(keys.providers) as [ProviderId, Credential][]) {
-      if (here.includes(id)) {
+      // A backup from before several servers: its "Local server" (`local`) is restored under its
+      // old ref and moved when the app starts again (`moveLegacyServer`) - kept while the first
+      // server is here.
+      if (here.includes(id) || (id === LEGACY && here.includes(MAIN))) {
         counts.kept += 1
         continue
       }
@@ -386,7 +396,14 @@ export const restoreBackup = async (
     result.settings = await allOrNothing(async (undo) => {
       const before = target.settings.read()
       undo(async () => target.settings.write(before))
-      target.settings.write(settings)
+      // The servers here stay named as they are (their keys are kept): the backup's are added.
+      target.settings.write({
+        ...settings,
+        servers: [
+          ...before.servers,
+          ...settings.servers.filter((s) => !before.servers.some((b) => b.id === s.id)),
+        ].slice(0, MAX_SERVERS),
+      })
       return { restored: 1 }
     })
   }

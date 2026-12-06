@@ -54,7 +54,7 @@ const watchHosts = (page: Page, allowed: () => string[]) => {
 
 const openForm = async (page: Page) => {
   await page.goto('./')
-  await page.getByRole('button', { name: /^Local server/ }).click()
+  await page.getByRole('button', { name: /^Your server/ }).click()
 }
 
 let server: LocalLlm | undefined
@@ -180,7 +180,7 @@ test('CORS refused: the server answers, but not to this page - said in words, wi
   expect(server.requests.some((r) => r.method === 'OPTIONS')).toBe(true)
   // Nothing was stored: the start screen still has no provider.
   await page.goto('./')
-  await expect(page.getByRole('button', { name: /^Local server/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Your server/ })).toBeVisible()
 })
 
 test('nothing listening, and an address refused before any request - each in words', async ({

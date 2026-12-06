@@ -6,6 +6,16 @@ import { ZIP_LIMITS } from '../files/zip.ts'
 import { MCP_LIMITS, isHeaderValue, parseRecords, serverNameOf } from '../mcp/servers.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
 import { PROVIDERS } from '../providers/registry.ts'
+import { LOCAL_FIELDS, localHeadersOf } from '../providers/local.ts'
+import type { ProviderDef } from '../providers/def.ts'
+
+/** The one "Local server" as backups before several servers hold it: its fields then. */
+const LEGACY_DEF = {
+  fields: [
+    ...LOCAL_FIELDS.filter((f) => f.name !== 'headers'),
+    { name: 'voiceUrl', label: 'key.baseUrl', secret: false, required: false },
+  ],
+} as unknown as ProviderDef
 import { isProviderId, type Credential, type ProviderId } from '../providers/types.ts'
 import { FACT_ID, checkFact, type Fact } from '../memory/facts.ts'
 import { LESSON_LIMITS, checkLesson } from '../memory/lessons.ts'
@@ -271,8 +281,11 @@ export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[])
   const damaged = () => new KeysError('damaged', 'the keys do not fit this backup')
   const providers: CheckedKeys['providers'] = {}
   for (const [id, fields] of Object.entries(plain.providers)) {
-    if (!isProviderId(id)) throw damaged()
-    const def = PROVIDERS[id]
+    // A backup from before several servers holds its one "Local server" as `local` - with
+    // "Speech on another server" (`voiceUrl`) among its fields; moved when the app starts again.
+    const legacy = id === 'local'
+    if (!legacy && !isProviderId(id)) throw damaged()
+    const def = legacy ? LEGACY_DEF : PROVIDERS[id as ProviderId]
     // "Chat on this device" holds no key: its connection IS the models downloaded to THAT device,
     // which no backup carries - restored, it would claim models this device does not have.
     if (def.onDevice) continue
@@ -286,7 +299,15 @@ export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[])
       credential[name] = value
     }
     if (def.fields.some((f) => f.required && !credential[f.name])) throw damaged()
-    providers[id] = credential
+    // A server's extra headers: each name and value by the rules every request is held to.
+    if (credential.headers !== undefined) {
+      try {
+        localHeadersOf(credential)
+      } catch {
+        throw damaged()
+      }
+    }
+    providers[id as ProviderId] = credential
   }
   const mcpHeaders: CheckedKeys['mcpHeaders'] = {}
   for (const [id, headers] of Object.entries(plain.mcpHeaders)) {

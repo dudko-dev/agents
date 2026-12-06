@@ -26,8 +26,25 @@ export const en = {
   'prov.qwen': 'Qwen models from Alibaba Cloud.',
   'prov.kimi': 'Kimi models from Moonshot AI.',
   'prov.local':
-    'Your own server: Ollama, LM Studio, llama.cpp, vLLM. Usually no key; on this computer, nothing leaves it.',
-  'prov.localName': 'Local server',
+    'Your own OpenAI-compatible servers - Ollama, LM Studio, llama.cpp, vLLM, LocalAI, a gateway: one or several, for chat, pictures or speech. Usually no key; on this computer, nothing leaves it.',
+  'prov.localName': 'Your server (OpenAI-compatible)',
+  'srv.add': 'Add a server',
+  'srv.edit': 'Edit',
+  'srv.editTitle': 'Edit {server}',
+  'srv.rowBlurb': 'Your own OpenAI-compatible server.',
+  'srv.removeConfirm':
+    'Remove {server}? Its address, key, extra headers, model list and its own voices are deleted from this device, and the voices made on it are deleted on the server where its API can.',
+  'srv.name': 'Name',
+  'srv.nameHint': 'What the app calls this server, for example “Ollama” or “Pictures”.',
+  'srv.nameTaken': 'Another of your servers has this name.',
+  'srv.addressHelp':
+    'https:// works for any host. Plain http:// works only for localhost and 127.0.0.1: this page is served over https, and the browser blocks requests from it to any other plain-http address (mixed content).',
+  'srv.keepSecret':
+    'Leave empty to keep the stored value. It is kept only while the address stays the same.',
+  'srv.headerName': 'Header name',
+  'srv.headerValue': 'Value',
+  'srv.headerAdd': 'Add a header',
+  'srv.headerRemove': 'Remove this header',
   'prov.webllmName': 'Chat on this device',
   'prov.webllm':
     'A chat model in your browser, downloaded once from Hugging Face and GitHub: no key, and what you write to it stays on the device. Chat only - no pictures, web search or voice through it.',
@@ -63,9 +80,9 @@ export const en = {
   'key.speechModel': 'Speech model (optional)',
   'key.speechModelHint':
     'The model your server reads aloud with (POST /v1/audio/speech), for example tts-1-hd. Empty: one whose name says so is found in its list.',
-  'key.voiceUrl': 'Speech on another server (optional)',
-  'key.voiceUrlHint':
-    'If speech runs on another server of yours (openedai-speech, Chatterbox, vLLM-Omni): its address, by the same rules. It gets no key. Empty: this server.',
+  'key.headers': 'Extra headers (optional)',
+  'key.headersHint':
+    'Sent to this server’s address only - for example CF-Access-Client-Id and CF-Access-Client-Secret for a gateway behind Cloudflare Access. Such a gateway must also allow this site’s origin in its CORS settings.',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
@@ -139,11 +156,13 @@ export const en = {
     'The app did not send a request outside the server’s address ({base}): only that address gets the key.',
   'err.localImageElsewhere':
     'Your server answered with an image at another address. The app takes images only from the server itself.',
+  'err.localHeader':
+    'This header cannot be sent: {name}. Use a plain name (letters, digits, dashes) the browser allows, with a value on one line.',
   'err.localWindow': 'The context window is a number of tokens, from 2,048 up.',
   'err.localNoModels':
-    'The server answers, but lists no chat model. Pull or load one on it first (for example ollama pull llama3.2).',
+    'The server answers, but lists no model to use - no chat, image or speech model. Pull or load one on it first (for example ollama pull llama3.2).',
   'err.localRun':
-    'Your local server did not answer. Check that it is still running and accepts this page (Settings → Providers → Local server).',
+    'Your server did not answer. Check that it is still running and accepts this page (Settings → Providers).',
   'err.run':
     'The answer could not be finished. Try again; if it keeps happening, check the provider and its models in Settings.',
 

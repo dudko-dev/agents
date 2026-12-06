@@ -2,7 +2,7 @@ import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from './registry.ts'
 import { ProviderError, errorMessageKey, errorOfStatus, type ProviderErrorCode } from './errors.ts'
 import { describeFailure, failedCallOf, failureWord } from './unavailable.ts'
-import { isProviderId, type ProviderId } from './types.ts'
+import { isProviderId, isServerProvider, type ProviderId } from './types.ts'
 import { VoiceInputError } from './voice-error.ts'
 
 /**
@@ -36,7 +36,7 @@ export const noImageMarker = (provider: ProviderId, reason: string | undefined):
 const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|moderation/i
 
 const MARKER =
-  /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
+  /\[provider ([a-z]+(?::[a-z0-9]{1,24})?) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
 
 /**
  * A transcription on THIS device that failed (`device-models/adapters.ts`' `deviceMarker`): the
@@ -126,7 +126,7 @@ export const toUserError = (err: unknown): UserError => {
     }
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false
     // The person's own server did not answer a run's call: said as that (not "the provider").
-    if (!offline && m[1] === 'local') return { key: 'err.localRun' }
+    if (!offline && isServerProvider(m[1])) return { key: 'err.localRun' }
     return { key: errorMessageKey(offline ? 'offline' : 'network') }
   }
   return { key: 'err.run' }
