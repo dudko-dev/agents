@@ -64,6 +64,7 @@ import {
 import { snapshotSource, workspaceSource, type FileSource } from './file-source.ts'
 import { entryPagesOf } from './file-tree.ts'
 import { downloadZip, FilesView } from './FilesView.tsx'
+import { clearWorkspace } from './clear-files.ts'
 import {
   buildImageModel,
   buildModel,
@@ -187,6 +188,9 @@ const snapshotBefore = (
 }
 
 /** The paths a run's visits wrote so far (and what the cards recorded). */
+/** Why "Delete all files" is off while a run goes. */
+const RUN_GOING = 'Not while a run is going: it writes into these files.'
+
 const filesOfRunNow = (
   state: Pick<PipelineUiState, 'visits'>,
   produced: Record<string, string[]>,
@@ -961,7 +965,13 @@ export const LocalStudio = ({
   // The example chooser is open (on the first screen, or over the editor from the list's head).
   const [choosing, setChoosing] = useState(false)
   // A page open in the Preview pane: of the workspace, or of a snapshot after a node visit.
-  const [preview, setPreview] = useState<{ path: string; source?: FileSource; label?: string }>()
+  const [preview, setPreview] = useState<{
+    path: string
+    source?: FileSource
+    label?: string
+    /** The workspace was emptied while this page of it was open: nothing to show. */
+    gone?: boolean
+  }>()
   const setPreviewPath = (path: string | undefined) => setPreview(path ? { path } : undefined)
   // The Files view: the workspace, or a snapshot of it after a visit.
   const [browse, setBrowse] = useState<{
@@ -1231,6 +1241,17 @@ export const LocalStudio = ({
     [],
   )
   const fileTools = useMemo(() => createFileTools(workspace) as AgentToolSet, [workspace])
+  // "Delete all files": the workspace emptied (only it - pipelines, versions, runs and the files
+  // each run kept stay). What still pointed into it - a page of it in the Preview, the run's
+  // "built a site" note, the deployed folder's preview - says there is nothing any more.
+  const [filesEpoch, setFilesEpoch] = useState(0)
+  const [workspaceCleared, setWorkspaceCleared] = useState(false)
+  const deleteAllFiles = useCallback(async () => {
+    await clearWorkspace(workspace)
+    setWorkspaceCleared(true)
+    setFilesEpoch((n) => n + 1)
+    setPreview((p) => (p && !p.source ? { ...p, gone: true } : p))
+  }, [workspace])
   // The deploy tool: the human step (deploy.ts). Every call is a question to the person (the
   // card below); approved, the folder is published - its .zip and its preview here.
   // Where it goes besides this browser is the person's choice on that card, handed to the tool
@@ -1584,6 +1605,7 @@ export const LocalStudio = ({
     setDeployment(undefined)
     setProduced({})
     if (pipeline.isRunning || liveRun.current) return undefined
+    setWorkspaceCleared(false)
     const needsDefault = (definition?.nodes ?? []).some((n) => n.model === undefined)
     if (needsDefault && !defaultModel) {
       setError(NO_MODEL)
@@ -1826,7 +1848,28 @@ export const LocalStudio = ({
   const entryOfLastRun = entryPagesOf(filesOfRunNow(pipeline, produced))[0]
 
   let work: ReactNode
-  if (preview) {
+  if (preview?.gone) {
+    work = (
+      <section className="st-preview" aria-label={`Preview of ${preview.path}`}>
+        <header className="st-preview__head">
+          <button
+            type="button"
+            className="st-btn st-btn--ghost"
+            onClick={() => setPreview(undefined)}
+          >
+            ← Back
+          </button>
+          <code className="st-preview__path" title={preview.path}>
+            {preview.path}
+          </code>
+        </header>
+        <p className="st-muted st-pad" data-testid="preview-empty">
+          No files: the workspace was emptied, so there is no site to preview. A run that writes one
+          fills it again; the files each run kept are still on its run page.
+        </p>
+      </section>
+    )
+  } else if (preview) {
     work = (
       <SitePreview
         vfs={preview.source ?? workspaceSource(workspace)}
@@ -1851,8 +1894,12 @@ export const LocalStudio = ({
         }
         {...(browse.source
           ? {}
-          : { onDelete: async (path: string) => void (await workspace.delete(path)) })}
-        refreshKey={`${runs.length}:${pipeline.status}:${pipeline.runs}`}
+          : {
+              onDelete: async (path: string) => void (await workspace.delete(path)),
+              onDeleteAll: deleteAllFiles,
+              ...(running ? { deleteAllDisabledReason: RUN_GOING } : {}),
+            })}
+        refreshKey={`${runs.length}:${pipeline.status}:${pipeline.runs}:${filesEpoch}`}
       />
     )
   } else if (!definition) {
@@ -1963,13 +2010,17 @@ export const LocalStudio = ({
             <span>
               Deployed <code>{deployment.folder}</code> ({deployment.files.length} files)
             </span>
-            <button
-              type="button"
-              className="st-btn st-btn--small"
-              onClick={() => setPreviewPath(`${deployment.folder}index.html`)}
-            >
-              Open preview
-            </button>
+            {workspaceCleared ? (
+              <span className="st-muted st-small">its files were deleted from the workspace</span>
+            ) : (
+              <button
+                type="button"
+                className="st-btn st-btn--small"
+                onClick={() => setPreviewPath(`${deployment.folder}index.html`)}
+              >
+                Open preview
+              </button>
+            )}
             {deployment.published ? (
               <span data-testid="published">
                 Pushed to {deployment.published.provider === 'github' ? 'GitHub' : 'GitLab'}{' '}
@@ -2016,7 +2067,7 @@ export const LocalStudio = ({
             {notice}
           </p>
         ) : null}
-        {!running && pipeline.status !== 'idle' && entryOfLastRun ? (
+        {!running && pipeline.status !== 'idle' && entryOfLastRun && !workspaceCleared ? (
           <div className="st-notice st-notice--site" role="status" data-testid="site-ready">
             <span>
               The run built a site: <code>{entryOfLastRun}</code>
@@ -2188,7 +2239,9 @@ export const LocalStudio = ({
           vfs={workspace}
           onPreview={setPreviewPath}
           onBrowse={(path) => setBrowse({ title: 'Workspace', ...(path ? { path } : {}) })}
-          refreshKey={`${runs.length}:${pipeline.status}:${pipeline.runs}`}
+          refreshKey={`${runs.length}:${pipeline.status}:${pipeline.runs}:${filesEpoch}`}
+          onDeleteAll={deleteAllFiles}
+          {...(running ? { deleteAllDisabledReason: RUN_GOING } : {})}
         />
         <aside className="st-side" aria-label="Pipelines">
           <div className="st-side__head">
