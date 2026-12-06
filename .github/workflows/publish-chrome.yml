@@ -1,0 +1,155 @@
+name: Publish Chrome extension
+
+# Publishes apps/chrome ("Agent by dudko.dev", item jkkejkcocnbfmijgepkmophoamgkngll) to the Chrome
+# Web Store through its API v2, with no stored secret: this job's GitHub OIDC token is exchanged
+# through Google Cloud Workload Identity Federation for a short-lived token of a service account,
+# and that service account is the one added to the Chrome Web Store developer account. The
+# provider's attribute condition names this repository, this workflow file
+# (`publish-chrome.yml`), `refs/heads/main` and the `release` environment - rename none of them
+# without changing the condition. One-time setup: apps/chrome/MAINTAINERS.md.
+#
+# By hand only, from main: bump `version` in apps/chrome/manifest.json (its own PR), merge, then
+# run this workflow. A version already published, in review or staged is skipped, not an error.
+# The store reviews every submission; the job summary shows where it stands. The zip is attached
+# to a GitHub release tagged `chrome-v<version>`.
+on:
+  workflow_dispatch:
+    inputs:
+      staged:
+        description: 'Stage it: after approval, wait for "Publish" in the developer dashboard (deferred publish)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-chrome
+  cancel-in-progress: false
+
+env:
+  # The store's id of the item (the dashboard's Package tab; public: it is in the listing's URL).
+  # The `release` environment's variable CWS_ITEM_ID wins when set.
+  CWS_ITEM_ID: ${{ vars.CWS_ITEM_ID || 'jkkejkcocnbfmijgepkmophoamgkngll' }}
+
+jobs:
+  publish:
+    name: Publish to the Chrome Web Store
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: github.ref == 'refs/heads/main'
+    environment: release
+    permissions:
+      # Create the GitHub release with the zip.
+      contents: write
+      # The Workload Identity Federation exchange.
+      id-token: write
+    steps:
+      - name: Configuration
+        env:
+          CWS_WORKLOAD_IDENTITY_PROVIDER: ${{ vars.CWS_WORKLOAD_IDENTITY_PROVIDER }}
+          CWS_SERVICE_ACCOUNT: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in CWS_WORKLOAD_IDENTITY_PROVIDER CWS_SERVICE_ACCOUNT CWS_PUBLISHER_ID; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Not set up: the variable(s) ${missing[*]} of the 'release' environment are missing (Settings > Environments > release > Environment variables). See apps/chrome/MAINTAINERS.md, 'One-time setup'."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Version
+        id: version
+        run: echo "version=$(node -p "require('./apps/chrome/manifest.json').version")" >>"$GITHUB_OUTPUT"
+
+      # GitHub OIDC → Workload Identity Federation → the service account's access token, for the
+      # Chrome Web Store scope only. No credentials file is written into the workspace.
+      - name: Google Cloud auth
+        id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.CWS_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.CWS_SERVICE_ACCOUNT }}
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/chromewebstore
+          access_token_lifetime: 3600s
+          create_credentials_file: false
+          export_environment_variables: false
+
+      - name: Store status
+        id: decide
+        env:
+          CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/chrome-store.mjs status "$RUNNER_TEMP/before.json"
+          node .github/scripts/chrome-store.mjs summary "$RUNNER_TEMP/before.json" "Chrome Web Store before this run (manifest: $VERSION)" >>"$GITHUB_STEP_SUMMARY"
+          node .github/scripts/chrome-store.mjs decide "$RUNNER_TEMP/before.json" "$VERSION"
+
+      - name: Refused
+        if: steps.decide.outputs.action == 'refuse'
+        env:
+          REASON: ${{ steps.decide.outputs.reason }}
+        run: |
+          printf '\n**Not submitted:** %s\n' "$REASON" >>"$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Skipped
+        if: steps.decide.outputs.action == 'skip'
+        env:
+          REASON: ${{ steps.decide.outputs.reason }}
+        run: printf '\n**Skipped:** %s\n' "$REASON" >>"$GITHUB_STEP_SUMMARY"
+
+      # The build and pack:store (the store edition: no page_run_js), shared with package-chrome.yml.
+      - name: Build the store zip
+        id: zip
+        if: steps.decide.outputs.action == 'publish'
+        uses: ./.github/actions/chrome-store-zip
+
+      - name: Upload and submit
+        if: steps.decide.outputs.action == 'publish'
+        env:
+          CWS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+          CWS_PUBLISHER_ID: ${{ vars.CWS_PUBLISHER_ID }}
+          VERSION: ${{ steps.zip.outputs.version }}
+          ZIP: ${{ steps.zip.outputs.zip }}
+          PUBLISH_TYPE: ${{ inputs.staged && 'staged' || 'default' }}
+        run: |
+          set -euo pipefail
+          node .github/scripts/chrome-store.mjs upload "$ZIP" "$VERSION"
+          node .github/scripts/chrome-store.mjs publish "$PUBLISH_TYPE" "$RUNNER_TEMP/publish.json"
+          node .github/scripts/chrome-store.mjs status "$RUNNER_TEMP/after.json"
+          {
+            echo
+            node .github/scripts/chrome-store.mjs summary "$RUNNER_TEMP/after.json" "Chrome Web Store after the submission ($PUBLISH_TYPE publish)"
+            echo
+            echo "The store reviews every submission; the state above updates in the developer dashboard (https://chrome.google.com/webstore/devconsole)."
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: GitHub release
+        if: steps.decide.outputs.action == 'publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.zip.outputs.version }}
+          ZIP: ${{ steps.zip.outputs.zip }}
+        run: |
+          set -euo pipefail
+          TAG="chrome-v$VERSION"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::notice::GitHub release $TAG already exists; its zip is replaced with the one submitted to the store."
+            gh release upload "$TAG" "$ZIP" --clobber
+          else
+            gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" \
+              --title "Agent by dudko.dev for Chrome $VERSION" \
+              --notes "Submitted to the Chrome Web Store: https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll (load the zip unpacked to try it: unzip, chrome://extensions, Load unpacked)."
+          fi

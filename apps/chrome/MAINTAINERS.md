@@ -27,11 +27,90 @@ it. Its row, for this build:
 
 ## Publishing to the Chrome Web Store
 
-The owner's, by hand: bump `version` in `manifest.json` (a PR of its own), merge, run the
-**Package Chrome extension** workflow (`.github/workflows/package-chrome.yml`) from `main`. It
-attaches `agent-chrome.zip` (the STORE build of `dist/`, `manifest.json` at its root, no source
-maps) to a `chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer
-dashboard. Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`.
+1. Bump `version` in `manifest.json` (a PR of its own; the store takes only a version higher than
+   the published one) and merge it.
+2. Run the **Publish Chrome extension** workflow (`.github/workflows/publish-chrome.yml`) from
+   `main` (Actions → Publish Chrome extension → Run workflow). Tick **staged** for a deferred
+   publish: after approval the version waits for **Publish** in the developer dashboard.
+
+The workflow builds the STORE zip (`pack:store`, below), reads the item's status from the store
+and skips a version that is already published, in review or staged; it refuses (red, with the
+reason) a version older than the published one, a run while another version is still in review
+or staged, and a taken-down item. Otherwise it uploads the zip, submits it for review (the store
+reviews every submission) and writes the store's before / after status into the job summary.
+The zip goes onto a `chrome-v<version>` GitHub release. The API calls are
+`.github/scripts/chrome-store.mjs` (its decision is tested by `chrome-store.test.mjs`, in CI).
+
+**Package Chrome extension** (`package-chrome.yml`) still builds the same zip onto the release
+WITHOUT a store submission (both use `.github/actions/chrome-store-zip`): for an upload by hand in
+the developer dashboard, or to try the store build. Locally:
+`pnpm nx build chrome && pnpm --filter chrome pack:store`.
+
+### One-time setup (the owner, by hand)
+
+No secret is stored anywhere: the workflow's GitHub OIDC token is exchanged through Google Cloud
+Workload Identity Federation for a short-lived token of a service account, and that service
+account is the one the Chrome Web Store account trusts (Chrome Web Store API v2 takes service
+accounts: https://developer.chrome.com/docs/webstore/service-accounts).
+
+1. **Google Cloud project** (any; a new one is tidiest), with the APIs enabled:
+
+   ```bash
+   PROJECT_ID=<the project id>
+   gcloud config set project "$PROJECT_ID"
+   gcloud services enable chromewebstore.googleapis.com iamcredentials.googleapis.com \
+     sts.googleapis.com iam.googleapis.com
+   PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+   ```
+
+2. **The service account** (no IAM roles on the project; the store's dashboard is what grants it):
+
+   ```bash
+   gcloud iam service-accounts create chrome-publisher \
+     --display-name="Chrome Web Store publisher (GitHub Actions)"
+   SA="chrome-publisher@$PROJECT_ID.iam.gserviceaccount.com"
+   ```
+
+3. **The Workload Identity pool and provider**, bound to this repository, this workflow on `main`
+   and the `release` environment (a token of any other repository, workflow, branch or
+   environment is refused by Google):
+
+   ```bash
+   gcloud iam workload-identity-pools create github --location=global \
+     --display-name="GitHub Actions"
+   gcloud iam workload-identity-pools providers create-oidc publish-chrome --location=global \
+     --workload-identity-pool=github --display-name="dudko-dev/agents publish-chrome" \
+     --issuer-uri="https://token.actions.githubusercontent.com" \
+     --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.workflow_ref=assertion.workflow_ref,attribute.environment=assertion.environment" \
+     --attribute-condition="assertion.repository == 'dudko-dev/agents' && assertion.workflow_ref == 'dudko-dev/agents/.github/workflows/publish-chrome.yml@refs/heads/main' && assertion.environment == 'release'"
+   gcloud iam service-accounts add-iam-policy-binding "$SA" \
+     --role="roles/iam.workloadIdentityUser" \
+     --member="principalSet://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/github/attribute.repository/dudko-dev/agents"
+   gcloud iam workload-identity-pools providers describe publish-chrome --location=global \
+     --workload-identity-pool=github --format='value(name)'   # → CWS_WORKLOAD_IDENTITY_PROVIDER
+   ```
+
+4. **The Chrome Web Store developer dashboard** (https://chrome.google.com/webstore/devconsole):
+   under **Account**, add the service account's e-mail (`$SA`; a publisher takes one service
+   account). Copy the **publisher ID** from **Publisher → Settings**. 2-step verification must be on
+   for the account that publishes.
+
+5. **GitHub**: Settings → Environments → `release` (the one publish-vscode uses; keep its
+   deployment branch rule to `main`) → **Environment variables** (variables, not secrets: none of
+   them is a secret):
+
+   | Variable | Value |
+   | --- | --- |
+   | `CWS_WORKLOAD_IDENTITY_PROVIDER` | the provider's name from step 3: `projects/<number>/locations/global/workloadIdentityPools/github/providers/publish-chrome` |
+   | `CWS_SERVICE_ACCOUNT` | `chrome-publisher@<project id>.iam.gserviceaccount.com` |
+   | `CWS_PUBLISHER_ID` | the publisher ID from step 4 |
+   | `CWS_ITEM_ID` | optional: the item id (the item's Package tab); the workflow defaults to `jkkejkcocnbfmijgepkmophoamgkngll` |
+
+   A run without one of the first three fails at its first step, naming the missing ones. IAM
+   changes can take a few minutes to apply.
+
+Renaming the workflow file, the environment or the repository breaks the provider's condition:
+change it in step 3 too.
 
 **The store build has no `page_run_js`.** `pack:store` builds `dist/` again with `--store`
 (`src/edition.ts`): the tool, its card and the service worker's operation are not in the package
