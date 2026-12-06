@@ -1,4 +1,10 @@
-import { VOICE_APIS, parseOwnVoices, type OwnVoice, type VoiceApi } from '../voice-clone/own.ts'
+import {
+  VOICE_APIS,
+  VOICE_NAME,
+  parseOwnVoices,
+  type OwnVoice,
+  type VoiceApi,
+} from '../voice-clone/own.ts'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
@@ -47,7 +53,7 @@ export const DICTATION_ENGINES = ['provider', 'browser'] as const
 export type DictationEngine = (typeof DICTATION_ENGINES)[number]
 
 /** Who reads answers aloud: `device` - the browser's own voices (the default); `provider` - its TTS. */
-export const READ_ALOUD_ENGINES = ['device', 'provider'] as const
+export const READ_ALOUD_ENGINES = ['device', 'provider', 'clone'] as const
 export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number]
 
 /**
@@ -160,6 +166,14 @@ export interface AppSettings {
    */
   voiceApi: VoiceApi
   /**
+   * The person's voices made ON THIS DEVICE (Settings → Voice, "Your voice on this device":
+   * Chatterbox, `device-models/`) - names only; each one's clip is kept on this device
+   * (`voice-clone/clips.ts`, under `device:<name>`). Added without a version: absent = none.
+   */
+  deviceVoices: DeviceVoice[]
+  /** Which of them reads aloud (`readAloudEngine` `clone`). */
+  cloneVoice?: string
+  /**
    * Memory (Settings → Memory): the assistant knows the facts it keeps about the person in every
    * new chat, and can save and forget them (`memory/`). ON unless the person turns it off; off,
    * the agent gets neither the facts nor the tools - and what is kept stays until it is deleted.
@@ -229,6 +243,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   readAloudEngine: 'device',
   ownVoices: [],
   voiceApi: 'vllm',
+  deviceVoices: [],
   memory: true,
   localSearch: true,
   semanticSearch: false,
@@ -391,7 +406,14 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : DEFAULT_DEVICE_STT,
     ...(transcriptionModel ? { transcriptionModel } : {}),
     readAloud: value.readAloud !== false,
-    readAloudEngine: value.readAloudEngine === 'provider' ? 'provider' : 'device',
+    readAloudEngine:
+      value.readAloudEngine === 'provider' || value.readAloudEngine === 'clone'
+        ? value.readAloudEngine
+        : 'device',
+    deviceVoices: parseDeviceVoices(value.deviceVoices),
+    ...(typeof value.cloneVoice === 'string' && VOICE_NAME.test(value.cloneVoice)
+      ? { cloneVoice: value.cloneVoice }
+      : {}),
     ...(speechModel ? { speechModel } : {}),
     ...(speechVoice ? { speechVoice } : {}),
     ...(deviceVoice ? { deviceVoice } : {}),
@@ -478,3 +500,29 @@ export const approvalModeToSave = (
 
 /** The settings key (the "delete everything" of Settings removes it). */
 export const SETTINGS_KEY = KEY
+
+/** A voice made on this device (`deviceVoices`). */
+export interface DeviceVoice {
+  name: string
+  createdAt: number
+}
+
+/** At most this many voices on this device (each keeps a clip here). */
+export const MAX_DEVICE_VOICES = 5
+
+/** The stored list, checked again when read: a record that does not fit is left out. */
+export const parseDeviceVoices = (value: unknown): DeviceVoice[] => {
+  if (!Array.isArray(value)) return []
+  const out: DeviceVoice[] = []
+  for (const raw of value) {
+    const v = raw as Record<string, unknown> | null
+    if (!v || typeof v.name !== 'string' || !VOICE_NAME.test(v.name)) continue
+    if (out.some((o) => o.name === v.name)) continue
+    out.push({
+      name: v.name,
+      createdAt: typeof v.createdAt === 'number' && Number.isFinite(v.createdAt) ? v.createdAt : 0,
+    })
+    if (out.length >= MAX_DEVICE_VOICES) break
+  }
+  return out
+}

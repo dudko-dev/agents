@@ -1,5 +1,11 @@
 import type { DownloadConsent } from './download.ts'
-import { isDeviceModelId, type DeviceModelId } from './models.ts'
+import {
+  CLIP_SECONDS,
+  SPEAK_MAX_CHARS,
+  SPEECH_RATE,
+  isDeviceModelId,
+  type DeviceModelId,
+} from './models.ts'
 
 /**
  * The page ↔ on-device worker messages. One request at a time per id (`rid`); the worker answers
@@ -26,6 +32,16 @@ export type DeviceRequest =
     }
   | {
       rid: number
+      op: 'speak'
+      model: DeviceModelId
+      /** A piece of the answer to read. */
+      text: string
+      /** The person's clip, 24 kHz mono (at most `CLIP_SECONDS`), and its key (its voice's name). */
+      clip: Float32Array
+      voice: string
+    }
+  | {
+      rid: number
       op: 'image'
       model: DeviceModelId
       /** The picture's description, as `generate_image` was given it. */
@@ -49,8 +65,18 @@ export type DeviceFailure =
 
 export type DeviceResponse =
   | { rid: number; op: 'progress'; loaded: number; total: number }
-  | { rid: number; op: 'ok'; vectors?: number[][]; text?: string; image?: Uint8Array }
+  | {
+      rid: number
+      op: 'ok'
+      vectors?: number[][]
+      text?: string
+      image?: Uint8Array
+      audio?: Float32Array
+    }
   | { rid: number; op: 'error'; kind: DeviceFailure }
+
+/** Speech a piece may come back as: two minutes at 24 kHz. */
+export const MAX_SPEECH_SAMPLES = SPEECH_RATE * 120
 
 /** The longest description a picture is asked with (the core's `generate_image` takes 4,000). */
 export const MAX_PROMPT_CHARS = 4_000
@@ -81,6 +107,7 @@ export const readResponse = (data: unknown): DeviceResponse | undefined => {
     )
   if (typeof m.text === 'string') out.text = m.text
   if (m.image instanceof Uint8Array && m.image.byteLength <= MAX_IMAGE_BYTES) out.image = m.image
+  if (m.audio instanceof Float32Array && m.audio.length <= MAX_SPEECH_SAMPLES) out.audio = m.audio
   return out
 }
 
@@ -104,6 +131,18 @@ export const readRequest = (data: unknown): DeviceRequest | undefined => {
       m.texts.every((t) => typeof t === 'string') &&
       (m.purpose === 'document' || m.purpose === 'query')
       ? { rid: m.rid, op: 'embed', model, texts: m.texts as string[], purpose: m.purpose }
+      : undefined
+  if (m.op === 'speak')
+    return typeof m.text === 'string' &&
+      m.text.trim() &&
+      m.text.length <= SPEAK_MAX_CHARS &&
+      m.clip instanceof Float32Array &&
+      m.clip.length > 0 &&
+      m.clip.length <= SPEECH_RATE * CLIP_SECONDS &&
+      typeof m.voice === 'string' &&
+      m.voice.length > 0 &&
+      m.voice.length <= 64
+      ? { rid: m.rid, op: 'speak', model, text: m.text, clip: m.clip, voice: m.voice }
       : undefined
   if (m.op === 'image')
     return typeof m.prompt === 'string' && m.prompt.trim() && m.prompt.length <= MAX_PROMPT_CHARS

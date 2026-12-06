@@ -216,14 +216,22 @@ describe('the catalogue', () => {
       // of parts names each part's (Janus: the prompt's embeddings at 8 bits, run on the CPU).
       if (m.device === 'webgpu' && typeof m.dtype === 'object') {
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx'))) {
-          const part = f.path.replace(/^onnx\//, '').replace(/_(q4|quantized)\.onnx$/, '')
+          const part = f.path.replace(/^onnx\//, '').replace(/(_q4|_quantized)?\.onnx$/, '')
           const dtype = m.dtype[part]
           assert.ok(dtype, f.path)
-          assert.match(f.path, dtype === 'q4' ? /_q4\.onnx$/ : /_quantized\.onnx$/)
+          assert.match(
+            f.path,
+            dtype === 'q4'
+              ? /_q4\.onnx$/
+              : dtype === 'q8'
+                ? /_quantized\.onnx$/
+                : /\/[a-z_]+\.onnx$/,
+          )
           // A part at 8 bits runs on the CPU (the WebGPU backend has no 8-bit integer kernels).
           if (dtype === 'q8') assert.equal(m.sessions?.[part], 'wasm', part)
         }
-        assert.deepEqual(Object.keys(m.dtype).sort(), Object.keys(m.sessions ?? {}).sort())
+        if (m.sessions)
+          assert.deepEqual(Object.keys(m.dtype).sort(), Object.keys(m.sessions).sort())
       } else if (m.device === 'webgpu') {
         assert.equal(m.dtype, 'q4')
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
@@ -232,7 +240,7 @@ describe('the catalogue', () => {
     }
     assert.deepEqual(
       DEVICE_MODEL_IDS.filter((id) => DEVICE_MODELS[id].device === 'webgpu'),
-      ['whisper-large-v3-turbo', 'janus-pro-1b'],
+      ['whisper-large-v3-turbo', 'janus-pro-1b', 'chatterbox'],
     )
     // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
     // bytes, as Chrome's and Firefox's storage pages count).

@@ -317,6 +317,11 @@ const pl: Catalog = {
     'Większość głosów przeglądarki jest na tym urządzeniu i działa offline; głos online (oznaczony) wysyła tekst do producenta przeglądarki.',
   'voice.online': 'online',
   'voice.readProvider': 'Głos {provider}',
+  'voice.readClone': 'Twój głos na tym urządzeniu',
+  'voice.cloneNote':
+    '{voice} czyta po angielsku na tym urządzeniu: nic nie jest wysyłane. Inne języki czyta głos urządzenia poniżej. Pierwszy fragment trwa chwilę.',
+  'voice.cloneOther':
+    'Twój głos na tym urządzeniu mówi tylko po angielsku: to przeczytał głos urządzenia.',
   'voice.readSends':
     'Tekst odpowiedzi trafia do {provider} z Twoim kluczem za każdym razem, gdy naciśniesz Posłuchaj.',
   'voice.ttsModel': 'Model tekstu na mowę',
@@ -496,6 +501,14 @@ const pl: Catalog = {
   'own.deletedNamed': '{name} usunięto z tej listy; głos zostaje na Twoim serwerze.',
   'own.deleteUnreached':
     '{name} usunięto tutaj, ale Twój serwer nie odpowiedział: głos może tam nadal być.',
+  'dv.title': 'Twój głos na tym urządzeniu',
+  'dv.lead':
+    'Zrób głos z kilku sekund własnego nagrania i słuchaj nim odpowiedzi - powstaje tutaj, na układzie graficznym, dzięki Chatterbox. Nagranie zostaje na tym urządzeniu i nigdzie nie jest wysyłane. Tylko angielski.',
+  'dv.clipReady': 'Nagranie gotowe ({size}). Zostaje na tym urządzeniu.',
+  'dv.created': 'Głos {name} jest gotowy. Wybierz „{option}” w Czytaniu na głos powyżej.',
+  'dv.notKept': 'Głos nie powstał: ta przeglądarka nie mogła zachować nagrania.',
+  'dv.deleted': '{name} i jego nagranie zostały usunięte z tego urządzenia.',
+  'dv.deleteAsk': 'Usunąć {name} i jego nagranie z tego urządzenia?',
   'common.cancel': 'Anuluj',
   'common.close': 'Zamknij',
   'common.delete': 'Usuń',
@@ -653,6 +666,8 @@ const pl: Catalog = {
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: twoje nagrania i tekst twoich plików i czatów nie są nigdzie dla niego wysyłane. To, co tworzy, idzie dalej jak wszystko, co piszesz: transkrypcja do twojej wiadomości, fragmenty znalezione przez wyszukiwanie do modelu czatu. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.consentImages':
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz 384 × 384 piksele. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny. Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.',
+  'od.consentSpeech':
+    '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: twoje nagranie i czytany tekst nie są nigdzie wysyłane i to nic nie kosztuje. Mówi tylko po angielsku. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.license': 'Licencja: {license}.',
   'od.imageLicence':
     '{license}: każde zgodne z prawem użycie, także komercyjne, ale nie użycia zakazane w jego załączniku A - wśród nich użycie wojskowe, krzywdzenie nieletnich, nękanie, dezinformacja i dyskryminacja.',
@@ -690,6 +705,9 @@ const pl: Catalog = {
     'Usunąć {model} ({size}) z tego urządzenia? Rozpoznawanie mowy na tym urządzeniu ustanie, dopóki nie pobierzesz go ponownie - żaden dostawca go nie zastąpi.',
   'od.deleteAskImages':
     'Usunąć {model} ({size}) z tego urządzenia? Obrazy na tym urządzeniu przestaną powstawać, dopóki nie pobierzesz go ponownie - żaden dostawca go nie zastąpi.',
+  'od.deleteAskSpeech':
+    'Usunąć {model} ({size}) z tego urządzenia? Twoje głosy na tym urządzeniu przestaną czytać, dopóki nie pobierzesz go ponownie; zamiast nich czyta głos urządzenia.',
+  'od.cloneFailed': 'twój głos na tym urządzeniu nie mógł tego przeczytać (może brakować pamięci)',
   'od.errMissing':
     'Nie udało się przetranskrybować wiadomości głosowej: modelu nie ma na tym urządzeniu (pobierz go w Ustawienia → Głos).',
   'od.errTimeout':

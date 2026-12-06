@@ -306,6 +306,10 @@ const ht: Catalog = {
     'Pifò nan vwa navigatè a sou aparèy sa a epi yo mache san entènèt; yon vwa sou entènèt (ki make) voye tèks la bay moun ki fè navigatè a.',
   'voice.online': 'sou entènèt',
   'voice.readProvider': 'Yon vwa {provider}',
+  'voice.readClone': 'Vwa ou sou aparèy sa a',
+  'voice.cloneNote':
+    '{voice} li angle sou aparèy sa a: anyen pa voye. Lòt lang yo, se vwa aparèy la anba a ki li yo. Premye moso a pran tan.',
+  'voice.cloneOther': 'Vwa ou sou aparèy sa a pale angle sèlman: se vwa aparèy la ki li sa a.',
   'voice.readSends': 'Tèks repons lan ale kay {provider} ak kle ou chak fwa ou peze Koute.',
   'voice.ttsModel': 'Modèl tèks an vwa',
   'voice.ttsCostOpenai':
@@ -478,6 +482,14 @@ const ht: Catalog = {
   'own.deleted': '{name} efase, isit la ak sou sèvè w la.',
   'own.deletedNamed': '{name} retire nan lis la; vwa a rete sou sèvè w la.',
   'own.deleteUnreached': '{name} efase isit la, men sèvè w la pa reponn: vwa a ka toujou la.',
+  'dv.title': 'Vwa ou sou aparèy sa a',
+  'dv.lead':
+    'Fè yon vwa ak kèk segonn nan pwòp klip ou epi tande repons yo nan li - li fèt isit la, sou chip grafik la, pa Chatterbox. Klip la rete sou aparèy sa a epi li pa janm voye. Angle sèlman.',
+  'dv.clipReady': 'Klip la pare ({size}). Li rete sou aparèy sa a.',
+  'dv.created': 'Vwa {name} la pare. Chwazi “{option}” anba Li awotvwa anlè a.',
+  'dv.notKept': 'Vwa a pa fèt: navigatè sa a pa t ka kenbe klip la.',
+  'dv.deleted': '{name} ak klip li efase sou aparèy sa a.',
+  'dv.deleteAsk': 'Efase {name} ak klip li sou aparèy sa a?',
   'common.cancel': 'Anile',
   'common.close': 'Fèmen',
   'common.delete': 'Efase',
@@ -628,6 +640,8 @@ const ht: Catalog = {
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la: anrejistreman ou yo ak tèks fichye ak chat ou yo pa voye okenn kote pou li. Sa li fè kontinye wout li tankou tout sa ou ekri: yon transkripsyon nan mesaj ou, pasaj yon rechèch jwenn yo ale bay modèl chat la. Motè li ({runtime}) soti nan sit sa a.',
   'od.consentImages':
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 384 × 384 piksèl nan kèk minit. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a. Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.',
+  'od.consentSpeech':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: klip ou ak tèks li li a pa voye okenn kote, epi li gratis. Li pale angle sèlman. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a.',
   'od.license': 'Lisans: {license}.',
   'od.imageLicence':
     '{license}: nenpòt itilizasyon legal, menm komèsyal, men pa itilizasyon Aneks A li entèdi yo - pami yo itilizasyon militè, fè minè mal, arasman, dezenfòmasyon ak diskriminasyon.',
@@ -665,6 +679,9 @@ const ht: Catalog = {
     'Efase {model} ({size}) sou aparèy sa a? Rekonesans vwa sou aparèy sa a ap kanpe jiskaske ou telechaje l ankò - okenn founisè pa pran plas li.',
   'od.deleteAskImages':
     'Efase {model} ({size}) sou aparèy sa a? Imaj sou aparèy sa a kanpe jiskaske ou telechaje l ankò - okenn founisè pa pran plas li.',
+  'od.deleteAskSpeech':
+    'Efase {model} ({size}) sou aparèy sa a? Vwa ou yo sou aparèy sa a sispann li jiskaske ou telechaje l ankò; se vwa aparèy la k ap li pito.',
+  'od.cloneFailed': 'vwa ou sou aparèy sa a pa t ka li l (petèt aparèy la manke memwa)',
   'od.errMissing':
     'Yo pa t ka transkri mesaj vokal la: modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa).',
   'od.errTimeout':

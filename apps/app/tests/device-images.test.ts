@@ -133,7 +133,10 @@ describe('where its parts run', () => {
       'nothing loads for a model that is not kept',
     )
     // A model of pictures is never built as a pipeline of the others.
-    assert.match(worker, /if \(m\.kind === 'image'\) throw new RuntimeRefused\(\)/)
+    assert.match(
+      worker,
+      /if \(m\.kind === 'image' \|\| m\.kind === 'speech'\) throw new RuntimeRefused\(\)/,
+    )
     // The unconditional row: the prompt's first and last tokens, pads between, attended.
     const uncond = worker.slice(worker.indexOf('const unconditionalAsJanus'))
     assert.match(uncond, /j === 0 \|\| j === n - 1 \? ids\[j\] : BigInt\(config\.pad_token_id\)/)

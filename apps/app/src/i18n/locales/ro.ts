@@ -318,6 +318,11 @@ const ro: Catalog = {
     'Majoritatea vocilor browserului sunt pe acest dispozitiv și merg offline; o voce online (marcată) trimite textul producătorului browserului.',
   'voice.online': 'online',
   'voice.readProvider': 'O voce {provider}',
+  'voice.readClone': 'Vocea dvs. pe acest dispozitiv',
+  'voice.cloneNote':
+    '{voice} citește în engleză pe acest dispozitiv: nu se trimite nimic. Celelalte limbi sunt citite de vocea dispozitivului, mai jos. Prima bucată durează puțin.',
+  'voice.cloneOther':
+    'Vocea dvs. pe acest dispozitiv vorbește doar engleză: asta a fost citit de vocea dispozitivului.',
   'voice.readSends':
     'Textul răspunsului merge la {provider} cu cheia dvs. de fiecare dată când apăsați Ascultă.',
   'voice.ttsModel': 'Model text în vorbire',
@@ -500,6 +505,14 @@ const ro: Catalog = {
   'own.deletedNamed': '{name} a fost scoasă din listă; vocea rămâne pe serverul tău.',
   'own.deleteUnreached':
     '{name} a fost ștearsă aici, dar serverul tău nu a răspuns: vocea poate fi încă acolo.',
+  'dv.title': 'Vocea dvs. pe acest dispozitiv',
+  'dv.lead':
+    'Faceți o voce din câteva secunde din propriul clip și ascultați răspunsurile cu ea - făcută aici, pe cipul grafic, de Chatterbox. Clipul rămâne pe acest dispozitiv și nu este trimis nicăieri. Doar engleză.',
+  'dv.clipReady': 'Clip gata ({size}). Rămâne pe acest dispozitiv.',
+  'dv.created': 'Vocea {name} e gata. Alegeți „{option}” la Citire cu voce tare, mai sus.',
+  'dv.notKept': 'Vocea nu a fost făcută: acest browser nu a putut păstra clipul.',
+  'dv.deleted': '{name} și clipul său au fost șterse de pe acest dispozitiv.',
+  'dv.deleteAsk': 'Ștergeți {name} și clipul său de pe acest dispozitiv?',
   'common.cancel': 'Anulează',
   'common.close': 'Închideți',
   'common.delete': 'Ștergeți',
@@ -653,6 +666,8 @@ const ro: Catalog = {
     '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: înregistrările tale și textul fișierelor și conversațiilor tale nu sunt trimise nicăieri pentru el. Ce produce merge mai departe ca orice scrii: o transcriere în mesajul tău, pasajele găsite de o căutare către modelul conversației. Mediul său de execuție ({runtime}) vine de pe acest site.',
   'od.consentImages':
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 384 × 384 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
+  'od.consentSpeech':
+    '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: clipul dvs. și textul pe care îl citește nu sunt trimise nicăieri și este gratuit. Vorbește doar engleză. Mediul său de rulare ({runtime}) vine de pe acest site.',
   'od.license': 'Licență: {license}.',
   'od.imageLicence':
     '{license}: orice utilizare legală, inclusiv comercială, dar nu și utilizările interzise de Anexa A - printre ele utilizarea militară, rănirea minorilor, hărțuirea, dezinformarea și discriminarea.',
@@ -691,6 +706,9 @@ const ro: Catalog = {
     'Ștergi {model} ({size}) de pe acest dispozitiv? Recunoașterea vorbirii pe acest dispozitiv se oprește până îl descarci din nou - niciun furnizor nu preia.',
   'od.deleteAskImages':
     'Ștergeți {model} ({size}) de pe acest dispozitiv? Imaginile pe acest dispozitiv se opresc până îl descărcați din nou - niciun furnizor nu preia.',
+  'od.deleteAskSpeech':
+    'Ștergeți {model} ({size}) de pe acest dispozitiv? Vocile dvs. de pe acest dispozitiv nu mai citesc până îl descărcați din nou; citește vocea dispozitivului.',
+  'od.cloneFailed': 'vocea dvs. pe acest dispozitiv nu a putut citi (poate lipsește memoria)',
   'od.errMissing':
     'Mesajul vocal nu a putut fi transcris: modelul nu e pe acest dispozitiv (descarcă-l din Setări → Voce).',
   'od.errTimeout':

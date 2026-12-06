@@ -561,6 +561,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [Whisper base](https://huggingface.co/openai/whisper-base) (8-bit, the default) | Speech to text | 76 MB | Apache-2.0 |
 | [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
 | [Whisper large v3 turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (4-bit, on the graphics chip) | Speech to text | 726.6 MB | MIT |
+| [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (on the graphics chip, English) | Your voice | 1.4 GB | MIT |
 | [Janus-Pro-1B](https://huggingface.co/deepseek-ai/Janus-Pro-1B) (on the graphics chip) | Pictures | 1.5 GB | [DeepSeek Model License](https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL) (code MIT) |
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
@@ -800,6 +801,22 @@ setting says so; it is never the default.
 On an iPhone Safari records AAC in MP4 (`audio/mp4`): the app sends it as such, and Google
 transcribed such a file live (2026-11-29, a converted clip - not a recording made on a device;
 the app on iOS, installed or not, has not been tried).
+
+### Your voice on this device
+
+Settings → Voice → **Your voice on this device** (only where the browser gives WebGPU a graphics
+chip): download **Chatterbox** (Resemble AI's, MIT; onnx-community's ONNX, 1.4 GB; its consent says
+the size, where it comes from and that it speaks English only), then record or choose a short clip
+of your own voice - under the same one instruction line as below ("Use only your own voice, or one
+whose speaker has allowed you to copy it") - name it and **Make the voice**. The clip is KEPT in this
+browser (it is what the voice is made of), is never sent anywhere, and is deleted with the voice.
+Under Read aloud choose **Your voice on this device**: Listen then reads English answers in it, on
+the graphics chip, in the app's GPU worker; any other language is read by the device's voice, and
+the chat says so once. Its text tokenizer is plain character BPE - no phonemizer (no eSpeak, GPL).
+The browser path has no watermark (Resemble's own package adds its PerTh watermark; this ONNX path
+cannot). Speed: on this project's sandbox, with Chromium's SOFTWARE WebGPU adapter, "Hello there, my
+friend." took 48 minutes (Whisper wrote it back word for word); a real graphics chip was not
+measured here. A piece of an answer is stopped after three minutes and five seconds a character.
 
 ### A voice of your own (your server, your consent)
 

@@ -310,6 +310,11 @@ const sq: Catalog = {
     'Shumica e zërave të shfletuesit janë në këtë pajisje dhe punojnë pa rrjet; një zë në linjë (i shënuar) ia dërgon tekstin prodhuesit të shfletuesit.',
   'voice.online': 'në linjë',
   'voice.readProvider': 'Një zë i {provider}',
+  'voice.readClone': 'Zëri juaj në këtë pajisje',
+  'voice.cloneNote':
+    '{voice} lexon anglisht në këtë pajisje: nuk dërgohet asgjë. Gjuhët e tjera i lexon zëri i pajisjes më poshtë. Pjesa e parë zgjat pak.',
+  'voice.cloneOther':
+    'Zëri juaj në këtë pajisje flet vetëm anglisht: këtë e lexoi zëri i pajisjes.',
   'voice.readSends':
     'Teksti i përgjigjes shkon te {provider} me çelësin tuaj sa herë që shtypni Dëgjo.',
   'voice.ttsModel': 'Modeli tekst në zë',
@@ -491,6 +496,14 @@ const sq: Catalog = {
   'own.deletedNamed': '{name} u hoq nga lista; zëri mbetet në serverin tuaj.',
   'own.deleteUnreached':
     '{name} u fshi këtu, por serveri juaj nuk u përgjigj: zëri mund të jetë ende atje.',
+  'dv.title': 'Zëri juaj në këtë pajisje',
+  'dv.lead':
+    'Bëni një zë nga disa sekonda të klipit tuaj dhe dëgjoni përgjigjet me të - bëhet këtu, në çipin grafik, nga Chatterbox. Klipi mbetet në këtë pajisje dhe nuk dërgohet kurrë askund. Vetëm anglisht.',
+  'dv.clipReady': 'Klipi është gati ({size}). Mbetet në këtë pajisje.',
+  'dv.created': 'Zëri {name} është gati. Zgjidhni «{option}» te Leximi me zë, më lart.',
+  'dv.notKept': 'Zëri nuk u bë: ky shfletues nuk mundi ta ruante klipin.',
+  'dv.deleted': '{name} dhe klipi i tij u fshinë nga kjo pajisje.',
+  'dv.deleteAsk': 'Të fshihet {name} dhe klipi i tij nga kjo pajisje?',
   'common.cancel': 'Anulo',
   'common.close': 'Mbyll',
   'common.delete': 'Fshi',
@@ -645,6 +658,8 @@ const sq: Catalog = {
     '{size} nga Hugging Face (huggingface.co), ruhen në këtë shfletues në këtë pajisje. Punon këtu: regjistrimet tuaja dhe teksti i skedarëve dhe bisedave tuaja nuk dërgohen askund për të. Ajo që prodhon vazhdon si gjithçka që shkruani: një transkriptim në mesazhin tuaj, pjesët që gjen një kërkim te modeli i bisedës. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.consentImages':
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 384 × 384 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
+  'od.consentSpeech':
+    '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: klipi juaj dhe teksti që lexon nuk dërgohen askund, dhe është falas. Flet vetëm anglisht. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.license': 'Licenca: {license}.',
   'od.imageLicence':
     '{license}: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Shtojca A - mes tyre përdorimi ushtarak, dëmtimi i të miturve, ngacmimi, dezinformimi dhe diskriminimi.',
@@ -683,6 +698,9 @@ const sq: Catalog = {
     'Të fshihet {model} ({size}) nga kjo pajisje? Njohja e të folurit në këtë pajisje ndalon derisa ta shkarkoni përsëri - asnjë ofrues nuk e merr përsipër.',
   'od.deleteAskImages':
     'Të fshihet {model} ({size}) nga kjo pajisje? Figurat në këtë pajisje ndalen derisa ta shkarkoni përsëri - asnjë ofrues nuk e zë vendin.',
+  'od.deleteAskSpeech':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Zërat tuaj në këtë pajisje ndalojnë së lexuari derisa ta shkarkoni përsëri; lexon zëri i pajisjes.',
+  'od.cloneFailed': 'zëri juaj në këtë pajisje nuk mundi ta lexonte (mund të mungojë memoria)',
   'od.errMissing':
     'Mesazhi zanor nuk u transkriptua dot: modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri).',
   'od.errTimeout':
