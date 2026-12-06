@@ -436,7 +436,9 @@ const nl: Catalog = {
   'common.working': 'Bezig…',
   'device.title': 'Modellen op dit apparaat',
   'device.lead':
-    'Chat met een model dat in deze browser draait, op de grafische chip van het apparaat (WebGPU): download het één keer van Hugging Face en GitHub, en het werkt ook offline. Kleiner en trager dan de cloudmodellen, met een kort geheugen van het gesprek. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
+    'Modellen die in deze browser draaien, op dit apparaat. Elk wordt één keer gedownload - van Hugging Face, de code van de chatmodellen ook van GitHub - en werkt daarna ook offline.',
+  'device.chatNote':
+    'Draait op de grafische chip van het apparaat (WebGPU). Kleiner en trager dan de cloudmodellen, met een kort geheugen van het gesprek. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
   'device.checking': 'Nagaan wat dit apparaat kan draaien…',
   'device.noWebgpu':
     'Deze browser kan geen model op dit apparaat draaien: hij heeft geen WebGPU. Recente versies van Chrome en Edge, en Safari 26, hebben het wel. Er is niets gedownload.',

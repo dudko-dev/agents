@@ -280,7 +280,7 @@ test('Search by meaning on this device: nothing fetched before the yes; then dow
   // The consent: the size, from Hugging Face, kept on this device, what stays and what goes, the
   // licence and its source - nothing fetched.
   const card = part.getByTestId('device-model-multilingual-e5-small')
-  await card.getByTestId('device-start').click()
+  await card.getByTestId('device-download').click()
   const consent = card.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', tinySize('multilingual-e5-small')))
   await expect(consent).toContainText('huggingface.co')
@@ -294,8 +294,8 @@ test('Search by meaning on this device: nothing fetched before the yes; then dow
   expect(requests, 'nothing fetched before the yes').toEqual([])
   expect(await cacheKeys(page)).toBeNull()
 
-  await card.getByTestId('device-start').click()
-  await card.getByTestId('device-confirm').click()
+  await card.getByTestId('device-download').click()
+  await card.getByTestId('device-consent-ok').click()
   await expect(card.getByTestId('device-ready')).toBeVisible()
   seam.check()
   // No service worker in this run: nothing promises offline.
@@ -347,7 +347,7 @@ test('Search by meaning on this device: nothing fetched before the yes; then dow
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(toggle).toBeChecked()
   await confirmDelete(page, card)
-  await expect(card.getByTestId('device-start')).toBeVisible()
+  await expect(card.getByTestId('device-download')).toBeVisible()
   await expect(toggle).not.toBeChecked()
   await expect(part.getByTestId('semantic-stopped')).toHaveAttribute('data-reason', 'device')
   expect(await cacheKeys(page)).toEqual([])
@@ -371,14 +371,14 @@ test('the download: other bytes refused and not kept; progress, Stop keeps only 
   await part.getByTestId('semantic-provider').selectOption('device')
   const card = part.getByTestId('device-model-multilingual-e5-small')
   // The first file comes with other bytes of its size: refused by its hash, nothing kept.
-  await card.getByTestId('device-start').click()
-  await card.getByTestId('device-confirm').click()
+  await card.getByTestId('device-download').click()
+  await card.getByTestId('device-consent-ok').click()
   await expect(card.getByTestId('device-failed')).toBeVisible()
   expect(((await cacheKeys(page)) ?? []).filter(config)).toEqual([])
   tampering = false
 
-  await card.getByTestId('device-start').click()
-  await card.getByTestId('device-confirm').click()
+  await card.getByTestId('device-download').click()
+  await card.getByTestId('device-consent-ok').click()
   const total = formatBytes('en-US', tinySize('multilingual-e5-small'))
   await expect(card.getByTestId('device-progress')).toContainText(`of ${total}`)
   await expect(card.locator('progress')).toBeVisible()
@@ -393,8 +393,8 @@ test('the download: other bytes refused and not kept; progress, Stop keeps only 
 
   // Again: only what is missing is asked for.
   const asked = requests.length
-  await card.getByTestId('device-start').click()
-  await card.getByTestId('device-confirm').click()
+  await card.getByTestId('device-download').click()
+  await card.getByTestId('device-consent-ok').click()
   await expect(card.getByTestId('device-ready')).toBeVisible()
   expect(requests.slice(asked)).toEqual(modelUrls('multilingual-e5-small').filter(big))
 
@@ -444,13 +444,13 @@ test('speech to text on this device: Whisper downloaded, dictation lands in the 
   await backToChat(page)
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
   await openTab(page, 'Voice')
-  await card.getByTestId('device-start').click()
+  await card.getByTestId('device-download').click()
   await expect(card.getByTestId('device-consent')).toContainText(
     formatBytes('en-US', tinySize('whisper-base')),
   )
   await expect(card.getByTestId('device-consent')).toContainText('Apache-2.0')
   expect(requests).toEqual([])
-  await card.getByTestId('device-confirm').click()
+  await card.getByTestId('device-consent-ok').click()
   await expect(card.getByTestId('device-ready')).toBeVisible()
   await expect(page.getByTestId('stt-device-absent')).toHaveCount(0)
   const downloaded = [...requests].sort()
@@ -471,7 +471,7 @@ test('speech to text on this device: Whisper downloaded, dictation lands in the 
   // Deleted (asked first): the mic goes (no provider takes over).
   await openTab(page, 'Voice')
   await confirmDelete(page, card)
-  await expect(card.getByTestId('device-start')).toBeVisible()
+  await expect(card.getByTestId('device-download')).toBeVisible()
   await backToChat(page)
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
 })
@@ -491,8 +491,8 @@ test.describe('offline', () => {
     const part = page.getByTestId('semantic-search')
     await part.getByTestId('semantic-provider').selectOption('device')
     const e5 = part.getByTestId('device-model-multilingual-e5-small')
-    await e5.getByTestId('device-start').click()
-    await e5.getByTestId('device-confirm').click()
+    await e5.getByTestId('device-download').click()
+    await e5.getByTestId('device-consent-ok').click()
     await expect(e5.getByTestId('device-ready')).toBeVisible()
     // The service worker kept the runtime: only now is offline promised.
     await expect(e5.getByTestId('device-offline')).toBeVisible({ timeout: 30_000 })
@@ -503,8 +503,8 @@ test.describe('offline', () => {
     await page.getByRole('tab', { name: 'Voice' }).click()
     await page.getByTestId('stt-engine').getByLabel('On this device').check()
     const whisper = page.getByTestId('device-model-whisper-base')
-    await whisper.getByTestId('device-start').click()
-    await whisper.getByTestId('device-confirm').click()
+    await whisper.getByTestId('device-download').click()
+    await whisper.getByTestId('device-consent-ok').click()
     await expect(whisper.getByTestId('device-offline')).toBeVisible({ timeout: 30_000 })
 
     // Offline, from a reload: the shell, the worker, transformers.js, the WebAssembly and the
@@ -561,7 +561,7 @@ test('renders of the consent, the download, ready and the delete question - the 
   const part = page.getByTestId('semantic-search')
   await part.getByTestId('semantic-provider').selectOption('device')
   const card = part.getByTestId(`device-model-${id}`)
-  await card.getByTestId('device-start').click()
+  await card.getByTestId('device-download').click()
   await expect(card.getByTestId('device-consent')).toContainText('129.1 MB')
   await render(page, 'consent', `device-model-${id}`, [320, 390, 1280])
   const put = (list: string[]) =>
@@ -573,7 +573,7 @@ test('renders of the consent, the download, ready and the delete question - the 
       { name: CACHE, list },
     )
   await put(urls.filter((u) => u !== big))
-  await card.getByTestId('device-confirm').click()
+  await card.getByTestId('device-consent-ok').click()
   await expect(card.getByTestId('device-progress')).toContainText('of 129.1 MB')
   await render(page, 'downloading', `device-model-${id}`)
   await card.getByTestId('device-stop').click()

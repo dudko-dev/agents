@@ -370,4 +370,53 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Pripremam zvuk…',
   readAloudCode: 'Ovdje je blok koda; ne čita se.',
   readAloudFailed: 'Nije se moglo pročitati naglas.',
+  'dm.title': 'Modeli na ovom uređaju',
+  'dm.size': 'Preuzmi {size}',
+  'dm.sizeMemory': 'Preuzimanje {size} · treba {memory} grafičke memorije',
+  'dm.onDevice': 'Na uređaju',
+  'dm.partial': 'Djelomično preuzeto',
+  'dm.licence': 'Njegova licenca:',
+  'dm.licenceOnCard': 'pročitajte je na kartici modela',
+  'dm.nonCommercial':
+    'Nije za komercijalnu upotrebu: njegova licenca dopušta samo istraživanje i procjenu.',
+  'dm.commercialLimited':
+    'Komercijalna upotreba samo za organizacije s godišnjim prihodom ispod 10 milijuna dolara (prema njegovoj licenci).',
+  'dm.fitHeavy':
+    'Velik model za ovaj uređaj: na iPhoneu ili uređaju s malo memorije preglednik može zatvoriti karticu dok radi. Isprobajte ga najprije na nečem kratkom.',
+  'dm.fitTooBig': 'Prevelik za memoriju ovog uređaja.',
+  'dm.fitUnsupported': 'Ovaj preglednik ne može pokretati modele na uređaju.',
+  'dm.download': 'Preuzmi',
+  'dm.resume': 'Nastavi preuzimanje',
+  'dm.stop': 'Zaustavi preuzimanje',
+  'dm.delete': 'Izbriši model',
+  'dm.progressBytes': 'Preuzimanje: {loaded} od {total}',
+  'dm.stopped':
+    'Zaustavljeno. Datoteke koje su stigle cijele su zadržane: novo preuzimanje nastavlja odande.',
+  'dm.failed': 'Preuzimanje nije završilo. Ništa oštećeno nije zadržano - pokušajte ponovno.',
+  'dm.ready': 'Preuzeto: {size} na ovom uređaju.',
+  'dm.kept': 'Ovaj preglednik čuva model dok ga ne izbrišete.',
+  'dm.mayEvict':
+    'Preglednik nije obećao da će ga čuvati: kad uređaju ponestane mjesta, može izbrisati model - tada ga ovdje ponovno preuzmite.',
+  'dm.consentTitle': 'Preuzeti {model}?',
+  'dm.consentLicence': 'Preuzimanjem prihvaćate licencu modela:',
+  'dm.consentOk': 'Preuzmi {size}',
+  'dm.deleteAsk': 'Izbrisati {model} s ovog uređaja? Ponovno preuzimanje preuzima sve iznova.',
+  'dm.showAll': 'Prikaži sve modele',
+  'dm.progress': 'Preuzimanje: {percent} %',
+  'dm.fitUnknown': 'Ovaj preglednik ne kaže koliko memorije uređaj ima: model možda neće stati.',
+  'dm.consentText':
+    'Preuzet će se {size} i spremiti u ovaj preglednik na ovom uređaju - na ograničenoj vezi to troši podatke. Ovdje ga možete izbrisati u bilo kojem trenutku.',
+  'dm.consentFrom': 'Odakle: {hosts}.',
+  'dm.total': 'Na ovom uređaju: {size}',
+  'dm.overLimit':
+    'Modeli na ovom uređaju zauzimaju {total} - više od {limit}. Preglednik ih može izbrisati kad ponestane prostora; izbrišite one koje ne koristite.',
+  'dm.overLimitAfter':
+    'S ovim bi modeli na uređaju zauzimali {total} - više od {limit}. Provjerite ima li uređaj mjesta.',
+  'dm.showFewer': 'Prikaži manje modela',
+  'dm.selected': 'Odabrano',
+  'dm.groupChat': 'Razgovor',
+  'dm.groupSpeechToText': 'Govor u tekst',
+  'dm.groupTextToSpeech': 'Tekst u govor',
+  'dm.groupEmbeddings': 'Pretraživanje po značenju',
+  'dm.groupOther': 'Ostali modeli',
 }

@@ -350,8 +350,50 @@ test('a model on this device is offered; nothing downloads until asked', async (
   })
   await page.goto('./')
   await page.getByLabel('Provider').selectOption('device')
-  await expect(page.locator('select[name="device-model"]')).toHaveValue('Qwen3.5-0.8B-q4f16_1-MLC')
   await expect(page.getByTestId('device-model')).toBeVisible()
+  // The shared "Models on this device" list: about 4B and up (no tiny chat model), the chosen one
+  // marked, each with its size and licence.
+  const chosen = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
+  await expect(chosen).toHaveAttribute('data-selected', 'true')
+  await expect(chosen).toContainText('Download 2.1 GB')
+  await expect(chosen.getByRole('link', { name: 'Apache License 2.0' })).toBeVisible()
+  await expect(page.locator('[data-device-model="Qwen3.5-0.8B-q4f16_1-MLC"]')).toHaveCount(0)
   await expect(page.getByTestId('model-state')).toHaveText('not loaded')
+  // Download opens the consent in a DIALOG over the page (the sidebar is narrow): the size
+  // stated, the focus in it; Esc closes it and nothing is fetched.
+  const phi = page.locator('[data-device-model="Phi-4-mini-instruct-q4f16_1-MLC"]')
+  await phi.getByRole('button', { name: 'Download and load' }).click()
+  const dialog = page.getByTestId('device-consent-dialog')
+  await expect(dialog).toBeVisible()
+  await expect(phi.getByTestId('device-consent')).toHaveCount(0)
+  await expect(dialog.getByTestId('device-consent')).toContainText('2.0 GB will be downloaded')
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  // `DEVICE_RENDERS=<dir>`: the list with that dialog open at 1280 / 390 / 320 px, no sideways
+  // scroll at any of them.
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ),
+      `${width} px`,
+    ).toBe(0)
+    if (process.env.DEVICE_RENDERS)
+      await page.screenshot({
+        path: `${process.env.DEVICE_RENDERS}/devmodels-studio-dialog-dark-${width}.png`,
+      })
+  }
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(phi.getByRole('button', { name: 'Download and load' })).toBeFocused()
+  if (process.env.DEVICE_RENDERS)
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await chosen.scrollIntoViewIfNeeded()
+      await page.screenshot({
+        path: `${process.env.DEVICE_RENDERS}/devmodels-studio-dark-${width}.png`,
+        fullPage: width !== 1280,
+      })
+    }
   expect(fetched).toEqual([])
 })

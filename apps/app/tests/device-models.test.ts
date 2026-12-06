@@ -319,8 +319,11 @@ describe('whether a model fits - said before the download', () => {
     // The probe is a module that uses SIMD: valid here (Node has it), and of a v128 type.
     assert.equal(WebAssembly.validate(SIMD_PROBE), true)
     assert.ok(SIMD_PROBE.includes(0x7b), 'a v128 value')
+    // Not offered: the row says why, and the React package's `<DeviceModels>` draws no Download
+    // for `unsupported` / `too-big` (its tests/device-models.test.ts).
     const ui = src('ui/settings/DeviceModel.tsx')
-    assert.match(ui, /fit !== 'unsupported' &&\s*fit !== 'too-big' &&/)
+    assert.match(ui, /fit === 'unsupported'\s*\?\s*\{ fit: 'unsupported'/)
+    assert.match(ui, /fit === 'too-big'\s*\?\s*\{ fit: 'too-big'/)
   })
   test('the ONE caller of the download in all of src/ is the consent’s confirm button, with the size it showed', () => {
     const callers = allSources()
@@ -1157,10 +1160,16 @@ describe('the choice: saved at turn-on, never changed by itself', () => {
   })
 
   test('deleting a model is asked first, saying what it turns off', () => {
+    // The question is the React package's `<DeviceModels>` (Delete asks in the row; only its
+    // confirm calls `onDelete` - its tests/device-models.test.ts), in the app's words.
     const ui = src('ui/settings/DeviceModel.tsx')
-    assert.match(ui, /onClick=\{\(\) => setDeleting\(true\)\}/)
     assert.equal(ui.match(/deleteDeviceModel\(/g)?.length, 1)
-    assert.match(ui, /data-testid="device-delete-confirm"/)
+    assert.match(
+      ui,
+      /onDelete: async \(id\) => \{\s+if \(isDeviceModelId\(id\)\) await deleteDeviceModel\(id\)/,
+    )
+    assert.match(ui, /onDelete=\{rows\.onDelete\}/)
+    assert.match(ui, /'od\.deleteAskSearch' : 'od\.deleteAskVoice'/)
     assert.match(en['od.deleteAskSearch'], /Search by meaning turns off/)
   })
 

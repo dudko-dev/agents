@@ -55,6 +55,23 @@ const formatBytes = (tag: string, bytes: number): string => {
   }).format(value)
 }
 
+/** A model's size: MB up to a gigabyte, then GB with one decimal (1,024 per step). */
+const formatModelSize = (tag: string, bytes: number): string =>
+  bytes < 1024 ** 3
+    ? new Intl.NumberFormat(tag, {
+        style: 'unit',
+        unit: bytes < 1024 * 1024 ? 'kilobyte' : 'megabyte',
+        unitDisplay: 'short',
+        maximumFractionDigits: 0,
+      }).format(bytes < 1024 * 1024 ? bytes / 1024 : bytes / 1024 / 1024)
+    : new Intl.NumberFormat(tag, {
+        style: 'unit',
+        unit: 'gigabyte',
+        unitDisplay: 'short',
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }).format(bytes / 1024 ** 3)
+
 /**
  * The chat's labels (`AgentLabelsOverride`) of one language, from its catalog: the strings, and
  * the counted and filled-in phrases as functions over `Intl.PluralRules` / `Intl.NumberFormat` of
@@ -444,5 +461,51 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     htmlTaller: t('htmlTaller'),
     htmlShorter: t('htmlShorter'),
     htmlFrameName: (path) => t('fileOpen', { name: path }),
+    // Models on this device (`<DeviceModels>`): sizes reach the phrases written by `bytes`.
+    deviceModels: {
+      title: t('dm.title'),
+      bytes: (n) => formatModelSize(tag, n),
+      size: (size) => t('dm.size', { size }),
+      sizeMemory: (size, memory) => t('dm.sizeMemory', { size, memory }),
+      onDevice: t('dm.onDevice'),
+      partial: t('dm.partial'),
+      selected: t('dm.selected'),
+      licence: t('dm.licence'),
+      licenceOnCard: t('dm.licenceOnCard'),
+      nonCommercial: t('dm.nonCommercial'),
+      commercialLimited: t('dm.commercialLimited'),
+      fitHeavy: t('dm.fitHeavy'),
+      fitUnknown: t('dm.fitUnknown'),
+      fitTooBig: t('dm.fitTooBig'),
+      fitUnsupported: t('dm.fitUnsupported'),
+      download: t('dm.download'),
+      resume: t('dm.resume'),
+      stop: t('dm.stop'),
+      delete: t('dm.delete'),
+      cancel: t('cancel'),
+      progress: (percent) => t('dm.progress', { percent }),
+      progressBytes: (loaded, total) => t('dm.progressBytes', { loaded, total }),
+      stopped: t('dm.stopped'),
+      failed: t('dm.failed'),
+      ready: (model, size) => t('dm.ready', { model, size }),
+      kept: t('dm.kept'),
+      mayEvict: t('dm.mayEvict'),
+      consentTitle: (model) => t('dm.consentTitle', { model }),
+      consentText: (size) => t('dm.consentText', { size }),
+      consentFrom: (hosts) => t('dm.consentFrom', { hosts }),
+      consentLicence: t('dm.consentLicence'),
+      consentOk: (size) => t('dm.consentOk', { size }),
+      deleteAsk: (model, size) => t('dm.deleteAsk', { model, size }),
+      total: (size) => t('dm.total', { size }),
+      overLimit: (total, limit) => t('dm.overLimit', { total, limit }),
+      overLimitAfter: (total, limit) => t('dm.overLimitAfter', { total, limit }),
+      showAll: t('dm.showAll'),
+      showFewer: t('dm.showFewer'),
+      groupChat: t('dm.groupChat'),
+      groupSpeechToText: t('dm.groupSpeechToText'),
+      groupTextToSpeech: t('dm.groupTextToSpeech'),
+      groupEmbeddings: t('dm.groupEmbeddings'),
+      groupOther: t('dm.groupOther'),
+    },
   }
 }

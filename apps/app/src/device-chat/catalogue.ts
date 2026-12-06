@@ -69,51 +69,36 @@ export interface Shortlisted {
 }
 
 /**
- * The short list (checked 2026-11-30 against WebLLM 0.2.89's catalogue): models that follow
- * instructions, speak many languages and run on common hardware - each small enough for a
- * laptop's integrated GPU. WebLLM marks four as `low_resource_required` (Qwen3 1.7B and 4B,
- * Qwen2.5 1.5B, Llama 3.2 3B): those are what a small GPU is offered (`SMALL_GPU_BUFFER`), and
- * where the browser does not say the device's memory only those up to `UNKNOWN_MEMORY_MB`.
+ * The short list (the owner's call of 2026-12-06: "drop the very small chat models, they are
+ * useless in an agent"; checked against WebLLM 0.2.89's catalogue): models of about 4B and up
+ * that drive the agent with tool calls, under licences that allow commercial use. Each needs at
+ * least 3.4 GB of GPU memory, so a device that does not say its memory (Safari, every iPhone) is
+ * offered none of them here - the smaller ones stay under "Show all", said as small there.
  * Smallest first. Why each (the PR says more):
- * - Qwen3 1.7B: ~1 GB, 2 GB of GPU memory; 119 languages, trained for tool calls; low-resource.
- * - Qwen2.5 1.5B Instruct: ~0.9 GB, 1.6 GB; the smallest that still follows a tool format.
- * - Gemma 2 2B: ~1.5 GB, 1.9 GB; strong for its size in European and Asian languages.
- * - Llama 3.2 3B Instruct: ~1.8 GB, 2.3 GB; Meta's on-device model, eight official languages.
- * - Qwen3 4B: ~2.3 GB, 3.4 GB; the best of the list at instructions, for a laptop.
- * - Phi-3.5 mini: ~2.2 GB, 3.7 GB; Microsoft's, good at reasoning, MIT.
+ * - Qwen3 4B: ~2.3 GB, 3.4 GB of GPU memory; trained for tool calls, 119 languages; WebLLM's only
+ *   `low_resource_required` model of the list.
+ * - Phi-4 mini: ~2.2 GB, 3.4 GB; Microsoft's, function calling, MIT.
+ * - Qwen3.5 4B: ~2.4 GB, 3.9 GB; the newer Qwen, tool calls, Apache-2.0.
+ * - Llama 3.1 8B Instruct: ~4.5 GB, 5 GB; Meta's, tool calls, eight official languages.
+ * - Qwen3 8B: ~4.6 GB, 5.7 GB; the strongest Qwen3 a desktop GPU runs here.
+ * - Qwen3.5 9B: ~5 GB, 6.4 GB; the strongest of the list, for a GPU with the memory.
  * Qwen2.5 3B is NOT here: its card gives the Qwen Research License - non-commercial (under "Show all").
  */
 export const SHORTLIST: readonly Shortlisted[] = [
+  { key: 'qwen3-4b', f16: 'Qwen3-4B-q4f16_1-MLC', f32: 'Qwen3-4B-q4f32_1-MLC' },
   {
-    key: 'qwen3-1.7b',
-    f16: 'Qwen3-1.7B-q4f16_1-MLC',
-    f32: 'Qwen3-1.7B-q4f32_1-MLC',
+    key: 'phi-4-mini',
+    f16: 'Phi-4-mini-instruct-q4f16_1-MLC',
+    f32: 'Phi-4-mini-instruct-q4f32_1-MLC',
   },
+  { key: 'qwen3.5-4b', f16: 'Qwen3.5-4B-q4f16_1-MLC', f32: 'Qwen3.5-4B-q4f32_1-MLC' },
   {
-    key: 'qwen2.5-1.5b',
-    f16: 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC',
-    f32: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC',
+    key: 'llama-3.1-8b',
+    f16: 'Llama-3.1-8B-Instruct-q4f16_1-MLC',
+    f32: 'Llama-3.1-8B-Instruct-q4f32_1-MLC',
   },
-  {
-    key: 'gemma-2-2b',
-    f16: 'gemma-2-2b-it-q4f16_1-MLC',
-    f32: 'gemma-2-2b-it-q4f32_1-MLC',
-  },
-  {
-    key: 'llama-3.2-3b',
-    f16: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
-    f32: 'Llama-3.2-3B-Instruct-q4f32_1-MLC',
-  },
-  {
-    key: 'qwen3-4b',
-    f16: 'Qwen3-4B-q4f16_1-MLC',
-    f32: 'Qwen3-4B-q4f32_1-MLC',
-  },
-  {
-    key: 'phi-3.5-mini',
-    f16: 'Phi-3.5-mini-instruct-q4f16_1-MLC',
-    f32: 'Phi-3.5-mini-instruct-q4f32_1-MLC',
-  },
+  { key: 'qwen3-8b', f16: 'Qwen3-8B-q4f16_1-MLC', f32: 'Qwen3-8B-q4f32_1-MLC' },
+  { key: 'qwen3.5-9b', f16: 'Qwen3.5-9B-q4f16_1-MLC', f32: 'Qwen3.5-9B-q4f32_1-MLC' },
 ]
 
 /**

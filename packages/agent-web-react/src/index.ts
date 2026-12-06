@@ -390,6 +390,34 @@ export { ContextMeter } from './components/ContextMeter.js'
 export type { ContextMeterProps } from './components/ContextMeter.js'
 export { ModelLoadBar } from './components/ModelLoadBar.js'
 export type { ModelLoadBarProps } from './components/ModelLoadBar.js'
+// Models on this device: the component, and the ui package's view model behind it.
+export { DeviceModels } from './components/DeviceModels.js'
+export type { DeviceModelsProps } from './components/DeviceModels.js'
+export {
+  DEVICE_MODELS_WARN_BYTES,
+  deviceModelsView,
+  deviceModelConsent,
+  deviceModelFitOf,
+  deviceModelsReducer,
+  deviceModelCounts,
+  deviceModelOffered,
+} from '@dudko.dev/agent-web-ui'
+export type {
+  DeviceModelInfo,
+  DeviceModelStatus,
+  DeviceModelLicence,
+  DeviceModelFit,
+  DeviceModelPhase,
+  DeviceModelPersistence,
+  DeviceModelRowView,
+  DeviceModelsView,
+  DeviceModelsViewInput,
+  DeviceModelConsent,
+  DeviceAbility,
+  DeviceModelsAction,
+  DeviceModelsStatuses,
+  DeviceModelsLabels,
+} from '@dudko.dev/agent-web-ui'
 export { UsageBadge } from './components/UsageBadge.js'
 export type { UsageBadgeProps } from './components/UsageBadge.js'
 export { ApiKeyForm } from './components/ApiKeyForm.js'

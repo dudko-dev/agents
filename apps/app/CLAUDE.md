@@ -57,6 +57,10 @@ its own.
     `labelOf` (= `nameOf` + bracketed tags for a non-4-bit or `-1k` build), derived from the id,
     never the id itself; `buildOf` for the row's note (`device.bits`, `device.window1k`,
     `device.math32`). The test holds every name free of the build and unique on every GPU.
+    The short list is about 4B and up (the owner's call of 2026-12-06: a tiny chat model cannot
+    drive the agent's tool calls) - Qwen3 4B / 8B, Qwen3.5 4B / 9B, Phi-4 mini, Llama 3.1 8B; the
+    smaller ones are under "Show all" only (a device that does not say its memory gets none of the
+    short list).
   - Licences are what each model's Hugging Face card says, READ, never recalled: `licence-data.ts`
     is GENERATED (`node scripts/webllm-licences.mjs`: `https://huggingface.co/api/models/<repo>
     ?expand[]=cardData` of the MLC repository, else of the `base_model` its card names, else of
@@ -72,7 +76,7 @@ its own.
     new short-listed model: its licence on the site's terms page.
   - The CONSENT gate - a security boundary: the worker's `fetch` is `gate.ts`' `guardFetch`, CLOSED
     until the page sends `load` with `download: true` (only `client.ts`' `downloadModel`, called
-    only from the consent dialog's button in `ui/OnDeviceSetup.tsx`), then GET / HEAD of THAT
+    only from the consent's confirm button - `ui/OnDeviceSetup.tsx` hands `download` to the React package's `<DeviceModels>` as `onDownload`, which that component calls from its consent's confirm and nowhere else - its `tests/device-models.test.ts` scans for it), then GET / HEAD of THAT
     model's repository (`<repo>/…` on huggingface.co; redirects to its CDN follow) and its
     library's exact URL, no credentials, no referrer; closed again when the load ends, however it
     ends. The browser's `Cache.add` makes its own request, so the worker's caches add through the
@@ -600,7 +604,7 @@ its own.
   a provider instead; `ks.semOffDevice` names deleted, cleared by the browser or another device - a
   restored backup), `settings.sttEngine` + `deviceSttModel` (`use-voice.ts`: with the device and no
   model, no speech to text at all - `od.sttAbsent` says so). Floor 0.8 (`limits.ts`: one figure
-  for e5 with the prefixes and without). Settings: `ui/settings/DeviceModel.tsx` (consent →
+  for e5 with the prefixes and without). Settings: `ui/settings/DeviceModel.tsx` (the React package's `<DeviceModels>` with one row: consent →
   progress / Stop → ready / Delete with its question; `od.*` in every catalog; fr-CA and es-419
   word their own "Settings"). e2e: `e2e/device-models.spec.ts` with TINY models made in the setup
   (`e2e/tiny-models.ts`: ONNX written as protobuf by hand - a BERT whose words are concept vectors,
@@ -734,7 +738,18 @@ its own.
   reading, recording and deleting of the models' caches), `protocol`, `client` (the page's one
   worker, `downloadModel`, `stopWorker`), `model` (the AI SDK proxy), `offline` (its worker kept by the service worker across updates), `device-chat.worker`. UI:
   `ui/OnDeviceSetup.tsx` (lazy; the connect screen of an `onDevice` provider in `App.tsx`, and
-  Settings → Providers → its row's "Models on this device").
+  Settings → Providers → its row's "Models on this device"). Both on-device screens (this one and
+  `ui/settings/DeviceModel.tsx`) are DRAWN by the React package's `<DeviceModels>` - the look
+  Studio shares: the app keeps its probe, catalogue, words (its `device.*` / `od.*` as label
+  overrides), downloads and every guard; the component asks in the row before a download (only its
+  confirm calls `onDownload`) and before a deletion, and warns past 5 GB (the chat's screen counts
+  #178's models on the device too, `extraBytes`; its limit is `5e9`, as it writes sizes by
+  thousands). Two features still, two caches. The "Models on this device" screen
+  is ONE grouped list (`group`: Chat - WebLLM -, Speech to text - Whisper -, Search by meaning -
+  e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. No text to
+  speech group: the app has no on-device speech engine (Kokoro / Qwen3-TTS / VoxCPM 2 would need
+  one - the PR says what).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that

@@ -426,7 +426,9 @@ const gn: Catalog = {
   'common.working': 'Amba’apo…',
   'device.title': 'Modelokuéra ko mba’e’okápe',
   'device.lead':
-    'Eñemongeta peteĩ modelo omba’apóva ko kundahárape, mba’e’oka chip gráfico-pe (WebGPU): emboguejy peteĩ jey Hugging Face ha GitHub-gui, ha omba’apo joaju’ỹre avei. Michĩve ha mbegueve umi modelo nube-pegua ndive, imandu’a mbykymi ñemongetáre. Ñemongeta añoite - ndaipóri ta’ãnga, jeheka web-pe térã ñe’ẽ hese.',
+    'Modelo-kuéra omba’apóva ko kundahárape, ko mba’e’okápe. Peteĩteĩ oñemboguejy peteĩ jey - Hugging Face-gui, ha ñemongeta modelo-kuéra código GitHub-gui avei - ha upéi omba’apo joaju’ỹre avei.',
+  'device.chatNote':
+    'Omba’apo mba’e’oka chip gráfico-pe (WebGPU). Michĩve ha mbegueve umi modelo nube-pegua ndive, imandu’a mbykymi ñemongetáre. Ñemongeta añoite - ndaipóri ta’ãnga, jeheka web-pe térã ñe’ẽ hese.',
   'device.checking': 'Jahecha mba’épa ikatu omongu’e ko mba’e’oka…',
   'device.noWebgpu':
     'Ko kundahára ndaikatúi omongu’e modelo ko mba’e’okápe: ndorekói WebGPU. Oreko Chrome ha Edge pyahu, ha Safari 26. Mba’eve noñemboguejýi.',

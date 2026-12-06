@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  DeviceModels,
+  type AgentLabelsOverride,
+  type DeviceModelInfo,
+  type DeviceModelStatus,
+} from '@dudko.dev/agent-web-react'
 import { useI18n } from '../i18n/react.tsx'
 import type { MessageKey } from '../i18n/en.ts'
 import {
@@ -21,7 +27,11 @@ import {
 import type { DeviceModelError } from '../device-chat/client.ts'
 import { probeGpu, type GpuProbe } from '../device-chat/gpu.ts'
 import { CHAT_RUNTIME_BYTES, syncChatRuntimeOffline } from '../device-chat/offline.ts'
-import { Dialog } from './Dialog.tsx'
+import { deviceModelsBuilt } from '../device-models/client.ts'
+import { DEVICE_MODEL_IDS, type DeviceModelId } from '../device-models/models.ts'
+import { useOnDeviceRows } from './settings/DeviceModel.tsx'
+
+const NO_IDS: readonly DeviceModelId[] = []
 
 /**
  * "Chat on this device" (Settings → Providers, and the start screen): which models of WebLLM's
@@ -30,6 +40,8 @@ import { Dialog } from './Dialog.tsx'
  * device, the model's licence), the download's progress with Stop, whether the browser keeps it
  * (`storage.persist()`, asked after a download), a model's Delete. The engine's worker - and
  * WebLLM's 6 MB - is started only when the person says Download (`device-chat/client.ts`).
+ * Drawn by the React package's `<DeviceModels>` (the look Studio and Settings share): this file
+ * keeps what is the app's - the WebGPU probe, the catalogue, the download and its guards.
  */
 
 const FIT_TEXT: Record<'f16' | 'memory' | 'unknown-memory', MessageKey> = {
@@ -44,17 +56,6 @@ const FAILURE_TEXT: Record<DeviceModelError['failure'], MessageKey> = {
   missing: 'device.failed',
   stopped: 'device.stopped',
   other: 'device.failed',
-}
-
-/** A licence that forbids or limits commercial use, said in its row AND in its consent. */
-const COMMERCIAL_TEXT: Record<'no' | 'limited', MessageKey> = {
-  no: 'device.nonCommercial',
-  limited: 'device.commercialLimited',
-}
-
-const PERSISTENCE_TEXT: Partial<Record<Persistence, MessageKey>> = {
-  kept: 'device.kept',
-  'may-evict': 'device.mayEvict',
 }
 
 type Busy =
@@ -81,15 +82,18 @@ const OnDeviceSetup = ({
   /** Continue to the models (the roles). */
   onDone: () => void
 }) => {
-  const { t } = useI18n()
+  const { t, labels } = useI18n()
+  // The models of search and speech (#178, `device-models/`: their own worker, cache, download
+  // and guards - `useOnDeviceRows`) in their own sections of the same list: one place for every
+  // model on this device, and the 5 GB total counts them all. Only where the host builds them.
+  const odRows = useOnDeviceRows(deviceModelsBuilt() ? DEVICE_MODEL_IDS : NO_IDS, {
+    consentNote: true,
+  })
+  const odIds = useMemo(() => new Set(odRows.models.map((m) => m.id)), [odRows.models])
   const [probe, setProbe] = useState<GpuProbe | undefined>()
   const [states, setStates] = useState<Map<string, DeviceState>>(new Map())
-  const [all, setAll] = useState(false)
-  const [asking, setAsking] = useState<CatalogueRow | undefined>()
   const [busy, setBusy] = useState<Busy | undefined>()
   const stopped = useRef(false)
-  // The builds on the device: "Show all" keeps one of them even when it is not this GPU's build.
-  const kept = new Set(states.keys())
 
   const reread = useCallback(async () => {
     const next = await deviceStates(pageCaches()).catch(() => new Map<string, DeviceState>())
@@ -105,7 +109,6 @@ const OnDeviceSetup = ({
 
   // Only after the person's yes: the worker starts, and the gate opens for this model's files.
   const download = async (row: CatalogueRow) => {
-    setAsking(undefined)
     stopped.current = false
     setBusy({ kind: 'download', row, progress: 0 })
     try {
@@ -136,7 +139,6 @@ const OnDeviceSetup = ({
     stopWorker()
   }
   const remove = async (row: CatalogueRow) => {
-    if (!window.confirm(t('device.deleteConfirm', { model: row.label }))) return
     const { stopWorker } = await import('../device-chat/client.ts')
     stopWorker()
     await deleteDeviceModel(pageCaches(), row.record)
@@ -148,195 +150,168 @@ const OnDeviceSetup = ({
     setBusy(undefined)
   }
 
-  const downloading = busy?.kind === 'download'
-  const rowItem = (row: CatalogueRow) => {
-    const state = states.get(row.record.id)
-    const mine = busy && busy.row.record.id === row.record.id ? busy : undefined
-    return (
-      <li key={row.record.id} className="card prow" data-device-model={row.record.id}>
-        <div className="prow__head">
-          <span className="prow__name">{row.label}</span>
-          {state === 'downloaded' && <span className="badge">{t('device.downloaded')}</span>}
-          {state === 'partial' && <span className="badge">{t('device.partial')}</span>}
-        </div>
-        <p className="muted small" data-testid="device-build">
-          {[
-            t('device.bits', { bits: row.build.bits }),
-            ...(row.build.window1k ? [t('device.window1k')] : []),
-            ...(row.build.math32 ? [t('device.math32')] : []),
-          ].join(' · ')}
-        </p>
-        <p className="muted small">
-          {t('device.size', {
-            size: sizeText(row.record.download),
-            memory: memoryText(row.record.vram),
-          })}
-        </p>
-        <p className="muted small" data-testid="device-licence-row">
-          {t('device.licenceLabel')}{' '}
-          <a href={row.licence.url} target="_blank" rel="noopener noreferrer">
-            {row.licence.name ?? t('device.licenceOnCard')}
-          </a>
-        </p>
-        {row.licence.commercial && (
-          <p
-            className="note"
-            data-testid="device-commercial"
-            data-commercial={row.licence.commercial}
-          >
-            {t(COMMERCIAL_TEXT[row.licence.commercial])}
-          </p>
-        )}
-        {row.fit !== 'ok' && <p className="note">{t(FIT_TEXT[row.fit])}</p>}
-        {mine?.kind === 'download' && (
-          <div className="device__progress" role="status">
-            <progress max={1} value={mine.progress} aria-label={row.label} />
-            <span className="muted small">
-              {t('device.progress', { percent: Math.floor(mine.progress * 100) })}
-            </span>
-          </div>
-        )}
-        {mine?.kind === 'stopped' && (
-          <p className="note" role="status">
-            {t('device.stopped')}
-          </p>
-        )}
-        {mine?.kind === 'failed' && (
-          <p className="error" role="alert">
-            {t(mine.text)}
-          </p>
-        )}
-        {mine?.kind === 'ready' && (
-          <p className="ok" role="status">
-            {t('device.ready', { model: row.label })}
-          </p>
-        )}
-        {mine?.kind === 'ready' && PERSISTENCE_TEXT[mine.persistence] && (
-          <p className="muted small" data-testid="device-persistence" data-state={mine.persistence}>
-            {t(PERSISTENCE_TEXT[mine.persistence]!)}
-          </p>
-        )}
-        <div className="prow__actions">
-          {mine?.kind === 'download' ? (
-            <button type="button" className="btn btn--small" onClick={() => void stop()}>
-              {t('device.stop')}
-            </button>
-          ) : (
-            <>
-              {state !== 'downloaded' && row.fit === 'ok' && (
-                <button
-                  type="button"
-                  className="btn btn--small"
-                  disabled={downloading}
-                  onClick={() => setAsking(row)}
-                >
-                  {t(state === 'partial' ? 'device.resume' : 'device.download')}
-                </button>
-              )}
-              {state && (
-                <button
-                  type="button"
-                  className="btn btn--small btn--danger"
-                  disabled={downloading}
-                  onClick={() => void remove(row)}
-                >
-                  {t('device.delete')}
-                </button>
-              )}
-              {mine?.kind === 'ready' && (
-                <button type="button" className="btn btn--small btn--primary" onClick={onDone}>
-                  {t('device.continue')}
-                </button>
-              )}
-            </>
-          )}
-        </div>
-      </li>
-    )
-  }
+  // The catalogue as the component draws it: the short list, and "Show all" for the rest (with a
+  // build on the device even when it is not this GPU's). Sizes as the app writes them (`sizeText`).
+  const rows = useMemo(
+    () =>
+      probe?.kind === 'ok'
+        ? // The builds on the device: "Show all" keeps one even when it is not this GPU's build.
+          [...shortlistRows(probe.gpu), ...otherRows(probe.gpu, new Set(states.keys()))]
+        : [],
+    [probe, states],
+  )
+  const short = useMemo(
+    () => new Set(probe?.kind === 'ok' ? shortlistRows(probe.gpu).map((r) => r.record.id) : []),
+    [probe],
+  )
+  const byId = useMemo(() => new Map(rows.map((r) => [r.record.id, r])), [rows])
+  const models = useMemo<DeviceModelInfo[]>(
+    () =>
+      rows.map((row) => ({
+        id: row.record.id,
+        name: row.label,
+        bytes: row.record.download,
+        memoryBytes: row.record.vram * 1e6,
+        notes: [
+          t('device.bits', { bits: row.build.bits }),
+          ...(row.build.window1k ? [t('device.window1k')] : []),
+          ...(row.build.math32 ? [t('device.math32')] : []),
+        ],
+        licence: {
+          ...(row.licence.name ? { name: row.licence.name } : {}),
+          url: row.licence.url,
+          ...(row.licence.commercial ? { commercial: row.licence.commercial } : {}),
+        },
+        // Not this device's: the 16-bit build on a GPU without 16-bit numbers cannot run; too
+        // large, or memory the browser does not state, is not offered - each said in its words.
+        ...(row.fit === 'ok'
+          ? {}
+          : { fit: row.fit === 'f16' ? 'unsupported' : 'too-big', fitNote: t(FIT_TEXT[row.fit]) }),
+        ...(short.has(row.record.id) ? {} : { more: true }),
+        group: 'chat' as const,
+        // What leaves the device and what does not, in the chat model's consent.
+        consentNote: t('device.consentText', {
+          size: sizeText(row.record.download),
+          hosts: DOWNLOAD_HOSTS.join(', '),
+        }),
+      })),
+    [rows, short, t],
+  )
+  const allModels = useMemo(() => [...models, ...odRows.models], [models, odRows.models])
+  const statuses = useMemo(() => {
+    const out: Record<string, DeviceModelStatus> = {}
+    for (const row of rows) {
+      const id = row.record.id
+      const state = states.get(id)
+      const mine = busy && busy.row.record.id === id ? busy : undefined
+      out[id] =
+        mine?.kind === 'download'
+          ? { phase: 'downloading', progress: mine.progress }
+          : mine?.kind === 'stopped'
+            ? { phase: 'stopped' }
+            : mine?.kind === 'failed'
+              ? { phase: 'failed', error: t(mine.text) }
+              : state === 'downloaded'
+                ? {
+                    phase: 'ready',
+                    ...(mine?.kind === 'ready' ? { persistence: mine.persistence } : {}),
+                  }
+                : state === 'partial'
+                  ? { phase: 'partial' }
+                  : { phase: 'absent' }
+    }
+    return { ...out, ...odRows.statuses }
+  }, [rows, states, busy, t, odRows.statuses])
+  // The app's own words where "Chat on this device" says more than the component's.
+  const deviceLabels = useMemo<AgentLabelsOverride>(
+    () => ({
+      deviceModels: {
+        ...labels.deviceModels,
+        bytes: sizeText,
+        // A chat model reports a share; search's and speech's report bytes (`progressBytes`).
+        progress: (percent) => t('device.progress', { percent }),
+        progressBytes: (loaded, total) => t('od.downloading', { loaded, total }),
+        // Each row says what leaves the device in its own note (`consentNote`).
+        consentText: () => '',
+        deleteAsk: (model, size) => {
+          const od = odRows.models.find((m) => m.name === model)
+          return od ? odRows.deleteAsk(od.id, size) : t('device.deleteConfirm', { model })
+        },
+        cancel: t('common.cancel'),
+      },
+    }),
+    [labels, t, odRows],
+  )
 
-  const asked = asking
   return (
-    <section className="device" aria-labelledby="local-title" data-testid="device-setup">
-      <h2 id="local-title" className="section-title">
-        {t('prov.webllmName')}
-      </h2>
-      <p className="muted">{t('device.lead')}</p>
-      {!probe ? (
-        <p className="muted small" aria-busy="true">
-          {t('device.checking')}
-        </p>
-      ) : probe.kind !== 'ok' ? (
-        <p className="note" data-testid="device-unsupported" data-reason={probe.kind}>
-          {t(probe.kind === 'no-webgpu' ? 'device.noWebgpu' : 'device.noAdapter')}
-        </p>
-      ) : (
-        <>
-          {probe.gpu.memoryMB === undefined && (
+    <div className="device" data-testid="device-setup">
+      <DeviceModels
+        models={allModels}
+        statuses={statuses}
+        labels={deviceLabels}
+        // 5 GB as this screen writes sizes (by thousands, `sizeText`).
+        limitBytes={5e9}
+        lead={<p>{t('device.lead')}</p>}
+        // What the chat models can and cannot do, under their own heading (the lead is the page's).
+        renderGroupNote={(group) =>
+          group === 'chat' ? <p data-testid="device-chat-note">{t('device.chatNote')}</p> : null
+        }
+        notice={
+          !probe ? (
+            <p className="muted small" aria-busy="true">
+              {t('device.checking')}
+            </p>
+          ) : probe.kind !== 'ok' ? (
+            <p className="note" data-testid="device-unsupported" data-reason={probe.kind}>
+              {t(probe.kind === 'no-webgpu' ? 'device.noWebgpu' : 'device.noAdapter')}
+            </p>
+          ) : probe.gpu.memoryMB === undefined ? (
             <p className="note" data-testid="device-memory-unknown">
               {t('device.memoryUnknown', { limit: memoryText(UNKNOWN_MEMORY_MB) })}
             </p>
-          )}
-          <ul className="providers device__list" role="list" data-testid="device-shortlist">
-            {shortlistRows(probe.gpu).map(rowItem)}
-          </ul>
-          {all ? (
-            <ul className="providers device__list" role="list" data-testid="device-all">
-              {otherRows(probe.gpu, kept).map(rowItem)}
-            </ul>
+          ) : undefined
+        }
+        // The one caller of the download: the consent's confirm button.
+        onDownload={(id) => {
+          const row = byId.get(id)
+          if (row) void download(row)
+          else if (odIds.has(id)) odRows.onDownload(id)
+        }}
+        onStop={(id) => (odIds.has(id) ? odRows.onStop(id) : void stop())}
+        onDelete={(id) => {
+          const row = byId.get(id)
+          if (row) void remove(row)
+          else if (odIds.has(id)) void odRows.onDelete(id)
+        }}
+        onConsentOpen={(id) => (odIds.has(id) ? odRows.onConsentOpen() : undefined)}
+        canConfirm={(row) => (odIds.has(row.model.id) ? odRows.canConfirm(row) : true)}
+        renderConsentExtra={(row) =>
+          odIds.has(row.model.id) ? (
+            odRows.renderConsentExtra(row)
           ) : (
-            <button type="button" className="btn btn--small" onClick={() => setAll(true)}>
-              {t('device.showAll')}
-            </button>
-          )}
-        </>
-      )}
-      {asked && (
-        <Dialog
-          title={t('device.consentTitle', { model: asked.label })}
-          onClose={() => setAsking(undefined)}
-          testId="device-consent"
-        >
-          <p>
-            {t('device.consentText', {
-              size: sizeText(asked.record.download),
-              hosts: DOWNLOAD_HOSTS.join(', '),
-            })}
-          </p>
-          <p className="muted small" data-testid="device-consent-runtime">
-            {t('device.consentRuntime', { size: sizeText(CHAT_RUNTIME_BYTES) })}
-          </p>
-          <p className="muted small" data-testid="device-licence">
-            {t('device.consentLicence')}{' '}
-            <a href={asked.licence.url} target="_blank" rel="noopener noreferrer">
-              {asked.licence.name ?? t('device.licenceOnCard')}
-            </a>
-          </p>
-          {asked.licence.commercial && (
-            <p
-              className="note"
-              data-testid="device-consent-commercial"
-              data-commercial={asked.licence.commercial}
-            >
-              {t(COMMERCIAL_TEXT[asked.licence.commercial])}
+            <p className="muted small" data-testid="device-consent-runtime">
+              {t('device.consentRuntime', { size: sizeText(CHAT_RUNTIME_BYTES) })}
             </p>
-          )}
-          <div className="prow__actions">
-            <button type="button" className="btn btn--small" onClick={() => setAsking(undefined)}>
-              {t('common.cancel')}
+          )
+        }
+        renderRowExtra={(row) =>
+          odIds.has(row.model.id) ? (
+            odRows.renderRowExtra(row)
+          ) : busy?.kind === 'ready' && busy.row.record.id === row.model.id ? (
+            <p className="ok" role="status">
+              {t('device.ready', { model: row.model.name })}
+            </p>
+          ) : null
+        }
+        renderRowActions={(view) =>
+          busy?.kind === 'ready' && busy.row.record.id === view.model.id ? (
+            <button type="button" className="awr-btn awr-btn--primary" onClick={onDone}>
+              {t('device.continue')}
             </button>
-            <button
-              type="button"
-              className="btn btn--small btn--primary"
-              data-testid="device-consent-ok"
-              onClick={() => void download(asked)}
-            >
-              {t('device.consentOk', { size: sizeText(asked.record.download) })}
-            </button>
-          </div>
-        </Dialog>
-      )}
-    </section>
+          ) : null
+        }
+      />
+    </div>
   )
 }
 

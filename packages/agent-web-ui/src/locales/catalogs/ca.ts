@@ -378,4 +378,53 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Preparant l’àudio…',
   readAloudCode: 'Aquí hi ha un bloc de codi; no es llegeix.',
   readAloudFailed: 'No s’ha pogut llegir en veu alta.',
+  'dm.title': 'Models en aquest dispositiu',
+  'dm.size': 'Baixa {size}',
+  'dm.sizeMemory': 'Baixada de {size} · necessita {memory} de memòria gràfica',
+  'dm.onDevice': 'Al dispositiu',
+  'dm.partial': 'Baixat en part',
+  'dm.licence': 'La seva llicència:',
+  'dm.licenceOnCard': 'llegiu-la a la fitxa del model',
+  'dm.nonCommercial': 'No per a ús comercial: la seva llicència només permet recerca i avaluació.',
+  'dm.commercialLimited':
+    'Ús comercial només per a organitzacions amb menys de 10 milions de dòlars d’ingressos anuals (segons la seva llicència).',
+  'dm.fitHeavy':
+    'Un model gran per a aquest dispositiu: en un iPhone, o un dispositiu amb poca memòria, el navegador pot tancar la pestanya mentre funciona. Proveu-lo primer amb alguna cosa curta.',
+  'dm.fitTooBig': 'Massa gran per a la memòria d’aquest dispositiu.',
+  'dm.fitUnsupported': 'Aquest navegador no pot executar models al dispositiu.',
+  'dm.download': 'Baixa',
+  'dm.resume': 'Continua la baixada',
+  'dm.stop': 'Atura la baixada',
+  'dm.delete': 'Esborra el model',
+  'dm.progressBytes': 'S’està baixant: {loaded} de {total}',
+  'dm.stopped':
+    'Aturat. Es conserven els fitxers que han arribat sencers: si torneu a baixar, continua des d’allà.',
+  'dm.failed': 'La baixada no s’ha acabat. No es conserva res malmès: torneu-ho a provar.',
+  'dm.ready': 'Baixat: {size} en aquest dispositiu.',
+  'dm.kept': 'Aquest navegador guarda el model fins que l’esborreu.',
+  'dm.mayEvict':
+    'El navegador no ha promès guardar-lo: si al dispositiu li falta espai, pot esborrar el model; llavors torneu-lo a baixar aquí.',
+  'dm.consentTitle': 'Voleu baixar {model}?',
+  'dm.consentLicence': 'En baixar-lo, accepteu la llicència del model:',
+  'dm.consentOk': 'Baixa {size}',
+  'dm.deleteAsk':
+    'Voleu esborrar {model} d’aquest dispositiu? Baixar-lo de nou el torna a baixar sencer.',
+  'dm.showAll': 'Mostra tots els models',
+  'dm.progress': 'Baixant: {percent}%',
+  'dm.fitUnknown': 'Aquest navegador no diu quanta memòria té el dispositiu: potser no hi cap.',
+  'dm.consentText':
+    'Es baixaran {size} i es desaran en aquest navegador, en aquest dispositiu - amb una connexió de dades limitada, consumeix dades. El podeu suprimir aquí quan vulgueu.',
+  'dm.consentFrom': 'Des de: {hosts}.',
+  'dm.total': 'En aquest dispositiu: {size}',
+  'dm.overLimit':
+    'Els models d’aquest dispositiu ocupen {total} - més de {limit}. El navegador els pot suprimir quan falti espai; suprimiu els que no feu servir.',
+  'dm.overLimitAfter':
+    'Amb aquest, els models del dispositiu ocuparien {total} - més de {limit}. Comproveu que el dispositiu tingui espai.',
+  'dm.showFewer': 'Mostra menys models',
+  'dm.selected': 'Triat',
+  'dm.groupChat': 'Xat',
+  'dm.groupSpeechToText': 'De veu a text',
+  'dm.groupTextToSpeech': 'Text a veu',
+  'dm.groupEmbeddings': 'Cerca per significat',
+  'dm.groupOther': 'Altres models',
 }

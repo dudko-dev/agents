@@ -436,7 +436,9 @@ const pl: Catalog = {
   'common.working': 'Pracuję…',
   'device.title': 'Modele na tym urządzeniu',
   'device.lead':
-    'Czatuj z modelem, który działa w tej przeglądarce, na układzie graficznym urządzenia (WebGPU): pobierz go raz z Hugging Face i GitHuba, a działa także offline. Mniejszy i wolniejszy od modeli w chmurze, z krótką pamięcią rozmowy. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
+    'Modele, które działają w tej przeglądarce, na tym urządzeniu. Każdy pobiera się raz - z Hugging Face, kod modeli czatu także z GitHuba - a potem działa także offline.',
+  'device.chatNote':
+    'Działa na układzie graficznym urządzenia (WebGPU). Mniejszy i wolniejszy od modeli w chmurze, z krótką pamięcią rozmowy. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
   'device.checking': 'Sprawdzamy, co to urządzenie może uruchomić…',
   'device.noWebgpu':
     'Ta przeglądarka nie może uruchomić modelu na tym urządzeniu: nie ma WebGPU. Mają je nowe wersje Chrome i Edge oraz Safari 26. Nic nie zostało pobrane.',

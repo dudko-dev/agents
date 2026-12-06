@@ -4188,6 +4188,253 @@ button.awr-frame__state:focus-visible {
   cursor: pointer;
 }
 
+/* ── Models on this device (`<DeviceModels>`) ─────────────────────────────── */
+.awr-dm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  color: var(--awr-fg);
+  font-family: var(--awr-font);
+  font-size: 14px;
+  line-height: 1.45;
+  background: transparent;
+}
+.awr-dm__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.awr-dm__lead,
+.awr-dm__notice {
+  margin: 0;
+  color: var(--awr-muted);
+}
+.awr-dm__total {
+  margin: 0;
+  font-size: 13px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+}
+.awr-dm__warn {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--awr-warn) 55%, transparent);
+  border-left-width: 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--awr-warn) 12%, transparent);
+  color: var(--awr-fg);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.awr-dm__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.awr-dm__row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--awr-border);
+  border-radius: var(--awr-radius);
+  background: var(--awr-subtle);
+}
+.awr-dm__row[data-selected='true'] {
+  border-color: var(--awr-accent);
+}
+.awr-dm__row[data-phase='ready'] {
+  border-color: color-mix(in srgb, var(--awr-ok) 55%, var(--awr-border));
+}
+.awr-dm__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  min-width: 0;
+}
+.awr-dm__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.awr-dm__badge {
+  flex: none;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 0 8px;
+  border-radius: 999px;
+  border: 1px solid var(--awr-border);
+  color: var(--awr-muted);
+  white-space: nowrap;
+}
+.awr-dm__badge--ok {
+  color: var(--awr-ok);
+  border-color: color-mix(in srgb, var(--awr-ok) 55%, transparent);
+}
+.awr-dm__badge--selected {
+  color: var(--awr-accent);
+  border-color: color-mix(in srgb, var(--awr-accent) 55%, transparent);
+}
+.awr-dm__meta,
+.awr-dm__line {
+  margin: 0;
+  font-size: 13px;
+  color: var(--awr-muted);
+  overflow-wrap: anywhere;
+}
+.awr-dm__meta a,
+.awr-dm__line a,
+.awr-dm__consent a {
+  color: var(--awr-accent);
+}
+.awr-dm__note {
+  margin: 0;
+  font-size: 13px;
+  color: var(--awr-warn);
+  overflow-wrap: anywhere;
+}
+.awr-dm__ok {
+  margin: 0;
+  font-size: 13px;
+  color: var(--awr-ok);
+  overflow-wrap: anywhere;
+}
+.awr-dm__error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--awr-danger);
+  overflow-wrap: anywhere;
+}
+.awr-dm__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+.awr-dm__progress progress {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--awr-border);
+  accent-color: var(--awr-accent);
+}
+.awr-dm__progress progress::-webkit-progress-bar {
+  background: var(--awr-border);
+}
+.awr-dm__progress progress::-webkit-progress-value {
+  background: var(--awr-accent);
+}
+.awr-dm__progress progress::-moz-progress-bar {
+  background: var(--awr-accent);
+}
+.awr-dm__progress-text {
+  font-size: 13px;
+  color: var(--awr-muted);
+  font-variant-numeric: tabular-nums;
+}
+.awr-dm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.awr-dm .awr-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 14px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.awr-dm__consent,
+.awr-dm__confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid var(--awr-border);
+  border-radius: 10px;
+  background: var(--awr-bg);
+  overflow-wrap: anywhere;
+}
+.awr-dm__consent-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.awr-dm__consent p,
+.awr-dm__confirm p {
+  margin: 0;
+}
+.awr-dm__more {
+  align-self: flex-start;
+}
+.awr-dm__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.awr-dm__group + .awr-dm__group {
+  margin-top: 8px;
+}
+.awr-dm__group-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.awr-dm__group-note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--awr-muted);
+}
+.awr-dm__group-note > p {
+  margin: 0;
+}
+/* The consent as a modal (`consent="dialog"`): over the page, the page inert behind it. */
+.awr-dm__dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--awr-border);
+  border-radius: var(--awr-radius);
+  background: var(--awr-bg);
+  color: var(--awr-fg);
+  font-family: var(--awr-font);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.awr-dm__dialog::backdrop {
+  background: var(--awr-scrim, rgb(0 0 0 / 0.5));
+}
+.awr-dm__dialog > .awr-dm__consent {
+  margin: 0;
+  border: 0;
+  padding: 16px;
+}
+.awr-dm__dialog .awr-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 14px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
 /* ── Motion ───────────────────────────────────────────────────────────────── */
 /* Every part that comes, goes, opens or closes moves softly - by default, and only with
  * `transform` and `opacity` (and a disclosure's height, by the browser: no script measures).

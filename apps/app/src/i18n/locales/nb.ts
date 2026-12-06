@@ -429,7 +429,9 @@ const nb: Catalog = {
   'common.working': 'Arbeider…',
   'device.title': 'Modeller på denne enheten',
   'device.lead':
-    'Chat med en modell som kjører i denne nettleseren på enhetens grafikkbrikke (WebGPU): last den ned én gang fra Hugging Face og GitHub, så virker den også uten nett. Mindre og tregere enn skymodellene, med kort minne av samtalen. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
+    'Modeller som kjører i denne nettleseren, på denne enheten. Hver lastes ned én gang - fra Hugging Face, chatmodellenes kode også fra GitHub - og virker deretter også uten nett.',
+  'device.chatNote':
+    'Kjører på enhetens grafikkbrikke (WebGPU). Mindre og tregere enn skymodellene, med kort minne av samtalen. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
   'device.checking': 'Sjekker hva denne enheten kan kjøre…',
   'device.noWebgpu':
     'Denne nettleseren kan ikke kjøre en modell på denne enheten: den har ikke WebGPU. Nyere Chrome og Edge, og Safari 26, har det. Ingenting ble lastet ned.',

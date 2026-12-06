@@ -369,4 +369,55 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Audiota wakichichkan…',
   readAloudCode: 'Kaypi huk código kachkan; mana ñawinchakunchu.',
   readAloudFailed: 'Mana kunkawan ñawinchakuyta atikurqanchu.',
+  'dm.title': 'Kay aparatopi modelokuna',
+  'dm.size': '{size} uraykachiy',
+  'dm.sizeMemory': 'Uraykachiy {size} · {memory} gráfico yuyayta munan',
+  'dm.onDevice': 'Aparatopi',
+  'dm.partial': 'Huk partenlla uraykachisqa',
+  'dm.licence': 'Licencian:',
+  'dm.licenceOnCard': 'modeloq kartanpi ñawinchay',
+  'dm.nonCommercial': 'Mana qhatuypaqchu: licencianqa maskaypaq, qhawarinapaqlla.',
+  'dm.commercialLimited':
+    'Qhatuypaqqa 10 hunu dólarmanta pisi watapi tarpuyniyuq tantanakuykunallapaq (licencianman hina).',
+  'dm.fitHeavy':
+    'Kay antawapaq hatun modelo: iPhone-pi, utaq pisi yuyayniyuq antawapi, maskanaqa llamk’ashaqtin wichq’anmanmi. Ñawpaqta huk pisi kaqwan pruebay.',
+  'dm.fitTooBig': 'Kay aparatoq yuyayninpaq ancha hatunmi.',
+  'dm.fitUnsupported': 'Kay maskanaqa manam atinchu modelokunata antawapi llamk’achiyta.',
+  'dm.download': 'Uraykachiy',
+  'dm.resume': 'Uraykachiyta qatipay',
+  'dm.stop': 'Uraykachiyta sayachiy',
+  'dm.delete': 'Modelota qulluy',
+  'dm.progressBytes': 'Uraykachichkan: {loaded} {total}manta',
+  'dm.stopped':
+    'Sayachisqa. Hunt’asqa chayamuq willañiqikunaqa waqaychasqam: wakmanta uraykachiyqa chaymanta purin.',
+  'dm.failed':
+    'Uraykachiyqa manam tukurqanchu. Manam ima p’akisqapas waqaychakunchu - wakmanta ruray.',
+  'dm.ready': 'Uraykachisqañam: {size} kay antawapi.',
+  'dm.kept': 'Kay navegadorqa modelota waqaychan qullunaykikama.',
+  'dm.mayEvict':
+    'Navegadorqa manam waqaychanantachu prometirqan: aparatopi mana kitiy kaptinqa modelota qulluyta atin - chaypacha kaypi kaqmanta uraykachiy.',
+  'dm.consentTitle': '¿{model} uraykachiytachu munanki?',
+  'dm.consentLicence': 'Uraykachispaqa modeloq licencianta chaskinki:',
+  'dm.consentOk': '{size} uraykachiy',
+  'dm.deleteAsk':
+    '¿{model} kay aparatomanta qulluytachu munanki? Wakmanta uraykachiyqa llapantam kutichimun.',
+  'dm.showAll': 'Llapan modelokunata qawachiy',
+  'dm.progress': 'Uraykachichkan: {percent}%',
+  'dm.fitUnknown':
+    'Kay wamp’uyqa manam willanchu hayk’a yuyayniyuq kay aparatoqa kasqanta: manachá yaykunqachu.',
+  'dm.consentText':
+    '{size} uraykachisqa kanqa, kay wamp’uypi kay aparatopi waqaychasqa - pisi datoyuq conexionpiqa datota mikhun. Kaypi maypipas qulluchiyta atinki.',
+  'dm.consentFrom': 'Maymanta: {hosts}.',
+  'dm.total': 'Kay aparatopi: {size}',
+  'dm.overLimit':
+    'Kay aparatopi modelokunaqa {total} hap’inku - {limit}-manta aswan. Wamp’uyqa qulluchinmanmi mana tiyana kaqtin; mana llamk’achisqaykikunata qulluchiy.',
+  'dm.overLimitAfter':
+    'Kaywan, aparatopi modelokunaqa {total} hap’inkuman - {limit}-manta aswan. Qhaway aparatopi tiyana kasqanta.',
+  'dm.showFewer': 'Aswan pisi modelokunata rikuchiy',
+  'dm.selected': 'Akllasqa',
+  'dm.groupChat': 'Rimanakuy',
+  'dm.groupSpeechToText': 'Rimaymanta qillqaman',
+  'dm.groupTextToSpeech': 'Qillqamanta rimayman',
+  'dm.groupEmbeddings': 'Ima niyasqanman hina maskay',
+  'dm.groupOther': 'Huk modelokuna',
 }

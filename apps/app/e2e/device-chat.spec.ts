@@ -115,7 +115,7 @@ self.onmessage = async (e) => {
   if (m.t === 'load') {
     if (m.download) {
       post({ t: 'progress', id: m.id, progress: 0.4, text: 'Fetching' })
-      if (m.modelId.startsWith('Qwen3-4B')) { slow.add(m.id); return }
+      if (m.modelId.startsWith('Phi-4-mini')) { slow.add(m.id); return }
       const repo = 'https://huggingface.co/mlc-ai/' + m.modelId + '/resolve/main/'
       const cache = await caches.open(prefix + 'webllm/model')
       await cache.put(repo + 'tensor-cache.json', new Response(JSON.stringify({ records: [{ dataPath: 'params_shard_0.bin' }] })))
@@ -196,7 +196,10 @@ test('no WebGPU: the note before anything is offered, nothing fetched, no worker
   const note = page.getByTestId('device-unsupported')
   await expect(note).toHaveAttribute('data-reason', 'no-webgpu')
   await expect(note).toContainText('no WebGPU')
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
+  // No chat model offered (search and speech run on WebAssembly: their rows stay, nothing fetched).
+  await expect(
+    page.getByTestId('device-group-chat').getByRole('button', { name: /^Download/ }),
+  ).toHaveCount(0)
   await noSideways(page, 'no WebGPU')
   await renders(page, 'no-webgpu')
   expect(downloads).toEqual([])
@@ -236,19 +239,19 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await expect(page.getByTestId('device-memory-unknown')).toHaveCount(0)
 
   // The short list for a GPU with 16-bit floats, sizes and memory; "Show all" for the rest.
-  const list = page.getByTestId('device-shortlist')
-  const qwen = list.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
-  await expect(qwen).toContainText('Qwen3 1.7B')
-  await expect(qwen).toContainText('Download 968 MB')
-  await expect(qwen).toContainText('2.0 GB of graphics memory')
+  const list = page.getByTestId('device-group-chat').getByTestId('device-shortlist')
+  const qwen = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
+  await expect(qwen).toContainText('Qwen3 4B')
+  await expect(qwen).toContainText('Download 2.3 GB')
+  await expect(qwen).toContainText('3.4 GB of graphics memory')
   await expect(list.locator('li')).toHaveCount(6)
   // Every row names its licence, as the model's card does.
   await expect(qwen.getByTestId('device-licence-row')).toHaveText('Its licence: Apache-2.0')
   await expect(
-    list.locator('[data-device-model="Llama-3.2-3B-Instruct-q4f16_1-MLC"]').getByRole('link', {
-      name: 'Llama 3.2 Community License',
+    list.locator('[data-device-model="Llama-3.1-8B-Instruct-q4f16_1-MLC"]').getByRole('link', {
+      name: 'Llama 3.1 Community License',
     }),
-  ).toHaveAttribute('href', 'https://huggingface.co/meta-llama/Llama-3.2-3B-Instruct')
+  ).toHaveAttribute('href', 'https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct')
   await expect(list.getByTestId('device-commercial')).toHaveCount(0)
   await renders(page, 'catalogue')
   await noSideways(page, 'catalogue')
@@ -257,11 +260,11 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
   const consent = page.getByTestId('device-consent')
   await expect(consent).toContainText(
-    'About 968 MB will be downloaded from huggingface.co, raw.githubusercontent.com',
+    'About 2.3 GB will be downloaded from huggingface.co, raw.githubusercontent.com',
   )
   await expect(consent.getByRole('link', { name: 'Apache-2.0' })).toHaveAttribute(
     'href',
-    'https://huggingface.co/Qwen/Qwen3-1.7B/blob/main/LICENSE',
+    'https://huggingface.co/Qwen/Qwen3-4B/blob/main/LICENSE',
   )
   await expect(consent.getByTestId('device-consent-commercial')).toHaveCount(0)
   await renders(page, 'consent')
@@ -272,7 +275,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   expect(worker).toEqual([])
 
   // A model that "takes long": its progress, then Stop.
-  const big = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
+  const big = list.locator('[data-device-model="Phi-4-mini-instruct-q4f16_1-MLC"]')
   await big.getByRole('button', { name: 'Download', exact: true }).click()
   await page.getByTestId('device-consent-ok').click()
   await expect(big.getByRole('status')).toContainText('Downloading and starting: 40%')
@@ -285,7 +288,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   // The small one: downloaded, the provider connected, ready.
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
   await page.getByTestId('device-consent-ok').click()
-  await expect(qwen).toContainText('Qwen3 1.7B is ready')
+  await expect(qwen).toContainText('Qwen3 4B is ready')
   await expect(qwen).toContainText('On the device')
   // Asked to keep it (`storage.persist()`), and the browser's answer said.
   await expect(qwen.getByTestId('device-persistence')).toHaveAttribute(
@@ -297,7 +300,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await qwen.getByRole('button', { name: 'Continue' }).click()
 
   // The roles: the one model on the device plays all three.
-  await expect(page.getByText('Qwen3 1.7B').first()).toBeVisible()
+  await expect(page.getByText('Qwen3 4B').first()).toBeVisible()
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await sendWithEnter(page, 'What is six times seven?')
   await expect(page.getByText('The answer is 42, worked out on this device.')).toBeVisible({
@@ -315,13 +318,12 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   const row = page.locator('[data-provider="webllm"]')
   await expect(row.getByRole('button', { name: 'Remove, with its models' })).toBeVisible()
   await row.getByRole('button', { name: 'Models on this device' }).click()
-  page.once('dialog', (d) => void d.accept())
-  await page
-    .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
-    .getByRole('button', { name: 'Delete the model' })
-    .click()
+  const toDelete = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
+  await toDelete.getByRole('button', { name: 'Delete the model' }).click()
+  // Asked first, in the row (the shared component's question).
+  await toDelete.getByTestId('device-delete-confirm').click()
   await expect(
-    page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]').getByText('On the device'),
+    page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]').getByText('On the device'),
   ).toHaveCount(0)
   const left = await page.evaluate(async () => {
     const out: string[] = []
@@ -329,7 +331,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
       for (const r of await (await caches.open(name)).keys()) out.push(`${name} ${r.url}`)
     return out
   })
-  expect(left.filter((l) => l.includes('Qwen3-1.7B'))).toEqual([])
+  expect(left.filter((l) => l.includes('Qwen3-4B'))).toEqual([])
   // Every cache the models used is the app's own name.
   const names = await page.evaluate(() => caches.keys())
   expect(
@@ -346,22 +348,27 @@ test('"Show all": names, not ids; a licence that forbids or limits commercial us
   const worker = watchWorker(page)
   await fakeGpu(page)
   await openLocal(page)
-  await expect(page.getByTestId('device-shortlist').getByTestId('device-commercial')).toHaveCount(0)
+  await expect(
+    page
+      .getByTestId('device-group-chat')
+      .getByTestId('device-shortlist')
+      .getByTestId('device-commercial'),
+  ).toHaveCount(0)
   await page.getByRole('button', { name: 'Show all models' }).click()
-  const all = page.getByTestId('device-all')
+  const all = page.getByTestId('device-group-chat').getByTestId('device-all')
   // Every row by its name, never WebLLM's id; one build of each model for this GPU (16-bit here).
-  const names = await all.locator('.prow__name').allTextContents()
+  const names = await all.locator('.awr-dm__name').allTextContents()
   expect(names.length).toBeGreaterThan(50)
   expect(names.filter((n) => /MLC|q\d+f\d+/.test(n))).toEqual([])
   expect(new Set(names).size).toBe(names.length)
   await expect(all.locator('[data-device-model$="q4f32_1-MLC"]')).toHaveCount(0)
   const research = all.locator('[data-device-model="Qwen2.5-3B-Instruct-q4f16_1-MLC"]')
-  await expect(research.locator('.prow__name')).toHaveText('Qwen2.5 3B Instruct')
-  await expect(research.getByTestId('device-build')).toHaveText('4-bit')
+  await expect(research.locator('.awr-dm__name')).toHaveText('Qwen2.5 3B Instruct')
+  await expect(research.getByTestId('device-notes')).toHaveText('4-bit')
   await expect(
     all
       .locator('[data-device-model="Llama-3.1-8B-Instruct-q4f16_1-MLC-1k"]')
-      .getByTestId('device-build'),
+      .getByTestId('device-notes'),
   ).toHaveText('4-bit · a short memory: 1,024 tokens')
   await expect(research.getByTestId('device-commercial')).toHaveAttribute('data-commercial', 'no')
   await expect(research.getByTestId('device-commercial')).toHaveText(
@@ -428,11 +435,17 @@ test('a browser that does not say the device’s memory: only the models up to 2
   await expect(page.getByTestId('device-memory-unknown')).toContainText(
     'only the models that need at most 2.0 GB of graphics memory are offered',
   )
-  const list = page.getByTestId('device-shortlist')
+  const list = page.getByTestId('device-group-chat').getByTestId('device-shortlist')
   const big = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
   await expect(big).toContainText('Not offered here: this browser does not say whether')
   await expect(big.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
-  const small = list.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  // The short list is 4B and up: none of it here. A small model is under "Show all".
+  await expect(list.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Show all models' }).click()
+  const small = page
+    .getByTestId('device-group-chat')
+    .getByTestId('device-all')
+    .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
   await expect(small.getByRole('button', { name: 'Download', exact: true })).toBeVisible()
   await renders(page, 'memory-unknown')
   await noSideways(page, 'memory unknown')
@@ -449,7 +462,10 @@ test('an adapter under WebLLM’s own limits: the note, nothing offered', async 
   })
   await openLocal(page)
   await expect(page.getByTestId('device-unsupported')).toHaveAttribute('data-reason', 'limits')
-  await expect(page.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0)
+  // No chat model offered (search and speech run on WebAssembly: their rows stay, nothing fetched).
+  await expect(
+    page.getByTestId('device-group-chat').getByRole('button', { name: /^Download/ }),
+  ).toHaveCount(0)
 })
 
 let server: LocalLlm | undefined
@@ -473,7 +489,7 @@ test('beside a Local server: both in Settings, each its own provider', async ({
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.locator('[data-provider="webllm"]').getByRole('button', { name: 'Connect' }).click()
-  const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  const qwen = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
   await page.getByTestId('device-consent-ok').click()
   await expect(qwen).toContainText('is ready')
@@ -502,7 +518,7 @@ test('Settings → Memory beside it: search’s own "On this device", not the ch
   await fakeGpu(page)
   await scriptedWorker(page)
   await openLocal(page)
-  const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  const qwen = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
   await page.getByTestId('device-consent-ok').click()
   await expect(qwen).toContainText('is ready')
@@ -537,10 +553,15 @@ test('a GPU without 16-bit floats: the 32-bit builds', async ({ page }) => {
   await fakeGpu(page, { f16: false })
   await openLocal(page)
   await expect(
-    page.getByTestId('device-shortlist').locator('[data-device-model="Qwen3-1.7B-q4f32_1-MLC"]'),
+    page
+      .getByTestId('device-group-chat')
+      .getByTestId('device-shortlist')
+      .locator('[data-device-model="Qwen3-4B-q4f32_1-MLC"]'),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Show all models' }).click()
-  await expect(page.getByTestId('device-all').locator('li').first()).toBeVisible()
+  await expect(
+    page.getByTestId('device-group-chat').getByTestId('device-all').locator('li').first(),
+  ).toBeVisible()
   await noSideways(page, 'show all')
 })
 
@@ -551,7 +572,7 @@ test('a cloud provider connected: Auto never puts the local model in a role by i
   await scriptedWorker(page)
   await mockGemini(page, (c) => (c.stage === 'planner' ? plan('Answer') : { text: 'From Gemini.' }))
   await openLocal(page)
-  const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  const qwen = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
   await page.getByTestId('device-consent-ok').click()
   await expect(qwen).toContainText('is ready')
@@ -619,6 +640,8 @@ test('the real worker chunk starts with no CSP violation: WebLLM fetches through
   const worker = watchWorker(page)
   await fakeGpu(page)
   await openLocal(page)
+  // A small model: under "Show all" since the short list is 4B and up.
+  await page.getByRole('button', { name: 'Show all models' }).click()
   const qwen = page.locator(`[data-device-model="${record}"]`)
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
   await page.getByTestId('device-consent-ok').click()
@@ -701,13 +724,13 @@ test.describe('offline, after the app is updated', () => {
     expect(await workerKeptIn()).toEqual([])
 
     // The consent says what is kept beside the model, and its size.
-    const qwen = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+    const qwen = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
     await qwen.getByRole('button', { name: 'Download', exact: true }).click()
     await expect(page.getByTestId('device-consent-runtime')).toHaveText(
       'The app also keeps its chat engine on this device (6 MB), so the model keeps working offline after the app updates. It is deleted with the last model.',
     )
     await page.getByTestId('device-consent-ok').click()
-    await expect(qwen).toContainText('Qwen3 1.7B is ready')
+    await expect(qwen).toContainText('Qwen3 4B is ready')
     await expect.poll(workerKeptIn).toEqual([before])
     await qwen.getByRole('button', { name: 'Continue' }).click()
     await page.getByRole('button', { name: 'Start chatting' }).click()
@@ -748,11 +771,9 @@ test.describe('offline, after the app is updated', () => {
       await page.getByRole('button', { name: 'Settings' }).click()
       const row = page.locator('[data-provider="webllm"]')
       await row.getByRole('button', { name: 'Models on this device' }).click()
-      page.once('dialog', (d) => void d.accept())
-      await page
-        .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
-        .getByRole('button', { name: 'Delete the model' })
-        .click()
+      const toDelete = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
+      await toDelete.getByRole('button', { name: 'Delete the model' }).click()
+      await toDelete.getByTestId('device-delete-confirm').click()
       await expect.poll(workerKeptIn).toEqual([])
       // By the deletion itself: still the same version, no other update in between.
       expect(await ownCaches()).toEqual([`agent-app-shell-${NEXT}`])

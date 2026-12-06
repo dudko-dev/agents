@@ -350,4 +350,53 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Förbereder ljudet …',
   readAloudCode: 'Här finns ett kodblock; det läses inte upp.',
   readAloudFailed: 'Det gick inte att läsa upp.',
+  'dm.title': 'Modeller på den här enheten',
+  'dm.size': 'Ladda ner {size}',
+  'dm.sizeMemory': 'Nedladdning {size} · behöver {memory} grafikminne',
+  'dm.onDevice': 'På enheten',
+  'dm.partial': 'Delvis nedladdad',
+  'dm.licence': 'Dess licens:',
+  'dm.licenceOnCard': 'läs den på modellens kort',
+  'dm.nonCommercial':
+    'Inte för kommersiell användning: licensen tillåter bara forskning och utvärdering.',
+  'dm.commercialLimited':
+    'Kommersiell användning bara för organisationer med under 10 miljoner dollar i årsomsättning (enligt licensen).',
+  'dm.fitHeavy':
+    'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
+  'dm.fitTooBig': 'För stor för enhetens minne.',
+  'dm.fitUnsupported': 'Den här webbläsaren kan inte köra modeller på enheten.',
+  'dm.download': 'Ladda ner',
+  'dm.resume': 'Fortsätt nedladdningen',
+  'dm.stop': 'Stoppa nedladdningen',
+  'dm.delete': 'Ta bort modellen',
+  'dm.progressBytes': 'Hämtar: {loaded} av {total}',
+  'dm.stopped': 'Stoppad. Filerna som kom hela sparas: en ny hämtning fortsätter därifrån.',
+  'dm.failed': 'Hämtningen blev inte klar. Inget trasigt sparas - försök igen.',
+  'dm.ready': 'Hämtad: {size} på den här enheten.',
+  'dm.kept': 'Den här webbläsaren behåller modellen tills du tar bort den.',
+  'dm.mayEvict':
+    'Webbläsaren lovade inte att behålla den: när enheten får ont om utrymme kan den ta bort modellen - ladda då ner den här igen.',
+  'dm.consentTitle': 'Ladda ner {model}?',
+  'dm.consentLicence': 'Genom att ladda ner den godkänner du modellens licens:',
+  'dm.consentOk': 'Ladda ner {size}',
+  'dm.deleteAsk': 'Ta bort {model} från enheten? Att ladda ner den igen hämtar allt på nytt.',
+  'dm.showAll': 'Visa alla modeller',
+  'dm.progress': 'Laddar ner: {percent} %',
+  'dm.fitUnknown':
+    'Den här webbläsaren säger inte hur mycket minne enheten har: modellen kanske inte får plats.',
+  'dm.consentText':
+    '{size} laddas ner och sparas i den här webbläsaren på den här enheten - på en anslutning med datagräns kostar det data. Du kan radera den här när som helst.',
+  'dm.consentFrom': 'Från: {hosts}.',
+  'dm.total': 'På den här enheten: {size}',
+  'dm.overLimit':
+    'Modellerna på den här enheten tar {total} - mer än {limit}. Webbläsaren kan radera dem när utrymmet tar slut; radera dem du inte använder.',
+  'dm.overLimitAfter':
+    'Med den här skulle modellerna på enheten ta {total} - mer än {limit}. Kontrollera att enheten har plats.',
+  'dm.showFewer': 'Visa färre modeller',
+  'dm.selected': 'Vald',
+  'dm.groupChat': 'Chatt',
+  'dm.groupSpeechToText': 'Tal till text',
+  'dm.groupTextToSpeech': 'Text till tal',
+  'dm.groupEmbeddings': 'Sökning efter betydelse',
+  'dm.groupOther': 'Andra modeller',
 }

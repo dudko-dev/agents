@@ -442,7 +442,9 @@ const ca: Catalog = {
   'common.working': 'Treballant…',
   'device.title': 'Models en aquest dispositiu',
   'device.lead':
-    'Xategeu amb un model que funciona en aquest navegador, al xip gràfic del dispositiu (WebGPU): baixeu-lo una vegada de Hugging Face i GitHub i funciona fins i tot sense connexió. Més petit i lent que els models del núvol, amb poca memòria de la conversa. Només xat: sense imatges, cerca web ni veu a través seu.',
+    'Models que funcionen en aquest navegador, en aquest dispositiu. Cadascun es baixa una sola vegada - de Hugging Face, i el codi dels models de xat també de GitHub - i després funciona fins i tot sense connexió.',
+  'device.chatNote':
+    'Funciona al xip gràfic del dispositiu (WebGPU). Més petit i lent que els models del núvol, amb poca memòria de la conversa. Només xat: sense imatges, cerca web ni veu a través seu.',
   'device.checking': 'Comprovant què pot executar aquest dispositiu…',
   'device.noWebgpu':
     'Aquest navegador no pot executar un model en aquest dispositiu: no té WebGPU. Les versions recents de Chrome i Edge, i Safari 26, en tenen. No s’ha baixat res.',

@@ -368,4 +368,55 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Audio wird vorbereitet …',
   readAloudCode: 'Hier steht ein Codeblock; er wird nicht vorgelesen.',
   readAloudFailed: 'Es konnte nicht vorgelesen werden.',
+  'dm.title': 'Modelle auf diesem Gerät',
+  'dm.size': '{size} herunterladen',
+  'dm.sizeMemory': 'Download {size} · braucht {memory} Grafikspeicher',
+  'dm.onDevice': 'Auf dem Gerät',
+  'dm.partial': 'Teilweise heruntergeladen',
+  'dm.licence': 'Seine Lizenz:',
+  'dm.licenceOnCard': 'lesen Sie sie auf der Karte des Modells',
+  'dm.nonCommercial':
+    'Nicht für kommerzielle Nutzung: Seine Lizenz erlaubt nur Forschung und Evaluierung.',
+  'dm.commercialLimited':
+    'Kommerzielle Nutzung nur für Organisationen mit weniger als 10 Millionen US-Dollar Jahresumsatz (laut seiner Lizenz).',
+  'dm.fitHeavy':
+    'Ein großes Modell für dieses Gerät: Auf einem iPhone oder einem Gerät mit wenig Speicher kann der Browser den Tab schließen, während es läuft. Probieren Sie es zuerst mit etwas Kurzem.',
+  'dm.fitTooBig': 'Zu groß für den Speicher dieses Geräts.',
+  'dm.fitUnsupported': 'Dieser Browser kann keine Modelle auf dem Gerät ausführen.',
+  'dm.download': 'Herunterladen',
+  'dm.resume': 'Download fortsetzen',
+  'dm.stop': 'Download anhalten',
+  'dm.delete': 'Modell löschen',
+  'dm.progressBytes': 'Wird geladen: {loaded} von {total}',
+  'dm.stopped':
+    'Gestoppt. Die vollständig angekommenen Dateien bleiben: Erneutes Laden macht dort weiter.',
+  'dm.failed':
+    'Der Download wurde nicht fertig. Nichts Beschädigtes wird behalten - versuchen Sie es erneut.',
+  'dm.ready': 'Heruntergeladen: {size} auf diesem Gerät.',
+  'dm.kept': 'Dieser Browser behält das Modell, bis Sie es löschen.',
+  'dm.mayEvict':
+    'Der Browser hat nicht zugesagt, es zu behalten: Wird der Platz auf dem Gerät knapp, kann er das Modell löschen - laden Sie es dann hier erneut.',
+  'dm.consentTitle': '{model} herunterladen?',
+  'dm.consentLicence': 'Mit dem Download akzeptieren Sie die Lizenz des Modells:',
+  'dm.consentOk': '{size} herunterladen',
+  'dm.deleteAsk': '{model} von diesem Gerät löschen? Ein neuer Download lädt alles noch einmal.',
+  'dm.showAll': 'Alle Modelle zeigen',
+  'dm.progress': 'Wird geladen: {percent} %',
+  'dm.fitUnknown':
+    'Dieser Browser sagt nicht, wie viel Speicher das Gerät hat: Es passt vielleicht nicht.',
+  'dm.consentText':
+    '{size} werden heruntergeladen und in diesem Browser auf diesem Gerät gespeichert - bei einer getakteten Verbindung kostet das Datenvolumen. Sie können es hier jederzeit löschen.',
+  'dm.consentFrom': 'Von: {hosts}.',
+  'dm.total': 'Auf diesem Gerät: {size}',
+  'dm.overLimit':
+    'Die Modelle auf diesem Gerät belegen {total} - mehr als {limit}. Der Browser kann sie löschen, wenn der Platz knapp wird; löschen Sie die, die Sie nicht nutzen.',
+  'dm.overLimitAfter':
+    'Mit diesem würden die Modelle auf dem Gerät {total} belegen - mehr als {limit}. Prüfen Sie, ob das Gerät Platz hat.',
+  'dm.showFewer': 'Weniger Modelle anzeigen',
+  'dm.selected': 'Ausgewählt',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Sprache zu Text',
+  'dm.groupTextToSpeech': 'Text zu Sprache',
+  'dm.groupEmbeddings': 'Suche nach Bedeutung',
+  'dm.groupOther': 'Weitere Modelle',
 }

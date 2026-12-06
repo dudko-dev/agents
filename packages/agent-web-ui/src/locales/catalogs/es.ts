@@ -373,4 +373,55 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Preparando el audio…',
   readAloudCode: 'Aquí hay un bloque de código; no se lee.',
   readAloudFailed: 'No se pudo leer en voz alta.',
+  'dm.title': 'Modelos en este dispositivo',
+  'dm.size': 'Descargar {size}',
+  'dm.sizeMemory': 'Descarga de {size} · necesita {memory} de memoria gráfica',
+  'dm.onDevice': 'En el dispositivo',
+  'dm.partial': 'Descargado en parte',
+  'dm.licence': 'Su licencia:',
+  'dm.licenceOnCard': 'léela en la ficha del modelo',
+  'dm.nonCommercial':
+    'No apto para uso comercial: su licencia solo permite investigación y evaluación.',
+  'dm.commercialLimited':
+    'Uso comercial solo para organizaciones con menos de 10 millones de dólares de ingresos anuales (según su licencia).',
+  'dm.fitHeavy':
+    'Un modelo grande para este dispositivo: en un iPhone, o un dispositivo con poca memoria, el navegador puede cerrar la pestaña mientras funciona. Pruébalo primero con algo corto.',
+  'dm.fitTooBig': 'Demasiado grande para la memoria de este dispositivo.',
+  'dm.fitUnsupported': 'Este navegador no puede ejecutar modelos en el dispositivo.',
+  'dm.download': 'Descargar',
+  'dm.resume': 'Continuar la descarga',
+  'dm.stop': 'Detener la descarga',
+  'dm.delete': 'Eliminar el modelo',
+  'dm.progressBytes': 'Descargando: {loaded} de {total}',
+  'dm.stopped':
+    'Detenido. Se conservan los archivos que llegaron completos: al descargar de nuevo sigue desde ahí.',
+  'dm.failed': 'La descarga no terminó. No se guarda nada dañado: inténtalo de nuevo.',
+  'dm.ready': 'Descargado: {size} en este dispositivo.',
+  'dm.kept': 'Este navegador guarda el modelo hasta que lo elimines.',
+  'dm.mayEvict':
+    'El navegador no prometió guardarlo: si al dispositivo le falta espacio, puede eliminar el modelo; entonces vuelve a descargarlo aquí.',
+  'dm.consentTitle': '¿Descargar {model}?',
+  'dm.consentLicence': 'Al descargarlo aceptas la licencia del modelo:',
+  'dm.consentOk': 'Descargar {size}',
+  'dm.deleteAsk':
+    '¿Eliminar {model} de este dispositivo? Volver a descargarlo lo descarga todo de nuevo.',
+  'dm.showAll': 'Mostrar todos los modelos',
+  'dm.progress': 'Descargando: {percent} %',
+  'dm.fitUnknown':
+    'Este navegador no dice cuánta memoria tiene el dispositivo: puede que no quepa.',
+  'dm.consentText':
+    'Se descargarán {size} y se guardarán en este navegador, en este dispositivo; con una conexión de datos limitada, consume datos. Puedes eliminarlo aquí cuando quieras.',
+  'dm.consentFrom': 'Desde: {hosts}.',
+  'dm.total': 'En este dispositivo: {size}',
+  'dm.overLimit':
+    'Los modelos de este dispositivo ocupan {total}, más de {limit}. El navegador puede eliminarlos cuando falte espacio; elimina los que no uses.',
+  'dm.overLimitAfter':
+    'Con este, los modelos del dispositivo ocuparían {total}, más de {limit}. Comprueba que el dispositivo tenga espacio.',
+  'dm.showFewer': 'Mostrar menos modelos',
+  'dm.selected': 'Elegido',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'De voz a texto',
+  'dm.groupTextToSpeech': 'Texto a voz',
+  'dm.groupEmbeddings': 'Búsqueda por significado',
+  'dm.groupOther': 'Otros modelos',
 }

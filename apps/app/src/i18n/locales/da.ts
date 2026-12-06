@@ -425,7 +425,9 @@ const da: Catalog = {
   'common.working': 'Arbejder…',
   'device.title': 'Modeller på denne enhed',
   'device.lead':
-    'Chat med en model, der kører i denne browser på enhedens grafikchip (WebGPU): hent den én gang fra Hugging Face og GitHub, og den virker også offline. Mindre og langsommere end skymodellerne, med kort hukommelse af samtalen. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
+    'Modeller, der kører i denne browser, på denne enhed. Hver hentes én gang - fra Hugging Face, chatmodellernes kode også fra GitHub - og virker derefter også offline.',
+  'device.chatNote':
+    'Kører på enhedens grafikchip (WebGPU). Mindre og langsommere end skymodellerne, med kort hukommelse af samtalen. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'device.checking': 'Undersøger, hvad denne enhed kan køre…',
   'device.noWebgpu':
     'Denne browser kan ikke køre en model på denne enhed: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet.',

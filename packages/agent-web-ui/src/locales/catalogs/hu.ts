@@ -355,4 +355,55 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Hang előkészítése…',
   readAloudCode: 'Itt egy kódblokk van; nem olvassuk fel.',
   readAloudFailed: 'Nem sikerült felolvasni.',
+  'dm.title': 'Modellek ezen az eszközön',
+  'dm.size': '{size} letöltése',
+  'dm.sizeMemory': 'Letöltés: {size} · {memory} grafikus memória kell hozzá',
+  'dm.onDevice': 'Az eszközön',
+  'dm.partial': 'Részben letöltve',
+  'dm.licence': 'A licence:',
+  'dm.licenceOnCard': 'olvassa el a modell adatlapján',
+  'dm.nonCommercial':
+    'Kereskedelmi célra nem használható: a licence csak kutatást és értékelést enged.',
+  'dm.commercialLimited':
+    'Kereskedelmi célra csak 10 millió dollár éves árbevétel alatti szervezetek használhatják (a licence szerint).',
+  'dm.fitHeavy':
+    'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
+  'dm.fitTooBig': 'Túl nagy ennek az eszköznek a memóriájához.',
+  'dm.fitUnsupported': 'Ez a böngésző nem tud modelleket futtatni az eszközön.',
+  'dm.download': 'Letöltés',
+  'dm.resume': 'Letöltés folytatása',
+  'dm.stop': 'Letöltés leállítása',
+  'dm.delete': 'Modell törlése',
+  'dm.progressBytes': 'Letöltés: {loaded} / {total}',
+  'dm.stopped':
+    'Leállítva. A teljesen megérkezett fájlok megmaradnak: az újabb letöltés onnan folytatja.',
+  'dm.failed': 'A letöltés nem fejeződött be. Semmi sérült nem marad meg - próbálja újra.',
+  'dm.ready': 'Letöltve: {size} ezen az eszközön.',
+  'dm.kept': 'Ez a böngésző megtartja a modellt, amíg nem törli.',
+  'dm.mayEvict':
+    'A böngésző nem ígérte meg, hogy megtartja: ha az eszközön elfogy a hely, törölheti a modellt - akkor töltse le itt újra.',
+  'dm.consentTitle': 'Letölti: {model}?',
+  'dm.consentLicence': 'A letöltéssel elfogadja a modell licencét:',
+  'dm.consentOk': '{size} letöltése',
+  'dm.deleteAsk':
+    'Törli a(z) {model} modellt erről az eszközről? Az újbóli letöltés mindent újra letölt.',
+  'dm.showAll': 'Az összes modell',
+  'dm.progress': 'Letöltés: {percent}%',
+  'dm.fitUnknown':
+    'Ez a böngésző nem árulja el, mennyi memóriája van az eszköznek: lehet, hogy nem fér el.',
+  'dm.consentText':
+    '{size} töltődik le, és ebben a böngészőben marad ezen az eszközön - forgalomkorlátos kapcsolaton ez adatforgalomba kerül. Itt bármikor törölheti.',
+  'dm.consentFrom': 'Innen: {hosts}.',
+  'dm.total': 'Ezen az eszközön: {size}',
+  'dm.overLimit':
+    'Az eszközön lévő modellek {total} helyet foglalnak - többet, mint {limit}. A böngésző törölheti őket, ha fogy a hely; törölje azokat, amelyeket nem használ.',
+  'dm.overLimitAfter':
+    'Ezzel együtt az eszköz modelljei {total} helyet foglalnának - többet, mint {limit}. Ellenőrizze, van-e hely az eszközön.',
+  'dm.showFewer': 'Kevesebb modell',
+  'dm.selected': 'Kiválasztva',
+  'dm.groupChat': 'Csevegés',
+  'dm.groupSpeechToText': 'Beszédből szöveg',
+  'dm.groupTextToSpeech': 'Szövegfelolvasás',
+  'dm.groupEmbeddings': 'Keresés jelentés szerint',
+  'dm.groupOther': 'További modellek',
 }

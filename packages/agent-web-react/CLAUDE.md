@@ -382,7 +382,10 @@ against its production build.
   counted by React's Profiler, a deletion while open, an unreadable picture - each with a mutation
   check)), `SandboxedFrame` (untrusted HTML in host-drawn chrome), `McpAppFrame` / `McpAppLine` /
   `AppRequestPrompt` (MCP Apps, below),
-  `ContextMeter`, `Composer` (minimal), `PlanView`, `ModelLoadBar`,
+  `ContextMeter`, `Composer` (minimal), `PlanView`, `ModelLoadBar`, `DeviceModels` ("Models on this
+  device": the ui package's `deviceModelsView`; `onDownload` ONLY from its consent's confirm,
+  `onDelete` only from its question's - a guard the app's and Studio's consent rests on,
+  `tests/device-models.test.ts` with a mutation check; no engine imported),
   `UsageBadge`, `ApiKeyForm`, `icons`, `format`. Docs: `docs/chat.md`.
 - `apps/demo/src/app-sandbox.ts` (monorepo root) — where the demo's apps run: the production sandbox
   page (`apps/app-sandbox`), or on loopback the same page under the other loopback name (the Vite

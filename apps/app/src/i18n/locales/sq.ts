@@ -430,7 +430,9 @@ const sq: Catalog = {
   'common.working': 'Po punoj…',
   'device.title': 'Modele në këtë pajisje',
   'device.lead':
-    'Bisedoni me një model që punon në këtë shfletues, në çipin grafik të pajisjes (WebGPU): shkarkojeni një herë nga Hugging Face dhe GitHub dhe punon edhe pa lidhje. Më i vogël dhe më i ngadaltë se modelet në re, me kujtesë të shkurtër të bisedës. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
+    'Modele që punojnë në këtë shfletues, në këtë pajisje. Secili shkarkohet një herë - nga Hugging Face, kodi i modeleve të bisedës edhe nga GitHub - dhe pastaj punon edhe pa lidhje.',
+  'device.chatNote':
+    'Punon në çipin grafik të pajisjes (WebGPU). Më i vogël dhe më i ngadaltë se modelet në re, me kujtesë të shkurtër të bisedës. Vetëm bisedë - pa figura, kërkim në ueb apo zë përmes tij.',
   'device.checking': 'Po kontrollojmë çfarë mund të ekzekutojë kjo pajisje…',
   'device.noWebgpu':
     'Ky shfletues nuk mund të ekzekutojë një model në këtë pajisje: nuk ka WebGPU. E kanë versionet e reja të Chrome dhe Edge, si dhe Safari 26. Nuk u shkarkua asgjë.',

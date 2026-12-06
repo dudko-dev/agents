@@ -438,7 +438,9 @@ const hu: Catalog = {
   'common.working': 'Dolgozom…',
   'device.title': 'Modellek ezen az eszközön',
   'device.lead':
-    'Csevegjen egy modellel, amely ebben a böngészőben fut az eszköz grafikus chipjén (WebGPU): töltse le egyszer a Hugging Face-ről és a GitHubról, és kapcsolat nélkül is működik. Kisebb és lassabb a felhős modelleknél, rövid emlékezettel a csevegésről. Csak csevegés - képek, webes keresés és hang nélkül.',
+    'Modellek, amelyek ebben a böngészőben, ezen az eszközön futnak. Mindegyiket egyszer kell letölteni - a Hugging Face-ről, a csevegőmodellek kódját a GitHubról is -, utána kapcsolat nélkül is működik.',
+  'device.chatNote':
+    'Az eszköz grafikus chipjén fut (WebGPU). Kisebb és lassabb a felhős modelleknél, rövid emlékezettel a csevegésről. Csak csevegés - képek, webes keresés és hang nélkül.',
   'device.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
   'device.noWebgpu':
     'Ez a böngésző nem tud modellt futtatni ezen az eszközön: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le.',

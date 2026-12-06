@@ -467,6 +467,47 @@ accepts), for a page or a wrapper that wants the same rules:
 | `ChatHistoryStore` | The ui package's saved chats, the very class the chat checks for |
 | Types: `ElementInputs`, `ElementTheme`, `ElementAgentOptions`, `ElementRemote`, `HostContent`, `RenderToolCard`, `DefineAgentChatOptions` | |
 
+## Models on this device: `<dd-device-models>`
+
+The React package's "Models on this device" (`<DeviceModels>`) as an element: the models your page
+can run in the browser, each with its size, licence and fit for this device, what is on the device,
+and the total - warned past 5 GB. The page runs the downloads (WebLLM, transformers.js - the
+element imports neither) and tells the element what is on the device; the element tells the page
+what the person chose. A download starts ONLY from the consent's confirm button: Download opens a
+consent in the row (the size, where from, the licence, the total with it), and only its confirm
+fires `dd-device-download`.
+
+```html
+<script type="module">
+  import '@dudko.dev/agent-web-element/device-models' // defines <dd-device-models>
+  const list = document.querySelector('dd-device-models')
+  list.models = [{ id: 'qwen', name: 'Qwen3 1.7B', bytes: 1015021568, licence: { name: 'Apache-2.0', url: 'https://…' } }]
+  list.statuses = { qwen: { phase: 'absent' } }
+  list.options = { hosts: ['huggingface.co'] }
+  list.addEventListener('dd-device-download', (e) => engine.download(e.detail.id)) // after the yes only
+</script>
+<dd-device-models theme="dark"></dd-device-models>
+```
+
+Without a bundler: `dist/browser/device-models.js` (`@dudko.dev/agent-web-element/browser/device-models`,
+a build of its own - React inside). Shadow root only.
+
+| Property / attribute | What |
+| --- | --- |
+| `models` | The catalogue: `[{ id, name, bytes, memoryBytes?, licence?: { name?, url?, linkText?, commercial?: 'no' \| 'limited' }, fit?: 'ok' \| 'heavy' \| 'unknown' \| 'too-big' \| 'unsupported', fitNote?, notes?, more? }]` - an entry without a string `id` and `name` and a size is left out; a licence link only to http(s) |
+| `statuses` | What is on the device, by id: `{ phase: 'absent' \| 'partial' \| 'downloading' \| 'stopped' \| 'failed' \| 'ready' \| 'unknown', loaded?, total?, progress?, error?, persistence?: 'kept' \| 'may-evict' }` |
+| `selected` | Ids marked as chosen (they count towards the total) |
+| `labels` | The words (the React package's `AgentLabelsOverride`: its `deviceModels` group; every language of `@dudko.dev/agent-web-ui/locales` has them) |
+| `options` | Data only: `showTitle`, `showTotals`, `showLicence`, `showSize`, `showFit`, `showPersistence`, `showAll`, `hosts`, `extraBytes`, `limitBytes`, `headingLevel`, `statusesRead`, `allowStop`, `allowDelete` (anything else is dropped with a warning) |
+| `theme` (attribute) | `light` / `dark`; unset: the device's scheme. The chat's `--awr-*` tokens set on the element win |
+
+| Event | `detail` | When |
+| --- | --- | --- |
+| `dd-device-download` | `{ id, bytes, totalAfter }` | The consent's confirm: the one moment to start a download |
+| `dd-device-stop` | `{ id }` | Stop during a download |
+| `dd-device-delete` | `{ id }` | Delete, after the question in the row |
+| `dd-device-consent` | `{ id }` | A consent opened (read the room the browser states, say) |
+
 ## The pipeline editor: `<dd-pipeline-editor>`
 
 The React package's pipeline editor (its canvas, inspector and checks - the one

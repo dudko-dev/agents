@@ -437,7 +437,9 @@ const hr: Catalog = {
   'common.working': 'Radim…',
   'device.title': 'Modeli na ovom uređaju',
   'device.lead':
-    'Razgovarajte s modelom koji radi u ovom pregledniku, na grafičkom čipu uređaja (WebGPU): preuzmite ga jednom s Hugging Facea i GitHuba i radi i bez veze. Manji i sporiji od modela u oblaku, s kratkim pamćenjem razgovora. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
+    'Modeli koji rade u ovom pregledniku, na ovom uređaju. Svaki se preuzima jednom - s Hugging Facea, kod modela za razgovor i s GitHuba - i zatim radi i bez veze.',
+  'device.chatNote':
+    'Radi na grafičkom čipu uređaja (WebGPU). Manji i sporiji od modela u oblaku, s kratkim pamćenjem razgovora. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
   'device.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
   'device.noWebgpu':
     'Ovaj preglednik ne može pokrenuti model na ovom uređaju: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto.',

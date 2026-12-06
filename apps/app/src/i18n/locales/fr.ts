@@ -447,7 +447,9 @@ const fr: Catalog = {
   'common.working': 'Au travail…',
   'device.title': 'Modèles sur cet appareil',
   'device.lead':
-    'Discutez avec un modèle qui tourne dans ce navigateur, sur la puce graphique de l’appareil (WebGPU) : téléchargez-le une fois depuis Hugging Face et GitHub, et il fonctionne même hors ligne. Plus petit et plus lent que les modèles du cloud, avec une mémoire courte de la discussion. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
+    'Des modèles qui tournent dans ce navigateur, sur cet appareil. Chacun se télécharge une fois - depuis Hugging Face, et le code des modèles de discussion aussi depuis GitHub - puis fonctionne même hors ligne.',
+  'device.chatNote':
+    'Tourne sur la puce graphique de l’appareil (WebGPU). Plus petit et plus lent que les modèles du cloud, avec une mémoire courte de la discussion. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'device.checking': 'Vérification de ce que cet appareil peut faire tourner…',
   'device.noWebgpu':
     'Ce navigateur ne peut pas faire tourner de modèle sur cet appareil : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé.',

@@ -385,4 +385,55 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'A preparar o áudio…',
   readAloudCode: 'Aqui há um bloco de código; não é lido.',
   readAloudFailed: 'Não foi possível ler em voz alta.',
+  'dm.title': 'Modelos neste dispositivo',
+  'dm.size': 'Transferir {size}',
+  'dm.sizeMemory': 'Transferência de {size} · precisa de {memory} de memória gráfica',
+  'dm.onDevice': 'No dispositivo',
+  'dm.partial': 'Transferido em parte',
+  'dm.licence': 'A sua licença:',
+  'dm.licenceOnCard': 'leia-a na ficha do modelo',
+  'dm.nonCommercial':
+    'Não é para uso comercial: a sua licença só permite investigação e avaliação.',
+  'dm.commercialLimited':
+    'Uso comercial só para organizações com receita anual abaixo de 10 milhões de dólares (segundo a sua licença).',
+  'dm.fitHeavy':
+    'Um modelo grande para este dispositivo: num iPhone, ou num aparelho com pouca memória, o navegador pode fechar o separador enquanto corre. Experimente primeiro com algo curto.',
+  'dm.fitTooBig': 'Demasiado grande para a memória deste dispositivo.',
+  'dm.fitUnsupported': 'Este navegador não consegue executar modelos no dispositivo.',
+  'dm.download': 'Transferir',
+  'dm.resume': 'Continuar a transferência',
+  'dm.stop': 'Parar a transferência',
+  'dm.delete': 'Eliminar o modelo',
+  'dm.progressBytes': 'A transferir: {loaded} de {total}',
+  'dm.stopped':
+    'Parado. Os ficheiros que chegaram inteiros ficam guardados: transferir de novo continua daí.',
+  'dm.failed': 'A transferência não terminou. Nada danificado fica guardado - tente de novo.',
+  'dm.ready': 'Transferido: {size} neste dispositivo.',
+  'dm.kept': 'Este navegador guarda o modelo até o eliminar.',
+  'dm.mayEvict':
+    'O navegador não prometeu guardá-lo: quando faltar espaço no dispositivo, pode eliminar o modelo - nesse caso, transfira-o aqui de novo.',
+  'dm.consentTitle': 'Transferir {model}?',
+  'dm.consentLicence': 'Ao transferi-lo, aceita a licença do modelo:',
+  'dm.consentOk': 'Transferir {size}',
+  'dm.deleteAsk':
+    'Eliminar {model} deste dispositivo? Transferir de novo transfere tudo outra vez.',
+  'dm.showAll': 'Mostrar todos os modelos',
+  'dm.progress': 'A transferir: {percent}%',
+  'dm.fitUnknown':
+    'Este navegador não indica quanta memória o dispositivo tem: o modelo pode não caber.',
+  'dm.consentText':
+    'Serão transferidos {size} e guardados neste navegador, neste dispositivo - numa ligação com dados limitados, gasta dados. Pode eliminá-lo aqui a qualquer momento.',
+  'dm.consentFrom': 'De: {hosts}.',
+  'dm.total': 'Neste dispositivo: {size}',
+  'dm.overLimit':
+    'Os modelos neste dispositivo ocupam {total} - mais de {limit}. O navegador pode eliminá-los quando faltar espaço; elimine os que não usa.',
+  'dm.overLimitAfter':
+    'Com este, os modelos no dispositivo ocupariam {total} - mais de {limit}. Confirme que o dispositivo tem espaço.',
+  'dm.showFewer': 'Mostrar menos modelos',
+  'dm.selected': 'Escolhido',
+  'dm.groupChat': 'Conversa',
+  'dm.groupSpeechToText': 'Fala para texto',
+  'dm.groupTextToSpeech': 'Texto para voz',
+  'dm.groupEmbeddings': 'Pesquisa por significado',
+  'dm.groupOther': 'Outros modelos',
 }

@@ -17,8 +17,13 @@ import {
 } from '@dudko.dev/agent-web'
 import {
   createFileTools,
+  DeviceModels,
+  deviceModelFitOf,
   useWebLLMModel,
+  type AgentLabelsOverride,
   type AgentToolSet,
+  type DeviceModelInfo,
+  type DeviceModelStatus,
   type UseWebLLMModelReturn,
 } from '@dudko.dev/agent-web-react'
 import { useMcpServers } from '@dudko.dev/agent-web-react/mcp'
@@ -334,23 +339,7 @@ const ModelPanel = ({
             ) : null}
           </label>
         ) : null}
-        {choice.provider === 'device' ? (
-          <label className="st-field">
-            <span>Model</span>
-            <select
-              name="device-model"
-              value={choice.model}
-              disabled={disabled || device.loading}
-              onChange={(e) => onChoice({ ...choice, model: e.target.value })}
-            >
-              {DEVICE_MODELS.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
+        {choice.provider === 'device' ? null : (
           <label className="st-field">
             <span>Model id</span>
             <input
@@ -369,37 +358,12 @@ const ModelPanel = ({
           </label>
         )}
         {choice.provider === 'device' ? (
-          <div className="st-model__keyform" data-testid="device-model">
-            {!device.supported ? (
-              <small className="st-error">
-                This browser has no WebGPU: a model cannot run on this device here.
-              </small>
-            ) : device.ready ? (
-              <p className="st-model__key">
-                <span>Loaded ✓</span>
-                <button
-                  type="button"
-                  className="st-link"
-                  disabled={disabled}
-                  onClick={() => void device.unload()}
-                >
-                  Unload
-                </button>
-              </p>
-            ) : (
-              <button
-                type="button"
-                className="st-btn st-btn--small"
-                disabled={disabled || device.loading}
-                onClick={() => void device.load()}
-              >
-                {device.loading
-                  ? `Loading… ${Math.round(device.progress * 100)}%`
-                  : 'Download and load'}
-              </button>
-            )}
-            {device.error ? <small className="st-error">{device.error}</small> : null}
-          </div>
+          <DeviceModelList
+            choice={choice}
+            onChoice={onChoice}
+            device={device}
+            disabled={disabled}
+          />
         ) : hasKey ? (
           <p className="st-model__key">
             <span>Key saved ✓</span>
@@ -440,18 +404,9 @@ const ModelPanel = ({
         )}
         {choice.provider === 'device' ? (
           <p className="st-muted st-small">
-            Licence:{' '}
-            {(() => {
-              const l = DEVICE_MODELS.find((m) => m.id === choice.model)?.licence
-              return l ? (
-                <a href={l.url} rel="noopener" target="_blank">
-                  {l.name}
-                </a>
-              ) : null
-            })()}
-            , which you accept by downloading it. Downloaded once from the model hosts and kept in
-            the browser’s cache; then it runs here, on your GPU, and no call leaves this device. A
-            small model follows instructions less well than a cloud one.
+            Downloaded once from the model hosts and kept in the browser’s cache; then it runs here,
+            on your GPU, and no call leaves this device. A small model follows instructions less
+            well than a cloud one.
           </p>
         ) : (
           <p className="st-muted st-small">
@@ -469,6 +424,122 @@ const ModelPanel = ({
         )}
       </div>
     </details>
+  )
+}
+
+// ── A model on this device: the shared "Models on this device" list ────────
+
+/** Studio's words over the component's (Studio is in English; the rest are its defaults). */
+const DEVICE_LABELS: AgentLabelsOverride = {
+  deviceModels: {
+    title: 'Models on this device',
+    download: 'Download and load',
+    ready: (model) => `${model} is loaded: it runs here, on your GPU.`,
+    consentText: (size) =>
+      `${size} will be downloaded from the model hosts and kept in this browser’s cache, then loaded on your GPU - on a metered connection it costs data.`,
+    consentOk: (size) => `Download ${size} and load`,
+    progress: (percent) => `Loading… ${percent}%`,
+    stop: 'Stop',
+  },
+}
+
+/**
+ * The models WebLLM runs here, drawn by the React package's `<DeviceModels>` (the look the app
+ * shares): size, licence, fit for this device, the chosen one marked. Nothing is downloaded until
+ * the consent's confirm (its size stated): that picks the model and loads it - `device.load()`
+ * once the hook holds the new id.
+ */
+const DeviceModelList = ({
+  choice,
+  onChoice,
+  device,
+  disabled,
+}: {
+  choice: ModelChoice
+  onChoice: (c: ModelChoice) => void
+  device: UseWebLLMModelReturn
+  disabled: boolean
+}) => {
+  const [pending, setPending] = useState<string>()
+  const { load } = device
+  useEffect(() => {
+    if (!pending || pending !== choice.model) return
+    setPending(undefined)
+    void load()
+  }, [pending, choice.model, load])
+  const memoryBytes =
+    typeof navigator !== 'undefined' &&
+    typeof (navigator as { deviceMemory?: number }).deviceMemory === 'number'
+      ? (navigator as { deviceMemory?: number }).deviceMemory! * 1024 ** 3
+      : undefined
+  const models = useMemo<DeviceModelInfo[]>(
+    () =>
+      DEVICE_MODELS.map((m) => ({
+        id: m.id,
+        name: m.name,
+        bytes: m.bytes,
+        memoryBytes: m.memoryMB * 1024 ** 2,
+        licence: m.licence,
+        group: 'chat' as const,
+        fit: deviceModelFitOf(
+          { bytes: m.bytes, memoryBytes: m.memoryMB * 1024 ** 2 },
+          { supported: device.supported, ...(memoryBytes ? { memoryBytes } : {}) },
+        ),
+      })),
+    [device.supported, memoryBytes],
+  )
+  const statuses = useMemo<Record<string, DeviceModelStatus>>(
+    () => ({
+      [choice.model]: device.loading
+        ? { phase: 'downloading', progress: device.progress }
+        : device.ready
+          ? { phase: 'ready' }
+          : device.error
+            ? { phase: 'failed', error: device.error }
+            : { phase: 'absent' },
+    }),
+    [choice.model, device.loading, device.ready, device.error, device.progress],
+  )
+  return (
+    <div className="st-device" data-testid="device-model">
+      <DeviceModels
+        models={models}
+        statuses={statuses}
+        selected={[choice.model]}
+        labels={DEVICE_LABELS}
+        headingLevel={3}
+        showTitle={false}
+        // A narrow sidebar: the consent opens over the page, not squeezed into the row.
+        consent="dialog"
+        showPersistence={false}
+        hosts={['huggingface.co', 'raw.githubusercontent.com']}
+        notice={
+          device.supported ? undefined : (
+            <small className="st-error">
+              This browser has no WebGPU: a model cannot run on this device here.
+            </small>
+          )
+        }
+        onDownload={(id) => {
+          if (disabled) return
+          if (id !== choice.model) onChoice({ ...choice, model: id })
+          setPending(id)
+        }}
+        onStop={() => void device.unload()}
+        renderRowActions={(row) =>
+          row.onDevice ? (
+            <button
+              type="button"
+              className="awr-btn"
+              disabled={disabled}
+              onClick={() => void device.unload()}
+            >
+              Unload
+            </button>
+          ) : null
+        }
+      />
+    </div>
   )
 }
 

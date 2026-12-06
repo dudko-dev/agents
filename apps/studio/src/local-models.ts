@@ -16,52 +16,83 @@ export type LocalProvider =
  * call leaves the device. Each loads with its own window (WebLLM's default is 4096).
  */
 const APACHE = { name: 'Apache License 2.0', url: 'https://www.apache.org/licenses/LICENSE-2.0' }
-const GEMMA = { name: 'Gemma Terms of Use', url: 'https://ai.google.dev/gemma/terms' }
+const MIT = {
+  name: 'MIT License',
+  url: 'https://huggingface.co/microsoft/Phi-4-mini-instruct/resolve/main/LICENSE',
+}
 const LLAMA = {
-  name: 'Llama 3.2 Community License',
-  url: 'https://www.llama.com/llama3_2/license/',
+  name: 'Llama 3.1 Community License',
+  url: 'https://www.llama.com/llama3_1/license/',
 }
 
-/** The licence of each is named beside it (apps/site's /terms/ lists them too). */
+/**
+ * The licence of each is named beside it (apps/site's /terms/ lists them too). About 4B and up
+ * (the owner's call of 2026-12-06: a tiny model cannot drive a node's tool calls), the sizes as
+ * the app's catalogue records them (WebLLM 0.2.89's `tensor-cache.json`, `vram_required_MB`).
+ */
 export const DEVICE_MODELS: readonly {
   id: string
   label: string
+  /** The name alone (the list of models on this device shows the size beside it). */
+  name: string
+  /** Bytes of the weights (WebLLM's `tensor-cache.json`, as the app's catalogue records them). */
+  bytes: number
+  /** WebLLM's `vram_required_MB`. */
+  memoryMB: number
   contextWindow: number
   licence: { name: string; url: string }
 }[] = [
   {
-    id: 'Qwen3.5-0.8B-q4f16_1-MLC',
-    label: 'Qwen3.5 0.8B · ~0.6 GB',
-    contextWindow: 32_768,
-    licence: APACHE,
-  },
-  {
-    id: 'gemma3-1b-it-q4f16_1-MLC',
-    label: 'Gemma 3 1B · ~0.7 GB',
-    contextWindow: 8_192,
-    licence: GEMMA,
-  },
-  {
-    id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
-    label: 'Llama 3.2 1B · ~0.9 GB',
+    id: 'Qwen3-4B-q4f16_1-MLC',
+    label: 'Qwen3 4B · ~2.1 GB',
+    name: 'Qwen3 4B',
+    bytes: 2_262_920_192,
+    memoryMB: 3_432,
     contextWindow: 16_384,
-    licence: LLAMA,
-  },
-  {
-    id: 'Qwen3.5-2B-q4f16_1-MLC',
-    label: 'Qwen3.5 2B · ~1.5 GB',
-    contextWindow: 32_768,
     licence: APACHE,
   },
   {
-    id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
-    label: 'Llama 3.2 3B · ~2 GB',
-    contextWindow: 8_192,
-    licence: LLAMA,
+    id: 'Phi-4-mini-instruct-q4f16_1-MLC',
+    label: 'Phi-4 mini · ~2 GB',
+    name: 'Phi-4 mini',
+    bytes: 2_158_049_280,
+    memoryMB: 3_438,
+    contextWindow: 16_384,
+    licence: MIT,
   },
   {
     id: 'Qwen3.5-4B-q4f16_1-MLC',
-    label: 'Qwen3.5 4B · ~2.7 GB',
+    label: 'Qwen3.5 4B · ~2.2 GB',
+    name: 'Qwen3.5 4B',
+    bytes: 2_367_117_312,
+    memoryMB: 3_868,
+    contextWindow: 16_384,
+    licence: APACHE,
+  },
+  {
+    id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC',
+    label: 'Llama 3.1 8B · ~4.2 GB',
+    name: 'Llama 3.1 8B',
+    bytes: 4_517_404_672,
+    memoryMB: 5_001,
+    contextWindow: 8_192,
+    licence: LLAMA,
+  },
+  {
+    id: 'Qwen3-8B-q4f16_1-MLC',
+    label: 'Qwen3 8B · ~4.3 GB',
+    name: 'Qwen3 8B',
+    bytes: 4_607_731_712,
+    memoryMB: 5_696,
+    contextWindow: 16_384,
+    licence: APACHE,
+  },
+  {
+    id: 'Qwen3.5-9B-q4f16_1-MLC',
+    label: 'Qwen3.5 9B · ~4.7 GB',
+    name: 'Qwen3.5 9B',
+    bytes: 5_038_040_064,
+    memoryMB: 6_433,
     contextWindow: 16_384,
     licence: APACHE,
   },

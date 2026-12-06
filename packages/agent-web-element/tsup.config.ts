@@ -121,7 +121,12 @@ export default defineConfig([
   // The npm entries (ESM): `.` defines <dd-agent-chat> on import; `./element` defines nothing.
   {
     ...common,
-    entry: { index: 'src/index.ts', element: 'src/element.ts', pipeline: 'src/pipeline.ts' },
+    entry: {
+      index: 'src/index.ts',
+      element: 'src/element.ts',
+      pipeline: 'src/pipeline.ts',
+      'device-models': 'src/device-models.ts',
+    },
     format: ['esm'],
     dts: true,
     // No source maps, here or in the browser build: they were about half of the package's
@@ -163,6 +168,27 @@ export default defineConfig([
   {
     ...common,
     entry: { 'pipeline-editor': 'src/pipeline.ts' },
+    outDir: 'dist/browser',
+    format: ['esm'],
+    dts: false,
+    sourcemap: false,
+    clean: false,
+    minify: true,
+    splitting: false,
+    noExternal: [
+      'react',
+      'react-dom',
+      'scheduler',
+      /^@dudko\.dev\/agent-web-react/,
+      /^@dudko\.dev\/agent-web-ui/,
+      CORE_MAIN,
+    ],
+    external: CORE,
+  },
+  // `<dd-device-models>` for a page without a bundler: a build of its own, like the editor's.
+  {
+    ...common,
+    entry: { 'device-models': 'src/device-models.ts' },
     outDir: 'dist/browser',
     format: ['esm'],
     dts: false,
