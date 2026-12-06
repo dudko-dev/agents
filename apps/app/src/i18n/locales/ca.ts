@@ -44,6 +44,10 @@ const ca: Catalog = {
   'key.tools': 'Crides a eines',
   'key.toolsHint': 'Si no n’esteu segur, deixeu el primer: funciona amb qualsevol model.',
   'key.images': 'Imatges',
+  'key.imageModel': 'Model d’imatges (opcional)',
+  'key.imageModelHint':
+    'El model del teu servidor que crea imatges (POST /v1/images/generations). Buit: se’n cerca un a la llista amb un nom que ho indiqui.',
+  'key.imageEdits': 'Imatges de referència',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
@@ -52,11 +56,14 @@ const ca: Catalog = {
   'opt.toolsNative': 'Crida de funcions nativa',
   'opt.imagesNo': 'Els models només llegeixen text',
   'opt.imagesYes': 'Els models també llegeixen imatges',
+  'opt.editsNo': 'Només a partir d’una descripció',
+  'opt.editsYes': 'També a partir de les teves imatges (/v1/images/edits)',
   'local.note':
     'Per comprovar l’adreça, l’aplicació demana al servidor la llista de models. Després l’adreça i la clau es desen xifrades en aquest navegador.',
   'local.test': 'Prova la connexió',
   'local.testing': 'S’està provant…',
   'local.testOk': 'El servidor de {url} respon. Models: {count} - {models}',
+  'local.testImages': 'Crea imatges: {models}',
   'local.help.title': 'Com iniciar el servidor per a aquesta pàgina',
   'local.help.intro':
     'L’aplicació crida el servidor directament des d’aquesta pàgina: res no passa per ningú més. Inicieu el servidor, feu que accepti aquesta pàgina ({origin}) i escriviu-ne l’adreça a dalt.',
@@ -114,6 +121,8 @@ const ca: Catalog = {
   'err.localUrlQuery': 'Escriviu l’adreça sense ? ni #.',
   'err.localUrlOutside':
     'L’aplicació no ha enviat cap sol·licitud fora de l’adreça del servidor ({base}): només aquesta adreça rep la clau.',
+  'err.localImageElsewhere':
+    'El teu servidor ha respost amb una imatge en una altra adreça. L’app només pren imatges del mateix servidor.',
   'err.localWindow': 'La finestra de context és un nombre de tokens, a partir de 2.048.',
   'err.localNoModels':
     'El servidor respon, però no té cap model de xat. Primer baixeu-ne o carregueu-ne un (per exemple, ollama pull llama3.2).',

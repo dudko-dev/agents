@@ -5,7 +5,10 @@ import type { AddressInfo } from 'node:net'
  * A scripted OpenAI-compatible server on loopback - a REAL HTTP server, what Ollama, LM Studio,
  * llama.cpp's `llama-server` or vLLM would be on the person's computer: `GET /v1/models` and
  * `POST /v1/chat/completions` (streamed when asked), CORS only when told which origin to allow,
- * every request recorded. The answers are the core's prompted JSON (no native tool calls), routed
+ * every request recorded. With `images`: `POST /v1/images/generations` and `/v1/images/edits`
+ * (OpenAI's shape, as LocalAI, Ollama's experimental endpoint or a ComfyUI / AUTOMATIC1111
+ * bridge answer it) - the picture as `b64_json`, or as a `url` on the server's root
+ * (`/generated-images/<n>.png`, LocalAI's default), or a status of failure. The answers are the core's prompted JSON (no native tool calls), routed
  * by the stage word of the system message, as `e2e/providers.ts` routes the cloud's.
  */
 
@@ -40,6 +43,17 @@ export interface LocalLlmOptions {
   models?: string[]
   /** The answer of one chat call: the assistant's whole text. */
   script?: (call: LocalLlmCall) => string
+  /** Answer the images API: the picture (`png`) as `b64_json` or as a `url`, or fail with `status`. */
+  images?: { png: Uint8Array; form: 'b64_json' | 'url'; status?: number }
+}
+
+/** One call of the images API. */
+export interface LocalImageCall {
+  path: '/v1/images/generations' | '/v1/images/edits'
+  /** JSON (generations) or the multipart body's text (edits). */
+  body: string
+  contentType: string | undefined
+  authorization: string | undefined
 }
 
 export interface LocalLlm {
@@ -48,6 +62,7 @@ export interface LocalLlm {
   port: number
   requests: LocalLlmRequest[]
   calls: LocalLlmCall[]
+  images: LocalImageCall[]
   close: () => Promise<void>
 }
 
@@ -80,6 +95,8 @@ const readBody = (req: IncomingMessage): Promise<string> =>
 export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<LocalLlm> => {
   const requests: LocalLlmRequest[] = []
   const calls: LocalLlmCall[] = []
+  const images: LocalImageCall[] = []
+  const made: Buffer[] = []
   const models = options.models ?? ['llama3.1:70b', 'qwen2.5:7b', 'llama3.2:3b']
   const script = options.script ?? (() => 'Hello from the local server.')
   const cors = (res: ServerResponse) => {
@@ -92,6 +109,7 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
     res.writeHead(status, { 'content-type': 'application/json' })
     res.end(JSON.stringify(body))
   }
+  let port = 0
   const server = createServer(async (req, res) => {
     const text = await readBody(req)
     const path = new URL(req.url ?? '/', 'http://x').pathname
@@ -132,6 +150,36 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
           owned_by: 'library',
         })),
       })
+    if (
+      options.images &&
+      req.method === 'POST' &&
+      (path === '/v1/images/generations' || path === '/v1/images/edits')
+    ) {
+      images.push({
+        path,
+        body: text,
+        contentType: req.headers['content-type'],
+        authorization: req.headers.authorization,
+      })
+      const { png, form, status } = options.images
+      if (status) return json(res, status, { error: { message: 'the image backend failed' } })
+      if (form === 'b64_json')
+        return json(res, 200, {
+          created: 1,
+          data: [{ b64_json: Buffer.from(png).toString('base64') }],
+        })
+      made.push(Buffer.from(png))
+      return json(res, 200, {
+        created: 1,
+        data: [{ url: `http://127.0.0.1:${port}/generated-images/${made.length - 1}.png` }],
+      })
+    }
+    const picture = /^\/generated-images\/(\d+)\.png$/.exec(path)
+    if (req.method === 'GET' && picture && made[Number(picture[1])]) {
+      cors(res)
+      res.writeHead(200, { 'content-type': 'image/png' })
+      return res.end(made[Number(picture[1])])
+    }
     if (req.method !== 'POST' || path !== '/v1/chat/completions')
       return json(res, 404, { error: { message: '404 page not found' } })
     const messages = (body?.messages ?? []) as { role: string; content?: unknown }[]
@@ -171,12 +219,13 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
     res.end('data: [DONE]\n\n')
   })
   await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
-  const { port } = server.address() as AddressInfo
+  port = (server.address() as AddressInfo).port
   return {
     url: `http://127.0.0.1:${port}/v1`,
     port,
     requests,
     calls,
+    images,
     close: () =>
       new Promise<void>((ok) => {
         server.closeAllConnections()

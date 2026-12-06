@@ -43,6 +43,10 @@ const pl: Catalog = {
   'key.tools': 'Wywołania narzędzi',
   'key.toolsHint': 'W razie wątpliwości zostaw pierwszą: działa z każdym modelem.',
   'key.images': 'Obrazy',
+  'key.imageModel': 'Model obrazów (opcjonalnie)',
+  'key.imageModelHint':
+    'Model na Twoim serwerze, który tworzy obrazy (POST /v1/images/generations). Puste: na liście szukany jest model, którego nazwa to mówi.',
+  'key.imageEdits': 'Obrazy referencyjne',
   'region.international': 'Międzynarodowy',
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
@@ -51,11 +55,14 @@ const pl: Catalog = {
   'opt.toolsNative': 'Natywne wywoływanie funkcji',
   'opt.imagesNo': 'Modele czytają tylko tekst',
   'opt.imagesYes': 'Modele czytają też obrazy',
+  'opt.editsNo': 'Tylko z opisu',
+  'opt.editsYes': 'Także z Twoich obrazów (/v1/images/edits)',
   'local.note':
     'Aby sprawdzić adres, aplikacja prosi serwer o listę modeli. Następnie adres i klucz są zapisywane w tej przeglądarce w postaci zaszyfrowanej.',
   'local.test': 'Sprawdź połączenie',
   'local.testing': 'Sprawdzanie…',
   'local.testOk': 'Serwer pod {url} odpowiada. Modele: {count} - {models}',
+  'local.testImages': 'Tworzy obrazy: {models}',
   'local.help.title': 'Jak uruchomić serwer dla tej strony',
   'local.help.intro':
     'Aplikacja łączy się z serwerem prosto z tej strony: nic nie przechodzi przez nikogo innego. Uruchom serwer, pozwól mu przyjmować tę stronę ({origin}), a potem wpisz jego adres powyżej.',
@@ -110,6 +117,8 @@ const pl: Catalog = {
   'err.localUrlQuery': 'Wpisz adres bez ? i #.',
   'err.localUrlOutside':
     'Aplikacja nie wysłała żądania poza adres serwera ({base}): tylko ten adres dostaje klucz.',
+  'err.localImageElsewhere':
+    'Twój serwer odpowiedział obrazem pod innym adresem. Aplikacja pobiera obrazy tylko z samego serwera.',
   'err.localWindow': 'Okno kontekstu to liczba tokenów, od 2048 w górę.',
   'err.localNoModels':
     'Serwer odpowiada, ale nie ma żadnego modelu czatu. Najpierw pobierz lub wczytaj jakiś (na przykład ollama pull llama3.2).',

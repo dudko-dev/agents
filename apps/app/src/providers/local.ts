@@ -1,6 +1,6 @@
 import { FAMILY_DATA, localClass } from '../models/families.ts'
 import type { ProviderDef } from './def.ts'
-import { errorObjectOf } from './def.ts'
+import { errorObjectOf, versionOfId } from './def.ts'
 import { ProviderError, type ProviderErrorCode } from './errors.ts'
 import { probeNoCors, providerFetch, type Fetch } from './http.ts'
 import {
@@ -10,7 +10,7 @@ import {
   type AddressSpace,
   type LocalUrlProblem,
 } from './local-url.ts'
-import { CHAT_ONLY, type Credential, type CredentialField } from './types.ts'
+import { CHAT_AND_IMAGES, type Credential, type CredentialField } from './types.ts'
 
 /**
  * "Local server": the person's own OpenAI-compatible server - Ollama, LM Studio, llama.cpp's
@@ -85,7 +85,38 @@ export const LOCAL_FIELDS: CredentialField[] = [
       { value: 'yes', label: 'opt.imagesYes' },
     ],
   },
+  {
+    name: 'imageModel',
+    label: 'key.imageModel',
+    secret: false,
+    required: false,
+    placeholder: 'x/z-image-turbo',
+    hint: 'key.imageModelHint',
+  },
+  {
+    name: 'imageEdits',
+    label: 'key.imageEdits',
+    secret: false,
+    required: true,
+    defaultValue: 'no',
+    options: [
+      { value: 'no', label: 'opt.editsNo' },
+      { value: 'yes', label: 'opt.editsYes' },
+    ],
+  },
 ]
+
+/**
+ * A listed model that makes pictures, by its id - what the servers that answer OpenAI's
+ * `POST /v1/images/generations` call theirs (read 2026-12-06): Ollama's experimental image models
+ * (`x/z-image-turbo`, `x/flux2-klein`), LocalAI's gallery (`stablediffusion`, `sd-1.5-ggml`,
+ * `flux.1-dev`, `dreamshaper`, `sdxl-turbo`), vLLM-Omni's (Qwen-Image, HunyuanImage, Z-Image) and
+ * the bridges in front of ComfyUI / AUTOMATIC1111 that answer as OpenAI's (`dall-e-3`,
+ * `gpt-image-1`). A guess from the name only: nothing is generated to find out. A model the
+ * person names in the form (`imageModel`) is one whatever its id.
+ */
+export const LOCAL_IMAGE_ID =
+  /(stable-?diffusion|(?:^|[/:_.-])sd(?:xl|3|-?[12](?:[._]\d)?)(?:$|[/:_.-])|sdxl|flux|z-image|qwen-image|hunyuan-?image|dall-e|gpt-image|dreamshaper|kandinsky|pixart|hidream|playground-v|(?:^|[/:_.-])image-?gen|text-?to-?image|txt2img)/i
 
 const URL_CODES: Record<LocalUrlProblem, ProviderErrorCode> = {
   invalid: 'local-url-invalid',
@@ -109,7 +140,16 @@ export const localAuthHeaders = (credential: Credential): Record<string, string>
 /** What the person said of the server's models, from the form. */
 export const localFactsOf = (
   credential: Credential,
-): { tools: boolean; vision: boolean; window: number | undefined; defaultWindow: number } => {
+): {
+  tools: boolean
+  vision: boolean
+  window: number | undefined
+  defaultWindow: number
+  /** The model the person named as the one that makes pictures (else found by its id). */
+  imageModel: string | undefined
+  /** The server takes reference pictures (`POST /images/edits`): the person's word. */
+  imageEdits: boolean
+} => {
   const raw = (credential.window ?? '').replace(/[\s_.,']/g, '')
   let window: number | undefined
   if (raw) {
@@ -123,6 +163,8 @@ export const localFactsOf = (
     vision: credential.images === 'yes',
     window,
     defaultWindow: LOCAL_DEFAULT_WINDOW,
+    imageModel: credential.imageModel?.trim() || undefined,
+    imageEdits: credential.imageEdits === 'yes',
   }
 }
 
@@ -143,6 +185,34 @@ export const guardedFetch =
     if (!isUnderBase(url, base))
       return Promise.reject(new ProviderError('local-url-outside', undefined, { base }))
     return fetchImpl(input instanceof URL ? input.href : input, init)
+  }
+
+/**
+ * The page's `fetch` for the server's image model: every request under the base, as the chat's
+ * (`guardedFetch`, the key with it) - and one more: a picture answered as a URL (`data[].url`,
+ * LocalAI's default: `/generated-images/<file>` at the server's root, outside `/v1`) is read with
+ * a GET from the server's own ORIGIN, without the key (a request outside the base never carries
+ * it). A URL on any other host is refused before it leaves (`local-image-elsewhere`): nothing goes
+ * to a host the person did not name.
+ */
+export const imageFetch =
+  (base: string, fetchImpl: AnyFetch = providerFetch) =>
+  (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url
+    if (isUnderBase(url, base)) return guardedFetch(base, fetchImpl)(input, init)
+    const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
+    let sameOrigin = false
+    try {
+      sameOrigin = new URL(url).origin === new URL(base).origin
+    } catch {
+      sameOrigin = false
+    }
+    if (!sameOrigin || method !== 'GET' || input instanceof Request)
+      return Promise.reject(new ProviderError('local-image-elsewhere', undefined, { base }))
+    const headers = new Headers(init?.headers)
+    headers.delete('authorization')
+    return fetchImpl(url, { ...init, method: 'GET', headers, body: undefined })
   }
 
 /** The settings that let a page of another origin call each server, by its usual port. */
@@ -254,7 +324,7 @@ export const local: ProviderDef = {
   keyUrl: 'https://github.com/dudko-dev/agents/tree/main/apps/app#a-local-server',
   fields: LOCAL_FIELDS,
   form: { test: true, help: 'local' },
-  capabilities: CHAT_ONLY,
+  capabilities: CHAT_AND_IMAGES,
   list: async (credential, fetchImpl, now) =>
     (await import('./list/local.ts')).listLocal(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -270,9 +340,10 @@ export const local: ProviderDef = {
     }).chatModel(modelId)
   },
   classify: (m) => localClass(m.id),
-  // Every listed model but the ones that do not chat; whether its tool calls are native is the
-  // person's choice (`tools`), and a model without them runs in the core's prompted mode.
-  isChat: (m) => !FAMILY_DATA.local.nonChat.test(m.id),
+  // Every listed model but the ones that do not chat (an image model neither); whether its tool
+  // calls are native is the person's choice (`tools`), and a model without them runs in the
+  // core's prompted mode.
+  isChat: (m) => !m.image && !FAMILY_DATA.local.nonChat.test(m.id),
   // Ollama: 404 `{ error: { message: 'model "x" not found, try pulling it first' } }`; vLLM and
   // LM Studio: 404 with `model_not_found` / "does not exist".
   isUnavailable: ({ statusCode, body }) => {
@@ -285,5 +356,30 @@ export const local: ProviderDef = {
         typeof w === 'string' &&
         /model_not_found|model .*not found|does not exist|no model/i.test(w),
     )
+  },
+  // Pictures through the server's own `POST /images/generations` (OpenAI's shape: LocalAI,
+  // Ollama's experimental endpoint, vLLM-Omni, the OpenAI-compatible bridges of ComfyUI and
+  // AUTOMATIC1111), on `@ai-sdk/openai-compatible`'s image model: `b64_json` or `url` in the
+  // answer (`imageFetch`). Only where the listing has an image model (`onlyListed`: found by its
+  // id, or named in the form) - a server says nothing of what it can do.
+  image: {
+    onlyListed: true,
+    is: (m) => m.image === true,
+    // The newest-looking version (a model the person named is the only one marked).
+    rank: (m) => versionOfId(m.id),
+    // `POST /images/edits` (multipart, the pictures as `image`): only where the person said the
+    // server has it - Ollama's and vLLM-Omni's documented endpoints are generations only (read
+    // 2026-12-06).
+    references: (m) => m.imageEdits === true,
+    build: async (modelId, credential) => {
+      const base = localBaseUrlOf(credential)
+      const { createOpenAICompatible } = await import('@ai-sdk/openai-compatible')
+      return createOpenAICompatible({
+        name: 'local',
+        baseURL: base,
+        ...(credential.apiKey ? { apiKey: credential.apiKey } : {}),
+        fetch: imageFetch(base),
+      }).imageModel(modelId)
+    },
   },
 }

@@ -46,6 +46,10 @@ const gn: Catalog = {
   'key.tools': 'Tembiporu henói',
   'key.toolsHint': 'Ndereikuaáiramo, ejeja peteĩha: oiko opaite modelo ndive.',
   'key.images': 'Ta’ãnga',
+  'key.imageModel': 'Ta’ãnga modelo (ndaha’éi tekotevẽ)',
+  'key.imageModelHint':
+    'Pe modelo nde servidor-pegua ojapóva ta’ãnga (POST /v1/images/generations). Nandi: ojeheka ilístape peteĩ héra he’íva upéva.',
+  'key.imageEdits': 'Ta’ãnga techapyrã',
   'region.international': 'Tetãnguéra pa’ũ',
   'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
   'region.china': 'China',
@@ -54,11 +58,14 @@ const gn: Catalog = {
   'opt.toolsNative': 'Función henói ijupegua',
   'opt.imagesNo': 'Umi modelo omoñe’ẽ moñe’ẽrã añoite',
   'opt.imagesYes': 'Umi modelo omoñe’ẽ avei ta’ãnga',
+  'opt.editsNo': 'Peteĩ ñemombe’úgui año',
+  'opt.editsYes': 'Ne ta’ãngakuéragui avei (/v1/images/edits)',
   'local.note':
     'Ohecha hag̃ua hape, aplicación ojerure servidor-pe imodelo lista. Upéi hape ha clave oñeñongatu ñemiháme ko navegador-pe.',
   'local.test': 'Ehecha joaju',
   'local.testing': 'Ojehecha…',
   'local.testOk': 'Servidor {url}-pe ombohovái. Modelokuéra: {count} - {models}',
+  'local.testImages': 'Ojapo ta’ãnga: {models}',
   'local.help.title': 'Mba’éichapa emoñepyrũ nde servidor ko kuatiarogue rehe',
   'local.help.intro':
     'Aplicación ohenói servidor-pe ko kuatiarogue guive voi: mba’eve ndohasái ambue rupi. Emoñepyrũ servidor, eheja omoneĩ ko kuatiarogue ({origin}), upéi ehai ihape yvate gotyo.',
@@ -111,6 +118,8 @@ const gn: Catalog = {
   'err.localUrlQuery': 'Ehai hape ? ha # ỹre.',
   'err.localUrlOutside':
     'Aplicación nomondói mba’ejerure servidor kundaharape ({base}) okápe: upe kundaharape añoite ohupyty clave.',
+  'err.localImageElsewhere':
+    'Nde servidor ombohovái peteĩ ta’ãnga ambue kundaharápe. Aplicación ogueru ta’ãnga servidor voi-gui año.',
   'err.localWindow': 'Contexto ovetã ha’e token papapy, 2048 guive.',
   'err.localNoModels':
     'Servidor ombohovái, ha katu ndorekói modelo chat-pe g̃uarã. Emboguejy térã emyenyhẽ peteĩ raẽ (techapyrãrõ ollama pull llama3.2).',

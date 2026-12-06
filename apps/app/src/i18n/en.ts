@@ -56,6 +56,10 @@ export const en = {
   'key.tools': 'Tool calls',
   'key.toolsHint': 'If unsure, keep the first: it works with any model.',
   'key.images': 'Pictures',
+  'key.imageModel': 'Image model (optional)',
+  'key.imageModelHint':
+    'The model on your server that makes images (POST /v1/images/generations). Empty: one whose name says so is found in its list.',
+  'key.imageEdits': 'Reference images',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
@@ -64,11 +68,14 @@ export const en = {
   'opt.toolsNative': 'Native function calling',
   'opt.imagesNo': 'The models read text only',
   'opt.imagesYes': 'The models also read pictures',
+  'opt.editsNo': 'From a description only',
+  'opt.editsYes': 'Also from your images (/v1/images/edits)',
   'local.note':
     'To check the address, the app asks the server for its list of models. Then the address and the key are stored encrypted in this browser.',
   'local.test': 'Test connection',
   'local.testing': 'Testing…',
   'local.testOk': 'The server at {url} answers. Models: {count} - {models}',
+  'local.testImages': 'Makes images: {models}',
   'local.help.title': 'How to start your server for this page',
   'local.help.intro':
     'The app calls the server straight from this page: nothing goes through anyone else. Start the server, let it accept this page ({origin}), then enter its address above.',
@@ -124,6 +131,8 @@ export const en = {
   'err.localUrlQuery': 'Enter the address without ? or #.',
   'err.localUrlOutside':
     'The app did not send a request outside the server’s address ({base}): only that address gets the key.',
+  'err.localImageElsewhere':
+    'Your server answered with an image at another address. The app takes images only from the server itself.',
   'err.localWindow': 'The context window is a number of tokens, from 2,048 up.',
   'err.localNoModels':
     'The server answers, but lists no chat model. Pull or load one on it first (for example ollama pull llama3.2).',

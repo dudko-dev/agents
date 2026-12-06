@@ -43,6 +43,10 @@ const ptBR: Catalog = {
   'key.tools': 'Chamadas de ferramentas',
   'key.toolsHint': 'Na dúvida, mantenha a primeira: funciona com qualquer modelo.',
   'key.images': 'Imagens',
+  'key.imageModel': 'Modelo de imagens (opcional)',
+  'key.imageModelHint':
+    'O modelo do seu servidor que cria imagens (POST /v1/images/generations). Vazio: procura-se na lista um cujo nome indique isso.',
+  'key.imageEdits': 'Imagens de referência',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
@@ -51,11 +55,14 @@ const ptBR: Catalog = {
   'opt.toolsNative': 'Chamada de funções nativa',
   'opt.imagesNo': 'Os modelos só leem texto',
   'opt.imagesYes': 'Os modelos também leem imagens',
+  'opt.editsNo': 'Só a partir de uma descrição',
+  'opt.editsYes': 'Também a partir das suas imagens (/v1/images/edits)',
   'local.note':
     'Para verificar o endereço, o app pede ao servidor a lista de modelos. Depois, o endereço e a chave são guardados criptografados neste navegador.',
   'local.test': 'Testar conexão',
   'local.testing': 'Testando…',
   'local.testOk': 'O servidor em {url} responde. Modelos: {count} - {models}',
+  'local.testImages': 'Cria imagens: {models}',
   'local.help.title': 'Como iniciar seu servidor para esta página',
   'local.help.intro':
     'O app chama o servidor direto desta página: nada passa por terceiros. Inicie o servidor, deixe-o aceitar esta página ({origin}) e digite o endereço acima.',
@@ -111,6 +118,8 @@ const ptBR: Catalog = {
   'err.localUrlQuery': 'Digite o endereço sem ? nem #.',
   'err.localUrlOutside':
     'O app não enviou nenhuma solicitação fora do endereço do servidor ({base}): só esse endereço recebe a chave.',
+  'err.localImageElsewhere':
+    'Seu servidor respondeu com uma imagem em outro endereço. O app só pega imagens do próprio servidor.',
   'err.localWindow': 'A janela de contexto é um número de tokens, a partir de 2.048.',
   'err.localNoModels':
     'O servidor responde, mas não tem nenhum modelo de chat. Baixe ou carregue um primeiro (por exemplo, ollama pull llama3.2).',

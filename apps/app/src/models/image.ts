@@ -2,7 +2,7 @@ import { PROVIDERS } from '../providers/registry.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 
 /** The models of a listing that make images (none for a provider that has no image factory). */
-export const imageModels = (provider: ProviderId, models: ModelInfo[]): ModelInfo[] => {
+export const imageModels = (provider: ProviderId, models: readonly ModelInfo[]): ModelInfo[] => {
   const images = PROVIDERS[provider].image
   return images ? models.filter((m) => images.is(m)) : []
 }
@@ -28,7 +28,7 @@ export interface ImagePick {
  */
 export const pickImageModel = (
   provider: ProviderId,
-  models: ModelInfo[],
+  models: readonly ModelInfo[],
   override?: string,
 ): ImagePick | undefined => {
   const images = PROVIDERS[provider].image
@@ -55,9 +55,21 @@ export const imagesTakeReferences = (
   return Boolean(images && model && images.is(model) && images.references(model))
 }
 
-/** Whether a provider can make images here at all. */
-export const canMakeImages = (provider: ProviderId): boolean =>
-  PROVIDERS[provider].capabilities.imageGeneration === true && !!PROVIDERS[provider].image
+/** The listings the app has read, by provider (`useListings`' `listings`). */
+export type ListingsOf = readonly { provider: ProviderId; models: readonly ModelInfo[] }[]
+
+/**
+ * Whether a provider can make images here at all. One that makes them only where its listing has
+ * an image model (`ProviderDef.image.onlyListed`: the local server) can when `listings` holds its
+ * listing with one - and not before its listing is read.
+ */
+export const canMakeImages = (provider: ProviderId, listings?: ListingsOf): boolean => {
+  const images = PROVIDERS[provider].image
+  if (PROVIDERS[provider].capabilities.imageGeneration !== true || !images) return false
+  if (!images.onlyListed) return true
+  const models = listings?.find((l) => l.provider === provider)?.models ?? []
+  return models.some((m) => images.is(m))
+}
 
 /**
  * The provider that makes images: none when the person turned images off; their choice while it
@@ -68,9 +80,11 @@ export const resolveImageProvider = (input: {
   chosen: ProviderId | undefined
   operator: ProviderId | undefined
   connected: readonly ProviderId[]
+  /** The connected providers' listings (a provider that makes images only with a listed model). */
+  listings?: ListingsOf
 }): ProviderId | undefined => {
   if (!input.enabled) return undefined
-  const able = input.connected.filter(canMakeImages)
+  const able = input.connected.filter((id) => canMakeImages(id, input.listings))
   if (input.chosen && able.includes(input.chosen)) return input.chosen
   if (input.operator && able.includes(input.operator)) return input.operator
   return able[0]

@@ -44,6 +44,10 @@ const da: Catalog = {
   'key.tools': 'Værktøjskald',
   'key.toolsHint': 'Er du i tvivl, så behold den første: den virker med alle modeller.',
   'key.images': 'Billeder',
+  'key.imageModel': 'Billedmodel (valgfrit)',
+  'key.imageModelHint':
+    'Modellen på din server, der laver billeder (POST /v1/images/generations). Tom: en, hvis navn siger det, findes i dens liste.',
+  'key.imageEdits': 'Referencebilleder',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'Kina',
@@ -52,11 +56,14 @@ const da: Catalog = {
   'opt.toolsNative': 'Indbygget funktionskald',
   'opt.imagesNo': 'Modellerne læser kun tekst',
   'opt.imagesYes': 'Modellerne læser også billeder',
+  'opt.editsNo': 'Kun ud fra en beskrivelse',
+  'opt.editsYes': 'Også ud fra dine billeder (/v1/images/edits)',
   'local.note':
     'For at tjekke adressen beder appen serveren om dens liste over modeller. Derefter gemmes adressen og nøglen krypteret i denne browser.',
   'local.test': 'Test forbindelsen',
   'local.testing': 'Tester…',
   'local.testOk': 'Serveren på {url} svarer. Modeller: {count} - {models}',
+  'local.testImages': 'Laver billeder: {models}',
   'local.help.title': 'Sådan starter du din server til denne side',
   'local.help.intro':
     'Appen kalder serveren direkte fra denne side: intet går gennem andre. Start serveren, lad den acceptere denne side ({origin}), og indtast derefter dens adresse ovenfor.',
@@ -110,6 +117,8 @@ const da: Catalog = {
   'err.localUrlQuery': 'Indtast adressen uden ? eller #.',
   'err.localUrlOutside':
     'Appen sendte ingen forespørgsel uden for serverens adresse ({base}): kun den adresse får nøglen.',
+  'err.localImageElsewhere':
+    'Din server svarede med et billede på en anden adresse. Appen henter kun billeder fra selve serveren.',
   'err.localWindow': 'Kontekstvinduet er et antal tokens, fra 2.048 og op.',
   'err.localNoModels':
     'Serveren svarer, men har ingen chatmodel. Hent eller indlæs en først (for eksempel ollama pull llama3.2).',

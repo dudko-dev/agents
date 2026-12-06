@@ -43,7 +43,10 @@ const model = (id: string, extra: Partial<ModelInfo> = {}): ModelInfo => ({
 
 describe('which providers make images', () => {
   test('where the AI SDK package has an image model: Google, OpenAI, OpenRouter - not Anthropic', () => {
-    assert.deepEqual(PROVIDER_IDS.filter(canMakeImages), ['google', 'openai', 'openrouter'])
+    assert.deepEqual(
+      PROVIDER_IDS.filter((id) => canMakeImages(id)),
+      ['google', 'openai', 'openrouter'],
+    )
     for (const id of PROVIDER_IDS)
       assert.equal(
         PROVIDERS[id].capabilities.imageGeneration === true,
@@ -178,7 +181,7 @@ describe('the image model, from the listing', () => {
 
 describe('which image models take reference pictures (the person’s photo, "like this")', () => {
   test('every provider that makes images says it per model', () => {
-    for (const id of PROVIDER_IDS.filter(canMakeImages))
+    for (const id of PROVIDER_IDS.filter((id) => PROVIDERS[id].image))
       assert.equal(typeof PROVIDERS[id].image!.references, 'function', id)
   })
   test('Google: every Gemini image model of the listing', () => {

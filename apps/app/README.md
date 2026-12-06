@@ -158,6 +158,25 @@ not).
   prompted (the core's tool mode is one per run) - so Auto across providers gives such a model
   no role while a model with native tool calls is connected.
 - **Pictures** are off unless you say the models read them.
+- **Images it makes.** A server that answers OpenAI's `POST /v1/images/generations` can make
+  the assistant's pictures (`generate_image`): LocalAI, Ollama's experimental image generation
+  (`x/z-image-turbo`, `x/flux2-klein`; macOS first), vLLM-Omni, or a bridge in front of ComfyUI /
+  AUTOMATIC1111 that answers as OpenAI's. The app finds the image model by its name in the list
+  (Stable Diffusion, SDXL, FLUX, Z-Image, Qwen-Image, HunyuanImage, DALL·E / GPT Image names of a
+  bridge, …) - or name it in the form ("Image model"): then that model only, even if the list
+  does not show it. Nothing is generated to find out; "Test connection" says what it found
+  ("Makes images: …"). The server is then a provider in Settings → Images and, when it is the
+  chat's provider, the one Auto picks there; the model it found is never a chat model. The
+  picture may come back as `b64_json` or as a `url` (LocalAI's default, under
+  `/generated-images/`): a url is read from the server's own address only - same scheme, host and
+  port - with a GET and WITHOUT the key; a url on any other host is refused before anything is
+  sent, and said so. The request carries no `response_format` (LocalAI refuses its string
+  form). "Reference images" → "Also from your images" sends a picture you show it with the
+  prompt to `POST /v1/images/edits` (multipart, the picture as `image`) - only when your server
+  has that endpoint: Ollama's and vLLM-Omni's documented APIs have generations only (read
+  2026-12-06). The address rules, the key (to the base address only) and the CORS messages are
+  the chat's. **Not checked**: a real LocalAI, Ollama or bridge - the tests run a scripted server
+  that answers OpenAI's shape.
 - **Roles.** Its models are free and of unknown quality: alone they take the three roles by size
   (the biggest plans and answers). With a cloud provider connected and Auto across providers on
   (the default once two providers are connected), Smart is always a cloud model, and a local

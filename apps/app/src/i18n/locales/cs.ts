@@ -44,6 +44,10 @@ const cs: Catalog = {
   'key.tools': 'Volání nástrojů',
   'key.toolsHint': 'Pokud si nejste jisti, nechte první: funguje s jakýmkoli modelem.',
   'key.images': 'Obrázky',
+  'key.imageModel': 'Model obrázků (volitelné)',
+  'key.imageModelHint':
+    'Model na vašem serveru, který vytváří obrázky (POST /v1/images/generations). Prázdné: v seznamu se najde model, jehož název to říká.',
+  'key.imageEdits': 'Referenční obrázky',
   'region.international': 'Mezinárodní',
   'region.singapore': 'Mezinárodní (Singapur)',
   'region.china': 'Čína',
@@ -52,11 +56,14 @@ const cs: Catalog = {
   'opt.toolsNative': 'Nativní volání funkcí',
   'opt.imagesNo': 'Modely čtou jen text',
   'opt.imagesYes': 'Modely čtou i obrázky',
+  'opt.editsNo': 'Jen z popisu',
+  'opt.editsYes': 'Také z vašich obrázků (/v1/images/edits)',
   'local.note':
     'K ověření adresy si aplikace vyžádá od serveru seznam modelů. Adresa a klíč se pak uloží zašifrované v tomto prohlížeči.',
   'local.test': 'Vyzkoušet připojení',
   'local.testing': 'Zkouším…',
   'local.testOk': 'Server na {url} odpovídá. Modely: {count} - {models}',
+  'local.testImages': 'Vytváří obrázky: {models}',
   'local.help.title': 'Jak spustit server pro tuto stránku',
   'local.help.intro':
     'Aplikace volá server přímo z této stránky: nic nejde přes nikoho jiného. Spusťte server, povolte mu tuto stránku ({origin}) a pak zadejte jeho adresu výše.',
@@ -110,6 +117,8 @@ const cs: Catalog = {
   'err.localUrlQuery': 'Zadejte adresu bez ? nebo #.',
   'err.localUrlOutside':
     'Aplikace neodeslala požadavek mimo adresu serveru ({base}): klíč dostává jen tato adresa.',
+  'err.localImageElsewhere':
+    'Váš server odpověděl obrázkem na jiné adrese. Aplikace bere obrázky jen ze samotného serveru.',
   'err.localWindow': 'Kontextové okno je počet tokenů, od 2 048 výše.',
   'err.localNoModels':
     'Server odpovídá, ale nemá žádný model pro chat. Nejdřív nějaký stáhněte nebo načtěte (například ollama pull llama3.2).',

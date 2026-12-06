@@ -43,6 +43,10 @@ const hu: Catalog = {
   'key.tools': 'Eszközhívások',
   'key.toolsHint': 'Ha bizonytalan, hagyja az elsőt: bármely modellel működik.',
   'key.images': 'Képek',
+  'key.imageModel': 'Képmodell (nem kötelező)',
+  'key.imageModelHint':
+    'A szervered képeket készítő modellje (POST /v1/images/generations). Üresen: a listából olyat keres, amelynek a neve ezt mondja.',
+  'key.imageEdits': 'Mintaképek',
   'region.international': 'Nemzetközi',
   'region.singapore': 'Nemzetközi (Szingapúr)',
   'region.china': 'Kína',
@@ -51,11 +55,14 @@ const hu: Catalog = {
   'opt.toolsNative': 'Natív függvényhívás',
   'opt.imagesNo': 'A modellek csak szöveget olvasnak',
   'opt.imagesYes': 'A modellek képeket is olvasnak',
+  'opt.editsNo': 'Csak leírásból',
+  'opt.editsYes': 'A te képeidből is (/v1/images/edits)',
   'local.note':
     'A cím ellenőrzéséhez az alkalmazás lekéri a szervertől a modellek listáját. Ezután a cím és a kulcs titkosítva kerül tárolásra ebben a böngészőben.',
   'local.test': 'Kapcsolat tesztelése',
   'local.testing': 'Tesztelés…',
   'local.testOk': 'A(z) {url} címen lévő szerver válaszol. Modellek: {count} - {models}',
+  'local.testImages': 'Képeket készít: {models}',
   'local.help.title': 'Így indítsa el a szerverét ehhez az oldalhoz',
   'local.help.intro':
     'Az alkalmazás közvetlenül ebből az oldalból hívja a szervert: semmi sem megy át másokon. Indítsa el a szervert, engedélyezze neki ezt az oldalt ({origin}), majd adja meg fent a címét.',
@@ -111,6 +118,8 @@ const hu: Catalog = {
   'err.localUrlQuery': 'A címet ? és # nélkül adja meg.',
   'err.localUrlOutside':
     'Az alkalmazás nem küldött kérést a szerver címén ({base}) kívülre: csak ez a cím kapja meg a kulcsot.',
+  'err.localImageElsewhere':
+    'A szervered egy másik címen lévő képpel válaszolt. Az app csak magától a szervertől vesz át képeket.',
   'err.localWindow': 'A kontextusablak tokenek száma, legalább 2048.',
   'err.localNoModels':
     'A szerver válaszol, de nincs csevegőmodellje. Előbb töltsön le vagy be egyet (például ollama pull llama3.2).',

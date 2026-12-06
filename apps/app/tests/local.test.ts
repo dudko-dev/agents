@@ -13,8 +13,10 @@ import { parseGoogleModels } from '../src/providers/list/google.ts'
 import { listLocal, parseLocalModels } from '../src/providers/list/local.ts'
 import {
   LOCAL_DEFAULT_WINDOW,
+  LOCAL_IMAGE_ID,
   corsFixFor,
   guardedFetch,
+  imageFetch,
   local,
   localAuthHeaders,
   localBaseUrlOf,
@@ -29,7 +31,14 @@ import {
   isUnderBase,
 } from '../src/providers/local-url.ts'
 import { PROVIDERS } from '../src/providers/registry.ts'
-import { toUserError } from '../src/providers/user-error.ts'
+import { providerMarker, toUserError } from '../src/providers/user-error.ts'
+import {
+  canMakeImages,
+  imagesTakeReferences,
+  pickImageModel,
+  resolveImageProvider,
+} from '../src/models/image.ts'
+import { eligibleModels } from '../src/models/tiers.ts'
 import type { ModelInfo } from '../src/providers/types.ts'
 
 /**
@@ -291,6 +300,8 @@ describe('what the person says of the models', () => {
       vision: false,
       window: undefined,
       defaultWindow: LOCAL_DEFAULT_WINDOW,
+      imageModel: undefined,
+      imageEdits: false,
     })
   })
   test('native tools, pictures, a window - the person’s window wins over the listing’s', () => {
@@ -300,6 +311,8 @@ describe('what the person says of the models', () => {
       vision: true,
       window: 32768,
       defaultWindow: LOCAL_DEFAULT_WINDOW,
+      imageModel: undefined,
+      imageEdits: false,
     })
     const [m] = parseLocalModels(LOCAL.vllm, credential)
     assert.equal(m.contextWindow, 32768)
@@ -319,12 +332,16 @@ describe('what the person says of the models', () => {
     assert.equal(localFactsOf({ tools: 'NATIVE', images: 'true' }).tools, false)
     assert.equal(localFactsOf({ tools: 'NATIVE', images: 'true' }).vision, false)
   })
-  test('the capabilities: chat only - no images made, no search, no voice, no embeddings', () => {
+  test('the capabilities: chat and images (only with a listed image model) - no search, voice or embeddings', () => {
     assert.deepEqual(
       Object.entries(local.capabilities).filter(([, v]) => v),
-      [['chat', true]],
+      [
+        ['chat', true],
+        ['imageGeneration', true],
+      ],
     )
-    for (const k of ['image', 'search', 'transcription', 'speech', 'embeddings'] as const)
+    assert.equal(local.image?.onlyListed, true)
+    for (const k of ['search', 'transcription', 'speech', 'embeddings'] as const)
       assert.equal(local[k], undefined, k)
   })
 })
@@ -767,5 +784,220 @@ describe('how its models rank', () => {
   })
   test('the registry: last on the start screen', () => {
     assert.equal(PROVIDERS.local, local)
+  })
+})
+
+/** A tiny PNG (the signature and an IHDR are enough for what is checked here). */
+const PNG = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82])
+const PNG64 = Buffer.from(PNG).toString('base64')
+
+describe('pictures through the server (POST /images/generations)', () => {
+  const OLLAMA = { object: 'list', data: ['llama3.2:3b', 'x/z-image-turbo'].map((id) => ({ id })) }
+  test('an image model found by its id - never a chat model, never a role', () => {
+    for (const id of [
+      'x/z-image-turbo',
+      'x/flux2-klein',
+      'stablediffusion',
+      'sd-1.5-ggml',
+      'sdxl-turbo',
+      'flux.1-dev',
+      'dreamshaper',
+      'Qwen/Qwen-Image',
+      'tencent/HunyuanImage-2.1',
+      'dall-e-3',
+      'gpt-image-1',
+    ])
+      assert.ok(LOCAL_IMAGE_ID.test(id), id)
+    for (const id of [
+      'llama3.2:3b',
+      'qwen2.5:7b',
+      'gemma3:12b',
+      'llava:13b',
+      'qwen2.5-vl:7b',
+      'mistral-small3.2',
+      'nomic-embed-text',
+      'phi4-mini',
+      'deepseek-r1:14b',
+    ])
+      assert.ok(!LOCAL_IMAGE_ID.test(id), id)
+    const models = parseLocalModels(OLLAMA)
+    const image = models.find((m) => m.id === 'x/z-image-turbo')!
+    assert.equal(image.image, true)
+    assert.equal(image.imageEdits, undefined, 'reference pictures only on the person’s word')
+    assert.equal(local.isChat(image), false)
+    assert.deepEqual(
+      eligibleModels('local', models).map((m) => m.id),
+      ['llama3.2:3b'],
+    )
+    assert.ok(!JSON.stringify(pickTiers('local', models)).includes('z-image'), 'no role')
+  })
+  test('named in the form: that model only (added when the listing lacks it), with edits on the person’s word', () => {
+    const named = parseLocalModels(OLLAMA, { imageModel: ' sdxl ' })
+    assert.deepEqual(
+      named.filter((m) => m.image).map((m) => m.id),
+      ['sdxl'],
+      'the guess gives way to the person’s word',
+    )
+    assert.equal(named.find((m) => m.id === 'x/z-image-turbo')!.image, undefined)
+    const edits = parseLocalModels(OLLAMA, { imageEdits: 'yes' })
+    const m = edits.find((x) => x.image)!
+    assert.equal(m.imageEdits, true)
+    assert.equal(imagesTakeReferences('local', m), true)
+    assert.equal(
+      imagesTakeReferences(
+        'local',
+        parseLocalModels(OLLAMA).find((x) => x.image),
+      ),
+      false,
+    )
+    // Anything else than "yes" is the safe value.
+    assert.equal(localFactsOf({ imageEdits: 'true' }).imageEdits, false)
+    assert.equal(localFactsOf({ imageModel: '   ' }).imageModel, undefined)
+  })
+  test('a server with an image model only: still "no chat model"', async () => {
+    const { fetchImpl } = recorder(() => Response.json({ data: [{ id: 'stablediffusion' }] }))
+    await assert.rejects(listLocal({ baseUrl: BASE }, fetchImpl), /local-no-models/)
+  })
+  test('it makes pictures only with an image model in its listing - then under Auto as any provider', () => {
+    const chatOnly = parseLocalModels({ data: [{ id: 'llama3.2:3b' }] })
+    const withImage = parseLocalModels(OLLAMA)
+    assert.equal(canMakeImages('local'), false, 'no listing read: not yet')
+    assert.equal(canMakeImages('local', [{ provider: 'local', models: chatOnly }]), false)
+    assert.equal(canMakeImages('local', [{ provider: 'local', models: withImage }]), true)
+    assert.equal(canMakeImages('openai', []), true, 'a cloud provider: as before')
+    const of = (
+      models: ModelInfo[],
+      over: Partial<Parameters<typeof resolveImageProvider>[0]> = {},
+    ) =>
+      resolveImageProvider({
+        enabled: true,
+        chosen: undefined,
+        operator: 'local',
+        connected: ['local', 'openai'],
+        listings: [{ provider: 'local', models }],
+        ...over,
+      })
+    assert.equal(of(withImage), 'local', 'the chat’s provider makes them')
+    assert.equal(of(chatOnly), 'openai', 'no image model on the server: the next that can')
+    assert.equal(of(withImage, { operator: 'openai' }), 'openai')
+    assert.equal(
+      of(withImage, { operator: 'openai', chosen: 'local' }),
+      'local',
+      'the person’s choice',
+    )
+    assert.equal(of(chatOnly, { connected: ['local'] }), undefined)
+    assert.equal(pickImageModel('local', withImage)?.model.id, 'x/z-image-turbo')
+    assert.equal(pickImageModel('local', chatOnly), undefined)
+  })
+  test('its fetch: the base with the key; a picture URL of the server’s own origin without it; nothing elsewhere', async () => {
+    const { calls, fetchImpl } = recorder(() => new Response('{}'))
+    const f = imageFetch(BASE, fetchImpl)
+    await f(`${BASE}/images/generations`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${KEY}` },
+      body: '{}',
+    })
+    await f('http://localhost:11434/generated-images/a.png', {
+      headers: { authorization: `Bearer ${KEY}`, accept: 'image/*' },
+    })
+    assert.deepEqual(
+      calls.map((c) => [c.url, headersOf(c.init).authorization]),
+      [
+        [`${BASE}/images/generations`, `Bearer ${KEY}`],
+        ['http://localhost:11434/generated-images/a.png', undefined],
+      ],
+    )
+    assert.equal(calls[1].init?.method, 'GET')
+    for (const [url, init] of [
+      ['https://cdn.example/a.png', {}],
+      ['http://localhost:11435/generated-images/a.png', {}],
+      ['http://127.0.0.1:11434/generated-images/a.png', {}],
+      ['http://localhost:11434/generated-images/a.png', { method: 'POST', body: 'x' }],
+    ] as const)
+      await assert.rejects(
+        f(url, init),
+        (e) => e instanceof ProviderError && e.code === 'local-image-elsewhere',
+        url,
+      )
+    await assert.rejects(f(new Request('http://localhost:11434/x.png')), /local-image-elsewhere/)
+    assert.equal(calls.length, 2)
+    // In words: the app's own refusal, not "the server did not answer".
+    const marker = providerMarker('local', new ProviderError('local-image-elsewhere'))
+    assert.equal(marker, '[provider local elsewhere]')
+    assert.equal(toUserError(`Image failed ${marker}`).key, 'err.localImageElsewhere')
+    assert.equal(toUserError('[provider local no-answer]').key, 'err.localRun')
+  })
+  test('the image model: b64_json and url answers, the key to the base only, edits as multipart', async () => {
+    const seen: { url: string; method: string; auth: string | null; body: unknown }[] = []
+    let answer: (url: string) => Response = () => Response.json({ data: [{ b64_json: PNG64 }] })
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      seen.push({
+        url,
+        method: init?.method ?? 'GET',
+        auth: new Headers(init?.headers).get('authorization'),
+        body: init?.body,
+      })
+      return answer(url)
+    }) as typeof fetch
+    try {
+      const { generateImage } = await import('ai')
+      const model = await local.image!.build('x/z-image-turbo', { baseUrl: BASE, apiKey: KEY })
+      const one = await generateImage({ model, prompt: 'a fox', n: 1 })
+      assert.deepEqual([...one.image.uint8Array], [...PNG])
+      assert.equal(seen.length, 1)
+      assert.equal(seen[0].url, `${BASE}/images/generations`)
+      assert.equal(seen[0].auth, `Bearer ${KEY}`)
+      const sent = JSON.parse(String(seen[0].body))
+      assert.equal(sent.model, 'x/z-image-turbo')
+      assert.equal(sent.prompt, 'a fox')
+      // No `response_format`: LocalAI refuses the string form; the server's default is read.
+      assert.equal(sent.response_format, undefined)
+      // The url form (LocalAI's default): read from the server's own origin, without the key.
+      seen.length = 0
+      answer = (url) =>
+        url.endsWith('/images/generations')
+          ? Response.json({ data: [{ url: 'http://localhost:11434/generated-images/b.png' }] })
+          : new Response(PNG, { headers: { 'content-type': 'image/png' } })
+      const two = await generateImage({ model, prompt: 'a fox', n: 1 })
+      assert.deepEqual([...two.image.uint8Array], [...PNG])
+      assert.deepEqual(
+        seen.map((s) => [s.url, s.auth]),
+        [
+          [`${BASE}/images/generations`, `Bearer ${KEY}`],
+          ['http://localhost:11434/generated-images/b.png', null],
+        ],
+      )
+      // A url on another host: refused before it leaves.
+      seen.length = 0
+      answer = () => Response.json({ data: [{ url: 'https://elsewhere.example/c.png' }] })
+      await assert.rejects(generateImage({ model, prompt: 'a fox', n: 1 }), /local-image-elsewhere/)
+      assert.deepEqual(
+        seen.map((s) => s.url),
+        [`${BASE}/images/generations`],
+      )
+      // Reference pictures: POST /images/edits, multipart, the picture as `image`.
+      seen.length = 0
+      answer = () => Response.json({ data: [{ b64_json: PNG64 }] })
+      await generateImage({
+        model,
+        prompt: { text: 'like this', images: [PNG] },
+        n: 1,
+      })
+      assert.equal(seen[0].url, `${BASE}/images/edits`)
+      assert.equal(seen[0].auth, `Bearer ${KEY}`)
+      assert.ok(seen[0].body instanceof FormData)
+      assert.ok((seen[0].body as FormData).get('image') instanceof Blob)
+      // No key: no Authorization header.
+      seen.length = 0
+      const open = await local.image!.build('x/z-image-turbo', { baseUrl: BASE })
+      await generateImage({ model: open, prompt: 'a fox', n: 1 })
+      assert.equal(seen[0].auth, null)
+      // A stored address that breaks a rule: no model at all.
+      await assert.rejects(local.image!.build('m', { baseUrl: 'http://10.0.0.1:1' }), /insecure/)
+    } finally {
+      globalThis.fetch = realFetch
+    }
   })
 })

@@ -264,6 +264,7 @@ export const App = ({
     chosen: settings.roles.image,
     operator,
     connected,
+    listings: all.listings,
   })
   const imageModels = useModels(imageProvider)
   const imageModelId = imageModels.imagePick?.model.id

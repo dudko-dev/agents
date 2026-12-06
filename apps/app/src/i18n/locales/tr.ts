@@ -43,6 +43,10 @@ const tr: Catalog = {
   'key.tools': 'Araç çağrıları',
   'key.toolsHint': 'Emin değilseniz ilkini bırakın: her modelle çalışır.',
   'key.images': 'Resimler',
+  'key.imageModel': 'Görsel modeli (isteğe bağlı)',
+  'key.imageModelHint':
+    'Sunucunuzda görsel üreten model (POST /v1/images/generations). Boş: listesinde adı bunu söyleyen bir model aranır.',
+  'key.imageEdits': 'Örnek görseller',
   'region.international': 'Uluslararası',
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
@@ -51,11 +55,14 @@ const tr: Catalog = {
   'opt.toolsNative': 'Yerel işlev çağırma',
   'opt.imagesNo': 'Modeller yalnızca metin okur',
   'opt.imagesYes': 'Modeller resimleri de okur',
+  'opt.editsNo': 'Yalnızca bir açıklamadan',
+  'opt.editsYes': 'Görsellerinizden de (/v1/images/edits)',
   'local.note':
     'Adresi denetlemek için uygulama sunucudan model listesini ister. Ardından adres ve anahtar bu tarayıcıda şifreli olarak saklanır.',
   'local.test': 'Bağlantıyı sına',
   'local.testing': 'Sınanıyor…',
   'local.testOk': '{url} adresindeki sunucu yanıt veriyor. Modeller: {count} - {models}',
+  'local.testImages': 'Görsel üretir: {models}',
   'local.help.title': 'Sunucunuzu bu sayfa için nasıl başlatırsınız',
   'local.help.intro':
     'Uygulama sunucuyu doğrudan bu sayfadan çağırır: hiçbir şey başkasından geçmez. Sunucuyu başlatın, bu sayfayı ({origin}) kabul etmesine izin verin, ardından adresini yukarıya girin.',
@@ -110,6 +117,8 @@ const tr: Catalog = {
   'err.localUrlQuery': 'Adresi ? veya # olmadan girin.',
   'err.localUrlOutside':
     'Uygulama, sunucunun adresi ({base}) dışına istek göndermedi: anahtarı yalnızca bu adres alır.',
+  'err.localImageElsewhere':
+    'Sunucunuz başka bir adresteki bir görselle yanıt verdi. Uygulama görselleri yalnızca sunucunun kendisinden alır.',
   'err.localWindow': 'Bağlam penceresi bir token sayısıdır, 2.048 ve üzeri.',
   'err.localNoModels':
     'Sunucu yanıt veriyor ama sohbet modeli yok. Önce bir tane indirin veya yükleyin (örneğin ollama pull llama3.2).',

@@ -43,6 +43,10 @@ const ht: Catalog = {
   'key.tools': 'Apèl zouti',
   'key.toolsHint': 'Si w pa sèten, kite premye a: li mache ak nenpòt modèl.',
   'key.images': 'Imaj',
+  'key.imageModel': 'Modèl imaj (si ou vle)',
+  'key.imageModelHint':
+    'Modèl sou sèvè w la ki fè imaj (POST /v1/images/generations). Vid: yo chèche nan lis li youn ki gen sa nan non li.',
+  'key.imageEdits': 'Imaj referans',
   'region.international': 'Entènasyonal',
   'region.singapore': 'Entènasyonal (Sengapou)',
   'region.china': 'Lachin',
@@ -51,11 +55,14 @@ const ht: Catalog = {
   'opt.toolsNative': 'Apèl fonksyon natif',
   'opt.imagesNo': 'Modèl yo li tèks sèlman',
   'opt.imagesYes': 'Modèl yo li imaj tou',
+  'opt.editsNo': 'Sèlman apati yon deskripsyon',
+  'opt.editsYes': 'Apati imaj ou yo tou (/v1/images/edits)',
   'local.note':
     'Pou tcheke adrès la, aplikasyon an mande sèvè a lis modèl li yo. Apre sa, adrès la ak kle a anrejistre ankripte nan navigatè sa a.',
   'local.test': 'Teste koneksyon an',
   'local.testing': 'N ap teste…',
   'local.testOk': 'Sèvè ki nan {url} reponn. Modèl: {count} - {models}',
+  'local.testImages': 'Fè imaj: {models}',
   'local.help.title': 'Kijan pou lanse sèvè w pou paj sa a',
   'local.help.intro':
     'Aplikasyon an rele sèvè a dirèkteman sot nan paj sa a: anyen pa pase nan men lòt moun. Lanse sèvè a, kite l aksepte paj sa a ({origin}), epi antre adrès li anwo a.',
@@ -109,6 +116,8 @@ const ht: Catalog = {
   'err.localUrlQuery': 'Antre adrès la san ? ni #.',
   'err.localUrlOutside':
     'Aplikasyon an pa voye okenn demann deyò adrès sèvè a ({base}): se sèlman adrès sa a ki resevwa kle a.',
+  'err.localImageElsewhere':
+    'Sèvè w la reponn ak yon imaj nan yon lòt adrès. Aplikasyon an pran imaj sèlman nan sèvè a menm.',
   'err.localWindow': 'Fenèt kontèks la se yon kantite token, apati 2 048.',
   'err.localNoModels':
     'Sèvè a reponn, men li pa gen okenn modèl chat. Telechaje oswa chaje youn anvan (pa egzanp ollama pull llama3.2).',

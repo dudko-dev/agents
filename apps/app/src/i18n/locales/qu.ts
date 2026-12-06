@@ -46,6 +46,10 @@ const qu: Catalog = {
   'key.tools': 'Llamk’anakunata waqyay',
   'key.toolsHint': 'Mana yachaspaqa, ñawpaqta saqiy: mayqin modelowanpas llamk’an.',
   'key.images': 'Siq’ikuna',
+  'key.imageModel': 'Siq’i modelo (munaspaqa)',
+  'key.imageModelHint':
+    'Servidorniykipi siq’ikunata ruraq modelo (POST /v1/images/generations). Ch’usaq: listanpi chayta sutinpi niq maskakun.',
+  'key.imageEdits': 'Qhawanapaq siq’ikuna',
   'region.international': 'Hawa suyukuna',
   'region.singapore': 'Hawa suyukuna (Singapur)',
   'region.china': 'China',
@@ -54,11 +58,14 @@ const qu: Catalog = {
   'opt.toolsNative': 'Kikin función waqyay',
   'opt.imagesNo': 'Modelokunaqa qillqallata ñawinchan',
   'opt.imagesYes': 'Modelokunaqa siq’ikunatapas ñawinchan',
+  'opt.editsNo': 'Willakuymanta sapalla',
+  'opt.editsYes': 'Siq’ikunaykimantapas (/v1/images/edits)',
   'local.note':
     'Tiyananta qhawanapaq, aplicaciónqa servidormanta modelokunap listanta mañan. Chaymanta tiyananpas llavepas pakasqa kay navegadorpi waqaychakun.',
   'local.test': 'Tinkiyta pruebay',
   'local.testing': 'Pruebachkan…',
   'local.testOk': 'Servidorqa {url}-pi kutichin. Modelokuna: {count} - {models}',
+  'local.testImages': 'Siq’ikunata ruran: {models}',
   'local.help.title': 'Imaynatam servidorniykita kay p’anqapaq qallarichinki',
   'local.help.intro':
     'Aplicaciónqa kay p’anqamanta servidorta waqyan: imapas mana hukninnintachu purin. Servidorta qallarichiy, kay p’anqata ({origin}) chaskichun, chaymanta tiyananta hanaqpi qillqay.',
@@ -114,6 +121,8 @@ const qu: Catalog = {
   'err.localUrlQuery': 'Tiyananta ? # mana kaqta qillqay.',
   'err.localUrlOutside':
     'Aplicaciónqa mana servidorpa tiyananmanta ({base}) hawaman mañakuyta kacharqanchu: chay tiyanallam llaveta chaskin.',
+  'err.localImageElsewhere':
+    'Servidorniyki huk tiyanapi siq’iwan kutichirqan. App-qa siq’ikunata servidor kikinmanta sapalla hap’in.',
   'err.localWindow': 'Contexto ventanaqa tokenkunap yupaynin, 2048-manta hanaqman.',
   'err.localNoModels':
     'Servidorqa kutichin, ichaqa mana chat modelonnchu kan. Ñawpaqta hukta uraykachiy utaq churay (ollama pull llama3.2 hina).',
