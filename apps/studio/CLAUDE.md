@@ -97,6 +97,14 @@
   in localStorage that is not the record's is never sent it (`startupDecision`: ask, don't
   connect; the form drops a filled-in token when the address changes). `tests/binding.test.ts`
   and the e2e ("the saved token goes to its own address only") pin it.
+- **Triggers and human steps** (the executor's stage 2; `src/ExecutorTriggers.tsx`, the pure words
+  and form in `src/triggers-view.ts`, `tests/triggers-view.test.ts`, `e2e/triggers.spec.ts`): the
+  Triggers tab shows only when the executor's capabilities list `triggers`. A hook's token is a
+  Worker secret on the executor: the page shows its NAME (`secret`) and `tokenSet`, never asks for
+  or holds a value - never add a token field. Answering a human step is an executor call like any
+  other (the operator token, `executor.ts`'s `answer`); the form's required fields are checked in
+  the page first (`answerOf`), and the executor checks the answer again. "Waiting for you" polls
+  `GET /v1/waiting` every 5 s while connected (executor mode only).
 - **A run's stream ending is not the run's end** unless the run says it is over
   (`executor.ts`'s `follow`): a drop re-reads the run and reconnects from the last event; a 401 /
   403 stops for good (`onUnauthorised`: the page says Not authorised). `tests/executor.test.ts`.

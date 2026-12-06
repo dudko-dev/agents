@@ -15,6 +15,7 @@ import {
 import type { PipelineNode, PipelineNodeInput } from '@dudko.dev/agent/pipeline-engine'
 import type { IRunPort, VisitResult } from './attempt.ts'
 import type { IUsageView } from './run.ts'
+import { runFileTools } from './tools.ts'
 
 export const STOP_POLL_MS = 1000
 export const EVENT_FLUSH_MS = 300
@@ -85,6 +86,14 @@ export const createVisitRunner =
         error: e.message,
       })
       throw deps.fatal ? deps.fatal(e) : e
+    }
+
+    // The run's own files, for a node that names the tools (a run-scoped tool: not in the setup).
+    const fileTools = Object.fromEntries(
+      Object.entries(runFileTools(port)).filter(([name]) => node.tools?.includes(name)),
+    )
+    if (Object.keys(fileTools).length) {
+      config = { ...config, tools: { ...(config.tools ?? {}), ...fileTools } }
     }
 
     const stop = new AbortController()

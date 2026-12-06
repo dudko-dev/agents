@@ -10,7 +10,9 @@ import { RunHost } from '../../src/host.ts'
 import { engineIssues, runProblemFor } from '../../src/runtime.ts'
 import { secretStoreOf } from '../../src/secrets.ts'
 import { NATIVE_TOOL_NAMES } from '../../src/tools.ts'
-import { fakeStep } from './fake-step.ts'
+import { fakeStep, type IFakeStep } from './fake-step.ts'
+import { TriggersCore } from '../../src/triggers.ts'
+import { hookTokenOf } from '../../src/hooks.ts'
 import { memoryStorage } from './sqlite.ts'
 import { silentLogger, type ILogger } from 'swarm-shared'
 
@@ -36,6 +38,12 @@ export interface ITestApi {
   attempts: Promise<unknown>[]
   catalog: CatalogCore
   logs: string[]
+  triggers: TriggersCore
+  // Each attempt's fake step, by `runId#attempt` (send events, expire waits).
+  steps: Map<string, IFakeStep>
+  // The events woken (`runId#attempt node.visit`).
+  woken: string[]
+  deps: IApiDeps
 }
 
 export const testApi = (
@@ -48,9 +56,16 @@ export const testApi = (
     failIndex?: () => boolean
     // The executor's secrets (`PIPELINE_SECRET_<NAME>` values), for the store and run checks.
     secrets?: Record<string, string>
+    // The clock of the run objects and the triggers (default: Date.now).
+    now?: () => number
+    // Make waking a human step throw.
+    failWake?: () => boolean
   } = {},
 ): ITestApi => {
   const catalog = new CatalogCore(memoryStorage())
+  const triggers = new TriggersCore(memoryStorage(), o.now)
+  const steps = new Map<string, IFakeStep>()
+  const woken: string[] = []
   const runs = new Map<string, RunHost>()
   const started: string[] = []
   const attempts: Promise<unknown>[] = []
@@ -66,6 +81,7 @@ export const testApi = (
     if (!h) {
       h = new RunHost({
         storage: memoryStorage(),
+        ...(o.now ? { now: o.now } : {}),
         indexRun: async (r) => catalog.indexRun(r),
         waitUntil: (p) => void p,
         keepAliveMs: () => 200,
@@ -98,6 +114,9 @@ export const testApi = (
         cancel: () => h.cancel(),
         retry: (node) => h.retry(node),
         startFailed: (attempt, error) => h.startFailed(attempt, error),
+        humanAnswer: (nodeId, visit, answer) => h.humanAnswer(nodeId, visit, answer),
+        waitingHuman: () => h.waitingHuman(),
+        putFile: (file) => h.putFile(file),
         stream: async (req) => h.fetch(req),
       }
     },
@@ -107,12 +126,14 @@ export const testApi = (
       const script = o.visit
       if (!script) return
       const host = hostOf(runId)
+      const step = fakeStep()
+      steps.set(`${runId}#${attempt}`, step)
       attempts.push(
         runAttempt({
           runId,
           attempt,
           port: host,
-          step: fakeStep(),
+          step,
           nodeMaxAttempts: 1,
           nodeTimeoutMs: 60_000,
           runVisit: async (port: IRunPort, a, node, input) => {
@@ -164,6 +185,21 @@ export const testApi = (
     ),
     newRunId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`,
     log,
+    triggers: {
+      create: async (init, limits) => triggers.create(init, limits),
+      list: async () => triggers.list(),
+      get: async (name) => triggers.get(name),
+      remove: async (name) => triggers.remove(name),
+      setPaused: async (name, paused) => triggers.setPaused(name, paused),
+      hookTake: async (name, perMinute) => triggers.hookTake(name, perMinute),
+      recordFire: async (name, fire) => triggers.recordFire(name, fire),
+    },
+    hookToken: (name) => hookTokenOf(env, name),
+    wakeHuman: async (runId, attempt, nodeId, visit) => {
+      if (o.failWake?.()) throw new Error('workflow unavailable')
+      woken.push(`${runId}#${attempt} ${nodeId}.${visit}`)
+      steps.get(`${runId}#${attempt}`)?.send(`human-${visit}-${nodeId}`, { woken: true })
+    },
   }
   const handler = createApiHandler(deps)
   const fetchOf: ITestApi['fetch'] = (path, init = {}) => {
@@ -190,5 +226,9 @@ export const testApi = (
     attempts,
     catalog,
     logs,
+    triggers,
+    steps,
+    woken,
+    deps,
   }
 }

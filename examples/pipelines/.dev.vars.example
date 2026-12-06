@@ -16,3 +16,8 @@ CORS_ORIGINS=http://localhost:5175
 # PIPELINE_SECRET_DOCS_KEY=...
 # ... and the MCP servers each may be sent to (none unless listed):
 # PIPELINE_SECRETS_SCOPE={"DOCS_KEY":["docs"]}
+# A hook's token: one variable per webhook / file trigger, named after it (`deploys` ->
+# PIPELINE_HOOK_DEPLOYS), at least 32 characters (`openssl rand -hex 24`). Never in a definition.
+# PIPELINE_HOOK_DEPLOYS=...
+# Locally, a schedule every minute (the default floor is an hour):
+# SCHEDULE_MIN_INTERVAL_MINUTES=1

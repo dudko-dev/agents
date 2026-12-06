@@ -41,10 +41,16 @@ export interface VersionSummary {
 
 export type RunStatus = 'queued' | 'running' | 'cancelling' | 'done' | 'failed' | 'cancelled'
 
+/** Who started a run: a person (the API) or a trigger (its name - never a token). */
+export type RunOrigin = { kind: 'api' } | { kind: 'schedule' | 'webhook' | 'file'; trigger: string }
+
 export interface RunRecord {
   runId: string
   pipeline: string
   version: number
+  origin?: RunOrigin
+  // Human steps waiting for an answer now.
+  waiting?: number
   input?: string
   status: RunStatus
   attempt: number
@@ -59,7 +65,7 @@ export interface RunRecord {
 export interface VisitView {
   nodeId: string
   visit: number
-  status: 'running' | 'done' | 'failed' | 'stopped' | 'pending'
+  status: 'running' | 'done' | 'failed' | 'stopped' | 'pending' | 'waiting'
   attempts: number
   text?: string
   route?: string
@@ -72,6 +78,98 @@ export interface Capabilities {
   tools: string[]
   mcpServers: string[]
   secretsStore: boolean
+  // Stage 2 of the executor: its triggers and the human step (absent on an older executor).
+  triggers?: TriggerKind[]
+  humanStep?: boolean
+}
+
+export type TriggerKind = 'schedule' | 'webhook' | 'file'
+
+export interface HumanField {
+  id: string
+  label: string
+  type: 'text' | 'textarea' | 'select' | 'checkbox' | 'number'
+  required?: boolean
+  options?: string[]
+  maxLength?: number
+  default?: string | number | boolean
+}
+
+/** A human step of a run (the executor's `settings.human`): its form, what it shows, its state. */
+export interface HumanView {
+  nodeId: string
+  visit: number
+  status: 'waiting' | 'answered' | 'timeout' | 'cancelled'
+  spec: {
+    kind: 'approval' | 'form'
+    prompt: string
+    fields: HumanField[]
+    timeoutMinutes: number
+    onTimeout: 'reject' | 'approve' | 'fail'
+  }
+  context: string
+  askedAt: number
+  deadline: number
+  answeredAt?: number
+  decision?: 'approve' | 'reject'
+}
+
+export interface HumanAnswer {
+  decision: 'approve' | 'reject'
+  note?: string
+  values?: Record<string, string | number | boolean>
+}
+
+export interface RunFile {
+  name: string
+  type: string
+  size: number
+  sha256: string
+}
+
+export interface RunView {
+  run: RunRecord
+  visits: VisitView[]
+  human?: HumanView[]
+  files?: RunFile[]
+  lastSeq: number
+}
+
+export interface TriggerFire {
+  at: number
+  slot?: number
+  outcome: 'started' | 'skipped' | 'refused' | 'failed'
+  runId?: string
+  message?: string
+}
+
+/** A trigger as the executor lists it: a hook's path and its token's secret NAME - never a value. */
+export interface Trigger {
+  name: string
+  kind: TriggerKind
+  pipeline: string
+  version: number | 'latest'
+  cron?: string
+  input?: string
+  paused: boolean
+  createdAt: number
+  nextAt?: number
+  lastRunId?: string
+  lastFiredAt?: number
+  lastOutcome?: TriggerFire['outcome']
+  path?: string
+  secret?: string
+  tokenSet?: boolean
+  fires?: TriggerFire[]
+}
+
+export interface TriggerInit {
+  name: string
+  kind: TriggerKind
+  pipeline: string
+  version?: number | 'latest'
+  cron?: string
+  input?: string
 }
 
 /** The executor's address as typed: https anywhere, http on this machine only. */
@@ -189,8 +287,26 @@ export const createExecutorClient = (s: ExecutorSettings, fetchImpl: typeof fetc
           `/v1/runs${pipeline ? `?pipeline=${encodeURIComponent(pipeline)}` : ''}`,
         )
       ).runs,
-    run: (runId: string) =>
-      call<{ run: RunRecord; visits: VisitView[]; lastSeq: number }>('GET', `/v1/runs/${runId}`),
+    run: (runId: string) => call<RunView>('GET', `/v1/runs/${runId}`),
+    /** The runs with a human step waiting for an answer. */
+    waiting: async () => (await call<{ runs: RunRecord[] }>('GET', '/v1/waiting')).runs,
+    /** Answer a human step (the operator token, like every call). */
+    answer: (runId: string, nodeId: string, visit: number, answer: HumanAnswer) =>
+      call<{ run: RunRecord; woken: boolean }>(
+        'POST',
+        `/v1/runs/${runId}/nodes/${encodeURIComponent(nodeId)}/answer`,
+        { visit, ...answer },
+      ),
+    triggers: async () => (await call<{ triggers: Trigger[] }>('GET', '/v1/triggers')).triggers,
+    addTrigger: (t: TriggerInit) =>
+      call<{ trigger: Trigger; warnings: PipelineFormatIssue[] }>('POST', '/v1/triggers', t),
+    removeTrigger: (name: string) =>
+      call<{ removed: string }>('DELETE', `/v1/triggers/${encodeURIComponent(name)}`),
+    pauseTrigger: (name: string, paused: boolean) =>
+      call<{ trigger: Trigger }>(
+        'POST',
+        `/v1/triggers/${encodeURIComponent(name)}/${paused ? 'pause' : 'resume'}`,
+      ),
     cancel: (runId: string) => call<{ run: RunRecord }>('POST', `/v1/runs/${runId}/cancel`),
     retry: (runId: string, nodeId: string) =>
       call<{ run: RunRecord }>(

@@ -72,7 +72,9 @@ package, six private apps and private examples (with their shared package):
   ON AN EXECUTOR (the front end of `examples/pipelines`): connect (its URL; the operator token in the
   core's vault, database `agent-studio`), pipelines and versions, Save version (the ui package's
   `pipeline-format`), runs started and watched live (the executor's SSE through the ui package's
-  `pipelineStateReducer`), retry of a failed node, cancel - no model runs in the page there. Its CSP is
+  `pipelineStateReducer`), retry of a failed node, cancel, a pipeline's triggers (list, add, remove,
+  pause) and "Waiting for you" (a run's human steps answered: approve / reject with a note, or a
+  short form) - no model runs in the page there. Its CSP is
   `/studio/*` in the site's `_headers` (its preview server sends the same; its e2e fails on a
   violation). Its own `CLAUDE.md` has the rules.
 - `apps/app` — `app` (private, never published): the everyday agent at https://agent.dudko.dev/app/,
@@ -345,7 +347,10 @@ package, six private apps and private examples (with their shared package):
   record, node visits, events, the agents' snapshots and call journal) and one for the catalog, a
   Workflow instance per run attempt with the core's graph engine as the scheduler, live events
   (SSE), retry of the node a run failed at (done visits answered from their records, the failed one
-  resumed from its journal), cancel; a run refused while a referenced name does not resolve; a
+  resumed from its journal), cancel; triggers (one `TriggersDO`: cron schedules fired by its alarm,
+  overlap skipped; webhooks and file uploads with their own Worker-secret tokens, bodies bounded and
+  fenced as data, rate-limited) and the human step (`settings.human`: the run parks until a person
+  answers from Studio, or times out to the step's outcome); a run refused while a referenced name does not resolve; a
   secrets store (`PIPELINE_SECRET_<NAME>` Worker secrets, names only through the API, each bound
   to its MCP servers) whose values go only into a node's MCP headers (`settings.mcpHeaders`). Built
   on swarm-cloudflare's `./worker` (the agent setup, a node's config, the log filter) and

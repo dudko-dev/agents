@@ -9,8 +9,10 @@
 
 The pipelines executor: the Worker `agent-pipelines` that stores versioned pipeline definitions
 (the format of `@dudko.dev/agent-web-ui/pipeline-format`) and runs them - a Durable Object per run
-(`RunDO`, the run's single writer), one for the catalog (`CatalogDO`), a Workflow instance per run
-attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline Studio
+(`RunDO`, the run's single writer), one for the catalog (`CatalogDO`), one for the triggers
+(`TriggersDO`: schedules fired by its alarm, webhooks, file triggers), a Workflow instance per run
+attempt (`RunWorkflow`) with the core's graph engine as the scheduler; a node may be a human step
+(`settings.human`) that parks the run until a person answers from Studio. Pipeline Studio
 (`apps/studio`) is its front end. **Private, never published** (not in
 `.github/scripts/release-plan.mjs`; keep it out). No version bumps, no CHANGELOG.
 
@@ -48,6 +50,15 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
   `src/secrets.ts` (the secrets store and a node's secret MCP headers),
   `src/agent-settings.ts` (a node's `settings.agent` over its agent config - the same fields and
   default cap as Studio's `node-tools.ts`: change both; `tests/agent-settings.test.ts`).
+- Stage 2: `src/triggers.ts` (`TriggersCore`: the triggers, their fires, the hooks' rate buckets,
+  `due` - a slot handed out once), `src/cron.ts` (the five-field grammar, UTC, the shortest
+  interval), `src/scheduler.ts` (`fireDue`: what the alarm does - overlap skipped, a slot's run id
+  `scheduledRunId`), `src/hooks.ts` (a hook's token, its constant-time check, bounded bodies, the
+  fenced input, a file's name), `src/start.ts` (`createRunStarter`: THE one path a run starts by -
+  API, alarm, hook), `src/human.ts` (the human step's spec, the answer's check, what it hands on),
+  `src/ports.ts` (the bindings as ports, for index.ts and `TriggersDO`). The run's object keeps
+  the human steps (`humanPark` / `humanAnswer` / `humanResolve`) and the run's files
+  (`putFile` / `readFile`); the run-file tools are in `src/tools.ts`, added per visit in visit.ts.
 - `tests/` (`node --test`, in `pnpm check`), `e2e/` (`wrangler dev`, `test:e2e`, `pipelines.yml`).
   `e2e/harness.ts` and `tests/helpers/script.ts` are also used by `apps/studio`'s Playwright tests:
   keep their exports.
@@ -63,7 +74,10 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
   writes. `tests/attempt.test.ts` ("guard: ...") pins them.
 - **Workflow code replays.** `runAttempt` decides nothing from the clock or from timing: step names
   are functions of what they do (`load`, `events before <node>.<visit>`, `visit <node>.<visit>`,
-  `visit <node>.<visit> failed`, `events end`, `outcome`) - renaming one breaks instances in
+  `visit <node>.<visit> failed`, `events end`, `outcome`; a human step's `park <node>.<visit>`,
+  `answer <node>.<visit>.<round>` - the `waitForEvent` - and `resolve <node>.<visit>.<round>`; its
+  wait's timeout comes from the cached `park` / `resolve` result, and the object's clock decides
+  whether the step timed out) - renaming one breaks instances in
   flight; a name used twice in one instance is a bug (`tests/helpers/fake-step.ts` throws). A
   wave's answers reach the engine in START order (`ordered`).
 - **No run without a worker.** A run (or a retry) is `queued` until its attempt's Workflow `load`s
@@ -75,6 +89,19 @@ attempt (`RunWorkflow`) with the core's graph engine as the scheduler. Pipeline 
   rest); a definition with a secret value refused, the value neither echoed nor logged; a run
   refused while a reference is unresolved. `src/config.ts` refuses `*` origins and placeholder or
   short tokens.
+- **Triggers and hooks** (security boundary - each guard a test and a mutation check,
+  `tests/hooks.test.ts`, `tests/triggers.test.ts`, `tests/human.test.ts`): a hook takes ONLY its
+  own token (`PIPELINE_HOOK_<NAME>`, 32+ characters), compared in constant time
+  (`hookTokenMatches`: both sides hashed, the digests' comparison decides); the operator token is
+  no use on a hook and a hook's token nowhere else; no token's value ever crosses a route
+  (`triggerView`: the secret's NAME and `tokenSet`); a hook's body is bounded (declared length,
+  then counted) and is the run's input as fenced data (`webhookInput`), no request header in the
+  run; a hook's rate is limited; a run a schedule or hook starts carries the trigger's name, no
+  token; answering a human step takes the operator token. A schedule fires at most once per
+  `SCHEDULE_MIN_INTERVAL_MINUTES`, at most `MAX_SCHEDULES`; an overlapping slot is skipped.
+  Schedules run on the triggers object's ALARM, never Workers Cron Triggers (deploy-time config).
+- **One start path**: every run - API, alarm, hook - goes through `createRunStarter`
+  (`src/start.ts`); never start a run another way.
 - **Logs** go through `safeLogger` (swarm-cloudflare's redact.ts); never log a body, a definition,
   an input or a node's answer.
 - Every new env var: `src/config.ts`, a test in `tests/config.test.ts`, the README's table,

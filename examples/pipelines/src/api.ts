@@ -8,7 +8,27 @@
 // schema, the format's validator (which refuses secret VALUES) and the engine's own check passed;
 // a run never starts while a name it references does not resolve (a secret: a name of the
 // executor's store, secrets.ts).
-import { runDefinitionOf } from './secrets.ts'
+import { checkHumanAnswer, type IHumanAnswer } from './human.ts'
+import {
+  base64Of,
+  fileInput,
+  hexOf,
+  hookSecretName,
+  hookTokenFrom,
+  hookTokenMatches,
+  readBounded,
+  safeFileName,
+  webhookInput,
+} from './hooks.ts'
+import { createRunStarter } from './start.ts'
+import {
+  TRIGGER_NAME,
+  type IFire,
+  type ITrigger,
+  type ITriggerInit,
+  type ITriggerLimits,
+  type TriggerResult,
+} from './triggers.ts'
 import {
   documentToDefinition,
   pipelineDocumentJsonSchema,
@@ -32,7 +52,7 @@ import {
 import type { IPipelineSummary, IRunSummary, IVersionSummary } from './catalog.ts'
 import type { IExecutorConfig } from './config.ts'
 import { pipelineDocumentZod, zodIssues } from './format-zod.ts'
-import type { IRunInit, IRunRecord, IRunView, Result } from './run.ts'
+import type { IFileView, IRunInit, IRunRecord, IRunView, Result } from './run.ts'
 
 export interface ICatalogPort {
   save(
@@ -42,7 +62,23 @@ export interface ICatalogPort {
   pipeline(name: string): Promise<(IPipelineSummary & { versions: IVersionSummary[] }) | undefined>
   version(name: string, version: number): Promise<PipelineDocument | undefined>
   indexRun(run: IRunRecord): Promise<void>
-  runs(o: { pipeline?: string; limit: number }): Promise<IRunSummary[]>
+  runs(o: { pipeline?: string; limit: number; waiting?: boolean }): Promise<IRunSummary[]>
+}
+
+export interface ITriggersPort {
+  create(init: ITriggerInit, limits: ITriggerLimits): Promise<TriggerResult<ITrigger>>
+  list(): Promise<ITrigger[]>
+  get(name: string): Promise<(ITrigger & { fires: IFire[] }) | undefined>
+  remove(name: string): Promise<boolean>
+  setPaused(name: string, paused: boolean): Promise<TriggerResult<ITrigger>>
+  hookTake(
+    name: string,
+    perMinute: number,
+  ): Promise<
+    | { ok: true; trigger: ITrigger }
+    | { ok: false; error: 'not_found' | 'paused' | 'rate_limited'; retryAfterS?: number }
+  >
+  recordFire(name: string, fire: IFire): Promise<void>
 }
 
 export interface IRunApiPort {
@@ -52,6 +88,16 @@ export interface IRunApiPort {
   retry(nodeId: string): Promise<Result<IRunRecord>>
   // The attempt's Workflow did not start: the run ends failed (a retry: failed again at its node).
   startFailed(attempt: number, error: string): Promise<Result<IRunRecord>>
+  // A person's answer to a human step (checked against its spec here first).
+  humanAnswer(
+    nodeId: string,
+    visit: number,
+    answer: IHumanAnswer,
+  ): Promise<Result<{ run: IRunRecord; attempt: number }>>
+  // The human steps waiting now (a cancel wakes each).
+  waitingHuman(): Promise<{ nodeId: string; visit: number; attempt: number }[]>
+  // A file the run starts with (only while it is queued).
+  putFile(file: IFileView & { base64: string }): Promise<Result<IFileView>>
   // The run's event stream (SSE), answered by the run's object.
   stream(request: Request): Promise<Response>
 }
@@ -78,6 +124,12 @@ export interface IApiDeps {
   runProblem?: (doc: PipelineDocument) => string | undefined
   newRunId: () => string
   log: ILogger
+  // The triggers' object (triggers.ts).
+  triggers: ITriggersPort
+  // A hook's token: the Worker secret `PIPELINE_HOOK_<NAME>` (hooks.ts), never stored or listed.
+  hookToken: (trigger: string) => string | undefined
+  // Wake a waiting human step's Workflow (an answer, a cancel): an event to the attempt's instance.
+  wakeHuman: (runId: string, attempt: number, nodeId: string, visit: number) => Promise<void>
 }
 
 export const RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
@@ -140,32 +192,171 @@ export const createApiHandler = (deps: IApiDeps) => {
     return doc
   }
 
-  // The run index is the catalog's copy for listings: best effort (the run's object tells it again
-  // on its next change), never a reason to leave a run that was made without its worker.
-  const index = async (run: IRunRecord): Promise<void> => {
-    try {
-      await deps.catalog.indexRun(run)
-    } catch (err) {
-      deps.log.warn('run index failed', { runId: run.runId, error: errorMessage(err) })
+  const starter = createRunStarter({
+    catalog: deps.catalog,
+    run: deps.run,
+    startAttempt: deps.startAttempt,
+    resolvers: deps.resolvers,
+    ...(deps.runProblem ? { runProblem: deps.runProblem } : {}),
+    log: deps.log,
+  })
+  const index = starter.index
+
+  const startOrThrow = async (req: Parameters<typeof starter.start>[0]) => {
+    const r = await starter.start(req)
+    if (r.ok) return r
+    if (r.issues) throw invalid(r.code, r.message, r.issues)
+    throw new HttpError(r.status, r.code, r.message)
+  }
+
+  // Wake every human step of a run that waits (after a cancel: each sees the run is cancelling).
+  const wakeAll = async (runId: string): Promise<void> => {
+    for (const w of await deps.run(runId).waitingHuman()) {
+      await wake(runId, w.attempt, w.nodeId, w.visit)
+    }
+  }
+  const wake = async (runId: string, attempt: number, nodeId: string, visit: number) => {
+    for (let i = 0; i < 2; i++) {
+      try {
+        await deps.wakeHuman(runId, attempt, nodeId, visit)
+        return true
+      } catch (err) {
+        deps.log.warn('human step wake failed', { runId, node: nodeId, error: errorMessage(err) })
+      }
+    }
+    // The answer is on record: the step reads it when its wait runs out.
+    return false
+  }
+
+  const limitsOf = (cfg: IExecutorConfig): ITriggerLimits => ({
+    maxTriggers: cfg.maxTriggers,
+    maxSchedules: cfg.maxSchedules,
+    scheduleMinIntervalMs: cfg.scheduleMinIntervalMs,
+  })
+
+  // A trigger as the API shows it: a hook's URL path and the NAME of its token's secret, and
+  // whether that secret is set - never its value.
+  const triggerView = (t: ITrigger) =>
+    t.kind === 'schedule'
+      ? t
+      : {
+          ...t,
+          path: `/v1/hooks/${t.name}`,
+          secret: hookSecretName(t.name),
+          tokenSet: deps.hookToken(t.name) !== undefined,
+        }
+
+  const triggerInit = (body: unknown): ITriggerInit => {
+    const b = (body ?? {}) as Record<string, unknown>
+    const bad = (m: string) => new HttpError(400, 'invalid_trigger', m)
+    if (typeof b !== 'object' || Array.isArray(b)) throw bad('send a trigger object')
+    for (const k of Object.keys(b)) {
+      if (!['name', 'kind', 'pipeline', 'version', 'cron', 'input'].includes(k)) {
+        throw bad(`${k} is not a field of a trigger`)
+      }
+    }
+    if (typeof b.name !== 'string' || !TRIGGER_NAME.test(b.name)) {
+      throw bad('name: ^[a-z][a-z0-9-]{0,39}$')
+    }
+    if (b.kind !== 'schedule' && b.kind !== 'webhook' && b.kind !== 'file') {
+      throw bad('kind: "schedule", "webhook" or "file"')
+    }
+    if (typeof b.pipeline !== 'string' || !NAME.test(b.pipeline)) throw bad('pipeline: a name')
+    const version = b.version ?? 'latest'
+    if (version !== 'latest' && !(Number.isInteger(version) && (version as number) >= 1)) {
+      throw bad('version: a version number or "latest"')
+    }
+    if (b.cron !== undefined && typeof b.cron !== 'string') throw bad('cron: a string')
+    if (b.input !== undefined && typeof b.input !== 'string') throw bad('input: a string')
+    return {
+      name: b.name,
+      kind: b.kind,
+      pipeline: b.pipeline,
+      version: version as number | 'latest',
+      ...(b.cron !== undefined ? { cron: b.cron as string } : {}),
+      ...(b.input !== undefined ? { input: b.input as string } : {}),
     }
   }
 
-  // Start an attempt's Workflow. When that fails, the run's object is told in the same breath
-  // (`startFailed`: a new run ends failed, a retry is failed again at its node) - a run no worker
-  // took never stays queued - and the caller gets a 503. The cause goes to the log only.
-  const start = async (runId: string, attempt: number): Promise<void> => {
-    try {
-      await deps.startAttempt(runId, attempt)
-    } catch (err) {
-      deps.log.error('run start failed', { runId, attempt, error: errorMessage(err) })
-      const r = await deps.run(runId).startFailed(attempt, 'the run could not be started')
-      if (r.ok) await index(r.value)
+  // ── A hook call (no operator token: the hook's own, hooks.ts) ────────────────
+  const hook = async (
+    request: Request,
+    url: URL,
+    cfg: IExecutorConfig,
+    name: string,
+    pathToken: string | undefined,
+  ): Promise<Response> => {
+    if (request.method !== 'POST') throw new HttpError(405, 'method', 'POST to a hook')
+    // The same answer for an unknown hook and a wrong token: neither is told apart.
+    const expected = TRIGGER_NAME.test(name) ? deps.hookToken(name) : undefined
+    if (!(await hookTokenMatches(expected, hookTokenFrom(request, pathToken)))) {
+      throw new HttpError(401, 'unauthorized', "the hook's token is required", {
+        'www-authenticate': 'Bearer',
+      })
+    }
+    const taken = await deps.triggers.hookTake(name, cfg.hookRatePerMinute)
+    if (!taken.ok) {
+      if (taken.error === 'rate_limited') {
+        throw new HttpError(429, 'rate_limited', 'too many runs from this hook: try later', {
+          'retry-after': String(taken.retryAfterS ?? 60),
+        })
+      }
+      if (taken.error === 'paused') throw new HttpError(409, 'paused', 'the hook is paused')
+      throw new HttpError(404, 'not_found', 'no such hook')
+    }
+    const t = taken.trigger
+    const type = (request.headers.get('content-type') ?? '').split(';')[0]!.trim().slice(0, 100)
+    const bytes = await readBounded(
+      request,
+      t.kind === 'file' ? cfg.fileMaxBytes : cfg.webhookMaxBodyBytes,
+    )
+    if (!bytes.byteLength) throw new HttpError(400, 'empty', 'the body is empty')
+    const runId = deps.newRunId()
+    let input: string
+    let file: (IFileView & { base64: string }) | undefined
+    if (t.kind === 'file') {
+      const fileName = safeFileName(
+        request.headers.get('x-file-name') ?? url.searchParams.get('name'),
+      )
+      const fileType = type || 'application/octet-stream'
+      input = fileInput(t.name, fileName, fileType, bytes.byteLength)
+      file = {
+        name: fileName,
+        type: fileType,
+        size: bytes.byteLength,
+        sha256: hexOf(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))),
+        base64: base64Of(bytes),
+      }
+    } else {
+      input = webhookInput(t.name, bytes, type)
+    }
+    const r = await starter.start({
+      pipeline: t.pipeline,
+      version: t.version,
+      input,
+      origin: { kind: t.kind, trigger: t.name },
+      runId,
+      ...(file ? { file } : {}),
+    })
+    const at = Date.now()
+    await deps.triggers
+      .recordFire(
+        t.name,
+        r.ok
+          ? { at, outcome: 'started', runId }
+          : { at, outcome: r.status === 503 ? 'failed' : 'refused', message: r.message },
+      )
+      .catch(() => {})
+    if (!r.ok) {
+      // What a caller outside is told: a code, not the definition's problems.
       throw new HttpError(
-        503,
-        'start_failed',
-        'the run could not be started: it is marked failed (try again)',
+        r.status === 503 ? 503 : 422,
+        r.status === 503 ? r.code : 'refused',
+        r.status === 503 ? r.message : 'the pipeline cannot run now: see the trigger in Studio',
       )
     }
+    deps.log.info('hook run', { trigger: t.name, runId })
+    return jsonResponse(202, { runId })
   }
 
   const route = async (request: Request, url: URL, cfg: IExecutorConfig): Promise<Response> => {
@@ -192,6 +383,9 @@ export const createApiHandler = (deps: IApiDeps) => {
         // Names only: a secret's value never crosses the API.
         secrets: Array.isArray(r.secrets) ? r.secrets : [],
         secretsStore: true,
+        // Stage 2: what starts a run besides the API, and the human step (`settings.human`).
+        triggers: ['schedule', 'webhook', 'file'],
+        humanStep: true,
         models: 'any model id of the executor provider',
       })
     }
@@ -241,32 +435,77 @@ export const createApiHandler = (deps: IApiDeps) => {
               `send { "input": "<the request>" } (1 to ${INPUT_MAX_CHARS} characters)`,
             )
           }
-          const unresolved = unresolvedReferences(doc, deps.resolvers())
-          if (unresolved.length) {
-            throw invalid(
-              'unresolved_reference',
-              'the definition names what this executor cannot resolve',
-              unresolved,
-            )
-          }
-          const problem = deps.runProblem?.(doc)
-          if (problem) throw new HttpError(422, 'unsupported', problem)
-          const runId = deps.newRunId()
-          const created = await deps.run(runId).create({
-            runId,
+          const r = await startOrThrow({
             pipeline: b,
             version: n,
             input: req.input,
-            definition: runDefinitionOf(doc),
+            origin: { kind: 'api' },
+            runId: deps.newRunId(),
           })
-          if (!created.ok) throw new HttpError(409, created.error, created.message)
-          await start(runId, 1)
-          await index(created.value)
-          deps.log.info('run started', { runId, pipeline: b, version: n })
-          return jsonResponse(201, { run: created.value })
+          return jsonResponse(201, { run: r.run })
         }
       }
       throw new HttpError(404, 'not_found', 'no such route')
+    }
+    if (a === 'triggers') {
+      // GET /v1/triggers
+      if (!b && method === 'GET') {
+        return jsonResponse(200, { triggers: (await deps.triggers.list()).map(triggerView) })
+      }
+      // POST /v1/triggers - { name, kind, pipeline, version?, cron?, input? }
+      if (!b && method === 'POST') {
+        const init = triggerInit(await body())
+        const p = await deps.catalog.pipeline(init.pipeline)
+        if (!p) throw new HttpError(404, 'not_found', 'no such pipeline')
+        const doc = await deps.catalog.version(
+          init.pipeline,
+          init.version === 'latest' ? p.latestVersion : init.version,
+        )
+        if (!doc) throw new HttpError(404, 'not_found', 'no such version')
+        const made = await deps.triggers.create(init, limitsOf(cfg))
+        if (!made.ok) {
+          throw new HttpError(
+            made.error === 'exists' || made.error === 'limit' ? 409 : 400,
+            made.error,
+            made.message,
+          )
+        }
+        // What would refuse its runs now (they are refused, and recorded, when it fires).
+        const problem = deps.runProblem?.(doc)
+        const warnings = [
+          ...unresolvedReferences(doc, deps.resolvers()),
+          ...(problem ? [{ path: '', code: 'unresolved_reference', message: problem }] : []),
+        ]
+        deps.log.info('trigger added', { trigger: init.name, kind: init.kind })
+        return jsonResponse(201, { trigger: triggerView(made.value), warnings })
+      }
+      if (!b || !TRIGGER_NAME.test(b)) throw new HttpError(404, 'not_found', 'no such trigger')
+      // GET /v1/triggers/:name - with its last fires
+      if (!c && method === 'GET') {
+        const t = await deps.triggers.get(b)
+        if (!t) throw new HttpError(404, 'not_found', 'no such trigger')
+        return jsonResponse(200, { trigger: { ...triggerView(t), fires: t.fires } })
+      }
+      // DELETE /v1/triggers/:name
+      if (!c && method === 'DELETE') {
+        if (!(await deps.triggers.remove(b)))
+          throw new HttpError(404, 'not_found', 'no such trigger')
+        deps.log.info('trigger removed', { trigger: b })
+        return jsonResponse(200, { removed: b })
+      }
+      // POST /v1/triggers/:name/pause | resume
+      if ((c === 'pause' || c === 'resume') && !d && method === 'POST') {
+        const r = await deps.triggers.setPaused(b, c === 'pause')
+        if (!r.ok) throw new HttpError(404, r.error, r.message)
+        return jsonResponse(200, { trigger: triggerView(r.value) })
+      }
+      throw new HttpError(404, 'not_found', 'no such route')
+    }
+    // GET /v1/waiting - the runs with a human step waiting for an answer
+    if (a === 'waiting' && !b && method === 'GET') {
+      return jsonResponse(200, {
+        runs: await deps.catalog.runs({ waiting: true, limit: cfg.maxRunsListed }),
+      })
     }
     if (a === 'runs') {
       // GET /v1/runs?pipeline=&limit=
@@ -298,6 +537,8 @@ export const createApiHandler = (deps: IApiDeps) => {
         const r = await run.cancel()
         if (!r.ok) throw new HttpError(refusalStatus(r), r.error, r.message)
         await index(r.value)
+        // A human step waits on an event, not a poll: wake it to see the cancel.
+        await wakeAll(b)
         deps.log.info('run cancel', { runId: b })
         return jsonResponse(202, { run: r.value })
       }
@@ -305,10 +546,37 @@ export const createApiHandler = (deps: IApiDeps) => {
       if (c === 'nodes' && d && NODE.test(d) && e === 'retry' && !f && method === 'POST') {
         const r = await run.retry(d)
         if (!r.ok) throw new HttpError(refusalStatus(r), r.error, r.message)
-        await start(b, r.value.attempt)
+        const s = await starter.startAttempt(b, r.value.attempt)
+        if (!s.ok) throw new HttpError(s.status, s.code, s.message)
         await index(r.value)
         deps.log.info('run retry', { runId: b, node: d, attempt: r.value.attempt })
         return jsonResponse(202, { run: r.value })
+      }
+      // POST /v1/runs/:id/nodes/:node/answer - { visit?, decision, note?, values? }: a person
+      // answers a human step (the operator token, like every route here).
+      if (c === 'nodes' && d && NODE.test(d) && e === 'answer' && !f && method === 'POST') {
+        const req = await body()
+        const view = await run.view()
+        if (!view) throw new HttpError(404, 'not_found', 'no such run')
+        const visitOf = (req as { visit?: unknown } | undefined)?.visit
+        const h = view.human.find(
+          (x) =>
+            x.nodeId === d &&
+            (visitOf === undefined ? x.status === 'waiting' : x.visit === visitOf),
+        )
+        if (!h) throw new HttpError(404, 'not_found', 'no such human step waiting')
+        const checked = checkHumanAnswer(h.spec, req)
+        if (!checked.ok) throw new HttpError(400, 'invalid_answer', checked.problem)
+        const r = await run.humanAnswer(d, h.visit, checked.answer)
+        if (!r.ok) throw new HttpError(refusalStatus(r), r.error, r.message)
+        await index(r.value.run)
+        const woken = await wake(b, r.value.attempt, d, h.visit)
+        deps.log.info('human step answered', {
+          runId: b,
+          node: d,
+          decision: checked.answer.decision,
+        })
+        return jsonResponse(202, { run: r.value.run, woken })
       }
       throw new HttpError(404, 'not_found', 'no such route')
     }
@@ -338,7 +606,21 @@ export const createApiHandler = (deps: IApiDeps) => {
       if (origin !== undefined && !cfg.corsOrigins.includes(origin)) {
         return errorResponse(new HttpError(403, 'origin', 'this origin may not call the executor'))
       }
+      if (cors['access-control-allow-methods']) {
+        cors['access-control-allow-methods'] = 'GET, POST, DELETE, OPTIONS'
+      }
       if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors })
+      // A hook: its own token, never the operator's (hooks.ts).
+      const hookPath = /^\/v1\/hooks\/([^/]+)(?:\/([^/]+))?\/?$/.exec(new URL(request.url).pathname)
+      if (hookPath) {
+        try {
+          return await hook(request, new URL(request.url), cfg, hookPath[1]!, hookPath[2])
+        } catch (err) {
+          if (err instanceof HttpError) return errorResponse(err)
+          deps.log.error('hook failed', { error: errorMessage(err) })
+          return jsonResponse(500, { error: { code: 'internal', message: 'internal error' } })
+        }
+      }
       if (bearerFor !== cfg.tokens) {
         bearer = createBearerCheck(cfg.tokens)
         bearerFor = cfg.tokens
