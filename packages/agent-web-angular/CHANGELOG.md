@@ -1,3 +1,9 @@
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `./pipeline`: `injectPipeline` - the ui package's run controller with its snapshot as signals, disposed with the injector; re-exports `pipelineNodeView` and the controller's types (#282)
+- On ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
+
 # 1.0.0 / 2026-12-04
 
 ### :tada: Enhancements

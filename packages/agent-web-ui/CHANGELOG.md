@@ -1,3 +1,11 @@
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `createPipelineRunController` (`./pipeline`): the core's `createPipeline` as a store for any front end - `run`, `stop`, `reset`, `pause`, `resume(note)`, `send`, `update`, `dispose`; `pipelineStateReducer`'s state plus `paused`, `held`, `isRunning`, `validation`, `result` (`createInitialPipelineRunSnapshot`, `PipelineRunSnapshot`); `checkNode` / `checkRetries` passed to the core; `pipeline.finished` folded together with the run's result, so a listener never sees a run that is done without its answer (#282, #277)
+- `pipelineRunBarStatus` - the run bar's badge (Running, Pausing, Paused before the held steps, Finished, Failed, Stopped, at a limit) - and its labels `runBar`, `pause`, `resume`, `runNote`, `runNotePlaceholder`, `pausing`, `pausedBefore`; `pipeline.css`: the badge in the results' status tones, the bar wraps in the narrow layout (#282)
+- Models on this device: the view model behind the React `<DeviceModels>` and `<dd-device-models>` - `deviceModelsView`, `deviceModelConsent`, `deviceModelFitOf`, `deviceModelsReducer`, `deviceModelCounts`, `deviceModelOffered`, `DEVICE_MODELS_WARN_BYTES` (the total warned past 5 GB), groups by purpose (chat, speech to text, text to speech, embeddings); labels `deviceModels` in all 33 locales; `.awr-dm` styles (#284, #287)
+- Peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`): the run controller passes the core's `checkNode`
+
 # 1.0.0 / 2026-12-04
 
 ### :tada: Enhancements

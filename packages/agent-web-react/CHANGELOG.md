@@ -1,3 +1,15 @@
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `<DeviceModels>`: the models a page can run in the browser - size, licence, fit for this device, what is on the device, the total warned past 5 GB, sections by purpose with "Show all" - and a consent before every download (inline or a `<dialog>`; only its confirm calls `onDownload`); labels `deviceModels`, `show*` props and slots (`renderGroupNote`); re-exports the ui package's view model (#284, #287)
+- `usePipeline` is the ui package's `createPipelineRunController` and `useSyncExternalStore`, same behaviour; it passes `checkNode` / `checkRetries` (#282, #277)
+- `PipelineEditor`: the run bar gets Pause / Resume, a "Message to the run" field and a status badge when the controller can pause (`showRunSteering`, default `true`); a held step's card waits instead of planning; the run bar's buttons are keyed (a Stop that ends the run inside the click no longer starts a new one); the canvas fits again when it is resized (a graph that fits whole at 0.35 or more in the narrow layout), until the person pans or zooms (#282)
+- On ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
+
+### :bug: Bug Fixes
+- A saved chat stays at its end while its pictures load: `useFollowScroll` no longer takes the browser's hold on a shorter transcript for the person scrolling up (#286)
+- The composer's Send button shows a spinner only while a send waits for the agent, not while the agent merely starts (#279)
+
 # 1.0.0 / 2026-12-04
 
 ### :tada: Enhancements

@@ -1,3 +1,14 @@
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- Pipelines: each visit carries `maxVisits` and `closedRoutes` (routes whose targets have no visit left), rendered for the node and for its route call (`renderPipelineVisitLimits`, type `PipelineClosedRoute`); the route call takes a verdict the node stated on its last visit as the route instead of judging the answer again (#288)
+- Context clearing backs off: a call made again for a result it cleared raises the trigger by that result's size, up to three times; the last round's tool results, which the model has not seen yet, are never cleared (#288)
+- The step log's cut of a long tool result says it is the log's cut, so a checker no longer reports a complete file as cut off (#288)
+
+### :bug: Bug Fixes
+- `load_skill` lists a host's skill or a lesson of more than 64 files by its top level - `{ name, content, files, directories, more?, note }`, the root's files and its directories, each listed by `read_skill_file` - instead of every path: the listing stays in every later call of the step, and a documentation skill of a few hundred sections put thousands of tokens into each; up to 64 files nothing changes (#279)
+- Docs: "The stages' prompts: what you can change" (`systemPrompt`, `prompts`, `defaultPrompts`) (#279); the React package's `<DeviceModels>` / `<dd-device-models>` named under the local models (#284)
+
 # 1.0.1 / 2026-12-05
 
 ### :tada: Enhancements

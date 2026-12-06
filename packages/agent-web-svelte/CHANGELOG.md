@@ -1,3 +1,9 @@
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `./pipeline`: `createPipeline` - the ui package's run controller as a Svelte store (`$pipeline`) with its methods, made on the first subscriber and disposed after the last; usable as `<dd-pipeline-editor>`'s `controller`; the store contract shared with `createAgent` (#282)
+- On ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
+
 # 1.0.0 / 2026-12-04
 
 ### :tada: Enhancements

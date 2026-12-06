@@ -1,3 +1,10 @@
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `<dd-device-models>` (`./device-models`, its own browser build `./browser/device-models`): the React package's "Models on this device" as a web component; the page keeps the engines and downloads only from the consent's confirm (#284, #287)
+- `<dd-pipeline-editor>` takes `state` (a run's `PipelineUiState`, drawn on the cards) and `controller` (a ui `PipelineRunController` or a Svelte `createPipeline` store): its run bar - Run, Pause, Resume with a note, Stop - and results drive and show the run (#282)
+- The bundled chat is `@dudko.dev/agent-web-react` 1.1.0's: a saved chat stays at its end while its pictures load (#286), no Send spinner while the agent starts (#279); on ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
+
 # 1.0.0 / 2026-12-04
 
 ### :tada: Enhancements
