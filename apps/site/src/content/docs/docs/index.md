@@ -28,8 +28,8 @@ Not a library, but the same agent where you work:
 | --- | --- | --- |
 | An agent in your editor | [VS Code extension](/docs/vscode/) ([Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)) | your own key, your project read, searched and changed with you - every change asked first |
 | An agent in your browser | [Chrome extension](/docs/chrome/) ([Chrome Web Store](https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll)) | the app in Chrome's side panel, with tools for tabs and the pages you allow |
-| An agent in a tab, nothing to install | [the app](/app/) | your own keys, files, memory, MCP servers - all in the browser |
-| Pipelines of agents, drawn | [Pipeline Studio](/studio/) | a canvas of agents run in your browser or on [your own executor](/docs/deploy/pipelines/) |
+| An agent in a tab, nothing to install | [Agent App](/docs/app/) ([open it](/app/)) | your own keys, files, memory, MCP servers - all in the browser |
+| Pipelines of agents, drawn | [Pipeline Studio](/docs/studio/) ([open it](/studio/)) | a canvas of agents run in your browser or on [your own executor](/docs/deploy/pipelines/) |
 
 The Node and the browser agent are siblings, not layers: neither depends on the other. They keep
 the same config field names, event names and semantics, so what you learn in one applies to the

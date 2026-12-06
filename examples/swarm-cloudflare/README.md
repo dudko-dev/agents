@@ -348,7 +348,7 @@ how they run here:
   next step, and nothing the run did before is done again (`e2e/crash.test.ts` (a)). A run that
   fails **inside** a step is recorded by the core as it stood when that step started, so the step
   is replayed from the journal and only the call that failed, and what follows it, is live (the
-  core's [resume](../../packages/agent/README.md#resume-after-crash); the end-to-end tests here
+  core's [resume](../../packages/agent/docs/capabilities.md#resume-after-crash); the end-to-end tests here
   cover the failure between steps and the killed runtime, not this case).
 - **The isolate dies mid-step** (on Cloudflare: an eviction, a deploy, a machine; locally: `wrangler
   dev` killed): the engine runs the step again; the old attempt's lease runs out (it renews no
