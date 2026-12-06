@@ -11,7 +11,10 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 
-const IGNORE = ['typescript', '@types/node']
+// - onnxruntime-web: the app's copy must be the very build transformers.js names (apps/app/CLAUDE.md).
+// - @types/vscode: never above the extension's `engines.vscode` (vsce refuses to package).
+// - svelte4: an alias that must stay Svelte 4 (`--latest` rewrote it to Svelte 5).
+const IGNORE = ['typescript', '@types/node', 'onnxruntime-web', '@types/vscode', 'svelte4']
 const DRY = process.argv.includes('--dry-run')
 const root = new URL('../../', import.meta.url)
 
