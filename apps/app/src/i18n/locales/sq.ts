@@ -44,6 +44,10 @@ const sq: Catalog = {
   'key.tools': 'Thirrjet e mjeteve',
   'key.toolsHint': 'Nëse nuk jeni i sigurt, mbani të parën: punon me çdo model.',
   'key.images': 'Figura',
+  'key.imageModel': 'Modeli i figurave (opsional)',
+  'key.imageModelHint':
+    'Modeli në serverin tuaj që bën figura (POST /v1/images/generations). Bosh: në listë kërkohet një, emri i të cilit e thotë.',
+  'key.imageEdits': 'Figura reference',
   'region.international': 'Ndërkombëtar',
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
@@ -52,11 +56,14 @@ const sq: Catalog = {
   'opt.toolsNative': 'Thirrje vendase e funksioneve',
   'opt.imagesNo': 'Modelet lexojnë vetëm tekst',
   'opt.imagesYes': 'Modelet lexojnë edhe figura',
+  'opt.editsNo': 'Vetëm nga një përshkrim',
+  'opt.editsYes': 'Edhe nga figurat tuaja (/v1/images/edits)',
   'local.note':
     'Për të kontrolluar adresën, aplikacioni i kërkon serverit listën e modeleve. Pastaj adresa dhe çelësi ruhen të enkriptuara në këtë shfletues.',
   'local.test': 'Testo lidhjen',
   'local.testing': 'Po testohet…',
   'local.testOk': 'Serveri në {url} përgjigjet. Modelet: {count} - {models}',
+  'local.testImages': 'Bën figura: {models}',
   'local.help.title': 'Si ta nisni serverin për këtë faqe',
   'local.help.intro':
     'Aplikacioni e thërret serverin drejtpërdrejt nga kjo faqe: asgjë nuk kalon përmes të tjerëve. Nisni serverin, lejojeni të pranojë këtë faqe ({origin}), pastaj shkruani adresën e tij më lart.',
@@ -109,6 +116,8 @@ const sq: Catalog = {
   'err.localUrlQuery': 'Shkruani adresën pa ? ose #.',
   'err.localUrlOutside':
     'Aplikacioni nuk dërgoi asnjë kërkesë jashtë adresës së serverit ({base}): vetëm ajo adresë merr çelësin.',
+  'err.localImageElsewhere':
+    'Serveri juaj u përgjigj me një figurë në një adresë tjetër. Aplikacioni merr figura vetëm nga vetë serveri.',
   'err.localWindow': 'Dritarja e kontekstit është një numër tokenësh, nga 2.048 e lart.',
   'err.localNoModels':
     'Serveri përgjigjet, por nuk ka asnjë model bisede. Shkarkoni ose ngarkoni një më parë (p.sh. ollama pull llama3.2).',

@@ -44,6 +44,10 @@ const fi: Catalog = {
   'key.tools': 'Työkalukutsut',
   'key.toolsHint': 'Jos et ole varma, pidä ensimmäinen: se toimii minkä tahansa mallin kanssa.',
   'key.images': 'Kuvat',
+  'key.imageModel': 'Kuvamalli (valinnainen)',
+  'key.imageModelHint':
+    'Palvelimesi malli, joka tekee kuvia (POST /v1/images/generations). Tyhjä: listasta etsitään malli, jonka nimi kertoo sen.',
+  'key.imageEdits': 'Mallikuvat',
   'region.international': 'Kansainvälinen',
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
@@ -52,11 +56,14 @@ const fi: Catalog = {
   'opt.toolsNative': 'Natiivi funktiokutsu',
   'opt.imagesNo': 'Mallit lukevat vain tekstiä',
   'opt.imagesYes': 'Mallit lukevat myös kuvia',
+  'opt.editsNo': 'Vain kuvauksesta',
+  'opt.editsYes': 'Myös kuvistasi (/v1/images/edits)',
   'local.note':
     'Osoitteen tarkistamiseksi sovellus pyytää palvelimelta sen malliluettelon. Sitten osoite ja avain tallennetaan salattuina tähän selaimeen.',
   'local.test': 'Testaa yhteys',
   'local.testing': 'Testataan…',
   'local.testOk': 'Palvelin osoitteessa {url} vastaa. Malleja: {count} - {models}',
+  'local.testImages': 'Tekee kuvia: {models}',
   'local.help.title': 'Näin käynnistät palvelimesi tätä sivua varten',
   'local.help.intro':
     'Sovellus kutsuu palvelinta suoraan tältä sivulta: mikään ei kulje kenenkään muun kautta. Käynnistä palvelin, salli sille tämä sivu ({origin}) ja kirjoita sen osoite yllä.',
@@ -112,6 +119,8 @@ const fi: Catalog = {
   'err.localUrlQuery': 'Kirjoita osoite ilman merkkejä ? tai #.',
   'err.localUrlOutside':
     'Sovellus ei lähettänyt pyyntöä palvelimen osoitteen ({base}) ulkopuolelle: vain se osoite saa avaimen.',
+  'err.localImageElsewhere':
+    'Palvelimesi vastasi kuvalla toisessa osoitteessa. Sovellus hakee kuvia vain itse palvelimelta.',
   'err.localWindow': 'Konteksti-ikkuna on tokenien määrä, vähintään 2 048.',
   'err.localNoModels':
     'Palvelin vastaa, mutta siinä ei ole keskustelumallia. Lataa ensin jokin (esimerkiksi ollama pull llama3.2).',

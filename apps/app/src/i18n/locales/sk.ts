@@ -44,6 +44,10 @@ const sk: Catalog = {
   'key.tools': 'Volania nástrojov',
   'key.toolsHint': 'Ak si nie ste istí, nechajte prvú: funguje s akýmkoľvek modelom.',
   'key.images': 'Obrázky',
+  'key.imageModel': 'Model obrázkov (voliteľné)',
+  'key.imageModelHint':
+    'Model na vašom serveri, ktorý vytvára obrázky (POST /v1/images/generations). Prázdne: v zozname sa nájde model, ktorého názov to hovorí.',
+  'key.imageEdits': 'Referenčné obrázky',
   'region.international': 'Medzinárodný',
   'region.singapore': 'Medzinárodný (Singapur)',
   'region.china': 'Čína',
@@ -52,11 +56,14 @@ const sk: Catalog = {
   'opt.toolsNative': 'Natívne volanie funkcií',
   'opt.imagesNo': 'Modely čítajú len text',
   'opt.imagesYes': 'Modely čítajú aj obrázky',
+  'opt.editsNo': 'Len z opisu',
+  'opt.editsYes': 'Aj z vašich obrázkov (/v1/images/edits)',
   'local.note':
     'Na overenie adresy si aplikácia vyžiada od servera zoznam modelov. Adresa a kľúč sa potom uložia zašifrované v tomto prehliadači.',
   'local.test': 'Otestovať pripojenie',
   'local.testing': 'Testujem…',
   'local.testOk': 'Server na {url} odpovedá. Modely: {count} - {models}',
+  'local.testImages': 'Vytvára obrázky: {models}',
   'local.help.title': 'Ako spustiť server pre túto stránku',
   'local.help.intro':
     'Aplikácia volá server priamo z tejto stránky: nič nejde cez nikoho iného. Spustite server, povoľte mu túto stránku ({origin}) a potom zadajte jeho adresu vyššie.',
@@ -111,6 +118,8 @@ const sk: Catalog = {
   'err.localUrlQuery': 'Zadajte adresu bez ? alebo #.',
   'err.localUrlOutside':
     'Aplikácia neodoslala požiadavku mimo adresy servera ({base}): kľúč dostáva iba táto adresa.',
+  'err.localImageElsewhere':
+    'Váš server odpovedal obrázkom na inej adrese. Aplikácia berie obrázky len zo samotného servera.',
   'err.localWindow': 'Kontextové okno je počet tokenov, od 2 048 vyššie.',
   'err.localNoModels':
     'Server odpovedá, ale nemá žiadny model na chat. Najprv nejaký stiahnite alebo načítajte (napríklad ollama pull llama3.2).',

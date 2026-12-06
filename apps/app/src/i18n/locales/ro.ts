@@ -44,6 +44,10 @@ const ro: Catalog = {
   'key.tools': 'Apeluri de instrumente',
   'key.toolsHint': 'Dacă nu ești sigur, păstrează prima: merge cu orice model.',
   'key.images': 'Imagini',
+  'key.imageModel': 'Model de imagini (opțional)',
+  'key.imageModelHint':
+    'Modelul de pe serverul tău care face imagini (POST /v1/images/generations). Gol: se caută în listă unul al cărui nume o spune.',
+  'key.imageEdits': 'Imagini de referință',
   'region.international': 'Internațional',
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
@@ -52,11 +56,14 @@ const ro: Catalog = {
   'opt.toolsNative': 'Apelare nativă de funcții',
   'opt.imagesNo': 'Modelele citesc doar text',
   'opt.imagesYes': 'Modelele citesc și imagini',
+  'opt.editsNo': 'Doar dintr-o descriere',
+  'opt.editsYes': 'Și din imaginile tale (/v1/images/edits)',
   'local.note':
     'Pentru a verifica adresa, aplicația cere serverului lista de modele. Apoi adresa și cheia sunt păstrate criptat în acest browser.',
   'local.test': 'Testează conexiunea',
   'local.testing': 'Se testează…',
   'local.testOk': 'Serverul de la {url} răspunde. Modele: {count} - {models}',
+  'local.testImages': 'Face imagini: {models}',
   'local.help.title': 'Cum pornești serverul pentru această pagină',
   'local.help.intro':
     'Aplicația apelează serverul direct din această pagină: nimic nu trece prin altcineva. Pornește serverul, lasă-l să accepte această pagină ({origin}), apoi introdu adresa lui mai sus.',
@@ -112,6 +119,8 @@ const ro: Catalog = {
   'err.localUrlQuery': 'Introdu adresa fără ? sau #.',
   'err.localUrlOutside':
     'Aplicația nu a trimis nicio cerere în afara adresei serverului ({base}): doar acea adresă primește cheia.',
+  'err.localImageElsewhere':
+    'Serverul tău a răspuns cu o imagine la altă adresă. Aplicația ia imagini doar de la serverul însuși.',
   'err.localWindow': 'Fereastra de context este un număr de tokeni, de la 2.048 în sus.',
   'err.localNoModels':
     'Serverul răspunde, dar nu are niciun model de chat. Descarcă sau încarcă unul mai întâi (de exemplu ollama pull llama3.2).',

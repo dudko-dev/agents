@@ -3,7 +3,13 @@ import { z } from 'zod'
 import { FAMILY_DATA } from '../../models/families.ts'
 import { ProviderError } from '../errors.ts'
 import { requestJson, type Fetch } from '../http.ts'
-import { localAuthHeaders, localBaseUrlOf, localFactsOf, unreachableError } from '../local.ts'
+import {
+  LOCAL_IMAGE_ID,
+  localAuthHeaders,
+  localBaseUrlOf,
+  localFactsOf,
+  unreachableError,
+} from '../local.ts'
 import type { Credential, Listing, ModelInfo } from '../types.ts'
 import { id, name, tokens } from './common.ts'
 
@@ -54,12 +60,20 @@ const windowOf = (m: RawModel): number | undefined =>
 /**
  * The models of a listing, with what the person said of them (`localFactsOf`): whether tool calls
  * are native (`tools`), whether they read pictures (`vision`), and the window - the person's, else
- * the listing's, else the conservative default.
+ * the listing's, else the conservative default. The model that makes pictures (`image`, never a
+ * chat model): the one the person named in the form - added when the listing does not name it
+ * (a bridge may list nothing of the sort) - else every model whose id names an image model
+ * (`LOCAL_IMAGE_ID`); `imageEdits` on it when the person said the server takes reference pictures.
  */
 export const parseLocalModels = (body: unknown, credential: Credential = {}): ModelInfo[] => {
   const facts = localFactsOf(credential)
   const seen = new Set<string>()
   const out: ModelInfo[] = []
+  const isImage = (modelId: string): boolean =>
+    facts.imageModel ? modelId === facts.imageModel : LOCAL_IMAGE_ID.test(modelId)
+  const imageFacts: Pick<ModelInfo, 'image' | 'imageEdits'> = facts.imageEdits
+    ? { image: true, imageEdits: true }
+    : { image: true }
   for (const raw of itemsOf(body)) {
     const one = Model.safeParse(raw)
     if (!one.success) continue
@@ -75,9 +89,12 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
       ...(m.created ? { created: m.created * 1000 } : {}),
       tools: facts.tools,
       vision: facts.vision,
+      ...(isImage(modelId) ? imageFacts : {}),
     })
     if (out.length >= MAX_LOCAL_MODELS) break
   }
+  if (facts.imageModel && !seen.has(facts.imageModel))
+    out.push({ id: facts.imageModel, label: facts.imageModel, tools: false, ...imageFacts })
   return out
 }
 
@@ -101,7 +118,7 @@ export const listLocal = async (
   }
   const models = parseLocalModels(body, credential)
   // A server that answers but has no model loaded / pulled: said as that, not as a key problem.
-  if (!models.some((m) => !FAMILY_DATA.local.nonChat.test(m.id)))
+  if (!models.some((m) => !m.image && !FAMILY_DATA.local.nonChat.test(m.id)))
     throw new ProviderError('local-no-models')
   return { provider: 'local', models, fetchedAt: now }
 }

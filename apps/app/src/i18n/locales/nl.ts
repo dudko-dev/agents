@@ -43,6 +43,10 @@ const nl: Catalog = {
   'key.tools': 'Toolaanroepen',
   'key.toolsHint': 'Twijfel je, laat dan de eerste staan: die werkt met elk model.',
   'key.images': 'Afbeeldingen',
+  'key.imageModel': 'Beeldmodel (optioneel)',
+  'key.imageModelHint':
+    'Het model op je server dat afbeeldingen maakt (POST /v1/images/generations). Leeg: een model waarvan de naam het zegt wordt in de lijst gezocht.',
+  'key.imageEdits': 'Referentieafbeeldingen',
   'region.international': 'Internationaal',
   'region.singapore': 'Internationaal (Singapore)',
   'region.china': 'China',
@@ -51,11 +55,14 @@ const nl: Catalog = {
   'opt.toolsNative': 'Native function calling',
   'opt.imagesNo': 'De modellen lezen alleen tekst',
   'opt.imagesYes': 'De modellen lezen ook afbeeldingen',
+  'opt.editsNo': 'Alleen vanuit een beschrijving',
+  'opt.editsYes': 'Ook vanuit je afbeeldingen (/v1/images/edits)',
   'local.note':
     'Om het adres te controleren vraagt de app de server om zijn lijst met modellen. Daarna worden adres en sleutel versleuteld in deze browser bewaard.',
   'local.test': 'Verbinding testen',
   'local.testing': 'Testen…',
   'local.testOk': 'De server op {url} antwoordt. Modellen: {count} - {models}',
+  'local.testImages': 'Maakt afbeeldingen: {models}',
   'local.help.title': 'Zo start je je server voor deze pagina',
   'local.help.intro':
     'De app roept de server rechtstreeks vanaf deze pagina aan: niets loopt via anderen. Start de server, laat hem deze pagina ({origin}) toestaan en vul hierboven zijn adres in.',
@@ -110,6 +117,8 @@ const nl: Catalog = {
   'err.localUrlQuery': 'Vul het adres in zonder ? of #.',
   'err.localUrlOutside':
     'De app heeft geen verzoek buiten het adres van de server ({base}) verstuurd: alleen dat adres krijgt de sleutel.',
+  'err.localImageElsewhere':
+    'Je server antwoordde met een afbeelding op een ander adres. De app haalt afbeeldingen alleen van de server zelf.',
   'err.localWindow': 'Het contextvenster is een aantal tokens, vanaf 2.048.',
   'err.localNoModels':
     'De server antwoordt, maar heeft geen chatmodel. Download of laad er eerst een (bijvoorbeeld ollama pull llama3.2).',

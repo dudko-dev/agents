@@ -67,7 +67,9 @@ export const KeyForm = ({
   const [missing, setMissing] = useState<string[]>([])
   const [checking, setChecking] = useState(false)
   const [testing, setTesting] = useState(false)
-  const [tested, setTested] = useState<{ url: string; names: string[] } | undefined>()
+  const [tested, setTested] = useState<
+    { url: string; names: string[]; images: string[] } | undefined
+  >()
   const [error, setError] = useState<ProviderError | undefined>()
 
   /** The filled fields, or undefined (and the empty required ones marked) when one is missing. */
@@ -111,7 +113,9 @@ export const KeyForm = ({
       const checked = checkLocalUrl(credential.baseUrl ?? '')
       setTested({
         url: checked.ok ? checked.url : (credential.baseUrl ?? ''),
-        names: listing.models.map((m) => m.label),
+        names: listing.models.filter((m) => !m.image).map((m) => m.label),
+        // The models that make pictures (the local server's: found by their id, or named).
+        images: listing.models.filter((m) => m.image).map((m) => m.label),
       })
     } catch (err) {
       setError(asProviderError(err))
@@ -199,6 +203,14 @@ export const KeyForm = ({
               tested.names.slice(0, TESTED_NAMES).join(', ') +
               (tested.names.length > TESTED_NAMES ? ', …' : ''),
           })}
+          {tested.images.length > 0 && (
+            <>
+              <br />
+              <span data-testid="tested-images">
+                {t('local.testImages', { models: tested.images.join(', ') })}
+              </span>
+            </>
+          )}
         </p>
       )}
       <div className="keyform__actions">

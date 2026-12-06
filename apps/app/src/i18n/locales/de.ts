@@ -45,6 +45,10 @@ const de: Catalog = {
   'key.tools': 'Werkzeugaufrufe',
   'key.toolsHint': 'Im Zweifel die erste Option behalten: Sie funktioniert mit jedem Modell.',
   'key.images': 'Bilder',
+  'key.imageModel': 'Bildmodell (optional)',
+  'key.imageModelHint':
+    'Das Modell Ihres Servers, das Bilder erzeugt (POST /v1/images/generations). Leer: eines, dessen Name es sagt, wird in seiner Liste gefunden.',
+  'key.imageEdits': 'Referenzbilder',
   'region.international': 'International',
   'region.singapore': 'International (Singapur)',
   'region.china': 'China',
@@ -53,11 +57,14 @@ const de: Catalog = {
   'opt.toolsNative': 'Natives Function Calling',
   'opt.imagesNo': 'Die Modelle lesen nur Text',
   'opt.imagesYes': 'Die Modelle lesen auch Bilder',
+  'opt.editsNo': 'Nur aus einer Beschreibung',
+  'opt.editsYes': 'Auch aus Ihren Bildern (/v1/images/edits)',
   'local.note':
     'Zur Prüfung der Adresse fragt die App den Server nach seiner Modellliste. Danach werden Adresse und Schlüssel verschlüsselt in diesem Browser gespeichert.',
   'local.test': 'Verbindung testen',
   'local.testing': 'Wird getestet…',
   'local.testOk': 'Der Server unter {url} antwortet. Modelle: {count} - {models}',
+  'local.testImages': 'Erzeugt Bilder: {models}',
   'local.help.title': 'So starten Sie Ihren Server für diese Seite',
   'local.help.intro':
     'Die App ruft den Server direkt von dieser Seite auf: Nichts läuft über Dritte. Starten Sie den Server, erlauben Sie ihm diese Seite ({origin}) und geben Sie oben seine Adresse ein.',
@@ -115,6 +122,8 @@ const de: Catalog = {
   'err.localUrlQuery': 'Geben Sie die Adresse ohne ? oder # ein.',
   'err.localUrlOutside':
     'Die App hat keine Anfrage außerhalb der Adresse des Servers ({base}) gesendet: Nur diese Adresse erhält den Schlüssel.',
+  'err.localImageElsewhere':
+    'Ihr Server hat mit einem Bild unter einer anderen Adresse geantwortet. Die App holt Bilder nur vom Server selbst.',
   'err.localWindow': 'Das Kontextfenster ist eine Anzahl Token, ab 2.048.',
   'err.localNoModels':
     'Der Server antwortet, nennt aber kein Chatmodell. Laden Sie zuerst eines (zum Beispiel ollama pull llama3.2).',

@@ -53,8 +53,16 @@ export interface ModelInfo {
    * `output_modalities: ["embeddings"]`): kept for "Search by meaning", never a chat model.
    */
   embedding?: true
-  /** It makes images, where the listing itself says so (OpenRouter's output modalities). */
+  /**
+   * It makes images, where the listing itself says so (OpenRouter's output modalities), or - on the
+   * person's own server - where its id names an image model or the person named it in the form.
+   */
   image?: true
+  /**
+   * An image model that also takes reference pictures (`POST /images/edits`): on the person's own
+   * server only, where the person said so in the form (a server says nothing of it).
+   */
+  imageEdits?: true
   /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
   vision?: boolean
   /**
@@ -100,6 +108,8 @@ export interface CredentialField {
     | 'key.window'
     | 'key.tools'
     | 'key.images'
+    | 'key.imageModel'
+    | 'key.imageEdits'
   /** A password field, never shown unless the user asks. */
   secret: boolean
   required: boolean
@@ -112,6 +122,7 @@ export interface CredentialField {
     | 'key.apiKeyOptionalHint'
     | 'key.windowHint'
     | 'key.toolsHint'
+    | 'key.imageModelHint'
   /** A number (a window in tokens): the phone shows its number pad. */
   numeric?: boolean
   /** A choice instead of a text input (a region): the values, each with the catalog key of its name. */
@@ -129,6 +140,8 @@ export interface CredentialOption {
     | 'opt.toolsNative'
     | 'opt.imagesNo'
     | 'opt.imagesYes'
+    | 'opt.editsNo'
+    | 'opt.editsYes'
 }
 
 /**

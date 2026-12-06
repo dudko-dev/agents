@@ -783,7 +783,8 @@ its own.
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
-  Google - the Gemini image models -, OpenAI, OpenRouter; not Anthropic). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
+  Google - the Gemini image models -, OpenAI, OpenRouter, the local server with a listed image
+  model (`onlyListed`); not Anthropic). `watchImageModel` (`models/watch.ts`): a refusal is reported with a marker and
   rethrown - one request, no retry, no other model. Reference pictures (the person's photo with
   `generate_image`'s `images`): `ProviderDef.image.references(model)` - from the providers' docs,
   dated in each module (every Gemini image model; GPT Image, not DALL·E; on OpenRouter what the
@@ -1417,7 +1418,7 @@ pnpm nx typecheck app && pnpm nx format:check app
   llama.cpp's `llama-server`, vLLM, any other), called from the page on `@ai-sdk/openai-compatible`
   like every provider - no relay. Its credential is the form's fields, all in the vault:
   `baseUrl`, an optional `apiKey`, `window`, `tools` (`prompted` | `native`), `images` (`no` |
-  `yes`). On this computer nothing leaves it; at an https address elsewhere that server gets what
+  `yes`: the models READ pictures), `imageModel` (optional), `imageEdits` (`no` | `yes`). On this computer nothing leaves it; at an https address elsewhere that server gets what
   any provider gets - never say "nothing leaves" without "on this computer". The guards, each a
   test in `tests/local.test.ts` (the run's own `toolMode`: `e2e/local-server.spec.ts`) with a
   mutation check:
@@ -1475,6 +1476,20 @@ pnpm nx typecheck app && pnpm nx format:check app
     real path - an https page calling `http://localhost` (mixed content, Chrome's Local Network
     Access prompt, `targetAddressSpace`, which the app does not set) - is NOT checked here: check
     it once in a real browser.
+  - Images it makes (the owner's "local image generation", 2026-12-06): `local.image` with
+    `onlyListed` - the server makes images only where its listing has an image model
+    (`canMakeImages(id, listings)`, `resolveImageProvider({ listings })`, Settings → Images' list):
+    found by its id (`LOCAL_IMAGE_ID`) or named in the form (`imageModel`: that model only, added
+    when the listing lacks it); marked `image: true` (never a chat model: `isChat`, and a server of
+    image models only is still `local-no-models`), `imageEdits` on the person's word
+    (`imageEdits: 'yes'` → `references`, `POST /images/edits`). `@ai-sdk/openai-compatible`'s
+    image model, `fetch: imageFetch(base)`: under the base as `guardedFetch` (the key with it); a
+    `url` answer read by GET from the base's ORIGIN only, the `Authorization` header dropped; any
+    other host / method / a `Request` refused as `local-image-elsewhere`
+    (`[provider local elsewhere]` → `err.localImageElsewhere`). `LISTING_SCHEMA` 6. Guards:
+    `tests/local.test.ts` ("pictures through the server", 7 mutation checks in the PR),
+    `e2e/local-images.spec.ts` (b64_json and url, the chat and the files, errors in words, 320 px;
+    `LSIMG_RENDERS=<dir>` writes the form, Settings → Images and the chat, dark, 320 / 390 / 1280).
   How to run each server for the app, what was checked (with the source and date) and what was
   not: the README's "A local server".
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with

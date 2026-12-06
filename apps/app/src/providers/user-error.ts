@@ -14,6 +14,9 @@ import { VoiceInputError } from './voice-error.ts'
 export const providerMarker = (provider: ProviderId, err: unknown): string => {
   // The app's own refusal of a recording (`voice-error.ts`): its reason word, no provider text.
   if (err instanceof VoiceInputError) return `[provider ${provider} voice ${err.reason}]`
+  // The app's own refusal of a picture at another host than the person's server (`imageFetch`).
+  if (err instanceof ProviderError && err.code === 'local-image-elsewhere')
+    return `[provider ${provider} elsewhere]`
   const call = failedCallOf(err)
   return call
     ? `[provider ${provider} ${describeFailure(err)}]`
@@ -33,7 +36,7 @@ export const noImageMarker = (provider: ProviderId, reason: string | undefined):
 const POLICY_REASON = /SAFETY|PROHIBITED|BLOCK|RECITATION|SPII|content.?filter|moderation/i
 
 const MARKER =
-  /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
+  /\[provider ([a-z]+) (?:(\d{3})(?: ([\w.-]+))?|no-answer|(elsewhere)|(no-image)(?: ([\w.-]+))?|voice (no-transcript|unreadable|too-long))\]/
 
 /**
  * A transcription on THIS device that failed (`device-models/adapters.ts`' `deviceMarker`): the
@@ -112,10 +115,12 @@ export const toUserError = (err: unknown): UserError => {
       const code = codeOfAnswer(m[1], Number(m[2]), m[3])
       return { key: errorMessageKey(code), params: { status: Number(m[2]) } }
     }
-    if (m[6]) return { key: VOICE_KEYS[m[6] as keyof typeof VOICE_KEYS] }
+    if (m[7]) return { key: VOICE_KEYS[m[7] as keyof typeof VOICE_KEYS] }
+    // A picture at another host than the person's own server: not fetched.
+    if (m[4]) return { key: 'err.localImageElsewhere' }
     // No picture in the answer: the provider's policy refused it, or the model made none.
-    if (m[4]) {
-      return m[5] && POLICY_REASON.test(m[5])
+    if (m[5]) {
+      return m[6] && POLICY_REASON.test(m[6])
         ? { key: errorMessageKey('content-filter'), params: { status: 200 } }
         : { key: errorMessageKey('bad-response') }
     }

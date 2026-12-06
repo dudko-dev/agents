@@ -44,6 +44,10 @@ const pt: Catalog = {
   'key.tools': 'Chamadas de ferramentas',
   'key.toolsHint': 'Em caso de dúvida, mantenha a primeira: funciona com qualquer modelo.',
   'key.images': 'Imagens',
+  'key.imageModel': 'Modelo de imagens (opcional)',
+  'key.imageModelHint':
+    'O modelo do seu servidor que cria imagens (POST /v1/images/generations). Vazio: procura-se na lista um cujo nome o indique.',
+  'key.imageEdits': 'Imagens de referência',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapura)',
   'region.china': 'China',
@@ -52,11 +56,14 @@ const pt: Catalog = {
   'opt.toolsNative': 'Chamada de funções nativa',
   'opt.imagesNo': 'Os modelos só leem texto',
   'opt.imagesYes': 'Os modelos também leem imagens',
+  'opt.editsNo': 'Só a partir de uma descrição',
+  'opt.editsYes': 'Também a partir das suas imagens (/v1/images/edits)',
   'local.note':
     'Para verificar o endereço, a aplicação pede ao servidor a sua lista de modelos. Depois, o endereço e a chave são guardados cifrados neste navegador.',
   'local.test': 'Testar a ligação',
   'local.testing': 'A testar…',
   'local.testOk': 'O servidor em {url} responde. Modelos: {count} - {models}',
+  'local.testImages': 'Cria imagens: {models}',
   'local.help.title': 'Como iniciar o seu servidor para esta página',
   'local.help.intro':
     'A aplicação chama o servidor diretamente desta página: nada passa por terceiros. Inicie o servidor, deixe-o aceitar esta página ({origin}) e escreva o seu endereço acima.',
@@ -112,6 +119,8 @@ const pt: Catalog = {
   'err.localUrlQuery': 'Escreva o endereço sem ? nem #.',
   'err.localUrlOutside':
     'A aplicação não enviou nenhum pedido fora do endereço do servidor ({base}): só esse endereço recebe a chave.',
+  'err.localImageElsewhere':
+    'O seu servidor respondeu com uma imagem noutro endereço. A app só obtém imagens do próprio servidor.',
   'err.localWindow': 'A janela de contexto é um número de tokens, a partir de 2048.',
   'err.localNoModels':
     'O servidor responde, mas não tem nenhum modelo de conversa. Transfira ou carregue um primeiro (por exemplo, ollama pull llama3.2).',

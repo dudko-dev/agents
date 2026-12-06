@@ -264,7 +264,9 @@ const ImagesSection = ({
   onPictures: (choice: PictureChoice) => void
 }) => {
   const { t } = useI18n()
-  const able = connected.filter(canMakeImages)
+  // The local server makes pictures only with an image model in its listing (`onlyListed`).
+  const { listings } = useListings(connected)
+  const able = connected.filter((id) => canMakeImages(id, listings))
   const models = useModels(provider)
   const pick = models.imagePick
   // What the app would pick by itself (the "Automatic" choice names it).

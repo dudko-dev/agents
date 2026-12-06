@@ -44,6 +44,10 @@ const hr: Catalog = {
   'key.tools': 'Pozivi alata',
   'key.toolsHint': 'Ako niste sigurni, ostavite prvo: radi s bilo kojim modelom.',
   'key.images': 'Slike',
+  'key.imageModel': 'Model slika (neobavezno)',
+  'key.imageModelHint':
+    'Model na vašem poslužitelju koji izrađuje slike (POST /v1/images/generations). Prazno: na popisu se traži model čiji naziv to kaže.',
+  'key.imageEdits': 'Referentne slike',
   'region.international': 'Međunarodna',
   'region.singapore': 'Međunarodna (Singapur)',
   'region.china': 'Kina',
@@ -52,11 +56,14 @@ const hr: Catalog = {
   'opt.toolsNative': 'Izvorno pozivanje funkcija',
   'opt.imagesNo': 'Modeli čitaju samo tekst',
   'opt.imagesYes': 'Modeli čitaju i slike',
+  'opt.editsNo': 'Samo iz opisa',
+  'opt.editsYes': 'I iz vaših slika (/v1/images/edits)',
   'local.note':
     'Da provjeri adresu, aplikacija od poslužitelja traži popis modela. Zatim se adresa i ključ šifrirani spremaju u ovaj preglednik.',
   'local.test': 'Testiraj vezu',
   'local.testing': 'Testiranje…',
   'local.testOk': 'Poslužitelj na {url} odgovara. Modeli: {count} - {models}',
+  'local.testImages': 'Izrađuje slike: {models}',
   'local.help.title': 'Kako pokrenuti poslužitelj za ovu stranicu',
   'local.help.intro':
     'Aplikacija poziva poslužitelj izravno s ove stranice: ništa ne ide preko drugih. Pokrenite poslužitelj, dopustite mu ovu stranicu ({origin}), zatim gore upišite njegovu adresu.',
@@ -109,6 +116,8 @@ const hr: Catalog = {
   'err.localUrlQuery': 'Upišite adresu bez ? ili #.',
   'err.localUrlOutside':
     'Aplikacija nije poslala zahtjev izvan adrese poslužitelja ({base}): ključ dobiva samo ta adresa.',
+  'err.localImageElsewhere':
+    'Vaš je poslužitelj odgovorio slikom na drugoj adresi. Aplikacija uzima slike samo sa samog poslužitelja.',
   'err.localWindow': 'Kontekstni prozor je broj tokena, od 2.048 naviše.',
   'err.localNoModels':
     'Poslužitelj odgovara, ali nema nijedan model za razgovor. Najprije preuzmite ili učitajte jedan (npr. ollama pull llama3.2).',

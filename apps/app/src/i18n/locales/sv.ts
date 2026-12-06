@@ -44,6 +44,10 @@ const sv: Catalog = {
   'key.tools': 'Verktygsanrop',
   'key.toolsHint': 'Om du är osäker, behåll det första: det fungerar med alla modeller.',
   'key.images': 'Bilder',
+  'key.imageModel': 'Bildmodell (valfritt)',
+  'key.imageModelHint':
+    'Modellen på din server som skapar bilder (POST /v1/images/generations). Tomt: en vars namn säger det hittas i listan.',
+  'key.imageEdits': 'Referensbilder',
   'region.international': 'Internationell',
   'region.singapore': 'Internationell (Singapore)',
   'region.china': 'Kina',
@@ -52,11 +56,14 @@ const sv: Catalog = {
   'opt.toolsNative': 'Inbyggda funktionsanrop',
   'opt.imagesNo': 'Modellerna läser bara text',
   'opt.imagesYes': 'Modellerna läser även bilder',
+  'opt.editsNo': 'Bara utifrån en beskrivning',
+  'opt.editsYes': 'Även utifrån dina bilder (/v1/images/edits)',
   'local.note':
     'För att kontrollera adressen ber appen servern om dess lista över modeller. Sedan sparas adressen och nyckeln krypterade i den här webbläsaren.',
   'local.test': 'Testa anslutningen',
   'local.testing': 'Testar…',
   'local.testOk': 'Servern på {url} svarar. Modeller: {count} - {models}',
+  'local.testImages': 'Skapar bilder: {models}',
   'local.help.title': 'Så startar du din server för den här sidan',
   'local.help.intro':
     'Appen anropar servern direkt från den här sidan: inget går via någon annan. Starta servern, låt den godta den här sidan ({origin}) och ange sedan dess adress ovan.',
@@ -113,6 +120,8 @@ const sv: Catalog = {
   'err.localUrlQuery': 'Ange adressen utan ? eller #.',
   'err.localUrlOutside':
     'Appen skickade ingen begäran utanför serverns adress ({base}): bara den adressen får nyckeln.',
+  'err.localImageElsewhere':
+    'Din server svarade med en bild på en annan adress. Appen hämtar bilder bara från själva servern.',
   'err.localWindow': 'Kontextfönstret är ett antal token, från 2 048 och uppåt.',
   'err.localNoModels':
     'Servern svarar men har ingen chattmodell. Hämta eller läs in en först (till exempel ollama pull llama3.2).',

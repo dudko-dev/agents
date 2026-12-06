@@ -197,10 +197,11 @@ export const isStale = (fetchedAt: number, now: number): boolean =>
  * whether a model reads images. 3: OpenRouter's models that take audio are kept too (`audio`: they
  * transcribe there). 4: Gemini's embedding models are kept too (`embedding: true`, for "Search by
  * meaning"). 5: OpenRouter's embedding models are kept too (`/api/v1/models?output_modalities=
- * embeddings`, `embedding: true`; `embeddingsUnread` when they could not be read). A stored
+ * embeddings`, `embedding: true`; `embeddingsUnread` when they could not be read). 6: the local
+ * server's image models are marked (`image: true`, `imageEdits`; never a chat model). A stored
  * listing of an earlier schema is read again like a stale one.
  */
-export const LISTING_SCHEMA = 5
+export const LISTING_SCHEMA = 6
 
 export const isOutdated = (listing: { schema?: number }): boolean =>
   (listing.schema ?? 1) < LISTING_SCHEMA

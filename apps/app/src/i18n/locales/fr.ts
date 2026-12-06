@@ -45,6 +45,10 @@ const fr: Catalog = {
   'key.tools': 'Appels d’outils',
   'key.toolsHint': 'En cas de doute, gardez le premier : il fonctionne avec tout modèle.',
   'key.images': 'Images',
+  'key.imageModel': 'Modèle d’images (facultatif)',
+  'key.imageModelHint':
+    'Le modèle de votre serveur qui crée des images (POST /v1/images/generations). Vide : un modèle dont le nom l’indique est trouvé dans sa liste.',
+  'key.imageEdits': 'Images de référence',
   'region.international': 'International',
   'region.singapore': 'International (Singapour)',
   'region.china': 'Chine',
@@ -53,11 +57,14 @@ const fr: Catalog = {
   'opt.toolsNative': 'Appel de fonctions natif',
   'opt.imagesNo': 'Les modèles ne lisent que du texte',
   'opt.imagesYes': 'Les modèles lisent aussi les images',
+  'opt.editsNo': 'À partir d’une description seulement',
+  'opt.editsYes': 'Aussi à partir de vos images (/v1/images/edits)',
   'local.note':
     'Pour vérifier l’adresse, l’application demande au serveur sa liste de modèles. L’adresse et la clé sont ensuite enregistrées chiffrées dans ce navigateur.',
   'local.test': 'Tester la connexion',
   'local.testing': 'Test en cours…',
   'local.testOk': 'Le serveur à {url} répond. Modèles : {count} - {models}',
+  'local.testImages': 'Crée des images : {models}',
   'local.help.title': 'Comment démarrer votre serveur pour cette page',
   'local.help.intro':
     'L’application appelle le serveur directement depuis cette page : rien ne passe par un tiers. Démarrez le serveur, autorisez cette page ({origin}), puis saisissez son adresse ci-dessus.',
@@ -114,6 +121,8 @@ const fr: Catalog = {
   'err.localUrlQuery': 'Saisissez l’adresse sans ? ni #.',
   'err.localUrlOutside':
     'L’application n’a envoyé aucune requête hors de l’adresse du serveur ({base}) : seule cette adresse reçoit la clé.',
+  'err.localImageElsewhere':
+    'Votre serveur a répondu avec une image à une autre adresse. L’app ne prend les images que du serveur lui-même.',
   'err.localWindow': 'La fenêtre de contexte est un nombre de jetons, à partir de 2 048.',
   'err.localNoModels':
     'Le serveur répond, mais ne liste aucun modèle de discussion. Téléchargez ou chargez-en un d’abord (par exemple ollama pull llama3.2).',

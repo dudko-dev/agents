@@ -192,6 +192,12 @@ export interface ProviderSearch {
 }
 
 export interface ProviderImages {
+  /**
+   * The provider makes images only where its listing has an image model (the local server: a
+   * person's own server says nothing of what it can do - its image model is found by its id or
+   * named in the form). Absent: wherever the provider is connected.
+   */
+  onlyListed?: true
   /** Whether a listed model makes images. */
   is: (model: ModelInfo) => boolean
   /**

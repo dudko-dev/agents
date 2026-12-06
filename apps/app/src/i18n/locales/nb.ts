@@ -44,6 +44,10 @@ const nb: Catalog = {
   'key.tools': 'Verktøykall',
   'key.toolsHint': 'Er du usikker, behold den første: den fungerer med alle modeller.',
   'key.images': 'Bilder',
+  'key.imageModel': 'Bildemodell (valgfritt)',
+  'key.imageModelHint':
+    'Modellen på serveren din som lager bilder (POST /v1/images/generations). Tom: en som har det i navnet, finnes i listen.',
+  'key.imageEdits': 'Referansebilder',
   'region.international': 'Internasjonal',
   'region.singapore': 'Internasjonal (Singapore)',
   'region.china': 'Kina',
@@ -52,11 +56,14 @@ const nb: Catalog = {
   'opt.toolsNative': 'Innebygd funksjonskall',
   'opt.imagesNo': 'Modellene leser bare tekst',
   'opt.imagesYes': 'Modellene leser også bilder',
+  'opt.editsNo': 'Bare ut fra en beskrivelse',
+  'opt.editsYes': 'Også ut fra bildene dine (/v1/images/edits)',
   'local.note':
     'For å sjekke adressen ber appen serveren om listen over modeller. Deretter lagres adressen og nøkkelen kryptert i denne nettleseren.',
   'local.test': 'Test tilkoblingen',
   'local.testing': 'Tester…',
   'local.testOk': 'Serveren på {url} svarer. Modeller: {count} - {models}',
+  'local.testImages': 'Lager bilder: {models}',
   'local.help.title': 'Slik starter du serveren for denne siden',
   'local.help.intro':
     'Appen kaller serveren direkte fra denne siden: ingenting går via andre. Start serveren, la den godta denne siden ({origin}), og skriv inn adressen over.',
@@ -112,6 +119,8 @@ const nb: Catalog = {
   'err.localUrlQuery': 'Skriv adressen uten ? eller #.',
   'err.localUrlOutside':
     'Appen sendte ingen forespørsel utenfor serverens adresse ({base}): bare den adressen får nøkkelen.',
+  'err.localImageElsewhere':
+    'Serveren din svarte med et bilde på en annen adresse. Appen henter bilder bare fra selve serveren.',
   'err.localWindow': 'Kontekstvinduet er et antall tokens, fra 2 048 og oppover.',
   'err.localNoModels':
     'Serveren svarer, men har ingen chatmodell. Hent eller last inn en først (for eksempel ollama pull llama3.2).',
