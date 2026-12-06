@@ -111,6 +111,8 @@ export const host: AppHost = {
     mcpOAuth: true,
     // Chrome's side panel names the extension above the page: the bars show the mark alone.
     brand: false,
+    // No Pipeline Studio on the extension's origin.
+    studio: false,
   },
   // Models on this device (search by meaning, speech to text): the app's worker, transformers.js
   // and onnxruntime-web's WebAssembly bundled into the extension (the worker sets `wasmPaths` to

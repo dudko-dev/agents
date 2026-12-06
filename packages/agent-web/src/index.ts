@@ -417,12 +417,21 @@ export type {
 } from './decision.js'
 // Triage (`planning: 'auto'`): the question a decision model is asked, for a host that tunes one.
 export { TRIAGE_GRAPH_OPTIONS, TRIAGE_OPTIONS, triageQuestion } from './agent/triage.js'
-export { GraphEdgeSchema, GraphNodeSchema, GraphPlanSchema } from './agent/orchestrator.js'
+export {
+  GraphEdgeSchema,
+  GraphEditSchema,
+  GraphNodeSchema,
+  GraphPlanSchema,
+} from './agent/orchestrator.js'
 export {
   ORCHESTRATOR_CEILINGS,
   ORCHESTRATOR_DEFAULTS,
+  applyGraphEdit,
   checkOrchestratorGraph,
   graphAsPlan,
+  graphDiff,
+  graphEditWidens,
+  renderGraphDiff,
   graphToPipeline,
   normalizeGraph,
   renderOrchestratorCatalog,
@@ -431,12 +440,19 @@ export {
 } from './agent/orchestrator-shared.js'
 export type {
   AgentMode,
+  GraphEditOpName,
+  GraphEditTrigger,
   GraphEdgeWhen,
   GraphNodeKind,
+  IAppliedGraphEdit,
+  IGraphDiff,
   IGraphEdge,
+  IGraphEdit,
+  IGraphEditOp,
   IGraphIssue,
   IGraphNode,
   IGraphPlan,
+  IGraphVersion,
   IOrchestratorConfig,
   IOrchestratorResources,
   IResolvedOrchestrator,

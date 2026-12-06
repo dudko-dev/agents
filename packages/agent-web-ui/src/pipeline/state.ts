@@ -382,6 +382,24 @@ const reduceEvent = (state: PipelineUiState, event: AgentEvent, at?: number): Pi
     }
 
     case 'pipeline.node.finished': {
+      // A visit that said it failed (the Orchestrator mode's editor is asked): the run goes on.
+      if (event.failed !== undefined) {
+        const failedNext = withNode(state, event.nodeId, (node) => {
+          const { activity, ...rest } = node
+          void activity
+          return { ...rest, status: 'failed', error: event.failed }
+        })
+        return {
+          ...failedNext,
+          edges: quiet(state, event.nodeId),
+          lastFired: [],
+          visits: patchVisit(state.visits, event.nodeId, event.visit, {
+            status: 'failed',
+            error: event.failed,
+            ...(at !== undefined ? { endedAt: at } : {}),
+          }),
+        }
+      }
       const output: PipelineOutputView = {
         visit: event.visit,
         text: event.text,

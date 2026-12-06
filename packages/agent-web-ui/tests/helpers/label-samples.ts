@@ -30,6 +30,7 @@ const COUNT_KEYS = [
   'appsCount',
   'undelivered',
   'escalations',
+  'graphVersion',
   'attemptTag',
   'pastedText',
   'dictatedText',

@@ -1662,3 +1662,216 @@ button.awr-pvisit__file {
     transition: none !important;
   }
 }
+
+/* ── The Orchestrator mode: a run's graph of agents in a sheet (GraphSheet) ────────────────── */
+:where(.awr-graph) {
+  --awr-bg: #ffffff;
+  --awr-fg: #1a1a1a;
+  --awr-muted: #6b7280;
+  --awr-border: #e5e7eb;
+  --awr-subtle: #f6f7f9;
+  --awr-accent: #4f46e5;
+  --awr-accent-fg: #ffffff;
+  --awr-danger: #dc2626;
+  --awr-warn: #b45309;
+  --awr-ok: #16a34a;
+  --awr-font: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :where(.awr-graph):not([data-awr-theme='light']) {
+    --awr-bg: #0f1115;
+    --awr-fg: #e6e7ea;
+    --awr-muted: #9aa1ab;
+    --awr-border: #262a33;
+    --awr-subtle: #171a21;
+    --awr-accent: #6366f1;
+    --awr-danger: #f87171;
+    --awr-warn: #fbbf24;
+    --awr-ok: #4ade80;
+  }
+}
+:where(.awr-graph)[data-awr-theme='dark'] {
+  --awr-bg: #0f1115;
+  --awr-fg: #e6e7ea;
+  --awr-muted: #9aa1ab;
+  --awr-border: #262a33;
+  --awr-subtle: #171a21;
+  --awr-accent: #6366f1;
+  --awr-danger: #f87171;
+  --awr-warn: #fbbf24;
+  --awr-ok: #4ade80;
+}
+.awr-graph {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgb(15 17 21 / 0.4);
+  color: var(--awr-fg, #111);
+  font-family: var(--awr-font, system-ui, sans-serif);
+}
+.awr-graph__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1200px, 100%);
+  height: min(860px, 100%);
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--awr-border, #d0d5dd);
+  border-radius: 14px;
+  background: var(--awr-bg, #fff);
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.25);
+}
+.awr-graph__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--awr-border, #d0d5dd);
+}
+.awr-graph__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.awr-graph__actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.awr-graph__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--awr-border, #d0d5dd);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.awr-graph__btn:hover,
+.awr-graph__chip:hover {
+  border-color: var(--awr-accent, #2563eb);
+}
+.awr-graph__close {
+  min-width: 44px;
+  min-height: 44px;
+}
+.awr-graph__reason {
+  flex: none;
+  margin: 0;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--awr-border, #d0d5dd);
+  color: var(--awr-muted, #667085);
+  font-size: 13px;
+}
+.awr-graph__canvas {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.awr-graph__canvas > .awr-pipeline {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+.awr-graph__timeline {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  border-top: 1px solid var(--awr-border, #d0d5dd);
+  list-style: none;
+  overscroll-behavior-x: contain;
+}
+.awr-graph__chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--awr-border, #d0d5dd);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.awr-graph__chip > span {
+  color: var(--awr-muted, #667085);
+}
+.awr-graph__chip.is-on {
+  border-color: var(--awr-accent, #2563eb);
+  box-shadow: inset 0 0 0 1px var(--awr-accent, #2563eb);
+}
+.awr-graph__chip--refused {
+  border-style: dashed;
+  border-color: var(--awr-danger, #d92d20);
+  cursor: default;
+}
+.awr-graph__chip--pending-approval {
+  border-color: var(--awr-warn, #b54708);
+  cursor: default;
+}
+/* What changed in the version shown: added, changed, removed (a ghost). */
+.awr-graph__node {
+  border-radius: 12px;
+}
+.awr-graph__node.is-added {
+  box-shadow: 0 0 0 3px var(--awr-accent, #2563eb);
+}
+.awr-graph__node.is-changed {
+  box-shadow: 0 0 0 2px var(--awr-warn, #b54708);
+}
+.awr-graph__node.is-removed {
+  opacity: 0.45;
+  outline: 2px dashed var(--awr-muted, #667085);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .awr-graph {
+    padding: 0;
+  }
+  .awr-graph__panel {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .awr-graph__btn > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .awr-graph__btn {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}

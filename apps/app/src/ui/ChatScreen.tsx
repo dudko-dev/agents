@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type {
   ComposerModelOption,
   McpAppsConnectionLike,
@@ -63,6 +63,10 @@ import { GearIcon, InfoIcon, Mark } from './Mark.tsx'
 import { HTML_PREVIEW } from './HtmlFilePreview.tsx'
 import { SvgPicture } from './SvgPicture.tsx'
 import { WorkspacePanel } from './WorkspacePanel.tsx'
+import { openInStudio } from './open-in-studio.ts'
+
+// The graph sheet of an Orchestrator run: a chunk of its own, loaded when a graph is opened.
+const GraphView = lazy(() => import('./GraphView.tsx'))
 
 const SUGGESTIONS = ['chat.try1', 'chat.try2', 'chat.try3'] as const
 
@@ -791,7 +795,31 @@ export const ChatScreen = ({
       }}
       showLearned={false}
       readAloud={speak ? { speak, lang: locale } : undefined}
+      // A run in the Orchestrator mode (`/orchestrate <task>`): its graph of agents in a sheet.
+      renderGraph={(p) => (
+        <Suspense fallback={null}>
+          <GraphView
+            {...p}
+            labels={labels}
+            {...(host.features.studio
+              ? { onOpenInStudio: (definition, version) => void openInStudio(definition, version) }
+              : {})}
+          />
+        </Suspense>
+      )}
       composer={{
+        // `/orchestrate <task>`: this one run lays the task out as a graph of agents.
+        commands: [
+          {
+            name: 'orchestrate',
+            description:
+              (labels as { graphOpen?: string } | undefined)?.graphOpen ?? 'Graph of agents',
+            kind: 'action',
+            run: (args) => {
+              if (args.trim()) void controller.run(args.trim(), { mode: 'orchestrator' })
+            },
+          },
+        ],
         model: {
           // What will answer: the one chosen model, Auto across providers, or Auto (the three roles).
           label: !picks

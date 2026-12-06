@@ -6,6 +6,7 @@ import type {
   AgentUiState,
   ApprovalView,
   ElicitationView,
+  GraphView,
   QuestionView,
   ChatAttachment,
   ChatMessage,
@@ -21,6 +22,8 @@ import type {
   TranscriptView,
 } from './types.js'
 import { withoutOwnWords } from './questions.js'
+import { createInitialPipelineState, pipelineStateReducer } from './pipeline/state.js'
+import { graphVersionDiff, renderGraphVersionDiff } from './pipeline/graph-diff.js'
 
 /**
  * The reducer that turns the agent's `AgentEvent` stream into a renderable
@@ -920,7 +923,97 @@ const keepSubmitted = (state: AgentUiState): AgentUiState => {
   return rest
 }
 
+// The Orchestrator mode: the graph's versions and edits, and its run as the pipeline view folds it.
+// A node's agent speaks as a helper (`subagent.event` with `nodeId`): its inner event is the
+// pipeline view's, the envelope (and the helper's start / end) the transcript's as ever.
+const applyGraphEvent = (
+  graph: GraphView | undefined,
+  event: AgentEvent,
+  at: number | undefined,
+): GraphView | undefined => {
+  if (event.type === 'orchestrator.graph') {
+    const first = {
+      version: event.version,
+      graph: event.graph,
+      definition: event.definition,
+      by: 'planner' as const,
+    }
+    // Announced again on a resume: the versions so far stay.
+    if (graph?.versions.length) return graph
+    return {
+      versions: [first],
+      edits: [],
+      run: pipelineStateReducer(createInitialPipelineState(), { type: 'run.start', input: '' }),
+    }
+  }
+  if (!graph) return undefined
+  if (event.type === 'orchestrator.edit') {
+    if (event.status === 'applied' && event.mode === 'edit' && event.graph && event.definition) {
+      if (graph.versions.some((v) => v.version === event.version)) return graph
+      const before = graph.versions[graph.versions.length - 1]
+      const diff =
+        event.diff ??
+        (before
+          ? renderGraphVersionDiff(graphVersionDiff(before.definition, event.definition))
+          : [])
+      return {
+        ...graph,
+        versions: [
+          ...graph.versions,
+          {
+            version: event.version,
+            graph: event.graph,
+            definition: event.definition,
+            by: 'editor',
+            reason: event.reason,
+            trigger: event.trigger,
+            ops: event.ops,
+            diff,
+          },
+        ],
+        // The edit that waited is not waiting any more.
+        edits: graph.edits.filter((e) => e.status !== 'pending-approval'),
+      }
+    }
+    if (event.status === 'refused' || event.status === 'pending-approval') {
+      const edits = graph.edits.filter((e) => e.status !== 'pending-approval')
+      return {
+        ...graph,
+        edits: [
+          ...edits,
+          {
+            version: event.version,
+            status: event.status,
+            reason: event.reason,
+            trigger: event.trigger,
+            ...(event.diff ? { diff: event.diff } : {}),
+            ...(event.issues ? { issues: event.issues } : {}),
+            ...(event.widens ? { widens: event.widens } : {}),
+            ...(event.tainted ? { tainted: true } : {}),
+          },
+        ],
+      }
+    }
+    return graph
+  }
+  let inner: AgentEvent | undefined
+  if (event.type.startsWith('pipeline.')) inner = event
+  else if (event.type === 'subagent.event' && event.nodeId !== undefined) {
+    inner = { ...event.event, nodeId: event.nodeId, visit: event.visit } as AgentEvent
+  }
+  if (!inner) return graph
+  const run = pipelineStateReducer(graph.run, {
+    type: 'event',
+    event: inner,
+    ...(at !== undefined ? { at } : {}),
+  })
+  return run === graph.run ? graph : { ...graph, run }
+}
+
 const applyEvent = (state: AgentUiState, event: AgentEvent, ctx: EventContext): AgentUiState => {
+  const graph = applyGraphEvent(state.graph, event, ctx.at)
+  if (graph !== state.graph) state = { ...state, ...(graph ? { graph } : {}) }
+  if (event.type === 'orchestrator.graph' || event.type === 'orchestrator.edit') return state
   switch (event.type) {
     case 'run.start': {
       // Start a new run: clear the previous run's view but keep the transcript,
@@ -1612,6 +1705,7 @@ const syncRunMessage = (state: AgentUiState): AgentUiState => {
   if (state.writtenFiles && m.writtenFiles !== state.writtenFiles)
     patch.writtenFiles = state.writtenFiles
   if (state.apps && m.apps !== state.apps) patch.apps = state.apps
+  if (state.graph && m.graph !== state.graph) patch.graph = state.graph
   if (
     (m.approvals?.length ?? 0) !== decided.length ||
     decided.some((a, k) => m.approvals?.[k] !== a)

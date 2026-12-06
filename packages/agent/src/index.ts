@@ -191,6 +191,7 @@ export type {
 export { TRIAGE_GRAPH_OPTIONS, TRIAGE_OPTIONS, triageQuestion } from './triage.ts'
 export {
   GraphEdgeSchema,
+  GraphEditSchema,
   GraphNodeSchema,
   GraphPlanSchema,
   createGraphPlan,
@@ -199,8 +200,12 @@ export {
 export {
   ORCHESTRATOR_CEILINGS,
   ORCHESTRATOR_DEFAULTS,
+  applyGraphEdit,
   checkOrchestratorGraph,
   graphAsPlan,
+  graphDiff,
+  graphEditWidens,
+  renderGraphDiff,
   graphToPipeline,
   normalizeGraph,
   renderOrchestratorCatalog,
@@ -209,12 +214,19 @@ export {
 } from './orchestrator-shared.ts'
 export type {
   AgentMode,
+  GraphEditOpName,
+  GraphEditTrigger,
   GraphEdgeWhen,
   GraphNodeKind,
+  IAppliedGraphEdit,
+  IGraphDiff,
   IGraphEdge,
+  IGraphEdit,
+  IGraphEditOp,
   IGraphIssue,
   IGraphNode,
   IGraphPlan,
+  IGraphVersion,
   IOrchestratorConfig,
   IOrchestratorResources,
   IResolvedOrchestrator,

@@ -71,6 +71,7 @@ function Assistant() {
 - [Questions from MCP servers (elicitation)](#questions-from-mcp-servers-elicitation)
 - [Markdown answers](#markdown-answers)
 - [Models on this device](#models-on-this-device)
+- [The graph of agents (the Orchestrator mode)](#the-graph-of-agents-the-orchestrator-mode)
 - [Customising: show/hide, labels, render props, slots, components, theme](#customising)
 - [Inside a shadow root](#inside-a-shadow-root)
 - [Hooks and helpers for your own UI](#hooks-and-helpers-for-your-own-ui)
@@ -2109,6 +2110,46 @@ Props: `consent`, `showGroupTitles`, `selected`, `statusesRead` (until true, not
 `device-consent-dialog`, `device-consent-note`. Its look is the
 `.awr-dm` block of `styles.css` (the chat's tokens). For a page without React it is
 `<dd-device-models>` (`@dudko.dev/agent-web-element/device-models`).
+
+## The graph of agents (the Orchestrator mode)
+
+A run in the core's Orchestrator mode (`mode: 'orchestrator'`, or `'auto'` when the triage chose a
+graph) lays the work out as a graph of agents and runs it on the pipeline engine. The state folds
+it into `AgentUiState.graph` and the run's `ChatMessage.graph` (`GraphView`: `versions` - the
+planner's graph, then each applied edit with its `reason`, `trigger` and `diff` -, `edits` - the
+ones refused or waiting for the person -, and `run`, the graph's run as `pipelineStateReducer`
+folds it: the nodes' status and visits, the edges that fired). A node's agent speaks as a helper
+(`subagent.*` with `nodeId`): the transcript shows the nodes as helpers, as ever. `useAgent`'s
+`run(goal, { mode: 'orchestrator' })` runs one turn in the mode.
+
+The sheet is the pipeline entry's `GraphSheet` - not in the chat's entry (a chat carries no
+canvas) - handed to `<AgentChat renderGraph>`:
+
+```tsx
+import { GraphSheet } from '@dudko.dev/agent-web-react/pipeline'
+import '@dudko.dev/agent-web-react/pipeline.css'
+
+<AgentChat
+  controller={agent}
+  renderGraph={(p) => (
+    <GraphSheet {...p} onOpenInStudio={(definition, version) => openInStudio(definition, version)} />
+  )}
+/>
+```
+
+With it, an answer that has a graph shows a "Graph of agents · v2" button above its activity, and
+the composer's agents chip opens the graph of the run under way (`showGraph={false}` hides both;
+`MessageList`'s `onOpenGraph` / `showGraph`, `AgentComposer`'s `onOpenGraph`). `GraphSheet`: the
+pipeline editor read-only (`staticPipelineController(graph)`: the statuses, no Run / Stop), a
+timeline of versions under it (`showTimeline`, `renderTimeline`) - picking one draws it with what
+changed: added nodes ringed (`.awr-graph__node.is-added`), changed ones (`is-changed`), removed
+ones as ghosts (`is-removed`) -, the refused / waiting edits as chips, "Open in Studio" (only with
+`onOpenInStudio`; the ui package's `writeStudioHandoff` / `takeStudioHandoff` hand a document to
+Pipeline Studio through the origin's shared storage, taken once, validated, within 10 minutes) and
+"Download JSON" (`showDownload`: the version as a pipeline document). Esc and × close it. Under
+760 px it fills the screen and the inspector is a bottom sheet. Labels: `graphOpen`,
+`graphVersion`, `graphByPlanner`, `graphByEditor`, `graphTriggers`, `graphEditRefused`,
+`graphEditPending`, `graphOpenStudio`, `graphDownload`.
 
 ## Customising
 

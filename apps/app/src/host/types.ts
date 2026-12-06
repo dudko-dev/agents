@@ -47,6 +47,11 @@ export interface AppHostFeatures {
   mcpOAuth: boolean
   /** The word "Agent" beside the mark in the bars: off where the host draws its own title. */
   brand: boolean
+  /**
+   * "Open in Studio" on a graph of agents: Pipeline Studio on the SAME origin (/studio/), handed
+   * the graph through its shared storage. Off where the host's origin has no Studio.
+   */
+  studio: boolean
 }
 
 /** The module workers a feature runs in: named only by a host that offers the feature. */
