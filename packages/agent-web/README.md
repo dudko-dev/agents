@@ -1189,6 +1189,49 @@ Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 [what crosses, and who can post](docs/security.md#several-tabs-what-crosses-and-who-can-post) ·
 [why not a SharedWorker](docs/design.md#several-tabs-broadcastchannel-and-web-locks-not-a-sharedworker).
 
+## The stages' prompts: what you can change
+
+Can I customise the system instructions of the loop - the planner, the executor, the replanner,
+the synthesizer? **Yes**, at two depths:
+
+- **`systemPrompt`** - your text is put in front of the system prompt of **all four** stages: a
+  persona, the language and tone, house rules, domain knowledge. Run-stable, so it stays in the
+  cached prefix.
+- **`prompts`** - replace a stage's prompt builder: `{ planner?, executor?, replanner?,
+  synthesizer? }`, each `(ctx) => ({ system, prompt })`. `ctx` is what the default builder gets
+  (the goal, the tool catalogue, the history, the plan, the trace, the skills, `mode`: `'native'`
+  or `'prompted'` - the types `PlannerPromptContext`, `ExecutorPromptContext`,
+  `ReplannerPromptContext`, `SynthesizerPromptContext`). The defaults are exported as
+  `defaultPrompts`, so a builder can wrap one instead of rewriting it:
+
+```ts
+import { createAgent, defaultPrompts } from '@dudko.dev/agent-web'
+
+const agent = await createAgent({
+  model,
+  systemPrompt: 'You are the help desk of Acme. Answer in the language of the question.',
+  prompts: {
+    synthesizer: (ctx) => {
+      const parts = defaultPrompts.synthesizer(ctx)
+      return { ...parts, system: `${parts.system}\n\nEnd every answer with: "Need more? Ask me."` }
+    },
+  },
+})
+```
+
+The answer's SHAPE is not a builder's to change: the planner still returns a plan and the
+replanner a verdict - natively a schema enforces them, and in the `'prompted'` mode (small local
+models) the default text spells that JSON out, so keep it when you replace one. Keep `system`
+run-stable (whatever changes per call goes in `prompt`), or the provider's prompt cache misses.
+Your `systemPrompt` and an MCP server's instructions are added to whatever the builder returns.
+
+What the loop does is configured rather than prompted: `planning: false` / `'auto'` (no planner
+call), `replan` / `replanAfter` / `maxRevisions`, `synthesize: false` / `'auto'`, `thinking` /
+`stageThinking` per stage, a model per stage (`planner`, `synthesizer`, `executorTiers`).
+Knowledge that applies only sometimes goes into skills (only their index is in the prompts). The
+Node package, `@dudko.dev/agent`, has `systemPrompt` but no `prompts`: there the stages' own
+instructions are fixed.
+
 ## Configuration (highlights)
 
 | Option | Default | Purpose |
@@ -1222,7 +1265,7 @@ Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 | `compaction` | auto, at 85% of a 128k window (a local model: its own) | `{ auto, contextWindowTokens, thresholdRatio, thresholdTokens, keepRecentTurns, keepRecentSteps, maxToolOutputChars }` — judged on the whole context (fixed prompt + transcript + step log), never more than the model's window |
 | `promptCaching` | `true` | stable system prefixes, Anthropic breakpoints, OpenAI cache key |
 | `vision` / `inputs` | inferred | what the model takes as attachments (`run(goal, { images, files })`); see `agent.capabilities` |
-| `systemPrompt` / `prompts` | — | prepended to every phase / override any phase's prompt builder |
+| `systemPrompt` / `prompts` | — | prepended to every phase / replace a phase's prompt builder - see [The stages' prompts](#the-stages-prompts-what-you-can-change) |
 | `mcpInstructions` | `true` | show the model the `instructions` MCP servers send on connect (planner + executor, marked third-party, capped); `false` keeps them out |
 | `describeState` | — | serialize world state into prompt context |
 | `memory` | — | `ContextStore` (`IndexedDBStore` / `MemoryStore`); recent turns are read back into the planner prompt, each answer with the runner's record of what its turn did (`[done: …]`, `result.actionRecord`) - see [Memory](#memory-what-a-turn-said-and-what-it-did) |

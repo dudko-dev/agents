@@ -188,6 +188,68 @@ test('load_skill activates the skill in the run and lists its files; read_skill_
 
 type Exec = Record<string, { execute: (input: unknown, opts: unknown) => Promise<unknown> }>
 
+test('load_skill of a skill with many files lists its top level; up to 64 files every path', async () => {
+  // A documentation set cut into sections (the support bot's, ~370 files): every path in the
+  // load_skill result stayed in each later call of the step - thousands of tokens of paths.
+  const many = ['agent', 'agent-web', 'app'].flatMap((dir) =>
+    Array.from({ length: 30 }, (_, i) => ({
+      path: `${dir}/${String(i).padStart(2, '0')}.md`,
+      content: `${dir} ${i}`,
+    })),
+  )
+  many.push({ path: 'README.md', content: 'root' })
+  const few = Array.from({ length: 64 }, (_, i) => ({ path: `d/${i}.md`, content: String(i) }))
+  const skills = [
+    defineSkill({
+      name: 'docs',
+      description: 'The docs',
+      content: 'Read agent/ first.',
+      files: many,
+    }),
+    defineSkill({ name: 'small', description: 'Small', content: 'c', files: few }),
+  ]
+  const tools = createSkillTools(skills) as Exec
+  const state: IRunState = {
+    usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+    toolCalls: 0,
+    strategy: 'all',
+    discovered: [],
+    activeSkills: [],
+    traceSummaryUpTo: 0,
+    userUpdates: [],
+  }
+  await runContext.run(
+    { runId: 'r', startedAt: 0, sandboxDir: '/tmp/x', state, emit: () => {} },
+    async () => {
+      assert.deepEqual(await tools.load_skill.execute({ name: 'docs' }, {}), {
+        name: 'docs',
+        content: 'Read agent/ first.',
+        files: ['README.md'],
+        directories: ['agent', 'agent-web', 'app'],
+        note: '91 files: only the top level is listed - read_skill_file with a directory lists its files',
+      })
+      const listing = (await tools.read_skill_file.execute(
+        { name: 'docs', path: 'agent/' },
+        {},
+      )) as {
+        directory: string
+        files: string[]
+      }
+      assert.equal(listing.directory, 'agent')
+      assert.equal(listing.files.length, 30)
+      assert.equal(
+        await tools.read_skill_file.execute({ name: 'docs', path: 'app/07.md' }, {}),
+        'app 7',
+      )
+      assert.deepEqual(await tools.load_skill.execute({ name: 'small' }, {}), {
+        name: 'small',
+        content: 'c',
+        files: few.map((f) => f.path),
+      })
+    },
+  )
+})
+
 test('read_skill_file on a directory of a host skill: its listing; a file of that name wins', async () => {
   const skills = [
     defineSkill({

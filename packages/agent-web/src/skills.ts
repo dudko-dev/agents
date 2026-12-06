@@ -21,6 +21,7 @@ import {
   resolveMcpSkillPath,
   resolveMcpSkillServer,
   selectMcpSkills,
+  loadedSkillFiles,
   skillDirectoryListing,
   skillDirectoryOf,
   type McpSkillConsent,
@@ -677,7 +678,7 @@ export const createSkillTools = (
     return {
       name: skill.name,
       content: `${skillPreamble(skill)}${skill.content}`,
-      files: filesOf(skill),
+      ...(isMcpSkill(skill) ? { files: filesOf(skill) } : loadedSkillFiles(filesOf(skill))),
     }
   }
   const signalOf = (options: unknown): AbortSignal | undefined =>

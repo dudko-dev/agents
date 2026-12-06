@@ -25,6 +25,7 @@ import {
   resolveMcpSkillPath,
   resolveMcpSkillServer,
   selectMcpSkills,
+  loadedSkillFiles,
   skillDirectoryListing,
   skillDirectoryOf,
   type McpSkillConsent,
@@ -931,7 +932,14 @@ export const createSkillTools = (
     skill: ISkill,
     input: unknown,
     signal: AbortSignal | undefined,
-  ): Promise<{ name: string; content: string; files: string[] }> => {
+  ): Promise<{
+    name: string
+    content: string
+    files: string[]
+    directories?: string[]
+    more?: number
+    note?: string
+  }> => {
     const store = runContext.getStore()
     // An MCP server's skill: its SKILL.md is read and verified now (throws on a mismatch), and
     // enters the context only once the person let it in.
@@ -942,9 +950,9 @@ export const createSkillTools = (
     return {
       name: skill.name,
       content: `${skillPreamble(skill)}${skill.content}`,
-      files: isMcpSkill(skill)
-        ? [...((mcpSkillStates.get(skill) as IMcpSkillState).loaded?.files ?? [])]
-        : (skill.files ?? []).map((f) => f.path),
+      ...(isMcpSkill(skill)
+        ? { files: [...((mcpSkillStates.get(skill) as IMcpSkillState).loaded?.files ?? [])] }
+        : loadedSkillFiles((skill.files ?? []).map((f) => f.path))),
     }
   }
   return {
