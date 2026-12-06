@@ -437,6 +437,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Чат',
   'dm.groupSpeechToText': 'Маўленне ў тэкст',
   'dm.groupTextToSpeech': 'Агучванне тэксту',
+  'dm.groupImages': 'Выявы',
   'dm.groupEmbeddings': 'Пошук па сэнсе',
   'dm.groupOther': 'Іншыя мадэлі',
 }

@@ -1,4 +1,5 @@
 import { PROVIDERS } from '../providers/registry.ts'
+import type { DeviceModelId } from '../device-models/models.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 
 /** The models of a listing that make images (none for a provider that has no image factory). */
@@ -101,3 +102,35 @@ export const readsImages = (models: readonly ModelInfo[]): boolean | undefined =
     : models.length > 0 && models.every((m) => m.vision === true)
       ? true
       : undefined
+
+/** Who makes the pictures: a connected provider, or the model of pictures on this device. */
+export type ImageSource =
+  { kind: 'provider'; provider: ProviderId } | { kind: 'device'; model: DeviceModelId }
+
+/**
+ * Who makes the pictures, with the model on this device in the choice (`settings.imageEngine`):
+ * - images off: nobody;
+ * - the device CHOSEN: the device while its model is here and WebGPU gives an adapter (`device`),
+ *   else nobody - never a provider instead: the person chose that the description stays here
+ *   (as Voice's speech to text on the device: no model, no speech to text);
+ * - a provider (the default): `resolveImageProvider`'s pick - and, when no connected provider
+ *   makes images, the device where it can (Auto: the device's model is downloaded and runs).
+ * `device` is the model only when it can run NOW (downloaded, an adapter, this build's GPU
+ * worker) - unknown counts as no.
+ */
+export const resolveImageSource = (input: {
+  enabled: boolean
+  engine: 'provider' | 'device'
+  chosen: ProviderId | undefined
+  operator: ProviderId | undefined
+  connected: readonly ProviderId[]
+  listings?: ListingsOf
+  device: DeviceModelId | undefined
+}): ImageSource | undefined => {
+  if (!input.enabled) return undefined
+  if (input.engine === 'device')
+    return input.device ? { kind: 'device', model: input.device } : undefined
+  const provider = resolveImageProvider(input)
+  if (provider) return { kind: 'provider', provider }
+  return input.device ? { kind: 'device', model: input.device } : undefined
+}

@@ -241,6 +241,14 @@ const hu: Catalog = {
   'img.picturesDraw': 'Mindig rajzoljon',
   'img.picturesNote':
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ez ennek a kulcsnak a képkvótáját használja), vagy rajzolja meg SVG-ként.',
+  'img.deviceNote':
+    'A képeket a(z) {model} készíti ezen az eszközön: a leírás sehová nem megy el, és ingyenes. Egy kép 384 × 384 képpontos, és néhány percig tart; a csevegés mutatja, hol tart, Leállítás gombbal.',
+  'img.deviceOffer':
+    'Képek ezen az eszközön is készülhetnek, szolgáltató nélkül és anélkül, hogy bármi elmenne: töltse le lent a(z) {model} modellt ({size}), majd fent válassza az „{option}” lehetőséget. A grafikus chipen fut, és képenként néhány percig tart.',
+  'img.deviceAbsent':
+    'A képek ezen az eszközön készülnének, de a(z) {model} nincs itt - törölték, a böngésző kiürítette, vagy ez egy másik eszköz. Töltse le lent, vagy válasszon szolgáltatót: addig nem készül kép.',
+  'img.deviceMaking': 'A kép ezen az eszközön készül: {percent}%',
+  'img.deviceLoading': '{model} betöltése ezen az eszközön…',
   'img.references':
     'Az Önről vagy valamiről, amit megmutat, készülő képhez (csatolt fotó, kép az Ön fájljai közül) az asszisztens ezt a képet a leírással együtt elküldi a(z) {provider} szolgáltatásnak, hogy az eredmény hasonlítson rá.',
   'img.noReferences':
@@ -645,7 +653,11 @@ const hu: Catalog = {
   'od.consentAsk': 'Letölti a(z) {model} modellt erre az eszközre?',
   'od.consentWhat':
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: a felvételeid és a fájljaid és csevegéseid szövege nem megy el sehová miatta. Amit készít, úgy halad tovább, mint bármi, amit írsz: az átirat az üzenetedbe, a keresés által talált részletek a csevegés modelljéhez. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
+  'od.consentImages':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a képek leírásai sehová nem mennek el, és ingyenes. Néhány perc alatt egy 384 × 384 képpontos, négyzet alakú képet készít. A futtatókörnyezete ({runtime}) erről a webhelyről jön. Az elkészült kép úgy megy tovább, mint bármely kép: a csevegés modelljéhez, ha az képeket olvas.',
   'od.license': 'Licenc: {license}.',
+  'od.imageLicence':
+    '{license}: bármilyen jogszerű felhasználás, kereskedelmi is, de nem az A melléklete által tiltott felhasználások - köztük katonai felhasználás, kiskorúak bántalmazása, zaklatás, dezinformáció és megkülönböztetés.',
   'od.heavy':
     'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
   'od.download': 'Letöltés ({size})',
@@ -679,6 +691,8 @@ const hu: Catalog = {
     'Törlöd a(z) {model} modellt ({size}) erről az eszközről? A jelentés szerinti keresés kikapcsol, és a vektorai törlődnek. Újra letöltheted és bekapcsolhatod.',
   'od.deleteAskVoice':
     'Törlöd a(z) {model} modellt ({size}) erről az eszközről? A beszédfelismerés ezen az eszközön leáll, amíg újra le nem töltöd - egy szolgáltató sem veszi át.',
+  'od.deleteAskImages':
+    'Törli a(z) {model} modellt ({size}) erről az eszközről? Az eszközön készülő képek leállnak, amíg újra le nem tölti - egyetlen szolgáltató sem veszi át.',
   'od.errMissing':
     'A hangüzenetet nem sikerült átírni: a modell nincs ezen az eszközön (töltsd le a Beállítások → Hang részben).',
   'od.errTimeout':

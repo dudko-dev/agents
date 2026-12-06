@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Tüm modelleri göster",
  "deviceModels.showFewer": "Daha az model göster",
  "deviceModels.groupChat": "Sohbet",
+ "deviceModels.groupImages": "Görseller",
  "deviceModels.groupSpeechToText": "Konuşmadan metne",
  "deviceModels.groupTextToSpeech": "Metinden konuşmaya",
  "deviceModels.groupEmbeddings": "Anlama göre arama",

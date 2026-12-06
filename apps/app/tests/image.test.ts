@@ -225,7 +225,7 @@ describe('which image models take reference pictures (the person’s photo, "lik
   })
   test('the agent tells the core (media.imageInputs) - the SDK’s own word would be "unknown" for a released Gemini id', async () => {
     const source = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
-    assert.match(source, /imageInputs: Boolean\(image\?\.references\)/)
+    assert.match(source, /imageInputs: !isDeviceImage\(image\) && Boolean\(image\?\.references\)/)
     const built = await PROVIDERS.google.image!.build('gemini-3.1-flash-image', { apiKey: 'k' })
     assert.equal(await (built as { supportsFileInputs?: unknown }).supportsFileInputs, undefined)
   })

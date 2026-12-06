@@ -238,6 +238,14 @@ const nb: Catalog = {
   'img.picturesDraw': 'Alltid tegn',
   'img.picturesNote':
     '«Spør meg»: én gang per chat spør assistenten om den skal generere et bilde (det bruker bildekvoten til denne nøkkelen) eller tegne det som SVG.',
+  'img.deviceNote':
+    'Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er 384 × 384 piksler og tar noen minutter; chatten viser hvor langt det har kommet, med Stopp.',
+  'img.deviceOffer':
+    'Bilder kan også lages på denne enheten, uten leverandør og uten at noe sendes: last ned {model} ({size}) nedenfor, og velg så «{option}» ovenfor. Den kjører på grafikkbrikken og bruker noen minutter per bilde.',
+  'img.deviceAbsent':
+    'Bilder skal lages på denne enheten, men {model} er ikke her - slettet, fjernet av nettleseren, eller dette er en annen enhet. Last den ned nedenfor, eller velg en leverandør: inntil da lages ingen bilder.',
+  'img.deviceMaking': 'Bildet lages på denne enheten: {percent} %',
+  'img.deviceLoading': 'Laster inn {model} på denne enheten…',
   'img.references':
     'For et bilde av deg eller av noe du viser (et vedlagt bilde, et bilde fra filene dine), sender assistenten det bildet til {provider} sammen med beskrivelsen, så resultatet ligner på det.',
   'img.noReferences':
@@ -635,7 +643,11 @@ const nb: Catalog = {
   'od.consentAsk': 'Laste ned {model} til denne enheten?',
   'od.consentWhat':
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her: opptakene dine og teksten i filene og chattene dine sendes ingen steder for den. Det den lager, går videre som alt du skriver: en transkripsjon inn i meldingen din, avsnittene et søk finner til chattens modell. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
+  'od.consentImages':
+    '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 384 × 384 piksler på noen minutter. Kjøremiljøet ({runtime}) kommer fra dette nettstedet. Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.',
   'od.license': 'Lisens: {license}.',
+  'od.imageLicence':
+    '{license}: all lovlig bruk, også kommersiell, men ikke bruken vedlegg A forbyr - blant annet militær bruk, skade på mindreårige, trakassering, desinformasjon og diskriminering.',
   'od.heavy':
     'En stor modell for denne enheten: på en iPhone, eller en enhet med lite minne, kan nettleseren lukke fanen mens den kjører. Prøv den først på noe kort.',
   'od.download': 'Last ned ({size})',
@@ -668,6 +680,8 @@ const nb: Catalog = {
     'Slette {model} ({size}) fra denne enheten? Søk etter betydning slås av, og vektorene slettes. Du kan laste den ned igjen og slå det på.',
   'od.deleteAskVoice':
     'Slette {model} ({size}) fra denne enheten? Talegjenkjenning på denne enheten stopper til du laster den ned igjen - ingen leverandør tar over.',
+  'od.deleteAskImages':
+    'Slette {model} ({size}) fra denne enheten? Bilder på denne enheten stopper til du laster den ned igjen - ingen leverandør tar over.',
   'od.errMissing':
     'Talemeldingen kunne ikke transkriberes: modellen er ikke på denne enheten (last den ned i Innstillinger → Stemme).',
   'od.errTimeout':

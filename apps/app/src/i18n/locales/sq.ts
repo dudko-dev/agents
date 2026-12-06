@@ -237,6 +237,14 @@ const sq: Catalog = {
   'img.picturesDraw': 'Vizato gjithmonë',
   'img.picturesNote':
     '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (përdor kuotën e figurave të këtij çelësi) apo ta vizatojë si SVG.',
+  'img.deviceNote':
+    'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 384 × 384 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
+  'img.deviceOffer':
+    'Figurat mund të bëhen edhe në këtë pajisje, pa ofrues dhe pa dërguar asgjë: shkarkoni {model} ({size}) më poshtë, pastaj zgjidhni «{option}» më lart. Punon në çipin grafik dhe zgjat disa minuta për figurë.',
+  'img.deviceAbsent':
+    'Figurat duhet të bëhen në këtë pajisje, por {model} nuk është këtu - u fshi, e pastroi shfletuesi, ose kjo është një pajisje tjetër. Shkarkojeni më poshtë ose zgjidhni një ofrues: deri atëherë nuk bëhen figura.',
+  'img.deviceMaking': 'Figura po bëhet në këtë pajisje: {percent}%',
+  'img.deviceLoading': 'Po ngarkohet {model} në këtë pajisje…',
   'img.references':
     'Për një figurë me ju ose me diçka që tregoni (një foto e bashkëngjitur, një figurë nga skedarët tuaj), asistenti e dërgon atë figurë te {provider} bashkë me përshkrimin, që rezultati t’i ngjajë.',
   'img.noReferences':
@@ -635,7 +643,11 @@ const sq: Catalog = {
   'od.consentAsk': 'Të shkarkohet {model} në këtë pajisje?',
   'od.consentWhat':
     '{size} nga Hugging Face (huggingface.co), ruhen në këtë shfletues në këtë pajisje. Punon këtu: regjistrimet tuaja dhe teksti i skedarëve dhe bisedave tuaja nuk dërgohen askund për të. Ajo që prodhon vazhdon si gjithçka që shkruani: një transkriptim në mesazhin tuaj, pjesët që gjen një kërkim te modeli i bisedës. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
+  'od.consentImages':
+    '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 384 × 384 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
   'od.license': 'Licenca: {license}.',
+  'od.imageLicence':
+    '{license}: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Shtojca A - mes tyre përdorimi ushtarak, dëmtimi i të miturve, ngacmimi, dezinformimi dhe diskriminimi.',
   'od.heavy':
     'Një model i madh për këtë pajisje: në një iPhone, ose në një pajisje me pak memorie, shfletuesi mund ta mbyllë skedën ndërsa punon. Provojeni fillimisht me diçka të shkurtër.',
   'od.download': 'Shkarko ({size})',
@@ -669,6 +681,8 @@ const sq: Catalog = {
     'Të fshihet {model} ({size}) nga kjo pajisje? Kërkimi sipas kuptimit fiket dhe vektorët e tij fshihen. Mund ta shkarkoni përsëri dhe ta ndizni.',
   'od.deleteAskVoice':
     'Të fshihet {model} ({size}) nga kjo pajisje? Njohja e të folurit në këtë pajisje ndalon derisa ta shkarkoni përsëri - asnjë ofrues nuk e merr përsipër.',
+  'od.deleteAskImages':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Figurat në këtë pajisje ndalen derisa ta shkarkoni përsëri - asnjë ofrues nuk e zë vendin.',
   'od.errMissing':
     'Mesazhi zanor nuk u transkriptua dot: modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri).',
   'od.errTimeout':

@@ -24,6 +24,13 @@ export type DeviceRequest =
       samples: Float32Array
       language?: string
     }
+  | {
+      rid: number
+      op: 'image'
+      model: DeviceModelId
+      /** The picture's description, as `generate_image` was given it. */
+      prompt: string
+    }
 
 /** Why a request failed, by kind only. */
 export type DeviceFailure =
@@ -42,8 +49,14 @@ export type DeviceFailure =
 
 export type DeviceResponse =
   | { rid: number; op: 'progress'; loaded: number; total: number }
-  | { rid: number; op: 'ok'; vectors?: number[][]; text?: string }
+  | { rid: number; op: 'ok'; vectors?: number[][]; text?: string; image?: Uint8Array }
   | { rid: number; op: 'error'; kind: DeviceFailure }
+
+/** The longest description a picture is asked with (the core's `generate_image` takes 4,000). */
+export const MAX_PROMPT_CHARS = 4_000
+
+/** A picture the worker may hand back: a 384 × 384 PNG is well under a megabyte; 16 MB is a bound. */
+export const MAX_IMAGE_BYTES = 16 * 1024 * 1024
 
 const FAILURES: readonly DeviceFailure[] = ['download', 'aborted', 'missing', 'failed', 'no-gpu']
 
@@ -67,6 +80,7 @@ export const readResponse = (data: unknown): DeviceResponse | undefined => {
       (v): v is number[] => Array.isArray(v) && v.every((x) => typeof x === 'number'),
     )
   if (typeof m.text === 'string') out.text = m.text
+  if (m.image instanceof Uint8Array && m.image.byteLength <= MAX_IMAGE_BYTES) out.image = m.image
   return out
 }
 
@@ -90,6 +104,10 @@ export const readRequest = (data: unknown): DeviceRequest | undefined => {
       m.texts.every((t) => typeof t === 'string') &&
       (m.purpose === 'document' || m.purpose === 'query')
       ? { rid: m.rid, op: 'embed', model, texts: m.texts as string[], purpose: m.purpose }
+      : undefined
+  if (m.op === 'image')
+    return typeof m.prompt === 'string' && m.prompt.trim() && m.prompt.length <= MAX_PROMPT_CHARS
+      ? { rid: m.rid, op: 'image', model, prompt: m.prompt }
       : undefined
   if (m.op === 'transcribe')
     return m.samples instanceof Float32Array

@@ -255,6 +255,14 @@ export const en = {
   'img.picturesDraw': 'Always draw',
   'img.picturesNote':
     'Ask me: once per chat, the assistant asks whether to generate an image (it uses this key’s image quota) or to draw it as SVG.',
+  'img.deviceNote':
+    'Pictures are made by {model} on this device: the description is not sent anywhere, and it is free. A picture is 384 × 384 pixels and takes a few minutes; the chat shows how far it is, with Stop.',
+  'img.deviceOffer':
+    'Pictures can also be made on this device, with no provider and nothing sent: download {model} ({size}) below, then choose “{option}” above. It runs on the graphics chip and takes a few minutes a picture.',
+  'img.deviceAbsent':
+    'Pictures are set to be made on this device, but {model} is not here - deleted, cleared by the browser, or this is another device. Download it below, or choose a provider: until then no pictures are made.',
+  'img.deviceMaking': 'Making the picture on this device: {percent}%',
+  'img.deviceLoading': 'Loading {model} on this device…',
   'img.references':
     'For a picture of you or of something you show (an attached photo, a picture in your files), the assistant sends that picture to {provider} with the prompt, so that the result looks like it.',
   'img.noReferences':
@@ -656,7 +664,11 @@ export const en = {
   'od.consentAsk': 'Download {model} to this device?',
   'od.consentWhat':
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: your recordings and the text of your files and chats are not sent anywhere for it. What it makes goes on like anything you write: a transcript into your message, the passages a search finds to the chat’s model. Its runtime ({runtime}) comes from this site.',
+  'od.consentImages':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 384 × 384 pixels in a few minutes. Its runtime ({runtime}) comes from this site. The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.',
   'od.license': 'Licence: {license}.',
+  'od.imageLicence':
+    '{license}: any lawful use, commercial too, but not the uses its Attachment A forbids - among them military use, harming minors, harassment, disinformation and discrimination.',
   'od.heavy':
     'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
   'od.download': 'Download ({size})',
@@ -689,6 +701,8 @@ export const en = {
     'Delete {model} ({size}) from this device? Search by meaning turns off and its vectors are deleted. You can download it again and turn it back on.',
   'od.deleteAskVoice':
     'Delete {model} ({size}) from this device? Speech to text on this device stops until you download it again - no provider takes over.',
+  'od.deleteAskImages':
+    'Delete {model} ({size}) from this device? Pictures on this device stop until you download it again - no provider takes over.',
   'od.errMissing':
     'The voice message could not be transcribed: the model is not on this device (download it in Settings → Voice).',
   'od.errTimeout':

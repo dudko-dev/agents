@@ -711,6 +711,7 @@ export interface DeviceModelsLabels {
   showFewer: string
   /** The sections' headings (when the list has more than one). */
   groupChat: string
+  groupImages: string
   groupSpeechToText: string
   groupTextToSpeech: string
   groupEmbeddings: string
@@ -1289,6 +1290,7 @@ export const defaultLabels: AgentLabels = {
     showAll: 'Show all models',
     showFewer: 'Show fewer models',
     groupChat: 'Chat',
+    groupImages: 'Images',
     groupSpeechToText: 'Speech to text',
     groupTextToSpeech: 'Text to speech',
     groupEmbeddings: 'Search by meaning',

@@ -242,6 +242,14 @@ const sk: Catalog = {
   'img.picturesDraw': 'Vždy kresliť',
   'img.picturesNote':
     '„Opýtať sa ma“: raz za chat sa asistent opýta, či má obrázok vygenerovať (čerpá kvótu obrázkov tohto kľúča), alebo ho nakresliť ako SVG.',
+  'img.deviceNote':
+    'Obrázky vytvára {model} v tomto zariadení: popis sa nikam neposiela a je to zadarmo. Obrázok má 384 × 384 pixelov a trvá niekoľko minút; chat ukazuje, ako ďaleko je, s tlačidlom Zastaviť.',
+  'img.deviceOffer':
+    'Obrázky sa dajú vytvárať aj v tomto zariadení, bez poskytovateľa a bez odosielania: stiahnite {model} ({size}) nižšie a potom hore zvoľte „{option}“. Beží na grafickom čipe a jeden obrázok trvá niekoľko minút.',
+  'img.deviceAbsent':
+    'Obrázky sa majú vytvárať v tomto zariadení, ale {model} tu nie je - bol odstránený, vymazal ho prehliadač, alebo ide o iné zariadenie. Stiahnite ho nižšie alebo zvoľte poskytovateľa: dovtedy sa obrázky nevytvárajú.',
+  'img.deviceMaking': 'Obrázok sa vytvára v tomto zariadení: {percent} %',
+  'img.deviceLoading': 'Načítava sa {model} v tomto zariadení…',
   'img.references':
     'Pri obrázku s vami alebo s niečím, čo ukážete (priložená fotka, obrázok z vašich súborov), asistent pošle tento obrázok spolu s popisom službe {provider}, aby sa mu výsledok podobal.',
   'img.noReferences':
@@ -641,7 +649,11 @@ const sk: Catalog = {
   'od.consentAsk': 'Stiahnuť {model} do tohto zariadenia?',
   'od.consentWhat':
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu: vaše nahrávky a text vašich súborov a četov sa kvôli nemu nikam neposielajú. Čo vytvorí, ide ďalej ako všetko, čo napíšete: prepis do vašej správy, pasáže, ktoré nájde hľadanie, modelu četu. Jeho behové prostredie ({runtime}) pochádza z tohto webu.',
+  'od.consentImages':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na grafickom čipe: popisy vašich obrázkov sa nikam neposielajú a je to zadarmo. Za niekoľko minút vytvorí štvorcový obrázok 384 × 384 pixelov. Jeho behové prostredie ({runtime}) pochádza z tejto stránky. Vytvorený obrázok ide ďalej ako každý obrázok: k modelu chatu, ak číta obrázky.',
   'od.license': 'Licencia: {license}.',
+  'od.imageLicence':
+    '{license}: akékoľvek zákonné použitie, aj komerčné, ale nie použitia, ktoré zakazuje jeho príloha A - medzi nimi vojenské použitie, ubližovanie maloletým, obťažovanie, dezinformácie a diskriminácia.',
   'od.heavy':
     'Veľký model pre toto zariadenie: na iPhone alebo zariadení s malou pamäťou môže prehliadač kartu počas behu zavrieť. Skúste ho najprv na niečom krátkom.',
   'od.download': 'Stiahnuť ({size})',
@@ -674,6 +686,8 @@ const sk: Catalog = {
     'Vymazať {model} ({size}) z tohto zariadenia? Hľadanie podľa významu sa vypne a jeho vektory sa vymažú. Môžete ho stiahnuť znova a zapnúť.',
   'od.deleteAskVoice':
     'Vymazať {model} ({size}) z tohto zariadenia? Rozpoznávanie reči v tomto zariadení skončí, kým ho znova nestiahnete - žiadny poskytovateľ ho nenahradí.',
+  'od.deleteAskImages':
+    'Odstrániť {model} ({size}) z tohto zariadenia? Obrázky v tomto zariadení sa zastavia, kým ho znova nestiahnete - žiadny poskytovateľ ich neprevezme.',
   'od.errMissing':
     'Hlasovú správu sa nepodarilo prepísať: model nie je v tomto zariadení (stiahnite ho v Nastavenia → Hlas).',
   'od.errTimeout':

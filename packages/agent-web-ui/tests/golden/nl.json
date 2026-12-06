@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Alle modellen tonen",
  "deviceModels.showFewer": "Minder modellen tonen",
  "deviceModels.groupChat": "Chat",
+ "deviceModels.groupImages": "Afbeeldingen",
  "deviceModels.groupSpeechToText": "Spraak naar tekst",
  "deviceModels.groupTextToSpeech": "Tekst naar spraak",
  "deviceModels.groupEmbeddings": "Zoeken op betekenis",

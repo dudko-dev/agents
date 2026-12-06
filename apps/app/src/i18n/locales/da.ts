@@ -237,6 +237,14 @@ const da: Catalog = {
   'img.picturesDraw': 'Tegn altid',
   'img.picturesNote':
     '»Spørg mig«: én gang pr. chat spørger assistenten, om den skal generere et billede (det bruger denne nøgles billedkvote) eller tegne det som SVG.',
+  'img.deviceNote':
+    'Billeder laves af {model} på denne enhed: beskrivelsen sendes ingen steder hen, og det er gratis. Et billede er 384 × 384 pixel og tager et par minutter; chatten viser, hvor langt det er, med Stop.',
+  'img.deviceOffer':
+    'Billeder kan også laves på denne enhed, uden udbyder og uden at sende noget: hent {model} ({size}) nedenfor, og vælg så “{option}” ovenfor. Den kører på grafikchippen og tager et par minutter pr. billede.',
+  'img.deviceAbsent':
+    'Billeder skal laves på denne enhed, men {model} er her ikke - slettet, ryddet af browseren, eller det er en anden enhed. Hent den nedenfor, eller vælg en udbyder: indtil da laves der ingen billeder.',
+  'img.deviceMaking': 'Billedet laves på denne enhed: {percent} %',
+  'img.deviceLoading': 'Indlæser {model} på denne enhed…',
   'img.references':
     'Til et billede af dig eller af noget, du viser (et vedhæftet foto, et billede fra dine filer), sender assistenten billedet til {provider} sammen med beskrivelsen, så resultatet ligner det.',
   'img.noReferences':
@@ -630,7 +638,11 @@ const da: Catalog = {
   'od.consentAsk': 'Hent {model} til denne enhed?',
   'od.consentWhat':
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her: dine optagelser og teksten i dine filer og chats sendes ingen steder hen for den. Det, den laver, går videre som alt, hvad du skriver: en transskription ind i din besked, de passager en søgning finder til chattens model. Dens afviklingsmiljø ({runtime}) kommer fra dette websted.',
+  'od.consentImages':
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: beskrivelserne af dine billeder sendes ingen steder hen, og det er gratis. Den laver et kvadratisk billede på 384 × 384 pixel på et par minutter. Dens kørselsmiljø ({runtime}) kommer fra dette websted. Billedet, den laver, går videre som ethvert billede: til chattens model, hvis den læser billeder.',
   'od.license': 'Licens: {license}.',
+  'od.imageLicence':
+    '{license}: enhver lovlig brug, også kommerciel, men ikke de former for brug, som bilag A forbyder - blandt andet militær brug, skade på mindreårige, chikane, desinformation og diskrimination.',
   'od.heavy':
     'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
   'od.download': 'Hent ({size})',
@@ -663,6 +675,8 @@ const da: Catalog = {
     'Slet {model} ({size}) fra denne enhed? Søgning efter betydning slås fra, og dens vektorer slettes. Du kan hente den igen og slå den til.',
   'od.deleteAskVoice':
     'Slet {model} ({size}) fra denne enhed? Talegenkendelse på denne enhed stopper, til du henter den igen - ingen udbyder tager over.',
+  'od.deleteAskImages':
+    'Slet {model} ({size}) fra denne enhed? Billeder på denne enhed stopper, indtil du henter den igen - ingen udbyder tager over.',
   'od.errMissing':
     'Talebeskeden kunne ikke transskriberes: modellen er ikke på denne enhed (hent den under Indstillinger → Stemme).',
   'od.errTimeout':

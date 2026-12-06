@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Näytä kaikki mallit",
  "deviceModels.showFewer": "Näytä vähemmän malleja",
  "deviceModels.groupChat": "Keskustelu",
+ "deviceModels.groupImages": "Kuvat",
  "deviceModels.groupSpeechToText": "Puhe tekstiksi",
  "deviceModels.groupTextToSpeech": "Tekstistä puheeksi",
  "deviceModels.groupEmbeddings": "Haku merkityksen mukaan",

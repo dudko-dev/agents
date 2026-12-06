@@ -96,7 +96,7 @@ export const pickDeviceModelsOptions = (
 }
 
 const FITS = new Set(['ok', 'heavy', 'unknown', 'too-big', 'unsupported'])
-const GROUPS = new Set(['chat', 'speech-to-text', 'text-to-speech', 'embeddings'])
+const GROUPS = new Set(['chat', 'images', 'speech-to-text', 'text-to-speech', 'embeddings'])
 const PHASES = new Set<DeviceModelPhase>([
   'absent',
   'partial',

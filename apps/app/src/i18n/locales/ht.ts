@@ -233,6 +233,14 @@ const ht: Catalog = {
   'img.picturesDraw': 'Toujou desinen',
   'img.picturesNote':
     '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (sa sèvi ak kota imaj kle sa a) oswa desinen l an SVG.',
+  'img.deviceNote':
+    'Se {model} ki fè imaj yo sou aparèy sa a: deskripsyon an pa voye okenn kote, epi li gratis. Yon imaj gen 384 × 384 piksèl epi li pran kèk minit; chat la montre kote li rive, ak Kanpe.',
+  'img.deviceOffer':
+    'Ou ka fè imaj sou aparèy sa a tou, san founisè epi san voye anyen: telechaje {model} ({size}) anba a, apre sa chwazi “{option}” anlè a. Li mache sou chip grafik la epi li pran kèk minit pou chak imaj.',
+  'img.deviceAbsent':
+    'Imaj yo dwe fèt sou aparèy sa a, men {model} pa la - yo efase l, navigatè a netwaye l, oswa se yon lòt aparèy. Telechaje l anba a, oswa chwazi yon founisè: jiska lè sa a pa gen imaj ki fèt.',
+  'img.deviceMaking': 'N ap fè imaj la sou aparèy sa a: {percent}%',
+  'img.deviceLoading': 'N ap chaje {model} sou aparèy sa a…',
   'img.references':
     'Pou yon imaj ou oswa yon bagay ou montre (yon foto ou tache, yon imaj nan fichye ou), asistan an voye imaj sa a bay {provider} ansanm ak deskripsyon an, pou rezilta a sanble l.',
   'img.noReferences':
@@ -618,7 +626,11 @@ const ht: Catalog = {
   'od.consentAsk': 'Telechaje {model} sou aparèy sa a?',
   'od.consentWhat':
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la: anrejistreman ou yo ak tèks fichye ak chat ou yo pa voye okenn kote pou li. Sa li fè kontinye wout li tankou tout sa ou ekri: yon transkripsyon nan mesaj ou, pasaj yon rechèch jwenn yo ale bay modèl chat la. Motè li ({runtime}) soti nan sit sa a.',
+  'od.consentImages':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 384 × 384 piksèl nan kèk minit. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a. Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.',
   'od.license': 'Lisans: {license}.',
+  'od.imageLicence':
+    '{license}: nenpòt itilizasyon legal, menm komèsyal, men pa itilizasyon Aneks A li entèdi yo - pami yo itilizasyon militè, fè minè mal, arasman, dezenfòmasyon ak diskriminasyon.',
   'od.heavy':
     'Yon gwo modèl pou aparèy sa a: sou yon iPhone, oswa yon aparèy ki gen ti memwa, navigatè a ka fèmen onglè a pandan l ap mache. Eseye l sou yon bagay kout anvan.',
   'od.download': 'Telechaje ({size})',
@@ -651,6 +663,8 @@ const ht: Catalog = {
     'Efase {model} ({size}) sou aparèy sa a? Rechèch pa sans ap fèmen epi y ap efase vektè li yo. Ou ka telechaje l ankò epi limen l.',
   'od.deleteAskVoice':
     'Efase {model} ({size}) sou aparèy sa a? Rekonesans vwa sou aparèy sa a ap kanpe jiskaske ou telechaje l ankò - okenn founisè pa pran plas li.',
+  'od.deleteAskImages':
+    'Efase {model} ({size}) sou aparèy sa a? Imaj sou aparèy sa a kanpe jiskaske ou telechaje l ankò - okenn founisè pa pran plas li.',
   'od.errMissing':
     'Yo pa t ka transkri mesaj vokal la: modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa).',
   'od.errTimeout':

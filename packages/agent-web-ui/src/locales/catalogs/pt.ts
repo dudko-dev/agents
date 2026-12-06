@@ -434,6 +434,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Conversa',
   'dm.groupSpeechToText': 'Fala para texto',
   'dm.groupTextToSpeech': 'Texto para voz',
+  'dm.groupImages': 'Imagens',
   'dm.groupEmbeddings': 'Pesquisa por significado',
   'dm.groupOther': 'Outros modelos',
 }

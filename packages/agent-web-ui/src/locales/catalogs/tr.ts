@@ -395,6 +395,7 @@ export const catalog: AgentLabelCatalog = {
   'dm.groupChat': 'Sohbet',
   'dm.groupSpeechToText': 'Konuşmadan metne',
   'dm.groupTextToSpeech': 'Metinden konuşmaya',
+  'dm.groupImages': 'Görseller',
   'dm.groupEmbeddings': 'Anlama göre arama',
   'dm.groupOther': 'Diğer modeller',
 }

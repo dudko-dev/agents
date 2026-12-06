@@ -845,6 +845,7 @@
  "deviceModels.showAll": "Shfaq të gjitha modelet",
  "deviceModels.showFewer": "Shfaq më pak modele",
  "deviceModels.groupChat": "Bisedë",
+ "deviceModels.groupImages": "Figura",
  "deviceModels.groupSpeechToText": "Nga zëri në tekst",
  "deviceModels.groupTextToSpeech": "Tekst në të folur",
  "deviceModels.groupEmbeddings": "Kërkim sipas kuptimit",

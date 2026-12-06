@@ -247,6 +247,14 @@ const ca: Catalog = {
   'img.picturesDraw': 'Dibuixa-la sempre',
   'img.picturesNote':
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (fa servir la quota d’imatges d’aquesta clau) o dibuixar-la en SVG.',
+  'img.deviceNote':
+    'Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 384 × 384 píxels i triga uns minuts; el xat mostra com va, amb Atura.',
+  'img.deviceOffer':
+    'Les imatges també es poden fer en aquest dispositiu, sense proveïdor i sense enviar res: baixeu {model} ({size}) a sota i després trieu «{option}» a dalt. Funciona amb el xip gràfic i triga uns minuts per imatge.',
+  'img.deviceAbsent':
+    'Les imatges s’han de fer en aquest dispositiu, però {model} no hi és: s’ha suprimit, el navegador l’ha esborrat o és un altre dispositiu. Baixeu-lo a sota o trieu un proveïdor: fins aleshores no es fa cap imatge.',
+  'img.deviceMaking': 'S’està fent la imatge en aquest dispositiu: {percent} %',
+  'img.deviceLoading': 'S’està carregant {model} en aquest dispositiu…',
   'img.references':
     'Per a una imatge teva o d’alguna cosa que mostres (una foto adjunta, una imatge dels teus fitxers), l’assistent envia aquesta imatge a {provider} juntament amb la descripció, perquè el resultat s’hi assembli.',
   'img.noReferences':
@@ -650,7 +658,11 @@ const ca: Catalog = {
   'od.consentAsk': 'Voleu baixar {model} a aquest dispositiu?',
   'od.consentWhat':
     '{size} de Hugging Face (huggingface.co), desats en aquest navegador d’aquest dispositiu. Funciona aquí: les vostres gravacions i el text dels vostres fitxers i xats no s’envien enlloc per a això. El que produeix continua com tot el que escriviu: una transcripció al vostre missatge, els fragments que troba una cerca al model del xat. L’entorn d’execució ({runtime}) ve d’aquest lloc.',
+  'od.consentImages':
+    '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 384 × 384 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
   'od.license': 'Llicència: {license}.',
+  'od.imageLicence':
+    '{license}: qualsevol ús lícit, també comercial, però no els usos que prohibeix el seu annex A, entre ells l’ús militar, fer mal a menors, l’assetjament, la desinformació i la discriminació.',
   'od.heavy':
     'Un model gran per a aquest dispositiu: en un iPhone, o un dispositiu amb poca memòria, el navegador pot tancar la pestanya mentre funciona. Proveu-lo primer amb alguna cosa curta.',
   'od.download': 'Baixa ({size})',
@@ -684,6 +696,8 @@ const ca: Catalog = {
     'Voleu esborrar {model} ({size}) d’aquest dispositiu? La cerca per significat es desactiva i els seus vectors s’esborren. El podeu tornar a baixar i tornar-la a activar.',
   'od.deleteAskVoice':
     'Voleu esborrar {model} ({size}) d’aquest dispositiu? El reconeixement de veu en aquest dispositiu s’atura fins que el torneu a baixar - cap proveïdor no el substitueix.',
+  'od.deleteAskImages':
+    'Voleu suprimir {model} ({size}) d’aquest dispositiu? Les imatges en aquest dispositiu s’aturen fins que el torneu a baixar; cap proveïdor no en pren el relleu.',
   'od.errMissing':
     'No s’ha pogut transcriure el missatge de veu: el model no és en aquest dispositiu (baixeu-lo a Configuració → Veu).',
   'od.errTimeout':
