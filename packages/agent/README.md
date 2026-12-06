@@ -2259,7 +2259,7 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 | `maxToolCalls` | Cap on tool calls per run; further calls fail with "tool-call budget exhausted" and the run goes to synthesis. |
 | `maxPlanSteps` | Hard cap on plan steps (initial and revised). Default `8`. |
 | `thinking` / `stageThinking` | Reasoning for every stage / per stage (`planner`, `executor`, `replanner`, `synthesizer`). See [Thinking](#thinking-reasoning). |
-| `compaction` | `{ auto?, contextWindowTokens?, thresholdTokens?, keepRecentTurns?, keepRecentSteps?, summaryMaxTokens?, maxToolOutputChars? }`. See [Compaction](#compaction). |
+| `compaction` | `{ auto?, contextWindowTokens?, thresholdRatio?, thresholdTokens?, keepRecentTurns?, keepRecentSteps?, summaryMaxTokens?, maxToolOutputChars? }` - auto, at 85% of the window (`thresholdRatio` 0.85). See [Compaction](#compaction). |
 | `skills` | `ISkill[]` — see [Skills](#skills). |
 | `toolApproval` | `{ mode?, rules?, onRequest?, timeoutMs? }` — default autopilot; a question waits `timeoutMs` for a decision (default `300000`; `0` or `Infinity` = until the run is stopped). See [Tool approval](#tool-approval-and-autopilot). |
 | `llmTimeoutMs` / `llmMaxRetries` | Per-LLM-call timeout (for the executor: the whole step, its tool calls included; stopped while a tool call waits for a person - see [Tool approval](#tool-approval-and-autopilot)) and retry budget. |
