@@ -21,6 +21,8 @@ import {
 } from '../../device-models/models.ts'
 import { deviceModelsBuilt, useDeviceModel, useWebgpu } from '../../device-models/client.ts'
 import { DeviceModel } from './DeviceModel.tsx'
+import { OwnVoices } from './OwnVoices.tsx'
+import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
 
 /** A language's name in the UI language (`ru` → "русский"), or its code where the browser has none. */
@@ -121,7 +123,9 @@ export default function VoiceSection({
   const { t, locale } = useI18n()
   const voices = useSpeechVoices()
   const sttAble = connected.filter(canTranscribe)
-  const ttsAble = connected.filter(canSpeak)
+  // The local server reads aloud only with a speech model in its listing (`onlyListed`).
+  const { listings } = useListings(connected)
+  const ttsAble = connected.filter((id) => canSpeak(id, listings))
   const stt = voice.stt
   const tts = voice.tts
   const providerName = stt.provider ? PROVIDERS[stt.provider].label : ''
@@ -129,6 +133,8 @@ export default function VoiceSection({
   const sttCost = stt.provider ? PROVIDERS[stt.provider].transcription?.cost : undefined
   const ttsCost = tts.provider ? PROVIDERS[tts.provider].speech?.cost : undefined
   const ttsVoices = tts.provider ? (PROVIDERS[tts.provider].speech?.voices ?? []) : []
+  // The local server's voices also the person's own - a cloned one says so.
+  const ownVoices = tts.provider === 'local' ? voice.ownVoices : []
   const canBrowser = browserRecognizes()
   const canRead = speechSynthesisSupported()
   const ofLanguage = voicesOf(voices, locale)
@@ -401,11 +407,20 @@ export default function VoiceSection({
                     value={tts.voice}
                     onChange={(e) => voice.onTtsVoice(e.target.value || undefined)}
                   >
-                    {ttsVoices.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
+                    {ownVoices.map((v) => (
+                      <option key={`own:${v.name}`} value={v.name}>
+                        {v.cloned
+                          ? t('own.cloned', { name: v.name })
+                          : t('own.onServer', { name: v.name })}
                       </option>
                     ))}
+                    {ttsVoices
+                      .filter((v) => !ownVoices.some((o) => o.name === v))
+                      .map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <p className="note" data-testid="tts-sends">
@@ -417,6 +432,11 @@ export default function VoiceSection({
           </>
         )}
       </div>
+      <OwnVoices
+        localConnected={connected.includes('local')}
+        voices={voice.ownVoices}
+        onVoices={voice.onOwnVoices}
+      />
     </section>
   )
 }

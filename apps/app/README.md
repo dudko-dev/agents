@@ -766,6 +766,53 @@ On an iPhone Safari records AAC in MP4 (`audio/mp4`): the app sends it as such, 
 transcribed such a file live (2026-11-29, a converted clip - not a recording made on a device;
 the app on iOS, installed or not, has not been tried).
 
+### A voice of your own (your server, your consent)
+
+With the **Local server** connected and a speech model on it, read aloud can use your own server
+(`POST /v1/audio/speech`, OpenAI's shape): the app finds the model by its name in the server's
+list (`tts-1` / `tts-1-hd`, Qwen3-TTS, VoxCPM, Chatterbox, CosyVoice, Kokoro, …) or you name it in
+the server's form ("Speech model"). Speech may run on another server of yours ("Speech on another
+server": its address by the same rules as the chat's - http only at `localhost` / `127.0.0.1`);
+that server never gets the chat server's key. Settings → Voice → **A voice of your own** adds a
+voice to that server:
+
+- **Made from a clip** - recorded with the mic (up to 30 seconds) or an audio file (10 MB at most),
+  sent to your server's own voice API: vLLM-Omni's `POST /v1/audio/voices` (`audio_sample`, `name`,
+  `consent`) or Chatterbox TTS API's `POST /v1/voices` (`voice_file`, `voice_name`). The voice is
+  then a name your server reads with (`voice: <name>`).
+- **A voice your server already has** - its name (openedai-speech's `voice_to_speaker.yaml` with an
+  XTTS v2 clip, Chatterbox TTS Server's predefined voices, a CosyVoice speaker). Nothing is sent.
+
+The rules, each in the code and tested (`tests/voice-clone.test.ts`, `e2e/voice-clone.spec.ts`):
+
+- **Consent first.** Before anything is recorded or picked, you tick: "This is my own voice, or the
+  speaker has given me permission to copy theirs." Until then Record, "Choose an audio file" and
+  "Make the voice" are disabled and the microphone is not asked for; the function that sends a
+  clip refuses without it, before any request; unticking drops a clip already made. vLLM-Omni is
+  told the consent was confirmed in the app (`consent: confirmed-in-app:<date>`).
+- **Your server only.** The clip goes to the address shown above the form - the local server's,
+  or its speech server's - and nowhere else; every request goes through the same guard as the
+  chat (nothing outside that address, no redirect, no cookies). Nothing goes to us or to any
+  cloud provider.
+- **Kept only if you choose.** By default the clip is gone once the voice is made. "Keep the clip
+  on this device" keeps it in this browser only (a database of its own, `agent-app-voices` - not
+  your files, never in a backup), and it is deleted with the voice. "Delete everything" deletes it.
+- **Labelled.** A voice made from a clip is "(cloned)" in the voice list and in its row; one your
+  server had is "(on your server)".
+- **Delete** asks first, deletes the clip kept here, and asks your server to delete the voice
+  (`DELETE /v1/audio/voices/<name>` or `/v1/voices/<name>`); when the server does not answer, the
+  app says the voice may still be there. A voice your server already had is only removed from the
+  list.
+- **When the server does not answer** while you press Listen, the answer is read with this device's
+  voice instead, and the chat says so; any other failure (the server answered with an error) is
+  said as it is.
+
+A backup carries the list of your voices' names (in the settings), never a clip. Not offered:
+cloud voice cloning - the speech models the app has for OpenAI and Google take their built-in
+voices by name only, and no provider was added for it (whether an account of theirs can make a
+custom voice was not checked). Not checked by
+the tests: a real vLLM-Omni, Chatterbox or openedai-speech server, and how a cloned voice sounds.
+
 ### What the Content-Security-Policy gives up for this
 
 Before, `/app/*` could connect only to the model providers' hosts. A server a person adds is any

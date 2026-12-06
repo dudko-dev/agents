@@ -112,7 +112,11 @@ describe('who can: transcription and speech where the AI SDK has the model and a
   test('Google and OpenAI transcribe and speak, OpenRouter transcribes; the others do not (no audio API, or none a page may call)', () => {
     const able = PROVIDER_ORDER.filter(canTranscribe)
     assert.deepEqual(able, ['google', 'openai', 'openrouter'])
-    assert.deepEqual(PROVIDER_ORDER.filter(canSpeak), ['google', 'openai'])
+    assert.deepEqual(
+      PROVIDER_ORDER.filter((p) => canSpeak(p)),
+      ['google', 'openai'],
+      'the local server only with a listed speech model',
+    )
     for (const p of ['anthropic', 'deepseek', 'kimi', 'qwen'] as const) {
       assert.equal(PROVIDERS[p].capabilities.transcription, undefined, p)
       assert.equal(PROVIDERS[p].transcription, undefined, p)

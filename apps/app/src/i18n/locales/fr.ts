@@ -49,6 +49,12 @@ const fr: Catalog = {
   'key.imageModelHint':
     'Le modèle de votre serveur qui crée des images (POST /v1/images/generations). Vide : un modèle dont le nom l’indique est trouvé dans sa liste.',
   'key.imageEdits': 'Images de référence',
+  'key.speechModel': 'Modèle vocal (facultatif)',
+  'key.speechModelHint':
+    'Le modèle avec lequel votre serveur lit à voix haute (POST /v1/audio/speech), par exemple tts-1-hd. Vide : un modèle dont le nom l’indique est trouvé dans sa liste.',
+  'key.voiceUrl': 'Adresse du serveur vocal (facultatif)',
+  'key.voiceUrlHint':
+    'Si la voix tourne sur un autre de vos serveurs (openedai-speech, Chatterbox, vLLM-Omni) : son adresse, selon les mêmes règles. Il ne reçoit aucune clé. Vide : ce serveur.',
   'region.international': 'International',
   'region.singapore': 'International (Singapour)',
   'region.china': 'Chine',
@@ -323,6 +329,9 @@ const fr: Catalog = {
   'voice.cannotRead':
     'Ce navigateur ne sait pas lire à voix haute. Choisissez la voix d’un fournisseur, ou un autre navigateur.',
   'voice.failed': 'La parole en texte n’a pas marché : {reason}',
+  'voice.ttsCostLocal': 'Gratuit : votre propre serveur lit.',
+  'voice.readFallback':
+    'Votre serveur n’a pas répondu : cette réponse est lue avec la voix de cet appareil.',
   'voice.readFailed': 'La lecture à voix haute n’a pas marché : {reason}',
   'voice.notTranscript':
     'Le modèle n’a pas répondu par une transcription de ce qui a été dit : choisissez un autre modèle de parole en texte dans Réglages → Voix.',
@@ -449,6 +458,46 @@ const fr: Catalog = {
   'bk.restart': 'Redémarrer l’app',
   // ── skills and MCP servers ──
   'set.tabApp': 'Application et données',
+  'own.title': 'Une voix à vous',
+  'own.lead':
+    'Les réponses peuvent être lues avec une voix à vous : votre serveur ({server}) la crée à partir d’un court extrait de votre voix, ou utilise une voix qu’il a déjà. L’extrait va uniquement à ce serveur, à {url}, et nulle part ailleurs.',
+  'own.needServer':
+    'Connectez d’abord « {server} » (Réglages → Fournisseurs) pour ajouter une voix à vous.',
+  'own.how': 'Comment',
+  'own.howVllm': 'La créer à partir d’un extrait (vLLM-Omni)',
+  'own.howChatterbox': 'La créer à partir d’un extrait (Chatterbox TTS API)',
+  'own.howNamed': 'Une voix que mon serveur a déjà',
+  'own.name': 'Nom de la voix',
+  'own.nameHint':
+    'Lettres, chiffres, espaces, points, tirets ou traits de soulignement ; jusqu’à 40.',
+  'own.errTaken': 'Vous avez déjà une voix de ce nom.',
+  'own.consent': 'C’est ma propre voix, ou la personne qui parle m’a permis de copier la sienne.',
+  'own.consentFirst': 'Cochez d’abord la case ci-dessus : rien n’est enregistré ni envoyé avant.',
+  'own.record': 'Enregistrer',
+  'own.stop': 'Arrêter',
+  'own.pick': 'Choisir un fichier audio',
+  'own.clipHint': 'Jusqu’à {seconds} secondes, dans un endroit calme ; 10 Mo au plus.',
+  'own.keep': 'Garder l’extrait sur cet appareil',
+  'own.keepHint':
+    'Désactivé : l’extrait disparaît une fois la voix créée. Activé : gardé dans ce navigateur seulement (jamais dans une sauvegarde), et supprimé avec la voix.',
+  'own.create': 'Créer la voix',
+  'own.add': 'Ajouter la voix',
+  'own.created': 'La voix {name} est prête. Choisissez-la plus haut, sous Voix.',
+  'own.createdNotKept': 'La voix {name} est prête, mais ce navigateur n’a pas pu garder l’extrait.',
+  'own.failed': 'La voix n’a pas été créée. {reason}',
+  'own.errName':
+    'Donnez un nom à la voix : lettres, chiffres, espaces, points, tirets ou traits de soulignement, jusqu’à 40.',
+  'own.errClip': 'Enregistrez un extrait ou choisissez un fichier audio de 10 Mo au plus.',
+  'own.micRefused': 'Le micro n’a pas été autorisé.',
+  'own.cloned': '{name} (clonée)',
+  'own.onServer': '{name} (sur votre serveur)',
+  'own.kept': 'extrait gardé ici',
+  'own.deleteAsk':
+    'Supprimer {name} ? Son extrait est supprimé ici et votre serveur est prié de supprimer la voix.',
+  'own.deleted': '{name} est supprimée, ici et sur votre serveur.',
+  'own.deletedNamed': '{name} est retirée de cette liste ; la voix reste sur votre serveur.',
+  'own.deleteUnreached':
+    '{name} est supprimée ici, mais votre serveur n’a pas répondu : la voix y est peut-être encore.',
   'common.cancel': 'Annuler',
   'common.close': 'Fermer',
   'common.delete': 'Supprimer',

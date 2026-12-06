@@ -1521,6 +1521,23 @@ pnpm nx typecheck app && pnpm nx format:check app
     `tests/local.test.ts` ("pictures through the server", 7 mutation checks in the PR),
     `e2e/local-images.spec.ts` (b64_json and url, the chat and the files, errors in words, 320 px;
     `LSIMG_RENDERS=<dir>` writes the form, Settings → Images and the chat, dark, 320 / 390 / 1280).
+  - Read aloud and "A voice of your own" (the owner's "voice cloning", 2026-12-06): `local.speech`
+    with `onlyListed` (`canSpeak(id, listings)`, `resolveVoiceProvider({ listings })`), its model
+    found by id (`LOCAL_SPEECH_ID`) or named (`speechModel`); `@ai-sdk/openai`'s speech model at
+    `localVoiceBaseOf` (the `voiceUrl` field - checked by `checkLocalUrl` - else the base), its
+    fetch `guardedFetch` of that base, the key ONLY when it is the server itself
+    (`localVoiceKeyOf`; else `withoutAuthorization`). Voices: OpenAI's six names plus
+    `settings.ownVoices` (`voice-clone/own.ts`, `parseOwnVoices`; `providerVoice(…, own)` takes
+    them for `local` only). `voice-clone/server.ts`: `createServerVoice` - THE CONSENT GATE
+    (`consent !== true` → `VoiceConsentError` before anything, a security boundary) - then the
+    name / clip checks, then vLLM-Omni's `POST /audio/voices` or Chatterbox TTS API's
+    `POST /voices`; `deleteServerVoice` (404 = gone; `named` sends nothing). `voice-clone/clips.ts`:
+    the clip kept only on the person's choice, `STORAGE.voices` (in `DATABASES`, never a backup).
+    UI `ui/settings/OwnVoices.tsx` (the controls disabled until the consent is ticked; unticking
+    drops the clip). `withReadFallback` (`agent/voice.ts`): `VoiceServerUnreached`
+    (`[provider local no-answer]`) before anything was heard → the device's voice, said once
+    (`voice.readFallback`). Guards: `tests/voice-clone.test.ts` (10 mutation checks in the PR),
+    `e2e/voice-clone.spec.ts` (`LSVOICE_RENDERS=<dir>`). `LISTING_SCHEMA` 7.
   How to run each server for the app, what was checked (with the source and date) and what was
   not: the README's "A local server".
 - A new image provider: `ProviderDef.image` (`is`, `rank`, `references` - from its docs, dated -, `build`) with

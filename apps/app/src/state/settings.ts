@@ -1,3 +1,4 @@
+import { parseOwnVoices, type OwnVoice } from '../voice-clone/own.ts'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
@@ -140,6 +141,12 @@ export interface AppSettings {
   /** The device's voice (a `voiceURI`; one the browser no longer has is not used). */
   deviceVoice?: string
   /**
+   * The person's own voices on their local server (Settings → Voice, "A voice of your own":
+   * `voice-clone/own.ts`) - names and how each was made, never audio. Added without a version:
+   * absent = none.
+   */
+  ownVoices: OwnVoice[]
+  /**
    * Memory (Settings → Memory): the assistant knows the facts it keeps about the person in every
    * new chat, and can save and forget them (`memory/`). ON unless the person turns it off; off,
    * the agent gets neither the facts nor the tools - and what is kept stays until it is deleted.
@@ -206,6 +213,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceMessages: true,
   readAloud: true,
   readAloudEngine: 'device',
+  ownVoices: [],
   memory: true,
   localSearch: true,
   semanticSearch: false,
@@ -370,6 +378,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
     ...(speechModel ? { speechModel } : {}),
     ...(speechVoice ? { speechVoice } : {}),
     ...(deviceVoice ? { deviceVoice } : {}),
+    ownVoices: parseOwnVoices(value.ownVoices),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,

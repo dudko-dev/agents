@@ -48,6 +48,12 @@ const ro: Catalog = {
   'key.imageModelHint':
     'Modelul de pe serverul tău care face imagini (POST /v1/images/generations). Gol: se caută în listă unul al cărui nume o spune.',
   'key.imageEdits': 'Imagini de referință',
+  'key.speechModel': 'Model de vorbire (opțional)',
+  'key.speechModelHint':
+    'Modelul cu care serverul tău citește cu voce tare (POST /v1/audio/speech), de exemplu tts-1-hd. Gol: se caută în listă unul al cărui nume o spune.',
+  'key.voiceUrl': 'Adresa serverului de voce (opțional)',
+  'key.voiceUrlHint':
+    'Dacă vorbirea rulează pe alt server al tău (openedai-speech, Chatterbox, vLLM-Omni): adresa lui, după aceleași reguli. Nu primește nicio cheie. Gol: acest server.',
   'region.international': 'Internațional',
   'region.singapore': 'Internațional (Singapore)',
   'region.china': 'China',
@@ -318,6 +324,9 @@ const ro: Catalog = {
   'voice.cannotRead':
     'Acest browser nu poate citi cu voce tare. Alegeți vocea unui furnizor sau alt browser.',
   'voice.failed': 'Vorbirea în text nu a mers: {reason}',
+  'voice.ttsCostLocal': 'Gratuit: citește propriul tău server.',
+  'voice.readFallback':
+    'Serverul tău nu a răspuns, așa că acest răspuns e citit cu vocea acestui dispozitiv.',
   'voice.readFailed': 'Citirea cu voce tare nu a mers: {reason}',
   'voice.notTranscript':
     'Modelul nu a răspuns cu o transcriere a ce s-a spus: alegeți alt model de vorbire în text în Setări → Voce.',
@@ -441,6 +450,46 @@ const ro: Catalog = {
   'bk.restart': 'Reporniți aplicația',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicație și date',
+  'own.title': 'O voce a ta',
+  'own.lead':
+    'Răspunsurile pot fi citite cu o voce a ta: serverul tău ({server}) o face dintr-un clip scurt cu tine sau folosește o voce pe care o are deja. Clipul merge doar la acel server, la {url}, și nicăieri altundeva.',
+  'own.needServer':
+    'Conectează mai întâi „{server}” (Setări → Furnizori) ca să adaugi o voce a ta.',
+  'own.how': 'Cum',
+  'own.howVllm': 'Fă-o dintr-un clip (vLLM-Omni)',
+  'own.howChatterbox': 'Fă-o dintr-un clip (Chatterbox TTS API)',
+  'own.howNamed': 'O voce pe care serverul meu o are deja',
+  'own.name': 'Numele vocii',
+  'own.nameHint': 'Litere, cifre, spații, puncte, cratime sau liniuțe de subliniere; până la 40.',
+  'own.errTaken': 'Ai deja o voce cu acest nume.',
+  'own.consent': 'Este propria mea voce, sau vorbitorul mi-a dat permisiunea să o copiez pe a lui.',
+  'own.consentFirst':
+    'Bifează mai întâi caseta de mai sus: înainte nu se înregistrează și nu se trimite nimic.',
+  'own.record': 'Înregistrează',
+  'own.stop': 'Oprește',
+  'own.pick': 'Alege un fișier audio',
+  'own.clipHint': 'Până la {seconds} secunde, într-un loc liniștit; cel mult 10 MB.',
+  'own.keep': 'Păstrează clipul pe acest dispozitiv',
+  'own.keepHint':
+    'Oprit: clipul dispare după ce vocea e gata. Pornit: păstrat doar în acest browser (niciodată într-o copie de rezervă) și șters odată cu vocea.',
+  'own.create': 'Fă vocea',
+  'own.add': 'Adaugă vocea',
+  'own.created': 'Vocea {name} e gata. Alege-o mai sus, la Voce.',
+  'own.createdNotKept': 'Vocea {name} e gata, dar browserul nu a putut păstra clipul.',
+  'own.failed': 'Vocea nu a fost făcută. {reason}',
+  'own.errName':
+    'Dă-i vocii un nume: litere, cifre, spații, puncte, cratime sau liniuțe de subliniere, până la 40.',
+  'own.errClip': 'Înregistrează un clip sau alege un fișier audio de cel mult 10 MB.',
+  'own.micRefused': 'Microfonul nu a fost permis.',
+  'own.cloned': '{name} (clonată)',
+  'own.onServer': '{name} (pe serverul tău)',
+  'own.kept': 'clip păstrat aici',
+  'own.deleteAsk':
+    'Ștergi {name}? Clipul e șters aici, iar serverului tău i se cere să șteargă vocea.',
+  'own.deleted': '{name} a fost ștearsă, aici și pe serverul tău.',
+  'own.deletedNamed': '{name} a fost scoasă din listă; vocea rămâne pe serverul tău.',
+  'own.deleteUnreached':
+    '{name} a fost ștearsă aici, dar serverul tău nu a răspuns: vocea poate fi încă acolo.',
   'common.cancel': 'Anulează',
   'common.close': 'Închideți',
   'common.delete': 'Ștergeți',

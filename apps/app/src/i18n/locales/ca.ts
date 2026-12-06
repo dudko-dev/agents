@@ -48,6 +48,12 @@ const ca: Catalog = {
   'key.imageModelHint':
     'El model del teu servidor que crea imatges (POST /v1/images/generations). Buit: se’n cerca un a la llista amb un nom que ho indiqui.',
   'key.imageEdits': 'Imatges de referència',
+  'key.speechModel': 'Model de veu (opcional)',
+  'key.speechModelHint':
+    'El model amb què el teu servidor llegeix en veu alta (POST /v1/audio/speech), per exemple tts-1-hd. Buit: se’n cerca un a la llista amb un nom que ho indiqui.',
+  'key.voiceUrl': 'Adreça del servidor de veu (opcional)',
+  'key.voiceUrlHint':
+    'Si la veu funciona en un altre servidor teu (openedai-speech, Chatterbox, vLLM-Omni): la seva adreça, amb les mateixes regles. No rep cap clau. Buit: aquest servidor.',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'Xina',
@@ -320,6 +326,9 @@ const ca: Catalog = {
   'voice.cannotRead':
     'Aquest navegador no pot llegir en veu alta. Trieu la veu d’un proveïdor o un altre navegador.',
   'voice.failed': 'La veu a text no ha funcionat: {reason}',
+  'voice.ttsCostLocal': 'Gratis: llegeix el teu propi servidor.',
+  'voice.readFallback':
+    'El teu servidor no ha respost, així que aquesta resposta es llegeix amb la veu d’aquest dispositiu.',
   'voice.readFailed': 'La lectura en veu alta no ha funcionat: {reason}',
   'voice.notTranscript':
     'El model no ha respost amb una transcripció del que s’ha dit: trieu un altre model de veu a text a Configuració → Veu.',
@@ -444,6 +453,46 @@ const ca: Catalog = {
   'bk.restart': 'Reinicia l’app',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicació i dades',
+  'own.title': 'Una veu pròpia',
+  'own.lead':
+    'Les respostes es poden llegir amb una veu pròpia: el teu servidor ({server}) la crea a partir d’un clip curt teu, o fa servir una veu que ja té. El clip només va a aquest servidor, a {url}, i enlloc més.',
+  'own.needServer':
+    'Connecta primer «{server}» (Configuració → Proveïdors) per afegir una veu pròpia.',
+  'own.how': 'Com',
+  'own.howVllm': 'Crear-la a partir d’un clip (vLLM-Omni)',
+  'own.howChatterbox': 'Crear-la a partir d’un clip (Chatterbox TTS API)',
+  'own.howNamed': 'Una veu que el meu servidor ja té',
+  'own.name': 'Nom de la veu',
+  'own.nameHint': 'Lletres, xifres, espais, punts, guions o guions baixos; fins a 40.',
+  'own.errTaken': 'Ja tens una veu amb aquest nom.',
+  'own.consent':
+    'És la meva pròpia veu, o la persona que parla m’ha donat permís per copiar la seva.',
+  'own.consentFirst': 'Marca primer la casella de dalt: abans no s’enregistra ni s’envia res.',
+  'own.record': 'Enregistra',
+  'own.stop': 'Atura',
+  'own.pick': 'Tria un fitxer d’àudio',
+  'own.clipHint': 'Fins a {seconds} segons, en un lloc tranquil; 10 MB com a màxim.',
+  'own.keep': 'Desa el clip en aquest dispositiu',
+  'own.keepHint':
+    'Desactivat: el clip desapareix un cop creada la veu. Activat: es desa només en aquest navegador (mai en una còpia de seguretat) i s’esborra amb la veu.',
+  'own.create': 'Crea la veu',
+  'own.add': 'Afegeix la veu',
+  'own.created': 'La veu {name} és a punt. Tria-la a dalt, a Veu.',
+  'own.createdNotKept': 'La veu {name} és a punt, però aquest navegador no ha pogut desar el clip.',
+  'own.failed': 'No s’ha creat la veu. {reason}',
+  'own.errName':
+    'Posa un nom a la veu: lletres, xifres, espais, punts, guions o guions baixos, fins a 40.',
+  'own.errClip': 'Enregistra un clip o tria un fitxer d’àudio de fins a 10 MB.',
+  'own.micRefused': 'No s’ha permès el micròfon.',
+  'own.cloned': '{name} (clonada)',
+  'own.onServer': '{name} (al teu servidor)',
+  'own.kept': 'clip desat aquí',
+  'own.deleteAsk':
+    'Vols esborrar {name}? El clip s’esborra aquí i es demana al teu servidor que esborri la veu.',
+  'own.deleted': '{name} s’ha esborrat, aquí i al teu servidor.',
+  'own.deletedNamed': '{name} s’ha tret d’aquesta llista; la veu continua al teu servidor.',
+  'own.deleteUnreached':
+    '{name} s’ha esborrat aquí, però el teu servidor no ha respost: potser la veu encara hi és.',
   'common.cancel': 'Cancel·la',
   'common.close': 'Tanca',
   'common.delete': 'Esborra',

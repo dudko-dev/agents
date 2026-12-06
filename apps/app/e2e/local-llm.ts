@@ -45,6 +45,23 @@ export interface LocalLlmOptions {
   script?: (call: LocalLlmCall) => string
   /** Answer the images API: the picture (`png`) as `b64_json` or as a `url`, or fail with `status`. */
   images?: { png: Uint8Array; form: 'b64_json' | 'url'; status?: number }
+  /**
+   * Answer the speech API (`POST /v1/audio/speech`: this audio) and the voice APIs of vLLM-Omni
+   * (`/v1/audio/voices`) and Chatterbox TTS API (`/v1/voices`): make and delete a voice.
+   */
+  voice?: { audio: Uint8Array; type: string }
+}
+
+/** One call of the speech or voice APIs. */
+export interface LocalVoiceCall {
+  method: string
+  path: string
+  contentType: string | undefined
+  authorization: string | undefined
+  /** The body as text (JSON, or the multipart body: its field names and file names are in it). */
+  body: string
+  /** Its size in bytes (a clip's). */
+  bytes: number
 }
 
 /** One call of the images API. */
@@ -63,6 +80,7 @@ export interface LocalLlm {
   requests: LocalLlmRequest[]
   calls: LocalLlmCall[]
   images: LocalImageCall[]
+  voices: LocalVoiceCall[]
   close: () => Promise<void>
 }
 
@@ -96,6 +114,7 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
   const requests: LocalLlmRequest[] = []
   const calls: LocalLlmCall[] = []
   const images: LocalImageCall[] = []
+  const voices: LocalVoiceCall[] = []
   const made: Buffer[] = []
   const models = options.models ?? ['llama3.1:70b', 'qwen2.5:7b', 'llama3.2:3b']
   const script = options.script ?? (() => 'Hello from the local server.')
@@ -135,7 +154,7 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
         return res.end()
       }
       cors(res)
-      res.setHeader('access-control-allow-methods', 'GET, POST, OPTIONS')
+      res.setHeader('access-control-allow-methods', 'GET, POST, DELETE, OPTIONS')
       res.setHeader('access-control-allow-headers', 'authorization, content-type')
       res.writeHead(204)
       return res.end()
@@ -173,6 +192,27 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
         created: 1,
         data: [{ url: `http://127.0.0.1:${port}/generated-images/${made.length - 1}.png` }],
       })
+    }
+    if (
+      options.voice &&
+      (path === '/v1/audio/speech' ||
+        path.startsWith('/v1/audio/voices') ||
+        path.startsWith('/v1/voices'))
+    ) {
+      voices.push({
+        method: req.method ?? '',
+        path,
+        contentType: req.headers['content-type'],
+        authorization: req.headers.authorization,
+        body: text,
+        bytes: Buffer.byteLength(text),
+      })
+      if (path === '/v1/audio/speech') {
+        cors(res)
+        res.writeHead(200, { 'content-type': options.voice.type })
+        return res.end(Buffer.from(options.voice.audio))
+      }
+      return json(res, 200, { success: true })
     }
     const picture = /^\/generated-images\/(\d+)\.png$/.exec(path)
     if (req.method === 'GET' && picture && made[Number(picture[1])]) {
@@ -226,6 +266,7 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
     requests,
     calls,
     images,
+    voices,
     close: () =>
       new Promise<void>((ok) => {
         server.closeAllConnections()

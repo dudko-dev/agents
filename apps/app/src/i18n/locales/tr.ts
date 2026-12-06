@@ -47,6 +47,12 @@ const tr: Catalog = {
   'key.imageModelHint':
     'Sunucunuzda görsel üreten model (POST /v1/images/generations). Boş: listesinde adı bunu söyleyen bir model aranır.',
   'key.imageEdits': 'Örnek görseller',
+  'key.speechModel': 'Konuşma modeli (isteğe bağlı)',
+  'key.speechModelHint':
+    'Sunucunuzun sesli okuduğu model (POST /v1/audio/speech), örneğin tts-1-hd. Boş: listesinde adı bunu söyleyen bir model aranır.',
+  'key.voiceUrl': 'Ses sunucusu adresi (isteğe bağlı)',
+  'key.voiceUrlHint':
+    'Konuşma başka bir sunucunuzda çalışıyorsa (openedai-speech, Chatterbox, vLLM-Omni): onun adresi, aynı kurallarla. Ona anahtar gitmez. Boş: bu sunucu.',
   'region.international': 'Uluslararası',
   'region.singapore': 'Uluslararası (Singapur)',
   'region.china': 'Çin',
@@ -306,6 +312,8 @@ const tr: Catalog = {
   'voice.cannotRead':
     'Bu tarayıcı sesli okuyamıyor. Bir sağlayıcının sesini ya da başka bir tarayıcı seçin.',
   'voice.failed': 'Konuşmadan metne çalışmadı: {reason}',
+  'voice.ttsCostLocal': 'Ücretsiz: kendi sunucunuz okur.',
+  'voice.readFallback': 'Sunucunuz yanıt vermedi, bu yüzden bu yanıt bu cihazın sesiyle okunuyor.',
   'voice.readFailed': 'Sesli okuma çalışmadı: {reason}',
   'voice.notTranscript':
     'Model, söylenenin dökümüyle yanıt vermedi: Ayarlar → Ses bölümünden başka bir konuşmadan metne modeli seçin.',
@@ -431,6 +439,45 @@ const tr: Catalog = {
   'bk.restart': 'Uygulamayı yeniden başlat',
   // ── skills and MCP servers ──
   'set.tabApp': 'Uygulama ve veriler',
+  'own.title': 'Kendi sesiniz',
+  'own.lead':
+    'Yanıtlar kendi sesinizle okunabilir: sunucunuz ({server}) bunu sizden kısa bir kayıttan yapar ya da zaten sahip olduğu bir sesi kullanır. Kayıt yalnızca o sunucuya, {url} adresine gider, başka hiçbir yere gitmez.',
+  'own.needServer':
+    'Kendi sesinizi eklemek için önce “{server}” bağlantısını kurun (Ayarlar → Sağlayıcılar).',
+  'own.how': 'Nasıl',
+  'own.howVllm': 'Bir kayıttan yap (vLLM-Omni)',
+  'own.howChatterbox': 'Bir kayıttan yap (Chatterbox TTS API)',
+  'own.howNamed': 'Sunucumda zaten olan bir ses',
+  'own.name': 'Sesin adı',
+  'own.nameHint': 'Harfler, rakamlar, boşluklar, noktalar, tireler veya alt çizgiler; en fazla 40.',
+  'own.errTaken': 'Bu adda bir sesiniz zaten var.',
+  'own.consent': 'Bu benim kendi sesim ya da konuşan kişi sesini kopyalamam için bana izin verdi.',
+  'own.consentFirst':
+    'Önce yukarıdaki kutuyu işaretleyin: ondan önce hiçbir şey kaydedilmez ya da gönderilmez.',
+  'own.record': 'Kaydet',
+  'own.stop': 'Durdur',
+  'own.pick': 'Bir ses dosyası seçin',
+  'own.clipHint': 'En fazla {seconds} saniye, sessiz bir yerde; en fazla 10 MB.',
+  'own.keep': 'Kaydı bu cihazda sakla',
+  'own.keepHint':
+    'Kapalı: ses hazır olunca kayıt silinir. Açık: yalnızca bu tarayıcıda saklanır (hiçbir zaman yedekte değil) ve sesle birlikte silinir.',
+  'own.create': 'Sesi yap',
+  'own.add': 'Sesi ekle',
+  'own.created': '{name} sesi hazır. Yukarıda, Ses altında seçin.',
+  'own.createdNotKept': '{name} sesi hazır, ama bu tarayıcı kaydı saklayamadı.',
+  'own.failed': 'Ses yapılmadı. {reason}',
+  'own.errName':
+    'Sese bir ad verin: harfler, rakamlar, boşluklar, noktalar, tireler veya alt çizgiler, en fazla 40.',
+  'own.errClip': "Bir kayıt yapın ya da en fazla 10 MB'lık bir ses dosyası seçin.",
+  'own.micRefused': 'Mikrofona izin verilmedi.',
+  'own.cloned': '{name} (klonlanmış)',
+  'own.onServer': '{name} (sunucunuzda)',
+  'own.kept': 'kayıt burada saklanıyor',
+  'own.deleteAsk': '{name} silinsin mi? Kayıt burada silinir ve sunucunuzdan sesi silmesi istenir.',
+  'own.deleted': '{name} hem burada hem sunucunuzda silindi.',
+  'own.deletedNamed': '{name} bu listeden kaldırıldı; ses sunucunuzda kalıyor.',
+  'own.deleteUnreached':
+    '{name} burada silindi, ama sunucunuz yanıt vermedi: ses hâlâ orada olabilir.',
   'common.cancel': 'İptal',
   'common.close': 'Kapat',
   'common.delete': 'Sil',

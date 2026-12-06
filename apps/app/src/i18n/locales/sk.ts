@@ -48,6 +48,12 @@ const sk: Catalog = {
   'key.imageModelHint':
     'Model na vašom serveri, ktorý vytvára obrázky (POST /v1/images/generations). Prázdne: v zozname sa nájde model, ktorého názov to hovorí.',
   'key.imageEdits': 'Referenčné obrázky',
+  'key.speechModel': 'Model reči (voliteľné)',
+  'key.speechModelHint':
+    'Model, ktorým váš server číta nahlas (POST /v1/audio/speech), napríklad tts-1-hd. Prázdne: v zozname sa nájde model, ktorého názov to hovorí.',
+  'key.voiceUrl': 'Adresa hlasového servera (voliteľné)',
+  'key.voiceUrlHint':
+    'Ak reč beží na inom vašom serveri (openedai-speech, Chatterbox, vLLM-Omni): jeho adresa, podľa rovnakých pravidiel. Nedostane žiadny kľúč. Prázdne: tento server.',
   'region.international': 'Medzinárodný',
   'region.singapore': 'Medzinárodný (Singapur)',
   'region.china': 'Čína',
@@ -315,6 +321,9 @@ const sk: Catalog = {
   'voice.cannotRead':
     'Tento prehliadač nevie predčítať. Zvoľte hlas poskytovateľa alebo iný prehliadač.',
   'voice.failed': 'Prevod reči na text nefungoval: {reason}',
+  'voice.ttsCostLocal': 'Zadarmo: číta váš vlastný server.',
+  'voice.readFallback':
+    'Váš server neodpovedal, preto sa táto odpoveď číta hlasom tohto zariadenia.',
   'voice.readFailed': 'Predčítanie nefungovalo: {reason}',
   'voice.notTranscript':
     'Model neodpovedal prepisom toho, čo odznelo: zvoľte iný model reči na text v Nastavenia → Hlas.',
@@ -436,6 +445,46 @@ const sk: Catalog = {
   'bk.restart': 'Spustiť aplikáciu znova',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikácia a údaje',
+  'own.title': 'Vlastný hlas',
+  'own.lead':
+    'Odpovede sa dajú čítať vlastným hlasom: váš server ({server}) ho vytvorí z krátkej nahrávky vás, alebo použije hlas, ktorý už má. Nahrávka ide len na tento server, na {url}, a nikam inam.',
+  'own.needServer':
+    'Najprv pripojte „{server}“ (Nastavenia → Poskytovatelia), aby ste mohli pridať vlastný hlas.',
+  'own.how': 'Ako',
+  'own.howVllm': 'Vytvoriť z nahrávky (vLLM-Omni)',
+  'own.howChatterbox': 'Vytvoriť z nahrávky (Chatterbox TTS API)',
+  'own.howNamed': 'Hlas, ktorý môj server už má',
+  'own.name': 'Názov hlasu',
+  'own.nameHint': 'Písmená, číslice, medzery, bodky, pomlčky alebo podčiarkovníky; do 40.',
+  'own.errTaken': 'Hlas s týmto názvom už máte.',
+  'own.consent': 'Je to môj vlastný hlas, alebo mi hovoriaci dal povolenie skopírovať ten svoj.',
+  'own.consentFirst': 'Najprv zaškrtnite políčko vyššie: predtým sa nič nenahráva ani neodosiela.',
+  'own.record': 'Nahrať',
+  'own.stop': 'Zastaviť',
+  'own.pick': 'Vybrať zvukový súbor',
+  'own.clipHint': 'Do {seconds} sekúnd, na tichom mieste; najviac 10 MB.',
+  'own.keep': 'Ponechať nahrávku v tomto zariadení',
+  'own.keepHint':
+    'Vypnuté: nahrávka zmizne, keď je hlas hotový. Zapnuté: ponechaná len v tomto prehliadači (nikdy v zálohe) a zmazaná spolu s hlasom.',
+  'own.create': 'Vytvoriť hlas',
+  'own.add': 'Pridať hlas',
+  'own.created': 'Hlas {name} je pripravený. Vyberte ho vyššie v poli Hlas.',
+  'own.createdNotKept':
+    'Hlas {name} je pripravený, ale tento prehliadač nemohol nahrávku ponechať.',
+  'own.failed': 'Hlas nebol vytvorený. {reason}',
+  'own.errName':
+    'Dajte hlasu názov: písmená, číslice, medzery, bodky, pomlčky alebo podčiarkovníky, do 40.',
+  'own.errClip': 'Nahrajte úryvok alebo vyberte zvukový súbor do 10 MB.',
+  'own.micRefused': 'Mikrofón nebol povolený.',
+  'own.cloned': '{name} (klonovaný)',
+  'own.onServer': '{name} (na vašom serveri)',
+  'own.kept': 'nahrávka ponechaná tu',
+  'own.deleteAsk':
+    'Zmazať {name}? Nahrávka sa zmaže tu a váš server bude požiadaný o zmazanie hlasu.',
+  'own.deleted': '{name} je zmazaný, tu aj na vašom serveri.',
+  'own.deletedNamed': '{name} je odstránený z tohto zoznamu; hlas zostáva na vašom serveri.',
+  'own.deleteUnreached':
+    '{name} je zmazaný tu, ale váš server neodpovedal: hlas tam môže stále byť.',
   'common.cancel': 'Zrušiť',
   'common.close': 'Zavrieť',
   'common.delete': 'Vymazať',

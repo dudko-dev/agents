@@ -48,6 +48,12 @@ const hr: Catalog = {
   'key.imageModelHint':
     'Model na vašem poslužitelju koji izrađuje slike (POST /v1/images/generations). Prazno: na popisu se traži model čiji naziv to kaže.',
   'key.imageEdits': 'Referentne slike',
+  'key.speechModel': 'Govorni model (neobavezno)',
+  'key.speechModelHint':
+    'Model kojim vaš poslužitelj čita naglas (POST /v1/audio/speech), na primjer tts-1-hd. Prazno: na popisu se traži model čiji naziv to kaže.',
+  'key.voiceUrl': 'Adresa glasovnog poslužitelja (neobavezno)',
+  'key.voiceUrlHint':
+    'Ako govor radi na drugom vašem poslužitelju (openedai-speech, Chatterbox, vLLM-Omni): njegova adresa, po istim pravilima. Ne dobiva ključ. Prazno: ovaj poslužitelj.',
   'region.international': 'Međunarodna',
   'region.singapore': 'Međunarodna (Singapur)',
   'region.china': 'Kina',
@@ -316,6 +322,9 @@ const hr: Catalog = {
   'voice.cannotRead':
     'Ovaj preglednik ne može čitati naglas. Odaberite glas pružatelja ili drugi preglednik.',
   'voice.failed': 'Govor u tekst nije uspio: {reason}',
+  'voice.ttsCostLocal': 'Besplatno: čita vaš vlastiti poslužitelj.',
+  'voice.readFallback':
+    'Vaš poslužitelj nije odgovorio, pa se ovaj odgovor čita glasom ovog uređaja.',
   'voice.readFailed': 'Čitanje naglas nije uspjelo: {reason}',
   'voice.notTranscript':
     'Model nije odgovorio prijepisom onoga što je rečeno: odaberite drugi model govora u tekst u Postavke → Glas.',
@@ -439,6 +448,44 @@ const hr: Catalog = {
   'bk.restart': 'Ponovno pokreni aplikaciju',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacija i podaci',
+  'own.title': 'Vlastiti glas',
+  'own.lead':
+    'Odgovori se mogu čitati vašim vlastitim glasom: vaš poslužitelj ({server}) izrađuje ga iz kratke snimke vas ili koristi glas koji već ima. Snimka ide samo na taj poslužitelj, na {url}, i nikamo drugamo.',
+  'own.needServer':
+    'Najprije povežite „{server}” (Postavke → Pružatelji) da biste dodali vlastiti glas.',
+  'own.how': 'Kako',
+  'own.howVllm': 'Izradi iz snimke (vLLM-Omni)',
+  'own.howChatterbox': 'Izradi iz snimke (Chatterbox TTS API)',
+  'own.howNamed': 'Glas koji moj poslužitelj već ima',
+  'own.name': 'Naziv glasa',
+  'own.nameHint': 'Slova, znamenke, razmaci, točke, crtice ili podvlake; do 40.',
+  'own.errTaken': 'Već imate glas s tim nazivom.',
+  'own.consent': 'Ovo je moj vlastiti glas ili mi je govornik dao dopuštenje da kopiram njegov.',
+  'own.consentFirst': 'Najprije označite okvir iznad: prije toga ništa se ne snima niti šalje.',
+  'own.record': 'Snimi',
+  'own.stop': 'Zaustavi',
+  'own.pick': 'Odaberi zvučnu datoteku',
+  'own.clipHint': 'Do {seconds} sekundi, na tihom mjestu; najviše 10 MB.',
+  'own.keep': 'Zadrži snimku na ovom uređaju',
+  'own.keepHint':
+    'Isključeno: snimka nestaje kad je glas izrađen. Uključeno: čuva se samo u ovom pregledniku (nikad u sigurnosnoj kopiji) i briše se s glasom.',
+  'own.create': 'Izradi glas',
+  'own.add': 'Dodaj glas',
+  'own.created': 'Glas {name} je spreman. Odaberite ga gore, pod Glas.',
+  'own.createdNotKept': 'Glas {name} je spreman, ali ovaj preglednik nije mogao zadržati snimku.',
+  'own.failed': 'Glas nije izrađen. {reason}',
+  'own.errName': 'Dajte glasu naziv: slova, znamenke, razmaci, točke, crtice ili podvlake, do 40.',
+  'own.errClip': 'Snimite isječak ili odaberite zvučnu datoteku do 10 MB.',
+  'own.micRefused': 'Mikrofon nije dopušten.',
+  'own.cloned': '{name} (kloniran)',
+  'own.onServer': '{name} (na vašem poslužitelju)',
+  'own.kept': 'snimka zadržana ovdje',
+  'own.deleteAsk':
+    'Izbrisati {name}? Snimka se briše ovdje, a vaš se poslužitelj moli da izbriše glas.',
+  'own.deleted': '{name} je izbrisan, ovdje i na vašem poslužitelju.',
+  'own.deletedNamed': '{name} je uklonjen s popisa; glas ostaje na vašem poslužitelju.',
+  'own.deleteUnreached':
+    '{name} je izbrisan ovdje, ali vaš poslužitelj nije odgovorio: glas je možda još ondje.',
   'common.cancel': 'Odustani',
   'common.close': 'Zatvori',
   'common.delete': 'Izbriši',

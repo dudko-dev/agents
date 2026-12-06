@@ -48,6 +48,12 @@ const da: Catalog = {
   'key.imageModelHint':
     'Modellen på din server, der laver billeder (POST /v1/images/generations). Tom: en, hvis navn siger det, findes i dens liste.',
   'key.imageEdits': 'Referencebilleder',
+  'key.speechModel': 'Talemodel (valgfrit)',
+  'key.speechModelHint':
+    'Modellen, din server læser op med (POST /v1/audio/speech), for eksempel tts-1-hd. Tom: en, hvis navn siger det, findes i dens liste.',
+  'key.voiceUrl': 'Adresse på stemmeserver (valgfrit)',
+  'key.voiceUrlHint':
+    'Hvis tale kører på en anden af dine servere (openedai-speech, Chatterbox, vLLM-Omni): dens adresse, efter de samme regler. Den får ingen nøgle. Tom: denne server.',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'Kina',
@@ -307,6 +313,8 @@ const da: Catalog = {
     'Browseren har ingen stemme til dette sprog: svarene læses med standardstemmen.',
   'voice.cannotRead': 'Browseren kan ikke læse op. Vælg en udbyders stemme eller en anden browser.',
   'voice.failed': 'Tale til tekst virkede ikke: {reason}',
+  'voice.ttsCostLocal': 'Gratis: din egen server læser op.',
+  'voice.readFallback': 'Din server svarede ikke, så dette svar læses op med denne enheds stemme.',
   'voice.readFailed': 'Oplæsningen virkede ikke: {reason}',
   'voice.notTranscript':
     'Modellen svarede ikke med en udskrift af det, der blev sagt: vælg en anden tale-til-tekst-model under Indstillinger → Stemme.',
@@ -427,6 +435,46 @@ const da: Catalog = {
   'bk.restart': 'Genstart appen',
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
+  'own.title': 'En stemme for dig selv',
+  'own.lead':
+    'Svar kan læses op med din egen stemme: din server ({server}) laver den ud fra et kort klip af dig, eller bruger en stemme, den allerede har. Klippet sendes kun til den server, på {url}, og ingen andre steder.',
+  'own.needServer':
+    'Forbind først »{server}« (Indstillinger → Udbydere) for at tilføje din egen stemme.',
+  'own.how': 'Hvordan',
+  'own.howVllm': 'Lav den ud fra et klip (vLLM-Omni)',
+  'own.howChatterbox': 'Lav den ud fra et klip (Chatterbox TTS API)',
+  'own.howNamed': 'En stemme, min server allerede har',
+  'own.name': 'Stemmens navn',
+  'own.nameHint':
+    'Bogstaver, tal, mellemrum, punktummer, bindestreger eller understreger; op til 40.',
+  'own.errTaken': 'Du har allerede en stemme med det navn.',
+  'own.consent':
+    'Det er min egen stemme, eller den, der taler, har givet mig lov til at kopiere sin.',
+  'own.consentFirst': 'Sæt først flueben ovenfor: før det optages eller sendes intet.',
+  'own.record': 'Optag',
+  'own.stop': 'Stop',
+  'own.pick': 'Vælg en lydfil',
+  'own.clipHint': 'Op til {seconds} sekunder, et stille sted; højst 10 MB.',
+  'own.keep': 'Behold klippet på denne enhed',
+  'own.keepHint':
+    'Fra: klippet er væk, når stemmen er lavet. Til: gemt kun i denne browser (aldrig i en sikkerhedskopi) og slettet med stemmen.',
+  'own.create': 'Lav stemmen',
+  'own.add': 'Tilføj stemmen',
+  'own.created': 'Stemmen {name} er klar. Vælg den ovenfor under Stemme.',
+  'own.createdNotKept': 'Stemmen {name} er klar, men denne browser kunne ikke beholde klippet.',
+  'own.failed': 'Stemmen blev ikke lavet. {reason}',
+  'own.errName':
+    'Giv stemmen et navn: bogstaver, tal, mellemrum, punktummer, bindestreger eller understreger, op til 40.',
+  'own.errClip': 'Optag et klip, eller vælg en lydfil på højst 10 MB.',
+  'own.micRefused': 'Mikrofonen blev ikke tilladt.',
+  'own.cloned': '{name} (klonet)',
+  'own.onServer': '{name} (på din server)',
+  'own.kept': 'klip gemt her',
+  'own.deleteAsk': 'Slet {name}? Klippet slettes her, og din server bedes slette stemmen.',
+  'own.deleted': '{name} er slettet, her og på din server.',
+  'own.deletedNamed': '{name} er fjernet fra listen; stemmen bliver på din server.',
+  'own.deleteUnreached':
+    '{name} er slettet her, men din server svarede ikke: stemmen kan stadig være der.',
   'common.cancel': 'Annuller',
   'common.close': 'Luk',
   'common.delete': 'Slet',

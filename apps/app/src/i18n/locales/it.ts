@@ -48,6 +48,12 @@ const it: Catalog = {
   'key.imageModelHint':
     'Il modello del tuo server che crea immagini (POST /v1/images/generations). Vuoto: se ne cerca uno nella lista il cui nome lo indica.',
   'key.imageEdits': 'Immagini di riferimento',
+  'key.speechModel': 'Modello vocale (facoltativo)',
+  'key.speechModelHint':
+    'Il modello con cui il tuo server legge ad alta voce (POST /v1/audio/speech), per esempio tts-1-hd. Vuoto: se ne cerca uno nella lista il cui nome lo indica.',
+  'key.voiceUrl': 'Indirizzo del server vocale (facoltativo)',
+  'key.voiceUrlHint':
+    'Se la voce gira su un altro tuo server (openedai-speech, Chatterbox, vLLM-Omni): il suo indirizzo, con le stesse regole. Non riceve nessuna chiave. Vuoto: questo server.',
   'region.international': 'Internazionale',
   'region.singapore': 'Internazionale (Singapore)',
   'region.china': 'Cina',
@@ -318,6 +324,9 @@ const it: Catalog = {
   'voice.cannotRead':
     'Questo browser non sa leggere ad alta voce. Scegliete la voce di un fornitore o un altro browser.',
   'voice.failed': 'La voce in testo non ha funzionato: {reason}',
+  'voice.ttsCostLocal': 'Gratis: legge il tuo server.',
+  'voice.readFallback':
+    'Il tuo server non ha risposto, quindi questa risposta viene letta con la voce di questo dispositivo.',
   'voice.readFailed': 'La lettura ad alta voce non ha funzionato: {reason}',
   'voice.notTranscript':
     'Il modello non ha risposto con una trascrizione di ciò che è stato detto: scegliete un altro modello da voce a testo in Impostazioni → Voce.',
@@ -440,6 +449,46 @@ const it: Catalog = {
   'bk.restart': 'Riavvia l’app',
   // ── skills and MCP servers ──
   'set.tabApp': 'App e dati',
+  'own.title': 'Una voce tua',
+  'own.lead':
+    'Le risposte possono essere lette con una voce tua: il tuo server ({server}) la crea da una breve registrazione tua, o usa una voce che ha già. La registrazione va solo a quel server, a {url}, e da nessun’altra parte.',
+  'own.needServer':
+    'Collega prima «{server}» (Impostazioni → Fornitori) per aggiungere una voce tua.',
+  'own.how': 'Come',
+  'own.howVllm': 'Crearla da una registrazione (vLLM-Omni)',
+  'own.howChatterbox': 'Crearla da una registrazione (Chatterbox TTS API)',
+  'own.howNamed': 'Una voce che il mio server ha già',
+  'own.name': 'Nome della voce',
+  'own.nameHint': 'Lettere, cifre, spazi, punti, trattini o trattini bassi; fino a 40.',
+  'own.errTaken': 'Hai già una voce con questo nome.',
+  'own.consent': 'È la mia voce, oppure chi parla mi ha dato il permesso di copiare la sua.',
+  'own.consentFirst': 'Spunta prima la casella sopra: prima non si registra né si invia nulla.',
+  'own.record': 'Registra',
+  'own.stop': 'Ferma',
+  'own.pick': 'Scegli un file audio',
+  'own.clipHint': 'Fino a {seconds} secondi, in un luogo silenzioso; al massimo 10 MB.',
+  'own.keep': 'Conserva la registrazione su questo dispositivo',
+  'own.keepHint':
+    'Spento: la registrazione sparisce appena creata la voce. Acceso: conservata solo in questo browser (mai in un backup) ed eliminata con la voce.',
+  'own.create': 'Crea la voce',
+  'own.add': 'Aggiungi la voce',
+  'own.created': 'La voce {name} è pronta. Sceglila sopra, sotto Voce.',
+  'own.createdNotKept':
+    'La voce {name} è pronta, ma questo browser non ha potuto conservare la registrazione.',
+  'own.failed': 'La voce non è stata creata. {reason}',
+  'own.errName':
+    'Dai un nome alla voce: lettere, cifre, spazi, punti, trattini o trattini bassi, fino a 40.',
+  'own.errClip': 'Registra una clip o scegli un file audio fino a 10 MB.',
+  'own.micRefused': 'Il microfono non è stato consentito.',
+  'own.cloned': '{name} (clonata)',
+  'own.onServer': '{name} (sul tuo server)',
+  'own.kept': 'registrazione conservata qui',
+  'own.deleteAsk':
+    'Eliminare {name}? La sua registrazione viene eliminata qui e al tuo server si chiede di eliminare la voce.',
+  'own.deleted': '{name} è eliminata, qui e sul tuo server.',
+  'own.deletedNamed': '{name} è tolta da questo elenco; la voce resta sul tuo server.',
+  'own.deleteUnreached':
+    '{name} è eliminata qui, ma il tuo server non ha risposto: la voce potrebbe essere ancora lì.',
   'common.cancel': 'Annulla',
   'common.close': 'Chiudi',
   'common.delete': 'Elimina',

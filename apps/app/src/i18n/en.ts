@@ -60,6 +60,12 @@ export const en = {
   'key.imageModelHint':
     'The model on your server that makes images (POST /v1/images/generations). Empty: one whose name says so is found in its list.',
   'key.imageEdits': 'Reference images',
+  'key.speechModel': 'Speech model (optional)',
+  'key.speechModelHint':
+    'The model your server reads aloud with (POST /v1/audio/speech), for example tts-1-hd. Empty: one whose name says so is found in its list.',
+  'key.voiceUrl': 'Speech on another server (optional)',
+  'key.voiceUrlHint':
+    'If speech runs on another server of yours (openedai-speech, Chatterbox, vLLM-Omni): its address, by the same rules. It gets no key. Empty: this server.',
   'region.international': 'International',
   'region.singapore': 'International (Singapore)',
   'region.china': 'China',
@@ -330,6 +336,9 @@ export const en = {
   'voice.cannotRead':
     "This browser cannot read aloud. Choose a provider's voice, or another browser.",
   'voice.failed': 'Speech to text did not work: {reason}',
+  'voice.ttsCostLocal': 'Free: your own server reads it.',
+  'voice.readFallback':
+    "Your server did not answer, so this answer is read with this device's voice.",
   'voice.readFailed': 'Reading aloud did not work: {reason}',
   'voice.notTranscript':
     'The model did not answer with a transcript of what was said: choose another speech-to-text model in Settings → Voice.',
@@ -452,6 +461,44 @@ export const en = {
   'bk.restart': 'Restart the app',
   // ── skills and MCP servers ──
   'set.tabApp': 'App and data',
+  'own.title': 'A voice of your own',
+  'own.lead':
+    'Answers can be read in a voice of your own: your server ({server}) makes it from a short clip of you, or uses a voice it already has. The clip goes to that server only, at {url}, and nowhere else.',
+  'own.needServer': 'Connect “{server}” first (Settings → Providers) to add a voice of your own.',
+  'own.how': 'How',
+  'own.howVllm': 'Make it from a clip (vLLM-Omni)',
+  'own.howChatterbox': 'Make it from a clip (Chatterbox TTS API)',
+  'own.howNamed': 'A voice my server already has',
+  'own.name': 'Name of the voice',
+  'own.nameHint': 'Letters, digits, spaces, dots, dashes or underscores; up to 40.',
+  'own.errTaken': 'You already have a voice of this name.',
+  'own.consent': 'This is my own voice, or the speaker has given me permission to copy theirs.',
+  'own.consentFirst': 'Tick the box above first: nothing is recorded or sent before.',
+  'own.record': 'Record',
+  'own.stop': 'Stop',
+  'own.pick': 'Choose an audio file',
+  'own.clipHint': 'Up to {seconds} seconds, in a quiet place; 10 MB at most.',
+  'own.keep': 'Keep the clip on this device',
+  'own.keepHint':
+    'Off: the clip is gone once the voice is made. On: kept in this browser only (never in a backup), and deleted with the voice.',
+  'own.create': 'Make the voice',
+  'own.add': 'Add the voice',
+  'own.created': 'The voice {name} is ready. Choose it under Voice above.',
+  'own.createdNotKept': 'The voice {name} is ready, but this browser could not keep the clip.',
+  'own.failed': 'The voice was not made. {reason}',
+  'own.errName':
+    'Give the voice a name: letters, digits, spaces, dots, dashes or underscores, up to 40.',
+  'own.errClip': 'Record a clip or choose an audio file of up to 10 MB.',
+  'own.micRefused': 'The microphone was not allowed.',
+  'own.cloned': '{name} (cloned)',
+  'own.onServer': '{name} (on your server)',
+  'own.kept': 'clip kept here',
+  'own.deleteAsk':
+    'Delete {name}? Its clip is deleted here and your server is asked to delete the voice.',
+  'own.deleted': '{name} is deleted, here and on your server.',
+  'own.deletedNamed': '{name} is removed from this list; the voice stays on your server.',
+  'own.deleteUnreached':
+    '{name} is deleted here, but your server did not answer: the voice may still be on it.',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
   'common.delete': 'Delete',

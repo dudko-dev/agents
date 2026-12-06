@@ -17,7 +17,7 @@ import {
 import { Markdown, isMarkdownPath } from '@dudko.dev/agent-web-react/markdown'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
-import { synthesizeWith, transcribeWith } from '../agent/voice.ts'
+import { synthesizeWith, transcribeWith, withReadFallback } from '../agent/voice.ts'
 import { transcribeOnDeviceWith } from '../device-models/adapters.ts'
 import {
   lessonEventOf,
@@ -573,12 +573,22 @@ export const ChatScreen = ({
       !reading
         ? undefined
         : reading.engine === 'provider'
-          ? createAudioSpeaker({
-              synthesize: synthesizeWith(reading.choice, { credential: getCredential, t }),
-            })
+          ? reading.choice.provider === 'local'
+            ? // The person's own server: when it does not answer, the device's voice reads.
+              withReadFallback(
+                createAudioSpeaker({
+                  synthesize: synthesizeWith(reading.choice, { credential: getCredential, t }),
+                }),
+                createBrowserSpeaker({ voice: reading.deviceVoice }),
+                () => setReadFellBack(true),
+              )
+            : createAudioSpeaker({
+                synthesize: synthesizeWith(reading.choice, { credential: getCredential, t }),
+              })
           : createBrowserSpeaker({ voice: reading.voice }),
     [reading, t],
   )
+  const [readFellBack, setReadFellBack] = useState(false)
   // A PDF becomes Markdown in a Web Worker (a lazy chunk, fetched with the first PDF); a file the
   // chat model cannot read is refused in the UI's words. The PDF is held in memory until its
   // message is sent: only then is it a file of the workspace.
@@ -830,6 +840,19 @@ export const ChatScreen = ({
             {HostBar && <HostBar />}
             <ScanReadingLine readings={readings} />
             <WriteProblem files={files} />
+            {readFellBack && (
+              <p className="notice notice--bar" role="status" data-testid="read-fallback">
+                <InfoIcon />
+                <span>{t('voice.readFallback')}</span>
+                <button
+                  type="button"
+                  className="btn btn--small"
+                  onClick={() => setReadFellBack(false)}
+                >
+                  {t('common.dismiss')}
+                </button>
+              </p>
+            )}
           </>
         ),
         headerEnd: (

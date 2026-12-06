@@ -18,9 +18,20 @@ const defOf = (provider: ProviderId, kind: VoiceKind) =>
 export const canTranscribe = (provider: ProviderId): boolean =>
   PROVIDERS[provider].capabilities.transcription === true && !!PROVIDERS[provider].transcription
 
-/** Whether a provider can read text aloud here at all. */
-export const canSpeak = (provider: ProviderId): boolean =>
-  PROVIDERS[provider].capabilities.speech === true && !!PROVIDERS[provider].speech
+/** The listings the app has read, by provider (`useListings`' `listings`). */
+export type ListingsOf = readonly { provider: ProviderId; models: readonly ModelInfo[] }[]
+
+/**
+ * Whether a provider can read text aloud here at all. One that reads only with a listed speech
+ * model (`ProviderSpeech.onlyListed`: the local server) can when `listings` has one.
+ */
+export const canSpeak = (provider: ProviderId, listings?: ListingsOf): boolean => {
+  const speech = PROVIDERS[provider].speech
+  if (PROVIDERS[provider].capabilities.speech !== true || !speech) return false
+  if (!speech.onlyListed) return true
+  const models = listings?.find((l) => l.provider === provider)?.models ?? []
+  return models.some((m) => speech.is(m))
+}
 
 /** The models of a listing of that kind (none for a provider without it). */
 export const voiceModels = (
@@ -77,17 +88,30 @@ export const resolveVoiceProvider = (input: {
   chosen: ProviderId | undefined
   operator: ProviderId | undefined
   connected: readonly ProviderId[]
+  /** The connected providers' listings (a provider that reads only with a listed model). */
+  listings?: ListingsOf
 }): ProviderId | undefined => {
-  const can = input.kind === 'transcription' ? canTranscribe : canSpeak
-  const able = input.connected.filter(can)
+  const able = input.connected.filter((id) =>
+    input.kind === 'transcription' ? canTranscribe(id) : canSpeak(id, input.listings),
+  )
   if (input.chosen && able.includes(input.chosen)) return input.chosen
   if (input.operator && able.includes(input.operator)) return input.operator
   return able[0]
 }
 
-/** The voice a provider reads with: the person's while the provider has it, else its default. */
-export const providerVoice = (provider: ProviderId, chosen: string | undefined): string => {
+/**
+ * The voice a provider reads with: the person's while the provider has it - its own voices, or for
+ * the local server also the person's own voices (`own`: their names) - else its default.
+ */
+export const providerVoice = (
+  provider: ProviderId,
+  chosen: string | undefined,
+  own: readonly string[] = [],
+): string => {
   const speech = PROVIDERS[provider].speech
   if (!speech) return ''
-  return chosen && speech.voices.includes(chosen) ? chosen : speech.defaultVoice
+  const mine = provider === 'local' ? own : []
+  return chosen && (speech.voices.includes(chosen) || mine.includes(chosen))
+    ? chosen
+    : speech.defaultVoice
 }
