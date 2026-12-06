@@ -16,6 +16,14 @@ import { MODEL_TIERS, resolveEscalation } from './tiers.ts'
 import { createSandboxTools, RUN_JS_TOOL } from './sandbox.ts'
 import { createDynamicSubagentTool } from './subagent-dynamic.ts'
 import { resolveAgentMode, resolveOrchestrator } from './orchestrator-shared.ts'
+import {
+  planGraph,
+  proposeGraphEdit,
+  type GraphEditProposal,
+  type GraphPlanResult,
+  type IPlanGraphOptions,
+  type IProposeGraphEditOptions,
+} from './orchestrator-api.ts'
 import { resolveDynamicSubagents, SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
 import {
   collectMcpSkillSources,
@@ -119,6 +127,12 @@ export interface IAgent {
   // turn (the synthesizer model writes it). Never throws; the input array is
   // never mutated. Without `force`, only above the compaction threshold.
   compact: (options: ICompactOptions) => Promise<ICompactResult>
+  // The Orchestrator mode for a host that runs the graph itself (a durable workflow): lay a
+  // request out as a graph (`planGraph`), and ask the graph editor about one pause between waves
+  // (`proposeGraphEdit`). The same planner, editor, checks and `config.orchestrator` as a run;
+  // nothing is applied, approved or run - the host does that. Their usage counts in `agent.usage`.
+  planGraph: (options: IPlanGraphOptions) => Promise<GraphPlanResult>
+  proposeGraphEdit: (options: IProposeGraphEditOptions) => Promise<GraphEditProposal>
   // The "autopilot toggle": applies to the next tool call, including calls
   // of runs already in flight.
   setToolApprovalMode: (mode: ToolApprovalMode) => void
@@ -830,6 +844,10 @@ export const createAgent = async (
     },
     listLearnedSkills: () => (learning ? learning.learned().map((s) => ({ ...s })) : []),
     forgetSkill: async (name: string) => (learning ? learning.forget(name) : false),
+    planGraph: (options: IPlanGraphOptions) =>
+      planGraph(ctx, resolveOrchestrator(config.orchestrator), options),
+    proposeGraphEdit: (options: IProposeGraphEditOptions) =>
+      proposeGraphEdit(ctx, resolveOrchestrator(config.orchestrator), options),
     compact: async (options: ICompactOptions): Promise<ICompactResult> => {
       const r = await compactHistory(
         options.history,

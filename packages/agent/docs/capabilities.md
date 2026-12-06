@@ -1884,6 +1884,36 @@ const agent = await createAgent({
   (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited). A bad value throws at
   `createAgent`.
 
+### Running the graph on your own workers
+
+A host that runs a graph itself - a durable workflow, a queue, one job per node - takes the two
+decisions of the Orchestrator mode from the agent and does the rest:
+
+```ts
+const plan = await agent.planGraph({ input, history, workers: 'tiers' })
+// { kind: 'graph', graph, definition, thought, usage } | { kind: 'empty' } | { kind: 'fallback', reason }
+// ...run `plan.definition` with runPipelineGraph, a node per job; at each pause between waves:
+const p = await agent.proposeGraphEdit({ request: input, graph, version, edits, view, messages, untrusted })
+// { decision: 'keep' } | { decision: 'refused', issues } | { decision: 'finish', revision }
+// | { decision: 'edit', version, graph, definition, revision, diff, widens, tainted }
+```
+
+- **The same planner, editor and rules** as a run: the catalogue, `config.orchestrator`, one
+  repair, the fallback, the frozen nodes, `maxEdits` (pass the edits applied so far), the checks
+  of a planned graph, the secret scan. Their usage counts in `agent.usage`; they emit nothing - the
+  editor's `orchestrator.edit` events come back in `events`, for the host to stream.
+- **Every node names its tools.** The definition is portable: each node's `tools` is exactly what a
+  run here would give it (the named ones and its MCP servers' tools; with none named, the
+  `defaultTools` rule - the read-only ones; when there are none, `[]`), so a host builds a node's
+  agent from the node alone and gives it nothing more. `workers: 'tiers'` offers the planner the
+  model tiers only, never a subagent tool (a host has no tool's `execute` to run a node through).
+- **Nothing is applied or approved here.** An edit that widens what runs, or follows a visit that
+  read untrusted input (`untrusted`: the visits, since the last edit), comes back with `widens` /
+  `tainted`; asking the person, applying the `revision` at that wave and recording it is the
+  host's. The engine's determinism contract makes that replayable: the same answers of the node
+  runner and of the reviser give the same run.
+- The browser sibling reserves the names: a page runs its graph in the run itself.
+
 ## Model tiers and escalation
 
 Most steps of a plan are mechanical and a few are hard. `executorTiers` lets the executor run each on a model that fits, and `escalation` catches the steps the planner rated too low.

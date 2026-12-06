@@ -282,8 +282,10 @@ export const createGraphPlan = async (
   ctx: IAgentInternalContext,
   settings: IResolvedOrchestrator,
   signal?: AbortSignal,
+  // The catalogue to plan from (default: this run's - `agent.planGraph` narrows it for a host).
+  catalogue?: IOrchestratorResources,
 ): Promise<IGraphPlanOutcome> => {
-  const resources = orchestratorResources(ctx)
+  const resources = catalogue ?? orchestratorResources(ctx)
   const system = orchestratorSystemPrompt(renderOrchestratorCatalog(resources), settings)
   const recent = (history ?? [])
     .slice(-8)

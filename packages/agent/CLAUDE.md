@@ -528,7 +528,11 @@
     runs: `createGraphReviser` ("You are the Graph Editor") on the engine's `revise` hook,
     `applyGraphEdit` / `graphEditWidens` in the shared file, a widening or tainted edit through
     the approval gate as `orchestrator.edit`, replayed on resume by wave
-    (`tests/orchestrator-edits.test.ts`). Privilege
+    (`tests/orchestrator-edits.test.ts`). `orchestrator-api.ts`: `agent.planGraph` /
+    `agent.proposeGraphEdit` for a host that runs the graph itself (the swarm) - a portable
+    definition (`portableDefinition`: every node's tools spelled out by the run's narrowing rule),
+    nothing applied or approved, `workers: 'tiers'`; the browser sibling reserves the names
+    (`tests/orchestrator-api.test.ts`). Privilege
     boundary: every guard has a test and a mutation check.
   - `tiers.ts` (`config.executorTiers` / `config.escalation`, the pure rules: `pickTier` - the
     planner's `complexity`, else `standard`; a missing tier falls back to the nearest configured one,
