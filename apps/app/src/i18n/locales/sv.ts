@@ -465,6 +465,7 @@ const sv: Catalog = {
   'own.stop': 'Stoppa',
   'own.pick': 'Välj en ljudfil',
   'own.clipHint': 'Upp till {seconds} sekunder, på en tyst plats; högst 10 MB.',
+  'own.clipReady': 'Klippet är klart ({size}). Det skickas först när du gör rösten.',
   'own.keep': 'Behåll klippet på den här enheten',
   'own.keepHint':
     'Av: klippet försvinner när rösten är gjord. På: sparas bara i den här webbläsaren (aldrig i en säkerhetskopia) och raderas med rösten.',

@@ -1511,10 +1511,6 @@ h1 {
   flex-wrap: wrap;
   gap: 8px;
 }
-.ownvoices__audio {
-  width: 100%;
-  max-width: 100%;
-}
 .ownvoices__consent span {
   font-weight: 550;
 }

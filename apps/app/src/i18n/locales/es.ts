@@ -474,6 +474,7 @@ const es: Catalog = {
   'own.stop': 'Detener',
   'own.pick': 'Elegir un archivo de audio',
   'own.clipHint': 'Hasta {seconds} segundos, en un lugar tranquilo; 10 MB como máximo.',
+  'own.clipReady': 'Clip listo ({size}). Solo se envía cuando creas la voz.',
   'own.keep': 'Guardar el clip en este dispositivo',
   'own.keepHint':
     'Desactivado: el clip desaparece una vez creada la voz. Activado: se guarda solo en este navegador (nunca en una copia de seguridad) y se borra con la voz.',

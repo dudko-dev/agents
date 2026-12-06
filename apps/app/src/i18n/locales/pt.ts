@@ -471,6 +471,7 @@ const pt: Catalog = {
   'own.stop': 'Parar',
   'own.pick': 'Escolher um ficheiro de áudio',
   'own.clipHint': 'Até {seconds} segundos, num sítio sossegado; 10 MB no máximo.',
+  'own.clipReady': 'Clip pronto ({size}). Só é enviado quando criar a voz.',
   'own.keep': 'Guardar o clip neste dispositivo',
   'own.keepHint':
     'Desligado: o clip desaparece quando a voz fica pronta. Ligado: guardado só neste navegador (nunca numa cópia de segurança) e apagado com a voz.',

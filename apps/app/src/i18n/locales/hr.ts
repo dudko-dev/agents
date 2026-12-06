@@ -466,6 +466,7 @@ const hr: Catalog = {
   'own.stop': 'Zaustavi',
   'own.pick': 'Odaberi zvučnu datoteku',
   'own.clipHint': 'Do {seconds} sekundi, na tihom mjestu; najviše 10 MB.',
+  'own.clipReady': 'Snimka je spremna ({size}). Šalje se tek kad izradite glas.',
   'own.keep': 'Zadrži snimku na ovom uređaju',
   'own.keepHint':
     'Isključeno: snimka nestaje kad je glas izrađen. Uključeno: čuva se samo u ovom pregledniku (nikad u sigurnosnoj kopiji) i briše se s glasom.',

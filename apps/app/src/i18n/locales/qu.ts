@@ -476,6 +476,7 @@ const qu: Catalog = {
   'own.stop': 'Sayachiy',
   'own.pick': 'Audio willañiqita akllay',
   'own.clipHint': '{seconds} segundo kama, ch’in kaqpi; 10 MB kama.',
+  'own.clipReady': 'Grabacion listoña ({size}). Kunkata ruwaptiykilla kachakun.',
   'own.keep': 'Grabacionta kay aparatopi waqaychay',
   'own.keepHint':
     'Wañuchisqa: kunka ruwasqa kaptin grabacion chinkan. Hap’ichisqa: kay navegadorllapi waqaychakun (manapuni copia de seguridadpi) kunkawan kuska qullusqa.',

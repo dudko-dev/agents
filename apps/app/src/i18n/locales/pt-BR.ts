@@ -468,6 +468,7 @@ const ptBR: Catalog = {
   'own.stop': 'Parar',
   'own.pick': 'Escolher um arquivo de áudio',
   'own.clipHint': 'Até {seconds} segundos, em um lugar silencioso; 10 MB no máximo.',
+  'own.clipReady': 'Clipe pronto ({size}). Ele só é enviado quando você cria a voz.',
   'own.keep': 'Manter o clipe neste dispositivo',
   'own.keepHint':
     'Desligado: o clipe some quando a voz fica pronta. Ligado: mantido só neste navegador (nunca em um backup) e apagado com a voz.',

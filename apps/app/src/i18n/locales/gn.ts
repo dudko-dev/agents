@@ -455,6 +455,7 @@ const gn: Catalog = {
   'own.stop': 'Epyta',
   'own.pick': 'Eiporavo peteĩ marandurenda ñe’ẽ',
   'own.clipHint': '{seconds} aravo’i peve, peteĩ tenda kirirĩme; 10 MB peve.',
+  'own.clipReady': 'Ñe’ẽryru oĩma ({size}). Oñemondo ejapóvo ñe’ẽ añoite.',
   'own.keep': 'Eñongatu ñe’ẽryru ko mba’e’okápe',
   'own.keepHint':
     'Mbogue: ñe’ẽryru okañy ñe’ẽ oĩmbávo. Myendy: oñeñongatu ko kundahára añoitépe (araka’eve ndaha’éi ñongatu kópiape) ha oñembogue ñe’ẽ ndive.',

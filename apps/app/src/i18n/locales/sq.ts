@@ -460,6 +460,7 @@ const sq: Catalog = {
   'own.stop': 'Ndalo',
   'own.pick': 'Zgjidhni një skedar audio',
   'own.clipHint': 'Deri në {seconds} sekonda, në një vend të qetë; jo më shumë se 10 MB.',
+  'own.clipReady': 'Incizimi është gati ({size}). Dërgohet vetëm kur ta bëni zërin.',
   'own.keep': 'Mbaje incizimin në këtë pajisje',
   'own.keepHint':
     'Fikur: incizimi zhduket sapo zëri të jetë gati. Ndezur: mbahet vetëm në këtë shfletues (kurrë në kopje rezervë) dhe fshihet bashkë me zërin.',

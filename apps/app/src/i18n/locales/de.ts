@@ -476,6 +476,7 @@ const de: Catalog = {
   'own.stop': 'Stopp',
   'own.pick': 'Audiodatei wählen',
   'own.clipHint': 'Bis zu {seconds} Sekunden, an einem ruhigen Ort; höchstens 10 MB.',
+  'own.clipReady': 'Clip bereit ({size}). Er wird erst gesendet, wenn Sie die Stimme erstellen.',
   'own.keep': 'Clip auf diesem Gerät behalten',
   'own.keepHint':
     'Aus: Der Clip ist weg, sobald die Stimme erstellt ist. An: nur in diesem Browser behalten (nie in einer Sicherung) und mit der Stimme gelöscht.',

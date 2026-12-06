@@ -448,6 +448,7 @@ const ht: Catalog = {
   'own.stop': 'Kanpe',
   'own.pick': 'Chwazi yon fichye odyo',
   'own.clipHint': 'Jiska {seconds} segonn, nan yon kote ki trankil; 10 MB pi plis.',
+  'own.clipReady': 'Anrejistreman an pare ({size}). Li voye sèlman lè w fè vwa a.',
   'own.keep': 'Kenbe anrejistreman an sou aparèy sa a',
   'own.keepHint':
     'Fèmen: anrejistreman an disparèt lè vwa a fin fèt. Louvri: kenbe sèlman nan navigatè sa a (janm nan yon sovgad) epi efase ansanm ak vwa a.',

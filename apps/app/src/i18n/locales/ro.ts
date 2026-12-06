@@ -469,6 +469,7 @@ const ro: Catalog = {
   'own.stop': 'Oprește',
   'own.pick': 'Alege un fișier audio',
   'own.clipHint': 'Până la {seconds} secunde, într-un loc liniștit; cel mult 10 MB.',
+  'own.clipReady': 'Clipul e gata ({size}). Se trimite doar când faci vocea.',
   'own.keep': 'Păstrează clipul pe acest dispozitiv',
   'own.keepHint':
     'Oprit: clipul dispare după ce vocea e gata. Pornit: păstrat doar în acest browser (niciodată într-o copie de rezervă) și șters odată cu vocea.',

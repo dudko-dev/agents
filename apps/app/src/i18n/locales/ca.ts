@@ -472,6 +472,7 @@ const ca: Catalog = {
   'own.stop': 'Atura',
   'own.pick': 'Tria un fitxer d’àudio',
   'own.clipHint': 'Fins a {seconds} segons, en un lloc tranquil; 10 MB com a màxim.',
+  'own.clipReady': 'Clip a punt ({size}). Només s’envia quan crees la veu.',
   'own.keep': 'Desa el clip en aquest dispositiu',
   'own.keepHint':
     'Desactivat: el clip desapareix un cop creada la veu. Activat: es desa només en aquest navegador (mai en una còpia de seguretat) i s’esborra amb la veu.',

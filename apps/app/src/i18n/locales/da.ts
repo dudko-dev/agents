@@ -455,6 +455,7 @@ const da: Catalog = {
   'own.stop': 'Stop',
   'own.pick': 'Vælg en lydfil',
   'own.clipHint': 'Op til {seconds} sekunder, et stille sted; højst 10 MB.',
+  'own.clipReady': 'Klip klar ({size}). Det sendes først, når du laver stemmen.',
   'own.keep': 'Behold klippet på denne enhed',
   'own.keepHint':
     'Fra: klippet er væk, når stemmen er lavet. Til: gemt kun i denne browser (aldrig i en sikkerhedskopi) og slettet med stemmen.',

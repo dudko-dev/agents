@@ -458,6 +458,7 @@ const tr: Catalog = {
   'own.stop': 'Durdur',
   'own.pick': 'Bir ses dosyası seçin',
   'own.clipHint': 'En fazla {seconds} saniye, sessiz bir yerde; en fazla 10 MB.',
+  'own.clipReady': 'Kayıt hazır ({size}). Yalnızca sesi yaptığınızda gönderilir.',
   'own.keep': 'Kaydı bu cihazda sakla',
   'own.keepHint':
     'Kapalı: ses hazır olunca kayıt silinir. Açık: yalnızca bu tarayıcıda saklanır (hiçbir zaman yedekte değil) ve sesle birlikte silinir.',

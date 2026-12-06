@@ -462,6 +462,7 @@ const fi: Catalog = {
   'own.stop': 'Lopeta',
   'own.pick': 'Valitse äänitiedosto',
   'own.clipHint': 'Enintään {seconds} sekuntia, hiljaisessa paikassa; enintään 10 Mt.',
+  'own.clipReady': 'Äänite valmis ({size}). Se lähetetään vasta, kun teet äänen.',
   'own.keep': 'Säilytä äänite tällä laitteella',
   'own.keepHint':
     'Pois: äänite katoaa, kun ääni on tehty. Päällä: säilytetään vain tässä selaimessa (ei koskaan varmuuskopiossa) ja poistetaan äänen mukana.',

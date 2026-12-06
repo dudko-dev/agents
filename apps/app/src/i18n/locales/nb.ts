@@ -460,6 +460,7 @@ const nb: Catalog = {
   'own.stop': 'Stopp',
   'own.pick': 'Velg en lydfil',
   'own.clipHint': 'Opptil {seconds} sekunder, et stille sted; høyst 10 MB.',
+  'own.clipReady': 'Opptaket er klart ({size}). Det sendes først når du lager stemmen.',
   'own.keep': 'Behold opptaket på denne enheten',
   'own.keepHint':
     'Av: opptaket er borte når stemmen er laget. På: lagret bare i denne nettleseren (aldri i en sikkerhetskopi) og slettet med stemmen.',

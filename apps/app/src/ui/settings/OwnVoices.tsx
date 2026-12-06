@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { MessageKey } from '../../i18n/en.ts'
+import { formatBytes } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import { localVoiceBaseOf } from '../../providers/local.ts'
 import { PROVIDERS } from '../../providers/registry.ts'
@@ -55,13 +56,12 @@ export function OwnVoices({
   voices: OwnVoice[]
   onVoices: (change: (stored: OwnVoice[]) => OwnVoice[]) => void
 }) {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [how, setHow] = useState<VoiceApi>('vllm')
   const [name, setName] = useState('')
   const [consent, setConsent] = useState(false)
   const [keep, setKeep] = useState(false)
   const [clip, setClip] = useState<Blob | undefined>()
-  const [clipUrl, setClipUrl] = useState<string | undefined>()
   const [recording, setRecording] = useState(false)
   const [busy, setBusy] = useState(false)
   const [said, setSaid] = useState<{ key: MessageKey; params?: Record<string, string | number> }>()
@@ -91,10 +91,6 @@ export function OwnVoices({
   const dropClip = () => {
     recorder.current?.stop()
     setClip(undefined)
-    setClipUrl((url) => {
-      if (url) URL.revokeObjectURL(url)
-      return undefined
-    })
   }
   useEffect(() => () => dropClip(), [])
 
@@ -106,7 +102,6 @@ export function OwnVoices({
     }
     dropClip()
     setClip(blob)
-    setClipUrl(URL.createObjectURL(blob))
     setSaid(undefined)
   }
 
@@ -356,13 +351,11 @@ export function OwnVoices({
                 <p className="hint">
                   {t('own.clipHint', { seconds: CLIP_LIMITS.maxRecordMs / 1000 })}
                 </p>
-                {clipUrl && (
-                  <audio
-                    className="ownvoices__audio"
-                    controls
-                    src={clipUrl}
-                    data-testid="own-clip"
-                  />
+                {/* What is held: its size, said - the clip is played nowhere and sent only on "Make". */}
+                {clip && (
+                  <p className="note" role="status" data-testid="own-clip">
+                    {t('own.clipReady', { size: formatBytes(locale, clip.size) })}
+                  </p>
                 )}
                 <label className="check">
                   <input

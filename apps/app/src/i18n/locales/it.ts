@@ -467,6 +467,7 @@ const it: Catalog = {
   'own.stop': 'Ferma',
   'own.pick': 'Scegli un file audio',
   'own.clipHint': 'Fino a {seconds} secondi, in un luogo silenzioso; al massimo 10 MB.',
+  'own.clipReady': 'Registrazione pronta ({size}). Viene inviata solo quando crei la voce.',
   'own.keep': 'Conserva la registrazione su questo dispositivo',
   'own.keepHint':
     'Spento: la registrazione sparisce appena creata la voce. Acceso: conservata solo in questo browser (mai in un backup) ed eliminata con la voce.',

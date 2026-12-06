@@ -467,6 +467,7 @@ const nl: Catalog = {
   'own.stop': 'Stoppen',
   'own.pick': 'Audiobestand kiezen',
   'own.clipHint': 'Tot {seconds} seconden, op een stille plek; hoogstens 10 MB.',
+  'own.clipReady': 'Opname klaar ({size}). Die wordt pas verstuurd als je de stem maakt.',
   'own.keep': 'De opname op dit apparaat bewaren',
   'own.keepHint':
     'Uit: de opname is weg zodra de stem gemaakt is. Aan: alleen in deze browser bewaard (nooit in een back-up) en met de stem verwijderd.',

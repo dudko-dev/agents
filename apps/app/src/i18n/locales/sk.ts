@@ -463,6 +463,7 @@ const sk: Catalog = {
   'own.stop': 'Zastaviť',
   'own.pick': 'Vybrať zvukový súbor',
   'own.clipHint': 'Do {seconds} sekúnd, na tichom mieste; najviac 10 MB.',
+  'own.clipReady': 'Nahrávka je pripravená ({size}). Odošle sa až pri vytvorení hlasu.',
   'own.keep': 'Ponechať nahrávku v tomto zariadení',
   'own.keepHint':
     'Vypnuté: nahrávka zmizne, keď je hlas hotový. Zapnuté: ponechaná len v tomto prehliadači (nikdy v zálohe) a zmazaná spolu s hlasom.',

@@ -478,6 +478,7 @@ export const en = {
   'own.stop': 'Stop',
   'own.pick': 'Choose an audio file',
   'own.clipHint': 'Up to {seconds} seconds, in a quiet place; 10 MB at most.',
+  'own.clipReady': 'Clip ready ({size}). It is sent only when you make the voice.',
   'own.keep': 'Keep the clip on this device',
   'own.keepHint':
     'Off: the clip is gone once the voice is made. On: kept in this browser only (never in a backup), and deleted with the voice.',

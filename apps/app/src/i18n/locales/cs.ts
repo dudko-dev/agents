@@ -462,6 +462,7 @@ const cs: Catalog = {
   'own.stop': 'Zastavit',
   'own.pick': 'Vybrat zvukový soubor',
   'own.clipHint': 'Až {seconds} sekund, na tichém místě; nejvýš 10 MB.',
+  'own.clipReady': 'Nahrávka je připravena ({size}). Odešle se až při vytvoření hlasu.',
   'own.keep': 'Ponechat nahrávku v tomto zařízení',
   'own.keepHint':
     'Vypnuto: nahrávka zmizí, jakmile je hlas hotový. Zapnuto: ponechána jen v tomto prohlížeči (nikdy v záloze) a smazána spolu s hlasem.',

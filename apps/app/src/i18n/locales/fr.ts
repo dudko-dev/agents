@@ -477,6 +477,7 @@ const fr: Catalog = {
   'own.stop': 'Arrêter',
   'own.pick': 'Choisir un fichier audio',
   'own.clipHint': 'Jusqu’à {seconds} secondes, dans un endroit calme ; 10 Mo au plus.',
+  'own.clipReady': 'Extrait prêt ({size}). Il n’est envoyé que quand vous créez la voix.',
   'own.keep': 'Garder l’extrait sur cet appareil',
   'own.keepHint':
     'Désactivé : l’extrait disparaît une fois la voix créée. Activé : gardé dans ce navigateur seulement (jamais dans une sauvegarde), et supprimé avec la voix.',

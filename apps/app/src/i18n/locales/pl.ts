@@ -465,6 +465,7 @@ const pl: Catalog = {
   'own.stop': 'Zatrzymaj',
   'own.pick': 'Wybierz plik audio',
   'own.clipHint': 'Do {seconds} sekund, w cichym miejscu; najwyżej 10 MB.',
+  'own.clipReady': 'Nagranie gotowe ({size}). Zostanie wysłane dopiero, gdy utworzysz głos.',
   'own.keep': 'Zachowaj nagranie na tym urządzeniu',
   'own.keepHint':
     'Wyłączone: nagranie znika, gdy głos jest gotowy. Włączone: zachowane tylko w tej przeglądarce (nigdy w kopii zapasowej) i usuwane razem z głosem.',

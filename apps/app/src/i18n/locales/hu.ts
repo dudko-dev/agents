@@ -468,6 +468,7 @@ const hu: Catalog = {
   'own.stop': 'Leállítás',
   'own.pick': 'Hangfájl kiválasztása',
   'own.clipHint': 'Legfeljebb {seconds} másodperc, csendes helyen; legfeljebb 10 MB.',
+  'own.clipReady': 'A felvétel kész ({size}). Csak a hang elkészítésekor kerül elküldésre.',
   'own.keep': 'A felvétel megtartása ezen az eszközön',
   'own.keepHint':
     'Ki: a felvétel eltűnik, amint a hang elkészült. Be: csak ebben a böngészőben marad meg (mentésben soha), és a hanggal együtt törlődik.',
