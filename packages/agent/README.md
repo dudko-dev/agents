@@ -39,6 +39,7 @@ On top of the loop:
 - **[Images, speech, transcription](docs/capabilities.md#media-images-speech-and-transcription)** — three optional tools, each mounted only when its model is configured; files on disk, never bytes in the context.
 - **[Dynamic subagents](docs/capabilities.md#dynamic-subagents-helpers-the-model-starts-itself)** — opt-in: the model starts a helper for a sub-task itself, with a subset of its own tools and a share of its budgets; a helper can only have less than its parent.
 - **[Call journal](docs/capabilities.md#the-call-journal-exact-resume) and [parking](docs/capabilities.md#parking-a-run-a-persons-answer-or-a-result-from-outside)** — opt-in: a resume replays the interrupted step instead of running it again (no write twice), and a run that waits for a person's answer or a result from outside parks without failing and is resumed later, by any worker.
+- **[A graph on your own workers](docs/capabilities.md#running-the-graph-on-your-own-workers)** — `agent.planGraph` and `agent.proposeGraphEdit`: the Orchestrator mode's graph and its edits for a host that runs each node as a job of its own (a durable workflow); every node's tools spelled out, nothing applied or approved for you.
 - **[Autonomy](docs/capabilities.md#autonomy)** — the agent looks things up and decides on its own instead of asking.
 
 The rest of the docs:

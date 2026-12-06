@@ -255,6 +255,14 @@ before every side effect and is fail-closed, which IndexedDB in a tab that may b
 moment does not give. A browser host that needs a long wait keeps the run going (the wait clock
 already stops the limits while a person decides), or hands the work to a server agent.
 
+### A graph run by the host: names reserved, server-only
+
+The Node sibling lets a host run the Orchestrator mode's graph itself, a node per job of a durable
+workflow: `agent.planGraph` (the graph, every node's tools spelled out) and `agent.proposeGraphEdit`
+(the graph editor at one pause between waves, nothing applied or approved). This package keeps the
+names and does not have the calls: a page runs its graph inside the run, where the edits, the
+consent and the resume already live, and a workflow engine is a server's.
+
 ## Steering a run (`RunControl`)
 
 `run()` returns when the run is over, so a host with something to say mid-run
