@@ -1,5 +1,5 @@
 // The path guards of the workspace tools (a security boundary): every refusal has its test here,
-// and each was checked by a mutation (the guard taken out, the test fails) - see the README.
+// and each was checked by a mutation (the guard taken out, the test fails) - see MAINTAINERS.md.
 import assert from 'node:assert/strict'
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'

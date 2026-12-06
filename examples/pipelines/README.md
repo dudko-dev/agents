@@ -211,9 +211,8 @@ cp .dev.vars.example .dev.vars      # set OPERATOR_TOKENS and AGENT_API_KEY; nev
 npx wrangler dev
 ```
 
-Then Pipeline Studio: `pnpm nx build @dudko.dev/agent-web-react && pnpm --filter studio dev`
-(`localhost:5175/studio/`, which `.dev.vars.example`'s `CORS_ORIGINS` allows), or
-`https://agent.dudko.dev/studio/` with `CORS_ORIGINS=https://agent.dudko.dev`.
+Then open [Pipeline Studio](https://agent.dudko.dev/studio/), switch it to "Your executor" and
+connect it to `http://localhost:8787`, with `CORS_ORIGINS=https://agent.dudko.dev` in `.dev.vars`.
 
 ## Configuration
 
@@ -408,7 +407,7 @@ Bind a secret only to servers you trust with it.
 
 ## Deploying
 
-The owner's step, by hand, to their own account (nothing in this repository deploys):
+You deploy it, by hand, to your own account (nothing in this repository deploys):
 
 ```bash
 cd examples/pipelines
@@ -422,24 +421,3 @@ npx wrangler deploy
 
 `wrangler.jsonc` publishes no `workers.dev` route and no previews: add a route or a Custom Domain
 of your own.
-
-## Tests
-
-```bash
-pnpm nx run-many -t typecheck format:check build test -p pipelines   # build = wrangler deploy --dry-run (offline)
-pnpm nx run pipelines:test:e2e                                       # wrangler dev, a scripted model
-```
-
-- `tests/` (`node --test`, nothing external): the run's object and an attempt over `node:sqlite`
-  and a replaying fake `step` (the order of visits, a replay after an eviction, a failure and the
-  retry, cancel, the fences), a node visit with the real core on the agent package's scripted
-  OpenAI-compatible model (the route call, a retry that resumes from the journal, a cancel), the
-  HTTP API (the token on every route, CORS, the three checks of a save, unresolved references,
-  runs, events), the zod schema against the format, the configuration; the cron grammar, the
-  triggers' store and the alarm's fire, the hooks' guards and the human step (park, answer, the
-  timeouts, a cancel, a form, a replay).
-- `e2e/` (`test:e2e`): the Worker under `wrangler dev` with the scripted model - a wave, a join and
-  a route, the event stream, a failed node retried, a cancel; and stage 2 (`e2e/triggers.test.ts`):
-  a webhook, a file read by a node, a human step answered and one cancelled, a schedule fired by
-  the alarm (an every-minute cron with the floor lowered). `apps/studio`'s browser tests start
-  the same harness.

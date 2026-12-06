@@ -137,7 +137,13 @@ package, six private apps and private examples (with their shared package):
   `/pipeline/`). The header and the footer link `/studio/`. The docs pages are **generated** from the packages' READMEs
   and `docs/*.md`, the Deploy section from `examples/README.md` and the swarm examples' READMEs,
   and the Extensions section from `apps/vscode/README.md` and `apps/chrome/README.md`
-  (`scripts/sync-docs.mjs`): edit the source file, never the copy. The pictures they show (a
+  (`scripts/sync-docs.mjs`): edit the source file, never the copy. A page is for the people who USE what it
+  describes: building, testing, publishing, CI, store uploads, version bumps and how the pictures
+  are made go in that project's `MAINTAINERS.md` (or `CLAUDE.md`), which the site does not publish
+  and neither npm (`files`) nor the `.vsix` (`.vscodeignore`) ships. `sync-docs.mjs` refuses a page
+  that carries it (`MAINTAINER_HEADINGS`, `MAINTAINER_TEXT`; monorepo build commands only on the
+  Deploy pages, `BUILD_ALLOWED`) and `tests/no-maintainer-docs.test.ts` checks the sources, the
+  built HTML and llms*.txt. The pictures they show (a
   relative path, or the repository's own `raw.githubusercontent.com/.../main/` address) are copied
   into `public/docs-media/` (git-ignored) and served from there (`tests/sync-docs.test.ts`).
   A new docs file needs an entry in that script's `PAGES` and in the sidebar (`astro.config.mjs`).
@@ -288,7 +294,7 @@ package, six private apps and private examples (with their shared package):
   carried by the element's `backendFetch` over `postMessage` to a local gateway IN the extension
   host (the swarm gateway's HTTP API as a fetch handler; no port, `connect-src 'none'`). Path
   containment, symlinks, the deny list, the write guard, the approval gate, the conventions'
-  narrowing and the context switches are a security boundary (its `README.md`, "Guards").
+  narrowing and the context switches are a security boundary (its `MAINTAINERS.md`, "Guards").
   esbuild bundles it (`dist/extension.cjs`, `dist/webview/`); `pnpm --filter dudko-agent package` makes
   a local `.vsix`. `test` (Node), `test:e2e` (the webview page in Chromium), `test:integration`
   (a real VS Code via `@vscode/test-electron`, needs a display: `xvfb-run -a`) - CI runs the last

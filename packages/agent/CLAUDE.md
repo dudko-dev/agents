@@ -3,6 +3,11 @@
 > Lives in the `dudko-dev/agents` monorepo at `packages/agent`. The root `CLAUDE.md` has the workspace
 > commands (pnpm + nx) and the rules shared by all packages; this file is about this package only.
 
+> **Maintainers' material is not in the README.** The README is the user's manual, published on the
+> site and on npm. Building, testing, publishing, CI, version bumps and how the pictures are made go in
+> [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
+> `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
+
 ## Project
 
 `@dudko.dev/agent` — tool-using planning agent over MCP servers, built on the Vercel AI SDK. TypeScript, ESM, Node ≥22.6.

@@ -174,6 +174,77 @@ export const PAGES = [
   ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 
+/**
+ * The published pages are for the people who USE what they describe: a library's user, an app's
+ * user, someone who deploys an example. Maintainer-only material - publishing and release steps,
+ * CI and workflow files, the owner's chores, store uploads, version bumps, how the tests or the
+ * pictures are made, and building from the monorepo - lives in each project's MAINTAINERS.md and
+ * CLAUDE.md, which the site does not publish (nor npm: `files`, nor the .vsix: `.vscodeignore`).
+ * `main` refuses a page that carries any of it; `tests/no-maintainer-docs.test.ts` holds the
+ * sources and the built HTML to it.
+ */
+export const MAINTAINER_HEADINGS = [
+  'Publishing',
+  'Releasing',
+  'Release',
+  'Tests',
+  'Browser tests',
+  'Development and tests',
+  'Build & test',
+  'Build and test',
+  'How it is built',
+  'Build, run, install',
+  'Build and load it',
+  'Demo & deployment',
+  'Testing against a real model',
+]
+/** Text no published page may carry, wherever it is (prose, a table, a code block). */
+export const MAINTAINER_TEXT = [
+  /\.github\/workflows/,
+  /\.github\/scripts/,
+  /\bthe owner's\b/i,
+  /by hand: bump/i,
+  /\bbump `?version\b/i,
+  /pack:store/,
+  /src\/edition\.ts/,
+  /scripts\/store-check\.mjs/,
+  /release-plan\.mjs/,
+  /\bvsce (?:publish|package)\b/,
+  /\b(?:CHROME_RENDERS|CHROME_SCREENSHOTS|ELEMENT_RENDERS|RENDERS=1)\b/,
+]
+/**
+ * Building from the monorepo: a maintainer's command. Only the self-hosting pages (the Deploy
+ * section: you build the example from a checkout and deploy it) may show it.
+ */
+export const BUILD_COMMANDS = [
+  /\bpnpm (?:nx|--filter|install|run-many)\b/,
+  /\bnx run(?:-many)?\b/,
+  /\bpnpm (?:dev|build)\b/,
+]
+/** The sources whose pages may show building from the monorepo (self-hosting: the Deploy section). */
+export const BUILD_ALLOWED = new Set([
+  'examples/README.md',
+  'examples/swarm/README.md',
+  'examples/swarm-cloudflare/README.md',
+  'examples/swarm-gcp/README.md',
+  'examples/swarm-aws/README.md',
+  'examples/pipelines/README.md',
+  'examples/support-cloudflare/README.md',
+])
+
+/** What of `text` (a page's Markdown, or its text) is maintainer-only; empty when nothing. */
+export const maintainerOnly = (text, source) => {
+  const found = []
+  for (const line of text.split('\n')) {
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)
+    if (heading && MAINTAINER_HEADINGS.includes(heading[1])) found.push(`heading "${heading[1]}"`)
+  }
+  for (const re of MAINTAINER_TEXT) if (re.test(text)) found.push(`text ${re}`)
+  if (!BUILD_ALLOWED.has(source))
+    for (const re of BUILD_COMMANDS) if (re.test(text)) found.push(`build command ${re}`)
+  return found
+}
+
 const routeOf = new Map(
   PAGES.map((p) => [p.source, `/docs/${p.route.replace(/\/?index$/, '')}/`.replace(/\/+$/, '/')]),
 )
@@ -302,7 +373,14 @@ const main = () => {
     const file = join(out, `${page.route}.md`)
     mkdirSync(dirname(file), { recursive: true })
     const source = readFileSync(join(repo, page.source), 'utf8')
-    writeFileSync(file, frontmatter(page) + transform(source, page.source, pictures))
+    const body = transform(source, page.source, pictures)
+    const found = maintainerOnly(body, page.source)
+    if (found.length)
+      throw new Error(
+        `${page.source} carries maintainer-only material (${found.join(', ')}): move it to ` +
+          `${posix.dirname(page.source)}/MAINTAINERS.md or CLAUDE.md, which the site does not publish`,
+      )
+    writeFileSync(file, frontmatter(page) + body)
   }
   for (const path of pictures) {
     mkdirSync(dirname(join(media, path)), { recursive: true })

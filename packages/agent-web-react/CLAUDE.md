@@ -3,6 +3,11 @@
 > Lives in the `dudko-dev/agents` monorepo at `packages/agent-web-react`. The root `CLAUDE.md` has the workspace
 > commands (pnpm + nx) and the rules shared by all packages; this file is about this package only.
 
+> **Maintainers' material is not in the README.** The README is the user's manual, published on the
+> site and on npm. Building, testing, publishing, CI, version bumps and how the pictures are made go in
+> [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
+> `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
+
 React bindings for **`@dudko.dev/agent-web`**, the headless in-browser LLM agent.
 This package adds a thin, UI layer: one hook (`useAgent`), a context provider,
 and a set of optional pre-styled components. It ships **no agent logic of its

@@ -3,6 +3,11 @@
 > Lives in the `dudko-dev/agents` monorepo at `apps/chrome`. The root `CLAUDE.md` has the workspace
 > commands (pnpm + nx) and the rules shared by all packages; this file is about this project only.
 
+> **Maintainers' material is not in the README.** The README is the user's manual, published on the
+> site. Building, testing, publishing, CI, version bumps and how the pictures are made go in
+> [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
+> `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
+
 "Agent by dudko.dev", a Manifest V3 Chrome extension: THE APP (`apps/app`) in the side panel - its
 providers with the person's own keys, models per role, images, web search, voice, memory, skills,
 MCP servers, chats and files -, and tools for the browser. Never published to npm; not in `.github/scripts/release-plan.mjs`. The Chrome Web Store

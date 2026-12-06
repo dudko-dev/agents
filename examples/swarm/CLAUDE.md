@@ -4,6 +4,11 @@
 > and the shared rules; this file is about this project only. `README.md` is the user's guide (the
 > architecture, the API, every env var).
 
+> **Maintainers' material is not in the README.** The README is the user's manual, published on the
+> site. Building, testing, publishing, CI, version bumps and how the pictures are made go in
+> [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
+> `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
+
 ## What it is
 
 A reference deployment of `@dudko.dev/agent` as a swarm: a Temporal workflow per conversation
