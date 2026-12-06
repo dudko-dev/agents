@@ -35,6 +35,8 @@ export type DeviceFailure =
   | 'missing'
   /** The runtime could not load or run it (memory, an unsupported browser). */
   | 'failed'
+  /** A model for the graphics chip, and the worker found no WebGPU adapter: nothing was loaded. */
+  | 'no-gpu'
   /** It ran longer than its bound and its worker was stopped (`client.ts`; never the worker's). */
   | 'timeout'
 
@@ -43,7 +45,7 @@ export type DeviceResponse =
   | { rid: number; op: 'ok'; vectors?: number[][]; text?: string }
   | { rid: number; op: 'error'; kind: DeviceFailure }
 
-const FAILURES: readonly DeviceFailure[] = ['download', 'aborted', 'missing', 'failed']
+const FAILURES: readonly DeviceFailure[] = ['download', 'aborted', 'missing', 'failed', 'no-gpu']
 
 /** A message from the worker, checked field by field (anything else is dropped). */
 export const readResponse = (data: unknown): DeviceResponse | undefined => {

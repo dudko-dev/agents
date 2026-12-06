@@ -43,7 +43,7 @@ describe('the host seam (src/host/)', () => {
     // A build for another host (APP_HOST) must not contain them: Vite builds a worker from the
     // module that names its URL, so that module must be the web host and nothing else.
     const workers =
-      /(pdf|scan|vectorize)\.worker\.ts|device-chat\.worker\.ts|device-models\.worker\.ts/
+      /(pdf|scan|vectorize)\.worker\.ts|device-chat\.worker\.ts|device-models(-gpu)?\.worker\.ts/
     for (const path of files(src)) {
       const rel = relative(src, path).replaceAll('\\', '/')
       if (rel === 'host/web.ts') continue
@@ -72,6 +72,7 @@ describe('the host seam (src/host/)', () => {
       'vectorize.worker.ts',
       'device-chat.worker.ts',
       'device-models.worker.ts',
+      'device-models-gpu.worker.ts',
     ])
       assert.ok(web.includes(w), w)
   })

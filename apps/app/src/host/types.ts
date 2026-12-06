@@ -55,6 +55,11 @@ export interface AppHostWorkers {
   scan?: () => Worker
   vectorize?: () => Worker
   onDeviceModels?: () => Worker
+  /**
+   * The same models' worker on WebGPU (onnxruntime-web's WebGPU build): a model for the graphics
+   * chip is offered only where the host names it.
+   */
+  onDeviceModelsGpu?: () => Worker
 }
 
 /**

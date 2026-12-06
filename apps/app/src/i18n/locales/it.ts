@@ -443,9 +443,9 @@ const it: Catalog = {
     'Gira sul chip grafico del dispositivo (WebGPU). Più piccolo e lento dei modelli nel cloud, con una memoria breve della chat. Solo chat: niente immagini, ricerca web o voce tramite esso.',
   'device.checking': 'Verifica di cosa può eseguire questo dispositivo…',
   'device.noWebgpu':
-    'I modelli di chat non possono girare in questo browser: non ha WebGPU. Ce l’hanno le versioni recenti di Chrome ed Edge, e Safari 26. Non è stato scaricato nulla. Dalla voce al testo e la ricerca per significato, qui sotto, funzionano anche senza.',
+    'I modelli che hanno bisogno del chip grafico - i modelli di chat e Whisper large v3 turbo - non possono funzionare in questo browser: non ha WebGPU. Ce l’hanno Chrome ed Edge recenti e Safari 26. Non è stato scaricato nulla. La dettatura e la ricerca per significato, qui sotto, funzionano anche senza.',
   'device.noAdapter':
-    'Questo browser ha WebGPU, ma nessun chip grafico che possa usare per un modello (potrebbe essere disattivato, o il chip non è supportato). Non è stato scaricato nulla.',
+    'I modelli che hanno bisogno del chip grafico - i modelli di chat e Whisper large v3 turbo - non possono funzionare qui: questo browser ha WebGPU, ma nessun chip grafico che possa usare (forse è disattivato, o il chip non è supportato). Non è stato scaricato nulla. La dettatura e la ricerca per significato, qui sotto, funzionano anche senza.',
   'device.memoryUnknown':
     'Questo browser non dice quanta memoria ha il dispositivo, quindi sono offerti solo i modelli che richiedono al massimo {limit} di memoria grafica.',
   'device.size': 'Download di {size} · richiede {memory} di memoria grafica',
@@ -606,6 +606,12 @@ const it: Catalog = {
   'od.sttAbsent':
     'Il riconoscimento vocale è impostato su questo dispositivo, ma {model} non c’è - eliminato, cancellato dal browser, oppure questo è un altro dispositivo. Scaricalo qui sotto o scegli un fornitore: fino ad allora non c’è riconoscimento vocale.',
   'od.offline': 'Funziona offline: il modello e il suo ambiente di esecuzione sono conservati qui.',
+  'od.gpuOnly':
+    '{model} funziona solo sul chip grafico (WebGPU), e questo browser non ne ha nessuno che possa usare: qui non è offerto - sul processore sarebbe troppo lento. Scegli un altro modello.',
+  'od.gpuFirst':
+    'Funziona sul chip grafico (WebGPU), con un ambiente di esecuzione proprio ({size}) da questo sito: si scarica con il primo modello che ne ha bisogno e resta con esso.',
+  'od.sttGpu':
+    'Whisper large v3 turbo è quello che sbaglia meno dei tre; funziona sul chip grafico (WebGPU) ed è il download più grande ({size}).',
   'od.mayEvict':
     'Il browser può rimuoverlo quando il dispositivo resta senza spazio - e Safari, per un sito non aggiunto alla schermata Home, dopo 7 giorni senza visite. Si può scaricare di nuovo.',
   'od.noSpace':

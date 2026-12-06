@@ -7,8 +7,10 @@ import {
   assetTypeOk,
   cacheNameOf,
   cacheable,
+  gpuModelAmong,
   installList,
   ownCaches,
+  runtimeFilesOf,
   staleCaches,
   strategyFor,
   type ShellPlan,
@@ -43,13 +45,17 @@ declare const self: {
 const plan = __APP_SHELL__
 const CACHE = cacheNameOf(plan.version)
 
-/** Whether a model is kept on the device (the cache has an entry): only looked at, never read. */
-const deviceModelsKept = async (): Promise<boolean> => {
+/**
+ * Whether a model is kept on the device (the cache has an entry), and whether one for the graphics
+ * chip is (an entry under `plan.gpuModels`): only looked at, never read.
+ */
+const deviceModelsKept = async (): Promise<{ any: boolean; gpu: boolean }> => {
   try {
-    if (!(await caches.has(DEVICE_MODELS_CACHE))) return false
-    return (await (await caches.open(DEVICE_MODELS_CACHE)).keys()).length > 0
+    if (!(await caches.has(DEVICE_MODELS_CACHE))) return { any: false, gpu: false }
+    const keys = (await (await caches.open(DEVICE_MODELS_CACHE)).keys()).map((r) => r.url)
+    return { any: keys.length > 0, gpu: gpuModelAmong(plan, keys) }
   } catch {
-    return false
+    return { any: false, gpu: false }
   }
 }
 
@@ -76,10 +82,11 @@ const keep = async (cache: Cache, url: string): Promise<boolean> => {
   return true
 }
 
-/** Whether every file of the on-device runtime is in this version's cache. */
-const runtimeKept = async (): Promise<boolean> => {
+/** Whether every file of the on-device runtime the kept models need is in this version's cache. */
+const runtimeKept = async (gpu: boolean): Promise<boolean> => {
   const cache = await caches.open(CACHE)
-  for (const url of plan.ondevice) if (!(await cache.match(url, { ignoreVary: true }))) return false
+  for (const url of runtimeFilesOf(plan, gpu))
+    if (!(await cache.match(url, { ignoreVary: true }))) return false
   return plan.ondevice.length > 0
 }
 
@@ -93,8 +100,9 @@ self.addEventListener('install', (event) => {
         // With a model on the device, its runtime is part of the shell: a new version keeps it,
         // and the model works offline after every update. The same for a chat model and the
         // chat's worker.
+        const models = await deviceModelsKept()
         await Promise.all(
-          installList(plan, await deviceModelsKept(), await deviceChatKept()).map(async (url) => {
+          installList(plan, models.any, await deviceChatKept(), models.gpu).map(async (url) => {
             if (!(await keep(cache, url)))
               throw new Error(`the app shell could not be cached: ${url}`)
           }),
@@ -125,12 +133,13 @@ self.addEventListener('message', (event) => {
     (async () => {
       let kept = false
       try {
+        const { gpu } = await deviceModelsKept()
         if (type === 'keep-ondevice') {
           const cache = await caches.open(CACHE)
-          for (const url of plan.ondevice)
+          for (const url of runtimeFilesOf(plan, gpu))
             if (!(await cache.match(url, { ignoreVary: true }))) await keep(cache, url)
         }
-        kept = await runtimeKept()
+        kept = await runtimeKept(gpu)
       } catch {
         kept = false
       }

@@ -27,6 +27,10 @@ export const host: AppHost = {
       new Worker(new URL('../device-models/device-models.worker.ts', import.meta.url), {
         type: 'module',
       }),
+    onDeviceModelsGpu: () =>
+      new Worker(new URL('../device-models/device-models-gpu.worker.ts', import.meta.url), {
+        type: 'module',
+      }),
   },
   deviceChat: {
     load: () => import('../device-chat/index.ts'),

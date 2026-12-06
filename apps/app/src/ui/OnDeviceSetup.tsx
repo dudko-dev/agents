@@ -86,8 +86,11 @@ const OnDeviceSetup = ({
   // The models of search and speech (#178, `device-models/`: their own worker, cache, download
   // and guards - `useOnDeviceRows`) in their own sections of the same list: one place for every
   // model on this device, and the 5 GB total counts them all. Only where the host builds them.
+  // A model for the graphics chip only where WebGPU gives an adapter (never shown as offered
+  // without one: the notice says what cannot run here).
   const odRows = useOnDeviceRows(deviceModelsBuilt() ? DEVICE_MODEL_IDS : NO_IDS, {
     consentNote: true,
+    hideGpuOnly: true,
   })
   const odIds = useMemo(() => new Set(odRows.models.map((m) => m.id)), [odRows.models])
   const [probe, setProbe] = useState<GpuProbe | undefined>()

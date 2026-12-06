@@ -434,9 +434,9 @@ const nb: Catalog = {
     'Kjører på enhetens grafikkbrikke (WebGPU). Mindre og tregere enn skymodellene, med kort minne av samtalen. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
   'device.checking': 'Sjekker hva denne enheten kan kjøre…',
   'device.noWebgpu':
-    'Chatmodellene kan ikke kjøre i denne nettleseren: den har ikke WebGPU. Nyere Chrome og Edge, og Safari 26, har det. Ingenting ble lastet ned. Tale til tekst og søk etter betydning nedenfor virker også uten.',
+    'Modellene som trenger grafikkbrikken - chattemodellene og Whisper large v3 turbo - kan ikke kjøre i denne nettleseren: den har ikke WebGPU. Nye Chrome og Edge, og Safari 26, har det. Ingenting er lastet ned. Tale til tekst og søk etter betydning nedenfor virker uten.',
   'device.noAdapter':
-    'Denne nettleseren har WebGPU, men ingen grafikkbrikke den kan bruke til en modell (den kan være slått av, eller brikken støttes ikke). Ingenting ble lastet ned.',
+    'Modellene som trenger grafikkbrikken - chattemodellene og Whisper large v3 turbo - kan ikke kjøre her: denne nettleseren har WebGPU, men ingen grafikkbrikke den får bruke (den kan være slått av, eller brikken støttes ikke). Ingenting er lastet ned. Tale til tekst og søk etter betydning nedenfor virker uten.',
   'device.memoryUnknown':
     'Denne nettleseren oppgir ikke hvor mye minne enheten har, så bare modeller som trenger høyst {limit} grafikkminne, tilbys.',
   'device.size': 'Nedlasting {size} · trenger {memory} grafikkminne',
@@ -593,6 +593,12 @@ const nb: Catalog = {
   'od.sttAbsent':
     'Talegjenkjenning er satt til denne enheten, men {model} er ikke her - slettet, ryddet bort av nettleseren, eller dette er en annen enhet. Last den ned nedenfor, eller velg en leverandør: til da er det ingen talegjenkjenning.',
   'od.offline': 'Den virker uten nett: modellen og kjøremiljøet lagres her.',
+  'od.gpuOnly':
+    '{model} kjører bare på grafikkbrikken (WebGPU), og denne nettleseren har ingen den får bruke: den tilbys ikke her - på prosessoren ville den vært altfor treg. Velg en annen modell.',
+  'od.gpuFirst':
+    'Den kjører på grafikkbrikken (WebGPU), med et eget kjøremiljø ({size}) fra dette nettstedet: det lastes ned med den første modellen som trenger det, og lagres sammen med den.',
+  'od.sttGpu':
+    'Whisper large v3 turbo gjør færrest feil av de tre; den kjører på grafikkbrikken (WebGPU) og er den største nedlastingen ({size}).',
   'od.mayEvict':
     'Nettleseren kan fjerne den når enheten får lite plass - og Safari, for et nettsted som ikke er lagt til på Hjem-skjermen, etter 7 dager uten besøk. Den kan lastes ned igjen.',
   'od.noSpace':

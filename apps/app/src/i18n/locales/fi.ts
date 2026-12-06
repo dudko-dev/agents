@@ -436,9 +436,9 @@ const fi: Catalog = {
     'Toimii laitteen grafiikkapiirillä (WebGPU). Pienempi ja hitaampi kuin pilvimallit, ja sen muisti keskustelusta on lyhyt. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
   'device.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
   'device.noWebgpu':
-    'Keskustelumallit eivät voi toimia tässä selaimessa: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu. Puhe tekstiksi ja haku merkityksen mukaan alla toimivat ilman sitäkin.',
+    'Grafiikkapiiriä tarvitsevat mallit - keskustelumallit ja Whisper large v3 turbo - eivät voi toimia tässä selaimessa: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu. Puhe tekstiksi ja haku merkityksen mukaan alla toimivat ilman sitä.',
   'device.noAdapter':
-    'Tässä selaimessa on WebGPU, mutta ei grafiikkapiiriä, jota se voisi käyttää mallille (se voi olla pois päältä, tai piiriä ei tueta). Mitään ei ladattu.',
+    'Grafiikkapiiriä tarvitsevat mallit - keskustelumallit ja Whisper large v3 turbo - eivät voi toimia täällä: tässä selaimessa on WebGPU, mutta ei grafiikkapiiriä, jota se saa käyttää (se voi olla pois päältä, tai piiriä ei tueta). Mitään ei ladattu. Puhe tekstiksi ja haku merkityksen mukaan alla toimivat ilman sitä.',
   'device.memoryUnknown':
     'Tämä selain ei kerro, paljonko laitteessa on muistia, joten tarjolla on vain malleja, jotka tarvitsevat enintään {limit} grafiikkamuistia.',
   'device.size': 'Lataus {size} · tarvitsee {memory} grafiikkamuistia',
@@ -596,6 +596,12 @@ const fi: Catalog = {
   'od.sttAbsent':
     'Puheentunnistus on asetettu tälle laitteelle, mutta {model} ei ole täällä - poistettu, selaimen tyhjentämä, tai tämä on toinen laite. Lataa se alta tai valitse tarjoaja: siihen asti puheentunnistusta ei ole.',
   'od.offline': 'Se toimii ilman verkkoa: malli ja sen suoritusympäristö säilytetään täällä.',
+  'od.gpuOnly':
+    '{model} toimii vain grafiikkapiirillä (WebGPU), eikä tällä selaimella ole sellaista, jota se saa käyttää: sitä ei tarjota täällä - suorittimella se olisi aivan liian hidas. Valitse toinen malli.',
+  'od.gpuFirst':
+    'Se toimii grafiikkapiirillä (WebGPU) omalla suoritusympäristöllään ({size}) tältä sivustolta: se ladataan ensimmäisen sitä tarvitsevan mallin mukana ja säilytetään sen kanssa.',
+  'od.sttGpu':
+    'Whisper large v3 turbo tekee kolmesta vähiten virheitä; se toimii grafiikkapiirillä (WebGPU) ja on suurin lataus ({size}).',
   'od.mayEvict':
     'Selain voi poistaa sen, kun laitteelta loppuu tila - ja Safari, jos sivustoa ei ole lisätty Koti-valikkoon, 7 päivän jälkeen ilman käyntiä. Sen voi ladata uudelleen.',
   'od.noSpace':

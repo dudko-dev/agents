@@ -450,9 +450,9 @@ const qu: Catalog = {
     'Aparatoq siq’i chip-ninpi llamk’an (WebGPU). Phuyu modelokunamanta aswan huch’uy, aswan llasa, rimanakuymanta pisi yuyayniyuq. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
   'device.checking': 'Kay aparato ima ruranata atisqanta qhawachkanchik…',
   'device.noWebgpu':
-    'Rimanakuy modelokunaqa manam kay navegadorpi llamk’ayta atinkuchu: mana WebGPU-yuqchu. Chrome, Edge musuqkunapi, Safari 26-pipas kan. Manam imapas uraykachisqachu. Rimaymanta qillqaman, ima niyasqanman hina maskaypas, uraypi, mana paywanpas llamk’anmi.',
+    'Chip gráfico nisqata munaq modelokuna - chat modelokuna, Whisper large v3 turbo ima - manam kay navegadorpi llamk’ayta atinkuchu: manam WebGPU nisqayuqchu. Musuq Chrome, Edge, Safari 26 ima chayta kapuchkan. Manam imapas uraykachisqachu. Rimayta qillqaman tukuchiy, ima niyta munasqanman hina maskay ima, uraypi kaqkuna, mana chaywan llamk’anku.',
   'device.noAdapter':
-    'Kay navegadorqa WebGPU-yuqmi, ichaqa manam chip gráfico nisqayuqchu modelopaq (wañuchisqa kanman, icha chip mana yanapasqachu). Manam imapas uraykachisqachu.',
+    'Chip gráfico nisqata munaq modelokuna - chat modelokuna, Whisper large v3 turbo ima - manam kaypi llamk’ayta atinkuchu: kay navegadorqa WebGPU nisqayuqmi, ichaqa manam chip gráfico nisqayuqchu llamk’achinanpaq (icha wañuchisqa, icha chay chipqa mana yanapasqachu). Manam imapas uraykachisqachu. Rimayta qillqaman tukuchiy, ima niyta munasqanman hina maskay ima, uraypi kaqkuna, mana chaywan llamk’anku.',
   'device.memoryUnknown':
     'Kay navegadorqa manam willanchu aparatoq hayk’a yuyaynin kasqanta, chayrayku {limit} siq’i yuyaykamalla munaq modelokunalla haywasqa.',
   'device.size': 'Uraykachiy {size} · {memory} gráfico yuyayta munan',
@@ -613,6 +613,12 @@ const qu: Catalog = {
   'od.sttAbsent':
     'Rimay riqsiyqa kay antawapaq churasqam, ichaqa {model} manam kaypichu - qullusqa, maskana pichasqa, utaq kayqa huk antawam. Uraypi uraykachiy, utaq huk qukuqta akllay: chaykamaqa manam rimay riqsiy kanchu.',
   'od.offline': 'Mana llikawan llamk’an: modelopas llamk’achiqninpas kaypim waqaychasqa.',
+  'od.gpuOnly':
+    '{model} chip gráfico (WebGPU) nisqallapim llamk’an, kay navegadorqa manam mayqintapas llamk’achiyta atinchu: manam kaypi qusqachu - procesadorpiqa nisqa pisi pisillam kanman. Huk modelota akllay.',
+  'od.gpuFirst':
+    'Chip gráfico (WebGPU) nisqapim llamk’an, kikin llamk’ana pachanwan ({size}) kay sitiomanta: chayta munaq ñawpaq modelowan uraykachisqa, chaywan kuska waqaychasqa.',
+  'od.sttGpu':
+    'Whisper large v3 turbo kimsamanta aswan pisitam pantan; chip gráfico (WebGPU) nisqapim llamk’an, aswan hatun uraykachiymi ({size}).',
   'od.mayEvict':
     'Maskanaqa qulluyta atin antawapi k’iti pisiptin - Safaritaq, mana Qallariy pantallaman yapasqa k’itipaq, 7 p’unchaw mana watukusqa kaptin. Wakmanta uraykachiyta atikun.',
   'od.noSpace':

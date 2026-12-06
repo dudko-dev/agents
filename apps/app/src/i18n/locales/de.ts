@@ -449,9 +449,9 @@ const de: Catalog = {
     'Läuft auf dem Grafikchip des Geräts (WebGPU). Kleiner und langsamer als die Cloud-Modelle, mit kurzem Gedächtnis für den Chat. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'device.checking': 'Prüfe, was dieses Gerät ausführen kann…',
   'device.noWebgpu':
-    'Die Chat-Modelle können in diesem Browser nicht laufen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen. Sprache zu Text und die Suche nach Bedeutung weiter unten funktionieren auch ohne.',
+    'Die Modelle, die den Grafikchip brauchen - die Chat-Modelle und Whisper large v3 turbo - können in diesem Browser nicht laufen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen. Sprache zu Text und die Suche nach Bedeutung weiter unten funktionieren auch ohne.',
   'device.noAdapter':
-    'Dieser Browser hat WebGPU, aber keinen Grafikchip, den er für ein Modell nutzen darf (vielleicht ausgeschaltet, oder der Chip wird nicht unterstützt). Es wurde nichts heruntergeladen.',
+    'Die Modelle, die den Grafikchip brauchen - die Chat-Modelle und Whisper large v3 turbo - können hier nicht laufen: Dieser Browser hat WebGPU, aber keinen Grafikchip, den er nutzen darf (vielleicht ausgeschaltet, oder der Chip wird nicht unterstützt). Es wurde nichts heruntergeladen. Sprache zu Text und die Suche nach Bedeutung weiter unten funktionieren auch ohne.',
   'device.memoryUnknown':
     'Dieser Browser sagt nicht, wie viel Speicher das Gerät hat - daher werden nur Modelle angeboten, die höchstens {limit} Grafikspeicher brauchen.',
   'device.size': 'Download {size} · braucht {memory} Grafikspeicher',
@@ -616,6 +616,12 @@ const de: Catalog = {
   'od.sttAbsent':
     'Die Spracherkennung ist auf dieses Gerät gestellt, aber {model} ist nicht hier - gelöscht, vom Browser entfernt, oder dies ist ein anderes Gerät. Laden Sie es unten herunter, oder wählen Sie einen Anbieter: Bis dahin gibt es keine Spracherkennung.',
   'od.offline': 'Es funktioniert offline: Das Modell und seine Laufzeit sind hier gespeichert.',
+  'od.gpuOnly':
+    '{model} läuft nur auf dem Grafikchip (WebGPU), und dieser Browser hat keinen, den er nutzen darf: Hier wird es nicht angeboten - auf dem Prozessor wäre es viel zu langsam. Wählen Sie ein anderes Modell.',
+  'od.gpuFirst':
+    'Es läuft auf dem Grafikchip (WebGPU), mit einer eigenen Laufzeitumgebung ({size}) von dieser Website: Sie wird mit dem ersten Modell heruntergeladen, das sie braucht, und mit ihm gespeichert.',
+  'od.sttGpu':
+    'Whisper large v3 turbo macht von den dreien die wenigsten Fehler; es läuft auf dem Grafikchip (WebGPU) und ist der größte Download ({size}).',
   'od.mayEvict':
     'Der Browser kann es entfernen, wenn auf dem Gerät der Platz knapp wird - und Safari bei einer Website, die nicht zum Home-Bildschirm hinzugefügt ist, nach 7 Tagen ohne Besuch. Es lässt sich erneut herunterladen.',
   'od.noSpace':

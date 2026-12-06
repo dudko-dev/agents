@@ -455,9 +455,9 @@ export const en = {
     'Runs on this device’s graphics chip (WebGPU). Smaller and slower than the cloud models, with a short memory of the chat. Chat only - no pictures, web search or voice through it.',
   'device.checking': 'Checking what this device can run…',
   'device.noWebgpu':
-    'The chat models cannot run in this browser: it has no WebGPU. Recent Chrome and Edge, and Safari 26, have it. Nothing was downloaded. Speech to text and search by meaning, below, work without it.',
+    'The models that need the graphics chip - the chat models and Whisper large v3 turbo - cannot run in this browser: it has no WebGPU. Recent Chrome and Edge, and Safari 26, have it. Nothing was downloaded. Speech to text and search by meaning, below, work without it.',
   'device.noAdapter':
-    'This browser has WebGPU, but no graphics chip it may use for a model (it may be switched off, or the chip is not supported). Nothing was downloaded.',
+    'The models that need the graphics chip - the chat models and Whisper large v3 turbo - cannot run here: this browser has WebGPU, but no graphics chip it may use (it may be switched off, or the chip is not supported). Nothing was downloaded. Speech to text and search by meaning, below, work without it.',
   'device.memoryUnknown':
     'This browser does not say how much memory this device has, so only the models that need at most {limit} of graphics memory are offered.',
   'device.size': 'Download {size} · needs {memory} of graphics memory',
@@ -616,6 +616,12 @@ export const en = {
   'od.sttAbsent':
     'Speech to text is set to run on this device, but {model} is not here - deleted, cleared by the browser, or this is another device. Download it below, or choose a provider: until then there is no speech to text.',
   'od.offline': 'It works offline: the model and its runtime are kept here.',
+  'od.gpuOnly':
+    '{model} runs on the graphics chip only (WebGPU), and this browser has none it may use: it is not offered here - on the processor it would be far too slow. Choose another model.',
+  'od.gpuFirst':
+    'It runs on the graphics chip (WebGPU), with a runtime of its own ({size}) from this site: downloaded with the first model that needs it, then kept with it.',
+  'od.sttGpu':
+    'Whisper large v3 turbo makes the fewest mistakes of the three; it runs on the graphics chip (WebGPU) and is the biggest download ({size}).',
   'od.mayEvict':
     'The browser may remove it when the device runs short of space - and Safari, for a site not added to the Home Screen, after 7 days without a visit. It can be downloaded again.',
   'od.noSpace':

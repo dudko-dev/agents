@@ -484,6 +484,7 @@ describe('the WebGPU gate (never the user agent)', () => {
     for (const f of [
       '/src/device-chat/device-chat.worker.ts',
       '/src/device-models/device-models.worker.ts',
+      '/src/device-models/device-models-gpu.worker.ts',
       '/src/tools/docs/pdf.worker.ts',
     ])
       assert.ok(lazy.test(`/app${f}`), f)
@@ -1230,6 +1231,8 @@ describe('offline across updates: the chat’s worker kept while a chat model is
     scope: '/app/',
     precache: ['/app/', '/app/assets/index-1.js'],
     ondevice: ['/app/assets/device-models.worker-1.js'],
+    ondeviceGpu: [],
+    gpuModels: [],
     deviceChat: ['/app/assets/device-chat.worker-1.js'],
   }
   const sw = read('pwa/sw.ts')
@@ -1247,7 +1250,7 @@ describe('offline across updates: the chat’s worker kept while a chat model is
     assert.deepEqual(installList({ ...plan, deviceChat: [plan.precache[1]!] }, false, true), [
       ...plan.precache,
     ])
-    assert.match(sw, /installList\(plan, await deviceModelsKept\(\), await deviceChatKept\(\)\)/)
+    assert.match(sw, /installList\(plan, models\.any, await deviceChatKept\(\), models\.gpu\)/)
   })
 
   test('what decides is the app’s record of the chat models downloaded - only looked at by the worker', () => {

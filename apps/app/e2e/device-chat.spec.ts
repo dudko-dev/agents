@@ -196,10 +196,17 @@ test('no WebGPU: the note before anything is offered, nothing fetched, no worker
   const note = page.getByTestId('device-unsupported')
   await expect(note).toHaveAttribute('data-reason', 'no-webgpu')
   // The chat models are what cannot run; speech and search below still can, and are offered.
-  await expect(note).toContainText('The chat models cannot run in this browser: it has no WebGPU.')
+  await expect(note).toContainText(
+    'The models that need the graphics chip - the chat models and Whisper large v3 turbo - cannot run in this browser: it has no WebGPU.',
+  )
   await expect(note).toContainText('Speech to text and search by meaning, below, work without it.')
   await expect(page.getByTestId('device-group-speech-to-text')).toBeVisible()
   await expect(page.getByTestId('device-group-embeddings')).toBeVisible()
+  // Whisper base and small are offered; large v3 turbo (the graphics chip's) is not listed at all.
+  await expect(page.getByTestId('device-group-speech-to-text')).toContainText('Whisper base')
+  await expect(page.getByTestId('device-group-speech-to-text')).not.toContainText(
+    'Whisper large v3 turbo',
+  )
   // No chat model offered (search and speech run on WebAssembly: their rows stay, nothing fetched).
   await expect(
     page.getByTestId('device-group-chat').getByRole('button', { name: /^Download/ }),
@@ -218,7 +225,18 @@ test('WebGPU without an adapter: the other note', async ({ page }) => {
     })
   })
   await openLocal(page)
-  await expect(page.getByTestId('device-unsupported')).toHaveAttribute('data-reason', 'no-adapter')
+  const note = page.getByTestId('device-unsupported')
+  await expect(note).toHaveAttribute('data-reason', 'no-adapter')
+  // Said as the models that need the graphics chip - speech and search below still work.
+  await expect(note).toContainText(
+    'The models that need the graphics chip - the chat models and Whisper large v3 turbo - cannot run here',
+  )
+  await expect(note).toContainText('Speech to text and search by meaning, below, work without it.')
+  // The speech model for the graphics chip is not offered (not even listed) without an adapter.
+  await expect(page.getByTestId('device-group-speech-to-text')).toBeVisible()
+  await expect(page.getByTestId('device-group-speech-to-text')).not.toContainText(
+    'Whisper large v3 turbo',
+  )
 })
 
 test('the catalogue, the consent (nothing before the yes), progress, Stop, a chat turn with a prompted tool call, Delete', async ({

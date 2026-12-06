@@ -11,6 +11,7 @@ import {
   modelPrefix,
   modelUrls,
   type DeviceAbility,
+  type DeviceModel,
   type DeviceModelId,
 } from './models.ts'
 import { readResponse, type DeviceFailure, type DeviceRequest } from './protocol.ts'
@@ -25,7 +26,9 @@ import { readResponse, type DeviceFailure, type DeviceRequest } from './protocol
  * - when a transcription is Stopped or runs over its bound (`transcribeBoundMs`): its worker is
  *   terminated - the only way to stop a model mid-run - and the next dictation starts another;
  * - on an iPhone or a device of 2 GB or less, when the other job's model would not fit beside
- *   this one (`fitTogether`): the calls then take turns, and each turn stops the other worker.
+ *   this one (`fitTogether`): the calls then take turns, and each turn stops the other worker;
+ * - when its job's next model runs on the other device (WebAssembly ↔ WebGPU: a worker holds ONE
+ *   runtime) - a fresh worker takes it.
  * Nothing starts a worker until a download is confirmed or a model that is here is used.
  */
 
@@ -77,21 +80,69 @@ interface Running {
 
 /** What the module reaches of the browser - replaced in the tests. */
 export interface ClientEnv {
-  makeWorker: () => Worker
+  /** A worker of the device a model runs on (WebAssembly or WebGPU). */
+  makeWorker: (device: DeviceModel['device']) => Worker
   ability: () => DeviceAbility
 }
 
 const browserEnv: ClientEnv = {
   // Named by the host (`src/host/web.ts`): a host without models on this device has no worker
   // (and `browserAbility` says so: nothing is offered).
-  makeWorker: () => {
-    const make = host.workers.onDeviceModels
+  makeWorker: (device) => {
+    const make = device === 'webgpu' ? host.workers.onDeviceModelsGpu : host.workers.onDeviceModels
     if (!make) throw new Error('Models on this device are not part of this build')
     return make()
   },
   ability: browserAbility,
 }
 let env: ClientEnv = browserEnv
+
+/**
+ * Whether this browser has WebGPU WITH an adapter - the only way a model for the graphics chip is
+ * offered (`deviceFit`'s `no-webgpu` otherwise). Asked once (`requestAdapter`, no download), never
+ * read from the user agent; until it answers, the answer is no.
+ */
+let webgpuAnswer: Promise<boolean> | undefined
+let webgpuNow: boolean | undefined
+const webgpuListeners = new Set<() => void>()
+
+export const probeWebgpu = (
+  nav: { gpu?: { requestAdapter(): Promise<unknown> } } | undefined = typeof navigator ===
+  'undefined'
+    ? undefined
+    : (navigator as { gpu?: { requestAdapter(): Promise<unknown> } }),
+): Promise<boolean> =>
+  (webgpuAnswer ??= (async () => {
+    try {
+      return !!nav?.gpu && !!(await nav.gpu.requestAdapter())
+    } catch {
+      return false
+    }
+  })().then((yes) => {
+    webgpuNow = yes
+    for (const l of [...webgpuListeners]) l()
+    return yes
+  }))
+
+/** WebGPU with an adapter, for React: undefined until asked, then the answer. */
+export const useWebgpu = (): boolean | undefined => {
+  const value = useSyncExternalStore(
+    (l) => {
+      webgpuListeners.add(l)
+      return () => webgpuListeners.delete(l)
+    },
+    () => webgpuNow,
+    () => webgpuNow,
+  )
+  useEffect(() => {
+    void probeWebgpu()
+  }, [])
+  // A host without the WebGPU worker (the Chrome extension) runs nothing on the graphics chip.
+  return value === undefined ? undefined : value && deviceModelsGpuBuilt()
+}
+
+/** Whether this build runs models on the graphics chip (its host names that worker too). */
+export const deviceModelsGpuBuilt = (): boolean => host.workers.onDeviceModelsGpu !== undefined
 
 /** Whether this build can run models on the device at all (its host names the worker). */
 export const deviceModelsBuilt = (): boolean => host.workers.onDeviceModels !== undefined
@@ -131,10 +182,10 @@ const stop = (job: Job, kind: DeviceFailure) => {
   r.pending.clear()
 }
 
-const runningOf = (job: Job): Running => {
+const runningOf = (job: Job, device: DeviceModel['device'] = 'wasm'): Running => {
   const had = jobs.get(job)
   if (had) return had
-  const worker = env.makeWorker()
+  const worker = env.makeWorker(device)
   const r: Running = { worker, pending: new Map() }
   worker.onmessage = (event: MessageEvent) => {
     const m = readResponse(event.data)
@@ -193,7 +244,19 @@ const post = (
   transfer: Transferable[],
 ) =>
   new Promise<{ vectors?: number[][]; text?: string }>((resolve, reject) => {
-    const r = runningOf(job)
+    // A worker holds one runtime (WebAssembly or WebGPU): a model of the other kind gets a fresh one.
+    const was = jobs.get(job)
+    if (
+      was?.model &&
+      'model' in body &&
+      job !== 'download' &&
+      DEVICE_MODELS[was.model].device !== DEVICE_MODELS[body.model].device
+    )
+      stop(job, 'aborted')
+    const r = runningOf(
+      job,
+      'model' in body && job !== 'download' ? DEVICE_MODELS[body.model].device : 'wasm',
+    )
     if (r.idle) clearTimeout(r.idle)
     r.idle = undefined
     if ('model' in body && job !== 'download') r.model = body.model
@@ -535,6 +598,8 @@ export const resetDeviceModelsForTests = (replace: Partial<ClientEnv> = {}): voi
   for (const job of [...jobs.keys()]) stop(job, 'aborted')
   downloadsInFlight.clear()
   runtimeOffline = undefined
+  webgpuAnswer = undefined
+  webgpuNow = undefined
   turn = Promise.resolve()
   env = { ...browserEnv, ...replace }
 }

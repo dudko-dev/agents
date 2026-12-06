@@ -443,9 +443,9 @@ const hu: Catalog = {
     'Az eszköz grafikus chipjén fut (WebGPU). Kisebb és lassabb a felhős modelleknél, rövid emlékezettel a csevegésről. Csak csevegés - képek, webes keresés és hang nélkül.',
   'device.checking': 'Ellenőrizzük, mit tud futtatni ez az eszköz…',
   'device.noWebgpu':
-    'A csevegőmodellek nem futhatnak ebben a böngészőben: nincs benne WebGPU. Az újabb Chrome és Edge, valamint a Safari 26 tartalmazza. Semmi sem töltődött le. A beszédből szöveg és a jelentés szerinti keresés lent nélküle is működik.',
+    'A grafikus chipet igénylő modellek - a csevegőmodellek és a Whisper large v3 turbo - nem futhatnak ebben a böngészőben: nincs benne WebGPU. Az új Chrome-ban és Edge-ben, valamint a Safari 26-ban megvan. Semmi sem töltődött le. A beszéd szöveggé alakítása és az alábbi jelentés szerinti keresés nélküle is működik.',
   'device.noAdapter':
-    'Ebben a böngészőben van WebGPU, de nincs olyan grafikus chip, amelyet modellhez használhatna (talán ki van kapcsolva, vagy a chip nem támogatott). Semmi sem töltődött le.',
+    'A grafikus chipet igénylő modellek - a csevegőmodellek és a Whisper large v3 turbo - itt nem futhatnak: ebben a böngészőben van WebGPU, de nincs olyan grafikus chip, amelyet használhatna (lehet, hogy ki van kapcsolva, vagy a chip nem támogatott). Semmi sem töltődött le. A beszéd szöveggé alakítása és az alábbi jelentés szerinti keresés nélküle is működik.',
   'device.memoryUnknown':
     'Ez a böngésző nem árulja el, mennyi memóriája van az eszköznek, ezért csak a legfeljebb {limit} grafikus memóriát igénylő modellek érhetők el.',
   'device.size': 'Letöltés: {size} · {memory} grafikus memória kell hozzá',
@@ -606,6 +606,12 @@ const hu: Catalog = {
   'od.sttAbsent':
     'A beszédfelismerés erre az eszközre van állítva, de a(z) {model} nincs itt - törölték, a böngésző eltávolította, vagy ez egy másik eszköz. Töltsd le lent, vagy válassz szolgáltatót: addig nincs beszédfelismerés.',
   'od.offline': 'Hálózat nélkül is működik: a modell és a futtatókörnyezete itt van tárolva.',
+  'od.gpuOnly':
+    'A(z) {model} csak a grafikus chipen fut (WebGPU), és ennek a böngészőnek nincs olyan, amelyet használhatna: itt nem kínáljuk - a processzoron túl lassú lenne. Válasszon másik modellt.',
+  'od.gpuFirst':
+    'A grafikus chipen fut (WebGPU), saját futtatókörnyezettel ({size}) erről az oldalról: az első, ezt igénylő modellel töltődik le, és vele együtt marad meg.',
+  'od.sttGpu':
+    'A Whisper large v3 turbo hibázik a legkevesebbet a három közül; a grafikus chipen fut (WebGPU), és ez a legnagyobb letöltés ({size}).',
   'od.mayEvict':
     'A böngésző eltávolíthatja, ha az eszközön kevés a hely - a Safari pedig a Főképernyőhöz nem adott webhelynél 7 nap látogatás nélkül. Újra letölthető.',
   'od.noSpace':

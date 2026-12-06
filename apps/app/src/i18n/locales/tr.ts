@@ -434,9 +434,9 @@ const tr: Catalog = {
     'Cihazın grafik çipinde çalışır (WebGPU). Bulut modellerinden daha küçük ve yavaş, sohbeti kısa süre hatırlar. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'device.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
   'device.noWebgpu':
-    'Sohbet modelleri bu tarayıcıda çalışamaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi. Aşağıdaki konuşmadan metne ve anlama göre arama onsuz da çalışır.',
+    'Grafik çipine ihtiyaç duyan modeller - sohbet modelleri ve Whisper large v3 turbo - bu tarayıcıda çalışamaz: WebGPU yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi. Aşağıdaki konuşmadan metne ve anlama göre arama onsuz da çalışır.',
   'device.noAdapter':
-    'Bu tarayıcıda WebGPU var, ancak bir model için kullanabileceği grafik çipi yok (kapatılmış olabilir veya çip desteklenmiyor). Hiçbir şey indirilmedi.',
+    'Grafik çipine ihtiyaç duyan modeller - sohbet modelleri ve Whisper large v3 turbo - burada çalışamaz: bu tarayıcıda WebGPU var, ancak kullanabileceği bir grafik çipi yok (kapatılmış olabilir ya da çip desteklenmiyor). Hiçbir şey indirilmedi. Aşağıdaki konuşmadan metne ve anlama göre arama onsuz da çalışır.',
   'device.memoryUnknown':
     'Bu tarayıcı cihazın ne kadar belleği olduğunu söylemiyor; bu yüzden yalnızca en fazla {limit} grafik belleği gereken modeller sunulur.',
   'device.size': 'İndirme {size} · {memory} grafik belleği gerekir',
@@ -594,6 +594,12 @@ const tr: Catalog = {
   'od.sttAbsent':
     'Konuşma tanıma bu cihaza ayarlı, ama {model} burada değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz. Aşağıdan indirin ya da bir sağlayıcı seçin: o zamana kadar konuşma tanıma yok.',
   'od.offline': 'Çevrimdışı çalışır: model ve çalışma ortamı burada saklanır.',
+  'od.gpuOnly':
+    '{model} yalnızca grafik çipinde (WebGPU) çalışır ve bu tarayıcının kullanabileceği bir çip yok: burada sunulmuyor - işlemcide fazlasıyla yavaş olurdu. Başka bir model seçin.',
+  'od.gpuFirst':
+    'Grafik çipinde (WebGPU), bu siteden gelen kendi çalışma ortamıyla ({size}) çalışır: ona ihtiyaç duyan ilk modelle birlikte indirilir ve onunla saklanır.',
+  'od.sttGpu':
+    'Whisper large v3 turbo üçü arasında en az hatayı yapar; grafik çipinde (WebGPU) çalışır ve en büyük indirmedir ({size}).',
   'od.mayEvict':
     'Cihazda yer azaldığında tarayıcı onu kaldırabilir - Safari ise Ana Ekran’a eklenmemiş bir site için 7 gün ziyaret edilmezse. Yeniden indirilebilir.',
   'od.noSpace':

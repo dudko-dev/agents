@@ -444,9 +444,9 @@ const ro: Catalog = {
     'Rulează pe cipul grafic al dispozitivului (WebGPU). Mai mic și mai lent decât modelele din cloud, cu o memorie scurtă a conversației. Doar chat - fără imagini, căutare pe web sau voce prin el.',
   'device.checking': 'Verificăm ce poate rula acest dispozitiv…',
   'device.noWebgpu':
-    'Modelele de chat nu pot rula în acest browser: nu are WebGPU. Îl au versiunile recente de Chrome și Edge, precum și Safari 26. Nu s-a descărcat nimic. Vorbire în text și căutarea după sens, mai jos, funcționează și fără el.',
+    'Modelele care au nevoie de cipul grafic - modelele de chat și Whisper large v3 turbo - nu pot rula în acest browser: nu are WebGPU. Chrome și Edge recente, precum și Safari 26, îl au. Nu s-a descărcat nimic. Vorbirea în text și căutarea după sens, mai jos, funcționează și fără el.',
   'device.noAdapter':
-    'Acest browser are WebGPU, dar niciun cip grafic pe care să-l poată folosi pentru un model (poate fi dezactivat sau cipul nu e suportat). Nu s-a descărcat nimic.',
+    'Modelele care au nevoie de cipul grafic - modelele de chat și Whisper large v3 turbo - nu pot rula aici: acest browser are WebGPU, dar niciun cip grafic pe care să-l poată folosi (poate e dezactivat sau cipul nu e acceptat). Nu s-a descărcat nimic. Vorbirea în text și căutarea după sens, mai jos, funcționează și fără el.',
   'device.memoryUnknown':
     'Acest browser nu spune câtă memorie are dispozitivul, așa că sunt oferite doar modelele care au nevoie de cel mult {limit} de memorie grafică.',
   'device.size': 'Descărcare {size} · are nevoie de {memory} memorie grafică',
@@ -603,6 +603,12 @@ const ro: Catalog = {
   'od.sttAbsent':
     'Recunoașterea vorbirii e setată pe acest dispozitiv, dar {model} nu e aici - a fost șters, browserul l-a eliminat sau acesta e alt dispozitiv. Descarcă-l mai jos sau alege un furnizor: până atunci nu există recunoaștere a vorbirii.',
   'od.offline': 'Funcționează fără rețea: modelul și mediul său de execuție sunt păstrate aici.',
+  'od.gpuOnly':
+    '{model} rulează doar pe cipul grafic (WebGPU), iar acest browser nu are niciunul pe care să-l poată folosi: nu este oferit aici - pe procesor ar fi mult prea lent. Alegeți alt model.',
+  'od.gpuFirst':
+    'Rulează pe cipul grafic (WebGPU), cu un mediu de execuție propriu ({size}) de pe acest site: descărcat cu primul model care are nevoie de el și păstrat împreună cu acesta.',
+  'od.sttGpu':
+    'Whisper large v3 turbo greșește cel mai puțin dintre cele trei; rulează pe cipul grafic (WebGPU) și este cea mai mare descărcare ({size}).',
   'od.mayEvict':
     'Browserul îl poate elimina când dispozitivul rămâne fără spațiu - iar Safari, pentru un site neadăugat pe ecranul principal, după 7 zile fără vizită. Poate fi descărcat din nou.',
   'od.noSpace':

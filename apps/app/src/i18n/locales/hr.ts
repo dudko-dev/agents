@@ -442,9 +442,9 @@ const hr: Catalog = {
     'Radi na grafičkom čipu uređaja (WebGPU). Manji i sporiji od modela u oblaku, s kratkim pamćenjem razgovora. Samo razgovor - bez slika, pretraživanja weba ili glasa preko njega.',
   'device.checking': 'Provjeravamo što ovaj uređaj može pokrenuti…',
   'device.noWebgpu':
-    'Modeli za razgovor ne mogu raditi u ovom pregledniku: nema WebGPU. Imaju ga novije verzije Chromea i Edgea te Safari 26. Ništa nije preuzeto. Govor u tekst i pretraživanje po značenju u nastavku rade i bez njega.',
+    'Modeli kojima treba grafički čip - modeli za chat i Whisper large v3 turbo - ne mogu raditi u ovom pregledniku: nema WebGPU. Imaju ga noviji Chrome i Edge te Safari 26. Ništa nije preuzeto. Govor u tekst i pretraživanje po značenju u nastavku rade i bez njega.',
   'device.noAdapter':
-    'Ovaj preglednik ima WebGPU, ali nema grafički čip koji smije koristiti za model (možda je isključen ili čip nije podržan). Ništa nije preuzeto.',
+    'Modeli kojima treba grafički čip - modeli za chat i Whisper large v3 turbo - ne mogu raditi ovdje: ovaj preglednik ima WebGPU, ali nema grafički čip koji smije koristiti (možda je isključen ili čip nije podržan). Ništa nije preuzeto. Govor u tekst i pretraživanje po značenju u nastavku rade i bez njega.',
   'device.memoryUnknown':
     'Ovaj preglednik ne kaže koliko memorije uređaj ima, pa se nude samo modeli kojima treba najviše {limit} grafičke memorije.',
   'device.size': 'Preuzimanje {size} · treba {memory} grafičke memorije',
@@ -603,6 +603,12 @@ const hr: Catalog = {
   'od.sttAbsent':
     'Prepoznavanje govora postavljeno je na ovaj uređaj, ali {model} nije ovdje - obrisan je, preglednik ga je očistio ili je ovo drugi uređaj. Preuzmite ga ispod ili odaberite pružatelja: do tada nema prepoznavanja govora.',
   'od.offline': 'Radi izvanmrežno: model i njegovo okruženje za izvođenje spremljeni su ovdje.',
+  'od.gpuOnly':
+    '{model} radi samo na grafičkom čipu (WebGPU), a ovaj preglednik nema nijedan koji smije koristiti: ovdje se ne nudi - na procesoru bi bio previše spor. Odaberite drugi model.',
+  'od.gpuFirst':
+    'Radi na grafičkom čipu (WebGPU), s vlastitim okruženjem za izvođenje ({size}) s ove stranice: preuzima se s prvim modelom kojem treba i čuva se s njim.',
+  'od.sttGpu':
+    'Whisper large v3 turbo griješi najmanje od sva tri; radi na grafičkom čipu (WebGPU) i najveće je preuzimanje ({size}).',
   'od.mayEvict':
     'Preglednik ga može ukloniti kad uređaju ponestane prostora - a Safari, za stranicu koja nije dodana na početni zaslon, nakon 7 dana bez posjeta. Može se ponovno preuzeti.',
   'od.noSpace':

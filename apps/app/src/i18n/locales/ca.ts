@@ -447,9 +447,9 @@ const ca: Catalog = {
     'Funciona al xip gràfic del dispositiu (WebGPU). Més petit i lent que els models del núvol, amb poca memòria de la conversa. Només xat: sense imatges, cerca web ni veu a través seu.',
   'device.checking': 'Comprovant què pot executar aquest dispositiu…',
   'device.noWebgpu':
-    'Els models de xat no poden funcionar en aquest navegador: no té WebGPU. Les versions recents de Chrome i Edge, i Safari 26, en tenen. No s’ha baixat res. De veu a text i la cerca per significat, a continuació, funcionen sense.',
+    'Els models que necessiten el xip gràfic - els models de xat i Whisper large v3 turbo - no poden funcionar en aquest navegador: no té WebGPU. Els Chrome i Edge recents, i Safari 26, el tenen. No s’ha baixat res. La veu a text i la cerca per significat, a sota, funcionen sense.',
   'device.noAdapter':
-    'Aquest navegador té WebGPU, però cap xip gràfic que pugui fer servir per a un model (potser està desactivat o el xip no és compatible). No s’ha baixat res.',
+    'Els models que necessiten el xip gràfic - els models de xat i Whisper large v3 turbo - no poden funcionar aquí: aquest navegador té WebGPU, però cap xip gràfic que pugui fer servir (potser està desactivat o el xip no és compatible). No s’ha baixat res. La veu a text i la cerca per significat, a sota, funcionen sense.',
   'device.memoryUnknown':
     'Aquest navegador no diu quanta memòria té el dispositiu, així que només s’ofereixen els models que necessiten com a màxim {limit} de memòria gràfica.',
   'device.size': 'Baixada de {size} · necessita {memory} de memòria gràfica',
@@ -610,6 +610,12 @@ const ca: Catalog = {
   'od.sttAbsent':
     'El reconeixement de veu està configurat en aquest dispositiu, però {model} no hi és - s’ha esborrat, l’ha eliminat el navegador o aquest és un altre dispositiu. Baixeu-lo a sota o trieu un proveïdor: fins aleshores no hi ha reconeixement de veu.',
   'od.offline': 'Funciona sense connexió: el model i el seu entorn d’execució es desen aquí.',
+  'od.gpuOnly':
+    '{model} només funciona amb el xip gràfic (WebGPU), i aquest navegador no en té cap que pugui fer servir: aquí no s’ofereix - amb el processador seria massa lent. Trieu un altre model.',
+  'od.gpuFirst':
+    'Funciona amb el xip gràfic (WebGPU), amb un entorn d’execució propi ({size}) d’aquest lloc: es baixa amb el primer model que el necessita i es desa amb ell.',
+  'od.sttGpu':
+    'Whisper large v3 turbo és el que s’equivoca menys dels tres; funciona amb el xip gràfic (WebGPU) i és la baixada més gran ({size}).',
   'od.mayEvict':
     'El navegador el pot eliminar quan el dispositiu es quedi sense espai - i Safari, per a un lloc que no és a la pantalla d’inici, després de 7 dies sense visites. Es pot tornar a baixar.',
   'od.noSpace':

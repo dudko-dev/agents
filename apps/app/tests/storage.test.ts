@@ -125,7 +125,7 @@ test('the on-device models are one cache of STORAGE: the runtime reads it, the w
   // Not under the shell's prefix: the service worker's clean-up of old versions never takes it.
   assert.ok(!STORAGE.deviceModels.startsWith(STORAGE.shellCache))
   assert.ok(STORAGE.deviceModels.startsWith('agent-app-'))
-  const worker = read('device-models/device-models.worker.ts')
+  const worker = read('device-models/worker-main.ts')
   // transformers.js opens its cache by `env.cacheKey`: the app's name, never its default.
   assert.match(worker, /env\.cacheKey = STORAGE\.deviceModels/)
   assert.match(worker, /caches\.open\(STORAGE\.deviceModels\)/)

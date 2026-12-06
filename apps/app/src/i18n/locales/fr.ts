@@ -452,9 +452,9 @@ const fr: Catalog = {
     'Tourne sur la puce graphique de l’appareil (WebGPU). Plus petit et plus lent que les modèles du cloud, avec une mémoire courte de la discussion. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'device.checking': 'Vérification de ce que cet appareil peut faire tourner…',
   'device.noWebgpu':
-    'Les modèles de discussion ne peuvent pas tourner dans ce navigateur : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé. La parole en texte et la recherche par le sens, ci-dessous, fonctionnent sans.',
+    'Les modèles qui ont besoin de la puce graphique - les modèles de discussion et Whisper large v3 turbo - ne peuvent pas fonctionner dans ce navigateur : il n’a pas WebGPU. Chrome et Edge récents, ainsi que Safari 26, l’ont. Rien n’a été téléchargé. La dictée et la recherche par le sens, plus bas, fonctionnent sans lui.',
   'device.noAdapter':
-    'Ce navigateur a WebGPU, mais aucune puce graphique qu’il puisse utiliser pour un modèle (désactivé, ou puce non prise en charge). Rien n’a été téléchargé.',
+    'Les modèles qui ont besoin de la puce graphique - les modèles de discussion et Whisper large v3 turbo - ne peuvent pas fonctionner ici : ce navigateur a WebGPU, mais aucune puce graphique qu’il puisse utiliser (elle est peut-être désactivée, ou la puce n’est pas prise en charge). Rien n’a été téléchargé. La dictée et la recherche par le sens, plus bas, fonctionnent sans lui.',
   'device.memoryUnknown':
     'Ce navigateur n’indique pas la mémoire de l’appareil : seuls les modèles qui demandent au plus {limit} de mémoire graphique sont proposés.',
   'device.size': 'Téléchargement de {size} · demande {memory} de mémoire graphique',
@@ -616,6 +616,12 @@ const fr: Catalog = {
   'od.sttAbsent':
     'La reconnaissance vocale est réglée sur cet appareil, mais {model} n’est pas là - supprimé, effacé par le navigateur, ou c’est un autre appareil. Téléchargez-le ci-dessous, ou choisissez un fournisseur : d’ici là, pas de reconnaissance vocale.',
   'od.offline': 'Il fonctionne hors ligne : le modèle et son moteur d’exécution sont gardés ici.',
+  'od.gpuOnly':
+    '{model} ne fonctionne que sur la puce graphique (WebGPU), et ce navigateur n’en a aucune qu’il puisse utiliser : il n’est pas proposé ici - sur le processeur, il serait bien trop lent. Choisissez un autre modèle.',
+  'od.gpuFirst':
+    'Il fonctionne sur la puce graphique (WebGPU), avec son propre environnement d’exécution ({size}) venu de ce site : téléchargé avec le premier modèle qui en a besoin, puis gardé avec lui.',
+  'od.sttGpu':
+    'Whisper large v3 turbo fait le moins d’erreurs des trois ; il fonctionne sur la puce graphique (WebGPU) et c’est le plus gros téléchargement ({size}).',
   'od.mayEvict':
     'Le navigateur peut le supprimer quand l’appareil manque de place - et Safari, pour un site non ajouté à l’écran d’accueil, après 7 jours sans visite. Il peut être téléchargé de nouveau.',
   'od.noSpace':
