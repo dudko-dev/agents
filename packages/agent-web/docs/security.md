@@ -1373,8 +1373,8 @@ model's text, so everything about it only NARROWS what the agent already has:
   names from the catalogue, a node that has run frozen, `maxTotalNodes`, `maxEdits`, visits ≤ the
   ceiling, the checks of a planned graph, no secret in the edit or its reason. An edit that widens
   what the run does, or follows a visit that read untrusted input (tainted), is the call
-  `orchestrator.edit` at the run's tool approval: under `'autopilot'` it is not asked (the owner's
-  choice for that mode), under `'read-only'` refused, otherwise asked with its diff. The editor sees
+  `orchestrator.edit` at the run's tool approval: under `'autopilot'` it is not asked (the person
+  chose a mode that asks nothing), under `'read-only'` refused, otherwise asked with its diff. The editor sees
   the nodes' last answers fenced as data, never their raw tool results.
 - Every guard has a test (the Node sibling's `tests/orchestrator.test.ts` and `tests/orchestrator-edits.test.ts`,
   which also compare the shared file byte for byte) and a mutation check.
