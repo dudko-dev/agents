@@ -53,8 +53,10 @@ The Studio opens straight into work - no executor, no account:
   critical and high send the work back; with none left the work is approved and the rest are notes
   (the routes' descriptions say so, for the route call). The nodes sent back are told the same
   scale: fix every critical and high finding, medium when quick, low and suggestions may stay. A
-  reviewer with a visit limit approves on its last visit with what is open as notes (the
-  fact-checker, the translation checkers), so its run reaches the deliverable.
+  reviewer (Review and Testing, the fact-checker, the translation checkers) sends nothing back on
+  its LAST visit, or when the route back is CLOSED - the node it leads to has used its visits: the
+  engine says both in the reviewer's input and to the route call - and lists what is still open,
+  with its severity, so the run reaches the deliverable and you see what was not fixed.
   Each example is laid out to read at **Fit** on a laptop (three columns, no edge over a card).
   The canvas, saved or not, is kept across a reload.
 - **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
@@ -89,6 +91,11 @@ The Studio opens straight into work - no executor, no account:
   missing and how to write it (in parts); still missing, the facts go under the node's answer -
   "[Checked after this step - NOT done ...]" - so the review and the route call read them, not
   only "both files written and verified". The executor mode has no workspace and ignores it.
+  The declared files are also whose they are: a node may not write or delete a file declared by a
+  node that can run at the same time as it (neither reaches the other) - the write fails with
+  whose it is (`concurrentOutputsOf`, `guardConcurrentWrites`). Parallel translators "fixing" each
+  other's languages overwrote them on a real model; a step after them (the hand-off, an editor)
+  may still rewrite them.
 - **What a node may use** (ticked in its inspector): **Workspace files** (the fs_* tools on a
   workspace kept on this device; the Files panel shows them as a tree of folders - pictures with a
   thumbnail -, **Preview site** at its top when there is an `index.html` (and **Open preview** on

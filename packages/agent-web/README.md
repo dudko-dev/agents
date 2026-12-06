@@ -1005,7 +1005,8 @@ const plan = preparePipeline(definition) // validates (PipelineValidationError) 
 const result = await runPipelineGraph(
   plan,
   async (node, input, ctx) => {
-    // input: { request, from: [{ nodeId, name?, text }], visit } - renderPipelineNodeInput(input)
+    // input: { request, from: [{ nodeId, name?, text }], visit, maxVisits?, closedRoutes? } -
+    // renderPipelineNodeInput(input)
     // is the text a createPipeline node is given.
     const text = await worker.run(node.id, input, { signal: ctx.signal }) // your runner
     if (!node.routes?.length) return { text }
@@ -1016,6 +1017,7 @@ const result = await runPipelineGraph(
       config,
       signal: ctx.signal,
       onEvent: ctx.emit,
+      input, // the visit's facts: its last visit, its closed routes
     })
     return { text, usage, route }
   },
@@ -1033,7 +1035,7 @@ The runner's contract:
   string counts as `''`); `usage` is added to `result.usage`, every numeric field; `route` must be
   one of `node.routes`' labels exactly as written - anything else, or none, is no route; `reason`
   (why that route, one sentence) is kept with the route only, cut at 500 characters. To pick one with a
-  model of your own: `PIPELINE_ROUTER_SYSTEM` and `renderPipelineRoutePrompt(node, text)` are the
+  model of your own: `PIPELINE_ROUTER_SYSTEM` and `renderPipelineRoutePrompt(node, text, input?)` are the
   prompt, `matchPipelineRoute(node, answer)` turns the answer into a label.
 - **When it fails.** A runner that rejects fails the run with a `PipelineNodeError` (`nodeId`,
   `visit`, `cause`), whatever `onAbort` says: the other visits' `ctx.signal` aborts, and what they
@@ -1042,6 +1044,15 @@ The runner's contract:
   without waiting for them: it rejects with an `AbortError` (`onAbort: 'reject'`, the default, as
   the Node sibling's `createPipeline` does) or resolves with what it has and `stoppedBy: 'aborted'`
   (`'resolve'`, as `createPipeline` does here). Aborted before it starts: no visit at all.
+- **What a visit is told.** `input.maxVisits` is the cap of visits per node, and `input.closedRoutes`
+  (`PipelineClosedRoute[]`, absent when none) the node's routes whose every target has used its
+  visits (or the run all of its) as the visit starts - taking one stops that way at the limit.
+  `renderPipelineNodeInput` says both to the node ("(This is visit 3 of this step, of at most 3: its
+  LAST visit in this run.)", "(Closed routes - ...)"; `renderPipelineVisitLimits(input)` alone), and
+  the route call reads the same (`pickPipelineRoute`'s `input`). Facts only: what a route does is
+  unchanged - a reviewer told to approve on its last round can, and a node that never is still
+  stops at the cap. The route call reads a decision the answer states ("Verdict: approved") rather
+  than judging the work again.
 - **Events.** `onEvent` gets the `pipeline.*` events `createPipeline` sends; `ctx.emit(event)`
   forwards one of the node's own, with `nodeId` and `visit`, until the run is over.
 - **Starting at a node.** `start: { nodeId, from? }` (`PipelineStart`; `createPipeline`'s
@@ -1049,7 +1060,7 @@ The runner's contract:
   outputs that activated it - run again from a step with what it got then. The nodes that wrote
   them are not counted as visits; a node the definition lacks is a `PipelineValidationError`.
 
-`pickPipelineRoute(node, text, { agent, config, signal?, onEvent? })` resolves with
+`pickPipelineRoute(node, text, { agent, config, signal?, onEvent?, input? })` resolves with
 `{ route?, usage }`: the agent's decision model first (`config.decisionModel`, when it is
 confident of a label), else its planner model - structured output, then plain text - with the
 config's budget, temperature and `chatTimeoutMs`. No label, or a failed call, is no route; an
@@ -1077,7 +1088,8 @@ import { preparePipeline, runPipelineGraph } from '@dudko.dev/agent-web/pipeline
 ```
 
 It exports `preparePipeline`, `runPipelineGraph`, `validatePipeline`, `normalizePipeline`,
-`testPipelineCondition`, `renderPipelineNodeInput`, `renderPipelineRoutePrompt`,
+`testPipelineCondition`, `renderPipelineNodeInput`, `renderPipelineVisitLimits`,
+`renderPipelineRoutePrompt`,
 `matchPipelineRoute`, `PIPELINE_ROUTER_SYSTEM`, `PIPELINE_LIMITS`, `PipelineValidationError`,
 `PipelineNodeError` and every pipeline type - the same names as the main entry, and the Node
 sibling's `@dudko.dev/agent/pipeline-engine` is the same file. It is a copy of the engine the main

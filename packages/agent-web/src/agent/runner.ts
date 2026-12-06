@@ -21,7 +21,7 @@ import {
   TOOL_SEARCH_WINDOW_SHARE,
   toolDefinitionTokens,
 } from '../context-window.js'
-import { clip, normalizeUsage, usageOfError } from '../llm/util.js'
+import { clipForLog, normalizeUsage, usageOfError } from '../llm/util.js'
 import {
   compactSteps,
   compressHistory,
@@ -1909,11 +1909,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           ? ` [${applied} tool call(s) ok${failed ? `, ${failed} failed` : ''}]`
           : ''
         done.push(
-          `${step.description} — ${clip(stepResult.summary, FINDING_CHARS)}${counts}${stepResult.blocked ? ' [blocked]' : ''}`,
+          `${step.description} — ${clipForLog(stepResult.summary, FINDING_CHARS)}${counts}${stepResult.blocked ? ' [blocked]' : ''}`,
         )
         for (const c of stepResult.toolCalls) {
           if (!c.ok || builtinTools.has(c.name)) continue
-          findings.push(`- ${c.name}: ${clip(asJson(c.output), FINDING_CHARS)}`)
+          findings.push(`- ${c.name}: ${clipForLog(asJson(c.output), FINDING_CHARS)}`)
         }
         while (findings.join('\n').length > FINDINGS_BUDGET && findings.length > 1) findings.shift()
 

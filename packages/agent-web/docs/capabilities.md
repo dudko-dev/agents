@@ -290,8 +290,12 @@ await agent.compact()           // manual: summarise the stored transcript now
   `clear_tool_uses` and Claude Code's micro-compaction) — once a step's tool
   loop grows past `clearToolResultsAfterTokens`, the oldest results are replaced
   with a one-line stub ("… result cleared — call the tool again if you still
-  need it"), keeping the newest `keepToolResults`. The calls stay, so the model
-  knows what it did. Clearing is sticky, so the cached prefix doesn't flip back.
+  need it"), keeping the newest `keepToolResults` - and every result of the last
+  round, which the model has not read yet (a round that read seven files was shown
+  three and four stubs, and read the four again, round after round); a call made
+  again for a result it cleared raises the trigger by its own size, up to three
+  times it - the loop needs more in view than the trigger left it. The calls
+  stay, so the model knows what it did. Clearing is sticky, so the cached prefix doesn't flip back.
   A picture or a file in a tool result (a host tool's `toModelOutput` content) counts
   `MEDIA_PART_TOKENS` (1 600) in the loop's estimate, never its bytes as text.
   An edit like this would make Anthropic refuse the thinking blocks after it (a signature binds a
@@ -3405,8 +3409,20 @@ checks for itself; `runPipelineGraph` hosts call their own check where the node 
 **Running the graph yourself.** The scheduler and the route call are public: `preparePipeline(definition)`
 validates and compiles, `runPipelineGraph(plan, runNode, { input, signal?, onEvent?, onAbort?, start? })` runs
 the graph with a node runner of your own (`onAbort`: `'reject'` by default, `'resolve'` as
-`createPipeline` here), and `pickPipelineRoute(node, text, { agent, config, signal?, onEvent? })` is
-the route call `createPipeline` makes after a node, for wherever the node ran. The pure parts of the
+`createPipeline` here), and `pickPipelineRoute(node, text, { agent, config, signal?, onEvent?, input? })` is
+the route call `createPipeline` makes after a node, for wherever the node ran.
+
+**A visit knows where it stands against the caps.** Each visit's input carries `maxVisits` (the
+cap of visits per node) and `closedRoutes` - the node's routes whose every target has used its
+visits, or the run all of its, as the visit starts (taking one stops that way at the limit).
+`renderPipelineNodeInput` says both to the node ("its LAST visit in this run", "Closed routes -
+..."), and the route call is told the same: a role that says "on your last round, approve with
+what is open as notes" can be followed by the node and read by the router. The route call reads a
+verdict the answer states with a label ("Verdict: approved") as the route - it reads the decision,
+it does not judge the work again. Facts only: no route is changed or taken for the node. Why: a
+reviewer on a real model wrote "Verdict: approved" on its last round, the route call sent the work
+back anyway because a finding it listed as a note fitted another route, and the run stopped at the
+cap with nothing tested or deployed. The pure parts of the
 route call are exported too: `PIPELINE_ROUTER_SYSTEM`, `renderPipelineRoutePrompt`,
 `matchPipelineRoute`. The engine is deterministic by contract (no clock, randomness, timers or I/O;
 `AbortController` and `DOMException` only where the runtime has them). The runner's contract and an
@@ -3415,7 +3431,7 @@ example: [README](../README.md#running-the-graph-yourself).
 **The engine alone: `@dudko.dev/agent-web/pipeline-engine`.** An entry point of its own (ESM and
 CommonJS, with types) with the engine and nothing else: `preparePipeline`, `runPipelineGraph`,
 `validatePipeline`, `normalizePipeline`, `testPipelineCondition`, `renderPipelineNodeInput`,
-`renderPipelineRoutePrompt`, `matchPipelineRoute`, `PIPELINE_ROUTER_SYSTEM`, `PIPELINE_LIMITS`,
+`renderPipelineVisitLimits`, `renderPipelineRoutePrompt`, `matchPipelineRoute`, `PIPELINE_ROUTER_SYSTEM`, `PIPELINE_LIMITS`,
 `PipelineValidationError`, `PipelineNodeError` and every pipeline type. Its file imports nothing -
 not `ai`, `zod` or `idb`, no chunk of the package - so it loads where the main entry cannot: a
 bundled orchestrator, a workflow sandbox, anything with the language and nothing else

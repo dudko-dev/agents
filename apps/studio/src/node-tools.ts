@@ -75,6 +75,8 @@ export interface NodeToolContext {
   onDevice?: boolean
   /** Answers the deploy question (the person's card). */
   onApproval: NonNullable<NonNullable<BrowserAgentConfig['toolApproval']>['onRequest']>
+  /** The files of the nodes that may run at the same time as this one (`concurrentOutputsOf`). */
+  foreignOutputs?: ReadonlyMap<string, string>
 }
 
 export const configureNode = (
@@ -104,6 +106,9 @@ export const configureNode = (
       // The person decides in their own time: no bound but the run's own stop.
       timeoutMs: 0,
     },
+  }
+  if (out.tools && ctx.foreignOutputs?.size) {
+    out.tools = guardConcurrentWrites(out.tools, ctx.foreignOutputs)
   }
   if (tools.includes('images') && ctx.imageModel && ctx.files) {
     out.media = {
@@ -172,4 +177,89 @@ export const checkNodeOutputs = async (
     )
   }
   return problems
+}
+
+/**
+ * For each node, the files declared (`settings.outputs`) by the OTHER nodes that may run at the
+ * same time as it - neither reaches the other along the edges, so the engine can run them in one
+ * wave: path -> the owner's name. A file the node declares itself is never in its map (the support
+ * desks all append to one replies file they each declare). On a real model a Russian translator,
+ * sent back with a finding about the German and Spanish files, rewrote both while their own
+ * translators wrote them: the last write won, and the German checker judged the wrong text.
+ */
+export const concurrentOutputsOf = (definition: {
+  nodes: { id: string; name?: string; settings?: Record<string, unknown> }[]
+  edges: { from: string; to: string }[]
+}): Map<string, Map<string, string>> => {
+  const next = new Map<string, string[]>()
+  for (const e of definition.edges) next.set(e.from, [...(next.get(e.from) ?? []), e.to])
+  const reach = new Map<string, Set<string>>()
+  const reaches = (from: string, to: string): boolean => {
+    let seen = reach.get(from)
+    if (!seen) {
+      seen = new Set<string>()
+      const queue = [from]
+      while (queue.length) {
+        for (const n of next.get(queue.pop() as string) ?? []) {
+          if (!seen.has(n)) {
+            seen.add(n)
+            queue.push(n)
+          }
+        }
+      }
+      reach.set(from, seen)
+    }
+    return seen.has(to)
+  }
+  const out = new Map<string, Map<string, string>>()
+  for (const node of definition.nodes) {
+    const own = new Set(nodeOutputsOf(node.settings))
+    const foreign = new Map<string, string>()
+    for (const other of definition.nodes) {
+      if (other.id === node.id || reaches(node.id, other.id) || reaches(other.id, node.id)) continue
+      for (const path of nodeOutputsOf(other.settings)) {
+        if (!own.has(path) && !foreign.has(path)) foreign.set(path, other.name ?? other.id)
+      }
+    }
+    if (foreign.size) out.set(node.id, foreign)
+  }
+  return out
+}
+
+const normalisedPath = (raw: unknown): string =>
+  typeof raw === 'string' ? `/${raw.replace(/\\/g, '/').split('/').filter(Boolean).join('/')}` : ''
+
+/**
+ * The workspace tools of a node with the writes into another running node's files refused
+ * (`concurrentOutputsOf`): `fs_write` and `fs_delete` of such a path fail with a reason the model
+ * reads; reading them, and every other file, is as before. The tools keep their own properties
+ * (the file binding the runner reads) - only `execute` is wrapped.
+ */
+export const guardConcurrentWrites = <T extends Record<string, unknown>>(
+  tools: T,
+  foreign: ReadonlyMap<string, string> | undefined,
+): T => {
+  if (!foreign?.size) return tools
+  const out: Record<string, unknown> = { ...tools }
+  for (const [name, t] of Object.entries(tools)) {
+    if (!/(^|_)(write|delete)$/.test(name) || !t || typeof t !== 'object') continue
+    const execute = (t as { execute?: (input: unknown, options: unknown) => unknown }).execute
+    if (typeof execute !== 'function') continue
+    const copy = Object.create(
+      Object.getPrototypeOf(t) as object,
+      Object.getOwnPropertyDescriptors(t),
+    ) as { execute: typeof execute }
+    copy.execute = async (input: unknown, options: unknown) => {
+      const path = normalisedPath((input as { path?: unknown } | undefined)?.path)
+      const owner = foreign.get(path)
+      if (owner !== undefined) {
+        throw new Error(
+          `"${path}" is the work of "${owner}", a step that runs at the same time as this one: leave it to that step - write only your own files.`,
+        )
+      }
+      return execute.call(t, input, options)
+    }
+    out[name] = copy
+  }
+  return out as T
 }

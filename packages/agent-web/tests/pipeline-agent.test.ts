@@ -133,6 +133,34 @@ test('pipeline: two agents and a routed edge, through the real createAgent', asy
   await pipeline.close()
 })
 
+// A reviewer on its last visit, whose "revise" leads only to a writer with no visit left: the node
+// and its route call are both told (a real run on Haiku stopped at the cap because neither was).
+test('pipeline: the node and its route call are told the last visit and the closed routes', async () => {
+  const loop: PipelineDefinition = {
+    ...definition,
+    entry: 'writer',
+    edges: [...definition.edges, { id: 'back', from: 'writer', to: 'reviewer' }],
+    limits: { maxNodeVisits: 2 },
+  }
+  let routed = 0
+  const m = scriptedModel((info) =>
+    isRouter(info)
+      ? { text: JSON.stringify({ route: routed++ === 0 ? 'revise' : 'approve' }) }
+      : script('')(info),
+  )
+  const pipeline = createPipeline(loop, { resolveNode: nodeResolver({ base: { model: m.model } }) })
+  const result = await pipeline.run({ input: 'Check my text' })
+  assert.equal(result.text, 'publisher says done')
+  const routes = m.calls.filter(isRouter)
+  assert.equal(routes.length, 2)
+  assert.doesNotMatch(routes[0].user, /Closed routes|LAST visit/)
+  assert.match(routes[1].user, /visit 2 of this step, of at most 2: its LAST visit/)
+  assert.match(routes[1].user, /Closed routes - [^\n]*"revise" \(to writer\)/)
+  const secondPlan = m.calls.filter((c) => roleOf(c) === 'reviewer' && stageOf(c) === 'planner')[1]
+  assert.match(secondPlan.user, /"revise" \(to writer\)/)
+  await pipeline.close()
+})
+
 test('pipeline: an answer that is not a label is no route', async () => {
   const m = scriptedModel(script(JSON.stringify({ route: 'ship-it' })))
   const pipeline = createPipeline(definition, {

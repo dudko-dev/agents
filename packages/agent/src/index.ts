@@ -361,6 +361,7 @@ export {
   renderPipelineCheckRequest,
   renderPipelineNodeInput,
   renderPipelineRoutePrompt,
+  renderPipelineVisitLimits,
   runPipelineGraph,
   testPipelineCondition,
   validatePipeline,
@@ -368,6 +369,7 @@ export {
 } from './pipeline-engine.ts'
 export type {
   PipelineAbortBehaviour,
+  PipelineClosedRoute,
   PipelineCondition,
   PipelineDefinition,
   PipelineEdge,
