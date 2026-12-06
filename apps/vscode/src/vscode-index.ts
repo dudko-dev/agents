@@ -6,8 +6,15 @@
 import * as vscode from 'vscode'
 import type { AgentSettings, ProviderId } from './providers.ts'
 import type { Embedder } from './index/code-index.ts'
-import { INDEX_FILE_KB, type IndexSettings } from './index/embedder.ts'
-import { createIndexManager, type IndexManager, type IndexStatus } from './index/manager.ts'
+import { INDEX_FILE_KB, indexSettingsIn, type IndexSettings } from './index/embedder.ts'
+import { parseJsonc } from './mcp-config.ts'
+import {
+  createIndexManager,
+  statusLine,
+  type IndexAction,
+  type IndexManager,
+  type IndexStatus,
+} from './index/manager.ts'
 import { MB, modelMegabytes } from './index/device/catalog.ts'
 import { createDeviceRuntime } from './index/device/runtime.ts'
 import type { WorkspaceHost } from './tools/workspace-tools.ts'
@@ -29,12 +36,43 @@ export const indexSettings = (): IndexSettings => {
   }
 }
 
+/**
+ * The code index's settings are User settings only (`scope: application`: they decide where the
+ * code is sent). Written in a workspace's settings, VS Code reads them as unset - and `inspect()`
+ * does not show them either - so the workspace's settings files are read (JSONC) to name them,
+ * rather than say "not set". Only names the person did not also set in the User settings.
+ */
+export const misplacedIndexSettings = async (): Promise<string[]> => {
+  const files: vscode.Uri[] = (vscode.workspace.workspaceFolders ?? [])
+    .filter((f) => f.uri.scheme === 'file')
+    .map((f) => vscode.Uri.joinPath(f.uri, '.vscode', 'settings.json'))
+  const ws = vscode.workspace.workspaceFile
+  const docs: unknown[] = []
+  for (const uri of files) {
+    try {
+      docs.push(parseJsonc(new TextDecoder().decode(await vscode.workspace.fs.readFile(uri))))
+    } catch {
+      // No settings file: nothing set there.
+    }
+  }
+  if (ws?.scheme === 'file') {
+    try {
+      const doc = parseJsonc(new TextDecoder().decode(await vscode.workspace.fs.readFile(ws)))
+      if (doc && typeof doc === 'object') docs.push((doc as { settings?: unknown }).settings)
+    } catch {
+      // Unreadable: nothing to say.
+    }
+  }
+  const c = vscode.workspace.getConfiguration('dudkoAgent.codeIndex')
+  return indexSettingsIn(docs).filter((name) => c.inspect(name)?.globalValue === undefined)
+}
+
 export interface VscodeCodeIndex extends vscode.Disposable {
   manager: IndexManager
   /** Tests (`ExtensionMode.Test` only): a fake embedder, consent taken as given. */
   setOverride(embedder: Embedder | undefined): void
   /** Start following the workspace (the chat was opened, or the index asked for by a command). */
-  start(): void
+  start(): Promise<void>
 }
 
 export const createVscodeCodeIndex = (
@@ -77,7 +115,7 @@ export const createVscodeCodeIndex = (
           ? `${icon} ${s.files} files`
           : `${icon} Code index`
     item.tooltip = new vscode.MarkdownString().appendText(
-      `${s.message}\n\nClick for the code index's commands.`,
+      `${s.problem ? `${s.problem}\n\n${s.fix ?? ''}` : statusLine(s)}\n\nClick for the code index's commands.`,
     )
     item.show()
   }
@@ -114,6 +152,9 @@ export const createVscodeCodeIndex = (
   const manager = createIndexManager({
     settings: indexSettings,
     agentSettings: opts.agentSettings,
+    localServer: () =>
+      vscode.workspace.getConfiguration('dudkoAgent').get<string>('openaiCompatible.baseUrl') ?? '',
+    misplaced: misplacedIndexSettings,
     trusted: () => vscode.workspace.isTrusted,
     key: opts.key,
     source: {
@@ -155,9 +196,8 @@ export const createVscodeCodeIndex = (
   // bar entry), and the index must not list a project, ask, or send a file to an embeddings
   // provider for a person who has not opened the chat.
   let started = false
-  const refresh = (ask: boolean) => {
-    if (started) void withDeny(() => manager.refresh({ ask }))
-  }
+  const refresh = (ask: boolean): Promise<void> =>
+    started ? withDeny(() => manager.refresh({ ask })).catch(() => undefined) : Promise.resolve()
 
   // Changes on disk, gathered and sent in one go.
   let changed = new Set<string>()
@@ -192,19 +232,33 @@ export const createVscodeCodeIndex = (
 
   const menu = async () => {
     const s = manager.status()
-    const picked = await vscode.window.showQuickPick(
-      [
-        { label: 'Rebuild Code Index', command: 'dudkoAgent.rebuildCodeIndex' },
-        { label: 'Clear Code Index', command: 'dudkoAgent.clearCodeIndex' },
-        {
-          label: 'Code Index Settings',
-          command: 'workbench.action.openSettings',
-          arg: 'dudkoAgent.codeIndex',
-        },
-      ],
-      { title: `Agent: ${s.message}` },
-    )
-    if (picked) await vscode.commands.executeCommand(picked.command, picked.arg)
+    type Item = vscode.QuickPickItem & { command?: string; arg?: unknown }
+    const settings = { command: 'workbench.action.openSettings', arg: 'dudkoAgent.codeIndex' }
+    const fixOf: Record<IndexAction, { command: string; arg?: unknown }> = {
+      settings,
+      keys: { command: 'dudkoAgent.setApiKey' },
+      rebuild: { command: 'dudkoAgent.rebuildCodeIndex' },
+      trust: { command: 'workbench.trust.manage' },
+      userSettings: { command: 'workbench.action.openSettingsJson' },
+    }
+    // First what is wrong and what to do (the entry does it), then the actions.
+    const head: Item = s.problem
+      ? {
+          label: `$(warning) ${s.problem}`,
+          ...(s.fix ? { detail: s.fix } : {}),
+          ...(s.action ? fixOf[s.action] : settings),
+        }
+      : { label: `${s.state === 'ready' ? '$(database)' : '$(info)'} ${statusLine(s)}` }
+    const items: Item[] = [
+      head,
+      { label: '', kind: vscode.QuickPickItemKind.Separator },
+      { label: '$(comment-discussion) Open Chat', command: 'dudkoAgent.openChat' },
+      { label: '$(refresh) Rebuild Code Index', command: 'dudkoAgent.rebuildCodeIndex' },
+      { label: '$(trash) Clear Code Index', command: 'dudkoAgent.clearCodeIndex' },
+      { label: '$(gear) Code Index Settings', ...settings },
+    ]
+    const picked = await vscode.window.showQuickPick(items, { title: 'Agent: Code index' })
+    if (picked?.command) await vscode.commands.executeCommand(picked.command, picked.arg)
   }
 
   const disposables: vscode.Disposable[] = [
@@ -220,7 +274,7 @@ export const createVscodeCodeIndex = (
       }
     }),
     vscode.commands.registerCommand('dudkoAgent.rebuildCodeIndex', async () => {
-      start()
+      void start()
       if (!indexSettings().enabled) {
         const on = 'Turn it on'
         const picked = await vscode.window.showInformationMessage(
@@ -256,8 +310,10 @@ export const createVscodeCodeIndex = (
           : 'Agent: the model on this device was removed.',
       )
     }),
-    vscode.commands.registerCommand('dudkoAgent.codeIndexMenu', () => {
-      start()
+    vscode.commands.registerCommand('dudkoAgent.codeIndexMenu', async () => {
+      // The first time, the menu waits a moment for the status (else it shows the one from before
+      // the start) - not for a whole build, nor for the consent's dialog.
+      await Promise.race([start(), new Promise((ok) => setTimeout(ok, 1500))])
       return menu()
     }),
     vscode.workspace.onDidChangeConfiguration((e) => {
@@ -276,10 +332,10 @@ export const createVscodeCodeIndex = (
     }),
   ]
   /** The chat opened: an index allowed before is loaded and brought up to date; the first time, asked. */
-  function start(): void {
-    if (started) return
+  function start(): Promise<void> {
+    if (started) return Promise.resolve()
     started = true
-    refresh(true)
+    return refresh(true)
   }
 
   return {

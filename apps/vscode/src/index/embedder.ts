@@ -22,6 +22,33 @@ import {
 import type { Embedder } from './code-index.ts'
 import { E5_MODEL, modelBytes, modelMegabytes } from './device/catalog.ts'
 
+/** The code index's settings VS Code reads from the User settings only (`scope: application`). */
+export const INDEX_USER_SETTINGS = ['enabled', 'provider', 'model', 'baseUrl'] as const
+
+/**
+ * Which of those a workspace's settings file sets (`.vscode/settings.json`, JSONC; or a
+ * `.code-workspace` file's `settings`) - VS Code reads them as unset there, and `inspect()` does not
+ * show them either (checked in a real VS Code), so the files are read to say so.
+ */
+export const indexSettingsIn = (docs: readonly unknown[]): string[] => {
+  const found = new Set<string>()
+  for (const doc of docs) {
+    if (!doc || typeof doc !== 'object' || Array.isArray(doc)) continue
+    const flat = doc as Record<string, unknown>
+    const nested = flat['dudkoAgent.codeIndex']
+    for (const name of INDEX_USER_SETTINGS) {
+      if (flat[`dudkoAgent.codeIndex.${name}`] !== undefined) found.add(name)
+      if (
+        nested &&
+        typeof nested === 'object' &&
+        (nested as Record<string, unknown>)[name] !== undefined
+      )
+        found.add(name)
+    }
+  }
+  return INDEX_USER_SETTINGS.filter((n) => found.has(n))
+}
+
 /** `dudkoAgent.codeIndex.*` as read. */
 export interface IndexSettings {
   enabled: boolean
@@ -79,29 +106,74 @@ export const deviceSpec = (): EmbeddingSpec => ({
 
 export const isDeviceSpec = (spec: EmbeddingSpec): boolean => spec.provider === DEVICE_PROVIDER
 
-export const embeddingSpecOf = (agent: AgentSettings, s: IndexSettings): EmbeddingSpec => {
-  if (s.provider.trim() === DEVICE_PROVIDER) return deviceSpec()
-  const provider = s.provider.trim() || agent.model.provider
+/**
+ * A code index setting to fix: what is wrong and what to do, each a sentence a person reads (the
+ * status bar's menu shows them apart; the message joins them).
+ */
+export class IndexSettingsError extends SettingsError {
+  readonly problem: string
+  readonly fix: string
+  constructor(problem: string, fix: string) {
+    super(`${problem} ${fix}`)
+    this.name = 'IndexSettingsError'
+    this.problem = problem
+    this.fix = fix
+  }
+}
+
+const PICK_PROVIDER = 'Choose one in Settings → Code index → Provider (a User setting).'
+
+export const embeddingSpecOf = (
+  agent: AgentSettings,
+  s: IndexSettings,
+  opts: { localServer?: string } = {},
+): EmbeddingSpec => {
+  const own = s.provider.trim()
+  if (own === DEVICE_PROVIDER) return deviceSpec()
+  const chat = agent.model.provider.trim()
+  const provider = own || chat
+  if (!provider) {
+    // Empty means "the chat's provider" - and the chat has none yet.
+    throw new IndexSettingsError(
+      'No embeddings provider: the setting is empty and the chat has none.',
+      PICK_PROVIDER,
+    )
+  }
   if (!isProvider(provider)) {
-    throw new SettingsError('dudkoAgent.codeIndex.provider is not a known provider')
+    throw new IndexSettingsError(
+      own
+        ? `Unknown code index provider "${own.slice(0, 40)}".`
+        : `Unknown chat provider "${chat.slice(0, 40)}", which the code index uses.`,
+      PICK_PROVIDER,
+    )
   }
   if (!hasEmbeddings(provider)) {
     throw new NoEmbeddingsError(
       `${PROVIDER_LABELS[provider]} has no embeddings model: set dudkoAgent.codeIndex.provider to "On this device", OpenAI, Google or an OpenAI-compatible server to search by meaning. Until then search_code_semantic falls back on find_symbol and search_text.`,
     )
   }
-  const sameAsChat = provider === agent.model.provider
+  const sameAsChat = provider === chat
+  // The address: the index's own, else the chat's when it is the same provider, else - for an
+  // OpenAI-compatible server - the server the chat's setup card connected (its own setting). Never
+  // another provider's address.
   const baseURL =
     checkBaseUrl(s.baseUrl, 'dudkoAgent.codeIndex.baseUrl') ??
-    (sameAsChat ? checkBaseUrl(agent.model.baseUrl, 'dudkoAgent.model.baseUrl') : undefined)
+    (sameAsChat ? checkBaseUrl(agent.model.baseUrl, 'dudkoAgent.model.baseUrl') : undefined) ??
+    (provider === 'openai-compatible'
+      ? checkBaseUrl(opts.localServer ?? '', 'dudkoAgent.openaiCompatible.baseUrl')
+      : undefined)
   if (provider === 'openai-compatible' && !baseURL) {
-    throw new SettingsError(
-      'An OpenAI-compatible embeddings server needs dudkoAgent.codeIndex.baseUrl',
+    throw new IndexSettingsError(
+      "The code index's OpenAI-compatible server has no address.",
+      'Set Code index → Base URL (Ollama: http://localhost:11434/v1).',
     )
   }
   const modelId = s.model.trim() || EMBEDDING_DEFAULTS[provider] || ''
   if (!modelId) {
-    throw new SettingsError(`Set the embeddings model: dudkoAgent.codeIndex.model (${provider})`)
+    throw new IndexSettingsError(
+      `No embeddings model is set for ${PROVIDER_LABELS[provider]}.`,
+      'Set Code index → Model (Ollama: bge-m3 or nomic-embed-text, pulled first).',
+    )
   }
   return {
     provider,

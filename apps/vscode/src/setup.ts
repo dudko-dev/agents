@@ -228,10 +228,14 @@ export const createSetup = (deps: SetupDeps) => {
       // Another provider's address (a proxy, a server) is not this one's.
       await deps.write('model.baseUrl', local ? baseUrl : undefined)
       // The roles that follow the main model follow it to this provider: an address they kept was
-      // the old provider's (this key must never go to it) - as `setModel` does.
+      // the old provider's (this key must never go to it) - as `setModel` does. A model of their
+      // own was the old provider's, which has no key: they take the new model's.
       for (const r of ['planner', 'synthesizer'] as const) {
         if (!str(deps.read(`${ROLE_SETTING[r]}.provider`))) {
           await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
+          if (str(deps.read(`${ROLE_SETTING[r]}.id`))) {
+            await deps.write(`${ROLE_SETTING[r]}.id`, undefined)
+          }
         }
       }
       await deps.write('model.id', pickDefaultModel(provider, list)?.id ?? '')
@@ -242,6 +246,18 @@ export const createSetup = (deps: SetupDeps) => {
 
   const removeKey = async (provider: ProviderId): Promise<void> => {
     await deps.keys.remove(provider)
+    // A planner / answer of its own on that provider cannot run now, while the main model (on
+    // another provider) still can: it goes back to the model's. The main model is never changed
+    // here - when it was that provider's, the chat asks for its key again and keeps the choice.
+    const main = str(deps.read('model.provider'))
+    if (main !== provider) {
+      for (const r of ['planner', 'synthesizer'] as const) {
+        if (str(deps.read(`${ROLE_SETTING[r]}.provider`)) !== provider) continue
+        await deps.write(`${ROLE_SETTING[r]}.provider`, undefined)
+        await deps.write(`${ROLE_SETTING[r]}.id`, undefined)
+        await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
+      }
+    }
     // The local server has no key: removing it forgets its address, and the roles on it lose it
     // too (the chat asks again, never another address).
     if (keyOptional(provider)) {
@@ -273,6 +289,7 @@ export const createSetup = (deps: SetupDeps) => {
       return { ok: false, error: 'no key is saved for that provider' }
     }
     const main = str(deps.read('model.provider'))
+    const mainBase = str(deps.read('model.baseUrl'))
     const local = provider === 'openai-compatible'
     const server = local ? localServer() : undefined
     if (local && !server) return { ok: false, error: "the server's address is not saved" }
@@ -292,10 +309,20 @@ export const createSetup = (deps: SetupDeps) => {
     else if (was !== provider) await deps.write(`${prefix}.baseUrl`, undefined)
     if (role === 'main' && was !== provider) {
       // The roles that follow the main model follow it to the new provider: an address they kept
-      // was the old provider's.
+      // was the old provider's. A role with a model of its own (the same provider as the model,
+      // another model) keeps it: it now names that provider itself, with that provider's own
+      // address - never the new one's.
       for (const r of ['planner', 'synthesizer'] as const) {
-        if (!str(deps.read(`${ROLE_SETTING[r]}.provider`))) {
-          await deps.write(`${ROLE_SETTING[r]}.baseUrl`, undefined)
+        const p = ROLE_SETTING[r]
+        if (str(deps.read(`${p}.provider`))) continue
+        if (str(deps.read(`${p}.id`)) && isProvider(was)) {
+          await deps.write(`${p}.provider`, was)
+          const own =
+            str(deps.read(`${p}.baseUrl`)) ||
+            (was === 'openai-compatible' ? localServer() : mainBase)
+          await deps.write(`${p}.baseUrl`, own || undefined)
+        } else {
+          await deps.write(`${p}.baseUrl`, undefined)
         }
       }
     }

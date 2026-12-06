@@ -105,7 +105,10 @@
         "command": "dudkoAgent.openChat",
         "title": "Open Chat",
         "category": "Agent",
-        "icon": "media/agent.svg"
+        "icon": {
+          "light": "media/agent-light.svg",
+          "dark": "media/agent.svg"
+        }
       },
       {
         "command": "dudkoAgent.newChat",
@@ -183,6 +186,13 @@
       }
     ],
     "menus": {
+      "editor/title": [
+        {
+          "command": "dudkoAgent.openChat",
+          "when": "config.dudkoAgent.editorButton",
+          "group": "navigation@100"
+        }
+      ],
       "view/title": [
         {
           "command": "dudkoAgent.newChat",
@@ -551,26 +561,26 @@
               "The chat's provider (`#dudkoAgent.model.provider#`), if it has embeddings",
               "OpenAI",
               "Google (Gemini)",
-              "An OpenAI-compatible server (`#dudkoAgent.codeIndex.baseUrl#`)",
+              "An OpenAI-compatible server such as Ollama (`#dudkoAgent.codeIndex.baseUrl#`, or the server the chat connected), with an embeddings model in `#dudkoAgent.codeIndex.model#`",
               "On this device (multilingual-e5-small, 129.1 MB downloaded once from Hugging Face): the code never leaves this computer, no key"
             ],
             "default": "",
             "scope": "application",
-            "markdownDescription": "The embeddings provider. Empty: the chat's, when it has embeddings. `device`: a model on this computer - its weights downloaded once from Hugging Face after you agree, the code never sent anywhere.",
+            "markdownDescription": "The embeddings provider. Empty: the chat's, when it has embeddings. `device`: a model on this computer - its weights downloaded once from Hugging Face after you agree, the code never sent anywhere. User setting only: a workspace's value is ignored.",
             "order": 2
           },
           "dudkoAgent.codeIndex.model": {
             "type": "string",
             "default": "",
             "scope": "application",
-            "markdownDescription": "The embeddings model. Empty: the provider's default. Not used on this device (its model is fixed).",
+            "markdownDescription": "The embeddings model. Empty: the provider's default (OpenAI, Google). Needed for an OpenAI-compatible server: one it serves for embeddings - Ollama: `bge-m3` or `nomic-embed-text` after `ollama pull`. Not used on this device (its model is fixed).",
             "order": 3
           },
           "dudkoAgent.codeIndex.baseUrl": {
             "type": "string",
             "default": "",
             "scope": "application",
-            "markdownDescription": "The embeddings provider's address (`https://`, or `http://localhost`). User setting only.",
+            "markdownDescription": "The embeddings provider's address (`https://`, or `http://localhost`) - Ollama: `http://localhost:11434/v1`. Empty: the chat's for the same provider, or the OpenAI-compatible server the chat connected. User setting only.",
             "order": 4
           },
           "dudkoAgent.codeIndex.maxFileKb": {
@@ -674,6 +684,12 @@
             "default": true,
             "markdownDescription": "Show **Agent** in the status bar: it opens the chat.",
             "order": 8
+          },
+          "dudkoAgent.editorButton": {
+            "type": "boolean",
+            "default": true,
+            "markdownDescription": "Show the Agent button in an editor's title bar (top right of a file): it opens the chat.",
+            "order": 9
           }
         }
       }
@@ -687,7 +703,7 @@
           {
             "id": "open",
             "title": "Open the chat",
-            "description": "It is in the Secondary Side Bar, on the right. The **Agent** entry in the status bar and Ctrl+Alt+A (Cmd+Alt+A) open it from anywhere.\n[Open the Chat](command:dudkoAgent.openChat)",
+            "description": "It is in the Secondary Side Bar, on the right - closed until you open it. **Agent** in the status bar (bottom right), the Agent button at the top right of an open file, and Ctrl+Alt+A (Cmd+Alt+A) open it from anywhere.\n[Open the Chat](command:dudkoAgent.openChat)",
             "media": { "markdown": "media/walkthrough/open.md" },
             "completionEvents": ["onCommand:dudkoAgent.openChat", "onView:dudkoAgent.chat"]
           },

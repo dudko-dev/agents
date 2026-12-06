@@ -10,14 +10,16 @@ import type { Embedder } from '../src/index/code-index.ts'
 import { E5_MODEL } from '../src/index/device/catalog.ts'
 import type { DeviceModelHost } from '../src/index/device/runtime.ts'
 import {
+  IndexSettingsError,
   NoEmbeddingsError,
+  indexSettingsIn,
   describeSpec,
   embeddingSpecOf,
   isDeviceSpec,
   type EmbeddingSpec,
   type IndexSettings,
 } from '../src/index/embedder.ts'
-import { createIndexManager, type IndexStatus } from '../src/index/manager.ts'
+import { createIndexManager, statusLine, type IndexStatus } from '../src/index/manager.ts'
 import { SettingsError, type AgentSettings } from '../src/providers.ts'
 import { tempDir } from './helpers/fs-host.ts'
 import { fakeEmbedder, walkSource } from './helpers/index-fakes.ts'
@@ -44,6 +46,8 @@ const setup = async (opts: {
   key?: string | undefined
   consent?: boolean
   granted?: string[]
+  localServer?: string
+  misplaced?: string[]
 }) => {
   const base = await tempDir('vscode-mgr-')
   const root = path.join(base, 'project')
@@ -60,6 +64,8 @@ const setup = async (opts: {
   const manager = createIndexManager({
     settings: () => opts.settings ?? on(),
     agentSettings: () => opts.agent ?? agent(),
+    localServer: () => opts.localServer ?? '',
+    misplaced: () => opts.misplaced ?? [],
     trusted: () => opts.trusted ?? true,
     key: async () => ('key' in opts ? opts.key : 'sk-test'),
     source: walkSource([{ name: 'project', path: root }]),
@@ -180,6 +186,128 @@ test('the embeddings spec: defaults, the chat provider inherited, base URLs chec
     embeddingSpecOf(agent('google', 'https://proxy.example.com'), on({ provider: 'openai' }))
       .baseURL,
     undefined,
+  )
+})
+
+// The owner's report: Provider = openai-compatible, Model = bge-m3, Base URL = Ollama's, and the
+// menu said "dudkoAgent.codeIndex.provider is not a known provider". That message came only from an
+// EMPTY provider read (the setting not read where it was written, and the chat without a provider):
+// "empty" fell through to the chat's provider, '' , and was called unknown.
+test("the owner's Ollama settings: an embedder, with or without a chat provider", () => {
+  const ollama = on({
+    provider: 'openai-compatible',
+    model: 'bge-m3',
+    baseUrl: 'http://localhost:11434/v1',
+  })
+  for (const chat of ['', 'anthropic', 'openai-compatible', 'google']) {
+    const spec = embeddingSpecOf(agent(chat), ollama)
+    assert.equal(spec.provider, 'openai-compatible')
+    assert.equal(spec.modelId, 'bge-m3')
+    assert.equal(spec.baseURL, 'http://localhost:11434/v1')
+    assert.equal(spec.id, 'openai-compatible:bge-m3:http://localhost:11434/v1')
+  }
+  // A trailing slash, as Ollama's own docs write it.
+  assert.equal(
+    embeddingSpecOf(agent(''), { ...ollama, baseUrl: 'http://localhost:11434/v1/' }).baseURL,
+    'http://localhost:11434/v1',
+  )
+})
+
+test('guard: no provider read at all says so in words, not "not a known provider"', () => {
+  let err: unknown
+  try {
+    embeddingSpecOf(agent(''), on())
+  } catch (e) {
+    err = e
+  }
+  assert.ok(err instanceof IndexSettingsError, String(err))
+  assert.match(err.problem, /No embeddings provider/)
+  assert.match(err.problem, /the chat has none/)
+  assert.match(err.fix, /Code index → Provider/)
+  assert.doesNotMatch(err.message, /not a known provider/)
+  // A value that is not a provider is named, and so is whose it is.
+  assert.throws(
+    () => embeddingSpecOf(agent(''), on({ provider: 'ollama' })),
+    (e: unknown) => e instanceof IndexSettingsError && /"ollama"/.test(e.problem),
+  )
+  assert.throws(
+    () => embeddingSpecOf(agent('olama'), on()),
+    (e: unknown) => e instanceof IndexSettingsError && /chat provider "olama"/.test(e.problem),
+  )
+  // A missing address or model: what to set, with Ollama's address / models.
+  assert.throws(
+    () =>
+      embeddingSpecOf(agent('anthropic'), on({ provider: 'openai-compatible', model: 'bge-m3' })),
+    (e: unknown) => e instanceof IndexSettingsError && /Base URL/.test(e.fix),
+  )
+})
+
+test("the local server the chat connected is the index's address when it names none - that server only", () => {
+  const server = 'http://localhost:11434/v1'
+  assert.equal(
+    embeddingSpecOf(agent('anthropic'), on({ provider: 'openai-compatible', model: 'bge-m3' }), {
+      localServer: server,
+    }).baseURL,
+    server,
+  )
+  // Its own address wins.
+  assert.equal(
+    embeddingSpecOf(
+      agent('anthropic'),
+      on({ provider: 'openai-compatible', model: 'bge-m3', baseUrl: 'https://embed.example/v1' }),
+      { localServer: server },
+    ).baseURL,
+    'https://embed.example/v1',
+  )
+  // Never another provider's address (and so never OpenAI's key to the server).
+  assert.equal(
+    embeddingSpecOf(agent('anthropic'), on({ provider: 'openai' }), { localServer: server })
+      .baseURL,
+    undefined,
+  )
+})
+
+test('the status says what is wrong and what to do; settings VS Code ignores are named', async () => {
+  const none = await setup({ agent: agent(''), consent: true })
+  await none.manager.refresh({ ask: true })
+  const st = none.manager.status()
+  assert.equal(st.state, 'unavailable')
+  assert.match(st.problem ?? '', /No embeddings provider/)
+  assert.equal(st.action, 'settings')
+  // The model still learns what it falls back on; the person's line does not carry that.
+  assert.match(st.message, /falls back on find_symbol and search_text/)
+  assert.doesNotMatch(statusLine(st), /find_symbol/)
+  assert.equal(none.embedder.calls, 0)
+
+  // The owner's case: the settings in the workspace's settings.json, read as empty.
+  const ws = await setup({
+    agent: agent(''),
+    consent: true,
+    misplaced: ['provider', 'model', 'baseUrl'],
+  })
+  await ws.manager.refresh({ ask: true })
+  const w = ws.manager.status()
+  assert.match(
+    w.problem ?? '',
+    /Ignored: code index provider, model, baseUrl set in this workspace's settings/,
+  )
+  assert.match(w.fix ?? '', /Move them to your User settings/)
+  assert.equal(w.action, 'userSettings')
+  assert.equal(ws.asked.length, 0)
+  assert.equal(ws.embedder.calls, 0)
+
+  // No key, declined: each with its own way out.
+  const nokey = await setup({ key: undefined, consent: true })
+  await nokey.manager.refresh({ ask: true })
+  assert.equal(nokey.manager.status().action, 'keys')
+  const declined = await setup({ consent: false })
+  await declined.manager.refresh({ ask: true })
+  assert.equal(declined.manager.status().action, 'rebuild')
+  assert.equal(
+    statusLine((({ problem: _, ...rest }) => rest)(declined.manager.status())).includes(
+      'find_symbol',
+    ),
+    false,
   )
 })
 
@@ -404,4 +532,19 @@ test('device: clear and dispose stop a running download; remove deletes the mode
   assert.equal(s.manager.status().state, 'unavailable')
   assert.match(s.manager.status().message, /removed.*falls back/)
   assert.ok('unavailable' in (await s.manager.search('x', 1)))
+})
+
+test("the workspace's settings files: the code index's User-only settings found there are named", () => {
+  assert.deepEqual(
+    indexSettingsIn([
+      { 'files.exclude': {}, 'dudkoAgent.codeIndex.provider': 'openai-compatible' },
+      undefined,
+      'not an object',
+      { 'dudkoAgent.codeIndex': { model: 'bge-m3' }, 'dudkoAgent.codeIndex.maxFileKb': 64 },
+      { 'dudkoAgent.codeIndex.baseUrl': 'http://localhost:11434/v1' },
+    ]),
+    ['provider', 'model', 'baseUrl'],
+  )
+  // maxFileKb may be a workspace's: not named. Nothing set: nothing named.
+  assert.deepEqual(indexSettingsIn([{ 'dudkoAgent.codeIndex.maxFileKb': 64 }, {}]), [])
 })

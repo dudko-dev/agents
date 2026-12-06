@@ -5,7 +5,15 @@
 // read for its conventions (`conventions.ts`), the diff review and the WorkspaceEdit
 // (`vscode-host.ts`), git (`vscode-git.ts`), the editor's context (`editor-context.ts`), the
 // commands' terminals, the code's symbols and problems, review comments, the chat's mode.
-import { WELCOMED_STATE, shouldOpenOnFirstRun, statusBarEntryShown } from './entry-point.ts'
+import {
+  WELCOMED_STATE,
+  WHERE_HINT_STATE,
+  entryTooltip,
+  shouldOpenOnFirstRun,
+  shouldShowWhereHint,
+  statusBarEntryShown,
+  whereHintText,
+} from './entry-point.ts'
 import os from 'node:os'
 import path from 'node:path'
 import * as vscode from 'vscode'
@@ -501,7 +509,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     // The chat shown: only now does the code index start following the workspace.
     vscode.window.registerWebviewViewProvider(VIEW_ID, {
       resolveWebviewView: (v) => {
-        codeIndex.start()
+        void codeIndex.start()
         view.resolveWebviewView(v)
       },
     }),
@@ -595,7 +603,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   )
   entry.name = 'Agent: Open Chat'
   entry.text = '$(comment-discussion) Agent'
-  entry.tooltip = 'Open the agent chat (Ctrl+Alt+A, Cmd+Alt+A on macOS)'
+  entry.tooltip = entryTooltip(process.platform)
   entry.command = 'dudkoAgent.openChat'
   const showEntry = () => {
     if (statusBarEntryShown(vscode.workspace.getConfiguration('dudkoAgent').get('statusBar')))
@@ -614,9 +622,18 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     const setUp =
       !!readSettings().model.provider ||
       (await Promise.all(PROVIDERS.map((p) => keys.has(p)))).some(Boolean)
-    if (!shouldOpenOnFirstRun(context.globalState.get(WELCOMED_STATE), testing, setUp)) return
-    await context.globalState.update(WELCOMED_STATE, true)
-    await openChat()
+    if (shouldOpenOnFirstRun(context.globalState.get(WELCOMED_STATE), testing, setUp)) {
+      await context.globalState.update(WELCOMED_STATE, true)
+      await context.globalState.update(WHERE_HINT_STATE, true)
+      await openChat()
+      return
+    }
+    // Set up before (an update): told once where the chat is now - a notification, not a question.
+    if (!shouldShowWhereHint(context.globalState.get(WHERE_HINT_STATE), testing, false)) return
+    await context.globalState.update(WHERE_HINT_STATE, true)
+    const open = 'Open Chat'
+    const picked = await vscode.window.showInformationMessage(whereHintText(process.platform), open)
+    if (picked === open) await openChat()
   })().catch(() => undefined)
 
   if (!testing) return {}

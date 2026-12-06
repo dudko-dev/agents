@@ -11,6 +11,7 @@ import type { TestApi } from '../../src/extension.ts'
 import { BRIDGE_BASE_URL } from '../../src/protocol.ts'
 import { planJson, scriptedModel, type ScriptedCall } from '../helpers/scripted-model.ts'
 import { fakeEmbedder } from '../helpers/index-fakes.ts'
+import { misplacedIndexSettings } from '../../src/vscode-index.ts'
 
 const tests: [string, () => Promise<void>][] = []
 const it = (name: string, body: () => Promise<void>) => void tests.push([name, body])
@@ -22,6 +23,15 @@ const extension = async (): Promise<TestApi> => {
   assert.ok(api.testing, 'test mode exposes the seam')
   return api.testing
 }
+
+it("a code index setting in the workspace's settings: VS Code reads it as unset, the status names it", async () => {
+  // The owner's report ("…provider is not a known provider"): the setting was written where VS Code
+  // does not read an application-scoped setting - and `inspect()` does not show it either.
+  const c = vscode.workspace.getConfiguration('dudkoAgent.codeIndex')
+  assert.equal(c.get('provider'), '')
+  assert.equal(c.inspect('provider')?.workspaceValue, undefined)
+  assert.deepEqual(await misplacedIndexSettings(), ['provider', 'model'])
+})
 
 it('activates; its commands, view and settings are there', async () => {
   await extension()
