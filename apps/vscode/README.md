@@ -10,7 +10,7 @@ a transparent plan you can follow step by step. It runs the Node agent of this m
 **Install it from the [Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=dudko-dev.dudko-agent)**
 (Extensions view: search for "Agent by dudko.dev", or `code --install-extension dudko-dev.dudko-agent`).
 
-**Stage 2: it changes your project, with you.** The agent reads, lists and searches the
+**It changes your project, with you.** The agent reads, lists and searches the
 workspace's files, opens a file at a line - and, in a **trusted** workspace, creates, edits,
 renames and deletes files and uses git. Every change is asked in the chat first; a file change is
 shown in VS Code's diff view before you decide, and you may take parts of it back there. It follows
@@ -18,7 +18,7 @@ the project's own conventions (CLAUDE.md, AGENTS.md, Copilot's and Cursor's rule
 skills and `.claude` permissions), and - only if you switch it on - sees what you are looking at in
 the editor.
 
-**Stage 3: it runs commands and tests, reads the Problems panel and the code's symbols, and reviews
+**It runs commands and tests, reads the Problems panel and the code's symbols, and reviews
 your changes.** In a trusted workspace a command runs in a terminal you see - each one asked first, on a
 card that shows its exact line, the folder and the shell -, `run_tests` runs the project's tests
 and points at the failures, `get_problems`, `find_symbol`, `find_references` and `go_to_definition`
@@ -26,7 +26,7 @@ read what the editor knows. Ask it to write code, fix a failing test or explain 
 **`/review`** (or run **Agent: Review Changes**) for a review of your changes - findings shown as
 comments in the editor, nothing changed.
 
-**Stage 4: it finds the right code fast in a big repository.** The language servers' symbols as
+**It finds the right code fast in a big repository.** The language servers' symbols as
 tools - a file's outline (`document_symbols`), implementations (`find_implementations`), who calls
 what (`call_hierarchy`), on top of `find_symbol`, `find_references` and `go_to_definition` - and,
 **only if you turn it on**, a local **code index** searched by meaning (`search_code_semantic`):
@@ -34,7 +34,7 @@ the workspace's source files chunked by symbol and embedded by the provider you 
 model **on this computer** (multilingual-e5-small, downloaded once: the code never leaves it) -, the
 vectors kept on this computer, updated as files change. The agent looks for code in that order: symbols, then the index, then ripgrep.
 
-**Stage 5: your tools.** Your own MCP servers and the project's (`.mcp.json`, `.vscode/mcp.json`:
+**Your tools.** Your own MCP servers and the project's (`.mcp.json`, `.vscode/mcp.json`:
 stdio, Streamable HTTP or HTTP+SSE, with OAuth or a header token), each asked
 about before it starts and every call of their tools asked in the chat; your own skill folders;
 the workspace's past chats (☰ in the chat's header); and, if you switch it on, web search through
