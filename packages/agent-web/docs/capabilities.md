@@ -292,7 +292,9 @@ await agent.compact()           // manual: summarise the stored transcript now
   with a one-line stub ("… result cleared — call the tool again if you still
   need it"), keeping the newest `keepToolResults` - and every result of the last
   round, which the model has not read yet (a round that read seven files was shown
-  three and four stubs, and read the four again, round after round). The calls
+  three and four stubs, and read the four again, round after round); a call made
+  again for a result it cleared raises the trigger by its own size, up to three
+  times it - the loop needs more in view than the trigger left it. The calls
   stay, so the model knows what it did. Clearing is sticky, so the cached prefix doesn't flip back.
   A picture or a file in a tool result (a host tool's `toModelOutput` content) counts
   `MEDIA_PART_TOKENS` (1 600) in the loop's estimate, never its bytes as text.

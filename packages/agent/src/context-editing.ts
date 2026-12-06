@@ -75,6 +75,56 @@ const estimate = (messages: ModelMessage[]): number => {
   }
 }
 
+// What a tool call asked for: its name and input, for telling a call made again from a new one.
+const callSignature = (name: unknown, input: unknown): string => {
+  try {
+    return `${String(name)}:${JSON.stringify(input) ?? ''}`
+  } catch {
+    return `${String(name)}:?`
+  }
+}
+
+// The call that each result answers (the nearest assistant message before it with that id: some
+// servers repeat ids across rounds), by position.
+const signaturesOf = (messages: ModelMessage[]): Map<string, string> => {
+  const out = new Map<string, string>()
+  const calls = new Map<string, string>()
+  messages.forEach((m, i) => {
+    if (!Array.isArray(m.content)) return
+    if (m.role === 'assistant') {
+      for (const p of m.content as {
+        type: string
+        toolCallId?: string
+        toolName?: string
+        input?: unknown
+      }[]) {
+        if (p.type === 'tool-call' && p.toolCallId)
+          calls.set(p.toolCallId, callSignature(p.toolName, p.input))
+      }
+    } else if (m.role === 'tool') {
+      ;(m.content as { type: string; toolCallId?: string }[]).forEach((p, j) => {
+        const sig = p.type === 'tool-result' && p.toolCallId ? calls.get(p.toolCallId) : undefined
+        if (sig) out.set(`${i}:${j}`, sig)
+      })
+    }
+  })
+  return out
+}
+
+// The calls of the last assistant message (the round about to be answered, or just answered).
+const lastCallsOf = (messages: ModelMessage[]): string[] => {
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const m = messages[i] as ModelMessage
+    if (m.role !== 'assistant') continue
+    return Array.isArray(m.content)
+      ? (m.content as { type: string; toolName?: string; input?: unknown }[])
+          .filter((p) => p.type === 'tool-call')
+          .map((p) => callSignature(p.toolName, p.input))
+      : []
+  }
+  return []
+}
+
 // The results the model has not read yet: those of the last tool message (the round that just
 // ran). They are never cleared: a round that read seven files and was shown three of them and four
 // stubs read the four again, round after round - a real model re-read a site 25 times in one step
@@ -103,6 +153,13 @@ export const createToolResultClearer = (
 ): ((messages: ModelMessage[]) => ModelMessage[]) => {
   const keep = Math.max(0, opts.keep ?? 3)
   const cleared = new Set<string>()
+  // A call made again for a result this clearer stubbed: the loop needs more than the trigger
+  // leaves it (a reviewer reading a whole site re-read it 25 times, round after round, and never
+  // wrote its report). Each one raises the trigger by its own size, up to three times it - past
+  // that the window itself is at stake, and the run's compaction takes over.
+  const clearedCalls = new Set<string>()
+  let trigger = opts.triggerTokens
+  const counted = new Set<number>()
 
   const apply = (messages: ModelMessage[]): ModelMessage[] => {
     if (cleared.size === 0) {
@@ -122,21 +179,41 @@ export const createToolResultClearer = (
     )
   }
 
+  // Once per assistant message: does it call again for what was cleared?
+  const backOff = (messages: ModelMessage[]): void => {
+    let last = -1
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      if ((messages[i] as ModelMessage).role === 'assistant') {
+        last = i
+        break
+      }
+    }
+    if (last < 0 || counted.has(last)) return
+    counted.add(last)
+    if (lastCallsOf(messages).some((sig) => clearedCalls.has(sig))) {
+      trigger = Math.min(trigger + opts.triggerTokens, opts.triggerTokens * 3)
+    }
+  }
+
   return (messages) => {
     const edited = apply(messages)
+    backOff(messages)
     const before = estimate(edited)
-    if (before <= opts.triggerTokens) {
+    if (before <= trigger) {
       return edited
     }
     // The `keep` most recent results stay, and every result of the last round, which the model
     // has not seen yet.
     const unread = unreadOf(messages)
+    const signatures = signaturesOf(messages)
     const positions = positionsOf(messages).filter((pos) => !unread.has(pos))
     const keepRead = Math.max(0, keep - unread.size)
     let added = 0
     for (const pos of positions.slice(0, Math.max(0, positions.length - keepRead))) {
       if (!cleared.has(pos)) {
         cleared.add(pos)
+        const sig = signatures.get(pos)
+        if (sig) clearedCalls.add(sig)
         added += 1
       }
     }
