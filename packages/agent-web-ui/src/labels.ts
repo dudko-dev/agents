@@ -295,6 +295,15 @@ export interface AgentLabels {
   /** Hand the graph's version to Pipeline Studio; save it as a pipeline document. */
   graphOpenStudio: string
   graphDownload: string
+  /** The graph sheet's summary (a viewer's facts, not fields): its heading and its rows. */
+  graphSummary: string
+  graphNodes: string
+  graphConnections: string
+  graphVisitsPerNode: string
+  graphTotalRuns: string
+  graphMaxEdits: string
+  graphVisitsUsed: string
+  graphNote: string
   /** On a tool call made by an attempt that was escalated. */
   attemptTag: (n: number) => string
   /** On a write the core did not run a second time (it succeeded in an earlier attempt). */
@@ -986,6 +995,14 @@ export const defaultLabels: AgentLabels = {
   graphEditPending: 'Edit waits for your approval',
   graphOpenStudio: 'Open in Studio',
   graphDownload: 'Download JSON',
+  graphSummary: 'About this graph',
+  graphNodes: 'Nodes',
+  graphConnections: 'Connections',
+  graphVisitsPerNode: 'Visits per node',
+  graphTotalRuns: 'Runs in total',
+  graphMaxEdits: 'Edits',
+  graphVisitsUsed: 'Visits so far',
+  graphNote: 'Note',
   attemptTag: (n) => `attempt ${n}`,
   replayed: 'not run again',
   replayedTitle:

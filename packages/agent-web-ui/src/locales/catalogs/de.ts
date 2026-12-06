@@ -432,4 +432,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Änderung wartet auf deine Zustimmung',
   graphOpenStudio: 'In Studio öffnen',
   graphDownload: 'JSON herunterladen',
+  graphSummary: 'Über diesen Graphen',
+  graphNodes: 'Knoten',
+  graphConnections: 'Verbindungen',
+  graphVisitsPerNode: 'Besuche pro Knoten',
+  graphTotalRuns: 'Läufe insgesamt',
+  graphMaxEdits: 'Änderungen',
+  graphVisitsUsed: 'Besuche bisher',
+  graphNote: 'Notiz',
 }

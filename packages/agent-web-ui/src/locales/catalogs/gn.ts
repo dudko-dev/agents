@@ -412,4 +412,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Ñemoambue oha’arõ ne moneĩ',
   graphOpenStudio: 'Embojuruja Studio-pe',
   graphDownload: 'Emboguejy JSON',
+  graphSummary: 'Ko ra’ãnga rehegua',
+  graphNodes: 'Nódo-kuéra',
+  graphConnections: 'Joajuha',
+  graphVisitsPerNode: 'Jeho peteĩ nódo-pe',
+  graphTotalRuns: 'Tembiapo opavave',
+  graphMaxEdits: 'Ñemoambue',
+  graphVisitsUsed: 'Jeho ko’ágã peve',
+  graphNote: 'Jehaipy',
 }

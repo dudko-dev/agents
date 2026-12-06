@@ -169,6 +169,12 @@ export interface CanvasProps {
    * Default: none (`autoFitMinZoom` always holds).
    */
   autoFitWholeZoom?: number
+  /**
+   * The largest zoom the canvas fits to (on mount, on `fitKey`, when its box changes, and the Fit
+   * button): a small graph in a big canvas is drawn larger than its natural size. Default 1;
+   * never above `maxZoom`.
+   */
+  autoFitMaxZoom?: number
   /** Look, pan and zoom only: nothing can be moved, connected or deleted. */
   readOnly?: boolean
   labels?: Partial<CanvasLabels>
@@ -267,6 +273,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
     fitKey,
     autoFitMinZoom,
     autoFitWholeZoom,
+    autoFitMaxZoom = 1,
     readOnly = false,
     className,
     style,
@@ -445,12 +452,12 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
           // Room for an edge that loops back around its nodes.
           padding: 64,
           minZoom: smallest,
-          maxZoom: Math.min(1, maxZoom),
+          maxZoom: Math.min(autoFitMaxZoom, maxZoom),
         }),
       )
       touched.current = false
     },
-    [setViewport, maxZoom],
+    [setViewport, maxZoom, autoFitMaxZoom],
   )
   const fit = useCallback(() => fitTo(minZoom), [fitTo, minZoom])
   const autoFit = useCallback(() => {
@@ -461,14 +468,14 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
       const whole = fitViewport(rects, sizeRef.current, {
         padding: 64,
         minZoom,
-        maxZoom: Math.min(1, maxZoom),
+        maxZoom: Math.min(autoFitMaxZoom, maxZoom),
       })
       if (rects.length > 0 && whole.zoom >= Math.max(minZoom, autoFitWholeZoom)) {
         return fitTo(minZoom)
       }
     }
     fitTo(floor)
-  }, [fitTo, minZoom, maxZoom, autoFitMinZoom, autoFitWholeZoom])
+  }, [fitTo, minZoom, maxZoom, autoFitMinZoom, autoFitWholeZoom, autoFitMaxZoom])
   const fitted = useRef<string | number | undefined | null>(null)
   const allMeasured = nodes.length > 0 && nodes.every((n) => measured[n.id])
   useEffect(() => {

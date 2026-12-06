@@ -412,4 +412,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Ändringen väntar på ditt godkännande',
   graphOpenStudio: 'Öppna i Studio',
   graphDownload: 'Ladda ner JSON',
+  graphSummary: 'Om den här grafen',
+  graphNodes: 'Noder',
+  graphConnections: 'Kopplingar',
+  graphVisitsPerNode: 'Besök per nod',
+  graphTotalRuns: 'Körningar totalt',
+  graphMaxEdits: 'Ändringar',
+  graphVisitsUsed: 'Besök hittills',
+  graphNote: 'Anteckning',
 }

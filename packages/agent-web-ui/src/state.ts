@@ -943,6 +943,7 @@ const applyGraphEvent = (
     return {
       versions: [first],
       edits: [],
+      ...(typeof event.maxEdits === 'number' ? { maxEdits: event.maxEdits } : {}),
       run: pipelineStateReducer(createInitialPipelineState(), { type: 'run.start', input: '' }),
     }
   }

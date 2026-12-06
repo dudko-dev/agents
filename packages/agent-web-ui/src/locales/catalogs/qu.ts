@@ -433,4 +433,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Tikray ari niyniykita suyashan',
   graphOpenStudio: 'Studiopi kichay',
   graphDownload: 'JSON uraykachiy',
+  graphSummary: 'Kay grafomanta',
+  graphNodes: 'Nodokuna',
+  graphConnections: 'Tinkiykuna',
+  graphVisitsPerNode: 'Sapa nodopi watukuykuna',
+  graphTotalRuns: 'Llapan purichiykuna',
+  graphMaxEdits: 'Tikraykuna',
+  graphVisitsUsed: 'Kunankama watukuykuna',
+  graphNote: 'Willakuy',
 }

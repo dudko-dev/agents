@@ -4,6 +4,7 @@ import type { AgentEvent } from '@dudko.dev/agent-web'
 import { agentStateReducer, createInitialAgentState, type AgentUiState } from '../dist/index.js'
 import {
   graphForStudio,
+  graphSheetLayout,
   graphVersionCanvas,
   graphVersionDiff,
   renderGraphVersionDiff,
@@ -57,6 +58,7 @@ const EVENTS: AgentEvent[] = [
     graph: graphOf(['build', 'ship'], [['build', 'ship']]),
     definition: V1,
     thought: 't',
+    maxEdits: 8,
   } as AgentEvent,
   { type: 'plan.created', plan: { thought: 't', steps: [] } } as AgentEvent,
   { type: 'pipeline.started', pipeline: 'orchestrator' },
@@ -145,6 +147,8 @@ test('graph: the versions, the edits and the run of the graph on the run’s mes
     ],
   )
   assert.deepEqual(graph.versions[1].diff, ['+ node fixer', '+ edge fixer→ship'])
+  // The editor's cap travels with the graph (the sheet's summary: edits used / the cap).
+  assert.equal(graph.maxEdits, 8)
   // The pending edit was answered by the applied one: nothing waits.
   assert.deepEqual(graph.edits, [])
   // The run, by the pipeline view: the failed visit, the node the edit added, the tool call.
@@ -229,4 +233,39 @@ test('graph for Studio: a node’s worker is no model id there - kept under sett
   assert.equal(graphForStudio(plain).nodes[0].model, 'gpt-x')
   assert.deepEqual(graphForStudio(V1), V1)
   assert.deepEqual(withWorker.nodes[0].model, 'light', 'the version itself is not changed')
+})
+
+test('graph sheet layout: a long chain wraps into bands in a wide, short canvas; one band otherwise', () => {
+  const chain = def(
+    ['a', 'b', 'c', 'd', 'e', 'f'],
+    [
+      ['a', 'b'],
+      ['b', 'c'],
+      ['c', 'd'],
+      ['d', 'e'],
+      ['e', 'f'],
+    ],
+  )
+  const wide = graphSheetLayout(chain, { width: 925, height: 600 })
+  const ys = new Set(wide.nodes.map((n) => n.position?.y))
+  assert.ok(ys.size > 1, 'more than one band')
+  const xs = wide.nodes.map((n) => n.position?.x ?? 0)
+  assert.ok(Math.max(...xs) < 5 * 290, 'narrower than one row')
+  // Each band runs left to right in the graph's order.
+  assert.deepEqual(
+    wide.nodes.map((n) => n.id),
+    ['a', 'b', 'c', 'd', 'e', 'f'],
+  )
+  // A very wide canvas: one band.
+  const row = graphSheetLayout(chain, { width: 4000, height: 300 })
+  assert.equal(new Set(row.nodes.map((n) => n.position?.y)).size, 1)
+  // Nothing but positions changes.
+  assert.deepEqual(
+    wide.edges.map((e) => e.id),
+    chain.edges.map((e) => e.id),
+  )
+  assert.deepEqual(
+    graphSheetLayout({ ...chain, nodes: [], edges: [] }, { width: 1, height: 1 }).nodes,
+    [],
+  )
 })

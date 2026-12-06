@@ -418,4 +418,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Ndryshimi pret miratimin tuaj',
   graphOpenStudio: 'Hap në Studio',
   graphDownload: 'Shkarko JSON',
+  graphSummary: 'Rreth këtij grafi',
+  graphNodes: 'Nyjet',
+  graphConnections: 'Lidhjet',
+  graphVisitsPerNode: 'Vizita për nyje',
+  graphTotalRuns: 'Ekzekutime gjithsej',
+  graphMaxEdits: 'Ndryshime',
+  graphVisitsUsed: 'Vizita deri tani',
+  graphNote: 'Shënim',
 }

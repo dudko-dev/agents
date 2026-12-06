@@ -432,4 +432,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Izmjena čeka vaše odobrenje',
   graphOpenStudio: 'Otvori u Studiju',
   graphDownload: 'Preuzmi JSON',
+  graphSummary: 'O ovom grafu',
+  graphNodes: 'Čvorovi',
+  graphConnections: 'Veze',
+  graphVisitsPerNode: 'Posjeta po čvoru',
+  graphTotalRuns: 'Izvođenja ukupno',
+  graphMaxEdits: 'Izmjene',
+  graphVisitsUsed: 'Posjeta dosad',
+  graphNote: 'Napomena',
 }

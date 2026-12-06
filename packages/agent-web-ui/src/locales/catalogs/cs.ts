@@ -448,4 +448,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Úprava čeká na vaše schválení',
   graphOpenStudio: 'Otevřít ve Studiu',
   graphDownload: 'Stáhnout JSON',
+  graphSummary: 'O tomto grafu',
+  graphNodes: 'Uzly',
+  graphConnections: 'Spojení',
+  graphVisitsPerNode: 'Návštěv na uzel',
+  graphTotalRuns: 'Běhů celkem',
+  graphMaxEdits: 'Úpravy',
+  graphVisitsUsed: 'Návštěv zatím',
+  graphNote: 'Poznámka',
 }

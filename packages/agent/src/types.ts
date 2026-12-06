@@ -958,6 +958,8 @@ type AgentEventBody =
       graph: IGraphPlan
       definition: PipelineDefinition
       thought: string
+      // `orchestrator.maxEdits`: the edits the graph editor may make in this run, at most.
+      maxEdits?: number
     }
   // The Orchestrator mode could not lay out a graph that runs (the call failed, or the graph was
   // still invalid after one repair): the run goes on in the plan mode. `issues` are what was wrong.

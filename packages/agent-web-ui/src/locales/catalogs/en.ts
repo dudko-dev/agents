@@ -410,4 +410,12 @@ export const catalog = {
   graphEditPending: 'Edit waits for your approval',
   graphOpenStudio: 'Open in Studio',
   graphDownload: 'Download JSON',
+  graphSummary: 'About this graph',
+  graphNodes: 'Nodes',
+  graphConnections: 'Connections',
+  graphVisitsPerNode: 'Visits per node',
+  graphTotalRuns: 'Runs in total',
+  graphMaxEdits: 'Edits',
+  graphVisitsUsed: 'Visits so far',
+  graphNote: 'Note',
 } satisfies Record<string, AgentLabelEntry>

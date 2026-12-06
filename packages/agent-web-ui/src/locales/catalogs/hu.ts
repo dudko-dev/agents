@@ -419,4 +419,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'A módosítás a jóváhagyásodra vár',
   graphOpenStudio: 'Megnyitás a Studióban',
   graphDownload: 'JSON letöltése',
+  graphSummary: 'Erről a gráfról',
+  graphNodes: 'Csomópontok',
+  graphConnections: 'Kapcsolatok',
+  graphVisitsPerNode: 'Látogatás csomópontonként',
+  graphTotalRuns: 'Futások összesen',
+  graphMaxEdits: 'Módosítások',
+  graphVisitsUsed: 'Látogatások eddig',
+  graphNote: 'Megjegyzés',
 }

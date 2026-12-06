@@ -453,4 +453,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Зміна чекає вашого дозволу',
   graphOpenStudio: 'Відкрити в Studio',
   graphDownload: 'Завантажити JSON',
+  graphSummary: 'Про цей граф',
+  graphNodes: 'Вузли',
+  graphConnections: 'Зв’язки',
+  graphVisitsPerNode: 'Візитів на вузол',
+  graphTotalRuns: 'Запусків усього',
+  graphMaxEdits: 'Зміни',
+  graphVisitsUsed: 'Візитів поки',
+  graphNote: 'Примітка',
 }

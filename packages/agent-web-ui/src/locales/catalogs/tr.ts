@@ -410,4 +410,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Değişiklik onayınızı bekliyor',
   graphOpenStudio: 'Studio’da aç',
   graphDownload: 'JSON indir',
+  graphSummary: 'Bu grafik hakkında',
+  graphNodes: 'Düğümler',
+  graphConnections: 'Bağlantılar',
+  graphVisitsPerNode: 'Düğüm başına ziyaret',
+  graphTotalRuns: 'Toplam çalıştırma',
+  graphMaxEdits: 'Değişiklikler',
+  graphVisitsUsed: 'Şimdiye kadarki ziyaretler',
+  graphNote: 'Not',
 }

@@ -100,6 +100,7 @@ const EVENTS: AgentEvent[] = [
     graph: graphOf(V1),
     definition: V1,
     thought: 'Research, outline, draft, publish.',
+    maxEdits: 8,
   } as AgentEvent,
   { type: 'pipeline.started', pipeline: 'orchestrator' } as AgentEvent,
   started('research', 1, []),

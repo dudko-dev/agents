@@ -24,10 +24,10 @@ test.afterAll(async () => {
 const show = async (page: Page, theme: 'light' | 'dark', open: boolean) => {
   await page.goto(site.url)
   await expect(page.locator('#status')).toHaveText('ready')
-  await page.evaluate(
-    (o) => (window as unknown as { graphPage: GraphPageApi }).graphPage.show(o),
-    { theme, open },
-  )
+  await page.evaluate((o) => (window as unknown as { graphPage: GraphPageApi }).graphPage.show(o), {
+    theme,
+    open,
+  })
 }
 
 const sideways = (page: Page) =>
@@ -55,6 +55,31 @@ test('the answer opens the graph; versions, the refused edit, Esc', async ({ pag
   await sheet.locator('.awr-graph__timeline button').first().click()
   await expect(sheet.locator('.awr-graph__title')).toContainText('1')
   await expect(sheet.locator('.awr-graph__node.is-added')).toHaveCount(0)
+  // A viewer's summary, not fields: nothing in the sheet can be typed into or picked.
+  const summary = sheet.locator('.awr-graph__summary')
+  await expect(summary).toBeVisible()
+  await expect(summary).toContainText('Nodes4')
+  await expect(summary).toContainText('Visits per node3')
+  await expect(summary).toContainText('Runs in total48')
+  await expect(summary).toContainText('Edits1 / 8')
+  await expect(summary).toContainText('Research, outline, draft, publish.')
+  await expect(sheet.locator('input, select, textarea')).toHaveCount(0)
+  // The newest version: five nodes; the run's edits and visits are the run's, whichever is shown.
+  await sheet.locator('.awr-graph__timeline button').nth(1).click()
+  await expect(summary).toContainText('Nodes5')
+  await expect(summary).toContainText('Edits1 / 8')
+  await expect(summary).toContainText('Visits so far7 / 48')
+  await expect(summary).toContainText('You asked for a review before it is published.')
+  // On open the graph fills the canvas (fitted, not left small in a corner): across its width or
+  // down its height, and readable.
+  const canvas = await sheet.locator('.awr-pipeline__canvas').boundingBox()
+  const boxes = await sheet
+    .locator('.awr-graph__node')
+    .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
+  const across = Math.max(...boxes.map((b) => b.right)) - Math.min(...boxes.map((b) => b.left))
+  const down = Math.max(...boxes.map((b) => b.bottom)) - Math.min(...boxes.map((b) => b.top))
+  expect(Math.max(across / (canvas?.width ?? 1), down / (canvas?.height ?? 1))).toBeGreaterThan(0.7)
+  expect(Math.min(...boxes.map((b) => b.width))).toBeGreaterThan(200)
   await page.keyboard.press('Escape')
   await expect(sheet).toHaveCount(0)
 })
@@ -69,10 +94,17 @@ for (const theme of ['light', 'dark'] as const) {
       await page.locator('.awr-graph-open').click()
       const sheet = page.locator('.awr-graph')
       await expect(sheet).toBeVisible()
-      // Phone: the sheet fills the screen.
+      // Phone: the sheet fills the screen, the summary is under the canvas, folded, and the
+      // graph opens readable at its first node.
       if (width < 760) {
         const box = await sheet.locator('.awr-graph__panel').boundingBox()
         expect(box?.width ?? 0).toBeGreaterThan(width - 2)
+        const details = sheet.locator('details.awr-graph__summary')
+        await expect(details).toHaveCount(1)
+        expect(await details.evaluate((el) => (el as HTMLDetailsElement).open)).toBe(false)
+        const first = await sheet.locator('.awr-graph__node').first().boundingBox()
+        expect(first?.width ?? 0).toBeGreaterThan(160)
+        expect(first?.x ?? -1).toBeGreaterThanOrEqual(0)
       }
       await page.waitForTimeout(150)
       expect(await sideways(page)).toBe(0)

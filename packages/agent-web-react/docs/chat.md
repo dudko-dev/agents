@@ -2146,10 +2146,15 @@ changed: added nodes ringed (`.awr-graph__node.is-added`), changed ones (`is-cha
 ones as ghosts (`is-removed`) -, the refused / waiting edits as chips, "Open in Studio" (only with
 `onOpenInStudio`; the ui package's `writeStudioHandoff` / `takeStudioHandoff` hand a document to
 Pipeline Studio through the origin's shared storage, taken once, validated, within 10 minutes) and
-"Download JSON" (`showDownload`: the version as a pipeline document). Esc and × close it. Under
-760 px it fills the screen and the inspector is a bottom sheet. Labels: `graphOpen`,
+"Download JSON" (`showDownload`: the version as a pipeline document). Esc and × close it. Beside the canvas, a read-only
+summary for a viewer (no field to edit): the nodes, the connections, the limits (visits per node,
+runs in total, the edits the editor may make - `graph.maxEdits`, from the core's
+`orchestrator.graph`), the visits so far and the version's note (the edit's reason, or the
+planner's thought). The canvas fits the graph on open, up to 1.5× its size. Under 760 px the sheet
+fills the screen, the graph opens readable at its first node, and the summary is under the canvas,
+folded. Labels: `graphOpen`,
 `graphVersion`, `graphByPlanner`, `graphByEditor`, `graphTriggers`, `graphEditRefused`,
-`graphEditPending`, `graphOpenStudio`, `graphDownload`.
+`graphEditPending`, `graphOpenStudio`, `graphDownload`, `graphSummary`, `graphNodes`, `graphConnections`, `graphVisitsPerNode`, `graphTotalRuns`, `graphMaxEdits`, `graphVisitsUsed`, `graphNote`.
 
 ## Customising
 

@@ -767,5 +767,7 @@ export interface GraphEditView {
 export interface GraphView {
   versions: GraphVersionView[]
   edits: GraphEditView[]
+  /** The edits the graph editor may make in the run, at most (`orchestrator.maxEdits`). */
+  maxEdits?: number
   run: PipelineUiState
 }

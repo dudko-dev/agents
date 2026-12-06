@@ -433,4 +433,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Modificarea așteaptă aprobarea ta',
   graphOpenStudio: 'Deschide în Studio',
   graphDownload: 'Descarcă JSON',
+  graphSummary: 'Despre acest graf',
+  graphNodes: 'Noduri',
+  graphConnections: 'Conexiuni',
+  graphVisitsPerNode: 'Vizite pe nod',
+  graphTotalRuns: 'Rulări în total',
+  graphMaxEdits: 'Modificări',
+  graphVisitsUsed: 'Vizite până acum',
+  graphNote: 'Notă',
 }

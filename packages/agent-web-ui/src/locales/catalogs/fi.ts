@@ -414,4 +414,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Muutos odottaa hyväksyntääsi',
   graphOpenStudio: 'Avaa Studiossa',
   graphDownload: 'Lataa JSON',
+  graphSummary: 'Tästä graafista',
+  graphNodes: 'Solmut',
+  graphConnections: 'Yhteydet',
+  graphVisitsPerNode: 'Käyntejä solmua kohden',
+  graphTotalRuns: 'Ajoja yhteensä',
+  graphMaxEdits: 'Muutokset',
+  graphVisitsUsed: 'Käyntejä tähän mennessä',
+  graphNote: 'Huomautus',
 }

@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { PipelineDefinition } from '@dudko.dev/agent-web'
 import type { AgentLabelsOverride, GraphView } from '@dudko.dev/agent-web-ui'
-import { graphForStudio, graphVersionCanvas } from '@dudko.dev/agent-web-ui/pipeline'
+import {
+  autoLayout,
+  graphForStudio,
+  graphSheetLayout,
+  graphVersionCanvas,
+} from '@dudko.dev/agent-web-ui/pipeline'
 import { definitionToDocument } from '@dudko.dev/agent-web-ui/pipeline-format'
 import { useDialogLayer } from '../components/dialog-layers.js'
 import { DownloadIcon, ExternalIcon, XIcon } from '../components/icons.js'
@@ -45,6 +50,30 @@ export const staticPipelineController = (graph: GraphView): PipelineController =
   isRunning: graph.run.status === 'running',
 })
 
+// The sheet's own layout of a graph without positions: columns closer than the editor's (a viewer
+// moves nothing), so a chain of a few nodes fits a wide canvas readable.
+const SHEET_LAYOUT = { columnGap: 290, rowGap: 140 }
+// A small graph in a big canvas is drawn larger than its natural size, up to this.
+const SHEET_FIT_MAX_ZOOM = 1.5
+// Under this width the summary goes under the canvas, folded (the editor's narrow width).
+const SHEET_NARROW = 760
+
+const useNarrow = (width: number): boolean => {
+  const query = `(max-width: ${width - 1}px)`
+  const [narrow, setNarrow] = useState(
+    () => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches,
+  )
+  useEffect(() => {
+    const list = typeof window !== 'undefined' ? window.matchMedia?.(query) : undefined
+    if (!list) return
+    const on = () => setNarrow(list.matches)
+    on()
+    list.addEventListener('change', on)
+    return () => list.removeEventListener('change', on)
+  }, [query])
+  return narrow
+}
+
 const fileName = (name: string): string =>
   `${name.replace(/[^\w.-]+/g, '-').replace(/^-|-$/g, '') || 'graph'}.json`
 
@@ -86,6 +115,36 @@ export const GraphSheet = ({
     [before, version],
   )
   const controller = useMemo(() => staticPipelineController(graph), [graph])
+  const narrow = useNarrow(SHEET_NARROW)
+  // The canvas's box: a wide one draws the graph in as many bands as make it largest. A phone
+  // keeps one band, opened readable at its first node (the editor's narrow fit).
+  const boxRef = useRef<HTMLDivElement>(null)
+  const hasCanvas = Boolean(canvas.definition)
+  const [box, setBox] = useState<{ width: number; height: number } | undefined>(undefined)
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect
+      setBox((was) =>
+        was && Math.abs(was.width - width) < 40 && Math.abs(was.height - height) < 40
+          ? was
+          : { width, height },
+      )
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [hasCanvas])
+  const drawn = useMemo(() => {
+    if (!canvas.definition) return undefined
+    if (narrow || !box) return autoLayout(canvas.definition, SHEET_LAYOUT)
+    return graphSheetLayout(canvas.definition, {
+      ...box,
+      ...SHEET_LAYOUT,
+      maxZoom: SHEET_FIT_MAX_ZOOM,
+    })
+  }, [canvas.definition, narrow, box])
+  const layoutKey = drawn?.nodes.map((n) => `${n.position?.x},${n.position?.y}`).join(';')
   const isTop = useDialogLayer()
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -99,7 +158,7 @@ export const GraphSheet = ({
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
   }, [isTop, onClose])
-  if (!version || !canvas.definition) return null
+  if (!version || !canvas.definition || !drawn) return null
   const diff = canvas.diff
   const markOf = (id: string): string =>
     diff?.removedNodes.includes(id)
@@ -160,6 +219,58 @@ export const GraphSheet = ({
       ))}
     </ol>
   )
+  const limits = version.definition.limits
+  const editsUsed = graph.versions.filter((v) => v.by === 'editor').length
+  const visitsUsed = graph.run.visits.length
+  const note = version.reason ?? version.graph.thought
+  const rows: [string, string][] = [
+    [L.graphNodes, String(version.definition.nodes.length)],
+    [L.graphConnections, String(version.definition.edges.length)],
+    ...(limits?.maxNodeVisits !== undefined
+      ? [[L.graphVisitsPerNode, String(limits.maxNodeVisits)] as [string, string]]
+      : []),
+    ...(limits?.maxRuns !== undefined
+      ? [[L.graphTotalRuns, String(limits.maxRuns)] as [string, string]]
+      : []),
+    [
+      L.graphMaxEdits,
+      graph.maxEdits !== undefined ? `${editsUsed} / ${graph.maxEdits}` : String(editsUsed),
+    ],
+    [
+      L.graphVisitsUsed,
+      limits?.maxRuns !== undefined ? `${visitsUsed} / ${limits.maxRuns}` : String(visitsUsed),
+    ],
+  ]
+  const summaryBody = (
+    <>
+      <dl className="awr-graph__facts">
+        {rows.map(([term, value]) => (
+          <div key={term} className="awr-graph__fact">
+            <dt>{term}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      {note ? (
+        <div className="awr-graph__note">
+          <h3>{L.graphNote}</h3>
+          <p>{note}</p>
+        </div>
+      ) : null}
+    </>
+  )
+  // A viewer's facts, not fields: beside the canvas; on a phone under it, folded.
+  const summary = narrow ? (
+    <details className="awr-graph__summary">
+      <summary>{L.graphSummary}</summary>
+      {summaryBody}
+    </details>
+  ) : (
+    <aside className="awr-graph__summary" aria-label={L.graphSummary}>
+      <h3 className="awr-graph__summary-title">{L.graphSummary}</h3>
+      {summaryBody}
+    </aside>
+  )
   return (
     <div
       className={['awr-graph', className].filter(Boolean).join(' ')}
@@ -200,24 +311,28 @@ export const GraphSheet = ({
             </button>
           </span>
         </header>
-        {version.reason ? <p className="awr-graph__reason">{version.reason}</p> : null}
-        <div className="awr-graph__canvas">
-          <PipelineEditor
-            value={canvas.definition}
-            onChange={() => undefined}
-            controller={controller}
-            readOnly
-            showToolbar={false}
-            showRunBar={false}
-            showIssues={false}
-            showResults={false}
-            showInspector
-            fitKey={version.version}
-            {...(theme ? { theme } : {})}
-            renderNode={({ node, card }) => (
-              <div className={`awr-graph__node${markOf(node.id)}`}>{card}</div>
-            )}
-          />
+        <div className="awr-graph__body">
+          <div className="awr-graph__canvas" ref={boxRef}>
+            <PipelineEditor
+              value={drawn}
+              onChange={() => undefined}
+              controller={controller}
+              readOnly
+              showToolbar={false}
+              showRunBar={false}
+              showIssues={false}
+              showResults={false}
+              showInspector={false}
+              fitKey={`${version.version}:${layoutKey}`}
+              autoFitMaxZoom={SHEET_FIT_MAX_ZOOM}
+              narrowWidth={SHEET_NARROW}
+              {...(theme ? { theme } : {})}
+              renderNode={({ node, card }) => (
+                <div className={`awr-graph__node${markOf(node.id)}`}>{card}</div>
+              )}
+            />
+          </div>
+          {summary}
         </div>
         {showTimeline && timeline}
       </div>

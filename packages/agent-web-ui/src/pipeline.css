@@ -1772,13 +1772,10 @@ button.awr-pvisit__file {
   min-width: 44px;
   min-height: 44px;
 }
-.awr-graph__reason {
-  flex: none;
-  margin: 0;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--awr-border, #d0d5dd);
-  color: var(--awr-muted, #667085);
-  font-size: 13px;
+.awr-graph__body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 .awr-graph__canvas {
   display: flex;
@@ -1792,6 +1789,54 @@ button.awr-pvisit__file {
   height: auto;
   border: 0;
   border-radius: 0;
+}
+.awr-graph__summary {
+  flex: none;
+  width: 240px;
+  overflow: auto;
+  padding: 14px 16px;
+  border-left: 1px solid var(--awr-border, #d0d5dd);
+  font-size: 13px;
+}
+.awr-graph__summary-title,
+.awr-graph__summary > summary {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.awr-graph__facts {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+.awr-graph__fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.awr-graph__fact > dt {
+  color: var(--awr-muted, #667085);
+}
+.awr-graph__fact > dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.awr-graph__note {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--awr-border, #d0d5dd);
+}
+.awr-graph__note > h3 {
+  margin: 0 0 4px;
+  color: var(--awr-muted, #667085);
+  font-size: 12px;
+  font-weight: 500;
+}
+.awr-graph__note > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .awr-graph__timeline {
   display: flex;
@@ -1860,6 +1905,26 @@ button.awr-pvisit__file {
     height: 100%;
     border: 0;
     border-radius: 0;
+  }
+  .awr-graph__body {
+    flex-direction: column;
+  }
+  .awr-graph__summary {
+    width: auto;
+    max-height: 40vh;
+    padding: 0 16px;
+    border-top: 1px solid var(--awr-border, #d0d5dd);
+    border-left: 0;
+  }
+  .awr-graph__summary > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+    cursor: pointer;
+  }
+  .awr-graph__summary[open] {
+    padding-bottom: 12px;
   }
   .awr-graph__btn > span {
     position: absolute;

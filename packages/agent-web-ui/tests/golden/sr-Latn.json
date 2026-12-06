@@ -870,5 +870,13 @@
  "graphEditRefused": "Izmena odbijena",
  "graphEditPending": "Izmena čeka vaše odobrenje",
  "graphOpenStudio": "Otvori u Studio",
- "graphDownload": "Preuzmi JSON"
+ "graphDownload": "Preuzmi JSON",
+ "graphSummary": "O ovom grafu",
+ "graphNodes": "Čvorovi",
+ "graphConnections": "Veze",
+ "graphVisitsPerNode": "Poseta po čvoru",
+ "graphTotalRuns": "Pokretanja ukupno",
+ "graphMaxEdits": "Izmene",
+ "graphVisitsUsed": "Poseta do sada",
+ "graphNote": "Beleška"
 }

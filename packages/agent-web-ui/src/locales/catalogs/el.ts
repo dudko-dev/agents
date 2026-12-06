@@ -427,4 +427,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Η αλλαγή περιμένει την έγκρισή σας',
   graphOpenStudio: 'Άνοιγμα στο Studio',
   graphDownload: 'Λήψη JSON',
+  graphSummary: 'Σχετικά με τον γράφο',
+  graphNodes: 'Κόμβοι',
+  graphConnections: 'Συνδέσεις',
+  graphVisitsPerNode: 'Επισκέψεις ανά κόμβο',
+  graphTotalRuns: 'Εκτελέσεις συνολικά',
+  graphMaxEdits: 'Αλλαγές',
+  graphVisitsUsed: 'Επισκέψεις ως τώρα',
+  graphNote: 'Σημείωση',
 }

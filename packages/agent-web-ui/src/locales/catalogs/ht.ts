@@ -406,4 +406,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'Chanjman an ap tann apwobasyon ou',
   graphOpenStudio: 'Louvri nan Studio',
   graphDownload: 'Telechaje JSON',
+  graphSummary: 'Sou graf sa a',
+  graphNodes: 'Ne',
+  graphConnections: 'Koneksyon',
+  graphVisitsPerNode: 'Vizit pou chak ne',
+  graphTotalRuns: 'Egzekisyon an tout',
+  graphMaxEdits: 'Chanjman',
+  graphVisitsUsed: 'Vizit jiska prezan',
+  graphNote: 'Nòt',
 }

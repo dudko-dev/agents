@@ -424,4 +424,12 @@ export const catalog: AgentLabelCatalog = {
   graphEditPending: 'De wijziging wacht op je goedkeuring',
   graphOpenStudio: 'Openen in Studio',
   graphDownload: 'JSON downloaden',
+  graphSummary: 'Over deze graaf',
+  graphNodes: 'Knooppunten',
+  graphConnections: 'Verbindingen',
+  graphVisitsPerNode: 'Bezoeken per knooppunt',
+  graphTotalRuns: 'Uitvoeringen in totaal',
+  graphMaxEdits: 'Wijzigingen',
+  graphVisitsUsed: 'Bezoeken tot nu toe',
+  graphNote: 'Opmerking',
 }
