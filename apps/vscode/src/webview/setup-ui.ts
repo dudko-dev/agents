@@ -419,7 +419,7 @@ export const createSetupUi = (post: Post): SetupUi => {
       el(
         'p',
         'setup-note',
-        'Trusted workspaces, "Write code" mode. A new server is asked about before it starts; every call of its tools is asked in the chat. The project\'s servers (.mcp.json, .vscode/mcp.json) are listed off: switch on the ones you need.',
+        "Trusted workspaces, when the agent may ask for changes (not in a /review). A new server is asked about before it starts; every call of its tools is asked in the chat. The project's servers (.mcp.json, .vscode/mcp.json) are listed off: switch on the ones you need.",
       ),
     )
     for (const m of mcp?.servers ?? []) {

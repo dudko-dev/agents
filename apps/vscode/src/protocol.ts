@@ -8,7 +8,6 @@
 // Pure: no `vscode`, no DOM, no Node - both sides import it (the webview's bundle and the host's).
 // Each side checks what it RECEIVES (`webviewMessageOf` in the host, `hostMessageOf` in the
 // webview): a message is plain data of a known shape and within bounds, or it is dropped.
-import { isWorkMode, type WorkMode } from './mode-names.ts'
 import {
   MODEL_ID,
   MODEL_ROLES,
@@ -58,8 +57,6 @@ export type WebviewMessage =
   /** The chat's gateway session changed (kept by the host, handed back when the view reloads). */
   | { type: 'session'; sessionId: string | null }
   | { type: 'command'; command: ViewCommand }
-  /** The person picked the chat's mode (the header's picker, `/mode`). */
-  | { type: 'mode'; mode: WorkMode }
   /**
    * The setup card's Save: the key goes to the host ONCE (it keeps it in SecretStorage; the
    * webview clears its field) - with the server's address for an OpenAI-compatible one.
@@ -143,8 +140,8 @@ export type HostMessage =
   | { type: 'context'; context: Record<string, string> }
   /** Start a new chat: the webview forgets its session. */
   | { type: 'new-chat' }
-  /** The chat's mode now (the picker shows it). */
-  | { type: 'mode'; mode: WorkMode }
+  /** "Agent: Review Changes": the chat sends `/review` (a turn of its own, read-only). */
+  | { type: 'review' }
   /** Open the chat's settings panel (the "Agent: Set API Key…" command). */
   | { type: 'show-settings' }
   /** The setup now: what the setup card, the model chip and the settings panel show. */
@@ -310,8 +307,6 @@ export const webviewMessageOf = (raw: unknown): WebviewMessage | undefined => {
       return typeof raw.name === 'string' && MCP_NAME.test(raw.name)
         ? { type: 'mcp-sign-in', name: raw.name }
         : undefined
-    case 'mode':
-      return isWorkMode(raw.mode) ? { type: 'mode', mode: raw.mode } : undefined
     case 'setup-key': {
       if (!isProvider(raw.provider)) return undefined
       const key = textOf(raw.key, SETUP_KEY_CHARS)
@@ -452,8 +447,8 @@ export const hostMessageOf = (raw: unknown): HostMessage | undefined => {
         ...(typeof raw.error === 'string' ? { error: raw.error.slice(0, 500) } : {}),
       }
     }
-    case 'mode':
-      return isWorkMode(raw.mode) ? { type: 'mode', mode: raw.mode } : undefined
+    case 'review':
+      return { type: 'review' }
     case 'context': {
       if (!isRecord(raw.context)) return undefined
       const context: Record<string, string> = {}

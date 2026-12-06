@@ -133,17 +133,15 @@ const config = (over: Record<string, unknown>) => {
   })
 }
 
-test('guard: MCP servers only trusted, "ask-writes" and "Write code"; every call of theirs asked', () => {
-  const on = config({ trusted: true, mode: 'ask-writes', workMode: 'write' })
+test('guard: MCP servers only trusted and "ask-writes", never in a `/review` turn; every call of theirs asked', () => {
+  const on = config({ trusted: true, mode: 'ask-writes' })
   assert.deepEqual(Object.keys(on.mcpServers), ['files'])
   // A server's readOnlyHint is its own claim: a rule asks every call of its tools.
   assert.equal(on.toolApproval?.rules?.['files__*'], 'ask')
   for (const over of [
-    { trusted: false, mode: 'ask-writes', workMode: 'write' },
-    { trusted: true, mode: 'read-only', workMode: 'write' },
-    { trusted: true, mode: 'ask-writes', workMode: 'review' },
-    { trusted: true, mode: 'ask-writes', workMode: 'study' },
-    { trusted: true, mode: 'ask-writes', workMode: 'fix-test' },
+    { trusted: false, mode: 'ask-writes' },
+    { trusted: true, mode: 'read-only' },
+    { trusted: true, mode: 'ask-writes', reviewTurn: true },
   ]) {
     assert.deepEqual(config(over).mcpServers, {}, JSON.stringify(over))
   }

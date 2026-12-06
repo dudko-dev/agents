@@ -167,15 +167,13 @@ test('guard: a context message - known keys, string values, bounded; anything el
   assert.equal(webviewMessageOf({ type: 'context', context: {} }), undefined)
 })
 
-test('guard: a mode message - one of the known modes, both ways; anything else dropped', () => {
+test('the chat has no mode message any more: dropped both ways; `review` only from the host', () => {
   for (const mode of ['write', 'fix-test', 'review', 'study']) {
-    assert.deepEqual(webviewMessageOf({ type: 'mode', mode }), { type: 'mode', mode })
-    assert.deepEqual(hostMessageOf({ type: 'mode', mode }), { type: 'mode', mode })
+    assert.equal(webviewMessageOf({ type: 'mode', mode }), undefined, mode)
+    assert.equal(hostMessageOf({ type: 'mode', mode }), undefined, mode)
   }
-  for (const mode of ['autopilot', 'WRITE', '', null, 1, { x: 1 }, 'write ']) {
-    assert.equal(webviewMessageOf({ type: 'mode', mode }), undefined, String(mode))
-    assert.equal(hostMessageOf({ type: 'mode', mode }), undefined, String(mode))
-  }
+  assert.deepEqual(hostMessageOf({ type: 'review', extra: 'x' }), { type: 'review' })
+  assert.equal(webviewMessageOf({ type: 'review' }), undefined)
 })
 
 test("guard: setup messages from the webview - a known provider, a bounded one-line key, a model id, only the panel's switches", () => {

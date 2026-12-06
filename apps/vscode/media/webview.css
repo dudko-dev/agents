@@ -29,8 +29,8 @@ body {
   white-space: nowrap;
 }
 
-/* The header: the model chip, the mode picker, the gear. */
-.mode-bar {
+/* The header: past chats, the model chip, the gear (at the end). */
+.chat-bar {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -40,7 +40,6 @@ body {
   position: relative;
 }
 
-.mode-bar select,
 .setup-select {
   min-width: 0;
   color: var(--vscode-dropdown-foreground);
@@ -51,8 +50,8 @@ body {
   font: inherit;
 }
 
-.mode-bar select {
-  flex: 1;
+.chat-bar .setup-gear {
+  margin-left: auto;
 }
 
 .setup-chip {
