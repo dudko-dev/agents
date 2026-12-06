@@ -390,6 +390,26 @@ const pinClock = (frame, ms) =>
   }, ms)
 const T0 = Date.UTC(2026, 0, 5, 10, 0, 0)
 
+/**
+ * The chat holds still: no animation or transition in its document and in the chat's shadow root
+ * (a spinner frozen at its first frame), as the repository's browser tests run. Playwright's own
+ * `animations: 'disabled'` does not reach into the webview's frame.
+ */
+const STILL =
+  '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}'
+const holdStill = (frame) =>
+  frame.evaluate((css) => {
+    const add = (root) => {
+      if (root.querySelector?.('style[data-dd-shots]')) return
+      const style = document.createElement('style')
+      style.dataset.ddShots = ''
+      style.textContent = css
+      ;(root === document ? document.head : root).append(style)
+    }
+    add(document)
+    for (const el of document.querySelectorAll('*')) if (el.shadowRoot) add(el.shadowRoot)
+  }, STILL)
+
 /** Drag the sash nearest to a part's edge by `dx` CSS pixels, as a person widens a side bar. */
 const dragEdge = async (page, part, edge, dx) => {
   const b = await page.locator(part).boundingBox()
@@ -437,6 +457,7 @@ const settle = async (page) => {
 
 const shots = []
 const capture = async (page, name, clip, { hover } = {}) => {
+  for (const frame of page.frames()) await holdStill(frame).catch(() => {})
   await settle(page)
   if (hover) {
     await hover.hover()
