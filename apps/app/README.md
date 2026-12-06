@@ -1,9 +1,10 @@
 # app — the agent at agent.dudko.dev/app/
 
-An everyday assistant that runs entirely in the browser, built on
-[`@dudko.dev/agent-web-react`](../../packages/agent-web-react) and
-[`@dudko.dev/agent-web`](../../packages/agent-web). Private; the site's build mounts it under
-`/app/`.
+An everyday assistant that runs entirely in your browser, at https://agent.dudko.dev/app/ - built
+on [`@dudko.dev/agent-web-react`](../../packages/agent-web-react) and
+[`@dudko.dev/agent-web`](../../packages/agent-web). Nothing to install (you may install it as an
+app, below) and no account: open the page, connect a provider with your own key - or a server or
+a model of your own - and ask.
 
 - **Bring your own key**: Google AI, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen (Alibaba
   Cloud Model Studio) or Kimi (Moonshot AI).
@@ -21,7 +22,8 @@ An everyday assistant that runs entirely in the browser, built on
   leaves it, and usually no key is needed) or at an https address of yours; or **On this
   device** - one model of WebLLM's catalogue, downloaded once from Hugging Face and run in the
   browser on the device's graphics chip (WebGPU), offline too: no key, and what you write to it
-  stays on the device. Chat only, small and slower.
+  stays on the device. Chat only, small and slower. A local server can also make the assistant's pictures
+  ([images it makes](#a-local-server)).
 - **Three models, picked for you** from the provider's own list: a smart one plans and writes the
   answer, a balanced one does the work, a fast one takes the light steps. Each can be changed -
   to a model of ANY connected provider. With two or more providers, **Auto across providers**
@@ -68,8 +70,10 @@ An everyday assistant that runs entirely in the browser, built on
 - **Voice** (Settings → Voice): dictation - the mic in the message box: speak, the words land in
   the box to edit -, voice messages (recorded, sent as audio, turned into text before the
   assistant reads them) and a **Listen** button on each answer (this device's voices by default,
-  or a provider's). Speech to text through a provider you connected that has it (Google, OpenAI,
-  OpenRouter), with its key; see "Voice".
+  or a provider's - or [a voice of your own](#a-voice-of-your-own-your-server-your-consent) on your
+  own server). Speech to text through a provider you connected that has it (Google, OpenAI,
+  OpenRouter), with its key, or [on this device](#models-on-this-device) - Whisper, up to large v3
+  turbo on the graphics chip (WebGPU); see "Voice".
 - **Remembers between chats** (Settings → Memory, on unless you turn it off): the assistant keeps
   its own memory on this device and writes it itself - short notes on what will help later (your
   projects, decisions taken, what you prefer, the context of your work), in every new chat, and
@@ -97,14 +101,17 @@ An everyday assistant that runs entirely in the browser, built on
   under a passphrase); "Restore from a backup" - also on the start screen of an empty copy -
   reads it back. See "Backup and restore".
 
-```bash
-pnpm nx build app         # → apps/app/dist
-pnpm --filter app preview # http://localhost:4173/app/
-pnpm nx test app          # unit tests
-pnpm nx test:e2e app      # browser tests, every provider scripted
-```
 
-See [CLAUDE.md](CLAUDE.md) for the layout and the rules.
+## Get started
+
+1. Open https://agent.dudko.dev/app/. To keep it as an app, install it from the browser's menu
+   (it opens offline; answers need the network).
+2. **Choose a provider**: Google (Gemini - there is a free tier), Anthropic, OpenAI, OpenRouter,
+   DeepSeek, Qwen or Kimi with your own API key, a **Local server** of yours (Ollama, LM Studio,
+   llama.cpp, vLLM - usually no key), or **Chat on this device**. A key is encrypted, kept on this
+   device and sent only to that provider. More providers later in Settings.
+3. Ask. The model chip under the message box switches the model; Settings has images, voice,
+   memory, web search, skills, MCP servers and backups.
 
 ## Models of your own
 
@@ -791,7 +798,7 @@ The rules, each in the code and tested (`tests/voice-clone.test.ts`, `e2e/voice-
   an MCP server, a file the assistant fetched or wrote, a recording of another chat - all refused,
   nothing sent. The chat keeps the record under the answer: "Made voice <name> from your recording
   on <server>." It uses the server API chosen under "How" in Settings → Voice.
-- **Your consent is what you do** (the owner's call, 2026-12-06): your recording and your request
+- **Your consent is what you do** (decided 2026-12-06): your recording and your request
   in the chat, or your own clip in Settings. Settings says it in one plain line - "Use only your own
   voice, or one whose speaker has allowed you to copy it." - with nothing to tick. vLLM-Omni is told
   where it was asked (`consent: asked-in-chat-with-own-recording:<date>` or
@@ -1098,7 +1105,7 @@ The app is served at `agent.dudko.dev/app/`, the same origin as the landing page
 demo (`/demo/`) and Pipeline Studio (`/studio/`). A browser separates storage by origin, not
 by path: script on any page of this origin can open the app's IndexedDB and ask the browser to
 decrypt the vault (the non-extractable key stops copying the key material, not a same-origin
-`decrypt` call). The owner chose to keep one origin and accept that: the pages of this origin are
+`decrypt` call). The project keeps one origin and accepts that: the pages of this origin are
 ours. What follows from it:
 
 - An XSS-class bug on ANY page of `agent.dudko.dev` is a path to the app's keys. A change to the

@@ -35,6 +35,18 @@ export const PAGES = [
     'A tool-using planning agent for Node: plan, execute, replan and answer over MCP servers, with a REPL CLI, persistence, OpenTelemetry and subagents.',
   ],
   [
+    'packages/agent/docs/capabilities.md',
+    'node/capabilities',
+    'Node agent capabilities',
+    'What the Node agent does beyond a run: planning, resume and scale-out, parking, memory, consent, MCP, subagents, steering, media, sandbox and pipelines.',
+  ],
+  [
+    'packages/agent/docs/cli.md',
+    'node/cli',
+    'The dd-agent CLI',
+    "The Node agent's REPL: run dd-agent with an .env file, its slash commands, answering approvals and questions at the prompt, and every environment variable.",
+  ],
+  [
     'packages/agent-web/README.md',
     'browser/index',
     'Browser agent',
@@ -171,6 +183,18 @@ export const PAGES = [
     'chrome/index',
     'Chrome extension',
     'The app in Chrome’s side panel, with tools for tabs, windows and the pages you allow: read, click, type, canvas apps, sites’ own WebMCP tools - each asked.',
+  ],
+  [
+    'apps/app/README.md',
+    'app/index',
+    'Agent App',
+    'The everyday assistant in your browser: your own keys or models, files, images, voice, memory, web search, skills and MCP servers - nothing to install.',
+  ],
+  [
+    'apps/studio/README.md',
+    'studio/index',
+    'Pipeline Studio',
+    'Draw pipelines of AI agents on a canvas and run them in your browser or on your own executor: examples, triggers, a human step, live runs and files.',
   ],
 ].map(([source, route, title, description]) => ({ source, route, title, description }))
 
