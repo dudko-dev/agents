@@ -1,6 +1,6 @@
 // Commands through the whole chain - the chat, the bridge, the gateway's `answers`, the core's
 // gate, the runner's approval handler, the tool, a real process. Each guard with a mutation check
-// (the README's "Guards"): every command asked on a card with its exact line, nothing run while it
+// (MAINTAINERS.md's "Guards"): every command asked on a card with its exact line, nothing run while it
 // waits, a rejected one never run, a deny rule refused without asking, no allow rule from any file
 // lets one run unasked, only the person's own EXACT list does (and a project's ask still asks),
 // not mounted untrusted or read-only, Stop ends the process tree.

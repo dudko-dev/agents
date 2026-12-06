@@ -1233,7 +1233,7 @@ tool, open a link, put a message in the chat. Everything below is a guard with a
   tools of its server run without a prompt, as for the model), under `'ask-all'` everything
   does, `'read-only'` refuses its writes. Under `'autopilot'` NOTHING is asked - an app's write
   and a destructive tool run as the model's do. Auto is the person's explicit choice of a mode
-  that never asks (the owner's decision, 2026-11-30); a host that turns it on for them - as a
+  that never asks (decided 2026-11-30); a host that turns it on for them - as a
   default, or by offering it - should say what it means for apps where it is chosen, as the React
   package's labels and the demo's settings do. Until 2026-11 apps were held to `'ask-writes'`
   under autopilot; an app that asked before every action made "never ask" untrue and taught

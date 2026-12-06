@@ -2,8 +2,13 @@
 
 > Lives in the `dudko-dev/agents` monorepo at `apps/vscode` (nx project `vscode`, package name
 > `dudko-agent` - the extension id is `dudko-dev.dudko-agent`). The root `CLAUDE.md` has the workspace commands
-> and the shared rules; this file is about this project only. The README is the user's manual and
-> lists the guards.
+> and the shared rules; this file is about this project only. The README is the user's manual;
+> `MAINTAINERS.md` lists the guards, each with its test.
+
+> **Maintainers' material is not in the README.** The README is the user's manual, published on the
+> site and on the Marketplace. Building, testing, publishing, CI, version bumps and how the pictures are made go in
+> [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
+> `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
 
 "Agent by dudko.dev" for VS Code. STAGE 5: reads, and - in a trusted workspace - writes files, uses
 git and runs commands and tests, every change and every command asked in the chat (a file change

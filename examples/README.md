@@ -126,8 +126,8 @@ touches it - against DynamoDB Local and a stand-in for SQS. It has not yet run o
 account: [what that leaves unproven](swarm-aws/README.md#what-was-only-tested-on-stand-ins) is the
 checklist before a first `terraform apply`.
 
-None of the four is deployed by this repository: each README's deploying section is the owner's
-commands.
+None of the four is deployed by this repository: each README's deploying section lists the
+commands you run, on your own account.
 
 ### Pipelines drawn in an editor, run by a server
 

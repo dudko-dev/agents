@@ -222,7 +222,6 @@ const agent = await createAgent(config, (event) => {
 })
 ```
 
-
 ### Running without a planner
 
 A host whose agent answers questions over a knowledge base - search, read, answer with links - does not need a plan: one executor step with every tool is the whole job, and the planner is a structured call paid for before the first token of every answer. `planning: false` skips it.
@@ -2504,13 +2503,7 @@ The newer features are env-driven too: `AGENT_THINKING` (`off | minimal | low | 
 
 **Talking to the agent while it works.** The REPL keeps reading while a run goes. Text you type then is said to the running agent (it sees it at its next boundary and the replanner re-checks the plan — see [Steering a run](#steering-a-run-that-is-already-going)): the REPL prints `[you->agent] queued` and then `delivered (round|step|final)`, and the message enters the history as a user turn. A message that arrives while the answer is being written is sent as the next prompt (`[follow-up]`). After Ctrl-C nothing is sent behind your back: what the agent never saw is listed as `[not delivered]`. While a run goes, `/agents` lists the running subagents and `/stop <n>` (or an id prefix, or just `/stop` when one runs) stops one — the run goes on; the other REPL commands work between runs. Each subagent's own steps and tool calls are logged as `[name id] ...` lines, so parallel ones can be told apart.
 
-For local development against the source tree:
-
-```bash
-pnpm --filter @dudko.dev/agent start  # node --experimental-strip-types src/cli/start.ts --env-file=.env
-```
-
-The CLI source lives in [`src/cli`](./src/cli) — [`env.example`](./env.example) is the full, commented list of recognized env vars. The core ones:
+[`env.example`](./env.example) is the full, commented list of recognized env vars. The core ones:
 
 | Variable | What it sets |
 | --- | --- |
@@ -2525,38 +2518,6 @@ The CLI source lives in [`src/cli`](./src/cli) — [`env.example`](./env.example
 | `AGENT_LLM_TIMEOUT_MS`, `AGENT_LLM_MAX_RETRIES` | Per-call timeout (`0` = off; it stops while you answer an approval or an MCP question at the prompt) and retries on 5xx / 429 / network errors (default 2). |
 | `AGENT_AVAILABLE_TOOLS`, `AGENT_EXCLUDED_TOOLS` | Comma lists of MCP tool names to offer / withhold (available wins). |
 | `AGENT_CLIENT_NAME`, `AGENT_LOG_LEVEL` | The `User-Agent` sent on MCP / provider requests; `none \| error \| warn \| info \| debug`. |
-
-## Build & test
-
-```bash
-# from the monorepo root (https://github.com/dudko-dev/agents), after `pnpm install`
-pnpm nx build @dudko.dev/agent         # tsup -> dist/ (ESM + CJS + .d.ts + cli.js with shebang)
-pnpm nx typecheck @dudko.dev/agent     # tsc --noEmit
-pnpm nx test @dudko.dev/agent          # node --test against tests/
-pnpm nx format:check @dudko.dev/agent  # prettier --check
-pnpm --filter @dudko.dev/agent format  # prettier --write
-```
-
-## Testing against a real model
-
-`npm test` never needs a key: the integration suite drives the whole loop over
-loopback against a scripted OpenAI-compatible endpoint, a real MCP server and a
-real authorization server.
-
-To run the same loop against an actual model, point it at any OpenAI-compatible
-endpoint — `llama-server`, Ollama, vLLM, anything:
-
-```bash
-llama-server -m qwen2.5-1.5b-instruct-q4_k_m.gguf --port 8080 --temp 0 --jinja
-
-AGENT_LIVE_MODEL_URL=http://127.0.0.1:8080/v1 \
-  node --test --experimental-strip-types tests/live-model.test.ts
-```
-
-CI runs this as a **gate on publishing** (`live-model.yml`, wired into
-`release.yml`), and on any PR that touches the dependency manifests. It asserts
-mechanics only — the loop finished, the model drove the MCP tool, the arguments
-parsed — never the wording, which would make it a coin flip.
 
 ## Upgrading to the 2.x MCP SDK
 

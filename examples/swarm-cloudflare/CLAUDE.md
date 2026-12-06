@@ -4,6 +4,11 @@
 > the workspace commands and the shared rules; this file is about this project only. `README.md` is
 > the user's guide (the architecture, the mapping from the Temporal swarm, every env var, deploying).
 
+> **Maintainers' material is not in the README.** The README is the user's manual, published on the
+> site. Building, testing, publishing, CI, version bumps and how the pictures are made go in
+> [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
+> `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
+
 ## What it is
 
 The swarm of `examples/swarm` - `swarm-shared`'s HTTP API and session semantics - on Cloudflare:

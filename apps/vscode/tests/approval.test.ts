@@ -1,7 +1,7 @@
 // The approval gate end to end, in Node: the chat (the ui package's remote controller) → the
 // bridge → the local gateway (its `answers` route) → the runner's `onRequest` → the core's gate →
 // the write / git tools on a real folder, the model scripted. Each guard here has a mutation
-// check (the README's "Guards"): the trust gate, the mode, the preview before the decision, a
+// check (MAINTAINERS.md's "Guards"): the trust gate, the mode, the preview before the decision, a
 // rejected change never made, a refused path denied without asking, narrowing-only rules, push.
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'

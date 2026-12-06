@@ -9,67 +9,37 @@ games, design tools) by pictures and real mouse and keyboard input. Everything r
 browser: each model is called straight from the side panel with its provider's key, nothing goes
 through a server of ours.
 
-Stage 1 was the panel, the chat, the key, and tabs / windows; stage 2 pages - reading, acting,
-pictures, DevTools, canvas apps - and the page context; **stage 3** (this) is sites' own
-[WebMCP](https://webmachinelearning.github.io/webmcp/) tools, behind a switch (see "Sites' own
-tools").
-
-**Install it from the [Chrome Web Store](https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll)**,
-or build it and load it unpacked (below). Not on npm; the owner uploads the store's zip by hand
-(see Publishing). Privacy: https://agent.dudko.dev/privacy/#chrome.
+Privacy: https://agent.dudko.dev/privacy/#chrome.
 
 ![A shop's product page for an Arc desk lamp with Chrome's side panel beside it: asked "Is this lamp bright enough for reading? What does it cost?", the agent read the page (1 step, 1 tool call) and answers that at 800 lm with five levels it is bright enough, and that it costs $89.00](docs/screenshots/chrome-side-panel.png)
 
-## Build and load it
+## Install it
 
-```bash
-pnpm install
-pnpm nx build chrome          # → apps/chrome/dist (builds the packages it uses first)
-```
-
-1. Open `chrome://extensions` and turn on **Developer mode** (top right).
-2. **Load unpacked** → pick `apps/chrome/dist`.
-3. Click the extension's toolbar button (pin it from the puzzle-piece menu): the side panel opens
+1. Install **Agent by dudko.dev** from the
+   [Chrome Web Store](https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll).
+   It needs Chrome 116 or newer (the side panel API).
+2. Click the extension's toolbar button (pin it from the puzzle-piece menu): the side panel opens
    on the app's first screen.
-4. Connect a provider with your API key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen,
+3. Connect a provider with your API key (Google, Anthropic, OpenAI, OpenRouter, DeepSeek, Qwen,
    Kimi, or your own OpenAI-compatible server) - more later in **Settings → Providers**.
-5. Open a page and press **Allow on <site>** in the bar above the message box: Chrome asks you to
-   let the extension read and change that site. Only then can the agent read or act there.
+4. Open a page and press **Allow on …** (the button names the site) in the bar above the message
+   box: Chrome asks you to let the extension read and change that site. Only then can the agent
+   read or act there.
 
 The extension keeps its own data (its own origin): the keys, chats, files and settings of the app
-at agent.dudko.dev are not here, and the other way round. A key stored by an earlier build of the
-extension (its own settings form) is not read: connect the provider again.
-
-After a rebuild, press the reload button on the extension's card in `chrome://extensions`.
-Chrome 116 or newer (the side panel API).
-
-## Publishing
-
-The owner's, by hand: bump `version` in `manifest.json` (a PR of its own), merge, run the
-**Package Chrome extension** workflow (`.github/workflows/package-chrome.yml`) from `main`. It
-attaches `agent-chrome.zip` (the STORE build of `dist/`, `manifest.json` at its root, no source
-maps) to a `chrome-v<version>` GitHub release; upload that zip in the Chrome Web Store developer
-dashboard. Locally: `pnpm nx build chrome && pnpm --filter chrome pack:store`.
-
-**The store build has no `page_run_js`.** `pack:store` builds `dist/` again with `--store`
-(`src/edition.ts`): the tool, its card and the service worker's operation are not in the package
-at all - the store's package runs no code the model wrote, so its "remote code" answer is a plain
-No - and `pack:store` refuses to zip a build in which any of it is left
-(`scripts/store-check.mjs`). A build you load unpacked (`pnpm nx build chrome`) keeps the tool;
-run it again after `pack:store` to get that build back. The store listing's privacy
-policy is https://agent.dudko.dev/privacy/ - keep it true to what the extension does.
+at agent.dudko.dev are not here, and the other way round. A key stored by an earlier version of
+the extension (its own settings form) is not read: connect the provider again.
 
 ## The side panel is the app
 
-The panel is a build of `apps/app` with this extension's **host** (`src/app-host/`, through the
-app's host seam - `apps/app/src/host/`): the same screens, settings and agent, nothing copied.
-The host adds:
+The panel is [the app](https://agent.dudko.dev/app/) itself - the same screens, settings and
+agent - with what an extension adds:
 
 - the browser's tools (below) with their consent rules, which the app puts over its own -
   closing a tab or a window asks every time, in any mode;
 - **Settings → Browser**: page access per site (Allow / Ask / Deny, Remove), DevTools access,
   sites' own tools (WebMCP), the microphone, and what is shared with each message;
-- the site bar above the message box ("Allow on <site>", or the site's rule);
+- the site bar above the message box ("Allow on" and the site's name, or the site's rule);
 - the page context (the active tab, its selection, the focus).
 
 And leaves out what an extension must not or need not carry:
@@ -96,7 +66,7 @@ Two of the app's features work differently here:
   the extension opened; the tokens are kept in the extension's vault.
 
 Chrome's side panel names the extension above the page, so the bars show the mark without the
-word "Agent". The packed extension (`pack:store`) is about 6.3 MB.
+word "Agent". The extension is about 6.3 MB.
 
 ## What it can do
 
@@ -129,7 +99,6 @@ Pages (on a site you allowed - see "Page access"):
 | `page_enable_semantics` | a Flutter web app: turn on its accessibility tree ("Enable accessibility"), so the snapshot has refs | **yes** |
 | `page_click_at` / `page_type_text` / `page_press_key` / `page_scroll_at` | canvas pages: real mouse and keyboard at the picture's pixels (DevTools); each answers with a new picture | **yes** (scrolling: by the site's rule) |
 | `devtools_console` / `devtools_network` / `devtools_accessibility` | the page's console, its requests (no query strings), Chrome's full accessibility tree (DevTools) | by the site's rule |
-| `page_run_js` | runs JavaScript the agent wrote in the page, as the DevTools console does: what it logs (it shows in the page's console too), the value of its last expression or the error it threw (DevTools) - not in the Chrome Web Store's build (Publishing) | **every time**, the whole code on the card - on an Allow site and in Auto too; refused in Read-only |
 | `site_tools_list` | the tools the page itself offers to agents (WebMCP: name, description, input schema) - only while "Use sites' own tools" is on | by the site's rule |
 | `site_tool_call` | calls one of them by name with an input - only while that switch is on | **every time**, the site, the tool and the whole input on the card - on an Allow site and in Auto too; refused in Read-only |
 
@@ -152,8 +121,8 @@ snapshots.
 <img src="docs/screenshots/chrome-settings.png" width="400" alt="Settings, Browser tab: Page access explains the rules and lists shop.test set to Allow with Remove; below, DevTools access and sites' own tools (WebMCP), both off">
 
 
-- **Sites are granted one by one, by you.** The extension asks for no site at install. "Allow on
-  <site>" (the bar above the message box) asks Chrome for that site
+- **Sites are granted one by one, by you.** The extension asks for no site at install. "Allow on" and the
+  site's name (the bar above the message box) asks Chrome for that site
   (`https://<site>/*` and `http://<site>/*`, optional host permissions); Remove gives it back.
 - **Each site has a rule**: **Allow** (no cards on that site), **Ask** (the default: a card before
   every read and every action) or **Deny** (nothing, reading included). The rule is yours: no tool
@@ -262,86 +231,8 @@ site whose rule is Deny.
 - **No remote code**: everything - the app, the core, the providers' SDKs, SQLite, QuickJS and
   onnxruntime-web - is in the package (`script-src 'self' 'wasm-unsafe-eval'`: their WebAssembly
   is compiled from the package's own files; no `unsafe-eval`: zod runs `jitless`).
-  `tests/manifest.test.ts` reads `dist/` for any import from the network, any address of a
-  script, module or WebAssembly file or of a code CDN, and the code of the features left out.
 - **Who may ask the service worker**: only this extension's side panel page (`app/index.html`);
   the arguments are checked again there against the same schemas.
-
-## How it is built
-
-```
-../app/                         the side panel: the app, built into dist/app/ with this host
-src/
-  app-host/index.ts             the app's host: the tools, the page context, the Browser tab, the bar
-  app-host/browser.ts           what the panel knows of the browser (rules, grants, switches, tab)
-  app-host/BrowserTab.tsx       Settings → Browser
-  app-host/SiteBar.tsx          "Allow on <site>" above the message box
-  mic.html / mic.ts / mic.css   the microphone page (a tab: a side panel cannot prompt)
-  tools.ts                      the agent's tab / window tools: one message each to the service worker
-  page-tools.ts                 the page tools: the target read, the site rule, the card, the call
-  site-tools.ts                 sites' own tools (WebMCP): the switch, the card every call, the fence
-  webmcp.ts                     WebMCP's caps and the sanitizers of what a page answers
-  site-rules.ts                 per-site rules (allow / ask / deny) and the consent decision
-  page-context.ts               what is shared with each message (the three switches)
-  pictures.ts                   pictures for the model: size, coordinates, zoom
-  protocol.ts                   the message shapes, the sender check
-  schemas.ts / page-schemas.ts  one strict zod schema per operation
-  background.ts / worker.ts     the service worker: the panel's requests → chrome.*
-  handlers.ts                   tab / window handlers, over an API object (a fake in tests)
-  page-handlers.ts              page handlers: chrome.scripting, captureVisibleTab, chrome.debugger
-  page/agent.ts                 the page agent, injected into a tab (snapshot, refs, actions)
-  page/dom.ts                   its rules: roles, names, secret fields, canvas pages
-  page/context-script.ts        the page-context content script (selection, focus)
-  page/webmcp-page.ts           the function run in a page's own world: list / call its WebMCP tools
-  guard.ts                      what may never be a target
-manifest.json                   copied into dist/
-public/icons/                   rendered from the site's mark (pnpm --filter chrome icons)
-scripts/build.mjs               esbuild → dist/ (worker, page scripts, mic page) + the app → dist/app/
-```
-
-## Tests
-
-```bash
-pnpm nx test chrome       # node --test: guard, protocol, handlers on a fake chrome API, tools, site rules, page tools, manifest + dist
-pnpm nx test:e2e chrome   # Playwright: the unpacked extension in Chromium
-```
-
-The browser test loads `dist/` into a persistent Chromium context (`--load-extension`; Chromium's
-new headless mode - the headless shell cannot load extensions), opens
-`chrome-extension://<id>/app/index.html` directly at the panel's size (400 x 800), connects Google
-with a dummy key through the app's onboarding, and drives the chat against a scripted Gemini (the
-app's `e2e/providers.ts`, served by the context's routes): no error and no PWA in the panel,
-listing tabs, closing one after the consent card (in Auto too), refusing the extension's own page,
-and Settings → Browser (DevTools, sharing, the microphone page). `CHROME_RENDERS=<dir>` writes
-the panel's renders.
-Every other request is aborted and fails the test - no real model, no real key.
-
-`e2e/site-bar.spec.ts` holds the bar above the message box tidy with a long site name: the name
-cut with an ellipsis (the whole name in its tooltip), the words never squeezed into a column beside
-the button (a 400 px panel and a 320 px one).
-
-**The screenshots** in this README (`docs/screenshots/`) are `e2e/screenshots.spec.ts`, run by
-`node scripts/screenshots.mjs` after `pnpm nx build chrome` (skipped in `test:e2e` unless
-`CHROME_SCREENSHOTS=<dir>` is set): the same scripted Gemini and dummy key, a sample shop page
-(`e2e/pages/lamp.html`, named `shop.test` by Chromium's host rules), at twice the pixels; the
-script puts the page and the panel side by side and quantizes the PNGs (sharp). They are docs:
-`pack:store` zips `dist/` only.
-
-`e2e/pages.spec.ts` drives the page tools against local pages (`e2e/pages/`): a form (reading,
-typing, picking, clicking - each card; a site set to Allow, Deny, not granted; the password field
-asked every time; the page agent's own refusals), a canvas game that counts only trusted clicks and
-keys (`page_click_at` at the mapped point, `page_type_text`, `page_press_key`), and a stand-in for
-a Flutter web build (a canvas in `<flutter-view>`, its `flt-semantics-placeholder` turning on
-`flt-semantics` nodes - the structure Flutter's engine makes; a real Flutter build needs the Flutter
-SDK, which the test does not download), plus pictures, the console and the page context. Those tests
-load a copy of `dist/` whose manifest asks at install for what the real one asks at run time
-(`launchExtension({ granted: true })`): Chrome's permission prompt is browser UI a headless test
-cannot press.
-
-`e2e/webmcp.spec.ts` drives sites' own tools against `e2e/pages/webmcp.html` (a stand-in
-`navigator.modelContext` with one tool, `add_to_cart`): the list asked on an Ask site and fenced, a
-call asked with the site, the tool and the input - Deny adds nothing; on an Allow site still asked,
-Allow adds once and the result reaches the model; the switch off - the tools are not offered.
 
 ## License
 

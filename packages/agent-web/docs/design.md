@@ -837,8 +837,8 @@ containers) and everything else is refused - including SVG, which a page would e
 picture it has seen (the message gives an attachment's path); it never handles the bytes, which
 would cost tokens and could not be checked. Decisions, each with its reason:
 
-- *A model that takes none makes the picture from the text, and says so* - not a refusal (the
-  owner's call, 2026-11-29): a refusal leaves the person with nothing; a picture from the
+- *A model that takes none makes the picture from the text, and says so* - not a refusal (decided
+  2026-11-29): a refusal leaves the person with nothing; a picture from the
   description with a result that says plainly that their photo was not sent leaves them a
   picture and an agent that cannot claim otherwise. The files are then not even read.
 - *The capability is declared, not guessed*: `media.imageInputs`, else the model object's own
@@ -852,7 +852,7 @@ would cost tokens and could not be checked. Decisions, each with its reason:
   kinds, GIF), the same code in both cores, and nothing in the cores decodes a picture. The bound
   (4096 px) lets a 12 MP phone photo through and stops a panorama from going out on the person's
   quota. A photo kept as the original (a phone's 8000 px, 10 MB) was then unusable as a
-  reference, and the owner's call (2026-11-29) was to cut it down **when it is sent, optionally,
+  reference, and the decision (2026-11-29) was to cut it down **when it is sent, optionally,
   if it does not fit**: `media.fitReference`, a hook the core awaits for such a picture only,
   whose answer goes through the same guards again. Why at send and not at upload: the file in
   the workspace stays the person's original - the photo they download again, the picture
@@ -1546,8 +1546,8 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   dropped when the server's tools are listed again.
 - **Consent is the agent's gate, not a second one.** An app's call goes through the same
   `toolApproval` - mode, rules, handler, timeout - so a host has one policy and one prompt.
-  `'autopilot'` means for an app what it means for the model: nothing is asked (the owner's
-  decision, 2026-11-30: "a mode that never asks at all" - an app held to `'ask-writes'` under
+  `'autopilot'` means for an app what it means for the model: nothing is asked (decided
+  2026-11-30: "a mode that never asks at all" - an app held to `'ask-writes'` under
   autopilot asked before every picture it traced, and a mode that still asks is not the mode the
   person chose); a rule is how a host keeps one tool gated under every mode. One difference: an
   app's "always allow" is kept apart (the user trusted the agent, or the app, not both), in a set

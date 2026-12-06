@@ -29,7 +29,6 @@ Cloud Tasks, Cloud Run (or Firebase Functions): [`examples/swarm-gcp`](../swarm-
 - [Security](#security)
 - [Limits of this version](#limits-of-this-version)
 - [Next steps](#next-steps)
-- [Development and tests](#development-and-tests)
 
 ## Architecture
 
@@ -642,17 +641,14 @@ helm install swarm examples/swarm/deploy/helm/agent-swarm --set temporal.address
 
 ## The image
 
-One image, the role is the argument. Published by
-[`.github/workflows/swarm-image.yml`](../../.github/workflows/swarm-image.yml) for `linux/amd64`
-and `linux/arm64` to `ghcr.io/dudko-dev/agent-swarm` and, when the `DOCKER_USER` / `DOCKER_PAT`
-secrets are set, `docker.io/sergdudko/agent-swarm` - on the agent's release tag (`agent-v<version>`:
-tags `<version>`, `latest`, `sha-<short>`) and by hand (`workflow_dispatch`: `sha-<short>` unless
-the ref is the release tag), with OCI labels (source, revision, version, licenses).
+One image, the role is the argument. It is published for `linux/amd64` and `linux/arm64` to
+`ghcr.io/dudko-dev/agent-swarm` (and mirrored to `docker.io/sergdudko/agent-swarm`), tagged with
+the agent's version, `latest` and `sha-<short>`, with OCI labels (source, revision, version,
+licenses).
 
 The runtime is distroless (`gcr.io/distroless/cc-debian12`: glibc, no shell, no package manager)
-with Node's binary from the official image; the install is pruned by
-[`scripts/prune-image.ts`](scripts/prune-image.ts): the workflow bundler (webpack, swc and what only
-they need - the bundle is built into the image, so a worker never bundles), the Temporal core
+with Node's binary from the official image; the install is pruned: the workflow bundler (webpack,
+swc and what only they need - the bundle is built into the image, so a worker never bundles), the Temporal core
 bridge's binaries of the other platforms and its sources, declarations and source maps. 765 MB
 before (178 MB compressed), 315 MB after (74 MB compressed), on linux/amd64. Without its bundle
 (`WORKFLOW_BUNDLE_PATH` pointing nowhere) a worker in the image cannot bundle at start, and says
@@ -839,65 +835,3 @@ under the same names - for anything else, build the `IAgentConfig` in code
 
 - **MCP elicitation** (a server asking the user mid-call) parked like an approval, once the core
   parks it.
-
-## Development and tests
-
-This is the workspace project `swarm` (`examples/swarm`), with `swarm-shared`
-(`examples/swarm-shared`) - its platform-independent part. The swarm's source is TypeScript run
-directly by Node (type stripping); its `build` only bundles the workflow code
-(`dist/workflow-bundle.js`). `swarm-shared`'s `build` compiles it to `dist` (ESM + `.d.ts`), which
-the swarm imports.
-
-```bash
-pnpm nx run-many -t typecheck format:check build test -p swarm,swarm-shared   # nothing external
-DATABASE_URL=postgres://swarm:swarm@localhost:5432/swarm pnpm nx run swarm:test:integration
-```
-
-- **Unit tests of `swarm-shared`** (`examples/swarm-shared/tests/*.test.ts`): the session logic
-  (parking, answers, children, caps, markers), the answer checks per kind, the cursor, the pipeline
-  workflow's logic with the engine driven as the workflow drives it, a child's wait for a person
-  (the answers it takes per kind, a partial answer, a re-park, a closed child; the session's
-  notices and markers about it), the HTTP API as a fetch handler driven with `new Request(...)` -
-  no sockets (routing, auth, CORS, bounds, error mapping, answers and the lookup and routing of a
-  child's item, the listings, the stream: replay, cursor, live, keep-alive, the cap,
-  backpressure, the client going away, shutdown) - and what the package ships (built files that
-  import nothing but each other; `./workflow` without the HTTP API, a clock or I/O).
-- **Unit tests** (`tests/*.test.ts`): the gateway over loopback - the shared handler behind the
-  `node:http` adapter - with fakes (routing, auth, CORS, bounds, the stream, backpressure through
-  the socket, a client that goes away, answers, the subagent and pipeline routes, what `node:http`
-  takes that fetch cannot build), the limiter's math and loop, the SQL builders and the event
-  writer, the lease and its fence, the activities in Temporal's `MockActivityEnvironment` (parks,
-  resumes, a partial resume, the child activity, a pipeline node's run and route call), the
-  subagent and pipeline tools and configs (every refusal), the config, the workflow bundle (the
-  engine and `swarm-shared/workflow` in it, none of the agent's main entry, `ai`, `zod`, MCP or
-  swarm-shared's HTTP API), the image's prune step, the Helm chart's values schema and its
-  variables, and a
-  **replay** of recorded histories (`tests/fixtures/*.history.json`: a session from before static
-  subagents, two with subagent children, one with a pipeline child, the pipeline workflow and a
-  node visit, and - with children that waited for a person - two sessions, a subagent child and a
-  node visit that parked and were answered) against this workflow code.
-- **Integration tests** (`tests/integration/*.test.ts`) need a **Postgres** (`DATABASE_URL`; they
-  migrate it) and start a **Temporal dev server** with `@temporalio/testing` (downloaded once from
-  temporal.download; or set `TEMPORAL_CLI_PATH` to a `temporal` binary). The model is the agent
-  package's scripted OpenAI-compatible server - no provider, no key. They cover a session end to end
-  over SSE, ordering and replay from a cursor, continue-as-new and the idle end, a worker process
-  killed mid-turn and the turn finished by another under attempt 2, stop and end, the limiter
-  delaying and refusing (alone and inside a turn), snapshot fencing, the journal and its fence
-  (the race of a late append against a resume), a superseded run refused everything (and the race
-  of a late append, or a late first snapshot, against the supersede), a worker process paused
-  (SIGSTOP) before its run's first snapshot and woken after the retry finished the turn (its tool
-  call does not run; the turn ends once), the event log and its NOTIFY, a turn parked on a
-  person's question and answered through the gateway (the write runs once), a partial answer, a
-  partial resume parking again, stop during a park, two subagent calls run as two child workflows
-  in parallel, the per-round cap, stop while children run, a worker killed while children run, a
-  pipeline call (a wave of two node visits side by side, a routed node, the streams and their
-  routes), the pipeline caps, stop during a pipeline, a worker killed mid-node (another
-  finishes it; the finished node does not run again; the node's write runs once), and children
-  that wait for a person (`child-parking.test.ts`): a subagent child and a pipeline node visit
-  that park on a write and are answered through the gateway (the write runs once, the next node
-  runs), a deny answer, two children waiting at once and a partial answer, a stop while a child
-  waits, `CHILD_ASK=deny`, and a worker killed while a child waits.
-  `SWARM_TEST_VERBOSE=1` shows the child workers' output.
-- CI: [`.github/workflows/swarm.yml`](../../.github/workflows/swarm.yml) runs both against a
-  Postgres service, builds the image (no push) and smoke-tests it, and checks the Helm chart (lint,
-  template, kubeconform - see the chart's README). Publishing is `swarm-image.yml`.

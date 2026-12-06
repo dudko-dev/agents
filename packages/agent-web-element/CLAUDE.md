@@ -4,6 +4,11 @@
 > the workspace commands (pnpm + nx) and the rules shared by all packages; this file is about this
 > package only.
 
+> **Maintainers' material is not in the README.** The README is the user's manual, published on the
+> site and on npm. Building, testing, publishing, CI, version bumps and how the pictures are made go in
+> [MAINTAINERS.md](MAINTAINERS.md) (or here), which the site does not publish; the site's
+> `tests/no-maintainer-docs.test.ts` and `scripts/sync-docs.mjs` refuse that material on a page.
+
 `<dd-agent-chat>`: the chat of `@dudko.dev/agent-web-react` as a standard web component, for a page
 without React (Vue, Angular, Svelte, Solid, Astro, plain HTML). The README is the user's manual;
 this file is the why.
