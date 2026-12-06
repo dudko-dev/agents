@@ -195,7 +195,11 @@ test('no WebGPU: the note before anything is offered, nothing fetched, no worker
   await openLocal(page)
   const note = page.getByTestId('device-unsupported')
   await expect(note).toHaveAttribute('data-reason', 'no-webgpu')
-  await expect(note).toContainText('no WebGPU')
+  // The chat models are what cannot run; speech and search below still can, and are offered.
+  await expect(note).toContainText('The chat models cannot run in this browser: it has no WebGPU.')
+  await expect(note).toContainText('Speech to text and search by meaning, below, work without it.')
+  await expect(page.getByTestId('device-group-speech-to-text')).toBeVisible()
+  await expect(page.getByTestId('device-group-embeddings')).toBeVisible()
   // No chat model offered (search and speech run on WebAssembly: their rows stay, nothing fetched).
   await expect(
     page.getByTestId('device-group-chat').getByRole('button', { name: /^Download/ }),

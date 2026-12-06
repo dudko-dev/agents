@@ -434,7 +434,7 @@ const nb: Catalog = {
     'Kjører på enhetens grafikkbrikke (WebGPU). Mindre og tregere enn skymodellene, med kort minne av samtalen. Bare chat - ingen bilder, nettsøk eller tale gjennom den.',
   'device.checking': 'Sjekker hva denne enheten kan kjøre…',
   'device.noWebgpu':
-    'Denne nettleseren kan ikke kjøre en modell på denne enheten: den har ikke WebGPU. Nyere Chrome og Edge, og Safari 26, har det. Ingenting ble lastet ned.',
+    'Chatmodellene kan ikke kjøre i denne nettleseren: den har ikke WebGPU. Nyere Chrome og Edge, og Safari 26, har det. Ingenting ble lastet ned. Tale til tekst og søk etter betydning nedenfor virker også uten.',
   'device.noAdapter':
     'Denne nettleseren har WebGPU, men ingen grafikkbrikke den kan bruke til en modell (den kan være slått av, eller brikken støttes ikke). Ingenting ble lastet ned.',
   'device.memoryUnknown':

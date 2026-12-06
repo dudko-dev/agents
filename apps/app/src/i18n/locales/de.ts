@@ -449,7 +449,7 @@ const de: Catalog = {
     'Läuft auf dem Grafikchip des Geräts (WebGPU). Kleiner und langsamer als die Cloud-Modelle, mit kurzem Gedächtnis für den Chat. Nur Chat - keine Bilder, Websuche oder Sprache darüber.',
   'device.checking': 'Prüfe, was dieses Gerät ausführen kann…',
   'device.noWebgpu':
-    'Dieser Browser kann kein Modell auf diesem Gerät ausführen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen.',
+    'Die Chat-Modelle können in diesem Browser nicht laufen: Er hat kein WebGPU. Aktuelle Versionen von Chrome und Edge sowie Safari 26 haben es. Es wurde nichts heruntergeladen. Sprache zu Text und die Suche nach Bedeutung weiter unten funktionieren auch ohne.',
   'device.noAdapter':
     'Dieser Browser hat WebGPU, aber keinen Grafikchip, den er für ein Modell nutzen darf (vielleicht ausgeschaltet, oder der Chip wird nicht unterstützt). Es wurde nichts heruntergeladen.',
   'device.memoryUnknown':

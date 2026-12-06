@@ -441,7 +441,7 @@ const pl: Catalog = {
     'Działa na układzie graficznym urządzenia (WebGPU). Mniejszy i wolniejszy od modeli w chmurze, z krótką pamięcią rozmowy. Tylko czat - bez obrazów, wyszukiwania w sieci i głosu przez niego.',
   'device.checking': 'Sprawdzamy, co to urządzenie może uruchomić…',
   'device.noWebgpu':
-    'Ta przeglądarka nie może uruchomić modelu na tym urządzeniu: nie ma WebGPU. Mają je nowe wersje Chrome i Edge oraz Safari 26. Nic nie zostało pobrane.',
+    'Modele czatu nie mogą działać w tej przeglądarce: nie ma WebGPU. Mają je nowe wersje Chrome i Edge oraz Safari 26. Nic nie zostało pobrane. Mowa na tekst i wyszukiwanie według znaczenia poniżej działają i bez niego.',
   'device.noAdapter':
     'Ta przeglądarka ma WebGPU, ale żadnego układu graficznego, którego może użyć dla modelu (może być wyłączony albo układ nie jest obsługiwany). Nic nie zostało pobrane.',
   'device.memoryUnknown':

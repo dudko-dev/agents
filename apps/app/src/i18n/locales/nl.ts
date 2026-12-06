@@ -441,7 +441,7 @@ const nl: Catalog = {
     'Draait op de grafische chip van het apparaat (WebGPU). Kleiner en trager dan de cloudmodellen, met een kort geheugen van het gesprek. Alleen chat - geen afbeeldingen, zoeken op het web of spraak via dit model.',
   'device.checking': 'Nagaan wat dit apparaat kan draaien…',
   'device.noWebgpu':
-    'Deze browser kan geen model op dit apparaat draaien: hij heeft geen WebGPU. Recente versies van Chrome en Edge, en Safari 26, hebben het wel. Er is niets gedownload.',
+    'De chatmodellen kunnen niet in deze browser draaien: hij heeft geen WebGPU. Recente versies van Chrome en Edge, en Safari 26, hebben het wel. Er is niets gedownload. Spraak naar tekst en zoeken op betekenis hieronder werken ook zonder.',
   'device.noAdapter':
     'Deze browser heeft WebGPU, maar geen grafische chip die hij voor een model mag gebruiken (misschien uitgeschakeld, of de chip wordt niet ondersteund). Er is niets gedownload.',
   'device.memoryUnknown':

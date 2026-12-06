@@ -430,7 +430,7 @@ const da: Catalog = {
     'Kører på enhedens grafikchip (WebGPU). Mindre og langsommere end skymodellerne, med kort hukommelse af samtalen. Kun chat - ingen billeder, websøgning eller stemme gennem den.',
   'device.checking': 'Undersøger, hvad denne enhed kan køre…',
   'device.noWebgpu':
-    'Denne browser kan ikke køre en model på denne enhed: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet.',
+    'Chatmodellerne kan ikke køre i denne browser: den har ikke WebGPU. Nyere Chrome og Edge samt Safari 26 har det. Intet blev hentet. Tale til tekst og søgning efter betydning herunder virker også uden.',
   'device.noAdapter':
     'Denne browser har WebGPU, men ingen grafikchip, den må bruge til en model (den kan være slået fra, eller chippen understøttes ikke). Intet blev hentet.',
   'device.memoryUnknown':

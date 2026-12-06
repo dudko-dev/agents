@@ -452,7 +452,7 @@ const fr: Catalog = {
     'Tourne sur la puce graphique de l’appareil (WebGPU). Plus petit et plus lent que les modèles du cloud, avec une mémoire courte de la discussion. Discussion seulement - ni images, ni recherche web, ni voix par lui.',
   'device.checking': 'Vérification de ce que cet appareil peut faire tourner…',
   'device.noWebgpu':
-    'Ce navigateur ne peut pas faire tourner de modèle sur cet appareil : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé.',
+    'Les modèles de discussion ne peuvent pas tourner dans ce navigateur : il n’a pas WebGPU. Les versions récentes de Chrome et Edge, et Safari 26, l’ont. Rien n’a été téléchargé. La parole en texte et la recherche par le sens, ci-dessous, fonctionnent sans.',
   'device.noAdapter':
     'Ce navigateur a WebGPU, mais aucune puce graphique qu’il puisse utiliser pour un modèle (désactivé, ou puce non prise en charge). Rien n’a été téléchargé.',
   'device.memoryUnknown':

@@ -447,7 +447,7 @@ const ca: Catalog = {
     'Funciona al xip gràfic del dispositiu (WebGPU). Més petit i lent que els models del núvol, amb poca memòria de la conversa. Només xat: sense imatges, cerca web ni veu a través seu.',
   'device.checking': 'Comprovant què pot executar aquest dispositiu…',
   'device.noWebgpu':
-    'Aquest navegador no pot executar un model en aquest dispositiu: no té WebGPU. Les versions recents de Chrome i Edge, i Safari 26, en tenen. No s’ha baixat res.',
+    'Els models de xat no poden funcionar en aquest navegador: no té WebGPU. Les versions recents de Chrome i Edge, i Safari 26, en tenen. No s’ha baixat res. De veu a text i la cerca per significat, a continuació, funcionen sense.',
   'device.noAdapter':
     'Aquest navegador té WebGPU, però cap xip gràfic que pugui fer servir per a un model (potser està desactivat o el xip no és compatible). No s’ha baixat res.',
   'device.memoryUnknown':

@@ -434,7 +434,7 @@ const tr: Catalog = {
     'Cihazın grafik çipinde çalışır (WebGPU). Bulut modellerinden daha küçük ve yavaş, sohbeti kısa süre hatırlar. Yalnızca sohbet - onunla resim, web araması veya ses yok.',
   'device.checking': 'Bu cihazın neleri çalıştırabileceği kontrol ediliyor…',
   'device.noWebgpu':
-    'Bu tarayıcı bu cihazda model çalıştıramaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi.',
+    'Sohbet modelleri bu tarayıcıda çalışamaz: WebGPU’su yok. Yeni Chrome ve Edge ile Safari 26’da var. Hiçbir şey indirilmedi. Aşağıdaki konuşmadan metne ve anlama göre arama onsuz da çalışır.',
   'device.noAdapter':
     'Bu tarayıcıda WebGPU var, ancak bir model için kullanabileceği grafik çipi yok (kapatılmış olabilir veya çip desteklenmiyor). Hiçbir şey indirilmedi.',
   'device.memoryUnknown':

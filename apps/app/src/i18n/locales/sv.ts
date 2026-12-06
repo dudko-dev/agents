@@ -439,7 +439,7 @@ const sv: Catalog = {
     'Körs på enhetens grafikkrets (WebGPU). Mindre och långsammare än molnmodellerna, med kort minne av chatten. Bara chatt - inga bilder, webbsökning eller röst genom den.',
   'device.checking': 'Kontrollerar vad den här enheten kan köra…',
   'device.noWebgpu':
-    'Den här webbläsaren kan inte köra en modell på enheten: den har inte WebGPU. Nya Chrome och Edge samt Safari 26 har det. Inget har laddats ner.',
+    'Chattmodellerna kan inte köras i den här webbläsaren: den har inte WebGPU. Nya Chrome och Edge samt Safari 26 har det. Inget har laddats ner. Tal till text och sökning efter betydelse nedan fungerar även utan.',
   'device.noAdapter':
     'Den här webbläsaren har WebGPU, men ingen grafikkrets den får använda för en modell (den kan vara avstängd, eller kretsen stöds inte). Inget har laddats ner.',
   'device.memoryUnknown':

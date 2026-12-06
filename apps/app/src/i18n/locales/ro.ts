@@ -444,7 +444,7 @@ const ro: Catalog = {
     'Rulează pe cipul grafic al dispozitivului (WebGPU). Mai mic și mai lent decât modelele din cloud, cu o memorie scurtă a conversației. Doar chat - fără imagini, căutare pe web sau voce prin el.',
   'device.checking': 'Verificăm ce poate rula acest dispozitiv…',
   'device.noWebgpu':
-    'Acest browser nu poate rula un model pe acest dispozitiv: nu are WebGPU. Îl au versiunile recente de Chrome și Edge, precum și Safari 26. Nu s-a descărcat nimic.',
+    'Modelele de chat nu pot rula în acest browser: nu are WebGPU. Îl au versiunile recente de Chrome și Edge, precum și Safari 26. Nu s-a descărcat nimic. Vorbire în text și căutarea după sens, mai jos, funcționează și fără el.',
   'device.noAdapter':
     'Acest browser are WebGPU, dar niciun cip grafic pe care să-l poată folosi pentru un model (poate fi dezactivat sau cipul nu e suportat). Nu s-a descărcat nimic.',
   'device.memoryUnknown':

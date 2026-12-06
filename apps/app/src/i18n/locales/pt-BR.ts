@@ -444,7 +444,7 @@ const ptBR: Catalog = {
     'Roda no chip gráfico do dispositivo (WebGPU). Menor e mais lento que os modelos na nuvem, com memória curta da conversa. Só chat - sem imagens, busca na web ou voz por ele.',
   'device.checking': 'Verificando o que este dispositivo consegue rodar…',
   'device.noWebgpu':
-    'Este navegador não consegue rodar um modelo neste dispositivo: ele não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi baixado.',
+    'Os modelos de chat não conseguem rodar neste navegador: ele não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi baixado. Fala para texto e a busca por significado, abaixo, funcionam sem ele.',
   'device.noAdapter':
     'Este navegador tem WebGPU, mas nenhum chip gráfico que possa usar para um modelo (pode estar desativado ou o chip não é compatível). Nada foi baixado.',
   'device.memoryUnknown':

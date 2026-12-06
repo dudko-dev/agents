@@ -436,7 +436,7 @@ const fi: Catalog = {
     'Toimii laitteen grafiikkapiirillä (WebGPU). Pienempi ja hitaampi kuin pilvimallit, ja sen muisti keskustelusta on lyhyt. Vain keskustelu - ei kuvia, verkkohakua tai puhetta sen kautta.',
   'device.checking': 'Tarkistetaan, mitä tämä laite pystyy ajamaan…',
   'device.noWebgpu':
-    'Tämä selain ei voi ajaa mallia tällä laitteella: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu.',
+    'Keskustelumallit eivät voi toimia tässä selaimessa: siinä ei ole WebGPU:ta. Uusissa Chromessa ja Edgessä sekä Safari 26:ssa se on. Mitään ei ladattu. Puhe tekstiksi ja haku merkityksen mukaan alla toimivat ilman sitäkin.',
   'device.noAdapter':
     'Tässä selaimessa on WebGPU, mutta ei grafiikkapiiriä, jota se voisi käyttää mallille (se voi olla pois päältä, tai piiriä ei tueta). Mitään ei ladattu.',
   'device.memoryUnknown':

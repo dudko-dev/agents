@@ -450,7 +450,7 @@ const qu: Catalog = {
     'Aparatoq siq’i chip-ninpi llamk’an (WebGPU). Phuyu modelokunamanta aswan huch’uy, aswan llasa, rimanakuymanta pisi yuyayniyuq. Rimanakuylla - mana siq’ikuna, web maskay, kunkapas paywanqa.',
   'device.checking': 'Kay aparato ima ruranata atisqanta qhawachkanchik…',
   'device.noWebgpu':
-    'Kay navegadorqa manam kay aparatopi modelota llamk’achiyta atinchu: mana WebGPU-yuqchu. Chrome, Edge musuqkunapi, Safari 26-pipas kan. Manam imapas uraykachisqachu.',
+    'Rimanakuy modelokunaqa manam kay navegadorpi llamk’ayta atinkuchu: mana WebGPU-yuqchu. Chrome, Edge musuqkunapi, Safari 26-pipas kan. Manam imapas uraykachisqachu. Rimaymanta qillqaman, ima niyasqanman hina maskaypas, uraypi, mana paywanpas llamk’anmi.',
   'device.noAdapter':
     'Kay navegadorqa WebGPU-yuqmi, ichaqa manam chip gráfico nisqayuqchu modelopaq (wañuchisqa kanman, icha chip mana yanapasqachu). Manam imapas uraykachisqachu.',
   'device.memoryUnknown':

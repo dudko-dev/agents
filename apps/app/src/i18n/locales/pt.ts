@@ -447,7 +447,7 @@ const pt: Catalog = {
     'Corre no chip gráfico do dispositivo (WebGPU). Mais pequeno e lento do que os modelos na nuvem, com memória curta da conversa. Só conversa - sem imagens, pesquisa na web ou voz através dele.',
   'device.checking': 'A verificar o que este dispositivo consegue executar…',
   'device.noWebgpu':
-    'Este navegador não consegue executar um modelo neste dispositivo: não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi transferido.',
+    'Os modelos de conversa não conseguem correr neste navegador: não tem WebGPU. As versões recentes do Chrome e do Edge, e o Safari 26, têm. Nada foi transferido. Fala para texto e a pesquisa por significado, abaixo, funcionam sem ele.',
   'device.noAdapter':
     'Este navegador tem WebGPU, mas nenhum chip gráfico que possa usar para um modelo (pode estar desativado ou o chip não é suportado). Nada foi transferido.',
   'device.memoryUnknown':
