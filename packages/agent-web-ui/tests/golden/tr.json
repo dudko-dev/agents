@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Bu cihazdaki modeller 5.1 GB yer kaplıyor - Ab «1» x sınırından fazla. Yer azaldığında tarayıcı bunları silebilir; kullanmadıklarınızı silin.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Bununla cihazdaki modeller 5.1 GB yer kaplayacak - Ab «1» x sınırından fazla. Cihazda yer olduğundan emin olun.",
  "deviceModels.showAll": "Tüm modelleri göster",
- "deviceModels.showFewer": "Daha az model göster"
+ "deviceModels.showFewer": "Daha az model göster",
+ "deviceModels.groupChat": "Sohbet",
+ "deviceModels.groupSpeechToText": "Konuşmadan metne",
+ "deviceModels.groupTextToSpeech": "Metinden konuşmaya",
+ "deviceModels.groupEmbeddings": "Anlama göre arama",
+ "deviceModels.groupOther": "Diğer modeller"
 }

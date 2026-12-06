@@ -211,7 +211,7 @@ test('guard: onDownload only from the consent’s confirm, onDelete only from th
   assert.equal(src.match(/\bonDownload\(/g)?.length, 1, 'one call of onDownload')
   assert.match(
     src,
-    /data-testid="device-consent-ok"[\s\S]{0,200}onClick=\{\(\) => \{\s+setOpen\(undefined\)\s+void onDownload\(m\.id, asking\)/,
+    /data-testid="device-consent-ok"[\s\S]{0,200}onClick=\{\(\) => \{\s+close\(\)\s+void onDownload\(m\.id, asking\)/,
   )
   assert.equal(src.match(/\bonDelete\(/g)?.length, 1, 'one call of onDelete')
   assert.match(
@@ -219,6 +219,61 @@ test('guard: onDownload only from the consent’s confirm, onDelete only from th
     /data-testid="device-delete-confirm"\s+onClick=\{\(\) => \{\s+setOpen\(undefined\)\s+void onDelete\(m\.id\)/,
   )
   // The row's Download opens the consent; it calls no host function.
-  assert.match(src, /data-testid="device-download"\s+onClick=\{\(\) => ask\(row\)\}/)
+  assert.match(
+    src,
+    /data-testid="device-download"\s+onClick=\{\(e\) => ask\(row, e\.currentTarget\)\}/,
+  )
   assert.doesNotMatch(src, /useEffect/, 'nothing runs by itself')
+  // The consent is ONE piece of markup (`consentOf`): drawn in the row (inline) or in the dialog -
+  // the dialog holds nothing else, so its confirm is that same one caller of onDownload.
+  assert.equal(src.match(/\{asking && consentOf\(asking\)\}/g)?.length, 1)
+  assert.match(src, /<dialog[^>]*>[\s\S]*?\{consentOf\(consent\)\}\s*<\/dialog>/)
+  assert.equal(src.match(/consentOf\(/g)?.length, 2, 'drawn in two places')
+  assert.equal(src.match(/const consentOf = /g)?.length, 1, 'one markup')
+  // Esc on the dialog only closes it.
+  assert.match(src, /onCancel=\{\(e\) => \{[\s\S]{0,120}e\.preventDefault\(\)\s+close\(\)\s+\}\}/)
+})
+
+test('consent "dialog": nothing of the consent in the rows; Download still only opens it', () => {
+  const { out, calls } = html({ consent: 'dialog' })
+  assert.deepEqual(calls, [])
+  assert.ok(!out.includes('device-consent'))
+  assert.ok(!out.includes('<dialog'), 'no dialog until Download is pressed')
+  assert.match(rowOf(out, 'qwen'), /data-testid="device-download"/)
+})
+
+test('groups: a section each, titled when there are several; "Show all" per group', () => {
+  const grouped: DeviceModelInfo[] = [
+    { id: 'w', name: 'Whisper base', bytes: 76 * MB, group: 'speech-to-text' },
+    { ...MODELS[0]!, group: 'chat' },
+    { ...MODELS[2]!, group: 'chat' },
+    { id: 'e5', name: 'multilingual-e5-small', bytes: 129 * MB, group: 'embeddings' },
+  ]
+  const out = html({ models: grouped }).out
+  const order = ['chat', 'speech-to-text', 'embeddings'].map((g) =>
+    out.indexOf(`data-testid="device-group-${g}"`),
+  )
+  assert.ok(order.every((i) => i > 0))
+  assert.deepEqual(
+    [...order].sort((a, b) => a - b),
+    order,
+    'chat, speech to text, embeddings',
+  )
+  assert.match(out, /<h3[^>]*class="awr-dm__group-title">Chat<\/h3>/)
+  assert.match(out, /class="awr-dm__group-title">Speech to text</)
+  assert.match(out, /class="awr-dm__group-title">Search by meaning</)
+  // The chat group's "Show all", none for the others.
+  assert.equal(out.match(/>Show all models</g)?.length, 1)
+  // One group: no heading (a Settings card).
+  const one = html({ models: [grouped[0]!] }).out
+  assert.ok(!one.includes('awr-dm__group-title'))
+  assert.match(html({ models: [grouped[0]!], showGroupTitles: true }).out, /awr-dm__group-title/)
+})
+
+test('a row’s own consent note (the host’s words) is data, and its text', () => {
+  const src = readFileSync(new URL('../src/components/DeviceModels.tsx', import.meta.url), 'utf8')
+  assert.match(
+    src,
+    /m\.consentNote \? <p data-testid="device-consent-note">\{m\.consentNote\}<\/p>/,
+  )
 })

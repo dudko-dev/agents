@@ -434,4 +434,9 @@ export const catalog: AgentLabelCatalog = {
     'З гэтай мадэллю мадэлі на прыладзе займалі б {total} - больш за {limit}. Праверце, ці ёсць на прыладзе месца.',
   'dm.showFewer': 'Паказаць менш мадэляў',
   'dm.selected': 'Выбрана',
+  'dm.groupChat': 'Чат',
+  'dm.groupSpeechToText': 'Маўленне ў тэкст',
+  'dm.groupTextToSpeech': 'Агучванне тэксту',
+  'dm.groupEmbeddings': 'Пошук па сэнсе',
+  'dm.groupOther': 'Іншыя мадэлі',
 }

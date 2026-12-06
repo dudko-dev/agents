@@ -4379,6 +4379,53 @@ button.awr-frame__state:focus-visible {
 .awr-dm__more {
   align-self: flex-start;
 }
+.awr-dm__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.awr-dm__group + .awr-dm__group {
+  margin-top: 8px;
+}
+.awr-dm__group-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* The consent as a modal (`consent="dialog"`): over the page, the page inert behind it. */
+.awr-dm__dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--awr-border);
+  border-radius: var(--awr-radius);
+  background: var(--awr-bg);
+  color: var(--awr-fg);
+  font-family: var(--awr-font);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.awr-dm__dialog::backdrop {
+  background: var(--awr-scrim, rgb(0 0 0 / 0.5));
+}
+.awr-dm__dialog > .awr-dm__consent {
+  margin: 0;
+  border: 0;
+  padding: 16px;
+}
+.awr-dm__dialog .awr-btn {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 14px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 
 /* ── Motion ───────────────────────────────────────────────────────────────── */
 /* Every part that comes, goes, opens or closes moves softly - by default, and only with

@@ -387,4 +387,9 @@ export const catalog: AgentLabelCatalog = {
     'Med denne ville modellerne på enheden fylde {total} - mere end {limit}. Tjek, at enheden har plads.',
   'dm.showFewer': 'Vis færre modeller',
   'dm.selected': 'Valgt',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Tale til tekst',
+  'dm.groupTextToSpeech': 'Tekst til tale',
+  'dm.groupEmbeddings': 'Søgning efter betydning',
+  'dm.groupOther': 'Andre modeller',
 }

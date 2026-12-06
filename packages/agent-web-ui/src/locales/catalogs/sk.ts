@@ -431,4 +431,9 @@ export const catalog: AgentLabelCatalog = {
     'S týmto modelom by modely na zariadení zaberali {total} - viac ako {limit}. Overte, či má zariadenie miesto.',
   'dm.showFewer': 'Zobraziť menej modelov',
   'dm.selected': 'Zvolené',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Reč na text',
+  'dm.groupTextToSpeech': 'Prevod textu na reč',
+  'dm.groupEmbeddings': 'Vyhľadávanie podľa významu',
+  'dm.groupOther': 'Ďalšie modely',
 }

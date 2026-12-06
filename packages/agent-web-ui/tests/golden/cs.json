@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Modely na tomto zařízení zabírají 5.1 GB - víc než Ab «1» x. Prohlížeč je může smazat, když dojde místo; smažte ty, které nepoužíváte.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "S tímto modelem by modely na zařízení zabíraly 5.1 GB - víc než Ab «1» x. Ověřte, že má zařízení místo.",
  "deviceModels.showAll": "Zobrazit všechny modely",
- "deviceModels.showFewer": "Zobrazit méně modelů"
+ "deviceModels.showFewer": "Zobrazit méně modelů",
+ "deviceModels.groupChat": "Chat",
+ "deviceModels.groupSpeechToText": "Řeč na text",
+ "deviceModels.groupTextToSpeech": "Převod textu na řeč",
+ "deviceModels.groupEmbeddings": "Hledání podle významu",
+ "deviceModels.groupOther": "Další modely"
 }

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Los modelos de este dispositivo ocupan 5.1 GB, más de Ab «1» x. El navegador puede eliminarlos cuando falte espacio; elimina los que no uses.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Con este, los modelos del dispositivo ocuparían 5.1 GB, más de Ab «1» x. Comprueba que el dispositivo tenga espacio.",
  "deviceModels.showAll": "Mostrar todos los modelos",
- "deviceModels.showFewer": "Mostrar menos modelos"
+ "deviceModels.showFewer": "Mostrar menos modelos",
+ "deviceModels.groupChat": "Chat",
+ "deviceModels.groupSpeechToText": "De voz a texto",
+ "deviceModels.groupTextToSpeech": "Texto a voz",
+ "deviceModels.groupEmbeddings": "Búsqueda por significado",
+ "deviceModels.groupOther": "Otros modelos"
 }

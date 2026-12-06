@@ -415,4 +415,9 @@ export const catalog: AgentLabelCatalog = {
     'Kaywan, aparatopi modelokunaqa {total} hap’inkuman - {limit}-manta aswan. Qhaway aparatopi tiyana kasqanta.',
   'dm.showFewer': 'Aswan pisi modelokunata rikuchiy',
   'dm.selected': 'Akllasqa',
+  'dm.groupChat': 'Rimanakuy',
+  'dm.groupSpeechToText': 'Rimaymanta qillqaman',
+  'dm.groupTextToSpeech': 'Qillqamanta rimayman',
+  'dm.groupEmbeddings': 'Ima niyasqanman hina maskay',
+  'dm.groupOther': 'Huk modelokuna',
 }

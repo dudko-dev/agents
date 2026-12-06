@@ -295,3 +295,58 @@ describe('the labels', () => {
     assert.equal(bytes(5 * GB), '5.0 GB')
   })
 })
+
+describe('the groups', () => {
+  const grouped: DeviceModelInfo[] = [
+    model('e5', 129 * MB, { group: 'embeddings' }),
+    model('qwen4', 2 * GB, { group: 'chat' }),
+    model('whisper', 76 * MB, { group: 'speech-to-text' }),
+    model('tiny', 1 * GB, { group: 'chat', more: true }),
+    model('loose', 1 * MB),
+    model('qwen8', 4 * GB, { group: 'chat' }),
+  ]
+
+  test('one section per group, in the fixed order (chat, speech to text, text to speech, embeddings, other); empty ones left out', () => {
+    const view = deviceModelsView({ models: grouped })
+    assert.deepEqual(
+      view.groups.map((g) => [g.key, g.rows.map((r) => r.model.id)]),
+      [
+        ['chat', ['qwen4', 'qwen8']],
+        ['speech-to-text', ['whisper']],
+        ['embeddings', ['e5']],
+        ['other', ['loose']],
+      ],
+    )
+    const chat = view.groups[0]!
+    assert.equal(chat.hiddenCount, 1)
+    assert.equal(chat.hasMore, true)
+    assert.equal(view.groups[1]!.hasMore, false)
+  })
+
+  test('"Show all" of one group opens only that group; the short list first', () => {
+    const view = deviceModelsView({ models: grouped, showAll: ['chat'] })
+    assert.deepEqual(
+      view.groups[0]!.rows.map((r) => r.model.id),
+      ['qwen4', 'qwen8', 'tiny'],
+    )
+    assert.equal(view.groups[0]!.hiddenCount, 0)
+    const none = deviceModelsView({ models: grouped, showAll: ['embeddings'] })
+    assert.equal(none.groups[0]!.hiddenCount, 1)
+  })
+
+  test('the 5 GB total counts every group', () => {
+    const view = deviceModelsView({
+      models: grouped,
+      statuses: {
+        qwen8: { phase: 'ready' },
+        whisper: { phase: 'ready' },
+        e5: { phase: 'ready' },
+        tiny: { phase: 'partial' },
+      },
+    })
+    assert.equal(view.onDeviceBytes, 4 * GB + 76 * MB + 129 * MB + 1 * GB)
+    assert.equal(view.overLimit, true)
+    const consent = deviceModelConsent(view, 'loose')!
+    assert.equal(consent.totalAfter, view.onDeviceBytes + 1 * MB)
+  })
+})

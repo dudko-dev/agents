@@ -392,4 +392,9 @@ export const catalog: AgentLabelCatalog = {
     'Bununla cihazdaki modeller {total} yer kaplayacak - {limit} sınırından fazla. Cihazda yer olduğundan emin olun.',
   'dm.showFewer': 'Daha az model göster',
   'dm.selected': 'Seçildi',
+  'dm.groupChat': 'Sohbet',
+  'dm.groupSpeechToText': 'Konuşmadan metne',
+  'dm.groupTextToSpeech': 'Metinden konuşmaya',
+  'dm.groupEmbeddings': 'Anlama göre arama',
+  'dm.groupOther': 'Diğer modeller',
 }

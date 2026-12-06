@@ -2054,7 +2054,9 @@ fit for this device, what is on the device now, and the total. The ENGINES are t
 package imports neither WebLLM nor transformers.js. The host describes the catalogue
 (`DeviceModelInfo`: `id`, `name`, `bytes`, `memoryBytes?`, `licence?` - `name`, `url`, `linkText`,
 `commercial: 'no' | 'limited'` -, `fit?`, `fitNote?`, `notes?`, `more?` for the rows behind "Show
-all"), reads what is on the device (`statuses`: `DeviceModelStatus` by id - `phase` `absent` /
+all", `group?` - `chat` / `speech-to-text` / `text-to-speech` / `embeddings`, a section each in that
+order, headed when there is more than one (`showGroupTitles`), each with its own "Show all" -,
+`consentNote?` - the host's own words for that model's consent), reads what is on the device (`statuses`: `DeviceModelStatus` by id - `phase` `absent` /
 `partial` / `downloading` / `stopped` / `failed` / `ready` / `unknown`, `loaded` / `total` or
 `progress`, `error`, `persistence` `kept` / `may-evict`), and runs the downloads.
 
@@ -2086,7 +2088,13 @@ too). A model that does not fit (`too-big`) or cannot run (`unsupported`) is lis
 `heavy` and `unknown` are offered with a note. A host with no fit rule of its own may use
 `deviceModelFitOf(model, { supported, memoryBytes })`.
 
-Props: `selected`, `statusesRead` (until true, nothing is offered as missing), `onConsentOpen`
+Where the consent opens: `consent="inline"` (the default) in the model's row, for a list with
+room; `consent="dialog"` in a modal `<dialog>` over the page (the page inert behind it, the focus
+kept in it, Esc closes it - nothing downloaded - and the focus goes back to the Download that
+opened it), for a narrow list such as a sidebar (Pipeline Studio). Either way it is the same
+consent markup, and only its confirm calls `onDownload`.
+
+Props: `consent`, `showGroupTitles`, `selected`, `statusesRead` (until true, nothing is offered as missing), `onConsentOpen`
 (read the room the browser states, say), `canConfirm` (false: the confirm is disabled - no room),
 `hosts`, `extraBytes`, `limitBytes`, `labels`, `headingLevel`, `showTitle`, `showTotals`,
 `showLicence`, `showSize`, `showFit`, `showPersistence`, `showAll`, `lead`, `notice`,
@@ -2096,7 +2104,8 @@ Props: `selected`, `statusesRead` (until true, nothing is offered as missing), `
 `device-models`, `device-shortlist` / `device-all`, a row `device-model-<id>` (`data-device-model`,
 `data-phase`, `data-fit`), `device-download`, `device-consent`, `device-consent-ok`,
 `device-consent-over-limit`, `device-progress`, `device-stop`, `device-ready`, `device-delete`,
-`device-delete-dialog`, `device-delete-confirm`, `device-models-over-limit`. Its look is the
+`device-delete-dialog`, `device-delete-confirm`, `device-models-over-limit`, `device-group-<group>`,
+`device-consent-dialog`, `device-consent-note`. Its look is the
 `.awr-dm` block of `styles.css` (the chat's tokens). For a page without React it is
 `<dd-device-models>` (`@dudko.dev/agent-web-element/device-models`).
 
@@ -2437,6 +2446,8 @@ component or `<AgentLabelsProvider>`); whatever you leave out falls back to `def
   *(fn: loaded, total)*, `stopped`, `failed`, `ready` *(fn: model, size)*, `kept`, `mayEvict`,
   `consentTitle` *(fn: model)*, `consentText` *(fn: size)*, `consentFrom` *(fn: hosts)*,
   `consentLicence`, `consentOk` *(fn: size)*, `deleteAsk` *(fn: model, size)*, `total` *(fn: size)*,
-  `overLimit` *(fn: total, limit)*, `overLimitAfter` *(fn: total, limit)*, `showAll`, `showFewer`.
+  `overLimit` *(fn: total, limit)*, `overLimitAfter` *(fn: total, limit)*, `showAll`, `showFewer`,
+  `groupChat`, `groupSpeechToText`, `groupTextToSpeech`, `groupEmbeddings`, `groupOther` (the
+  sections' headings).
 
 `tests/chat.test.ts` fails if a key is added to `AgentLabels` and not listed here.

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Modele na tym urządzeniu zajmują 5.1 GB - więcej niż Ab «1» x. Przeglądarka może je usunąć, gdy zabraknie miejsca; usuń te, których nie używasz.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Z tym modelem modele na urządzeniu zajmowałyby 5.1 GB - więcej niż Ab «1» x. Sprawdź, czy urządzenie ma miejsce.",
  "deviceModels.showAll": "Pokaż wszystkie modele",
- "deviceModels.showFewer": "Pokaż mniej modeli"
+ "deviceModels.showFewer": "Pokaż mniej modeli",
+ "deviceModels.groupChat": "Czat",
+ "deviceModels.groupSpeechToText": "Mowa na tekst",
+ "deviceModels.groupTextToSpeech": "Zamiana tekstu na mowę",
+ "deviceModels.groupEmbeddings": "Wyszukiwanie według znaczenia",
+ "deviceModels.groupOther": "Inne modele"
 }

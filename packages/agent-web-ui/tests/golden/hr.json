@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Modeli na ovom uređaju zauzimaju 5.1 GB - više od Ab «1» x. Preglednik ih može izbrisati kad ponestane prostora; izbrišite one koje ne koristite.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "S ovim bi modeli na uređaju zauzimali 5.1 GB - više od Ab «1» x. Provjerite ima li uređaj mjesta.",
  "deviceModels.showAll": "Prikaži sve modele",
- "deviceModels.showFewer": "Prikaži manje modela"
+ "deviceModels.showFewer": "Prikaži manje modela",
+ "deviceModels.groupChat": "Razgovor",
+ "deviceModels.groupSpeechToText": "Govor u tekst",
+ "deviceModels.groupTextToSpeech": "Tekst u govor",
+ "deviceModels.groupEmbeddings": "Pretraživanje po značenju",
+ "deviceModels.groupOther": "Ostali modeli"
 }

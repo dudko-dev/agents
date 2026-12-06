@@ -415,4 +415,9 @@ export const catalog: AgentLabelCatalog = {
     'Cu acesta, modelele de pe dispozitiv ar ocupa {total} - mai mult de {limit}. Verifică dacă dispozitivul are spațiu.',
   'dm.showFewer': 'Arată mai puține modele',
   'dm.selected': 'Ales',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Vorbire în text',
+  'dm.groupTextToSpeech': 'Text în vorbire',
+  'dm.groupEmbeddings': 'Căutare după sens',
+  'dm.groupOther': 'Alte modele',
 }

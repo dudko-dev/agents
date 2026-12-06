@@ -417,4 +417,9 @@ export const catalog: AgentLabelCatalog = {
     'Com este, os modelos no dispositivo ocupariam {total} - mais de {limit}. Confira se o dispositivo tem espaço.',
   'dm.showFewer': 'Mostrar menos modelos',
   'dm.selected': 'Escolhido',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Fala para texto',
+  'dm.groupTextToSpeech': 'Texto para fala',
+  'dm.groupEmbeddings': 'Busca por significado',
+  'dm.groupOther': 'Outros modelos',
 }

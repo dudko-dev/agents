@@ -27,8 +27,11 @@ import {
 import type { DeviceModelError } from '../device-chat/client.ts'
 import { probeGpu, type GpuProbe } from '../device-chat/gpu.ts'
 import { CHAT_RUNTIME_BYTES, syncChatRuntimeOffline } from '../device-chat/offline.ts'
-import { useDeviceModel } from '../device-models/client.ts'
-import { modelBytes, type DeviceModelId } from '../device-models/models.ts'
+import { deviceModelsBuilt } from '../device-models/client.ts'
+import { DEVICE_MODEL_IDS, type DeviceModelId } from '../device-models/models.ts'
+import { useOnDeviceRows } from './settings/DeviceModel.tsx'
+
+const NO_IDS: readonly DeviceModelId[] = []
 
 /**
  * "Chat on this device" (Settings → Providers, and the start screen): which models of WebLLM's
@@ -80,17 +83,13 @@ const OnDeviceSetup = ({
   onDone: () => void
 }) => {
   const { t, labels } = useI18n()
-  // The models of search and speech on this device (another feature, its own cache) count
-  // towards the total too.
-  const others: [DeviceModelId, { state: string }][] = [
-    ['multilingual-e5-small', useDeviceModel('multilingual-e5-small')],
-    ['whisper-base', useDeviceModel('whisper-base')],
-    ['whisper-small', useDeviceModel('whisper-small')],
-  ]
-  const otherDeviceBytes = others.reduce(
-    (sum, [id, status]) => (status.state === 'ready' ? sum + modelBytes(id) : sum),
-    0,
-  )
+  // The models of search and speech (#178, `device-models/`: their own worker, cache, download
+  // and guards - `useOnDeviceRows`) in their own sections of the same list: one place for every
+  // model on this device, and the 5 GB total counts them all. Only where the host builds them.
+  const odRows = useOnDeviceRows(deviceModelsBuilt() ? DEVICE_MODEL_IDS : NO_IDS, {
+    consentNote: true,
+  })
+  const odIds = useMemo(() => new Set(odRows.models.map((m) => m.id)), [odRows.models])
   const [probe, setProbe] = useState<GpuProbe | undefined>()
   const [states, setStates] = useState<Map<string, DeviceState>>(new Map())
   const [busy, setBusy] = useState<Busy | undefined>()
@@ -189,9 +188,16 @@ const OnDeviceSetup = ({
           ? {}
           : { fit: row.fit === 'f16' ? 'unsupported' : 'too-big', fitNote: t(FIT_TEXT[row.fit]) }),
         ...(short.has(row.record.id) ? {} : { more: true }),
+        group: 'chat' as const,
+        // What leaves the device and what does not, in the chat model's consent.
+        consentNote: t('device.consentText', {
+          size: sizeText(row.record.download),
+          hosts: DOWNLOAD_HOSTS.join(', '),
+        }),
       })),
     [rows, short, t],
   )
+  const allModels = useMemo(() => [...models, ...odRows.models], [models, odRows.models])
   const statuses = useMemo(() => {
     const out: Record<string, DeviceModelStatus> = {}
     for (const row of rows) {
@@ -214,36 +220,37 @@ const OnDeviceSetup = ({
                   ? { phase: 'partial' }
                   : { phase: 'absent' }
     }
-    return out
-  }, [rows, states, busy, t])
+    return { ...out, ...odRows.statuses }
+  }, [rows, states, busy, t, odRows.statuses])
   // The app's own words where "Chat on this device" says more than the component's.
   const deviceLabels = useMemo<AgentLabelsOverride>(
     () => ({
       deviceModels: {
         ...labels.deviceModels,
-        title: t('prov.webllmName'),
         bytes: sizeText,
+        // A chat model reports a share; search's and speech's report bytes (`progressBytes`).
         progress: (percent) => t('device.progress', { percent }),
-        stopped: t('device.stopped'),
-        failed: t('device.failed'),
-        ready: (model) => t('device.ready', { model }),
-        consentText: (size) => t('device.consentText', { size, hosts: DOWNLOAD_HOSTS.join(', ') }),
-        deleteAsk: (model) => t('device.deleteConfirm', { model }),
+        progressBytes: (loaded, total) => t('od.downloading', { loaded, total }),
+        // Each row says what leaves the device in its own note (`consentNote`).
+        consentText: () => '',
+        deleteAsk: (model, size) => {
+          const od = odRows.models.find((m) => m.name === model)
+          return od ? odRows.deleteAsk(od.id, size) : t('device.deleteConfirm', { model })
+        },
         cancel: t('common.cancel'),
       },
     }),
-    [labels, t],
+    [labels, t, odRows],
   )
 
   return (
     <div className="device" data-testid="device-setup">
       <DeviceModels
-        models={models}
+        models={allModels}
         statuses={statuses}
         labels={deviceLabels}
         // 5 GB as this screen writes sizes (by thousands, `sizeText`).
         limitBytes={5e9}
-        extraBytes={otherDeviceBytes}
         lead={<p>{t('device.lead')}</p>}
         notice={
           !probe ? (
@@ -264,17 +271,34 @@ const OnDeviceSetup = ({
         onDownload={(id) => {
           const row = byId.get(id)
           if (row) void download(row)
+          else if (odIds.has(id)) odRows.onDownload(id)
         }}
-        onStop={() => void stop()}
+        onStop={(id) => (odIds.has(id) ? odRows.onStop(id) : void stop())}
         onDelete={(id) => {
           const row = byId.get(id)
           if (row) void remove(row)
+          else if (odIds.has(id)) void odRows.onDelete(id)
         }}
-        renderConsentExtra={() => (
-          <p className="muted small" data-testid="device-consent-runtime">
-            {t('device.consentRuntime', { size: sizeText(CHAT_RUNTIME_BYTES) })}
-          </p>
-        )}
+        onConsentOpen={(id) => (odIds.has(id) ? odRows.onConsentOpen() : undefined)}
+        canConfirm={(row) => (odIds.has(row.model.id) ? odRows.canConfirm(row) : true)}
+        renderConsentExtra={(row) =>
+          odIds.has(row.model.id) ? (
+            odRows.renderConsentExtra(row)
+          ) : (
+            <p className="muted small" data-testid="device-consent-runtime">
+              {t('device.consentRuntime', { size: sizeText(CHAT_RUNTIME_BYTES) })}
+            </p>
+          )
+        }
+        renderRowExtra={(row) =>
+          odIds.has(row.model.id) ? (
+            odRows.renderRowExtra(row)
+          ) : busy?.kind === 'ready' && busy.row.record.id === row.model.id ? (
+            <p className="ok" role="status">
+              {t('device.ready', { model: row.model.name })}
+            </p>
+          ) : null
+        }
         renderRowActions={(view) =>
           busy?.kind === 'ready' && busy.row.record.id === view.model.id ? (
             <button type="button" className="awr-btn awr-btn--primary" onClick={onDone}>

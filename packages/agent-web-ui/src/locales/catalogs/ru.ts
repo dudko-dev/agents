@@ -435,4 +435,9 @@ export const catalog: AgentLabelCatalog = {
     'С этой моделью модели на устройстве заняли бы {total} - больше {limit}. Проверьте, хватит ли места на устройстве.',
   'dm.showFewer': 'Показать меньше моделей',
   'dm.selected': 'Выбрана',
+  'dm.groupChat': 'Чат',
+  'dm.groupSpeechToText': 'Речь в текст',
+  'dm.groupTextToSpeech': 'Озвучивание текста',
+  'dm.groupEmbeddings': 'Поиск по смыслу',
+  'dm.groupOther': 'Другие модели',
 }

@@ -51,6 +51,7 @@ test('guard options: only the data keys; a render prop or a handler is dropped',
     {
       showTotals: false,
       limitBytes: 1,
+      consent: 'dialog',
       allowDelete: false,
       renderRowExtra: () => null,
       onDownload: () => {},
@@ -58,7 +59,12 @@ test('guard options: only the data keys; a render prop or a handler is dropped',
     },
     (keys: string[]) => dropped.push(keys),
   )
-  assert.deepEqual(out, { showTotals: false, limitBytes: 1, allowDelete: false })
+  assert.deepEqual(out, {
+    showTotals: false,
+    limitBytes: 1,
+    consent: 'dialog',
+    allowDelete: false,
+  })
   assert.deepEqual(dropped, [['renderRowExtra', 'onDownload', 'className']])
   assert.deepEqual(pickDeviceModelsOptions(null), {})
 })
@@ -74,8 +80,17 @@ test('guard catalogue: an entry needs an id, a name and a size; a link only to h
       fit: 'heavy',
       notes: ['4-bit', 7],
       more: 'yes',
+      group: 'chat',
+      consentNote: 'Sent nowhere.',
     },
-    { id: 'b', name: 'B', bytes: 5, licence: { url: 'https://example.com/l' }, fit: 'huge' },
+    {
+      id: 'b',
+      name: 'B',
+      bytes: 5,
+      licence: { url: 'https://example.com/l' },
+      fit: 'huge',
+      group: 'music',
+    },
     { id: 'a', name: 'twice', bytes: 1 },
     { id: 'c', name: 'C', bytes: -1 },
     { id: 'd', bytes: 1 },
@@ -91,6 +106,8 @@ test('guard catalogue: an entry needs an id, a name and a size; a link only to h
       licence: { name: 'MIT' },
       fit: 'heavy',
       notes: ['4-bit'],
+      group: 'chat',
+      consentNote: 'Sent nowhere.',
     },
     { id: 'b', name: 'B', bytes: 5, licence: { url: 'https://example.com/l' } },
   ])

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Мадэлі на гэтай прыладзе займаюць 5.1 GB - больш за Ab «1» x. Браўзер можа выдаліць іх, калі месца не хопіць; выдаліце тыя, якімі не карыстаецеся.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "З гэтай мадэллю мадэлі на прыладзе займалі б 5.1 GB - больш за Ab «1» x. Праверце, ці ёсць на прыладзе месца.",
  "deviceModels.showAll": "Паказаць усе мадэлі",
- "deviceModels.showFewer": "Паказаць менш мадэляў"
+ "deviceModels.showFewer": "Паказаць менш мадэляў",
+ "deviceModels.groupChat": "Чат",
+ "deviceModels.groupSpeechToText": "Маўленне ў тэкст",
+ "deviceModels.groupTextToSpeech": "Агучванне тэксту",
+ "deviceModels.groupEmbeddings": "Пошук па сэнсе",
+ "deviceModels.groupOther": "Іншыя мадэлі"
 }

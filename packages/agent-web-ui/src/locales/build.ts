@@ -501,6 +501,11 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
       overLimitAfter: (total, limit) => t('dm.overLimitAfter', { total, limit }),
       showAll: t('dm.showAll'),
       showFewer: t('dm.showFewer'),
+      groupChat: t('dm.groupChat'),
+      groupSpeechToText: t('dm.groupSpeechToText'),
+      groupTextToSpeech: t('dm.groupTextToSpeech'),
+      groupEmbeddings: t('dm.groupEmbeddings'),
+      groupOther: t('dm.groupOther'),
     },
   }
 }

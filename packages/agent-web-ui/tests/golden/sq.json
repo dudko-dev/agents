@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Modelet në këtë pajisje zënë 5.1 GB - më shumë se Ab «1» x. Shfletuesi mund t’i fshijë kur mungon hapësira; fshini ato që nuk i përdorni.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Me këtë, modelet në pajisje do të zinin 5.1 GB - më shumë se Ab «1» x. Kontrolloni që pajisja ka hapësirë.",
  "deviceModels.showAll": "Shfaq të gjitha modelet",
- "deviceModels.showFewer": "Shfaq më pak modele"
+ "deviceModels.showFewer": "Shfaq më pak modele",
+ "deviceModels.groupChat": "Bisedë",
+ "deviceModels.groupSpeechToText": "Nga zëri në tekst",
+ "deviceModels.groupTextToSpeech": "Tekst në të folur",
+ "deviceModels.groupEmbeddings": "Kërkim sipas kuptimit",
+ "deviceModels.groupOther": "Modele të tjera"
 }

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   DeviceModels,
   type AgentLabelsOverride,
   type DeviceModelInfo,
+  type DeviceModelRowView,
   type DeviceModelStatus,
 } from '@dudko.dev/agent-web-react'
 import { formatBytes } from '../../i18n/format.ts'
@@ -24,6 +25,7 @@ import {
   RUNTIME_BYTES,
   browserAbility,
   deviceFit,
+  isDeviceModelId,
   modelBytes,
   type DeviceModelId,
 } from '../../device-models/models.ts'
@@ -47,6 +49,148 @@ const PHASE = {
   failed: 'failed',
 } as const
 
+/** What a model of search or speech is for: its section of "Models on this device". */
+const GROUP = { embeddings: 'embeddings', transcription: 'speech-to-text' } as const
+
+export interface OnDeviceRows {
+  models: DeviceModelInfo[]
+  statuses: Record<string, DeviceModelStatus>
+  /** The download of a model of these rows - the component calls it from its consent's confirm. */
+  onDownload: (id: string) => void
+  onStop: (id: string) => void
+  onDelete: (id: string) => Promise<void>
+  onConsentOpen: () => void
+  canConfirm: (row: DeviceModelRowView) => boolean
+  renderConsentExtra: (row: DeviceModelRowView) => ReactNode
+  renderRowExtra: (row: DeviceModelRowView) => ReactNode
+  /** The question before a model of these rows is deleted (it turns its feature off). */
+  deleteAsk: (id: string, size: string) => string
+  /** The browser said it may evict them (`storage.persisted()` false). */
+  mayEvict: boolean
+}
+
+/**
+ * The models of search and speech on this device (#178: transformers.js, `device-models/`) as rows
+ * of the React package's `<DeviceModels>` - used by Settings' cards below and by the "Models on this
+ * device" screen (`ui/OnDeviceSetup.tsx`), which lists them beside the chat's. The download is ONE
+ * call, here, with the size the consent showed (the worker refuses any other - `download.ts`);
+ * the component calls it from its consent's confirm only. `consentNote`: the rows carry what
+ * stays and what goes (`od.consentWhat`) as their own consent note - for a list whose other rows
+ * say something else (the screen); Settings says it through its labels instead.
+ */
+export const useOnDeviceRows = (
+  ids: readonly DeviceModelId[],
+  { consentNote = false }: { consentNote?: boolean } = {},
+): OnDeviceRows => {
+  const { t, locale } = useI18n()
+  // The same ids for the component's life (a hook per model).
+  const states = ids.map((id) => [id, useDeviceModel(id)] as const)
+  const offline = useRuntimeOffline()
+  const [room, setRoom] = useState<StorageRoom | undefined>()
+  const [kept, setKept] = useState<boolean | undefined>()
+  const anyReady = states.some(([, s]) => s.state === 'ready')
+  useEffect(() => {
+    if (!anyReady) return
+    let live = true
+    void storageKept().then((k) => live && setKept(k))
+    return () => {
+      live = false
+    }
+  }, [anyReady])
+  const ability = browserAbility()
+  const models = useMemo<DeviceModelInfo[]>(
+    () =>
+      ids.map((id) => {
+        const model = DEVICE_MODELS[id]
+        const bytes = modelBytes(id)
+        // Not offered where it cannot run or does not fit; heavy: offered, said.
+        const fit = deviceFit(id, ability)
+        return {
+          id,
+          name: model.label,
+          bytes,
+          group: GROUP[model.kind],
+          licence: { url: model.licenseUrl, linkText: licenceSource(model.licenseUrl) },
+          ...(fit === 'unsupported'
+            ? { fit: 'unsupported', fitNote: t('od.unsupported') }
+            : fit === 'too-big'
+              ? { fit: 'too-big', fitNote: t('od.tooBig') }
+              : fit === 'heavy'
+                ? { fit: 'heavy', fitNote: t('od.heavy') }
+                : {}),
+          ...(consentNote
+            ? {
+                consentNote: t('od.consentWhat', {
+                  size: formatBytes(locale, bytes),
+                  runtime: formatBytes(locale, RUNTIME_BYTES),
+                }),
+              }
+            : {}),
+        }
+      }),
+    // `ids` is the same list for the component's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ids.join('|'), ability, consentNote, t, locale],
+  )
+  const statuses: Record<string, DeviceModelStatus> = {}
+  for (const [id, status] of states) {
+    statuses[id] = {
+      phase: PHASE[status.state],
+      ...(status.state === 'downloading'
+        ? { loaded: status.loaded, total: status.total || modelBytes(id) }
+        : {}),
+      ...(status.state === 'ready' && kept !== undefined
+        ? { persistence: kept ? 'kept' : 'may-evict' }
+        : {}),
+    }
+  }
+  const enough = (id: string) =>
+    room === undefined || !isDeviceModelId(id) || roomFor(room, modelBytes(id))
+  return {
+    models,
+    statuses,
+    onDownload: (raw) => {
+      if (!isDeviceModelId(raw)) return
+      const id = raw
+      const bytes = modelBytes(id)
+      askToKeepStorage()
+      void downloadDeviceModel({ model: id, bytes })
+    },
+    onStop: (id) => {
+      if (isDeviceModelId(id)) stopDeviceDownload(id)
+    },
+    onDelete: async (id) => {
+      if (isDeviceModelId(id)) await deleteDeviceModel(id)
+    },
+    // The room the browser states, read when a consent opens.
+    onConsentOpen: () => void storageRoom().then(setRoom),
+    canConfirm: (row) => enough(row.model.id),
+    renderConsentExtra: (row) =>
+      !enough(row.model.id) && room?.free !== undefined ? (
+        <p className="note" data-testid="device-no-space">
+          {t('od.noSpace', {
+            size: formatBytes(locale, row.model.bytes),
+            free: formatBytes(locale, room.free),
+          })}
+        </p>
+      ) : null,
+    renderRowExtra: (row) =>
+      row.onDevice && offline ? (
+        <p className="small" data-testid="device-offline">
+          {t('od.offline')}
+        </p>
+      ) : null,
+    deleteAsk: (id, size) =>
+      isDeviceModelId(id)
+        ? t(DEVICE_MODELS[id].kind === 'embeddings' ? 'od.deleteAskSearch' : 'od.deleteAskVoice', {
+            model: DEVICE_MODELS[id].label,
+            size,
+          })
+        : '',
+    mayEvict: kept === false,
+  }
+}
+
 /**
  * One on-device model in Settings (Memory's Search by meaning, Voice's speech to text): nothing is
  * downloaded until the person asked for it AND confirmed what they were shown - the size, that it
@@ -55,61 +199,15 @@ const PHASE = {
  * for it (before the download, never after). Then the progress with Stop; then "on this device",
  * offline once the runtime is kept too, and "Delete the downloaded model" - asked first, since it
  * turns its feature off. Drawn by the React package's `<DeviceModels>` (the look the chat's models
- * and Studio share); its consent's confirm button is the ONE caller of `downloadDeviceModel`, with
- * the size it showed (the worker refuses any other - `download.ts`).
+ * and Studio share); its consent's confirm button is the ONE caller of `useOnDeviceRows`' download.
  */
 export const DeviceModel = ({ id }: { id: DeviceModelId }) => {
   const { t, locale, labels } = useI18n()
-  const status = useDeviceModel(id)
-  const offline = useRuntimeOffline()
-  const [room, setRoom] = useState<StorageRoom | undefined>()
-  const [kept, setKept] = useState<boolean | undefined>()
+  const ids = useMemo(() => [id], [id])
+  const rows = useOnDeviceRows(ids)
   const model = DEVICE_MODELS[id]
-  const bytes = modelBytes(id)
-  const size = formatBytes(locale, bytes)
-  // Not offered where it cannot run or does not fit; heavy: offered, said.
-  const fit = deviceFit(id, browserAbility())
-  const state = status.state
-  useEffect(() => {
-    if (state !== 'ready') return
-    let live = true
-    void storageKept().then((k) => live && setKept(k))
-    return () => {
-      live = false
-    }
-  }, [state])
-  const enough = room === undefined || roomFor(room, bytes)
-
-  const models = useMemo<DeviceModelInfo[]>(
-    () => [
-      {
-        id,
-        name: model.label,
-        bytes,
-        licence: { url: model.licenseUrl, linkText: licenceSource(model.licenseUrl) },
-        ...(fit === 'unsupported'
-          ? { fit: 'unsupported', fitNote: t('od.unsupported') }
-          : fit === 'too-big'
-            ? { fit: 'too-big', fitNote: t('od.tooBig') }
-            : fit === 'heavy'
-              ? { fit: 'heavy', fitNote: t('od.heavy') }
-              : {}),
-      },
-    ],
-    [id, model, bytes, fit, t],
-  )
-  const statuses = useMemo<Record<string, DeviceModelStatus>>(
-    () => ({
-      [id]: {
-        phase: PHASE[state],
-        ...(state === 'downloading' ? { loaded: status.loaded, total: status.total || bytes } : {}),
-        ...(state === 'ready' && kept !== undefined
-          ? { persistence: kept ? 'kept' : 'may-evict' }
-          : {}),
-      },
-    }),
-    [id, state, status.loaded, status.total, bytes, kept],
-  )
+  const size = formatBytes(locale, modelBytes(id))
+  const state = rows.statuses[id]?.phase
   // The words of Settings' on-device models (`od.*`), over the component's.
   const deviceLabels = useMemo<AgentLabelsOverride>(
     () => ({
@@ -132,21 +230,17 @@ export const DeviceModel = ({ id }: { id: DeviceModelId }) => {
         consentLicence: t('od.license', { license: model.license }),
         licence: t('od.license', { license: model.license }),
         consentOk: (s) => t('od.download', { size: s }),
-        deleteAsk: (m, s) =>
-          t(model.kind === 'embeddings' ? 'od.deleteAskSearch' : 'od.deleteAskVoice', {
-            model: m,
-            size: s,
-          }),
+        deleteAsk: (_m, s) => rows.deleteAsk(id, s),
       },
     }),
-    [labels, locale, t, size, model],
+    [labels, locale, t, size, model, rows, id],
   )
 
   return (
     <div className="device-model" data-testid={`device-model-card-${id}`} data-state={state}>
       <DeviceModels
-        models={models}
-        statuses={statuses}
+        models={rows.models}
+        statuses={rows.statuses}
         labels={deviceLabels}
         showTitle={false}
         showTotals={false}
@@ -154,30 +248,14 @@ export const DeviceModel = ({ id }: { id: DeviceModelId }) => {
         showFit={state !== 'ready'}
         // "Kept until you delete it" goes without saying here; only a browser that did not
         // promise is said.
-        showPersistence={kept === false}
-        // The room the browser states, read when the consent opens.
-        onConsentOpen={() => void storageRoom().then(setRoom)}
-        canConfirm={() => enough}
-        renderConsentExtra={() =>
-          !enough && room?.free !== undefined ? (
-            <p className="note" data-testid="device-no-space">
-              {t('od.noSpace', { size, free: formatBytes(locale, room.free) })}
-            </p>
-          ) : null
-        }
-        renderRowExtra={(row) =>
-          row.onDevice && offline ? (
-            <p className="small" data-testid="device-offline">
-              {t('od.offline')}
-            </p>
-          ) : null
-        }
-        onDownload={() => {
-          askToKeepStorage()
-          void downloadDeviceModel({ model: id, bytes })
-        }}
-        onStop={() => stopDeviceDownload(id)}
-        onDelete={() => deleteDeviceModel(id)}
+        showPersistence={rows.mayEvict}
+        onConsentOpen={rows.onConsentOpen}
+        canConfirm={rows.canConfirm}
+        renderConsentExtra={rows.renderConsentExtra}
+        renderRowExtra={rows.renderRowExtra}
+        onDownload={rows.onDownload}
+        onStop={rows.onStop}
+        onDelete={rows.onDelete}
       />
     </div>
   )

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Modelele de pe acest dispozitiv ocupă 5.1 GB - mai mult de Ab «1» x. Browserul le poate șterge când se termină spațiul; șterge-le pe cele pe care nu le folosești.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Cu acesta, modelele de pe dispozitiv ar ocupa 5.1 GB - mai mult de Ab «1» x. Verifică dacă dispozitivul are spațiu.",
  "deviceModels.showAll": "Arată toate modelele",
- "deviceModels.showFewer": "Arată mai puține modele"
+ "deviceModels.showFewer": "Arată mai puține modele",
+ "deviceModels.groupChat": "Chat",
+ "deviceModels.groupSpeechToText": "Vorbire în text",
+ "deviceModels.groupTextToSpeech": "Text în vorbire",
+ "deviceModels.groupEmbeddings": "Căutare după sens",
+ "deviceModels.groupOther": "Alte modele"
 }

@@ -388,4 +388,9 @@ export const catalog: AgentLabelCatalog = {
     'Avèk sa a, modèl yo sou aparèy la ta pran {total} - plis pase {limit}. Verifye aparèy la gen espas.',
   'dm.showFewer': 'Montre mwens modèl',
   'dm.selected': 'Chwazi',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Vwa an tèks',
+  'dm.groupTextToSpeech': 'Tèks an vwa',
+  'dm.groupEmbeddings': 'Rechèch pa sans',
+  'dm.groupOther': 'Lòt modèl',
 }

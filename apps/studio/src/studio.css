@@ -74,6 +74,8 @@
   --awr-canvas-bg: var(--c-bg);
   --awr-focus: var(--c-focus);
   --awr-ease: var(--ease-settle);
+  /* The consent dialog's backdrop: dark enough to read as "behind" on a dark page. */
+  --awr-scrim: rgb(0 0 0 / 0.62);
 }
 
 *,

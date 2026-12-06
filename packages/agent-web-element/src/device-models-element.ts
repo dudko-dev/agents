@@ -61,6 +61,8 @@ export const DEVICE_MODELS_OPTION_KEYS = [
   'limitBytes',
   'headingLevel',
   'statusesRead',
+  'consent',
+  'showGroupTitles',
 ] as const satisfies readonly (keyof DeviceModelsProps)[]
 export type DeviceModelsOptions = Partial<
   Pick<DeviceModelsProps, (typeof DEVICE_MODELS_OPTION_KEYS)[number]>
@@ -94,6 +96,7 @@ export const pickDeviceModelsOptions = (
 }
 
 const FITS = new Set(['ok', 'heavy', 'unknown', 'too-big', 'unsupported'])
+const GROUPS = new Set(['chat', 'speech-to-text', 'text-to-speech', 'embeddings'])
 const PHASES = new Set<DeviceModelPhase>([
   'absent',
   'partial',
@@ -154,6 +157,10 @@ export const deviceModelsOf = (list: unknown): DeviceModelInfo[] => {
       ...(text(m.fitNote) ? { fitNote: text(m.fitNote) } : {}),
       ...(notes.length ? { notes } : {}),
       ...(m.more === true ? { more: true } : {}),
+      ...(typeof m.group === 'string' && GROUPS.has(m.group)
+        ? { group: m.group as DeviceModelInfo['group'] }
+        : {}),
+      ...(text(m.consentNote) ? { consentNote: text(m.consentNote) } : {}),
     })
   }
   return out

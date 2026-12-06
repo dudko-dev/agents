@@ -435,4 +435,9 @@ export const catalog: AgentLabelCatalog = {
     'З цією моделлю моделі на пристрої займали б {total} - більше за {limit}. Перевірте, чи є місце на пристрої.',
   'dm.showFewer': 'Показати менше моделей',
   'dm.selected': 'Вибрано',
+  'dm.groupChat': 'Чат',
+  'dm.groupSpeechToText': 'Мовлення в текст',
+  'dm.groupTextToSpeech': 'Озвучення тексту',
+  'dm.groupEmbeddings': 'Пошук за змістом',
+  'dm.groupOther': 'Інші моделі',
 }

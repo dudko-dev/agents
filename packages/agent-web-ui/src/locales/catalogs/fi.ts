@@ -396,4 +396,9 @@ export const catalog: AgentLabelCatalog = {
     'Tämän kanssa laitteen mallit veisivät {total} - enemmän kuin {limit}. Tarkista, että laitteessa on tilaa.',
   'dm.showFewer': 'Näytä vähemmän malleja',
   'dm.selected': 'Valittu',
+  'dm.groupChat': 'Keskustelu',
+  'dm.groupSpeechToText': 'Puhe tekstiksi',
+  'dm.groupTextToSpeech': 'Tekstistä puheeksi',
+  'dm.groupEmbeddings': 'Haku merkityksen mukaan',
+  'dm.groupOther': 'Muut mallit',
 }

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Модели на этом устройстве занимают 5.1 GB - больше Ab «1» x. Браузер может удалить их, когда не хватит места; удалите те, которыми не пользуетесь.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "С этой моделью модели на устройстве заняли бы 5.1 GB - больше Ab «1» x. Проверьте, хватит ли места на устройстве.",
  "deviceModels.showAll": "Показать все модели",
- "deviceModels.showFewer": "Показать меньше моделей"
+ "deviceModels.showFewer": "Показать меньше моделей",
+ "deviceModels.groupChat": "Чат",
+ "deviceModels.groupSpeechToText": "Речь в текст",
+ "deviceModels.groupTextToSpeech": "Озвучивание текста",
+ "deviceModels.groupEmbeddings": "Поиск по смыслу",
+ "deviceModels.groupOther": "Другие модели"
 }

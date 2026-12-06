@@ -430,4 +430,9 @@ export const catalog: AgentLabelCatalog = {
     'S tímto modelem by modely na zařízení zabíraly {total} - víc než {limit}. Ověřte, že má zařízení místo.',
   'dm.showFewer': 'Zobrazit méně modelů',
   'dm.selected': 'Zvoleno',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Řeč na text',
+  'dm.groupTextToSpeech': 'Převod textu na řeč',
+  'dm.groupEmbeddings': 'Hledání podle významu',
+  'dm.groupOther': 'Další modely',
 }

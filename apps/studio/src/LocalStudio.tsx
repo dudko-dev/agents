@@ -480,6 +480,7 @@ const DeviceModelList = ({
         bytes: m.bytes,
         memoryBytes: m.memoryMB * 1024 ** 2,
         licence: m.licence,
+        group: 'chat' as const,
         fit: deviceModelFitOf(
           { bytes: m.bytes, memoryBytes: m.memoryMB * 1024 ** 2 },
           { supported: device.supported, ...(memoryBytes ? { memoryBytes } : {}) },
@@ -508,6 +509,8 @@ const DeviceModelList = ({
         labels={DEVICE_LABELS}
         headingLevel={3}
         showTitle={false}
+        // A narrow sidebar: the consent opens over the page, not squeezed into the row.
+        consent="dialog"
         showPersistence={false}
         hosts={['huggingface.co', 'raw.githubusercontent.com']}
         notice={

@@ -1,8 +1,10 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
+  DEVICE_MODEL_GROUPS,
   deviceModelConsent,
   deviceModelsView,
   type DeviceModelConsent,
+  type DeviceModelGroup,
   type DeviceModelInfo,
   type DeviceModelRowView,
   type DeviceModelStatus,
@@ -52,6 +54,14 @@ export interface DeviceModelsProps {
   showPersistence?: boolean
   /** Start with every model shown (default false: the short list and "Show all"). */
   showAll?: boolean
+  /**
+   * Where a download's consent opens: `inline` (default) in the model's row - for a list with
+   * room; `dialog` in a modal dialog over the page (focus kept in it, Esc closes it) - for a
+   * narrow list (a sidebar). The same consent either way; only its confirm calls `onDownload`.
+   */
+  consent?: 'inline' | 'dialog'
+  /** The sections' headings (chat, speech to text, …); default: when there is more than one. */
+  showGroupTitles?: boolean
   /** Under the heading: the host's lead. */
   lead?: ReactNode
   /** Above the list: the host's notice (no WebGPU, the memory unknown, …). */
@@ -99,6 +109,8 @@ export const DeviceModels = ({
   showFit = true,
   showPersistence = true,
   showAll: showAllAtFirst = false,
+  consent: consentMode = 'inline',
+  showGroupTitles,
   lead,
   notice,
   renderRowExtra,
@@ -109,8 +121,12 @@ export const DeviceModels = ({
 }: DeviceModelsProps) => {
   const L = useLabels(over).deviceModels
   const id = useId()
-  const [all, setAll] = useState(showAllAtFirst)
+  const [expanded, setExpanded] = useState<readonly (DeviceModelGroup | 'other')[]>(() =>
+    showAllAtFirst ? [...DEVICE_MODEL_GROUPS, 'other'] : [],
+  )
   const [open, setOpen] = useState<Open>()
+  // What opened the dialog: the focus goes back there when it closes.
+  const opener = useRef<HTMLElement | null>(null)
   const view = useMemo(
     () =>
       deviceModelsView({
@@ -118,40 +134,124 @@ export const DeviceModels = ({
         ...(statuses ? { statuses } : {}),
         ...(statusesRead !== undefined ? { statusesRead } : {}),
         ...(selected ? { selected } : {}),
-        showAll: all,
+        showAll: expanded,
         ...(extraBytes !== undefined ? { extraBytes } : {}),
         ...(limitBytes !== undefined ? { limitBytes } : {}),
       }),
-    [models, statuses, statusesRead, selected, all, extraBytes, limitBytes],
+    [models, statuses, statusesRead, selected, expanded, extraBytes, limitBytes],
   )
   const Heading = `h${headingLevel}` as 'h2'
   const Sub = `h${Math.min(6, headingLevel + 1)}` as 'h3'
-  const short = view.rows.filter((r) => !r.model.more)
-  const more = view.rows.filter((r) => r.model.more)
   const consent = open?.kind === 'consent' ? deviceModelConsent(view, open.id) : undefined
+  const inDialog = consentMode === 'dialog'
 
-  const ask = (row: DeviceModelRowView) => {
+  const ask = (row: DeviceModelRowView, from: HTMLElement) => {
+    opener.current = from
     setOpen({ kind: 'consent', id: row.model.id })
     onConsentOpen?.(row.model.id)
+  }
+  /** Closes the consent; a dialog gives the focus back to the Download that opened it. */
+  const close = () => {
+    setOpen(undefined)
+    const back = opener.current
+    opener.current = null
+    if (inDialog && back?.isConnected) queueMicrotask(() => back.focus())
+  }
+
+  const fitNoteOf = (row: DeviceModelRowView): string | undefined =>
+    row.fit === 'ok'
+      ? undefined
+      : (row.model.fitNote ??
+        {
+          heavy: L.fitHeavy,
+          unknown: L.fitUnknown,
+          'too-big': L.fitTooBig,
+          unsupported: L.fitUnsupported,
+        }[row.fit])
+
+  /**
+   * A model's consent - the same markup in its row and in the dialog: the size, where from, the
+   * host's note, the licence, the fit, the total with it past the limit. Its confirm is the ONE
+   * caller of `onDownload`.
+   */
+  const consentOf = (asking: DeviceModelConsent) => {
+    const row = asking.row
+    const m = row.model
+    const size = L.bytes(m.bytes)
+    const fitNote = fitNoteOf(row)
+    const consentTitleId = `${id}-${m.id}-consent`
+    const text = L.consentText(size)
+    return (
+      <div
+        className="awr-dm__consent"
+        role="group"
+        aria-labelledby={consentTitleId}
+        data-testid="device-consent"
+      >
+        <Sub id={consentTitleId} className="awr-dm__consent-title">
+          {L.consentTitle(m.name)}
+        </Sub>
+        {text ? <p data-testid="device-consent-text">{text}</p> : null}
+        {m.consentNote ? <p data-testid="device-consent-note">{m.consentNote}</p> : null}
+        {hosts && hosts.length > 0 && (
+          <p className="awr-dm__line" data-testid="device-consent-from">
+            {L.consentFrom(hosts.join(', '))}
+          </p>
+        )}
+        {renderConsentExtra?.(row, asking)}
+        {m.licence && (
+          <p className="awr-dm__line" data-testid="device-licence">
+            {L.consentLicence} <LicenceLink licence={m.licence} onCard={L.licenceOnCard} />
+          </p>
+        )}
+        {m.licence?.commercial && (
+          <p
+            className="awr-dm__note"
+            data-testid="device-consent-commercial"
+            data-commercial={m.licence.commercial}
+          >
+            {m.licence.commercial === 'no' ? L.nonCommercial : L.commercialLimited}
+          </p>
+        )}
+        {fitNote && (
+          <p className="awr-dm__note" data-testid="device-consent-fit">
+            {fitNote}
+          </p>
+        )}
+        {asking.overLimit && (
+          <p className="awr-dm__warn" role="alert" data-testid="device-consent-over-limit">
+            {L.overLimitAfter(L.bytes(asking.totalAfter), L.bytes(view.limitBytes))}
+          </p>
+        )}
+        <div className="awr-dm__actions">
+          <button type="button" className="awr-btn" data-awr-cancel="" onClick={close}>
+            {L.cancel}
+          </button>
+          <button
+            type="button"
+            className="awr-btn awr-btn--primary"
+            data-testid="device-consent-ok"
+            disabled={canConfirm ? !canConfirm(row) : false}
+            onClick={() => {
+              close()
+              void onDownload(m.id, asking)
+            }}
+          >
+            {L.consentOk(size)}
+          </button>
+        </div>
+      </div>
+    )
   }
 
   const rowItem = (row: DeviceModelRowView) => {
     const m = row.model
     const status = statuses?.[m.id]
     const size = L.bytes(m.bytes)
-    const asking = consent && consent.row.model.id === m.id ? consent : undefined
+    // Its consent in the row (inline mode only: the dialog is the list's).
+    const asking = !inDialog && consent && consent.row.model.id === m.id ? consent : undefined
     const deleting = open?.kind === 'delete' && open.id === m.id && row.canDelete
-    const fitNote =
-      row.fit === 'ok'
-        ? undefined
-        : (m.fitNote ??
-          {
-            heavy: L.fitHeavy,
-            unknown: L.fitUnknown,
-            'too-big': L.fitTooBig,
-            unsupported: L.fitUnsupported,
-          }[row.fit])
-    const consentTitleId = `${id}-${m.id}-consent`
+    const fitNote = fitNoteOf(row)
     return (
       <li
         key={m.id}
@@ -245,66 +345,7 @@ export const DeviceModels = ({
             </p>
           )}
         {renderRowExtra?.(row)}
-        {asking && (
-          <div
-            className="awr-dm__consent"
-            role="group"
-            aria-labelledby={consentTitleId}
-            data-testid="device-consent"
-          >
-            <Sub id={consentTitleId} className="awr-dm__consent-title">
-              {L.consentTitle(m.name)}
-            </Sub>
-            <p data-testid="device-consent-text">{L.consentText(size)}</p>
-            {hosts && hosts.length > 0 && (
-              <p className="awr-dm__line" data-testid="device-consent-from">
-                {L.consentFrom(hosts.join(', '))}
-              </p>
-            )}
-            {renderConsentExtra?.(row, asking)}
-            {m.licence && (
-              <p className="awr-dm__line" data-testid="device-licence">
-                {L.consentLicence} <LicenceLink licence={m.licence} onCard={L.licenceOnCard} />
-              </p>
-            )}
-            {m.licence?.commercial && (
-              <p
-                className="awr-dm__note"
-                data-testid="device-consent-commercial"
-                data-commercial={m.licence.commercial}
-              >
-                {m.licence.commercial === 'no' ? L.nonCommercial : L.commercialLimited}
-              </p>
-            )}
-            {fitNote && (
-              <p className="awr-dm__note" data-testid="device-consent-fit">
-                {fitNote}
-              </p>
-            )}
-            {asking.overLimit && (
-              <p className="awr-dm__warn" role="alert" data-testid="device-consent-over-limit">
-                {L.overLimitAfter(L.bytes(asking.totalAfter), L.bytes(view.limitBytes))}
-              </p>
-            )}
-            <div className="awr-dm__actions">
-              <button type="button" className="awr-btn" onClick={() => setOpen(undefined)}>
-                {L.cancel}
-              </button>
-              <button
-                type="button"
-                className="awr-btn awr-btn--primary"
-                data-testid="device-consent-ok"
-                disabled={canConfirm ? !canConfirm(row) : false}
-                onClick={() => {
-                  setOpen(undefined)
-                  void onDownload(m.id, asking)
-                }}
-              >
-                {L.consentOk(size)}
-              </button>
-            </div>
-          </div>
-        )}
+        {asking && consentOf(asking)}
         {deleting && onDelete && (
           <div className="awr-dm__confirm" role="group" data-testid="device-delete-dialog">
             <p>{L.deleteAsk(m.name, size)}</p>
@@ -343,7 +384,7 @@ export const DeviceModels = ({
                 type="button"
                 className="awr-btn awr-btn--primary"
                 data-testid="device-download"
-                onClick={() => ask(row)}
+                onClick={(e) => ask(row, e.currentTarget)}
               >
                 {row.resume ? L.resume : L.download}
               </button>
@@ -392,29 +433,82 @@ export const DeviceModels = ({
           {L.overLimit(L.bytes(view.totalBytes), L.bytes(view.limitBytes))}
         </p>
       )}
-      {short.length > 0 && (
-        <ul className="awr-dm__list" role="list" data-testid="device-shortlist">
-          {short.map(rowItem)}
-        </ul>
-      )}
-      {more.length > 0 && (
-        <ul className="awr-dm__list" role="list" data-testid="device-all">
-          {more.map(rowItem)}
-        </ul>
-      )}
-      {(view.hiddenCount > 0 || (all && models.some((m) => m.more))) && (
-        <button
-          type="button"
-          className="awr-btn awr-dm__more"
-          aria-expanded={all}
-          onClick={() => setAll((a) => !a)}
+      {view.groups.map((g) => {
+        const titled = showGroupTitles ?? view.groups.length > 1
+        const groupTitleId = `${id}-group-${g.key}`
+        const short = g.rows.filter((r) => !r.model.more)
+        const more = g.rows.filter((r) => r.model.more)
+        const open = expanded.includes(g.key)
+        return (
+          <section
+            key={g.key}
+            className="awr-dm__group"
+            data-testid={`device-group-${g.key}`}
+            {...(titled ? { 'aria-labelledby': groupTitleId } : {})}
+          >
+            {titled && (
+              <Sub id={groupTitleId} className="awr-dm__group-title">
+                {GROUP_TITLE[g.key](L)}
+              </Sub>
+            )}
+            {short.length > 0 && (
+              <ul className="awr-dm__list" role="list" data-testid="device-shortlist">
+                {short.map(rowItem)}
+              </ul>
+            )}
+            {more.length > 0 && (
+              <ul className="awr-dm__list" role="list" data-testid="device-all">
+                {more.map(rowItem)}
+              </ul>
+            )}
+            {g.hasMore && (g.hiddenCount > 0 || open) && (
+              <button
+                type="button"
+                className="awr-btn awr-dm__more"
+                aria-expanded={open}
+                onClick={() =>
+                  setExpanded((x) => (open ? x.filter((k) => k !== g.key) : [...x, g.key]))
+                }
+              >
+                {open ? L.showFewer : L.showAll}
+              </button>
+            )}
+          </section>
+        )
+      })}
+      {inDialog && consent && (
+        <dialog
+          className="awr-dm__dialog"
+          data-testid="device-consent-dialog"
+          aria-labelledby={`${id}-${consent.row.model.id}-consent`}
+          // Modal at once: the page behind it inert, the focus kept in it (the browser's own trap).
+          ref={(el) => {
+            if (!el || el.open) return
+            el.showModal()
+            el.querySelector<HTMLElement>('[data-awr-cancel]')?.focus()
+          }}
+          onCancel={(e) => {
+            // Esc: the consent closes, nothing is downloaded.
+            e.preventDefault()
+            close()
+          }}
         >
-          {all ? L.showFewer : L.showAll}
-        </button>
+          {consentOf(consent)}
+        </dialog>
       )}
     </section>
   )
 }
+
+const GROUP_TITLE: Record<DeviceModelGroup | 'other', (l: DeviceModelsLabelsOf) => string> = {
+  chat: (l) => l.groupChat,
+  'speech-to-text': (l) => l.groupSpeechToText,
+  'text-to-speech': (l) => l.groupTextToSpeech,
+  embeddings: (l) => l.groupEmbeddings,
+  other: (l) => l.groupOther,
+}
+
+type DeviceModelsLabelsOf = ReturnType<typeof useLabels>['deviceModels']
 
 const LicenceLink = ({
   licence,

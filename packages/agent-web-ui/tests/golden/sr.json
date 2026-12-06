@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Модели на овом уређају заузимају 5.1 GB - више од Ab «1» x. Прегледач може да их обрише када понестане простора; обришите оне које не користите.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Са овим би модели на уређају заузимали 5.1 GB - више од Ab «1» x. Проверите да ли уређај има места.",
  "deviceModels.showAll": "Прикажи све моделе",
- "deviceModels.showFewer": "Прикажи мање модела"
+ "deviceModels.showFewer": "Прикажи мање модела",
+ "deviceModels.groupChat": "Ћаскање",
+ "deviceModels.groupSpeechToText": "Говор у текст",
+ "deviceModels.groupTextToSpeech": "Текст у говор",
+ "deviceModels.groupEmbeddings": "Претрага по значењу",
+ "deviceModels.groupOther": "Остали модели"
 }

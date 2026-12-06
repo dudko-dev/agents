@@ -31,6 +31,7 @@ const MODELS = [
     memoryBytes: 2 * GB,
     notes: ['4-bit'],
     licence: { name: 'Apache-2.0', url: 'https://example.com/apache' },
+    group: 'chat',
   },
   {
     id: 'llama-3b',
@@ -38,6 +39,7 @@ const MODELS = [
     bytes: 1.7 * GB,
     memoryBytes: 2.2 * GB,
     licence: { name: 'Llama 3.2 Community License', url: 'https://example.com/llama' },
+    group: 'chat',
   },
   {
     id: 'qwen-4b',
@@ -50,11 +52,33 @@ const MODELS = [
       url: 'https://example.com/qwen',
       commercial: 'no',
     },
+    group: 'chat',
   },
-  { id: 'llama-8b', name: 'Llama 3.1 8B', bytes: 4.6 * GB, memoryBytes: 5 * GB, fit: 'too-big' },
+  {
+    id: 'llama-8b',
+    name: 'Llama 3.1 8B',
+    bytes: 4.6 * GB,
+    memoryBytes: 5 * GB,
+    fit: 'too-big',
+    group: 'chat',
+  },
+  {
+    id: 'whisper-small',
+    name: 'Whisper small',
+    bytes: 240 * MB,
+    licence: { name: 'Apache-2.0', url: 'https://example.com/apache' },
+    group: 'speech-to-text',
+  },
+  {
+    id: 'e5-small',
+    name: 'multilingual-e5-small',
+    bytes: 129 * MB,
+    licence: { name: 'MIT', url: 'https://example.com/mit' },
+    group: 'embeddings',
+  },
 ]
 
-const devicePage = (theme = '') => `<!doctype html>
+const devicePage = (theme = '', consent: 'inline' | 'dialog' = 'inline') => `<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -82,7 +106,7 @@ const devicePage = (theme = '') => `<!doctype html>
       })
       el.addEventListener('dd-device-delete', (e) => { statuses[e.detail.id] = { phase: 'absent' }; draw() })
       el.models = ${JSON.stringify(MODELS)}
-      el.options = { hosts: ['models.example.test'] }
+      el.options = { hosts: ['models.example.test'], consent: '${consent}' }
       draw()
     </script>
   </head>
@@ -224,3 +248,88 @@ for (const theme of ['light', 'dark'] as const) {
     }
   })
 }
+
+test('the sections: chat, speech to text, embeddings - each titled, in that order', async ({
+  page,
+}) => {
+  site.page('device-groups.html', devicePage())
+  await page.goto(site.url('device-groups.html'))
+  const list = page.locator('#models')
+  const titles = await list.locator('.awr-dm__group-title').allTextContents()
+  expect(titles).toEqual(['Chat', 'Speech to text', 'Search by meaning'])
+  await expect(list.getByTestId('device-group-speech-to-text')).toContainText('Whisper small')
+})
+
+test('consent "dialog": a modal - focus kept in it, Esc closes it with nothing fired; only its confirm fires the download', async ({
+  page,
+}) => {
+  const hits: string[] = []
+  await page.route(`${MODEL_HOST}/**`, (route) => {
+    hits.push(route.request().url())
+    return route.fulfill({
+      status: 200,
+      body: 'w',
+      headers: { 'access-control-allow-origin': '*' },
+    })
+  })
+  site.page('device-dialog.html', devicePage('', 'dialog'))
+  await page.goto(site.url('device-dialog.html'))
+  const list = page.locator('#models')
+  const llama = list.locator('[data-device-model="llama-3b"]')
+  await llama.getByTestId('device-download').click()
+  const dialog = list.getByTestId('device-consent-dialog')
+  await expect(dialog).toBeVisible()
+  // Not in the row: the dialog holds the consent.
+  await expect(llama.getByTestId('device-consent')).toHaveCount(0)
+  await expect(dialog.getByTestId('device-consent')).toContainText('1.7 GB will be downloaded')
+  const inDialog = () =>
+    page.evaluate(() => {
+      const host = document.getElementById('models')!
+      const active = host.shadowRoot!.activeElement
+      return !!active?.closest('dialog')
+    })
+  expect(await inDialog()).toBe(true)
+  // The focus stays in the dialog however far Tab goes.
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab')
+    if (!(await inDialog())) {
+      // The browser's own chrome may take one Tab; the page behind is inert, never focused.
+      const outside = await page.evaluate(() => {
+        const host = document.getElementById('models')!
+        const a = host.shadowRoot!.activeElement
+        return a ? a.outerHTML.slice(0, 80) : null
+      })
+      expect(outside).toBeNull()
+    }
+  }
+  // Esc: closed, nothing fired, nothing fetched, the focus back on Download.
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.waitForTimeout(200)
+  expect(hits).toEqual([])
+  const fired = () =>
+    page.evaluate(() =>
+      (window as unknown as { events: { name: string }[] }).events
+        .map((e) => e.name)
+        .filter((n) => n === 'dd-device-download'),
+    )
+  expect(await fired()).toEqual([])
+  await expect(llama.getByTestId('device-download')).toBeFocused()
+  // Cancel the same.
+  await llama.getByTestId('device-download').click()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  expect(await fired()).toEqual([])
+  // The confirm: one download, then the model on the device.
+  await llama.getByTestId('device-download').click()
+  if (process.env.DEVICE_RENDERS)
+    for (const width of [1280, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 })
+      await page.screenshot({
+        path: join(process.env.DEVICE_RENDERS, `devmodels-element-dialog-light-${width}.png`),
+      })
+    }
+  await dialog.getByTestId('device-consent-ok').click()
+  await expect(llama).toContainText('On the device')
+  expect(await fired()).toEqual(['dd-device-download'])
+  expect(hits).toEqual([`${MODEL_HOST}/llama-3b/weights.bin`])
+})

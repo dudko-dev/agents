@@ -392,4 +392,9 @@ export const catalog = {
     'With this one, the models on this device would take {total} - more than {limit}. Check that the device has room.',
   'dm.showFewer': 'Show fewer models',
   'dm.selected': 'Chosen',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Speech to text',
+  'dm.groupTextToSpeech': 'Text to speech',
+  'dm.groupEmbeddings': 'Search by meaning',
+  'dm.groupOther': 'Other models',
 } satisfies Record<string, AgentLabelEntry>

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Modellene på denne enheten tar 5.1 GB - mer enn Ab «1» x. Nettleseren kan slette dem når plassen blir knapp; slett dem du ikke bruker.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Med denne ville modellene på enheten ta 5.1 GB - mer enn Ab «1» x. Sjekk at enheten har plass.",
  "deviceModels.showAll": "Vis alle modeller",
- "deviceModels.showFewer": "Vis færre modeller"
+ "deviceModels.showFewer": "Vis færre modeller",
+ "deviceModels.groupChat": "Chat",
+ "deviceModels.groupSpeechToText": "Tale til tekst",
+ "deviceModels.groupTextToSpeech": "Tekst til tale",
+ "deviceModels.groupEmbeddings": "Søk etter betydning",
+ "deviceModels.groupOther": "Andre modeller"
 }

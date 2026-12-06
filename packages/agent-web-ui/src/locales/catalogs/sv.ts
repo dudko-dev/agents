@@ -394,4 +394,9 @@ export const catalog: AgentLabelCatalog = {
     'Med den här skulle modellerna på enheten ta {total} - mer än {limit}. Kontrollera att enheten har plats.',
   'dm.showFewer': 'Visa färre modeller',
   'dm.selected': 'Vald',
+  'dm.groupChat': 'Chatt',
+  'dm.groupSpeechToText': 'Tal till text',
+  'dm.groupTextToSpeech': 'Text till tal',
+  'dm.groupEmbeddings': 'Sökning efter betydelse',
+  'dm.groupOther': 'Andra modeller',
 }

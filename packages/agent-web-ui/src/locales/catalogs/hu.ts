@@ -401,4 +401,9 @@ export const catalog: AgentLabelCatalog = {
     'Ezzel együtt az eszköz modelljei {total} helyet foglalnának - többet, mint {limit}. Ellenőrizze, van-e hely az eszközön.',
   'dm.showFewer': 'Kevesebb modell',
   'dm.selected': 'Kiválasztva',
+  'dm.groupChat': 'Csevegés',
+  'dm.groupSpeechToText': 'Beszédből szöveg',
+  'dm.groupTextToSpeech': 'Szövegfelolvasás',
+  'dm.groupEmbeddings': 'Keresés jelentés szerint',
+  'dm.groupOther': 'További modellek',
 }

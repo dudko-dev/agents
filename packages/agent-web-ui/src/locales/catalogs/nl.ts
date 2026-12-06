@@ -406,4 +406,9 @@ export const catalog: AgentLabelCatalog = {
     'Met dit model zouden de modellen op het apparaat {total} innemen - meer dan {limit}. Controleer of het apparaat ruimte heeft.',
   'dm.showFewer': 'Minder modellen tonen',
   'dm.selected': 'Gekozen',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Spraak naar tekst',
+  'dm.groupTextToSpeech': 'Tekst naar spraak',
+  'dm.groupEmbeddings': 'Zoeken op betekenis',
+  'dm.groupOther': 'Andere modellen',
 }

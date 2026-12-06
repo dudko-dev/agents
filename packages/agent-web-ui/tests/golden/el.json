@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Τα μοντέλα σε αυτή τη συσκευή πιάνουν 5.1 GB - περισσότερο από Ab «1» x. Το πρόγραμμα περιήγησης μπορεί να τα διαγράψει όταν λείψει χώρος· διαγράψτε όσα δεν χρησιμοποιείτε.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Με αυτό, τα μοντέλα στη συσκευή θα έπιαναν 5.1 GB - περισσότερο από Ab «1» x. Ελέγξτε ότι η συσκευή έχει χώρο.",
  "deviceModels.showAll": "Εμφάνιση όλων των μοντέλων",
- "deviceModels.showFewer": "Λιγότερα μοντέλα"
+ "deviceModels.showFewer": "Λιγότερα μοντέλα",
+ "deviceModels.groupChat": "Συνομιλία",
+ "deviceModels.groupSpeechToText": "Ομιλία σε κείμενο",
+ "deviceModels.groupTextToSpeech": "Κείμενο σε ομιλία",
+ "deviceModels.groupEmbeddings": "Αναζήτηση με βάση το νόημα",
+ "deviceModels.groupOther": "Άλλα μοντέλα"
 }

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Kay aparatopi modelokunaqa 5.1 GB hap’inku - Ab «1» x-manta aswan. Wamp’uyqa qulluchinmanmi mana tiyana kaqtin; mana llamk’achisqaykikunata qulluchiy.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Kaywan, aparatopi modelokunaqa 5.1 GB hap’inkuman - Ab «1» x-manta aswan. Qhaway aparatopi tiyana kasqanta.",
  "deviceModels.showAll": "Llapan modelokunata qawachiy",
- "deviceModels.showFewer": "Aswan pisi modelokunata rikuchiy"
+ "deviceModels.showFewer": "Aswan pisi modelokunata rikuchiy",
+ "deviceModels.groupChat": "Rimanakuy",
+ "deviceModels.groupSpeechToText": "Rimaymanta qillqaman",
+ "deviceModels.groupTextToSpeech": "Qillqamanta rimayman",
+ "deviceModels.groupEmbeddings": "Ima niyasqanman hina maskay",
+ "deviceModels.groupOther": "Huk modelokuna"
 }

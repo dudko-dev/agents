@@ -709,6 +709,12 @@ export interface DeviceModelsLabels {
   overLimitAfter: (total: string, limit: string) => string
   showAll: string
   showFewer: string
+  /** The sections' headings (when the list has more than one). */
+  groupChat: string
+  groupSpeechToText: string
+  groupTextToSpeech: string
+  groupEmbeddings: string
+  groupOther: string
 }
 
 /** A model's size: kB, MB, GB (1,024 per step, as browsers' storage pages count). */
@@ -1282,6 +1288,11 @@ export const defaultLabels: AgentLabels = {
       `With this one, the models on this device would take ${total} - more than ${limit}. Check that the device has room.`,
     showAll: 'Show all models',
     showFewer: 'Show fewer models',
+    groupChat: 'Chat',
+    groupSpeechToText: 'Speech to text',
+    groupTextToSpeech: 'Text to speech',
+    groupEmbeddings: 'Search by meaning',
+    groupOther: 'Other models',
   },
 }
 

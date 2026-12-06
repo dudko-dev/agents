@@ -610,6 +610,11 @@ export const ES_LABELS: AgentLabels = {
       `Con este, los modelos del dispositivo ocuparían ${total}, más de ${limit}. Compruebe que haya espacio.`,
     showAll: 'Mostrar todos los modelos',
     showFewer: 'Mostrar menos modelos',
+    groupChat: 'Chat',
+    groupSpeechToText: 'Voz a texto',
+    groupTextToSpeech: 'Texto a voz',
+    groupEmbeddings: 'Búsqueda por significado',
+    groupOther: 'Otros modelos',
   },
 }
 
@@ -1205,6 +1210,11 @@ export const DE_LABELS: AgentLabels = {
       `Mit diesem würden die Modelle auf dem Gerät ${total} belegen - mehr als ${limit}. Prüfen Sie, ob genug Platz ist.`,
     showAll: 'Alle Modelle zeigen',
     showFewer: 'Weniger Modelle zeigen',
+    groupChat: 'Chat',
+    groupSpeechToText: 'Sprache zu Text',
+    groupTextToSpeech: 'Text zu Sprache',
+    groupEmbeddings: 'Suche nach Bedeutung',
+    groupOther: 'Weitere Modelle',
   },
 }
 

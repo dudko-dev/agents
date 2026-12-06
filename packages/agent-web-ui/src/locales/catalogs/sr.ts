@@ -408,4 +408,9 @@ export const catalog: AgentLabelCatalog = {
     'Са овим би модели на уређају заузимали {total} - више од {limit}. Проверите да ли уређај има места.',
   'dm.showFewer': 'Прикажи мање модела',
   'dm.selected': 'Изабрано',
+  'dm.groupChat': 'Ћаскање',
+  'dm.groupSpeechToText': 'Говор у текст',
+  'dm.groupTextToSpeech': 'Текст у говор',
+  'dm.groupEmbeddings': 'Претрага по значењу',
+  'dm.groupOther': 'Остали модели',
 }

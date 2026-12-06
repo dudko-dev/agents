@@ -409,4 +409,9 @@ export const catalog: AgentLabelCatalog = {
     'Με αυτό, τα μοντέλα στη συσκευή θα έπιαναν {total} - περισσότερο από {limit}. Ελέγξτε ότι η συσκευή έχει χώρο.',
   'dm.showFewer': 'Λιγότερα μοντέλα',
   'dm.selected': 'Επιλεγμένο',
+  'dm.groupChat': 'Συνομιλία',
+  'dm.groupSpeechToText': 'Ομιλία σε κείμενο',
+  'dm.groupTextToSpeech': 'Κείμενο σε ομιλία',
+  'dm.groupEmbeddings': 'Αναζήτηση με βάση το νόημα',
+  'dm.groupOther': 'Άλλα μοντέλα',
 }

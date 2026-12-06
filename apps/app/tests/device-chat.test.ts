@@ -121,7 +121,7 @@ describe('the catalogue', () => {
     assert.equal(chat.filter((r) => r.integrity).length, 0)
   })
 
-  test('the short list: six models of the catalogue, both builds, each with its licence named', () => {
+  test('the short list: six models of about 4B and up (no tiny chat model), both builds, each with its licence named', () => {
     assert.equal(SHORTLIST.length, 6)
     for (const p of SHORTLIST) {
       const f16 = recordOf(p.f16)
@@ -129,8 +129,10 @@ describe('the catalogue', () => {
       assert.ok(f16 && f32, p.key)
       assert.equal(f16.f16, true, p.f16)
       assert.equal(f32.f16, false, p.f32)
-      // Common hardware: at most ~3.7 GB of GPU memory, a 4k window.
-      assert.ok(f16.vram < 4000 && f32.vram < 6000, p.key)
+      // Big enough to drive the agent (the owner's call: no tiny chat model), small enough for a
+      // desktop GPU: 3.4 to 6.5 GB of GPU memory in 16-bit.
+      assert.ok(f16.vram >= 3400 && f16.vram < 6500 && f32.vram < 8000, p.key)
+      assert.doesNotMatch(p.f16, /-(0\.\d|1|1\.\d|2|3)B-/, `${p.key}: not a tiny model`)
       for (const r of [f16, f32]) {
         const l = licenceOf(r)
         assert.match(l.url, /^https:\/\//, r.id)
@@ -138,19 +140,21 @@ describe('the catalogue', () => {
         assert.equal(l.commercial, undefined, `${r.id}: commercial use allowed`)
       }
     }
-    // Two of them on a phone whose browser says nothing of its memory.
-    assert.equal(shortlistRows(PHONE).filter((r) => r.fit === 'ok').length, 2)
+    // None of them on a phone whose browser says nothing of its memory (the small ones are under
+    // "Show all" there).
+    assert.equal(shortlistRows(PHONE).filter((r) => r.fit === 'ok').length, 0)
+    assert.ok(otherRows(PHONE).some((r) => r.fit === 'ok'))
     // Qwen2.5 3B is under Qwen's research licence, not Apache: not on the short list.
     assert.ok(!SHORTLIST.some((p) => /Qwen2\.5-3B/.test(p.f16)))
     assert.deepEqual(
       SHORTLIST.map((p) => licenceOf(recordOf(p.f16)!).name),
       [
         'Apache-2.0',
-        'Apache-2.0',
-        'Gemma Terms of Use',
-        'Llama 3.2 Community License',
-        'Apache-2.0',
         'MIT',
+        'Apache-2.0',
+        'Llama 3.1 Community License',
+        'Apache-2.0',
+        'Apache-2.0',
       ],
     )
   })
@@ -601,7 +605,7 @@ describe('the download gate (the worker’s fetch)', () => {
     assert.equal(ui.match(/void download\(/g)?.length, 1)
     assert.match(
       ui,
-      /onDownload=\{\(id\) => \{\s+const row = byId\.get\(id\)\s+if \(row\) void download\(row\)\s+\}\}/,
+      /onDownload=\{\(id\) => \{\s+const row = byId\.get\(id\)\s+if \(row\) void download\(row\)\s+else if \(odIds\.has\(id\)\) odRows\.onDownload\(id\)\s+\}\}/,
     )
     assert.match(read('device-chat/client.ts'), /t: 'load', id, modelId, download: true/)
     // Nothing else of the app sends `download: true`.

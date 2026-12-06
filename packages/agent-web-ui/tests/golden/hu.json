@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Az eszközön lévő modellek 5.1 GB helyet foglalnak - többet, mint Ab «1» x. A böngésző törölheti őket, ha fogy a hely; törölje azokat, amelyeket nem használ.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Ezzel együtt az eszköz modelljei 5.1 GB helyet foglalnának - többet, mint Ab «1» x. Ellenőrizze, van-e hely az eszközön.",
  "deviceModels.showAll": "Az összes modell",
- "deviceModels.showFewer": "Kevesebb modell"
+ "deviceModels.showFewer": "Kevesebb modell",
+ "deviceModels.groupChat": "Csevegés",
+ "deviceModels.groupSpeechToText": "Beszédből szöveg",
+ "deviceModels.groupTextToSpeech": "Szövegfelolvasás",
+ "deviceModels.groupEmbeddings": "Keresés jelentés szerint",
+ "deviceModels.groupOther": "További modellek"
 }

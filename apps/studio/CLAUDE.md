@@ -35,7 +35,8 @@
   React package's `useWebLLMModel` with `src/device-model.ts` (literal dynamic imports), listed by the
   React package's `<DeviceModels>` (`DeviceModelList` in `LocalStudio.tsx`: size, licence, fit by
   `deviceModelFitOf`, the chosen one marked; `styles.css` imported for it, `.awr-dm` on the
-  palette) and loaded only after its consent's "Download … and load" (the size stated), each model's
+  palette; its consent in a DIALOG - `consent="dialog"`, the sidebar is narrow -; about 4B and up)
+  and loaded only after its consent's "Download … and load" (the size stated), each model's
   licence linked beside it (and on the site's /terms/). The
   examples (`src/examples.ts`) are business cases (fictional samples, a deliverable each; the website
   generator is the nine-step chain); `tests/examples.test.ts` validates every graph, runs each with one

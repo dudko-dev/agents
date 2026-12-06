@@ -57,6 +57,10 @@ its own.
     `labelOf` (= `nameOf` + bracketed tags for a non-4-bit or `-1k` build), derived from the id,
     never the id itself; `buildOf` for the row's note (`device.bits`, `device.window1k`,
     `device.math32`). The test holds every name free of the build and unique on every GPU.
+    The short list is about 4B and up (the owner's call of 2026-12-06: a tiny chat model cannot
+    drive the agent's tool calls) - Qwen3 4B / 8B, Qwen3.5 4B / 9B, Phi-4 mini, Llama 3.1 8B; the
+    smaller ones are under "Show all" only (a device that does not say its memory gets none of the
+    short list).
   - Licences are what each model's Hugging Face card says, READ, never recalled: `licence-data.ts`
     is GENERATED (`node scripts/webllm-licences.mjs`: `https://huggingface.co/api/models/<repo>
     ?expand[]=cardData` of the MLC repository, else of the `base_model` its card names, else of
@@ -740,7 +744,12 @@ its own.
   overrides), downloads and every guard; the component asks in the row before a download (only its
   confirm calls `onDownload`) and before a deletion, and warns past 5 GB (the chat's screen counts
   #178's models on the device too, `extraBytes`; its limit is `5e9`, as it writes sizes by
-  thousands). Two features still, two caches - the total is only read.
+  thousands). Two features still, two caches. The "Models on this device" screen
+  is ONE grouped list (`group`: Chat - WebLLM -, Speech to text - Whisper -, Search by meaning -
+  e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. No text to
+  speech group: the app has no on-device speech engine (Kokoro / Qwen3-TTS / VoxCPM 2 would need
+  one - the PR says what).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that

@@ -394,4 +394,9 @@ export const catalog: AgentLabelCatalog = {
     'Kóva ndive, umi modelo mba’e’okápe oipyhýta {total} - hetave {limit}-gui. Ehecha oĩpa tenda mba’e’okápe.',
   'dm.showFewer': 'Ehechauka sa’ive modelo',
   'dm.selected': 'Poravopyre',
+  'dm.groupChat': 'Ñomongeta',
+  'dm.groupSpeechToText': "Ñe'ẽ jehai",
+  'dm.groupTextToSpeech': 'Moñe’ẽrã ñe’ẽme',
+  'dm.groupEmbeddings': 'Jeheka he’iséicha',
+  'dm.groupOther': 'Ambue modelo',
 }

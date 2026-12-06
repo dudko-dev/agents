@@ -400,4 +400,9 @@ export const catalog: AgentLabelCatalog = {
     'Me këtë, modelet në pajisje do të zinin {total} - më shumë se {limit}. Kontrolloni që pajisja ka hapësirë.',
   'dm.showFewer': 'Shfaq më pak modele',
   'dm.selected': 'E zgjedhur',
+  'dm.groupChat': 'Bisedë',
+  'dm.groupSpeechToText': 'Nga zëri në tekst',
+  'dm.groupTextToSpeech': 'Tekst në të folur',
+  'dm.groupEmbeddings': 'Kërkim sipas kuptimit',
+  'dm.groupOther': 'Modele të tjera',
 }

@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Tämän laitteen mallit vievät 5.1 GB - enemmän kuin Ab «1» x. Selain voi poistaa ne, kun tila loppuu; poista ne, joita et käytä.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Tämän kanssa laitteen mallit veisivät 5.1 GB - enemmän kuin Ab «1» x. Tarkista, että laitteessa on tilaa.",
  "deviceModels.showAll": "Näytä kaikki mallit",
- "deviceModels.showFewer": "Näytä vähemmän malleja"
+ "deviceModels.showFewer": "Näytä vähemmän malleja",
+ "deviceModels.groupChat": "Keskustelu",
+ "deviceModels.groupSpeechToText": "Puhe tekstiksi",
+ "deviceModels.groupTextToSpeech": "Tekstistä puheeksi",
+ "deviceModels.groupEmbeddings": "Haku merkityksen mukaan",
+ "deviceModels.groupOther": "Muut mallit"
 }

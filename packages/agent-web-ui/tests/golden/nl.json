@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "De modellen op dit apparaat nemen 5.1 GB in - meer dan Ab «1» x. De browser kan ze verwijderen als de ruimte opraakt; verwijder de modellen die je niet gebruikt.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Met dit model zouden de modellen op het apparaat 5.1 GB innemen - meer dan Ab «1» x. Controleer of het apparaat ruimte heeft.",
  "deviceModels.showAll": "Alle modellen tonen",
- "deviceModels.showFewer": "Minder modellen tonen"
+ "deviceModels.showFewer": "Minder modellen tonen",
+ "deviceModels.groupChat": "Chat",
+ "deviceModels.groupSpeechToText": "Spraak naar tekst",
+ "deviceModels.groupTextToSpeech": "Tekst naar spraak",
+ "deviceModels.groupEmbeddings": "Zoeken op betekenis",
+ "deviceModels.groupOther": "Andere modellen"
 }

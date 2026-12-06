@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Umi modelo ko mba’e’okápe oipyhy 5.1 GB - hetave Ab «1» x-gui. Kundahára ikatu ombogue chupekuéra ndaipóri jave tenda; embogue umi ndereipurúiva.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Kóva ndive, umi modelo mba’e’okápe oipyhýta 5.1 GB - hetave Ab «1» x-gui. Ehecha oĩpa tenda mba’e’okápe.",
  "deviceModels.showAll": "Ehechauka opaite modelo",
- "deviceModels.showFewer": "Ehechauka sa’ive modelo"
+ "deviceModels.showFewer": "Ehechauka sa’ive modelo",
+ "deviceModels.groupChat": "Ñomongeta",
+ "deviceModels.groupSpeechToText": "Ñe'ẽ jehai",
+ "deviceModels.groupTextToSpeech": "Moñe’ẽrã ñe’ẽme",
+ "deviceModels.groupEmbeddings": "Jeheka he’iséicha",
+ "deviceModels.groupOther": "Ambue modelo"
 }

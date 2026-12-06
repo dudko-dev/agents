@@ -39,6 +39,21 @@ export type DeviceModelPhase =
 /** What the browser answered to `navigator.storage.persist()` after a download. */
 export type DeviceModelPersistence = 'kept' | 'may-evict' | 'unknown'
 
+/**
+ * What a model is for - each its own section of the list, in this order: chat models (that drive
+ * the agent), speech to text, text to speech, embeddings (search by meaning). A model with none is
+ * in a last section of its own (`other`).
+ */
+export type DeviceModelGroup = 'chat' | 'speech-to-text' | 'text-to-speech' | 'embeddings'
+
+/** The sections' order. */
+export const DEVICE_MODEL_GROUPS: readonly DeviceModelGroup[] = [
+  'chat',
+  'speech-to-text',
+  'text-to-speech',
+  'embeddings',
+]
+
 /** A model's licence: what its card says, linked; `commercial` when it forbids or limits that. */
 export interface DeviceModelLicence {
   /** Its name (`Apache-2.0`, `Llama 3.2 Community License`); none: the card is linked. */
@@ -70,6 +85,13 @@ export interface DeviceModelInfo {
   notes?: readonly string[]
   /** Listed under "Show all" only (the short list is the rest). */
   more?: boolean
+  /** Its section (see `DeviceModelGroup`). */
+  group?: DeviceModelGroup
+  /**
+   * The host's own words in the model's consent (what is sent where, say), after the component's
+   * `consentText` - a host whose rows differ says each row's here.
+   */
+  consentNote?: string
 }
 
 /** A model's state on this device, as the host reads it. */
@@ -107,11 +129,25 @@ export interface DeviceModelRowView {
   canDelete: boolean
 }
 
+/** One section of the list: a group's rows (`group` undefined: the models with none). */
+export interface DeviceModelsGroupView {
+  /** The group, or `other` for the models with none. */
+  key: DeviceModelGroup | 'other'
+  /** The rows shown, the short list first. */
+  rows: DeviceModelRowView[]
+  /** Rows of this group under "Show all" not shown now. */
+  hiddenCount: number
+  /** This group has rows under "Show all" (shown or not): it has the button. */
+  hasMore: boolean
+}
+
 export interface DeviceModelsView {
   /** The rows shown: the short list, and the rest when `showAll` (or when on the device / selected). */
   rows: DeviceModelRowView[]
   /** Rows under "Show all" not shown now (0: no "Show all" button). */
   hiddenCount: number
+  /** The rows by section, in `DEVICE_MODEL_GROUPS`' order (empty sections left out). */
+  groups: DeviceModelsGroupView[]
   /** A download is under way (every other Download waits). */
   busy: boolean
   /** Bytes of the models on the device (whole, partial or downloading) + `extraBytes`. */
@@ -133,8 +169,8 @@ export interface DeviceModelsViewInput {
   statusesRead?: boolean
   /** Ids the host marked as chosen: they count towards the total, and are always shown. */
   selected?: readonly string[]
-  /** Show the models marked `more` too. */
-  showAll?: boolean
+  /** Show the models marked `more` too - all of them, or of these sections (`other` included). */
+  showAll?: boolean | readonly (DeviceModelGroup | 'other')[]
   /** Bytes of other models on this device the host knows of (another feature's), counted too. */
   extraBytes?: number
   /** The warning's threshold (default `DEVICE_MODELS_WARN_BYTES`). */
@@ -203,13 +239,31 @@ export const deviceModelsView = (input: DeviceModelsViewInput): DeviceModelsView
   })
   // The short list, and what "Show all" holds - but a model on the device, coming, or chosen is
   // never hidden behind it.
+  const open = (r: DeviceModelRowView) =>
+    input.showAll === true ||
+    (Array.isArray(input.showAll) && input.showAll.includes(r.model.group ?? 'other'))
   const keep = (r: DeviceModelRowView) =>
-    !r.model.more || input.showAll || r.selected || deviceModelCounts(r.phase)
+    !r.model.more || open(r) || r.selected || deviceModelCounts(r.phase)
   const rows = all.filter(keep)
+  const keys = [...DEVICE_MODEL_GROUPS, 'other'] as const
+  const groups: DeviceModelsGroupView[] = keys
+    .map((key) => {
+      const mine = all.filter((r) => (r.model.group ?? 'other') === key)
+      const shown = mine.filter(keep)
+      return {
+        key,
+        // The short list first, then what "Show all" holds, each in the host's order.
+        rows: [...shown.filter((r) => !r.model.more), ...shown.filter((r) => r.model.more)],
+        hiddenCount: mine.length - shown.length,
+        hasMore: mine.some((r) => r.model.more),
+      }
+    })
+    .filter((g) => g.rows.length > 0 || g.hiddenCount > 0)
   const totalBytes = onDeviceBytes + selectedBytes
   return {
     rows,
     hiddenCount: all.length - rows.length,
+    groups,
     busy,
     onDeviceBytes,
     selectedBytes,

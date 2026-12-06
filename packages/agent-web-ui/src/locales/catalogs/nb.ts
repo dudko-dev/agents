@@ -389,4 +389,9 @@ export const catalog: AgentLabelCatalog = {
     'Med denne ville modellene på enheten ta {total} - mer enn {limit}. Sjekk at enheten har plass.',
   'dm.showFewer': 'Vis færre modeller',
   'dm.selected': 'Valgt',
+  'dm.groupChat': 'Chat',
+  'dm.groupSpeechToText': 'Tale til tekst',
+  'dm.groupTextToSpeech': 'Tekst til tale',
+  'dm.groupEmbeddings': 'Søk etter betydning',
+  'dm.groupOther': 'Andre modeller',
 }

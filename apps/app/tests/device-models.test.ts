@@ -1164,7 +1164,11 @@ describe('the choice: saved at turn-on, never changed by itself', () => {
     // confirm calls `onDelete` - its tests/device-models.test.ts), in the app's words.
     const ui = src('ui/settings/DeviceModel.tsx')
     assert.equal(ui.match(/deleteDeviceModel\(/g)?.length, 1)
-    assert.match(ui, /onDelete=\{\(\) => deleteDeviceModel\(id\)\}/)
+    assert.match(
+      ui,
+      /onDelete: async \(id\) => \{\s+if \(isDeviceModelId\(id\)\) await deleteDeviceModel\(id\)/,
+    )
+    assert.match(ui, /onDelete=\{rows\.onDelete\}/)
     assert.match(ui, /'od\.deleteAskSearch' : 'od\.deleteAskVoice'/)
     assert.match(en['od.deleteAskSearch'], /Search by meaning turns off/)
   })

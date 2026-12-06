@@ -422,4 +422,9 @@ export const catalog: AgentLabelCatalog = {
     'Amb aquest, els models del dispositiu ocuparien {total} - més de {limit}. Comproveu que el dispositiu tingui espai.',
   'dm.showFewer': 'Mostra menys models',
   'dm.selected': 'Triat',
+  'dm.groupChat': 'Xat',
+  'dm.groupSpeechToText': 'De veu a text',
+  'dm.groupTextToSpeech': 'Text a veu',
+  'dm.groupEmbeddings': 'Cerca per significat',
+  'dm.groupOther': 'Altres models',
 }

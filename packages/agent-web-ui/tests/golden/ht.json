@@ -843,5 +843,10 @@
  "deviceModels.overLimit([\"5.1 GB\",\"Ab «1» x\"])": "Modèl yo sou aparèy sa a pran 5.1 GB - plis pase Ab «1» x. Navigatè a ka efase yo lè espas manke; efase sa ou pa itilize yo.",
  "deviceModels.overLimitAfter([\"5.1 GB\",\"Ab «1» x\"])": "Avèk sa a, modèl yo sou aparèy la ta pran 5.1 GB - plis pase Ab «1» x. Verifye aparèy la gen espas.",
  "deviceModels.showAll": "Montre tout modèl yo",
- "deviceModels.showFewer": "Montre mwens modèl"
+ "deviceModels.showFewer": "Montre mwens modèl",
+ "deviceModels.groupChat": "Chat",
+ "deviceModels.groupSpeechToText": "Vwa an tèks",
+ "deviceModels.groupTextToSpeech": "Tèks an vwa",
+ "deviceModels.groupEmbeddings": "Rechèch pa sans",
+ "deviceModels.groupOther": "Lòt modèl"
 }
