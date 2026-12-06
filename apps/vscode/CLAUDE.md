@@ -10,8 +10,7 @@ git and runs commands and tests, every change and every command asked in the cha
 shown in VS Code's diff first, a command as its exact line); the Problems panel and the code's
 symbols / outline / references / definitions / implementations / call hierarchy (read-only); an
 opt-in code index searched by meaning (`search_code_semantic`); `/review` (one read-only turn,
-findings as comments; **Agent: Review Changes** sends it) - the chat has no modes; a project's
-conventions (instructions, skills, `.claude` permissions)
+findings as comments; **Agent: Review Changes** sends it) - the chat has no modes; a project's conventions (instructions, skills, `.claude` permissions)
 and, on request, the editor's context; a quick start IN the chat (provider buttons, the key pasted
 there, the model picked from the provider's own listing), a model chip and a settings panel in its
 header; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
@@ -48,7 +47,7 @@ change it with the code.
   workspace-relative paths only, no `..`, the REAL path inside the folder (symlinks), the deny list
   on the asked AND the real path and in listing / search, bounded results, the data note on every
   result with the workspace's text, every tool `markReadOnly`, the agent in `toolApproval.mode:
-'read-only'` unless the next point says otherwise. Each guard has a test and a mutation check -
+  'read-only'` unless the next point says otherwise. Each guard has a test and a mutation check -
   keep it so, and list the ones you touch in the PR.
 - **Security boundary: writes** (`src/tools/write-paths.ts`, `write-tools.ts`): the reading guard
   first, then the deepest existing folder really inside, never through a symbolic link, never the

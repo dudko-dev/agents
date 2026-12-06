@@ -170,6 +170,17 @@ export type PipelineEvent =
       usage?: PipelineUsage
     }
   | { type: 'pipeline.node.failed'; nodeId: string; visit: number; error: string }
+  // The host's check after the node's agent answered found problems (createPipeline's
+  // `checkNode`): `attempt` 1 is the first answer; `retrying` - the agent is asked again with them,
+  // else they are put under the node's output.
+  | {
+      type: 'pipeline.node.checked'
+      nodeId: string
+      visit: number
+      problems: string[]
+      attempt: number
+      retrying: boolean
+    }
   // An activation a cap refused: the node does not start.
   | {
       type: 'pipeline.node.skipped'
@@ -1050,6 +1061,43 @@ export const renderPipelineNodeInput = (input: PipelineNodeInput): string => {
   if (input.visit > 1) parts.push(`(This is visit ${input.visit} of this step.)`)
   return parts.join('\n\n')
 }
+
+// The check after a node answered (`checkNode` of createPipeline): what the host found the answer
+// lacks - a file the node had to write that is not there, say. At most this many problems, each
+// one line of at most this many characters, are kept.
+export const PIPELINE_CHECK_LIMITS = { maxProblems: 20, maxProblemChars: 500 } as const
+
+// The problems a `checkNode` returned, made safe to put in a prompt: strings only, one line each,
+// trimmed, clipped, empty ones dropped, at most `maxProblems`.
+export const normalizePipelineProblems = (problems: unknown): string[] => {
+  if (!Array.isArray(problems)) return []
+  const out: string[] = []
+  for (const p of problems) {
+    if (typeof p !== 'string') continue
+    const line = p.replace(/\s+/g, ' ').trim().slice(0, PIPELINE_CHECK_LIMITS.maxProblemChars)
+    if (line) out.push(line)
+    if (out.length >= PIPELINE_CHECK_LIMITS.maxProblems) break
+  }
+  return out
+}
+
+// The request of a node's visit asked again after the check found problems: the same input, then
+// what is still not done - a fact the host checked, which wins over what the earlier answer said.
+export const renderPipelineCheckRequest = (request: string, problems: string[]): string =>
+  `${request}\n\nYour previous answer to this step was CHECKED, and the work is not done - whatever that answer said:\n${problems
+    .map((p) => `- ${p}`)
+    .join(
+      '\n',
+    )}\nDo exactly this work now with your tools (a long file in several smaller writes), check that it is really there, then answer again.`
+
+// The answer of a visit that is still not done after its last check: the problems follow it, so the
+// route call and the next step see the facts and not only the claim.
+export const withPipelineCheckNote = (text: string, problems: string[]): string =>
+  problems.length
+    ? `${text}\n\n[Checked after this step - NOT done, whatever is said above:\n${problems
+        .map((p) => `- ${p}`)
+        .join('\n')}]`
+    : text
 
 export const PIPELINE_ROUTER_SYSTEM =
   'You are the Router of one step in a pipeline of agents. The step has answered. Pick the ONE ' +

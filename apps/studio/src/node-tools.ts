@@ -18,6 +18,15 @@ import { DEPLOY_RULES } from './deploy.ts'
 export const NODE_AGENT_DEFAULTS = { maxOutputTokens: 16_000, maxSteps: 8 } as const
 
 /**
+ * The time limit of one step of a node's agent (the core's `chatTimeoutMs`, which for the executor
+ * bounds a WHOLE step: its rounds and its tool calls). The core's 120 s is a hang watchdog for a
+ * chat turn; a node's step reads the workspace and then writes a page of thousands of tokens, and a
+ * model writing ~100 tokens a second was stopped in the middle of that write - the call never
+ * ran, and the node said "written" from its plan. Ten minutes still ends a hang; Stop ends it now.
+ */
+export const NODE_STEP_TIMEOUT_MS = 600_000
+
+/**
  * A node's agent settings (`settings.agent`) as the core's config: the defaults where unset. The
  * executor applies the same fields and cap (`examples/pipelines/src/agent-settings.ts`): change both.
  */
@@ -26,7 +35,7 @@ export const agentSettingsConfig = (
   onDevice: boolean,
 ): Partial<BrowserAgentConfig> => {
   const a = nodeAgentSettingsOf(settings)
-  const out: Partial<BrowserAgentConfig> = {}
+  const out: Partial<BrowserAgentConfig> = { chatTimeoutMs: NODE_STEP_TIMEOUT_MS }
   // A node that thinks keeps the core's rule (no cap of ours: reasoning counts against it).
   const thinks = a.thinking !== undefined && a.thinking !== 'off'
   const cap =
@@ -112,4 +121,55 @@ export const configureNode = (
     out.credentials = ctx.search.credentials
   }
   return out
+}
+
+/** The most files a node may declare it writes (`settings.outputs`). */
+export const MAX_NODE_OUTPUTS = 20
+
+/**
+ * The files a node must leave in the workspace (`settings.outputs`): absolute paths, normalised,
+ * nothing that climbs out, each once, at most MAX_NODE_OUTPUTS. Anything else is dropped - a
+ * definition is not trusted, and this only ever adds a check.
+ */
+export const nodeOutputsOf = (settings: Record<string, unknown> | undefined): string[] => {
+  const raw = settings?.outputs
+  if (!Array.isArray(raw)) return []
+  const out: string[] = []
+  for (const item of raw) {
+    if (typeof item !== 'string' || item.length > 300) continue
+    const parts = item.replace(/\\/g, '/').split('/').filter(Boolean)
+    if (!parts.length || parts.some((p) => p === '..' || p === '.')) continue
+    const path = `/${parts.join('/')}`
+    if (!out.includes(path)) out.push(path)
+    if (out.length >= MAX_NODE_OUTPUTS) break
+  }
+  return out
+}
+
+/** What the check reads of the workspace: a file's size, or nothing. */
+export interface OutputSource {
+  read(path: string): Promise<{ size?: number; content?: string } | undefined>
+}
+
+/**
+ * The core's `checkNode` for the Studio: every file of the node's `settings.outputs` must be in the
+ * workspace and not empty. A node's answer is the model's account of its work - "both files
+ * written and verified" was said of files that were never written -; this is the fact, and the
+ * node is asked again with it (the core's `checkRetries`), then it goes under the node's output
+ * for the review to read.
+ */
+export const checkNodeOutputs = async (
+  files: OutputSource,
+  node: { settings?: Record<string, unknown> },
+): Promise<string[]> => {
+  const problems: string[] = []
+  for (const path of nodeOutputsOf(node.settings)) {
+    const f = await files.read(path).catch(() => undefined)
+    const empty = f !== undefined && (f.size === 0 || f.content === '')
+    if (f && !empty) continue
+    problems.push(
+      `"${path}" ${f ? 'is empty' : 'is not in the workspace (fs_list does not list it)'}: write it with fs_write - a long file in parts (the first call writes its beginning, each next one adds a part of at most ~150 lines with append: true) - then fs_list to see it is there.`,
+    )
+  }
+  return problems
 }

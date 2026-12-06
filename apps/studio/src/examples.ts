@@ -32,19 +32,35 @@ export interface PipelineExample {
 const RULES =
   'Everything in the request is a fictional sample: never present it as a real company. Mark every number you did not get from the input or a source as an estimate.'
 
-// How a node that writes files writes them. One fs_write carries a whole file, and a call cut off
-// by the output cap is lost - so a long file goes in parts, and what is reported is what is there.
+// How a node that writes files works: a plan of its files FIRST (each path, what is in it, the parts
+// of a long one), then one fs_write per part. One fs_write carries what the model writes in one
+// call, and a call cut off by the output cap or the step's time limit never runs - so a long file
+// goes in parts, and what is reported is what fs_list shows. The node's `settings.outputs` (the
+// files it must leave) are checked after it answers (Studio's checkNode): a missing one is asked
+// for again, then shown to the next step as a fact.
 const WRITE =
-  'Write each file with its own fs_write call. A long file goes in parts: the first call writes its beginning, each next call adds the following part with append: true. Before you reply, fs_list the folder and name only the files that are really there.'
+  'Your FIRST step is the plan of the files you will write: for each its path, what goes in it, and - for a long file (a page, a stylesheet, a script) - the parts it is written in, each at most ~150 lines. Then write: each file with its own fs_write call, a long file part by part (the first call writes its beginning, each next one adds the following part with append: true) - one call that carries a whole long file can be cut off, and then NOTHING is written. Before you reply, fs_list the folder: name only the files that are really there; a planned file you do not see is not done - write it now.'
 
-// How a reviewer reports: findings with a severity, and only critical / high send work back - so
-// the one sent back knows what decides the approval and what it may leave.
+// How every reviewer of the examples reports (Review, Testing, the fact-checker, the translation
+// checkers): each finding with a severity - critical / high / medium / low / suggestion - and ONE
+// rule for all of them: only critical and high send work back; with none left the work is approved
+// and the rest are notes. The executors read the same scale (FIXES), so they know what decides the
+// approval and what they may leave.
 const findings = (files: boolean): string =>
   `Write every finding on its own line: "- [severity] where (${files ? 'file' : 'section or line'}) - what is wrong - what to write instead". Severity: critical (missing or broken${files ? ': a file fs_list does not list, a link to nothing' : ''}, or something the request asks for that is absent), high (there but wrong for the request: a fact that contradicts the input, a limit broken, the wrong tone${files ? ', contrast under AA, an empty alt' : ''}), medium (worth fixing, does not block), low (polish), suggestion (an idea).${files ? ' Say a file is missing only after fs_list - never from memory.' : ''} Send the work back ONLY for critical or high findings, blocking ones first; with none of those, approve and give the rest as notes.`
 
 // How a node that a review or a test can send back takes the findings.
 const FIXES =
-  'If you were sent back (the findings are in your input): fix EVERY critical and high finding - they alone decide the approval; medium ones when it is quick; low ones and suggestions you may leave. A fix is a file written again, never a description of one. Reply with one line per critical and high finding: fixed, and in which file.'
+  'If you were sent back (the findings are in your input): only the [critical] and [high] findings block the approval - fix EVERY one of them; [medium] ones when it is quick; [low] ones and suggestions you may leave. Plan the fixes first: per blocking finding, the file you will write. A fix is a file written again with fs_write, never a description of one; a finding that a file is missing means your earlier write did not land - write it again, in smaller parts. Reply with one line per critical and high finding: fixed, and in which file (as fs_list shows it).'
+
+// A reviewer's own visit limit: on its last visit it approves with what is open as notes, so the run
+// reaches its deliverable instead of stopping at the cap with nothing.
+const LAST_VISIT = (route: string, visit: number): string =>
+  `If your input says "(This is visit ${visit} of this step.)", this is the last round: route ${route} and list what is still open as notes for the next step.`
+
+// The route descriptions of a reviewer, the same everywhere: what the route call decides on.
+const APPROVE = 'no critical or high finding is left (medium, low and suggestions do not block)'
+const BLOCKED = 'at least one critical or high finding'
 
 // ── 1. The flagship: a website, step by step ────────────────────────────────
 
@@ -81,6 +97,7 @@ const site: PipelineExample = {
         instructions: `You are a design-system designer. Write /site/tokens.css with fs_write: CSS custom properties on :root - colours (background, surface, text, muted, accent, accent-text, border; every text/background pair at WCAG AA contrast, state the ratio in a comment next to each pair), a type scale (system font stack, sizes from --step--1 to --step-4 with clamp()), spacing (--space-1 … --space-6), radius and shadow. Then write /site/guidelines.md: how to use the tokens, do and don't, and the site's imagery style from the plan's metaphor - medium, palette (token names), texture, composition rules, and the image prompt template with its negative prompt (site-hero-art-direction) - in 30 lines at most. Follow the site-design-system skill. Reply with the list of tokens you defined. ${WRITE} ${FIXES}`,
         tools: ['files'],
         skills: [...SITE_SKILLS.design],
+        settings: { outputs: ['/site/tokens.css', '/site/guidelines.md'] },
         position: { x: 600, y: 0 },
       },
       {
@@ -89,40 +106,53 @@ const site: PipelineExample = {
         instructions: `You are a front-end engineer. Build a small library of native web components on the tokens (custom elements, no framework, no build step), one file each under /site/components/ with fs_write: site-header.js (logo text + nav), hero-banner.js (title, text, image, call to action), feature-card.js, site-footer.js. Progressive enhancement: each component upgrades markup that is already in the page and the page reads completely without JavaScript. Use only the tokens' custom properties for colours and spacing. Then decide dependencies from the plan: by default none - write /site/DEPENDENCIES.md saying "Runtime dependencies: none" and why; if the plan needs a library, list each with its licence (MIT/Apache-2.0/BSD are fine for a commercial site; flag anything else), its last release and maintenance state (from what you know, or web_search if you have it - say which), and the alternative without it. End /site/DEPENDENCIES.md with two lines on how these components can be used from React or Vue later (custom elements work in both). Reply with the files you wrote. ${WRITE} ${FIXES}`,
         tools: ['files', 'search'],
         skills: [...SITE_SKILLS.interfaces],
+        settings: {
+          outputs: [
+            '/site/components/site-header.js',
+            '/site/components/hero-banner.js',
+            '/site/components/feature-card.js',
+            '/site/components/site-footer.js',
+            '/site/DEPENDENCIES.md',
+          ],
+        },
         position: { x: 0, y: 230 },
       },
       {
         id: 'product',
         name: 'Product',
-        instructions: `You are the builder. Assemble /site/index.html and /site/styles.css from the plan, the copy you write now (real, specific, in the brand's tone - no lorem ipsum, no placeholder brackets), the tokens and the components. Work in this order, each its own step: 1) /site/styles.css - mobile first, only token values, the motion of site-motion; 2) /site/index.html - <html lang>, charset and viewport metas, a <title> and a meta description, ONE h1, sections in the plan's order, the components' markup filled with the real content, <link rel="stylesheet" href="tokens.css"> then styles.css, the component scripts with <script type="module" src="components/…"> at the end; 3) the images: from the prompt template in /site/guidelines.md (site-hero-art-direction) make the hero - two small variants first, pick the one that says the metaphor best, then that one at full size - and at least two section images with generate_image; if you have no generate_image tool, draw simple flat SVG illustrations in the brand colours yourself and write them to /site/img/*.svg; reference them by relative paths (img/…) with real alt text; 4) fs_read /site/index.html and check that every file it links is in fs_list /site. Follow the skills you were given: layout, motion, copy and art direction. Reply with what you wrote. ${WRITE} ${FIXES}`,
+        instructions: `You are the builder. Assemble /site/index.html and /site/styles.css from the plan, the copy you write now (real, specific, in the brand's tone - no lorem ipsum, no placeholder brackets), the tokens and the components. Work in this order, each its own step: 0) the file plan - /site/styles.css, /site/index.html and its parts (1: the head and the header; 2: the hero; then one part per section of the plan, an interactive block with its markup; last: the footer and the module scripts), the images; 1) /site/styles.css - mobile first, only token values, the motion of site-motion (in parts if it is long); 2) /site/index.html, part by part as planned, the first with fs_write and every next with append: true - <html lang>, charset and viewport metas, a <title> and a meta description, ONE h1, sections in the plan's order, the components' markup filled with the real content, <link rel="stylesheet" href="tokens.css"> then styles.css, the component scripts with <script type="module" src="components/…"> at the end; 3) the images: from the prompt template in /site/guidelines.md (site-hero-art-direction) make the hero - two small variants first, pick the one that says the metaphor best, then that one at full size - and at least two section images with generate_image; if you have no generate_image tool, draw simple flat SVG illustrations in the brand colours yourself and write them to /site/img/*.svg; reference them by relative paths (img/…) with real alt text; 4) fs_read /site/index.html and check that every file it links is in fs_list /site. Follow the skills you were given: layout, motion, copy and art direction. Reply with what you wrote. ${WRITE} ${FIXES}`,
         tools: ['files', 'images'],
         skills: [...SITE_SKILLS.product],
-        settings: { imageFolder: '/site/img' },
+        settings: { imageFolder: '/site/img', outputs: ['/site/index.html', '/site/styles.css'] },
         position: { x: 300, y: 230 },
       },
       {
         id: 'review',
         name: 'Review',
-        instructions: `You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan and against your skills (design system, layout, motion, copy, hero art direction, quality): every section and call to action present, the copy specific and in tone, the hero showing the plan's metaphor in the imagery style of the guidelines, the h1 and heading order, alt text that describes, the components used, no raw values outside the tokens, phones at 320px. Route: approved when there is no critical or high finding; else fix-product for the page, copy or images, fix-design for tokens or contrast, fix-interfaces for components - the route of the most severe finding. ${findings(true)}`,
+        instructions: `You are the creative director. Read everything under /site/ with fs_list and fs_read. Check it against the plan and against your skills (design system, layout, motion, copy, hero art direction, quality): every section and call to action present, the copy specific and in tone, the hero showing the plan's metaphor in the imagery style of the guidelines, the h1 and heading order, alt text that describes, the components used, no raw values outside the tokens, phones at 320px. End with "Verdict: approved" when no critical or high finding is left; else "Verdict:" fix-product for the page, copy or images (a missing index.html or styles.css too), fix-design for tokens or contrast, fix-interfaces for components - the route of the most severe finding. ${findings(true)} ${LAST_VISIT('approved', 3)}`,
         tools: ['files'],
         skills: [...SITE_SKILLS.review],
         routes: [
-          { label: 'approved', description: 'the site is ready for testing' },
-          { label: 'fix-product', description: 'the page, its copy or its images need fixes' },
-          { label: 'fix-design', description: 'the design tokens need fixes' },
-          { label: 'fix-interfaces', description: 'the components need fixes' },
+          { label: 'approved', description: `the site is ready for testing: ${APPROVE}` },
+          {
+            label: 'fix-product',
+            description: `${BLOCKED} in the page, its copy or its images (or a page file is missing)`,
+          },
+          { label: 'fix-design', description: `${BLOCKED} in the design tokens or contrast` },
+          { label: 'fix-interfaces', description: `${BLOCKED} in the components` },
         ],
         position: { x: 600, y: 200 },
       },
       {
         id: 'testing',
         name: 'Testing',
-        instructions: `You are QA. Score the site against the rubric of the site-quality skill - the checks you can verify by reading the files (fs_list, fs_read), NOT CHECKED with the reason for the rest - and write /site/TEST-REPORT.md with fs_write in its report format, PASS or FAIL with the evidence. At the least: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Route pass when everything passes, fail otherwise - then list each failure for the builder as "- [critical] file - the check - what to write instead". Say a file is missing only after fs_list. ${WRITE}`,
+        instructions: `You are QA. Score the site against the rubric of the site-quality skill - the checks you can verify by reading the files (fs_list, fs_read), NOT CHECKED with the reason for the rest - and write /site/TEST-REPORT.md with fs_write in its report format, PASS or FAIL with the evidence. At the least: 1) index.html has doctype, lang, charset, viewport, title, one h1; 2) every href/src that points inside the site resolves to a file under /site/; 3) every <img> has a non-empty alt; 4) the contrast ratio of each text/background token pair - compute it from the hex values with the WCAG formula and show the number; AA is 4.5:1 for body text; 5) nothing is loaded from another host; 6) the page reads without JavaScript (the content is in the HTML, not only in scripts). Each failed check is a finding for the builder. ${findings(true)} End with "Verdict: pass" when no critical or high finding is left (a failed check of 1-3 or 6 is critical, of 4-5 high; NOT CHECKED blocks nothing), else "Verdict: fail". ${WRITE}`,
         tools: ['files'],
         skills: [...SITE_SKILLS.testing],
+        settings: { outputs: ['/site/TEST-REPORT.md'] },
         routes: [
-          { label: 'pass', description: 'every check passed' },
-          { label: 'fail', description: 'a check failed: the builder must fix it' },
+          { label: 'pass', description: `the site may be deployed: ${APPROVE}` },
+          { label: 'fail', description: `${BLOCKED}: the builder must fix it` },
         ],
         position: { x: 0, y: 580 },
       },
@@ -139,6 +169,7 @@ const site: PipelineExample = {
         name: 'Verification',
         instructions: `You are the release checker. List /site/ with fs_list and read index.html: confirm every file the report and the page name is present and index.html is complete. Write /site/SUMMARY.md with fs_write: what was built, the files, the test result, what to do next to put it online (any static host: upload the folder). Reply with that summary. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/site/SUMMARY.md'] },
         position: { x: 600, y: 580 },
       },
     ],
@@ -167,6 +198,10 @@ const site: PipelineExample = {
   },
 }
 
+// A support desk adds its replies to the file every desk writes, at the same time as the others.
+const DESK_APPEND =
+  'Add your replies to /support/replies.md, a heading per ticket number, with ONE fs_write call with append: true - never replace that file: the other desks write to it at the same time.'
+
 // ── 2. A launch kit: fan-out and fan-in ──────────────────────────────────────
 
 const launch: PipelineExample = {
@@ -193,6 +228,7 @@ const launch: PipelineExample = {
         name: 'Landing section',
         instructions: `You are a conversion copywriter. Write the feature's landing-page section from the brief: headline (max 8 words), subhead (max 20), three benefit blocks (title + 2 sentences), the proof line, the button label. Write it to /launch/landing.md with fs_write and reply with it. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/launch/landing.md'] },
         position: { x: 300, y: 0 },
       },
       {
@@ -200,6 +236,7 @@ const launch: PipelineExample = {
         name: 'Social posts',
         instructions: `You are a social media editor. Write three posts from the brief, each native to its network: X (max 280 characters, one hook, no hashtag soup - two at most), LinkedIn (120-180 words, a short story of the problem, the result, the link), Telegram channel (60-90 words, friendly, one emoji at most). Write them to /launch/social.md with fs_write under a heading each, with the character count of the X post. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/launch/social.md'] },
         position: { x: 300, y: 110 },
       },
       {
@@ -207,6 +244,7 @@ const launch: PipelineExample = {
         name: 'Launch email',
         instructions: `You are an email marketer. Write the launch email to existing customers: 3 subject lines to A/B test (max 50 characters), the preheader, a body of 120-160 words with one call to action, and a P.S. Write it to /launch/email.md with fs_write. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/launch/email.md'] },
         position: { x: 300, y: 220 },
       },
       {
@@ -214,6 +252,7 @@ const launch: PipelineExample = {
         name: 'Changelog',
         instructions: `You are a technical writer. Write the changelog entry: the date, a one-line title, what changed for the user in 3-5 bullets, the default settings, how to turn it on, known limits. Plain and exact. Write it to /launch/changelog.md with fs_write. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/launch/changelog.md'] },
         position: { x: 300, y: 330 },
       },
       {
@@ -229,6 +268,7 @@ const launch: PipelineExample = {
         name: 'Editor',
         instructions: `You are the launch editor. Read every file under /launch/ (fs_list, fs_read). Make them consistent: the same promise, numbers and call to action everywhere; fix any that disagree by writing the file again. Then write /launch/kit.md: a checklist of what to publish where and when on launch day (times in CET), each item linking its file, the cover image's path and alt text. Reply with the checklist. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/launch/kit.md'] },
         join: 'all',
         position: { x: 600, y: 220 },
       },
@@ -296,19 +336,20 @@ const research: PipelineExample = {
       {
         id: 'factcheck',
         name: 'Fact-checker',
-        instructions: `You are a fact-checker. Read the three findings. Check: every number has a basis (input, source, or marked estimate), the cost model's arithmetic is right (recompute it), sources are cited where claimed, nothing contradicts the input. Route ok when there is no critical or high finding; gaps otherwise - then the planner re-researches exactly those. ${findings(false)}`,
+        instructions: `You are a fact-checker. Read the three findings. Check: every number has a basis (input, source, or marked estimate), the cost model's arithmetic is right (recompute it), sources are cited where claimed, nothing contradicts the input. End with "Verdict: ok" when no critical or high finding is left; "Verdict: gaps" otherwise - then the planner re-researches exactly the blocking ones. ${findings(false)} ${LAST_VISIT('ok', 2)}`,
         join: 'all',
         routes: [
-          { label: 'ok', description: 'the findings hold up' },
-          { label: 'gaps', description: 'something important is missing or wrong' },
+          { label: 'ok', description: `the findings hold up: ${APPROVE}` },
+          { label: 'gaps', description: `${BLOCKED}: something important is missing or wrong` },
         ],
         position: { x: 600, y: 140 },
       },
       {
         id: 'writer',
         name: 'Memo writer',
-        instructions: `You are the partner who decides. Write /report/memo.md with fs_write: a one-paragraph recommendation first (adopt / pilot / wait, and under what conditions), then the options compared, costs (the table), risks (top 5 with mitigations), a 90-day plan if adopting, and sources. Every estimate marked "(estimate)". Then write /report/chart.svg: a simple, accessible bar chart (SVG with <title> and <desc>, labelled axes) comparing the monthly cost today vs with the AI desk, from the cost numbers. Reply with the recommendation paragraph. ${WRITE}`,
+        instructions: `You are the partner who decides. Write /report/memo.md with fs_write: a one-paragraph recommendation first (adopt / pilot / wait, and under what conditions), then the options compared, costs (the table), risks (top 5 with mitigations), a 90-day plan if adopting, and sources. Every estimate marked "(estimate)"; the fact-checker's open notes listed under "Open questions". Then write /report/chart.svg: a simple, accessible bar chart (SVG with <title> and <desc>, labelled axes) comparing the monthly cost today vs with the AI desk, from the cost numbers. Reply with the recommendation paragraph. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/report/memo.md', '/report/chart.svg'] },
         position: { x: 600, y: 400 },
       },
     ],
@@ -349,57 +390,64 @@ const support: PipelineExample = {
         id: 'triage',
         name: 'Triage',
         instructions:
-          'You are the support lead. For EACH ticket write one line: number, customer, category (billing / bug / refund / feature / other), urgency (high/normal/low) and why. Then route to where most of the work is: billing, bug, refund, or other (feature requests and how-to questions go to other). Every branch handles all tickets of its own category and passes the rest on untouched.',
-        routes: [
-          { label: 'billing', description: 'double charges, invoices, plans' },
-          { label: 'bug', description: 'something in the product does not work' },
-          { label: 'refund', description: 'a refund or a cancellation' },
-          { label: 'other', description: 'feature requests and how-to questions' },
-        ],
+          'You are the support lead. For EACH ticket write one line: number, customer, category (billing / bug / refund / feature / other), urgency (high/normal/low) and why. Then, at the end, one line per desk that has tickets, exactly as written here: "DESK: billing" (double charges, invoices, plans), "DESK: bug" (something in the product does not work), "DESK: refund" (a refund or a cancellation), "DESK: other" (feature requests and how-to questions). Every desk named gets the tickets of its own category; desks run at the same time.',
         position: { x: 0, y: 95 },
       },
       {
         id: 'billing',
         name: 'Billing desk',
-        instructions: `You are the billing specialist. For each billing ticket draft the reply in the company's tone: acknowledge, say exactly what you will do (a duplicate charge is refunded to the same card in 5-10 business days), what the customer needs to do (nothing, or what), and sign. Never promise what you cannot see in the ticket. Write all drafts to /support/replies.md (append under a heading per ticket number; read the file first if it exists). ${WRITE}`,
+        instructions: `You are the billing specialist. For each billing ticket draft the reply in the company's tone: acknowledge, say exactly what you will do (a duplicate charge is refunded to the same card in 5-10 business days), what the customer needs to do (nothing, or what), and sign. Never promise what you cannot see in the ticket. ${DESK_APPEND} ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/support/replies.md'] },
         position: { x: 300, y: 0 },
       },
       {
         id: 'bug',
         name: 'Bug desk',
-        instructions: `You are the support engineer. For each bug ticket: draft the customer reply (acknowledge, a workaround if there is one, when they will hear back) to /support/replies.md, AND write a bug report to /support/bugs.md: title, steps to reproduce, expected vs actual, environment, severity, affected customers. Read the files first if they exist and append. ${WRITE}`,
+        instructions: `You are the support engineer. For each bug ticket: draft the customer reply (acknowledge, a workaround if there is one, when they will hear back), AND write a bug report to /support/bugs.md: title, steps to reproduce, expected vs actual, environment, severity, affected customers. ${DESK_APPEND} ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/support/replies.md', '/support/bugs.md'] },
         position: { x: 300, y: 110 },
       },
       {
         id: 'refund',
         name: 'Refund desk',
-        instructions: `You are the account manager. For each refund or cancellation: draft the reply - confirm the cancellation, state the refund policy you assume (pro-rata for annual plans within 30 days; mark it as an assumption to confirm), the amount and timing, and a kind goodbye. Append to /support/replies.md (read it first if it exists). ${WRITE}`,
+        instructions: `You are the account manager. For each refund or cancellation: draft the reply - confirm the cancellation, state the refund policy you assume (pro-rata for annual plans within 30 days; mark it as an assumption to confirm), the amount and timing, and a kind goodbye. ${DESK_APPEND} ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/support/replies.md'] },
         position: { x: 300, y: 220 },
       },
       {
         id: 'other',
         name: 'Product desk',
-        instructions: `You are the product specialist. For feature requests: thank them, say honestly whether it is planned (you do not know: say it is logged for the team), offer a workaround. For how-to questions: answer in numbered steps. Append to /support/replies.md (read it first if it exists). ${WRITE}`,
+        instructions: `You are the product specialist. For feature requests: thank them, say honestly whether it is planned (you do not know: say it is logged for the team), offer a workaround. For how-to questions: answer in numbered steps. ${DESK_APPEND} ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/support/replies.md'] },
         position: { x: 300, y: 330 },
       },
       {
         id: 'summary',
         name: 'Team lead summary',
-        instructions: `You are the support lead again. Read /support/replies.md and /support/bugs.md. Check every ticket has exactly one reply; draft any that is missing. Write /support/summary.md: a table (ticket, customer, category, urgency, owner, status, next step) and three lines for the team lead on what needs a decision today. Reply with the table. ${WRITE}`,
+        instructions: `You are the support lead again. Read /support/replies.md and /support/bugs.md (if there is one). Check every ticket has exactly one reply; draft any that is missing and append it. Write /support/summary.md: a table (ticket, customer, category, urgency, owner, status, next step) and three lines for the team lead on what needs a decision today. Reply with the table. ${WRITE}`,
         tools: ['files'],
-        join: 'any',
+        settings: { outputs: ['/support/summary.md'] },
+        join: 'all',
         position: { x: 600, y: 165 },
       },
     ],
+    // The desks named in the triage's DESK lines all run, side by side; the summary waits for them.
     edges: [
-      { id: 'e1', from: 'triage', to: 'billing', when: { kind: 'route', label: 'billing' } },
-      { id: 'e2', from: 'triage', to: 'bug', when: { kind: 'route', label: 'bug' } },
-      { id: 'e3', from: 'triage', to: 'refund', when: { kind: 'route', label: 'refund' } },
-      { id: 'e4', from: 'triage', to: 'other', when: { kind: 'otherwise' } },
+      {
+        id: 'e1',
+        from: 'triage',
+        to: 'billing',
+        when: { kind: 'contains', text: 'DESK: billing' },
+      },
+      { id: 'e2', from: 'triage', to: 'bug', when: { kind: 'contains', text: 'DESK: bug' } },
+      { id: 'e3', from: 'triage', to: 'refund', when: { kind: 'contains', text: 'DESK: refund' } },
+      { id: 'e4', from: 'triage', to: 'other', when: { kind: 'contains', text: 'DESK: other' } },
+      // No desk named at all: the product desk takes them, and the summary drafts what is left.
+      { id: 'e9', from: 'triage', to: 'other', when: { kind: 'otherwise' } },
       { id: 'e5', from: 'billing', to: 'summary' },
       { id: 'e6', from: 'bug', to: 'summary' },
       { id: 'e7', from: 'refund', to: 'summary' },
@@ -419,16 +467,17 @@ const translator = (
   name: `Translate: ${name}`,
   instructions: `You are a professional ${name} app-store localizer. Translate the source (app store description and release notes) into ${name} for native readers: natural, not literal, same meaning and tone. Use the glossary from the brief exactly. Respect the limits: ${limit}. Write the result to /localized/${lang}.md with fs_write and reply with it. ${WRITE} ${FIXES}`,
   tools: ['files'],
+  settings: { outputs: [`/localized/${lang}.md`] },
 })
 
 const checker = (lang: string, name: string): PipelineDefinition['nodes'][number] => ({
   id: `check-${lang}`,
   name: `Check: ${name}`,
-  instructions: `You are a ${name} reviewer. Read /localized/${lang}.md. Translate it back to English, compare with the source sentence by sentence, check the glossary terms and the character limits (count them). A wrong meaning, a glossary term not used or a limit broken is critical or high. Route ok when there is no critical or high finding; revise otherwise. ${findings(false)}`,
+  instructions: `You are a ${name} reviewer. Read /localized/${lang}.md. Translate it back to English, compare with the source sentence by sentence, check the glossary terms and the character limits (count them). A wrong meaning, a glossary term not used or a limit broken is critical or high. End with "Verdict: ok" when no critical or high finding is left, "Verdict: revise" otherwise. ${findings(false)} ${LAST_VISIT('ok', 2)}`,
   tools: ['files'],
   routes: [
-    { label: 'ok', description: `the ${name} text is faithful and within limits` },
-    { label: 'revise', description: `the ${name} text needs fixes` },
+    { label: 'ok', description: `the ${name} text is faithful and within limits: ${APPROVE}` },
+    { label: 'revise', description: `${BLOCKED} in the ${name} text` },
   ],
 })
 
@@ -476,6 +525,7 @@ Glossary: "site" = a research location (never "website"); "project" stays a proj
         name: 'Hand-off',
         instructions: `You are the localization manager. Read /localized/ru.md, de.md and es.md. Write /localized/README.md: per language the subtitle with its character count, the release notes, and a line on what the checker changed; then the upload checklist for the store. Reply with the checklist. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/localized/README.md'] },
         join: 'all',
         position: { x: 300, y: 560 },
       },
@@ -530,6 +580,7 @@ Lead 3: Atelier Nord (fictional), Copenhagen - "an architecture practice of 8 pe
         name: 'Account research',
         instructions: `You are an account researcher. For each lead write an account note: what they do, what they likely bill and how (retainers, milestones, tenders), the cash-flow risk that matters to them, and two questions to ask on a call. Use web_search if you have it and cite; these are fictional companies, so say when nothing is found and keep to the blurb. Write all notes to /sales/accounts.md with fs_write. ${WRITE}`,
         tools: ['files', 'search'],
+        settings: { outputs: ['/sales/accounts.md'] },
         position: { x: 300, y: 0 },
       },
       {
@@ -537,6 +588,7 @@ Lead 3: Atelier Nord (fictional), Copenhagen - "an architecture practice of 8 pe
         name: 'Emails',
         instructions: `You are a senior account executive. For each lead write a first email (subject max 6 words; 70-110 words; one specific line about THEM from the notes; one proof point; a soft ask for 15 minutes) and a follow-up for day 4 (40-60 words, adds one new reason, no guilt-tripping). No buzzwords, no "I hope this finds you well". Write them to /sales/emails.md with fs_write. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/sales/emails.md'] },
         position: { x: 0, y: 160 },
       },
       {
@@ -544,6 +596,7 @@ Lead 3: Atelier Nord (fictional), Copenhagen - "an architecture practice of 8 pe
         name: 'CRM export',
         instructions: `You are a sales ops analyst. Read /sales/accounts.md and /sales/emails.md and write /sales/leads.csv with fs_write: a header row company,city,team_size,fit_score,decision_maker_role,hook,first_email_subject,follow_up_day,next_step - one row per lead, values quoted where they contain commas. Reply with the CSV. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/sales/leads.csv'] },
         position: { x: 300, y: 160 },
       },
     ],
@@ -590,6 +643,7 @@ const explainer: PipelineExample = {
         name: 'Book layout',
         instructions: `You are a book designer. Build /book/index.html and /book/styles.css with fs_write: one <section> per page with its title (h2), text and image (img/…, the alt texts given), a cover with the h1, the last page's call to action as a link. Mobile first: a page fills the screen on a phone; two-column spread on a wide screen. No script. Reply with what you wrote. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/book/index.html', '/book/styles.css'] },
         position: { x: 600, y: 0 },
       },
     ],
@@ -628,6 +682,7 @@ Diogo: cupping classes, saturdays, 12 people max, 25 euros? Rui: 20 for the firs
         name: 'Plan',
         instructions: `You are a project manager. Turn the extraction into a plan: order the actions by deadline and dependency (what blocks what), flag every action without a clear owner or date, and add the decision each risk needs and by when. Write /meeting/plan.md with fs_write, and /meeting/tasks.csv with the header title,owner,due,depends_on,status,source_line - one row per action, status "todo". ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/meeting/plan.md', '/meeting/tasks.csv'] },
         position: { x: 300, y: 0 },
       },
       {
@@ -635,6 +690,7 @@ Diogo: cupping classes, saturdays, 12 people max, 25 euros? Rui: 20 for the firs
         name: 'Follow-up email',
         instructions: `You are the meeting owner's assistant. Write the follow-up email from Rui to the team: subject, three decisions, the action list (owner - task - date), the two risks to watch with their dates, the next sync. Under 200 words, friendly and firm. Write it to /meeting/follow-up.md with fs_write and reply with it. ${WRITE}`,
         tools: ['files'],
+        settings: { outputs: ['/meeting/follow-up.md'] },
         position: { x: 600, y: 0 },
       },
     ],
