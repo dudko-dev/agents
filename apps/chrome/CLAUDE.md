@@ -11,8 +11,10 @@
 "Agent by dudko.dev", a Manifest V3 Chrome extension: THE APP (`apps/app`) in the side panel - its
 providers with the person's own keys, models per role, images, web search, voice, memory, skills,
 MCP servers, chats and files -, and tools for the browser. Never published to npm; not in `.github/scripts/release-plan.mjs`. The Chrome Web Store
-upload is the owner's, by hand, with the zip `.github/workflows/package-chrome.yml` attaches to a
-`chrome-v<version>` release - nothing here uploads to the store. Its privacy policy is the site's
+submission is `.github/workflows/publish-chrome.yml`, run by the owner by hand from `main` after a
+version bump (the store API v2, keyless: GitHub OIDC → Workload Identity Federation → a service
+account the store account trusts; `MAINTAINERS.md` has the setup) - it attaches the zip to a
+`chrome-v<version>` release; `package-chrome.yml` builds the same zip without submitting it. Its privacy policy is the site's
 `/privacy/` (`apps/site/src/pages/privacy.astro`): a change to what is stored, read or sent changes
 that page in the same PR.
 The README is the manual; this file is the why.

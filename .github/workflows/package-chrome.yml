@@ -1,10 +1,11 @@
 name: Package Chrome extension
 
 # Builds apps/chrome and attaches the zip the Chrome Web Store takes to a GitHub release tagged
-# `chrome-v<version>` (the manifest's own version). It uploads nothing to the store: the owner
-# uploads the zip in the developer dashboard (apps/chrome/README.md, "Publishing").
+# `chrome-v<version>` (the manifest's own version). It uploads nothing to the store: that is
+# publish-chrome.yml. This one stays for a zip without a store submission (a manual upload in the
+# developer dashboard, or to try the store build unpacked).
 #
-# By hand only, from main: bump `version` in apps/chrome/manifest.json (its own PR), merge, run.
+# By hand only, from main.
 on:
   workflow_dispatch:
 
@@ -20,20 +21,10 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '24'
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm nx build chrome
-      - name: Zip
+      # The build and pack:store, shared with publish-chrome.yml.
+      - name: Build the store zip
         id: zip
-        working-directory: apps/chrome
-        run: |
-          set -euo pipefail
-          pnpm pack:store
-          VERSION=$(node -p "require('./manifest.json').version")
-          echo "version=$VERSION" >>"$GITHUB_OUTPUT"
+        uses: ./.github/actions/chrome-store-zip
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}

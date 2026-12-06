@@ -1,0 +1,39 @@
+name: Chrome store zip
+description: >-
+  Builds apps/chrome and its Chrome Web Store zip (`pack:store`: the STORE edition, refused when
+  `page_run_js` is left in it) at apps/chrome/agent-chrome.zip. Shared by package-chrome.yml and
+  publish-chrome.yml, so the zip on a release and the one the store gets are built the same way.
+  Expects the repository checked out.
+outputs:
+  version:
+    description: The manifest's version (apps/chrome/manifest.json), checked against the zip's own.
+    value: ${{ steps.zip.outputs.version }}
+  zip:
+    description: The zip's path, from the repository root.
+    value: apps/chrome/agent-chrome.zip
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        # No cache: what is published must not install from a cache a pull request wrote.
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - shell: bash
+      run: pnpm nx build chrome
+    - name: Zip
+      id: zip
+      shell: bash
+      working-directory: apps/chrome
+      run: |
+        set -euo pipefail
+        pnpm pack:store
+        VERSION=$(node -p "require('./manifest.json').version")
+        ZIPPED=$(unzip -p agent-chrome.zip manifest.json | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).version))")
+        if [ "$VERSION" != "$ZIPPED" ]; then
+          echo "::error::the zip's manifest says $ZIPPED, apps/chrome/manifest.json says $VERSION"
+          exit 1
+        fi
+        echo "version=$VERSION" >>"$GITHUB_OUTPUT"

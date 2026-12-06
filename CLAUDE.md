@@ -204,7 +204,7 @@ package, six private apps and private examples (with their shared package):
   page at phone width for sideways scroll before pushing.
 - `apps/chrome` — `chrome` (private, never published to npm; on the Chrome Web Store
   (https://chromewebstore.google.com/detail/agent-by-dudkodev/jkkejkcocnbfmijgepkmophoamgkngll)
-  only through the owner's own upload of `package-chrome.yml`'s zip - nothing here uploads; not in
+  only through `publish-chrome.yml`, run by the owner by hand; not in
   `release-plan.mjs`, and must stay out of it): the Manifest V3 extension "Agent by dudko.dev" -
   THE APP (`apps/app`) in Chrome's side panel: `scripts/build.mjs` runs the app's Vite with the
   extension's host (`APP_HOST` → `src/app-host/`, the app's host seam `apps/app/src/host/`) into
@@ -543,10 +543,15 @@ nobody looks for an hour, hand-off, push again).
   hand; never on PRs); `publish-vscode.yml` (by hand, from `main`: the VS Code extension to the
   Visual Studio Marketplace through its Trusted Publishing - the publisher's policy names that
   file and the `release` environment - and the `.vsix` on a `vscode-v<version>` release);
-  `package-chrome.yml` (by hand, from `main`: the Chrome extension's store zip on a
-  `chrome-v<version>` release; the owner uploads it to the Chrome Web Store). Do not edit
+  `publish-chrome.yml` (by hand, from `main`: the Chrome extension to the Chrome Web Store
+  through its API v2 - keyless, GitHub OIDC → Google Workload Identity Federation → the service
+  account the store account trusts; the provider's condition names that file, `main` and the
+  `release` environment; a version already published, in review or staged is skipped,
+  `.github/scripts/chrome-store.mjs` decides - and the zip on a `chrome-v<version>` release);
+  `package-chrome.yml` (by hand, from `main`: the same zip on that release, no store submission;
+  both build it with `.github/actions/chrome-store-zip`). Do not edit
   `release.yml` unless asked: npm's Trusted Publisher setting names that file and the `release`
-  environment; the same goes for `publish-vscode.yml`'s name and environment.
+  environment; the same goes for `publish-vscode.yml`'s and `publish-chrome.yml`'s names and environment.
 - The site and the demo are built and deployed by Cloudflare (Workers Builds: `pnpm nx build site`,
   then `wrangler.jsonc` publishes `apps/site/dist`), not by a workflow here. The site is static
   assets, served without a script; there IS a Worker script (`main`: `apps/worker/dist/index.js`,
