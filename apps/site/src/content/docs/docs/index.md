@@ -75,6 +75,6 @@ Model providers are optional peer dependencies: install only the ones you use, f
 
 ## Status
 
-The packages are at 1.0 and follow semantic versioning: a breaking change to a public API comes
+The packages are at 1.x and follow semantic versioning: a breaking change to a public API comes
 with a new major version. They are MIT licensed
 and developed in one repository, [`dudko-dev/agents`](https://github.com/dudko-dev/agents).

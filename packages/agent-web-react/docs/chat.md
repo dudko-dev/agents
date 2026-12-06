@@ -417,8 +417,7 @@ Labels: `sendWhenReady`, `sendWhenReadyButton`, `cancelSendWhenReady`, `notSentF
 An installed PWA window and a browser tab of the same site share the agent's IndexedDB: the vault,
 the workspace, the agent's memory, the saved chats. With a `memory` the tabs share
 (`new IndexedDBStore()`) and the chat history on, the hooks keep them in step (the core's
-[several tabs](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#several-tabs);
-needs the `@dudko.dev/agent-web` release after 0.0.43 - on an older core these parts stay off):
+[several tabs](https://github.com/dudko-dev/agents/blob/main/packages/agent-web/docs/capabilities.md#several-tabs)):
 
 - **A run of this conversation in another tab shows here live.** `useAgent` follows it (the core's
   `watchSession`): its user turn, steps, thoughts and the streamed answer fill the state as a run of
