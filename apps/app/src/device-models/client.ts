@@ -111,6 +111,18 @@ let webgpuAnswer: Promise<boolean> | undefined
 let webgpuNow: boolean | undefined
 const webgpuListeners = new Set<() => void>()
 
+type ProbedAdapter = {
+  features?: { has(name: string): boolean }
+  limits?: { maxBufferSize?: number }
+}
+
+/**
+ * What the adapter the probe found can do: `shader-f16` (a model of 16-bit math needs it) and its
+ * `maxBufferSize` (a heavy model needs a big one) - read from the adapter, never the user agent.
+ */
+let webgpuDetails: { f16: boolean; gpuBuffer?: number } = { f16: false }
+export const webgpuAbility = (): { f16: boolean; gpuBuffer?: number } => webgpuDetails
+
 export const probeWebgpu = (
   nav: { gpu?: { requestAdapter(): Promise<unknown> } } | undefined = typeof navigator ===
   'undefined'
@@ -119,7 +131,14 @@ export const probeWebgpu = (
 ): Promise<boolean> =>
   (webgpuAnswer ??= (async () => {
     try {
-      return !!nav?.gpu && !!(await nav.gpu.requestAdapter())
+      const adapter = nav?.gpu ? ((await nav.gpu.requestAdapter()) as ProbedAdapter | null) : null
+      if (!adapter) return false
+      const buffer = adapter.limits?.maxBufferSize
+      webgpuDetails = {
+        f16: adapter.features?.has('shader-f16') === true,
+        ...(typeof buffer === 'number' && buffer > 0 ? { gpuBuffer: buffer } : {}),
+      }
+      return true
     } catch {
       return false
     }
@@ -149,6 +168,16 @@ export const useWebgpu = (ask = true): boolean | undefined => {
   // A host without the WebGPU worker (the Chrome extension) runs nothing on the graphics chip.
   return value === undefined ? undefined : value && deviceModelsGpuBuilt()
 }
+
+/**
+ * This browser's `DeviceAbility` with the WebGPU probe's answer (`useWebgpu`): an adapter, and
+ * then what it can do (`shader-f16`, `maxBufferSize`) - not known yet is no.
+ */
+export const abilityWith = (webgpu: boolean | undefined): DeviceAbility => ({
+  ...env.ability(),
+  webgpu: webgpu === true,
+  ...(webgpu === true ? webgpuAbility() : {}),
+})
 
 /** Whether this build runs models on the graphics chip (its host names that worker too). */
 export const deviceModelsGpuBuilt = (): boolean => host.workers.onDeviceModelsGpu !== undefined
@@ -731,6 +760,27 @@ export const useDeviceModel = (id: DeviceModelId): DeviceModelStatus => {
   return status
 }
 
+/**
+ * The states of several models at once (a picker of the models on the device): each read from the
+ * cache as `useDeviceModel` reads one. `ids` is the same list for the component's life.
+ */
+export const useDeviceModelStates = (
+  ids: readonly DeviceModelId[],
+): Record<string, DeviceModelStatus['state']> => {
+  const key = useSyncExternalStore(
+    subscribe,
+    () => ids.map((id) => deviceModelStatus(id).state).join('|'),
+    () => ids.map((id) => deviceModelStatus(id).state).join('|'),
+  )
+  useEffect(() => {
+    for (const id of ids) if (deviceModelStatus(id).state === 'unknown') void checkDeviceModel(id)
+    // `ids` is the same list for the component's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids.join('|')])
+  const states = key.split('|')
+  return Object.fromEntries(ids.map((id, i) => [id, states[i] as DeviceModelStatus['state']]))
+}
+
 /** For the tests: as at load, with the browser's parts replaced. */
 export const resetDeviceModelsForTests = (replace: Partial<ClientEnv> = {}): void => {
   for (const id of DEVICE_MODEL_IDS) statuses.set(id, initial(id))
@@ -740,6 +790,7 @@ export const resetDeviceModelsForTests = (replace: Partial<ClientEnv> = {}): voi
   imageProgress = undefined
   webgpuAnswer = undefined
   webgpuNow = undefined
+  webgpuDetails = { f16: false }
   turn = Promise.resolve()
   env = { ...browserEnv, ...replace }
 }

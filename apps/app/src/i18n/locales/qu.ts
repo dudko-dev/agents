@@ -727,6 +727,19 @@ const qu: Catalog = {
     'Chip gráfico (WebGPU) nisqapim llamk’an, kikin llamk’ana pachanwan ({size}) kay sitiomanta: chayta munaq ñawpaq modelowan uraykachisqa, chaywan kuska waqaychasqa.',
   'od.sttGpu':
     'Whisper large v3 turbo kimsamanta aswan pisitam pantan; chip gráfico (WebGPU) nisqapim llamk’an, aswan hatun uraykachiymi ({size}).',
+  'od.englishOnly': 'Inglés simillalla',
+  'od.languages': 'Simikuna: {list}',
+  'od.languagesMany': 'Yaqa 100 simikuna',
+  'od.attribution': 'Ruraqninta riqsichiy: {text}',
+  'od.f16Only':
+    '{model} 16 bit yupaykunata chip gráfico nisqapi (shader-f16) munan, kaypataq mana kanchu: manam kaypi qusqachu. Huk modelota akllay.',
+  'od.sttNoteEnglish':
+    'Kunkaykiqa qillqaman tukun {model} nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. {model} inglés simillatam entiendin: huk simipaq, huk modelota utaq huk qukuqta akllay.',
+  'od.sttNoteGiven':
+    'Kunkaykiqa qillqaman tukun {model} nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. {model}qa aplicacionpa siminta ({language}) chaskin, manataq huk simita riqsinchu: huk simipi rimanaykipaq, aplicacionpa siminta tikray ({where}) utaq huk qukuqta akllay.',
+  'od.sttNoteAuto':
+    'Kunkaykiqa qillqaman tukun {model} nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. {model} kikinmanta simita tarin, siqanpi sutichasqakuna ukhupi.',
+  'od.sttMore': 'Huk rimay qillqaman tikraq modelokuna',
   'od.mayEvict':
     'Maskanaqa qulluyta atin antawapi k’iti pisiptin - Safaritaq, mana Qallariy pantallaman yapasqa k’itipaq, 7 p’unchaw mana watukusqa kaptin. Wakmanta uraykachiyta atikun.',
   'od.noSpace':

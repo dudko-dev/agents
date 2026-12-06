@@ -497,9 +497,15 @@ test('Whisper large v3 turbo is not offered without a WebGPU adapter (this brows
   )
   await openTab(page, 'Voice')
   await page.getByTestId('stt-engine').getByLabel('On this device').check()
+  // The picker: the models on this device and the one chosen; the others in the list below it -
+  // Whisper small there, turbo nowhere.
   const options = page.getByTestId('stt-device-model').locator('option')
-  await expect(options).toHaveText([/^Whisper base/, /^Whisper small/])
+  await expect(options).toHaveText([/^Whisper base/])
   await expect(page.getByTestId('stt-sends')).not.toContainText('large v3 turbo')
+  const more = page.getByTestId('stt-device-more')
+  await more.locator('summary').click()
+  await expect(more.getByTestId('device-model-whisper-small')).toBeVisible()
+  await expect(more.getByTestId('device-model-whisper-large-v3-turbo')).toHaveCount(0)
   expect(requests).toEqual([])
 })
 
@@ -549,16 +555,14 @@ test('Whisper large v3 turbo: offered, its consent says the WebGPU runtime, down
     await openTab(page, 'Voice')
     await page.getByTestId('stt-engine').getByLabel('On this device').check()
     const select = page.getByTestId('stt-device-model')
-    await expect(select.locator('option')).toHaveText([
-      /^Whisper base/,
-      /^Whisper small/,
-      /^Whisper large v3 turbo/,
-    ])
+    await expect(select.locator('option')).toHaveText([/^Whisper base/])
     await expect(page.getByTestId('stt-sends')).toContainText(
       'Whisper large v3 turbo makes the fewest mistakes',
     )
-    await select.selectOption('whisper-large-v3-turbo')
-    const card = page.getByTestId('device-model-whisper-large-v3-turbo')
+    // Downloaded from the list of the other models, then chosen in the picker.
+    const more = page.getByTestId('stt-device-more')
+    await more.locator('summary').click()
+    const card = more.getByTestId('device-model-whisper-large-v3-turbo')
     await card.getByTestId('device-download').click()
     const consent = card.getByTestId('device-consent')
     await expect(consent).toContainText(formatBytes('en-US', tinySize('whisper-large-v3-turbo')))
@@ -572,6 +576,8 @@ test('Whisper large v3 turbo: offered, its consent says the WebGPU runtime, down
     await expect(card.getByTestId('device-ready')).toBeVisible()
     const downloaded = [...requests].sort()
     expect(downloaded).toEqual(modelUrls('whisper-large-v3-turbo').sort())
+    await expect(select.locator('option')).toHaveText([/^Whisper base/, /^Whisper large v3 turbo/])
+    await select.selectOption('whisper-large-v3-turbo')
 
     await backToChat(page)
     await page.getByRole('button', { name: 'Dictate', exact: true }).click()

@@ -29,13 +29,16 @@ export const MODEL_HOST = 'https://huggingface.co'
  */
 export const MB = 1_048_576
 
+/** A GB as the app says it: 1,024 MB. */
+export const GB = 1_024 * MB
+
 /**
  * The runtime, served by this site (`/app/assets/`) and fetched at the first use: the worker
- * (20,059 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
+ * (35,009 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
  * (14,264,838) - 14.1 MB, what the consent says. The build fails when the files it makes are more
  * than 1 % away from this (`vite.config.ts`), so the consent never says a stale size.
  */
-export const RUNTIME_BYTES = 14_822_507
+export const RUNTIME_BYTES = 14_837_457
 
 /**
  * onnxruntime-web's WebGPU build's WebAssembly (`ort-wasm-simd-threaded.asyncify.wasm` of the
@@ -50,13 +53,13 @@ export const WEBGPU_WASM = {
 
 /**
  * The WebGPU runtime, a worker of its own (`device-models-gpu.worker.ts`), served by this site and
- * fetched with the first model for the graphics chip: the worker (20,073 bytes), transformers.js with
+ * fetched with the first model for the graphics chip: the worker (35,023 bytes), transformers.js with
  * onnxruntime-web's WebGPU build (582,396) and that build's WebAssembly gzipped (6,625,019) - 6.9 MB,
  * what that model's consent
  * says (`od.gpuFirst` while it is the first). The build fails when its files are more than 1 % away
  * from this (`vite.config.ts`). Never fetched for a model on the CPU.
  */
-export const WEBGPU_RUNTIME_BYTES = 7_227_488
+export const WEBGPU_RUNTIME_BYTES = 7_242_438
 
 /** What a model's worker loads from this site to run it (`od.consentWhat`'s runtime). */
 export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number =>
@@ -66,7 +69,7 @@ export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number =>
 
 export type DeviceModelKind = 'embeddings' | 'transcription' | 'image' | 'speech'
 
-export type ModelDtype = 'q8' | 'q4' | 'fp32'
+export type ModelDtype = 'q8' | 'q4' | 'q4f16' | 'fp32'
 
 export interface ModelFile {
   /** The path in the repository. */
@@ -108,13 +111,42 @@ export interface DeviceModel {
    * WebAssembly instead (`deviceFit` says `no-webgpu`).
    */
   device: 'wasm' | 'webgpu'
+  /**
+   * Its graph does 16-bit math (`q4f16` parts): onnxruntime-web's WebGPU runs it only where the
+   * adapter has `shader-f16` - offered only there (`deviceFit` → `no-f16`), and the GPU worker
+   * refuses it on an adapter without (`NoGpu`).
+   */
+  f16?: true
+  /**
+   * The graphics memory it needs to run, in bytes (its weights plus a working margin - an
+   * estimate, not a measurement): said on its row, and judged as a chat model's is (`deviceFit`).
+   */
+  gpuMemory?: number
+  /** A model of speech to text: how it is run (`stt.ts`). Absent: Whisper. */
+  arch?: SttArch
+  /**
+   * The languages it understands (ISO 639-1), said on its row (`['en']`: "English only").
+   * Absent: Whisper's (about 100).
+   */
+  languages?: readonly string[]
+  /** The attribution its licence asks for (CC-BY): on its row, in its consent, on the terms page. */
+  attribution?: string
 }
+
+/** How a model of speech to text is run, each by its own code in the worker (`stt.ts`). */
+export type SttArch =
+  'whisper' | 'moonshine' | 'parakeet-ctc' | 'cohere-asr' | 'granite-speech' | 'voxtral-realtime'
 
 export const DEVICE_MODEL_IDS = [
   'multilingual-e5-small',
   'whisper-base',
   'whisper-small',
   'whisper-large-v3-turbo',
+  'moonshine-base',
+  'parakeet-ctc-0.6b',
+  'cohere-transcribe',
+  'granite-speech-2b',
+  'voxtral-mini-realtime',
   'janus-pro-1b',
   'chatterbox',
 ] as const
@@ -319,6 +351,374 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     dtype: 'q4',
     device: 'webgpu',
   },
+  /**
+   * Speech to text, small and quick: Useful Sensors' Moonshine base (MIT), onnx-community's ONNX,
+   * the 8-bit encoder and merged decoder (63.8 MB) on WebAssembly. ENGLISH only (said on its row).
+   * Made for short pieces of speech: the worker gives it the recording in 30-second pieces.
+   */
+  'moonshine-base': {
+    id: 'moonshine-base',
+    kind: 'transcription',
+    label: 'Moonshine base',
+    repo: 'onnx-community/moonshine-base-ONNX',
+    revision: 'b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad',
+    license: 'MIT',
+    licenseUrl: 'https://huggingface.co/UsefulSensors/moonshine-base',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 922,
+        sha256: 'fab7241d1e9fc6c2370c4c6dfb5da79bb54d67ed9ab6b507ac51d29d2abe01d1',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 147,
+        sha256: 'f9b3f711b57be7def2e50a8942f64f36ee0a55fad5b84ff93a687b6c5bcc1d44',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 128,
+        sha256: 'fa43a7017ef85cd1d0fba0d9aae77c8adb16990ae6f11115631f41ec5d8aa679',
+      },
+      {
+        path: 'special_tokens_map.json',
+        bytes: 3,
+        sha256: 'ca3d163bab055381827226140568f3bef7eaac187cebd76878e0b63e9e442356',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 3_761_754,
+        sha256: '7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 135_735,
+        sha256: 'edaee394565d428ea98a663ae7209cdcfeefc5585c42d7a570ff7c986df2cd15',
+      },
+      {
+        path: 'onnx/encoder_model_quantized.onnx',
+        bytes: 20_513_063,
+        sha256: '1dd9ab0a7f987113d30affcba5a068d11c8f90fa0223caa3e491ade431ad9751',
+      },
+      {
+        path: 'onnx/decoder_model_merged_quantized.onnx',
+        bytes: 42_498_870,
+        sha256: 'cc9f3cd6698a369c6008b41aa60aa3fb3322e7f03c9bdf19d8e6b7200afca4f3',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+    arch: 'moonshine',
+    languages: ['en'],
+  },
+  /**
+   * Speech to text, English: NVIDIA's Parakeet CTC 0.6B (FastConformer, CTC - one pass, no
+   * decoding loop), onnx-community's ONNX, the 8-bit weights (584.3 MB, in an external data file)
+   * on WebAssembly. CC-BY-4.0: the attribution the licence asks for is said on its row, in its
+   * consent and on the terms page (`attribution`). ENGLISH only.
+   */
+  'parakeet-ctc-0.6b': {
+    id: 'parakeet-ctc-0.6b',
+    kind: 'transcription',
+    label: 'Parakeet CTC 0.6B',
+    repo: 'onnx-community/parakeet-ctc-0.6b-ONNX',
+    revision: '7df2cab7aed886b8b7f80d68a8214007e4847601',
+    license: 'CC-BY-4.0',
+    licenseUrl: 'https://huggingface.co/nvidia/parakeet-ctc-0.6b',
+    attribution:
+      'Parakeet CTC 0.6B by NVIDIA, CC-BY-4.0 (creativecommons.org/licenses/by/4.0); converted to ONNX and quantized to 8 bits by onnx-community',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 1_033,
+        sha256: 'ca081bf2d5eb6c769dccf3c9594ac7cb35f0457a7d836cf63bb49cd36851e399',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 314,
+        sha256: '7f26808482a58d8dd187c4b87364810292b91ed7721e099bdbb05ca50da37a98',
+      },
+      {
+        path: 'special_tokens_map.json',
+        bytes: 279,
+        sha256: 'af8c98917af6cb493513e5f1f8a35efdc28fa82cac15b2bb5f065d64f8bc904d',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 412_363,
+        sha256: 'f3f1dd45c3889ed2b5bf67180caf05f51d7d7e4948c20e5f24d8c24df9cc47aa',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 634,
+        sha256: '47bf2c494c913e35cad22b0fc1474721219b643a45a5f61c1456646f94699037',
+      },
+      {
+        path: 'onnx/model_quantized.onnx',
+        bytes: 1_307_464,
+        sha256: 'd307e112e6f34cf61f585cb88600599e07d680471fd8c760e1f59b682fe4bd75',
+      },
+      {
+        path: 'onnx/model_quantized.onnx_data',
+        bytes: 610_974_468,
+        sha256: '6d58ef59467e9a97768d1bf642a4f9db7d78e487cff67f52bf55058892adc5ff',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+    arch: 'parakeet-ctc',
+    languages: ['en'],
+  },
+  /**
+   * Speech to text in 14 languages: Cohere Labs' Cohere Transcribe 03-2026 (2B, Apache-2.0 "with
+   * no addendums"), onnx-community's ONNX, the 4-bit encoder and decoder (2 GB) - 4-bit weights,
+   * 32-bit math: any WebGPU adapter. On the GRAPHICS CHIP only, and heavy: its graphics memory is
+   * said and judged like a chat model's (`gpuMemory`). It is GIVEN the language (the app's, when it
+   * is one of its 14; else English) - it does not detect one.
+   */
+  'cohere-transcribe': {
+    id: 'cohere-transcribe',
+    kind: 'transcription',
+    label: 'Cohere Transcribe 03-2026',
+    repo: 'onnx-community/cohere-transcribe-03-2026-ONNX',
+    revision: '31b1c6211c9000d76b077ddd23b74c9090badeba',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/CohereLabs/cohere-transcribe-03-2026',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 5_102,
+        sha256: '09cec8fb9a44e8c278b23efd2b8afbf29e560c2eb2b5c1a6b448d8b33a6632bf',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 233,
+        sha256: 'dd575639e03b2651c2ecad52c1a51e6126d2a516780cfe85e7b4517f05bd9754',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 565,
+        sha256: '25dee36a3a47950bbed2e8c7332e99a87f1b3244864db23f972ccd4121eb469d',
+      },
+      {
+        path: 'processor_config.json',
+        bytes: 634,
+        sha256: 'b362db9538c695d84be46232025d8488423bd47a0fa3412d6019ec32c0615940',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 1_152_395,
+        sha256: 'e263c0ba13be0f0803705b002756908f84efc6e75a4c273231a01c4371908a2b',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 4_549,
+        sha256: '4c8fec06c9e195180299db3baa370d0090be68ec611cadcf54c43217a306ca05',
+      },
+      {
+        path: 'onnx/encoder_model_q4.onnx',
+        bytes: 1_400_792,
+        sha256: 'de0f7e2c5f4c2e46e3704704a3cb41153ed45f5af07530b4b1d34f895c36db4b',
+      },
+      {
+        path: 'onnx/encoder_model_q4.onnx_data',
+        bytes: 2_016_067_072,
+        sha256: 'c5c668cc8c5951c789893ad25b06c654fc7cced7fb0989ad7ef0fb44a0554ee6',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4.onnx',
+        bytes: 193_099,
+        sha256: 'a565cdfa7ad3e12e1149e8cdcf519ade36f9e76c43038471c876c25893f8f8bf',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4.onnx_data',
+        bytes: 108_855_296,
+        sha256: '9223643714186378c6aa0c95439d74298ed25d40b43b6737c55c016055ceb1ee',
+      },
+    ],
+    dtype: 'q4',
+    device: 'webgpu',
+    arch: 'cohere-asr',
+    languages: ['en', 'de', 'fr', 'it', 'es', 'pt', 'el', 'nl', 'pl', 'ar', 'vi', 'zh', 'ja', 'ko'],
+    gpuMemory: 2.5 * GB,
+  },
+  /**
+   * Speech to text: IBM's Granite Speech 5.0 2B (Apache-2.0), IBM's own ONNX for transformers.js:
+   * the audio encoder at 4 bits with 32-bit math, the embeddings and the language model at 4 bits
+   * with 16-BIT math (`q4f16` - onnxruntime-web runs those only where the adapter has
+   * `shader-f16`): offered only there (`f16`), refused by the worker anywhere else. 1.6 GB. It
+   * finds the language itself (English, French, German, Spanish, Portuguese, Japanese).
+   */
+  'granite-speech-2b': {
+    id: 'granite-speech-2b',
+    kind: 'transcription',
+    label: 'Granite Speech 5.0 2B',
+    repo: 'ibm-granite/granite-speech-5.0-2b-ONNX',
+    revision: 'a9cf1d13d045d65813b4bc80bde8fdd62db4c35c',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/ibm-granite/granite-speech-5.0-2b',
+    files: [
+      {
+        path: 'chat_template.jinja',
+        bytes: 193,
+        sha256: 'e3219da52634178f68696475ea4518ade9d1b5c9a71b825f28312b73afc432c0',
+      },
+      {
+        path: 'config.json',
+        bytes: 2_589,
+        sha256: '02b51bee4d1d43b5a97b3790b4bfa6b33eba10615b6e95a3a1b664ddc72ec793',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 234,
+        sha256: '49e27b593a1057329889c68003977df06a12b1b2218568644c5bd45d5cba3e82',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 335,
+        sha256: '8fe82953593c3bd01c3577e5849f4c659122074e2cca632138892f378f148167',
+      },
+      {
+        path: 'processor_config.json',
+        bytes: 415,
+        sha256: 'a9da8ef4f301c6d189bb5aba7ecf1fa64eee4a752853ae3533d18def74149a27',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 4_131_268,
+        sha256: '66e62df31f24dbae69a580f0eb05966504c8b5946d09bc1efbd1a2da1af5b5af',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 675,
+        sha256: '874a26731ee9f4f9932f8e2f21951ce08b36efb5e5b704a58d39d4c21b7a809d',
+      },
+      {
+        path: 'onnx/audio_encoder_q4.onnx',
+        bytes: 349_494,
+        sha256: '65ea640f0557bc1c0bed768ed42ee12b0c0afd57ff22a1f202e91345d43f2ad4',
+      },
+      {
+        path: 'onnx/audio_encoder_q4.onnx_data',
+        bytes: 658_277_008,
+        sha256: '210bf66d52d0c8aced5dd0819f5d0958cd5f2cae75acde163fc49a78c3275a58',
+      },
+      {
+        path: 'onnx/embed_tokens_q4f16.onnx',
+        bytes: 1_064,
+        sha256: '5bd332cac37108126d86a686e1683bdcdc3ef62dc02caa99bdadad552a365cea',
+      },
+      {
+        path: 'onnx/embed_tokens_q4f16.onnx_data',
+        bytes: 118_817_952,
+        sha256: 'b265c93bb0628ae21177033fd80bee89859210c9cc0674886ef9a8198ed5c687',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4f16.onnx',
+        bytes: 437_192,
+        sha256: 'fff26602eb8fc32e8861ef730b8db8ebdcba588599a6b82f8643aab86641448c',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4f16.onnx_data',
+        bytes: 947_786_912,
+        sha256: '74b722b1d979c0457049fb224b93a4d3d8b11e5c008e93d126382f080dedc38e',
+      },
+    ],
+    dtype: { audio_encoder: 'q4', embed_tokens: 'q4f16', decoder_model_merged: 'q4f16' },
+    device: 'webgpu',
+    f16: true,
+    arch: 'granite-speech',
+    languages: ['en', 'fr', 'de', 'es', 'pt', 'ja'],
+    gpuMemory: 2 * GB,
+  },
+  /**
+   * Speech to text in 13 languages: Mistral's Voxtral Mini 4B Realtime 2602 (Apache-2.0),
+   * onnx-community's ONNX, all three parts at 4 bits with 32-bit math (3 GB). The HEAVIEST model
+   * here: on the graphics chip only, its graphics memory said and judged like a chat model's - not
+   * offered where the browser does not say it has the memory. It finds the language itself.
+   */
+  'voxtral-mini-realtime': {
+    id: 'voxtral-mini-realtime',
+    kind: 'transcription',
+    label: 'Voxtral Mini 4B Realtime',
+    repo: 'onnx-community/Voxtral-Mini-4B-Realtime-2602-ONNX',
+    revision: 'db34633130c460bd650644fc18dc90710d9f3e38',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 2_022,
+        sha256: '14c5af7a81dff48758b4eea6c91153a5ecbd7d8ebb52bda9e6f1944dcba73357',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 221,
+        sha256: '56e057ccc68f076734cdf4d89f4a02a41aa937956e27a0d644f7881722d23c00',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 335,
+        sha256: '4e59830600a4066bcd9f5c2262c8c844ff22dfaec687241ba965c9f2845d0e39',
+      },
+      {
+        path: 'processor_config.json',
+        bytes: 384,
+        sha256: '5fbc4247e0b3b72c1b501b872c4fd6432b1f0fcc1939dcdf1fa5142c6d2ce070',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 12_603_033,
+        sha256: 'fb02164f7d690cd69691afbd73d346288005eaf15dc225a1084997b0a7517a23',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 178_274,
+        sha256: '7112ad87c0735d90a83d41a0c2e50f5105de38c85a378670e6e5d483eb5ae0ef',
+      },
+      {
+        path: 'onnx/audio_encoder_q4.onnx',
+        bytes: 415_778,
+        sha256: '637c2c207b576f68e1c5b248745452cc44eb78623014cfdb2bebc3d7494b813b',
+      },
+      {
+        path: 'onnx/audio_encoder_q4.onnx_data',
+        bytes: 661_142_528,
+        sha256: '3974c1d61e76ec57eb8494204896475114981474c0db6eb6a20f54560ab3382a',
+      },
+      {
+        path: 'onnx/embed_tokens_q4.onnx',
+        bytes: 857,
+        sha256: '202fb30fc3b9fd508f80ad63e6040fc38b774a75a5a3c114f27a0f910f69a915',
+      },
+      {
+        path: 'onnx/embed_tokens_q4.onnx_data',
+        bytes: 257_949_696,
+        sha256: '3c683731c5e37dc210b4913f6367675855dd3e1e1fdbc2bed9c9fc65f6ae4cb1',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4.onnx',
+        bytes: 290_208,
+        sha256: '86b16b9677b88d78d6a8a338120e588df696794cbd0bba9888d79ef359c5c555',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4.onnx_data',
+        bytes: 2_006_732_800,
+        sha256: 'c60954299c3fb400d72b47330207e0cfeeb9d742faffde3e7dde10f09407fce3',
+      },
+      {
+        path: 'onnx/decoder_model_merged_q4.onnx_data_1',
+        bytes: 257_949_696,
+        sha256: '3c683731c5e37dc210b4913f6367675855dd3e1e1fdbc2bed9c9fc65f6ae4cb1',
+      },
+    ],
+    dtype: 'q4',
+    device: 'webgpu',
+    arch: 'voxtral-realtime',
+    languages: ['en', 'fr', 'es', 'de', 'ru', 'zh', 'ja', 'it', 'pt', 'nl', 'ar', 'hi', 'ko'],
+    gpuMemory: 3.5 * GB,
+  },
+
   /**
    * Pictures (`generate_image` "On this device"): DeepSeek's Janus-Pro-1B, onnx-community's ONNX
    * for transformers.js (`MultiModalityCausalLM.generate_images`): 576 image tokens, one at a
@@ -532,6 +932,11 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'whisper-base',
   'whisper-small',
   'whisper-large-v3-turbo',
+  'moonshine-base',
+  'parakeet-ctc-0.6b',
+  'cohere-transcribe',
+  'granite-speech-2b',
+  'voxtral-mini-realtime',
 ]
 
 /** The e5 model's vectors: 384 numbers. */
@@ -628,12 +1033,61 @@ export const whisperLanguage = (locale: string): string | undefined => {
  * three times the recording for base and eight times for small (about three times base's work).
  * Whisper's own decoding is bounded too (448 tokens a 30-second window).
  */
-export const transcribeBoundMs = (id: DeviceModelId, seconds: number): number =>
-  id === 'whisper-large-v3-turbo'
-    ? // On the graphics chip: two minutes (its 726.6 MB read from the cache and handed to the GPU,
-      // its shaders compiled the first time), plus four times the recording.
-      120_000 + Math.max(0, seconds) * 4_000
-    : 60_000 + Math.max(0, seconds) * (id === 'whisper-small' ? 8_000 : 3_000)
+export const transcribeBoundMs = (id: DeviceModelId, seconds: number): number => {
+  const s = Math.max(0, seconds)
+  const [base, perSecond] = TRANSCRIBE_BOUNDS[id] ?? [
+    60_000,
+    id === 'whisper-small' ? 8_000 : 3_000,
+  ]
+  return base + s * perSecond
+}
+
+/**
+ * Per model, `[ms, ms a second of the recording]` - bounds, not measurements (none of these ran
+ * on a real graphics chip here). A model on the graphics chip gets minutes first: its weights read
+ * from the cache and handed to the GPU, its shaders compiled the first time - more the bigger it is.
+ */
+const TRANSCRIBE_BOUNDS: Partial<Record<DeviceModelId, readonly [number, number]>> = {
+  'whisper-large-v3-turbo': [120_000, 4_000],
+  'moonshine-base': [60_000, 2_000],
+  // 0.6B on one CPU thread: one pass, but a big one.
+  'parakeet-ctc-0.6b': [90_000, 10_000],
+  'cohere-transcribe': [180_000, 6_000],
+  'granite-speech-2b': [180_000, 6_000],
+  'voxtral-mini-realtime': [240_000, 8_000],
+}
+
+/** The languages a model of speech to text understands, or undefined for Whisper's (about 100). */
+export const sttLanguages = (id: DeviceModelId): readonly string[] | undefined =>
+  DEVICE_MODELS[id].languages
+
+/** What the model is told the recording's language is, if it is told one at all. */
+export const sttLanguage = (id: DeviceModelId, locale: string): string | undefined => {
+  const m = DEVICE_MODELS[id]
+  const arch = m.arch ?? 'whisper'
+  if (arch === 'whisper') return whisperLanguage(locale)
+  // Cohere is given the language and has no detection: the app's, when it is one of its own.
+  if (arch === 'cohere-asr') {
+    const code = locale.toLowerCase().split(/[-_]/)[0]
+    return m.languages?.includes(code) ? code : 'en'
+  }
+  return undefined
+}
+
+/**
+ * What Settings says the model listens for: a language it is given (`given`), English only
+ * (`english`), or one it finds by itself among its own (`auto`).
+ */
+export const sttHears = (
+  id: DeviceModelId,
+  locale: string,
+): { kind: 'given'; language: string } | { kind: 'english' } | { kind: 'auto' } => {
+  const m = DEVICE_MODELS[id]
+  if (m.languages?.length === 1 && m.languages[0] === 'en') return { kind: 'english' }
+  const arch = m.arch ?? 'whisper'
+  if (arch === 'granite-speech' || arch === 'voxtral-realtime') return { kind: 'auto' }
+  return { kind: 'given', language: sttLanguage(id, locale) ?? 'en' }
+}
 
 /** What a browser can do, as Settings reads it before offering a download. */
 export interface DeviceAbility {
@@ -652,6 +1106,10 @@ export interface DeviceAbility {
    * while not asked yet, which is not a yes.
    */
   webgpu?: boolean
+  /** The adapter has `shader-f16` (16-bit math); absent: not known, which is not a yes. */
+  f16?: boolean
+  /** The adapter's `maxBufferSize` in bytes, where it was read. */
+  gpuBuffer?: number
 }
 
 export type DeviceFit =
@@ -663,6 +1121,8 @@ export type DeviceFit =
   | 'unsupported'
   /** It runs on the graphics chip only, and this browser has no WebGPU adapter: not offered. */
   | 'no-webgpu'
+  /** It needs 16-bit math on the graphics chip (`shader-f16`), which this adapter has not. */
+  | 'no-f16'
   /** Too big for this device: not offered (Settings says why, before any download). */
   | 'too-big'
 
@@ -684,13 +1144,39 @@ const tight = (ability: DeviceAbility) =>
 export const deviceFit = (id: DeviceModelId, ability: DeviceAbility): DeviceFit => {
   if (!ability.webAssembly || !ability.simd || !ability.worker || !ability.caches)
     return 'unsupported'
-  if (DEVICE_MODELS[id].device === 'webgpu' && ability.webgpu !== true) return 'no-webgpu'
+  const m = DEVICE_MODELS[id]
+  if (m.device === 'webgpu' && ability.webgpu !== true) return 'no-webgpu'
+  if (m.f16 && ability.f16 !== true) return 'no-f16'
+  if (m.gpuMemory !== undefined && !gpuMemoryFits(m.gpuMemory, ability)) return 'too-big'
   const mb = modelBytes(id) / MB
   const small = ability.memoryGb !== undefined && ability.memoryGb <= 2
   if ((ability.ios || small) && mb > RESIDENT_LIMIT_MB) return 'too-big'
   if (ability.ios || (small && mb > 100)) return 'heavy'
   return 'ok'
 }
+
+/**
+ * The graphics memory a browser that does not say its memory (Safari, Firefox) is trusted with:
+ * 2 GB, as for the chat models (`device-chat/catalogue.ts`' `UNKNOWN_MEMORY_MB`).
+ */
+export const UNKNOWN_GPU_MEMORY = 2 * GB
+
+/** Below this `maxBufferSize` the graphics chip is a phone's or a small integrated one. */
+export const SMALL_GPU_BUFFER = GB
+
+/**
+ * Whether a heavy model's graphics memory fits, judged as a chat model's (`device-chat`'s `fitOf`):
+ * not on a small graphics chip; at most half of the memory the browser says; where it says none,
+ * at most `UNKNOWN_GPU_MEMORY`.
+ */
+export const gpuMemoryFits = (bytes: number, ability: DeviceAbility): boolean => {
+  if (ability.gpuBuffer !== undefined && ability.gpuBuffer < SMALL_GPU_BUFFER) return false
+  if (ability.memoryGb === undefined) return bytes <= UNKNOWN_GPU_MEMORY
+  return bytes <= (ability.memoryGb * GB) / 2
+}
+
+/** Fits that keep a model out of the lists (it cannot run here at all, or not on this chip). */
+export const cannotRunHere = (fit: DeviceFit): boolean => fit === 'no-webgpu' || fit === 'no-f16'
 
 /**
  * Whether models may be in the tab's memory TOGETHER (Search by meaning's and speech to text's,

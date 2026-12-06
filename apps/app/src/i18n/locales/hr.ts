@@ -715,6 +715,19 @@ const hr: Catalog = {
     'Radi na grafičkom čipu (WebGPU), s vlastitim okruženjem za izvođenje ({size}) s ove stranice: preuzima se s prvim modelom kojem treba i čuva se s njim.',
   'od.sttGpu':
     'Whisper large v3 turbo griješi najmanje od sva tri; radi na grafičkom čipu (WebGPU) i najveće je preuzimanje ({size}).',
+  'od.englishOnly': 'Samo engleski',
+  'od.languages': 'Jezici: {list}',
+  'od.languagesMany': 'Oko 100 jezika',
+  'od.attribution': 'Navođenje autora: {text}',
+  'od.f16Only':
+    '{model} treba 16-bitno računanje na grafičkom čipu (shader-f16), koje ovaj nema: ovdje se ne nudi. Odaberite drugi model.',
+  'od.sttNoteEnglish':
+    'Vaš glas u tekst pretvara {model} na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. {model} razumije samo engleski: za drugi jezik odaberite drugi model ili pružatelja.',
+  'od.sttNoteGiven':
+    'Vaš glas u tekst pretvara {model} na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. {model} dobiva jezik aplikacije ({language}) i ne prepoznaje drugi: za diktiranje na drugom jeziku promijenite jezik aplikacije ({where}) ili odaberite pružatelja.',
+  'od.sttNoteAuto':
+    'Vaš glas u tekst pretvara {model} na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. {model} sam prepoznaje jezik, među onima koje navodi njegov redak.',
+  'od.sttMore': 'Drugi modeli govora u tekst',
   'od.mayEvict':
     'Preglednik ga može ukloniti kad uređaju ponestane prostora - a Safari, za stranicu koja nije dodana na početni zaslon, nakon 7 dana bez posjeta. Može se ponovno preuzeti.',
   'od.noSpace':

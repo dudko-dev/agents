@@ -708,6 +708,19 @@ const fi: Catalog = {
     'Se toimii grafiikkapiirillä (WebGPU) omalla suoritusympäristöllään ({size}) tältä sivustolta: se ladataan ensimmäisen sitä tarvitsevan mallin mukana ja säilytetään sen kanssa.',
   'od.sttGpu':
     'Whisper large v3 turbo tekee kolmesta vähiten virheitä; se toimii grafiikkapiirillä (WebGPU) ja on suurin lataus ({size}).',
+  'od.englishOnly': 'Vain englanti',
+  'od.languages': 'Kielet: {list}',
+  'od.languagesMany': 'Noin 100 kieltä',
+  'od.attribution': 'Nimeäminen: {text}',
+  'od.f16Only':
+    '{model} tarvitsee 16-bittistä laskentaa grafiikkapiirillä (shader-f16), jota tässä ei ole: sitä ei tarjota täällä. Valitse toinen malli.',
+  'od.sttNoteEnglish':
+    '{model} muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. {model} ymmärtää vain englantia: valitse toiselle kielelle toinen malli tai tarjoaja.',
+  'od.sttNoteGiven':
+    '{model} muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. {model} saa sovelluksen kielen ({language}) eikä tunnista muuta: sanellaksesi toisella kielellä vaihda sovelluksen kieli ({where}) tai valitse tarjoaja.',
+  'od.sttNoteAuto':
+    '{model} muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. {model} tunnistaa kielen itse niistä, jotka sen rivillä luetellaan.',
+  'od.sttMore': 'Muut puheesta tekstiksi -mallit',
   'od.mayEvict':
     'Selain voi poistaa sen, kun laitteelta loppuu tila - ja Safari, jos sivustoa ei ole lisätty Koti-valikkoon, 7 päivän jälkeen ilman käyntiä. Sen voi ladata uudelleen.',
   'od.noSpace':

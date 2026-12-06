@@ -97,6 +97,7 @@ const OnDeviceSetup = ({
   const odRows = useOnDeviceRows(deviceModelsBuilt() ? DEVICE_MODEL_IDS : NO_IDS, {
     consentNote: true,
     hideGpuOnly: true,
+    namedLicences: true,
   })
   const odIds = useMemo(() => new Set(odRows.models.map((m) => m.id)), [odRows.models])
   const [probe, setProbe] = useState<GpuProbe | undefined>()

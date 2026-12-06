@@ -712,6 +712,19 @@ const sk: Catalog = {
     'Beží na grafickom čipe (WebGPU) s vlastným behovým prostredím ({size}) z tohto webu: stiahne sa s prvým modelom, ktorý ho potrebuje, a zostane uložené s ním.',
   'od.sttGpu':
     'Whisper large v3 turbo robí z troch najmenej chýb; beží na grafickom čipe (WebGPU) a je to najväčšie sťahovanie ({size}).',
+  'od.englishOnly': 'Iba angličtina',
+  'od.languages': 'Jazyky: {list}',
+  'od.languagesMany': 'Asi 100 jazykov',
+  'od.attribution': 'Uvedenie autorstva: {text}',
+  'od.f16Only':
+    '{model} potrebuje 16-bitové výpočty na grafickom čipe (shader-f16), ktoré tento nemá: tu sa neponúka. Vyberte iný model.',
+  'od.sttNoteEnglish':
+    'Váš hlas prevádza na text {model} v tomto zariadení: nahrávka sa neposiela a je to zadarmo; text potom ide modelu četu ako všetko, čo napíšete. {model} rozumie len angličtine: pre iný jazyk vyberte iný model alebo poskytovateľa.',
+  'od.sttNoteGiven':
+    'Váš hlas prevádza na text {model} v tomto zariadení: nahrávka sa neposiela a je to zadarmo; text potom ide modelu četu ako všetko, čo napíšete. {model} dostáva jazyk aplikácie ({language}) a iný nerozpozná: ak chcete diktovať v inom jazyku, zmeňte jazyk aplikácie ({where}) alebo vyberte poskytovateľa.',
+  'od.sttNoteAuto':
+    'Váš hlas prevádza na text {model} v tomto zariadení: nahrávka sa neposiela a je to zadarmo; text potom ide modelu četu ako všetko, čo napíšete. {model} rozpozná jazyk sám, z tých, ktoré uvádza jeho riadok.',
+  'od.sttMore': 'Ďalšie modely prevodu reči na text',
   'od.mayEvict':
     'Prehliadač ho môže odstrániť, keď v zariadení dôjde miesto - a Safari pri webe, ktorý nie je pridaný na plochu, po 7 dňoch bez návštevy. Dá sa stiahnuť znova.',
   'od.noSpace':

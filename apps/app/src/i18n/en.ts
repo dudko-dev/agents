@@ -727,6 +727,19 @@ export const en = {
     'It runs on the graphics chip (WebGPU), with a runtime of its own ({size}) from this site: downloaded with the first model that needs it, then kept with it.',
   'od.sttGpu':
     'Whisper large v3 turbo makes the fewest mistakes of the three; it runs on the graphics chip (WebGPU) and is the biggest download ({size}).',
+  'od.englishOnly': 'English only',
+  'od.languages': 'Languages: {list}',
+  'od.languagesMany': 'About 100 languages',
+  'od.attribution': 'Attribution: {text}',
+  'od.f16Only':
+    '{model} needs 16-bit math on the graphics chip (shader-f16), which this one does not have: it is not offered here. Choose another model.',
+  'od.sttNoteEnglish':
+    'Your voice is turned into text by {model} on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. {model} understands English only: for another language, choose another model or a provider.',
+  'od.sttNoteGiven':
+    'Your voice is turned into text by {model} on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. {model} is told the app’s language ({language}) and does not detect another: to dictate in another language, switch the app’s language ({where}) or choose a provider.',
+  'od.sttNoteAuto':
+    'Your voice is turned into text by {model} on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. {model} finds the language by itself, among those its row lists.',
+  'od.sttMore': 'Other models of speech to text',
   'od.mayEvict':
     'The browser may remove it when the device runs short of space - and Safari, for a site not added to the Home Screen, after 7 days without a visit. It can be downloaded again.',
   'od.noSpace':

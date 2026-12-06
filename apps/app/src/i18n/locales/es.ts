@@ -725,6 +725,19 @@ const es: Catalog = {
     'Funciona en el chip gráfico (WebGPU), con un entorno de ejecución propio ({size}) de este sitio: se descarga con el primer modelo que lo necesita y se guarda con él.',
   'od.sttGpu':
     'Whisper large v3 turbo es el que menos se equivoca de los tres; funciona en el chip gráfico (WebGPU) y es la descarga más grande ({size}).',
+  'od.englishOnly': 'Solo inglés',
+  'od.languages': 'Idiomas: {list}',
+  'od.languagesMany': 'Unos 100 idiomas',
+  'od.attribution': 'Atribución: {text}',
+  'od.f16Only':
+    '{model} necesita cálculo de 16 bits en el chip gráfico (shader-f16), que este no tiene: aquí no se ofrece. Elija otro modelo.',
+  'od.sttNoteEnglish':
+    '{model} convierte tu voz en texto en este dispositivo: la grabación no se envía y es gratis; después el texto va al modelo del chat como todo lo que escribes. {model} solo entiende inglés: para otro idioma, elige otro modelo o un proveedor.',
+  'od.sttNoteGiven':
+    '{model} convierte tu voz en texto en este dispositivo: la grabación no se envía y es gratis; después el texto va al modelo del chat como todo lo que escribes. {model} recibe el idioma de la aplicación ({language}) y no detecta otro: para dictar en otro idioma, cambia el idioma de la aplicación ({where}) o elige un proveedor.',
+  'od.sttNoteAuto':
+    '{model} convierte tu voz en texto en este dispositivo: la grabación no se envía y es gratis; después el texto va al modelo del chat como todo lo que escribes. {model} detecta el idioma por sí mismo, entre los que indica su fila.',
+  'od.sttMore': 'Otros modelos de voz a texto',
   'od.mayEvict':
     'El navegador puede quitarlo cuando el dispositivo se quede sin espacio - y Safari, para un sitio que no está en la pantalla de inicio, tras 7 días sin visitas. Se puede volver a descargar.',
   'od.noSpace':

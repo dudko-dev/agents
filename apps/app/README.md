@@ -596,15 +596,30 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
 | [Whisper large v3 turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (4-bit, on the graphics chip) | Speech to text | 726.6 MB | MIT |
 | [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (on the graphics chip, English) | Your voice | 1.4 GB | MIT |
+| [Moonshine base](https://huggingface.co/UsefulSensors/moonshine-base) (8-bit) | Speech to text, English only | 63.8 MB | MIT |
+| [Parakeet CTC 0.6B](https://huggingface.co/nvidia/parakeet-ctc-0.6b) (8-bit) | Speech to text, English only | 584.3 MB | CC-BY-4.0 (by NVIDIA; ONNX by onnx-community - said on its row and in its consent) |
+| [Cohere Transcribe 03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026) (4-bit, on the graphics chip, needs about 2.5 GB of its memory) | Speech to text, 14 languages | 2 GB | Apache-2.0 |
+| [Granite Speech 5.0 2B](https://huggingface.co/ibm-granite/granite-speech-5.0-2b) (4-bit, 16-bit math: a graphics chip with `shader-f16` only, about 2 GB of its memory) | Speech to text, 6 languages | 1.6 GB | Apache-2.0 |
+| [Voxtral Mini 4B Realtime](https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602) (4-bit, on the graphics chip, needs about 3.5 GB of its memory) | Speech to text, 13 languages | 3 GB | Apache-2.0 |
 | [Janus-Pro-1B](https://huggingface.co/deepseek-ai/Janus-Pro-1B) (on the graphics chip) | Pictures | 1.5 GB | [DeepSeek Model License](https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL) (code MIT) |
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
 size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
-site, at the first use: 14.1 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
+site, at the first use: 14.2 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
 transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - nothing of it for
 anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
 Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so
-there the same files read about 5 % larger. Every model is multilingual. Whisper small makes about
+there the same files read about 5 % larger. Each row says the languages its model understands
+("English only" for Moonshine and Parakeet). Settings → Voice's picker lists the models of speech
+to text on this device (and the one chosen); the others are downloaded from the list under it,
+"Other models of speech to text". Cohere Transcribe is given the app's language when it is one of
+its 14 (else English) and detects none; Granite Speech and Voxtral find the language themselves;
+Moonshine (made for short pieces: given a recording in 30-second pieces) and Parakeet hear English
+only. The models for the graphics chip that need a lot of its memory say how much, and are judged
+as the chat models are: at most half the memory the browser says the device has, and where it
+says none (Safari, Firefox) at most 2 GB - so Cohere Transcribe and Voxtral are not offered there.
+Granite Speech does 16-bit math and is offered only where the graphics chip has it
+(`shader-f16`); the app's worker checks it again before loading it. Whisper small makes about
 half the mistakes of base in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on
 FLEURS) for three times the download and the work. The app tells Whisper the app's language and
 Whisper detects no other: to dictate in another language, switch the app's language (Settings →

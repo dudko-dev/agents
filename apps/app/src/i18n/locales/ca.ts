@@ -722,6 +722,19 @@ const ca: Catalog = {
     'Funciona amb el xip gràfic (WebGPU), amb un entorn d’execució propi ({size}) d’aquest lloc: es baixa amb el primer model que el necessita i es desa amb ell.',
   'od.sttGpu':
     'Whisper large v3 turbo és el que s’equivoca menys dels tres; funciona amb el xip gràfic (WebGPU) i és la baixada més gran ({size}).',
+  'od.englishOnly': 'Només anglès',
+  'od.languages': 'Llengües: {list}',
+  'od.languagesMany': 'Unes 100 llengües',
+  'od.attribution': 'Atribució: {text}',
+  'od.f16Only':
+    '{model} necessita càlcul de 16 bits al xip gràfic (shader-f16), que aquest no té: aquí no s’ofereix. Trieu un altre model.',
+  'od.sttNoteEnglish':
+    '{model} converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. {model} només entén l’anglès: per a un altre idioma, trieu un altre model o un proveïdor.',
+  'od.sttNoteGiven':
+    '{model} converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. {model} rep l’idioma de l’aplicació ({language}) i no en detecta cap altre: per dictar en un altre idioma, canvieu l’idioma de l’aplicació ({where}) o trieu un proveïdor.',
+  'od.sttNoteAuto':
+    '{model} converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. {model} detecta l’idioma tot sol, entre els que indica la seva fila.',
+  'od.sttMore': 'Altres models de veu a text',
   'od.mayEvict':
     'El navegador el pot eliminar quan el dispositiu es quedi sense espai - i Safari, per a un lloc que no és a la pantalla d’inici, després de 7 dies sense visites. Es pot tornar a baixar.',
   'od.noSpace':

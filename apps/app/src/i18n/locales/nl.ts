@@ -717,6 +717,19 @@ const nl: Catalog = {
     'Het werkt op de grafische chip (WebGPU), met een eigen runtime ({size}) van deze site: die wordt gedownload met het eerste model dat hem nodig heeft en daarbij bewaard.',
   'od.sttGpu':
     'Whisper large v3 turbo maakt de minste fouten van de drie; het werkt op de grafische chip (WebGPU) en is de grootste download ({size}).',
+  'od.englishOnly': 'Alleen Engels',
+  'od.languages': 'Talen: {list}',
+  'od.languagesMany': 'Zo’n 100 talen',
+  'od.attribution': 'Naamsvermelding: {text}',
+  'od.f16Only':
+    '{model} heeft 16-bits rekenwerk op de grafische chip nodig (shader-f16), en deze heeft dat niet: het wordt hier niet aangeboden. Kies een ander model.',
+  'od.sttNoteEnglish':
+    'Je stem wordt door {model} op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. {model} begrijpt alleen Engels: kies voor een andere taal een ander model of een aanbieder.',
+  'od.sttNoteGiven':
+    'Je stem wordt door {model} op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. {model} krijgt de taal van de app ({language}) en herkent geen andere: wil je in een andere taal dicteren, wissel dan de taal van de app ({where}) of kies een aanbieder.',
+  'od.sttNoteAuto':
+    'Je stem wordt door {model} op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. {model} herkent de taal zelf, uit de talen die zijn regel noemt.',
+  'od.sttMore': 'Andere modellen voor spraak naar tekst',
   'od.mayEvict':
     'De browser kan het verwijderen als het apparaat ruimte tekortkomt - en Safari, voor een site die niet op het beginscherm staat, na 7 dagen zonder bezoek. Het kan opnieuw worden gedownload.',
   'od.noSpace':

@@ -688,6 +688,19 @@ const ht: Catalog = {
     'Li mache sou chip grafik la (WebGPU), ak pwòp anviwònman egzekisyon li ({size}) ki soti sou sit sa a: li telechaje ak premye modèl ki bezwen l, epi yo kenbe l avè l.',
   'od.sttGpu':
     'Whisper large v3 turbo fè mwens erè pase twa yo; li mache sou chip grafik la (WebGPU) e se pi gwo telechajman an ({size}).',
+  'od.englishOnly': 'Angle sèlman',
+  'od.languages': 'Lang: {list}',
+  'od.languagesMany': 'Anviwon 100 lang',
+  'od.attribution': 'Atribisyon: {text}',
+  'od.f16Only':
+    '{model} bezwen kalkil 16 bit sou chip grafik la (shader-f16), e sa a pa genyen l: li pa ofri isit la. Chwazi yon lòt modèl.',
+  'od.sttNoteEnglish':
+    '{model} sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. {model} konprann angle sèlman: pou yon lòt lang, chwazi yon lòt modèl oswa yon founisè.',
+  'od.sttNoteGiven':
+    '{model} sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. {model} resevwa lang aplikasyon an ({language}) epi li pa rekonèt yon lòt: pou dikte nan yon lòt lang, chanje lang aplikasyon an ({where}) oswa chwazi yon founisè.',
+  'od.sttNoteAuto':
+    '{model} sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. {model} jwenn lang lan poukont li, pami sa ki sou liy li a.',
+  'od.sttMore': 'Lòt modèl pou vwa an tèks',
   'od.mayEvict':
     'Navigatè a ka retire l lè aparèy la manke espas - epi Safari, pou yon sit ki pa sou ekran Akèy la, apre 7 jou san vizit. Ou ka telechaje l ankò.',
   'od.noSpace':

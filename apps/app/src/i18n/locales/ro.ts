@@ -715,6 +715,19 @@ const ro: Catalog = {
     'Rulează pe cipul grafic (WebGPU), cu un mediu de execuție propriu ({size}) de pe acest site: descărcat cu primul model care are nevoie de el și păstrat împreună cu acesta.',
   'od.sttGpu':
     'Whisper large v3 turbo greșește cel mai puțin dintre cele trei; rulează pe cipul grafic (WebGPU) și este cea mai mare descărcare ({size}).',
+  'od.englishOnly': 'Doar engleză',
+  'od.languages': 'Limbi: {list}',
+  'od.languagesMany': 'Circa 100 de limbi',
+  'od.attribution': 'Atribuire: {text}',
+  'od.f16Only':
+    '{model} are nevoie de calcul pe 16 biți pe cipul grafic (shader-f16), pe care acesta nu îl are: nu este oferit aici. Alegeți alt model.',
+  'od.sttNoteEnglish':
+    'Vocea ta e transformată în text de {model} pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. {model} înțelege doar engleza: pentru altă limbă, alege alt model sau un furnizor.',
+  'od.sttNoteGiven':
+    'Vocea ta e transformată în text de {model} pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. {model} primește limba aplicației ({language}) și nu recunoaște alta: ca să dictezi în altă limbă, schimbă limba aplicației ({where}) sau alege un furnizor.',
+  'od.sttNoteAuto':
+    'Vocea ta e transformată în text de {model} pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. {model} recunoaște singur limba, dintre cele enumerate pe rândul lui.',
+  'od.sttMore': 'Alte modele de vorbire în text',
   'od.mayEvict':
     'Browserul îl poate elimina când dispozitivul rămâne fără spațiu - iar Safari, pentru un site neadăugat pe ecranul principal, după 7 zile fără vizită. Poate fi descărcat din nou.',
   'od.noSpace':

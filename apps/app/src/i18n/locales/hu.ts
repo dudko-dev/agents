@@ -717,6 +717,19 @@ const hu: Catalog = {
     'A grafikus chipen fut (WebGPU), saját futtatókörnyezettel ({size}) erről az oldalról: az első, ezt igénylő modellel töltődik le, és vele együtt marad meg.',
   'od.sttGpu':
     'A Whisper large v3 turbo hibázik a legkevesebbet a három közül; a grafikus chipen fut (WebGPU), és ez a legnagyobb letöltés ({size}).',
+  'od.englishOnly': 'Csak angol',
+  'od.languages': 'Nyelvek: {list}',
+  'od.languagesMany': 'Mintegy 100 nyelv',
+  'od.attribution': 'Szerzőség feltüntetése: {text}',
+  'od.f16Only':
+    'A(z) {model} 16 bites számítást igényel a grafikus chipen (shader-f16), ami ennek nincs: itt nem érhető el. Válasszon másik modellt.',
+  'od.sttNoteEnglish':
+    'A hangodat a {model} alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A(z) {model} csak angolul ért: más nyelvhez válassz másik modellt vagy szolgáltatót.',
+  'od.sttNoteGiven':
+    'A hangodat a {model} alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A {model} az alkalmazás nyelvét kapja meg ({language}), és mást nem ismer fel: ha más nyelven diktálnál, válts nyelvet az alkalmazásban ({where}), vagy válassz szolgáltatót.',
+  'od.sttNoteAuto':
+    'A hangodat a {model} alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A(z) {model} maga ismeri fel a nyelvet a sorában felsoroltak közül.',
+  'od.sttMore': 'További beszédfelismerő modellek',
   'od.mayEvict':
     'A böngésző eltávolíthatja, ha az eszközön kevés a hely - a Safari pedig a Főképernyőhöz nem adott webhelynél 7 nap látogatás nélkül. Újra letölthető.',
   'od.noSpace':

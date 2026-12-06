@@ -731,6 +731,19 @@ const fr: Catalog = {
     'Il fonctionne sur la puce graphique (WebGPU), avec son propre environnement d’exécution ({size}) venu de ce site : téléchargé avec le premier modèle qui en a besoin, puis gardé avec lui.',
   'od.sttGpu':
     'Whisper large v3 turbo fait le moins d’erreurs des trois ; il fonctionne sur la puce graphique (WebGPU) et c’est le plus gros téléchargement ({size}).',
+  'od.englishOnly': 'Anglais uniquement',
+  'od.languages': 'Langues : {list}',
+  'od.languagesMany': 'Une centaine de langues',
+  'od.attribution': 'Attribution : {text}',
+  'od.f16Only':
+    '{model} a besoin de calcul 16 bits sur la puce graphique (shader-f16), que celle-ci n’a pas : il n’est pas proposé ici. Choisissez un autre modèle.',
+  'od.sttNoteEnglish':
+    'Votre voix est transformée en texte par {model} sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. {model} ne comprend que l’anglais : pour une autre langue, choisissez un autre modèle ou un fournisseur.',
+  'od.sttNoteGiven':
+    'Votre voix est transformée en texte par {model} sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. {model} reçoit la langue de l’application ({language}) et n’en détecte pas d’autre : pour dicter dans une autre langue, changez la langue de l’application ({where}) ou choisissez un fournisseur.',
+  'od.sttNoteAuto':
+    'Votre voix est transformée en texte par {model} sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. {model} reconnaît la langue tout seul, parmi celles que sa ligne indique.',
+  'od.sttMore': 'Autres modèles de reconnaissance vocale',
   'od.mayEvict':
     'Le navigateur peut le supprimer quand l’appareil manque de place - et Safari, pour un site non ajouté à l’écran d’accueil, après 7 jours sans visite. Il peut être téléchargé de nouveau.',
   'od.noSpace':

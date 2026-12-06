@@ -706,6 +706,19 @@ const nb: Catalog = {
     'Den kjører på grafikkbrikken (WebGPU), med et eget kjøremiljø ({size}) fra dette nettstedet: det lastes ned med den første modellen som trenger det, og lagres sammen med den.',
   'od.sttGpu':
     'Whisper large v3 turbo gjør færrest feil av de tre; den kjører på grafikkbrikken (WebGPU) og er den største nedlastingen ({size}).',
+  'od.englishOnly': 'Bare engelsk',
+  'od.languages': 'Språk: {list}',
+  'od.languagesMany': 'Rundt 100 språk',
+  'od.attribution': 'Kreditering: {text}',
+  'od.f16Only':
+    '{model} trenger 16-bits regning på grafikkbrikken (shader-f16), som denne ikke har: den tilbys ikke her. Velg en annen modell.',
+  'od.sttNoteEnglish':
+    'Stemmen din gjøres om til tekst av {model} på denne enheten: opptaket sendes ikke, og det er gratis; teksten går så til chattens modell som alt du skriver. {model} forstår bare engelsk: for et annet språk, velg en annen modell eller en leverandør.',
+  'od.sttNoteGiven':
+    'Stemmen din gjøres om til tekst av {model} på denne enheten: opptaket sendes ikke, og det er gratis; teksten går så til chattens modell som alt du skriver. {model} får appens språk ({language}) og gjenkjenner ikke andre: vil du diktere på et annet språk, bytt appens språk ({where}) eller velg en leverandør.',
+  'od.sttNoteAuto':
+    'Stemmen din gjøres om til tekst av {model} på denne enheten: opptaket sendes ikke, og det er gratis; teksten går så til chattens modell som alt du skriver. {model} finner språket selv, blant dem raden dens nevner.',
+  'od.sttMore': 'Andre modeller for tale til tekst',
   'od.mayEvict':
     'Nettleseren kan fjerne den når enheten får lite plass - og Safari, for et nettsted som ikke er lagt til på Hjem-skjermen, etter 7 dager uten besøk. Den kan lastes ned igjen.',
   'od.noSpace':
