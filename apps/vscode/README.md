@@ -48,10 +48,20 @@ Secondary Side Bar, which an extension can contribute to from 1.104 on).
 ## Quick start
 
 1. Install it: the chat opens once by itself. It lives in the **Secondary Side Bar** (on the
-   right, next to where Copilot's chat lives); **Agent** in the status bar, **Agent: Open Chat**
-   or `Ctrl+Alt+A` (`Cmd+Alt+A` on macOS) opens it from anywhere, also when that side bar is
-   closed. Drag its icon to the Activity Bar if you prefer it on the left. The **Get started with
-   Agent** walkthrough (Welcome page) shows the rest.
+   right, next to where Copilot's chat lives) - and that side bar is often closed, its icons shown
+   only while it is open. Any of these opens the chat, whatever is open:
+
+   | Where | What |
+   | --- | --- |
+   | Keyboard | `Ctrl+Alt+A` (`Cmd+Alt+A` on macOS) |
+   | Status bar, bottom right | **Agent** (`dudkoAgent.statusBar` hides it) |
+   | An open file's title bar, top right | the Agent button (`dudkoAgent.editorButton` hides it) |
+   | Command Palette | **Agent: Open Chat** |
+   | The code index's status bar menu | **Open Chat** |
+
+   Drag its icon to the Activity Bar if you prefer it on the left. Updated from an earlier version?
+   A notification says where the chat is, once. The **Get started with Agent** walkthrough (Welcome
+   page) shows the rest.
 2. The chat shows a setup card: pick a provider (Anthropic, OpenAI, Google, DeepSeek, xAI, or an
    OpenAI-compatible server), click **Get a key** if you have none, paste the key, **Save and
    start**. The key is checked against the provider's own model list first (a key the provider
@@ -79,22 +89,61 @@ offered) - pick another in the chip. Adding the server does not change the model
 one more provider, for the whole chat or for one role ("A model per role" - a small local planner,
 say, with a hosted model doing the steps).
 
-**Ollama, step by step.**
+### Ollama, step by step
 
-1. Pull a model that calls tools (Ollama's library marks them **tools**) - the agent works through
-   tool calls, and a model without them cannot read a file: `ollama pull <model>`.
-2. Give it room. Ollama often runs a model with only a few thousand tokens of context (it depends
-   on the version and the GPU's memory), and the agent's instructions and tools alone take
-   several thousand: start the server with `OLLAMA_CONTEXT_LENGTH=32768 ollama serve` (the Ollama
-   app: its Settings' context length), then set `dudkoAgent.model.contextWindow` to the same
-   number so the agent compacts the conversation to fit it. A window smaller than the server's is
-   safe; a bigger one is cut by the server without a word. The window is the whole chat's: with a
-   hosted planner next to a local model, the smaller one governs.
-3. In the chat: **OpenAI-compatible server**, address `http://localhost:11434/v1`, no key. Pick the
-   model in the chip.
+Ollama serves an OpenAI-compatible API at `http://localhost:11434/v1` (chat, tool calls, streaming,
+JSON mode, the model list and embeddings: Ollama's
+[OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility) page). The chat and the
+code index both use it; nothing needs a key.
 
-A model of 7-8 billion parameters answers questions about the code and makes small edits; plans of
-many steps go better on a larger one, or with a hosted model as the planner.
+1. **Pull a chat model that calls tools.** The agent works through tool calls (read a file, search,
+   edit), and a model without them cannot read your code. Ollama's library marks those models
+   **tools** ([ollama.com/search?c=tools](https://ollama.com/search?c=tools)); pick one that fits
+   your GPU's memory and pull it: `ollama pull <model>`. A model of 7-8 billion parameters answers
+   questions about the code and makes small edits; long plans go better on a larger one, or with a
+   hosted model as the planner ("A model per role").
+2. **Give it room (the context window).** Ollama runs a model with 4k tokens of context on a GPU with
+   less than 24 GB of memory (32k up to 48 GB), and the agent's instructions and tools alone take
+   several thousand - with 4k a turn fails or forgets. Start the server with a bigger window, e.g.
+   `OLLAMA_CONTEXT_LENGTH=32768 ollama serve` (the Ollama app: the context length slider in its
+   Settings); `ollama ps` shows what a loaded model got (the `CONTEXT` column). Ollama's own advice
+   for agents and coding tools is at least 64000, if the memory allows.
+3. **Tell the agent the same number**: `dudkoAgent.model.contextWindow` (Settings → Agent → Model →
+   Context Window), e.g. `32768`. The agent compacts the conversation to fit it; a number smaller
+   than the server's is safe, a bigger one is cut by the server without a word. With a hosted
+   planner next to a local model, the smaller window governs.
+4. **Connect it in the chat**: the setup card (or ⚙ → Keys → OpenAI-compatible server → Add) →
+   address `http://localhost:11434/v1`, key empty → **Save and start**. The chat lists the server's
+   models (its embedding models left out); pick yours in the model chip.
+5. **Ask something that needs a file** ("what does src/main.ts export?"): the step shows a
+   `read_file` call. A step that answers without one means the model did not call the tool - try
+   another model marked **tools**.
+
+The code index on Ollama (search by meaning, the code never leaving the machine):
+
+1. Pull an embeddings model: `ollama pull bge-m3` (multilingual, 1024 numbers a chunk) or
+   `ollama pull nomic-embed-text` (smaller, English).
+2. In your **User** settings (Settings → User → Agent → Code index; a workspace's settings are
+   ignored for these - they decide where the code goes):
+   - **Enabled**: on (`dudkoAgent.codeIndex.enabled`: `true`);
+   - **Provider**: `openai-compatible`;
+   - **Model**: `bge-m3` (or `nomic-embed-text`) - as `ollama list` names it;
+   - **Base URL**: `http://localhost:11434/v1` (may stay empty when the chat's setup card connected
+     that server already).
+
+   ```json
+   "dudkoAgent.codeIndex.enabled": true,
+   "dudkoAgent.codeIndex.provider": "openai-compatible",
+   "dudkoAgent.codeIndex.model": "bge-m3",
+   "dudkoAgent.codeIndex.baseUrl": "http://localhost:11434/v1"
+   ```
+3. Open the chat: a dialog asks once whether the code may go to that server; **Index and send**. The
+   status bar shows the progress, then the number of files. When something is missing, the status
+   bar's **Code index** entry says what and what to do (its first line takes you there).
+
+What is not checked against a real Ollama in this repository's tests: a scripted server on
+loopback answers in the shapes Ollama's documentation gives (`tests/ollama.test.ts`) - how well a
+given model plans and calls tools is the model's.
 
 ## What it does
 
@@ -109,7 +158,7 @@ many steps go better on a larger one, or with a hosted model as the planner.
 | Commands | `run_command`: one command line, run in the workspace (or a folder of it) through the shell you chose - in a terminal of its own that you see, its output and exit code read back. Trusted workspaces, `ask-writes` only; **every** command asked on a card with its exact line, the folder, the shell and the timeout (below). Ctrl+C in its terminal, closing it, the chat's Stop or **Agent: Stop the Running Command** end it and everything it started. A server or a watcher (`npm run dev`) runs **in the background** (`background: true`, said on its card): the call returns after a few seconds with what it printed, the process goes on in its terminal; `command_output` reads what it printed since, `stop_command` stops it (both read-only: they touch only what a command you allowed started). |
 | Tests | `run_tests`: the project's test command (from its `package.json`, Makefile, …), narrowed to a file or a test when the model can - asked like any command; the result says `passed`, the counts the runner printed (vitest, jest, node:test, pytest, mocha, cargo), and lists the places of the failures it names (`file:line`, inside the workspace only). The chat shows it under the answer: passed or failed, the counts, the first five places. |
 | Problems and code | `get_problems` (the Problems panel: errors and warnings of the language servers and linters), `find_symbol` (workspace symbols), `document_symbols` (a file's outline: classes, functions, methods with their lines, nested), `find_references`, `go_to_definition`, `find_implementations` (at a file, a line and the symbol's name), `call_hierarchy` (who calls a function - `incoming` - or what it calls - `outgoing` - where the language server offers it) - the editor's own providers (`vscode.execute*Provider`), read-only, run without asking. Every place they name goes through the reading guard: a file outside the workspace or on the deny list is left out (counted as `hidden`). |
-| Code index | **Off by default** (`dudkoAgent.codeIndex.enabled`). On, in a trusted workspace and after you allow it once: the workspace's source files chunked by symbol (the language server's outline; lines where there is none), embedded by OpenAI, Google or an OpenAI-compatible server with your key - or on this computer (`provider`: `device`, no key, nothing of the code sent) -, the vectors in the extension's storage, updated on save / create / rename / delete. `search_code_semantic` (a query in words, `k` results) returns `file:start-end` ranges with a snippet, best first. Progress and size in the status bar (click: rebuild, clear, settings); **Agent: Rebuild Code Index**, **Agent: Clear Code Index**. Without an index (off, not allowed, a provider without embeddings…) the tool says why and answers from the workspace symbols and ripgrep instead. Below: what is sent. |
+| Code index | **Off by default** (`dudkoAgent.codeIndex.enabled`). On, in a trusted workspace and after you allow it once: the workspace's source files chunked by symbol (the language server's outline; lines where there is none), embedded by OpenAI, Google or an OpenAI-compatible server with your key - or on this computer (`provider`: `device`, no key, nothing of the code sent) -, the vectors in the extension's storage, updated on save / create / rename / delete. `search_code_semantic` (a query in words, `k` results) returns `file:start-end` ranges with a snippet, best first. Progress and size in the status bar (click: what is wrong and what to do, open the chat, rebuild, clear, settings); **Agent: Rebuild Code Index**, **Agent: Clear Code Index**. Without an index (off, not allowed, a provider without embeddings…) the tool says why and answers from the workspace symbols and ripgrep instead. Below: what is sent. |
 | Modes | A picker above the chat, **Agent: Choose the Chat's Mode…** in the view's title bar, or `/mode <name>` in the message box: **Write code** (default), **Fix a failing test**, **Review**, **Study the project** (below). Kept per workspace. |
 | Review comments | In **Review**, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
 | Conventions | In a trusted workspace: the repository's instruction files, its skills, its `.claude` permissions and a few facts of `.vscode/settings.json` (below). **Agent: Show What This Workspace Gives the Agent** lists what was read, applied - and ignored. |
@@ -129,6 +178,7 @@ many steps go better on a larger one, or with a hosted model as the planner.
 | `dudkoAgent.openaiCompatible.baseUrl` | | Your OpenAI-compatible server's address (Ollama, LM Studio, llama.cpp, vLLM), written by the chat's setup card and kept while another provider is the chat's, so a role can run there; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.model.contextWindow` | `0` (128 000) | The context window in tokens (at least 4096), for every role: the conversation and the steps are compacted to fit it, the output caps are shares of it. Set it for a local model - what the SERVER gives the model (Ollama: `OLLAMA_CONTEXT_LENGTH`), the smallest of the roles' |
 | `dudkoAgent.statusBar` | `true` | **Agent** in the status bar: it opens the chat |
+| `dudkoAgent.editorButton` | `true` | The Agent button in an editor's title bar (top right of a file): it opens the chat |
 | `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or the chip's "A model per role") |
 | `dudkoAgent.synthesizer.provider` / `.id` / `.baseUrl` | (the model's) | The answer's model (Advanced; or the chip's "A model per role") |
 | `dudkoAgent.files.deny` | `.env*`, `*.pem`, `*.key`, `id_*` | Files never read, listed or searched (below). **User setting only** |
@@ -145,7 +195,7 @@ many steps go better on a larger one, or with a hosted model as the planner.
 | `dudkoAgent.codeIndex.enabled` | `false` | Build the code index (asked once before anything is sent). **User setting only** |
 | `dudkoAgent.codeIndex.provider` | (the chat's) | `openai`, `google`, `openai-compatible`, `device` (a model on this computer - below); empty: the chat's provider - Anthropic, DeepSeek and xAI have no embeddings model, so pick one here. **User setting only** |
 | `dudkoAgent.codeIndex.model` | `text-embedding-3-small` / `gemini-embedding-001` | The embeddings model (required for an OpenAI-compatible server; not used with `device`). **User setting only** |
-| `dudkoAgent.codeIndex.baseUrl` | (the chat's, same provider) | `https://`, or `http://` on localhost. **User setting only** |
+| `dudkoAgent.codeIndex.baseUrl` | (the chat's, same provider; for `openai-compatible` also the server the chat connected) | `https://`, or `http://` on localhost. **User setting only** |
 | `dudkoAgent.codeIndex.maxFileKb` | `256` | The largest file indexed |
 | `dudkoAgent.context.activeFile` / `.selection` / `.cursor` / `.diagnostics` / `.openEditors` / `.workspaceName` | `false` | What of the editor goes with a message. **User settings only** |
 | `dudkoAgent.mcp.servers` | `{}` | Your MCP servers: `"name": { "command": "npx", "args": ["-y", "pkg"], "env": {…}, "cwd": "/abs" }` (stdio) or `"name": { "url": "https://…/mcp", "oauth": true }` (`"type": "sse"` for an HTTP+SSE server); `"enabled": false` switches one off. `headers` only with the secret from the environment (`"Authorization": "Bearer ${env:MY_TOKEN}"`): a literal secret does not belong in a setting. **User setting only** |

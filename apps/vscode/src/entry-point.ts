@@ -18,3 +18,29 @@ export const shouldOpenOnFirstRun = (
   testing: boolean,
   setUp: boolean,
 ): boolean => !testing && !setUp && welcomed !== true
+
+/** The global state's mark: the "where the chat is" hint was shown once. */
+export const WHERE_HINT_STATE = 'dudkoAgent.whereHintShown'
+
+/**
+ * Someone who set the chat up before (an update: the chat does not open by itself for them) is told
+ * ONCE where it is now - a notification, never a modal, never in a test run - since the Secondary
+ * Side Bar is often closed and its icon shows only while it is open.
+ */
+export const shouldShowWhereHint = (
+  hinted: unknown,
+  testing: boolean,
+  openedNow: boolean,
+): boolean => !testing && !openedNow && hinted !== true
+
+/** The keys that open the chat, as this platform writes them. */
+export const openChatKeys = (platform: string): string =>
+  platform === 'darwin' ? 'Cmd+Alt+A' : 'Ctrl+Alt+A'
+
+/** The hint's words. */
+export const whereHintText = (platform: string): string =>
+  `Agent: the chat is in the Secondary Side Bar, on the right - closed until you open it. ${openChatKeys(platform)}, Agent in the status bar or the Agent button at the top right of a file opens it.`
+
+/** The status bar entry's tooltip. */
+export const entryTooltip = (platform: string): string =>
+  `Open the Agent chat (${openChatKeys(platform)}) - in the Secondary Side Bar, on the right`

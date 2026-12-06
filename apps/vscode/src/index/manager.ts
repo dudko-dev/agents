@@ -18,6 +18,7 @@ import { SettingsError, type AgentSettings, type ProviderId } from '../providers
 import { createCodeIndex, type CodeIndex, type Embedder, type IndexSource } from './code-index.ts'
 import {
   INDEX_FILE_KB,
+  IndexSettingsError,
   NoEmbeddingsError,
   createEmbedder,
   isDeviceSpec,
@@ -44,7 +45,15 @@ export interface IndexStatus {
   done?: number
   total?: number
   capped?: boolean
+  /** For the person (the status bar's menu): what is wrong, and what to do about it. */
+  problem?: string
+  fix?: string
+  /** What the menu's first entry does about it. */
+  action?: IndexAction
 }
+
+/** The menu's way to the fix: the settings, the keys, a rebuild, the trust, the User settings file. */
+export type IndexAction = 'settings' | 'keys' | 'rebuild' | 'trust' | 'userSettings'
 
 export interface IndexConsent {
   granted(id: string): boolean
@@ -59,6 +68,13 @@ export interface IndexConsent {
 export interface IndexManagerOptions {
   settings(): IndexSettings
   agentSettings(): AgentSettings
+  /** The OpenAI-compatible server the chat's setup connected (`dudkoAgent.openaiCompatible.baseUrl`). */
+  localServer?(): string
+  /**
+   * Code index settings written where VS Code does not read them (a workspace's settings: they are
+   * User settings only) - their names, so the status says so instead of "not set".
+   */
+  misplaced?(): string[] | Promise<string[]>
   trusted(): boolean
   key(provider: ProviderId): Promise<string | undefined>
   source: IndexSource
@@ -92,6 +108,34 @@ export interface IndexManager {
 }
 
 const FALLBACK = 'search_code_semantic falls back on find_symbol and search_text'
+
+/**
+ * The status in words for the person (the status bar, its menu): the problem when there is one,
+ * else the message without the part meant for the model (the tools it falls back on).
+ */
+export const statusLine = (s: IndexStatus): string =>
+  s.problem ??
+  s.message
+    .replace(
+      /\s*Until then,? search_code_semantic falls back on find_symbol and search_text\.?$/,
+      '',
+    )
+    .replace(/: search_code_semantic falls back on find_symbol and search_text\.?$/, '.')
+
+type NotRunning = {
+  state: IndexState
+  message: string
+  problem?: string
+  fix?: string
+  action?: IndexAction
+}
+
+/** Settings VS Code ignores where they were written: what to do about it. */
+const misplacedHelp = (names: string[]): { problem: string; fix: string; action: IndexAction } => ({
+  action: 'userSettings',
+  problem: `Ignored: code index ${names.join(', ')} set in this workspace's settings.`,
+  fix: 'Move them to your User settings: VS Code reads them only there (they decide where the code goes).',
+})
 
 export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
   let status: IndexStatus = {
@@ -132,33 +176,65 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
   const resolve = async (
     ask: boolean,
     download: boolean,
-  ): Promise<{ embedder: Embedder } | { state: IndexState; message: string }> => {
+  ): Promise<{ embedder: Embedder } | NotRunning> => {
     const s = o.settings()
+    const misplaced = (await o.misplaced?.()) ?? []
     if (!s.enabled) {
       return {
         state: 'off',
         message: `The code index is off (dudkoAgent.codeIndex.enabled): ${FALLBACK}.`,
+        ...(misplaced.includes('enabled')
+          ? misplacedHelp(misplaced)
+          : {
+              problem:
+                'The code index is off: the agent finds code by symbol names and text search.',
+              fix: 'Rebuild Code Index offers to turn it on. Until then the agent finds code by names and text search.',
+              action: 'rebuild' as const,
+            }),
       }
     }
     if (!o.trusted()) {
       return {
         state: 'untrusted',
         message: `The code index is built only in a trusted workspace: ${FALLBACK}.`,
+        problem: 'The code index is built only in a trusted workspace.',
+        fix: 'Trust this folder (Manage Workspace Trust) to build it.',
+        action: 'trust',
       }
     }
     const override = o.override?.()
     if (override) return { embedder: override }
     let spec: EmbeddingSpec
     try {
-      spec = embeddingSpecOf(o.agentSettings(), s)
+      spec = embeddingSpecOf(o.agentSettings(), s, { localServer: o.localServer?.() ?? '' })
     } catch (err) {
-      if (err instanceof NoEmbeddingsError || err instanceof SettingsError) {
+      if (err instanceof IndexSettingsError) {
+        // A setting that looks unset may be written where VS Code does not read it: say that.
+        const help = misplaced.length
+          ? misplacedHelp(misplaced)
+          : { problem: err.problem, fix: err.fix, action: 'settings' as const }
         return {
           state: 'unavailable',
-          message:
-            err instanceof NoEmbeddingsError
-              ? err.message
-              : `${err.message}. Until then, ${FALLBACK}.`,
+          message: `${help.problem} ${help.fix} Until then, ${FALLBACK}.`,
+          ...help,
+        }
+      }
+      if (err instanceof NoEmbeddingsError) {
+        return {
+          state: 'unavailable',
+          message: err.message,
+          problem: err.message.slice(0, err.message.indexOf(':')) + '.',
+          fix: 'Choose another in Code index → Provider: On this device (nothing sent), OpenAI, Google or an OpenAI-compatible server such as Ollama.',
+          action: 'settings',
+        }
+      }
+      if (err instanceof SettingsError) {
+        return {
+          state: 'unavailable',
+          message: `${err.message}. Until then, ${FALLBACK}.`,
+          problem: `${err.message}.`,
+          fix: 'Fix it in Settings → Code index (User settings).',
+          action: 'settings',
         }
       }
       throw err
@@ -170,6 +246,9 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
       return {
         state: 'unavailable',
         message: `No API key for the embeddings provider: run "Agent: Set API Key…". Until then, ${FALLBACK}.`,
+        problem: `No API key for the code index's ${describeSpec(spec)}.`,
+        fix: 'Add it in the chat: ⚙ → Keys (or "Agent: Set API Key…").',
+        action: 'keys',
       }
     }
     if (!o.consent.granted(spec.id)) {
@@ -178,6 +257,9 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
         return {
           state: 'declined',
           message: `Indexing was not allowed (code would go to ${describeSpec(spec)}): run "Agent: Rebuild Code Index" to be asked again. Until then, ${FALLBACK}.`,
+          problem: `Not allowed: sending the code to ${describeSpec(spec)}.`,
+          fix: 'Rebuild Code Index asks again.',
+          action: 'rebuild',
         }
       }
     }
@@ -192,7 +274,7 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
     spec: EmbeddingSpec,
     ask: boolean,
     download: boolean,
-  ): Promise<{ embedder: Embedder } | { state: IndexState; message: string }> => {
+  ): Promise<{ embedder: Embedder } | NotRunning> => {
     const device = o.device
     if (!device) {
       return {
@@ -225,6 +307,9 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
         return {
           state: 'unavailable',
           message: `The model on this device is not downloaded: run "Agent: Rebuild Code Index" to download it (${size}). Until then, ${FALLBACK}.`,
+          problem: 'The model on this device is not downloaded yet.',
+          fix: `Rebuild Code Index downloads it (${size}).`,
+          action: 'rebuild',
         }
       }
       stopDownload()
@@ -274,7 +359,13 @@ export const createIndexManager = (o: IndexManagerOptions): IndexManager => {
     if (!('embedder' in r)) {
       current = undefined
       dropDevice()
-      setStatus({ state: r.state, message: r.message })
+      setStatus({
+        state: r.state,
+        message: r.message,
+        ...(r.problem ? { problem: r.problem } : {}),
+        ...(r.fix ? { fix: r.fix } : {}),
+        ...(r.action ? { action: r.action } : {}),
+      })
       return
     }
     const folders = o.source.folders()

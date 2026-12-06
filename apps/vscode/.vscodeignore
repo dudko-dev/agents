@@ -4,6 +4,7 @@
 !dist/webview/**
 !dist/device/**
 !media/agent.svg
+!media/agent-light.svg
 !media/icon.png
 !media/walkthrough/*.md
 !package.json

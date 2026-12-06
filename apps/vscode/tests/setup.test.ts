@@ -319,3 +319,87 @@ test("guard: a key added while the chat has none it can run clears the following
   assert.equal(f.settings.get('planner.baseUrl'), undefined)
   assert.equal(f.settings.get('synthesizer.baseUrl'), 'https://proxy.example/v1')
 })
+
+// The owner's report: "the default models reset when I add a key or a provider". Every choice -
+// the model, a planner of the same provider with another model, an answer on another provider -
+// through a second provider's key, a replaced key and a removed one.
+test('guard: the models chosen survive a second key, a replaced key and a removed one', async () => {
+  const f = fixture((p) =>
+    p === 'openai'
+      ? listed('gpt-x', 'gpt-x-mini')
+      : listed('claude-opus-9', 'claude-sonnet-9', 'claude-haiku-9'),
+  )
+  await f.setup.saveKey('anthropic', 'sk-a')
+  await f.setup.setModel('main', 'anthropic', 'claude-opus-9')
+  await f.setup.setModel('planner', 'anthropic', 'claude-haiku-9')
+  const chosen = () => ({
+    main: `${f.settings.get('model.provider')}/${f.settings.get('model.id')}`,
+    planner: `${f.settings.get('planner.provider') ?? ''}/${f.settings.get('planner.id') ?? ''}`,
+    synthesizer: `${f.settings.get('synthesizer.provider') ?? ''}/${f.settings.get('synthesizer.id') ?? ''}`,
+  })
+  const mine = { main: 'anthropic/claude-opus-9', planner: '/claude-haiku-9', synthesizer: '/' }
+  assert.deepEqual(chosen(), mine)
+
+  // A second provider's key.
+  await f.setup.saveKey('openai', 'sk-o')
+  assert.deepEqual(chosen(), mine)
+  await f.setup.setModel('synthesizer', 'openai', 'gpt-x-mini')
+  const withAnswer = { ...mine, synthesizer: 'openai/gpt-x-mini' }
+  assert.deepEqual(chosen(), withAnswer)
+
+  // A key replaced: the chat's own provider's, then the other one's.
+  await f.setup.saveKey('anthropic', 'sk-a2')
+  assert.deepEqual(chosen(), withAnswer)
+  await f.setup.saveKey('openai', 'sk-o2')
+  assert.deepEqual(chosen(), withAnswer)
+  // A local server added next to them.
+  await f.setup.saveKey('openai-compatible', '', 'http://localhost:11434/v1')
+  assert.deepEqual(chosen(), withAnswer)
+  await f.setup.removeKey('openai-compatible')
+  assert.deepEqual(chosen(), withAnswer)
+
+  // A key removed: the answer on that provider cannot run - it takes the model's; the rest stays.
+  await f.setup.removeKey('openai')
+  assert.deepEqual(chosen(), mine)
+  assert.equal((await f.setup.state()).ready, true)
+  // The chat's own provider's key removed: nothing changes, the chat asks for the key again...
+  await f.setup.removeKey('anthropic')
+  assert.deepEqual(chosen(), mine)
+  assert.equal((await f.setup.state()).missing, 'key')
+  // ...and the same key back finds the same models.
+  await f.setup.saveKey('anthropic', 'sk-a3')
+  assert.deepEqual(chosen(), mine)
+  assert.equal((await f.setup.state()).ready, true)
+})
+
+test('guard: the model moved to another provider - a planner with its own model of the old one keeps it', async () => {
+  const f = fixture((p) =>
+    p === 'openai' ? listed('gpt-x') : listed('claude-opus-9', 'claude-haiku-9'),
+  )
+  await f.setup.saveKey('anthropic', 'sk-a')
+  await f.setup.saveKey('openai', 'sk-o')
+  await f.setup.setModel('main', 'anthropic', 'claude-opus-9')
+  await f.setup.setModel('planner', 'anthropic', 'claude-haiku-9')
+  f.settings.set('model.baseUrl', 'https://anthropic-proxy.example/v1')
+  await f.setup.setModel('main', 'openai', 'gpt-x')
+  assert.equal(f.settings.get('model.provider'), 'openai')
+  // Before: the planner's Anthropic model id would have been sent to OpenAI.
+  assert.equal(f.settings.get('planner.provider'), 'anthropic')
+  assert.equal(f.settings.get('planner.id'), 'claude-haiku-9')
+  // Its own provider's address, never OpenAI's (and so never OpenAI's key to the proxy).
+  assert.equal(f.settings.get('planner.baseUrl'), 'https://anthropic-proxy.example/v1')
+  assert.equal(f.settings.get('model.baseUrl'), undefined)
+  // The answer follows the model, as before.
+  assert.equal(f.settings.get('synthesizer.provider'), undefined)
+})
+
+test("a key added while the chat has none it can run: a role's own model of the old provider is dropped", async () => {
+  const f = fixture((p) => (p === 'anthropic' ? listed('claude-sonnet-9') : listed('gpt-x')))
+  f.settings.set('model.provider', 'openai')
+  f.settings.set('model.id', 'gpt-x')
+  f.settings.set('planner.id', 'gpt-x-mini')
+  await f.setup.saveKey('anthropic', 'sk-a')
+  assert.equal(f.settings.get('model.provider'), 'anthropic')
+  // An OpenAI model id would have been sent to Anthropic.
+  assert.equal(f.settings.get('planner.id'), undefined)
+})
