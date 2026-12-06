@@ -48,6 +48,12 @@ const cs: Catalog = {
   'key.imageModelHint':
     'Model na vašem serveru, který vytváří obrázky (POST /v1/images/generations). Prázdné: v seznamu se najde model, jehož název to říká.',
   'key.imageEdits': 'Referenční obrázky',
+  'key.speechModel': 'Model řeči (volitelné)',
+  'key.speechModelHint':
+    'Model, kterým váš server čte nahlas (POST /v1/audio/speech), například tts-1-hd. Prázdné: v seznamu se najde model, jehož název to říká.',
+  'key.voiceUrl': 'Adresa hlasového serveru (volitelné)',
+  'key.voiceUrlHint':
+    'Pokud řeč běží na jiném vašem serveru (openedai-speech, Chatterbox, vLLM-Omni): jeho adresa, podle stejných pravidel. Nedostane žádný klíč. Prázdné: tento server.',
   'region.international': 'Mezinárodní',
   'region.singapore': 'Mezinárodní (Singapur)',
   'region.china': 'Čína',
@@ -315,6 +321,8 @@ const cs: Catalog = {
   'voice.cannotRead':
     'Tento prohlížeč neumí předčítat. Zvolte hlas poskytovatele nebo jiný prohlížeč.',
   'voice.failed': 'Převod řeči na text nefungoval: {reason}',
+  'voice.ttsCostLocal': 'Zdarma: čte váš vlastní server.',
+  'voice.readFallback': 'Váš server neodpověděl, proto se tato odpověď čte hlasem tohoto zařízení.',
   'voice.readFailed': 'Předčítání nefungovalo: {reason}',
   'voice.notTranscript':
     'Model neodpověděl přepisem toho, co zaznělo: zvolte jiný model řeči na text v Nastavení → Hlas.',
@@ -436,6 +444,49 @@ const cs: Catalog = {
   'bk.restart': 'Spustit aplikaci znovu',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikace a data',
+  'own.title': 'Vlastní hlas',
+  'own.lead':
+    'Odpovědi lze číst vlastním hlasem: váš server ({server}) ho vytvoří z krátké nahrávky vás, nebo použije hlas, který už má. Nahrávka jde jen na tento server, na {url}, a nikam jinam.',
+  'own.needServer':
+    'Nejprve připojte „{server}“ (Nastavení → Poskytovatelé), abyste mohli přidat vlastní hlas.',
+  'own.how': 'Jak',
+  'own.howVllm': 'Vytvořit z nahrávky (vLLM-Omni)',
+  'own.howChatterbox': 'Vytvořit z nahrávky (Chatterbox TTS API)',
+  'own.howNamed': 'Hlas, který můj server už má',
+  'own.name': 'Název hlasu',
+  'own.nameHint': 'Písmena, číslice, mezery, tečky, pomlčky nebo podtržítka; až 40.',
+  'own.errTaken': 'Hlas s tímto názvem už máte.',
+  'own.consent':
+    'Používejte jen svůj vlastní hlas, nebo hlas toho, kdo vám jeho kopírování dovolil.',
+  'own.chatHint':
+    'Nebo v chatu: nahrajte hlasovou zprávu nebo připojte zvukový soubor a požádejte „udělej z toho můj hlas“.',
+  'own.madeRecord': 'Hlas {name} vytvořen z vaší nahrávky na {server}.',
+  'own.record': 'Nahrát',
+  'own.stop': 'Zastavit',
+  'own.pick': 'Vybrat zvukový soubor',
+  'own.clipHint': 'Až {seconds} sekund, na tichém místě; nejvýš 10 MB.',
+  'own.clipReady': 'Nahrávka je připravena ({size}). Odešle se až při vytvoření hlasu.',
+  'own.keep': 'Ponechat nahrávku v tomto zařízení',
+  'own.keepHint':
+    'Vypnuto: nahrávka zmizí, jakmile je hlas hotový. Zapnuto: ponechána jen v tomto prohlížeči (nikdy v záloze) a smazána spolu s hlasem.',
+  'own.create': 'Vytvořit hlas',
+  'own.add': 'Přidat hlas',
+  'own.created': 'Hlas {name} je připraven. Vyberte ho výše v poli Hlas.',
+  'own.createdNotKept': 'Hlas {name} je připraven, ale tento prohlížeč nemohl nahrávku ponechat.',
+  'own.failed': 'Hlas nebyl vytvořen. {reason}',
+  'own.errName':
+    'Dejte hlasu název: písmena, číslice, mezery, tečky, pomlčky nebo podtržítka, až 40.',
+  'own.errClip': 'Nahrajte úryvek nebo vyberte zvukový soubor do 10 MB.',
+  'own.micRefused': 'Mikrofon nebyl povolen.',
+  'own.cloned': '{name} (klonovaný)',
+  'own.onServer': '{name} (na vašem serveru)',
+  'own.kept': 'nahrávka ponechána zde',
+  'own.deleteAsk':
+    'Smazat {name}? Nahrávka se smaže zde a váš server bude požádán o smazání hlasu.',
+  'own.deleted': '{name} je smazán, zde i na vašem serveru.',
+  'own.deletedNamed': '{name} je odebrán z tohoto seznamu; hlas zůstává na vašem serveru.',
+  'own.deleteUnreached':
+    '{name} je smazán zde, ale váš server neodpověděl: hlas tam může stále být.',
   'common.cancel': 'Zrušit',
   'common.close': 'Zavřít',
   'common.delete': 'Smazat',

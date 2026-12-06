@@ -50,6 +50,12 @@ const qu: Catalog = {
   'key.imageModelHint':
     'Servidorniykipi siq’ikunata ruraq modelo (POST /v1/images/generations). Ch’usaq: listanpi chayta sutinpi niq maskakun.',
   'key.imageEdits': 'Qhawanapaq siq’ikuna',
+  'key.speechModel': 'Rimay modelo (munaspaqa)',
+  'key.speechModelHint':
+    'Servidorniyki kunkawan ñawinchanan modelo (POST /v1/audio/speech), ahinataq tts-1-hd. Ch’usaq: listanpi chayta sutinpi niq maskakun.',
+  'key.voiceUrl': 'Kunka servidorpa tiyanan (munaspaqa)',
+  'key.voiceUrlHint':
+    'Rimay huk servidorniykipi llamk’aptinqa (openedai-speech, Chatterbox, vLLM-Omni): tiyanan, kikin kamachikunawan. Mana llavetachu chaskin. Ch’usaq: kay servidor.',
   'region.international': 'Hawa suyukuna',
   'region.singapore': 'Hawa suyukuna (Singapur)',
   'region.china': 'China',
@@ -321,6 +327,9 @@ const qu: Catalog = {
   'voice.cannotRead':
     'Kay navegadorqa mana kunkawan ñawinchayta atinchu. Huk proveedorpa kunkanta akllay, utaq huk navegadorta.',
   'voice.failed': 'Rimay qillqaman mana llamk’anchu: {reason}',
+  'voice.ttsCostLocal': 'Mana qullqiyuq: servidorniyki kikin ñawinchan.',
+  'voice.readFallback':
+    'Servidorniyki mana kutichirqanchu, chayrayku kay kutichiyqa kay aparatoq kunkanwan ñawinchakun.',
   'voice.readFailed': 'Kunkawan ñawinchay mana llamk’anchu: {reason}',
   'voice.notTranscript':
     'Modeloqa manam rimasqapa qillqasqanwan kutichirqanchu: Kamachinakuna → Kunka nisqapi huk rimaymanta qillqaman modelota akllay.',
@@ -447,6 +456,50 @@ const qu: Catalog = {
   'bk.restart': 'Aplicacionta yapamanta qallarichiy',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación hinallataq datokuna',
+  'own.title': 'Kikiykiq kunkayki',
+  'own.lead':
+    'Kutichiykunaqa kikiykiq kunkaykiwan ñawinchakunman: servidorniyki ({server}) huk pisi grabacionniykimanta ruran, utaq kapuqña kunkata llamk’achin. Grabacionqa chay servidorman sapalla rin, {url}-man, manataq maymanpas.',
+  'own.needServer':
+    'Ñawpaqta “{server}” tinkiy (Kamachinakuna → Quqkuna) kikiykiq kunkaykita yapanaykipaq.',
+  'own.how': 'Imaynata',
+  'own.howVllm': 'Grabacionmanta ruway (vLLM-Omni)',
+  'own.howChatterbox': 'Grabacionmanta ruway (Chatterbox TTS API)',
+  'own.howNamed': 'Servidorniypi kapuqña kunka',
+  'own.name': 'Kunkaq sutin',
+  'own.nameHint':
+    'Qillqakuna, yupaykuna, ch’usaqkuna, tiqsikuna, siqikuna utaq uraysiqikuna; 40 kama.',
+  'own.errTaken': 'Kay sutiyuq kunkayki kapunña.',
+  'own.consent': 'Kikiykiq kunkaykillata llamk’achiy, utaq copianaykipaq saqisuqniykiq kunkanta.',
+  'own.chatHint':
+    'Utaq chatpi: huk kunka willayta grabay utaq audio willañiqita yapay, hinaspa mañakuy “kaymanta kunkayta ruway”.',
+  'own.madeRecord': '{name} kunka grabacionniykimanta {server}-pi ruwasqa.',
+  'own.record': 'Grabay',
+  'own.stop': 'Sayachiy',
+  'own.pick': 'Audio willañiqita akllay',
+  'own.clipHint': '{seconds} segundo kama, ch’in kaqpi; 10 MB kama.',
+  'own.clipReady': 'Grabacion listoña ({size}). Kunkata ruwaptiykilla kachakun.',
+  'own.keep': 'Grabacionta kay aparatopi waqaychay',
+  'own.keepHint':
+    'Wañuchisqa: kunka ruwasqa kaptin grabacion chinkan. Hap’ichisqa: kay navegadorllapi waqaychakun (manapuni copia de seguridadpi) kunkawan kuska qullusqa.',
+  'own.create': 'Kunkata ruway',
+  'own.add': 'Kunkata yapay',
+  'own.created': '{name} kunka listoña. Hawapi Kunka nisqapi akllay.',
+  'own.createdNotKept':
+    '{name} kunka listoña, ichaqa kay navegador mana grabacionta waqaychayta atirqanchu.',
+  'own.failed': 'Kunka mana ruwakurqanchu. {reason}',
+  'own.errName':
+    'Kunkaman suti quy: qillqakuna, yupaykuna, ch’usaqkuna, tiqsikuna, siqikuna utaq uraysiqikuna, 40 kama.',
+  'own.errClip': 'Huk pedazota grabay utaq 10 MB kama audio willañiqita akllay.',
+  'own.micRefused': 'Micrófono mana saqisqachu karqan.',
+  'own.cloned': '{name} (copiasqa)',
+  'own.onServer': '{name} (servidorniykipi)',
+  'own.kept': 'grabacion kaypi waqaychasqa',
+  'own.deleteAsk':
+    '¿{name} qulluy? Grabacion kaypi qullukun, servidorniykitaq kunkata qullunanpaq mañakun.',
+  'own.deleted': '{name} qullusqa, kaypi servidorniykipipas.',
+  'own.deletedNamed': '{name} kay listamanta urquchisqa; kunka servidorniykipi qhepakun.',
+  'own.deleteUnreached':
+    '{name} kaypi qullusqa, ichaqa servidorniyki mana kutichirqanchu: kunka chaypi kachkanmanraq.',
   'common.cancel': 'Saqiy',
   'common.close': 'Wichq’ay',
   'common.delete': 'Pichay',

@@ -15,7 +15,7 @@ import {
 } from '@dudko.dev/agent-web'
 import { useAgent } from '@dudko.dev/agent-web-react'
 import { host } from '#app-host'
-import { getWorkspace } from '../files/workspace.ts'
+import { getWorkspace, readBytes } from '../files/workspace.ts'
 import { TIERS } from '../models/families.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { runFacts } from '../models/roles.ts'
@@ -54,6 +54,9 @@ import { LESSON_LIMITS } from '../memory/lessons.ts'
 import type { KnowledgeService } from '../knowledge/service.ts'
 import type { ChatSource } from '../knowledge/sources.ts'
 import { createKnowledgeTools } from '../knowledge/tools.ts'
+import { createVoiceTools } from '../voice-clone/tool.ts'
+import { getPersonClips } from '../voice-clone/person-clips.ts'
+import { readSettings, updateSettings } from '../state/settings.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -166,6 +169,11 @@ export const useAppAgent = (options: {
   pictures: PictureChoice
   locale: string
   languageName: string
+  /**
+   * The person's local server is connected: `make_voice` is mounted (a voice for read aloud from
+   * the person's own recording in this chat - `voice-clone/tool.ts`).
+   */
+  ownVoice?: boolean
 }) => {
   const { picks, image, transcription, listings, versions } = options
   // The helpers' profiles: from the listings of more than one provider (none with one).
@@ -336,6 +344,23 @@ export const useAppAgent = (options: {
       currentChat: () => session.current,
     }),
   )
+  // A voice of the person's own from THEIR recording in this chat, on their own server - only
+  // a clip the person sent here (`getPersonClips`, filled by `ChatRoute`'s send), never a file a
+  // tool, a page or an MCP server wrote (`voice-clone/tool.ts`).
+  const [voiceTools] = useState(() =>
+    createVoiceTools({
+      clips: getPersonClips(),
+      chat: () => session.current,
+      read: (path) => readBytes(files, path),
+      credential: () => getCredential('local'),
+      api: () => readSettings().voiceApi,
+      voices: () => readSettings().ownVoices,
+      add: (voice) =>
+        void updateSettings((stored) => ({
+          ownVoices: [...stored.ownVoices.filter((v) => v.name !== voice.name), voice],
+        })),
+    }),
+  )
 
   // The host's part of the run (`src/host/`: the browser's tabs and pages in the Chrome
   // extension; nothing on the web): its tools, their consent rules, a paragraph of the
@@ -441,6 +466,7 @@ export const useAppAgent = (options: {
         ...(extras.facts ? memoryTools : {}),
         // Read-only: the core's default lets them run without a card - not in CONSENT_RULES.
         ...(extras.localSearch ? knowledgeTools : {}),
+        ...(options.ownVoice ? voiceTools : {}),
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
@@ -512,6 +538,7 @@ export const useAppAgent = (options: {
             HELPER_TOOL,
             ...Object.keys(memoryTools),
             ...Object.keys(knowledgeTools),
+            ...Object.keys(voiceTools),
           ]),
           hosted?.rules,
         ),
@@ -538,11 +565,13 @@ export const useAppAgent = (options: {
       learning,
       knowledgeTools,
       hosted,
+      options.ownVoice,
+      voiceTools,
     ],
   )
 
   const agent = useAgent(config, {
-    deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey],
+    deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey, Boolean(options.ownVoice)],
   })
   session.current = agent.sessionId
   modeRef.current = agent.approvalMode as ToolApprovalMode

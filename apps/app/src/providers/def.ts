@@ -154,6 +154,8 @@ export interface ProviderTranscription {
 
 /** A provider's text-to-speech models and voices. */
 export interface ProviderSpeech {
+  /** It reads aloud only where its listing has a speech model (the local server; `ProviderImages`). */
+  onlyListed?: true
   is: (model: ModelInfo) => boolean
   rank: (model: ModelInfo) => number[]
   /** The AI SDK speech model of an id (a lazy chunk), its calls through `providerFetch`. */

@@ -302,6 +302,7 @@ describe('what the person says of the models', () => {
       defaultWindow: LOCAL_DEFAULT_WINDOW,
       imageModel: undefined,
       imageEdits: false,
+      speechModel: undefined,
     })
   })
   test('native tools, pictures, a window - the person’s window wins over the listing’s', () => {
@@ -313,6 +314,7 @@ describe('what the person says of the models', () => {
       defaultWindow: LOCAL_DEFAULT_WINDOW,
       imageModel: undefined,
       imageEdits: false,
+      speechModel: undefined,
     })
     const [m] = parseLocalModels(LOCAL.vllm, credential)
     assert.equal(m.contextWindow, 32768)
@@ -332,16 +334,18 @@ describe('what the person says of the models', () => {
     assert.equal(localFactsOf({ tools: 'NATIVE', images: 'true' }).tools, false)
     assert.equal(localFactsOf({ tools: 'NATIVE', images: 'true' }).vision, false)
   })
-  test('the capabilities: chat and images (only with a listed image model) - no search, voice or embeddings', () => {
+  test('the capabilities: chat, images and read aloud (each only with a listed model) - no search, speech to text or embeddings', () => {
     assert.deepEqual(
       Object.entries(local.capabilities).filter(([, v]) => v),
       [
         ['chat', true],
         ['imageGeneration', true],
+        ['speech', true],
       ],
     )
     assert.equal(local.image?.onlyListed, true)
-    for (const k of ['search', 'transcription', 'speech', 'embeddings'] as const)
+    assert.equal(local.speech?.onlyListed, true)
+    for (const k of ['search', 'transcription', 'embeddings'] as const)
       assert.equal(local[k], undefined, k)
   })
 })

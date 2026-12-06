@@ -48,6 +48,12 @@ const sq: Catalog = {
   'key.imageModelHint':
     'Modeli në serverin tuaj që bën figura (POST /v1/images/generations). Bosh: në listë kërkohet një, emri i të cilit e thotë.',
   'key.imageEdits': 'Figura reference',
+  'key.speechModel': 'Modeli i të folurit (opsional)',
+  'key.speechModelHint':
+    'Modeli me të cilin serveri juaj lexon me zë (POST /v1/audio/speech), për shembull tts-1-hd. Bosh: në listë kërkohet një, emri i të cilit e thotë.',
+  'key.voiceUrl': 'Adresa e serverit të zërit (opsional)',
+  'key.voiceUrlHint':
+    'Nëse e folura punon në një server tjetër tuajin (openedai-speech, Chatterbox, vLLM-Omni): adresa e tij, me të njëjtat rregulla. Nuk merr asnjë çelës. Bosh: ky server.',
   'region.international': 'Ndërkombëtar',
   'region.singapore': 'Ndërkombëtar (Singapor)',
   'region.china': 'Kinë',
@@ -310,6 +316,9 @@ const sq: Catalog = {
   'voice.cannotRead':
     'Ky shfletues nuk lexon dot me zë. Zgjidhni zërin e një ofruesi ose një shfletues tjetër.',
   'voice.failed': 'Zëri në tekst nuk funksionoi: {reason}',
+  'voice.ttsCostLocal': 'Falas: lexon serveri juaj.',
+  'voice.readFallback':
+    'Serveri juaj nuk u përgjigj, ndaj kjo përgjigje lexohet me zërin e kësaj pajisjeje.',
   'voice.readFailed': 'Leximi me zë nuk funksionoi: {reason}',
   'voice.notTranscript':
     'Modeli nuk u përgjigj me transkriptimin e asaj që u tha: zgjidhni një model tjetër zë-në-tekst te Cilësimet → Zëri.',
@@ -432,6 +441,48 @@ const sq: Catalog = {
   'bk.restart': 'Rinisni aplikacionin',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacioni dhe të dhënat',
+  'own.title': 'Një zë i juaji',
+  'own.lead':
+    'Përgjigjet mund të lexohen me zërin tuaj: serveri juaj ({server}) e bën nga një incizim i shkurtër i juaji, ose përdor një zë që e ka tashmë. Incizimi shkon vetëm te ai server, te {url}, dhe askund tjetër.',
+  'own.needServer':
+    'Lidhni fillimisht “{server}” (Cilësimet → Ofruesit) për të shtuar një zë tuajin.',
+  'own.how': 'Si',
+  'own.howVllm': 'Bëje nga një incizim (vLLM-Omni)',
+  'own.howChatterbox': 'Bëje nga një incizim (Chatterbox TTS API)',
+  'own.howNamed': 'Një zë që serveri im e ka tashmë',
+  'own.name': 'Emri i zërit',
+  'own.nameHint': 'Shkronja, shifra, hapësira, pika, viza ose nënvija; deri në 40.',
+  'own.errTaken': 'Keni tashmë një zë me këtë emër.',
+  'own.consent': 'Përdorni vetëm zërin tuaj, ose atë të dikujt që ju ka lejuar ta kopjoni.',
+  'own.chatHint':
+    'Ose në bisedë: incizoni një mesazh zanor ose bashkëngjitni një skedar audio dhe kërkoni “bëje zërin tim nga kjo”.',
+  'own.madeRecord': 'Zëri {name} u bë nga incizimi juaj në {server}.',
+  'own.record': 'Incizo',
+  'own.stop': 'Ndalo',
+  'own.pick': 'Zgjidhni një skedar audio',
+  'own.clipHint': 'Deri në {seconds} sekonda, në një vend të qetë; jo më shumë se 10 MB.',
+  'own.clipReady': 'Incizimi është gati ({size}). Dërgohet vetëm kur ta bëni zërin.',
+  'own.keep': 'Mbaje incizimin në këtë pajisje',
+  'own.keepHint':
+    'Fikur: incizimi zhduket sapo zëri të jetë gati. Ndezur: mbahet vetëm në këtë shfletues (kurrë në kopje rezervë) dhe fshihet bashkë me zërin.',
+  'own.create': 'Bëje zërin',
+  'own.add': 'Shto zërin',
+  'own.created': 'Zëri {name} është gati. Zgjidheni më lart, te Zëri.',
+  'own.createdNotKept': 'Zëri {name} është gati, por ky shfletues nuk mundi ta mbajë incizimin.',
+  'own.failed': 'Zëri nuk u bë. {reason}',
+  'own.errName':
+    'Jepini zërit një emër: shkronja, shifra, hapësira, pika, viza ose nënvija, deri në 40.',
+  'own.errClip': 'Incizoni një pjesë ose zgjidhni një skedar audio deri në 10 MB.',
+  'own.micRefused': 'Mikrofoni nuk u lejua.',
+  'own.cloned': '{name} (i klonuar)',
+  'own.onServer': '{name} (në serverin tuaj)',
+  'own.kept': 'incizimi mbahet këtu',
+  'own.deleteAsk':
+    'Të fshihet {name}? Incizimi fshihet këtu dhe serverit tuaj i kërkohet ta fshijë zërin.',
+  'own.deleted': '{name} u fshi, këtu dhe në serverin tuaj.',
+  'own.deletedNamed': '{name} u hoq nga lista; zëri mbetet në serverin tuaj.',
+  'own.deleteUnreached':
+    '{name} u fshi këtu, por serveri juaj nuk u përgjigj: zëri mund të jetë ende atje.',
   'common.cancel': 'Anulo',
   'common.close': 'Mbyll',
   'common.delete': 'Fshi',

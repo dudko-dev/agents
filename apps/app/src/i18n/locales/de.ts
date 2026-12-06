@@ -49,6 +49,12 @@ const de: Catalog = {
   'key.imageModelHint':
     'Das Modell Ihres Servers, das Bilder erzeugt (POST /v1/images/generations). Leer: eines, dessen Name es sagt, wird in seiner Liste gefunden.',
   'key.imageEdits': 'Referenzbilder',
+  'key.speechModel': 'Sprachmodell (optional)',
+  'key.speechModelHint':
+    'Das Modell, mit dem Ihr Server vorliest (POST /v1/audio/speech), zum Beispiel tts-1-hd. Leer: eines, dessen Name es sagt, wird in seiner Liste gefunden.',
+  'key.voiceUrl': 'Adresse des Sprachservers (optional)',
+  'key.voiceUrlHint':
+    'Wenn die Sprache auf einem anderen Ihrer Server läuft (openedai-speech, Chatterbox, vLLM-Omni): seine Adresse, nach denselben Regeln. Er erhält keinen Schlüssel. Leer: dieser Server.',
   'region.international': 'International',
   'region.singapore': 'International (Singapur)',
   'region.china': 'China',
@@ -320,6 +326,9 @@ const de: Catalog = {
   'voice.cannotRead':
     'Dieser Browser kann nicht vorlesen. Wählen Sie die Stimme eines Anbieters oder einen anderen Browser.',
   'voice.failed': 'Sprache zu Text hat nicht funktioniert: {reason}',
+  'voice.ttsCostLocal': 'Kostenlos: Ihr eigener Server liest vor.',
+  'voice.readFallback':
+    'Ihr Server hat nicht geantwortet, daher wird diese Antwort mit der Stimme dieses Geräts vorgelesen.',
   'voice.readFailed': 'Das Vorlesen hat nicht funktioniert: {reason}',
   'voice.notTranscript':
     'Das Modell hat nicht mit einer Abschrift des Gesagten geantwortet: Wählen Sie unter Einstellungen → Sprache ein anderes Sprache-zu-Text-Modell.',
@@ -446,6 +455,51 @@ const de: Catalog = {
   'bk.restart': 'App neu starten',
   // ── skills and MCP servers ──
   'set.tabApp': 'App und Daten',
+  'own.title': 'Eine eigene Stimme',
+  'own.lead':
+    'Antworten können mit einer eigenen Stimme vorgelesen werden: Ihr Server ({server}) erstellt sie aus einem kurzen Clip von Ihnen oder nutzt eine Stimme, die er schon hat. Der Clip geht nur an diesen Server, unter {url}, und sonst nirgendwohin.',
+  'own.needServer':
+    'Verbinden Sie zuerst „{server}“ (Einstellungen → Anbieter), um eine eigene Stimme hinzuzufügen.',
+  'own.how': 'Wie',
+  'own.howVllm': 'Aus einem Clip erstellen (vLLM-Omni)',
+  'own.howChatterbox': 'Aus einem Clip erstellen (Chatterbox TTS API)',
+  'own.howNamed': 'Eine Stimme, die mein Server schon hat',
+  'own.name': 'Name der Stimme',
+  'own.nameHint':
+    'Buchstaben, Ziffern, Leerzeichen, Punkte, Bindestriche oder Unterstriche; bis zu 40.',
+  'own.errTaken': 'Sie haben schon eine Stimme mit diesem Namen.',
+  'own.consent':
+    'Verwenden Sie nur Ihre eigene Stimme oder eine, deren Sprecher Ihnen das Kopieren erlaubt hat.',
+  'own.chatHint':
+    'Oder im Chat: Nehmen Sie eine Sprachnachricht auf oder hängen Sie eine Audiodatei an und bitten Sie: „Mach daraus meine Stimme“.',
+  'own.madeRecord': 'Stimme {name} aus Ihrer Aufnahme auf {server} erstellt.',
+  'own.record': 'Aufnehmen',
+  'own.stop': 'Stopp',
+  'own.pick': 'Audiodatei wählen',
+  'own.clipHint': 'Bis zu {seconds} Sekunden, an einem ruhigen Ort; höchstens 10 MB.',
+  'own.clipReady': 'Clip bereit ({size}). Er wird erst gesendet, wenn Sie die Stimme erstellen.',
+  'own.keep': 'Clip auf diesem Gerät behalten',
+  'own.keepHint':
+    'Aus: Der Clip ist weg, sobald die Stimme erstellt ist. An: nur in diesem Browser behalten (nie in einer Sicherung) und mit der Stimme gelöscht.',
+  'own.create': 'Stimme erstellen',
+  'own.add': 'Stimme hinzufügen',
+  'own.created': 'Die Stimme {name} ist bereit. Wählen Sie sie oben unter Stimme.',
+  'own.createdNotKept':
+    'Die Stimme {name} ist bereit, aber dieser Browser konnte den Clip nicht behalten.',
+  'own.failed': 'Die Stimme wurde nicht erstellt. {reason}',
+  'own.errName':
+    'Geben Sie der Stimme einen Namen: Buchstaben, Ziffern, Leerzeichen, Punkte, Bindestriche oder Unterstriche, bis zu 40.',
+  'own.errClip': 'Nehmen Sie einen Clip auf oder wählen Sie eine Audiodatei bis 10 MB.',
+  'own.micRefused': 'Das Mikrofon wurde nicht erlaubt.',
+  'own.cloned': '{name} (geklont)',
+  'own.onServer': '{name} (auf Ihrem Server)',
+  'own.kept': 'Clip hier behalten',
+  'own.deleteAsk':
+    '{name} löschen? Der Clip wird hier gelöscht, und Ihr Server wird gebeten, die Stimme zu löschen.',
+  'own.deleted': '{name} ist gelöscht, hier und auf Ihrem Server.',
+  'own.deletedNamed': '{name} ist aus dieser Liste entfernt; die Stimme bleibt auf Ihrem Server.',
+  'own.deleteUnreached':
+    '{name} ist hier gelöscht, aber Ihr Server hat nicht geantwortet: Die Stimme kann noch dort sein.',
   'common.cancel': 'Abbrechen',
   'common.close': 'Schließen',
   'common.delete': 'Löschen',

@@ -48,6 +48,12 @@ const fi: Catalog = {
   'key.imageModelHint':
     'Palvelimesi malli, joka tekee kuvia (POST /v1/images/generations). Tyhjä: listasta etsitään malli, jonka nimi kertoo sen.',
   'key.imageEdits': 'Mallikuvat',
+  'key.speechModel': 'Puhemalli (valinnainen)',
+  'key.speechModelHint':
+    'Malli, jolla palvelimesi lukee ääneen (POST /v1/audio/speech), esimerkiksi tts-1-hd. Tyhjä: listasta etsitään malli, jonka nimi kertoo sen.',
+  'key.voiceUrl': 'Puhepalvelimen osoite (valinnainen)',
+  'key.voiceUrlHint':
+    'Jos puhe toimii toisella palvelimellasi (openedai-speech, Chatterbox, vLLM-Omni): sen osoite samoin säännöin. Se ei saa avainta. Tyhjä: tämä palvelin.',
   'region.international': 'Kansainvälinen',
   'region.singapore': 'Kansainvälinen (Singapore)',
   'region.china': 'Kiina',
@@ -312,6 +318,9 @@ const fi: Catalog = {
   'voice.cannotRead':
     'Tämä selain ei osaa lukea ääneen. Valitse palveluntarjoajan ääni tai toinen selain.',
   'voice.failed': 'Puhe tekstiksi ei toiminut: {reason}',
+  'voice.ttsCostLocal': 'Ilmainen: oma palvelimesi lukee.',
+  'voice.readFallback':
+    'Palvelimesi ei vastannut, joten tämä vastaus luetaan tämän laitteen äänellä.',
   'voice.readFailed': 'Ääneen lukeminen ei toiminut: {reason}',
   'voice.notTranscript':
     'Malli ei vastannut litteroinnilla siitä, mitä sanottiin: valitse toinen puhe tekstiksi -malli kohdassa Asetukset → Ääni.',
@@ -433,6 +442,49 @@ const fi: Catalog = {
   'bk.restart': 'Käynnistä sovellus uudelleen',
   // ── skills and MCP servers ──
   'set.tabApp': 'Sovellus ja tiedot',
+  'own.title': 'Oma ääni',
+  'own.lead':
+    'Vastaukset voidaan lukea omalla äänelläsi: palvelimesi ({server}) tekee sen lyhyestä äänitteestäsi tai käyttää ääntä, joka sillä jo on. Äänite menee vain sille palvelimelle osoitteeseen {url}, ei minnekään muualle.',
+  'own.needServer':
+    'Yhdistä ensin ”{server}” (Asetukset → Tarjoajat), jotta voit lisätä oman äänen.',
+  'own.how': 'Miten',
+  'own.howVllm': 'Tee äänitteestä (vLLM-Omni)',
+  'own.howChatterbox': 'Tee äänitteestä (Chatterbox TTS API)',
+  'own.howNamed': 'Ääni, joka palvelimellani jo on',
+  'own.name': 'Äänen nimi',
+  'own.nameHint':
+    'Kirjaimia, numeroita, välilyöntejä, pisteitä, väliviivoja tai alaviivoja; enintään 40.',
+  'own.errTaken': 'Sinulla on jo tämänniminen ääni.',
+  'own.consent': 'Käytä vain omaa ääntäsi tai ääntä, jonka omistaja on antanut luvan kopioida.',
+  'own.chatHint':
+    'Tai chatissa: äänitä ääniviesti tai liitä äänitiedosto ja pyydä ”tee tästä minun ääneni”.',
+  'own.madeRecord': 'Ääni {name} tehty äänitteestäsi palvelimella {server}.',
+  'own.record': 'Äänitä',
+  'own.stop': 'Lopeta',
+  'own.pick': 'Valitse äänitiedosto',
+  'own.clipHint': 'Enintään {seconds} sekuntia, hiljaisessa paikassa; enintään 10 Mt.',
+  'own.clipReady': 'Äänite valmis ({size}). Se lähetetään vasta, kun teet äänen.',
+  'own.keep': 'Säilytä äänite tällä laitteella',
+  'own.keepHint':
+    'Pois: äänite katoaa, kun ääni on tehty. Päällä: säilytetään vain tässä selaimessa (ei koskaan varmuuskopiossa) ja poistetaan äänen mukana.',
+  'own.create': 'Tee ääni',
+  'own.add': 'Lisää ääni',
+  'own.created': 'Ääni {name} on valmis. Valitse se yltä kohdasta Ääni.',
+  'own.createdNotKept': 'Ääni {name} on valmis, mutta selain ei voinut säilyttää äänitettä.',
+  'own.failed': 'Ääntä ei tehty. {reason}',
+  'own.errName':
+    'Anna äänelle nimi: kirjaimia, numeroita, välilyöntejä, pisteitä, väliviivoja tai alaviivoja, enintään 40.',
+  'own.errClip': 'Äänitä pätkä tai valitse enintään 10 Mt:n äänitiedosto.',
+  'own.micRefused': 'Mikrofonia ei sallittu.',
+  'own.cloned': '{name} (kloonattu)',
+  'own.onServer': '{name} (palvelimellasi)',
+  'own.kept': 'äänite säilytetty täällä',
+  'own.deleteAsk':
+    'Poistetaanko {name}? Äänite poistetaan täältä, ja palvelintasi pyydetään poistamaan ääni.',
+  'own.deleted': '{name} on poistettu täältä ja palvelimeltasi.',
+  'own.deletedNamed': '{name} on poistettu listasta; ääni jää palvelimellesi.',
+  'own.deleteUnreached':
+    '{name} on poistettu täältä, mutta palvelimesi ei vastannut: ääni voi olla siellä yhä.',
   'common.cancel': 'Peruuta',
   'common.close': 'Sulje',
   'common.delete': 'Poista',

@@ -48,6 +48,12 @@ const sv: Catalog = {
   'key.imageModelHint':
     'Modellen på din server som skapar bilder (POST /v1/images/generations). Tomt: en vars namn säger det hittas i listan.',
   'key.imageEdits': 'Referensbilder',
+  'key.speechModel': 'Talmodell (valfritt)',
+  'key.speechModelHint':
+    'Modellen din server läser upp med (POST /v1/audio/speech), till exempel tts-1-hd. Tomt: en vars namn säger det hittas i listan.',
+  'key.voiceUrl': 'Adress till talserver (valfritt)',
+  'key.voiceUrlHint':
+    'Om tal körs på en annan av dina servrar (openedai-speech, Chatterbox, vLLM-Omni): dess adress, enligt samma regler. Den får ingen nyckel. Tomt: den här servern.',
   'region.international': 'Internationell',
   'region.singapore': 'Internationell (Singapore)',
   'region.china': 'Kina',
@@ -314,6 +320,8 @@ const sv: Catalog = {
   'voice.cannotRead':
     'Webbläsaren kan inte läsa upp. Välj en leverantörs röst eller en annan webbläsare.',
   'voice.failed': 'Tal till text fungerade inte: {reason}',
+  'voice.ttsCostLocal': 'Gratis: din egen server läser upp.',
+  'voice.readFallback': 'Din server svarade inte, så det här svaret läses upp med enhetens röst.',
   'voice.readFailed': 'Uppläsningen fungerade inte: {reason}',
   'voice.notTranscript':
     'Modellen svarade inte med en transkription av det som sades: välj en annan tal-till-text-modell under Inställningar → Röst.',
@@ -436,6 +444,48 @@ const sv: Catalog = {
   'bk.restart': 'Starta om appen',
   // ── skills and MCP servers ──
   'set.tabApp': 'App och data',
+  'own.title': 'En egen röst',
+  'own.lead':
+    'Svar kan läsas upp med en egen röst: din server ({server}) gör den av ett kort klipp av dig, eller använder en röst den redan har. Klippet går bara till den servern, på {url}, och ingen annanstans.',
+  'own.needServer':
+    'Anslut först ”{server}” (Inställningar → Leverantörer) för att lägga till en egen röst.',
+  'own.how': 'Hur',
+  'own.howVllm': 'Gör den av ett klipp (vLLM-Omni)',
+  'own.howChatterbox': 'Gör den av ett klipp (Chatterbox TTS API)',
+  'own.howNamed': 'En röst min server redan har',
+  'own.name': 'Röstens namn',
+  'own.nameHint':
+    'Bokstäver, siffror, mellanslag, punkter, bindestreck eller understreck; upp till 40.',
+  'own.errTaken': 'Du har redan en röst med det namnet.',
+  'own.consent': 'Använd bara din egen röst, eller en vars ägare har gett dig lov att kopiera den.',
+  'own.chatHint':
+    'Eller i chatten: spela in ett röstmeddelande eller bifoga en ljudfil och be om ”gör min röst av det här”.',
+  'own.madeRecord': 'Rösten {name} gjord av din inspelning på {server}.',
+  'own.record': 'Spela in',
+  'own.stop': 'Stoppa',
+  'own.pick': 'Välj en ljudfil',
+  'own.clipHint': 'Upp till {seconds} sekunder, på en tyst plats; högst 10 MB.',
+  'own.clipReady': 'Klippet är klart ({size}). Det skickas först när du gör rösten.',
+  'own.keep': 'Behåll klippet på den här enheten',
+  'own.keepHint':
+    'Av: klippet försvinner när rösten är gjord. På: sparas bara i den här webbläsaren (aldrig i en säkerhetskopia) och raderas med rösten.',
+  'own.create': 'Gör rösten',
+  'own.add': 'Lägg till rösten',
+  'own.created': 'Rösten {name} är klar. Välj den ovan under Röst.',
+  'own.createdNotKept': 'Rösten {name} är klar, men webbläsaren kunde inte behålla klippet.',
+  'own.failed': 'Rösten gjordes inte. {reason}',
+  'own.errName':
+    'Ge rösten ett namn: bokstäver, siffror, mellanslag, punkter, bindestreck eller understreck, upp till 40.',
+  'own.errClip': 'Spela in ett klipp eller välj en ljudfil på högst 10 MB.',
+  'own.micRefused': 'Mikrofonen tilläts inte.',
+  'own.cloned': '{name} (klonad)',
+  'own.onServer': '{name} (på din server)',
+  'own.kept': 'klipp sparat här',
+  'own.deleteAsk': 'Radera {name}? Klippet raderas här och din server ombeds radera rösten.',
+  'own.deleted': '{name} är raderad, här och på din server.',
+  'own.deletedNamed': '{name} är borttagen från listan; rösten finns kvar på din server.',
+  'own.deleteUnreached':
+    '{name} är raderad här, men din server svarade inte: rösten kan finnas kvar där.',
   'common.cancel': 'Avbryt',
   'common.close': 'Stäng',
   'common.delete': 'Radera',

@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import type { SpeechChoice, TranscriptionChoice } from '../agent/voice.ts'
-import { useModels } from '../models/store.ts'
+import { useListings, useModels } from '../models/store.ts'
+import type { OwnVoice, VoiceApi } from '../voice-clone/own.ts'
 import {
   pickVoiceModel,
   providerVoice,
@@ -41,7 +42,12 @@ export interface ChatVoice {
   /** The Listen button: the device's voices, a provider's, or none. */
   readAloud:
     | { engine: 'device'; voice: string | undefined }
-    | { engine: 'provider'; choice: SpeechChoice }
+    | {
+        engine: 'provider'
+        choice: SpeechChoice
+        /** The device's voice, read with when the person's own server does not answer. */
+        deviceVoice: string | undefined
+      }
     | undefined
 }
 
@@ -72,6 +78,13 @@ export interface VoiceSettings {
   onTtsVoice: (voice: string | undefined) => void
   deviceVoice: string | undefined
   onDeviceVoice: (voiceURI: string | undefined) => void
+  /** The person's own voices on their local server ("A voice of your own"). */
+  ownVoices: OwnVoice[]
+  /** The list changed: written over the settings as stored (another tab's change kept). */
+  onOwnVoices: (change: (stored: OwnVoice[]) => OwnVoice[]) => void
+  /** Which voice API the person's server has (also what `make_voice` uses). */
+  voiceApi: VoiceApi
+  onVoiceApi: (api: VoiceApi) => void
 }
 
 export interface VoiceSide {
@@ -98,9 +111,11 @@ export const useVoice = (input: {
   update: (patch: SettingsPatch) => void
 }): { chat: ChatVoice; settings: VoiceSettings } => {
   const { settings, operator, connected, versions, update } = input
+  // The local server reads aloud only with a speech model in its listing (`onlyListed`).
+  const { listings } = useListings(connected)
   const side = (kind: 'transcription' | 'speech') => {
     const chosen = kind === 'transcription' ? settings.roles.transcription : settings.roles.speech
-    return resolveVoiceProvider({ kind, chosen, operator, connected })
+    return resolveVoiceProvider({ kind, chosen, operator, connected, listings })
   }
   const sttProvider = side('transcription')
   const ttsProvider = side('speech')
@@ -124,7 +139,8 @@ export const useVoice = (input: {
   }
   const stt = sideOf('transcription', sttProvider, sttModels, settings.transcriptionModel)
   const tts = sideOf('speech', ttsProvider, ttsModels, settings.speechModel)
-  const ttsVoice = ttsProvider ? providerVoice(ttsProvider, settings.speechVoice) : ''
+  const ownNames = settings.ownVoices.map((v) => v.name)
+  const ttsVoice = ttsProvider ? providerVoice(ttsProvider, settings.speechVoice, ownNames) : ''
 
   const sttId = stt.pick?.model.id
   const sttLabel = stt.pick?.model.label
@@ -189,7 +205,7 @@ export const useVoice = (input: {
       !readOn
         ? undefined
         : readEngine === 'provider' && ttsChoice
-          ? { engine: 'provider', choice: ttsChoice }
+          ? { engine: 'provider', choice: ttsChoice, deviceVoice }
           : { engine: 'device', voice: deviceVoice },
     [readOn, readEngine, ttsChoice, deviceVoice],
   )
@@ -231,6 +247,10 @@ export const useVoice = (input: {
       onTtsVoice: (speechVoice) => set({ speechVoice }),
       deviceVoice: settings.deviceVoice,
       onDeviceVoice: (deviceVoice) => set({ deviceVoice }),
+      ownVoices: settings.ownVoices,
+      onOwnVoices: (change) => set((stored) => ({ ownVoices: change(stored.ownVoices) })),
+      voiceApi: settings.voiceApi,
+      onVoiceApi: (voiceApi) => set({ voiceApi }),
     },
   }
 }

@@ -1,5 +1,10 @@
 import { generateSpeech, transcribe } from 'ai'
-import type { SynthesizeSpeech, TranscribeAudio } from '@dudko.dev/agent-web-react'
+import type {
+  SpeakText,
+  SpeechPlayback,
+  SynthesizeSpeech,
+  TranscribeAudio,
+} from '@dudko.dev/agent-web-react'
 import type { Translate } from '../i18n/format.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
@@ -45,6 +50,19 @@ export const voiceErrorText = (
   const said = toUserError(providerMarker(provider, err))
   return t(what, { reason: t(said.key, said.params) })
 }
+
+/**
+ * Reading aloud failed because the person's own server did not answer at all (not running, CORS,
+ * the browser's permission) - the case read aloud falls back to the device's voice for
+ * (`withReadFallback`). Its message is the same words as any other failure.
+ */
+export class VoiceServerUnreached extends Error {
+  override readonly name = 'VoiceServerUnreached'
+}
+
+/** Whether a failed speech call is the local server not answering (`[provider local no-answer]`). */
+export const isServerUnreached = (provider: ProviderId, err: unknown): boolean =>
+  provider === 'local' && providerMarker(provider, err) === '[provider local no-answer]'
 
 const noKey = (t: Translate, what: MessageKey) =>
   new Error(t(what, { reason: t('err.unauthorized', { status: 401 }) }))
@@ -96,6 +114,51 @@ export const synthesizeWith =
       return new Blob([audio.uint8Array as Uint8Array<ArrayBuffer>], { type: audio.mediaType })
     } catch (err) {
       if (signal.aborted) throw err
-      throw new Error(voiceErrorText(deps.t, 'voice.readFailed', choice.provider, err))
+      const words = voiceErrorText(deps.t, 'voice.readFailed', choice.provider, err)
+      throw isServerUnreached(choice.provider, err)
+        ? new VoiceServerUnreached(words)
+        : new Error(words)
+    }
+  }
+
+/**
+ * Read aloud by the person's own server, and - when that server does not answer at all before
+ * anything was heard - by the device's voice instead, said once (`onFallback`): the Listen button
+ * still reads. Any other failure (the server answered with an error, the voice is not there) is
+ * said as it is, never hidden by another voice. A stop is a stop for both.
+ */
+export const withReadFallback =
+  (primary: SpeakText, fallback: SpeakText, onFallback: () => void): SpeakText =>
+  (text, options) => {
+    let heard = false
+    let stopped = false
+    let settle!: () => void
+    let fail!: (err: unknown) => void
+    const done = new Promise<void>((resolve, reject) => {
+      settle = resolve
+      fail = reject
+    })
+    done.catch(() => {})
+    let current: SpeechPlayback = primary(text, {
+      ...options,
+      onState: (state) => {
+        if (state === 'playing') heard = true
+        options.onState(state)
+      },
+    })
+    current.done.then(settle, (err: unknown) => {
+      if (stopped || heard || !(err instanceof VoiceServerUnreached)) return fail(err)
+      onFallback()
+      current = fallback(text, options)
+      current.done.then(settle, fail)
+    })
+    return {
+      pause: () => current.pause(),
+      resume: () => current.resume(),
+      stop: () => {
+        stopped = true
+        current.stop()
+      },
+      done,
     }
   }

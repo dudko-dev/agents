@@ -63,6 +63,8 @@ export interface ModelInfo {
    * server only, where the person said so in the form (a server says nothing of it).
    */
   imageEdits?: true
+  /** It reads text aloud: on the person's own server only, by its id or named in the form. */
+  speech?: true
   /** Whether it reads images, where the listing says (OpenRouter's input modalities). */
   vision?: boolean
   /**
@@ -110,6 +112,8 @@ export interface CredentialField {
     | 'key.images'
     | 'key.imageModel'
     | 'key.imageEdits'
+    | 'key.speechModel'
+    | 'key.voiceUrl'
   /** A password field, never shown unless the user asks. */
   secret: boolean
   required: boolean
@@ -123,6 +127,8 @@ export interface CredentialField {
     | 'key.windowHint'
     | 'key.toolsHint'
     | 'key.imageModelHint'
+    | 'key.speechModelHint'
+    | 'key.voiceUrlHint'
   /** A number (a window in tokens): the phone shows its number pad. */
   numeric?: boolean
   /** A choice instead of a text input (a region): the values, each with the catalog key of its name. */

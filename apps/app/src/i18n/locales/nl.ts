@@ -47,6 +47,12 @@ const nl: Catalog = {
   'key.imageModelHint':
     'Het model op je server dat afbeeldingen maakt (POST /v1/images/generations). Leeg: een model waarvan de naam het zegt wordt in de lijst gezocht.',
   'key.imageEdits': 'Referentieafbeeldingen',
+  'key.speechModel': 'Spraakmodel (optioneel)',
+  'key.speechModelHint':
+    'Het model waarmee je server voorleest (POST /v1/audio/speech), bijvoorbeeld tts-1-hd. Leeg: een model waarvan de naam het zegt wordt in de lijst gezocht.',
+  'key.voiceUrl': 'Adres van de spraakserver (optioneel)',
+  'key.voiceUrlHint':
+    'Als spraak op een andere server van je draait (openedai-speech, Chatterbox, vLLM-Omni): het adres daarvan, volgens dezelfde regels. Die krijgt geen sleutel. Leeg: deze server.',
   'region.international': 'Internationaal',
   'region.singapore': 'Internationaal (Singapore)',
   'region.china': 'China',
@@ -313,6 +319,9 @@ const nl: Catalog = {
   'voice.cannotRead':
     'Deze browser kan niet voorlezen. Kies de stem van een aanbieder of een andere browser.',
   'voice.failed': 'Spraak naar tekst werkte niet: {reason}',
+  'voice.ttsCostLocal': 'Gratis: je eigen server leest voor.',
+  'voice.readFallback':
+    'Je server antwoordde niet, dus dit antwoord wordt voorgelezen met de stem van dit apparaat.',
   'voice.readFailed': 'Voorlezen werkte niet: {reason}',
   'voice.notTranscript':
     'Het model antwoordde niet met een transcriptie van wat er werd gezegd: kies een ander spraak-naar-tekstmodel bij Instellingen → Spraak.',
@@ -438,6 +447,49 @@ const nl: Catalog = {
   'bk.restart': 'App opnieuw starten',
   // ── skills and MCP servers ──
   'set.tabApp': 'App en gegevens',
+  'own.title': 'Een eigen stem',
+  'own.lead':
+    'Antwoorden kunnen worden voorgelezen met een eigen stem: je server ({server}) maakt die van een korte opname van jou, of gebruikt een stem die hij al heeft. De opname gaat alleen naar die server, op {url}, en nergens anders heen.',
+  'own.needServer':
+    'Verbind eerst „{server}” (Instellingen → Aanbieders) om een eigen stem toe te voegen.',
+  'own.how': 'Hoe',
+  'own.howVllm': 'Maken van een opname (vLLM-Omni)',
+  'own.howChatterbox': 'Maken van een opname (Chatterbox TTS API)',
+  'own.howNamed': 'Een stem die mijn server al heeft',
+  'own.name': 'Naam van de stem',
+  'own.nameHint': 'Letters, cijfers, spaties, punten, streepjes of onderstrepingstekens; tot 40.',
+  'own.errTaken': 'Je hebt al een stem met deze naam.',
+  'own.consent':
+    'Gebruik alleen je eigen stem, of een stem waarvan de spreker je toestemming gaf om hem te kopiëren.',
+  'own.chatHint':
+    'Of in de chat: neem een spraakbericht op of voeg een audiobestand toe, en vraag „maak mijn stem hiervan”.',
+  'own.madeRecord': 'Stem {name} gemaakt van je opname op {server}.',
+  'own.record': 'Opnemen',
+  'own.stop': 'Stoppen',
+  'own.pick': 'Audiobestand kiezen',
+  'own.clipHint': 'Tot {seconds} seconden, op een stille plek; hoogstens 10 MB.',
+  'own.clipReady': 'Opname klaar ({size}). Die wordt pas verstuurd als je de stem maakt.',
+  'own.keep': 'De opname op dit apparaat bewaren',
+  'own.keepHint':
+    'Uit: de opname is weg zodra de stem gemaakt is. Aan: alleen in deze browser bewaard (nooit in een back-up) en met de stem verwijderd.',
+  'own.create': 'Stem maken',
+  'own.add': 'Stem toevoegen',
+  'own.created': 'De stem {name} is klaar. Kies hem hierboven onder Stem.',
+  'own.createdNotKept': 'De stem {name} is klaar, maar deze browser kon de opname niet bewaren.',
+  'own.failed': 'De stem is niet gemaakt. {reason}',
+  'own.errName':
+    'Geef de stem een naam: letters, cijfers, spaties, punten, streepjes of onderstrepingstekens, tot 40.',
+  'own.errClip': 'Neem een opname op of kies een audiobestand van hoogstens 10 MB.',
+  'own.micRefused': 'De microfoon werd niet toegestaan.',
+  'own.cloned': '{name} (gekloond)',
+  'own.onServer': '{name} (op je server)',
+  'own.kept': 'opname hier bewaard',
+  'own.deleteAsk':
+    '{name} verwijderen? De opname wordt hier verwijderd en je server wordt gevraagd de stem te verwijderen.',
+  'own.deleted': '{name} is verwijderd, hier en op je server.',
+  'own.deletedNamed': '{name} is uit deze lijst gehaald; de stem blijft op je server.',
+  'own.deleteUnreached':
+    '{name} is hier verwijderd, maar je server antwoordde niet: de stem staat er misschien nog.',
   'common.cancel': 'Annuleren',
   'common.close': 'Sluiten',
   'common.delete': 'Verwijderen',

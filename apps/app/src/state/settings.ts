@@ -1,3 +1,4 @@
+import { VOICE_APIS, parseOwnVoices, type OwnVoice, type VoiceApi } from '../voice-clone/own.ts'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { isLocale, type Locale } from '../i18n/detect.ts'
 import { TIERS } from '../models/families.ts'
@@ -140,6 +141,17 @@ export interface AppSettings {
   /** The device's voice (a `voiceURI`; one the browser no longer has is not used). */
   deviceVoice?: string
   /**
+   * The person's own voices on their local server (Settings → Voice, "A voice of your own":
+   * `voice-clone/own.ts`) - names and how each was made, never audio. Added without a version:
+   * absent = none.
+   */
+  ownVoices: OwnVoice[]
+  /**
+   * Which voice API the person's server has (Settings → Voice, "How"; what `make_voice` uses in
+   * the chat). Absent: vLLM-Omni's.
+   */
+  voiceApi: VoiceApi
+  /**
    * Memory (Settings → Memory): the assistant knows the facts it keeps about the person in every
    * new chat, and can save and forget them (`memory/`). ON unless the person turns it off; off,
    * the agent gets neither the facts nor the tools - and what is kept stays until it is deleted.
@@ -206,6 +218,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceMessages: true,
   readAloud: true,
   readAloudEngine: 'device',
+  ownVoices: [],
+  voiceApi: 'vllm',
   memory: true,
   localSearch: true,
   semanticSearch: false,
@@ -370,6 +384,10 @@ export const parseSettings = (raw: string | null): AppSettings => {
     ...(speechModel ? { speechModel } : {}),
     ...(speechVoice ? { speechVoice } : {}),
     ...(deviceVoice ? { deviceVoice } : {}),
+    ownVoices: parseOwnVoices(value.ownVoices),
+    voiceApi: VOICE_APIS.includes(value.voiceApi as VoiceApi)
+      ? (value.voiceApi as VoiceApi)
+      : 'vllm',
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,
@@ -413,7 +431,19 @@ export const updateSettings = (patch: SettingsPatch): AppSettings => {
     v: SETTINGS_VERSION,
   }
   writeSettings(next)
+  for (const listener of written) listener(next)
   return next
+}
+
+const written = new Set<(settings: AppSettings) => void>()
+
+/**
+ * The settings written in THIS tab by something other than the screen that holds them (a tool of
+ * the agent: `make_voice` adds a voice): the app's state follows. Returns the unsubscribe.
+ */
+export const onSettingsWritten = (listener: (settings: AppSettings) => void): (() => void) => {
+  written.add(listener)
+  return () => written.delete(listener)
 }
 
 /**

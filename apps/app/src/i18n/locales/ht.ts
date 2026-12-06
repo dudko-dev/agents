@@ -47,6 +47,12 @@ const ht: Catalog = {
   'key.imageModelHint':
     'Modèl sou sèvè w la ki fè imaj (POST /v1/images/generations). Vid: yo chèche nan lis li youn ki gen sa nan non li.',
   'key.imageEdits': 'Imaj referans',
+  'key.speechModel': 'Modèl pawòl (si ou vle)',
+  'key.speechModelHint':
+    'Modèl sèvè w la itilize pou li fò (POST /v1/audio/speech), pa egzanp tts-1-hd. Vid: yo chèche nan lis li youn ki gen sa nan non li.',
+  'key.voiceUrl': 'Adrès sèvè vwa a (si ou vle)',
+  'key.voiceUrlHint':
+    'Si pawòl la ap mache sou yon lòt sèvè ou (openedai-speech, Chatterbox, vLLM-Omni): adrès li, ak menm règ yo. Li pa resevwa okenn kle. Vid: sèvè sa a.',
   'region.international': 'Entènasyonal',
   'region.singapore': 'Entènasyonal (Sengapou)',
   'region.china': 'Lachin',
@@ -304,6 +310,8 @@ const ht: Catalog = {
   'voice.cannotRead':
     'Navigatè sa a pa ka li awotvwa. Chwazi vwa yon founisè, oswa yon lòt navigatè.',
   'voice.failed': 'Vwa an tèks pa mache: {reason}',
+  'voice.ttsCostLocal': 'Gratis: se pwòp sèvè ou ki li l.',
+  'voice.readFallback': 'Sèvè w la pa reponn, kidonk repons sa a li ak vwa aparèy sa a.',
   'voice.readFailed': 'Li awotvwa pa mache: {reason}',
   'voice.notTranscript':
     'Modèl la pa reponn ak yon transkripsyon sa ki te di: chwazi yon lòt modèl vwa an tèks nan Paramèt → Vwa.',
@@ -423,6 +431,45 @@ const ht: Catalog = {
   'bk.restart': 'Rekòmanse aplikasyon an',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikasyon ak done',
+  'own.title': 'Yon vwa pa w',
+  'own.lead':
+    'Yo ka li repons yo ak pwòp vwa ou: sèvè w la ({server}) fè l ak yon ti anrejistreman vwa w, oswa li itilize yon vwa li gen deja. Anrejistreman an ale sèlman nan sèvè sa a, nan {url}, e okenn lòt kote.',
+  'own.needServer': 'Konekte “{server}” anvan (Paramèt → Founisè yo) pou ajoute yon vwa pa w.',
+  'own.how': 'Kijan',
+  'own.howVllm': 'Fè l ak yon anrejistreman (vLLM-Omni)',
+  'own.howChatterbox': 'Fè l ak yon anrejistreman (Chatterbox TTS API)',
+  'own.howNamed': 'Yon vwa sèvè mwen an gen deja',
+  'own.name': 'Non vwa a',
+  'own.nameHint': 'Lèt, chif, espas, pwen, tirè oswa soulinyen; jiska 40.',
+  'own.errTaken': 'Ou gen yon vwa ak non sa a deja.',
+  'own.consent': 'Sèvi ak pwòp vwa ou sèlman, oswa vwa yon moun ki ba w pèmisyon kopye l.',
+  'own.chatHint':
+    'Oswa nan chat la: anrejistre yon mesaj vokal oswa tache yon fichye odyo, epi mande “fè vwa mwen ak sa a”.',
+  'own.madeRecord': 'Vwa {name} fèt ak anrejistreman ou sou {server}.',
+  'own.record': 'Anrejistre',
+  'own.stop': 'Kanpe',
+  'own.pick': 'Chwazi yon fichye odyo',
+  'own.clipHint': 'Jiska {seconds} segonn, nan yon kote ki trankil; 10 MB pi plis.',
+  'own.clipReady': 'Anrejistreman an pare ({size}). Li voye sèlman lè w fè vwa a.',
+  'own.keep': 'Kenbe anrejistreman an sou aparèy sa a',
+  'own.keepHint':
+    'Fèmen: anrejistreman an disparèt lè vwa a fin fèt. Louvri: kenbe sèlman nan navigatè sa a (janm nan yon sovgad) epi efase ansanm ak vwa a.',
+  'own.create': 'Fè vwa a',
+  'own.add': 'Ajoute vwa a',
+  'own.created': 'Vwa {name} pare. Chwazi l anwo a, anba Vwa.',
+  'own.createdNotKept': 'Vwa {name} pare, men navigatè sa a pa t ka kenbe anrejistreman an.',
+  'own.failed': 'Vwa a pa fèt. {reason}',
+  'own.errName': 'Bay vwa a yon non: lèt, chif, espas, pwen, tirè oswa soulinyen, jiska 40.',
+  'own.errClip': 'Anrejistre yon moso oswa chwazi yon fichye odyo jiska 10 MB.',
+  'own.micRefused': 'Mikwo a pa t otorize.',
+  'own.cloned': '{name} (klone)',
+  'own.onServer': '{name} (sou sèvè w la)',
+  'own.kept': 'anrejistreman kenbe isit la',
+  'own.deleteAsk':
+    'Efase {name}? Anrejistreman an efase isit la epi yo mande sèvè w la pou l efase vwa a.',
+  'own.deleted': '{name} efase, isit la ak sou sèvè w la.',
+  'own.deletedNamed': '{name} retire nan lis la; vwa a rete sou sèvè w la.',
+  'own.deleteUnreached': '{name} efase isit la, men sèvè w la pa reponn: vwa a ka toujou la.',
   'common.cancel': 'Anile',
   'common.close': 'Fèmen',
   'common.delete': 'Efase',

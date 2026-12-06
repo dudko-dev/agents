@@ -50,6 +50,12 @@ const gn: Catalog = {
   'key.imageModelHint':
     'Pe modelo nde servidor-pegua ojapóva ta’ãnga (POST /v1/images/generations). Nandi: ojeheka ilístape peteĩ héra he’íva upéva.',
   'key.imageEdits': 'Ta’ãnga techapyrã',
+  'key.speechModel': 'Ñe’ẽ modelo (ndaha’éi tekotevẽ)',
+  'key.speechModelHint':
+    'Pe modelo nde servidor omoñe’ẽ hatãva (POST /v1/audio/speech), techapyrã tts-1-hd. Nandi: ojeheka ilístape peteĩ héra he’íva upéva.',
+  'key.voiceUrl': 'Servidor ñe’ẽ kundaharape (ndaha’éi tekotevẽ)',
+  'key.voiceUrlHint':
+    'Ñe’ẽ oñemboguatárõ ambue nde servidórpe (openedai-speech, Chatterbox, vLLM-Omni): ikundaharape, umi tekome’ẽ peteĩchapegua reheve. Ndohupytýi mba’e’oka. Nandi: ko servidor.',
   'region.international': 'Tetãnguéra pa’ũ',
   'region.singapore': 'Tetãnguéra pa’ũ (Singapur)',
   'region.china': 'China',
@@ -308,6 +314,9 @@ const gn: Catalog = {
   'voice.cannotRead':
     "Ko kundaharaha ndaikatúi omoñe'ẽ hatã. Eiporavo proveedor ñe'ẽ, térã ambue kundaharaha.",
   'voice.failed': "Ñe'ẽ jehai ndoikói: {reason}",
+  'voice.ttsCostLocal': 'Hepyme’ẽ’ỹ: nde servidor voi omoñe’ẽ.',
+  'voice.readFallback':
+    'Nde servidor ndombohováiri, upévare ko mbohovái oñemoñe’ẽ ko mba’e’oka ñe’ẽme.',
   'voice.readFailed': "Moñe'ẽ hatã ndoikói: {reason}",
   'voice.notTranscript':
     "Pe modelo ndombohováiri oje'éva jehaípe: eiporavo ambue modelo ñe'ẽ jehai Ñemboheko → Ñe'ẽ-pe.",
@@ -428,6 +437,48 @@ const gn: Catalog = {
   'bk.restart': 'Embopyrũ jey aplicación',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación ha dato',
+  'own.title': 'Ne ñe’ẽ tee',
+  'own.lead':
+    'Umi mbohovái ikatu oñemoñe’ẽ ne ñe’ẽ teépe: nde servidor ({server}) ojapo peteĩ ñe’ẽryru mbykýgui, térã oipuru peteĩ ñe’ẽ oguerekóma. Pe ñe’ẽryru oho upe servidórpe añoite, {url}-pe, ha mamovépe.',
+  'own.needServer': 'Embojoaju raẽ “{server}” (Ñemboheko → Me’ẽhárakuéra) emoĩ hag̃ua ne ñe’ẽ tee.',
+  'own.how': 'Mba’éicha',
+  'own.howVllm': 'Ejapo peteĩ ñe’ẽryrúgui (vLLM-Omni)',
+  'own.howChatterbox': 'Ejapo peteĩ ñe’ẽryrúgui (Chatterbox TTS API)',
+  'own.howNamed': 'Peteĩ ñe’ẽ che servidor oguerekóma',
+  'own.name': 'Ñe’ẽ réra',
+  'own.nameHint': 'Tai, papapy, pa’ũ, kyta, tembe’i térã guýpe rysýi; 40 peve.',
+  'own.errTaken': 'Reguerekóma peteĩ ñe’ẽ ko térape.',
+  'own.consent':
+    'Eipuru ne ñe’ẽ tee añoite, térã peteĩ ñe’ẽ ijára ome’ẽva ndéve tenda ekopia hag̃ua.',
+  'own.chatHint':
+    'Térã chat-pe: egrava peteĩ ñe’ẽ marandu térã emoirũ peteĩ marandurenda ñe’ẽ, ha ejerure “ejapo che ñe’ẽ kóvagui”.',
+  'own.madeRecord': 'Ñe’ẽ {name} ojejapo ne ñe’ẽryrúgui {server}-pe.',
+  'own.record': 'Egrava',
+  'own.stop': 'Epyta',
+  'own.pick': 'Eiporavo peteĩ marandurenda ñe’ẽ',
+  'own.clipHint': '{seconds} aravo’i peve, peteĩ tenda kirirĩme; 10 MB peve.',
+  'own.clipReady': 'Ñe’ẽryru oĩma ({size}). Oñemondo ejapóvo ñe’ẽ añoite.',
+  'own.keep': 'Eñongatu ñe’ẽryru ko mba’e’okápe',
+  'own.keepHint':
+    'Mbogue: ñe’ẽryru okañy ñe’ẽ oĩmbávo. Myendy: oñeñongatu ko kundahára añoitépe (araka’eve ndaha’éi ñongatu kópiape) ha oñembogue ñe’ẽ ndive.',
+  'own.create': 'Ejapo ñe’ẽ',
+  'own.add': 'Emoĩ ñe’ẽ',
+  'own.created': 'Ñe’ẽ {name} oĩma. Eiporavo yvatevépe, Ñe’ẽ guýpe.',
+  'own.createdNotKept': 'Ñe’ẽ {name} oĩma, ha katu ko kundahára ndaikatúi oñongatu ñe’ẽryru.',
+  'own.failed': 'Ñe’ẽ ndojejapói. {reason}',
+  'own.errName':
+    'Eme’ẽ ñe’ẽme peteĩ téra: tai, papapy, pa’ũ, kyta, tembe’i térã guýpe rysýi, 40 peve.',
+  'own.errClip': 'Egrava peteĩ vore térã eiporavo marandurenda ñe’ẽ 10 MB peve.',
+  'own.micRefused': 'Ñe’ẽmbotuichaha noñemoneĩri.',
+  'own.cloned': '{name} (ojekopiáva)',
+  'own.onServer': '{name} (nde servidórpe)',
+  'own.kept': 'ñe’ẽryru oñeñongatu ko’ápe',
+  'own.deleteAsk':
+    'Embogue {name}? Ñe’ẽryru oñembogue ko’ápe ha ojejerure nde servidórpe ombogue hag̃ua ñe’ẽ.',
+  'own.deleted': '{name} oñembogue, ko’ápe ha nde servidórpe.',
+  'own.deletedNamed': '{name} oñenohẽ ko lístagui; ñe’ẽ opyta nde servidórpe.',
+  'own.deleteUnreached':
+    '{name} oñembogue ko’ápe, ha katu nde servidor ndombohováiri: ñe’ẽ ikatu oĩ gueteri upépe.',
   'common.cancel': 'Eheja',
   'common.close': 'Emboty',
   'common.delete': 'Embogue',

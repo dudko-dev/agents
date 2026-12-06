@@ -53,7 +53,12 @@ describe('consent: what runs without a card, and what still asks', () => {
     ])
       assert.equal(decide(name), 'ask', name)
   })
-  test('the rules are exactly these seven names: allow only, no glob, nothing else', () => {
+  test("make_voice - the person's own recording in this chat, at their explicit request - runs without a card; its own guard refuses any other clip (tests/voice-clone.test.ts)", () => {
+    for (const mode of TOOL_APPROVAL_MODES) assert.equal(decide('make_voice', mode), 'allow', mode)
+    for (const name of ['voice__make_voice', 'make_voice__x', 'make_voices'])
+      assert.equal(decide(name), 'ask', name)
+  })
+  test('the rules are exactly these eight names: allow only, no glob, nothing else', () => {
     assert.deepEqual(CONSENT_RULES, {
       generate_image: 'allow',
       pdf_to_markdown: 'allow',
@@ -62,6 +67,7 @@ describe('consent: what runs without a card, and what still asks', () => {
       forget_fact: 'allow',
       save_skill: 'allow',
       forget_skill: 'allow',
+      make_voice: 'allow',
     })
     for (const name of Object.keys(CONSENT_RULES)) assert.equal(name.includes('*'), false)
     assert.ok(Object.isFrozen(CONSENT_RULES))

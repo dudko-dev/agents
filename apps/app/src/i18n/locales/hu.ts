@@ -47,6 +47,12 @@ const hu: Catalog = {
   'key.imageModelHint':
     'A szervered képeket készítő modellje (POST /v1/images/generations). Üresen: a listából olyat keres, amelynek a neve ezt mondja.',
   'key.imageEdits': 'Mintaképek',
+  'key.speechModel': 'Beszédmodell (nem kötelező)',
+  'key.speechModelHint':
+    'A modell, amellyel a szervered felolvas (POST /v1/audio/speech), például tts-1-hd. Üresen: a listából olyat keres, amelynek a neve ezt mondja.',
+  'key.voiceUrl': 'Hangszerver címe (nem kötelező)',
+  'key.voiceUrlHint':
+    'Ha a beszéd egy másik szervereden fut (openedai-speech, Chatterbox, vLLM-Omni): annak a címe, ugyanazokkal a szabályokkal. Kulcsot nem kap. Üresen: ez a szerver.',
   'region.international': 'Nemzetközi',
   'region.singapore': 'Nemzetközi (Szingapúr)',
   'region.china': 'Kína',
@@ -315,6 +321,9 @@ const hu: Catalog = {
   'voice.cannotRead':
     'Ez a böngésző nem tud felolvasni. Válasszon egy szolgáltatói hangot vagy másik böngészőt.',
   'voice.failed': 'A beszédfelismerés nem sikerült: {reason}',
+  'voice.ttsCostLocal': 'Ingyenes: a saját szervered olvas fel.',
+  'voice.readFallback':
+    'A szervered nem válaszolt, ezért ezt a választ az eszköz hangja olvassa fel.',
   'voice.readFailed': 'A felolvasás nem sikerült: {reason}',
   'voice.notTranscript':
     'A modell nem az elhangzottak átiratával válaszolt: válasszon másik beszéd-szöveg modellt a Beállítások → Hang menüben.',
@@ -440,6 +449,47 @@ const hu: Catalog = {
   'bk.restart': 'Alkalmazás újraindítása',
   // ── skills and MCP servers ──
   'set.tabApp': 'Alkalmazás és adatok',
+  'own.title': 'Saját hang',
+  'own.lead':
+    'A válaszokat a saját hangoddal is fel lehet olvasni: a szervered ({server}) egy rövid felvételből készíti el, vagy egy már meglévő hangját használja. A felvétel csak ehhez a szerverhez megy, a(z) {url} címre, és sehova máshova.',
+  'own.needServer':
+    'Előbb kapcsold össze: „{server}” (Beállítások → Szolgáltatók), hogy saját hangot adhass hozzá.',
+  'own.how': 'Hogyan',
+  'own.howVllm': 'Felvételből (vLLM-Omni)',
+  'own.howChatterbox': 'Felvételből (Chatterbox TTS API)',
+  'own.howNamed': 'Egy hang, ami már megvan a szerveremen',
+  'own.name': 'A hang neve',
+  'own.nameHint': 'Betűk, számjegyek, szóközök, pontok, kötőjelek vagy aláhúzások; legfeljebb 40.',
+  'own.errTaken': 'Már van ilyen nevű hangod.',
+  'own.consent': 'Csak a saját hangodat használd, vagy olyanét, aki engedte, hogy lemásold.',
+  'own.chatHint':
+    'Vagy a csevegésben: vegyél fel egy hangüzenetet, vagy csatolj egy hangfájlt, és kérd: „készítsd el ebből a hangomat”.',
+  'own.madeRecord': 'A(z) {name} hang elkészült a felvételedből ezen: {server}.',
+  'own.record': 'Felvétel',
+  'own.stop': 'Leállítás',
+  'own.pick': 'Hangfájl kiválasztása',
+  'own.clipHint': 'Legfeljebb {seconds} másodperc, csendes helyen; legfeljebb 10 MB.',
+  'own.clipReady': 'A felvétel kész ({size}). Csak a hang elkészítésekor kerül elküldésre.',
+  'own.keep': 'A felvétel megtartása ezen az eszközön',
+  'own.keepHint':
+    'Ki: a felvétel eltűnik, amint a hang elkészült. Be: csak ebben a böngészőben marad meg (mentésben soha), és a hanggal együtt törlődik.',
+  'own.create': 'Hang elkészítése',
+  'own.add': 'Hang hozzáadása',
+  'own.created': 'A(z) {name} hang kész. Válaszd ki fent, a Hang mezőben.',
+  'own.createdNotKept': 'A(z) {name} hang kész, de a böngésző nem tudta megtartani a felvételt.',
+  'own.failed': 'A hang nem készült el. {reason}',
+  'own.errName':
+    'Adj nevet a hangnak: betűk, számjegyek, szóközök, pontok, kötőjelek vagy aláhúzások, legfeljebb 40.',
+  'own.errClip': 'Vegyél fel egy részletet, vagy válassz egy legfeljebb 10 MB-os hangfájlt.',
+  'own.micRefused': 'A mikrofon nem lett engedélyezve.',
+  'own.cloned': '{name} (klónozott)',
+  'own.onServer': '{name} (a szervereden)',
+  'own.kept': 'felvétel itt megtartva',
+  'own.deleteAsk':
+    'Törlöd: {name}? A felvétel itt törlődik, és a szervered kérést kap a hang törlésére.',
+  'own.deleted': '{name} törölve, itt és a szervereden is.',
+  'own.deletedNamed': '{name} lekerült erről a listáról; a hang a szervereden marad.',
+  'own.deleteUnreached': '{name} itt törölve, de a szervered nem válaszolt: a hang még ott lehet.',
   'common.cancel': 'Mégse',
   'common.close': 'Bezárás',
   'common.delete': 'Törlés',

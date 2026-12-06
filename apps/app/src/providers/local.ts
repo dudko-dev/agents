@@ -12,6 +12,9 @@ import {
 } from './local-url.ts'
 import { CHAT_AND_IMAGES, type Credential, type CredentialField } from './types.ts'
 
+/** Chat, images and speech (read aloud) - each of the last two only with a listed model. */
+const LOCAL_CAPABILITIES = { ...CHAT_AND_IMAGES, speech: true } as const
+
 /**
  * "Local server": the person's own OpenAI-compatible server - Ollama, LM Studio, llama.cpp's
  * `llama-server`, vLLM, or any other - called straight from the page, like every provider (no
@@ -104,7 +107,36 @@ export const LOCAL_FIELDS: CredentialField[] = [
       { value: 'yes', label: 'opt.editsYes' },
     ],
   },
+  {
+    name: 'speechModel',
+    label: 'key.speechModel',
+    secret: false,
+    required: false,
+    placeholder: 'tts-1-hd',
+    hint: 'key.speechModelHint',
+  },
+  {
+    name: 'voiceUrl',
+    label: 'key.voiceUrl',
+    secret: false,
+    required: false,
+    placeholder: 'http://localhost:8000/v1',
+    hint: 'key.voiceUrlHint',
+  },
 ]
+
+/**
+ * A listed model that reads text aloud (`POST /v1/audio/speech`), by its id - what the local
+ * servers of speech call theirs (read 2026-12-06): openedai-speech (`tts-1`, `tts-1-hd`: XTTS v2
+ * and Piper), Chatterbox TTS API, vLLM-Omni (`Qwen3-TTS`, `VoxCPM2`, Fish Speech), CosyVoice,
+ * F5-TTS, Kokoro, Orpheus. A model the person names in the form (`speechModel`) is one whatever
+ * its id - a separate voice server (`voiceUrl`) is not listed at all.
+ */
+export const LOCAL_SPEECH_ID =
+  /((?:^|[/:_.-])tts(?:$|[/:_.-]|\d)|text-?to-?speech|xtts|chatterbox|voxcpm|cosyvoice|f5-?tts|kokoro|orpheus|fish-?speech|openaudio|piper)/i
+
+/** The voices OpenAI's API names, which openedai-speech and Chatterbox TTS API also take. */
+export const LOCAL_BUILTIN_VOICES = ['alloy', 'echo', 'fable', 'onyx', 'nova', 'shimmer'] as const
 
 /**
  * A listed model that makes pictures, by its id - what the servers that answer OpenAI's
@@ -149,6 +181,8 @@ export const localFactsOf = (
   imageModel: string | undefined
   /** The server takes reference pictures (`POST /images/edits`): the person's word. */
   imageEdits: boolean
+  /** The model the person named as the one that reads aloud (else found by its id). */
+  speechModel: string | undefined
 } => {
   const raw = (credential.window ?? '').replace(/[\s_.,']/g, '')
   let window: number | undefined
@@ -165,8 +199,36 @@ export const localFactsOf = (
     defaultWindow: LOCAL_DEFAULT_WINDOW,
     imageModel: credential.imageModel?.trim() || undefined,
     imageEdits: credential.imageEdits === 'yes',
+    speechModel: credential.speechModel?.trim() || undefined,
   }
 }
+
+/**
+ * Where speech goes (read aloud, a voice of your own): the voice server the person named
+ * (`voiceUrl`, checked by the same rules as the server's address), else the server itself.
+ */
+export const localVoiceBaseOf = (credential: Credential): string => {
+  if (!credential.voiceUrl?.trim()) return localBaseUrlOf(credential)
+  const checked = checkLocalUrl(credential.voiceUrl)
+  if (!checked.ok) throw new ProviderError(URL_CODES[checked.problem])
+  return checked.url
+}
+
+/**
+ * The key for the voice server: the server's own key when speech goes to the server itself -
+ * NEVER to a voice server at another address (the key was given for the server's address only).
+ */
+export const localVoiceKeyOf = (credential: Credential): string | undefined =>
+  credential.voiceUrl?.trim() ? undefined : credential.apiKey || undefined
+
+/** A fetch that sends no `Authorization` header (a voice server without the key). */
+export const withoutAuthorization =
+  (fetchImpl: AnyFetch) =>
+  (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const headers = new Headers(init?.headers)
+    headers.delete('authorization')
+    return fetchImpl(input, { ...init, headers })
+  }
 
 /** A `fetch` that takes what the page's `fetch` takes (a `Request` too). */
 export type AnyFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -324,7 +386,7 @@ export const local: ProviderDef = {
   keyUrl: 'https://github.com/dudko-dev/agents/tree/main/apps/app#a-local-server',
   fields: LOCAL_FIELDS,
   form: { test: true, help: 'local' },
-  capabilities: CHAT_AND_IMAGES,
+  capabilities: LOCAL_CAPABILITIES,
   list: async (credential, fetchImpl, now) =>
     (await import('./list/local.ts')).listLocal(credential, fetchImpl, now),
   chat: async (modelId, credential) => {
@@ -343,7 +405,7 @@ export const local: ProviderDef = {
   // Every listed model but the ones that do not chat (an image model neither); whether its tool
   // calls are native is the person's choice (`tools`), and a model without them runs in the
   // core's prompted mode.
-  isChat: (m) => !m.image && !FAMILY_DATA.local.nonChat.test(m.id),
+  isChat: (m) => !m.image && !m.speech && !FAMILY_DATA.local.nonChat.test(m.id),
   // Ollama: 404 `{ error: { message: 'model "x" not found, try pulling it first' } }`; vLLM and
   // LM Studio: 404 with `model_not_found` / "does not exist".
   isUnavailable: ({ statusCode, body }) => {
@@ -381,5 +443,33 @@ export const local: ProviderDef = {
         fetch: imageFetch(base),
       }).imageModel(modelId)
     },
+  },
+  // Read aloud through the server's own `POST /audio/speech` (OpenAI's shape: openedai-speech,
+  // Chatterbox TTS API, vLLM-Omni), on `@ai-sdk/openai`'s speech model - at the voice server
+  // when the person named one (`localVoiceBaseOf`), every request under it (`guardedFetch`), the
+  // key only to the server itself. Only where the listing has a speech model (`onlyListed`).
+  // The voices: OpenAI's names (the two servers that take them) and the person's own
+  // (Settings → Voice, "A voice of your own": `settings.ownVoices`).
+  speech: {
+    onlyListed: true,
+    is: (m) => m.speech === true,
+    rank: (m) => [/-hd/.test(m.id) ? 1 : 0, ...versionOfId(m.id)],
+    build: async (modelId, credential) => {
+      const base = localVoiceBaseOf(credential)
+      const key = localVoiceKeyOf(credential)
+      const { createOpenAI } = await import('@ai-sdk/openai')
+      const fetch = guardedFetch(base)
+      return createOpenAI({
+        baseURL: base,
+        // The package needs a key to build: with none, a placeholder that never leaves - the
+        // header is taken off every request.
+        apiKey: key ?? 'none',
+        fetch: key ? fetch : withoutAuthorization(fetch),
+      }).speech(modelId)
+    },
+    voices: LOCAL_BUILTIN_VOICES,
+    defaultVoice: 'alloy',
+    format: 'mp3',
+    cost: 'voice.ttsCostLocal',
   },
 }

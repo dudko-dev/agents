@@ -5,6 +5,7 @@ import { ProviderError } from '../errors.ts'
 import { requestJson, type Fetch } from '../http.ts'
 import {
   LOCAL_IMAGE_ID,
+  LOCAL_SPEECH_ID,
   localAuthHeaders,
   localBaseUrlOf,
   localFactsOf,
@@ -64,6 +65,8 @@ const windowOf = (m: RawModel): number | undefined =>
  * chat model): the one the person named in the form - added when the listing does not name it
  * (a bridge may list nothing of the sort) - else every model whose id names an image model
  * (`LOCAL_IMAGE_ID`); `imageEdits` on it when the person said the server takes reference pictures.
+ * The model that reads aloud (`speech`, never a chat model) likewise: named (`speechModel`), else
+ * by its id (`LOCAL_SPEECH_ID`).
  */
 export const parseLocalModels = (body: unknown, credential: Credential = {}): ModelInfo[] => {
   const facts = localFactsOf(credential)
@@ -71,6 +74,8 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
   const out: ModelInfo[] = []
   const isImage = (modelId: string): boolean =>
     facts.imageModel ? modelId === facts.imageModel : LOCAL_IMAGE_ID.test(modelId)
+  const isSpeech = (modelId: string): boolean =>
+    facts.speechModel ? modelId === facts.speechModel : LOCAL_SPEECH_ID.test(modelId)
   const imageFacts: Pick<ModelInfo, 'image' | 'imageEdits'> = facts.imageEdits
     ? { image: true, imageEdits: true }
     : { image: true }
@@ -89,12 +94,16 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
       ...(m.created ? { created: m.created * 1000 } : {}),
       tools: facts.tools,
       vision: facts.vision,
-      ...(isImage(modelId) ? imageFacts : {}),
+      ...(isImage(modelId) ? imageFacts : isSpeech(modelId) ? ({ speech: true } as const) : {}),
     })
     if (out.length >= MAX_LOCAL_MODELS) break
   }
-  if (facts.imageModel && !seen.has(facts.imageModel))
+  if (facts.imageModel && !seen.has(facts.imageModel)) {
+    seen.add(facts.imageModel)
     out.push({ id: facts.imageModel, label: facts.imageModel, tools: false, ...imageFacts })
+  }
+  if (facts.speechModel && !seen.has(facts.speechModel))
+    out.push({ id: facts.speechModel, label: facts.speechModel, tools: false, speech: true })
   return out
 }
 
@@ -118,7 +127,7 @@ export const listLocal = async (
   }
   const models = parseLocalModels(body, credential)
   // A server that answers but has no model loaded / pulled: said as that, not as a key problem.
-  if (!models.some((m) => !m.image && !FAMILY_DATA.local.nonChat.test(m.id)))
+  if (!models.some((m) => !m.image && !m.speech && !FAMILY_DATA.local.nonChat.test(m.id)))
     throw new ProviderError('local-no-models')
   return { provider: 'local', models, fetchedAt: now }
 }

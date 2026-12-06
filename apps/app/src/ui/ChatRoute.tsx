@@ -16,6 +16,8 @@ import type { ProviderId } from '../providers/types.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { refitViewport } from '../pwa/viewport.ts'
 import { applyMoves } from '../files/moves.ts'
+import { readBytes } from '../files/workspace.ts'
+import { getPersonClips, isAudioType } from '../voice-clone/person-clips.ts'
 import { useHasServers, useMcp } from '../mcp/use-mcp.ts'
 import { BUILTIN_SKILLS } from '../skills/index.ts'
 import { activeSkills, getSkillsStore, useUserSkills } from '../skills/store.ts'
@@ -137,6 +139,7 @@ export default function ChatRoute(props: {
       mcp,
       facts,
       knowledge: { on: props.localSearch, index: knowledge, chats: CHATS },
+      ownVoice: props.connected.includes('local'),
       approvalMode: props.approvalMode,
       pictures: props.pictures,
       locale,
@@ -187,15 +190,25 @@ export default function ChatRoute(props: {
   // another name than was asked (another message's file had it), the message that goes says so.
   // The composer's own attachments are named where they are already (`forComposer`).
   const watchedRun = unavailable.run
+  // The person's own recordings and audio files of this message, noted by their chat, path and
+  // bytes as sent (`PersonClips`): the only clips `make_voice` may make a voice of - noted HERE,
+  // from the person's message, never from anything a tool or the model wrote.
+  const chatId = chats.currentId
   const run = useMemo<typeof watchedRun>(
-    () => (goal, options) => {
+    () => async (goal, options) => {
       const moved = applyMoves(goal, options?.attachments, files.takeMoves())
+      const clips = getPersonClips()
+      for (const a of moved.attachments ?? []) {
+        if (!a.path || !isAudioType(a.mediaType)) continue
+        const file = await readBytes(files, a.path).catch(() => undefined)
+        if (file) await clips.note(chatId, a.path, file.bytes)
+      }
       return watchedRun(
         moved.goal,
         moved.attachments ? { ...options, attachments: moved.attachments } : options,
       )
     },
-    [watchedRun, files],
+    [watchedRun, files, chatId],
   )
 
   // The window fitted to the chat as it appears (before its first paint) and as it goes (once it

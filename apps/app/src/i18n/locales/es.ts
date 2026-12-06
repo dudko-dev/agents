@@ -48,6 +48,12 @@ const es: Catalog = {
   'key.imageModelHint':
     'El modelo de tu servidor que crea imágenes (POST /v1/images/generations). Vacío: se busca en su lista uno cuyo nombre lo indique.',
   'key.imageEdits': 'Imágenes de referencia',
+  'key.speechModel': 'Modelo de voz (opcional)',
+  'key.speechModelHint':
+    'El modelo con el que tu servidor lee en voz alta (POST /v1/audio/speech), por ejemplo tts-1-hd. Vacío: se busca en su lista uno cuyo nombre lo indique.',
+  'key.voiceUrl': 'Dirección del servidor de voz (opcional)',
+  'key.voiceUrlHint':
+    'Si la voz funciona en otro servidor tuyo (openedai-speech, Chatterbox, vLLM-Omni): su dirección, con las mismas reglas. No recibe ninguna clave. Vacío: este servidor.',
   'region.international': 'Internacional',
   'region.singapore': 'Internacional (Singapur)',
   'region.china': 'China',
@@ -321,6 +327,9 @@ const es: Catalog = {
   'voice.cannotRead':
     'Este navegador no puede leer en voz alta. Elija la voz de un proveedor u otro navegador.',
   'voice.failed': 'La voz a texto no funcionó: {reason}',
+  'voice.ttsCostLocal': 'Gratis: lo lee tu propio servidor.',
+  'voice.readFallback':
+    'Tu servidor no respondió, así que esta respuesta se lee con la voz de este dispositivo.',
   'voice.readFailed': 'La lectura en voz alta no funcionó: {reason}',
   'voice.notTranscript':
     'El modelo no respondió con una transcripción de lo que se dijo: elige otro modelo de voz a texto en Ajustes → Voz.',
@@ -447,6 +456,48 @@ const es: Catalog = {
   'bk.restart': 'Reiniciar la app',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplicación y datos',
+  'own.title': 'Una voz propia',
+  'own.lead':
+    'Las respuestas pueden leerse con una voz propia: tu servidor ({server}) la crea a partir de un clip corto tuyo, o usa una voz que ya tiene. El clip va solo a ese servidor, en {url}, y a ningún otro sitio.',
+  'own.needServer':
+    'Conecta primero «{server}» (Ajustes → Proveedores) para añadir una voz propia.',
+  'own.how': 'Cómo',
+  'own.howVllm': 'Crearla a partir de un clip (vLLM-Omni)',
+  'own.howChatterbox': 'Crearla a partir de un clip (Chatterbox TTS API)',
+  'own.howNamed': 'Una voz que mi servidor ya tiene',
+  'own.name': 'Nombre de la voz',
+  'own.nameHint': 'Letras, cifras, espacios, puntos, guiones o guiones bajos; hasta 40.',
+  'own.errTaken': 'Ya tienes una voz con este nombre.',
+  'own.consent': 'Usa solo tu propia voz, o una cuya dueña o dueño te haya permitido copiarla.',
+  'own.chatHint':
+    'O en el chat: graba un mensaje de voz o adjunta un archivo de audio y pide «haz mi voz con esto».',
+  'own.madeRecord': 'Voz {name} creada a partir de tu grabación en {server}.',
+  'own.record': 'Grabar',
+  'own.stop': 'Detener',
+  'own.pick': 'Elegir un archivo de audio',
+  'own.clipHint': 'Hasta {seconds} segundos, en un lugar tranquilo; 10 MB como máximo.',
+  'own.clipReady': 'Clip listo ({size}). Solo se envía cuando creas la voz.',
+  'own.keep': 'Guardar el clip en este dispositivo',
+  'own.keepHint':
+    'Desactivado: el clip desaparece una vez creada la voz. Activado: se guarda solo en este navegador (nunca en una copia de seguridad) y se borra con la voz.',
+  'own.create': 'Crear la voz',
+  'own.add': 'Añadir la voz',
+  'own.created': 'La voz {name} está lista. Elígela arriba, en Voz.',
+  'own.createdNotKept': 'La voz {name} está lista, pero este navegador no pudo guardar el clip.',
+  'own.failed': 'No se creó la voz. {reason}',
+  'own.errName':
+    'Ponle un nombre a la voz: letras, cifras, espacios, puntos, guiones o guiones bajos, hasta 40.',
+  'own.errClip': 'Graba un clip o elige un archivo de audio de hasta 10 MB.',
+  'own.micRefused': 'No se permitió el micrófono.',
+  'own.cloned': '{name} (clonada)',
+  'own.onServer': '{name} (en tu servidor)',
+  'own.kept': 'clip guardado aquí',
+  'own.deleteAsk':
+    '¿Borrar {name}? Su clip se borra aquí y se pide a tu servidor que borre la voz.',
+  'own.deleted': '{name} se ha borrado, aquí y en tu servidor.',
+  'own.deletedNamed': '{name} se ha quitado de esta lista; la voz sigue en tu servidor.',
+  'own.deleteUnreached':
+    '{name} se ha borrado aquí, pero tu servidor no respondió: puede que la voz siga en él.',
   'common.cancel': 'Cancelar',
   'common.close': 'Cerrar',
   'common.delete': 'Borrar',

@@ -44,6 +44,13 @@ export const STORAGE = {
    */
   skills: 'agent-app-skills',
   /**
+   * The clips of the person's own voices (Settings → Voice, "A voice of your own",
+   * `voice-clone/clips.ts`): kept ONLY when the person chose to keep one, deleted with its voice.
+   * A database of its own - never the workspace (the model's file tools, the Files panel and the
+   * index never reach a voice), never in a backup.
+   */
+  voices: 'agent-app-voices',
+  /**
    * The models downloaded "Chat on this device" (`device-chat/`): WebLLM's Cache Storage, whose fixed
    * names (`webllm/model`, `webllm/config`, `webllm/wasm`) its worker sees under this prefix
    * (`device-chat/gate.ts`' `namespacedCaches`) - weights of gigabytes, never in a backup; removing
@@ -76,6 +83,7 @@ export const DATABASES = [
   STORAGE.skills,
   STORAGE.memory,
   STORAGE.lessons,
+  STORAGE.voices,
 ] as const
 
 /** A localStorage / sessionStorage key of the app. */

@@ -47,6 +47,12 @@ const pl: Catalog = {
   'key.imageModelHint':
     'Model na Twoim serwerze, który tworzy obrazy (POST /v1/images/generations). Puste: na liście szukany jest model, którego nazwa to mówi.',
   'key.imageEdits': 'Obrazy referencyjne',
+  'key.speechModel': 'Model mowy (opcjonalnie)',
+  'key.speechModelHint':
+    'Model, którym Twój serwer czyta na głos (POST /v1/audio/speech), na przykład tts-1-hd. Puste: na liście szukany jest model, którego nazwa to mówi.',
+  'key.voiceUrl': 'Adres serwera głosu (opcjonalnie)',
+  'key.voiceUrlHint':
+    'Jeśli mowa działa na innym Twoim serwerze (openedai-speech, Chatterbox, vLLM-Omni): jego adres, według tych samych zasad. Nie dostaje żadnego klucza. Puste: ten serwer.',
   'region.international': 'Międzynarodowy',
   'region.singapore': 'Międzynarodowy (Singapur)',
   'region.china': 'Chiny',
@@ -317,6 +323,9 @@ const pl: Catalog = {
   'voice.cannotRead':
     'Ta przeglądarka nie umie czytać na głos. Wybierz głos dostawcy albo inną przeglądarkę.',
   'voice.failed': 'Zamiana mowy na tekst nie zadziałała: {reason}',
+  'voice.ttsCostLocal': 'Za darmo: czyta Twój własny serwer.',
+  'voice.readFallback':
+    'Twój serwer nie odpowiedział, więc ta odpowiedź jest czytana głosem tego urządzenia.',
   'voice.readFailed': 'Czytanie na głos nie zadziałało: {reason}',
   'voice.notTranscript':
     'Model nie odpowiedział transkrypcją tego, co zostało powiedziane: wybierz inny model mowy na tekst w Ustawienia → Głos.',
@@ -438,6 +447,47 @@ const pl: Catalog = {
   'bk.restart': 'Uruchom aplikację ponownie',
   // ── skills and MCP servers ──
   'set.tabApp': 'Aplikacja i dane',
+  'own.title': 'Własny głos',
+  'own.lead':
+    'Odpowiedzi mogą być czytane Twoim własnym głosem: Twój serwer ({server}) tworzy go z krótkiego nagrania Ciebie albo używa głosu, który już ma. Nagranie trafia tylko do tego serwera, pod {url}, i nigdzie indziej.',
+  'own.needServer': 'Najpierw połącz „{server}” (Ustawienia → Dostawcy), aby dodać własny głos.',
+  'own.how': 'Jak',
+  'own.howVllm': 'Utwórz z nagrania (vLLM-Omni)',
+  'own.howChatterbox': 'Utwórz z nagrania (Chatterbox TTS API)',
+  'own.howNamed': 'Głos, który mój serwer już ma',
+  'own.name': 'Nazwa głosu',
+  'own.nameHint': 'Litery, cyfry, spacje, kropki, myślniki lub podkreślenia; do 40.',
+  'own.errTaken': 'Masz już głos o tej nazwie.',
+  'own.consent': 'Używaj tylko własnego głosu albo głosu osoby, która pozwoliła ci go skopiować.',
+  'own.chatHint':
+    'Albo w czacie: nagraj wiadomość głosową lub dołącz plik audio i poproś „zrób z tego mój głos”.',
+  'own.madeRecord': 'Utworzono głos {name} z twojego nagrania na {server}.',
+  'own.record': 'Nagraj',
+  'own.stop': 'Zatrzymaj',
+  'own.pick': 'Wybierz plik audio',
+  'own.clipHint': 'Do {seconds} sekund, w cichym miejscu; najwyżej 10 MB.',
+  'own.clipReady': 'Nagranie gotowe ({size}). Zostanie wysłane dopiero, gdy utworzysz głos.',
+  'own.keep': 'Zachowaj nagranie na tym urządzeniu',
+  'own.keepHint':
+    'Wyłączone: nagranie znika, gdy głos jest gotowy. Włączone: zachowane tylko w tej przeglądarce (nigdy w kopii zapasowej) i usuwane razem z głosem.',
+  'own.create': 'Utwórz głos',
+  'own.add': 'Dodaj głos',
+  'own.created': 'Głos {name} jest gotowy. Wybierz go wyżej, w polu Głos.',
+  'own.createdNotKept': 'Głos {name} jest gotowy, ale ta przeglądarka nie mogła zachować nagrania.',
+  'own.failed': 'Głos nie został utworzony. {reason}',
+  'own.errName':
+    'Nadaj głosowi nazwę: litery, cyfry, spacje, kropki, myślniki lub podkreślenia, do 40.',
+  'own.errClip': 'Nagraj fragment albo wybierz plik audio do 10 MB.',
+  'own.micRefused': 'Nie zezwolono na mikrofon.',
+  'own.cloned': '{name} (sklonowany)',
+  'own.onServer': '{name} (na Twoim serwerze)',
+  'own.kept': 'nagranie zachowane tutaj',
+  'own.deleteAsk':
+    'Usunąć {name}? Nagranie zostanie usunięte tutaj, a Twój serwer zostanie poproszony o usunięcie głosu.',
+  'own.deleted': '{name} usunięto tutaj i na Twoim serwerze.',
+  'own.deletedNamed': '{name} usunięto z tej listy; głos zostaje na Twoim serwerze.',
+  'own.deleteUnreached':
+    '{name} usunięto tutaj, ale Twój serwer nie odpowiedział: głos może tam nadal być.',
   'common.cancel': 'Anuluj',
   'common.close': 'Zamknij',
   'common.delete': 'Usuń',

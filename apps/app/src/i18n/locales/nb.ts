@@ -48,6 +48,12 @@ const nb: Catalog = {
   'key.imageModelHint':
     'Modellen på serveren din som lager bilder (POST /v1/images/generations). Tom: en som har det i navnet, finnes i listen.',
   'key.imageEdits': 'Referansebilder',
+  'key.speechModel': 'Talemodell (valgfritt)',
+  'key.speechModelHint':
+    'Modellen serveren din leser opp med (POST /v1/audio/speech), for eksempel tts-1-hd. Tom: en som har det i navnet, finnes i listen.',
+  'key.voiceUrl': 'Adresse til taleserver (valgfritt)',
+  'key.voiceUrlHint':
+    'Hvis tale kjører på en annen av serverne dine (openedai-speech, Chatterbox, vLLM-Omni): adressen dens, etter de samme reglene. Den får ingen nøkkel. Tom: denne serveren.',
   'region.international': 'Internasjonal',
   'region.singapore': 'Internasjonal (Singapore)',
   'region.china': 'Kina',
@@ -308,6 +314,9 @@ const nb: Catalog = {
   'voice.cannotRead':
     'Denne nettleseren kan ikke lese høyt. Velg en leverandørs stemme eller en annen nettleser.',
   'voice.failed': 'Tale til tekst virket ikke: {reason}',
+  'voice.ttsCostLocal': 'Gratis: din egen server leser opp.',
+  'voice.readFallback':
+    'Serveren din svarte ikke, så dette svaret leses opp med stemmen til denne enheten.',
   'voice.readFailed': 'Høytlesningen virket ikke: {reason}',
   'voice.notTranscript':
     'Modellen svarte ikke med en transkripsjon av det som ble sagt: velg en annen tale-til-tekst-modell under Innstillinger → Tale.',
@@ -431,6 +440,49 @@ const nb: Catalog = {
   'bk.restart': 'Start appen på nytt',
   // ── skills and MCP servers ──
   'set.tabApp': 'App og data',
+  'own.title': 'En egen stemme',
+  'own.lead':
+    'Svar kan leses opp med en egen stemme: serveren din ({server}) lager den av et kort opptak av deg, eller bruker en stemme den allerede har. Opptaket går bare til den serveren, på {url}, og ingen andre steder.',
+  'own.needServer':
+    'Koble først til «{server}» (Innstillinger → Leverandører) for å legge til en egen stemme.',
+  'own.how': 'Hvordan',
+  'own.howVllm': 'Lag den av et opptak (vLLM-Omni)',
+  'own.howChatterbox': 'Lag den av et opptak (Chatterbox TTS API)',
+  'own.howNamed': 'En stemme serveren min allerede har',
+  'own.name': 'Navn på stemmen',
+  'own.nameHint': 'Bokstaver, tall, mellomrom, punktum, bindestrek eller understrek; opptil 40.',
+  'own.errTaken': 'Du har allerede en stemme med dette navnet.',
+  'own.consent': 'Bruk bare din egen stemme, eller en som eieren har gitt deg lov til å kopiere.',
+  'own.chatHint':
+    'Eller i chatten: ta opp en talemelding eller legg ved en lydfil, og be om «lag stemmen min av dette».',
+  'own.madeRecord': 'Stemmen {name} laget av opptaket ditt på {server}.',
+  'own.record': 'Ta opp',
+  'own.stop': 'Stopp',
+  'own.pick': 'Velg en lydfil',
+  'own.clipHint': 'Opptil {seconds} sekunder, et stille sted; høyst 10 MB.',
+  'own.clipReady': 'Opptaket er klart ({size}). Det sendes først når du lager stemmen.',
+  'own.keep': 'Behold opptaket på denne enheten',
+  'own.keepHint':
+    'Av: opptaket er borte når stemmen er laget. På: lagret bare i denne nettleseren (aldri i en sikkerhetskopi) og slettet med stemmen.',
+  'own.create': 'Lag stemmen',
+  'own.add': 'Legg til stemmen',
+  'own.created': 'Stemmen {name} er klar. Velg den over, under Stemme.',
+  'own.createdNotKept':
+    'Stemmen {name} er klar, men denne nettleseren kunne ikke beholde opptaket.',
+  'own.failed': 'Stemmen ble ikke laget. {reason}',
+  'own.errName':
+    'Gi stemmen et navn: bokstaver, tall, mellomrom, punktum, bindestrek eller understrek, opptil 40.',
+  'own.errClip': 'Ta opp et klipp eller velg en lydfil på høyst 10 MB.',
+  'own.micRefused': 'Mikrofonen ble ikke tillatt.',
+  'own.cloned': '{name} (klonet)',
+  'own.onServer': '{name} (på serveren din)',
+  'own.kept': 'opptak beholdt her',
+  'own.deleteAsk':
+    'Slette {name}? Opptaket slettes her, og serveren din blir bedt om å slette stemmen.',
+  'own.deleted': '{name} er slettet, her og på serveren din.',
+  'own.deletedNamed': '{name} er fjernet fra listen; stemmen blir værende på serveren din.',
+  'own.deleteUnreached':
+    '{name} er slettet her, men serveren din svarte ikke: stemmen kan fortsatt være der.',
   'common.cancel': 'Avbryt',
   'common.close': 'Lukk',
   'common.delete': 'Slett',

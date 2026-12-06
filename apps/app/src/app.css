@@ -1470,6 +1470,52 @@ h1 {
   opacity: 0.5;
 }
 
+/* Settings → Voice, "A voice of your own" (ui/settings/OwnVoices.tsx). */
+.ownvoices {
+  margin-top: 24px;
+  min-width: 0;
+}
+.ownvoices__list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.ownvoices__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+  min-width: 0;
+}
+.ownvoices__name {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.ownvoices__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ownvoices__add {
+  margin-top: 12px;
+}
+.ownvoices__clip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ownvoices__rule {
+  margin: 4px 0 0;
+  font-weight: 550;
+}
+
 .check,
 .choice__option {
   display: flex;
