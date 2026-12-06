@@ -212,7 +212,12 @@ behind every decision.
   server's `src/pipeline-engine.ts`, byte for byte — change both, with tests (the server's
   `tests/pipeline-agent.test.ts` compares the two files and the two `tests/pipeline.test.ts`).
   `index` is this package's adapter: a node run by `createAgent`, the route call
-  (`generateStructured`, then plain text), `nodeResolver`. A definition is untrusted input (see
+  (`generateStructured`, then plain text), `nodeResolver`, and the host's check after a node
+  answered (`checkNode` / `checkRetries`: the same agent asked again with the problems, then the
+  problems under its output; `pipeline.node.checked`) - the texts (`renderPipelineCheckRequest`,
+  `withPipelineCheckNote`, `normalizePipelineProblems`) live in the engine file so both cores say
+  the same; the Node sibling's adapter has the same option, names and rules
+  (`tests/pipeline-check.test.ts` here, `tests/pipeline-agent.test.ts` there). A definition is untrusted input (see
   docs/security.md): the caps, the `otherwise` rule, the condition input bound and the join
   deferral each need a test and a mutation check. The scheduler is PUBLIC, the same names as the
   Node sibling: `preparePipeline` + `runPipelineGraph(plan, runNode, { input, signal?, onEvent?,

@@ -5,7 +5,7 @@
 import { expect, test, type Page } from './test.ts'
 import { startLocalMcpServer, type LocalMcpServer } from './servers.ts'
 import { mockGemini, plan, type GeminiCall, type GeminiReply } from './gemini.ts'
-import { importDefinition, RESEARCH_TO_FILE } from './fixtures.ts'
+import { CLAIMED_PAGE, importDefinition, RESEARCH_TO_FILE } from './fixtures.ts'
 import { EXAMPLES, exampleDocument } from '../src/examples.ts'
 
 const FAKE_KEY = 'AIza-e2e-not-a-real-key'
@@ -112,6 +112,91 @@ test('an example whose node uses a tool: the scripted model writes a workspace f
   await expect(files.locator('[data-file="/notes/pipelines.md"]')).toBeVisible()
   expect(violations).toEqual([])
 })
+
+// The website generator's report: Product said "both files written and verified" and there were
+// none. A node that declares its files (`settings.outputs`) is held to them after it answers: the
+// one that only claims a page is asked again with what is missing - and writes it; one that never
+// does has the facts under its answer, and the reviewer's route call reads them.
+const claimedPage =
+  ({ writesWhenAsked }: { writesWhenAsked: boolean }) =>
+  (c: GeminiCall): GeminiReply => {
+    const builder = c.system.includes('Build the page')
+    if (c.system.includes('Router of one step')) {
+      return {
+        text: JSON.stringify(
+          c.user.includes('Verdict: fix')
+            ? { route: 'fix', reason: '[critical] /site/index.html is missing.' }
+            : { route: 'approved', reason: 'The page is there.' },
+        ),
+      }
+    }
+    if (c.stage === 'planner') return plan('Write the page')
+    if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: '' }) }
+    if (c.stage === 'synthesizer') {
+      if (builder) return { text: 'Both files written and verified.' }
+      // The reviewer reads the builder's answer - and the facts the check put under it.
+      return {
+        text: c.user.includes('NOT done')
+          ? '- [critical] /site/index.html is missing.\nVerdict: fix'
+          : 'Verdict: approved',
+      }
+    }
+    if (builder && writesWhenAsked && c.user.includes('CHECKED') && !c.functionResponses.length) {
+      return {
+        call: {
+          name: 'fs_write',
+          args: { path: '/site/index.html', content: '<!doctype html><title>Page</title>' },
+        },
+      }
+    }
+    return { text: builder ? 'Wrote /site/index.html and verified it.' : 'Looked at it.' }
+  }
+
+for (const writesWhenAsked of [true, false]) {
+  test(`a node's declared files are checked: a claimed page ${writesWhenAsked ? 'is asked for again and written' : 'that never comes is said under its answer'}`, async ({
+    page,
+  }) => {
+    const violations = watchPolicy(page)
+    const calls = await mockGemini(page, claimedPage({ writesWhenAsked }))
+    await page.goto('./')
+    await importDefinition(page, CLAIMED_PAGE, 'claimed-page.json')
+    await page.getByRole('textbox', { name: 'Request' }).fill('A page for the café.')
+    await addKey(page)
+    await page.getByRole('button', { name: 'Run', exact: true }).click()
+    await expect(page.locator('.awr-presults__status')).toHaveText(
+      writesWhenAsked ? 'Finished' : /Finished|Stopped at a limit/,
+      { timeout: 60_000 },
+    )
+    // The builder was asked again, told exactly what is missing.
+    const again = calls.filter(
+      (c) =>
+        c.stage === 'planner' && c.system.includes('Build the page') && c.user.includes('CHECKED'),
+    )
+    expect(again.length).toBeGreaterThan(0)
+    expect(again[0].user).toContain('"/site/index.html" is not in the workspace')
+    // What the reviewer was handed: the builder's answer, and the facts under it when it never wrote.
+    const reviewed = calls.find(
+      (c) => c.stage === 'planner' && c.system.includes('Review the page'),
+    )
+    expect(reviewed?.user).toContain('Both files written and verified.')
+    const routes = calls.filter((c) => c.system.includes('Router of one step'))
+    if (writesWhenAsked) {
+      // The page is in the workspace; the review saw no note and approved on the first round.
+      const files = page.locator('details.st-cap[data-panel="Files"]')
+      await files.locator(':scope > summary').click()
+      await files.getByRole('button', { name: 'Refresh' }).click()
+      await expect(files.locator('[data-file="/site/index.html"]')).toBeVisible()
+      expect(reviewed?.user).not.toContain('NOT done')
+      expect(routes.map((c) => c.user.includes('Verdict: approved'))).toEqual([true])
+    } else {
+      // Never written: the claim stands with the facts under it, and the review sent it back.
+      expect(reviewed?.user).toContain('NOT done')
+      expect(reviewed?.user).toContain('"/site/index.html" is not in the workspace')
+      expect(routes[0].user).toContain('Verdict: fix')
+    }
+    expect(violations).toEqual([])
+  })
+}
 
 test.describe('an MCP server of your own', () => {
   let server: LocalMcpServer

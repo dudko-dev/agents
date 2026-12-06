@@ -77,6 +77,18 @@ const activeToolNames = (ctx: AgentContext, step: IPlanStep): string[] | undefin
 export const CUT_STEP_NOTE =
   "[cut off: this step's output reached the output limit before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]"
 
+/**
+ * Added to the summary of a step its time limit (`chatTimeoutMs`) ended while the model was still
+ * writing: the same loss as a cut-off one - a tool call whose arguments were still streaming never
+ * ran. (The Node sibling has no step limit by default; its `llmTimeoutMs` fails the run instead.)
+ */
+export const TIMED_OUT_STEP_NOTE =
+  "[timed out: this step ran out of time (chatTimeoutMs) before it finished. A tool call it was writing (a file's content, say) may not have run - check what is really there, and write long content in several smaller calls.]"
+
+/** True for the error a step's time limit ends it with (`deadlineSignal`'s TimeoutError). */
+export const isStepTimeout = (err: unknown): boolean =>
+  typeof err === 'object' && err !== null && (err as { name?: unknown }).name === 'TimeoutError'
+
 const summaryOf = (text: string, toolCallCount: number): string => {
   if (text.length > 0) return text
   return toolCallCount > 0 ? `Executed ${toolCallCount} tool call(s).` : 'Step produced no output.'
