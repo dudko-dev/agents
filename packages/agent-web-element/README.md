@@ -94,18 +94,18 @@ the page; with `backend` only, the core is never loaded and the map needs no ent
 
 A language's labels (`lang`) are a file beside `agent-web-element.js`, fetched when asked for.
 
-Sizes (measured 2026-11-30, element 0.0.5 on agent-web-ui 0.0.4 and agent-web-react 0.0.48;
-gzip at the default level): `dist/browser/agent-web-element.js` is **609 KiB minified, 182 KiB
+Sizes (measured 2026-12-06, 1.1.0 of the element, the ui and the React packages; gzip at the
+default level): `dist/browser/agent-web-element.js` is **667 KiB minified, 197 KiB
 gzip** (React and react-dom are about 67 KiB gzip of it, the chat's stylesheet 17 KiB); one chunk
-beside it (4 KiB gzip: what turns a language into labels) loads with it; a language is 5-7 KiB gzip
+beside it (5 KiB gzip: what turns a language into labels) loads with it; a language is 5-8 KiB gzip
 (a variant, `es-419` say, also its base), fetched only when asked for. The npm build
 (`dist/index.js` and its chunk: React, react-dom and the React package, not minified - your bundler
-minifies) is 1.1 MiB, 209 KiB gzip; `@dudko.dev/agent-web-ui` is imported, not in it. Neither build
+minifies) is 1.2 MiB, 226 KiB gzip; `@dudko.dev/agent-web-ui` is imported, not in it. Neither build
 imports the core statically: the only import of `@dudko.dev/agent-web` is the ui package's dynamic
 one, taken when an agent is built in the page. So a chat with `backend` fetches **nothing of the
-core** - these 182 KiB gzip (plus a language, if asked for) are the whole chat, and the import map
+core** - these 197 KiB gzip (plus a language, if asked for) are the whole chat, and the import map
 needs no entry for the core. The core's own browser build (`dist/agent-web.js`), fetched only for
-an agent in the page, is 354 KiB gzip more.
+an agent in the page, is 361 KiB gzip more.
 
 ## How a page uses it
 

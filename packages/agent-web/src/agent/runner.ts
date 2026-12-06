@@ -130,6 +130,25 @@ import { resolveDecisionModel } from '../decision-provider.js'
 import { decideReplan, decideReplanWithDecisionModel } from './replanner.js'
 import { synthesizeAnswer } from './synthesizer.js'
 import { triageRun } from './triage.js'
+import {
+  createGraphPlan,
+  isTierWorker,
+  orchestratorResources,
+  runAgentNode,
+  runOrchestratedGraph,
+  runSubagentNode,
+  singleTerminal,
+  type OrchestratedRun,
+  type OrchestratorNodeDeps,
+} from './orchestrator.js'
+import {
+  graphAsPlan,
+  resolveAgentMode,
+  resolveOrchestrator,
+  type AgentMode,
+} from './orchestrator-shared.js'
+import type { OrchestratorSnapshot } from './persistence.js'
+import type { ISpawnReservation } from '../subagent/dynamic-shared.js'
 import { createLogger } from '../logger.js'
 import { splitComplexityTag } from '../parse.js'
 import {
@@ -260,6 +279,11 @@ export interface RunOptions {
    * checkpoint's.
    */
   planning?: boolean | 'auto'
+  /**
+   * This run in another mode than `config.mode` ('plan' | 'orchestrator' | 'auto'). Ignored on
+   * resume: a run resumes in the mode it started in.
+   */
+  mode?: AgentMode
 }
 
 export interface RunResult {
@@ -575,6 +599,9 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
   // model started - what it takes over from the run that started it.
   const dynamicSubagents = resolveDynamicSubagents(config.subagents)
   const seed = spawnSeedOf(config)
+  // A bad mode or orchestrator setting is a configuration error, here and not mid-run.
+  resolveAgentMode(config.mode)
+  const orchestratorSettings = resolveOrchestrator(config.orchestrator)
   // What `askUser` switches on (ask_user): only when somebody can answer - the host's handler, or
   // (a subagent the host defined, run in-process) the run that called it, or (a helper the model
   // started) its caller. Checked here: a value that is not usable is a configuration error.
@@ -711,6 +738,22 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     clientName: cfg.clientName,
     tools: config.tools,
   })
+  // The Orchestrator mode's nodes run as helpers built from this agent's own pieces.
+  const orchestratorDeps: OrchestratorNodeDeps = {
+    config,
+    limits: cfg,
+    tools: () => baseTools,
+    implicit: () => [...builtinTools],
+    models: {
+      executor: executorModel,
+      planner: plannerModel,
+      synthesizer: synthesizerModel,
+      ...(tierModels ? { tiers: tierModels } : {}),
+    },
+    approval: () => approval,
+    skills: () => skills,
+    createAgent,
+  }
   const hostTools: AgentToolSet = filterTools(
     // What `egress` switches on (web_fetch) and the notebook's tools; a tool of the same name in
     // `tools` wins.
@@ -1234,8 +1277,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           counter.count()
         }
       : counter.count
+    // The mode of this run: a helper never orchestrates (its config has no mode), a resume keeps
+    // the mode it started in.
+    const runMode: AgentMode = seed
+      ? 'plan'
+      : resumed
+        ? resumed.orchestrator
+          ? 'orchestrator'
+          : 'plan'
+        : resolveAgentMode(opts.mode ?? config.mode)
     const spawnRun =
-      dynamicSubagents || seed
+      dynamicSubagents || seed || runMode !== 'plan'
         ? createSpawnRun(dynamicSubagents, seed, {
             ...(resumed?.subagentsSpawned ? { spawned: resumed.subagentsSpawned } : {}),
             usage: () => usage,
@@ -1556,9 +1608,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       // 1) PLAN — or, resuming, the plan already made: the planner does not run again.
       // `planning: false`: no planner call (no usage of phase 'plan') - one step is the goal.
       // 'auto': one short question first - does this request need a plan at all (triage.ts)?
-      let planning = (opts.planning ?? cfg.planning) !== false
-      if (!resumed && (opts.planning ?? cfg.planning) === 'auto') {
-        const triage = await triageRun(ctx, text)
+      let orchestrator: OrchestratorSnapshot | undefined
+      let planning = runMode !== 'plan' || (opts.planning ?? cfg.planning) !== false
+      let graphFirst = runMode === 'orchestrator' && !resumed
+      if (
+        !resumed &&
+        (runMode === 'auto' || (runMode === 'plan' && (opts.planning ?? cfg.planning) === 'auto'))
+      ) {
+        const triage = await triageRun(ctx, text, runMode === 'auto')
         if (triage.decisionUsage) bumpUsage(triage.decisionUsage, 'decision')
         if (triage.usage.totalTokens > 0) bumpUsage(triage.usage, 'plan')
         if (isAborted()) return stop()
@@ -1567,15 +1624,61 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           planning: triage.planning,
           reason: triage.reason,
           by: triage.by,
+          ...(triage.mode ? { mode: triage.mode } : {}),
         })
         planning = triage.planning
+        graphFirst = triage.mode === 'orchestrator'
+      }
+      // The Orchestrator mode: the graph this run runs (laid out here, or the checkpoint's).
+      orchestrator = resumed?.orchestrator
+        ? { ...resumed.orchestrator, visits: [...resumed.orchestrator.visits] }
+        : undefined
+      const resources = () =>
+        orchestratorResources({
+          tools: baseTools,
+          catalog,
+          hidden: [...builtinTools],
+          skills,
+          ...(tiers
+            ? {
+                tiers: {
+                  ...(tiers.byTier.light ? { light: tiers.byTier.light.id } : {}),
+                  standard: tiers.byTier.standard?.id ?? '',
+                  ...(tiers.byTier.strong ? { strong: tiers.byTier.strong.id } : {}),
+                },
+              }
+            : {}),
+        })
+      let laidOut: PlanOutcome | undefined
+      if (graphFirst) {
+        const outcome = await createGraphPlan(ctx, text, resources(), orchestratorSettings)
+        bumpUsage(outcome.usage, 'plan')
+        if (isAborted()) return stop()
+        if (outcome.kind === 'graph') {
+          orchestrator = { graph: outcome.graph, definition: outcome.definition, visits: [] }
+          laidOut = { plan: graphAsPlan(outcome.graph), usage: emptyUsage(), skills: [] }
+        } else if (outcome.kind === 'empty') {
+          laidOut = {
+            plan: { thought: outcome.thought, steps: [] },
+            usage: emptyUsage(),
+            skills: [],
+          }
+        } else {
+          log.warn('orchestrator: falling back to the plan mode -', outcome.reason)
+          emit({
+            type: 'orchestrator.fallback',
+            reason: outcome.reason,
+            ...(outcome.issues?.length ? { issues: outcome.issues } : {}),
+          })
+        }
       }
       let planned: PlanOutcome = resumed
         ? { plan: resumed.plan, usage: emptyUsage(), skills: [] }
-        : planning
-          ? await createPlan(ctx, text)
-          : { plan: directPlan(text), usage: emptyUsage(), skills: [] }
-      if (!resumed && planning) bumpUsage(planned.usage, 'plan')
+        : (laidOut ??
+          (planning
+            ? await createPlan(ctx, text)
+            : { plan: directPlan(text), usage: emptyUsage(), skills: [] }))
+      if (!resumed && planning && !laidOut) bumpUsage(planned.usage, 'plan')
       if (isAborted()) return stop()
 
       // The planner produced nothing to read (no text, or text cut off): that is a failure, not
@@ -1594,6 +1697,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       // treated as conversational. A capable model's empty plan is taken as it is: asking
       // again would double the cost of every question that needs no tool.
       if (
+        !laidOut &&
         planned.plan.steps.length === 0 &&
         plannerMode === 'prompted' &&
         catalog.length > 0 &&
@@ -1654,6 +1758,15 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             steps: [...resumed.trace.map((r) => r.step), ...resumed.remaining],
           }
         : planned.plan
+      if (orchestrator) {
+        emit({
+          type: 'orchestrator.graph',
+          version: 1,
+          graph: orchestrator.graph,
+          definition: orchestrator.definition,
+          thought: orchestrator.graph.thought,
+        })
+      }
       emit({ type: 'plan.created', plan: announced })
       announced.steps.forEach((step, index) => emit({ type: 'plan.step-added', step, index }))
       // An MCP server's skill is read (and verified) before it is activated.
@@ -1684,6 +1797,14 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         // Copies: a store that keeps the object must not watch the loop mutate it.
         remaining: inFlight ? [inFlight, ...remaining] : [...remaining],
         trace: [...result.trace],
+        ...(orchestrator
+          ? {
+              orchestrator: {
+                ...orchestrator,
+                visits: orchestrator.visits.map((v) => ({ ...v })),
+              },
+            }
+          : {}),
         done: [...done],
         findings: [...findings],
         usage: { ...usage },
@@ -1735,6 +1856,76 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         }
         // The plan is in hand. A resumed run already announced its start.
         if (!resumed) await persist('onRunStart', buildSnapshot('executing'))
+      }
+      // The Orchestrator mode: the graph runs on the pipeline engine instead of the step loop.
+      // Each finished visit is a step of the trace and a checkpoint; a resume answers those from
+      // the checkpoint and runs the rest. A node that fails ends the graph, not the run: the
+      // answer is written from what was done.
+      let graphRun: OrchestratedRun | undefined
+      if (orchestrator) {
+        const graph = orchestrator
+        remaining = []
+        const graphResources = resources()
+        const running: ISpawnReservation[] = []
+        const nodeRun = {
+          scope: spawnRun as NonNullable<typeof spawnRun>,
+          run: {
+            ...((port ?? seed?.control) ? { control: port ?? seed?.control } : {}),
+            runId,
+            elicitations: seed?.elicitations ?? { count: 0 },
+            mcpSkills: mcpSkillsActing,
+            ...(askChannel ? { askUser: askChannel } : {}),
+            addUsage: (u: IUsage, phase?: UsagePhase) => bumpUsage(u, phase ?? 'subagent'),
+          },
+        }
+        try {
+          graphRun = await runOrchestratedGraph({
+            input: text,
+            definition: graph.definition,
+            maxConcurrent: orchestratorSettings.maxConcurrent,
+            done: [...graph.visits],
+            runNode: (node, request, input, nodeEmit, signal) =>
+              isTierWorker(node.model)
+                ? runAgentNode(
+                    orchestratorDeps,
+                    nodeRun,
+                    orchestratorSettings,
+                    graphResources,
+                    running,
+                    node,
+                    request,
+                    input,
+                    nodeEmit,
+                    signal,
+                  )
+                : runSubagentNode(tools, node, request, signal, {} as never),
+            onVisit: async (record, step) => {
+              graph.visits.push(record)
+              result.trace.push(step)
+              iter += 1
+              result.steps = result.trace.length
+              result.applied += step.toolCalls.filter((c) => c.ok).length
+              done.push(`${step.step.description} — ${clipForLog(step.summary, FINDING_CHARS)}`)
+              for (const c of step.toolCalls) {
+                if (!c.ok || builtinTools.has(c.name)) continue
+                findings.push(`- ${c.name}: ${clipForLog(asJson(c.output), FINDING_CHARS)}`)
+              }
+              while (findings.join('\n').length > FINDINGS_BUDGET && findings.length > 1) {
+                findings.shift()
+              }
+              if (config.persistence) await persist('onStepComplete', buildSnapshot('executing'))
+            },
+            emit,
+            ...(opts.signal ? { signal: opts.signal } : {}),
+          })
+        } catch (err) {
+          if (isAborted()) return stop()
+          throw err
+        }
+        if (graphRun.error) {
+          log.warn('orchestrator: the graph failed -', graphRun.error.message)
+          emit({ type: 'error', phase: 'execute', error: graphRun.error.message })
+        }
       }
       while (remaining.length > 0 && iter < cfg.maxIterations) {
         if (isAborted()) return stop()
@@ -2063,9 +2254,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       const stepWords = result.trace
         .map((r) => r.summary.trim())
         .filter((t) => t && !/^(Executed \d+ tool call\(s\)\.|Step produced no output\.)$/.test(t))
-      let summary = stepWords.length
-        ? stepWords.join('\n\n')
-        : 'Done — the changes have been applied.'
+      let summary = graphRun?.result?.text
+        ? graphRun.result.text
+        : stepWords.length
+          ? stepWords.join('\n\n')
+          : 'Done — the changes have been applied.'
       // 'auto': only a run that was one direct step - asked for the answer itself - and said
       // something goes without the answering call.
       const directOnly =
@@ -2073,10 +2266,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         !revised &&
         planned.plan.steps.length === 1 &&
         planned.plan.steps[0].direct === true
-      if (
-        cfg.synthesize === true ||
-        (cfg.synthesize === 'auto' && !(directOnly && stepWords.length))
-      ) {
+      const ownWordsOnly =
+        orchestrator && graphRun
+          ? cfg.synthesize === false ||
+            (cfg.synthesize === 'auto' && singleTerminal(graphRun, orchestrator.definition))
+          : cfg.synthesize === false ||
+            (cfg.synthesize === 'auto' && directOnly && stepWords.length > 0)
+      if (!ownWordsOnly) {
         // Last chance to be heard before the answer is written.
         deliver('final')
         try {

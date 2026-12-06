@@ -25,6 +25,15 @@ import { executeStepAttempt } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
 import { triageRun } from './triage.ts'
+import {
+  createGraphPlan,
+  graphOwnWords,
+  orchestratorResources,
+  runOrchestratedGraph,
+  singleTerminal,
+  type IOrchestratedRun,
+} from './orchestrator.ts'
+import { graphAsPlan, resolveAgentMode, resolveOrchestrator } from './orchestrator-shared.ts'
 import { renderTrace, renderTraceSteps } from './prompts.ts'
 import { decideNextAction, decideWithDecisionModel, type ReplanDecision } from './replanner.ts'
 import { createMcpSkillRunConsent, isMcpSkillName } from './mcp-skills.ts'
@@ -55,6 +64,7 @@ import type {
   IParkedRun,
   IPersistence,
   IPlan,
+  IOrchestratorSnapshot,
   IRunSnapshot,
   IStepEscalation,
   IStepResult,
@@ -887,6 +897,20 @@ const runAgentLoopInner = async (
   }
 
   let plan: IPlan
+  // The Orchestrator mode: the graph this run runs (laid out below, or the snapshot's).
+  let orchestrator: IOrchestratorSnapshot | undefined = resumed?.orchestrator
+    ? { ...resumed.orchestrator, visits: [...resumed.orchestrator.visits] }
+    : undefined
+  const orchestratorSettings = resolveOrchestrator(ctx.config.orchestrator)
+  const announceGraph = (snap: IOrchestratorSnapshot): void => {
+    proxiedCtx.emit({
+      type: 'orchestrator.graph',
+      version: 1,
+      graph: snap.graph,
+      definition: snap.definition,
+      thought: snap.graph.thought,
+    })
+  }
   if (resumed) {
     // Resume path: planner already ran, plan + trace are durable. The
     // synthetic plan.created on resume is a deliberate compromise so
@@ -899,8 +923,14 @@ const runAgentLoopInner = async (
       level: 'info',
       message: `[resume] continuing run ${runId} from step ${resumed.stepIndex}/${plan.steps.length} (iterations=${resumed.iterations}, revisions=${resumed.revisions})`,
     })
+    if (orchestrator) {
+      announceGraph(orchestrator)
+    }
     proxiedCtx.emit({ type: 'plan.created', plan })
-  } else if ((options.planning ?? ctx.config.planning) === false) {
+  } else if (
+    resolveAgentMode(options.mode ?? ctx.config.mode) === 'plan' &&
+    (options.planning ?? ctx.config.planning) === false
+  ) {
     // No planner: no model call, no 'plan' usage, no shared-limits admission, no journal entry,
     // no `agent.plan` span - and no skills picked (the executor can still load one).
     plan = directPlan(input)
@@ -910,15 +940,50 @@ const runAgentLoopInner = async (
       // 'auto': one short question first - does this request need a plan at all? A stop of the
       // run during it is handled below, as one during the planner's call.
       let planned = true
-      if ((options.planning ?? ctx.config.planning) === 'auto') {
+      const mode = resolveAgentMode(options.mode ?? ctx.config.mode)
+      let graphFirst = mode === 'orchestrator'
+      if (mode === 'auto') {
+        // A third answer: a graph of agents.
+        const decided = await triageRun(input, history, proxiedCtx, signal, true)
+        proxiedCtx.emit({ type: 'triage.decided', ...decided })
+        planned = decided.planning
+        graphFirst = decided.mode === 'orchestrator'
+      } else if (mode === 'plan' && (options.planning ?? ctx.config.planning) === 'auto') {
         const decided = await triageRun(input, history, proxiedCtx, signal)
         proxiedCtx.emit({ type: 'triage.decided', ...decided })
         planned = decided.planning
       }
+      let laidOut: IPlan | undefined
+      if (graphFirst) {
+        const outcome = await createGraphPlan(
+          input,
+          history,
+          proxiedCtx,
+          orchestratorSettings,
+          signal,
+        )
+        if (outcome.kind === 'graph') {
+          orchestrator = { graph: outcome.graph, definition: outcome.definition, visits: [] }
+          laidOut = graphAsPlan(outcome.graph)
+        } else if (outcome.kind === 'empty') {
+          // Nothing for a tool to do: no steps, the answer is written at once.
+          laidOut = { thought: outcome.thought || 'Nothing to lay out.', steps: [] }
+        } else {
+          // The run goes on in the plan mode, and says so.
+          proxiedCtx.emit({
+            type: 'orchestrator.fallback',
+            reason: outcome.reason,
+            ...(outcome.issues?.length ? { issues: outcome.issues } : {}),
+          })
+        }
+      }
       // Without the planner: the one direct step of `planning: false` (announced below).
-      plan = planned
-        ? await createInitialPlan(input, history, proxiedCtx, signal)
-        : directPlan(input)
+      plan =
+        laidOut ??
+        (planned ? await createInitialPlan(input, history, proxiedCtx, signal) : directPlan(input))
+      if (orchestrator) {
+        announceGraph(orchestrator)
+      }
     } catch (caught) {
       // A failed journal append ends the run as failed, whatever the call it stopped threw.
       const fatal = journalFatal()
@@ -989,6 +1054,9 @@ const runAgentLoopInner = async (
     plan: currentPlan,
     trace,
     usage: totalUsage,
+    ...(orchestrator
+      ? { orchestrator: { ...orchestrator, visits: orchestrator.visits.map((v) => ({ ...v })) } }
+      : {}),
     stepIndex,
     iterations,
     revisions,
@@ -1169,7 +1237,52 @@ const runAgentLoopInner = async (
     return undefined
   }
 
-  while (iterations < ctx.config.maxIterations) {
+  // The Orchestrator mode: the graph runs on the pipeline engine instead of the step loop. Each
+  // finished visit is a step of the trace and a checkpoint; a resume answers those from the
+  // snapshot and runs the rest. A node that fails ends the graph, not the run: the answer is
+  // written from what was done.
+  let graphRun: IOrchestratedRun | undefined
+  if (orchestrator) {
+    const graph = orchestrator
+    const recorded = [...graph.visits]
+    markBoundary()
+    if (journal) {
+      startJournalSegment(journal, 'g')
+    }
+    try {
+      graphRun = await runOrchestratedGraph(proxiedCtx, {
+        input,
+        definition: graph.definition,
+        resources: orchestratorResources(proxiedCtx),
+        settings: orchestratorSettings,
+        state,
+        done: recorded,
+        onVisit: async (record, step) => {
+          graph.visits.push(record)
+          trace.push(step)
+          iterations++
+          await persistCheckpoint()
+        },
+        ...(signal ? { signal } : {}),
+      })
+    } catch (err) {
+      proxiedCtx.emit({ type: 'error', error: asError(err), phase: 'execute' })
+      await callPersistence(
+        'onRunComplete',
+        stoppedSnapshot(
+          isAbortError(err) || signal?.aborted ? 'cancelled' : 'failed',
+          (err as Error).message,
+        ),
+      )
+      throw err
+    }
+    if (graphRun.error) {
+      proxiedCtx.emit({ type: 'error', error: graphRun.error, phase: 'execute' })
+    }
+    stepIndex = currentPlan.steps.length
+  }
+
+  while (!orchestrator && iterations < ctx.config.maxIterations) {
     markBoundary()
     if (signal?.aborted) {
       const stopped = await journalStop('execute')
@@ -1564,7 +1677,20 @@ const runAgentLoopInner = async (
     // something goes without the synthesizer.
     const directOnly =
       trace.length === 1 && currentPlan.steps.length === 1 && currentPlan.steps[0].direct === true
-    if (
+    if (orchestrator && graphRun) {
+      // A graph's own words are what its last node(s) said; 'auto' skips the synthesizer when
+      // one last node answered.
+      const words = graphOwnWords(graphRun)
+      if (
+        ctx.config.synthesize === false ||
+        (ctx.config.synthesize === 'auto' && singleTerminal(graphRun, orchestrator.definition))
+      ) {
+        text = words
+      } else {
+        await maybeCompactTrace(trace)
+        text = await synthesizeAnswer(input, currentPlan, trace, history, proxiedCtx, signal)
+      }
+    } else if (
       ctx.config.synthesize === false ||
       (ctx.config.synthesize === 'auto' && directOnly && own.length > 0)
     ) {

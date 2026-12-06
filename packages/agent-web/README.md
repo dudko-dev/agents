@@ -1257,6 +1257,7 @@ instructions are fixed.
 | `availableTools` / `excludedTools` | — | whitelist / blacklist of tool names mounted from `tools` |
 | `toolMode` | `'auto'` | `native` \| `prompted` \| `auto` (cloud→native, local→prompted) |
 | `toolSelectionStrategy` | `'auto'` | `all` \| `plan-narrowed` \| `search` \| `auto` (search above `toolSearchThreshold`, 40, or once the definitions take ¼ of the window) |
+| `toolSearchThreshold` | `40` | the catalogue size above which `toolSelectionStrategy: 'auto'` switches to `'search'` |
 | `appSampling` | on, with caps | the caps of `agent.sampleForApp` (an MCP App asking the model): `{ maxTokens: 1024, maxRequestsPerMinute: 5, maxRequests: 30, maxInputChars: 16000, reasoningTokens: 2048 }`, per app (`reasoningTokens`: room on top of an app's `maxTokens` for a model seen reasoning - its reasoning counts against the cap); `false` refuses every request. Nothing happens unless a host calls it, and every request goes to its `approve` first. See [An app asks the model](docs/capabilities.md#an-app-asks-the-model) |
 | `toolApproval` | autopilot | consent policy: `{ mode, rules, onRequest, timeoutMs }`; `agent.setToolApprovalMode()`. A question waits `timeoutMs` for a decision, then is denied: default 300000 (`TOOL_APPROVAL_TIMEOUT_MS`), `0` or `Infinity` = until the run is stopped (as is a value above 2^31 - 1, the most a timer holds); negative or `NaN` fails `createAgent`. `onRequest(req, { signal })`: the signal aborts when the question ends without an answer (`TimeoutError` for the bound, `AbortError` for a stop). A tool's own words about a call for the card: `withApprovalSummary(tool, fn)` → `summary` on the request and the event (`toolCallId` on the request too). See [Tool consent](docs/capabilities.md#tool-consent-and-autopilot) |
 | `skills` | — | SKILL.md bundles (`defineSkill` / `parseSkillMarkdown` / `loadSkillFromUrl`). An MCP server's skills come with its tools (`skills: true` or `{ consent, dynamic }` on the server of `connectMcpHttp`, experimental; `dynamic: true` also takes its generated skills, each read whole into a snapshot before anyone is asked) and join them as `<server>/<skill>` - see [MCP skills](#mcp-skills-experimental-a-servers-instructions-as-skills) |
@@ -1274,7 +1275,7 @@ instructions are fixed.
 | `thinking` / `stageThinking` | provider default | `true`, a level (`'low'`…`'xhigh'`, `'none'`), or `{ level, budgetTokens, includeThoughts }` |
 | `limits` | — | run caps `maxInputTokens` / `maxOutputTokens` / `maxReasoningTokens` / `maxTotalTokens` + `perCall` output caps |
 | `maxToolCalls` / `maxPlanSteps` | ∞ / 8 | tool calls per run / steps per plan |
-| `compaction` | auto, at 85% of a 128k window (a local model: its own) | `{ auto, contextWindowTokens, thresholdRatio, thresholdTokens, keepRecentTurns, keepRecentSteps, maxToolOutputChars }` — judged on the whole context (fixed prompt + transcript + step log), never more than the model's window |
+| `compaction` | auto, at 85% of a 128k window (a local model: its own) | `{ auto, contextWindowTokens, thresholdRatio, thresholdTokens, keepRecentTurns, keepRecentSteps, summaryMaxTokens, maxToolOutputChars }` (`summaryMaxTokens`: the summary's own output cap, 1024) — judged on the whole context (fixed prompt + transcript + step log), never more than the model's window |
 | `promptCaching` | `true` | stable system prefixes, Anthropic breakpoints, OpenAI cache key |
 | `vision` / `inputs` | inferred | what the model takes as attachments (`run(goal, { images, files })`); see `agent.capabilities` |
 | `systemPrompt` / `prompts` | — | prepended to every phase / replace a phase's prompt builder - see [The stages' prompts](#the-stages-prompts-what-you-can-change) |
@@ -1291,6 +1292,8 @@ instructions are fixed.
 | `budgets` | — | legacy per-phase output caps; `limits.perCall` wins, `0` = no cap, and the defaults are shares of the model's window (none for a phase that thinks - by `thinking`, by its model (`reasonsByDefault`: Claude 5, the o-series, GPT-5, Gemini 2.5+ ... reason by default), or seen to) |
 | `clientName` | — | sent as the openai-compatible provider name and the MCP client name |
 | `logLevel` / `logger` | `'warn'` / `console` | verbosity (`'silent' \| 'error' \| 'warn' \| 'info' \| 'debug'`) and the console-like sink the logs go to |
+| `mode` | `'plan'` | `'orchestrator'`: the work is laid out as a graph of agents over this agent's workers, tools, MCP servers and skills and run on the pipeline engine; `'auto'`: the triage picks one direct step, a plan or a graph. `run(goal, { mode })` overrides it for one run. See [Orchestrator mode](docs/capabilities.md#orchestrator-mode-the-agent-lays-out-its-own-pipeline) |
+| `orchestrator` | see below | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`) |
 | `planning` | `true` | `'auto'`: a short triage call decides per request whether to plan (the decision model when there is one, else a language model; nobody could decide = planned; event `triage.decided`) - see [capabilities](docs/capabilities.md#deciding-per-request-planning-auto). `false`: no planner call - the run starts on one `direct` step that is the whole goal, with every tool, asked for the answer itself (`plan.created` still fires); gone with the plan: its pick of skills, `'plan-narrowed'`, a `complexity` for the tiers. `run(goal, { planning })` overrides it for one run. See [Running without a planner](docs/capabilities.md#running-without-a-planner) |
 | `replan` / `synthesize` | `true` | toggle phases; `synthesize: 'auto'` skips the answering call only for a run that was one direct step that said something (`planning: false`, or `'auto'` that decided so) |
 | `replanAfter` | `'failure'` | replan trigger: `'failure'` \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` |
@@ -1358,7 +1361,6 @@ If you do import it:
   steering a running agent, several tabs, learning, egress, pipelines, usage, resuming, autonomy, event reference.
 - [docs/providers.md](docs/providers.md) — every provider, CORS & direct-vs-proxy.
 - [docs/security.md](docs/security.md) — the token vault, egress, learning and pipelines: threat models.
-- [docs/tasks.md](docs/tasks.md) — status & roadmap.
 - [`@dudko.dev/agent-web-react`](https://www.npmjs.com/package/@dudko.dev/agent-web-react) —
   React bindings (`useAgent`, `<AgentProvider>`, pre-styled components) ·
   [live demo](https://agent.dudko.dev/demo/) ·

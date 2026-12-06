@@ -1,4 +1,5 @@
 import type { PageContextConfig } from './page-context-shared.js'
+import type { AgentMode, IOrchestratorConfig } from './agent/orchestrator-shared.js'
 import type { EscalationConfig, IStepResult, ModelTier } from './agent/loop-types.js'
 import type { RunPersistence } from './agent/persistence.js'
 import type { PromptCachingSetting } from './caching.js'
@@ -345,6 +346,17 @@ export interface BrowserAgentConfig {
    * was decided, by whom and why. A question nobody could answer is "plan": the safe side.
    */
   planning?: boolean | 'auto'
+  /**
+   * How a run is carried out (default 'plan'): 'plan' is the plan → execute → replan → synthesize
+   * loop; 'orchestrator' lays the work out as a GRAPH of agents over this agent's workers, tools,
+   * MCP servers and skills and runs it on the pipeline engine (`orchestrator`, the README's
+   * "Orchestrator mode"); 'auto' asks the triage, which picks one direct step, a plan or a graph.
+   * A graph that cannot be laid out falls back to the plan (`orchestrator.fallback`).
+   * `run(goal, { mode })` overrides it for one run. The Node sibling's name.
+   */
+  mode?: AgentMode
+  /** The Orchestrator mode's caps and settings (all optional; see `IOrchestratorConfig`). */
+  orchestrator?: IOrchestratorConfig
   /** Master switch for the replan phase (default true). */
   replan?: boolean
   /** What triggers the replanner when it is on (default 'failure'). */

@@ -243,6 +243,14 @@ behind every decision.
   a d.ts from another block can vanish). `tests/pipeline-determinism.test.ts` resolves the subpath
   through `exports`, checks the built files import / require nothing (a chunk counts) and runs them
   in the sandbox.
+- `src/agent/orchestrator.ts` + `orchestrator-shared.ts` — `config.mode: 'orchestrator'` / `'auto'`,
+  `config.orchestrator`: the planner writes a graph of agents, the shared file (a COPY of the Node
+  sibling's `src/orchestrator-shared.ts`, byte for byte: its `tests/orchestrator.test.ts` compares
+  them and tests every guard) checks it, the engine runs it. A node is a helper built from the
+  agent's own pieces (`seedHelperConfig` in `subagent/dynamic.ts`; the config minus the fields that
+  mount tools, `subagents` and `mode`), a subagent worker runs through its wrapped tool. A prompted-mode
+  planner falls back to the plan. `tests/orchestrator.test.ts` here drives the loop. Docs: README,
+  `docs/capabilities.md`, `docs/security.md`, `docs/design.md`.
 - `src/sandbox/` — `config.sandbox` / the `run_js` tool: the model's code in QuickJS compiled to
   WebAssembly (optional peer `quickjs-emscripten`). `engine` (limits, the guest's runtime, the
   module resolver, the worker protocol, what may cross the boundary; pure, no imports) is a COPY of

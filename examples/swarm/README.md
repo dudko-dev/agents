@@ -306,7 +306,7 @@ then `message.delivered`) and the plan, the replanner and the answer see it.
 
 A turn can **park**: stop without failing, hold no worker, and go on - as the same turn and the
 same run - when what it waits for has arrived, minutes or days later, on any worker. It is the
-core's [parking](../../packages/agent/README.md#parking-a-run-a-persons-answer-or-a-result-from-outside)
+core's [parking](../../packages/agent/docs/capabilities.md#parking-a-run-a-persons-answer-or-a-result-from-outside)
 on Temporal and Postgres.
 
 **What parks a turn.**
@@ -446,7 +446,7 @@ not to the parent turn's `usage`; `subagent.ended` carries them.
 ## Pipelines: child workflows
 
 `PIPELINES` (worker) names pipelines: each one a tool of the session's agent and a graph of
-agents - the core's [pipeline definition](../../packages/agent/README.md#pipelines), plain JSON:
+agents - the core's [pipeline definition](../../packages/agent/docs/capabilities.md#pipelines), plain JSON:
 nodes (each an agent with its own role, model and tools), edges with conditions, routes, loops,
 limits.
 
@@ -469,7 +469,7 @@ each, the session workflow starts a child workflow **`pipeline`** (`pipeline-<se
 like a subagent's), and the `task` is the pipeline's request. How it maps:
 
 - **The graph engine runs IN the workflow.** `pipeline` runs `preparePipeline` + `runPipelineGraph`
-  from [`@dudko.dev/agent/pipeline-engine`](../../packages/agent/README.md#running-the-graph-yourself),
+  from [`@dudko.dev/agent/pipeline-engine`](../../packages/agent/docs/capabilities.md#running-the-graph-yourself),
   a file that imports nothing and is deterministic by contract: no clock, no randomness, no I/O.
   It is the scheduler; Temporal's history is the graph's snapshot. The workflow bundle holds the
   engine and none of the agent's main entry (`tests/bundle.test.ts`). The definition is read once,
@@ -559,7 +559,7 @@ visits are named by the `pipeline.node.started` events of its stream.
   finished: its recorded model calls are replayed (not sent again) and its recorded tool calls are
   answered from the journal (not run again). Only a tool that ran but whose result was not on
   record yet runs again (design tools to be idempotent - the core's
-  [resume caveats](../../packages/agent/README.md#the-call-journal-exact-resume) apply). The session
+  [resume caveats](../../packages/agent/docs/capabilities.md#the-call-journal-exact-resume) apply). The session
   workflow itself is replayed by Temporal on any worker; a parked turn's children go on.
 - **A worker is stopped** (SIGTERM: a deploy, a scale-down). It stops polling and gives the running
   turns `WORKER_SHUTDOWN_GRACE_MS` to finish; then they are cancelled, the lease is lost (no more
@@ -738,7 +738,7 @@ workflow's input, so a running session never depends on a worker's environment):
 | `LIMITER_SCOPE` | `global` | `global` (one bucket) or `model` (one per provider + model) |
 | `CHILD_ASK` | `park` | What an "ask" of a CHILD's approval (a static subagent, a pipeline node visit) does: `park` - the child's own run waits for a person's answer through the gateway ([Children wait too](#children-wait-too)) - or `deny` (an ask is a denial; nothing parks, as before) |
 
-The agent (worker): a subset of the [`dd-agent` CLI's variables](../../packages/agent/README.md#cli),
+The agent (worker): a subset of the [`dd-agent` CLI's variables](../../packages/agent/docs/cli.md),
 under the same names - for anything else, build the `IAgentConfig` in code
 ([`src/agent-config.ts`](src/agent-config.ts)):
 

@@ -1686,6 +1686,35 @@ the new client and fail. Forgetting both costs one sign-in and leaves nothing of
 behind. It happens once per provider, before the first read of the client or a token (the setting
 of a provider is fixed); `'auto'` forgets nothing and reads nothing extra.
 
+## The Orchestrator mode: the planner writes a pipeline, the engine runs it
+
+The plan is linear by nature: parallel work exists only inside a step (helpers), and there is no
+"done → review → back for changes" at all. A pipeline has both - parallel branches, `route`s, review
+loops bounded by `maxNodeVisits` - and an engine that is already deterministic, replayable and run
+by the swarm hosts. So `mode: 'orchestrator'` does not grow a second scheduler in the runner: the
+planner writes a graph (`GraphPlanSchema`: flat edge conditions - `when` + `label` / `text` - that a
+small model can write, no `matches`, no `maxItems`), `orchestrator-shared.ts` (one file in both
+cores) normalizes and checks it, `graphToPipeline` makes it a definition, and `runPipelineGraph`
+runs it with a node runner of the core's own. Decisions:
+
+- **A node is a helper, not a new agent from a config.** Building nodes with `createPipeline`'s
+  `nodeResolver` would reconnect MCP servers and mint a fresh approval gate per node; a helper
+  (`spawn_subagent`'s construction) reuses the agent's own pieces and can only have less. Its events
+  are a helper's (`subagent.*`, with `nodeId` / `visit`), so a UI that knows nothing of graphs shows
+  the nodes as helpers rather than as a second plan.
+- **A node is one direct step by default** (`nodePlanning: false`): a node has one job; its own
+  planner, replanner and synthesizer would triple the cost of every visit.
+- **A failed graph is not a failed run.** One repair call, then the plan mode
+  (`orchestrator.fallback`) - the rule of a replanner that fails. A node that throws ends the graph;
+  the answer is written from the visits that finished.
+- **`plan.created` still fires**, with the nodes as steps, so older consumers see a plan.
+- **Resume is a replay of visits.** The engine depends only on the definition, the input and the
+  answers in order, so the snapshot's finished visits answered in order bring it back to where it
+  stopped; the visit in flight runs again. The node's own calls are not journaled (Node): the
+  granularity is the visit.
+- **`mode: 'auto'`** adds a third answer to the triage ("graph"), with separate prompts and schema,
+  so `planning: 'auto'` sends what it always did.
+
 ## Secrets
 
 API keys are encrypted at rest with a **non-extractable AES-GCM `CryptoKey`**

@@ -3,7 +3,8 @@ import type { LanguageModel, ToolSet } from 'ai'
 import type { RunControl } from './control.ts'
 import type { CleanPageContext, PageContext, PageContextConfig } from './page-context-shared.ts'
 import type { IDecisionConfig, IDecisionEvent, IDecisionModel } from './decision.ts'
-import type { PipelineEvent } from './pipeline-engine.ts'
+import type { PipelineDefinition, PipelineEvent } from './pipeline-engine.ts'
+import type { AgentMode, IGraphPlan, IOrchestratorConfig } from './orchestrator-shared.ts'
 import type { IEgressPolicy } from './safe-fetch.ts'
 import type { ISearchConfig } from './web-search.ts'
 import type { ISandboxConfig } from './sandbox-engine.ts'
@@ -633,6 +634,15 @@ export interface IAgentConfig {
   // question nobody could answer - an error, a timeout, a low confidence with no model to fall
   // back on - is "plan": the full loop is the safe side.
   planning?: boolean | 'auto'
+  // How a run is carried out (default 'plan'): 'plan' is the loop above (plan → execute → replan
+  // → synthesize); 'orchestrator' lays the work out as a GRAPH of agents over this agent's
+  // workers, tools, MCP servers and skills and runs it on the pipeline engine
+  // (`orchestrator`, the README's "Orchestrator mode"); 'auto' asks the triage, which picks one
+  // direct step, a plan or a graph. A graph that cannot be laid out falls back to the plan
+  // (`orchestrator.fallback`). `run({ mode })` overrides it for one run. The browser sibling's name.
+  mode?: AgentMode
+  // The Orchestrator mode's caps and settings (all optional; see `IOrchestratorConfig`).
+  orchestrator?: IOrchestratorConfig
   // Write the final answer with the synthesizer (default true). With `false` the run ends after
   // its last step with no synthesizer call (and no compaction of the trace for it): `text`, and
   // the `final` event's, is what the steps themselves said - their summaries, in order - and
@@ -929,7 +939,22 @@ type AgentEventBody =
       planning: boolean
       reason: string
       by: 'decision-model' | 'model' | 'fallback'
+      // `mode: 'auto'` only: the triage chose a graph of agents (the Orchestrator mode).
+      mode?: 'orchestrator'
     }
+  // The Orchestrator mode laid the work out as a graph (instead of a plan; `plan.created` follows
+  // with the nodes as steps, for consumers that do not know graphs). `version` is 1 for the
+  // planner's graph; a resume announces it again. `definition` is what the engine runs.
+  | {
+      type: 'orchestrator.graph'
+      version: number
+      graph: IGraphPlan
+      definition: PipelineDefinition
+      thought: string
+    }
+  // The Orchestrator mode could not lay out a graph that runs (the call failed, or the graph was
+  // still invalid after one repair): the run goes on in the plan mode. `issues` are what was wrong.
+  | { type: 'orchestrator.fallback'; reason: string; issues?: string[] }
   | {
       type: 'replan.decision'
       mode: 'continue' | 'revise' | 'finish'
@@ -1215,6 +1240,9 @@ export interface IAgentRunOptions {
   // hard request and answers a simple one at once). Ignored on resume: the plan is the
   // snapshot's.
   planning?: boolean | 'auto'
+  // This run in another mode than config.mode ('plan' | 'orchestrator' | 'auto'). Ignored on
+  // resume: a run resumes in the mode it started in.
+  mode?: AgentMode
 }
 
 // The answer to a parked 'tool' item: the result the tool would have returned, or its failure.
@@ -1308,6 +1336,9 @@ export interface IRunSnapshot {
   plan?: IPlan
   trace: IStepResult[]
   usage: IUsage
+  // The Orchestrator mode: the graph, the definition the engine runs, and the visits that
+  // finished, in the order they did (a resume answers them from here and runs the rest).
+  orchestrator?: IOrchestratorSnapshot
   // Loop counters at snapshot time. iterations counts every executed step
   // (including those replaced by a revise), revisions counts replan revises.
   // stepIndex is the NEXT step index to execute within `plan.steps`; on
@@ -1468,3 +1499,19 @@ export interface IJournalAnswerEntry extends IJournalEntryBase {
 
 export type IJournalEntry =
   IJournalModelEntry | IJournalToolEntry | IJournalPendingEntry | IJournalAnswerEntry
+
+// What a run in the Orchestrator mode keeps in its snapshot.
+export interface IOrchestratorSnapshot {
+  graph: IGraphPlan
+  definition: PipelineDefinition
+  visits: IGraphVisitRecord[]
+}
+
+// A finished visit of a node: a resume answers it from here instead of running it again.
+export interface IGraphVisitRecord {
+  nodeId: string
+  visit: number
+  text: string
+  route?: string
+  reason?: string
+}
