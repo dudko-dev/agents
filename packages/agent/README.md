@@ -209,6 +209,7 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 | --- | --- |
 | `pipeline.started` / `pipeline.finished` | A [pipeline](#pipelines) run began (`pipeline?`) / ended (`stoppedBy?`, `runs`). |
 | `pipeline.node.started` / `pipeline.node.finished` / `pipeline.node.failed` | A node visit began (`nodeId`, `visit`, `from`), answered (`text`, `route?`, `usage?`) or failed (`error`, a string). |
+| `pipeline.node.checked` | `createPipeline`'s `checkNode` found a node's answer not done (`problems`, `attempt`, `retrying`). |
 | `pipeline.node.skipped` | An edge fired towards a node but a cap refused the visit (`nodeId`, `from`, `reason: 'maxRuns' \| 'maxNodeVisits'`). |
 | `pipeline.edge` | An edge was decided (`from`, `to`, `edgeId`, `visit` of the source node, `fired`). |
 
@@ -1982,6 +1983,7 @@ order, `usage` is the sum over all nodes.
 | `pipeline.node.started` | `nodeId, visit, from` - the ids of the nodes whose outputs it got |
 | `pipeline.node.finished` | `nodeId, visit, text, route?, reason?, usage?` - `reason`: why that route, in the router's words |
 | `pipeline.node.failed` | `nodeId, visit, error` (a string) |
+| `pipeline.node.checked` | `nodeId, visit, problems, attempt, retrying` - `checkNode` found the answer not done: asked again (`retrying`), or the problems put under its output |
 | `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` - an edge fired towards the node, a cap refused the visit |
 | `pipeline.edge` | `from, to, edgeId, visit, fired` - one per outgoing edge, right after the source finished; `visit` is the visit of the source node |
 | `pipeline.finished` | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs` |
@@ -2047,6 +2049,38 @@ step (the answer being written) is not read by it - the agent's own rule (`RunRe
 - so `true` means "taken", not "read". A
 `control` must come from `createPipelineControl()`; `control.active()` names the nodes at work.
 Both are the browser sibling's names and rules.
+
+**Checking what a node says it did.** A node's answer is its model's account of its work, and a
+model can say "both files written and verified" of files that were never written (a write cut off
+by the output cap or the step's time limit never ran; a small model may only describe it).
+`createPipeline(definition, { resolveNode, checkNode, checkRetries })` holds the answer against
+facts the host can see:
+
+```ts
+const pipeline = createPipeline(definition, {
+  resolveNode,
+  // After a node's agent answered, before its route is picked. One line per problem; [] = done.
+  checkNode: async (node, { text, visit, attempt }, signal) => {
+    const outputs = (node.settings?.outputs ?? []) as string[] // your own convention
+    const missing = []
+    for (const path of outputs) if (!(await files.read(path))) missing.push(path)
+    return missing.map((p) => `"${p}" is not in the workspace: write it, in parts if it is long`)
+  },
+  checkRetries: 1, // the default (0-5)
+})
+```
+
+With problems, the SAME agent runs again on its input plus the problems
+(`renderPipelineCheckRequest`: "Your previous answer to this step was CHECKED, and the work is not
+done ..."), up to `checkRetries` times, its usage added to the visit's. Still not done, the
+problems go under its output (`withPipelineCheckNote`: "[Checked after this step - NOT done,
+whatever is said above: ...]"), so the route call and the next node read the facts, not only the
+claim. Each failed check is a `pipeline.node.checked` event (`nodeId, visit, problems, attempt,
+retrying`). Problems are cleaned before they reach a prompt (`normalizePipelineProblems`: strings
+only, one line each, at most `PIPELINE_CHECK_LIMITS.maxProblems` = 20 of
+`maxProblemChars` = 500). A check that throws fails the node. Agents only: a `runNode` of your own
+checks for itself; `runPipelineGraph` hosts call their own check where the node ran. What
+`node.settings` means stays the host's: the engine never reads it.
 
 ### Running the graph yourself
 

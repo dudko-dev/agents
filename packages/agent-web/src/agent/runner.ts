@@ -95,7 +95,7 @@ import {
 import { ASK_USER_TOOL, resolveAskUser } from '../tools/ask-user-shared.js'
 
 import { portOf, type RunControl, type RunControlPort } from './control.js'
-import { executeStep, replanWanted } from './executor.js'
+import { executeStep, isStepTimeout, replanWanted, TIMED_OUT_STEP_NOTE } from './executor.js'
 import type {
   AgentContext,
   EffectiveToolStrategy,
@@ -1865,7 +1865,11 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           emit({ type: 'error', phase: 'execute', error: errMessage(err) })
           stepResult = {
             step,
-            summary: errMessage(err),
+            // A step its time limit ended may have lost a write it was streaming: say so, as for
+            // a step the output cap cut off.
+            summary: isStepTimeout(err)
+              ? `${errMessage(err)}\n${TIMED_OUT_STEP_NOTE}`
+              : errMessage(err),
             toolCalls: made(),
             blocked: true,
             ...reached,

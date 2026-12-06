@@ -960,6 +960,38 @@ step (the answer being written) is not read by it - the agent's own rule (`RunRe
 `control` must come from `createPipelineControl()`; `control.active()` names the nodes at work.
 Both are the Node sibling's names and rules.
 
+**Checking what a node says it did.** A node's answer is its model's account of its work, and a
+model can say "both files written and verified" of files that were never written (a write cut off
+by the output cap or the step's time limit never ran; a small model may only describe it).
+`createPipeline(definition, { resolveNode, checkNode, checkRetries })` holds the answer against
+facts the host can see:
+
+```ts
+const pipeline = createPipeline(definition, {
+  resolveNode,
+  // After a node's agent answered, before its route is picked. One line per problem; [] = done.
+  checkNode: async (node, { text, visit, attempt }, signal) => {
+    const outputs = (node.settings?.outputs ?? []) as string[] // your own convention
+    const missing = []
+    for (const path of outputs) if (!(await files.read(path))) missing.push(path)
+    return missing.map((p) => `"${p}" is not in the workspace: write it, in parts if it is long`)
+  },
+  checkRetries: 1, // the default (0-5)
+})
+```
+
+With problems, the SAME agent runs again on its input plus the problems
+(`renderPipelineCheckRequest`: "Your previous answer to this step was CHECKED, and the work is not
+done ..."), up to `checkRetries` times, its usage added to the visit's. Still not done, the
+problems go under its output (`withPipelineCheckNote`: "[Checked after this step - NOT done,
+whatever is said above: ...]"), so the route call and the next node read the facts, not only the
+claim. Each failed check is a `pipeline.node.checked` event (`nodeId, visit, problems, attempt,
+retrying`). Problems are cleaned before they reach a prompt (`normalizePipelineProblems`: strings
+only, one line each, at most `PIPELINE_CHECK_LIMITS.maxProblems` = 20 of
+`maxProblemChars` = 500). A check that throws fails the node. Agents only: a `runNode` of your own
+checks for itself; `runPipelineGraph` hosts call their own check where the node ran. What
+`node.settings` means stays the host's: the engine never reads it.
+
 ### Running the graph yourself
 
 `createPipeline` is a scheduler with `createAgent` as its node runner. Both halves are public, so a
@@ -1199,7 +1231,7 @@ Details: [Several tabs](docs/capabilities.md#several-tabs) ·
 | `sessionLock` | `'wait'` | one run per session across the site's tabs, when `memory` is shared (`IndexedDBStore`): a second run of the session waits for the first (`session.busy` / `session.acquired`), `'fail'` throws `SessionBusyError`, `'off'` = no lock and no relay (the last write wins). The running tab relays the run to the others (`watchSession`) — see [Several tabs](#several-tabs) |
 | `persistence` | — | checkpoint runs (`IndexedDBRunStore` / `MemoryRunStore`) so `run(goal, { resumeFromRunId })` continues after a reload; hooks `onRunStart` / `onStepComplete` / `onRunComplete` / `onRunResume` (a resume's new `attempt`, before any event) / `loadRun` — see [Resuming](docs/capabilities.md#resuming-an-interrupted-run) |
 | `maxIterations` / `maxStepsPerTask` / `maxRevisions` | 8 / 4 / 2 | loop caps |
-| `chatTimeoutMs` | 120000 | per-call watchdog; for the executor, the whole step (its tool calls included). Stopped while a tool call waits for a person (an approval, an MCP question): the step goes on with the time it had left - see [Tool consent](docs/capabilities.md#tool-consent-and-autopilot) |
+| `chatTimeoutMs` | 120000 | per-call watchdog; for the executor, the whole step (its tool calls included). Stopped while a tool call waits for a person (an approval, an MCP question): the step goes on with the time it had left - see [Tool consent](docs/capabilities.md#tool-consent-and-autopilot). A step the limit ends while the model still writes is blocked like a cut-off one: its summary carries `TIMED_OUT_STEP_NOTE` (a tool call whose arguments were still streaming never ran), and the replanner is told. Raise it for agents that write long files (Pipeline Studio's nodes: 10 minutes) |
 | `temperature` | provider default | sampling temperature for every stage |
 | `budgets` | — | legacy per-phase output caps; `limits.perCall` wins, `0` = no cap, and the defaults are shares of the model's window (none for a phase that thinks - by `thinking`, or seen to: a model that reasons by default) |
 | `clientName` | — | sent as the openai-compatible provider name and the MCP client name |

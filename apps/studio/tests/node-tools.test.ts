@@ -5,9 +5,13 @@ import { test } from 'node:test'
 import type { BrowserAgentConfig } from '@dudko.dev/agent-web'
 import {
   agentSettingsConfig,
+  checkNodeOutputs,
   configureNode,
   imageFolderOf,
+  MAX_NODE_OUTPUTS,
   NODE_AGENT_DEFAULTS,
+  NODE_STEP_TIMEOUT_MS,
+  nodeOutputsOf,
 } from '../src/node-tools.ts'
 import { deployFolder } from '../src/deploy.ts'
 
@@ -126,4 +130,54 @@ test("agent settings: a node's settings.agent wins, the defaults fit a page, a m
   })
   // The deploy rule is still last.
   assert.equal(own.toolApproval?.rules?.deploy, 'ask')
+})
+
+test("a node's step has minutes, not the core's 120 s: a page written in one call took longer", () => {
+  assert.ok(NODE_STEP_TIMEOUT_MS >= 300_000)
+  assert.equal(configureNode(base, {}, { onApproval }).chatTimeoutMs, NODE_STEP_TIMEOUT_MS)
+  // On the device too: a small model writes slower still.
+  assert.equal(
+    configureNode(base, {}, { onApproval, onDevice: true }).chatTimeoutMs,
+    NODE_STEP_TIMEOUT_MS,
+  )
+})
+
+test("a node's declared files: absolute, inside the workspace, each once, a few", () => {
+  assert.deepEqual(nodeOutputsOf(undefined), [])
+  assert.deepEqual(nodeOutputsOf({ outputs: '/site/index.html' }), [])
+  assert.deepEqual(
+    nodeOutputsOf({
+      outputs: [
+        'site/index.html',
+        '/site//styles.css',
+        '/site/index.html',
+        '../x',
+        '/a/./b',
+        7,
+        '',
+      ],
+    }),
+    ['/site/index.html', '/site/styles.css'],
+  )
+  assert.deepEqual(nodeOutputsOf({ outputs: ['C:\\site\\a.md'] }), ['/C:/site/a.md'])
+  const many = Array.from({ length: 50 }, (_, i) => `/f${i}.md`)
+  assert.equal(nodeOutputsOf({ outputs: many }).length, MAX_NODE_OUTPUTS)
+})
+
+test('the check: a declared file that is missing or empty is a problem, with how to write it', async () => {
+  const files = new Map<string, { content: string; size: number }>([
+    ['/site/styles.css', { content: 'body{}', size: 6 }],
+    ['/site/empty.md', { content: '', size: 0 }],
+  ])
+  const source = { read: async (p: string) => files.get(p) }
+  const node = { settings: { outputs: ['/site/index.html', '/site/styles.css', '/site/empty.md'] } }
+  const problems = await checkNodeOutputs(source, node)
+  assert.equal(problems.length, 2)
+  assert.match(problems[0], /^"\/site\/index\.html" is not in the workspace/)
+  assert.match(problems[0], /append: true/)
+  assert.match(problems[1], /^"\/site\/empty\.md" is empty/)
+  assert.deepEqual(await checkNodeOutputs(source, {}), [])
+  // A read that throws is a missing file, not a failed node.
+  const broken = { read: async () => Promise.reject(new Error('gone')) }
+  assert.equal((await checkNodeOutputs(broken, node)).length, 3)
 })

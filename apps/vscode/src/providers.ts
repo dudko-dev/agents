@@ -164,6 +164,9 @@ export const buildModel = (stage: StageModel, apiKey: string | undefined): Agent
         name: 'openai-compatible',
         baseURL: stage.baseURL!,
         ...key,
+        // `stream_options.include_usage` (Ollama, LM Studio, vLLM, llama.cpp take it): without it
+        // a streamed call reports no tokens, and the usage and the compaction count nothing.
+        includeUsage: true,
       })(stage.modelId)
   }
 }

@@ -130,7 +130,13 @@ change it with the code.
   embeddings (`embedder.ts`; Anthropic / DeepSeek / xAI have none - say so, fall back), its key from
   SecretStorage, and the person's yes for THAT embedder id (`provider:model:baseURL`, a modal,
   remembered in `globalState`) before anything is sent; the chat's base URL is never reused for
-  another provider. On disk (`store.ts`): vectors and places only, no code text, in
+  another provider (an `openai-compatible` index without its own address takes the server the
+  chat's setup connected - `openaiCompatible.baseUrl`, that provider's own). A setting that cannot
+  be used says what is wrong and what to do (`IndexSettingsError`: `problem` / `fix`, the status's
+  `action` the menu's first entry runs); an empty provider with no chat provider is "no provider",
+  never "not a known provider"; a code index setting written only in a workspace's settings (VS Code
+  ignores it: application scope - and `inspect()` does not show it, checked in a real VS Code) is
+  named (`misplacedIndexSettings` reads the workspace's settings files; `indexSettingsIn`). On disk (`store.ts`): vectors and places only, no code text, in
   `globalStorage`, never the workspace. The search tool checks every hit through the reading guard
   AGAIN (a file denied after it was indexed never shows) and its fallback (symbols + ripgrep) too.
   Each guard has a test and a mutation check (`code-index`, `index-filter`, `index-manager`,
@@ -196,7 +202,12 @@ change it with the code.
   provider (the server's, or cleared when the provider changes - never another provider's proxy
   carried over); a role on the server names `openai-compatible` itself (a `.baseUrl` that followed
   the main model would carry another provider's KEY to the server), the inheriting roles' `.baseUrl`
-  is cleared when the main provider changes and when a role goes back to "the model's"; a new
+  is cleared when the main provider changes and when a role goes back to "the model's" - but a role
+  with a model of its own on the main model's provider keeps it when the main model moves: it names
+  that provider (and its own address) itself; when a key makes a new provider the chat's (the old
+  one had none), such a role's model id goes (it was the keyless provider's). A key REMOVED never
+  touches the main model (the card asks for the key again, the same models come back); a planner /
+  answer of its own on that provider goes back to the model's (it cannot run). A new
   address moves every role on the server, Remove clears them all. `tests/setup.test.ts`, each rule
   with a mutation check.
 - **The gateway's cursor attempt is always 1** (`gateway.ts`): it never resumes a turn. An event's
@@ -218,9 +229,12 @@ change it with the code.
   in `ExtensionMode.Test`. Nothing else switches on a test.
 - **Finding the chat** (`src/entry-point.ts`, wired in `extension.ts`; `tests/entry-point.test.ts`):
   the Secondary Side Bar is often closed and its icon shows only while it is open, so the extension
-  activates `onStartupFinished` for a status bar entry (`dudkoAgent.statusBar`, on by default) and
-  opens the chat ONCE after the install (`dudkoAgent.welcomed` in the global state; never in
-  `ExtensionMode.Test`); the walkthrough (`contributes.walkthroughs`, `media/walkthrough/*.md`,
+  activates `onStartupFinished` for a status bar entry (`dudkoAgent.statusBar`, on by default), an
+  editor title button (`menus.editor/title`, `dudkoAgent.editorButton`, on by default; a light and a
+  dark icon, both shipped by `.vscodeignore`), "Open Chat" in the code index's menu, and opens the
+  chat ONCE after the install (`dudkoAgent.welcomed` in the global state; never in
+  `ExtensionMode.Test`) - or, for someone who set it up before, says ONCE where it is
+  (`dudkoAgent.whereHintShown`: an information message with "Open Chat", never a modal); the walkthrough (`contributes.walkthroughs`, `media/walkthrough/*.md`,
   shipped by `.vscodeignore`). Activation runs in EVERY window now: nothing at activation may list
   or send the project, start a server, call a provider or ask the person - the code index starts
   (`codeIndex.start()`) when the chat view is resolved or one of its own commands runs, never

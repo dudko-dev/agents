@@ -26,7 +26,17 @@ await file('.gitignore', 'build/\n')
 await file('.env', 'TOKEN=never-sent\n')
 await file(
   '.vscode/settings.json',
-  JSON.stringify({ 'files.exclude': { 'hidden/**': true } }, null, 2),
+  JSON.stringify(
+    {
+      'files.exclude': { 'hidden/**': true },
+      // The owner's report: the code index's settings in a WORKSPACE's settings (VS Code ignores
+      // them there - they are User settings only); the status names them.
+      'dudkoAgent.codeIndex.provider': 'openai-compatible',
+      'dudkoAgent.codeIndex.model': 'bge-m3',
+    },
+    null,
+    2,
+  ),
 )
 
 // Stage 4: a small TypeScript project for the language server's symbols (VS Code's own TypeScript
