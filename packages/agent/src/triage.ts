@@ -8,6 +8,7 @@ import {
   type IDecisionQuestion,
 } from './decision.ts'
 import type { IAgentInternalContext } from './internal.ts'
+import { ORCHESTRATOR_TRIAGE_OPTION } from './orchestrator-shared.ts'
 import { stageModel } from './shared-limits.ts'
 import { generateStructured } from './structured.ts'
 import type { IConversationTurn, IUsage } from './types.ts'
@@ -41,10 +42,19 @@ export const TRIAGE_OPTIONS: readonly IDecisionOption[] = [
 const PROMPT =
   'An agent received a request. Can it be carried out as ONE piece of work, or does it need a plan of several steps first?'
 
-export const triageQuestion = (context: string): IDecisionQuestion => ({
+// `mode: 'auto'`: a third answer - a graph of agents (the Orchestrator mode).
+export const TRIAGE_GRAPH_OPTIONS: readonly IDecisionOption[] = [
+  ...TRIAGE_OPTIONS,
+  { ...ORCHESTRATOR_TRIAGE_OPTION },
+]
+
+const GRAPH_PROMPT =
+  'An agent received a request. Can it be carried out as ONE piece of work, does it need a plan of several steps first, or work for several agents (a graph)?'
+
+export const triageQuestion = (context: string, graph = false): IDecisionQuestion => ({
   id: 'triage',
-  prompt: PROMPT,
-  options: TRIAGE_OPTIONS,
+  prompt: graph ? GRAPH_PROMPT : PROMPT,
+  options: graph ? TRIAGE_GRAPH_OPTIONS : TRIAGE_OPTIONS,
   context,
 })
 
@@ -87,6 +97,19 @@ export const TriageSchema = z.object({
   reason: z.string().describe('One short sentence'),
 })
 
+// A SEPARATE schema for `mode: 'auto'`: a run without it sends what it always did.
+export const TriageGraphSchema = z.object({
+  route: z
+    .enum(['direct', 'plan', 'graph'])
+    .describe('direct = one piece of work; plan = needs a plan; graph = work for several agents'),
+  reason: z.string().describe('One short sentence'),
+})
+
+const GRAPH_SYSTEM = `You are the Triage of an agent. You do not answer the request and you call no tools: you only decide how it will be carried out.
+${GRAPH_PROMPT}
+${TRIAGE_GRAPH_OPTIONS.map((o) => `- "${o.id}": ${o.description}`).join('\n')}
+A graph costs more than a plan: choose it only when the work really splits into parts for different agents, or needs a reviewer. When in doubt between "plan" and "graph", answer "plan".`
+
 const SYSTEM = `You are the Triage of an agent. You do not answer the request and you call no tools: you only decide how it will be carried out.
 ${PROMPT}
 ${TRIAGE_OPTIONS.map((o) => `- "${o.id}": ${o.description}`).join('\n')}
@@ -98,13 +121,20 @@ export interface ITriage {
   reason: string
   // Who decided: the decision model, the language model, or neither (the call failed: plan).
   by: 'decision-model' | 'model' | 'fallback'
+  // `mode: 'auto'` only: a graph of agents (then `planning` is true).
+  mode?: 'orchestrator'
 }
+
+const decided = (choice: string): Pick<ITriage, 'planning' | 'mode'> =>
+  choice === 'graph' ? { planning: true, mode: 'orchestrator' } : { planning: choice === 'plan' }
 
 export const triageRun = async (
   input: string,
   history: IConversationTurn[] | undefined,
   ctx: IAgentInternalContext,
   signal?: AbortSignal,
+  // `mode: 'auto'`: the graph is a third answer.
+  graph = false,
 ): Promise<ITriage> => {
   const context = triageContext(
     input,
@@ -115,15 +145,20 @@ export const triageRun = async (
   if (decider && ctx.config.decision?.triage !== false) {
     const outcome = await askDecisionModel(
       decider,
-      triageQuestion(context),
+      triageQuestion(context, graph),
       ctx.config.decision,
       signal,
     )
     ctx.emit({ type: 'usage', phase: 'decision', usage: decisionUsageOf(outcome) })
     ctx.emit(decisionEventOf('triage', outcome, decider))
-    if (outcome.accepted && (outcome.choice === 'direct' || outcome.choice === 'plan')) {
+    if (
+      outcome.accepted &&
+      (outcome.choice === 'direct' ||
+        outcome.choice === 'plan' ||
+        (graph && outcome.choice === 'graph'))
+    ) {
       return {
-        planning: outcome.choice === 'plan',
+        ...decided(outcome.choice),
         reason: `decision model: ${outcome.choice} (confidence ${(outcome.confidence ?? 0).toFixed(2)})`,
         by: 'decision-model',
       }
@@ -132,14 +167,14 @@ export const triageRun = async (
   try {
     const r = await generateStructured({
       model: stageModel(ctx, 'planner', ctx.tiers?.models.light ?? ctx.plannerModel),
-      schema: TriageSchema,
-      ...stageCallOptions(ctx.config, 'planner', SYSTEM),
+      schema: graph ? TriageGraphSchema : TriageSchema,
+      ...stageCallOptions(ctx.config, 'planner', graph ? GRAPH_SYSTEM : SYSTEM),
       prompt: context,
       abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
     })
     const usage: IUsage = normalizeUsage(r.usage)
     ctx.emit({ type: 'usage', phase: 'plan', usage })
-    return { planning: r.object.route === 'plan', reason: r.object.reason, by: 'model' }
+    return { ...decided(r.object.route), reason: r.object.reason, by: 'model' }
   } catch (err) {
     if (signal?.aborted) {
       throw err

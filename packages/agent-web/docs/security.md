@@ -1346,6 +1346,32 @@ What it does not do: show the answer to the user for review before it is deliver
 sampling page's "SHOULD"; the answer is made from the app's own text and goes back to that app),
 let the user edit the prompt, or honour `modelPreferences`.
 
+## Orchestrator mode: a graph is model-written text
+
+`mode: 'orchestrator'` lets the planner lay out a graph of agents. Everything in a graph is the
+model's text, so everything about it only NARROWS what the agent already has:
+
+- **No new privilege.** A graph names workers, tools, MCP servers and skills by name, from the
+  agent's own catalogue; a name the agent does not have is dropped (`normalizeGraph`, a warning).
+  The schema has no field for a model, a provider, a key, a limit or an approval mode.
+- **A node can only have less.** An agent node is built like a `spawn_subagent` helper: the
+  agent's own model objects, its approval state itself (the same mode, rules and "always allow"),
+  tool objects picked by name (`narrowSubagentTools` - the same boundary), none named = the
+  read-only ones. Its config is the agent's MINUS `egress` / `search` / `sandbox` / `media` /
+  `learning` / `memory` / `subagents` / `mode`: a node mounts nothing of its own, never starts a
+  helper and is never an orchestrator. The notebook (`save_skill` / `forget_skill`) stays with the
+  run. A subagent worker is called through its own tool, through the consent gate.
+- **Budgets are shared.** A node gets a share of what is LEFT of the run's token limits, tool calls
+  and iterations (`nodeBudgetShare`), its usage charged as it arrives; the definition's caps
+  (`maxNodeVisits` ≤ 10, `maxRuns`) END the run (`onLimit: 'stop'`).
+- **No secret in a graph.** A role, instructions or the thought that looks like a key, a token, a
+  password or a private key is refused (`checkOrchestratorGraph`, the pure core of the ui
+  package's `looksLikeSecret`), and the graph is repaired once or the run falls back to the plan.
+- **A node's answer is data.** It is handed to the next node as that node's input, under the
+  engine's own framing; tool approval inside a node works exactly as in the run.
+- Every guard has a test (the Node sibling's `tests/orchestrator.test.ts`, which also compares the
+  shared file byte for byte) and a mutation check.
+
 ## Pipelines: a definition is data
 
 A pipeline definition is meant to be saved, shared and loaded - including one that

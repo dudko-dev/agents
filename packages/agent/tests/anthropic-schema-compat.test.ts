@@ -5,6 +5,8 @@ import type { z } from 'zod'
 import { PlanSchema, TieredPlanSchema } from '../src/planner.ts'
 import { DecisionSchema, TieredDecisionSchema } from '../src/replanner.ts'
 import { ASK_USER_INPUT_SCHEMA } from '../src/ask-user-shared.ts'
+import { GraphPlanSchema } from '../src/orchestrator.ts'
+import { TriageGraphSchema } from '../src/triage.ts'
 
 // Anthropic's native structured output (output_config.format.schema) rejects
 // `maxItems` on array types. This test guards against re-introducing it.
@@ -26,6 +28,9 @@ const cases: ReadonlyArray<readonly [string, z.ZodType]> = [
   // With config.executorTiers: the same schemas plus a step's `complexity` enum.
   ['TieredPlanSchema', TieredPlanSchema],
   ['TieredDecisionSchema (replanner)', TieredDecisionSchema],
+  // The Orchestrator mode's graph, and the triage of mode 'auto'.
+  ['GraphPlanSchema (orchestrator)', GraphPlanSchema],
+  ['TriageGraphSchema', TriageGraphSchema],
 ]
 
 // The ask_user tool's input (config.askUser) is a JSON schema of its own: the same rule, and its

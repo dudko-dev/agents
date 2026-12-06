@@ -12,7 +12,8 @@ import type { LimitKind } from './limits.js'
 import type { McpAppToolResult } from './mcp/apps.js'
 import type { McpElicitationReason, McpElicitationSchema } from './mcp/elicitation.js'
 import type { McpSkillConsentView } from './mcp/skills.js'
-import type { PipelineEvent } from './pipeline/engine.js'
+import type { PipelineDefinition, PipelineEvent } from './pipeline/engine.js'
+import type { IGraphPlan } from './agent/orchestrator-shared.js'
 import type { SessionHolder } from './sync/session.js'
 import type { ToolApprovalApp } from './tools/approval.js'
 import type { AskUserEvent } from './tools/ask-user-shared.js'
@@ -102,7 +103,26 @@ type AgentEventBody =
       planning: boolean
       reason: string
       by: 'decision-model' | 'model' | 'fallback'
+      /** `mode: 'auto'` only: the triage chose a graph of agents (the Orchestrator mode). */
+      mode?: 'orchestrator'
     }
+  /**
+   * The Orchestrator mode laid the work out as a graph (instead of a plan; `plan.created` follows
+   * with the nodes as steps, for consumers that do not know graphs). `version` is 1 for the
+   * planner's graph; a resume announces it again. `definition` is what the engine runs.
+   */
+  | {
+      type: 'orchestrator.graph'
+      version: number
+      graph: IGraphPlan
+      definition: PipelineDefinition
+      thought: string
+    }
+  /**
+   * The Orchestrator mode could not lay out a graph that runs (the call failed, or the graph was
+   * still invalid after one repair): the run goes on in the plan mode. `issues`: what was wrong.
+   */
+  | { type: 'orchestrator.fallback'; reason: string; issues?: string[] }
   | {
       type: 'replan.decision'
       mode: ReplanMode

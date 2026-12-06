@@ -1,0 +1,698 @@
+// The Orchestrator mode (`config.mode: 'orchestrator'`, `run(goal, { mode })`): the planner lays the
+// work out as a graph of agents (`createGraphPlan`) and the pipeline ENGINE runs it
+// (`runOrchestratedGraph`) - this file schedules nothing itself. The pure rules (normalize, check,
+// the catalogue, the prompts) are `orchestrator-shared.ts`, the same file as the Node sibling's.
+//
+// A node is run like a helper of `spawn_subagent` (subagent/dynamic.ts): an agent built from the
+// calling agent's own pieces - its resolved models (a tier picked by the graph's `worker`), its
+// approval state, its skills, tool OBJECTS picked from its mounted tools by name, a share of what
+// is left of the run's budgets. Nothing is resolved again from a spec: a node can only have less.
+// A `worker` that names a subagent the host defined (createSubagentTool, a profile of it, a remote
+// one) runs the node through that tool's own call, gate included.
+import { z } from 'zod'
+import type { BrowserAgentConfig } from '../config.js'
+import type { AgentEvent } from '../events.js'
+import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from '../learning.js'
+import { generateStructured } from '../llm/generate.js'
+import { clip, normalizeUsage, usageOfError } from '../llm/util.js'
+import {
+  preparePipeline,
+  renderPipelineNodeInput,
+  runPipelineGraph,
+  validatePipeline,
+  type PipelineDefinition,
+  type PipelineNode,
+  type PipelineNodeOutput,
+  type PipelineNodeRunner,
+  type PipelineResult,
+} from '../pipeline/engine.js'
+import { pickPipelineRoute } from '../pipeline/index.js'
+import type { StageInput } from '../providers/types.js'
+import type { Skill } from '../skills.js'
+import {
+  adoptSubagentEvent,
+  narrowSubagentTools,
+  shareSubagentBudget,
+  SPAWN_SUBAGENT_TOOL,
+  type ISpawnReservation,
+  type ISpawnTokenLimits,
+} from '../subagent/dynamic-shared.js'
+import { seedHelperConfig, type SpawnRun, type SpawnSeed } from '../subagent/dynamic.js'
+import { isReadOnlyTool, type ApprovalState } from '../tools/approval.js'
+import type { ToolCatalogEntry } from '../tools/search.js'
+import type { AgentToolSet } from '../tools/types.js'
+import type { ToolRunContext } from '../tools/wrap.js'
+import { stageCall, withReasoningRoom, type AgentContext } from './internal.js'
+import {
+  addUsage,
+  emptyUsage,
+  type IStepResult,
+  type IToolCall,
+  type IUsage,
+} from './loop-types.js'
+import {
+  checkOrchestratorGraph,
+  clipNodeOutput,
+  graphToPipeline,
+  nodeToolNames,
+  normalizeGraph,
+  orchestratorSystemPrompt,
+  renderGraphPlanPrompt,
+  renderGraphRepairPrompt,
+  renderNodeRole,
+  renderOrchestratorCatalog,
+  visitStepId,
+  type IGraphIssue,
+  type IGraphPlan,
+  type IOrchestratorResources,
+  type IResolvedOrchestrator,
+} from './orchestrator-shared.js'
+import type { GraphVisitRecord } from './persistence.js'
+
+// NOTE: no .max() on any array - Anthropic's native structured output rejects `maxItems`. The
+// caps are in the prompt and enforced by normalizeGraph. The Node sibling's schema.
+export const GraphNodeSchema = z.object({
+  id: z.string().min(1).describe('Short slug, e.g. "research"'),
+  role: z.string().min(1).describe('One line: what this node is'),
+  instructions: z.string().min(1).describe('What it must do and hand on'),
+  worker: z.string().optional().describe('One of WORKERS; leave it out for the default'),
+  tools: z.array(z.string()).optional().describe('Names from TOOLS'),
+  mcpServers: z.array(z.string()).optional().describe('Names from MCP SERVERS'),
+  skills: z.array(z.string()).optional().describe('Names from SKILLS'),
+  routes: z
+    .array(z.object({ label: z.string().min(1), description: z.string().optional() }))
+    .optional()
+    .describe('The routes it picks one of after it answers'),
+  join: z.enum(['all', 'any']).optional(),
+  kind: z.enum(['agent', 'review', 'human']).optional(),
+})
+
+export const GraphEdgeSchema = z.object({
+  from: z.string().min(1),
+  to: z.string().min(1),
+  when: z.enum(['always', 'route', 'otherwise', 'contains']).optional(),
+  label: z.string().optional().describe('The route label, for when = "route"'),
+  text: z.string().optional().describe('The text, for when = "contains"'),
+})
+
+export const GraphPlanSchema = z.object({
+  thought: z.string().min(1).describe('One paragraph: how the work is laid out'),
+  nodes: z.array(GraphNodeSchema).describe('Empty for a greeting or small talk'),
+  entry: z.string().describe('The id of the node that receives the request'),
+  edges: z.array(GraphEdgeSchema),
+  maxNodeVisits: z.number().int().optional(),
+})
+
+type Tier = 'light' | 'standard' | 'strong'
+const TIERS: readonly Tier[] = ['light', 'standard', 'strong']
+
+// A subagent tool a node may run on (createSubagentTool marks its tool): its profiles' names.
+interface SubagentWorkerMark {
+  profiles: Record<string, string>
+  remote: boolean
+}
+const subagentWorkerOf = (tool: unknown): SubagentWorkerMark | undefined => {
+  const mark = (tool as { subagentWorker?: SubagentWorkerMark } | undefined)?.subagentWorker
+  return mark && typeof mark === 'object' ? mark : undefined
+}
+
+// Tools that read what the run does not control.
+const UNTRUSTED_TOOLS = new Set(['web_fetch', 'web_search'])
+
+/** What a graph of this agent may name: workers, tools, MCP servers, skills. */
+export const orchestratorResources = (from: {
+  tools: AgentToolSet
+  catalog: ToolCatalogEntry[]
+  hidden: readonly string[]
+  skills: readonly { name: string; description: string }[]
+  tiers?: Partial<Record<Tier, string>>
+}): IOrchestratorResources => {
+  const workers: IOrchestratorResources['workers'] = []
+  if (from.tiers) {
+    for (const tier of TIERS) {
+      if (tier === 'standard' || from.tiers[tier] !== undefined) {
+        workers.push({
+          name: tier,
+          kind: 'tier',
+          description: `the ${tier} model${from.tiers[tier] ? ` (${from.tiers[tier]})` : ''}: ${tier === 'light' ? 'cheap and fast, for simple work' : tier === 'strong' ? 'the strongest, for hard work' : 'the default'}`,
+        })
+      }
+    }
+  }
+  const hidden = new Set([SPAWN_SUBAGENT_TOOL, SAVE_SKILL_TOOL, FORGET_SKILL_TOOL, ...from.hidden])
+  const tools: IOrchestratorResources['tools'] = []
+  const servers = new Map<string, number>()
+  for (const entry of from.catalog) {
+    const tool = from.tools[entry.name]
+    if (!tool || hidden.has(entry.name)) continue
+    const mark = subagentWorkerOf(tool)
+    if (mark) {
+      const kind = mark.remote ? 'remote' : 'subagent'
+      workers.push({ name: entry.name, kind, description: entry.description })
+      for (const [profile, description] of Object.entries(mark.profiles)) {
+        workers.push({ name: `${entry.name}:${profile}`, kind, description })
+      }
+      continue
+    }
+    if (entry.server) servers.set(entry.server, (servers.get(entry.server) ?? 0) + 1)
+    tools.push({
+      name: entry.name,
+      description: entry.description,
+      readOnly: isReadOnlyTool(tool),
+      ...(entry.server ? { server: entry.server } : {}),
+      ...(UNTRUSTED_TOOLS.has(entry.name) ? { untrusted: true } : {}),
+    })
+  }
+  return {
+    workers,
+    tools,
+    mcpServers: [...servers].map(([name, count]) => ({
+      name,
+      description: `an MCP server with ${count} tool(s)`,
+    })),
+    skills: from.skills.map((s) => ({ name: s.name, description: s.description })),
+    human: false,
+  }
+}
+
+export type GraphPlanOutcome = (
+  | { kind: 'graph'; graph: IGraphPlan; definition: PipelineDefinition }
+  // The planner found nothing to do with tools (a greeting): answered as an empty plan is.
+  | { kind: 'empty'; thought: string }
+  // No graph that can run: the run goes on in the plan mode.
+  | { kind: 'fallback'; reason: string; issues?: string[] }
+) & { usage: IUsage }
+
+const issuesOf = (
+  graph: IGraphPlan,
+  resources: IOrchestratorResources,
+  settings: IResolvedOrchestrator,
+): { issues: IGraphIssue[]; definition: PipelineDefinition } => {
+  const definition = graphToPipeline(graph, settings) as PipelineDefinition
+  const issues = checkOrchestratorGraph(graph, { human: resources.human })
+  if (!issues.length) {
+    for (const e of validatePipeline(definition).errors) {
+      issues.push({ code: e.code, message: e.message, ...(e.nodeId ? { nodeId: e.nodeId } : {}) })
+    }
+  }
+  return { issues, definition }
+}
+
+const renderHistory = (ctx: AgentContext): string =>
+  (ctx.history ?? [])
+    .filter((m) => m.role !== 'system')
+    .slice(-8)
+    .map((m) => `${m.role}: ${clip(m.content, 1500)}`)
+    .join('\n')
+
+/**
+ * The graph of a run: one structured call to the planner's model (its stage options, thinking,
+ * cap), normalized and checked; on problems ONE repair call with the graph and the problems.
+ * Still invalid, the call failed, or the planner's model has no structured output (a tiny local
+ * model): `fallback` - the run goes on with the plan loop. A stop of the run throws.
+ */
+export const createGraphPlan = async (
+  ctx: AgentContext,
+  goal: string,
+  resources: IOrchestratorResources,
+  settings: IResolvedOrchestrator,
+): Promise<GraphPlanOutcome> => {
+  let usage = emptyUsage()
+  if (ctx.plannerMode !== 'native') {
+    return {
+      kind: 'fallback',
+      reason: "the planner's model has no structured output: a graph needs it",
+      usage,
+    }
+  }
+  const system = orchestratorSystemPrompt(renderOrchestratorCatalog(resources), settings)
+  const base = renderGraphPlanPrompt(goal, renderHistory(ctx), [])
+  const call = async (prompt: string): Promise<unknown> => {
+    try {
+      const r = await withReasoningRoom(
+        ctx,
+        'planner',
+        'plan',
+        () =>
+          generateStructured(ctx.plannerModel, GraphPlanSchema, {
+            ...stageCall(ctx, 'planner', system),
+            prompt,
+            temperature: ctx.config.temperature,
+            abortSignal: ctx.signal,
+            timeoutMs: ctx.config.chatTimeoutMs,
+          }),
+        (spent) => {
+          usage = addUsage(usage, spent)
+        },
+      )
+      usage = addUsage(usage, normalizeUsage(r.usage))
+      return r.object
+    } catch (err) {
+      usage = addUsage(usage, usageOfError(err))
+      throw err
+    }
+  }
+  const warn = (lines: string[]): void => {
+    for (const line of lines) ctx.log.warn(`[orchestrator] ${line}`)
+  }
+  const failed = (err: unknown, reason: string, issues?: IGraphIssue[]): GraphPlanOutcome => {
+    if (ctx.signal?.aborted) throw err
+    return {
+      kind: 'fallback',
+      reason: `${reason}: ${err instanceof Error ? err.message : String(err)}`,
+      ...(issues?.length ? { issues: issues.map((i) => i.message) } : {}),
+      usage,
+    }
+  }
+  let raw: unknown
+  try {
+    raw = await call(base)
+  } catch (err) {
+    return failed(err, 'the planner could not lay out a graph')
+  }
+  let normalized = normalizeGraph(raw, resources, settings)
+  warn(normalized.warnings)
+  if (!normalized.graph.nodes.length) {
+    return { kind: 'empty', thought: normalized.graph.thought, usage }
+  }
+  let checked = issuesOf(normalized.graph, resources, settings)
+  if (checked.issues.length) {
+    warn(checked.issues.map((i) => `the graph could not run: ${i.message}`))
+    try {
+      raw = await call(renderGraphRepairPrompt(base, normalized.graph, checked.issues))
+    } catch (err) {
+      return failed(err, 'the graph could not run, and its repair failed', checked.issues)
+    }
+    normalized = normalizeGraph(raw, resources, settings)
+    warn(normalized.warnings)
+    if (!normalized.graph.nodes.length) {
+      return {
+        kind: 'fallback',
+        reason: 'the repaired graph has no nodes',
+        issues: checked.issues.map((i) => i.message),
+        usage,
+      }
+    }
+    checked = issuesOf(normalized.graph, resources, settings)
+    if (checked.issues.length) {
+      return {
+        kind: 'fallback',
+        reason: 'the graph could not run, even after a repair',
+        issues: checked.issues.map((i) => i.message),
+        usage,
+      }
+    }
+  }
+  return { kind: 'graph', graph: normalized.graph, definition: checked.definition, usage }
+}
+
+/** What createAgent hands the runner for the nodes: the agent's own pieces. */
+export interface OrchestratorNodeDeps {
+  config: BrowserAgentConfig
+  limits: { limits: ISpawnTokenLimits; maxToolCalls: number; maxIterations: number }
+  tools: () => AgentToolSet
+  implicit: () => string[]
+  models: {
+    executor: StageInput
+    planner: StageInput
+    synthesizer: StageInput
+    tiers?: BrowserAgentConfig['executorTiers']
+  }
+  approval: () => ApprovalState
+  skills: () => Skill[]
+  createAgent: (config: BrowserAgentConfig) => Promise<{
+    run: (
+      goal: string,
+      opts: { signal?: AbortSignal; onEvent?: (event: AgentEvent) => void },
+    ) => Promise<{ final: string; stopped: boolean; trace: IStepResult[] }>
+  }>
+}
+
+/** What a run hands the nodes: where it stands (the spawn scope) and its context. */
+export interface OrchestratorNodeRun {
+  scope: SpawnRun
+  run: Pick<
+    ToolRunContext,
+    'control' | 'runId' | 'elicitations' | 'mcpSkills' | 'askUser' | 'addUsage'
+  >
+}
+
+let seq = 0
+const newId = (): string =>
+  globalThis.crypto?.randomUUID?.() ?? `node-${Date.now().toString(36)}-${(seq += 1)}`
+
+export interface NodeAnswer {
+  text: string
+  toolCalls: IToolCall[]
+  route?: string
+  reason?: string
+}
+
+/** One visit of an agent node: a helper of the run, its events as a helper's. */
+export const runAgentNode = async (
+  deps: OrchestratorNodeDeps,
+  nodeRun: OrchestratorNodeRun,
+  settings: IResolvedOrchestrator,
+  resources: IOrchestratorResources,
+  running: ISpawnReservation[],
+  node: PipelineNode,
+  request: string,
+  input: Parameters<PipelineNodeRunner>[1],
+  emit: (event: AgentEvent) => void,
+  signal: AbortSignal,
+): Promise<NodeAnswer> => {
+  const { scope, run } = nodeRun
+  // ── its tools: a subset of what this agent has ─────────────────────────
+  const parentTools = deps.tools()
+  const names = narrowSubagentTools(
+    Object.entries(parentTools).map(([name, t]) => ({ name, readOnly: isReadOnlyTool(t) })),
+    nodeToolNames(node, resources),
+    {
+      defaultTools: settings.defaultTools,
+      implicit: [SPAWN_SUBAGENT_TOOL, ...deps.implicit()],
+      withheld: [SAVE_SKILL_TOOL, FORGET_SKILL_TOOL],
+    },
+  )
+  const tools: AgentToolSet = {}
+  for (const name of names) tools[name] = parentTools[name]
+  // ── its budgets: a share of what is left of the run's ──────────────────
+  const budget = shareSubagentBudget(
+    {
+      limits: deps.limits.limits,
+      usage: scope.usage(),
+      maxToolCalls: deps.limits.maxToolCalls,
+      toolCalls: scope.toolCalls(),
+      maxIterations: deps.limits.maxIterations,
+    },
+    running,
+    { budgetShare: settings.nodeBudgetShare, minTokens: 1 },
+  )
+  const {
+    memory: _memory,
+    sessionId: _session,
+    persistence: _persistence,
+    learning: _learning,
+    egress: _egress,
+    search: _search,
+    sandbox: _sandbox,
+    media: _media,
+    askUser: _askUser,
+    availableTools: _available,
+    skills: _skills,
+    subagents: _subagents,
+    mode: _mode,
+    ...inherited
+  } = deps.config
+  void [
+    _memory,
+    _session,
+    _persistence,
+    _learning,
+    _egress,
+    _search,
+    _sandbox,
+    _media,
+    _askUser,
+    _available,
+    _skills,
+    _subagents,
+    _mode,
+  ]
+  const skills = deps.skills()
+  const tier = TIERS.includes(node.model as Tier) ? (node.model as Tier) : undefined
+  const tierModel = tier === 'light' || tier === 'strong' ? deps.models.tiers?.[tier] : undefined
+  const config: BrowserAgentConfig = {
+    ...inherited,
+    model: (tierModel ?? deps.models.executor) as BrowserAgentConfig['model'],
+    planner: deps.models.planner,
+    synthesizer: deps.models.synthesizer,
+    // A tier the graph named runs the node; else the run's own tiers.
+    ...(deps.models.tiers && !tier ? { executorTiers: deps.models.tiers } : { executorTiers: {} }),
+    tools,
+    ...(skills.length ? { skills: [...skills] } : {}),
+    maxIterations: budget.maxIterations,
+    limits: { ...deps.config.limits, ...budget.limits },
+    ...(budget.maxToolCalls !== undefined ? { maxToolCalls: budget.maxToolCalls } : {}),
+    planning: settings.nodePlanning,
+    synthesize: 'auto',
+  }
+  const id = newId()
+  let calls = 0
+  let spent: IUsage = emptyUsage()
+  const seed: SpawnSeed = {
+    approval: deps.approval(),
+    subagent: { id, depth: 1 },
+    root: scope.root,
+    countParent: () => {
+      scope.countCall()
+      calls += 1
+    },
+    maySpawn: false,
+    ...(run.control ? { control: run.control } : {}),
+    ...(run.elicitations ? { elicitations: run.elicitations } : {}),
+    ...(run.mcpSkills ? { mcpSkills: run.mcpSkills } : {}),
+    ...(run.askUser ? { askUser: run.askUser } : {}),
+  }
+  seedHelperConfig(config, seed)
+  const reservation: ISpawnReservation = {
+    limits: budget.limits,
+    ...(budget.maxToolCalls !== undefined ? { maxToolCalls: budget.maxToolCalls } : {}),
+    usage: () => spent,
+    toolCalls: () => calls,
+  }
+  running.push(reservation)
+  const controller = new AbortController()
+  const onAbort = (): void => controller.abort()
+  signal.addEventListener('abort', onAbort, { once: true })
+  if (signal.aborted) controller.abort()
+  let stoppedByUser = false
+  const role = node.name ?? node.id
+  const unregister = run.control?.registerSubagent(
+    { id, name: node.id, task: role, startedAt: Date.now(), depth: 1, dynamic: true, role },
+    () => {
+      stoppedByUser = true
+      controller.abort()
+    },
+  )
+  emit({
+    type: 'subagent.start',
+    id,
+    name: node.id,
+    task: clip(request, 2000),
+    ...(run.runId ? { parentId: run.runId } : {}),
+    depth: 1,
+    dynamic: true,
+    role,
+    tools: names,
+  })
+  try {
+    const agent = await deps.createAgent(config)
+    let runError: string | undefined
+    const result = await agent.run(`${renderNodeRole(node)}\n\n---\n\n${request}`, {
+      signal: controller.signal,
+      onEvent: (event) => {
+        if (event.type === 'error' && event.phase === 'run') runError = event.error
+        if (event.type === 'usage') {
+          // Charged to the run as it happens: its limits see a long-running node.
+          spent = addUsage(spent, event.usage)
+          run.addUsage(event.usage)
+        }
+        emit({ type: 'subagent.event', id, name: node.id, event: adoptSubagentEvent(event, id) })
+      },
+    })
+    if (result.stopped) {
+      if (stoppedByUser && !signal.aborted) {
+        emit({
+          type: 'subagent.error',
+          id,
+          name: node.id,
+          error: 'stopped by the user',
+          stopped: true,
+          usage: { ...spent },
+        })
+        return { text: '[the node was stopped by the user before it finished]', toolCalls: [] }
+      }
+      const e = new Error('The node was aborted')
+      e.name = 'AbortError'
+      throw e
+    }
+    if (runError) throw new Error(runError)
+    emit({ type: 'subagent.complete', id, name: node.id, text: result.final, usage: { ...spent } })
+    const answer: NodeAnswer = {
+      text: result.final,
+      toolCalls: result.trace.flatMap((s) => s.toolCalls),
+    }
+    if (node.routes?.length) {
+      const picked = await pickPipelineRoute(node, result.final, {
+        agent: agent as never,
+        config,
+        signal,
+        onEvent: emit,
+        input,
+      })
+      run.addUsage(picked.usage, 'replan')
+      if (picked.route) answer.route = picked.route
+      if (picked.route && picked.reason) answer.reason = picked.reason
+    }
+    return answer
+  } catch (err) {
+    emit({
+      type: 'subagent.error',
+      id,
+      name: node.id,
+      error: err instanceof Error ? err.message : String(err),
+      usage: { ...spent },
+    })
+    throw err
+  } finally {
+    unregister?.()
+    signal.removeEventListener('abort', onAbort)
+    const i = running.indexOf(reservation)
+    if (i >= 0) running.splice(i, 1)
+  }
+}
+
+export interface OrchestratedRun {
+  result?: PipelineResult
+  /** The graph failed (a node threw): what failed. The visits done are in the trace all the same. */
+  error?: Error
+}
+
+export interface OrchestratedOptions {
+  input: string
+  definition: PipelineDefinition
+  maxConcurrent: number
+  /** A node's visit, run live: an agent node, or a subagent worker's call. */
+  runNode: (
+    node: PipelineNode,
+    request: string,
+    input: Parameters<PipelineNodeRunner>[1],
+    emit: (event: AgentEvent) => void,
+    signal: AbortSignal,
+  ) => Promise<NodeAnswer>
+  /** The visits a resumed run already has: answered from here, in order, not run again. */
+  done: GraphVisitRecord[]
+  /** A visit finished (live): it goes into the run's trace and snapshot. */
+  onVisit: (record: GraphVisitRecord, step: IStepResult) => Promise<void>
+  emit: (event: AgentEvent) => void
+  signal?: AbortSignal
+}
+
+/** A visit as a step of the run's trace (`<node>#<visit>`). */
+export const visitAsStep = (
+  definition: PipelineDefinition,
+  record: GraphVisitRecord,
+  toolCalls: IToolCall[],
+): IStepResult => {
+  const node = definition.nodes.find((n) => n.id === record.nodeId)
+  return {
+    step: {
+      id: visitStepId(record.nodeId, record.visit),
+      description: node?.name ?? record.nodeId,
+      expectedOutcome: node?.instructions ?? '',
+    },
+    summary: clipNodeOutput(record.text),
+    toolCalls,
+    blocked: false,
+  }
+}
+
+/** Run the graph on the pipeline engine. A stop of the run throws; a node that fails does not. */
+export const runOrchestratedGraph = async (o: OrchestratedOptions): Promise<OrchestratedRun> => {
+  const plan = preparePipeline(o.definition)
+  const done = new Map(o.done.map((v) => [visitStepId(v.nodeId, v.visit), v]))
+  let active = 0
+  const queue: (() => void)[] = []
+  const acquire = async (): Promise<void> => {
+    if (active < o.maxConcurrent) {
+      active += 1
+      return
+    }
+    await new Promise<void>((resolve) => queue.push(resolve))
+  }
+  const release = (): void => {
+    const next = queue.shift()
+    if (next) next()
+    else active -= 1
+  }
+  const runNode: PipelineNodeRunner<AgentEvent> = async (node, input, nctx) => {
+    const key = visitStepId(node.id, input.visit)
+    const recorded = done.get(key)
+    if (recorded) {
+      done.delete(key)
+      return {
+        text: recorded.text,
+        ...(recorded.route ? { route: recorded.route } : {}),
+        ...(recorded.reason ? { reason: recorded.reason } : {}),
+      }
+    }
+    await acquire()
+    try {
+      const answer = await o.runNode(
+        node,
+        renderPipelineNodeInput(input),
+        input,
+        nctx.emit,
+        nctx.signal,
+      )
+      const output: PipelineNodeOutput = {
+        text: answer.text,
+        ...(answer.route ? { route: answer.route } : {}),
+        ...(answer.reason ? { reason: answer.reason } : {}),
+      }
+      const record: GraphVisitRecord = { nodeId: node.id, visit: input.visit, ...output }
+      await o.onVisit(record, visitAsStep(o.definition, record, answer.toolCalls))
+      return output
+    } finally {
+      release()
+    }
+  }
+  try {
+    const result = await runPipelineGraph<AgentEvent>(plan, runNode, {
+      input: o.input,
+      ...(o.signal ? { signal: o.signal } : {}),
+      onEvent: o.emit as never,
+      onAbort: 'reject',
+    })
+    return { result }
+  } catch (err) {
+    if (o.signal?.aborted) throw err
+    return { error: err instanceof Error ? err : new Error(String(err)) }
+  }
+}
+
+/** Whether the graph ended on exactly one terminal visit (`synthesize: 'auto'` skips the call). */
+export const singleTerminal = (run: OrchestratedRun, definition: PipelineDefinition): boolean => {
+  const result = run.result
+  if (!result || result.stoppedBy || !result.text) return false
+  const terminals = new Set(
+    definition.nodes.map((n) => n.id).filter((id) => !definition.edges.some((e) => e.from === id)),
+  )
+  return result.trace.filter((t) => t.type === 'node' && terminals.has(t.nodeId)).length === 1
+}
+
+/** A subagent worker's call for a node: the tool's own `execute`, with the run's context. */
+export const runSubagentNode = async (
+  tools: AgentToolSet,
+  node: PipelineNode,
+  request: string,
+  signal: AbortSignal,
+  agentRun: ToolRunContext,
+): Promise<NodeAnswer> => {
+  const [toolName, profile] = (node.model as string).split(':')
+  const tool = tools[toolName] as { execute?: (input: unknown, options: unknown) => unknown }
+  if (!tool?.execute) throw new Error(`node "${node.id}": no worker "${node.model}"`)
+  const out = await tool.execute(
+    { task: `${renderNodeRole(node)}\n\n---\n\n${request}`, ...(profile ? { profile } : {}) },
+    {
+      toolCallId: `orchestrator-${node.id}-${newId()}`,
+      messages: [],
+      abortSignal: signal,
+      agentRun,
+    },
+  )
+  return { text: typeof out === 'string' ? out : JSON.stringify(out), toolCalls: [] }
+}
+
+export const isTierWorker = (worker: string | undefined): boolean =>
+  worker === undefined || TIERS.includes(worker as Tier)

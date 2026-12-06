@@ -594,5 +594,10 @@ export const createSubagentTool = (opts: SubagentToolOptions): AgentTool => {
     ? `{ task: string, profile?: ${profileNames.map((n) => JSON.stringify(n)).join(' | ')} }`
     : '{ task: string }'
   if (opts.readOnly) t.readOnly = true
+  // A worker the Orchestrator mode may run a node on (agent/orchestrator.ts): its profiles by name.
+  ;(t as { subagentWorker?: unknown }).subagentWorker = {
+    profiles: Object.fromEntries(profileNames.map((n) => [n, profiles[n].description])),
+    remote: false,
+  }
   return t
 }

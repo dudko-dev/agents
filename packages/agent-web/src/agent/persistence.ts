@@ -1,5 +1,7 @@
 import type { CleanPageContext } from '../page-context-shared.js'
 import type { IPlan, IPlanStep, IStepResult, IUsage } from './loop-types.js'
+import type { IGraphPlan } from './orchestrator-shared.js'
+import type { PipelineDefinition } from '../pipeline/engine.js'
 
 /**
  * Run persistence: checkpoints a run so that a page reload, a crashed tab or a
@@ -47,6 +49,11 @@ export interface RunSnapshot {
   remaining: IPlanStep[]
   /** Finished steps, as the run's trace. */
   trace: IStepResult[]
+  /**
+   * The Orchestrator mode: the graph, the definition the engine runs, and the visits that
+   * finished, in the order they did (a resume answers them from here and runs the rest).
+   */
+  orchestrator?: OrchestratorSnapshot
   /** The step log later steps and the answer are written from. */
   done: string[]
   /** Tool findings the synthesizer is given. */
@@ -161,7 +168,7 @@ export const resolveResume = async (
       `Run "${resumeFromRunId}" has no usable checkpoint (status="${snapshot.status}"); cannot resume`,
     )
   }
-  if (snapshot.remaining.length === 0) {
+  if (snapshot.remaining.length === 0 && !snapshot.orchestrator) {
     throw new Error(
       `Run "${resumeFromRunId}" has no steps left to run (status="${snapshot.status}"); nothing to resume`,
     )
@@ -271,4 +278,20 @@ export const refuseServerOnlyRunOptions = (opts: object): void => {
   if ((opts as Record<string, unknown>).answers !== undefined) {
     throw new Error(`run({ answers }) ${SERVER_ONLY}: there are no parked runs here to answer`)
   }
+}
+
+/** What a run in the Orchestrator mode keeps in its snapshot. */
+export interface OrchestratorSnapshot {
+  graph: IGraphPlan
+  definition: PipelineDefinition
+  visits: GraphVisitRecord[]
+}
+
+/** A finished visit of a node: a resume answers it from here instead of running it again. */
+export interface GraphVisitRecord {
+  nodeId: string
+  visit: number
+  text: string
+  route?: string
+  reason?: string
 }

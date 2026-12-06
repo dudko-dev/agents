@@ -499,6 +499,17 @@
     d.ts in dist when it starts, so a d.ts from another block can vanish. The same determinism test
     resolves the subpath through `exports`, checks the built files import / require nothing (a
     chunk counts) and runs them in the sandbox. Docs: README ("Running the graph yourself").
+  - `orchestrator.ts` + `orchestrator-shared.ts` (`config.mode: 'orchestrator'` / `'auto'`,
+    `config.orchestrator`): the planner ("You are the Orchestrator") writes a GRAPH
+    (`GraphPlanSchema`, no `maxItems`), the shared file (pure, no imports; a COPY of the browser
+    sibling's `src/agent/orchestrator-shared.ts`, byte for byte - `tests/orchestrator.test.ts`
+    compares them and tests every guard) normalizes, checks and converts it, `runPipelineGraph` runs
+    it; a node is a helper (`spawn_subagent`'s construction: tools narrowed by name, a budget
+    share, never an orchestrator - `mode` is stripped from helpers' configs), a subagent worker runs
+    through its tool. One repair, then `orchestrator.fallback` and the plan loop. Visits are trace
+    steps and checkpoints (`IRunSnapshot.orchestrator`); a resume answers them in order. Node runs
+    are not journaled. `tests/orchestrator-loop.test.ts` over the scripted endpoint. Privilege
+    boundary: every guard has a test and a mutation check.
   - `tiers.ts` (`config.executorTiers` / `config.escalation`, the pure rules: `pickTier` - the
     planner's `complexity`, else `standard`; a missing tier falls back to the nearest configured one,
     the stronger of two; `escalationReasonOf` / `isEscalatableError` - what is a failure a stronger

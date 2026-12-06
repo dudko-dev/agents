@@ -978,5 +978,10 @@ export const createSubagentTool = (opts: ISubagentToolOptions): Tool => {
   if (isolation === 'in-process') {
     markJournalRerun(subagent)
   }
+  // A worker the Orchestrator mode may run a node on (orchestrator.ts): its profiles by name.
+  ;(subagent as { subagentWorker?: unknown }).subagentWorker = {
+    profiles: Object.fromEntries(profileNames.map((n) => [n, profiles[n].description])),
+    remote: isolation === 'remote',
+  }
   return markReadOnly(subagent, opts.readOnly === true)
 }

@@ -173,7 +173,9 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 
 | Event | When |
 | --- | --- |
-| `triage.decided` | [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts: `planning` (`true` = the planner, `false` = one direct step), `reason`, `by: 'decision-model' \| 'model' \| 'fallback'`. Before `plan.created`; not on a resume. |
+| `triage.decided` | [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts: `planning` (`true` = the planner, `false` = one direct step), `reason`, `by: 'decision-model' \| 'model' \| 'fallback'`, and with `mode: 'auto'` `mode: 'orchestrator'` when it chose a graph. Before `plan.created`; not on a resume. |
+| `orchestrator.graph` | [`mode: 'orchestrator'`](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) laid the work out as a graph: `version`, `graph`, `definition` (what the engine runs), `thought`. Before `plan.created` (the nodes as steps); again on a resume. |
+| `orchestrator.fallback` | No graph that runs could be laid out (the call failed, or it was still invalid after one repair): `reason`, `issues?`; the run goes on in the plan mode. |
 | `decision` | A [decision model](#decision-models) was asked a question: `point` (`'replan' \| 'route' \| 'triage'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'` - why the ordinary model call ran instead), `error?`, `durationMs`, `model?`. |
 | `usage` | Per LLM call; `phase` is `'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search'`. Counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). A call to a [media model](#media-images-speech-and-transcription) is a `usage` event of phase `'media'`: zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. |
 | `budget.exceeded` | A run cap was crossed; `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls'`, `tokens`, `cap`. |
@@ -2224,6 +2226,63 @@ With [`askUser`](#asking-the-user-a-question-with-choices) on, the planner and t
 
 Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — the model never asks for permission in text.
 
+## Orchestrator mode: the agent lays out its own pipeline
+
+`mode: 'orchestrator'` (or `run(…, { mode: 'orchestrator' })`) replaces the linear plan with a
+**graph of agents**: the planner ("You are the Orchestrator") lays the work out over the agent's own
+resources - nodes with a role, instructions, a worker, tools, MCP servers and skills; edges with
+routes; review loops with a visit cap - and the [pipeline engine](#pipelines) runs it. Parts
+that do not depend on each other run in parallel; a `review` node sends work back (`revise`) or on
+(`approve`). The default stays `'plan'`, byte for byte the loop it always was.
+
+```ts
+const agent = await createAgent({
+  ...config,
+  mode: 'orchestrator', // or 'auto': the triage picks one direct step, a plan or a graph
+  orchestrator: { maxNodes: 16, maxTotalNodes: 32, maxNodeVisits: 3 }, // the defaults
+})
+```
+
+- **What a graph may name.** The planner sees a catalogue of WORKERS (the executor's tiers -
+  `light` / `standard` / `strong` - and every subagent tool the host made with `createSubagentTool`,
+  each profile as `<tool>:<profile>`, remote ones included), TOOLS (with `[read-only]` marked), MCP
+  SERVERS (all the tools of one) and SKILLS, bounded by characters ("…and N more"). A name the agent
+  does not have is dropped, with a `log` warning; a graph never names a model, a provider, a limit or
+  an approval mode - the schema has no such field.
+- **A node can only have less.** An agent node runs like a helper of `spawn_subagent`: the agent's
+  own models, approval state and skills, the tool objects it names picked from the agent's own (none
+  named: the read-only ones - `orchestrator.defaultTools`), a share of what is LEFT of the run's
+  budgets (`nodeBudgetShare`, 0.5). Its usage is charged to the run as it arrives. A node is never an
+  orchestrator itself, and starts no helper. A subagent worker runs the node through that tool's own
+  call, gate included.
+- **Checked before it runs.** Ids are made slugs (a repeated one renamed), at most `maxNodes` nodes,
+  the visit cap clamped; then the engine's `validatePipeline`, and the orchestrator's own checks:
+  every node reachable from the entry, a last node to give the answer, a loop has a way out other
+  than its cap and a condition on its way round, a review node has two routes, no secret in a role,
+  instructions or the thought. On a problem the planner is asked ONCE more with the graph and the
+  problems; still invalid (or the call failed, or the planner's model has no structured output) the
+  run goes on in the plan mode and says so (`orchestrator.fallback`) - it does not fail. An empty
+  graph (small talk) is answered at once.
+- **A cap ends the run.** The definition's limits are `maxNodeVisits` (3, at most 10), `maxRuns`
+  (48) and `onLimit: 'stop'`: a paid run never loops on.
+- **The answer.** Each finished visit is a step of the trace (`<node>#<visit>`) and a checkpoint; the
+  synthesizer writes the answer from them. `synthesize: 'auto'` skips it when ONE last node answered
+  (its words are the answer); `false` answers with what the last node(s) said. A node that fails ends
+  the graph, not the run: an `error` event, and the answer from what was done.
+- **Resume.** The snapshot keeps the graph and the finished visits (`orchestrator`); a resume
+  answers them from there, in order (the engine is deterministic), and runs the rest. Granularity is
+  the visit: a visit in flight runs again.
+- **Events.** `orchestrator.graph` (`version`, `graph`, `definition`, `thought`) then `plan.created`
+  with the nodes as steps, for consumers that do not know graphs; the engine's `pipeline.*` events;
+  each node agent's events as a helper's (`subagent.start` / `subagent.event` / `subagent.complete`,
+  tagged with `nodeId` / `visit`). `orchestrator.fallback` (`reason`, `issues?`). With `mode: 'auto'`,
+  `triage.decided` carries `mode: 'orchestrator'` when it chose a graph.
+- Settings (`orchestrator`): `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8, for the graph's
+  edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
+  `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
+  direct step that writes its answer; `true` / `'auto'`: its own plan). A bad value throws at
+  `createAgent`.
+
 ## Configuration
 
 `createAgent(config)` accepts an [`IAgentConfig`](./src/types.ts). Highlights:
@@ -2252,6 +2311,8 @@ Consent is the host's job ([tool approval](#tool-approval-and-autopilot)) — th
 | `maxStepsPerTask` | Cap on LLM steps inside a single executor call (multi-step tool calling). |
 | `maxRevisions` | Cap on `revise` decisions the replanner can make per run. Default `2`. |
 | `replanAfter` | Replan trigger: `'failure'` (default; blocked step or a tool failure that stayed failed) \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` (bounded by `llmTimeoutMs`; falls back to `'failure'` on error). After the **last** planned step the replanner runs only when that step failed by the `'failure'` rule (it may add steps that repair it), while `maxIterations` and `maxRevisions` leave room - never after a clean one. |
+| `mode` | How a run is carried out: `'plan'` (default) \| `'orchestrator'` (a graph of agents over this agent's workers, tools, MCP servers and skills, run on the pipeline engine - [Orchestrator mode](#orchestrator-mode-the-agent-lays-out-its-own-pipeline)) \| `'auto'` (the triage picks one direct step, a plan or a graph). `run({ mode })` overrides it for one run; a resume keeps the mode it started in. The browser sibling's name. |
+| `orchestrator` | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`). A bad value throws at `createAgent`. |
 | `planning` | Make a plan with the planner: `true` (default) \| `false` \| `'auto'` (a triage call decides per request - [Deciding per request](#deciding-per-request-planning-auto)). With `false` the planner is never called: the run starts on one `direct` step that is the whole request, with every tool, asked for the answer itself; `plan.created` still fires with that step. Gone with the plan: its pick of skills, `'plan-narrowed'`, a `complexity` for the tiers, a replan after a failed step. `run({ planning })` overrides it for one run; a resume follows the snapshot's plan. See [Running without a planner](#running-without-a-planner). The browser sibling's name. |
 | `synthesize` | Write the final answer with the synthesizer: `true` (default) \| `false` \| `'auto'` (skipped only for a run that was one direct step that said something). With `false` the run ends after its last step - no synthesizer call, no compaction of the trace for it - and `text` (and the `final` event's) is what the steps themselves said: their summaries in order, each at most 4,000 characters, joined by a blank line; empty when no step said anything (never a stock sentence). For a run whose tool calls are the answer - a move on a board, a record written. Not kept in a run's snapshot: a resume follows the config it runs with. The browser sibling's name (there, a run whose steps said nothing answers with a fixed sentence). |
 | `maxTotalTokens` | Soft cap on cumulative input + output tokens; checked between steps and triggers an early jump to synthesis when crossed. Legacy shortcut for `limits.maxTotalTokens` (which wins). |

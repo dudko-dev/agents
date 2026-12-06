@@ -15,6 +15,7 @@ import { createLearning } from './learning.ts'
 import { MODEL_TIERS, resolveEscalation } from './tiers.ts'
 import { createSandboxTools, RUN_JS_TOOL } from './sandbox.ts'
 import { createDynamicSubagentTool } from './subagent-dynamic.ts'
+import { resolveAgentMode, resolveOrchestrator } from './orchestrator-shared.ts'
 import { resolveDynamicSubagents, SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
 import {
   collectMcpSkillSources,
@@ -293,6 +294,9 @@ export const createAgent = async (
   const searchTools = createSearchTools(config.search, config.egress)
   // What config.subagents.dynamic switches on (spawn_subagent). Off = nothing is created.
   const dynamicSubagents = resolveDynamicSubagents(config.subagents)
+  // A bad mode or orchestrator setting is a configuration error, here and not mid-run.
+  resolveAgentMode(config.mode)
+  resolveOrchestrator(config.orchestrator)
   // The agent's context, for the helpers the model starts (ctx is assigned below).
   let ctxRef: (() => IAgentInternalContext) | undefined
   const subagentTools: ToolSet | undefined = dynamicSubagents

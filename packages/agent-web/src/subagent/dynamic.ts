@@ -260,6 +260,8 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           askUser: _askUser,
           availableTools: _available,
           skills: _skills,
+          // A helper is never an orchestrator: it runs the plan loop.
+          mode: _mode,
           ...inherited
         } = deps.config
         void [
@@ -274,7 +276,7 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
           _askUser,
           _available,
         ]
-        void _skills
+        void [_skills, _mode]
         const skills = deps.skills()
         const sandboxNotes = deps.sandboxNotes()
         const config: BrowserAgentConfig = {
@@ -415,4 +417,13 @@ export const createDynamicSubagentTool = (deps: DynamicSubagentDeps): AgentTool 
   // gate as the parent's would. So 'ask-writes' and 'read-only' let the spawn through (and still
   // ask about / refuse the helper's writes); 'ask-all' and a rule on spawn_subagent apply to it.
   return markReadOnly(t)
+}
+
+/**
+ * Internal - give a config the seed of a helper (the Orchestrator mode's nodes run as helpers:
+ * `agent/orchestrator.ts`). Never exported from the package: a host cannot hand an agent somebody
+ * else's consent state.
+ */
+export const seedHelperConfig = (config: BrowserAgentConfig, seed: SpawnSeed): void => {
+  seeds.set(config, seed)
 }

@@ -416,7 +416,31 @@ export type {
   IDecisionQuestion,
 } from './decision.js'
 // Triage (`planning: 'auto'`): the question a decision model is asked, for a host that tunes one.
-export { TRIAGE_OPTIONS, triageQuestion } from './agent/triage.js'
+export { TRIAGE_GRAPH_OPTIONS, TRIAGE_OPTIONS, triageQuestion } from './agent/triage.js'
+export { GraphEdgeSchema, GraphNodeSchema, GraphPlanSchema } from './agent/orchestrator.js'
+export {
+  ORCHESTRATOR_CEILINGS,
+  ORCHESTRATOR_DEFAULTS,
+  checkOrchestratorGraph,
+  graphAsPlan,
+  graphToPipeline,
+  normalizeGraph,
+  renderOrchestratorCatalog,
+  resolveAgentMode,
+  resolveOrchestrator,
+} from './agent/orchestrator-shared.js'
+export type {
+  AgentMode,
+  GraphEdgeWhen,
+  GraphNodeKind,
+  IGraphEdge,
+  IGraphIssue,
+  IGraphNode,
+  IGraphPlan,
+  IOrchestratorConfig,
+  IOrchestratorResources,
+  IResolvedOrchestrator,
+} from './agent/orchestrator-shared.js'
 export type { Triage } from './agent/triage.js'
 export {
   decisionEgressPolicy,
@@ -620,7 +644,13 @@ export {
 export type { IndexedDBStoreOptions } from './memory/sessions.js'
 // Run persistence: checkpoint a run, resume it after a reload or a crash.
 export { resolveResume } from './agent/persistence.js'
-export type { RunPersistence, RunSnapshot, RunStatus } from './agent/persistence.js'
+export type {
+  GraphVisitRecord,
+  OrchestratorSnapshot,
+  RunPersistence,
+  RunSnapshot,
+  RunStatus,
+} from './agent/persistence.js'
 export { IndexedDBRunStore, MemoryRunStore } from './memory/runs.js'
 export type { IndexedDBRunStoreOptions, RunStoreOptions } from './memory/runs.js'
 export {
