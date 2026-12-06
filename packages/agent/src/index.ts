@@ -508,6 +508,7 @@ export type {
   IMcpSkillOrigin,
   IMcpStdioServerConfig,
   IPersistence,
+  IGraphRevisionRecord,
   IGraphVisitRecord,
   IOrchestratorSnapshot,
   IRunSnapshot,

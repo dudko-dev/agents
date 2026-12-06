@@ -10,12 +10,13 @@ import { hasToolResult, systemOf, userOf, type IChatRequest } from './helpers/op
 // are the Orchestrator"), each node's agent (an executor request that names its node), the route
 // calls ("You are the Router") and the synthesizer. The endpoint's log says which calls ran.
 
-type Call = 'orchestrator' | 'triage' | `node:${string}` | ReturnType<typeof stageOf>
+type Call = 'orchestrator' | 'editor' | 'triage' | `node:${string}` | ReturnType<typeof stageOf>
 const nodeOf = (req: IChatRequest): string | undefined =>
   /You are the node "([^"]+)"/.exec(userOf(req))?.[1]
 const callOf = (req: IChatRequest): Call => {
   const system = systemOf(req)
   if (system.includes('You are the Orchestrator')) return 'orchestrator'
+  if (system.includes('You are the Graph Editor')) return 'editor'
   if (system.includes('You are the Triage')) return 'triage'
   const stage = stageOf(req)
   if (stage === 'executor') {
@@ -73,6 +74,7 @@ const script = (
     if (own !== undefined) return { text: own }
     const call = callOf(req)
     if (call === 'orchestrator') return { text: JSON.stringify(graph) }
+    if (call === 'editor') return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
     if (call === 'route') {
       routes += 1
       return {
@@ -146,6 +148,7 @@ test('orchestrator: the graph runs on the engine - nodes, a review loop, the syn
     'node:write',
     'node:review',
     'route',
+    'editor',
     'node:write',
     'node:review',
     'route',
@@ -364,6 +367,7 @@ test('orchestrator: a resume answers the finished visits from the snapshot and r
     assert.deepEqual(calls, [
       'node:review',
       'route',
+      'editor',
       'node:write',
       'node:review',
       'route',

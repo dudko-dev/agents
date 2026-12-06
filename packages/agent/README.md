@@ -176,6 +176,7 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 | `triage.decided` | [`planning: 'auto'`](#deciding-per-request-planning-auto) decided how the run starts: `planning` (`true` = the planner, `false` = one direct step), `reason`, `by: 'decision-model' \| 'model' \| 'fallback'`, and with `mode: 'auto'` `mode: 'orchestrator'` when it chose a graph. Before `plan.created`; not on a resume. |
 | `orchestrator.graph` | [`mode: 'orchestrator'`](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) laid the work out as a graph: `version`, `graph`, `definition` (what the engine runs), `thought`. Before `plan.created` (the nodes as steps); again on a resume. |
 | `orchestrator.fallback` | No graph that runs could be laid out (the call failed, or it was still invalid after one repair): `reason`, `issues?`; the run goes on in the plan mode. |
+| `orchestrator.edit` | The graph editor decided at a pause between waves: `version`, `mode` (`'edit' \| 'finish'`), `ops`, `reason`, `trigger`, `status: 'applied' \| 'refused' \| 'pending-approval'`, `graph?`, `definition?`, `diff?`, `issues?`, `widens?`, `tainted?`. |
 | `decision` | A [decision model](#decision-models) was asked a question: `point` (`'replan' \| 'route' \| 'triage'`), `accepted`, `choice?`, `confidence?`, `threshold`, `reason?` (`'low-confidence' \| 'invalid-choice' \| 'invalid-confidence' \| 'error' \| 'timeout' \| 'needs-model'` - why the ordinary model call ran instead), `error?`, `durationMs`, `model?`. |
 | `usage` | Per LLM call; `phase` is `'plan' \| 'execute' \| 'replan' \| 'synthesize' \| 'compact' \| 'subagent' \| 'decision' \| 'media' \| 'search'`. Counted live into [`agent.usage`](#usage-what-a-session-has-spent). Phase `'decision'` is a decision-model call (`usage.decisionCalls: 1` plus the tokens its API reported). A call to a [media model](#media-images-speech-and-transcription) is a `usage` event of phase `'media'`: zero tokens, and the media fields of `usage` (`mediaCalls`, ...) with the units. Phase `'search'` is the model call behind a [`web_search` through Google](#the-google-provider-google-search-through-gemini-grounding): the tokens its API reported. |
 | `budget.exceeded` | A run cap was crossed; `kind: 'input' \| 'output' \| 'reasoning' \| 'total' \| 'tool-calls'`, `tokens`, `cap`. |
@@ -213,7 +214,7 @@ Pass an event handler as the second argument to `createAgent`, or per run via `o
 | `pipeline.started` / `pipeline.finished` | A [pipeline](#pipelines) run began (`pipeline?`) / ended (`stoppedBy?`, `runs`). |
 | `pipeline.node.started` / `pipeline.node.finished` / `pipeline.node.failed` | A node visit began (`nodeId`, `visit`, `from`), answered (`text`, `route?`, `usage?`) or failed (`error`, a string). |
 | `pipeline.node.checked` | `createPipeline`'s `checkNode` found a node's answer not done (`problems`, `attempt`, `retrying`). |
-| `pipeline.node.skipped` | An edge fired towards a node but a cap refused the visit (`nodeId`, `from`, `reason: 'maxRuns' \| 'maxNodeVisits'`). |
+| `pipeline.node.skipped` | An edge fired towards a node but a cap refused the visit (`nodeId`, `from`, `reason: 'maxRuns' \| 'maxNodeVisits' \| 'removed'` - 'removed': a revision of the graph took it out). |
 | `pipeline.edge` | An edge was decided (`from`, `to`, `edgeId`, `visit` of the source node, `fired`). |
 
 Events a pipeline forwards from a node's agent carry `nodeId` and `visit` next to `runId`.
@@ -2010,7 +2011,8 @@ order, `usage` is the sum over all nodes.
 | `pipeline.node.finished` | `nodeId, visit, text, route?, reason?, usage?` - `reason`: why that route, in the router's words |
 | `pipeline.node.failed` | `nodeId, visit, error` (a string) |
 | `pipeline.node.checked` | `nodeId, visit, problems, attempt, retrying` - `checkNode` found the answer not done: asked again (`retrying`), or the problems put under its output |
-| `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits'` - an edge fired towards the node, a cap refused the visit |
+| `pipeline.node.skipped` | `nodeId, from, reason: 'maxRuns' \| 'maxNodeVisits' \| 'removed'` - an edge fired towards the node, a cap refused the visit (or a revision removed it) |
+| `pipeline.revised` | `version, definition, reason?` - the reviser (`revise`) changed the graph at a wave's boundary |
 | `pipeline.edge` | `from, to, edgeId, visit, fired` - one per outgoing edge, right after the source finished; `visit` is the visit of the source node |
 | `pipeline.finished` | `stoppedBy?: 'maxRuns' \| 'maxNodeVisits' \| 'aborted', runs` |
 
@@ -2212,6 +2214,20 @@ context with only the language's globals. It is a copy of the engine the main en
 the same objects: an error thrown by one is not `instanceof` the other's class - compare
 `error.name`.
 
+
+**Revising the graph while it runs.** `runPipelineGraph(plan, runNode, { revise })`: a reviser asked
+at every wave's boundary - the wave settled, its edges decided, nothing in flight - with a read-only
+view (`version`, `definition`, `wave`, `visits`, `runs`, `pending`, the wave's `failed` visits, the
+`trace`). It resolves with nothing, or `{ definition?, enqueue?, finish?, reason? }`: a new
+definition (visit counts carry over; an activation of a node it no longer has is dropped with
+`reason: 'removed'`; event `pipeline.revised`, trace entry `revised`), activations from the LAST
+answers of nodes that already ran (`enqueue`: an edge added from a finished node fires only through
+it), or `finish` (nothing more starts). With a reviser a runner may answer `{ failed }` instead of
+throwing: no edge fires from that visit, it is not a last node, and the boundary asks the reviser -
+which, answering nothing, fails the run as a throw does. The answer is one more input of the run:
+the same answers of runner and reviser give the same run (the determinism test runs a reviser in
+the sandbox). Without `revise` nothing changes.
+
 ## Autonomy
 
 The stage prompts are written for an agent that acts on its own:
@@ -2262,6 +2278,30 @@ const agent = await createAgent({
   problems; still invalid (or the call failed, or the planner's model has no structured output) the
   run goes on in the plan mode and says so (`orchestrator.fallback`) - it does not fail. An empty
   graph (small talk) is answered at once.
+- **Edits while it runs.** At a pause between waves the GRAPH EDITOR ("You are the Graph Editor",
+  the planner's model) may change the rest of the graph - on a trigger of `orchestrator.reviseOn`
+  (default: a visit FAILED - its run threw, or its last step said it could not be done; a `review`
+  node sent work back; the person sent a message with `RunControl.send`; `'wave'`: after every
+  wave). It answers `keep`, `finish` (nothing more starts) or `edit` with operations: `add_node`,
+  `update_node` / `remove_node` (only a node that has NOT run: a node that has run is frozen - to
+  do it differently, add a node), `add_edge` / `remove_edge`, `add_review` (a review loop around a
+  node, the reviewer enqueued with its last answer when it has run), `enqueue` (a node started with
+  the last answers of nodes that ran), `set_visits` (≤ the cap). An edit is checked like a planned
+  graph (`applyGraphEdit`: the same catalogue and narrowing, at most `maxTotalNodes` nodes, a last
+  node, loops with a way out, no secret) and refused with its issues otherwise - the editor is told
+  them next time. At most `maxEdits` (8) applied edits per run. An editor that fails is "keep".
+- **Risky edits are asked.** An edit that WIDENS what the run does (a node gets a tool that writes
+  or reads the open web, a subagent worker, every tool by default, more visits; a node that writes
+  runs again) or comes after a visit that read untrusted input (`web_fetch`, `web_search`, a remote
+  worker: *tainted*) passes the run's tool approval as the call `orchestrator.edit`, input `{ reason,
+  diff, widens?, tainted? }`: `'autopilot'` never asks, `'read-only'` refuses, `'ask-writes'` /
+  `'ask-all'` ask (a rule on `orchestrator.edit` wins). A narrowing edit is applied without a
+  question. Every decision is an `orchestrator.edit` event (`status: 'applied' | 'refused' |
+  'pending-approval'`, `version`, `ops`, `diff`, `issues?`, `widens?`, `tainted?`); an applied one
+  is the engine's `pipeline.revised` too.
+- **Resume replays the edits.** The snapshot keeps every version and what the engine was handed at
+  which wave (`orchestrator.versions`, `revisions`, `wave`): a resume hands them again at the same
+  waves and never asks the editor for a boundary it had passed.
 - **A cap ends the run.** The definition's limits are `maxNodeVisits` (3, at most 10), `maxRuns`
   (48) and `onLimit: 'stop'`: a paid run never loops on.
 - **The answer.** Each finished visit is a step of the trace (`<node>#<visit>`) and a checkpoint; the
@@ -2274,12 +2314,13 @@ const agent = await createAgent({
 - **Events.** `orchestrator.graph` (`version`, `graph`, `definition`, `thought`) then `plan.created`
   with the nodes as steps, for consumers that do not know graphs; the engine's `pipeline.*` events;
   each node agent's events as a helper's (`subagent.start` / `subagent.event` / `subagent.complete`,
-  tagged with `nodeId` / `visit`). `orchestrator.fallback` (`reason`, `issues?`). With `mode: 'auto'`,
+  tagged with `nodeId` / `visit`). `orchestrator.fallback` (`reason`, `issues?`), `orchestrator.edit` (above). With `mode: 'auto'`,
   `triage.decided` carries `mode: 'orchestrator'` when it chose a graph.
 - Settings (`orchestrator`): `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8, for the graph's
   edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one
-  direct step that writes its answer; `true` / `'auto'`: its own plan). A bad value throws at
+  direct step that writes its answer; `true` / `'auto'`: its own plan), `reviseOn`
+  (`['failure', 'review', 'message']`; `'wave'` too, or `[]`: never edited). A bad value throws at
   `createAgent`.
 
 ## Configuration
@@ -2311,7 +2352,7 @@ const agent = await createAgent({
 | `maxRevisions` | Cap on `revise` decisions the replanner can make per run. Default `2`. |
 | `replanAfter` | Replan trigger: `'failure'` (default; blocked step or a tool failure that stayed failed) \| `'always'` \| `(stepResult) => boolean \| Promise<boolean>` (bounded by `llmTimeoutMs`; falls back to `'failure'` on error). After the **last** planned step the replanner runs only when that step failed by the `'failure'` rule (it may add steps that repair it), while `maxIterations` and `maxRevisions` leave room - never after a clean one. |
 | `mode` | How a run is carried out: `'plan'` (default) \| `'orchestrator'` (a graph of agents over this agent's workers, tools, MCP servers and skills, run on the pipeline engine - [Orchestrator mode](#orchestrator-mode-the-agent-lays-out-its-own-pipeline)) \| `'auto'` (the triage picks one direct step, a plan or a graph). `run({ mode })` overrides it for one run; a resume keeps the mode it started in. The browser sibling's name. |
-| `orchestrator` | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`). A bad value throws at `createAgent`. |
+| `orchestrator` | The Orchestrator mode's settings: `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8), `maxNodeVisits` (3, at most 10), `maxRuns` (48), `maxConcurrent` (3), `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`), `reviseOn` (`['failure', 'review', 'message']`). A bad value throws at `createAgent`. |
 | `planning` | Make a plan with the planner: `true` (default) \| `false` \| `'auto'` (a triage call decides per request - [Deciding per request](#deciding-per-request-planning-auto)). With `false` the planner is never called: the run starts on one `direct` step that is the whole request, with every tool, asked for the answer itself; `plan.created` still fires with that step. Gone with the plan: its pick of skills, `'plan-narrowed'`, a `complexity` for the tiers, a replan after a failed step. `run({ planning })` overrides it for one run; a resume follows the snapshot's plan. See [Running without a planner](#running-without-a-planner). The browser sibling's name. |
 | `synthesize` | Write the final answer with the synthesizer: `true` (default) \| `false` \| `'auto'` (skipped only for a run that was one direct step that said something). With `false` the run ends after its last step - no synthesizer call, no compaction of the trace for it - and `text` (and the `final` event's) is what the steps themselves said: their summaries in order, each at most 4,000 characters, joined by a blank line; empty when no step said anything (never a stock sentence). For a run whose tool calls are the answer - a move on a board, a record written. Not kept in a run's snapshot: a resume follows the config it runs with. The browser sibling's name (there, a run whose steps said nothing answers with a fixed sentence). |
 | `maxTotalTokens` | Soft cap on cumulative input + output tokens; checked between steps and triggers an early jump to synthesis when crossed. Legacy shortcut for `limits.maxTotalTokens` (which wins). |

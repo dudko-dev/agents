@@ -899,7 +899,7 @@ const runAgentLoopInner = async (
   let plan: IPlan
   // The Orchestrator mode: the graph this run runs (laid out below, or the snapshot's).
   let orchestrator: IOrchestratorSnapshot | undefined = resumed?.orchestrator
-    ? { ...resumed.orchestrator, visits: [...resumed.orchestrator.visits] }
+    ? (JSON.parse(JSON.stringify(resumed.orchestrator)) as IOrchestratorSnapshot)
     : undefined
   const orchestratorSettings = resolveOrchestrator(ctx.config.orchestrator)
   const announceGraph = (snap: IOrchestratorSnapshot): void => {
@@ -1055,7 +1055,7 @@ const runAgentLoopInner = async (
     trace,
     usage: totalUsage,
     ...(orchestrator
-      ? { orchestrator: { ...orchestrator, visits: orchestrator.visits.map((v) => ({ ...v })) } }
+      ? { orchestrator: JSON.parse(JSON.stringify(orchestrator)) as IOrchestratorSnapshot }
       : {}),
     stepIndex,
     iterations,
@@ -1264,6 +1264,12 @@ const runAgentLoopInner = async (
           await persistCheckpoint()
         },
         ...(signal ? { signal } : {}),
+        // Edits while it runs: the person's messages are taken at each pause between waves.
+        edits: {
+          snapshot: graph,
+          takeMessages: () => deliver('step'),
+          onRevision: persistCheckpoint,
+        },
       })
     } catch (err) {
       proxiedCtx.emit({ type: 'error', error: asError(err), phase: 'execute' })

@@ -645,6 +645,7 @@ export type { IndexedDBStoreOptions } from './memory/sessions.js'
 // Run persistence: checkpoint a run, resume it after a reload or a crash.
 export { resolveResume } from './agent/persistence.js'
 export type {
+  GraphRevisionRecord,
   GraphVisitRecord,
   OrchestratorSnapshot,
   RunPersistence,

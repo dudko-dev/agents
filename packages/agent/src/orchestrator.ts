@@ -20,9 +20,17 @@ import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import { resolveLimits } from './limits.ts'
 import { collectMcpInstructions, renderMcpInstructions } from './mcp-shared.ts'
 import {
+  applyGraphEdit,
   checkOrchestratorGraph,
   clipNodeOutput,
+  graphDiff,
+  graphEditorSystemPrompt,
+  graphEditWidens,
+  graphSecretKind,
   graphToPipeline,
+  pipelineNodeKind,
+  renderGraphDiff,
+  renderGraphEditPrompt,
   nodeToolNames,
   normalizeGraph,
   orchestratorSystemPrompt,
@@ -31,6 +39,8 @@ import {
   renderNodeRole,
   renderOrchestratorCatalog,
   visitStepId,
+  type GraphEditTrigger,
+  type IGraphEdit,
   type IGraphIssue,
   type IGraphPlan,
   type IOrchestratorResources,
@@ -46,6 +56,7 @@ import {
   type PipelineNodeOutput,
   type PipelineNodeRunner,
   type PipelineResult,
+  type PipelineReviser,
 } from './pipeline-engine.ts'
 import { reasoningCut } from './planner.ts'
 import { runAgentLoop } from './runner.ts'
@@ -68,6 +79,7 @@ import type {
   IAgentConfig,
   IConversationTurn,
   IGraphVisitRecord,
+  IOrchestratorSnapshot,
   IStepResult,
   IUsage,
   ModelTier,
@@ -114,6 +126,39 @@ export const GraphPlanSchema = z.object({
   entry: z.string().describe('The id of the node that receives the request'),
   edges: z.array(GraphEdgeSchema),
   maxNodeVisits: z.number().int().optional(),
+})
+
+// The graph editor's answer: flat operations (no union, no maxItems).
+export const GraphEditSchema = z.object({
+  mode: z.enum(['keep', 'edit', 'finish']).describe('keep = go on as it is; edit = apply ops'),
+  reason: z.string().min(1).describe('One sentence'),
+  ops: z
+    .array(
+      z.object({
+        op: z.enum([
+          'add_node',
+          'update_node',
+          'remove_node',
+          'add_edge',
+          'remove_edge',
+          'add_review',
+          'enqueue',
+          'set_visits',
+        ]),
+        node: GraphNodeSchema.partial().optional(),
+        id: z.string().optional(),
+        from: z
+          .array(z.string())
+          .optional()
+          .describe('add_edge / remove_edge: one id; enqueue: ids'),
+        to: z.string().optional(),
+        when: z.enum(['always', 'route', 'otherwise', 'contains']).optional(),
+        label: z.string().optional(),
+        text: z.string().optional(),
+        visits: z.number().int().optional(),
+      }),
+    )
+    .optional(),
 })
 
 const TIERS: readonly ModelTier[] = ['light', 'standard', 'strong']
@@ -339,22 +384,23 @@ export interface IOrchestratedRun {
 }
 
 const stepOf = (
-  definition: PipelineDefinition,
+  node: { name?: string; instructions?: string } | undefined,
   record: IGraphVisitRecord,
   toolCalls: IStepResult['toolCalls'],
   durationMs: number,
 ): IStepResult => {
-  const node = definition.nodes.find((n) => n.id === record.nodeId)
   return {
     step: {
       id: visitStepId(record.nodeId, record.visit),
       description: node?.name ?? record.nodeId,
       expectedOutcome: node?.instructions ?? '',
     },
-    summary: clipNodeOutput(record.text),
+    summary: record.failed
+      ? `[failed] ${clipNodeOutput(record.failed)}`
+      : clipNodeOutput(record.text),
     toolCalls,
     durationMs,
-    blocked: false,
+    blocked: record.failed !== undefined,
   }
 }
 
@@ -369,6 +415,14 @@ export interface IOrchestratedOptions {
   // A visit finished (live): it goes into the run's trace and snapshot.
   onVisit: (record: IGraphVisitRecord, step: IStepResult) => Promise<void>
   signal?: AbortSignal
+  // The edits while the graph runs (`orchestrator.reviseOn`): the run's graph state (versions and
+  // revisions are added to it), the person's messages taken at a boundary, and a checkpoint after
+  // an applied edit. Without it the graph is static and a failed visit fails it.
+  edits?: {
+    snapshot: IOrchestratorSnapshot
+    takeMessages: () => string[]
+    onRevision: () => Promise<void>
+  }
 }
 
 /** Run the graph on the pipeline engine. A stop of the run throws; a node that fails does not. */
@@ -551,6 +605,13 @@ export const runOrchestratedGraph = async (
           },
         }),
       )
+      // A node whose last step said it could not be done failed (the editor is asked).
+      const last = result.trace.at(-1)
+      if (last?.blocked) {
+        throw new Error(
+          `the node could not do its job: ${clipNodeOutput(last.summary).slice(0, 500)}`,
+        )
+      }
       emit({ type: 'subagent.complete', id, name: node.id, text: result.text, usage: { ...spent } })
       return { text: result.text, toolCalls }
     } catch (err) {
@@ -596,15 +657,34 @@ export const runOrchestratedGraph = async (
     return typeof out === 'string' ? out : JSON.stringify(out)
   }
 
+  const untrustedTools = new Set(resources.tools.filter((t) => t.untrusted).map((t) => t.name))
+  const remoteWorkers = new Set(
+    resources.workers.filter((w) => w.kind === 'remote').map((w) => w.name),
+  )
+  // Untrusted tools the visits used since the last applied edit: an edit after them is tainted.
+  const untrustedSince = new Set<string>()
+  const reviser: PipelineReviser | undefined = options.edits
+    ? createGraphReviser(ctx, {
+        ...options.edits,
+        request: options.input,
+        resources,
+        settings,
+        untrustedSince,
+        ...(options.signal ? { signal: options.signal } : {}),
+      })
+    : undefined
+
   const runNode: PipelineNodeRunner<AgentEvent> = async (node, nodeInput, nctx) => {
     const key = visitStepId(node.id, nodeInput.visit)
     const recorded = done.get(key)
     if (recorded) {
       done.delete(key)
+      for (const name of recorded.untrusted ?? []) untrustedSince.add(name)
       return {
         text: recorded.text,
         ...(recorded.route ? { route: recorded.route } : {}),
         ...(recorded.reason ? { reason: recorded.reason } : {}),
+        ...(recorded.failed ? { failed: recorded.failed } : {}),
       }
     }
     const release = await gate(nctx.signal)
@@ -633,15 +713,32 @@ export const runOrchestratedGraph = async (
         if (picked.route) output.route = picked.route
         if (picked.route && picked.reason) output.reason = picked.reason
       }
+      const untrusted = [
+        ...new Set(toolCalls.map((c) => c.name).filter((name) => untrustedTools.has(name))),
+        ...(subagent && remoteWorkers.has(node.model as string) ? [node.model as string] : []),
+      ]
       const record: IGraphVisitRecord = {
         nodeId: node.id,
         visit: nodeInput.visit,
         text,
         ...(output.route ? { route: output.route } : {}),
         ...(output.reason ? { reason: output.reason } : {}),
+        ...(untrusted.length ? { untrusted } : {}),
       }
-      await options.onVisit(record, stepOf(definition, record, toolCalls, Date.now() - started))
+      for (const name of untrusted) untrustedSince.add(name)
+      await options.onVisit(record, stepOf(node, record, toolCalls, Date.now() - started))
       return output
+    } catch (err) {
+      // With the editor, a visit that fails says so: the boundary asks the editor what now.
+      if (!reviser || nctx.signal.aborted || options.signal?.aborted) throw err
+      const record: IGraphVisitRecord = {
+        nodeId: node.id,
+        visit: nodeInput.visit,
+        text: '',
+        failed: errorMessage(err),
+      }
+      await options.onVisit(record, stepOf(node, record, [], Date.now() - started))
+      return { text: '', failed: record.failed }
     } finally {
       release()
     }
@@ -653,6 +750,7 @@ export const runOrchestratedGraph = async (
       ...(options.signal ? { signal: options.signal } : {}),
       onEvent: ctx.emit as never,
       onAbort: 'reject',
+      ...(reviser ? { revise: reviser } : {}),
     })
     return { result }
   } catch (err) {
@@ -673,4 +771,254 @@ export const singleTerminal = (run: IOrchestratedRun, definition: PipelineDefini
   )
   const ran = result.trace.filter((t) => t.type === 'node' && terminals.has(t.nodeId))
   return ran.length === 1
+}
+
+export interface IGraphReviserOptions {
+  snapshot: IOrchestratorSnapshot
+  takeMessages: () => string[]
+  onRevision: () => Promise<void>
+  request: string
+  resources: IOrchestratorResources
+  settings: IResolvedOrchestrator
+  untrustedSince: Set<string>
+  signal?: AbortSignal
+}
+
+/**
+ * The reviser the engine asks at every wave's boundary. Up to the boundary a resumed run had
+ * passed it REPLAYS: the recorded revision of that wave, or nothing - the editor is never asked
+ * again. Live, it asks the graph editor ("You are the Graph Editor") only on a trigger of
+ * `reviseOn` and while edits are left; an edit is applied only if `applyGraphEdit` finds no issue,
+ * and one that widens what the run does or follows untrusted input passes the run's approval gate
+ * first (`orchestrator.edit`: 'autopilot' never asks, 'read-only' refuses, the others ask).
+ */
+export const createGraphReviser = (
+  ctx: IAgentInternalContext,
+  o: IGraphReviserOptions,
+): PipelineReviser => {
+  const snap = o.snapshot
+  snap.versions ??= []
+  snap.revisions ??= []
+  const replayUntil = snap.wave ?? -1
+  const recorded = new Map(snap.revisions.map((r) => [r.atWave, r]))
+  let current: IGraphPlan = snap.graph
+  let refused: string[] | undefined
+  const system = graphEditorSystemPrompt(renderOrchestratorCatalog(o.resources), o.settings)
+  const versionNow = (): number => snap.versions?.at(-1)?.version ?? 1
+  const announce = (
+    edit: IGraphEdit,
+    trigger: GraphEditTrigger,
+    status: 'applied' | 'refused' | 'pending-approval',
+    extra: Partial<Extract<AgentEvent, { type: 'orchestrator.edit' }>> = {},
+  ): void => {
+    ctx.emit({
+      type: 'orchestrator.edit',
+      version: versionNow(),
+      mode: edit.mode === 'finish' ? 'finish' : 'edit',
+      ops: edit.ops ?? [],
+      reason: edit.reason,
+      trigger,
+      status,
+      ...extra,
+    })
+  }
+  return async (view) => {
+    if (view.wave <= replayUntil) {
+      const rec = recorded.get(view.wave)
+      if (!rec) return undefined
+      const version = snap.versions?.find((v) => v.version === rec.version)
+      if (version) {
+        current = version.graph
+        o.untrustedSince.clear()
+        announce(
+          { mode: rec.finish ? 'finish' : 'edit', reason: version.reason, ops: version.ops },
+          version.trigger ?? 'failure',
+          'applied',
+          {
+            graph: version.graph,
+            ...(rec.definition ? { definition: rec.definition } : {}),
+          },
+        )
+      }
+      return {
+        ...(rec.definition ? { definition: rec.definition } : {}),
+        ...(rec.enqueue ? { enqueue: rec.enqueue } : {}),
+        ...(rec.finish ? { finish: true } : {}),
+        ...(rec.reason ? { reason: rec.reason } : {}),
+      }
+    }
+    snap.wave = view.wave
+    const on = new Set(o.settings.reviseOn)
+    const events: string[] = []
+    let trigger: GraphEditTrigger | undefined
+    // The person's words are taken at every boundary (delivered, recorded), asked about or not.
+    const messages = o.takeMessages()
+    if (on.has('failure') && view.failed.length) {
+      trigger = 'failure'
+      for (const f of view.failed)
+        events.push(`node "${f.nodeId}" (visit ${f.visit}) failed: ${f.error}`)
+    }
+    const reviewed = view.trace.filter(
+      (t): t is Extract<typeof t, { type: 'node' }> =>
+        t.type === 'node' &&
+        t.wave === view.wave - 1 &&
+        t.route === 'revise' &&
+        pipelineNodeKind(view.definition.nodes.find((n) => n.id === t.nodeId) ?? {}) === 'review',
+    )
+    if (on.has('review') && reviewed.length) {
+      trigger ??= 'review'
+      for (const t of reviewed) {
+        events.push(
+          `review node "${t.nodeId}" sent the work back${t.reason ? `: ${t.reason}` : ''}`,
+        )
+      }
+    }
+    if (on.has('message') && messages.length) {
+      trigger ??= 'message'
+      for (const m of messages) events.push(`the person wrote: ${m}`)
+    }
+    if (!trigger && on.has('wave')) {
+      trigger = 'wave'
+      events.push(`wave ${view.wave - 1} finished`)
+    }
+    if (!trigger) return undefined
+    if ((snap.versions?.length ?? 0) >= o.settings.maxEdits) {
+      ctx.emit({
+        type: 'log',
+        level: 'warn',
+        message: `[orchestrator] no edits left (orchestrator.maxEdits = ${o.settings.maxEdits}): the graph goes on as it is`,
+      })
+      return undefined
+    }
+    const answers = Object.entries(
+      Object.fromEntries(
+        view.trace
+          .filter((t): t is Extract<typeof t, { type: 'node' }> => t.type === 'node')
+          .map((t) => [t.nodeId, t.failed ? `[failed] ${t.failed}` : t.text]),
+      ),
+    ).map(([nodeId, text]) => ({ nodeId, text }))
+    let edit: IGraphEdit
+    try {
+      const once = () =>
+        generateStructured({
+          model: stageModel(ctx, 'replanner', ctx.plannerModel),
+          schema: GraphEditSchema,
+          ...stageCallOptions(ctx.config, 'replanner', system),
+          prompt: renderGraphEditPrompt({
+            request: o.request,
+            graph: current,
+            visited: view.visits,
+            trigger,
+            events,
+            answers,
+            ...(refused ? { refused } : {}),
+          }),
+          abortSignal: withTimeout(o.signal, ctx.config.llmTimeoutMs ?? 0),
+        })
+      const r = await withRetry(
+        () =>
+          withReasoningRoom(ctx.config, 'replanner', once, (err, wasted) =>
+            reasoningCut(ctx, 'replan', err, wasted),
+          ),
+        { maxRetries: ctx.config.llmMaxRetries ?? 2, ...(o.signal ? { signal: o.signal } : {}) },
+      )
+      ctx.emit({ type: 'usage', phase: 'replan', usage: normalizeUsage(r.usage) })
+      edit = r.object as IGraphEdit
+    } catch (err) {
+      if (o.signal?.aborted) throw err
+      const wasted = usageOfError(err)
+      if (wasted) ctx.emit({ type: 'usage', phase: 'replan', usage: wasted })
+      // An editor that fails is "keep": the run goes on, and says so.
+      ctx.emit({
+        type: 'error',
+        error: err instanceof Error ? err : new Error(String(err)),
+        phase: 'replan',
+      })
+      return undefined
+    }
+    if (edit.mode === 'keep') return undefined
+    if (edit.mode === 'finish') {
+      snap.revisions?.push({
+        atWave: view.wave,
+        version: versionNow(),
+        finish: true,
+        reason: edit.reason,
+      })
+      announce({ ...edit, ops: [] }, trigger, 'applied')
+      await o.onRevision()
+      return { finish: true, reason: edit.reason }
+    }
+    const applied = applyGraphEdit(current, edit.ops ?? [], {
+      visited: view.visits,
+      resources: o.resources,
+      settings: o.settings,
+    })
+    for (const message of applied.warnings) {
+      ctx.emit({ type: 'log', level: 'warn', message: `[orchestrator] ${message}` })
+    }
+    const issues = applied.issues.map((i) => i.message)
+    if (graphSecretKind(edit.reason))
+      issues.push('the reason of the edit looks like it holds a secret')
+    if (!(edit.ops ?? []).length) issues.push('an edit with no operations')
+    if (issues.length) {
+      refused = issues
+      announce(edit, trigger, 'refused', { issues })
+      return undefined
+    }
+    const widens = graphEditWidens(current, applied.graph, applied.enqueue, o.resources, o.settings)
+    const tainted = o.untrustedSince.size > 0
+    const diff = renderGraphDiff(graphDiff(current, applied.graph))
+    if (widens.length || tainted) {
+      announce(edit, trigger, 'pending-approval', {
+        diff,
+        ...(widens.length ? { widens } : {}),
+        ...(tainted ? { tainted } : {}),
+      })
+      try {
+        await ctx.approval?.gate(
+          'orchestrator.edit',
+          {
+            reason: edit.reason,
+            diff,
+            ...(widens.length ? { widens } : {}),
+            ...(tainted ? { tainted, after: [...o.untrustedSince] } : {}),
+          },
+          { readOnly: false, ...(o.signal ? { signal: o.signal } : {}) },
+        )
+      } catch (err) {
+        if (o.signal?.aborted) throw err
+        refused = [`the edit was not allowed: ${errorMessage(err)}`]
+        announce(edit, trigger, 'refused', { issues: refused, diff })
+        return undefined
+      }
+    }
+    const definition = graphToPipeline(applied.graph, o.settings) as PipelineDefinition
+    const version = versionNow() + 1
+    snap.versions?.push({
+      version,
+      graph: applied.graph,
+      ops: edit.ops ?? [],
+      reason: edit.reason,
+      trigger,
+      atWave: view.wave,
+      by: 'editor',
+    })
+    snap.revisions?.push({
+      atWave: view.wave,
+      version,
+      definition,
+      ...(applied.enqueue.length ? { enqueue: applied.enqueue } : {}),
+      reason: edit.reason,
+    })
+    current = applied.graph
+    refused = undefined
+    o.untrustedSince.clear()
+    announce(edit, trigger, 'applied', { graph: applied.graph, definition, diff })
+    await o.onRevision()
+    return {
+      definition,
+      ...(applied.enqueue.length ? { enqueue: applied.enqueue } : {}),
+      reason: edit.reason,
+    }
+  }
 }

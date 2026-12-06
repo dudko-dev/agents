@@ -504,6 +504,9 @@
     d.ts in dist when it starts, so a d.ts from another block can vanish. The same determinism test
     resolves the subpath through `exports`, checks the built files import / require nothing (a
     chunk counts) and runs them in the sandbox. Docs: README ("Running the graph yourself").
+    The engine's `revise` hook (a reviser at each wave's boundary, `PipelineNodeOutput.failed`,
+    `pipeline.revised`, the skip reason `'removed'`) is additive: without it the engine is what it
+    was; the determinism test runs a reviser in the sandbox.
   - `orchestrator.ts` + `orchestrator-shared.ts` (`config.mode: 'orchestrator'` / `'auto'`,
     `config.orchestrator`): the planner ("You are the Orchestrator") writes a GRAPH
     (`GraphPlanSchema`, no `maxItems`), the shared file (pure, no imports; a COPY of the browser
@@ -513,7 +516,11 @@
     share, never an orchestrator - `mode` is stripped from helpers' configs), a subagent worker runs
     through its tool. One repair, then `orchestrator.fallback` and the plan loop. Visits are trace
     steps and checkpoints (`IRunSnapshot.orchestrator`); a resume answers them in order. Node runs
-    are not journaled. `tests/orchestrator-loop.test.ts` over the scripted endpoint. Privilege
+    are not journaled. `tests/orchestrator-loop.test.ts` over the scripted endpoint. Edits while it
+    runs: `createGraphReviser` ("You are the Graph Editor") on the engine's `revise` hook,
+    `applyGraphEdit` / `graphEditWidens` in the shared file, a widening or tainted edit through
+    the approval gate as `orchestrator.edit`, replayed on resume by wave
+    (`tests/orchestrator-edits.test.ts`). Privilege
     boundary: every guard has a test and a mutation check.
   - `tiers.ts` (`config.executorTiers` / `config.escalation`, the pure rules: `pickTier` - the
     planner's `complexity`, else `standard`; a missing tier falls back to the nearest configured one,

@@ -19,6 +19,7 @@ const nodeOf = (info: CallInfo): string | undefined =>
   /You are the node "([^"]+)"/.exec(info.user)?.[1]
 const callOf = (info: CallInfo): string => {
   if (info.system.includes('You are the Orchestrator')) return 'orchestrator'
+  if (info.system.includes('You are the Graph Editor')) return 'editor'
   if (info.system.includes('You are the Triage')) return 'triage'
   if (info.system.includes('You are the Router')) return 'route'
   const stage = stageOf(info)
@@ -56,6 +57,7 @@ const script = (graph: unknown, own: (info: CallInfo) => string | undefined = ()
     if (text !== undefined) return { text }
     const call = callOf(info)
     if (call === 'orchestrator') return { text: JSON.stringify(graph) }
+    if (call === 'editor') return { text: JSON.stringify({ mode: 'keep', reason: 'fine' }) }
     if (call === 'route') {
       routes += 1
       return {
@@ -127,6 +129,7 @@ test('orchestrator: the graph runs on the engine - nodes, a review loop, the ans
     'node:write',
     'node:review',
     'route',
+    'editor',
     'node:write',
     'node:review',
     'route',
@@ -241,6 +244,7 @@ test('orchestrator: a resume answers the finished visits from the checkpoint', a
   assert.deepEqual(scripted.calls.map(callOf), [
     'node:review',
     'route',
+    'editor',
     'node:write',
     'node:review',
     'route',
@@ -249,4 +253,127 @@ test('orchestrator: a resume answers the finished visits from the checkpoint', a
   ])
   assert.equal(ofType(events, 'orchestrator.graph').length, 1)
   assert.equal(result.trace.length, 6)
+})
+
+// ── edits while the graph runs ───────────────────────────────────────────
+
+const BUILD = {
+  thought: 'Build, then ship.',
+  entry: 'build',
+  nodes: [
+    { id: 'build', role: 'Builds', instructions: 'Build it.' },
+    { id: 'ship', role: 'Ships', instructions: 'Ship it.' },
+  ],
+  edges: [{ from: 'build', to: 'ship' }],
+}
+const fixer = (tools?: string[]) => ({
+  mode: 'edit',
+  reason: 'build failed: a fixer, then ship',
+  ops: [
+    {
+      op: 'add_node',
+      node: { id: 'fixer', role: 'Fixes', instructions: 'Fix it.', ...(tools ? { tools } : {}) },
+    },
+    { op: 'add_edge', from: ['fixer'], to: 'ship' },
+    { op: 'enqueue', id: 'fixer', from: ['build'] },
+  ],
+})
+const editScript = (edit: unknown) => {
+  let failed = false
+  return (info: CallInfo): Reply => {
+    if (info.system.includes('You are the Graph Editor')) return { text: JSON.stringify(edit) }
+    const call = callOf(info)
+    if (call === 'orchestrator') return { text: JSON.stringify(BUILD) }
+    if (call === 'node:build' && !failed) {
+      failed = true
+      return { text: '[BLOCKER] the builder is down' }
+    }
+    if (call.startsWith('node:')) return { text: `${call.slice(5)} done.` }
+    return { text: 'The synthesized answer.' }
+  }
+}
+const editorCalls = (r: { infos: CallInfo[] }) =>
+  r.infos.filter((i) => i.system.includes('You are the Graph Editor')).length
+
+test('edits: a failed visit asks the editor; its edit is applied by the engine', async () => {
+  const r = await run(editScript(fixer()))
+  assert.equal(editorCalls(r), 1)
+  assert.deepEqual(
+    ofType(r.events, 'orchestrator.edit').map((e) => [e.status, e.trigger, e.version]),
+    [['applied', 'failure', 2]],
+  )
+  assert.equal(ofType(r.events, 'pipeline.revised').length, 1)
+  assert.deepEqual(
+    ofType(r.events, 'pipeline.node.finished').map((e) => `${e.nodeId}${e.failed ? '!' : ''}`),
+    ['build!', 'fixer', 'ship'],
+  )
+  const last = r.snapshots.at(-1) as RunSnapshot
+  assert.equal(last.orchestrator?.versions?.length, 1)
+  assert.equal(r.result.trace[0].blocked, true)
+})
+
+test('edits: a widening edit asks under ask-writes; no means refused - autopilot never asks', async () => {
+  const save = defineTool({
+    description: 'Save',
+    inputSchema: z.object({}),
+    execute: async () => 'ok',
+  })
+  const asked: string[] = []
+  const no = await run(editScript(fixer(['save'])), {
+    tools: { ...tools(), save },
+    toolApproval: {
+      mode: 'ask-writes',
+      onRequest: (req) => {
+        asked.push(req.toolName)
+        return { approved: false }
+      },
+    },
+  })
+  assert.deepEqual(asked, ['orchestrator.edit'])
+  assert.deepEqual(
+    ofType(no.events, 'orchestrator.edit').map((e) => e.status),
+    ['pending-approval', 'refused'],
+  )
+  assert.equal(ofType(no.events, 'pipeline.revised').length, 0)
+  const auto = await run(editScript(fixer(['save'])), {
+    tools: { ...tools(), save },
+    toolApproval: {
+      mode: 'autopilot',
+      onRequest: (req) => {
+        asked.push(req.toolName)
+        return { approved: false }
+      },
+    },
+  })
+  assert.equal(asked.length, 1, 'autopilot asked nothing')
+  assert.equal(ofType(auto.events, 'pipeline.revised').length, 1)
+})
+
+test('edits: a resume replays the applied edits at their waves, never asking the editor', async () => {
+  const first = await run(editScript(fixer()))
+  const at = first.snapshots.find(
+    (s) =>
+      s.status === 'executing' &&
+      s.orchestrator?.versions?.length === 1 &&
+      s.orchestrator.visits.length === 1,
+  ) as RunSnapshot
+  assert.ok(at)
+  const scripted = scriptedModel(editScript({ mode: 'keep', reason: 'not asked' }))
+  const agent = await createAgent({
+    model: scripted.model,
+    toolMode: 'native',
+    tools: tools(),
+    persistence: { loadRun: async () => structuredClone(at) },
+  })
+  const events: AgentEvent[] = []
+  await agent.run('', { resumeFromRunId: at.runId, onEvent: (e) => void events.push(e) })
+  assert.equal(editorCalls({ infos: scripted.calls }), 0)
+  assert.deepEqual(
+    scripted.calls.map(callOf).filter((c) => c.startsWith('node:')),
+    ['node:fixer', 'node:ship'],
+  )
+  assert.deepEqual(
+    ofType(events, 'orchestrator.edit').map((e) => [e.status, e.version]),
+    [['applied', 2]],
+  )
 })

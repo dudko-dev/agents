@@ -1,6 +1,6 @@
 import type { CleanPageContext } from '../page-context-shared.js'
 import type { IPlan, IPlanStep, IStepResult, IUsage } from './loop-types.js'
-import type { IGraphPlan } from './orchestrator-shared.js'
+import type { IGraphPlan, IGraphVersion } from './orchestrator-shared.js'
 import type { PipelineDefinition } from '../pipeline/engine.js'
 
 /**
@@ -282,9 +282,28 @@ export const refuseServerOnlyRunOptions = (opts: object): void => {
 
 /** What a run in the Orchestrator mode keeps in its snapshot. */
 export interface OrchestratorSnapshot {
+  /** The planner's graph and its definition: a resume starts the engine from them. */
   graph: IGraphPlan
   definition: PipelineDefinition
   visits: GraphVisitRecord[]
+  /**
+   * The versions after the planner's (applied edits), and what the engine was handed for each, by
+   * the wave it was applied before: a resume hands them again at the same waves.
+   */
+  versions?: IGraphVersion[]
+  revisions?: GraphRevisionRecord[]
+  /** The last wave boundary the run passed: up to it a resume replays, never asking the editor. */
+  wave?: number
+}
+
+/** An applied edit as the engine was handed it. */
+export interface GraphRevisionRecord {
+  atWave: number
+  version: number
+  definition?: PipelineDefinition
+  enqueue?: { nodeId: string; from: string[] }[]
+  finish?: boolean
+  reason?: string
 }
 
 /** A finished visit of a node: a resume answers it from here instead of running it again. */
@@ -294,4 +313,8 @@ export interface GraphVisitRecord {
   text: string
   route?: string
   reason?: string
+  /** The visit failed (the graph's editor was asked). */
+  failed?: string
+  /** Tools it called that read what the run does not control (an edit after it is tainted). */
+  untrusted?: string[]
 }

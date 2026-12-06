@@ -1703,6 +1703,16 @@ runs it with a node runner of the core's own. Decisions:
   answers in order, so the snapshot's finished visits answered in order bring it back to where it
   stopped; the visit in flight runs again. The node's own calls are not journaled (Node): the
   granularity is the visit.
+- **Edits go through the engine, additively.** The engine gained one optional hook, `revise`, asked
+  at a wave's boundary (nothing in flight), and a runner's `failed` answer; its answer is one more
+  input of a deterministic run, so the determinism test runs it in the sandbox and a resume replays
+  it from the record. Without the hook the engine is what it was. The editor writes OPERATIONS, not
+  a new graph: shorter, a diff by construction, and each checked on its own. A node that has run is
+  frozen (the owner's decision): history is never rewritten, so a visit and the node it ran on
+  always agree.
+- **Which edits are asked follows the run's approval mode** (the owner's decision): an edit that
+  only narrows changes nothing a person agreed to and is not asked; one that widens - or follows
+  untrusted input - is a write, asked as the call `orchestrator.edit` where writes are asked.
 - **`mode: 'auto'`** adds a third answer to the triage ("graph"), with separate prompts and schema,
   so `planning: 'auto'` sends what it always did.
 

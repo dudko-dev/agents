@@ -1369,8 +1369,15 @@ model's text, so everything about it only NARROWS what the agent already has:
   package's `looksLikeSecret`), and the graph is repaired once or the run falls back to the plan.
 - **A node's answer is data.** It is handed to the next node as that node's input, under the
   engine's own framing; tool approval inside a node works exactly as in the run.
-- Every guard has a test (the Node sibling's `tests/orchestrator.test.ts`, which also compares the
-  shared file byte for byte) and a mutation check.
+- **Edits only narrow, or are asked.** The graph editor works under the same rules (`applyGraphEdit`):
+  names from the catalogue, a node that has run frozen, `maxTotalNodes`, `maxEdits`, visits ≤ the
+  ceiling, the checks of a planned graph, no secret in the edit or its reason. An edit that widens
+  what the run does, or follows a visit that read untrusted input (tainted), is the call
+  `orchestrator.edit` at the run's tool approval: under `'autopilot'` it is not asked (the owner's
+  choice for that mode), under `'read-only'` refused, otherwise asked with its diff. The editor sees
+  the nodes' last answers fenced as data, never their raw tool results.
+- Every guard has a test (the Node sibling's `tests/orchestrator.test.ts` and `tests/orchestrator-edits.test.ts`,
+  which also compare the shared file byte for byte) and a mutation check.
 
 ## Pipelines: a definition is data
 

@@ -229,6 +229,8 @@ interface IStep {
   // Add an abort listener that throws (only where a throwing listener is not the platform's
   // uncaught error: the sandbox without AbortController).
   throwing?: boolean
+  // Fail by saying so (`PipelineNodeOutput.failed`, with a reviser).
+  failed?: string
 }
 
 interface IScenario {
@@ -237,6 +239,8 @@ interface IScenario {
   script: Record<string, IStep>
   onAbort?: 'reject' | 'resolve'
   abortBefore?: boolean
+  // A reviser (`revise`): its answer by the wave about to start; it takes `turns` turns to answer.
+  revisions?: Record<string, { revision: unknown; turns?: number }>
 }
 
 // Runs one scenario on `engine` and describes everything that happened as JSON: the result or the
@@ -314,8 +318,24 @@ async function drive(engine: IEngine, scenarioJson: string): Promise<string> {
       text: step.text ?? `${key} output`,
       ...(step.route ? { route: step.route } : {}),
       ...(step.usage ? { usage: step.usage } : {}),
+      ...(step.failed ? { failed: step.failed } : {}),
     }
   }
+  const revise = scenario.revisions
+    ? async (view: {
+        wave: number
+        version: number
+        failed: { nodeId: string }[]
+        pending: { nodeId: string }[]
+      }) => {
+        log.push(
+          `revise before wave ${view.wave} (v${view.version}) failed [${view.failed.map((f) => f.nodeId).join(',')}] pending [${view.pending.map((p) => p.nodeId).join(',')}]`,
+        )
+        const at = (scenario.revisions as NonNullable<IScenario['revisions']>)[String(view.wave)]
+        for (let turn = 0; turn < (at?.turns ?? 0); turn++) await null
+        return at?.revision
+      }
+    : undefined
 
   let outcome: unknown
   try {
@@ -327,6 +347,7 @@ async function drive(engine: IEngine, scenarioJson: string): Promise<string> {
         signal,
         onEvent: (event) => events.push(event),
         ...(scenario.onAbort ? { onAbort: scenario.onAbort } : {}),
+        ...(revise ? { revise: revise as never } : {}),
       },
     )
     outcome = { result }
@@ -438,6 +459,70 @@ const SCENARIOS: Record<string, IScenario> = {
   'an abort, rejected': {
     definition: everything,
     script: { log: { watch: true, turns: 4 }, polish: { abort: true } },
+  },
+  // A reviser: build fails at wave 1 and is answered by a new graph (a "check" node after it,
+  // the "ship" node removed while it waits); then "extra" is enqueued from plan's output.
+  'revised mid-run': {
+    definition: {
+      version: 1,
+      entry: 'plan',
+      nodes: [{ id: 'plan' }, { id: 'build' }, { id: 'side' }, { id: 'ship' }],
+      edges: [
+        { from: 'plan', to: 'build' },
+        { from: 'plan', to: 'side' },
+        { from: 'side', to: 'ship' },
+      ],
+      limits: { maxNodeVisits: 3, maxRuns: 20 },
+    },
+    script: { 'build#1': { failed: 'compile error', turns: 1 }, side: { turns: 2 } },
+    revisions: {
+      '2': {
+        turns: 2,
+        revision: {
+          reason: 'build failed: rebuild, then check',
+          definition: {
+            version: 1,
+            entry: 'plan',
+            nodes: [
+              { id: 'plan' },
+              { id: 'build' },
+              { id: 'side' },
+              { id: 'check' },
+              { id: 'extra' },
+            ],
+            edges: [
+              { from: 'plan', to: 'build' },
+              { from: 'plan', to: 'side' },
+              { from: 'build', to: 'check' },
+            ],
+            limits: { maxNodeVisits: 3, maxRuns: 20 },
+          },
+          enqueue: [
+            { nodeId: 'build', from: ['plan'] },
+            { nodeId: 'extra', from: ['plan'] },
+          ],
+        },
+      },
+    },
+  },
+  'a failure no revision answers': {
+    definition: {
+      version: 1,
+      entry: 'a',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ from: 'a', to: 'b' }],
+    },
+    script: { a: { failed: 'nope' } },
+    revisions: {},
+  },
+  'a failure said without a reviser': {
+    definition: {
+      version: 1,
+      entry: 'a',
+      nodes: [{ id: 'a' }, { id: 'b' }],
+      edges: [{ from: 'a', to: 'b' }],
+    },
+    script: { a: { failed: 'said, not thrown' } },
   },
   'aborted before it starts': {
     definition: everything,
@@ -579,6 +664,45 @@ test('determinism: a run in the sandbox is the run here, with or without DOMExce
     name: 'AbortError',
     message: 'Aborted',
   })
+  const revised = parsed('revised mid-run')
+  assert.equal(revised.outcome.error, undefined)
+  assert.deepEqual(
+    revised.log.filter((l) => l.startsWith('revise')),
+    [
+      'revise before wave 1 (v1) failed [] pending [build,side]',
+      'revise before wave 2 (v1) failed [build] pending [ship]',
+      'revise before wave 3 (v2) failed [] pending [check]',
+      'revise before wave 4 (v2) failed [] pending []',
+    ],
+  )
+  assert.ok(revised.log.includes('start build#2 from [plan]'), 'enqueued from a finished visit')
+  assert.ok(revised.log.includes('start extra#1 from [plan]'))
+  assert.ok(!revised.log.some((l) => l.startsWith('start ship')), 'removed while it waited')
+  assert.deepEqual(
+    revised.events
+      .filter((e) => e.type === 'pipeline.node.skipped' || e.type === 'pipeline.revised')
+      .map((e) => e.type),
+    ['pipeline.revised', 'pipeline.node.skipped'],
+  )
+  assert.deepEqual(Object.keys(revised.outcome.result?.outputs ?? {}).sort(), [
+    'build',
+    'check',
+    'extra',
+    'plan',
+    'side',
+  ])
+  assert.deepEqual(parsed('a failure no revision answers').outcome.error, {
+    name: 'PipelineNodeError',
+    message: 'Pipeline node "a" failed (visit 1): nope',
+    nodeId: 'a',
+    visit: 1,
+    cause: 'nope',
+  })
+  // Without a reviser a failure said as a result is a throw.
+  assert.equal(
+    (parsed('a failure said without a reviser').outcome.error as { cause?: string }).cause,
+    'said, not thrown',
+  )
   const before = parsed('aborted before it starts')
   assert.equal(before.outcome.result?.runs, 0)
   assert.deepEqual(before.log, [])
