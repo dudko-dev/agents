@@ -534,9 +534,14 @@ appFullscreen appDownloads appSampling>`, `useMcpAppHost({ downloads, sampling, 
   another one with no run under way - a saved chat, a replayed session; never a new chat's first
   turn): its parts come in after the first drawing with no run (a picture read from the workspace,
   file chips), and are followed until the person touches the transcript (a press, the wheel, a key,
-  the focus into it or into a frame - `focusin`, the window's `blur`) or 10 s pass - without it the
+  the focus into it or into a frame - `focusin`, the window's `blur`, a scrolling key on the page) or
+  10 s pass - without it the
   chat opened at its end and was left above it (`apps/app/e2e/restore.spec.ts`, pictures made late
-  on purpose; mutation-checked).
+  on purpose; mutation-checked). While it settles no move up is taken for the person's - not in
+  `followsAfterResize`, not in a scroll event (which puts the view back to the end): a part laid out
+  shorter for a moment between two frames (a chip gone, its picture not decoded yet, the layout
+  read meanwhile) holds the position to the shorter transcript, and once it grew back that looked
+  like a move up - the chat was left above its end for good (the same spec, deterministically).
   What they read is then kept in place
   by an anchor of the hook's own (the browser's scroll anchoring is turned off on the element:
   Safari has none, and one keeper behaves the same everywhere): several marks - the smallest elements

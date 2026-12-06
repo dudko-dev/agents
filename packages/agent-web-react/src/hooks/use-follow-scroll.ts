@@ -3,6 +3,7 @@ import {
   composedContains,
   deepElementFromPoint,
   endGap,
+  eventTargetOf,
   followsAfterResize,
   followsAfterScroll,
   type ScrollMeasure,
@@ -47,6 +48,9 @@ const anchorOf = (el: HTMLElement): Anchor | undefined => {
   return marks.length ? { marks, top: el.scrollTop } : undefined
 }
 
+/** Keys that scroll a scroller (the person's own doing). */
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '])
+
 /** How long the parts of a conversation just opened are followed, at most (ms). */
 const OPENED_SETTLE_MS = 10_000
 
@@ -78,7 +82,10 @@ const OPENED_SETTLE_MS = 10_000
  * the files it names, an app's frame: until the person touches the transcript (a press, the
  * wheel, a key, the focus into it or into a frame - the window's blur) or `OPENED_SETTLE_MS`
  * pass, those are followed too. Without it the chat opened at its end and was left above it one
- * frame later, its last message under the message box.
+ * frame later, its last message under the message box. Until then, a view found above the end
+ * - when a part changed size, or in a scroll event - is not taken for a move of the person's
+ * (they have not touched it): the browser held the position to a transcript laid out shorter for
+ * a moment.
  */
 export const useFollowScroll = (
   ref: RefObject<HTMLElement | null>,
@@ -113,8 +120,14 @@ export const useFollowScroll = (
     const keep = (render: boolean) => {
       const now = measure(el)
       const before = last.current
-      // A move of the person's whose scroll event has not come yet is theirs all the same.
-      if (before) following.current = followsAfterResize(following.current, before, now)
+      // A move of the person's whose scroll event has not come yet is theirs all the same - but
+      // not while what was opened settles: they have not touched the transcript, so a view above
+      // the end is the browser's. A part laid out shorter between two frames (a picture's chip
+      // gone, the picture not decoded yet - laid out because something read the layout) held the
+      // position to the shorter transcript; the picture drawn, that looked like a move up, and the
+      // chat was left above its end for good.
+      if (before && !settling.current)
+        following.current = followsAfterResize(following.current, before, now)
       if (following.current) {
         if (
           render ||
@@ -152,8 +165,13 @@ export const useFollowScroll = (
     const onScroll = () => {
       const now = measure(el)
       const was = following.current
-      following.current = followsAfterScroll(was, last.current ?? now, now)
-      last.current = now
+      // While what was opened settles the person has not touched the transcript (any touch
+      // ends the settling): a move up is the browser's - the position held to a transcript laid
+      // out shorter for a moment, whose scroll event comes after it grew back (to the same
+      // height, no part reports a new size) - and the view goes back to the end.
+      if (!settling.current) following.current = followsAfterScroll(was, last.current ?? now, now)
+      else if (following.current) toEnd()
+      last.current = measure(el)
       anchor.current = following.current ? undefined : anchorOf(el)
     }
     el.addEventListener('scroll', onScroll, { passive: true })
@@ -167,11 +185,22 @@ export const useFollowScroll = (
     for (const type of TOUCHES) el.addEventListener(type, touched, { capture: true, passive: true })
     const view = el.ownerDocument.defaultView
     view?.addEventListener('blur', touched)
+    // A key that scrolls the transcript while the focus is on no field of the page (the page's
+    // body has it: the transcript's own `keydown` is not called).
+    const scrollKey = (event: KeyboardEvent) => {
+      // The element the key went to, inside a shadow root too (the window sees the host).
+      const target = eventTargetOf(event) as HTMLElement | null
+      if (target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName ?? ''))
+        return
+      if (SCROLL_KEYS.has(event.key)) touched()
+    }
+    view?.addEventListener('keydown', scrollKey, { capture: true, passive: true })
 
     const restore = () => {
       el.removeEventListener('scroll', onScroll)
       for (const type of TOUCHES) el.removeEventListener(type, touched, { capture: true })
       view?.removeEventListener('blur', touched)
+      view?.removeEventListener('keydown', scrollKey, { capture: true })
       if (anchoring) el.style.setProperty('overflow-anchor', anchoring)
       else el.style.removeProperty('overflow-anchor')
     }
