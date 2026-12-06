@@ -515,7 +515,7 @@ its own.
   onnxruntime-web (MIT; the app's own dependency, the same dev build transformers.js names) in a
   worker of the app's own (`device-models.worker.ts`, lazy - `LAZY_WORKER_ENTRY`, not in the shell).
   Sizes - here, in the README and in Settings, as `formatBytes` says every size of the app: a kB
-  is 1,024 bytes and a MB 1,048,576, as Chrome's and Firefox's storage pages count (`MB` in
+  is 1,024 bytes, a MB 1,048,576 and a GB 1,024 MB (from 1,024 MB on a size is said in GB, one decimal), as Chrome's and Firefox's storage pages count (`MB` in
   `models.ts`; Safari's settings count by thousands, about 5 % more) - of the build (2026-11-30):
   the worker 15.7 kB, transformers.js with the runtime's JS a chunk of 525 kB (146 kB
   gzip), the WebAssembly 13.6 MB (3.5 MB gzip): 14.1 MB in all (`RUNTIME_BYTES`, what the consent

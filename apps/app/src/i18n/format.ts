@@ -49,20 +49,26 @@ export const formatTokens = (locale: string, tokens: number): string =>
 export const formatDateTime = (locale: string, ms: number): string =>
   new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(ms)
 
-/** A file's size the way a person reads it: bytes, kB or MB in the locale's own form. */
+/**
+ * A file's size the way a person reads it: bytes, kB, MB or GB in the locale's own form - every
+ * step 1,024 of the one before (as Chrome's and Firefox's storage pages count), so a size never
+ * reads as four digits of MB: 1,024 MB and over is GB ("2.1 GB").
+ */
 export const formatBytes = (locale: string, bytes: number): string => {
   const [value, unit] =
     bytes < 1024
       ? [bytes, 'byte']
-      : bytes < 1024 * 1024
+      : bytes < 1024 ** 2
         ? [bytes / 1024, 'kilobyte']
-        : [bytes / 1024 / 1024, 'megabyte']
+        : bytes < 1024 ** 3
+          ? [bytes / 1024 ** 2, 'megabyte']
+          : [bytes / 1024 ** 3, 'gigabyte']
   return new Intl.NumberFormat(locale, {
     style: 'unit',
     unit,
     // Bytes in full: the short form is "25 byte" in English (and "byte" in Japanese) - the long
-    // one is "25 bytes", "25 байт", "25 バイト". kB and MB stay short.
+    // one is "25 bytes", "25 байт", "25 バイト". kB, MB and GB stay short.
     unitDisplay: unit === 'byte' ? 'long' : 'short',
-    maximumFractionDigits: unit === 'megabyte' ? 1 : 0,
+    maximumFractionDigits: unit === 'megabyte' || unit === 'gigabyte' ? 1 : 0,
   }).format(value)
 }

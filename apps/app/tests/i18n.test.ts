@@ -163,6 +163,12 @@ test('sizes: bytes are written in full ("25 bytes", not "25 byte"), kB and MB sh
   assert.equal(formatBytes('ru', 25), '25 байт')
   assert.equal(formatBytes('en', 2048), '2 kB')
   assert.equal(formatBytes('en', 1.5 * 1024 * 1024), '1.5 MB')
+  // GB from 1,024 MB on, one decimal, the same base - never four digits of MB.
+  assert.equal(formatBytes('en', 1023.9 * 1024 * 1024), '1,023.9 MB')
+  assert.equal(formatBytes('en', 1024 ** 3), '1 GB')
+  assert.equal(formatBytes('en', 2_262_920_192), '2.1 GB')
+  assert.equal(formatBytes('en', 3_432 * 1024 * 1024), '3.4 GB')
+  assert.equal(formatBytes('ru', 2_262_920_192), '2,1 ГБ')
 })
 
 describe('the chat labels', () => {
