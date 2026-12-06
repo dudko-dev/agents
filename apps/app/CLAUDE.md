@@ -239,7 +239,7 @@ its own.
 - **Consent as the core does it.** `toolApproval` defaults to `ask-writes`: `run_js` is a write
   for consent, so it asks (the card shows the code), and so do `fs_write`, `fs_delete` and every
   MCP tool; `run_sql` / `sql_tables` are read-only (one in-memory database per run, nothing
-  outside it). Seven tools run WITHOUT a card, by the core's `toolApproval.rules`
+  outside it). Eight tools run WITHOUT a card, by the core's `toolApproval.rules`
   (`src/agent/consent.ts`, exact names, `'allow'`): `generate_image` (a new file in `/media`,
   never over an existing one, at most 4 a run, only with an image model the person picked),
   `pdf_to_markdown` / `vectorize_image` (a file derived from one of the workspace) - but when
@@ -248,7 +248,8 @@ its own.
   own memory: `remember_fact` / `forget_fact` (a note in the app's store on this device, checked
   by `checkFact`) and the core's notebook `save_skill` / `forget_skill` (a lesson in the app's
   lesson store, checked by the core and by `checkLesson`) - the owner's choice ("it is local"):
-  each shown as a card in the answer with Undo. A rule wins over the
+  each shown as a card in the answer with Undo - and `make_voice` (a voice from the person's own
+  recording in this chat, at their request; its guard is `PersonClips`). A rule wins over the
   mode, so `generate_image` is not asked under "Ask always" and runs under "Read only" too (the
   core has no per-mode rule: a proposal). Do not weaken the default, and do not add a name or a
   glob to the rules: `tests/consent.test.ts` pins the list and that `run_js` / `fs_write` /
@@ -1528,13 +1529,20 @@ pnpm nx typecheck app && pnpm nx format:check app
     fetch `guardedFetch` of that base, the key ONLY when it is the server itself
     (`localVoiceKeyOf`; else `withoutAuthorization`). Voices: OpenAI's six names plus
     `settings.ownVoices` (`voice-clone/own.ts`, `parseOwnVoices`; `providerVoice(…, own)` takes
-    them for `local` only). `voice-clone/server.ts`: `createServerVoice` - THE CONSENT GATE
-    (`consent !== true` → `VoiceConsentError` before anything, a security boundary) - then the
-    name / clip checks, then vLLM-Omni's `POST /audio/voices` or Chatterbox TTS API's
-    `POST /voices`; `deleteServerVoice` (404 = gone; `named` sends nothing). `voice-clone/clips.ts`:
-    the clip kept only on the person's choice, `STORAGE.voices` (in `DATABASES`, never a backup).
-    UI `ui/settings/OwnVoices.tsx` (the controls disabled until the consent is ticked; unticking
-    drops the clip). `withReadFallback` (`agent/voice.ts`): `VoiceServerUnreached`
+    them for `local` only). `voice-clone/server.ts`: `createServerVoice` (name / clip checks, then
+    vLLM-Omni's `POST /audio/voices` or Chatterbox TTS API's `POST /voices`; `consent` says where it
+    was asked) and `deleteServerVoice` (404 = gone; `named` sends nothing). THE CONSENT is the
+    person's own action (the owner's call, 2026-12-06: "a recording in the chat plus an explicit
+    instruction is enough"): Settings says one plain line, nothing to tick; in the chat
+    `make_voice` (`voice-clone/tool.ts`, in `CONSENT_RULES`, mounted only with the local server
+    connected, never a helper's) takes ONLY a clip of `PersonClips` (`person-clips.ts`: noted by
+    `ChatRoute`'s `run` from the person's own message as it is sent - its chat, path and SHA-256 -
+    and checked again at the call: another chat's, a tool's / a page's / an MCP server's file, or
+    the person's changed since are refused before anything is read or sent - a security boundary);
+    its result carries the record and `ChatScreen` shows it (`voice-made`, `own.madeRecord`).
+    `settings.voiceApi` (Settings' "How") is what it uses. `voice-clone/clips.ts`: the clip kept
+    only on the person's choice, `STORAGE.voices` (in `DATABASES`, never a backup). UI
+    `ui/settings/OwnVoices.tsx`. `withReadFallback` (`agent/voice.ts`): `VoiceServerUnreached`
     (`[provider local no-answer]`) before anything was heard → the device's voice, said once
     (`voice.readFallback`). Guards: `tests/voice-clone.test.ts` (10 mutation checks in the PR),
     `e2e/voice-clone.spec.ts` (`LSVOICE_RENDERS=<dir>`). `LISTING_SCHEMA` 7.

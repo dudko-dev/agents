@@ -457,10 +457,10 @@ const sv: Catalog = {
   'own.nameHint':
     'Bokstäver, siffror, mellanslag, punkter, bindestreck eller understreck; upp till 40.',
   'own.errTaken': 'Du har redan en röst med det namnet.',
-  'own.consent':
-    'Det här är min egen röst, eller så har den som talar gett mig lov att kopiera sin.',
-  'own.consentFirst':
-    'Kryssa först i rutan ovan: innan dess spelas ingenting in och skickas ingenting.',
+  'own.consent': 'Använd bara din egen röst, eller en vars ägare har gett dig lov att kopiera den.',
+  'own.chatHint':
+    'Eller i chatten: spela in ett röstmeddelande eller bifoga en ljudfil och be om ”gör min röst av det här”.',
+  'own.madeRecord': 'Rösten {name} gjord av din inspelning på {server}.',
   'own.record': 'Spela in',
   'own.stop': 'Stoppa',
   'own.pick': 'Välj en ljudfil',

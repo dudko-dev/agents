@@ -13,16 +13,23 @@ import {
 } from '../src/providers/local.ts'
 import { CLIP_LIMITS, MAX_OWN_VOICES, parseOwnVoices } from '../src/voice-clone/own.ts'
 import {
-  VoiceConsentError,
   VoiceInputRefused,
   createServerVoice,
   deleteServerVoice,
 } from '../src/voice-clone/server.ts'
+import { PersonClips, isAudioType } from '../src/voice-clone/person-clips.ts'
+import {
+  MAKE_VOICE_TOOL,
+  createVoiceTools,
+  madeVoiceOf,
+  type VoiceToolDeps,
+} from '../src/voice-clone/tool.ts'
+import type { OwnVoice } from '../src/voice-clone/own.ts'
 
 /**
- * "A voice of your own" (Settings → Voice): a voice made on the person's OWN server from their
- * clip, read aloud with. The consent gate (nothing at all is sent before the person confirmed the
- * voice is theirs or that they may use it), where the clip goes (the voice server only - the
+ * "A voice of your own" (Settings → Voice, or `make_voice` in the chat): a voice made on the
+ * person's OWN server from their clip, read aloud with. The chat's guard (only a recording the
+ * person sent in this chat, unchanged), where the clip goes (the voice server only - the
  * key only to the server itself), the two server shapes (vLLM-Omni, Chatterbox TTS API), the
  * speech model of the listing, the voices a reading may use, and the fallback to the device's
  * voice when the server does not answer.
@@ -48,48 +55,143 @@ const recorder = (
 const authOf = (init?: RequestInit) => new Headers(init?.headers).get('authorization')
 const formOf = (init?: RequestInit) => init?.body as FormData
 
-describe('the consent gate: nothing is sent before the person confirms', () => {
-  for (const api of ['vllm', 'chatterbox'] as const)
-    test(`${api}: without the consent, no request at all - with it, one`, async () => {
-      const { calls, fetchImpl } = recorder()
-      for (const consent of [false, 'true', 1, undefined, null] as unknown[])
-        await assert.rejects(
-          createServerVoice({
-            credential: { baseUrl: BASE },
-            api,
-            name: 'me',
-            clip: clip(),
-            consent: consent as boolean,
-            fetchImpl,
-          }),
-          (e) => e instanceof VoiceConsentError,
-          String(consent),
-        )
-      assert.equal(calls.length, 0)
-      await createServerVoice({
-        credential: { baseUrl: BASE },
-        api,
-        name: 'me',
-        clip: clip(),
-        consent: true,
-        fetchImpl,
-      })
-      assert.equal(calls.length, 1)
+/** A tool result's call: `make_voice`'s execute, with the deps given. */
+const makeVoice = (deps: Partial<VoiceToolDeps> & Pick<VoiceToolDeps, 'clips'>) => {
+  const tools = createVoiceTools({
+    chat: () => 'chat-1',
+    read: async () => undefined,
+    credential: async () => ({ baseUrl: BASE }),
+    api: () => 'vllm',
+    voices: () => [],
+    add: () => {},
+    ...deps,
+  }) as Record<string, { execute: (input: unknown, options: unknown) => Promise<unknown> }>
+  return (input: { path: string; name: string }) =>
+    tools[MAKE_VOICE_TOOL].execute(input, { toolCallId: 't', messages: [] })
+}
+
+describe("make_voice: only the person's own recording of this chat, at their request", () => {
+  const RECORDING = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])
+  const files = new Map<string, { bytes: Uint8Array; mimeType: string }>([
+    ['/attachments/voice-1.webm', { bytes: RECORDING, mimeType: 'audio/webm' }],
+    ['/media/speech.mp3', { bytes: RECORDING, mimeType: 'audio/mpeg' }],
+    ['/attachments/fetched.webm', { bytes: RECORDING, mimeType: 'audio/webm' }],
+  ])
+  const read = async (path: string) => files.get(path)
+  test('the person sent it in this chat: made on their server, the record in the result, the voice added', async () => {
+    const clips = new PersonClips()
+    await clips.note('chat-1', '/attachments/voice-1.webm', RECORDING)
+    const made: unknown[] = []
+    const added: OwnVoice[] = []
+    const out = await makeVoice({
+      clips,
+      read,
+      add: (v) => added.push(v),
+      create: async (input) => void made.push(input),
+    })({ path: '/attachments/voice-1.webm', name: 'Me' })
+    assert.deepEqual(out, {
+      made: true,
+      voice: 'Me',
+      server: BASE,
+      from: '/attachments/voice-1.webm',
+      record: `Made voice Me from your recording on ${BASE}`,
     })
-  test('the consent is checked before anything else - even a refused address or clip', async () => {
-    const { calls, fetchImpl } = recorder()
+    assert.equal(made.length, 1)
+    assert.equal((made[0] as { origin: string }).origin, 'chat')
+    assert.equal((made[0] as { api: string }).api, 'vllm')
+    assert.equal(added[0].name, 'Me')
+    assert.equal(added[0].cloned, true)
+    assert.equal(added[0].kept, false)
+    assert.deepEqual(madeVoiceOf(out), out)
+  })
+  test("anything else is refused before anything is sent: a tool's file, another chat's, a changed one", async () => {
+    const clips = new PersonClips()
+    await clips.note('chat-1', '/attachments/voice-1.webm', RECORDING)
+    await clips.note('chat-2', '/attachments/fetched.webm', RECORDING)
+    let sent = 0
+    const create = async () => void sent++
+    const cases: [string, Partial<VoiceToolDeps>, RegExp][] = [
+      // Audio a tool wrote (generate_speech, a page, an MCP server): never the person's.
+      ['/media/speech.mp3', {}, /only a voice message or an audio file the user attached/],
+      // The person's clip, but of ANOTHER chat.
+      ['/attachments/fetched.webm', {}, /only a voice message or an audio file the user attached/],
+      // A path the person never sent, even under /attachments/.
+      ['/attachments/other.webm', {}, /only a voice message or an audio file the user attached/],
+      // No chat (a helper's run, or none).
+      ['/attachments/voice-1.webm', { chat: () => undefined }, /only a voice message/],
+      // The person's file, written over since it was sent.
+      [
+        '/attachments/voice-1.webm',
+        { read: async () => ({ bytes: new Uint8Array([9, 9]), mimeType: 'audio/webm' }) },
+        /changed after the user sent it/,
+      ],
+      // Not audio any more.
+      [
+        '/attachments/voice-1.webm',
+        { read: async () => ({ bytes: RECORDING, mimeType: 'text/html' }) },
+        /not audio/,
+      ],
+    ]
+    for (const [path, deps, said] of cases)
+      await assert.rejects(
+        makeVoice({ clips, read, create, ...deps })({ path, name: 'Me' }),
+        said,
+        path,
+      )
+    assert.equal(sent, 0)
+  })
+  test('a name taken, a bad name, a server that only names voices, no server: refused, nothing sent', async () => {
+    const clips = new PersonClips()
+    await clips.note('chat-1', '/attachments/voice-1.webm', RECORDING)
+    let sent = 0
+    const create = async () => void sent++
+    const ok = { path: '/attachments/voice-1.webm', name: 'Me' }
+    const taken: OwnVoice = { name: 'Me', api: 'vllm', cloned: true, kept: false, createdAt: 1 }
+    await assert.rejects(makeVoice({ clips, read, create, voices: () => [taken] })(ok), /already/)
+    await assert.rejects(makeVoice({ clips, read, create })({ ...ok, name: '../x' }), /the name/)
     await assert.rejects(
-      createServerVoice({
-        credential: { baseUrl: 'http://192.168.1.2:8000' },
-        api: 'vllm',
-        name: '../x',
-        clip: undefined,
-        consent: false,
-        fetchImpl,
-      }),
-      VoiceConsentError,
+      makeVoice({ clips, read, create, api: () => 'named' })(ok),
+      /takes no recordings/,
     )
-    assert.equal(calls.length, 0)
+    await assert.rejects(
+      makeVoice({ clips, read, create, credential: async () => undefined })(ok),
+      /no local server/,
+    )
+    assert.equal(sent, 0)
+  })
+  test("the clip goes to the person's own server only - through the real request, under its address", async () => {
+    const clips = new PersonClips()
+    await clips.note('chat-1', '/attachments/voice-1.webm', RECORDING)
+    const { calls, fetchImpl } = recorder()
+    await makeVoice({
+      clips,
+      read,
+      credential: async () => ({
+        baseUrl: 'http://localhost:11434/v1',
+        voiceUrl: 'http://127.0.0.1:8004',
+      }),
+      api: () => 'chatterbox',
+      create: (input) => createServerVoice({ ...input, fetchImpl }),
+    })({ path: '/attachments/voice-1.webm', name: 'Me' })
+    assert.deepEqual(
+      calls.map((c) => c.url),
+      ['http://127.0.0.1:8004/v1/voices'],
+    )
+  })
+  test('the registry: a clip by its chat, its path and its bytes', async () => {
+    const clips = new PersonClips()
+    await clips.note('a', '/attachments/x.webm', RECORDING)
+    assert.equal(await clips.holds('a', '/attachments/x.webm', RECORDING), true)
+    assert.equal(await clips.holds('b', '/attachments/x.webm', RECORDING), false)
+    assert.equal(await clips.holds('a', '/attachments/x.webm', new Uint8Array([1])), false)
+    assert.equal(await clips.holds(undefined, '/attachments/x.webm', RECORDING), false)
+    assert.equal(isAudioType('audio/webm;codecs=opus'), true)
+    assert.equal(isAudioType('video/webm'), false)
+  })
+  test('its card reads the result back field by field', () => {
+    assert.equal(madeVoiceOf({ made: true, voice: '../x', server: BASE, from: '/a' }), undefined)
+    assert.equal(madeVoiceOf({ made: false }), undefined)
+    assert.equal(madeVoiceOf('junk'), undefined)
   })
 })
 
@@ -101,7 +203,7 @@ describe('the server shapes', () => {
       api: 'vllm',
       name: 'My voice',
       clip: clip(4096, 'audio/wav'),
-      consent: true,
+      origin: 'settings',
       now: Date.UTC(2026, 11, 6),
       fetchImpl,
     })
@@ -113,7 +215,7 @@ describe('the server shapes', () => {
     assert.equal(authOf(calls[0].init), `Bearer ${KEY}`)
     const form = formOf(calls[0].init)
     assert.equal(form.get('name'), 'My voice')
-    assert.equal(form.get('consent'), 'confirmed-in-app:2026-12-06')
+    assert.equal(form.get('consent'), 'made-in-app-settings:2026-12-06')
     const sample = form.get('audio_sample') as File
     assert.equal(sample.size, 4096)
     assert.equal(sample.name, 'clip.wav')
@@ -125,7 +227,7 @@ describe('the server shapes', () => {
       api: 'chatterbox',
       name: 'me',
       clip: clip(),
-      consent: true,
+      origin: 'settings',
       fetchImpl,
     })
     assert.equal(calls[0].url, `${BASE}/voices`)
@@ -141,7 +243,7 @@ describe('the server shapes', () => {
       api: 'named',
       name: 'xtts-me',
       clip: undefined,
-      consent: true,
+      origin: 'settings',
       fetchImpl,
     })
     assert.equal(
@@ -191,7 +293,7 @@ describe('the server shapes', () => {
         api: 'vllm',
         name: 'me',
         clip: clip(),
-        consent: true,
+        origin: 'settings',
         fetchImpl,
       }),
       (e) => e instanceof ProviderError && e.status === 400,
@@ -215,7 +317,7 @@ describe('where the clip goes: the voice server only', () => {
       api: 'chatterbox',
       name: 'me',
       clip: clip(),
-      consent: true,
+      origin: 'settings',
       fetchImpl,
     })
     await deleteServerVoice({ credential, api: 'chatterbox', name: 'me', fetchImpl })
@@ -237,7 +339,7 @@ describe('where the clip goes: the voice server only', () => {
           api: 'vllm',
           name: 'me',
           clip: clip(),
-          consent: true,
+          origin: 'settings',
           fetchImpl,
         }),
         (e) => e instanceof ProviderError && e.code.startsWith('local-url-'),
@@ -247,7 +349,12 @@ describe('where the clip goes: the voice server only', () => {
   })
   test('the clip and the name are checked before anything is sent', async () => {
     const { calls, fetchImpl } = recorder()
-    const base = { credential: { baseUrl: BASE }, api: 'vllm' as const, consent: true, fetchImpl }
+    const base = {
+      credential: { baseUrl: BASE },
+      api: 'vllm' as const,
+      origin: 'settings' as const,
+      fetchImpl,
+    }
     for (const [name, c, problem] of [
       ['../etc', clip(), 'name'],
       ['', clip(), 'name'],

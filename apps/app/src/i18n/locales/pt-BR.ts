@@ -462,8 +462,10 @@ const ptBR: Catalog = {
   'own.name': 'Nome da voz',
   'own.nameHint': 'Letras, números, espaços, pontos, hífens ou sublinhados; até 40.',
   'own.errTaken': 'Você já tem uma voz com este nome.',
-  'own.consent': 'Esta é a minha própria voz, ou quem fala me deu permissão para copiar a dele.',
-  'own.consentFirst': 'Marque primeiro a caixa acima: antes disso nada é gravado nem enviado.',
+  'own.consent': 'Use apenas a sua própria voz, ou a de alguém que deu permissão para copiá-la.',
+  'own.chatHint':
+    'Ou no chat: grave uma mensagem de voz ou anexe um arquivo de áudio e peça “faça minha voz a partir disto”.',
+  'own.madeRecord': 'Voz {name} criada a partir da sua gravação em {server}.',
   'own.record': 'Gravar',
   'own.stop': 'Parar',
   'own.pick': 'Escolher um arquivo de áudio',

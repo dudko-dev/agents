@@ -442,8 +442,10 @@ const ht: Catalog = {
   'own.name': 'Non vwa a',
   'own.nameHint': 'Lèt, chif, espas, pwen, tirè oswa soulinyen; jiska 40.',
   'own.errTaken': 'Ou gen yon vwa ak non sa a deja.',
-  'own.consent': 'Se pwòp vwa pa m, oswa moun k ap pale a ban m pèmisyon pou m kopye pa l.',
-  'own.consentFirst': 'Tcheke bwat anwo a anvan: anyen pa anrejistre ni voye anvan sa.',
+  'own.consent': 'Sèvi ak pwòp vwa ou sèlman, oswa vwa yon moun ki ba w pèmisyon kopye l.',
+  'own.chatHint':
+    'Oswa nan chat la: anrejistre yon mesaj vokal oswa tache yon fichye odyo, epi mande “fè vwa mwen ak sa a”.',
+  'own.madeRecord': 'Vwa {name} fèt ak anrejistreman ou sou {server}.',
   'own.record': 'Anrejistre',
   'own.stop': 'Kanpe',
   'own.pick': 'Chwazi yon fichye odyo',

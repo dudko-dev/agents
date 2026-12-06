@@ -462,9 +462,10 @@ const ro: Catalog = {
   'own.name': 'Numele vocii',
   'own.nameHint': 'Litere, cifre, spații, puncte, cratime sau liniuțe de subliniere; până la 40.',
   'own.errTaken': 'Ai deja o voce cu acest nume.',
-  'own.consent': 'Este propria mea voce, sau vorbitorul mi-a dat permisiunea să o copiez pe a lui.',
-  'own.consentFirst':
-    'Bifează mai întâi caseta de mai sus: înainte nu se înregistrează și nu se trimite nimic.',
+  'own.consent': 'Folosește doar propria voce sau a cuiva care ți-a permis să o copiezi.',
+  'own.chatHint':
+    'Sau în chat: înregistrează un mesaj vocal sau atașează un fișier audio și cere „fă-mi vocea din asta”.',
+  'own.madeRecord': 'Vocea {name} făcută din înregistrarea ta pe {server}.',
   'own.record': 'Înregistrează',
   'own.stop': 'Oprește',
   'own.pick': 'Alege un fișier audio',

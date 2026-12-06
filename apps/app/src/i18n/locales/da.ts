@@ -449,8 +449,10 @@ const da: Catalog = {
     'Bogstaver, tal, mellemrum, punktummer, bindestreger eller understreger; op til 40.',
   'own.errTaken': 'Du har allerede en stemme med det navn.',
   'own.consent':
-    'Det er min egen stemme, eller den, der taler, har givet mig lov til at kopiere sin.',
-  'own.consentFirst': 'Sæt først flueben ovenfor: før det optages eller sendes intet.',
+    'Brug kun din egen stemme eller en, hvis ejer har givet dig lov til at kopiere den.',
+  'own.chatHint':
+    'Eller i chatten: optag en talebesked eller vedhæft en lydfil, og bed om »lav min stemme ud fra dette«.',
+  'own.madeRecord': 'Stemmen {name} lavet ud fra din optagelse på {server}.',
   'own.record': 'Optag',
   'own.stop': 'Stop',
   'own.pick': 'Vælg en lydfil',

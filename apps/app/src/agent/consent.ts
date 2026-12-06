@@ -24,6 +24,12 @@ import type { ToolPermission } from '@dudko.dev/agent-web'
  *   same way. A lesson is knowledge, never policy: it changes no rule, tool or limit.
  * Memory off = none of the four at all. Helpers (`ask_model`) never have them.
  *
+ * And `make_voice` (the owner's call, 2026-12-06: "a recording in the chat plus an explicit
+ * instruction is enough"): a voice for read aloud made on the person's OWN server from a recording
+ * THEY attached or recorded in this chat, when they ask for it - its own guard refuses any other
+ * clip before anything is sent (`voice-clone/tool.ts`, `PersonClips`), and the answer carries its
+ * record ("Made voice … from your recording on …"). Mounted only with the local server connected.
+ *
  * Nothing else belongs here: `run_js`, `fs_write`, `fs_delete` and every MCP tool go by the mode
  * (`ask-writes` asks). Exact names only - a glob could match a tool of a server added later.
  * `tests/consent.test.ts` pins the list.
@@ -36,6 +42,7 @@ export const CONSENT_RULES: Readonly<Record<string, ToolPermission>> = Object.fr
   forget_fact: 'allow',
   save_skill: 'allow',
   forget_skill: 'allow',
+  make_voice: 'allow',
 })
 
 /** The tool a replaced file is asked as: the consent card shows the path. */

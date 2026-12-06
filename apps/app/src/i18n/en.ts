@@ -472,8 +472,10 @@ export const en = {
   'own.name': 'Name of the voice',
   'own.nameHint': 'Letters, digits, spaces, dots, dashes or underscores; up to 40.',
   'own.errTaken': 'You already have a voice of this name.',
-  'own.consent': 'This is my own voice, or the speaker has given me permission to copy theirs.',
-  'own.consentFirst': 'Tick the box above first: nothing is recorded or sent before.',
+  'own.consent': 'Use only your own voice, or one whose speaker has allowed you to copy it.',
+  'own.chatHint':
+    'Or in the chat: record a voice message or attach an audio file, and ask “make my voice from this”.',
+  'own.madeRecord': 'Made voice {name} from your recording on {server}.',
   'own.record': 'Record',
   'own.stop': 'Stop',
   'own.pick': 'Choose an audio file',

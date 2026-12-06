@@ -453,9 +453,10 @@ const sq: Catalog = {
   'own.name': 'Emri i zërit',
   'own.nameHint': 'Shkronja, shifra, hapësira, pika, viza ose nënvija; deri në 40.',
   'own.errTaken': 'Keni tashmë një zë me këtë emër.',
-  'own.consent': 'Ky është zëri im, ose folësi më ka dhënë leje të kopjoj të tijin.',
-  'own.consentFirst':
-    'Shënoni fillimisht kutinë më lart: para kësaj asgjë nuk incizohet e nuk dërgohet.',
+  'own.consent': 'Përdorni vetëm zërin tuaj, ose atë të dikujt që ju ka lejuar ta kopjoni.',
+  'own.chatHint':
+    'Ose në bisedë: incizoni një mesazh zanor ose bashkëngjitni një skedar audio dhe kërkoni “bëje zërin tim nga kjo”.',
+  'own.madeRecord': 'Zëri {name} u bë nga incizimi juaj në {server}.',
   'own.record': 'Incizo',
   'own.stop': 'Ndalo',
   'own.pick': 'Zgjidhni një skedar audio',

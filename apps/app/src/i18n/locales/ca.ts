@@ -465,9 +465,10 @@ const ca: Catalog = {
   'own.name': 'Nom de la veu',
   'own.nameHint': 'Lletres, xifres, espais, punts, guions o guions baixos; fins a 40.',
   'own.errTaken': 'Ja tens una veu amb aquest nom.',
-  'own.consent':
-    'És la meva pròpia veu, o la persona que parla m’ha donat permís per copiar la seva.',
-  'own.consentFirst': 'Marca primer la casella de dalt: abans no s’enregistra ni s’envia res.',
+  'own.consent': 'Fes servir només la teva veu, o la d’algú que t’hagi permès copiar-la.',
+  'own.chatHint':
+    'O al xat: enregistra un missatge de veu o adjunta un fitxer d’àudio i demana «fes la meva veu a partir d’això».',
+  'own.madeRecord': 'Veu {name} creada a partir del teu enregistrament a {server}.',
   'own.record': 'Enregistra',
   'own.stop': 'Atura',
   'own.pick': 'Tria un fitxer d’àudio',

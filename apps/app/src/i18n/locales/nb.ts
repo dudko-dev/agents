@@ -452,10 +452,10 @@ const nb: Catalog = {
   'own.name': 'Navn på stemmen',
   'own.nameHint': 'Bokstaver, tall, mellomrom, punktum, bindestrek eller understrek; opptil 40.',
   'own.errTaken': 'Du har allerede en stemme med dette navnet.',
-  'own.consent':
-    'Dette er min egen stemme, eller den som snakker, har gitt meg lov til å kopiere sin.',
-  'own.consentFirst':
-    'Kryss først av i boksen over: før det tas ingenting opp og sendes ingenting.',
+  'own.consent': 'Bruk bare din egen stemme, eller en som eieren har gitt deg lov til å kopiere.',
+  'own.chatHint':
+    'Eller i chatten: ta opp en talemelding eller legg ved en lydfil, og be om «lag stemmen min av dette».',
+  'own.madeRecord': 'Stemmen {name} laget av opptaket ditt på {server}.',
   'own.record': 'Ta opp',
   'own.stop': 'Stopp',
   'own.pick': 'Velg en lydfil',

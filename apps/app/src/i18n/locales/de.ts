@@ -469,9 +469,10 @@ const de: Catalog = {
     'Buchstaben, Ziffern, Leerzeichen, Punkte, Bindestriche oder Unterstriche; bis zu 40.',
   'own.errTaken': 'Sie haben schon eine Stimme mit diesem Namen.',
   'own.consent':
-    'Das ist meine eigene Stimme, oder die sprechende Person hat mir erlaubt, ihre zu kopieren.',
-  'own.consentFirst':
-    'Setzen Sie zuerst das Häkchen oben: Vorher wird nichts aufgenommen oder gesendet.',
+    'Verwenden Sie nur Ihre eigene Stimme oder eine, deren Sprecher Ihnen das Kopieren erlaubt hat.',
+  'own.chatHint':
+    'Oder im Chat: Nehmen Sie eine Sprachnachricht auf oder hängen Sie eine Audiodatei an und bitten Sie: „Mach daraus meine Stimme“.',
+  'own.madeRecord': 'Stimme {name} aus Ihrer Aufnahme auf {server} erstellt.',
   'own.record': 'Aufnehmen',
   'own.stop': 'Stopp',
   'own.pick': 'Audiodatei wählen',

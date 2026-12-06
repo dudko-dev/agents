@@ -468,8 +468,10 @@ const es: Catalog = {
   'own.name': 'Nombre de la voz',
   'own.nameHint': 'Letras, cifras, espacios, puntos, guiones o guiones bajos; hasta 40.',
   'own.errTaken': 'Ya tienes una voz con este nombre.',
-  'own.consent': 'Es mi propia voz, o la persona que habla me ha dado permiso para copiar la suya.',
-  'own.consentFirst': 'Marca primero la casilla de arriba: antes no se graba ni se envía nada.',
+  'own.consent': 'Usa solo tu propia voz, o una cuya dueña o dueño te haya permitido copiarla.',
+  'own.chatHint':
+    'O en el chat: graba un mensaje de voz o adjunta un archivo de audio y pide «haz mi voz con esto».',
+  'own.madeRecord': 'Voz {name} creada a partir de tu grabación en {server}.',
   'own.record': 'Grabar',
   'own.stop': 'Detener',
   'own.pick': 'Elegir un archivo de audio',

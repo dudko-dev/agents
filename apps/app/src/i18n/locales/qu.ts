@@ -469,9 +469,10 @@ const qu: Catalog = {
   'own.nameHint':
     'Qillqakuna, yupaykuna, ch’usaqkuna, tiqsikuna, siqikuna utaq uraysiqikuna; 40 kama.',
   'own.errTaken': 'Kay sutiyuq kunkayki kapunña.',
-  'own.consent': 'Kayqa kikiypa kunkaymi, utaq rimaq runa paypa kunkanta copianaypaq saqiwan.',
-  'own.consentFirst':
-    'Ñawpaqta hawapi cajata marka: manaraq chayqa mana imapas grabakunchu nitaq kachakunchu.',
+  'own.consent': 'Kikiykiq kunkaykillata llamk’achiy, utaq copianaykipaq saqisuqniykiq kunkanta.',
+  'own.chatHint':
+    'Utaq chatpi: huk kunka willayta grabay utaq audio willañiqita yapay, hinaspa mañakuy “kaymanta kunkayta ruway”.',
+  'own.madeRecord': '{name} kunka grabacionniykimanta {server}-pi ruwasqa.',
   'own.record': 'Grabay',
   'own.stop': 'Sayachiy',
   'own.pick': 'Audio willañiqita akllay',

@@ -471,8 +471,11 @@ const fr: Catalog = {
   'own.nameHint':
     'Lettres, chiffres, espaces, points, tirets ou traits de soulignement ; jusqu’à 40.',
   'own.errTaken': 'Vous avez déjà une voix de ce nom.',
-  'own.consent': 'C’est ma propre voix, ou la personne qui parle m’a permis de copier la sienne.',
-  'own.consentFirst': 'Cochez d’abord la case ci-dessus : rien n’est enregistré ni envoyé avant.',
+  'own.consent':
+    'N’utilisez que votre propre voix, ou celle d’une personne qui vous a permis de la copier.',
+  'own.chatHint':
+    'Ou dans le chat : enregistrez un message vocal ou joignez un fichier audio, et demandez « fais ma voix à partir de ceci ».',
+  'own.madeRecord': 'Voix {name} créée à partir de votre enregistrement sur {server}.',
   'own.record': 'Enregistrer',
   'own.stop': 'Arrêter',
   'own.pick': 'Choisir un fichier audio',

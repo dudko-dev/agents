@@ -448,9 +448,11 @@ const gn: Catalog = {
   'own.name': 'Ñe’ẽ réra',
   'own.nameHint': 'Tai, papapy, pa’ũ, kyta, tembe’i térã guýpe rysýi; 40 peve.',
   'own.errTaken': 'Reguerekóma peteĩ ñe’ẽ ko térape.',
-  'own.consent': 'Ko ha’e che ñe’ẽ tee, térã oñe’ẽva ome’ẽ chéve tenda akopia hag̃ua imba’e.',
-  'own.consentFirst':
-    'Emongurusu raẽ pe ka’aguy yvateguáva: upe mboyve mba’eve nojegrava ha noñemondói.',
+  'own.consent':
+    'Eipuru ne ñe’ẽ tee añoite, térã peteĩ ñe’ẽ ijára ome’ẽva ndéve tenda ekopia hag̃ua.',
+  'own.chatHint':
+    'Térã chat-pe: egrava peteĩ ñe’ẽ marandu térã emoirũ peteĩ marandurenda ñe’ẽ, ha ejerure “ejapo che ñe’ẽ kóvagui”.',
+  'own.madeRecord': 'Ñe’ẽ {name} ojejapo ne ñe’ẽryrúgui {server}-pe.',
   'own.record': 'Egrava',
   'own.stop': 'Epyta',
   'own.pick': 'Eiporavo peteĩ marandurenda ñe’ẽ',

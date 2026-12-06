@@ -15,7 +15,6 @@ import {
   type VoiceApi,
 } from '../../voice-clone/own.ts'
 import {
-  VoiceConsentError,
   VoiceInputRefused,
   createServerVoice,
   deleteServerVoice,
@@ -23,7 +22,6 @@ import {
 
 /** A failure in words: the app's own refusal, else the server's status / no answer. */
 const sayError = (err: unknown): { key: MessageKey; params?: Record<string, string | number> } => {
-  if (err instanceof VoiceConsentError) return { key: 'own.consentFirst' }
   if (err instanceof VoiceInputRefused)
     return { key: err.problem === 'name' ? 'own.errName' : 'own.errClip' }
   const said = toUserError(err)
@@ -40,9 +38,9 @@ const HOWS: { value: VoiceApi; label: MessageKey }[] = [
 /**
  * Settings → Voice, "A voice of your own": voices for read aloud made on the person's OWN server
  * (the local server's address, or its voice server) from a short clip of theirs - or one that
- * server already has, named. THE CONSENT GATE: the clip controls (Record, Choose a file) and
- * Create stay disabled until the person ticks that the voice is theirs or that they have the
- * speaker's permission; unticking drops a clip already made. The clip goes to that server only
+ * server already has, named. The person's own action here is the consent (the owner's call,
+ * 2026-12-06): one plain line says to use only one's own voice or one the speaker allowed -
+ * nothing to tick. The clip goes to that server only
  * (`voice-clone/server.ts`), and is kept here only when the person ticks "Keep the clip". A voice
  * made from a clip is labelled "cloned" here and in the voice list; Delete deletes the kept clip
  * and asks the server to delete the voice where its API can.
@@ -51,15 +49,20 @@ export function OwnVoices({
   localConnected,
   voices,
   onVoices,
+  api,
+  onApi,
 }: {
   localConnected: boolean
   voices: OwnVoice[]
   onVoices: (change: (stored: OwnVoice[]) => OwnVoice[]) => void
+  /** Which voice API the server has (kept: the chat's `make_voice` uses it too). */
+  api: VoiceApi
+  onApi: (api: VoiceApi) => void
 }) {
   const { t, locale } = useI18n()
-  const [how, setHow] = useState<VoiceApi>('vllm')
+  const how = api
+  const setHow = onApi
   const [name, setName] = useState('')
-  const [consent, setConsent] = useState(false)
   const [keep, setKeep] = useState(false)
   const [clip, setClip] = useState<Blob | undefined>()
   const [recording, setRecording] = useState(false)
@@ -106,7 +109,6 @@ export function OwnVoices({
   }
 
   const record = async () => {
-    if (!consent) return
     setSaid(undefined)
     let stream: MediaStream
     try {
@@ -140,7 +142,7 @@ export function OwnVoices({
     !busy &&
     !recording &&
     voices.length < MAX_OWN_VOICES &&
-    (!fromClip || (consent && !!clip))
+    (!fromClip || !!clip)
 
   const create = async () => {
     if (!ready) return
@@ -156,7 +158,7 @@ export function OwnVoices({
         api: how,
         name: voiceName,
         clip: fromClip ? clip : undefined,
-        consent: fromClip ? consent : true,
+        origin: 'settings',
       })
       const kept = fromClip && keep && clip ? await keepClip(voiceName, clip) : false
       onVoices((stored) => [
@@ -165,7 +167,6 @@ export function OwnVoices({
       ])
       dropClip()
       setName('')
-      setConsent(false)
       setKeep(false)
       setSaid({
         key: fromClip && keep && !kept ? 'own.createdNotKept' : 'own.created',
@@ -289,21 +290,11 @@ export function OwnVoices({
             </label>
             {fromClip && (
               <>
-                {/* The consent comes first: nothing below records or sends before it is ticked. */}
-                <label className="check ownvoices__consent">
-                  <input
-                    type="checkbox"
-                    data-testid="own-consent"
-                    checked={consent}
-                    onChange={(e) => {
-                      setConsent(e.target.checked)
-                      // Unticked: a clip already made is dropped, never sent.
-                      if (!e.target.checked) dropClip()
-                    }}
-                  />
-                  <span>{t('own.consent')}</span>
-                </label>
-                {!consent && <p className="hint">{t('own.consentFirst')}</p>}
+                {/* One plain instruction - nothing to tick: the person's own action is the consent. */}
+                <p className="ownvoices__rule" data-testid="own-rule">
+                  {t('own.consent')}
+                </p>
+                <p className="hint">{t('own.chatHint')}</p>
                 <div className="ownvoices__clip">
                   {recording ? (
                     <button
@@ -319,7 +310,7 @@ export function OwnVoices({
                       type="button"
                       className="btn"
                       data-testid="own-record"
-                      disabled={!consent || busy}
+                      disabled={busy}
                       onClick={() => void record()}
                     >
                       {t('own.record')}
@@ -329,7 +320,7 @@ export function OwnVoices({
                     type="button"
                     className="btn"
                     data-testid="own-pick"
-                    disabled={!consent || busy || recording}
+                    disabled={busy || recording}
                     onClick={() => fileInput.current?.click()}
                   >
                     {t('own.pick')}
@@ -340,11 +331,10 @@ export function OwnVoices({
                     accept="audio/*"
                     hidden
                     data-testid="own-file"
-                    disabled={!consent}
                     onChange={(e) => {
                       const file = e.target.files?.[0]
                       e.target.value = ''
-                      if (file && consent) takeClip(file)
+                      if (file) takeClip(file)
                     }}
                   />
                 </div>
@@ -362,7 +352,6 @@ export function OwnVoices({
                     type="checkbox"
                     data-testid="own-keep"
                     checked={keep}
-                    disabled={!consent}
                     onChange={(e) => setKeep(e.target.checked)}
                   />
                   <span>{t('own.keep')}</span>

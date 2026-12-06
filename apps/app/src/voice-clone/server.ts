@@ -24,17 +24,13 @@ import { CLIP_LIMITS, VOICE_NAME, type VoiceApi } from './own.ts'
  *
  * Every request goes through the server's guarded fetch (under the voice server's address only,
  * no redirect), with the key only when the voice server IS the server (`localVoiceKeyOf`).
- * THE CONSENT GATE: nothing - no request at all - before the person confirmed that the voice is
- * theirs or that they have the speaker's permission (`consent === true`, checked first).
+ * Who may start one (the owner's call, 2026-12-06: the person's explicit instruction and their own
+ * recording are the consent): the person in Settings → Voice, or the person's explicit request in
+ * the chat with a clip THEY attached or recorded there (`make_voice`, `tool.ts` - its guard).
  */
 
-/** The person did not confirm the consent: nothing was sent. */
-export class VoiceConsentError extends Error {
-  override readonly name = 'VoiceConsentError'
-  constructor() {
-    super('The person did not confirm that the voice is theirs or that they may use it.')
-  }
-}
+/** How the voice was asked for: in Settings, or in the chat with the person's own recording. */
+export type VoiceOrigin = 'settings' | 'chat'
 
 /** Why a clip or a name is refused before anything is sent. */
 export type VoiceInputProblem = 'name' | 'empty' | 'too-big' | 'not-audio'
@@ -48,9 +44,9 @@ export class VoiceInputRefused extends Error {
   }
 }
 
-/** What the server is told of the consent (vLLM-Omni keeps it with the voice). */
-export const consentNote = (now: number): string =>
-  `confirmed-in-app:${new Date(now).toISOString().slice(0, 10)}`
+/** What vLLM-Omni is told of the consent (it keeps it with the voice): where it was asked, when. */
+export const consentNote = (origin: VoiceOrigin, now: number): string =>
+  `${origin === 'chat' ? 'asked-in-chat-with-own-recording' : 'made-in-app-settings'}:${new Date(now).toISOString().slice(0, 10)}`
 
 /** The file name a clip goes under (the servers read the format from it when the type is missing). */
 const fileNameOf = (clip: Blob): string => {
@@ -101,19 +97,18 @@ const sendOrSay = async (
 }
 
 /**
- * Make a voice on the person's server from their clip. `consent` must be `true` - else nothing is
- * sent (`VoiceConsentError`). A `named` voice sends nothing at all (the server has it already).
+ * Make a voice on the person's server from their clip. A `named` voice sends nothing at all (the
+ * server has it already).
  */
 export const createServerVoice = async (input: {
   credential: Credential
   api: VoiceApi
   name: string
   clip: Blob | undefined
-  consent: boolean
+  origin: VoiceOrigin
   now?: number
   fetchImpl?: AnyFetch
 }): Promise<void> => {
-  if (input.consent !== true) throw new VoiceConsentError()
   if (!VOICE_NAME.test(input.name)) throw new VoiceInputRefused('name')
   if (input.api === 'named') return
   const clip = input.clip
@@ -126,7 +121,7 @@ export const createServerVoice = async (input: {
   if (input.api === 'vllm') {
     form.append('audio_sample', clip, fileNameOf(clip))
     form.append('name', input.name)
-    form.append('consent', consentNote(input.now ?? Date.now()))
+    form.append('consent', consentNote(input.origin, input.now ?? Date.now()))
   } else {
     form.append('voice_file', clip, fileNameOf(clip))
     form.append('voice_name', input.name)

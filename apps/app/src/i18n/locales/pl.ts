@@ -458,9 +458,10 @@ const pl: Catalog = {
   'own.name': 'Nazwa głosu',
   'own.nameHint': 'Litery, cyfry, spacje, kropki, myślniki lub podkreślenia; do 40.',
   'own.errTaken': 'Masz już głos o tej nazwie.',
-  'own.consent': 'To mój własny głos albo osoba mówiąca pozwoliła mi skopiować swój.',
-  'own.consentFirst':
-    'Najpierw zaznacz pole powyżej: wcześniej nic nie jest nagrywane ani wysyłane.',
+  'own.consent': 'Używaj tylko własnego głosu albo głosu osoby, która pozwoliła ci go skopiować.',
+  'own.chatHint':
+    'Albo w czacie: nagraj wiadomość głosową lub dołącz plik audio i poproś „zrób z tego mój głos”.',
+  'own.madeRecord': 'Utworzono głos {name} z twojego nagrania na {server}.',
   'own.record': 'Nagraj',
   'own.stop': 'Zatrzymaj',
   'own.pick': 'Wybierz plik audio',

@@ -1511,7 +1511,8 @@ h1 {
   flex-wrap: wrap;
   gap: 8px;
 }
-.ownvoices__consent span {
+.ownvoices__rule {
+  margin: 4px 0 0;
   font-weight: 550;
 }
 

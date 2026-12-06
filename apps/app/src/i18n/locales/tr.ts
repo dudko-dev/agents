@@ -451,9 +451,11 @@ const tr: Catalog = {
   'own.name': 'Sesin adı',
   'own.nameHint': 'Harfler, rakamlar, boşluklar, noktalar, tireler veya alt çizgiler; en fazla 40.',
   'own.errTaken': 'Bu adda bir sesiniz zaten var.',
-  'own.consent': 'Bu benim kendi sesim ya da konuşan kişi sesini kopyalamam için bana izin verdi.',
-  'own.consentFirst':
-    'Önce yukarıdaki kutuyu işaretleyin: ondan önce hiçbir şey kaydedilmez ya da gönderilmez.',
+  'own.consent':
+    'Yalnızca kendi sesinizi ya da sahibinin kopyalamanıza izin verdiği bir sesi kullanın.',
+  'own.chatHint':
+    'Ya da sohbette: bir sesli mesaj kaydedin veya bir ses dosyası ekleyin ve “bundan sesimi yap” deyin.',
+  'own.madeRecord': '{name} sesi, kaydınızdan {server} üzerinde yapıldı.',
   'own.record': 'Kaydet',
   'own.stop': 'Durdur',
   'own.pick': 'Bir ses dosyası seçin',

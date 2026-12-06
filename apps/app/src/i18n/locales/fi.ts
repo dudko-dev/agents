@@ -455,9 +455,10 @@ const fi: Catalog = {
   'own.nameHint':
     'Kirjaimia, numeroita, välilyöntejä, pisteitä, väliviivoja tai alaviivoja; enintään 40.',
   'own.errTaken': 'Sinulla on jo tämänniminen ääni.',
-  'own.consent': 'Tämä on oma ääneni, tai puhuja on antanut minulle luvan kopioida omansa.',
-  'own.consentFirst':
-    'Rastita ensin yllä oleva ruutu: sitä ennen mitään ei äänitetä eikä lähetetä.',
+  'own.consent': 'Käytä vain omaa ääntäsi tai ääntä, jonka omistaja on antanut luvan kopioida.',
+  'own.chatHint':
+    'Tai chatissa: äänitä ääniviesti tai liitä äänitiedosto ja pyydä ”tee tästä minun ääneni”.',
+  'own.madeRecord': 'Ääni {name} tehty äänitteestäsi palvelimella {server}.',
   'own.record': 'Äänitä',
   'own.stop': 'Lopeta',
   'own.pick': 'Valitse äänitiedosto',

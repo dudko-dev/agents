@@ -461,9 +461,10 @@ const hu: Catalog = {
   'own.name': 'A hang neve',
   'own.nameHint': 'Betűk, számjegyek, szóközök, pontok, kötőjelek vagy aláhúzások; legfeljebb 40.',
   'own.errTaken': 'Már van ilyen nevű hangod.',
-  'own.consent': 'Ez a saját hangom, vagy a beszélő engedélyt adott, hogy lemásoljam az övét.',
-  'own.consentFirst':
-    'Előbb jelöld be a fenti négyzetet: addig semmi sem kerül felvételre vagy elküldésre.',
+  'own.consent': 'Csak a saját hangodat használd, vagy olyanét, aki engedte, hogy lemásold.',
+  'own.chatHint':
+    'Vagy a csevegésben: vegyél fel egy hangüzenetet, vagy csatolj egy hangfájlt, és kérd: „készítsd el ebből a hangomat”.',
+  'own.madeRecord': 'A(z) {name} hang elkészült a felvételedből ezen: {server}.',
   'own.record': 'Felvétel',
   'own.stop': 'Leállítás',
   'own.pick': 'Hangfájl kiválasztása',

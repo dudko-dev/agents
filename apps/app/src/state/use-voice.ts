@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import type { SpeechChoice, TranscriptionChoice } from '../agent/voice.ts'
 import { useListings, useModels } from '../models/store.ts'
-import type { OwnVoice } from '../voice-clone/own.ts'
+import type { OwnVoice, VoiceApi } from '../voice-clone/own.ts'
 import {
   pickVoiceModel,
   providerVoice,
@@ -82,6 +82,9 @@ export interface VoiceSettings {
   ownVoices: OwnVoice[]
   /** The list changed: written over the settings as stored (another tab's change kept). */
   onOwnVoices: (change: (stored: OwnVoice[]) => OwnVoice[]) => void
+  /** Which voice API the person's server has (also what `make_voice` uses). */
+  voiceApi: VoiceApi
+  onVoiceApi: (api: VoiceApi) => void
 }
 
 export interface VoiceSide {
@@ -246,6 +249,8 @@ export const useVoice = (input: {
       onDeviceVoice: (deviceVoice) => set({ deviceVoice }),
       ownVoices: settings.ownVoices,
       onOwnVoices: (change) => set((stored) => ({ ownVoices: change(stored.ownVoices) })),
+      voiceApi: settings.voiceApi,
+      onVoiceApi: (voiceApi) => set({ voiceApi }),
     },
   }
 }

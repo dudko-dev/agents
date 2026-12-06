@@ -436,6 +436,8 @@ export default function VoiceSection({
         localConnected={connected.includes('local')}
         voices={voice.ownVoices}
         onVoices={voice.onOwnVoices}
+        api={voice.voiceApi}
+        onApi={voice.onVoiceApi}
       />
     </section>
   )

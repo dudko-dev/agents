@@ -24,6 +24,7 @@ import { useUpdate } from './pwa/use-update.ts'
 import type { Replaced } from './state/other-tabs.ts'
 import {
   followSettings,
+  onSettingsWritten,
   readSettings,
   updateSettings,
   type AppSettings,
@@ -172,6 +173,8 @@ export const App = ({
   // one read them), and another tab's change is read back here: both tabs show the same.
   const update = useCallback((patch: SettingsPatch) => setSettings(updateSettings(patch)), [])
   useEffect(() => followSettings(setSettings), [])
+  // A write of this tab's from elsewhere (an agent's tool: `make_voice`).
+  useEffect(() => onSettingsWritten(setSettings), [])
   const [note, setNote] = useState(replaced)
   const setChatProvider = useCallback(
     (id: ProviderId) => update((stored) => ({ roles: { ...stored.roles, chat: id } })),

@@ -456,8 +456,11 @@ const cs: Catalog = {
   'own.name': 'Název hlasu',
   'own.nameHint': 'Písmena, číslice, mezery, tečky, pomlčky nebo podtržítka; až 40.',
   'own.errTaken': 'Hlas s tímto názvem už máte.',
-  'own.consent': 'Je to můj vlastní hlas, nebo mi mluvčí dal svolení zkopírovat ten svůj.',
-  'own.consentFirst': 'Nejprve zaškrtněte políčko výše: předtím se nic nenahrává ani neodesílá.',
+  'own.consent':
+    'Používejte jen svůj vlastní hlas, nebo hlas toho, kdo vám jeho kopírování dovolil.',
+  'own.chatHint':
+    'Nebo v chatu: nahrajte hlasovou zprávu nebo připojte zvukový soubor a požádejte „udělej z toho můj hlas“.',
+  'own.madeRecord': 'Hlas {name} vytvořen z vaší nahrávky na {server}.',
   'own.record': 'Nahrát',
   'own.stop': 'Zastavit',
   'own.pick': 'Vybrat zvukový soubor',

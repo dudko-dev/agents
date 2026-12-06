@@ -785,11 +785,17 @@ voice to that server:
 
 The rules, each in the code and tested (`tests/voice-clone.test.ts`, `e2e/voice-clone.spec.ts`):
 
-- **Consent first.** Before anything is recorded or picked, you tick: "This is my own voice, or the
-  speaker has given me permission to copy theirs." Until then Record, "Choose an audio file" and
-  "Make the voice" are disabled and the microphone is not asked for; the function that sends a
-  clip refuses without it, before any request; unticking drops a clip already made. vLLM-Omni is
-  told the consent was confirmed in the app (`consent: confirmed-in-app:<date>`).
+- **In the chat.** Record a voice message (or attach an audio file) and ask in so many words -
+  "make my voice from this". The assistant's `make_voice` takes ONLY a recording or audio file you
+  attached or recorded in that chat, unchanged since you sent it: audio a tool made, a web page,
+  an MCP server, a file the assistant fetched or wrote, a recording of another chat - all refused,
+  nothing sent. The chat keeps the record under the answer: "Made voice <name> from your recording
+  on <server>." It uses the server API chosen under "How" in Settings → Voice.
+- **Your consent is what you do** (the owner's call, 2026-12-06): your recording and your request
+  in the chat, or your own clip in Settings. Settings says it in one plain line - "Use only your own
+  voice, or one whose speaker has allowed you to copy it." - with nothing to tick. vLLM-Omni is told
+  where it was asked (`consent: asked-in-chat-with-own-recording:<date>` or
+  `made-in-app-settings:<date>`).
 - **Your server only.** The clip goes to the address shown above the form - the local server's,
   or its speech server's - and nowhere else; every request goes through the same guard as the
   chat (nothing outside that address, no redirect, no cookies). Nothing goes to us or to any

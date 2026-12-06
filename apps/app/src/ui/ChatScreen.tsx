@@ -18,6 +18,7 @@ import { Markdown, isMarkdownPath } from '@dudko.dev/agent-web-react/markdown'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import { synthesizeWith, transcribeWith, withReadFallback } from '../agent/voice.ts'
+import { MAKE_VOICE_TOOL, madeVoiceOf } from '../voice-clone/tool.ts'
 import { transcribeOnDeviceWith } from '../device-models/adapters.ts'
 import {
   lessonEventOf,
@@ -762,6 +763,20 @@ export const ChatScreen = ({
       // in the answer, with its text and Undo. (The activity's "learned: …" line is off: the card
       // says it, in the UI's language.)
       renderToolCard={(call) => {
+        // A voice made from the person's recording: the chat keeps the record of it.
+        const voiceMade =
+          call.name === MAKE_VOICE_TOOL && call.status === 'done' && call.ok !== false
+            ? madeVoiceOf(call.output)
+            : undefined
+        if (voiceMade)
+          return (
+            <p className="notice voice-made" role="status" data-testid="voice-made">
+              <InfoIcon />
+              <span>
+                {t('own.madeRecord', { name: voiceMade.voice, server: voiceMade.server })}
+              </span>
+            </p>
+          )
         const event = memoryEventOf(call)
         if (event) return <MemoryNote event={event} facts={kept} store={facts} />
         const lesson = lessonEventOf(call)

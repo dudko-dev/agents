@@ -460,9 +460,10 @@ const nl: Catalog = {
   'own.nameHint': 'Letters, cijfers, spaties, punten, streepjes of onderstrepingstekens; tot 40.',
   'own.errTaken': 'Je hebt al een stem met deze naam.',
   'own.consent':
-    'Dit is mijn eigen stem, of de spreker heeft me toestemming gegeven om de zijne te kopiëren.',
-  'own.consentFirst':
-    'Vink eerst het vakje hierboven aan: daarvoor wordt niets opgenomen of verstuurd.',
+    'Gebruik alleen je eigen stem, of een stem waarvan de spreker je toestemming gaf om hem te kopiëren.',
+  'own.chatHint':
+    'Of in de chat: neem een spraakbericht op of voeg een audiobestand toe, en vraag „maak mijn stem hiervan”.',
+  'own.madeRecord': 'Stem {name} gemaakt van je opname op {server}.',
   'own.record': 'Opnemen',
   'own.stop': 'Stoppen',
   'own.pick': 'Audiobestand kiezen',

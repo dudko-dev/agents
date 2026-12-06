@@ -460,8 +460,11 @@ const hr: Catalog = {
   'own.name': 'Naziv glasa',
   'own.nameHint': 'Slova, znamenke, razmaci, točke, crtice ili podvlake; do 40.',
   'own.errTaken': 'Već imate glas s tim nazivom.',
-  'own.consent': 'Ovo je moj vlastiti glas ili mi je govornik dao dopuštenje da kopiram njegov.',
-  'own.consentFirst': 'Najprije označite okvir iznad: prije toga ništa se ne snima niti šalje.',
+  'own.consent':
+    'Koristite samo vlastiti glas ili glas osobe koja vam je dopustila da ga kopirate.',
+  'own.chatHint':
+    'Ili u razgovoru: snimite glasovnu poruku ili priložite zvučnu datoteku i zatražite „napravi moj glas od ovoga”.',
+  'own.madeRecord': 'Glas {name} izrađen iz vaše snimke na {server}.',
   'own.record': 'Snimi',
   'own.stop': 'Zaustavi',
   'own.pick': 'Odaberi zvučnu datoteku',

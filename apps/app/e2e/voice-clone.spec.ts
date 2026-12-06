@@ -3,15 +3,22 @@ import { join } from 'node:path'
 import type { Page } from '@playwright/test'
 import { expect, test } from './test.ts'
 import { startLocalLlm, type LocalLlm, type LocalLlmCall } from './local-llm.ts'
-import { sidewaysScroll } from './providers.ts'
+import {
+  connectGoogle,
+  mockGemini,
+  plan,
+  sidewaysScroll,
+  type GeminiCall,
+  type GeminiReply,
+} from './providers.ts'
 
 /**
  * "A voice of your own" (Settings → Voice): a voice made on the person's OWN server from a clip of
  * theirs, read aloud with - here a REAL HTTP server on loopback (`e2e/local-llm.ts`) answering
  * the chat, the speech API and the voice APIs of vLLM-Omni (`/v1/audio/voices`) and Chatterbox
  * TTS API (`/v1/voices`). The microphone is Chromium's fake device (a tone through the real
- * `getUserMedia` / `MediaRecorder`). The consent gate: nothing recorded or sent before the box is
- * ticked; the clip to that server only; kept here only when chosen; Delete asks the server; and
+ * `getUserMedia` / `MediaRecorder`). Settings: one plain instruction, nothing to tick. The chat:
+ * the person's own voice message, and their explicit request - `make_voice` takes only that; the clip to that server only; kept here only when chosen; Delete asks the server; and
  * the device's voice reads when the server does not answer.
  */
 
@@ -186,7 +193,7 @@ test.afterEach(async () => {
 
 const MODELS = ['llama3.1:70b', 'tts-1-hd']
 
-test('the consent gate: nothing recorded or sent before the box - then the clip to that server only, made into a voice labelled cloned, read aloud with it', async ({
+test('Settings: an instruction, nothing to tick - the clip to that server only when made, labelled cloned, read aloud with it', async ({
   page,
   baseURL,
 }) => {
@@ -205,34 +212,18 @@ test('the consent gate: nothing recorded or sent before the box - then the clip 
   await expect(own(page)).toContainText(`at ${server.url}`)
   await own(page).getByTestId('own-name').fill('me')
 
-  // Before the box: no Record, no file, no Make - and nothing asked or sent.
-  const consent = own(page).getByTestId('own-consent')
-  await expect(consent).not.toBeChecked()
-  await expect(own(page)).toContainText(
-    'This is my own voice, or the speaker has given me permission to copy theirs.',
+  // One plain instruction - nothing to tick; nothing asked or sent before the person acts.
+  await expect(own(page).getByTestId('own-rule')).toHaveText(
+    'Use only your own voice, or one whose speaker has allowed you to copy it.',
   )
-  await expect(own(page)).toContainText(
-    'Tick the box above first: nothing is recorded or sent before.',
-  )
-  for (const id of ['own-record', 'own-pick', 'own-create', 'own-keep'])
-    await expect(own(page).getByTestId(id), id).toBeDisabled()
-  await expect(own(page).getByTestId('own-file')).toBeDisabled()
-  // A click that reaches the controls anyway (forced) records and sends nothing.
-  await own(page).getByTestId('own-record').click({ force: true })
-  await own(page).getByTestId('own-create').click({ force: true })
+  await expect(own(page).getByTestId('own-consent')).toHaveCount(0)
+  await expect(own(page).getByTestId('own-create')).toBeDisabled()
   expect(await micAsked(page)).toBe(0)
   expect(server.voices).toEqual([])
 
-  // Ticked: a clip, and unticking drops it (never sent).
-  await consent.check()
   await recordClip(page)
-  await consent.uncheck()
-  await expect(own(page).getByTestId('own-clip')).toHaveCount(0)
-  await expect(own(page).getByTestId('own-create')).toBeDisabled()
+  // The clip is held - nothing sent until "Make the voice".
   expect(server.voices).toEqual([])
-
-  await consent.check()
-  await recordClip(page)
   await own(page).getByTestId('own-create').click()
   await expect(own(page).getByTestId('own-said')).toHaveText(
     'The voice me is ready. Choose it under Voice above.',
@@ -245,7 +236,7 @@ test('the consent gate: nothing recorded or sent before the box - then the clip 
   expect(made.contentType).toMatch(/^multipart\/form-data/)
   for (const field of ['name="audio_sample"', 'name="name"', 'name="consent"'])
     expect(made.body).toContain(field)
-  expect(made.body).toContain('confirmed-in-app:')
+  expect(made.body).toContain('made-in-app-settings:')
   expect(made.authorization).toBe(`Bearer ${key}`)
   expect(await keptClips(page)).toEqual([])
   await expect(own(page).getByTestId('own-voice')).toHaveText(/me \(cloned\)/)
@@ -290,7 +281,6 @@ test('a file, kept on this device by choice (Chatterbox TTS API); Delete asks fi
   await openVoice(page)
   await own(page).getByTestId('own-how').selectOption('chatterbox')
   await own(page).getByTestId('own-name').fill('Grandpa')
-  await own(page).getByTestId('own-consent').check()
   await own(page)
     .getByTestId('own-file')
     .setInputFiles({ name: 'grandpa.wav', mimeType: 'audio/wav', buffer: Buffer.from(WAV) })
@@ -328,7 +318,7 @@ test('a file, kept on this device by choice (Chatterbox TTS API); Delete asks fi
   await expect(own(page).getByTestId('own-voice')).toHaveCount(0)
 })
 
-test('a voice the server already has: named, no consent asked, nothing sent; deleting it only forgets it here', async ({
+test('a voice the server already has: named, nothing sent; deleting it only forgets it here', async ({
   page,
   baseURL,
 }) => {
@@ -342,7 +332,7 @@ test('a voice the server already has: named, no consent asked, nothing sent; del
   await connect(page, server)
   await openVoice(page)
   await own(page).getByTestId('own-how').selectOption('named')
-  await expect(own(page).getByTestId('own-consent')).toHaveCount(0)
+  await expect(own(page).getByTestId('own-rule')).toHaveCount(0)
   await own(page).getByTestId('own-name').fill('xtts-me')
   await own(page).getByTestId('own-create').click()
   await expect(own(page).getByTestId('own-voice')).toHaveText(/xtts-me \(on your server\)/)
@@ -402,7 +392,6 @@ test('the section at 320 px: no sideways scroll, every control at least 40 px ta
   await connect(page, server)
   await openVoice(page)
   await own(page).getByTestId('own-name').fill('me')
-  await own(page).getByTestId('own-consent').check()
   await recordClip(page)
   expect(await sidewaysScroll(page)).toBe(0)
   for (const h of await own(page)
@@ -411,13 +400,121 @@ test('the section at 320 px: no sideways scroll, every control at least 40 px ta
     expect(h).toBeGreaterThanOrEqual(40)
 })
 
+/**
+ * The chat on Google (it also transcribes the voice message), the person's local server connected
+ * for voices. The executor calls `make_voice` with the recording's path the message names - or,
+ * for the guard, with a path the person never sent.
+ */
+const voiceScript =
+  (target?: string) =>
+  (c: GeminiCall): GeminiReply => {
+    if (c.stage === 'planner') return plan('Make the voice from the recording')
+    if (c.stage === 'replanner')
+      return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
+    if (c.stage === 'executor') {
+      if (c.functionResponses.length) return { text: 'Done.' }
+      const path = target ?? /also saved as (\/attachments\/[^)\s]+)/.exec(c.user)?.[1]
+      return path
+        ? { call: { name: 'make_voice', args: { path, name: 'Me' } } }
+        : { text: 'No recording.' }
+    }
+    return { text: 'Your voice Me is ready: choose it in Settings → Voice.' }
+  }
+
+/** Google for the chat, then the local server from Settings → Providers. */
+const chatWithServer = async (page: Page, server: LocalLlm) => {
+  await instrument(page)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.locator('[data-provider="local"]').getByRole('button', { name: 'Connect' }).click()
+  await page.getByLabel('Server address').fill(server.url)
+  await page.getByRole('button', { name: 'Connect', exact: true }).click()
+  await expect(page.locator('.screenhead__title')).toHaveText('Models')
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Back to the chat' }).click()
+}
+
+/** A voice message from the fake mic: record, attach, send. */
+const sendVoiceMessage = async (page: Page) => {
+  await page.getByRole('button', { name: 'Record a voice message' }).click()
+  await expect.poll(() => chunks(page)).toBeGreaterThan(0)
+  await page.getByRole('button', { name: 'Attach the recording' }).click()
+  await page.getByRole('button', { name: 'Send' }).click()
+}
+
+test('in the chat: the person\'s voice message and "make my voice from this" - make_voice makes it on their server, and the chat keeps the record', async ({
+  page,
+  baseURL,
+}) => {
+  const appOrigin = new URL(baseURL!).origin
+  server = await startLocalLlm({
+    cors: appOrigin,
+    models: MODELS,
+    script: answers,
+    voice: { audio: WAV, type: 'audio/wav' },
+  })
+  const gemini = await mockGemini(page, voiceScript(), {
+    transcribe: () => 'Make my voice from this recording.',
+  })
+  await chatWithServer(page, server)
+  await sendVoiceMessage(page)
+  await expect(page.getByTestId('voice-made')).toHaveText(
+    `Made voice Me from your recording on ${server.url}.`,
+  )
+  // The recording went to the person's server, vLLM-Omni's shape, said as asked in the chat.
+  const made = server.voices.filter((v) => v.path === '/v1/audio/voices')
+  expect(made).toHaveLength(1)
+  expect(made[0].body).toContain('name="audio_sample"')
+  expect(made[0].body).toContain('asked-in-chat-with-own-recording:')
+  const executor = gemini.calls.find((c) => c.stage === 'executor')!
+  expect(executor.tools).toContain('make_voice')
+  // The voice is the person's now, labelled cloned.
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Voice' }).click()
+  await expect(own(page).getByTestId('own-voice')).toHaveText(/Me \(cloned\)/)
+})
+
+test('in the chat: a clip the person did not send - the tool refuses, nothing reaches the server', async ({
+  page,
+  baseURL,
+}) => {
+  const appOrigin = new URL(baseURL!).origin
+  server = await startLocalLlm({
+    cors: appOrigin,
+    models: MODELS,
+    script: answers,
+    voice: { audio: WAV, type: 'audio/wav' },
+  })
+  const gemini = await mockGemini(page, voiceScript('/attachments/not-mine.webm'), {
+    transcribe: () => 'Make my voice from this recording.',
+  })
+  await chatWithServer(page, server)
+  await sendVoiceMessage(page)
+  await expect
+    .poll(() =>
+      gemini.calls.some((c) =>
+        c.functionResponses.some(
+          (r) =>
+            r.name === 'make_voice' &&
+            JSON.stringify(r.response).includes('only a voice message or an audio file'),
+        ),
+      ),
+    )
+    .toBe(true)
+  await expect(page.locator('.awr-msg--assistant').last()).toBeVisible()
+  expect(server.voices.filter((v) => v.path.includes('voices'))).toEqual([])
+  await expect(page.getByTestId('voice-made')).toHaveCount(0)
+})
+
 /** Where the renders go when asked for (`LSVOICE_RENDERS=<dir>`): dark, at twice the pixels. */
 const RENDERS = process.env.LSVOICE_RENDERS
 
 test.describe('renders', () => {
   test.use({ colorScheme: 'dark', deviceScaleFactor: 2 })
   for (const width of [320, 390, 1280])
-    test(`Settings → Voice, a voice of your own: before the consent, a clip ready, the voice made - at ${width} px`, async ({
+    test(`Settings → Voice, a voice of your own: the instruction, a clip ready, the voice made - at ${width} px`, async ({
       page,
       baseURL,
     }) => {
@@ -439,8 +536,7 @@ test.describe('renders', () => {
       }
       await own(page).getByTestId('own-name').fill('me')
       await own(page).getByTestId('own-how').scrollIntoViewIfNeeded()
-      await shot('consent')
-      await own(page).getByTestId('own-consent').check()
+      await shot('instruction')
       await recordClip(page)
       await own(page).getByTestId('own-keep').check()
       await own(page).getByTestId('own-create').scrollIntoViewIfNeeded()
@@ -451,5 +547,35 @@ test.describe('renders', () => {
       await page.getByTestId('tts-voice').selectOption('me')
       await page.getByTestId('tts-voice').scrollIntoViewIfNeeded()
       await page.screenshot({ path: join(RENDERS!, `lsvoice-made-${width}.png`) })
+    })
+})
+
+test.describe('renders of the chat', () => {
+  test.use({ colorScheme: 'dark', deviceScaleFactor: 2 })
+  for (const width of [320, 390, 1280])
+    test(`the chat: a voice message, "make my voice from this", the record - at ${width} px`, async ({
+      page,
+      baseURL,
+    }) => {
+      test.skip(!RENDERS, 'LSVOICE_RENDERS=<dir> writes them')
+      mkdirSync(RENDERS!, { recursive: true })
+      const appOrigin = new URL(baseURL!).origin
+      server = await startLocalLlm({
+        cors: appOrigin,
+        models: MODELS,
+        script: answers,
+        voice: { audio: WAV, type: 'audio/wav' },
+      })
+      await mockGemini(page, voiceScript(), {
+        transcribe: () => 'Make my voice from this recording.',
+      })
+      await page.setViewportSize({ width, height: 900 })
+      await chatWithServer(page, server)
+      await sendVoiceMessage(page)
+      await expect(page.getByTestId('voice-made')).toBeVisible()
+      await expect(page.locator('.awr-msg--assistant .awr-msg__bubble').last()).toContainText(
+        'Your voice Me is ready',
+      )
+      await page.screenshot({ path: join(RENDERS!, `lsvoice-chat-${width}.png`) })
     })
 })
