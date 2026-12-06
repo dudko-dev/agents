@@ -197,8 +197,8 @@
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/test-servers": "workspace:*",
     "@types/node": "^22.9.0",
-    "fake-indexeddb": "^6.2.8",
-    "prettier": "^3.10.1",
+    "fake-indexeddb": "^6.2.9",
+    "prettier": "^3.10.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3"
   }

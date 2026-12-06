@@ -458,16 +458,22 @@
                   "description": "A Streamable HTTP endpoint: https://, or http://localhost."
                 },
                 "type": {
-                "type": "string",
-                "enum": ["stdio", "http", "sse"],
-                "description": "stdio (a program), http (Streamable HTTP) or sse (the old HTTP+SSE)."
-              },
-              "headers": {
-                "type": "object",
-                "additionalProperties": { "type": "string" },
-                "description": "Request headers; a secret only as ${env:NAME}, e.g. \"Authorization\": \"Bearer ${env:MY_TOKEN}\"."
-              },
-              "oauth": {
+                  "type": "string",
+                  "enum": [
+                    "stdio",
+                    "http",
+                    "sse"
+                  ],
+                  "description": "stdio (a program), http (Streamable HTTP) or sse (the old HTTP+SSE)."
+                },
+                "headers": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "description": "Request headers; a secret only as ${env:NAME}, e.g. \"Authorization\": \"Bearer ${env:MY_TOKEN}\"."
+                },
+                "oauth": {
                   "type": "boolean",
                   "description": "Sign in with OAuth (Agent: Sign In to an MCP Server…)."
                 },
@@ -688,28 +694,43 @@
             "id": "open",
             "title": "Open the chat",
             "description": "It is in the Secondary Side Bar, on the right. The **Agent** entry in the status bar and Ctrl+Alt+A (Cmd+Alt+A) open it from anywhere.\n[Open the Chat](command:dudkoAgent.openChat)",
-            "media": { "markdown": "media/walkthrough/open.md" },
-            "completionEvents": ["onCommand:dudkoAgent.openChat", "onView:dudkoAgent.chat"]
+            "media": {
+              "markdown": "media/walkthrough/open.md"
+            },
+            "completionEvents": [
+              "onCommand:dudkoAgent.openChat",
+              "onView:dudkoAgent.chat"
+            ]
           },
           {
             "id": "connect",
             "title": "Connect a provider",
             "description": "Your own API key - checked first, kept in your system's keychain, sent to that provider only.\n[Add a Key](command:dudkoAgent.setApiKey)",
-            "media": { "markdown": "media/walkthrough/connect.md" },
-            "completionEvents": ["onCommand:dudkoAgent.setApiKey"]
+            "media": {
+              "markdown": "media/walkthrough/connect.md"
+            },
+            "completionEvents": [
+              "onCommand:dudkoAgent.setApiKey"
+            ]
           },
           {
             "id": "local",
             "title": "Or a model on this machine",
             "description": "Ollama, LM Studio, llama.cpp or vLLM, through their OpenAI-compatible address: no key, the chat's model on your machine.\n[Context Window Setting](command:workbench.action.openSettings?%22dudkoAgent.model.contextWindow%22)",
-            "media": { "markdown": "media/walkthrough/local.md" }
+            "media": {
+              "markdown": "media/walkthrough/local.md"
+            }
           },
           {
             "id": "modes",
             "title": "What it may do",
             "description": "It reads freely and asks before every change, command and push. A mode narrows the work.\n[Choose the Mode](command:dudkoAgent.chooseMode)",
-            "media": { "markdown": "media/walkthrough/modes.md" },
-            "completionEvents": ["onCommand:dudkoAgent.chooseMode"]
+            "media": {
+              "markdown": "media/walkthrough/modes.md"
+            },
+            "completionEvents": [
+              "onCommand:dudkoAgent.chooseMode"
+            ]
           }
         ]
       }
@@ -733,26 +754,26 @@
     "format:check": "prettier --check \"src/**/*.ts\" \"tests/**/*.ts\" \"e2e/*.ts\" \"scripts/*.mjs\" \"tests/integration/*.mjs\" \"media/*.css\" playwright.config.ts"
   },
   "devDependencies": {
-    "@ai-sdk/anthropic": "^4.0.111",
-    "@ai-sdk/deepseek": "^3.0.91",
-    "@ai-sdk/google": "^4.0.128",
-    "@ai-sdk/openai": "^4.0.125",
-    "@ai-sdk/openai-compatible": "^3.0.96",
-    "@ai-sdk/xai": "^5.0.52",
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/deepseek": "^3.0.94",
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
+    "@ai-sdk/openai-compatible": "^3.0.100",
+    "@ai-sdk/xai": "^5.0.57",
     "@dudko.dev/agent": "workspace:*",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-element": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
     "@huggingface/tokenizers": "0.2.0",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.9.0",
     "@types/vscode": "1.101.0",
     "@vscode/test-electron": "^3.1.0",
     "@vscode/vsce": "^4.1.1",
-    "ai": "^7.0.184",
+    "ai": "^7.1.1",
     "esbuild": "^0.28.2",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3",
     "zod": "^4.6.7"
   }

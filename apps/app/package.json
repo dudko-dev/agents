@@ -19,12 +19,12 @@
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/**/*.ts\" \"e2e/**/*.ts\" \"scripts/*.mjs\" \"e2e/*.mjs\" vite.config.ts playwright.config.ts playwright.site.config.ts"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^4.0.111",
-    "@ai-sdk/deepseek": "^3.0.91",
-    "@ai-sdk/google": "^4.0.128",
-    "@ai-sdk/moonshotai": "^3.0.97",
-    "@ai-sdk/openai": "^4.0.125",
-    "@ai-sdk/openai-compatible": "^3.0.96",
+    "@ai-sdk/anthropic": "^4.0.115",
+    "@ai-sdk/deepseek": "^3.0.94",
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/moonshotai": "^3.0.100",
+    "@ai-sdk/openai": "^4.0.130",
+    "@ai-sdk/openai-compatible": "^3.0.100",
     "@browser-ai/web-llm": "^3.0.4",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/pdf-to-md-core": "^0.3.6",
@@ -33,8 +33,8 @@
     "@mlc-ai/web-llm": "^0.2.89",
     "@modelcontextprotocol/client": "^2.4.0",
     "@openrouter/ai-sdk-provider": "^3.1.0",
-    "@sqlite.org/sqlite-wasm": "^3.54.1-build1",
-    "ai": "^7.0.184",
+    "@sqlite.org/sqlite-wasm": "3.54.1-build1",
+    "ai": "^7.1.1",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "quickjs-emscripten": "^0.32.0",
     "react": "^19.3.1",
@@ -45,14 +45,14 @@
     "@dudko.dev/agent-web-react": "workspace:*",
     "@dudko.dev/agent-web-ui": "workspace:*",
     "@dudko.dev/test-servers": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "prettier": "^3.10.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "prettier": "^3.10.2",
     "typescript": "^6.0.3",
-    "vite": "^8.4.0"
+    "vite": "^8.4.1"
   },
   "nx": {
     "targets": {

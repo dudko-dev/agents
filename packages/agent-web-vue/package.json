@@ -101,16 +101,16 @@
     "vue": ">=3.4"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/google": "^4.0.133",
     "@dudko.dev/agent-web": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.9.0",
     "esbuild": "^0.28.2",
-    "fake-indexeddb": "^6.2.8",
-    "prettier": "^3.10.1",
+    "fake-indexeddb": "^6.2.9",
+    "prettier": "^3.10.2",
     "tsup": "^9.0.0",
     "typescript": "^6.0.3",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   },
   "nx": {
     "targets": {
