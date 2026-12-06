@@ -685,6 +685,19 @@ const tr: Catalog = {
     'Grafik çipinde (WebGPU), bu siteden gelen kendi çalışma ortamıyla ({size}) çalışır: ona ihtiyaç duyan ilk modelle birlikte indirilir ve onunla saklanır.',
   'od.sttGpu':
     'Whisper large v3 turbo üçü arasında en az hatayı yapar; grafik çipinde (WebGPU) çalışır ve en büyük indirmedir ({size}).',
+  'od.englishOnly': 'Yalnızca İngilizce',
+  'od.languages': 'Diller: {list}',
+  'od.languagesMany': 'Yaklaşık 100 dil',
+  'od.attribution': 'Atıf: {text}',
+  'od.f16Only':
+    '{model}, grafik yongasında 16 bit hesaplama (shader-f16) gerektirir; bu yongada yok: burada sunulmuyor. Başka bir model seçin.',
+  'od.sttNoteEnglish':
+    'Sesinizi bu cihazda {model} metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. {model} yalnızca İngilizce anlar: başka bir dil için başka bir model ya da bir sağlayıcı seçin.',
+  'od.sttNoteGiven':
+    'Sesinizi bu cihazda {model} metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. {model} uygulamanın dilini ({language}) alır ve başka bir dili algılamaz: başka bir dilde dikte etmek için uygulamanın dilini değiştirin ({where}) ya da bir sağlayıcı seçin.',
+  'od.sttNoteAuto':
+    'Sesinizi bu cihazda {model} metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. {model} dili kendisi bulur; satırında sayılanlar arasından.',
+  'od.sttMore': 'Diğer konuşmadan metne modelleri',
   'od.mayEvict':
     'Cihazda yer azaldığında tarayıcı onu kaldırabilir - Safari ise Ana Ekran’a eklenmemiş bir site için 7 gün ziyaret edilmezse. Yeniden indirilebilir.',
   'od.noSpace':

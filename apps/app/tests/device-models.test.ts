@@ -34,6 +34,7 @@ import {
   WEBGPU_RUNTIME_BYTES,
   WEBGPU_WASM,
   deviceEmbeddingKey,
+  cannotRunHere,
   deviceFit,
   e5Input,
   fitTogether,
@@ -207,6 +208,10 @@ describe('the catalogue', () => {
         // the licence's own text in DeepSeek's repository - the card names no file of its own.
         assert.equal(m.license, 'DeepSeek Model License')
         assert.equal(m.licenseUrl, 'https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL')
+      } else if (m.license === 'CC-BY-4.0') {
+        // Attribution: the licence's condition, said on the row, in the consent, on the terms.
+        assert.match(m.attribution ?? '', /CC-BY-4\.0/)
+        assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
       } else {
         assert.ok(m.license === 'MIT' || m.license === 'Apache-2.0', m.license)
         assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
@@ -216,19 +221,23 @@ describe('the catalogue', () => {
       // of parts names each part's (Janus: the prompt's embeddings at 8 bits, run on the CPU).
       if (m.device === 'webgpu' && typeof m.dtype === 'object') {
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx'))) {
-          const part = f.path.replace(/^onnx\//, '').replace(/(_q4|_quantized)?\.onnx$/, '')
+          const part = f.path.replace(/^onnx\//, '').replace(/(_q4f16|_q4|_quantized)?\.onnx$/, '')
           const dtype = m.dtype[part]
           assert.ok(dtype, f.path)
-          assert.match(
+          assert.ok(
+            f.path.endsWith(
+              dtype === 'q8'
+                ? '_quantized.onnx'
+                : dtype === 'fp32'
+                  ? `/${part}.onnx`
+                  : `_${dtype}.onnx`,
+            ),
             f.path,
-            dtype === 'q4'
-              ? /_q4\.onnx$/
-              : dtype === 'q8'
-                ? /_quantized\.onnx$/
-                : /\/[a-z_]+\.onnx$/,
           )
           // A part at 8 bits runs on the CPU (the WebGPU backend has no 8-bit integer kernels).
           if (dtype === 'q8') assert.equal(m.sessions?.[part], 'wasm', part)
+          // A part of 16-bit math: the model is offered only where the adapter has `shader-f16`.
+          if (dtype === 'q4f16') assert.equal(m.f16, true, `${id}: ${part} needs shader-f16`)
         }
         if (m.sessions)
           assert.deepEqual(Object.keys(m.dtype).sort(), Object.keys(m.sessions).sort())
@@ -240,7 +249,19 @@ describe('the catalogue', () => {
     }
     assert.deepEqual(
       DEVICE_MODEL_IDS.filter((id) => DEVICE_MODELS[id].device === 'webgpu'),
-      ['whisper-large-v3-turbo', 'janus-pro-1b', 'chatterbox'],
+      [
+        'whisper-large-v3-turbo',
+        'cohere-transcribe',
+        'granite-speech-2b',
+        'voxtral-mini-realtime',
+        'janus-pro-1b',
+        'chatterbox',
+      ],
+    )
+    // 16-bit math only where its files are of it (Granite's embeddings and language model).
+    assert.deepEqual(
+      DEVICE_MODEL_IDS.filter((id) => DEVICE_MODELS[id].f16),
+      ['granite-speech-2b'],
     )
     // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
     // bytes, as Chrome's and Firefox's storage pages count).
@@ -360,7 +381,7 @@ describe('whether a model fits - said before the download', () => {
   }
   test('a desktop: every model, and any two together', () => {
     for (const id of DEVICE_MODEL_IDS)
-      assert.equal(deviceFit(id, { ...desktop, webgpu: true }), 'ok')
+      assert.equal(deviceFit(id, { ...desktop, webgpu: true, f16: true, memoryGb: 8 }), 'ok')
     assert.equal(fitTogether(['multilingual-e5-small', 'whisper-small'], desktop), true)
   })
   test('an iPhone: the warning for the small ones, Whisper small not offered, two never together', () => {
@@ -399,14 +420,18 @@ describe('whether a model fits - said before the download', () => {
     const ui = src('ui/settings/DeviceModel.tsx')
     assert.match(
       ui,
-      /\.filter\(\(id\) => !hideGpuOnly \|\| deviceFit\(id, ability\) !== 'no-webgpu'\)/,
+      /\.filter\(\(id\) => !hideGpuOnly \|\| !cannotRunHere\(deviceFit\(id, ability\)\)\)/,
     )
     assert.match(ui, /fit === 'no-webgpu'\s*\?\s*\{ fit: 'unsupported', fitNote: t\('od\.gpuOnly'/)
-    assert.match(ui, /webgpu: webgpu === true/)
+    assert.match(ui, /fit === 'no-f16'\s*\?\s*\{ fit: 'unsupported', fitNote: t\('od\.f16Only'/)
+    assert.match(ui, /abilityWith\(webgpu\)/)
     assert.match(src('ui/OnDeviceSetup.tsx'), /hideGpuOnly: true/)
     const voice = src('ui/settings/VoiceSection.tsx')
-    assert.match(voice, /deviceFit\(id, ability\) !== 'no-webgpu'/)
-    assert.match(voice, /webgpu: webgpu === true/)
+    assert.match(voice, /!cannotRunHere\(deviceFit\(id, ability\)\)/)
+    assert.match(voice, /abilityWith\(webgpu\)/)
+    assert.equal(cannotRunHere('no-webgpu'), true)
+    assert.equal(cannotRunHere('no-f16'), true)
+    assert.equal(cannotRunHere('too-big'), false)
   })
 
   test('the WebGPU probe: an adapter is a yes; no `navigator.gpu`, no adapter or an error is a no - never the user agent', async () => {
@@ -435,7 +460,7 @@ describe('whether a model fits - said before the download', () => {
     // for `unsupported` / `too-big` (its tests/device-models.test.ts).
     const ui = src('ui/settings/DeviceModel.tsx')
     assert.match(ui, /fit === 'unsupported'\s*\?\s*\{ fit: 'unsupported'/)
-    assert.match(ui, /fit === 'too-big'\s*\?\s*\{ fit: 'too-big'/)
+    assert.match(ui, /fit === 'too-big'\s*\?\s*\{\s*fit: 'too-big'/)
   })
   test('the ONE caller of the download in all of src/ is the consent’s confirm button, with the size it showed', () => {
     const callers = allSources()
@@ -810,10 +835,7 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     )
     // The WebGPU WebAssembly: an adapter first; then through the gated fetch, checked byte for
     // byte, and handed over as those bytes - with the app's own address as its place.
-    assert.match(
-      worker,
-      /if \(!gpu \|\| !\(await gpu\.requestAdapter\(\)\.catch\(\(\) => null\)\)\) throw new NoGpu\(\)/,
-    )
+    assert.match(worker, /if \(!\(await adapterOf\(\)\)\) throw new NoGpu\(\)/)
     assert.match(worker, /return ownWebgpuWasm\(await scope\.fetch\(own\)\)/)
     assert.match(
       worker,

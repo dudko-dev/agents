@@ -10,6 +10,7 @@ import {
   type DeviceModelId,
 } from './models.ts'
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
+import { loadTranscriber, type Runtime } from './stt.ts'
 
 /**
  * The on-device models' workers (same-origin module workers, started lazily like the document
@@ -79,9 +80,25 @@ class NoGpu extends Error {}
  * nothing), then the app's own file through the gated global `fetch`, checked byte for byte.
  */
 const webgpuWasm = async (own: string): Promise<Uint8Array> => {
-  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> } }).gpu
-  if (!gpu || !(await gpu.requestAdapter().catch(() => null))) throw new NoGpu()
+  if (!(await adapterOf())) throw new NoGpu()
   return ownWebgpuWasm(await scope.fetch(own))
+}
+
+type Adapter = { features?: { has(name: string): boolean } }
+const adapterOf = async (): Promise<Adapter | null> => {
+  const gpu = (navigator as Navigator & { gpu?: { requestAdapter(): Promise<Adapter | null> } }).gpu
+  return gpu ? gpu.requestAdapter().catch(() => null) : null
+}
+
+/**
+ * A model of 16-bit math (`f16`) runs only where the adapter has `shader-f16`: asked before
+ * anything of it loads, else `no-gpu` - never run where onnxruntime-web would fail on it, or
+ * fall back to anything else.
+ */
+const needsF16 = async (m: DeviceModel): Promise<void> => {
+  if (!m.f16) return
+  const adapter = await adapterOf()
+  if (!adapter?.features?.has('shader-f16')) throw new NoGpu()
 }
 
 /** The runtime of this worker, set up as the app needs or not at all. */
@@ -140,6 +157,7 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
     // asked as one, it is refused.
     if (m.kind === 'image' || m.kind === 'speech') throw new RuntimeRefused()
     if (!(await modelKept(m, await openCache()))) throw new Missing()
+    await needsF16(m)
     const tf = await loadRuntime(m.device)
     // Built from its parts (its `pipeline()` looks files up on the network first), at the pinned
     // commit: the cache keeps each file under that address (`modelFileUrl`) - on the device its
@@ -157,17 +175,12 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
         tokenizer,
       }) as unknown as Pipe
     }
-    const [tokenizer, processor, net] = await Promise.all([
-      tf.AutoTokenizer.from_pretrained(m.repo, options),
-      tf.AutoProcessor.from_pretrained(m.repo, options),
-      tf.AutoModelForSpeechSeq2Seq.from_pretrained(m.repo, model),
-    ])
-    return new tf.AutomaticSpeechRecognitionPipeline({
-      task: 'automatic-speech-recognition',
-      model: net,
-      tokenizer,
-      processor,
-    }) as unknown as Pipe
+    // Speech to text: each kind of model by its own adapter (`stt.ts`).
+    const transcriber = await loadTranscriber(tf as unknown as Runtime, m, options, model)
+    const pipe = ((input: unknown, o?: Record<string, unknown>) =>
+      transcriber.run(input as Float32Array, o?.language as string | undefined)) as Pipe
+    pipe.dispose = async () => void (await transcriber.dispose?.())
+    return pipe
   })()
   pipes.set(id, made)
   made.catch(() => pipes.delete(id))
@@ -384,13 +397,8 @@ const onMessage = async (event: MessageEvent) => {
       )) as { tolist(): number[][] }
       return post({ rid, op: 'ok', vectors: out.tolist() })
     }
-    const out = (await pipe(req.samples, {
-      task: 'transcribe',
-      ...(req.language ? { language: req.language } : {}),
-      chunk_length_s: 30,
-      stride_length_s: 5,
-    })) as { text?: unknown }
-    return post({ rid, op: 'ok', text: typeof out.text === 'string' ? out.text.trim() : '' })
+    const text = (await pipe(req.samples, req.language ? { language: req.language } : {})) as string
+    return post({ rid, op: 'ok', text: text.trim() })
   } catch (err) {
     post({ rid, op: 'error', kind: failureOf(err) })
   }

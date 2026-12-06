@@ -13,27 +13,24 @@ import { formatBytes } from '../../i18n/format.ts'
 import {
   DEVICE_MODELS,
   DEVICE_STT_MODELS,
-  browserAbility,
+  cannotRunHere,
   deviceFit,
   modelBytes,
-  whisperLanguage,
+  sttHears,
   type DeviceModelId,
 } from '../../device-models/models.ts'
-import { deviceModelsBuilt, useDeviceModel, useWebgpu } from '../../device-models/client.ts'
-import { DeviceModel } from './DeviceModel.tsx'
+import {
+  abilityWith,
+  deviceModelsBuilt,
+  useDeviceModel,
+  useDeviceModelStates,
+  useWebgpu,
+} from '../../device-models/client.ts'
+import { DeviceModel, languageName } from './DeviceModel.tsx'
 import { DeviceVoices } from './DeviceVoices.tsx'
 import { OwnVoices } from './OwnVoices.tsx'
 import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
-
-/** A language's name in the UI language (`ru` → "русский"), or its code where the browser has none. */
-const languageName = (locale: string, code: string): string => {
-  try {
-    return new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code
-  } catch {
-    return code
-  }
-}
 
 /** Whether this browser has a speech recognizer of its own (the Web Speech API). */
 const browserRecognizes = (): boolean =>
@@ -148,8 +145,18 @@ export default function VoiceSection({
   // Speech to text on this device (the downloaded Whisper), where the browser can run it.
   // A model for the graphics chip (Whisper large v3 turbo) only where WebGPU gives an adapter.
   const webgpu = useWebgpu()
-  const ability = { ...browserAbility(), webgpu: webgpu === true }
-  const sttOffered = DEVICE_STT_MODELS.filter((id) => deviceFit(id, ability) !== 'no-webgpu')
+  const ability = abilityWith(webgpu)
+  const sttOffered = DEVICE_STT_MODELS.filter((id) => !cannotRunHere(deviceFit(id, ability)))
+  // The picker lists the models ON THIS DEVICE (and the one chosen); the others are downloaded
+  // from the list under it.
+  const sttStates = useDeviceModelStates(DEVICE_STT_MODELS)
+  const sttHere = DEVICE_STT_MODELS.filter(
+    (id) => id === voice.deviceSttModel || sttStates[id] === 'ready',
+  )
+  const sttOthers = sttOffered.filter((id) => id !== voice.deviceSttModel)
+  const hears = sttHears(voice.deviceSttModel, locale)
+  const chosenName = DEVICE_MODELS[voice.deviceSttModel].label
+  const whisper = (DEVICE_MODELS[voice.deviceSttModel].arch ?? 'whisper') === 'whisper'
   const deviceOffered =
     deviceModelsBuilt() && DEVICE_STT_MODELS.some((id) => deviceFit(id, ability) !== 'unsupported')
   // Chosen (here, or in a backup restored here): shown as chosen even where it cannot run, so the
@@ -206,10 +213,7 @@ export default function VoiceSection({
                 value={voice.deviceSttModel}
                 onChange={(e) => voice.onDeviceSttModel(e.target.value as DeviceModelId)}
               >
-                {DEVICE_STT_MODELS.filter(
-                  // The one chosen stays listed (a backup restored here): its card says why not.
-                  (id) => sttOffered.includes(id) || id === voice.deviceSttModel,
-                ).map((id) => (
+                {sttHere.map((id) => (
                   <option key={id} value={id}>
                     {`${DEVICE_MODELS[id].label} · ${formatBytes(locale, modelBytes(id))}`}
                   </option>
@@ -217,19 +221,38 @@ export default function VoiceSection({
               </select>
             </label>
             <p className="note" data-testid="stt-sends" data-engine="device">
-              {t('od.sttNote', {
-                language: languageName(locale, whisperLanguage(locale) ?? 'en'),
-                where: `${t('set.title')} → ${t('set.tabApp')}`,
-              })}
-              {sttOffered.includes('whisper-large-v3-turbo') &&
+              {hears.kind === 'english'
+                ? t('od.sttNoteEnglish', { model: chosenName })
+                : hears.kind === 'auto'
+                  ? t('od.sttNoteAuto', { model: chosenName })
+                  : whisper
+                    ? t('od.sttNote', {
+                        language: languageName(locale, hears.language),
+                        where: `${t('set.title')} → ${t('set.tabApp')}`,
+                      })
+                    : t('od.sttNoteGiven', {
+                        model: chosenName,
+                        language: languageName(locale, hears.language),
+                        where: `${t('set.title')} → ${t('set.tabApp')}`,
+                      })}
+              {whisper &&
+                sttOffered.includes('whisper-large-v3-turbo') &&
                 ` ${t('od.sttGpu', { size: formatBytes(locale, modelBytes('whisper-large-v3-turbo')) })}`}
             </p>
             {deviceState === 'missing' && (
               <p className="note" data-testid="stt-device-absent">
-                {t('od.sttAbsent', { model: DEVICE_MODELS[voice.deviceSttModel].label })}
+                {t('od.sttAbsent', { model: chosenName })}
               </p>
             )}
             <DeviceModel id={voice.deviceSttModel} />
+            {sttOthers.length > 0 && (
+              // Every other model of speech to text this device can run, each its own download
+              // (a fresh list when the choice changes: one row per model, never the chosen twice).
+              <details className="device-more" data-testid="stt-device-more">
+                <summary>{t('od.sttMore')}</summary>
+                <DeviceModel key={voice.deviceSttModel} ids={sttOthers} />
+              </details>
+            )}
           </>
         ) : sttAble.length === 0 ? (
           <p className="note" data-testid="stt-none">

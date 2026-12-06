@@ -683,6 +683,19 @@ const gn: Catalog = {
     'Omba’apo chip gráfico (WebGPU) rehe, imba’e apo’ápe teéva ({size}) ko sitio-gui: ojeguejy modelo peteĩha oikotevẽva ndive, ha oñeñongatu hendive.',
   'od.sttGpu':
     'Whisper large v3 turbo ojavy sa’ive mbohapyvégui; omba’apo chip gráfico (WebGPU) rehe ha ha’e pe ñeguejy tuichavéva ({size}).',
+  'od.englishOnly': "Inglyesñe'ẽ añoite",
+  'od.languages': "Ñe'ẽnguéra: {list}",
+  'od.languagesMany': "100 ñe'ẽ rupi",
+  'od.attribution': 'Mba’e jára: {text}',
+  'od.f16Only':
+    '{model} oikotevẽ papapy 16 bit rehegua chip gráfico-pe (shader-f16), ko’ãva ndoguerekói: ndojeikuaaukái ko’ápe. Eiporavo ambue modelo.',
+  'od.sttNoteEnglish':
+    'Ne ñe’ẽ oiko moñe’ẽrãramo {model} rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. {model} ontende inglyesñe’ẽ añoite: ambue ñe’ẽrã, eiporavo ambue modelo térã peteĩ me’ẽhára.',
+  'od.sttNoteGiven':
+    'Ne ñe’ẽ oiko moñe’ẽrãramo {model} rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. {model} ohupyty aplicación ñe’ẽ ({language}) ha ndoikuaái ambue: remohenda hag̃ua ambue ñe’ẽme, emoambue aplicación ñe’ẽ ({where}) térã eiporavo peteĩ me’ẽhára.',
+  'od.sttNoteAuto':
+    'Ne ñe’ẽ oiko moñe’ẽrãramo {model} rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. {model} ojuhu ñe’ẽ ijehegui, umi ilínea omombe’úva apytépe.',
+  'od.sttMore': "Ambue ñe'ẽ jehai rehegua",
   'od.mayEvict':
     'Kundahára ikatu oipe’a mba’e’oka ndorekovéirõ tenda - ha Safari, peteĩ tenda ndojemoĩriva pantalla de inicio-pe, 7 ára rire ojeike’ỹre. Ikatu oñemboguejy jey.',
   'od.noSpace':

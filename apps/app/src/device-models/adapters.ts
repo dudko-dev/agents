@@ -24,7 +24,7 @@ import {
   E5_WINDOW,
   IMAGE_BOUND_MS,
   transcribeBoundMs,
-  whisperLanguage,
+  sttLanguage,
   type DeviceModelId,
 } from './models.ts'
 
@@ -177,7 +177,7 @@ export const transcribeOnDeviceWith =
       return await run(
         model,
         samples,
-        whisperLanguage(locale),
+        sttLanguage(model, locale),
         signal,
         transcribeBoundMs(model, seconds),
       )
@@ -217,7 +217,7 @@ export const deviceTranscriptionModel = (
         const text = await run(
           model,
           samples,
-          whisperLanguage(locale),
+          sttLanguage(model, locale),
           options.abortSignal,
           transcribeBoundMs(model, seconds),
         )

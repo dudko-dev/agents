@@ -712,6 +712,19 @@ const de: Catalog = {
     'Es läuft auf dem Grafikchip (WebGPU), mit einer eigenen Laufzeitumgebung ({size}) von dieser Website: Sie wird mit dem ersten Modell heruntergeladen, das sie braucht, und mit ihm gespeichert.',
   'od.sttGpu':
     'Whisper large v3 turbo macht von den dreien die wenigsten Fehler; es läuft auf dem Grafikchip (WebGPU) und ist der größte Download ({size}).',
+  'od.englishOnly': 'Nur Englisch',
+  'od.languages': 'Sprachen: {list}',
+  'od.languagesMany': 'Rund 100 Sprachen',
+  'od.attribution': 'Namensnennung: {text}',
+  'od.f16Only':
+    '{model} braucht 16-Bit-Rechnung auf dem Grafikchip (shader-f16), die dieser nicht hat: Es wird hier nicht angeboten. Wählen Sie ein anderes Modell.',
+  'od.sttNoteEnglish':
+    'Ihre Stimme wird von {model} auf diesem Gerät in Text umgewandelt: Die Aufnahme wird nicht gesendet, und es ist kostenlos; der Text geht dann an das Modell des Chats wie alles, was Sie tippen. {model} versteht nur Englisch: Für eine andere Sprache wählen Sie ein anderes Modell oder einen Anbieter.',
+  'od.sttNoteGiven':
+    'Ihre Stimme wird von {model} auf diesem Gerät in Text umgewandelt: Die Aufnahme wird nicht gesendet, und es ist kostenlos; der Text geht dann an das Modell des Chats wie alles, was Sie tippen. {model} bekommt die Sprache der App ({language}) und erkennt keine andere: Um in einer anderen Sprache zu diktieren, wechseln Sie die Sprache der App ({where}) oder wählen Sie einen Anbieter.',
+  'od.sttNoteAuto':
+    'Ihre Stimme wird von {model} auf diesem Gerät in Text umgewandelt: Die Aufnahme wird nicht gesendet, und es ist kostenlos; der Text geht dann an das Modell des Chats wie alles, was Sie tippen. {model} erkennt die Sprache selbst - unter denen, die seine Zeile nennt.',
+  'od.sttMore': 'Weitere Modelle für Sprache zu Text',
   'od.mayEvict':
     'Der Browser kann es entfernen, wenn auf dem Gerät der Platz knapp wird - und Safari bei einer Website, die nicht zum Home-Bildschirm hinzugefügt ist, nach 7 Tagen ohne Besuch. Es lässt sich erneut herunterladen.',
   'od.noSpace':

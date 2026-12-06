@@ -700,6 +700,19 @@ const it: Catalog = {
     'Funziona sul chip grafico (WebGPU), con un ambiente di esecuzione proprio ({size}) da questo sito: si scarica con il primo modello che ne ha bisogno e resta con esso.',
   'od.sttGpu':
     'Whisper large v3 turbo è quello che sbaglia meno dei tre; funziona sul chip grafico (WebGPU) ed è il download più grande ({size}).',
+  'od.englishOnly': 'Solo inglese',
+  'od.languages': 'Lingue: {list}',
+  'od.languagesMany': 'Circa 100 lingue',
+  'od.attribution': 'Attribuzione: {text}',
+  'od.f16Only':
+    '{model} richiede calcoli a 16 bit sul chip grafico (shader-f16), che questo non ha: qui non è offerto. Scegliete un altro modello.',
+  'od.sttNoteEnglish':
+    'La tua voce viene trasformata in testo da {model} su questo dispositivo: la registrazione non viene inviata ed è gratis; il testo poi va al modello della chat come tutto ciò che digiti. {model} capisce solo l’inglese: per un’altra lingua, scegli un altro modello o un fornitore.',
+  'od.sttNoteGiven':
+    'La tua voce viene trasformata in testo da {model} su questo dispositivo: la registrazione non viene inviata ed è gratis; il testo poi va al modello della chat come tutto ciò che digiti. {model} riceve la lingua dell’app ({language}) e non ne rileva un’altra: per dettare in un’altra lingua, cambia la lingua dell’app ({where}) o scegli un fornitore.',
+  'od.sttNoteAuto':
+    'La tua voce viene trasformata in testo da {model} su questo dispositivo: la registrazione non viene inviata ed è gratis; il testo poi va al modello della chat come tutto ciò che digiti. {model} riconosce da sé la lingua, tra quelle elencate nella sua riga.',
+  'od.sttMore': 'Altri modelli di riconoscimento vocale',
   'od.mayEvict':
     'Il browser può rimuoverlo quando il dispositivo resta senza spazio - e Safari, per un sito non aggiunto alla schermata Home, dopo 7 giorni senza visite. Si può scaricare di nuovo.',
   'od.noSpace':

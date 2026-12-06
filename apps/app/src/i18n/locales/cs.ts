@@ -687,6 +687,19 @@ const cs: Catalog = {
     'Běží na grafickém čipu (WebGPU) s vlastním běhovým prostředím ({size}) z tohoto webu: stáhne se s prvním modelem, který ho potřebuje, a zůstane uložené s ním.',
   'od.sttGpu':
     'Whisper large v3 turbo dělá ze všech tří nejméně chyb; běží na grafickém čipu (WebGPU) a je to největší stahování ({size}).',
+  'od.englishOnly': 'Pouze angličtina',
+  'od.languages': 'Jazyky: {list}',
+  'od.languagesMany': 'Asi 100 jazyků',
+  'od.attribution': 'Uvedení autorství: {text}',
+  'od.f16Only':
+    '{model} potřebuje 16bitové výpočty na grafickém čipu (shader-f16), které tento nemá: zde se nenabízí. Zvolte jiný model.',
+  'od.sttNoteEnglish':
+    'Váš hlas převádí na text {model} v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. {model} rozumí jen angličtině: pro jiný jazyk zvolte jiný model nebo poskytovatele.',
+  'od.sttNoteGiven':
+    'Váš hlas převádí na text {model} v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. {model} dostává jazyk aplikace ({language}) a jiný nerozpozná: chcete-li diktovat v jiném jazyce, změňte jazyk aplikace ({where}) nebo zvolte poskytovatele.',
+  'od.sttNoteAuto':
+    'Váš hlas převádí na text {model} v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. {model} rozpozná jazyk sám, z těch, které uvádí jeho řádek.',
+  'od.sttMore': 'Další modely převodu řeči na text',
   'od.mayEvict':
     'Prohlížeč ho může odstranit, když v zařízení dojde místo - a Safari u webu, který není přidaný na plochu, po 7 dnech bez návštěvy. Lze ho stáhnout znovu.',
   'od.noSpace':

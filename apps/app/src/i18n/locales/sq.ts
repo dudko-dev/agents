@@ -688,6 +688,19 @@ const sq: Catalog = {
     'Punon në çipin grafik (WebGPU), me mjedisin e vet të ekzekutimit ({size}) nga ky sajt: shkarkohet me modelin e parë që ka nevojë për të dhe ruhet bashkë me të.',
   'od.sttGpu':
     'Whisper large v3 turbo bën më pak gabime nga të tria; punon në çipin grafik (WebGPU) dhe është shkarkimi më i madh ({size}).',
+  'od.englishOnly': 'Vetëm anglisht',
+  'od.languages': 'Gjuhët: {list}',
+  'od.languagesMany': 'Rreth 100 gjuhë',
+  'od.attribution': 'Atribuimi: {text}',
+  'od.f16Only':
+    '{model} kërkon llogaritje 16-bit në çipin grafik (shader-f16), që ky nuk e ka: nuk ofrohet këtu. Zgjidhni një model tjetër.',
+  'od.sttNoteEnglish':
+    'Zërin tuaj e kthen në tekst {model} në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. {model} kupton vetëm anglisht: për një gjuhë tjetër, zgjidhni një model tjetër ose një ofrues.',
+  'od.sttNoteGiven':
+    'Zërin tuaj e kthen në tekst {model} në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. {model} merr gjuhën e aplikacionit ({language}) dhe nuk dallon tjetër: për të diktuar në një gjuhë tjetër, ndërroni gjuhën e aplikacionit ({where}) ose zgjidhni një ofrues.',
+  'od.sttNoteAuto':
+    'Zërin tuaj e kthen në tekst {model} në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. {model} e gjen vetë gjuhën, ndër ato që rendit rreshti i tij.',
+  'od.sttMore': 'Modele të tjera të të folurit në tekst',
   'od.mayEvict':
     'Shfletuesi mund ta heqë kur pajisjes i mbaron hapësira - dhe Safari, për një sajt që nuk është shtuar në Ekranin bazë, pas 7 ditësh pa vizitë. Mund të shkarkohet përsëri.',
   'od.noSpace':

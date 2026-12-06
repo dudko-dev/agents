@@ -682,6 +682,19 @@ const da: Catalog = {
     'Den kører på grafikchippen (WebGPU) med sit eget kørselsmiljø ({size}) fra dette websted: det hentes med den første model, der skal bruge det, og gemmes sammen med den.',
   'od.sttGpu':
     'Whisper large v3 turbo laver færrest fejl af de tre; den kører på grafikchippen (WebGPU) og er den største download ({size}).',
+  'od.englishOnly': 'Kun engelsk',
+  'od.languages': 'Sprog: {list}',
+  'od.languagesMany': 'Omkring 100 sprog',
+  'od.attribution': 'Kreditering: {text}',
+  'od.f16Only':
+    '{model} kræver 16-bit beregning på grafikchippen (shader-f16), som denne ikke har: den tilbydes ikke her. Vælg en anden model.',
+  'od.sttNoteEnglish':
+    'Din stemme gøres til tekst af {model} på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. {model} forstår kun engelsk: til et andet sprog skal du vælge en anden model eller en udbyder.',
+  'od.sttNoteGiven':
+    'Din stemme gøres til tekst af {model} på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. {model} får appens sprog ({language}) og genkender ikke andre: vil du diktere på et andet sprog, så skift appens sprog ({where}) eller vælg en udbyder.',
+  'od.sttNoteAuto':
+    'Din stemme gøres til tekst af {model} på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. {model} finder selv sproget blandt dem, dens række nævner.',
+  'od.sttMore': 'Andre modeller til tale til tekst',
   'od.mayEvict':
     'Browseren kan fjerne den, når enheden mangler plads - og Safari, for et websted der ikke er føjet til hjemmeskærmen, efter 7 dage uden besøg. Den kan hentes igen.',
   'od.noSpace':

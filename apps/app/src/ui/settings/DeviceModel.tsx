@@ -6,7 +6,7 @@ import {
   type DeviceModelRowView,
   type DeviceModelStatus,
 } from '@dudko.dev/agent-web-react'
-import { formatBytes } from '../../i18n/format.ts'
+import { formatBytes, type Translate } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
 import {
   askToKeepStorage,
@@ -20,19 +20,55 @@ import {
   useDeviceModel,
   useRuntimeOffline,
   useWebgpu,
+  abilityWith,
   type StorageRoom,
 } from '../../device-models/client.ts'
 import {
   DEVICE_MODELS,
   DEVICE_MODEL_IDS,
   WEBGPU_RUNTIME_BYTES,
-  browserAbility,
+  cannotRunHere,
   deviceFit,
   isDeviceModelId,
   modelBytes,
   runtimeBytesOf,
+  type DeviceModel as DeviceModelEntry,
   type DeviceModelId,
 } from '../../device-models/models.ts'
+
+/** A language's name in the UI language (`ru` → "русский"), or its code where the browser has none. */
+export const languageName = (locale: string, code: string): string => {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'language' }).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
+const listOf = (locale: string, items: string[]): string => {
+  try {
+    return new Intl.ListFormat(locale, { type: 'conjunction' }).format(items)
+  } catch {
+    return items.join(', ')
+  }
+}
+
+/** What a model of speech to text understands, said on its row: "English only", or the list. */
+export const languagesNote = (
+  model: Pick<DeviceModelEntry, 'languages'>,
+  t: Translate,
+  locale: string,
+): string => {
+  const codes = model.languages
+  if (!codes) return t('od.languagesMany')
+  if (codes.length === 1 && codes[0] === 'en') return t('od.englishOnly')
+  return t('od.languages', {
+    list: listOf(
+      locale,
+      codes.map((c) => languageName(locale, c)),
+    ),
+  })
+}
 
 /** The repository a licence link names (`https://huggingface.co/intfloat/multilingual-e5-small`). */
 const licenceSource = (url: string): string => {
@@ -121,8 +157,11 @@ export const useOnDeviceRows = (
   {
     consentNote = false,
     hideGpuOnly = false,
+    namedLicences = false,
   }: {
     consentNote?: boolean
+    /** Every row names its licence (a list whose rows differ), not only a picture model's. */
+    namedLicences?: boolean
     /** A model for the graphics chip is left out of the list where there is no WebGPU adapter. */
     hideGpuOnly?: boolean
   } = {},
@@ -145,11 +184,11 @@ export const useOnDeviceRows = (
       live = false
     }
   }, [anyReady])
-  const ability = useMemo(() => ({ ...browserAbility(), webgpu: webgpu === true }), [webgpu])
+  const ability = useMemo(() => abilityWith(webgpu), [webgpu])
   const models = useMemo<DeviceModelInfo[]>(
     () =>
       ids
-        .filter((id) => !hideGpuOnly || deviceFit(id, ability) !== 'no-webgpu')
+        .filter((id) => !hideGpuOnly || !cannotRunHere(deviceFit(id, ability)))
         .map((id) => {
           const model = DEVICE_MODELS[id]
           const bytes = modelBytes(id)
@@ -159,11 +198,17 @@ export const useOnDeviceRows = (
             id,
             name: model.label,
             bytes,
+            ...(model.gpuMemory !== undefined ? { memoryBytes: model.gpuMemory } : {}),
             group: GROUP[model.kind],
+            // What it understands, and the attribution its licence asks for: on the row.
+            notes: [
+              ...(model.kind === 'transcription' ? [languagesNote(model, t, locale)] : []),
+              ...(model.attribution ? [t('od.attribution', { text: model.attribution })] : []),
+            ],
             licence: {
               // A licence of its own text (Janus's, in DeepSeek's repository) is named too: the
               // link alone would name only the repository.
-              ...(model.kind === 'image' ? { name: model.license } : {}),
+              ...(model.kind === 'image' || namedLicences ? { name: model.license } : {}),
               url: model.licenseUrl,
               linkText: licenceSource(model.licenseUrl),
             },
@@ -171,11 +216,23 @@ export const useOnDeviceRows = (
               ? { fit: 'unsupported', fitNote: t('od.unsupported') }
               : fit === 'no-webgpu'
                 ? { fit: 'unsupported', fitNote: t('od.gpuOnly', { model: model.label }) }
-                : fit === 'too-big'
-                  ? { fit: 'too-big', fitNote: t('od.tooBig') }
-                  : fit === 'heavy'
-                    ? { fit: 'heavy', fitNote: t('od.heavy') }
-                    : {}),
+                : fit === 'no-f16'
+                  ? { fit: 'unsupported', fitNote: t('od.f16Only', { model: model.label }) }
+                  : fit === 'too-big'
+                    ? {
+                        fit: 'too-big',
+                        // A heavy model for the graphics chip is judged by its memory, as a chat
+                        // model is - and said in the same words.
+                        fitNote:
+                          model.gpuMemory === undefined
+                            ? t('od.tooBig')
+                            : ability.memoryGb === undefined
+                              ? t('device.unknownRow')
+                              : t('device.tooBig'),
+                      }
+                    : fit === 'heavy'
+                      ? { fit: 'heavy', fitNote: t('od.heavy') }
+                      : {}),
             ...(consentNote
               ? {
                   consentNote: t(CONSENT_WHAT[model.kind], {
@@ -188,7 +245,7 @@ export const useOnDeviceRows = (
         }),
     // `ids` is the same list for the component's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ids.join('|'), ability, consentNote, hideGpuOnly, t, locale],
+    [ids.join('|'), ability, consentNote, hideGpuOnly, namedLicences, t, locale],
   )
   const statuses: Record<string, DeviceModelStatus> = {}
   for (const [id, status] of states) {
@@ -237,6 +294,12 @@ export const useOnDeviceRows = (
             {t('od.imageLicence', { license: DEVICE_MODELS[row.model.id].license })}
           </p>
         )}
+        {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].attribution && (
+          // CC-BY: the attribution, said before the yes too.
+          <p className="small" data-testid="device-attribution">
+            {t('od.attribution', { text: DEVICE_MODELS[row.model.id].attribution! })}
+          </p>
+        )}
         {!enough(row.model.id) && room?.free !== undefined && (
           <p className="note" data-testid="device-no-space">
             {t('od.noSpace', {
@@ -274,10 +337,17 @@ export const useOnDeviceRows = (
  * turns its feature off. Drawn by the React package's `<DeviceModels>` (the look the chat's models
  * and Studio share); its consent's confirm button is the ONE caller of `useOnDeviceRows`' download.
  */
-export const DeviceModel = ({ id }: { id: DeviceModelId }) => {
+export const DeviceModel = (
+  props: { id: DeviceModelId; ids?: undefined } | { ids: readonly DeviceModelId[]; id?: undefined },
+) => {
   const { t, locale, labels } = useI18n()
-  const ids = useMemo(() => [id], [id])
-  const rows = useOnDeviceRows(ids)
+  const list = props.ids ?? [props.id]
+  // One card, or a list (Voice's other models of speech to text): the same rows either way.
+  const ids = useMemo(() => list, [list.join('|')]) // eslint-disable-line react-hooks/exhaustive-deps
+  const many = props.ids !== undefined
+  const id = ids[0]!
+  // A list's rows each say their own consent and licence (as the screen's do).
+  const rows = useOnDeviceRows(ids, many ? { consentNote: true, namedLicences: true } : {})
   const model = DEVICE_MODELS[id]
   const size = formatBytes(locale, modelBytes(id))
   const state = rows.statuses[id]?.phase
@@ -298,30 +368,46 @@ export const DeviceModel = ({ id }: { id: DeviceModelId }) => {
         ready: (_model, s) => t('od.ready', { size: s }),
         mayEvict: t('od.mayEvict'),
         consentTitle: (m) => t('od.consentAsk', { model: m }),
-        consentText: (s) =>
-          t(CONSENT_WHAT[model.kind], {
-            size: s,
-            runtime: formatBytes(locale, runtimeBytesOf(id)),
-          }),
-        consentLicence: t('od.license', { license: model.license }),
-        licence: t('od.license', { license: model.license }),
         consentOk: (s) => t('od.download', { size: s }),
-        deleteAsk: (_m, s) => rows.deleteAsk(id, s),
+        ...(many
+          ? {
+              // Each row says what stays and goes in its own note, and names its licence.
+              download: labels.deviceModels?.download,
+              consentText: () => '',
+              deleteAsk: (m: string, s: string) => {
+                const row = rows.models.find((r) => r.name === m)
+                return row ? rows.deleteAsk(row.id, s) : ''
+              },
+            }
+          : {
+              consentText: (s: string) =>
+                t(CONSENT_WHAT[model.kind], {
+                  size: s,
+                  runtime: formatBytes(locale, runtimeBytesOf(id)),
+                }),
+              consentLicence: t('od.license', { license: model.license }),
+              licence: t('od.license', { license: model.license }),
+              deleteAsk: (_m: string, s: string) => rows.deleteAsk(id, s),
+            }),
       },
     }),
-    [labels, locale, t, size, model, rows, id],
+    [labels, locale, t, size, model, rows, id, many],
   )
 
   return (
-    <div className="device-model" data-testid={`device-model-card-${id}`} data-state={state}>
+    <div
+      className="device-model"
+      data-testid={many ? 'device-model-list' : `device-model-card-${id}`}
+      data-state={many ? undefined : state}
+    >
       <DeviceModels
         models={rows.models}
         statuses={rows.statuses}
         labels={deviceLabels}
         showTitle={false}
         showTotals={false}
-        showSize={false}
-        showFit={state !== 'ready'}
+        showSize={many}
+        showFit={many || state !== 'ready'}
         // "Kept until you delete it" goes without saying here; only a browser that did not
         // promise is said.
         showPersistence={rows.mayEvict}

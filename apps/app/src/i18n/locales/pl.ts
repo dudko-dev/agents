@@ -695,6 +695,19 @@ const pl: Catalog = {
     'Działa na układzie graficznym (WebGPU), z własnym środowiskiem wykonawczym ({size}) z tej witryny: pobieranym z pierwszym modelem, który go potrzebuje, i przechowywanym razem z nim.',
   'od.sttGpu':
     'Whisper large v3 turbo myli się najrzadziej z trzech; działa na układzie graficznym (WebGPU) i to największe pobranie ({size}).',
+  'od.englishOnly': 'Tylko angielski',
+  'od.languages': 'Języki: {list}',
+  'od.languagesMany': 'Około 100 języków',
+  'od.attribution': 'Uznanie autorstwa: {text}',
+  'od.f16Only':
+    '{model} wymaga obliczeń 16-bitowych na układzie graficznym (shader-f16), których ten nie ma: nie jest tu oferowany. Wybierz inny model.',
+  'od.sttNoteEnglish':
+    'Twój głos zamienia na tekst {model} na tym urządzeniu: nagranie nie jest wysyłane i jest to bezpłatne; tekst trafia potem do modelu czatu jak wszystko, co wpisujesz. {model} rozumie tylko angielski: dla innego języka wybierz inny model albo dostawcę.',
+  'od.sttNoteGiven':
+    'Twój głos zamienia na tekst {model} na tym urządzeniu: nagranie nie jest wysyłane i jest to bezpłatne; tekst trafia potem do modelu czatu jak wszystko, co wpisujesz. {model} dostaje język aplikacji ({language}) i nie rozpoznaje innego: aby dyktować w innym języku, zmień język aplikacji ({where}) albo wybierz dostawcę.',
+  'od.sttNoteAuto':
+    'Twój głos zamienia na tekst {model} na tym urządzeniu: nagranie nie jest wysyłane i jest to bezpłatne; tekst trafia potem do modelu czatu jak wszystko, co wpisujesz. {model} sam rozpoznaje język spośród wymienionych w jego wierszu.',
+  'od.sttMore': 'Inne modele zamiany mowy na tekst',
   'od.mayEvict':
     'Przeglądarka może go usunąć, gdy na urządzeniu zabraknie miejsca - a Safari, dla witryny niedodanej do ekranu początkowego, po 7 dniach bez odwiedzin. Można go pobrać ponownie.',
   'od.noSpace':

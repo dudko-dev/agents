@@ -653,6 +653,40 @@ its own.
   `tests/device-voice.test.ts`; e2e `e2e/device-voice.spec.ts` (a TINY Chatterbox for real on
   SwiftShader: consent, a voice from a picked clip, Listen PLAYED, no speech synthesis, no host;
   `DVOICE_RENDERS=<dir>`).
+  SPEECH TO TEXT, MANY MODELS (the owner's "every model that can run, each a separate option",
+  checked 2026-12-06): besides Whisper - Moonshine base (`moonshine-base`, MIT, English, 8-bit, wasm),
+  Parakeet CTC 0.6B (`parakeet-ctc-0.6b`, CC-BY-4.0, English, 8-bit with external data, wasm -
+  `attribution`: on its row, in its consent - `device-attribution` - and on `/terms/`), Cohere
+  Transcribe 03-2026 (`cohere-transcribe`, Apache-2.0, 14 languages, q4, webgpu), Granite Speech
+  5.0 2B (`granite-speech-2b`, Apache-2.0, 6 languages, `q4` encoder + `q4f16` embeddings and
+  decoder: `f16` - offered only where the adapter has `shader-f16`: `deviceFit` → `no-f16`,
+  `od.f16Only`; the GPU worker's `needsF16` asks the adapter again before anything loads, `no-gpu`
+  otherwise) and Voxtral Mini 4B Realtime (`voxtral-mini-realtime`, Apache-2.0, 13 languages, q4,
+  3 GB). Each entry names `arch` (how it runs), `languages` (the row's note: `od.englishOnly`,
+  `od.languages` - names by `Intl.DisplayNames` -, `od.languagesMany` for Whisper) and, when heavy,
+  `gpuMemory` (the row's "needs X of graphics memory"; `gpuMemoryFits`: judged as a chat model's -
+  not under a 1 GB `maxBufferSize`, at most half of `deviceMemory`, at most `UNKNOWN_GPU_MEMORY`
+  (2 GB) where the browser says none, in the chat screen's words `device.tooBig` /
+  `device.unknownRow`). The probe reads `shader-f16` and `maxBufferSize` from the adapter
+  (`webgpuAbility`, `abilityWith`). `stt.ts` holds the ADAPTERS (pure but for the runtime handed
+  in; `tests/device-stt.test.ts` runs each on a fake runtime): Whisper / Moonshine / Parakeet /
+  Cohere through transformers.js's `AutomaticSpeechRecognitionPipeline` (Moonshine and Parakeet
+  given 30-second pieces, Cohere the language - `sttLanguage`: the app's when one of its 14, else
+  English); Granite through its processor + `generate` (its card's prompt, each piece padded with
+  silence to whole encoder blocks - `paddedToBlocks`: its ONNX graph reshapes the frames into
+  blocks of `context_size` and refused 11 s on the tiny model; only the tokens it wrote decoded);
+  Voxtral through its streaming `generate`, fed the recording chunk by chunk as its processor counts
+  them (`voxtralChunkStarts`) plus the silence it needs to say the last words. Ran FOR REAL in Node
+  on 2026-12-06 (transformers.js 4.3.2 with onnxruntime-node): Moonshine base and Parakeet CTC on
+  their pinned weights transcribed the JFK clip (11 s: 0.6 s and 2.1 s on 4 CPU cores); Granite and
+  Voxtral end to end on onnx-internal-testing's tiny models; Cohere, Granite and Voxtral's real
+  weights NOT run here (no GPU, no room on the disk) - nor any of them in a browser. Voice's picker
+  (`stt-device-model`) lists the models ON this device and the one chosen (`useDeviceModelStates`);
+  the others are downloaded from "Other models of speech to text" under it (`stt-device-more`:
+  `DeviceModel ids` - the same rows, a list keyed by the choice); its note says what the chosen
+  model hears (`sttHears`: `od.sttNote` for Whisper, `od.sttNoteGiven`, `od.sttNoteEnglish`,
+  `od.sttNoteAuto`). e2e `e2e/device-stt.spec.ts` (stand-in bytes through the same seam, nothing
+  run; `T0_RENDERS=<dir>` writes the renders).
   OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
   `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
   worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
@@ -827,7 +861,7 @@ its own.
   (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
   `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
   still, two caches. The "Models on this device" screen
-  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper -, Search by meaning -
+  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device", above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
