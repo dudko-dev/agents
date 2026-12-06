@@ -15,6 +15,11 @@ anonymous `__Host-` cookie, every session its visitor's, credentialed CORS for t
 only, per-visitor, per-address, per-network and all-visitors limits). What it adds is the agent and
 the guards a public endpoint needs.
 
+The addresses on this page (`agent.dudko.dev`, `support.agent.dudko.dev`, `ai.dudko.dev`, the
+gateway's and the key's aliases, the `dudko.dev` mail zone) are that deployment's own. For a
+support chat of your own, put your site, your Worker's domain, your gateway and your mail zone in
+their place, and write the bot's skills and knowledge for your product.
+
 | Desktop | Phone (390 px) |
 | --- | --- |
 | ![The support chat on a desktop, light](docs/support-desktop-light.png) | ![The support chat on a phone, light](docs/support-phone-light.png) |

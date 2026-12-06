@@ -13,14 +13,14 @@ It is an **example**, not a package: private in the workspace, never published. 
 wants it deploys it to their own Cloudflare account, with their own model key. Nothing here deploys
 or logs in to anything.
 
-> **Stage 2.** Runs start by API request (or from the Studio) and by [triggers](#triggers): a
-> schedule (cron, fired by a Durable Object's alarm), a webhook (its own URL and token, its body
-> the run's input as data) and a file (an upload that starts a run with the file in the run's
-> workspace). A pipeline may have a [human step](#the-human-step): the run parks until a person
-> approves, rejects or fills a short form in the Studio, or until it times out to the outcome the
-> step names. Secrets are held by the executor (its [secrets store](#secrets): Worker secrets,
-> names only through the API) and reach an MCP server as a node's headers. A run is refused while
-> any reference - a secret included - does not resolve.
+Runs start by API request (or from the Studio) and by [triggers](#triggers): a schedule (cron,
+fired by a Durable Object's alarm), a webhook (its own URL and token, its body the run's input as
+data) and a file (an upload that starts a run with the file in the run's workspace). A pipeline may
+have a [human step](#the-human-step): the run parks until a person approves, rejects or fills a
+short form in the Studio, or until it times out to the outcome the step names. Secrets are held by
+the executor (its [secrets store](#secrets): Worker secrets, names only through the API) and reach
+an MCP server as a node's headers. A run is refused while any reference - a secret included - does
+not resolve.
 
 ## How it works
 
