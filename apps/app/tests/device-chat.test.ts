@@ -17,7 +17,6 @@ import {
   otherRows,
   recordOf,
   shortlistRows,
-  sizeText,
   type GpuInfo,
 } from '../src/device-chat/catalogue.ts'
 import { LICENCES_CHECKED, MODEL_LICENCES } from '../src/device-chat/licence-data.ts'
@@ -408,8 +407,17 @@ describe('the catalogue', () => {
       deviceModels(['Qwen3-4B-q4f16_1-MLC', 'Qwen3-4B-q4f32_1-MLC']).map((m) => m.label),
       ['Qwen3 4B', 'Qwen3 4B (f32)'],
     )
-    assert.equal(sizeText(1_807_000_000), '1.8 GB')
-    assert.equal(sizeText(869_000_000), '869 MB')
+    // Sizes on the screen are the app's, in one unit (`formatBytes`: a MB of 1,048,576 bytes) -
+    // the chat models' rows, consents and memory as the models of search and speech say theirs.
+    const screen = read('ui/OnDeviceSetup.tsx')
+    assert.match(
+      screen,
+      /const size = useCallback\(\(n: number\) => formatBytes\(locale, n\), \[locale\]\)/,
+    )
+    assert.match(screen, /bytes: size,/)
+    assert.match(screen, /memoryBytes: row\.record\.vram \* MIB/)
+    assert.match(screen, /limit: size\(UNKNOWN_MEMORY_MB \* MIB\)/)
+    assert.doesNotMatch(screen, /1e6|1e9|5e9|limitBytes/)
   })
 
   test('the app config: the ONE record of the shipped catalogue, the Cache API as its store (mutations: the whole catalogue / no cacheBackend → fail)', () => {
@@ -1305,7 +1313,7 @@ describe('offline across updates: the chat’s worker kept while a chat model is
     assert.ok(CHAT_RUNTIME_BYTES > 5e6 && CHAT_RUNTIME_BYTES < 8e6)
     assert.match(
       read('ui/OnDeviceSetup.tsx'),
-      /t\('device\.consentRuntime', \{ size: sizeText\(CHAT_RUNTIME_BYTES\) \}\)/,
+      /t\('device\.consentRuntime', \{ size: size\(CHAT_RUNTIME_BYTES\) \}\)/,
     )
     const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
     assert.match(

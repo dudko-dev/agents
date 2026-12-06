@@ -770,9 +770,12 @@ its own.
   `ui/settings/DeviceModel.tsx`) are DRAWN by the React package's `<DeviceModels>` - the look
   Studio shares: the app keeps its probe, catalogue, words (its `device.*` / `od.*` as label
   overrides), downloads and every guard; the component asks in the row before a download (only its
-  confirm calls `onDownload`) and before a deletion, and warns past 5 GB (the chat's screen counts
-  #178's models on the device too, `extraBytes`; its limit is `5e9`, as it writes sizes by
-  thousands). Two features still, two caches. The "Models on this device" screen
+  confirm calls `onDownload`) and before a deletion, and warns past 5 GB (the component's
+  `DEVICE_MODELS_WARN_BYTES`, 5 GiB; the chat's screen counts #178's models on the device too,
+  `extraBytes`). Every size on that screen and in its consents is in ONE unit, the app's
+  (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
+  `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
+  still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Speech to text - Whisper -, Search by meaning -
   e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. No text to

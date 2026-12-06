@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { WEBLLM_MODELS } from '../src/device-chat/catalogue-data.ts'
 import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
+import { CHAT_RUNTIME_BYTES } from '../src/device-chat/offline.ts'
+import { formatBytes } from '../src/i18n/format.ts'
 import { startLocalLlm, type LocalLlm } from './local-llm.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll } from './providers.ts'
 import { expect, test } from './test.ts'
@@ -74,6 +76,10 @@ const fakeGpu = (page: Page, { f16 = true, memory = 8 as number | null } = {}) =
     },
     { f16, memory, limits: { ...WEBLLM_MIN_LIMITS } },
   )
+
+/** A size as the screen says every size: the app's `formatBytes` (a MB of 1,048,576 bytes). */
+const size = (bytes: number) => formatBytes('en-US', bytes)
+const QWEN = WEBLLM_MODELS.find((r) => r.id === 'Qwen3-4B-q4f16_1-MLC')!
 
 /** Each model's library, as the real worker stores it beside the weights. */
 const LIBS = JSON.stringify(Object.fromEntries(WEBLLM_MODELS.map((r) => [r.id, r.lib])))
@@ -264,8 +270,10 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   const list = page.getByTestId('device-group-chat').getByTestId('device-shortlist')
   const qwen = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
   await expect(qwen).toContainText('Qwen3 4B')
-  await expect(qwen).toContainText('Download 2.3 GB')
-  await expect(qwen).toContainText('3.4 GB of graphics memory')
+  // In the app's one unit, as the models of search and speech below (never "2.3 GB" beside
+  // "129.1 MB").
+  await expect(qwen).toContainText(`Download ${size(QWEN.download)}`)
+  await expect(qwen).toContainText(`${size(QWEN.vram * 1024 * 1024)} of graphics memory`)
   await expect(list.locator('li')).toHaveCount(6)
   // Every row names its licence, as the model's card does.
   await expect(qwen.getByTestId('device-licence-row')).toHaveText('Its licence: Apache-2.0')
@@ -282,7 +290,7 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   await qwen.getByRole('button', { name: 'Download', exact: true }).click()
   const consent = page.getByTestId('device-consent')
   await expect(consent).toContainText(
-    'About 2.3 GB will be downloaded from huggingface.co, raw.githubusercontent.com',
+    `About ${size(QWEN.download)} will be downloaded from huggingface.co, raw.githubusercontent.com`,
   )
   await expect(consent.getByRole('link', { name: 'Apache-2.0' })).toHaveAttribute(
     'href',
@@ -455,7 +463,7 @@ test('a browser that does not say the device’s memory: only the models up to 2
   await fakeGpu(page, { memory: null })
   await openLocal(page)
   await expect(page.getByTestId('device-memory-unknown')).toContainText(
-    'only the models that need at most 2.0 GB of graphics memory are offered',
+    `only the models that need at most ${size(2048 * 1024 * 1024)} of graphics memory are offered`,
   )
   const list = page.getByTestId('device-group-chat').getByTestId('device-shortlist')
   const big = list.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
@@ -749,7 +757,7 @@ test.describe('offline, after the app is updated', () => {
     const qwen = page.locator('[data-device-model="Qwen3-4B-q4f16_1-MLC"]')
     await qwen.getByRole('button', { name: 'Download', exact: true }).click()
     await expect(page.getByTestId('device-consent-runtime')).toHaveText(
-      'The app also keeps its chat engine on this device (6 MB), so the model keeps working offline after the app updates. It is deleted with the last model.',
+      `The app also keeps its chat engine on this device (${size(CHAT_RUNTIME_BYTES)}), so the model keeps working offline after the app updates. It is deleted with the last model.`,
     )
     await page.getByTestId('device-consent-ok').click()
     await expect(qwen).toContainText('Qwen3 4B is ready')

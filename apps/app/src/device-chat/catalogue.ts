@@ -361,10 +361,3 @@ export const appConfigFor = <R extends { model_id: string }>(
   if (!record) throw new Error('not a model of the catalogue')
   return { model_list: [record], cacheBackend: 'cache' }
 }
-
-/** Bytes as a person reads them: "1.8 GB", "870 MB". */
-export const sizeText = (bytes: number): string =>
-  bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.max(1, Math.round(bytes / 1e6))} MB`
-
-/** WebLLM's memory figure (MB) as a person reads it. */
-export const memoryText = (mb: number): string => sizeText(mb * 1e6)
