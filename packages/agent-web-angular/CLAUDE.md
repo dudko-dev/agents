@@ -51,6 +51,9 @@ its life tied to an Angular injector. The README is the user's manual; this file
   an Angular injector made in Node (`tests/helpers/angular.ts`: a root-scoped environment injector
   with zoneless change detection - what effects need - and a `PLATFORM_ID`; a child injector per
   "component", destroyed as the component's teardown). It uses `ɵINJECTOR_SCOPE` - tests only.
+- `tests/angular-version.test.ts` — each run is on the Angular it claims: `VERSION.major` is 17 in
+  the Angular-17 run (`angular-17.ts` sets `AGENT_WEB_ANGULAR_EXPECT_MAJOR`), newer in the other,
+  and the `angular-core-17` alias is 17 (`autoupdate.mjs` never updates an `npm:` alias).
 - `tests/entries.test.ts` — the built files: nothing bundled, no decorator, no `ɵ` API.
 - `tests/types.ts` — a type-level test: a standalone `@Component` using `injectAgent` the way an
   app does, typechecked against Angular's types (`tests/tsconfig.json`, part of `typecheck`).

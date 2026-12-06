@@ -1004,8 +1004,8 @@ importers:
         specifier: ^22.9.0
         version: 22.20.7
       angular-core-17:
-        specifier: npm:@angular/core@^22.3.2
-        version: '@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)'
+        specifier: npm:@angular/core@^17.3.12
+        version: '@angular/core@17.3.12(rxjs@7.8.2)'
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
@@ -1372,6 +1372,13 @@ packages:
   '@angular/compiler@22.3.2':
     resolution: {integrity: sha512-MBg5jcztxulDc0rF49f+bxNXqNjP9ypEMAyrwkw5XprIWDM/RtU0UTmIHSIxvlkP+R7xoxkuiw4giU2Z6llUfw==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0}
+
+  '@angular/core@17.3.12':
+    resolution: {integrity: sha512-MuFt5yKi161JmauUta4Dh0m8ofwoq6Ino+KoOtkYMBGsSx+A7dSm+DUxxNwdj7+DNyg3LjVGCFgBFnq4g8z06A==}
+    engines: {node: ^18.13.0 || >=20.9.0}
+    peerDependencies:
+      rxjs: ^6.5.3 || ^7.4.0
+      zone.js: ~0.14.0
 
   '@angular/core@22.3.2':
     resolution: {integrity: sha512-THyY+jSSkwvqp4DdA56RWwt3aHGMzEfe9cHeWELr7TKoFG2nQAaaXtD6t/eDiX/TQQpNmjZa/KZLOIUYbPH/iQ==}
@@ -7057,6 +7064,11 @@ snapshots:
 
   '@angular/compiler@22.3.2':
     dependencies:
+      tslib: 2.9.1
+
+  '@angular/core@17.3.12(rxjs@7.8.2)':
+    dependencies:
+      rxjs: 7.8.2
       tslib: 2.9.1
 
   '@angular/core@22.3.2(@angular/compiler@22.3.2)(rxjs@7.8.2)':
