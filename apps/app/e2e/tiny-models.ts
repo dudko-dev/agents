@@ -393,6 +393,127 @@ const janusTokenizer = () => ({
   },
 })
 
+// ── the Chatterbox ──────────────────────────────────────────────────────────────────────────────
+
+/** Speech tokens a tiny Chatterbox writes before it stops - whatever it is asked to say. */
+export const TINY_SPEECH_TOKENS = 24
+const C_STOP_SPEECH = 6562
+const C_START_SPEECH = 6561
+/** The ids it knows: every id up to the stop token (text and speech share one table). */
+const C_VOCAB = C_STOP_SPEECH + 1
+/** One dimension per state: state k makes speech token k + 1, the last one the stop token. */
+const C_DIM = TINY_SPEECH_TOKENS + 1
+
+/** Every text id and the start of speech: state 0; speech token k: state k (else state 0). */
+const chatterboxEmbedTable = (): number[] => {
+  const out: number[] = []
+  for (let id = 0; id < C_VOCAB; id++) {
+    const state = id >= 1 && id <= TINY_SPEECH_TOKENS && id < C_START_SPEECH ? id : 0
+    for (let d = 0; d < C_DIM; d++) out.push(d === state ? 1 : 0)
+  }
+  return out
+}
+
+const chatterboxEmbedTokens = () =>
+  model([
+    node('Gather', ['table', 'input_ids'], ['inputs_embeds'], [intAttr('axis', 0)]),
+    str(2, 'tiny-chatterbox-embed-tokens'),
+    floatTensor('table', [C_VOCAB, C_DIM], chatterboxEmbedTable()),
+    valueInfo(11, 'input_ids', INT64, ['batch', 'seq']),
+    valueInfo(12, 'inputs_embeds', FLOAT, ['batch', 'seq', C_DIM]),
+  ])
+
+/** The speaker: fixed outputs of the right shapes, whatever the clip (it is read, not used). */
+const chatterboxSpeechEncoder = () =>
+  model([
+    node('ReduceMean', ['audio_values'], ['level'], [intAttr('keepdims', 0)]),
+    node('Identity', ['features'], ['audio_features']),
+    node('Identity', ['tokens'], ['audio_tokens']),
+    node('Identity', ['embedding'], ['speaker_embeddings']),
+    node('Identity', ['mel'], ['speaker_features']),
+    str(2, 'tiny-chatterbox-speech-encoder'),
+    floatTensor('features', [1, 2, C_DIM], new Array(2 * C_DIM).fill(0)),
+    int64Tensor('tokens', [1, 2], [0, 0]),
+    floatTensor('embedding', [1, 4], [0.1, 0.2, 0.3, 0.4]),
+    floatTensor('mel', [1, 2, 80], new Array(160).fill(0)),
+    valueInfo(11, 'audio_values', FLOAT, ['batch', 'samples']),
+    valueInfo(12, 'audio_features', FLOAT, [1, 2, C_DIM]),
+    valueInfo(12, 'audio_tokens', INT64, [1, 2]),
+    valueInfo(12, 'speaker_embeddings', FLOAT, [1, 4]),
+    valueInfo(12, 'speaker_features', FLOAT, [1, 2, 80]),
+    valueInfo(12, 'level', FLOAT, []),
+  ])
+
+/** The language model with its head: state k points at speech token k + 1, the last at stop. */
+const chatterboxLanguageModel = () => {
+  const w: number[] = []
+  for (let d = 0; d < C_DIM; d++)
+    for (let v = 0; v < C_VOCAB; v++)
+      w.push(v === (d < TINY_SPEECH_TOKENS ? d + 1 : C_STOP_SPEECH) ? 60 : 0)
+  return model([
+    node('MatMul', ['inputs_embeds', 'weights'], ['logits']),
+    str(2, 'tiny-chatterbox-language-model'),
+    floatTensor('weights', [C_DIM, C_VOCAB], w),
+    valueInfo(11, 'inputs_embeds', FLOAT, ['batch', 'seq', C_DIM]),
+    valueInfo(11, 'attention_mask', INT64, ['batch', 'total']),
+    valueInfo(12, 'logits', FLOAT, ['batch', 'seq', C_VOCAB]),
+  ])
+}
+
+/** The voice: every speech token a tenth of a second of a tone that rises with the token. */
+const chatterboxDecoder = () =>
+  model([
+    node('Cast', ['speech_tokens'], ['t'], [intAttr('to', FLOAT)]),
+    node('Mul', ['t', 'step'], ['level']),
+    node('Tile', ['level', 'repeats'], ['flat']),
+    node('Sin', ['flat'], ['waveform']),
+    str(2, 'tiny-chatterbox-conditional-decoder'),
+    floatTensor('step', [], [0.05]),
+    int64Tensor('repeats', [2], [1, 2400]),
+    valueInfo(11, 'speech_tokens', INT64, ['batch', 'seq']),
+    valueInfo(11, 'speaker_features', FLOAT, ['batch', 'frames', 80]),
+    valueInfo(11, 'speaker_embeddings', FLOAT, ['batch', 4]),
+    valueInfo(12, 'waveform', FLOAT, ['batch', 'samples']),
+  ])
+
+const C_SPECIAL: [string, number][] = [
+  ['[START]', 255],
+  ['[STOP]', 0],
+  ['[START_SPEECH]', C_START_SPEECH],
+]
+/** Every word is unknown: one id, which the embeddings take as state 0. */
+const C_UNK: [string, number] = ['[UNK]', 1]
+
+const chatterboxTokenizer = () => ({
+  version: '1.0',
+  truncation: null,
+  padding: null,
+  added_tokens: C_SPECIAL.map(([t, id]) => special(id, t)),
+  normalizer: null,
+  pre_tokenizer: { type: 'WhitespaceSplit' },
+  post_processor: {
+    type: 'TemplateProcessing',
+    single: [
+      { SpecialToken: { id: '[START]', type_id: 0 } },
+      { Sequence: { id: 'A', type_id: 0 } },
+      { SpecialToken: { id: '[STOP]', type_id: 0 } },
+      { SpecialToken: { id: '[START_SPEECH]', type_id: 0 } },
+      { SpecialToken: { id: '[START_SPEECH]', type_id: 0 } },
+    ],
+    pair: [],
+    special_tokens: Object.fromEntries(
+      C_SPECIAL.map(([t, id]) => [t, { id: t, ids: [id], tokens: [t] }]),
+    ),
+  },
+  decoder: null,
+  model: {
+    type: 'WordLevel',
+    unk_token: '[UNK]',
+    // Contiguous ids for the model's own words; the specials beyond them are added tokens.
+    vocab: Object.fromEntries([['[STOP]', 0], C_UNK]),
+  },
+})
+
 const json = (v: unknown) => new TextEncoder().encode(JSON.stringify(v))
 
 /** Every file of a model of the catalogue, as the tiny stand-in (by its path in the repository). */
@@ -422,6 +543,56 @@ export const tinyFiles = (id: DeviceModelId): Map<string, Uint8Array> => {
     )
     files.set('tokenizer.json', json(bertTokenizer()))
     files.set('onnx/model_quantized.onnx', bertOnnx())
+  } else if (DEVICE_MODELS[id].kind === 'speech') {
+    files.set(
+      'config.json',
+      json({
+        model_type: 'chatterbox',
+        text_config: {
+          model_type: 'llama',
+          hidden_size: C_DIM,
+          num_attention_heads: 1,
+          num_key_value_heads: 1,
+          num_hidden_layers: 1,
+          head_dim: C_DIM,
+          vocab_size: C_VOCAB,
+        },
+      }),
+    )
+    files.set(
+      'generation_config.json',
+      json({ eos_token_id: C_STOP_SPEECH, bos_token_id: 255, pad_token_id: 0 }),
+    )
+    files.set(
+      'preprocessor_config.json',
+      json({
+        feature_extractor_type: 'ChatterboxFeatureExtractor',
+        processor_class: 'ChatterboxProcessor',
+        sampling_rate: 24000,
+      }),
+    )
+    files.set('tokenizer.json', json(chatterboxTokenizer()))
+    files.set(
+      'tokenizer_config.json',
+      json({
+        tokenizer_class: 'PreTrainedTokenizerFast',
+        model_max_length: 2048,
+        unk_token: '[UNK]',
+      }),
+    )
+    files.set('onnx/embed_tokens.onnx', chatterboxEmbedTokens())
+    files.set('onnx/speech_encoder.onnx', chatterboxSpeechEncoder())
+    files.set('onnx/language_model_q4.onnx', chatterboxLanguageModel())
+    files.set('onnx/conditional_decoder.onnx', chatterboxDecoder())
+    // The real parts keep their weights beside them; the tiny ones carry theirs inside (its
+    // config names no external data), so these are downloaded and kept, never read.
+    for (const part of [
+      'embed_tokens',
+      'speech_encoder',
+      'language_model_q4',
+      'conditional_decoder',
+    ])
+      files.set(`onnx/${part}.onnx_data`, new TextEncoder().encode(`tiny ${part} data`))
   } else if (DEVICE_MODELS[id].kind === 'image') {
     files.set(
       'config.json',

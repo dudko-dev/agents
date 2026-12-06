@@ -136,8 +136,9 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
   if (had) return had
   const made = (async () => {
     const m = DEVICE_MODELS[id]
-    // A model of pictures is no pipeline of these (`painterOf`): asked as one, it is refused.
-    if (m.kind === 'image') throw new RuntimeRefused()
+    // A model of pictures or of a voice is no pipeline of these (`painterOf`, `speakerOf`):
+    // asked as one, it is refused.
+    if (m.kind === 'image' || m.kind === 'speech') throw new RuntimeRefused()
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     const tf = await loadRuntime(m.device)
     // Built from its parts (its `pipeline()` looks files up on the network first), at the pinned
@@ -243,6 +244,45 @@ const unconditionalAsJanus = ({ model, tf }: Painter) => {
   }
 }
 
+/** A voice model (Chatterbox): its processor and model, and the speakers of the clips it read. */
+interface Speaker {
+  processor: (text: string) => Promise<Record<string, unknown>>
+  model: {
+    encode_speech(audio: unknown): Promise<Record<string, unknown>>
+    generate(options: Record<string, unknown>): Promise<{ data: Float32Array }>
+  }
+  tf: typeof import('@huggingface/transformers')
+  /** The speaker of the clip last read (its key from the page): read once, used for every piece. */
+  voice?: { key: string; outputs: Record<string, unknown> }
+}
+
+const speakers = new Map<DeviceModelId, Promise<Speaker>>()
+const speakerOf = (id: DeviceModelId): Promise<Speaker> => {
+  const had = speakers.get(id)
+  if (had) return had
+  const made = (async () => {
+    const m = DEVICE_MODELS[id]
+    if (m.kind !== 'speech') throw new Missing()
+    if (!(await modelKept(m, await openCache()))) throw new Missing()
+    const tf = await loadRuntime(m.device)
+    const [processor, model] = await Promise.all([
+      tf.AutoProcessor.from_pretrained(m.repo, { revision: m.revision }),
+      tf.ChatterboxModel.from_pretrained(m.repo, {
+        revision: m.revision,
+        dtype: m.dtype,
+        device: sessionDevices(m),
+      } as never),
+    ])
+    return { processor, model, tf } as unknown as Speaker
+  })()
+  speakers.set(id, made)
+  made.catch(() => speakers.delete(id))
+  return made
+}
+
+/** Speech tokens a piece may take at most (25 a second: a minute of speech). */
+const MAX_SPEECH_TOKENS = 1_500
+
 /** The guidance DeepSeek's Janus-Pro examples use (`cfg_weight`). */
 const GUIDANCE = 5
 
@@ -289,6 +329,24 @@ const onMessage = async (event: MessageEvent) => {
         downloads.delete(rid)
       }
       return post({ rid, op: 'ok' })
+    }
+    if (req.op === 'speak') {
+      const speaker = await speakerOf(req.model)
+      const { processor, model, tf } = speaker
+      // The person's clip is read once per voice: its speaker is kept for the next pieces.
+      if (speaker.voice?.key !== req.voice) {
+        const audio = new tf.Tensor('float32', req.clip, [1, req.clip.length])
+        speaker.voice = { key: req.voice, outputs: await model.encode_speech(audio) }
+      }
+      const { input_values: _clip, ...text } = await processor(req.text)
+      const wave = await model.generate({
+        ...text,
+        ...speaker.voice.outputs,
+        exaggeration: 0.5,
+        max_new_tokens: MAX_SPEECH_TOKENS,
+      })
+      const audio = new Float32Array(wave.data)
+      return scope.postMessage({ rid, op: 'ok', audio } satisfies DeviceResponse, [audio.buffer])
     }
     if (req.op === 'image') {
       const { processor, model, tf } = await painterOf(req.model)

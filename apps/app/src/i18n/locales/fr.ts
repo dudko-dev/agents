@@ -323,6 +323,11 @@ const fr: Catalog = {
     'La plupart des voix du navigateur sont sur cet appareil et marchent hors ligne ; une voix en ligne (signalée) envoie le texte à l’éditeur du navigateur.',
   'voice.online': 'en ligne',
   'voice.readProvider': 'Une voix de {provider}',
+  'voice.readClone': 'Votre voix sur cet appareil',
+  'voice.cloneNote':
+    '{voice} lit l’anglais sur cet appareil : rien n’est envoyé. Les autres langues sont lues par la voix de l’appareil, ci-dessous. Le premier passage prend un moment.',
+  'voice.cloneOther':
+    'Votre voix sur cet appareil ne parle qu’anglais : ceci a été lu par la voix de l’appareil.',
   'voice.readSends':
     'Le texte de la réponse part chez {provider} avec votre clé chaque fois que vous appuyez sur Écouter.',
   'voice.ttsModel': 'Modèle texte en parole',
@@ -510,6 +515,15 @@ const fr: Catalog = {
   'own.deletedNamed': '{name} est retirée de cette liste ; la voix reste sur votre serveur.',
   'own.deleteUnreached':
     '{name} est supprimée ici, mais votre serveur n’a pas répondu : la voix y est peut-être encore.',
+  'dv.title': 'Votre voix sur cet appareil',
+  'dv.lead':
+    'Créez une voix à partir de quelques secondes de votre propre extrait et écoutez les réponses avec elle - faite ici, sur la puce graphique, par Chatterbox. L’extrait est conservé sur cet appareil et n’est jamais envoyé. Anglais uniquement.',
+  'dv.clipReady': 'Extrait prêt ({size}). Il reste sur cet appareil.',
+  'dv.created':
+    'La voix {name} est prête. Choisissez « {option} » sous Lecture à voix haute, plus haut.',
+  'dv.notKept': 'La voix n’a pas été faite : ce navigateur n’a pas pu conserver l’extrait.',
+  'dv.deleted': '{name} et son extrait sont supprimés de cet appareil.',
+  'dv.deleteAsk': 'Supprimer {name} et son extrait de cet appareil ?',
   'common.cancel': 'Annuler',
   'common.close': 'Fermer',
   'common.delete': 'Supprimer',
@@ -668,6 +682,8 @@ const fr: Catalog = {
     '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Il fonctionne ici : vos enregistrements et le texte de vos fichiers et conversations ne sont envoyés nulle part pour lui. Ce qu’il produit poursuit son chemin comme tout ce que vous écrivez : une transcription dans votre message, les passages qu’une recherche trouve au modèle de la conversation. Son moteur d’exécution ({runtime}) vient de ce site.',
   'od.consentImages':
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 384 × 384 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
+  'od.consentSpeech':
+    '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : votre extrait et le texte qu’il lit ne sont envoyés nulle part, et c’est gratuit. Il ne parle qu’anglais. Son environnement d’exécution ({runtime}) vient de ce site.',
   'od.license': 'Licence : {license}.',
   'od.imageLicence':
     '{license} : tout usage licite, commercial compris, sauf les usages que son annexe A interdit - entre autres l’usage militaire, nuire à des mineurs, le harcèlement, la désinformation et la discrimination.',
@@ -706,6 +722,10 @@ const fr: Catalog = {
     'Supprimer {model} ({size}) de cet appareil ? La reconnaissance vocale sur cet appareil s’arrête jusqu’à ce que vous le téléchargiez de nouveau - aucun fournisseur ne prend le relais.',
   'od.deleteAskImages':
     'Supprimer {model} ({size}) de cet appareil ? Les images sur cet appareil s’arrêtent jusqu’à ce que vous le téléchargiez de nouveau ; aucun fournisseur ne prend le relais.',
+  'od.deleteAskSpeech':
+    'Supprimer {model} ({size}) de cet appareil ? Vos voix sur cet appareil ne lisent plus jusqu’à ce que vous le téléchargiez de nouveau ; la voix de l’appareil lit à la place.',
+  'od.cloneFailed':
+    'votre voix sur cet appareil n’a pas pu le lire (l’appareil manque peut-être de mémoire)',
   'od.errMissing':
     'Le message vocal n’a pas pu être transcrit : le modèle n’est pas sur cet appareil (téléchargez-le dans Réglages → Voix).',
   'od.errTimeout':

@@ -320,6 +320,11 @@ const de: Catalog = {
     'Die meisten Stimmen des Browsers liegen auf diesem Gerät und funktionieren offline; eine Online-Stimme (markiert) schickt den Text an den Hersteller des Browsers.',
   'voice.online': 'online',
   'voice.readProvider': 'Eine Stimme von {provider}',
+  'voice.readClone': 'Ihre Stimme auf diesem Gerät',
+  'voice.cloneNote':
+    '{voice} liest Englisch auf diesem Gerät: Nichts wird gesendet. Andere Sprachen liest die Stimme des Geräts unten. Das erste Stück dauert eine Weile.',
+  'voice.cloneOther':
+    'Ihre Stimme auf diesem Gerät spricht nur Englisch: Das hat die Stimme des Geräts vorgelesen.',
   'voice.readSends':
     'Der Text der Antwort geht mit Ihrem Schlüssel an {provider}, jedes Mal, wenn Sie Anhören drücken.',
   'voice.ttsModel': 'Text-zu-Sprache-Modell',
@@ -508,6 +513,14 @@ const de: Catalog = {
   'own.deletedNamed': '{name} ist aus dieser Liste entfernt; die Stimme bleibt auf Ihrem Server.',
   'own.deleteUnreached':
     '{name} ist hier gelöscht, aber Ihr Server hat nicht geantwortet: Die Stimme kann noch dort sein.',
+  'dv.title': 'Ihre Stimme auf diesem Gerät',
+  'dv.lead':
+    'Machen Sie aus ein paar Sekunden Ihres eigenen Clips eine Stimme und hören Sie Antworten darin - hier gemacht, auf dem Grafikchip, von Chatterbox. Der Clip bleibt auf diesem Gerät und wird nie gesendet. Nur Englisch.',
+  'dv.clipReady': 'Clip bereit ({size}). Er bleibt auf diesem Gerät.',
+  'dv.created': 'Die Stimme {name} ist bereit. Wählen Sie oben bei Vorlesen „{option}“.',
+  'dv.notKept': 'Die Stimme wurde nicht erstellt: Dieser Browser konnte den Clip nicht speichern.',
+  'dv.deleted': '{name} und der Clip sind von diesem Gerät gelöscht.',
+  'dv.deleteAsk': '{name} und den Clip von diesem Gerät löschen?',
   'common.cancel': 'Abbrechen',
   'common.close': 'Schließen',
   'common.delete': 'Löschen',
@@ -668,6 +681,8 @@ const de: Catalog = {
     '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Es läuft hier: Ihre Aufnahmen und der Text Ihrer Dateien und Chats werden dafür nirgendwohin gesendet. Was es erzeugt, geht weiter wie alles, was Sie schreiben: ein Transkript in Ihre Nachricht, die Stellen, die eine Suche findet, an das Modell des Chats. Die Laufzeit ({runtime}) kommt von dieser Website.',
   'od.consentImages':
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 384 × 384 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
+  'od.consentSpeech':
+    '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Ihr Clip und der Text, den es vorliest, werden nirgendwohin gesendet, und es ist kostenlos. Es spricht nur Englisch. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website.',
   'od.license': 'Lizenz: {license}.',
   'od.imageLicence':
     '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter militärische Nutzung, Schaden für Minderjährige, Belästigung, Desinformation und Diskriminierung.',
@@ -707,6 +722,10 @@ const de: Catalog = {
     '{model} ({size}) von diesem Gerät löschen? Die Spracherkennung auf diesem Gerät endet, bis Sie es erneut herunterladen - kein Anbieter springt ein.',
   'od.deleteAskImages':
     '{model} ({size}) von diesem Gerät löschen? Bilder auf diesem Gerät gibt es dann nicht mehr, bis Sie es wieder herunterladen - kein Anbieter springt ein.',
+  'od.deleteAskSpeech':
+    '{model} ({size}) von diesem Gerät löschen? Ihre Stimmen auf diesem Gerät lesen nicht mehr vor, bis Sie es wieder herunterladen; stattdessen liest die Stimme des Geräts.',
+  'od.cloneFailed':
+    'Ihre Stimme auf diesem Gerät konnte es nicht vorlesen (dem Gerät fehlt vielleicht Speicher)',
   'od.errMissing':
     'Die Sprachnachricht konnte nicht transkribiert werden: Das Modell ist nicht auf diesem Gerät (laden Sie es unter Einstellungen → Sprache).',
   'od.errTimeout':

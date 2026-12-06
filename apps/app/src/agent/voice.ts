@@ -5,6 +5,8 @@ import type {
   SynthesizeSpeech,
   TranscribeAudio,
 } from '@dudko.dev/agent-web-react'
+import { languageOfText } from '@dudko.dev/agent-web-react'
+import { SPEAK_MAX_CHARS, SPEECH_RATE, cloneSpeaks } from '../device-models/models.ts'
 import type { Translate } from '../i18n/format.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
@@ -161,4 +163,102 @@ export const withReadFallback =
       },
       done,
     }
+  }
+
+/**
+ * Read aloud in the person's own voice ON THIS DEVICE (`device-models/`, Chatterbox): a piece of
+ * the answer to a WAV, made in the GPU worker from the clip kept on this device for that voice -
+ * nothing leaves the device. A piece longer than the model takes is read in parts.
+ */
+export const synthesizeOnDeviceWith =
+  (
+    voice: string,
+    deps: {
+      t: Translate
+      clip: (name: string) => Promise<Float32Array | undefined>
+      speak: (
+        text: string,
+        voice: { name: string; clip: Float32Array },
+        signal: AbortSignal,
+      ) => Promise<Float32Array>
+    },
+  ): SynthesizeSpeech =>
+  async (text, { signal }) => {
+    try {
+      const clip = await deps.clip(voice)
+      if (!clip) throw new Error('no clip')
+      const parts: Float32Array[] = []
+      for (const piece of piecesOf(text, SPEAK_MAX_CHARS)) {
+        if (signal.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError')
+        parts.push(await deps.speak(piece, { name: voice, clip }, signal))
+      }
+      return wavOf(parts, SPEECH_RATE)
+    } catch (err) {
+      if (signal.aborted || (err as Error)?.name === 'AbortError') throw err
+      throw new Error(deps.t('voice.readFailed', { reason: deps.t('od.cloneFailed') }))
+    }
+  }
+
+/** A text in pieces of at most `max` characters, cut after a sentence or a space where it can. */
+export const piecesOf = (text: string, max: number): string[] => {
+  const out: string[] = []
+  let rest = text.trim()
+  while (rest.length > max) {
+    const head = rest.slice(0, max)
+    const cut = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '))
+    const at =
+      cut > max / 3 ? cut + 1 : head.lastIndexOf(' ') > max / 3 ? head.lastIndexOf(' ') : max
+    out.push(rest.slice(0, at).trim())
+    rest = rest.slice(at).trim()
+  }
+  if (rest) out.push(rest)
+  return out
+}
+
+/** 16-bit mono PCM WAV of samples in [-1, 1]. */
+export const wavOf = (parts: readonly Float32Array[], rate: number): Blob => {
+  const n = parts.reduce((s, p) => s + p.length, 0)
+  const buf = new ArrayBuffer(44 + n * 2)
+  const v = new DataView(buf)
+  const ascii = (at: number, s: string) => {
+    for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i))
+  }
+  ascii(0, 'RIFF')
+  v.setUint32(4, 36 + n * 2, true)
+  ascii(8, 'WAVE')
+  ascii(12, 'fmt ')
+  v.setUint32(16, 16, true)
+  v.setUint16(20, 1, true)
+  v.setUint16(22, 1, true)
+  v.setUint32(24, rate, true)
+  v.setUint32(28, rate * 2, true)
+  v.setUint16(32, 2, true)
+  v.setUint16(34, 16, true)
+  ascii(36, 'data')
+  v.setUint32(40, n * 2, true)
+  let at = 44
+  for (const p of parts)
+    for (const x of p) {
+      v.setInt16(
+        at,
+        Math.round(Math.max(-1, Math.min(1, Number.isFinite(x) ? x : 0)) * 32767),
+        true,
+      )
+      at += 2
+    }
+  return new Blob([buf], { type: 'audio/wav' })
+}
+
+/**
+ * Read aloud by language: a piece in a language the cloned voice speaks (`cloneSpeaks`: English)
+ * in that voice; any other piece by the other speaker (the device's voice) - said once
+ * (`onOther`), so the person knows why another voice reads.
+ */
+export const byCloneLanguage =
+  (clone: SpeakText, other: SpeakText, locale: string, onOther: () => void): SpeakText =>
+  (text, options) => {
+    const lang = languageOfText(text, [options.lang, locale]) ?? locale
+    if (cloneSpeaks(lang)) return clone(text, options)
+    onOther()
+    return other(text, options)
   }
