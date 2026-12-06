@@ -687,6 +687,30 @@ its own.
   model hears (`sttHears`: `od.sttNote` for Whisper, `od.sttNoteGiven`, `od.sttNoteEnglish`,
   `od.sttNoteAuto`). e2e `e2e/device-stt.spec.ts` (stand-in bytes through the same seam, nothing
   run; `T0_RENDERS=<dir>` writes the renders).
+  READ ALOUD IN A MODEL'S OWN VOICES (checked 2026-12-06): Supertonic 3 (`supertonic-3`, kind
+  `speech` with `tts: 'supertonic'`, group `text-to-speech`; open-world-group's ONNX at a pinned
+  commit - the denoiser `q8`, text encoder and vocoder `fp32`, on WebAssembly, 198.3 MB; 31
+  `languages`, ten `voices` - each `voices/<id>.bin` among its pinned files; OpenRAIL-M:
+  `useRestrictions` → `od.ttsLicence` in the consent, `/terms/`; no phonemizer). The device TTS job
+  is #310's (`job 'speech'`): a second op beside the clone's, `say` (`protocol.ts`: a piece of at most
+  `SAY_MAX_CHARS`, a voice by its NAME only - `/^[A-Za-z0-9_]{1,32}$/` -, a language code; the
+  answer's `rate` 8-48 kHz and at most two minutes of samples at it); the worker's `sayerOf`
+  (`tts.ts`' adapter: `TextToAudioPipeline`, the text in `<lang>…</lang>` - `na` for one it lacks,
+  tags inside the text taken out -, the preset as `speaker_embeddings`, 5 steps, speed 1.05 - its
+  card's) and `presetVoice` (only a voice the catalogue lists, read from the cache at the pinned
+  address); `speakerOf` refuses a model with `tts`, `sayerOf` one without. The page: `sayOnDevice`
+  (Stop / `sayBoundMs` terminate), `agent/voice.ts`' `synthesizeWithModel` (pieces of
+  `SAY_MAX_CHARS`, 120 for ko / ja, one WAV at the model's rate) and `byModelLanguage` (a language
+  the model lacks → the device's voice, `voice.modelOther` once); `settings.readAloudEngine`
+  `model` + `readModel` (`DEVICE_TTS_MODELS`) + `readModelVoice`; `use-voice.ts`: the model only
+  while it is on this device, else the device's voice - never a provider. Settings → Voice: "A voice
+  model on this device" in "Read by" once one is downloaded (`read-model` lists the DOWNLOADED ones,
+  `read-model-voice` its voices, `voice.modelNote`), and "Voice models on this device"
+  (`tts-device-more`) to download them. Ran FOR REAL in Node (transformers.js 4.3.2,
+  onnxruntime-node): English, Russian and an unknown language read at 44.1 kHz (4 s of speech in
+  ~2 s on 4 cores, 3.7 s to load), and Moonshine base transcribed the English back word for word;
+  not run in a browser here. Guards: `tests/device-tts.test.ts` (15 mutation checks in the PR); e2e
+  `e2e/device-tts.spec.ts` (stand-in bytes; `T0_RENDERS=<dir>`).
   OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
   `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
   worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
@@ -863,7 +887,7 @@ its own.
   still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
-  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device", above).
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device") and Supertonic 3 (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that

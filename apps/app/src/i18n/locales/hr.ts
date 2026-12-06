@@ -336,10 +336,14 @@ const hr: Catalog = {
   'voice.online': 'mrežni',
   'voice.readProvider': 'Glas pružatelja {provider}',
   'voice.readClone': 'Vaš glas na ovom uređaju',
+  'voice.readModel': 'Glasovni model na ovom uređaju',
   'voice.cloneNote':
     '{voice} čita engleski na ovom uređaju: ništa se ne šalje. Ostale jezike čita glas uređaja u nastavku. Prvi dio potraje.',
+  'voice.modelNote':
+    '{model} čita na ovom uređaju odabranim glasom: ništa se ne šalje i besplatno je. Jezik koji nema čita glas uređaja ispod. Prvi dio potraje.',
   'voice.cloneOther':
     'Vaš glas na ovom uređaju govori samo engleski: ovo je pročitao glas uređaja.',
+  'voice.modelOther': '{model} ne govori ovaj jezik: pročitao ga je glas uređaja.',
   'voice.readSends':
     'Tekst odgovora ide na {provider} s vašim ključem svaki put kad pritisnete Poslušaj.',
   'voice.ttsModel': 'Model teksta u govor',
@@ -687,9 +691,13 @@ const hr: Catalog = {
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: opisi vaših slika nikamo se ne šalju i besplatno je. Za nekoliko minuta izradi kvadratnu sliku od 384 × 384 piksela. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice. Izrađena slika ide dalje kao svaka slika: modelu razgovora, ako čita slike.',
   'od.consentSpeech':
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: vaš isječak i tekst koji čita nikamo se ne šalju i besplatno je. Govori samo engleski. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice.',
+  'od.consentReader':
+    '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje: tekst koji čita ne šalje se nikamo i besplatno je. Njegovo okruženje za izvođenje ({runtime}) dolazi s ove stranice.',
   'od.license': 'Licenca: {license}.',
   'od.imageLicence':
     '{license}: svaka zakonita uporaba, i komercijalna, ali ne one koje zabranjuje njegov Prilog A - među njima vojna uporaba, nanošenje štete maloljetnicima, uznemiravanje, dezinformacije i diskriminacija.',
+  'od.ttsLicence':
+    '{license}: svaka zakonita upotreba, i komercijalna, ali ne upotrebe koje zabranjuje njegov Prilog A - među njima nanošenje štete maloljetnicima, dezinformacije, uznemiravanje, lažno predstavljanje bez pristanka i predstavljanje njegovog govora kao da ga nije stvorio stroj.',
   'od.heavy':
     'Velik model za ovaj uređaj: na iPhoneu ili uređaju s malo memorije preglednik može zatvoriti karticu dok radi. Isprobajte ga najprije na nečem kratkom.',
   'od.download': 'Preuzmi ({size})',
@@ -728,6 +736,7 @@ const hr: Catalog = {
   'od.sttNoteAuto':
     'Vaš glas u tekst pretvara {model} na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. {model} sam prepoznaje jezik, među onima koje navodi njegov redak.',
   'od.sttMore': 'Drugi modeli govora u tekst',
+  'od.ttsMore': 'Glasovni modeli na ovom uređaju',
   'od.mayEvict':
     'Preglednik ga može ukloniti kad uređaju ponestane prostora - a Safari, za stranicu koja nije dodana na početni zaslon, nakon 7 dana bez posjeta. Može se ponovno preuzeti.',
   'od.noSpace':
@@ -740,6 +749,8 @@ const hr: Catalog = {
     'Izbrisati {model} ({size}) s ovog uređaja? Slike na ovom uređaju prestaju dok ga ponovno ne preuzmete - nijedan pružatelj ne preuzima.',
   'od.deleteAskSpeech':
     'Izbrisati {model} ({size}) s ovog uređaja? Vaši glasovi na ovom uređaju prestaju čitati dok ga ponovno ne preuzmete; umjesto njih čita glas uređaja.',
+  'od.deleteAskReader':
+    'Izbrisati {model} ({size}) s ovog uređaja? Prestaje čitati naglas dok ga ponovno ne preuzmete; umjesto njega čita glas uređaja.',
   'od.cloneFailed':
     'vaš glas na ovom uređaju to nije mogao pročitati (uređaju možda nedostaje memorije)',
   'od.errMissing':

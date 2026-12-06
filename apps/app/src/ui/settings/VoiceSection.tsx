@@ -13,6 +13,7 @@ import { formatBytes } from '../../i18n/format.ts'
 import {
   DEVICE_MODELS,
   DEVICE_STT_MODELS,
+  DEVICE_TTS_MODELS,
   cannotRunHere,
   deviceFit,
   modelBytes,
@@ -147,11 +148,19 @@ export default function VoiceSection({
   const cloneOffered = voice.cloneReady && voice.deviceVoices.length > 0
   const usesClone =
     voice.readAloudEngine === 'clone' && cloneOffered && voice.cloneVoice !== undefined
+  // A model on this device that reads in voices of its own: offered once one is downloaded.
+  const modelOffered = voice.readModelsHere.length > 0
+  const readModel =
+    voice.readModel && voice.readModelsHere.includes(voice.readModel)
+      ? voice.readModel
+      : voice.readModelsHere[0]
+  const usesModel = voice.readAloudEngine === 'model' && modelOffered && readModel !== undefined
   // Speech to text on this device (the downloaded Whisper), where the browser can run it.
   // A model for the graphics chip (Whisper large v3 turbo) only where WebGPU gives an adapter.
   const webgpu = useWebgpu()
   const ability = abilityWith(webgpu)
   const sttOffered = DEVICE_STT_MODELS.filter((id) => !cannotRunHere(deviceFit(id, ability)))
+  const ttsOffered = DEVICE_TTS_MODELS.filter((id) => !cannotRunHere(deviceFit(id, ability)))
   // The picker lists the models ON THIS DEVICE (and the one chosen); the others are downloaded
   // from the list under it.
   const sttStates = useDeviceModelStates(DEVICE_STT_MODELS)
@@ -358,7 +367,7 @@ export default function VoiceSection({
         </div>
         {voice.readAloud && (
           <>
-            {(tts.provider || cloneOffered) && (
+            {(tts.provider || cloneOffered || modelOffered) && (
               <fieldset className="field choice" data-testid="read-engine">
                 <legend>{t('voice.readBy')}</legend>
                 <div className="choice__options">
@@ -367,7 +376,7 @@ export default function VoiceSection({
                       type="radio"
                       name="read-engine"
                       value="device"
-                      checked={!usesProvider && !usesClone}
+                      checked={!usesProvider && !usesClone && !usesModel}
                       onChange={() => voice.onReadAloudEngine('device')}
                     />
                     <span>{t('voice.readDevice')}</span>
@@ -399,6 +408,22 @@ export default function VoiceSection({
                       <span>{t('voice.readClone')}</span>
                     </label>
                   )}
+                  {modelOffered && (
+                    <label className="choice__option">
+                      <input
+                        type="radio"
+                        name="read-engine"
+                        value="model"
+                        checked={usesModel}
+                        onChange={() => {
+                          if (readModel && voice.readModel !== readModel)
+                            voice.onReadModel(readModel)
+                          voice.onReadAloudEngine('model')
+                        }}
+                      />
+                      <span>{t('voice.readModel')}</span>
+                    </label>
+                  )}
                 </div>
               </fieldset>
             )}
@@ -423,6 +448,50 @@ export default function VoiceSection({
                   {t('voice.cloneNote', { voice: voice.cloneVoice ?? '' })}
                 </p>
               </>
+            )}
+            {usesModel && readModel && (
+              <>
+                <label className="field">
+                  <span className="field__label">{t('od.sttModel')}</span>
+                  <select
+                    className="select"
+                    data-testid="read-model"
+                    value={readModel}
+                    onChange={(e) => voice.onReadModel(e.target.value as DeviceModelId)}
+                  >
+                    {voice.readModelsHere.map((id) => (
+                      <option key={id} value={id}>
+                        {DEVICE_MODELS[id].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span className="field__label">{t('voice.voice')}</span>
+                  <select
+                    className="select"
+                    data-testid="read-model-voice"
+                    value={voice.readModelVoice}
+                    onChange={(e) => voice.onReadModelVoice(e.target.value)}
+                  >
+                    {(DEVICE_MODELS[readModel].voices ?? []).map((v) => (
+                      <option key={v} value={v}>
+                        {v}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="note" data-testid="read-model-note">
+                  {t('voice.modelNote', { model: DEVICE_MODELS[readModel].label })}
+                </p>
+              </>
+            )}
+            {deviceModelsBuilt() && ttsOffered.length > 0 && (
+              // The models that read aloud in voices of their own, each its own download.
+              <details className="device-more" data-testid="tts-device-more">
+                <summary>{t('od.ttsMore')}</summary>
+                <DeviceModel ids={ttsOffered} />
+              </details>
             )}
             {!usesProvider &&
               (!canRead ? (

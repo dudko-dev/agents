@@ -6,11 +6,13 @@ import {
   DEVICE_MODELS,
   MODEL_HOST,
   e5Input,
+  modelFileUrl,
   type DeviceModel,
   type DeviceModelId,
 } from './models.ts'
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
 import { loadTranscriber, type Runtime } from './stt.ts'
+import { loadSayer, type Sayer } from './tts.ts'
 
 /**
  * The on-device models' workers (same-origin module workers, started lazily like the document
@@ -275,7 +277,7 @@ const speakerOf = (id: DeviceModelId): Promise<Speaker> => {
   if (had) return had
   const made = (async () => {
     const m = DEVICE_MODELS[id]
-    if (m.kind !== 'speech') throw new Missing()
+    if (m.kind !== 'speech' || m.tts) throw new Missing()
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     const tf = await loadRuntime(m.device)
     const [processor, model] = await Promise.all([
@@ -291,6 +293,40 @@ const speakerOf = (id: DeviceModelId): Promise<Speaker> => {
   speakers.set(id, made)
   made.catch(() => speakers.delete(id))
   return made
+}
+
+/** A model that reads aloud in voices of its own (Supertonic): its adapter (`tts.ts`). */
+const sayers = new Map<DeviceModelId, Promise<Sayer>>()
+const sayerOf = (id: DeviceModelId): Promise<Sayer> => {
+  const had = sayers.get(id)
+  if (had) return had
+  const made = (async () => {
+    const m = DEVICE_MODELS[id]
+    if (m.kind !== 'speech' || !m.tts) throw new Missing()
+    if (!(await modelKept(m, await openCache()))) throw new Missing()
+    await needsF16(m)
+    const tf = await loadRuntime(m.device)
+    return loadSayer(
+      tf as unknown as Runtime,
+      m,
+      { revision: m.revision },
+      { revision: m.revision, dtype: m.dtype, device: sessionDevices(m) },
+    )
+  })()
+  sayers.set(id, made)
+  made.catch(() => sayers.delete(id))
+  return made
+}
+
+/**
+ * A preset voice's style, read from the model's own files in the cache (at the pinned address):
+ * only a voice the catalogue lists - never a path the page made up.
+ */
+const presetVoice = async (m: DeviceModel, voice: string): Promise<Float32Array> => {
+  if (!m.voices?.includes(voice)) throw new Missing()
+  const hit = await (await openCache()).match(modelFileUrl(m, `voices/${voice}.bin`))
+  if (!hit) throw new Missing()
+  return new Float32Array(await hit.arrayBuffer())
 }
 
 /** Speech tokens a piece may take at most (25 a second: a minute of speech). */
@@ -360,6 +396,19 @@ const onMessage = async (event: MessageEvent) => {
       })
       const audio = new Float32Array(wave.data)
       return scope.postMessage({ rid, op: 'ok', audio } satisfies DeviceResponse, [audio.buffer])
+    }
+    if (req.op === 'say') {
+      const m = DEVICE_MODELS[req.model]
+      const sayer = await sayerOf(req.model)
+      const { audio, rate } = await sayer.say(
+        req.text,
+        await presetVoice(m, req.voice),
+        req.language,
+      )
+      const out = new Float32Array(audio)
+      return scope.postMessage({ rid, op: 'ok', audio: out, rate } satisfies DeviceResponse, [
+        out.buffer,
+      ])
     }
     if (req.op === 'image') {
       const { processor, model, tf } = await painterOf(req.model)

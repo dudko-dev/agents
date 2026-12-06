@@ -341,10 +341,14 @@ const qu: Catalog = {
   'voice.online': 'internetpi',
   'voice.readProvider': '{provider}-pa kunkan',
   'voice.readClone': 'Kunkaykiqa kay antaypi',
+  'voice.readModel': 'Huk kunka modelo kay antawapi',
   'voice.cloneNote':
     '{voice} kay antaypi inglés simipi ñawinchan: mana imapas kachakunchu. Huk simikunataqa uraypi antaypa kunkan ñawinchan. Ñawpaq rakiqa unanmi.',
+  'voice.modelNote':
+    '{model} kay antawapi akllasqa kunkawan ñawin: manam imapas kachakunchu, mana qullqiyuqmi. Mana kapuq simitaqa antawapa kunkan uraypi ñawin. Ñawpaq rakiqa unayllatam.',
   'voice.cloneOther':
     'Kunkaykiqa kay antaypi inglés simipi rimallanmi: kaytaqa antaypa kunkanmi ñawinchan.',
+  'voice.modelOther': '{model} manam kay simipi rimanchu: antawapa kunkanmi ñawirqa.',
   'voice.readSends':
     'Kutichiypa qillqanqa {provider}-man llavekiwan rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.ttsModel': 'Qillqa rimayman modelo',
@@ -699,9 +703,13 @@ const qu: Catalog = {
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 384 × 384 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
   'od.consentSpeech':
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: takiykipas ñawinchasqan qillqapas mana maymanpas kachakunchu, mana qullqiyuqchu. Inglés simillapim riman. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun.',
+  'od.consentReader':
+    '{size} Hugging Face (huggingface.co) nisqamanta, kay maskanapi kay antawapi waqaychasqa. Kaypim llamk’an: ñawisqan qillqaqa manam maymanpas kachakunchu, mana qullqiyuqmi. Llamk’achiqnin ({runtime}) kay k’itimanta hamun.',
   'od.license': 'Saqillay: {license}.',
   'od.imageLicence':
     '{license}: kamachikuyman hina ima llamk’aypas, qhatuypaqpas, ichaqa mana Attachment A hark’asqankunachu - chaykunapi awqanakuypaq, wawakunata k’irichiy, ñak’arichiy, llulla willakuy, t’aqanakuypas.',
+  'od.ttsLicence':
+    '{license}: imaymana chaninchasqa llamk’achiy, qhatuypaqpas, ichaqa manam A yapasqan hark’asqakunachu - chaykunapi wawakunata k’irichiy, llulla willakuy, ñak’arichiy, huk runa hina rikhuriy mana munasqanwan, rimayninta mana makinapa ruwasqan hina qhawachiy.',
   'od.heavy':
     'Kay antawapaq hatun modelo: iPhone-pi, utaq pisi yuyayniyuq antawapi, maskanaqa llamk’ashaqtin wichq’anmanmi. Ñawpaqta huk pisi kaqwan pruebay.',
   'od.download': 'Uraykachiy ({size})',
@@ -740,6 +748,7 @@ const qu: Catalog = {
   'od.sttNoteAuto':
     'Kunkaykiqa qillqaman tukun {model} nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. {model} kikinmanta simita tarin, siqanpi sutichasqakuna ukhupi.',
   'od.sttMore': 'Huk rimay qillqaman tikraq modelokuna',
+  'od.ttsMore': 'Kunka modelokuna kay antawapi',
   'od.mayEvict':
     'Maskanaqa qulluyta atin antawapi k’iti pisiptin - Safaritaq, mana Qallariy pantallaman yapasqa k’itipaq, 7 p’unchaw mana watukusqa kaptin. Wakmanta uraykachiyta atikun.',
   'od.noSpace':
@@ -752,6 +761,8 @@ const qu: Catalog = {
     '¿{model} ({size}) kay antaymanta qulluchinkichu? Kay antaypi rikch’aykuna sayanqa yapamanta uraykachinaykikama - mana ima proveedorpas rantinqachu.',
   'od.deleteAskSpeech':
     '¿{model} ({size}) kay antaymanta qulluchinkichu? Kunkaykikuna kay antaypi mana ñawinchanqachu yapamanta uraykachinaykikama; antaypa kunkanmi rantinpi ñawinchanqa.',
+  'od.deleteAskReader':
+    '¿{model} ({size}) kay antawamanta qulluchinkichu? Manam kunkawan ñawinqachu yapamanta uraykachinaykikama; antawapa kunkanmi ñawinqa.',
   'od.cloneFailed': 'kunkaykiqa kay antaypi mana ñawinchayta atirqanchu (yaqa memoria pisin)',
   'od.errMissing':
     'Kunka willakuyqa manam qillqakuyta atirqanchu: modeloqa manam kay antawapichu (Kamachinakuna → Kunka nisqapi uraykachiy).',

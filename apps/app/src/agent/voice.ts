@@ -6,7 +6,14 @@ import type {
   TranscribeAudio,
 } from '@dudko.dev/agent-web-react'
 import { languageOfText } from '@dudko.dev/agent-web-react'
-import { SPEAK_MAX_CHARS, SPEECH_RATE, cloneSpeaks } from '../device-models/models.ts'
+import {
+  SPEAK_MAX_CHARS,
+  SPEECH_RATE,
+  cloneSpeaks,
+  ttsSpeaks,
+  type DeviceModelId,
+} from '../device-models/models.ts'
+import { SAY_MAX_CHARS } from '../device-models/protocol.ts'
 import type { Translate } from '../i18n/format.ts'
 import type { MessageKey } from '../i18n/en.ts'
 import { PROVIDERS } from '../providers/registry.ts'
@@ -262,6 +269,60 @@ export const byCloneLanguage =
   (text, options) => {
     const lang = languageOfText(text, [options.lang, locale]) ?? locale
     if (cloneSpeaks(lang)) return clone(text, options)
+    onOther()
+    return other(text, options)
+  }
+
+/**
+ * Read aloud in one of a model's own voices ON THIS DEVICE (Supertonic): a piece of the answer to
+ * a WAV, made in the worker - nothing leaves the device. The text is cut into the pieces the
+ * model takes (`SAY_MAX_CHARS`; 120 for Korean and Japanese, its card), each told the language.
+ */
+export const synthesizeWithModel =
+  (deps: {
+    t: Translate
+    language: (text: string) => string | undefined
+    say: (
+      text: string,
+      language: string | undefined,
+      signal: AbortSignal,
+    ) => Promise<{ audio: Float32Array; rate: number }>
+  }): SynthesizeSpeech =>
+  async (text, { signal }) => {
+    try {
+      const language = deps.language(text)
+      const max = language === 'ko' || language === 'ja' ? 120 : SAY_MAX_CHARS
+      const parts: Float32Array[] = []
+      let rate = 0
+      for (const piece of piecesOf(text, max)) {
+        if (signal.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError')
+        const said = await deps.say(piece, language, signal)
+        if (rate && said.rate !== rate) throw new Error('rate changed')
+        rate = said.rate
+        parts.push(said.audio)
+      }
+      return wavOf(parts, rate || 24_000)
+    } catch (err) {
+      if (signal.aborted || (err as Error)?.name === 'AbortError') throw err
+      throw new Error(deps.t('voice.readFailed', { reason: deps.t('od.sttFailed') }))
+    }
+  }
+
+/**
+ * Read aloud by language: a piece in a language the model speaks (`ttsSpeaks`) by it; any other
+ * by the device's voice - said once (`onOther`).
+ */
+export const byModelLanguage =
+  (
+    model: DeviceModelId,
+    reader: SpeakText,
+    other: SpeakText,
+    locale: string,
+    onOther: () => void,
+  ): SpeakText =>
+  (text, options) => {
+    const lang = languageOfText(text, [options.lang, locale]) ?? locale
+    if (ttsSpeaks(model, lang)) return reader(text, options)
     onOther()
     return other(text, options)
   }

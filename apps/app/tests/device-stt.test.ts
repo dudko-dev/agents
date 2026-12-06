@@ -387,7 +387,10 @@ describe('the catalogue of speech to text', () => {
   })
   test('the row says the languages: English only, the list, or about 100', () => {
     const ui = src('ui/settings/DeviceModel.tsx')
-    assert.match(ui, /model\.kind === 'transcription' \? \[languagesNote\(model, t, locale\)\]/)
+    assert.match(
+      ui,
+      /model\.kind === 'transcription' \|\| model\.tts\s+\? \[languagesNote\(model, t, locale\)\]/,
+    )
     assert.match(ui, /t\('od\.englishOnly'\)/)
     assert.match(ui, /t\('od\.languagesMany'\)/)
     assert.match(ui, /memoryBytes: model\.gpuMemory/)

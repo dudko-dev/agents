@@ -71,6 +71,7 @@ interface Pending {
     text?: string
     image?: Uint8Array
     audio?: Float32Array
+    rate?: number
   }) => void
   reject: (e: Error) => void
   progress?: (loaded: number, total: number) => void
@@ -281,30 +282,34 @@ const post = (
   options: { progress?: (loaded: number, total: number) => void; onRid?: (rid: number) => void },
   transfer: Transferable[],
 ) =>
-  new Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array; audio?: Float32Array }>(
-    (resolve, reject) => {
-      // A worker holds one runtime (WebAssembly or WebGPU): a model of the other kind gets a fresh one.
-      const was = jobs.get(job)
-      if (
-        was?.model &&
-        'model' in body &&
-        job !== 'download' &&
-        DEVICE_MODELS[was.model].device !== DEVICE_MODELS[body.model].device
-      )
-        stop(job, 'aborted')
-      const r = runningOf(
-        job,
-        'model' in body && job !== 'download' ? DEVICE_MODELS[body.model].device : 'wasm',
-      )
-      if (r.idle) clearTimeout(r.idle)
-      r.idle = undefined
-      if ('model' in body && job !== 'download') r.model = body.model
-      const rid = nextRid++
-      r.pending.set(rid, { resolve, reject, progress: options.progress })
-      options.onRid?.(rid)
-      r.worker.postMessage({ ...body, rid }, transfer)
-    },
-  )
+  new Promise<{
+    vectors?: number[][]
+    text?: string
+    image?: Uint8Array
+    audio?: Float32Array
+    rate?: number
+  }>((resolve, reject) => {
+    // A worker holds one runtime (WebAssembly or WebGPU): a model of the other kind gets a fresh one.
+    const was = jobs.get(job)
+    if (
+      was?.model &&
+      'model' in body &&
+      job !== 'download' &&
+      DEVICE_MODELS[was.model].device !== DEVICE_MODELS[body.model].device
+    )
+      stop(job, 'aborted')
+    const r = runningOf(
+      job,
+      'model' in body && job !== 'download' ? DEVICE_MODELS[body.model].device : 'wasm',
+    )
+    if (r.idle) clearTimeout(r.idle)
+    r.idle = undefined
+    if ('model' in body && job !== 'download') r.model = body.model
+    const rid = nextRid++
+    r.pending.set(rid, { resolve, reject, progress: options.progress })
+    options.onRid?.(rid)
+    r.worker.postMessage({ ...body, rid }, transfer)
+  })
 
 const call = async (
   job: Job,
@@ -316,7 +321,13 @@ const call = async (
     signal?: AbortSignal
   } = {},
   transfer: Transferable[] = [],
-): Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array; audio?: Float32Array }> => {
+): Promise<{
+  vectors?: number[][]
+  text?: string
+  image?: Uint8Array
+  audio?: Float32Array
+  rate?: number
+}> => {
   const other = OTHER[job]
   const model = 'model' in body ? body.model : undefined
   const otherModel = other ? jobs.get(other)?.model : undefined
@@ -622,6 +633,50 @@ export const speakOnDevice = async (
     signal?.addEventListener('abort', onAbort, { once: true })
     running.then(
       (r) => (r.audio ? resolve(r.audio) : reject(new DeviceModelError('failed'))),
+      (e: unknown) => reject(e),
+    )
+    void running
+      .finally(() => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
+      })
+      .catch(() => undefined)
+  })
+}
+
+/**
+ * A piece of text read in one of a model's own voices (Supertonic) in its worker: the samples
+ * and their rate. Only the text goes to that worker. Stop or a piece over `boundMs` TERMINATES it.
+ */
+export const sayOnDevice = async (
+  id: DeviceModelId,
+  text: string,
+  voice: string,
+  language: string | undefined,
+  signal: AbortSignal | undefined,
+  boundMs: number,
+): Promise<{ audio: Float32Array; rate: number }> => {
+  if (signal?.aborted) throw abortReason(signal)
+  const running = call(
+    'speech',
+    { op: 'say', model: id, text, voice, ...(language ? { language } : {}) },
+    { ...(signal ? { signal } : {}) },
+  )
+  return new Promise((resolve, reject) => {
+    const onAbort = () => {
+      reject(abortReason(signal!))
+      stop('speech', 'aborted')
+    }
+    const timer = later(() => {
+      reject(new DeviceModelError('timeout'))
+      stop('speech', 'timeout')
+    }, boundMs)
+    signal?.addEventListener('abort', onAbort, { once: true })
+    running.then(
+      (r) =>
+        r.audio && r.rate
+          ? resolve({ audio: r.audio, rate: r.rate })
+          : reject(new DeviceModelError('failed')),
       (e: unknown) => reject(e),
     )
     void running
