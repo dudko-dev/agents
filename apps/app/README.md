@@ -571,7 +571,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
 size with its listed SHA-256 (both from the repository's own listing). Plus the runtime from this
-site, at the first use: 14.1 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
+site, at the first use: 14.2 MB - onnxruntime-web's WebAssembly (13.6 MB, 3.5 MB compressed) and
 transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - nothing of it for
 anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
 Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so

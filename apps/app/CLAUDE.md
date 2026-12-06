@@ -519,7 +519,7 @@ its own.
   is 1,024 bytes, a MB 1,048,576 and a GB 1,024 MB (from 1,024 MB on a size is said in GB, one decimal), as Chrome's and Firefox's storage pages count (`MB` in
   `models.ts`; Safari's settings count by thousands, about 5 % more) - of the build (2026-11-30):
   the worker 15.7 kB, transformers.js with the runtime's JS a chunk of 525 kB (146 kB
-  gzip), the WebAssembly 13.6 MB (3.5 MB gzip): 14.1 MB in all (`RUNTIME_BYTES`, what the consent
+  gzip), the WebAssembly 13.6 MB (3.5 MB gzip): 14.2 MB in all (`RUNTIME_BYTES`, what the consent
   says; the build fails when its files are more than 1 % away from it) - fetched at the first use
   only; nothing for a person who never chooses it. The models: e5 129.1 MB, Whisper base 76 MB,
   small 240.2 MB, large v3 turbo 726.6 MB (4-bit, `q4`: on WebGPU, below) (`modelBytes`); the 200 MB / 100 MB bounds of `deviceFit` / `fitTogether` are in

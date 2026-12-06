@@ -941,7 +941,7 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
       new URL('../node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm', import.meta.url),
     ).size
     assert.ok(RUNTIME_BYTES > wasm && RUNTIME_BYTES < wasm * 1.1, `${RUNTIME_BYTES} vs ${wasm}`)
-    assert.equal(formatBytes('en', RUNTIME_BYTES), '14.1 MB')
+    assert.equal(formatBytes('en', RUNTIME_BYTES), '14.2 MB')
     const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
     assert.match(vite, /if \(Math\.abs\(runtime - RUNTIME_BYTES\) > RUNTIME_BYTES \/ 100\)/)
     // The WebGPU runtime: its worker, transformers.js with the WebGPU build, the gzipped
