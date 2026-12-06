@@ -202,6 +202,18 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
 - `src/html-preview.ts` — the sandboxed frame's security core (below), and the frame's height
   bounds (`clampFrameHeight`).
 - `src/mcp-app.ts`, `src/mcp-app-policy.ts`, `src/mcp-app-sandbox.ts` — MCP Apps (below).
+- `src/pipeline/controller.ts` — in the `./pipeline` entry: `createPipelineRunController(definition,
+  options)`, a pipeline RUN as a store (the core's `createPipeline` built at the first run and again
+  when the definition or what it is built from is a new object; `run` / `stop` / `reset` / `pause`
+  / `resume(note)` / `send` - the core's `beforeNode` and `createPipelineControl` -, events folded by
+  `pipelineStateReducer`; `getSnapshot` frozen, `subscribe`, `update(definition, options?)` - a new
+  definition checked at once, its listeners told a MICROTASK later, so React's render may call it -,
+  `dispose`: quiet first, then the run aborted and the agents closed). Moved out of the React
+  package's `usePipeline`, line for line; React's hook, Vue's `usePipeline`, Angular's
+  `injectPipeline` and Svelte's `createPipeline` wrap it - a change to what a run does is made
+  here, with its test in `tests/pipeline-controller.test.ts` (dispose's quiet and the microtask
+  notice each with a mutation check). It imports the core statically (as `./pipeline` does), so
+  `./pipeline` needs a core with `createPipelineControl` (0.0.60: the peer floor).
 - `src/pipeline/` — `state.ts` (`pipelineStateReducer`, `pipelineNodeView`), `edit.ts` (pure
   editing helpers: edges and the entry kept consistent, the same object back when nothing
   changes), `codegen.ts` (`pipelineToCode`), `labels.ts` (`PipelineLabels`, its own object, not

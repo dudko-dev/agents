@@ -19,6 +19,8 @@ export interface IPageServer {
   origin: string
   /** The page that mounts the component of Svelte `major`. */
   url: (major: 4 | 5) => string
+  /** The pipeline page of Svelte `major`. */
+  pipelineUrl: (major: 4 | 5) => string
   close: () => Promise<void>
 }
 
@@ -31,6 +33,7 @@ const { compile: compile4 } = (await import(SVELTE4_COMPILER)) as {
 }
 const HERE = dirname(fileURLToPath(import.meta.url))
 const DIST = join(HERE, '../dist/index.js')
+const DIST_PIPELINE = join(HERE, '../dist/pipeline.js')
 const CORE_BUNDLE = join(
   require.resolve('@dudko.dev/agent-web/package.json').replace(/package\.json$/, ''),
   'dist/agent-web.js',
@@ -50,6 +53,9 @@ const sveltePlugin = (major: 4 | 5): Plugin => ({
     })
     // The package under test: its built dist (what npm would install).
     b.onResolve({ filter: /^@dudko\.dev\/agent-web-svelte$/ }, () => ({ path: DIST }))
+    b.onResolve({ filter: /^@dudko\.dev\/agent-web-svelte\/pipeline$/ }, () => ({
+      path: DIST_PIPELINE,
+    }))
     if (major === 4)
       b.onResolve({ filter: /^svelte(\/.*)?$/ }, async (args) => {
         const resolved = await b.resolve(args.path.replace(/^svelte/, 'svelte4'), {
@@ -61,9 +67,9 @@ const sveltePlugin = (major: 4 | 5): Plugin => ({
   },
 })
 
-const bundle = async (major: 4 | 5): Promise<string> => {
+const bundle = async (major: 4 | 5, entry = 'main'): Promise<string> => {
   const out = await build({
-    entryPoints: [join(HERE, `fixtures/main${major}.js`)],
+    entryPoints: [join(HERE, `fixtures/${entry}${major}.js`)],
     bundle: true,
     format: 'esm',
     platform: 'browser',
@@ -135,6 +141,21 @@ const HOST = `<script type="module">
   window.hostReady = true
 </script>`
 
+/** What the pipeline pages add: a 16 px gutter, the editor and its bar in a column. */
+const PIPELINE_STYLE = `<style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+      main { display: flex; flex-direction: column; gap: 12px; }
+      h1 { font-size: 18px; margin: 0; }
+      dd-pipeline-editor { display: block; height: 600px; }
+    </style>`
+
+/** The pipeline page of Svelte `major` (`fixtures/pipeline-main<major>.js`). */
+const pipelinePage = (major: 4 | 5): string =>
+  page(major)
+    .replace('</head>', `${PIPELINE_STYLE}</head>`)
+    .replace(`/app${major}.js`, `/pipeline${major}.js`)
+
 const page = (major: 4 | 5): string => `<!doctype html>
 <html lang="en">
   <head>
@@ -171,10 +192,14 @@ export const startPageServer = async (): Promise<IPageServer> => {
     ['/vendor/ai-sdk-google.js', google.outputFiles[0].text],
     ['/app5.js', await bundle(5)],
     ['/app4.js', await bundle(4)],
+    ['/pipeline5.js', await bundle(5, 'pipeline-main')],
+    ['/pipeline4.js', await bundle(4, 'pipeline-main')],
   ])
   const pages = new Map<string, string>([
     ['/svelte5.html', page(5)],
     ['/svelte4.html', page(4)],
+    ['/pipeline5.html', pipelinePage(5)],
+    ['/pipeline4.html', pipelinePage(4)],
   ])
 
   const server: Server = createServer((req, res) => {
@@ -194,6 +219,7 @@ export const startPageServer = async (): Promise<IPageServer> => {
   return {
     origin,
     url: (major) => `${origin}/svelte${major}.html`,
+    pipelineUrl: (major) => `${origin}/pipeline${major}.html`,
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections()

@@ -116,9 +116,15 @@ this file is the why.
   entry and the browser build).
 - **`<dd-pipeline-editor>`** (`./pipeline`, `src/pipeline.ts` defines it on import;
   `src/pipeline-element.ts`, `src/pipeline-styles.ts`): the React package's `PipelineEditor` as an
-  element - the editor only (`showRunBar` / `showResults` off, no controller, no agent). Data in
-  (`value`, the option lists through `pipelineOptionsOf`, `options` through `PIPELINE_OPTION_KEYS`
-  - never a render prop, a controller or `className`), `dd-pipeline-change` / `dd-pipeline-select`
+  element; it never makes a run (no agent of its own). Data in (`value`; `controller` - a run
+  source the PAGE owns, checked by `isPipelineRunSource`: the ui package's `PipelineRunController`
+  or a Svelte `createPipeline` store - subscribed while connected, adapted by `runControllerOf`, so
+  the editor has its own run bar (Run / Stop, Pause / Resume with a note, the status badge) and
+  results: that bar is the only run UI a binding page has - never hand-rolled controls; `state` -
+  a run's `PipelineUiState` as DATA, checked by `isPipelineState`, drawn through `shownRunOf` with
+  `showRunBar` / `showResults` off; `controller` wins; the option lists through
+  `pipelineOptionsOf`, `options` through `PIPELINE_OPTION_KEYS` - never a render prop or
+  `className`), `dd-pipeline-change` / `dd-pipeline-select`
   out; the element keeps the edited value and draws an edit IN its event (`#draw`: a render a
   microtask later let React restore the controlled field, and the caret jumped to the end -
   `e2e/pipeline-editor.spec.ts` "caret"); properties set before the upgrade are taken over
@@ -129,6 +135,11 @@ this file is the why.
   and no chat entry loads the editor. Its browser build is a tsup block of its own
   (`splitting: false`): in the chat's block, splitting moved React out of the chat's file.
   `tests/pipeline.test.ts`, `e2e/pipeline-editor.spec.ts` (shadow project only).
+  `e2e/pipeline-run.ts` is the scenario the Vue, Angular and Svelte packages' `e2e/pipeline.spec.ts`
+  import (a scripted run in the element, paused and resumed with a note, the page at 1280 and
+  320 px with no sideways scroll - `BINDINGS_RENDERS=<dir>` saves `bindings-<framework>-<width>.png`):
+  keep its page contract (`#editor`, `#run`, `#pause`, `#note`, `#resume`, `#status`, `#paused`,
+  `#held`, `#answer`, `window.finish` / `window.requests`) in step with their pages.
 
 ## Layout
 

@@ -38,6 +38,14 @@ its life tied to an Angular injector. The README is the user's manual; this file
 
 - `src/inject-agent.ts` — `injectAgent`, `InjectAgentOptions`, `InjectedAgent`.
 - `src/index.ts` — the entry: those, and the controller's types re-exported.
+- `src/inject-pipeline.ts`, `src/pipeline.ts` — the `./pipeline` entry: `injectPipeline` (the ui
+  package's `createPipelineRunController` under the same signal rules: one `state` signal set to
+  the snapshot, `untracked`, a definition `Signal` applied by an effect for a NEW object only and
+  read at once, disposed with the injector, none off the browser). Its own entry: the main entry
+  never reaches the core's pipeline engine (`tests/entries.test.ts`). Tests:
+  `tests/inject-pipeline.test.ts`; `e2e/pipeline.spec.ts` on `e2e/page/pipeline.ts` (the
+  element's `<dd-pipeline-editor>` with `CUSTOM_ELEMENTS_SCHEMA`, the element's
+  `e2e/pipeline-run.ts` scenario).
 - `tests/inject-agent.test.ts` — `node --test` over `dist`, a REAL core and the ui package's
   scripted model (`../../agent-web-ui/tests/helpers/scripted-model.ts`, imported, not copied), in
   an Angular injector made in Node (`tests/helpers/angular.ts`: a root-scoped environment injector

@@ -34,7 +34,15 @@ package (with its test there) - never here. No components, no CSS: the whole cha
 
 - `src/use-agent.ts` — `useAgent`, `UseAgentOptions`, `UseAgentReturn`.
 - `src/context.ts` — `provideAgent`, `injectAgent`, `AGENT_KEY`.
-- `src/index.ts` — the one entry (+ the controller's types, re-exported as types).
+- `src/index.ts` — the main entry (+ the controller's types, re-exported as types).
+- `src/use-pipeline.ts`, `src/pipeline.ts` — the `./pipeline` entry: `usePipeline`,
+  `providePipeline` / `injectPipeline` (`PIPELINE_KEY`), the ui package's
+  `createPipelineRunController` with the same wiring as `useAgent` (made in `onBeforeMount` / at
+  once in a scope with a `window`, the snapshot in a `shallowRef`, the definition watched by
+  identity and read at once after `update`, disposed with the scope). Its own entry: it imports the
+  ui package's `./pipeline`, which imports the core statically - the main entry must never reach it
+  (`tests/use-pipeline.test.ts`). The editor is `<dd-pipeline-editor>` (the element, a dev
+  dependency for the e2e only).
 - `tsup.config.ts` — ESM + CJS + d.ts; `vue`, the core and the ui package external
   (peers / dependency: one copy each on a page).
 - `tests/use-agent.test.ts` — `node --test` over `dist`, a REAL core and the ui package's scripted
@@ -55,7 +63,11 @@ Teardown disposes (unmount, `scope.stop()`); never a controller on the server (a
 an `effectScope` without a `window`); no update without a change (the snapshot's identity); a new
 config object rebuilds, the same object and new options do not; the config handed over raw;
 early calls replayed; no scope → throws. All in `tests/use-agent.test.ts`; the run, the consent
-prompt and the unmount in a browser in `e2e/use-agent.spec.ts`.
+prompt and the unmount in a browser in `e2e/use-agent.spec.ts`. The pipeline's: the unmount aborts
+the run and freezes the state, no controller on the server, no scope throws, the main entry carries
+nothing of it (`tests/use-pipeline.test.ts`); a scripted run in `<dd-pipeline-editor>` with pause
+and resume in `e2e/pipeline.spec.ts` (`fixtures/pipeline-page.ts`, the element's
+`e2e/pipeline-run.ts`).
 
 ## Commands
 

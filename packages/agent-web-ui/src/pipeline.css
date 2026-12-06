@@ -1076,17 +1076,69 @@
 .awr-pipeline__run {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 10px;
 }
+/* The run's status: a badge of the same tones as the results' summary, at the start of the bar. */
+.awr-pipeline__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.awr-pipeline__status::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.awr-pipeline__status--running::before {
+  animation: awr-pipeline-pulse 1.4s ease-in-out infinite;
+}
+.awr-pipeline__status--pausing::before,
+.awr-pipeline__status--paused::before {
+  width: 8px;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    currentColor 0 35%,
+    transparent 35% 65%,
+    currentColor 65% 100%
+  );
+}
+@keyframes awr-pipeline-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .awr-pipeline__status--running::before {
+    animation: none;
+  }
+}
+/* The bar's buttons stay together and wrap as a group under the field on a narrow editor. */
+.awr-pipeline__run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .awr-pipeline__run-input {
-  flex: 1 1 0;
+  flex: 1 1 14rem;
+  min-width: 0;
   min-height: 44px;
   padding-inline: 14px;
 }
 .awr-pipeline__run-field {
-  flex: 1 1 0;
+  flex: 1 1 14rem;
   min-width: 0;
   display: grid;
   gap: 4px;
@@ -1144,26 +1196,33 @@
   color: var(--awr-muted);
   font-size: 12px;
 }
-.awr-presults__status {
+.awr-presults__status,
+.awr-pipeline__status {
   padding: 3px 10px;
   border: 1px solid var(--awr-border);
   border-radius: 999px;
   color: var(--awr-fg);
   font-weight: 600;
 }
-.awr-presults__status--running {
+.awr-presults__status--running,
+.awr-pipeline__status--running {
   border-color: var(--awr-accent);
   color: var(--awr-accent);
 }
-.awr-presults__status--done {
+.awr-presults__status--done,
+.awr-pipeline__status--done {
   border-color: color-mix(in srgb, var(--awr-ok) 55%, transparent);
   color: var(--awr-ok);
 }
-.awr-presults__status--failed {
+.awr-presults__status--failed,
+.awr-pipeline__status--failed {
   border-color: color-mix(in srgb, var(--awr-danger) 55%, transparent);
   color: var(--awr-danger);
 }
-.awr-presults__status--stopped {
+.awr-presults__status--stopped,
+.awr-pipeline__status--stopped,
+.awr-pipeline__status--pausing,
+.awr-pipeline__status--paused {
   border-color: color-mix(in srgb, var(--awr-warn) 55%, transparent);
   color: var(--awr-warn);
 }
@@ -1272,7 +1331,8 @@
 }
 
 /* A visit's details (opened row): what it got, its output, why its route, tools, files, tokens. */
-.awr-presults__status--limit {
+.awr-presults__status--limit,
+.awr-pipeline__status--limit {
   border-color: color-mix(in srgb, var(--awr-warn) 55%, transparent);
   color: var(--awr-warn);
 }
@@ -1577,6 +1637,15 @@ button.awr-pvisit__file {
 .awr-pipeline--narrow .awr-pipeline__run-btn {
   min-width: 0;
   padding: 0 14px;
+}
+/* Narrow: the status, then the field on a row of its own, then the buttons sharing a row. */
+.awr-pipeline--narrow .awr-pipeline__run-input,
+.awr-pipeline--narrow .awr-pipeline__run-field,
+.awr-pipeline--narrow .awr-pipeline__run-actions {
+  flex: 1 1 100%;
+}
+.awr-pipeline--narrow .awr-pipeline__run-actions > .awr-pbtn {
+  flex: 1 1 auto;
 }
 .awr-pipeline--narrow .awr-presults__columns {
   grid-template-columns: minmax(0, 1fr);

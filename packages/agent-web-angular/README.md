@@ -309,6 +309,79 @@ Quotes, tables, nested lists and the parser for an answer still being written
 (`parseMarkdownStreaming`) are in
 [`@dudko.dev/agent-web-ui`'s "Markdown"](https://github.com/dudko-dev/agents/blob/main/packages/agent-web-ui/README.md#markdown).
 
+## Pipelines: `injectPipeline`
+
+A pipeline (the core's `createPipeline`: a graph of agents, a node's output handed along its
+edges) as Angular signals - from its own entry, `@dudko.dev/agent-web-angular/pipeline`, so a chat
+never carries the core's pipeline engine. It is the ui package's `createPipelineRunController`
+(the same one React's `usePipeline` wraps), its snapshot as a signal, tied to the injector. The
+editor is the web component `<dd-pipeline-editor>` (`@dudko.dev/agent-web-element/pipeline`,
+`npm i @dudko.dev/agent-web-element`), rendered with `CUSTOM_ELEMENTS_SCHEMA`: this package adds
+no component.
+
+```ts
+import { Component, CUSTOM_ELEMENTS_SCHEMA, signal } from '@angular/core'
+import '@dudko.dev/agent-web-element/pipeline' // defines <dd-pipeline-editor>
+import { injectPipeline } from '@dudko.dev/agent-web-angular/pipeline'
+import type { PipelineDefinition } from '@dudko.dev/agent-web'
+import { base, tools, saved } from './pipeline-setup' // { model, credentials }, named tool sets, a definition
+
+@Component({
+  selector: 'app-pipeline',
+  standalone: true,
+  schemas: [CUSTOM_ELEMENTS_SCHEMA],
+  template: `
+    <dd-pipeline-editor
+      style="display: block; height: 600px"
+      [value]="definition()"
+      [controller]="pipeline.controller"
+      (dd-pipeline-change)="definition.set($any($event).detail.value)"
+    ></dd-pipeline-editor>
+  `,
+})
+export class PipelineComponent {
+  readonly definition = signal<PipelineDefinition>(saved)
+  readonly pipeline = injectPipeline(this.definition, { base, tools })
+}
+```
+
+Given the controller, the element has its run bar - the request and Run / Stop, Pause / Resume
+with a note for the steps that start next ("Message to the run"), the run's status badge
+(Running, Pausing, Paused before the held steps, Finished, Failed, Stopped) - the live cards (each
+node's status, the edges that fired, what its agent is doing) and the results, in the design
+system's styles, light and dark, down to a phone. There is nothing of the run to build yourself;
+the signals and methods below are there for a view of your own around it. `dd-pipeline-change`
+carries the edited definition; `dd-pipeline-select` the selection.
+Its other properties (`models`, `skills`, `tools`, `mcpServers`, `labels`, `options`, `theme`,
+`read-only`) are in
+[its README](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor).
+
+`injectPipeline(definition, options?)` - `definition` a value or a `Signal` (a NEW object is
+checked again and the next run is built from it; the same object never); `options` the run
+controller's (`PipelineRunControllerOptions`: the registries a definition's names resolve to -
+`base`, `models`, `skills`, `tools`, `mcpServers`, `configure` -, or `resolveNode` / `runNode`,
+`checkNode` / `checkRetries`, `onEvent`) and `injector` (to call it outside an injection
+context). Keep them stable: the node agents live while they do.
+
+| Field | What |
+| --- | --- |
+| `state` | `Signal<PipelineRunSnapshot>`: the reducer's `PipelineUiState` (per-node status and visits, the edges' decisions, outputs, usage, `text`, `error`) plus `paused`, `held`, `isRunning`, `validation`, `result` - what `<dd-pipeline-editor>`'s `state` takes. A new value on a change only |
+| `status` | `'idle' \| 'running' \| 'done' \| 'failed' \| 'stopped'` |
+| `isRunning`, `paused`, `held` | A run goes on; it is asked to hold before the next step; the nodes waiting at the pause |
+| `validation` | The definition checked by the core (`ok`, `errors`, `warnings`) |
+| `result` | What the last finished run returned |
+| `run(input, { start }?)` | Run on a request (or from a node: `start`). Resolves with the result, or `undefined` when it could not start or a node failed (see `state().error`) |
+| `stop()` | Abort the run: it ends `stoppedBy: 'aborted'` |
+| `pause()` / `resume(note?)` | Hold before the next step; let it go, `note` under its request for that visit |
+| `send(text, nodeId?)` | A message to the steps at work (or one node's); `false` when none took it |
+| `reset()` | Forget the last run |
+| `controller` | The `PipelineRunController` underneath (`undefined` on the server) - what `<dd-pipeline-editor>`'s `controller` takes |
+
+The same rules as `injectAgent`: destroying the injector (the component) disposes it - the run
+aborted, the node agents closed; off the browser no controller is made (the initial snapshot,
+methods that do nothing). Needs the core 0.0.60 or later (`createPipelineControl`). More on
+pipelines: [the pipeline docs](https://agent.dudko.dev/docs/react/pipeline/).
+
 ## Need the whole chat?
 
 Use [`@dudko.dev/agent-web-element`](https://www.npmjs.com/package/@dudko.dev/agent-web-element):
@@ -337,7 +410,7 @@ export class HelpComponent {
 
 ## What it does not do
 
-- No components, no markup, no CSS. (`<dd-agent-chat>` has them.) Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
+- No components, no markup, no CSS. (`<dd-agent-chat>` and `<dd-pipeline-editor>` have them.) Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
 - No logic of its own. Whatever the agent does in a view is the controller's, in
   `@dudko.dev/agent-web-ui`; a fix there reaches React, the web component and this package alike.
 - No `Observable`s. Need one? `toObservable(agent.state)` from `@angular/core/rxjs-interop`.

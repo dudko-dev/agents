@@ -191,7 +191,7 @@
     "node": ">=18"
   },
   "peerDependencies": {
-    "@dudko.dev/agent-web": ">=0.0.46"
+    "@dudko.dev/agent-web": ">=0.0.60"
   },
   "devDependencies": {
     "@dudko.dev/agent-web": "workspace:*",

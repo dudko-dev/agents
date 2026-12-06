@@ -50,6 +50,12 @@ export const PlayIcon = ({ size, className }: IconProps) => (
   </svg>
 )
 
+export const PauseIcon = ({ size, className }: IconProps) => (
+  <svg {...base(size)} className={className}>
+    <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" />
+  </svg>
+)
+
 export const PlugIcon = ({ size, className }: IconProps) => (
   <svg {...base(size)} className={className}>
     <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />

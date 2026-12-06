@@ -220,6 +220,82 @@ const { run, isReady } = injectAgent() // throws when no ancestor provided one
 
 `AGENT_KEY` is the injection key, for your own `provide` / `inject`.
 
+## Pipelines: `usePipeline`
+
+A pipeline (the core's `createPipeline`: a graph of agents, a node's output handed along its
+edges) as Vue state - from its own entry, `@dudko.dev/agent-web-vue/pipeline`, so a chat never
+carries the core's pipeline engine. It is the ui package's `createPipelineRunController` (the
+same one React's `usePipeline` wraps), its snapshot as refs. The editor is the web component
+`<dd-pipeline-editor>` (`@dudko.dev/agent-web-element/pipeline`): this package adds no component.
+
+```bash
+npm i @dudko.dev/agent-web-element   # for <dd-pipeline-editor>
+```
+
+```vue
+<script setup lang="ts">
+import { shallowRef } from 'vue'
+import '@dudko.dev/agent-web-element/pipeline' // defines <dd-pipeline-editor>
+import { usePipeline } from '@dudko.dev/agent-web-vue/pipeline'
+import type { PipelineDefinition } from '@dudko.dev/agent-web'
+import { base, tools, saved } from './pipeline-setup' // { model, credentials }, named tool sets, a definition
+
+const definition = shallowRef<PipelineDefinition>(saved)
+const pipeline = usePipeline(definition, { base, tools })
+</script>
+
+<template>
+  <dd-pipeline-editor
+    style="height: 600px"
+    :value.prop="definition"
+    :controller.prop="pipeline.controller.value"
+    @dd-pipeline-change="definition = $event.detail.value"
+  />
+</template>
+```
+
+(with `isCustomElement: (tag) => tag.startsWith('dd-')` in the Vue plugin's
+`template.compilerOptions`). Bind `value` and `controller` as properties (`.prop`): they are
+objects. Given the controller, the element has its run bar - the request and Run / Stop, Pause /
+Resume with a note for the steps that start next ("Message to the run"), the run's status badge
+(Running, Pausing, Paused before the held steps, Finished, Failed, Stopped) - the live cards (each
+node's status, the edges that fired, what its agent is doing) and the results, in the design
+system's styles, light and dark, down to a phone. There is nothing of the run to build yourself;
+the refs and methods below are there for a view of your own around it. `dd-pipeline-change`
+carries the edited definition; `dd-pipeline-select` the selection.
+Its other properties (`models`, `skills`, `tools`, `mcpServers` - what the inspector offers -,
+`labels`, `options`, `theme`, `read-only`) are in
+[its README](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor).
+
+`usePipeline(definition, options?)` - `definition` a value, a `Ref` or a getter (a NEW object is
+checked again and the next run is built from it; the same object never); `options` the run
+controller's (`PipelineRunControllerOptions`): the registries a definition's names resolve to
+(`base`, `models`, `skills`, `tools`, `mcpServers`, `configure` - the core's `nodeResolver`), or
+`resolveNode` / `runNode`, `checkNode` / `checkRetries`, `onEvent`. Keep them stable: the node
+agents live while they do.
+
+| Field | What |
+| --- | --- |
+| `state` | `ShallowRef<PipelineRunSnapshot>`: the reducer's `PipelineUiState` (per-node status and visits, the edges' decisions, outputs, usage, `text`, `error`) plus `paused`, `held`, `isRunning`, `validation`, `result`. A new frozen object on a change only - what `<dd-pipeline-editor>`'s `state` takes |
+| `status` | `'idle' \| 'running' \| 'done' \| 'failed' \| 'stopped'` |
+| `isRunning`, `paused`, `held` | A run goes on; it is asked to hold before the next step; the nodes waiting at the pause |
+| `validation` | The definition checked by the core (`ok`, `errors`, `warnings`) |
+| `result` | What the last finished run returned |
+| `run(input, { start }?)` | Run on a request (or from a node: `start`). Resolves with the result, or `undefined` when it could not start or a node failed (see `state.error`) |
+| `stop()` | Abort the run: it ends `stoppedBy: 'aborted'` |
+| `pause()` / `resume(note?)` | Hold before the next step; let it go, `note` under its request for that visit |
+| `send(text, nodeId?)` | A message to the steps at work (or one node's); `false` when none took it |
+| `reset()` | Forget the last run |
+| `controller` | `ShallowRef<PipelineRunController \| undefined>`: the controller underneath, once made (not on the server) - what `<dd-pipeline-editor>`'s `controller` takes |
+
+The same lifecycle as `useAgent`: made in `onBeforeMount` (never on the server) or at once in an
+`effectScope` with a `window`; until then the initial snapshot and methods that do nothing;
+disposed with the scope - the run aborted, the node agents closed. `providePipeline` /
+`injectPipeline` (`PIPELINE_KEY`) share one run with a subtree, as `provideAgent` does. The
+entry also re-exports `createInitialPipelineRunSnapshot`, `pipelineNodeView` and the controller's
+types. Needs the core 0.0.60 or later (`createPipelineControl`). More on pipelines:
+[the pipeline docs](https://agent.dudko.dev/docs/react/pipeline/).
+
 ## The chat in 33 languages
 
 The chat's words in 33 languages are data in `@dudko.dev/agent-web-ui/locales` - each language a
@@ -278,7 +354,7 @@ as the rest arrives.
 
 ## What this package does not do
 
-- No components and no CSS (use `<dd-agent-chat>`, or the ui package's `styles.css` with your own
+- No components and no CSS (use `<dd-agent-chat>` and `<dd-pipeline-editor>`, or the ui package's `styles.css` with your own
   markup). Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
 - No agent logic: building the agent, folding its events, consent, questions, other tabs - all of
   it is the ui package's controller. A change there reaches React, the web component and Vue alike.

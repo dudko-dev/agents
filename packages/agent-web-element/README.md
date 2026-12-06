@@ -512,9 +512,17 @@ a build of its own - React inside). Shadow root only.
 
 The React package's pipeline editor (its canvas, inspector and checks - the one
 [Pipeline Studio](https://agent.dudko.dev/studio/) is built on) as an element of its own, for a
-page that draws and edits pipeline definitions without React. It is the EDITOR only: it runs
-nothing (no run bar, no results, no agent); a page runs a definition with the core's
-`createPipeline`, or hands it to an executor.
+page that draws, edits and runs pipeline definitions without React. It never makes a run of its
+own: the page owns one - a binding's run controller: `usePipeline` in
+[Vue](https://agent.dudko.dev/docs/vue/#pipelines-usepipeline), `injectPipeline` in
+[Angular](https://agent.dudko.dev/docs/angular/#pipelines-injectpipeline), `createPipeline` in
+[Svelte](https://agent.dudko.dev/docs/svelte/#pipelines-createpipeline), the ui package's
+`createPipelineRunController` anywhere - and hands it over as `controller`. The editor then has
+the React editor's run bar: the request and Run / Stop, Pause / Resume with a note for the steps
+that start next ("Message to the run"), the run's status badge (Running, Pausing, Paused before
+the held steps, Finished, Failed, Stopped), the live cards and the results - the design system's
+styles, light and dark, wrapping on a phone. A run the page follows some other way (an executor's)
+is shown on the cards through `state` instead, with no run bar.
 
 ```html
 <script type="module">
@@ -523,6 +531,9 @@ nothing (no run bar, no results, no agent); a page runs a definition with the co
   editor.value = definition // the core's PipelineDefinition (JSON)
   editor.models = [{ id: 'fast', label: 'Fast model' }]
   editor.addEventListener('dd-pipeline-change', (e) => save(e.detail.value))
+  // A run, driven from the editor's own run bar (dispose it when the page is done with it):
+  // import { createPipelineRunController } from '@dudko.dev/agent-web-ui/pipeline'
+  // editor.controller = createPipelineRunController(definition, { base, tools })
 </script>
 <dd-pipeline-editor theme="dark" style="height: 600px"></dd-pipeline-editor>
 ```
@@ -536,10 +547,12 @@ so - unlike the chat with `backend` - `./pipeline` imports the core statically, 
 | Property / attribute | What |
 | --- | --- |
 | `value` | The definition shown (none: one empty node; anything without `nodes` and `edges` arrays is refused with a warning). An edit replaces it and fires `dd-pipeline-change`. Set before the tag is defined, it is taken over at the upgrade (so are the others) |
+| `controller` | A run to drive and show: the ui package's `PipelineRunController` (`createPipelineRunController`, Angular's `injectPipeline().controller`, Vue's `usePipeline().controller.value`) or a Svelte `createPipeline` store - anything with `subscribe`, `run` and `stop` (`pause` / `resume` for the steering; `getSnapshot` when the listener gets no value), else refused with a warning. Adds the run bar and the results; the element subscribes while it is on the page and never disposes the controller (the page does). `null` takes it away. Wins over `state` |
+| `state` | A run to show on the cards: its state as data (the ui package's `PipelineUiState` - a binding's pipeline snapshot, `pipelineStateReducer`'s state, an executor's run folded by it): each node's status, the edges that fired, what its agent is doing. `null` shows none; anything without a `status` string, `nodes` / `edges` objects and `visits` / `lastFired` arrays is refused with a warning. Data only: no run bar (for a run the page drives, use `controller`) |
 | `selection` | The node or edge selected (`{ kind: 'node' \| 'edge', id }`, `null`) |
 | `models`, `skills`, `tools`, `mcpServers` | What the inspector offers: `[{ id, label?, description? }]` (entries without a string `id` are left out) |
 | `labels` | Some or all of the editor's words (the React package's `PipelineLabelsOverride`, [docs](https://agent.dudko.dev/docs/react/pipeline/)) |
-| `options` | Data props only: `showToolbar`, `showInspector`, `showIssues`, `showImport`, `showExport`, `showCode`, `showZoom`, `showGrid`, `snap`, `minZoom`, `autoFitMinZoom`, `narrowWidth`, `allowFullscreen`, `fitKey` (anything else is dropped, with one warning) |
+| `options` | Data props only: `showRunBar`, `showRunSteering`, `showResults`, `multilineRequest` (with a `controller`), `showToolbar`, `showInspector`, `showIssues`, `showImport`, `showExport`, `showCode`, `showZoom`, `showGrid`, `snap`, `minZoom`, `autoFitMinZoom`, `narrowWidth`, `allowFullscreen`, `fitKey` (anything else is dropped, with one warning) |
 | `theme` / `theme="light\|dark"` | The scheme (unset: the device's); `data-awr-theme` is not read here |
 | `readOnly` / `read-only` | Shown, not editable |
 
@@ -553,10 +566,10 @@ otherwise; its theme tokens are the host's, so a page's `dd-pipeline-editor { --
 wins - the same `--awr-*` tokens as the chat
 ([Styling the chat](https://agent.dudko.dev/docs/styling/)). `definePipelineEditor(tag)`
 defines it under another name (never twice). Exports: `PipelineEditorElement`,
-`definePipelineEditor`, `PIPELINE_EDITOR_TAG`, `PIPELINE_OBSERVED_ATTRIBUTES`, `PIPELINE_PROPERTIES`, `isDefinition`, `EVENT_PIPELINE_CHANGE`, `EVENT_PIPELINE_SELECT`,
+`definePipelineEditor`, `PIPELINE_EDITOR_TAG`, `PIPELINE_OBSERVED_ATTRIBUTES`, `PIPELINE_PROPERTIES`, `isDefinition`, `isPipelineState`, `shownRunOf`, `isPipelineRunSource`, `runControllerOf`, `EVENT_PIPELINE_CHANGE`, `EVENT_PIPELINE_SELECT`,
 `PIPELINE_OPTION_KEYS`, `pickPipelineOptions`, `pipelineOptionsOf`, `parsePipelineTheme`,
 `PIPELINE_CSS`, `shadowPipelineCss`, `pipelineHostCss` and the types `PipelineChangeDetail`,
-`PipelineSelectDetail`, `PipelineEditorOptions`.
+`PipelineSelectDetail`, `PipelineEditorOptions`, `PipelineRunSource`.
 
 ## Security
 

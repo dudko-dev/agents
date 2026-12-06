@@ -287,7 +287,9 @@ against its production build.
     own. Our own code, no canvas / graph / drag library - and no new dependency in this package
     (its one dependency is `@dudko.dev/agent-web-ui`).
   - `src/pipeline/` — the editor: `PipelineEditor` (+ toolbar, issues, run bar, `PipelineResults`,
-    `PipelineCodeDialog`), `PipelineNodeCard`, `PipelineInspector`, `use-pipeline` (the hook),
+    `PipelineCodeDialog`), `PipelineNodeCard`, `PipelineInspector`, `use-pipeline` (the hook: the ui
+    package's `createPipelineRunController` + `useSyncExternalStore`, updated in render, disposed
+    at unmount, a new one for StrictMode's second mount - no run logic of its own),
     `labels.tsx` (`PipelineLabelsProvider`, `usePipelineLabels`), `icons`. The pure parts are
     `@dudko.dev/agent-web-ui/pipeline` (`agent-web-ui/src/pipeline/`): `state` (the pure
     `pipelineStateReducer`, the pipeline's `agentStateReducer`), `edit` (pure editing helpers:

@@ -60,9 +60,19 @@ const bundle = async (options: Parameters<typeof build>[0]): Promise<string> => 
   return out.outputFiles![0].text
 }
 
-export const startPageServer = async (): Promise<IPageServer> => {
+/** What the pipeline page adds: a 16 px gutter, the editor and its bar in a column, nothing wider than a phone. */
+const PIPELINE_STYLE = `<style>
+      :root { color-scheme: light dark; }
+      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; background: Canvas; color: CanvasText; }
+      main { display: flex; flex-direction: column; gap: 12px; }
+      h1 { font-size: 18px; margin: 0; }
+      dd-pipeline-editor { display: block; height: 600px; }
+    </style>`
+
+/** `page`: `main` (the chat) or `pipeline` (`e2e/page/pipeline.ts`). */
+export const startPageServer = async (page: 'main' | 'pipeline' = 'main'): Promise<IPageServer> => {
   const app = await bundle({
-    entryPoints: [fileURLToPath(new URL('./page/main.ts', import.meta.url))],
+    entryPoints: [fileURLToPath(new URL(`./page/${page}.ts`, import.meta.url))],
     external: ['@dudko.dev/agent-web', '@ai-sdk/google'],
     // The component's decorators, as an Angular app's TypeScript compiles them for JIT.
     tsconfigRaw: { compilerOptions: { experimentalDecorators: true } },
@@ -74,7 +84,7 @@ export const startPageServer = async (): Promise<IPageServer> => {
   })
   const core = readFileSync(CORE_BUNDLE, 'utf8')
   const files: Record<string, string> = {
-    '/': PAGE,
+    '/': page === 'pipeline' ? PAGE.replace('</head>', `${PIPELINE_STYLE}</head>`) : PAGE,
     '/app.js': app,
     '/core/agent-web.js': core,
     '/vendor/ai-sdk-google.js': google,
