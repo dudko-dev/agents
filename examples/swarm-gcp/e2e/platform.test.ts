@@ -239,7 +239,9 @@ test(
         (await client.post(`/sessions/${sessionId}/messages`, { text: 'late' })).status,
         409,
       )
-      assert.ok(
+      // The timer task ended it: the worker commits the end, makes its effects, THEN answers the
+      // task - so the end can be seen before the answer is recorded. Wait for the answer.
+      await until('the timer task answered 200', () =>
         idle.tasks.deliveries.some((d) => d.url.endsWith('/tasks/timer') && d.status === 200),
       )
       // An open stream ends when the gateway is told to stop (the client reconnects elsewhere).
