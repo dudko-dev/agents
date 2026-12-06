@@ -18,7 +18,7 @@ import { readFileScript, scriptedModel } from '../tests/helpers/scripted-model.t
 /**
  * The quick start in the chat's webview: no key → the setup card in the chat's place; a provider
  * picked, a key pasted and saved → the host checks it against the provider's listing (a stand-in
- * here), keeps it, picks the model → the chat; the model chip and the settings panel. The key goes
+ * here), keeps it, picks the model → the chat; the models and the rest in the settings panel (no chip in the header). The key goes
  * to the host once and never comes back to the page. Renders under VS Code's Dark Modern, Light
  * Modern and High Contrast colours (`SHOTS` = a folder: the PNGs are written there).
  */
@@ -332,9 +332,15 @@ const openView = async (page: Page, h: Awaited<ReturnType<typeof host>>) => {
     },
   })
   h.onRefresh(() => channel.refreshChats())
-  await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
+  /** What the page sent the host (bridge traffic left out). */
+  const received: unknown[] = []
+  await page.exposeFunction('toHost', (raw: unknown) => {
+    const type = (raw as { type?: string })?.type
+    if (type !== 'fetch' && type !== 'abort') received.push(raw)
+    channel.receive(raw)
+  })
   await page.goto(`${origin}/view.html`)
-  return { channel, posted }
+  return { channel, posted, received }
 }
 
 test.use({ viewport: { width: 400, height: 640 } })
@@ -344,7 +350,7 @@ test('the quick start: no key → the setup card; a key pasted → the model pic
 }) => {
   const h = await host()
   await page.goto('about:blank')
-  const { posted } = await openView(page, h)
+  const { posted, received } = await openView(page, h)
   await applyTheme(page, 'dark-modern')
   const card = page.locator('#setup-card')
   await expect(card).toBeVisible()
@@ -372,7 +378,10 @@ test('the quick start: no key → the setup card; a key pasted → the model pic
   // Ready: the chat in the card's place, the model picked from the listing (its middle tier).
   await expect(page.locator('dd-agent-chat')).toBeVisible()
   await expect(card).toBeHidden()
-  await expect(page.locator('#model-chip')).toContainText('claude-sonnet-9')
+  // The header has no model control: the chats button and the gear only.
+  await expect(page.locator('#model-chip')).toHaveCount(0)
+  await expect(page.locator('#model-menu')).toHaveCount(0)
+  await expect(page.locator('.chat-bar').getByRole('button')).toHaveCount(2)
   expect(h.settings.get('model.id')).toBe('claude-sonnet-9')
   expect(h.secrets.get('dudkoAgent.apiKey.anthropic')).toBe('sk-ant-test-key')
   // The page holds no key: the field was cleared, nothing the host sent carries it.
@@ -392,19 +401,59 @@ test('the quick start: no key → the setup card; a key pasted → the model pic
     .catch(() => {})
   await shot(page, 'chat-tool-call')
 
-  // The model chip: switch the model, a model per role.
-  await page.locator('#model-chip').click()
-  const menu = page.locator('#model-menu')
-  await expect(menu).toBeVisible()
-  await expect(menu.getByLabel('Model: model')).toHaveValue('claude-sonnet-9')
-  await shot(page, 'model-chip')
-  await menu.getByLabel('Model: model').selectOption('claude-opus-9')
-  await expect.poll(() => h.settings.get('model.id')).toBe('claude-opus-9')
-  await page.locator('#model-chip').click()
+  // A narrow side bar (240 px): the header's buttons stay inside, no sideways scroll.
+  await page.setViewportSize({ width: 240, height: 640 })
+  const fit = await page.evaluate(() => ({
+    gear: document.getElementById('settings-button')!.getBoundingClientRect().right,
+    page: document.documentElement.scrollWidth,
+  }))
+  expect(fit.gear).toBeLessThanOrEqual(240)
+  expect(fit.page).toBeLessThanOrEqual(240)
+  await page.setViewportSize({ width: 400, height: 640 })
 
-  // The settings panel: keys and the grouped switches - each written as the user setting.
+  // The quick model switch under the message box: the main model by name; its menu the
+  // provider's models under its name and "All models…".
+  const quick = chat.getByRole('button', { name: 'Claude Sonnet 9' })
+  await expect(quick).toBeVisible()
+  await expect(quick).toHaveAttribute('aria-haspopup', 'menu')
+  await quick.click()
+  const quickMenu = chat.getByRole('menu')
+  await expect(quickMenu.getByRole('group', { name: 'Anthropic' })).toBeVisible()
+  await expect(quickMenu.getByRole('menuitemradio')).toHaveText([
+    'Claude Sonnet 9',
+    'Claude Opus 9',
+    'Claude Haiku 9',
+    'All models…',
+  ])
+  await expect(quickMenu.getByRole('menuitemradio', { name: 'Claude Sonnet 9' })).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+  // A pick goes to the host as ⚙ → Models' change does: the main model.
+  await quickMenu.getByRole('menuitemradio', { name: 'Claude Opus 9' }).click()
+  await expect.poll(() => h.settings.get('model.id')).toBe('claude-opus-9')
+  expect(received).toContainEqual({
+    type: 'set-model',
+    role: 'main',
+    provider: 'anthropic',
+    model: 'claude-opus-9',
+  })
+  await expect(chat.getByRole('button', { name: 'Claude Opus 9' })).toBeVisible()
+
+  // The settings panel shows the same model; a change there moves the chip (in sync).
   await page.locator('#settings-button').click()
   const panel = page.locator('#settings-panel')
+  await expect(panel.getByLabel('Model: model')).toHaveValue('claude-opus-9')
+  await shot(page, 'settings-models')
+  await panel.getByLabel('Model: model').selectOption('claude-haiku-9')
+  await expect.poll(() => h.settings.get('model.id')).toBe('claude-haiku-9')
+  await expect(chat.getByRole('button', { name: 'Claude Haiku 9' })).toBeAttached()
+  await panel.getByRole('button', { name: 'Close the settings' }).click()
+  // "All models…" opens ⚙ → Models.
+  await chat.getByRole('button', { name: 'Claude Haiku 9' }).click()
+  await chat.getByRole('menuitemradio', { name: 'All models…' }).click()
+  await expect(panel).toBeVisible()
+  await expect(panel.getByLabel('Model: model')).toHaveValue('claude-haiku-9')
   await expect(panel.locator('[data-provider="anthropic"]')).toContainText('Connected ✓')
   await panel.locator('input[data-pref="context.selection"]').check()
   await expect.poll(() => h.settings.get('context.selection')).toBe(true)
@@ -451,6 +500,43 @@ for (const theme of Object.keys(THEMES) as (keyof typeof THEMES)[]) {
     expect(colours.assistant).toBe('rgba(0, 0, 0, 0)')
     expect(colours.user).not.toBe('rgb(0, 120, 212)')
     await shot(page, `theme-${theme}`)
+    // The header (☰ and ⚙ only) and the model chip under the message box, closed and open - at a
+    // usual side bar width and a narrow one (240 px): nothing leaves the page sideways.
+    for (const width of [400, 240]) {
+      await page.setViewportSize({ width, height: 640 })
+      const chip = chat.getByRole('button', { name: 'Claude Sonnet 9' })
+      await expect(chip).toBeVisible()
+      // The header: ☰ at the start, ⚙ at the end.
+      const bar = await page.evaluate(() => {
+        const [chats, gear] = [...document.querySelectorAll('.chat-bar > button')].map((b) =>
+          b.getBoundingClientRect(),
+        )
+        return { chats: chats!.left, gear: gear!.right, width: window.innerWidth }
+      })
+      expect(bar.chats).toBeLessThan(24)
+      expect(bar.gear).toBeGreaterThan(bar.width - 24)
+      if (theme === 'dark-modern') await shot(page, `nomodes-header${width === 400 ? '' : '-240'}`)
+      await shot(page, `quickmodel-${theme}-${width}-closed`)
+      await chip.click()
+      const menu = chat.getByRole('menu')
+      await expect(menu.getByRole('menuitemradio', { name: 'All models…' })).toBeVisible()
+      const box = await menu.boundingBox()
+      expect(box!.x).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        width,
+      )
+      await shot(page, `quickmodel-${theme}-${width}-open`)
+      await chip.click()
+      await expect(menu).toHaveCount(0)
+      // The menu's closing transition ends before the next picture.
+      await expect
+        .poll(() =>
+          chat.evaluate((el) => (el.shadowRoot ?? el).querySelectorAll('.awr-menu').length),
+        )
+        .toBe(0)
+      await page.waitForTimeout(400)
+    }
     h.gateway.close()
     await h.runner.dispose()
   })

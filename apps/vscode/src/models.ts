@@ -1,4 +1,4 @@
-// The providers' own model listings (the quick start, the chat's model chip) and the model picked
+// The providers' own model listings (the quick start, the settings panel's Models) and the model picked
 // by default from one: the newest middle-tier chat model - never an id written here, which would
 // rot the day the provider retires it. A port of the app's listing (`apps/app/src/providers/list`,
 // `models/families.ts`), cut to the providers this extension builds models for and to one pick.
@@ -11,7 +11,7 @@ import { checkBaseUrl, type ProviderId } from './providers.ts'
 
 export { KEY_URLS } from './setup-names.ts'
 
-/** One model of a listing: what the chip and the setup card show and what is passed on. */
+/** One model of a listing: what the settings panel and the setup card show and what is passed on. */
 export interface ListedModel {
   id: string
   label: string

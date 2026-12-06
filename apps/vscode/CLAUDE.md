@@ -12,8 +12,11 @@ symbols / outline / references / definitions / implementations / call hierarchy 
 opt-in code index searched by meaning (`search_code_semantic`); `/review` (one read-only turn,
 findings as comments; **Agent: Review Changes** sends it) - the chat has no modes; a project's conventions (instructions, skills, `.claude` permissions)
 and, on request, the editor's context; a quick start IN the chat (provider buttons, the key pasted
-there, the model picked from the provider's own listing), a model chip and a settings panel in its
-header; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
+there, the model picked from the provider's own listing), a settings panel (⚙: the models, a
+model per role, keys, switches) in its header and a quick model switch under the message box (the
+composer's model chip, `quick-model.ts`: the connected providers' models and "All models…"; a pick
+posts the same `set-model` as ⚙ → Models) - the header has only ☰ and ⚙; the status bar entry's
+tooltip names the model; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
 `engines.vscode` is `^1.104.0` for it), **Agent: Open Chat** (`Ctrl+Alt+A`); the person's MCP
 servers and the project's (`.mcp.json`, `.vscode/mcp.json`; stdio, Streamable HTTP, HTTP+SSE; OAuth -
 CIMD or DCR - or a header token), their own skill folders, the workspace's past chats and

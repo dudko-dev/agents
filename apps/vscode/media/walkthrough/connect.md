@@ -6,5 +6,5 @@ xAI, or your own server with OpenAI's API (Ollama, LM Studio, llama.cpp, vLLM - 
 The key is checked against the provider's model list first and kept in VS Code's SecretStorage
 (your system's keychain). It is sent to that provider only.
 
-Adding a second provider does not change the models you use: pick one for the chat, or for one
-role, in the model chip of the chat's header.
+Adding a second provider does not change the models you use: pick one for the chat with the
+model chip under the message box, or for one role in the chat's settings (⚙ → Models).

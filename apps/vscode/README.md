@@ -70,9 +70,10 @@ Secondary Side Bar, which an extension can contribute to from 1.104 on).
    lists (its Sonnet, GPT mini, Gemini Flash…) - no model id is written in the extension, so the
    pick never points at a retired model. Ask your first question.
 
-Then: the **model chip** in the chat's header switches the provider or the model (and, under "A
-model per role", gives the planner or the answer a model of their own); **⚙** opens the chat's
-settings - **Keys** (connected ✓, Replace, Remove), what the agent may do, what it shares with a
+Then: the **model chip under the message box** names the model in use; its menu lists the models
+of each provider you connected and **All models…**, and a pick switches the model for the chat.
+**⚙** in the chat's header opens its settings - **Models** (the same choice, and a model of their
+own for the planner or the answer), **Keys** (connected ✓, Replace, Remove), what the agent may do, what it shares with a
 message, which of the project's instructions it reads. Everything else is in VS Code's settings,
 grouped (Model, Approvals and commands, Sharing, Project instructions, Files, Code index,
 Advanced) - every one has a working default.
@@ -84,7 +85,7 @@ Pick **OpenAI-compatible server** on the card and give its address - Ollama
 `https://` service with OpenAI's API (OpenRouter: `https://openrouter.ai/api/v1`). `http://` is
 taken for this machine only (`localhost`, `127.0.0.1`, `[::1]`). Its key is optional; the model is
 the first chat model the server lists (embedding, reranking and speech models it lists are not
-offered) - pick another in the chip. Adding the server does not change the models you use: it is
+offered) - pick another under the message box or in ⚙ → Models. Adding the server does not change the models you use: it is
 one more provider, for the whole chat or for one role ("A model per role" - a small local planner,
 say, with a hosted model doing the steps).
 
@@ -113,7 +114,7 @@ code index both use it; nothing needs a key.
    planner next to a local model, the smaller window governs.
 4. **Connect it in the chat**: the setup card (or ⚙ → Keys → OpenAI-compatible server → Add) →
    address `http://localhost:11434/v1`, key empty → **Save and start**. The chat lists the server's
-   models (its embedding models left out); pick yours in the model chip.
+   models (its embedding models left out); pick yours under the message box (or ⚙ → Models).
 5. **Ask something that needs a file** ("what does src/main.ts export?"): the step shows a
    `read_file` call. A step that answers without one means the model did not call the tool - try
    another model marked **tools**.
@@ -149,7 +150,7 @@ given model plans and calls tools is the model's.
 | | |
 | --- | --- |
 | Chat | The **Agent** view in the Secondary Side Bar (**Agent: Open Chat**, `Ctrl+Alt+A` / `Cmd+Alt+A`): the plan, each step, every tool call and its result, the answer streamed - in VS Code's own colours (any light, dark or high-contrast theme: the answer is text on the panel, your message a quiet tint, code in the editor's code-block colour). **New Chat** and **Open Settings** in the view's title bar. |
-| Models | Picked in the chat: the **model chip** in its header lists the provider's own models (read from its API with your key) and marks the suggested one. Three roles: the model (`dudkoAgent.model.*`: works on each step, calls the tools), the planner (`dudkoAgent.planner.*`: writes and revises the plan) and the answer (`dudkoAgent.synthesizer.*`: writes the reply) - the last two take the model's unless you pick others ("A model per role"). Providers: Anthropic, OpenAI, Google (Gemini), DeepSeek, xAI, and any **OpenAI-compatible** server (OpenRouter, Ollama, LM Studio, llama.cpp, vLLM) through its address. |
+| Models | Picked in the chat: the **model chip under the message box** (the model in use; its menu the connected providers' models, each under its provider, and **All models…**) or **⚙ → Models** - the provider's own models (read from its API with your key), the suggested one marked; both change the same setting and show the same choice. The header holds only ☰ (chats) and ⚙. The status bar's **Agent** entry names the model in use in its tooltip. Three roles: the model (`dudkoAgent.model.*`: works on each step, calls the tools), the planner (`dudkoAgent.planner.*`: writes and revises the plan) and the answer (`dudkoAgent.synthesizer.*`: writes the reply) - the last two take the model's unless you pick others ("A model per role"). Providers: Anthropic, OpenAI, Google (Gemini), DeepSeek, xAI, and any **OpenAI-compatible** server (OpenRouter, Ollama, LM Studio, llama.cpp, vLLM) through its address. |
 | Keys | Pasted in the chat (the setup card; later ⚙ → **Keys**: Connected ✓, Replace, Remove) and stored in VS Code's SecretStorage (your OS keychain): checked against the provider's model list first, never kept by the chat's page, never in a setting, a file, an event or a log; sent only to that provider. **Agent: Set API Key…** opens the same panel; **Agent: Remove API Key…** deletes one. A turn that finds no key or no model shows the setup card - never a message telling you to run a command. |
 | Reading | `list_files` (honours `.gitignore` and `files.exclude` / `search.exclude`), `search_text` (ripgrep - the one VS Code ships), `read_file` (numbered lines, a line range, size-capped), `open_file` (shows a file at a line; changes nothing). Marked read-only: they run without asking. |
 | Writing | `create_file`, `edit_file` (exact replacements, or the whole content), `rename_file`, `delete_file` - trusted workspaces only, each **asked in the chat** and **shown in VS Code's diff view first** (left: the file now; right: after the change). The right side is editable: revert a hunk with the diff editor's arrows, or change a line, and what you leave is what is written - byte for byte: a new or edited file is written straight to the disk (`workspace.fs`), so no format-on-save or code action on save changes it after you approved it (an open editor reloads it); a rename or a deletion is a `WorkspaceEdit` (the editor's Undo takes it back). A file with unsaved changes in the editor is not changed: save or revert it first. A rejected change is not made and its diff closes. The approval card says what the change is: the file and its added / removed lines. |
@@ -171,15 +172,15 @@ given model plans and calls tools is the model's.
 
 | Setting | Default | |
 | --- | --- | --- |
-| `dudkoAgent.model.provider` | (none: the chat asks) | The provider - easier in the chat (the setup card, the model chip) |
+| `dudkoAgent.model.provider` | (none: the chat asks) | The provider - easier in the chat (the setup card, ⚙ → Models) |
 | `dudkoAgent.model.id` | (picked from the provider's list) | The model, as the provider names it; empty: the newest middle-tier chat model of the provider's own list, kept here once picked |
 | `dudkoAgent.model.baseUrl` | | A base URL: required for `openai-compatible`; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.openaiCompatible.baseUrl` | | Your OpenAI-compatible server's address (Ollama, LM Studio, llama.cpp, vLLM), written by the chat's setup card and kept while another provider is the chat's, so a role can run there; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.model.contextWindow` | `0` (128 000) | The context window in tokens (at least 4096), for every role: the conversation and the steps are compacted to fit it, the output caps are shares of it. Set it for a local model - what the SERVER gives the model (Ollama: `OLLAMA_CONTEXT_LENGTH`), the smallest of the roles' |
 | `dudkoAgent.statusBar` | `true` | **Agent** in the status bar: it opens the chat |
 | `dudkoAgent.editorButton` | `true` | The Agent button in an editor's title bar (top right of a file): it opens the chat |
-| `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or the chip's "A model per role") |
-| `dudkoAgent.synthesizer.provider` / `.id` / `.baseUrl` | (the model's) | The answer's model (Advanced; or the chip's "A model per role") |
+| `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or ⚙ → Models) |
+| `dudkoAgent.synthesizer.provider` / `.id` / `.baseUrl` | (the model's) | The answer's model (Advanced; or ⚙ → Models) |
 | `dudkoAgent.files.deny` | `.env*`, `*.pem`, `*.key`, `id_*` | Files never read, listed or searched (below). **User setting only** |
 | `dudkoAgent.files.maxReadKb` | `512` | The largest file `read_file` opens |
 | `dudkoAgent.maxIterations` | `6` | Plan revisions per turn |
@@ -298,7 +299,7 @@ request this makes. The same rules decide what is indexed (above).
   which matches are kept may vary (it says `truncated`), their order (path, line) does not.
 - **The model list.** To pick a model the extension reads the provider's own list of models
   (`GET /models` at the provider, or at the address you gave an OpenAI-compatible server) with your
-  key - when you save a key, when you open the model chip, and when a model is missing (at most once
+  key - when you save a key, when the chat opens (for the providers you connected: the model chip's menu), and when a model is missing (at most once
   in ten minutes per provider). Nothing of your project is in that request.
 - **Without ripgrep, still the same guard.** Search uses the ripgrep VS Code ships. If it is not
   found, `search_text` falls back on the editor's file listing (which follows symlinks): each file
@@ -539,8 +540,9 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
   models in use, the panel's switches); the card's Save posts `setup-key` ONCE (the page clears its
   field), the host lists the provider's models with it (`src/models.ts`: the provider's own
   `/models`, checked), keeps it only if the provider took it, sets the provider and the default
-  model, and answers `setup-result`. The chip posts `list-models` / `set-model`, the panel
-  `set-pref` - only its own switches, written as your user settings.
+  model, and answers `setup-result`. The panel's Models and the model chip under the message box (`quick-model.ts`, the
+  composer's `model`) post `list-models` / `set-model` - the same message, so both show the same
+  model -, the panel's switches `set-pref` - only its own switches, written as your user settings.
 - **The look** follows the theme: the chat's `--awr-*` tokens from VS Code's `--vscode-*` variables
   (`media/webview.css`), and a few rules adopted into the chat's shadow root
   (`src/webview/theme.ts`).

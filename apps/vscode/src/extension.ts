@@ -567,8 +567,13 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
   )
   entry.name = 'Agent: Open Chat'
   entry.text = '$(comment-discussion) Agent'
-  entry.tooltip = entryTooltip(process.platform)
   entry.command = 'dudkoAgent.openChat'
+  // The tooltip names the model in use (no control in the chat's header: the models are in ⚙).
+  const tooltipEntry = () => {
+    const { provider, id } = readSettings().model
+    entry.tooltip = entryTooltip(process.platform, { provider, id })
+  }
+  tooltipEntry()
   const showEntry = () => {
     if (statusBarEntryShown(vscode.workspace.getConfiguration('dudkoAgent').get('statusBar')))
       entry.show()
@@ -579,6 +584,7 @@ export const activate = (context: vscode.ExtensionContext): { testing?: TestApi 
     entry,
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration('dudkoAgent.statusBar')) showEntry()
+      if (e.affectsConfiguration('dudkoAgent.model')) tooltipEntry()
     }),
   )
   void (async () => {

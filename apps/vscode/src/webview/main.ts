@@ -55,11 +55,11 @@ const newConversation = (): void => {
   if (typeof chat.reset === 'function') chat.reset()
   else chat.session = undefined
 }
-/** The header: past chats, the model chip, the gear. */
+/** The header: past chats and the gear (the models are in its settings panel). */
 const header = (): HTMLElement => {
   const bar = document.createElement('div')
   bar.className = 'chat-bar'
-  bar.append(chats.button, setup.chip, setup.gear)
+  bar.append(chats.button, setup.gear)
   return bar
 }
 
@@ -110,6 +110,21 @@ const testRunCard = (output: unknown): Node | undefined => {
   return card
 }
 
+/** The quick model chip as last given to the chat (JSON: set again only when it changed). */
+let shownQuick = ''
+/**
+ * The composer: `/review`, and the quick model switch under the message box - the main model's
+ * name, its menu the connected providers' models and "All models…" (`quick-model.ts`).
+ */
+const composerOf = () => {
+  const quick = setup.quickModel()
+  shownQuick = JSON.stringify(quick ?? null)
+  return {
+    commands: [reviewCommand],
+    ...(quick ? { model: { ...quick, onSelect: (id: string) => setup.pickQuick(id) } } : {}),
+  }
+}
+
 /** The editor's context the host sent last (empty: nothing is shared). */
 let editorContext: Record<string, string> = {}
 const sharing = () => ({ extra: () => editorContext })
@@ -127,7 +142,7 @@ const mount = (lang: string, sessionId: string | undefined): void => {
   // What the person is looking at in the editor, as the host gives it (each piece a switch of the
   // settings, all off by default): the chat's "Sharing" chip shows it before a message goes.
   el.pageContext = sharing()
-  el.composer = { commands: [reviewCommand] }
+  el.composer = composerOf()
   el.renderToolCard = (call) =>
     call.name === 'run_tests' && call.status === 'done' ? testRunCard(call.output) : undefined
   if (sessionId) el.session = sessionId
@@ -147,6 +162,12 @@ const mount = (lang: string, sessionId: string | undefined): void => {
     setup.card.hidden = ready
   }
   setup.onChange(show)
+  // The quick model switch follows the host's setup (⚙ → Models changes it too).
+  setup.onChange(() => {
+    const next = JSON.stringify(setup.quickModel() ?? null)
+    if (next === shownQuick || !chat) return
+    chat.composer = composerOf()
+  })
   show(setup.state()?.ready ?? true)
   chat = el
   new MutationObserver(() => {
@@ -161,7 +182,7 @@ window.addEventListener('message', (event: MessageEvent<unknown>) => {
   else if (message.type === 'context') {
     if (JSON.stringify(message.context) === JSON.stringify(editorContext)) return
     editorContext = message.context
-    // A new object: the chat draws the chip again.
+    // A new object: the chat draws its "Sharing" chip again.
     if (chat) chat.pageContext = sharing()
   } else if (message.type === 'review') {
     // "Agent: Review Changes": the same as typing `/review`.

@@ -91,7 +91,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     else this.#reviewPending = true
   }
 
-  /** The settings or the keys changed: the chat's setup card, chip and panel show it. */
+  /** The settings or the keys changed: the chat's setup card and panel show it. */
   refreshSetup(): void {
     for (const c of this.#channels) c.refreshSetup()
   }

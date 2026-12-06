@@ -58,7 +58,7 @@ export interface ViewChannelOptions {
   onCommand: (command: ViewCommand) => void
   /** The editor's context now (sent after `init`, and again by `view.ts` on a change). */
   context?: () => Record<string, string>
-  /** The quick start, the model chip and the settings panel (`setup.ts`). */
+  /** The quick start, and the settings panel (`setup.ts`). */
   setup?: Setup
   /** The past chats (`chat-history.ts`, through `extension.ts`). */
   chats?: {

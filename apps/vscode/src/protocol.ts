@@ -63,7 +63,7 @@ export type WebviewMessage =
    */
   | { type: 'setup-key'; provider: ProviderId; key: string; baseUrl?: string }
   | { type: 'remove-key'; provider: ProviderId }
-  /** The provider's models, for the model chip (`fresh`: read the listing again). */
+  /** The provider's models, for the settings panel (`fresh`: read the listing again). */
   | { type: 'list-models'; provider: ProviderId; fresh?: boolean }
   /** A role's model ('' for the planner / the answer: the main model). */
   | { type: 'set-model'; role: ModelRole; provider: ProviderId; model: string }
@@ -144,9 +144,9 @@ export type HostMessage =
   | { type: 'review' }
   /** Open the chat's settings panel (the "Agent: Set API Key…" command). */
   | { type: 'show-settings' }
-  /** The setup now: what the setup card, the model chip and the settings panel show. */
+  /** The setup now: what the setup card and the settings panel show. */
   | { type: 'setup'; state: SetupState }
-  /** A provider's models (for the chip); `suggested`: the default pick; `error`: why none. */
+  /** A provider's models (for the settings panel); `suggested`: the default pick; `error`: why none. */
   | {
       type: 'models'
       provider: ProviderId
