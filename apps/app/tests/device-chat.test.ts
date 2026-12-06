@@ -1246,6 +1246,8 @@ describe('offline across updates: the chat’s worker kept while a chat model is
     ondevice: ['/app/assets/device-models.worker-1.js'],
     ondeviceGpu: [],
     gpuModels: [],
+    ondeviceG2p: [],
+    g2pModels: [],
     deviceChat: ['/app/assets/device-chat.worker-1.js'],
   }
   const sw = read('pwa/sw.ts')
@@ -1263,7 +1265,10 @@ describe('offline across updates: the chat’s worker kept while a chat model is
     assert.deepEqual(installList({ ...plan, deviceChat: [plan.precache[1]!] }, false, true), [
       ...plan.precache,
     ])
-    assert.match(sw, /installList\(plan, models\.any, await deviceChatKept\(\), models\.gpu\)/)
+    assert.match(
+      sw,
+      /installList\(plan, models\.any, await deviceChatKept\(\), models\.gpu, models\.g2p\)/,
+    )
   })
 
   test('what decides is the app’s record of the chat models downloaded - only looked at by the worker', () => {

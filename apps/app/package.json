@@ -35,6 +35,7 @@
     "@openrouter/ai-sdk-provider": "^3.1.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "ai": "^7.1.1",
+    "misaki-js": "0.2.0",
     "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "quickjs-emscripten": "^0.32.0",
     "react": "^19.3.1",

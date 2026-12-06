@@ -1006,6 +1006,8 @@ describe('offline: the runtime kept by the service worker while a model is on th
       '/app/assets/ort.webgpu.bundle.min-1.js',
     ],
     gpuModels: ['https://huggingface.co/onnx-community/whisper-large-v3-turbo/resolve/'],
+    ondeviceG2p: ['/app/assets/us_gold-1.json'],
+    g2pModels: ['https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/'],
     deviceChat: ['/app/assets/device-chat.worker-1.js'],
   }
   test('a new version installs the runtime with the shell while a model is kept - and never for everyone', () => {
@@ -1026,17 +1028,20 @@ describe('offline: the runtime kept by the service worker while a model is on th
     assert.deepEqual(runtimeFilesOf(plan, false), plan.ondevice)
     assert.deepEqual(runtimeFilesOf(plan, true), [...plan.ondevice, ...plan.ondeviceGpu])
     const sw = src('pwa/sw.ts')
-    assert.match(sw, /installList\(plan, models\.any, await deviceChatKept\(\), models\.gpu\)/)
+    assert.match(
+      sw,
+      /installList\(plan, models\.any, await deviceChatKept\(\), models\.gpu, models\.g2p\)/,
+    )
     // The models' cache is only looked at: never answered from, written or deleted by the worker.
     assert.equal(sw.match(/DEVICE_MODELS_CACHE/g)?.length, 3)
     assert.match(
       sw,
       /const keys = \(await \(await caches\.open\(DEVICE_MODELS_CACHE\)\)\.keys\(\)\)\.map\(\(r\) => r\.url\)/,
     )
-    assert.match(sw, /return \{ any: keys\.length > 0, gpu: gpuModelAmong\(plan, keys\) \}/)
+    assert.match(sw, /any: keys\.length > 0,\s+gpu: gpuModelAmong\(plan, keys\),/)
     // After a download the page asks it to keep the runtime now - the plan's files only.
     assert.match(sw, /type !== 'keep-ondevice' && type !== 'ondevice-kept'/)
-    assert.match(sw, /for \(const url of runtimeFilesOf\(plan, gpu\)\)/)
+    assert.match(sw, /for \(const url of runtimeFilesOf\(plan, gpu, g2p\)\)/)
     // The build names them: what only a model for the graphics chip needs, apart.
     const vite = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8')
     assert.match(vite, /\.filter\(\(m\) => m\.device === 'webgpu'\)/)

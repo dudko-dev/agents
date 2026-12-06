@@ -306,11 +306,17 @@ const sayerOf = (id: DeviceModelId): Promise<Sayer> => {
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     await needsF16(m)
     const tf = await loadRuntime(m.device)
+    // Kokoro's phonemes: misaki-js and its data, loaded only for it (a chunk of its own).
+    const g2p =
+      m.tts === 'kokoro'
+        ? (await import('./kokoro-g2p.ts')).kokoroG2p((url) => scope.fetch(url), assets)
+        : undefined
     return loadSayer(
       tf as unknown as Runtime,
       m,
       { revision: m.revision },
       { revision: m.revision, dtype: m.dtype, device: sessionDevices(m) },
+      { ...(g2p ? { g2p } : {}) },
     )
   })()
   sayers.set(id, made)
@@ -404,6 +410,7 @@ const onMessage = async (event: MessageEvent) => {
         req.text,
         await presetVoice(m, req.voice),
         req.language,
+        req.voice,
       )
       const out = new Float32Array(audio)
       return scope.postMessage({ rid, op: 'ok', audio: out, rate } satisfies DeviceResponse, [

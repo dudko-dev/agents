@@ -4,7 +4,14 @@ import { join } from 'node:path'
 import type { BrowserContext, Page } from '@playwright/test'
 import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
-import { DEVICE_MODELS, modelBytes, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
+import {
+  DEVICE_MODELS,
+  KOKORO_G2P_BYTES,
+  RUNTIME_BYTES,
+  modelBytes,
+  modelFileUrl,
+  modelUrls,
+} from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
 import { expect, test } from './test.ts'
 
@@ -42,7 +49,7 @@ test.use({
 })
 
 const RENDERS = process.env.T0_RENDERS
-const STUBBED = ['supertonic-3'] as const
+const STUBBED = ['supertonic-3', 'kokoro-82m-en'] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
 const stubSize = (id: (typeof STUBBED)[number]) =>
@@ -217,4 +224,38 @@ test('Models on this device: the Text to speech group lists Supertonic 3 (render
   )
   await expect(row.getByTestId('device-use-restrictions')).toBeVisible()
   await render(page, 'consent', 'device-group-text-to-speech')
+})
+
+test('Kokoro-82M (English): English only on its row, its consent says the phoneme data from this site; downloaded, its English voices by name', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-kokoro-82m-en')
+  await expect(row).toContainText('English only')
+  await expect(row).toContainText('Apache-2.0')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  // The runtime it loads from this site: the models' runtime and Kokoro's phoneme data.
+  await expect(consent).toContainText(
+    `Its runtime (${formatBytes('en-US', RUNTIME_BYTES + KOKORO_G2P_BYTES)}) comes from this site`,
+  )
+  expect(requests).toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('kokoro-82m-en').sort())
+  await page.locator('input[name="read-engine"][value="model"]').check()
+  const model = page.getByTestId('read-model')
+  await expect(model.locator('option')).toHaveText(['Kokoro-82M (English)'])
+  const voices = page.getByTestId('read-model-voice')
+  await expect(voices.locator('option')).toHaveCount(28)
+  await expect(voices.locator('option').first()).toHaveText('Heart · American English')
+  await expect(voices.locator('option', { hasText: 'George' })).toHaveText(
+    'George · British English',
+  )
+  await render(page, 'kokoro-voice', 'voice', true)
 })

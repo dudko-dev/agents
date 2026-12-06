@@ -602,6 +602,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [Granite Speech 5.0 2B](https://huggingface.co/ibm-granite/granite-speech-5.0-2b) (4-bit, 16-bit math: a graphics chip with `shader-f16` only, about 2 GB of its memory) | Speech to text, 6 languages | 1.6 GB | Apache-2.0 |
 | [Voxtral Mini 4B Realtime](https://huggingface.co/mistralai/Voxtral-Mini-4B-Realtime-2602) (4-bit, on the graphics chip, needs about 3.5 GB of its memory) | Speech to text, 13 languages | 3 GB | Apache-2.0 |
 | [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) (the denoiser 8-bit, the rest 32-bit) | Read aloud in its own voices (10), 31 languages | 198.3 MB | [OpenRAIL-M](https://huggingface.co/supertone-oss-archive/supertonic-3/blob/main/LICENSE) (use restrictions, said in the consent) |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (8-bit; its phonemes by [misaki-js](https://www.npmjs.com/package/misaki-js), served by this site) | Read aloud in English, 28 voices (American and British) | 102 MB (+ 27 MB of phoneme data from this site) | Apache-2.0 (misaki-js Apache-2.0) |
 | [Janus-Pro-1B](https://huggingface.co/deepseek-ai/Janus-Pro-1B) (on the graphics chip) | Pictures | 1.5 GB | [DeepSeek Model License](https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL) (code MIT) |
 
 Every file comes from a pinned commit of its repository and is kept only at exactly its listed
@@ -624,7 +625,12 @@ OpenRAIL-M - any lawful use, commercial too, but not the uses its Attachment A f
 says them). It reads 31 languages in ten voices of its own on the CPU (no phonemizer, nothing
 sent); once downloaded (Settings → Voice → "Voice models on this device"), "A voice model on this
 device" appears in "Read by", with its voices. A language it does not have is read by the device's
-voice, and the chat says so once. Granite Speech does 16-bit math and is offered only where the graphics chip has it
+voice, and the chat says so once. **Kokoro-82M** reads English only, in its 28 American and British voices; any other language is
+read by the device's voice. Its phonemes come from misaki-js (Apache-2.0, a JavaScript port of
+Kokoro's own G2P): no eSpeak NG and no GPL code anywhere - a test fails the build's checks if
+`phonemizer`, `kokoro-js` or anything of eSpeak enters the lockfile, the sources or the build. Its
+phoneme data (27 MB) comes from this site with its first reading and is kept for offline use while
+Kokoro is on the device. Granite Speech does 16-bit math and is offered only where the graphics chip has it
 (`shader-f16`); the app's worker checks it again before loading it. Whisper small makes about
 half the mistakes of base in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on
 FLEURS) for three times the download and the work. The app tells Whisper the app's language and
