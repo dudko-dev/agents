@@ -56,10 +56,18 @@ interface Painted {
 }
 
 /**
- * Records what each frame PAINTED (read right after the paint), from the first node on - and
- * makes the pictures late: a picture's address reaches its element 300 ms after React set it, so
- * it is drawn well after the chat was (on a phone, reading a photo from the workspace takes that
- * long), when no rendering of the chat is under way to hide the jump.
+ * Records what each frame PAINTED, from the first node on - and makes the pictures late: a
+ * picture's address reaches its element 300 ms after React set it, so it is drawn well after the
+ * chat was (on a phone, reading a photo from the workspace takes that long), when no rendering of
+ * the chat is under way to hide the jump.
+ *
+ * What a frame paints is the layout of its rendering step once the transcript's ResizeObserver
+ * (`useFollowScroll`) has put the view back: the frame is read THERE, in an observer of a sentinel
+ * resized every frame and created after the transcript's (observers are called in the order they
+ * were made). Not in a task after the paint: a task that ran between the paint and it (a
+ * picture's chip replaced, its address set) would be read as painted although the observer puts
+ * the view back before the next paint - and reading the layout there lays out a state no frame
+ * shows, the view held to a shorter transcript.
  */
 const recordPainted = () => {
   const setAttribute = Element.prototype.setAttribute
@@ -80,20 +88,37 @@ const recordPainted = () => {
   })
   const frames: Painted[] = []
   ;(window as unknown as { painted: Painted[] }).painted = frames
-  const after = new MessageChannel()
-  after.port1.onmessage = () => {
+  const sentinel = document.createElement('div')
+  sentinel.style.cssText =
+    'position:fixed;left:0;top:0;height:1px;visibility:hidden;pointer-events:none;contain:strict'
+  let watched: Element | undefined
+  let observer: ResizeObserver | undefined
+  let odd = false
+  const read = () => {
     const body = document.querySelector('.awr-chat__body')
-    if (body)
-      frames.push({
-        gap: body.scrollHeight - body.scrollTop - body.clientHeight,
-        messages: body.querySelectorAll('.awr-msg').length,
-        pictures: [...body.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth > 0)
-          .length,
-      })
+    if (!body) return
+    frames.push({
+      gap: body.scrollHeight - body.scrollTop - body.clientHeight,
+      messages: body.querySelectorAll('.awr-msg').length,
+      pictures: [...body.querySelectorAll('img')].filter((i) => i.complete && i.naturalWidth > 0)
+        .length,
+    })
+  }
+  const tick = () => {
+    if (!sentinel.isConnected) document.documentElement.append(sentinel)
+    // A transcript drawn (again): its observer was made in the commit that drew it, so one made
+    // now is called after it.
+    const body = document.querySelector('.awr-chat__body') ?? undefined
+    if (body !== watched) {
+      watched = body
+      observer?.disconnect()
+      observer = new ResizeObserver(read)
+      observer.observe(sentinel)
+    }
+    odd = !odd
+    sentinel.style.width = odd ? '1px' : '2px'
     requestAnimationFrame(tick)
   }
-  // A message posted from a frame's callback is handled after that frame is painted.
-  const tick = () => after.port2.postMessage(0)
   requestAnimationFrame(tick)
 }
 
@@ -147,4 +172,22 @@ test('a saved chat with pictures opens at its end and stays there while they loa
   const box = await page.locator('.awr-msg').last().boundingBox()
   const footer = await page.locator('.awr-chat__footer').boundingBox()
   expect(box!.y + box!.height).toBeLessThanOrEqual(footer!.y + 1)
+
+  // Still settling (untouched): a transcript laid out shorter for a moment between two frames -
+  // the pictures gone, the layout read (the browser holds the view to the shorter transcript),
+  // the pictures back - is not a move of the person's. On a slow phone that is a picture's chip
+  // replaced by a picture not yet decoded; it left the chat above its end for good.
+  const gap = await page.evaluate(async () => {
+    const frame = () => new Promise((done) => requestAnimationFrame(done))
+    const body = document.querySelector('.awr-chat__body')!
+    const pictures = [...body.querySelectorAll<HTMLElement>('.awr-msg__media')]
+    await frame()
+    for (const p of pictures) p.style.display = 'none'
+    void body.scrollHeight
+    for (const p of pictures) p.style.display = ''
+    await frame()
+    await frame()
+    return body.scrollHeight - body.scrollTop - body.clientHeight
+  })
+  expect(gap, 'left above the end after a part was laid out shorter for a moment').toBeLessThan(2)
 })
