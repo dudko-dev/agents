@@ -293,7 +293,7 @@ The same lifecycle as `useAgent`: made in `onBeforeMount` (never on the server) 
 disposed with the scope - the run aborted, the node agents closed. `providePipeline` /
 `injectPipeline` (`PIPELINE_KEY`) share one run with a subtree, as `provideAgent` does. The
 entry also re-exports `createInitialPipelineRunSnapshot`, `pipelineNodeView` and the controller's
-types. Needs the core 0.0.60 or later (`createPipelineControl`). More on pipelines:
+types. Needs the core 1.0.1 or later (`createPipelineControl`, `checkNode`). More on pipelines:
 [the pipeline docs](https://agent.dudko.dev/docs/react/pipeline/).
 
 ## The chat in 33 languages

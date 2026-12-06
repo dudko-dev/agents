@@ -1,3 +1,9 @@
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `./pipeline`: `usePipeline` (the ui package's run controller as refs, `.controller` for `<dd-pipeline-editor>`), `providePipeline` / `injectPipeline`; re-exports `createInitialPipelineRunSnapshot`, `pipelineNodeView` and the controller's types (#282)
+- On ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
+
 # 1.0.0 / 2026-12-04
 
 ### :tada: Enhancements

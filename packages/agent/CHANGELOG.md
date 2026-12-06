@@ -1,3 +1,9 @@
+# 1.0.2 / 2026-12-06
+
+### :bug: Bug Fixes
+- `load_skill` lists a skill of more than 64 files by its top level - `{ name, content, files, directories, more?, note }`, the root's files and its directories, each listed by `read_skill_file` - instead of every path: the listing stays in every later call of the step, and a documentation skill of a few hundred sections put thousands of tokens into each; up to 64 files nothing changes (#279)
+- Docs: "The stages' prompts: what you can change" - `systemPrompt` reaches all four stages; the stages' own instructions are fixed here (#279)
+
 # 1.0.1 / 2026-12-05
 
 ### :tada: Enhancements

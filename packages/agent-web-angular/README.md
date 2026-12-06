@@ -379,7 +379,7 @@ context). Keep them stable: the node agents live while they do.
 
 The same rules as `injectAgent`: destroying the injector (the component) disposes it - the run
 aborted, the node agents closed; off the browser no controller is made (the initial snapshot,
-methods that do nothing). Needs the core 0.0.60 or later (`createPipelineControl`). More on
+methods that do nothing). Needs the core 1.0.1 or later (`createPipelineControl`, `checkNode`). More on
 pipelines: [the pipeline docs](https://agent.dudko.dev/docs/react/pipeline/).
 
 ## Need the whole chat?

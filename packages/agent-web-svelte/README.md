@@ -422,8 +422,8 @@ to the store (that makes the controller) while it is on the page. Svelte sets `v
 The lifecycle is `createAgent`'s: the controller made a microtask after the first subscriber and
 disposed a microtask after the last one leaves (the run aborted) - so the component that reads
 `$pipeline` owns it; `get(pipeline)` and a server render make none; until there is one, `run`
-resolves `undefined` and the other methods do nothing. Needs the core 0.0.60 or later
-(`createPipelineControl`). More on pipelines:
+resolves `undefined` and the other methods do nothing. Needs the core 1.0.1 or later
+(`createPipelineControl`, `checkNode`). More on pipelines:
 [the pipeline docs](https://agent.dudko.dev/docs/react/pipeline/).
 
 ## In your language
