@@ -231,7 +231,7 @@ test('orchestrator: a node only gets the tools it names - a write tool is never 
   // The node's request carries the tool definitions it was given, and no other.
   const nodeReq = r.requests[1] as IChatRequest & { tools?: { function: { name: string } }[] }
   assert.deepEqual(
-    (nodeReq.tools ?? []).map((t) => t.function.name),
+    (nodeReq.tools ?? []).map((t) => t.function?.name),
     ['lookup'],
   )
 })
