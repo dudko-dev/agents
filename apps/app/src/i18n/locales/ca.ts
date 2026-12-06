@@ -320,6 +320,11 @@ const ca: Catalog = {
     'La majoria de veus del navegador són en aquest dispositiu i funcionen sense connexió; una de en línia (marcada) envia el text al fabricant del navegador.',
   'voice.online': 'en línia',
   'voice.readProvider': 'Una veu de {provider}',
+  'voice.readClone': 'La vostra veu en aquest dispositiu',
+  'voice.cloneNote':
+    '{voice} llegeix en anglès en aquest dispositiu: no s’envia res. Els altres idiomes els llegeix la veu del dispositiu, a sota. La primera part triga una estona.',
+  'voice.cloneOther':
+    'La vostra veu en aquest dispositiu només parla anglès: això ho ha llegit la veu del dispositiu.',
   'voice.readSends':
     'El text de la resposta va a {provider} amb la vostra clau cada vegada que premeu Escolta.',
   'voice.ttsModel': 'Model de text a veu',
@@ -503,6 +508,14 @@ const ca: Catalog = {
   'own.deletedNamed': '{name} s’ha tret d’aquesta llista; la veu continua al teu servidor.',
   'own.deleteUnreached':
     '{name} s’ha esborrat aquí, però el teu servidor no ha respost: potser la veu encara hi és.',
+  'dv.title': 'La vostra veu en aquest dispositiu',
+  'dv.lead':
+    'Feu una veu amb uns segons d’un clip vostre i escolteu-hi les respostes: es fa aquí, amb el xip gràfic, amb Chatterbox. El clip es desa en aquest dispositiu per fer la veu i no s’envia mai enlloc. Només anglès.',
+  'dv.clipReady': 'Clip a punt ({size}). Es queda en aquest dispositiu.',
+  'dv.created': 'La veu {name} és a punt. Trieu «{option}» a Lectura en veu alta, a dalt.',
+  'dv.notKept': 'La veu no s’ha fet: aquest navegador no ha pogut desar el clip.',
+  'dv.deleted': '{name} i el seu clip s’han suprimit d’aquest dispositiu.',
+  'dv.deleteAsk': 'Voleu suprimir {name} i el seu clip d’aquest dispositiu?',
   'common.cancel': 'Cancel·la',
   'common.close': 'Tanca',
   'common.delete': 'Esborra',
@@ -660,6 +673,8 @@ const ca: Catalog = {
     '{size} de Hugging Face (huggingface.co), desats en aquest navegador d’aquest dispositiu. Funciona aquí: les vostres gravacions i el text dels vostres fitxers i xats no s’envien enlloc per a això. El que produeix continua com tot el que escriviu: una transcripció al vostre missatge, els fragments que troba una cerca al model del xat. L’entorn d’execució ({runtime}) ve d’aquest lloc.',
   'od.consentImages':
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 384 × 384 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
+  'od.consentSpeech':
+    '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: el vostre clip i el text que llegeix no s’envien enlloc, i és gratuït. Només parla anglès. El seu entorn d’execució ({runtime}) ve d’aquest lloc.',
   'od.license': 'Llicència: {license}.',
   'od.imageLicence':
     '{license}: qualsevol ús lícit, també comercial, però no els usos que prohibeix el seu annex A, entre ells l’ús militar, fer mal a menors, l’assetjament, la desinformació i la discriminació.',
@@ -698,6 +713,10 @@ const ca: Catalog = {
     'Voleu esborrar {model} ({size}) d’aquest dispositiu? El reconeixement de veu en aquest dispositiu s’atura fins que el torneu a baixar - cap proveïdor no el substitueix.',
   'od.deleteAskImages':
     'Voleu suprimir {model} ({size}) d’aquest dispositiu? Les imatges en aquest dispositiu s’aturen fins que el torneu a baixar; cap proveïdor no en pren el relleu.',
+  'od.deleteAskSpeech':
+    'Voleu suprimir {model} ({size}) d’aquest dispositiu? Les vostres veus en aquest dispositiu deixen de llegir fins que el torneu a baixar; en llegeix la veu del dispositiu.',
+  'od.cloneFailed':
+    'la vostra veu en aquest dispositiu no ho ha pogut llegir (potser falta memòria)',
   'od.errMissing':
     'No s’ha pogut transcriure el missatge de veu: el model no és en aquest dispositiu (baixeu-lo a Configuració → Veu).',
   'od.errTimeout':

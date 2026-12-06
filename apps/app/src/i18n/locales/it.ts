@@ -318,6 +318,11 @@ const it: Catalog = {
     'La maggior parte delle voci del browser è su questo dispositivo e funziona offline; una voce online (segnata) invia il testo al produttore del browser.',
   'voice.online': 'online',
   'voice.readProvider': 'Una voce di {provider}',
+  'voice.readClone': 'La tua voce su questo dispositivo',
+  'voice.cloneNote':
+    '{voice} legge l’inglese su questo dispositivo: non viene inviato nulla. Le altre lingue le legge la voce del dispositivo, qui sotto. La prima parte richiede un po’.',
+  'voice.cloneOther':
+    'La tua voce su questo dispositivo parla solo inglese: questo è stato letto dalla voce del dispositivo.',
   'voice.readSends':
     'Il testo della risposta va a {provider} con la vostra chiave ogni volta che premete Ascolta.',
   'voice.ttsModel': 'Modello testo-voce',
@@ -500,6 +505,14 @@ const it: Catalog = {
   'own.deletedNamed': '{name} è tolta da questo elenco; la voce resta sul tuo server.',
   'own.deleteUnreached':
     '{name} è eliminata qui, ma il tuo server non ha risposto: la voce potrebbe essere ancora lì.',
+  'dv.title': 'La tua voce su questo dispositivo',
+  'dv.lead':
+    'Crea una voce da pochi secondi di una tua clip e ascolta le risposte con essa: fatta qui, sul chip grafico, da Chatterbox. La clip resta su questo dispositivo e non viene mai inviata. Solo inglese.',
+  'dv.clipReady': 'Clip pronta ({size}). Resta su questo dispositivo.',
+  'dv.created': 'La voce {name} è pronta. Scegli «{option}» in Lettura ad alta voce, qui sopra.',
+  'dv.notKept': 'La voce non è stata creata: questo browser non ha potuto conservare la clip.',
+  'dv.deleted': '{name} e la sua clip sono stati eliminati da questo dispositivo.',
+  'dv.deleteAsk': 'Eliminare {name} e la sua clip da questo dispositivo?',
   'common.cancel': 'Annulla',
   'common.close': 'Chiudi',
   'common.delete': 'Elimina',
@@ -657,6 +670,8 @@ const it: Catalog = {
     '{size} da Hugging Face (huggingface.co), conservati in questo browser su questo dispositivo. Funziona qui: le tue registrazioni e il testo dei tuoi file e delle tue chat non vengono inviati da nessuna parte per questo. Ciò che produce prosegue come tutto ciò che scrivi: una trascrizione nel tuo messaggio, i passi che una ricerca trova al modello della chat. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.consentImages':
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 384 × 384 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
+  'od.consentSpeech':
+    '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: la tua clip e il testo che legge non vengono inviati da nessuna parte, ed è gratis. Parla solo inglese. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.license': 'Licenza: {license}.',
   'od.imageLicence':
     '{license}: qualsiasi uso lecito, anche commerciale, ma non gli usi vietati dal suo allegato A, tra cui l’uso militare, nuocere ai minori, le molestie, la disinformazione e la discriminazione.',
@@ -695,6 +710,10 @@ const it: Catalog = {
     'Eliminare {model} ({size}) da questo dispositivo? Il riconoscimento vocale su questo dispositivo si ferma finché non lo scarichi di nuovo - nessun fornitore subentra.',
   'od.deleteAskImages':
     'Eliminare {model} ({size}) da questo dispositivo? Le immagini su questo dispositivo si fermano finché non lo scarichi di nuovo: nessun fornitore subentra.',
+  'od.deleteAskSpeech':
+    'Eliminare {model} ({size}) da questo dispositivo? Le tue voci su questo dispositivo smettono di leggere finché non lo scarichi di nuovo; legge la voce del dispositivo.',
+  'od.cloneFailed':
+    'la tua voce su questo dispositivo non ha potuto leggerlo (forse manca memoria)',
   'od.errMissing':
     'Non è stato possibile trascrivere il messaggio vocale: il modello non è su questo dispositivo (scaricalo in Impostazioni → Voce).',
   'od.errTimeout':

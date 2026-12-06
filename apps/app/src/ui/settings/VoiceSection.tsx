@@ -21,6 +21,7 @@ import {
 } from '../../device-models/models.ts'
 import { deviceModelsBuilt, useDeviceModel, useWebgpu } from '../../device-models/client.ts'
 import { DeviceModel } from './DeviceModel.tsx'
+import { DeviceVoices } from './DeviceVoices.tsx'
 import { OwnVoices } from './OwnVoices.tsx'
 import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
@@ -140,6 +141,10 @@ export default function VoiceSection({
   const ofLanguage = voicesOf(voices, locale)
   const autoVoice = voiceFor(voices, locale)
   const usesProvider = voice.readAloudEngine === 'provider' && Boolean(tts.provider)
+  // The person's voice on this device: offered once its model is here and a voice is made.
+  const cloneOffered = voice.cloneReady && voice.deviceVoices.length > 0
+  const usesClone =
+    voice.readAloudEngine === 'clone' && cloneOffered && voice.cloneVoice !== undefined
   // Speech to text on this device (the downloaded Whisper), where the browser can run it.
   // A model for the graphics chip (Whisper large v3 turbo) only where WebGPU gives an adapter.
   const webgpu = useWebgpu()
@@ -325,7 +330,7 @@ export default function VoiceSection({
         </div>
         {voice.readAloud && (
           <>
-            {tts.provider && (
+            {(tts.provider || cloneOffered) && (
               <fieldset className="field choice" data-testid="read-engine">
                 <legend>{t('voice.readBy')}</legend>
                 <div className="choice__options">
@@ -334,23 +339,62 @@ export default function VoiceSection({
                       type="radio"
                       name="read-engine"
                       value="device"
-                      checked={!usesProvider}
+                      checked={!usesProvider && !usesClone}
                       onChange={() => voice.onReadAloudEngine('device')}
                     />
                     <span>{t('voice.readDevice')}</span>
                   </label>
-                  <label className="choice__option">
-                    <input
-                      type="radio"
-                      name="read-engine"
-                      value="provider"
-                      checked={usesProvider}
-                      onChange={() => voice.onReadAloudEngine('provider')}
-                    />
-                    <span>{t('voice.readProvider', { provider: ttsName })}</span>
-                  </label>
+                  {tts.provider && (
+                    <label className="choice__option">
+                      <input
+                        type="radio"
+                        name="read-engine"
+                        value="provider"
+                        checked={usesProvider}
+                        onChange={() => voice.onReadAloudEngine('provider')}
+                      />
+                      <span>{t('voice.readProvider', { provider: ttsName })}</span>
+                    </label>
+                  )}
+                  {cloneOffered && (
+                    <label className="choice__option">
+                      <input
+                        type="radio"
+                        name="read-engine"
+                        value="clone"
+                        checked={usesClone}
+                        onChange={() => {
+                          if (!voice.cloneVoice) voice.onCloneVoice(voice.deviceVoices[0]?.name)
+                          voice.onReadAloudEngine('clone')
+                        }}
+                      />
+                      <span>{t('voice.readClone')}</span>
+                    </label>
+                  )}
                 </div>
               </fieldset>
+            )}
+            {usesClone && (
+              <>
+                <label className="field">
+                  <span className="field__label">{t('voice.voice')}</span>
+                  <select
+                    className="select"
+                    data-testid="clone-voice"
+                    value={voice.cloneVoice}
+                    onChange={(e) => voice.onCloneVoice(e.target.value || undefined)}
+                  >
+                    {voice.deviceVoices.map((v) => (
+                      <option key={v.name} value={v.name}>
+                        {t('own.cloned', { name: v.name })}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="note" data-testid="clone-note">
+                  {t('voice.cloneNote', { voice: voice.cloneVoice ?? '' })}
+                </p>
+              </>
             )}
             {!usesProvider &&
               (!canRead ? (
@@ -439,6 +483,7 @@ export default function VoiceSection({
         api={voice.voiceApi}
         onApi={voice.onVoiceApi}
       />
+      <DeviceVoices voice={voice} />
     </section>
   )
 }

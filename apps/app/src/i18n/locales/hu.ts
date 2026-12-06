@@ -315,6 +315,11 @@ const hu: Catalog = {
     'A böngésző hangjainak többsége ezen az eszközön van, és offline is működik; egy online hang (jelölve) elküldi a szöveget a böngésző gyártójának.',
   'voice.online': 'online',
   'voice.readProvider': 'A(z) {provider} egyik hangja',
+  'voice.readClone': 'Saját hangja ezen az eszközön',
+  'voice.cloneNote':
+    'A(z) {voice} angolul olvas ezen az eszközön: semmi nem megy el. Más nyelveket az eszköz lenti hangja olvas. Az első rész eltart egy ideig.',
+  'voice.cloneOther':
+    'Saját hangja ezen az eszközön csak angolul beszél: ezt az eszköz hangja olvasta fel.',
   'voice.readSends':
     'A válasz szövege az Ön kulcsával a(z) {provider} felé megy minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.ttsModel': 'Felolvasó modell',
@@ -498,6 +503,14 @@ const hu: Catalog = {
   'own.deleted': '{name} törölve, itt és a szervereden is.',
   'own.deletedNamed': '{name} lekerült erről a listáról; a hang a szervereden marad.',
   'own.deleteUnreached': '{name} itt törölve, de a szervered nem válaszolt: a hang még ott lehet.',
+  'dv.title': 'Saját hangja ezen az eszközön',
+  'dv.lead':
+    'Készítsen hangot néhány másodpercnyi saját felvételéből, és hallgassa a válaszokat vele - itt készül, a grafikus chipen, a Chatterbox által. A felvétel ezen az eszközön marad, és sehová nem megy el. Csak angolul.',
+  'dv.clipReady': 'A felvétel kész ({size}). Ezen az eszközön marad.',
+  'dv.created': 'A(z) {name} hang kész. Fent a Felolvasásnál válassza: „{option}”.',
+  'dv.notKept': 'A hang nem készült el: ez a böngésző nem tudta megőrizni a felvételt.',
+  'dv.deleted': 'A(z) {name} hang és a felvétele törölve erről az eszközről.',
+  'dv.deleteAsk': 'Törli a(z) {name} hangot és a felvételét erről az eszközről?',
   'common.cancel': 'Mégse',
   'common.close': 'Bezárás',
   'common.delete': 'Törlés',
@@ -655,6 +668,8 @@ const hu: Catalog = {
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: a felvételeid és a fájljaid és csevegéseid szövege nem megy el sehová miatta. Amit készít, úgy halad tovább, mint bármi, amit írsz: az átirat az üzenetedbe, a keresés által talált részletek a csevegés modelljéhez. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
   'od.consentImages':
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a képek leírásai sehová nem mennek el, és ingyenes. Néhány perc alatt egy 384 × 384 képpontos, négyzet alakú képet készít. A futtatókörnyezete ({runtime}) erről a webhelyről jön. Az elkészült kép úgy megy tovább, mint bármely kép: a csevegés modelljéhez, ha az képeket olvas.',
+  'od.consentSpeech':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a felvétele és a felolvasott szöveg sehová nem megy el, és ingyenes. Csak angolul beszél. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
   'od.license': 'Licenc: {license}.',
   'od.imageLicence':
     '{license}: bármilyen jogszerű felhasználás, kereskedelmi is, de nem az A melléklete által tiltott felhasználások - köztük katonai felhasználás, kiskorúak bántalmazása, zaklatás, dezinformáció és megkülönböztetés.',
@@ -693,6 +708,10 @@ const hu: Catalog = {
     'Törlöd a(z) {model} modellt ({size}) erről az eszközről? A beszédfelismerés ezen az eszközön leáll, amíg újra le nem töltöd - egy szolgáltató sem veszi át.',
   'od.deleteAskImages':
     'Törli a(z) {model} modellt ({size}) erről az eszközről? Az eszközön készülő képek leállnak, amíg újra le nem tölti - egyetlen szolgáltató sem veszi át.',
+  'od.deleteAskSpeech':
+    'Törli a(z) {model} modellt ({size}) erről az eszközről? Az eszközön lévő hangjai nem olvasnak fel, amíg újra le nem tölti; helyettük az eszköz hangja olvas.',
+  'od.cloneFailed':
+    'saját hangja ezen az eszközön nem tudta felolvasni (lehet, hogy kevés a memória)',
   'od.errMissing':
     'A hangüzenetet nem sikerült átírni: a modell nincs ezen az eszközön (töltsd le a Beállítások → Hang részben).',
   'od.errTimeout':

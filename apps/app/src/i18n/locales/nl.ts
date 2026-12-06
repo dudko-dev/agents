@@ -313,6 +313,11 @@ const nl: Catalog = {
     'De meeste stemmen van de browser staan op dit apparaat en werken offline; een online stem (gemarkeerd) stuurt de tekst naar de maker van de browser.',
   'voice.online': 'online',
   'voice.readProvider': 'Een stem van {provider}',
+  'voice.readClone': 'Uw stem op dit apparaat',
+  'voice.cloneNote':
+    '{voice} leest Engels voor op dit apparaat: er wordt niets verstuurd. Andere talen leest de stem van het apparaat hieronder. Het eerste stuk duurt even.',
+  'voice.cloneOther':
+    'Uw stem op dit apparaat spreekt alleen Engels: dit is voorgelezen door de stem van het apparaat.',
   'voice.readSends':
     'De tekst van het antwoord gaat met uw sleutel naar {provider}, elke keer dat u op Luisteren drukt.',
   'voice.ttsModel': 'Tekst-naar-spraakmodel',
@@ -498,6 +503,14 @@ const nl: Catalog = {
   'own.deletedNamed': '{name} is uit deze lijst gehaald; de stem blijft op je server.',
   'own.deleteUnreached':
     '{name} is hier verwijderd, maar je server antwoordde niet: de stem staat er misschien nog.',
+  'dv.title': 'Uw stem op dit apparaat',
+  'dv.lead':
+    'Maak een stem van een paar seconden van uw eigen opname en hoor de antwoorden ermee - hier gemaakt, op de grafische chip, door Chatterbox. De opname blijft op dit apparaat en wordt nergens heen gestuurd. Alleen Engels.',
+  'dv.clipReady': 'Opname klaar ({size}). Die blijft op dit apparaat.',
+  'dv.created': 'De stem {name} is klaar. Kies ‘{option}’ bij Voorlezen hierboven.',
+  'dv.notKept': 'De stem is niet gemaakt: deze browser kon de opname niet bewaren.',
+  'dv.deleted': '{name} en de opname zijn van dit apparaat verwijderd.',
+  'dv.deleteAsk': '{name} en de opname van dit apparaat verwijderen?',
   'common.cancel': 'Annuleren',
   'common.close': 'Sluiten',
   'common.delete': 'Verwijderen',
@@ -655,6 +668,8 @@ const nl: Catalog = {
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier: je opnamen en de tekst van je bestanden en chats worden er nergens heen voor gestuurd. Wat het maakt, gaat verder zoals alles wat je schrijft: een transcriptie in je bericht, de passages die een zoekopdracht vindt naar het model van de chat. De runtime ({runtime}) komt van deze site.',
   'od.consentImages':
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van 384 × 384 pixels. De runtime ({runtime}) komt van deze site. De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.',
+  'od.consentSpeech':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: uw opname en de tekst die het voorleest worden nergens heen gestuurd, en het is gratis. Het spreekt alleen Engels. De runtime ({runtime}) komt van deze site.',
   'od.license': 'Licentie: {license}.',
   'od.imageLicence':
     '{license}: elk rechtmatig gebruik, ook commercieel, maar niet het gebruik dat bijlage A verbiedt - waaronder militair gebruik, minderjarigen schaden, intimidatie, desinformatie en discriminatie.',
@@ -693,6 +708,10 @@ const nl: Catalog = {
     '{model} ({size}) van dit apparaat verwijderen? Spraakherkenning op dit apparaat stopt tot je het opnieuw downloadt - geen aanbieder neemt het over.',
   'od.deleteAskImages':
     '{model} ({size}) van dit apparaat verwijderen? Afbeeldingen op dit apparaat stoppen tot u het opnieuw downloadt - geen enkele provider neemt het over.',
+  'od.deleteAskSpeech':
+    '{model} ({size}) van dit apparaat verwijderen? Uw stemmen op dit apparaat lezen niet meer voor tot u het opnieuw downloadt; de stem van het apparaat leest dan.',
+  'od.cloneFailed':
+    'uw stem op dit apparaat kon het niet voorlezen (het apparaat heeft misschien te weinig geheugen)',
   'od.errMissing':
     'Het spraakbericht kon niet worden getranscribeerd: het model staat niet op dit apparaat (download het in Instellingen → Spraak).',
   'od.errTimeout':

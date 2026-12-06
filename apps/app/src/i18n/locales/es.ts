@@ -321,6 +321,11 @@ const es: Catalog = {
     'La mayoría de las voces del navegador están en este dispositivo y funcionan sin conexión; una en línea (marcada) envía el texto al fabricante del navegador.',
   'voice.online': 'en línea',
   'voice.readProvider': 'Una voz de {provider}',
+  'voice.readClone': 'Su voz en este dispositivo',
+  'voice.cloneNote':
+    '{voice} lee en inglés en este dispositivo: no se envía nada. Los demás idiomas los lee la voz del dispositivo, abajo. La primera parte tarda un poco.',
+  'voice.cloneOther':
+    'Su voz en este dispositivo solo habla inglés: esto lo leyó la voz del dispositivo.',
   'voice.readSends':
     'El texto de la respuesta va a {provider} con su clave cada vez que pulsa Escuchar.',
   'voice.ttsModel': 'Modelo de texto a voz',
@@ -506,6 +511,14 @@ const es: Catalog = {
   'own.deletedNamed': '{name} se ha quitado de esta lista; la voz sigue en tu servidor.',
   'own.deleteUnreached':
     '{name} se ha borrado aquí, pero tu servidor no respondió: puede que la voz siga en él.',
+  'dv.title': 'Su voz en este dispositivo',
+  'dv.lead':
+    'Cree una voz con unos segundos de un clip suyo y escuche las respuestas con ella: se hace aquí, con el chip gráfico, con Chatterbox. El clip se guarda en este dispositivo y nunca se envía. Solo inglés.',
+  'dv.clipReady': 'Clip listo ({size}). Se queda en este dispositivo.',
+  'dv.created': 'La voz {name} está lista. Elija «{option}» en Leer en voz alta, arriba.',
+  'dv.notKept': 'La voz no se creó: este navegador no pudo guardar el clip.',
+  'dv.deleted': '{name} y su clip se eliminaron de este dispositivo.',
+  'dv.deleteAsk': '¿Eliminar {name} y su clip de este dispositivo?',
   'common.cancel': 'Cancelar',
   'common.close': 'Cerrar',
   'common.delete': 'Borrar',
@@ -663,6 +676,8 @@ const es: Catalog = {
     '{size} de Hugging Face (huggingface.co), guardados en este navegador de este dispositivo. Funciona aquí: tus grabaciones y el texto de tus archivos y chats no se envían a ninguna parte para ello. Lo que produce sigue su camino como todo lo que escribes: una transcripción a tu mensaje, los fragmentos que encuentra una búsqueda al modelo del chat. El entorno de ejecución ({runtime}) viene de este sitio.',
   'od.consentImages':
     '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el chip gráfico: las descripciones de sus imágenes no se envían a ningún sitio, y es gratis. Crea una imagen cuadrada de 384 × 384 píxeles en unos minutos. Su entorno de ejecución ({runtime}) viene de este sitio. La imagen que crea sigue como cualquier imagen: al modelo del chat, si lee imágenes.',
+  'od.consentSpeech':
+    '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el chip gráfico: su clip y el texto que lee no se envían a ningún sitio, y es gratis. Solo habla inglés. Su entorno de ejecución ({runtime}) viene de este sitio.',
   'od.license': 'Licencia: {license}.',
   'od.imageLicence':
     '{license}: cualquier uso lícito, también comercial, pero no los usos que prohíbe su anexo A, entre ellos el uso militar, dañar a menores, el acoso, la desinformación y la discriminación.',
@@ -701,6 +716,9 @@ const es: Catalog = {
     '¿Borrar {model} ({size}) de este dispositivo? El reconocimiento de voz en este dispositivo se detiene hasta que lo vuelvas a descargar - ningún proveedor lo sustituye.',
   'od.deleteAskImages':
     '¿Eliminar {model} ({size}) de este dispositivo? Las imágenes en este dispositivo se detienen hasta que lo vuelva a descargar; ningún proveedor ocupa su lugar.',
+  'od.deleteAskSpeech':
+    '¿Eliminar {model} ({size}) de este dispositivo? Sus voces en este dispositivo dejan de leer hasta que lo vuelva a descargar; lee la voz del dispositivo.',
+  'od.cloneFailed': 'su voz en este dispositivo no pudo leerlo (quizá falte memoria)',
   'od.errMissing':
     'No se pudo transcribir el mensaje de voz: el modelo no está en este dispositivo (descárgalo en Ajustes → Voz).',
   'od.errTimeout':

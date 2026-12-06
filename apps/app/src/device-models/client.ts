@@ -63,10 +63,15 @@ export class DeviceModelError extends Error {
 /** How long a model's worker stays when nothing asks it anything. */
 export const IDLE_MS = 120_000
 
-type Job = 'download' | 'embeddings' | 'transcription' | 'image'
+type Job = 'download' | 'embeddings' | 'transcription' | 'image' | 'speech'
 
 interface Pending {
-  resolve: (m: { vectors?: number[][]; text?: string; image?: Uint8Array }) => void
+  resolve: (m: {
+    vectors?: number[][]
+    text?: string
+    image?: Uint8Array
+    audio?: Float32Array
+  }) => void
   reject: (e: Error) => void
   progress?: (loaded: number, total: number) => void
 }
@@ -247,28 +252,30 @@ const post = (
   options: { progress?: (loaded: number, total: number) => void; onRid?: (rid: number) => void },
   transfer: Transferable[],
 ) =>
-  new Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array }>((resolve, reject) => {
-    // A worker holds one runtime (WebAssembly or WebGPU): a model of the other kind gets a fresh one.
-    const was = jobs.get(job)
-    if (
-      was?.model &&
-      'model' in body &&
-      job !== 'download' &&
-      DEVICE_MODELS[was.model].device !== DEVICE_MODELS[body.model].device
-    )
-      stop(job, 'aborted')
-    const r = runningOf(
-      job,
-      'model' in body && job !== 'download' ? DEVICE_MODELS[body.model].device : 'wasm',
-    )
-    if (r.idle) clearTimeout(r.idle)
-    r.idle = undefined
-    if ('model' in body && job !== 'download') r.model = body.model
-    const rid = nextRid++
-    r.pending.set(rid, { resolve, reject, progress: options.progress })
-    options.onRid?.(rid)
-    r.worker.postMessage({ ...body, rid }, transfer)
-  })
+  new Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array; audio?: Float32Array }>(
+    (resolve, reject) => {
+      // A worker holds one runtime (WebAssembly or WebGPU): a model of the other kind gets a fresh one.
+      const was = jobs.get(job)
+      if (
+        was?.model &&
+        'model' in body &&
+        job !== 'download' &&
+        DEVICE_MODELS[was.model].device !== DEVICE_MODELS[body.model].device
+      )
+        stop(job, 'aborted')
+      const r = runningOf(
+        job,
+        'model' in body && job !== 'download' ? DEVICE_MODELS[body.model].device : 'wasm',
+      )
+      if (r.idle) clearTimeout(r.idle)
+      r.idle = undefined
+      if ('model' in body && job !== 'download') r.model = body.model
+      const rid = nextRid++
+      r.pending.set(rid, { resolve, reject, progress: options.progress })
+      options.onRid?.(rid)
+      r.worker.postMessage({ ...body, rid }, transfer)
+    },
+  )
 
 const call = async (
   job: Job,
@@ -280,7 +287,7 @@ const call = async (
     signal?: AbortSignal
   } = {},
   transfer: Transferable[] = [],
-): Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array }> => {
+): Promise<{ vectors?: number[][]; text?: string; image?: Uint8Array; audio?: Float32Array }> => {
   const other = OTHER[job]
   const model = 'model' in body ? body.model : undefined
   const otherModel = other ? jobs.get(other)?.model : undefined
@@ -549,6 +556,49 @@ export const generateImageOnDevice = async (
         clearTimeout(timer)
         signal?.removeEventListener('abort', onAbort)
         note(undefined)
+      })
+      .catch(() => undefined)
+  })
+}
+
+/**
+ * A piece of text read in the person's own voice by the on-device voice model (in its worker, on
+ * the graphics chip): 24 kHz samples. The clip goes to that worker only. Stop (the Listen button's
+ * signal) or a piece over `boundMs` TERMINATES its worker; the next piece starts a fresh one.
+ */
+export const speakOnDevice = async (
+  id: DeviceModelId,
+  text: string,
+  voice: { name: string; clip: Float32Array },
+  signal: AbortSignal | undefined,
+  boundMs: number,
+): Promise<Float32Array> => {
+  if (signal?.aborted) throw abortReason(signal)
+  const clip = voice.clip.slice()
+  const running = call(
+    'speech',
+    { op: 'speak', model: id, text, clip, voice: voice.name },
+    { ...(signal ? { signal } : {}) },
+    [clip.buffer],
+  )
+  return new Promise<Float32Array>((resolve, reject) => {
+    const onAbort = () => {
+      reject(abortReason(signal!))
+      stop('speech', 'aborted')
+    }
+    const timer = later(() => {
+      reject(new DeviceModelError('timeout'))
+      stop('speech', 'timeout')
+    }, boundMs)
+    signal?.addEventListener('abort', onAbort, { once: true })
+    running.then(
+      (r) => (r.audio ? resolve(r.audio) : reject(new DeviceModelError('failed'))),
+      (e: unknown) => reject(e),
+    )
+    void running
+      .finally(() => {
+        clearTimeout(timer)
+        signal?.removeEventListener('abort', onAbort)
       })
       .catch(() => undefined)
   })

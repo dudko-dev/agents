@@ -315,6 +315,10 @@ const cs: Catalog = {
     'Většina hlasů prohlížeče je v tomto zařízení a funguje offline; online hlas (označený) posílá text výrobci prohlížeče.',
   'voice.online': 'online',
   'voice.readProvider': 'Hlas {provider}',
+  'voice.readClone': 'Váš hlas v tomto zařízení',
+  'voice.cloneNote':
+    '{voice} čte anglicky v tomto zařízení: nic se neodesílá. Jiné jazyky čte hlas zařízení níže. První část chvíli trvá.',
+  'voice.cloneOther': 'Váš hlas v tomto zařízení mluví jen anglicky: tohle přečetl hlas zařízení.',
   'voice.readSends':
     'Text odpovědi jde do {provider} s vaším klíčem pokaždé, když stisknete Poslechnout.',
   'voice.ttsModel': 'Model textu na řeč',
@@ -495,6 +499,14 @@ const cs: Catalog = {
   'own.deletedNamed': '{name} je odebrán z tohoto seznamu; hlas zůstává na vašem serveru.',
   'own.deleteUnreached':
     '{name} je smazán zde, ale váš server neodpověděl: hlas tam může stále být.',
+  'dv.title': 'Váš hlas v tomto zařízení',
+  'dv.lead':
+    'Vytvořte hlas z několika sekund vlastního klipu a poslouchejte jím odpovědi - vzniká zde, na grafickém čipu, pomocí Chatterboxu. Klip zůstává v tomto zařízení a nikam se neposílá. Jen angličtina.',
+  'dv.clipReady': 'Klip je připraven ({size}). Zůstává v tomto zařízení.',
+  'dv.created': 'Hlas {name} je připraven. Nahoře u Čtení nahlas zvolte „{option}“.',
+  'dv.notKept': 'Hlas nebyl vytvořen: tento prohlížeč nemohl klip uložit.',
+  'dv.deleted': '{name} a jeho klip jsou z tohoto zařízení smazány.',
+  'dv.deleteAsk': 'Smazat {name} a jeho klip z tohoto zařízení?',
   'common.cancel': 'Zrušit',
   'common.close': 'Zavřít',
   'common.delete': 'Smazat',
@@ -646,6 +658,8 @@ const cs: Catalog = {
     '{size} z Hugging Face (huggingface.co), uložené v tomto prohlížeči v tomto zařízení. Běží tady: vaše nahrávky a text vašich souborů a chatů se kvůli němu nikam neposílají. Co vytvoří, jde dál jako všechno, co napíšete: přepis do vaší zprávy, pasáže, které najde hledání, modelu chatu. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
   'od.consentImages':
     '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na grafickém čipu: popisy vašich obrázků se nikam neposílají a je to zdarma. Za několik minut vytvoří čtvercový obrázek 384 × 384 pixelů. Jeho běhové prostředí ({runtime}) pochází z tohoto webu. Vytvořený obrázek jde dál jako každý obrázek: k modelu chatu, pokud čte obrázky.',
+  'od.consentSpeech':
+    '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na grafickém čipu: váš klip a text, který čte, se nikam neposílají a je to zdarma. Mluví jen anglicky. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
   'od.license': 'Licence: {license}.',
   'od.imageLicence':
     '{license}: jakékoli zákonné použití, i komerční, ale ne použití, která zakazuje jeho příloha A - mezi nimi vojenské použití, ubližování nezletilým, obtěžování, dezinformace a diskriminace.',
@@ -683,6 +697,10 @@ const cs: Catalog = {
     'Smazat {model} ({size}) z tohoto zařízení? Rozpoznávání řeči v tomto zařízení skončí, dokud ho znovu nestáhnete - žádný poskytovatel ho nenahradí.',
   'od.deleteAskImages':
     'Smazat {model} ({size}) z tohoto zařízení? Obrázky v tomto zařízení se zastaví, dokud jej znovu nestáhnete - žádný poskytovatel je nepřevezme.',
+  'od.deleteAskSpeech':
+    'Smazat {model} ({size}) z tohoto zařízení? Vaše hlasy v tomto zařízení přestanou číst, dokud jej znovu nestáhnete; místo nich čte hlas zařízení.',
+  'od.cloneFailed':
+    'váš hlas v tomto zařízení to nedokázal přečíst (zařízení může mít málo paměti)',
   'od.errMissing':
     'Hlasovou zprávu se nepodařilo přepsat: model není v tomto zařízení (stáhněte ho v Nastavení → Hlas).',
   'od.errTimeout':
