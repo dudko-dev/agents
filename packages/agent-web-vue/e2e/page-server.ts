@@ -39,13 +39,11 @@ export const PIPELINE_HTML = `<!doctype html>
     <meta name="robots" content="noindex" />
     <title>vue pipeline fixture</title>
     <style>
-      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; }
+      :root { color-scheme: light dark; }
+      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; background: Canvas; color: CanvasText; }
       main { display: flex; flex-direction: column; gap: 12px; }
       h1 { font-size: 18px; margin: 0; }
-      dd-pipeline-editor { display: block; height: 420px; }
-      .bar { display: flex; flex-wrap: wrap; gap: 8px; }
-      .bar input { flex: 1 1 140px; min-width: 0; }
-      p { margin: 0; }
+      dd-pipeline-editor { display: block; height: 600px; }
     </style>
   </head>
   <body>

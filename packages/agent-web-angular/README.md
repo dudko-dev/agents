@@ -332,21 +332,11 @@ import { base, tools, saved } from './pipeline-setup' // { model, credentials },
   schemas: [CUSTOM_ELEMENTS_SCHEMA],
   template: `
     <dd-pipeline-editor
-      style="display: block; height: 520px"
+      style="display: block; height: 600px"
       [value]="definition()"
-      [state]="pipeline.state()"
+      [controller]="pipeline.controller"
       (dd-pipeline-change)="definition.set($any($event).detail.value)"
     ></dd-pipeline-editor>
-    <button [disabled]="pipeline.isRunning()" (click)="pipeline.run('Write the release notes')">Run</button>
-    @if (pipeline.isRunning() && !pipeline.paused()) {
-      <button (click)="pipeline.pause()">Pause</button>
-    }
-    @if (pipeline.paused()) {
-      <input #note aria-label="A note for the next step" />
-      <button (click)="pipeline.resume(note.value)">Resume</button>
-    }
-    <p>{{ pipeline.status() }} {{ pipeline.held().join(', ') }}</p>
-    <pre>{{ pipeline.result()?.text }}</pre>
   `,
 })
 export class PipelineComponent {
@@ -355,9 +345,13 @@ export class PipelineComponent {
 }
 ```
 
-The element draws the run on its cards - each node's status, the edges that fired, what its
-agent is doing - from `state`; it runs nothing itself (no run bar): your buttons call the
-methods. `dd-pipeline-change` carries the edited definition; `dd-pipeline-select` the selection.
+Given the controller, the element has its run bar - the request and Run / Stop, Pause / Resume
+with a note for the steps that start next ("Message to the run"), the run's status badge
+(Running, Pausing, Paused before the held steps, Finished, Failed, Stopped) - the live cards (each
+node's status, the edges that fired, what its agent is doing) and the results, in the design
+system's styles, light and dark, down to a phone. There is nothing of the run to build yourself;
+the signals and methods below are there for a view of your own around it. `dd-pipeline-change`
+carries the edited definition; `dd-pipeline-select` the selection.
 Its other properties (`models`, `skills`, `tools`, `mcpServers`, `labels`, `options`, `theme`,
 `read-only`) are in
 [its README](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor).
@@ -381,7 +375,7 @@ context). Keep them stable: the node agents live while they do.
 | `pause()` / `resume(note?)` | Hold before the next step; let it go, `note` under its request for that visit |
 | `send(text, nodeId?)` | A message to the steps at work (or one node's); `false` when none took it |
 | `reset()` | Forget the last run |
-| `controller` | The `PipelineRunController` underneath (`undefined` on the server) |
+| `controller` | The `PipelineRunController` underneath (`undefined` on the server) - what `<dd-pipeline-editor>`'s `controller` takes |
 
 The same rules as `injectAgent`: destroying the injector (the component) disposes it - the run
 aborted, the node agents closed; off the browser no controller is made (the initial snapshot,

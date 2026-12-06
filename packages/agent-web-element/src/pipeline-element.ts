@@ -1,10 +1,11 @@
 /**
  * `<dd-pipeline-editor>`: the React package's pipeline editor (`PipelineEditor`, its canvas and
- * inspector) as a custom element, for a page without React - the EDITOR only: it draws and edits a
- * definition and tells the page; it runs nothing (no run bar, no results, no agent). A page runs a
- * definition with the core's `createPipeline` (or a binding's pipeline controller), or hands it to
- * an executor - and may show that run on the canvas: `state`, the run's state as DATA (the ui
- * package's `PipelineUiState`), never a controller.
+ * inspector) as a custom element, for a page without React. It draws and edits a definition and
+ * tells the page. It never makes a run of its own: a page runs a definition with a pipeline run
+ * controller (the ui package's `createPipelineRunController`, which every binding wraps) and hands
+ * it over as `controller` - then the editor has its run bar (Run / Stop, Pause / Resume with a note,
+ * the run's status) and the results, the React editor's own. Or the page shows a run it follows
+ * some other way (an executor) as `state`, the run's state as DATA: drawn on the cards, no run bar.
  *
  * Like `<dd-agent-chat>`: data in (properties), events out, React bundled, the core a peer (the
  * editor checks a definition with its `validatePipeline`), drawn in an open shadow root with the
@@ -43,9 +44,13 @@ export interface PipelineSelectDetail {
 
 /**
  * The editor's props a page may set through `options` - data only. Render props, slots, a
- * controller (a run) and `className` / `style` are never taken.
+ * controller (that is the `controller` property) and `className` / `style` are never taken.
  */
 export const PIPELINE_OPTION_KEYS = [
+  'showRunBar',
+  'showRunSteering',
+  'showResults',
+  'multilineRequest',
   'showToolbar',
   'showInspector',
   'showIssues',
@@ -140,9 +145,57 @@ export const shownRunOf = (state: PipelineUiState): PipelineController => ({
   isRunning: state.status === 'running',
 })
 
+/**
+ * What `controller` takes: a pipeline run as a store - the ui package's `PipelineRunController`
+ * (`createPipelineRunController`, Angular's `injectPipeline().controller`, Vue's
+ * `usePipeline().controller.value`) or a Svelte store of the same snapshot (Svelte's
+ * `createPipeline`). `subscribe` returns the way to stop listening; a listener called with no value
+ * reads `getSnapshot()`.
+ */
+export interface PipelineRunSource {
+  subscribe: (listener: (snapshot?: unknown) => void) => (() => void) | { unsubscribe(): void }
+  getSnapshot?: () => unknown
+  run: (input: string) => Promise<unknown>
+  stop: () => void
+  pause?: () => void
+  resume?: (note?: string) => void
+}
+
+/** Whether a value can be a `controller`: `subscribe`, `run` and `stop` functions. */
+export const isPipelineRunSource = (value: unknown): value is PipelineRunSource => {
+  if (!value || typeof value !== 'object') return false
+  const c = value as Record<string, unknown>
+  return (
+    typeof c.subscribe === 'function' && typeof c.run === 'function' && typeof c.stop === 'function'
+  )
+}
+
+/**
+ * What the editor draws a controller's run from: its snapshot, and its methods (the run bar's
+ * Run, Stop, Pause, Resume call them).
+ */
+export const runControllerOf = (
+  source: PipelineRunSource,
+  snapshot: PipelineUiState & { paused?: boolean; held?: string[]; isRunning?: boolean },
+): PipelineController => ({
+  ...snapshot,
+  run: (input: string) => source.run(input),
+  stop: () => source.stop(),
+  isRunning: snapshot.isRunning ?? snapshot.status === 'running',
+  ...(typeof source.pause === 'function' && typeof source.resume === 'function'
+    ? {
+        pause: () => source.pause?.(),
+        resume: (note?: string) => source.resume?.(note),
+        paused: Boolean(snapshot.paused),
+        held: Array.isArray(snapshot.held) ? snapshot.held : [],
+      }
+    : {}),
+})
+
 /** The properties a page may set before the tag is defined (an upgrade takes them over). */
 export const PIPELINE_PROPERTIES = [
   'value',
+  'controller',
   'state',
   'selection',
   'models',
@@ -172,6 +225,9 @@ export class PipelineEditorElement extends Base {
   #labels: PipelineLabelsOverride | undefined
   #options: PipelineEditorOptions = {}
   #state: PipelineUiState | undefined
+  #controller: PipelineRunSource | undefined
+  #snapshot: PipelineUiState | undefined
+  #unsubscribe: (() => void) | undefined
   #warned = false
   #root: Root | undefined
   #mount: HTMLElement | undefined
@@ -223,6 +279,40 @@ export class PipelineEditorElement extends Base {
     }
     this.#state = next ?? undefined
     this.#render()
+  }
+  /**
+   * A pipeline run to drive and show (see `PipelineRunSource`): the editor gets its run bar - Run /
+   * Stop, Pause / Resume with a note for the steps that start next, the run's status - and the
+   * results. The page owns the controller (and disposes it); `null` takes it away. It wins over
+   * `state`. Anything else is refused with a warning.
+   */
+  get controller(): PipelineRunSource | undefined {
+    return this.#controller
+  }
+  set controller(next: PipelineRunSource | null | undefined) {
+    if (next != null && !isPipelineRunSource(next)) {
+      console.warn('<dd-pipeline-editor> controller: not a pipeline run controller; kept')
+      return
+    }
+    if (next === this.#controller) return
+    this.#controller = next ?? undefined
+    this.#listen()
+    this.#render()
+  }
+  #listen(): void {
+    this.#unsubscribe?.()
+    this.#unsubscribe = undefined
+    this.#snapshot = undefined
+    const source = this.#controller
+    if (!source || !this.isConnected) return
+    const read = (pushed?: unknown) => {
+      const value = isPipelineState(pushed) ? pushed : source.getSnapshot?.()
+      this.#snapshot = isPipelineState(value) ? value : undefined
+      this.#render()
+    }
+    const off = source.subscribe(read)
+    this.#unsubscribe = typeof off === 'function' ? off : () => off?.unsubscribe()
+    if (!this.#snapshot) read()
   }
   get selection(): PipelineSelection {
     return this.#selection
@@ -316,13 +406,17 @@ export class PipelineEditorElement extends Base {
       shadow.append(this.#mount)
       this.#root = createRoot(this.#mount)
     }
+    if (!this.#unsubscribe) this.#listen()
     this.#render()
   }
 
   disconnectedCallback(): void {
     // A move (disconnected and connected again in the same task) keeps the editor.
     queueMicrotask(() => {
-      if (this.isConnected || !this.#root) return
+      if (this.isConnected) return
+      this.#unsubscribe?.()
+      this.#unsubscribe = undefined
+      if (!this.#root) return
       this.#root.unmount()
       this.#root = undefined
       this.#mount?.remove()
@@ -369,9 +463,13 @@ export class PipelineEditorElement extends Base {
             this.#draw()
             this.#selected(selection)
           },
-          showRunBar: false,
-          showResults: false,
-          ...(this.#state ? { controller: shownRunOf(this.#state) } : {}),
+          ...(this.#controller && this.#snapshot
+            ? { controller: runControllerOf(this.#controller, this.#snapshot) }
+            : {
+                showRunBar: false,
+                showResults: false,
+                ...(this.#state ? { controller: shownRunOf(this.#state) } : {}),
+              }),
           readOnly: this.readOnly,
           ...(theme ? { theme } : {}),
           ...(this.#models ? { models: this.#models } : {}),

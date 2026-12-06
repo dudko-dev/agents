@@ -34,8 +34,9 @@ package, six private apps and private examples (with their shared package):
   `<script type="module">` with an import map. The chat in an open shadow root by default, the light
   DOM with scoped CSS on request (`light-dom`, `{ shadow: false }`; its `CLAUDE.md` says how); its
   `e2e/` serves test-only plain HTML pages of its own and runs every spec in both. Its `./pipeline`
-  entry defines `<dd-pipeline-editor>`: the React package's pipeline editor (the editor only, no
-  run bar; a run the page drives drawn from its `state` property) in a shadow root, `dd-pipeline-change` / `dd-pipeline-select` events, a browser build of
+  entry defines `<dd-pipeline-editor>`: the React package's pipeline editor in a shadow root - with
+  its run bar (Run / Stop, Pause / Resume with a note, the status badge) and results when the page
+  hands it a run controller (`controller`), a run's state drawn on the cards from `state`, `dd-pipeline-change` / `dd-pipeline-select` events, a browser build of
   its own (`dist/browser/pipeline-editor.js`).
 - `packages/agent-web-vue` — `@dudko.dev/agent-web-vue`, Vue 3 bindings: `useAgent` (and
   `provideAgent` / `injectAgent`), headless and thin - `agent-web-ui`'s controller as a
@@ -50,7 +51,8 @@ package, six private apps and private examples (with their shared package):
   a dependency, the core and `svelte` peers; its `e2e/` compiles a Svelte 5 and a Svelte 4
   component at test time. Its `./pipeline` entry: `createPipeline`, a pipeline run as a store.
   The three bindings' pipeline runs are the ui package's `createPipelineRunController` (React's
-  `usePipeline` too), shown in `<dd-pipeline-editor>` through its `state` property.
+  `usePipeline` too), driven and shown by `<dd-pipeline-editor>` through its `controller` property
+  (the editor's own run bar: no binding page draws run controls of its own).
 - `packages/test-servers` — `@dudko.dev/test-servers` (private, never published): the test
   enterprise IdP, MCP authorization server and MCP server the packages' tests run against, as
   functions and as a CLI. TypeScript run directly by Node (type stripping), no build. Loopback

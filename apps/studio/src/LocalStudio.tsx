@@ -1979,6 +1979,8 @@ export const LocalStudio = ({
               autoFitMinZoom={0}
               minZoom={0.15}
               controller={editorController}
+              // The Studio steers a run in its own panel above the editor (RunSteer).
+              showRunSteering={false}
               models={modelOptions}
               allowFullscreen
               onOpenFile={(path, visit) => {

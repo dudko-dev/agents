@@ -143,13 +143,11 @@ const HOST = `<script type="module">
 
 /** What the pipeline pages add: a 16 px gutter, the editor and its bar in a column. */
 const PIPELINE_STYLE = `<style>
-      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; }
+      :root { color-scheme: light dark; }
+      body { margin: 0; padding: 16px; font: 15px/1.4 system-ui, sans-serif; background: Canvas; color: CanvasText; }
       main { display: flex; flex-direction: column; gap: 12px; }
       h1 { font-size: 18px; margin: 0; }
-      dd-pipeline-editor { display: block; height: 420px; }
-      .bar { display: flex; flex-wrap: wrap; gap: 8px; }
-      .bar input { flex: 1 1 140px; min-width: 0; }
-      p { margin: 0; }
+      dd-pipeline-editor { display: block; height: 600px; }
     </style>`
 
 /** The pipeline page of Svelte `major` (`fixtures/pipeline-main<major>.js`). */

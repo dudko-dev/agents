@@ -228,9 +228,58 @@ test('PipelineEditor shows a run: statuses on the cards, fired edges, the result
   assert.match(out, /awr-pnode__note">tool: fs_read</, 'what the running node is doing')
   assert.match(out, /awr-canvas__edge awr-canvas__edge--active/, 'the edge that fired')
   assert.match(out, /running\. Connects to/, 'said to a screen reader too')
+  // No steering on this controller: the results' summary carries the status, the bar has none.
   assert.match(out, /awr-presults__status--running">Running…</)
+  assert.doesNotMatch(out, /awr-pipeline__status/)
   assert.match(out, /in 1\.2k · out 300/)
-  assert.match(out, /<button type="submit"[^>]*awr-pbtn--stop[^>]*>.*Stop<\/button>/s)
+  assert.match(out, /<button type="button"[^>]*awr-pbtn--stop[^>]*>.*Stop<\/button>/s)
+  // No pause or resume on this controller: no Pause.
+  assert.doesNotMatch(out, />Pause<\/button>/)
+
+  // Paused before the reviewer (the core announced its visit before its pause check): the bar has
+  // the badge, the note field and Resume; the held card waits instead of planning.
+  const steer = { pause: () => {}, resume: () => {} }
+  const paused = html(
+    createElement(PipelineEditor, {
+      value: review,
+      onChange: () => {},
+      controller: { ...controller(running), ...steer, paused: true, held: ['reviewer'] },
+    }),
+  )
+  assert.match(paused, /awr-pipeline__status--paused" data-tone="paused">Paused before Reviewer</)
+  assert.match(paused, /aria-label="Message to the run"/)
+  assert.match(paused, />Resume<\/button>/)
+  assert.match(paused, /awr-pnode awr-pnode--waiting" data-status="waiting"/)
+  assert.doesNotMatch(
+    paused,
+    /awr-pnode__note">tool: fs_read</,
+    'the held card says nothing of work',
+  )
+  assert.doesNotMatch(paused, /data-node="reviewer"/, 'nor is its visit a row of the results yet')
+  assert.match(paused, /data-node="writer"/)
+  // Running, not paused: Pause next to Stop.
+  const steerable = html(
+    createElement(PipelineEditor, {
+      value: review,
+      onChange: () => {},
+      controller: { ...controller(running), ...steer, paused: false, held: [] },
+    }),
+  )
+  assert.match(steerable, />Pause<\/button>/)
+  // With the steering the run bar carries the status badge, and the summary does not repeat it.
+  assert.match(steerable, /awr-pipeline__status--running" data-tone="running">Running…</)
+  assert.doesNotMatch(steerable, /awr-presults__status--running/)
+  // The host turned the steering off (the Studio steers in its own panel).
+  const off = html(
+    createElement(PipelineEditor, {
+      value: review,
+      onChange: () => {},
+      showRunSteering: false,
+      controller: { ...controller(running), ...steer, paused: false, held: [] },
+    }),
+  )
+  assert.doesNotMatch(off, />Pause<\/button>/)
+  assert.match(off, /awr-presults__status--running">Running…</)
   // The inspector shows the selected node.
   assert.match(out, /awr-pipeline__inspector-kind">Node</)
   assert.match(out, /value="reviewer"/)

@@ -35,6 +35,8 @@ const {
   isDefinition,
   isPipelineState,
   shownRunOf,
+  isPipelineRunSource,
+  runControllerOf,
   PIPELINE_PROPERTIES,
   shadowPipelineCss,
   PIPELINE_CSS,
@@ -177,4 +179,57 @@ test("the built types name no build-time module: a consumer's typecheck cannot r
     assert.doesNotMatch(text, /virtual:/, file)
   }
   assert.equal(typeof PIPELINE_CSS, 'string')
+})
+
+test('guard controller: a run source (subscribe, run, stop) drives the run bar; its methods are called', async () => {
+  const idle = { status: 'idle', nodes: {}, edges: {}, lastFired: [], visits: [] }
+  const calls: unknown[][] = []
+  const source = {
+    subscribe: () => () => {},
+    getSnapshot: () => idle,
+    run: async (input: string) => (calls.push(['run', input]), 'ran'),
+    stop: () => calls.push(['stop']),
+    pause: () => calls.push(['pause']),
+    resume: (note?: string) => calls.push(['resume', note]),
+  }
+  assert.equal(isPipelineRunSource(source), true)
+  for (const bad of [null, 'x', {}, { subscribe() {}, run() {} }, { ...idle }])
+    assert.equal(isPipelineRunSource(bad), false, JSON.stringify(bad))
+
+  const shown = runControllerOf(
+    source as never,
+    {
+      ...idle,
+      status: 'running',
+      isRunning: true,
+      paused: true,
+      held: ['b'],
+    } as never,
+  )
+  assert.equal(shown.isRunning, true)
+  assert.equal(shown.paused, true)
+  assert.deepEqual(shown.held, ['b'])
+  assert.equal(await shown.run('go'), 'ran')
+  shown.stop()
+  shown.pause!()
+  shown.resume!('a note')
+  assert.deepEqual(calls, [['run', 'go'], ['stop'], ['pause'], ['resume', 'a note']])
+
+  // Without pause and resume: no steering, the run bar has Run / Stop only.
+  const plain = runControllerOf(
+    { ...source, pause: undefined, resume: undefined } as never,
+    {
+      ...idle,
+      status: 'running',
+    } as never,
+  )
+  assert.equal(plain.pause, undefined)
+  assert.equal(plain.isRunning, true, 'running from the status when the snapshot has no isRunning')
+  assert.ok(PIPELINE_PROPERTIES.includes('controller'), 'set before the upgrade, taken over')
+
+  const el = new PipelineEditorElement()
+  const before = warnings.length
+  el.controller = { run() {} } as never
+  assert.equal(el.controller, undefined, 'refused')
+  assert.ok(warnings.slice(before).some((w) => w.includes('controller')))
 })

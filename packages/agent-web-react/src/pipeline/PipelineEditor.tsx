@@ -29,6 +29,7 @@ import { formatDuration, formatTokens } from '@dudko.dev/agent-web-ui'
 import { errMessage } from '@dudko.dev/agent-web-ui'
 import {
   pipelineIssueView,
+  pipelineRunBarStatus,
   pipelineToCode,
   type PipelineCodeTarget,
   type PipelineNote,
@@ -52,6 +53,7 @@ import {
   ExpandIcon,
   FitIcon,
   MinusIcon,
+  PauseIcon,
   PlayIcon,
   ShrinkIcon,
   TrashIcon,
@@ -73,6 +75,17 @@ export interface PipelineController extends PipelineUiState {
   run: (input: string) => Promise<unknown>
   stop: () => void
   isRunning: boolean
+  /**
+   * Hold the run before its next step (`usePipeline`'s). With `resume`, the run bar has Pause, and
+   * at the pause a note field and Resume (`showRunSteering`).
+   */
+  pause?: () => void
+  /** Let the held steps start, with a note for them. */
+  resume?: (note?: string) => void
+  /** Asked to hold before the next step. */
+  paused?: boolean
+  /** The nodes waiting at the pause. */
+  held?: string[]
 }
 
 export interface PipelineEditorSlots {
@@ -132,6 +145,11 @@ export interface PipelineEditorProps {
   showToolbar?: boolean
   showInspector?: boolean
   showRunBar?: boolean
+  /**
+   * Pause / Resume and the note for the steps that start next in the run bar, when the controller
+   * can (`pause` and `resume`). Default true.
+   */
+  showRunSteering?: boolean
   showResults?: boolean
   showIssues?: boolean
   showImport?: boolean
@@ -147,8 +165,9 @@ export interface PipelineEditorProps {
   fitKey?: string | number
   /**
    * The smallest zoom the canvas fits to by itself (when it opens, on `fitKey`, when its box
-   * changes). Default: 0.7 in the narrow layout (a wide graph is shown from its entry, readable),
-   * the canvas's minimum otherwise. `0` fits the whole graph on every width.
+   * changes). Default: 0.7 in the narrow layout (a wide graph is shown from its entry, readable,
+   * unless it fits whole at 0.35 or more: two or three nodes are shown whole), the canvas's minimum
+   * otherwise. `0` fits the whole graph on every width; a number given here always holds.
    */
   autoFitMinZoom?: number
   /** The smallest zoom of the canvas (default 0.25): lower lets a wide graph fit a phone whole. */
@@ -198,6 +217,10 @@ export const conditionSummary = (
       return ''
   }
 }
+
+// In the narrow layout, a graph that fits whole at this zoom or more is shown whole (two nodes on a
+// 320 px phone need about 0.4); below it, from its entry at 0.7.
+const NARROW_WHOLE_ZOOM = 0.35
 
 const download = (name: string, text: string) => {
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
@@ -330,6 +353,8 @@ export const PipelineCodeDialog = ({
 export interface PipelineResultsProps {
   /** The run: `usePipeline(...)`, or any `PipelineUiState`. */
   state: PipelineUiState
+  /** The run's status badge in the summary (default true; the editor's run bar has its own). */
+  showStatus?: boolean
   /** For the names of the nodes. */
   definition: PipelineDefinition
   renderContent?: (text: string) => ReactNode
@@ -510,6 +535,7 @@ export const PipelineResults = ({
   renderVisitExtra,
   onVisitFocus,
   labels: over,
+  showStatus = true,
 }: PipelineResultsProps) => {
   const L = usePipelineLabels(over)
   const nameOf = (id: string) => definition.nodes.find((n) => n.id === id)?.name || id
@@ -520,11 +546,13 @@ export const PipelineResults = ({
   return (
     <div className={`awr-presults awr-presults--${state.status}`}>
       <div className="awr-presults__summary">
-        <span
-          className={`awr-presults__status awr-presults__status--${capped ? 'limit' : state.status}`}
-        >
-          {capped && state.status === 'done' ? L.limitStatus : L.runStatus[state.status]}
-        </span>
+        {showStatus && (
+          <span
+            className={`awr-presults__status awr-presults__status--${capped ? 'limit' : state.status}`}
+          >
+            {capped && state.status === 'done' ? L.limitStatus : L.runStatus[state.status]}
+          </span>
+        )}
         {state.runs > 0 && <span>{L.runsCount(state.runs)}</span>}
         {state.usage.totalTokens > 0 && (
           <span>
@@ -698,6 +726,7 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
     showToolbar = true,
     showInspector = true,
     showRunBar = true,
+    showRunSteering = true,
     multilineRequest = false,
     showResults = true,
     showIssues = true,
@@ -718,6 +747,26 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
   } = props
   const L = usePipelineLabels(props.labels)
   const state: PipelineUiState = controller ?? IDLE
+  // A step held at a pause has been announced (the core visits it before its pause check) but has
+  // not started: its card and its row in the results say it waits, not that it plans.
+  const heldKey =
+    controller?.isRunning && controller.paused ? (controller.held ?? []).join('\n') : ''
+  const shown = useMemo<PipelineUiState>(() => {
+    if (!heldKey) return state
+    const held = heldKey.split('\n')
+    const nodes = { ...state.nodes }
+    for (const id of held) {
+      const view = nodes[id]
+      if (view?.status !== 'running') continue
+      const { activity, ...rest } = view
+      void activity
+      nodes[id] = { ...rest, status: 'waiting' }
+    }
+    // Its visit has not begun either: not a row of the results until it does.
+    const visits = state.visits.filter((v) => !(v.status === 'running' && held.includes(v.nodeId)))
+    return { ...state, nodes, visits }
+  }, [state, heldKey])
+  const viewOf = useCallback((nodeId: string) => pipelineNodeView(shown, nodeId), [shown])
   const validate = props.validate ?? validatePipeline
 
   // What is drawn: every edge has an id and every node a place. Edits start from this, so the
@@ -851,7 +900,7 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
   const canvasNodes = useMemo<CanvasNode[]>(
     () =>
       def.nodes.map((node) => {
-        const view = pipelineNodeView(state, node.id)
+        const view = viewOf(node.id)
         const routes = node.routes ?? []
         return {
           id: node.id,
@@ -874,7 +923,7 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
             : {}),
         }
       }),
-    [def, state, L],
+    [def, viewOf, L],
   )
   const canvasEdges = useMemo<CanvasEdge[]>(
     () =>
@@ -983,9 +1032,49 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
     el.style.height = `${el.scrollHeight + 2}px`
   }, [input, multilineRequest])
 
+  // Pause / Resume: the controller can, and the host has not turned them off.
+  const steerable =
+    showRunSteering &&
+    typeof controller?.pause === 'function' &&
+    typeof controller?.resume === 'function'
+  const paused = steerable && running && Boolean(controller?.paused)
+  const [note, setNote] = useState('')
+  const noteRef = useRef<HTMLInputElement>(null)
+  const pauseRef = useRef<HTMLButtonElement>(null)
+  // Pause and Resume replace each other: the focus moves with them, never to the page.
+  const moveFocus = useRef(false)
+  useEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    ;(paused ? noteRef.current : pauseRef.current)?.focus()
+  }, [paused])
+  const pause = () => {
+    moveFocus.current = true
+    controller?.pause?.()
+  }
+  const resume = () => {
+    moveFocus.current = true
+    const text = note.trim()
+    controller?.resume?.(text || undefined)
+    setNote('')
+  }
+  // The run bar's status badge comes with the steering (it says Pausing / Paused before …); without
+  // it the results' summary carries the status, as it always did.
+  const runStatus = steerable
+    ? pipelineRunBarStatus(
+        { ...state, paused, held: controller.held ?? [] },
+        L,
+        (id) => def.nodes.find((n) => n.id === id)?.name || id,
+      )
+    : undefined
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!controller) return
+    if (paused) {
+      resume()
+      return
+    }
     if (running) {
       controller.stop()
       return
@@ -1199,13 +1288,17 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
           showControls={false}
           readOnly={readOnly}
           fitKey={`${props.fitKey ?? ''}:${loads}`}
-          // A phone shows a wide graph from its entry, readable; Fit shows all of it.
+          // A phone shows a wide graph from its entry, readable, and a small one whole; Fit
+          // shows all of it.
           autoFitMinZoom={props.autoFitMinZoom ?? (narrow ? 0.7 : undefined)}
+          {...(props.autoFitMinZoom === undefined && narrow
+            ? { autoFitWholeZoom: NARROW_WHOLE_ZOOM }
+            : {})}
           {...(props.minZoom !== undefined ? { minZoom: props.minZoom } : {})}
           labels={L.canvas}
           renderNode={(canvasNode, nodeState) => {
             const node = def.nodes.find((n) => n.id === canvasNode.id) as PipelineNode
-            const view = pipelineNodeView(state, node.id)
+            const view = viewOf(node.id)
             const entry = def.entry === node.id
             const bad = invalid.nodes.has(node.id)
             const card = (
@@ -1287,8 +1380,31 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
       {controller && (showRunBar || showResults) && (
         <div className="awr-pipeline__dock">
           {showRunBar && (
-            <form className="awr-pipeline__run" onSubmit={submit}>
-              {multilineRequest ? (
+            <form
+              className="awr-pipeline__run"
+              onSubmit={submit}
+              role="group"
+              aria-label={L.runBar}
+            >
+              {runStatus && (
+                <span
+                  className={`awr-pipeline__status awr-pipeline__status--${runStatus.tone}`}
+                  data-tone={runStatus.tone}
+                >
+                  {runStatus.text}
+                </span>
+              )}
+              {paused ? (
+                <input
+                  ref={noteRef}
+                  className="awr-pinput awr-pipeline__run-input awr-pipeline__run-note"
+                  value={note}
+                  placeholder={L.runNotePlaceholder}
+                  aria-label={L.runNote}
+                  enterKeyHint="send"
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              ) : multilineRequest ? (
                 <div className="awr-pipeline__run-field">
                   <textarea
                     ref={requestRef}
@@ -1322,46 +1438,82 @@ export const PipelineEditor = (props: PipelineEditorProps) => {
                   onChange={(e) => setInput(e.target.value)}
                 />
               )}
-              {running ? (
-                <button type="submit" className="awr-pbtn awr-pbtn--stop awr-pipeline__run-btn">
-                  <StopIcon size={15} />
-                  {L.stop}
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  className="awr-pbtn awr-pbtn--primary awr-pipeline__run-btn"
-                  disabled={!canRun}
-                  title={validation.ok ? undefined : L.fixErrorsFirst}
-                >
-                  <PlayIcon size={15} />
-                  {L.run}
-                </button>
-              )}
-              {showResults && hasRun && (
-                <button
-                  type="button"
-                  className="awr-pbtn awr-pipeline__results-toggle"
-                  aria-expanded={resultsOpen}
-                  aria-controls={resultsId}
-                  aria-label={resultsOpen ? L.hideResults : L.showResults}
-                  onClick={() => setResultsOpen((open) => !open)}
-                >
-                  <span className="awr-ptool__text">{L.results}</span>
-                  <ChevronIcon
-                    size={16}
-                    className={resultsOpen ? 'awr-pipeline__chevron--up' : undefined}
-                  />
-                </button>
-              )}
-              {slots?.runBarEnd}
+              <div className="awr-pipeline__run-actions">
+                {/* Keyed: Stop is never the DOM node that becomes Run. A run that ends inside the
+                    click (React draws it before the browser's default action) would otherwise turn
+                    the clicked button into a submit button, and the click would start a new run. */}
+                {running ? (
+                  <button
+                    key="stop"
+                    type="button"
+                    className="awr-pbtn awr-pbtn--stop awr-pipeline__run-btn"
+                    onClick={() => controller?.stop()}
+                  >
+                    <StopIcon size={15} />
+                    {L.stop}
+                  </button>
+                ) : (
+                  <button
+                    key="run"
+                    type="submit"
+                    className="awr-pbtn awr-pbtn--primary awr-pipeline__run-btn"
+                    disabled={!canRun}
+                    title={validation.ok ? undefined : L.fixErrorsFirst}
+                  >
+                    <PlayIcon size={15} />
+                    {L.run}
+                  </button>
+                )}
+                {steerable &&
+                  running &&
+                  (paused ? (
+                    <button
+                      key="resume"
+                      type="button"
+                      className="awr-pbtn awr-pbtn--primary awr-pipeline__run-btn"
+                      onClick={resume}
+                    >
+                      <PlayIcon size={15} />
+                      {L.resume}
+                    </button>
+                  ) : (
+                    <button
+                      key="pause"
+                      ref={pauseRef}
+                      type="button"
+                      className="awr-pbtn awr-pipeline__run-btn"
+                      onClick={pause}
+                    >
+                      <PauseIcon size={15} />
+                      {L.pause}
+                    </button>
+                  ))}
+                {showResults && hasRun && (
+                  <button
+                    type="button"
+                    className="awr-pbtn awr-pipeline__results-toggle"
+                    aria-expanded={resultsOpen}
+                    aria-controls={resultsId}
+                    aria-label={resultsOpen ? L.hideResults : L.showResults}
+                    onClick={() => setResultsOpen((open) => !open)}
+                  >
+                    <span className="awr-ptool__text">{L.results}</span>
+                    <ChevronIcon
+                      size={16}
+                      className={resultsOpen ? 'awr-pipeline__chevron--up' : undefined}
+                    />
+                  </button>
+                )}
+                {slots?.runBarEnd}
+              </div>
             </form>
           )}
           {showResults && hasRun && resultsOpen && (
             <div id={resultsId} className="awr-pipeline__results">
               <PipelineResults
-                state={state}
+                state={shown}
                 definition={def}
+                showStatus={!(showRunBar && runStatus)}
                 renderContent={renderContent}
                 footer={slots?.resultsFooter}
                 final={slots?.resultsFinal}

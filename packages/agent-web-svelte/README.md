@@ -347,30 +347,19 @@ the other registries):
   let { definition: initial, options } = $props()
   let definition = $state.raw(initial)
   const pipeline = createPipeline(definition, options)
-  const { paused, held } = pipeline
   // A new definition object is checked again; the same one changes nothing.
   $effect(() => pipeline.update(definition))
-  let note = $state('')
 </script>
 
 <main>
   <h1>Svelte 5: createPipeline</h1>
+  <!-- The editor's own run bar drives the run: Run / Stop, Pause / Resume with a note. -->
   <dd-pipeline-editor
     id="editor"
     value={definition}
-    state={$pipeline}
+    controller={pipeline}
     ondd-pipeline-change={(e) => (definition = e.detail.value)}
   ></dd-pipeline-editor>
-  <div class="bar">
-    <button id="run" disabled={$pipeline.isRunning} onclick={() => pipeline.run('Go')}>Run</button>
-    <button id="pause" disabled={!$pipeline.isRunning} onclick={pipeline.pause}>Pause</button>
-    <input id="note" aria-label="Note" bind:value={note} />
-    <button id="resume" disabled={!$paused} onclick={() => pipeline.resume(note)}>Resume</button>
-  </div>
-  <p id="status">{$pipeline.status}</p>
-  <p id="paused">{$paused ? 'paused' : ''}</p>
-  <p id="held">{$held.join(',')}</p>
-  <p id="answer">{$pipeline.result?.text ?? ''}</p>
 </main>
 ```
 
@@ -384,37 +373,31 @@ The same in Svelte 4:
   export let definition
   export let options
   const pipeline = createPipeline(definition, options)
-  const { paused, held } = pipeline
   // A new definition object is checked again; the same one changes nothing.
   $: pipeline.update(definition)
-  let note = ''
 </script>
 
 <main>
   <h1>Svelte 4: createPipeline</h1>
+  <!-- The editor's own run bar drives the run: Run / Stop, Pause / Resume with a note. -->
   <dd-pipeline-editor
     id="editor"
     value={definition}
-    state={$pipeline}
+    controller={pipeline}
     on:dd-pipeline-change={(e) => (definition = e.detail.value)}
   ></dd-pipeline-editor>
-  <div class="bar">
-    <button id="run" disabled={$pipeline.isRunning} on:click={() => pipeline.run('Go')}>Run</button>
-    <button id="pause" disabled={!$pipeline.isRunning} on:click={pipeline.pause}>Pause</button>
-    <input id="note" aria-label="Note" bind:value={note} />
-    <button id="resume" disabled={!$paused} on:click={() => pipeline.resume(note)}>Resume</button>
-  </div>
-  <p id="status">{$pipeline.status}</p>
-  <p id="paused">{$paused ? 'paused' : ''}</p>
-  <p id="held">{$held.join(',')}</p>
-  <p id="answer">{$pipeline.result?.text ?? ''}</p>
 </main>
 ```
 
-(Both are this package's browser test pages, compiled at test time.) The element draws the run on
-its cards - each node's status, the edges that fired, what its agent is doing - from `state`; it
-runs nothing itself (no run bar): your buttons call the methods. Svelte sets `value` and `state`
-as properties (the element has them). `dd-pipeline-change` carries the edited definition;
+(Both are this package's browser test pages, compiled at test time.) The store itself is the
+element's `controller`: given it, the element has its run bar - the request and Run / Stop, Pause /
+Resume with a note for the steps that start next ("Message to the run"), the run's status badge
+(Running, Pausing, Paused before the held steps, Finished, Failed, Stopped) - the live cards (each
+node's status, the edges that fired, what its agent is doing) and the results, in the design
+system's styles, light and dark, down to a phone. There is nothing of the run to build yourself;
+the stores and methods below are there for a view of your own around it. The element subscribes
+to the store (that makes the controller) while it is on the page. Svelte sets `value` and
+`controller` as properties (the element has them). `dd-pipeline-change` carries the edited definition;
 `dd-pipeline-select` the selection. Its other properties (`models`, `skills`, `tools`,
 `mcpServers`, `labels`, `options`, `theme`, `read-only`) are in
 [its README](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor).

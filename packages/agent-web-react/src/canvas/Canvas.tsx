@@ -163,6 +163,12 @@ export interface CanvasProps {
    * button still shows everything. Default: `minZoom`.
    */
   autoFitMinZoom?: number
+  /**
+   * A graph that fits whole at this zoom or more is fitted whole by the canvas itself, under
+   * `autoFitMinZoom` too: two nodes on a phone are shown both, a long chain from its start.
+   * Default: none (`autoFitMinZoom` always holds).
+   */
+  autoFitWholeZoom?: number
   /** Look, pan and zoom only: nothing can be moved, connected or deleted. */
   readOnly?: boolean
   labels?: Partial<CanvasLabels>
@@ -260,6 +266,7 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
     fitOnMount = true,
     fitKey,
     autoFitMinZoom,
+    autoFitWholeZoom,
     readOnly = false,
     className,
     style,
@@ -446,10 +453,22 @@ export const Canvas = forwardRef<CanvasHandle, CanvasProps>((props, ref) => {
     [setViewport, maxZoom],
   )
   const fit = useCallback(() => fitTo(minZoom), [fitTo, minZoom])
-  const autoFit = useCallback(
-    () => fitTo(Math.max(minZoom, autoFitMinZoom ?? minZoom)),
-    [fitTo, minZoom, autoFitMinZoom],
-  )
+  const autoFit = useCallback(() => {
+    const floor = Math.max(minZoom, autoFitMinZoom ?? minZoom)
+    if (autoFitWholeZoom !== undefined && floor > minZoom) {
+      // The zoom that shows the whole graph: high enough, and it is shown whole.
+      const rects = nodesRef.current.map((n) => rectOfRef.current(n))
+      const whole = fitViewport(rects, sizeRef.current, {
+        padding: 64,
+        minZoom,
+        maxZoom: Math.min(1, maxZoom),
+      })
+      if (rects.length > 0 && whole.zoom >= Math.max(minZoom, autoFitWholeZoom)) {
+        return fitTo(minZoom)
+      }
+    }
+    fitTo(floor)
+  }, [fitTo, minZoom, maxZoom, autoFitMinZoom, autoFitWholeZoom])
   const fitted = useRef<string | number | undefined | null>(null)
   const allMeasured = nodes.length > 0 && nodes.every((n) => measured[n.id])
   useEffect(() => {

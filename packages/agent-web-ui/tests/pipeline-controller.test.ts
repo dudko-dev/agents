@@ -317,3 +317,80 @@ test('createInitialPipelineRunSnapshot: what a view shows before a controller', 
   assert.deepEqual(s.held, [])
   assert.ok(Object.isFrozen(s))
 })
+
+test('pipelineRunBarStatus: the run bar badge - none idle, Pausing, Paused before the held, the ends', async () => {
+  const { pipelineRunBarStatus, defaultPipelineLabels: L } = await import('../dist/pipeline.js')
+  const names = (id: string) => ({ writer: 'Writer', reviewer: 'Reviewer' })[id] ?? id
+  assert.equal(pipelineRunBarStatus({ status: 'idle' }, L), undefined)
+  assert.deepEqual(pipelineRunBarStatus({ status: 'running' }, L, names), {
+    tone: 'running',
+    text: L.runStatus.running,
+  })
+  // Asked to pause, nothing held yet: the steps at work finish first.
+  assert.deepEqual(pipelineRunBarStatus({ status: 'running', paused: true, held: [] }, L), {
+    tone: 'pausing',
+    text: 'Pausing…',
+  })
+  assert.deepEqual(
+    pipelineRunBarStatus({ status: 'running', paused: true, held: ['reviewer', 'x'] }, L, names),
+    { tone: 'paused', text: 'Paused before Reviewer, x' },
+  )
+  // A pause flag left on a run that ended says nothing of a pause.
+  assert.equal(pipelineRunBarStatus({ status: 'done', paused: true, held: [] }, L)?.tone, 'done')
+  assert.deepEqual(pipelineRunBarStatus({ status: 'failed' }, L), {
+    tone: 'failed',
+    text: L.runStatus.failed,
+  })
+  assert.equal(pipelineRunBarStatus({ status: 'stopped' }, L)?.tone, 'stopped')
+  const capped = { nodeId: 'writer', reason: 'maxRuns' as const }
+  assert.deepEqual(pipelineRunBarStatus({ status: 'done', capped }, L), {
+    tone: 'limit',
+    text: L.limitStatus,
+  })
+  assert.equal(pipelineRunBarStatus({ status: 'running', capped }, L)?.tone, 'running')
+})
+
+test('pipeline controller: a listener never sees a run that ended without its answer (done, then stopped)', async () => {
+  const c = createPipelineRunController(chain, {
+    runNode: async (node) => ({ text: `${node.id} done` }),
+  })
+  const ends: { status: string; text: string; onEvent: boolean }[] = []
+  let inEvent = false
+  c.update(chain, {
+    runNode: async (node) => ({ text: `${node.id} done` }),
+    // The host hears of the end as an event, as before.
+    onEvent: (e) => {
+      if (e.type === 'pipeline.finished') inEvent = true
+    },
+  })
+  c.subscribe(() => {
+    const s = c.getSnapshot()
+    if (s.status !== 'running' && s.status !== 'idle')
+      ends.push({ status: s.status, text: s.text, onEvent: inEvent })
+  })
+  await c.run('go')
+  assert.equal(inEvent, true, 'onEvent still gets pipeline.finished')
+  assert.deepEqual(
+    ends,
+    [{ status: 'done', text: 'b done', onEvent: true }],
+    'one change: done with its answer',
+  )
+
+  // Stopped: the same - one end, stopped, with the run's own words.
+  const h = holdingA()
+  const s = createPipelineRunController(chain, { runNode: h.runNode })
+  const seen: string[] = []
+  s.subscribe(() => {
+    const snap = s.getSnapshot()
+    if (snap.status !== 'running') seen.push(snap.status)
+  })
+  const run = s.run('go')
+  await until(() => 'a' in h.requests, 'a to start')
+  s.stop()
+  h.finishA()
+  await run
+  assert.deepEqual(seen, ['stopped'])
+  assert.equal(s.getSnapshot().stoppedBy, 'aborted')
+  c.dispose()
+  s.dispose()
+})

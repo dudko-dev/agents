@@ -6,7 +6,8 @@ import { usePipeline } from '../../dist/pipeline.js'
 /**
  * A TEST-ONLY page: `usePipeline` (this package's `dist`, `./pipeline`) shown in
  * `<dd-pipeline-editor>` (the element's `./pipeline`): the definition as its `value`, the run's
- * snapshot as its `state`, its `dd-pipeline-change` back into the definition. The run is scripted
+ * controller as its `controller` (the editor's run bar drives it), its `dd-pipeline-change` back
+ * into the definition. The run is scripted
  * (`runNode`): a node answers when the test calls `window.finish(id)`; `window.requests` keeps what
  * each node was asked. Bundled by `page-server.ts` for the test alone, never deployed.
  */
@@ -44,48 +45,17 @@ const Page = defineComponent({
   setup() {
     const definition = shallowRef(DEFINITION)
     const pipeline = usePipeline(definition, { runNode })
-    const note = shallowRef('')
+    // The editor's own run bar drives the run: Run / Stop, Pause / Resume with a note, the status.
     return () =>
       h('main', [
         h('h1', 'Vue: usePipeline'),
         h('dd-pipeline-editor', {
           id: 'editor',
           value: definition.value,
-          state: pipeline.state.value,
+          controller: pipeline.controller.value,
           'onDd-pipeline-change': (e: CustomEvent<{ value: PipelineDefinition }>) =>
             (definition.value = e.detail.value),
         }),
-        h('div', { class: 'bar' }, [
-          h(
-            'button',
-            { id: 'run', disabled: pipeline.isRunning.value, onClick: () => pipeline.run('Go') },
-            'Run',
-          ),
-          h(
-            'button',
-            { id: 'pause', disabled: !pipeline.isRunning.value, onClick: () => pipeline.pause() },
-            'Pause',
-          ),
-          h('input', {
-            id: 'note',
-            'aria-label': 'Note',
-            value: note.value,
-            onInput: (e: Event) => (note.value = (e.target as HTMLInputElement).value),
-          }),
-          h(
-            'button',
-            {
-              id: 'resume',
-              disabled: !pipeline.paused.value,
-              onClick: () => pipeline.resume(note.value),
-            },
-            'Resume',
-          ),
-        ]),
-        h('p', { id: 'status' }, pipeline.status.value),
-        h('p', { id: 'paused' }, pipeline.paused.value ? 'paused' : ''),
-        h('p', { id: 'held' }, pipeline.held.value.join(',')),
-        h('p', { id: 'answer' }, pipeline.result.value?.text ?? ''),
       ])
   },
 })

@@ -34,7 +34,8 @@ any framework on it - a web component, Vue, Angular, Svelte, plain DOM - or use 
   (`./pipeline`): the core's `createPipeline` built from a definition, run, paused, resumed with a
   note, steered, its events folded by `pipelineStateReducer` into one snapshot (`getSnapshot`,
   `subscribe`, `update`, `dispose`). React's `usePipeline` and the Vue / Angular / Svelte bindings'
-  pipeline runs are this controller; `<dd-pipeline-editor>` draws its snapshot (`state`).
+  pipeline runs are this controller; `<dd-pipeline-editor>` takes it as `controller` and drives it
+  from its run bar (`pipelineRunBarStatus` is that bar's status badge, framework-free).
 - **The stylesheets** - `styles.css` (the chat) and `pipeline.css` (the pipeline editor): plain
   CSS, `awr-` classes and `--awr-*` custom properties, light and dark, with soft motion built in
   (see [Motion](#motion)) and skins switched at run time (see [Skins](#skins)).

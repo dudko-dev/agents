@@ -17,6 +17,7 @@ import {
   type PipelineValidation,
 } from '@dudko.dev/agent-web'
 import { errMessage } from '../util.js'
+import type { PipelineLabels } from './labels.js'
 import {
   createInitialPipelineState,
   pipelineStateReducer,
@@ -197,9 +198,10 @@ export const createPipelineRunController = (
       }
     }
   }
-  const dispatch = (action: PipelineAction): void => {
+  /** Folds the actions in one go: the listeners hear once, of where they lead. */
+  const dispatch = (...actions: PipelineAction[]): void => {
     if (disposed) return
-    const next = pipelineStateReducer(state, action)
+    const next = actions.reduce(pipelineStateReducer, state)
     if (next === state) return
     state = next
     changed()
@@ -269,6 +271,9 @@ export const createPipelineRunController = (
     abort = aborter
     const talk = createPipelineControl()
     control = talk
+    // The run's end (`pipeline.finished`) is folded together with its result: a view must never
+    // see a run that is done and has no answer yet (the answer comes with the result).
+    let finished: PipelineAction | undefined
     try {
       const key = [
         def,
@@ -315,15 +320,17 @@ export const createPipelineRunController = (
         ...(runOptions?.start ? { start: runOptions.start } : {}),
         onEvent: (event) => {
           // The host's clock, for the visits' times (the reducer has none of its own).
-          dispatch({ type: 'event', event, at: Date.now() })
+          const action: PipelineAction = { type: 'event', event, at: Date.now() }
+          if (event.type === 'pipeline.finished') finished = action
+          else dispatch(action)
           if (!disposed) options.onEvent?.(event)
         },
       })
       if (!disposed) result = done
-      dispatch({ type: 'run.result', result: done })
+      dispatch(...(finished ? [finished] : []), { type: 'run.result', result: done })
       return done
     } catch (err) {
-      dispatch({
+      dispatch(...(finished ? [finished] : []), {
         type: 'run.error',
         error: errMessage(err),
         nodeId: err instanceof PipelineNodeError ? err.nodeId : undefined,
@@ -421,4 +428,44 @@ export const createPipelineRunController = (
     resume,
     send,
   }
+}
+
+/** The tone of the run bar's status pill: one of the design system's status badges. */
+export type PipelineRunTone =
+  'idle' | 'running' | 'pausing' | 'paused' | 'done' | 'failed' | 'stopped' | 'limit'
+
+/** What the run bar's status pill shows: its tone (`awr-pipeline__status--<tone>`) and its text. */
+export interface PipelineRunBarStatus {
+  tone: PipelineRunTone
+  text: string
+}
+
+/**
+ * The run bar's status pill for a run: Running, Pausing (the steps at work finish first), Paused
+ * before the held steps (by name), Finished, Failed, Stopped, Stopped at a limit; `undefined` before
+ * the first run. Framework-free: the React editor (and so `<dd-pipeline-editor>`) draws it.
+ */
+export const pipelineRunBarStatus = (
+  run: Pick<PipelineUiState, 'status'> &
+    Partial<Pick<PipelineUiState, 'capped' | 'runs'>> & {
+      paused?: boolean
+      held?: readonly string[]
+    },
+  labels: Pick<PipelineLabels, 'runStatus' | 'limitStatus' | 'pausing' | 'pausedBefore'>,
+  nameOf: (nodeId: string) => string = (id) => id,
+): PipelineRunBarStatus | undefined => {
+  if (run.status === 'idle') return undefined
+  if (run.status === 'running' && run.paused) {
+    const held = run.held ?? []
+    return held.length
+      ? { tone: 'paused', text: labels.pausedBefore(held.map(nameOf).join(', ')) }
+      : { tone: 'pausing', text: labels.pausing }
+  }
+  if (run.capped && run.status !== 'running') {
+    return {
+      tone: 'limit',
+      text: run.status === 'done' ? labels.limitStatus : labels.runStatus[run.status],
+    }
+  }
+  return { tone: run.status, text: labels.runStatus[run.status] }
 }

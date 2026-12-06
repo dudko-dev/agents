@@ -150,6 +150,19 @@ export interface PipelineLabels {
   run: string
   stop: string
   fixErrorsFirst: string
+  /** The run bar (its group's name). */
+  runBar: string
+  /** Hold the run before its next step. */
+  pause: string
+  /** Let the held steps start (with the note, when there is one). */
+  resume: string
+  /** The note field shown while a run is paused: a message to the steps that start next. */
+  runNote: string
+  runNotePlaceholder: string
+  /** The run bar's status while the steps at work finish before the pause. */
+  pausing: string
+  /** The run bar's status at the pause: the held steps by name. */
+  pausedBefore: (names: string) => string
   runStatus: Record<PipelineRunStatus, string>
   stoppedBy: Record<PipelineStop, string>
   /** The summary's status when a cap ended or cut the run (instead of `runStatus.done`). */
@@ -349,6 +362,13 @@ export const defaultPipelineLabels: PipelineLabels = {
   run: 'Run',
   stop: 'Stop',
   fixErrorsFirst: 'Fix the errors before running.',
+  runBar: 'Run the pipeline',
+  pause: 'Pause',
+  resume: 'Resume',
+  runNote: 'Message to the run',
+  runNotePlaceholder: 'A note for the next steps',
+  pausing: 'Pausing…',
+  pausedBefore: (names) => `Paused before ${names}`,
   runStatus: {
     idle: 'Not run yet',
     running: 'Running…',

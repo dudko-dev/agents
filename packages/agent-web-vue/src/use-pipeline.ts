@@ -55,6 +55,12 @@ export interface UsePipelineReturn extends PipelineRunActions {
   validation: ComputedRef<PipelineValidation>
   /** What the last finished run returned. */
   result: ComputedRef<PipelineResult | undefined>
+  /**
+   * The controller underneath, once it is made (`onBeforeMount`; `undefined` on the server): what
+   * `<dd-pipeline-editor>`'s `controller` takes, for its run bar - Run / Stop, Pause / Resume with a
+   * note, the run's status - and its results.
+   */
+  controller: Readonly<ShallowRef<PipelineRunController | undefined>>
 }
 
 /** Whether this runs where there is no page: a server render, a test without a DOM. */
@@ -88,6 +94,7 @@ export const usePipeline = (
 
   const state = shallowRef<PipelineRunSnapshot>(createInitialPipelineRunSnapshot(definitionOf()))
   let controller: PipelineRunController | undefined
+  const controllerRef = shallowRef<PipelineRunController | undefined>(undefined)
   let disposed = false
   let unsubscribe = (): void => {}
 
@@ -95,6 +102,7 @@ export const usePipeline = (
     if (disposed || controller) return
     const made = createPipelineRunController(definitionOf(), optionsOf())
     controller = made
+    controllerRef.value = made
     // A shallowRef set to the same object triggers nothing: no update without a change.
     const read = (): void => {
       state.value = made.getSnapshot()
@@ -146,6 +154,9 @@ export const usePipeline = (
     held: computed(() => state.value.held),
     validation: computed(() => state.value.validation),
     result: computed(() => state.value.result),
+    controller: shallowReadonly(controllerRef) as Readonly<
+      ShallowRef<PipelineRunController | undefined>
+    >,
     ...actions,
   }
 }

@@ -78,8 +78,8 @@ export interface PipelineStore extends Readable<PipelineRunSnapshot>, PipelineRu
  *   import { createPipeline } from '@dudko.dev/agent-web-svelte/pipeline'
  *   const pipeline = createPipeline(definition, { base: { model, credentials } })
  * </script>
- * <dd-pipeline-editor value={definition} state={$pipeline}></dd-pipeline-editor>
- * <button onclick={() => pipeline.run('Write the notes')}>Run</button>
+ * <!-- The editor's run bar drives it: Run / Stop, Pause / Resume with a note. -->
+ * <dd-pipeline-editor value={definition} controller={pipeline}></dd-pipeline-editor>
  * ```
  */
 export const createPipeline = (

@@ -242,33 +242,27 @@ import { base, tools, saved } from './pipeline-setup' // { model, credentials },
 
 const definition = shallowRef<PipelineDefinition>(saved)
 const pipeline = usePipeline(definition, { base, tools })
-const note = shallowRef('')
 </script>
 
 <template>
   <dd-pipeline-editor
-    style="height: 520px"
+    style="height: 600px"
     :value.prop="definition"
-    :state.prop="pipeline.state.value"
+    :controller.prop="pipeline.controller.value"
     @dd-pipeline-change="definition = $event.detail.value"
   />
-  <button :disabled="pipeline.isRunning.value" @click="pipeline.run('Write the release notes')">Run</button>
-  <button v-if="pipeline.isRunning.value && !pipeline.paused.value" @click="pipeline.pause()">Pause</button>
-  <template v-if="pipeline.paused.value">
-    <input v-model="note" aria-label="A note for the next step" />
-    <button @click="pipeline.resume(note)">Resume</button>
-  </template>
-  <button v-if="pipeline.isRunning.value" @click="pipeline.stop()">Stop</button>
-  <p>{{ pipeline.status.value }} {{ pipeline.held.value.join(', ') }}</p>
-  <pre v-if="pipeline.result.value">{{ pipeline.result.value.text }}</pre>
 </template>
 ```
 
 (with `isCustomElement: (tag) => tag.startsWith('dd-')` in the Vue plugin's
-`template.compilerOptions`). Bind `value` and `state` as properties (`.prop`): they are objects.
-The element draws the run on its cards - each node's status, the edges that fired, what its
-agent is doing - from `state`; it runs nothing itself (no run bar): your buttons call the
-methods. `dd-pipeline-change` carries the edited definition; `dd-pipeline-select` the selection.
+`template.compilerOptions`). Bind `value` and `controller` as properties (`.prop`): they are
+objects. Given the controller, the element has its run bar - the request and Run / Stop, Pause /
+Resume with a note for the steps that start next ("Message to the run"), the run's status badge
+(Running, Pausing, Paused before the held steps, Finished, Failed, Stopped) - the live cards (each
+node's status, the edges that fired, what its agent is doing) and the results, in the design
+system's styles, light and dark, down to a phone. There is nothing of the run to build yourself;
+the refs and methods below are there for a view of your own around it. `dd-pipeline-change`
+carries the edited definition; `dd-pipeline-select` the selection.
 Its other properties (`models`, `skills`, `tools`, `mcpServers` - what the inspector offers -,
 `labels`, `options`, `theme`, `read-only`) are in
 [its README](https://agent.dudko.dev/docs/element/#the-pipeline-editor-dd-pipeline-editor).
@@ -292,6 +286,7 @@ agents live while they do.
 | `pause()` / `resume(note?)` | Hold before the next step; let it go, `note` under its request for that visit |
 | `send(text, nodeId?)` | A message to the steps at work (or one node's); `false` when none took it |
 | `reset()` | Forget the last run |
+| `controller` | `ShallowRef<PipelineRunController \| undefined>`: the controller underneath, once made (not on the server) - what `<dd-pipeline-editor>`'s `controller` takes |
 
 The same lifecycle as `useAgent`: made in `onBeforeMount` (never on the server) or at once in an
 `effectScope` with a `window`; until then the initial snapshot and methods that do nothing;

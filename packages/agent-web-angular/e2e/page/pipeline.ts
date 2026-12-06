@@ -1,8 +1,8 @@
 // The TEST-ONLY Angular page of the pipeline: `injectPipeline` (this package's BUILT `dist`,
 // `./pipeline`) shown in `<dd-pipeline-editor>` (the element's `./pipeline`, with
-// `CUSTOM_ELEMENTS_SCHEMA`): the definition as its `value`, the run's snapshot as its `state`, its
-// `dd-pipeline-change` back into the definition. A standalone component bootstrapped with JIT,
-// zone-less. The run is scripted (`runNode`): a node answers when the test calls
+// `CUSTOM_ELEMENTS_SCHEMA`): the definition as its `value`, the run's controller as its
+// `controller` (the editor's run bar drives it), its `dd-pipeline-change` back into the
+// definition. A standalone component bootstrapped with JIT, zone-less. The run is scripted (`runNode`): a node answers when the test calls
 // `window.finish(id)`; `window.requests` keeps what each node was asked.
 import '@angular/compiler'
 import '@dudko.dev/agent-web-element/pipeline'
@@ -55,23 +55,9 @@ const DEFINITION: PipelineDefinition = {
       <dd-pipeline-editor
         id="editor"
         [value]="definition()"
-        [state]="pipeline.state()"
+        [controller]="pipeline.controller"
         (dd-pipeline-change)="definition.set($any($event).detail.value)"
       ></dd-pipeline-editor>
-      <div class="bar">
-        <button id="run" [disabled]="pipeline.isRunning()" (click)="pipeline.run('Go')">Run</button>
-        <button id="pause" [disabled]="!pipeline.isRunning()" (click)="pipeline.pause()">
-          Pause
-        </button>
-        <input id="note" aria-label="Note" #note />
-        <button id="resume" [disabled]="!pipeline.paused()" (click)="pipeline.resume(note.value)">
-          Resume
-        </button>
-      </div>
-      <p id="status">{{ pipeline.status() }}</p>
-      <p id="paused">{{ pipeline.paused() ? 'paused' : '' }}</p>
-      <p id="held">{{ pipeline.held().join(',') }}</p>
-      <p id="answer">{{ pipeline.result()?.text ?? '' }}</p>
     </main>
   `,
 })
