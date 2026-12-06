@@ -394,4 +394,48 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Przygotowuję dźwięk…',
   readAloudCode: 'Tu jest blok kodu; nie jest czytany.',
   readAloudFailed: 'Nie udało się przeczytać na głos.',
+  'dm.title': 'Modele na tym urządzeniu',
+  'dm.size': 'Pobierz {size}',
+  'dm.sizeMemory': 'Pobieranie {size} · wymaga {memory} pamięci graficznej',
+  'dm.onDevice': 'Na urządzeniu',
+  'dm.partial': 'Pobrany częściowo',
+  'dm.licence': 'Jego licencja:',
+  'dm.licenceOnCard': 'przeczytaj ją na karcie modelu',
+  'dm.nonCommercial': 'Nie do użytku komercyjnego: jego licencja pozwala tylko na badania i ocenę.',
+  'dm.commercialLimited':
+    'Użytek komercyjny tylko dla organizacji z rocznym przychodem poniżej 10 milionów dolarów (według jego licencji).',
+  'dm.fitHeavy':
+    'Duży model dla tego urządzenia: na iPhonie lub urządzeniu z małą pamięcią przeglądarka może zamknąć kartę podczas jego działania. Najpierw wypróbuj go na czymś krótkim.',
+  'dm.fitTooBig': 'Za duży dla pamięci tego urządzenia.',
+  'dm.fitUnsupported': 'Ta przeglądarka nie może uruchamiać modeli na urządzeniu.',
+  'dm.download': 'Pobierz',
+  'dm.resume': 'Wznów pobieranie',
+  'dm.stop': 'Zatrzymaj pobieranie',
+  'dm.delete': 'Usuń model',
+  'dm.progressBytes': 'Pobieranie: {loaded} z {total}',
+  'dm.stopped':
+    'Zatrzymano. Pliki, które dotarły w całości, zostają: ponowne pobieranie zacznie od tego miejsca.',
+  'dm.failed': 'Pobieranie się nie zakończyło. Nic uszkodzonego nie zostaje - spróbuj ponownie.',
+  'dm.ready': 'Pobrano: {size} na tym urządzeniu.',
+  'dm.kept': 'Ta przeglądarka zachowa model, dopóki go nie usuniesz.',
+  'dm.mayEvict':
+    'Przeglądarka nie obiecała go zachować: gdy na urządzeniu zabraknie miejsca, może usunąć model - wtedy pobierz go tu ponownie.',
+  'dm.consentTitle': 'Pobrać {model}?',
+  'dm.consentLicence': 'Pobierając go, akceptujesz licencję modelu:',
+  'dm.consentOk': 'Pobierz {size}',
+  'dm.deleteAsk': 'Usunąć {model} z tego urządzenia? Ponowne pobranie pobierze wszystko od nowa.',
+  'dm.showAll': 'Pokaż wszystkie modele',
+  'dm.progress': 'Pobieranie: {percent}%',
+  'dm.fitUnknown':
+    'Ta przeglądarka nie podaje, ile pamięci ma urządzenie: model może się nie zmieścić.',
+  'dm.consentText':
+    'Zostanie pobrane {size} i zachowane w tej przeglądarce na tym urządzeniu - przy połączeniu z limitem zużywa to dane. Możesz go tu usunąć w każdej chwili.',
+  'dm.consentFrom': 'Skąd: {hosts}.',
+  'dm.total': 'Na tym urządzeniu: {size}',
+  'dm.overLimit':
+    'Modele na tym urządzeniu zajmują {total} - więcej niż {limit}. Przeglądarka może je usunąć, gdy zabraknie miejsca; usuń te, których nie używasz.',
+  'dm.overLimitAfter':
+    'Z tym modelem modele na urządzeniu zajmowałyby {total} - więcej niż {limit}. Sprawdź, czy urządzenie ma miejsce.',
+  'dm.showFewer': 'Pokaż mniej modeli',
+  'dm.selected': 'Wybrany',
 }

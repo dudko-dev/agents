@@ -139,6 +139,22 @@ export const SAMPLES: Record<string, Args[]> = {
     ...COUNTS.map((n) => ['run', n, n]),
   ],
   htmlScripts: [[true], [false]],
+  'deviceModels.bytes': [...BYTES, 423937664, 1073741823, 1073741824, 2367117312, 5368709120].map(
+    (n) => [n],
+  ),
+  'deviceModels.size': text,
+  'deviceModels.sizeMemory': [[S, '2 GB']],
+  'deviceModels.progress': [[0], [40], [100]],
+  'deviceModels.progressBytes': [['1 MB', S]],
+  'deviceModels.ready': [[S, '2 GB']],
+  'deviceModels.consentTitle': text,
+  'deviceModels.consentText': text,
+  'deviceModels.consentFrom': text,
+  'deviceModels.consentOk': text,
+  'deviceModels.deleteAsk': [[S, '2 GB']],
+  'deviceModels.total': text,
+  'deviceModels.overLimit': [['5.1 GB', S]],
+  'deviceModels.overLimitAfter': [['5.1 GB', S]],
 }
 
 /**

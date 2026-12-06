@@ -56,8 +56,8 @@
   }
 }
 
-/* The editor wears the same palette. */
-:root :where(.awr-pipeline) {
+/* The editor and the models on this device wear the same palette. */
+:root :where(.awr-pipeline, .awr-dm) {
   --awr-bg: var(--c-surface);
   --awr-fg: var(--c-text);
   --awr-muted: var(--c-text-muted);

@@ -344,4 +344,47 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Forbereder lyden …',
   readAloudCode: 'Her er en kodeblok; den læses ikke op.',
   readAloudFailed: 'Det kunne ikke læses op.',
+  'dm.title': 'Modeller på denne enhed',
+  'dm.size': 'Hent {size}',
+  'dm.sizeMemory': 'Hent {size} · kræver {memory} grafikhukommelse',
+  'dm.onDevice': 'På enheden',
+  'dm.partial': 'Delvist hentet',
+  'dm.licence': 'Dens licens:',
+  'dm.licenceOnCard': 'læs den på modellens kort',
+  'dm.nonCommercial': 'Ikke til kommerciel brug: dens licens tillader kun forskning og evaluering.',
+  'dm.commercialLimited':
+    'Kommerciel brug kun for organisationer med under 10 millioner dollars i årlig omsætning (ifølge licensen).',
+  'dm.fitHeavy':
+    'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
+  'dm.fitTooBig': 'For stor til denne enheds hukommelse.',
+  'dm.fitUnsupported': 'Denne browser kan ikke køre modeller på enheden.',
+  'dm.download': 'Hent',
+  'dm.resume': 'Fortsæt hentningen',
+  'dm.stop': 'Stop hentningen',
+  'dm.delete': 'Slet modellen',
+  'dm.progressBytes': 'Henter: {loaded} af {total}',
+  'dm.stopped': 'Stoppet. Filerne, der kom hele, er gemt: en ny hentning fortsætter derfra.',
+  'dm.failed': 'Hentningen blev ikke færdig. Intet ødelagt er gemt - prøv igen.',
+  'dm.ready': 'Hentet: {size} på denne enhed.',
+  'dm.kept': 'Denne browser beholder modellen, til du sletter den.',
+  'dm.mayEvict':
+    'Browseren lovede ikke at beholde den: når enheden mangler plads, kan den slette modellen - hent den så her igen.',
+  'dm.consentTitle': 'Hent {model}?',
+  'dm.consentLicence': 'Ved at hente den accepterer du modellens licens:',
+  'dm.consentOk': 'Hent {size}',
+  'dm.deleteAsk': 'Slet {model} fra denne enhed? At hente den igen henter det hele igen.',
+  'dm.showAll': 'Vis alle modeller',
+  'dm.progress': 'Henter: {percent} %',
+  'dm.fitUnknown':
+    'Denne browser oplyser ikke, hvor meget hukommelse enheden har: modellen passer måske ikke.',
+  'dm.consentText':
+    '{size} bliver hentet og gemt i denne browser på denne enhed - på en forbindelse med datagrænse koster det data. Du kan slette den her når som helst.',
+  'dm.consentFrom': 'Fra: {hosts}.',
+  'dm.total': 'På denne enhed: {size}',
+  'dm.overLimit':
+    'Modellerne på denne enhed fylder {total} - mere end {limit}. Browseren kan slette dem, når pladsen slipper op; slet dem, du ikke bruger.',
+  'dm.overLimitAfter':
+    'Med denne ville modellerne på enheden fylde {total} - mere end {limit}. Tjek, at enheden har plads.',
+  'dm.showFewer': 'Vis færre modeller',
+  'dm.selected': 'Valgt',
 }

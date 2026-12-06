@@ -38,7 +38,7 @@ app with a single hook and (optionally) a set of pre-styled components:
   [docs/chat.md](docs/chat.md#talking-to-the-agent-while-it-works).
 - 🧩 **Building blocks** — `<AgentComposer>`, `<MessageList>`, `<StepList>`,
   `<ToolApprovalPrompt>`, `<ElicitationPrompt>`, `<ApprovalModeSwitch>`, `<ChatHistoryList>`, `<FilesPanel>`,
-  `<LearnedSkills>`, `<MemoryCard>`, `<ContextMeter>`, `<PlanView>`, `<ModelLoadBar>`, `<UsageBadge>`, `<ApiKeyForm>`; hooks `useChatHistory`,
+  `<LearnedSkills>`, `<MemoryCard>`, `<ContextMeter>`, `<PlanView>`, `<ModelLoadBar>`, `<DeviceModels>`, `<UsageBadge>`, `<ApiKeyForm>`; hooks `useChatHistory`,
   `useVirtualFiles`, `useSpeechToText`, `useFollowScroll` (a transcript that follows the answer and leaves a reader where they are); MCP hooks `useMcp` / `useMcpServers` live in
   [`@dudko.dev/agent-web-react/mcp`](#mcp-hooks-live-in-their-own-subpath).
 - 📏 **A limit on the message box** — `longText: { maxInputChars: 4000 }` (composer; off by
@@ -1023,6 +1023,7 @@ use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 | `<ContextMeter>` | Tokens by kind, budget bar, last compaction, Compact. |
 | `<PlanView>` | A plan's reasoning + step list. |
 | `<ModelLoadBar>` | WebLLM download/init progress. |
+| `<DeviceModels>` | "Models on this device": the models your page can run in the browser (WebLLM, transformers.js - yours to run; this package imports neither) with their size, licence and fit for this device, what is on the device, and the total - warned past 5 GB (`limitBytes`). Download opens a consent in the row (the size, where from, the licence, the total with it); only its confirm calls `onDownload`. Then the progress with Stop, Delete (asked first), whether the browser keeps the files. `models`, `statuses`, `selected`, `onDownload`, `onStop`, `onDelete`, `onConsentOpen`, `canConfirm`, `hosts`, `extraBytes`, `limitBytes`, `labels` (`deviceModels`), `show*`, `lead`, `notice`, `renderRowExtra`, `renderRowActions`, `renderConsentExtra`, `theme`. The view model is the ui package's `deviceModelsView`. See [docs/chat.md](docs/chat.md#models-on-this-device). |
 | `<UsageBadge>` | Compact token readout; media and decision calls when there were some (`showCalls`). |
 | `<ApiKeyForm>` | BYOK key entry that writes to the encrypted vault. |
 | `<Composer>` | The minimal textarea + send/stop (kept for existing apps). |

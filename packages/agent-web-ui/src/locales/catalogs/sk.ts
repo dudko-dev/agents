@@ -388,4 +388,47 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Pripravujem zvuk…',
   readAloudCode: 'Tu je blok kódu; nečíta sa.',
   readAloudFailed: 'Nepodarilo sa to prečítať nahlas.',
+  'dm.title': 'Modely v tomto zariadení',
+  'dm.size': 'Stiahnuť {size}',
+  'dm.sizeMemory': 'Stiahnutie {size} · potrebuje {memory} grafickej pamäte',
+  'dm.onDevice': 'V zariadení',
+  'dm.partial': 'Čiastočne stiahnuté',
+  'dm.licence': 'Jeho licencia:',
+  'dm.licenceOnCard': 'prečítajte si ju na karte modelu',
+  'dm.nonCommercial': 'Nie na komerčné použitie: jeho licencia dovoľuje len výskum a hodnotenie.',
+  'dm.commercialLimited':
+    'Komerčné použitie len pre organizácie s ročným obratom pod 10 miliónov dolárov (podľa jeho licencie).',
+  'dm.fitHeavy':
+    'Veľký model pre toto zariadenie: na iPhone alebo zariadení s malou pamäťou môže prehliadač kartu počas behu zavrieť. Skúste ho najprv na niečom krátkom.',
+  'dm.fitTooBig': 'Príliš veľký pre pamäť tohto zariadenia.',
+  'dm.fitUnsupported': 'Tento prehliadač nedokáže spúšťať modely v zariadení.',
+  'dm.download': 'Stiahnuť',
+  'dm.resume': 'Pokračovať v sťahovaní',
+  'dm.stop': 'Zastaviť sťahovanie',
+  'dm.delete': 'Odstrániť model',
+  'dm.progressBytes': 'Sťahovanie: {loaded} z {total}',
+  'dm.stopped': 'Zastavené. Súbory, ktoré prišli celé, zostávajú: ďalšie sťahovanie nadviaže.',
+  'dm.failed': 'Sťahovanie sa nedokončilo. Nič poškodené sa neuchováva - skúste to znova.',
+  'dm.ready': 'Stiahnuté: {size} v tomto zariadení.',
+  'dm.kept': 'Tento prehliadač si model ponechá, kým ho neodstránite.',
+  'dm.mayEvict':
+    'Prehliadač nesľúbil, že si ho ponechá: keď zariadeniu dôjde miesto, môže model odstrániť - potom si ho tu stiahnite znova.',
+  'dm.consentTitle': 'Stiahnuť {model}?',
+  'dm.consentLicence': 'Stiahnutím prijímate licenciu modelu:',
+  'dm.consentOk': 'Stiahnuť {size}',
+  'dm.deleteAsk': 'Odstrániť {model} z tohto zariadenia? Nové stiahnutie stiahne všetko znova.',
+  'dm.showAll': 'Zobraziť všetky modely',
+  'dm.progress': 'Sťahovanie: {percent} %',
+  'dm.fitUnknown':
+    'Tento prehliadač neuvádza, koľko pamäte má zariadenie: model sa nemusí zmestiť.',
+  'dm.consentText':
+    'Stiahne sa {size} a uloží sa v tomto prehliadači na tomto zariadení - na meranom pripojení to stojí dáta. Kedykoľvek ho tu môžete odstrániť.',
+  'dm.consentFrom': 'Odkiaľ: {hosts}.',
+  'dm.total': 'Na tomto zariadení: {size}',
+  'dm.overLimit':
+    'Modely na tomto zariadení zaberajú {total} - viac ako {limit}. Prehliadač ich môže odstrániť, keď dôjde miesto; odstráňte tie, ktoré nepoužívate.',
+  'dm.overLimitAfter':
+    'S týmto modelom by modely na zariadení zaberali {total} - viac ako {limit}. Overte, či má zariadenie miesto.',
+  'dm.showFewer': 'Zobraziť menej modelov',
+  'dm.selected': 'Zvolené',
 }

@@ -359,4 +359,51 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Audio wordt voorbereid…',
   readAloudCode: 'Hier staat een codeblok; dat wordt niet voorgelezen.',
   readAloudFailed: 'Het kon niet worden voorgelezen.',
+  'dm.title': 'Modellen op dit apparaat',
+  'dm.size': '{size} downloaden',
+  'dm.sizeMemory': 'Download {size} · heeft {memory} grafisch geheugen nodig',
+  'dm.onDevice': 'Op het apparaat',
+  'dm.partial': 'Gedeeltelijk gedownload',
+  'dm.licence': 'De licentie:',
+  'dm.licenceOnCard': 'lees die op de modelkaart',
+  'dm.nonCommercial':
+    'Niet voor commercieel gebruik: de licentie staat alleen onderzoek en evaluatie toe.',
+  'dm.commercialLimited':
+    'Commercieel gebruik alleen voor organisaties met minder dan 10 miljoen dollar jaaromzet (volgens de licentie).',
+  'dm.fitHeavy':
+    'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
+  'dm.fitTooBig': 'Te groot voor het geheugen van dit apparaat.',
+  'dm.fitUnsupported': 'Deze browser kan geen modellen op het apparaat draaien.',
+  'dm.download': 'Downloaden',
+  'dm.resume': 'Download hervatten',
+  'dm.stop': 'Download stoppen',
+  'dm.delete': 'Model verwijderen',
+  'dm.progressBytes': 'Downloaden: {loaded} van {total}',
+  'dm.stopped':
+    'Gestopt. De bestanden die heel zijn aangekomen blijven bewaard: opnieuw downloaden gaat daar verder.',
+  'dm.failed':
+    'Het downloaden is niet afgerond. Er blijft niets beschadigds achter - probeer het opnieuw.',
+  'dm.ready': 'Gedownload: {size} op dit apparaat.',
+  'dm.kept': 'Deze browser bewaart het model tot je het verwijdert.',
+  'dm.mayEvict':
+    'De browser heeft niet beloofd het te bewaren: als het apparaat te weinig ruimte heeft, kan hij het model verwijderen - download het dan hier opnieuw.',
+  'dm.consentTitle': '{model} downloaden?',
+  'dm.consentLicence': 'Door het te downloaden ga je akkoord met de licentie van het model:',
+  'dm.consentOk': '{size} downloaden',
+  'dm.deleteAsk':
+    '{model} van dit apparaat verwijderen? Opnieuw downloaden haalt alles opnieuw op.',
+  'dm.showAll': 'Alle modellen tonen',
+  'dm.progress': 'Downloaden: {percent}%',
+  'dm.fitUnknown':
+    'Deze browser zegt niet hoeveel geheugen het apparaat heeft: het past misschien niet.',
+  'dm.consentText':
+    '{size} wordt gedownload en bewaard in deze browser op dit apparaat - op een verbinding met een databundel kost dat data. Je kunt het hier altijd verwijderen.',
+  'dm.consentFrom': 'Van: {hosts}.',
+  'dm.total': 'Op dit apparaat: {size}',
+  'dm.overLimit':
+    'De modellen op dit apparaat nemen {total} in - meer dan {limit}. De browser kan ze verwijderen als de ruimte opraakt; verwijder de modellen die je niet gebruikt.',
+  'dm.overLimitAfter':
+    'Met dit model zouden de modellen op het apparaat {total} innemen - meer dan {limit}. Controleer of het apparaat ruimte heeft.',
+  'dm.showFewer': 'Minder modellen tonen',
+  'dm.selected': 'Gekozen',
 }

@@ -15,6 +15,12 @@ const bytes = (n: number): string =>
       ? `${(n / 1024).toFixed(1).replace('.', ',')} KB`
       : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`
 
+/** A model's size: MB, then GB with one decimal (1,024 per step), the decimal comma. */
+const modelSize = (n: number): string =>
+  n < 1024 ** 3
+    ? `${Math.round(n / 1024 / 1024)} MB`
+    : `${(n / 1024 ** 3).toFixed(1).replace('.', ',')} GB`
+
 /** The scope of a compaction, as the core names it (`history`, `trace`, `tool-results`). */
 const scopeName = (names: Record<string, string>, scope: string): string => names[scope] ?? scope
 
@@ -560,6 +566,51 @@ export const ES_LABELS: AgentLabels = {
   skillConsentAlways: 'Siempre para este servidor',
   skillConsentDeny: 'Denegar',
   skillConsentDeclined: 'el usuario rechazó la habilidad',
+  deviceModels: {
+    title: 'Modelos en este dispositivo',
+    bytes: modelSize,
+    size: (size) => `Descarga de ${size}`,
+    sizeMemory: (size, memory) => `Descarga de ${size} · necesita ${memory} de memoria`,
+    onDevice: 'En el dispositivo',
+    partial: 'Descargado en parte',
+    selected: 'Elegido',
+    licence: 'Licencia:',
+    licenceOnCard: 'en la ficha del modelo',
+    nonCommercial: 'No para uso comercial: su licencia solo permite investigación y evaluación.',
+    commercialLimited: 'Su licencia limita el uso comercial.',
+    fitHeavy:
+      'Un modelo grande para este dispositivo: puede ir lento o el navegador puede cerrar la pestaña.',
+    fitUnknown: 'Este navegador no dice cuánta memoria tiene el dispositivo: puede que no quepa.',
+    fitTooBig: 'Demasiado grande para la memoria de este dispositivo.',
+    fitUnsupported: 'Este navegador no puede ejecutar este modelo en el dispositivo.',
+    download: 'Descargar',
+    resume: 'Continuar la descarga',
+    stop: 'Detener la descarga',
+    delete: 'Eliminar el modelo',
+    cancel: 'Cancelar',
+    progress: (percent) => `Descargando: ${percent} %`,
+    progressBytes: (loaded, total) => `Descargando: ${loaded} de ${total}`,
+    stopped:
+      'Detenido. Los archivos que llegaron enteros se conservan: la descarga sigue desde ahí.',
+    failed: 'La descarga no terminó. Inténtelo de nuevo.',
+    ready: (_model, size) => `Descargado: ${size} en este dispositivo.`,
+    kept: 'Este navegador conserva el modelo hasta que lo elimine.',
+    mayEvict: 'Este navegador no prometió conservarlo: puede borrarlo si falta espacio.',
+    consentTitle: (model) => `¿Descargar ${model}?`,
+    consentText: (size) =>
+      `Se descargarán ${size} y se guardarán en este navegador, en este dispositivo; con datos móviles, consume datos. Puede eliminarlo aquí cuando quiera.`,
+    consentFrom: (hosts) => `Desde: ${hosts}.`,
+    consentLicence: 'Al descargarlo acepta su licencia:',
+    consentOk: (size) => `Descargar ${size}`,
+    deleteAsk: (model, size) => `¿Eliminar ${model} (${size}) de este dispositivo?`,
+    total: (size) => `En este dispositivo: ${size}`,
+    overLimit: (total, limit) =>
+      `Los modelos de este dispositivo ocupan ${total}, más de ${limit}. El navegador puede borrarlos si falta espacio; elimine los que no use.`,
+    overLimitAfter: (total, limit) =>
+      `Con este, los modelos del dispositivo ocuparían ${total}, más de ${limit}. Compruebe que haya espacio.`,
+    showAll: 'Mostrar todos los modelos',
+    showFewer: 'Mostrar menos modelos',
+  },
 }
 
 /** The same, in German (formal "Sie" where the visitor is addressed). */
@@ -1107,6 +1158,54 @@ export const DE_LABELS: AgentLabels = {
   skillConsentAlways: 'Immer für diesen Server',
   skillConsentDeny: 'Ablehnen',
   skillConsentDeclined: 'der Nutzer hat den Skill abgelehnt',
+  deviceModels: {
+    title: 'Modelle auf diesem Gerät',
+    bytes: modelSize,
+    size: (size) => `Download ${size}`,
+    sizeMemory: (size, memory) => `Download ${size} · braucht ${memory} Speicher`,
+    onDevice: 'Auf dem Gerät',
+    partial: 'Teilweise geladen',
+    selected: 'Ausgewählt',
+    licence: 'Lizenz:',
+    licenceOnCard: 'auf der Modellkarte',
+    nonCommercial:
+      'Nicht für kommerzielle Nutzung: die Lizenz erlaubt nur Forschung und Evaluierung.',
+    commercialLimited: 'Die Lizenz schränkt die kommerzielle Nutzung ein.',
+    fitHeavy:
+      'Ein großes Modell für dieses Gerät: es kann langsam sein, oder der Browser schließt den Tab.',
+    fitUnknown:
+      'Dieser Browser sagt nicht, wie viel Speicher das Gerät hat: es passt vielleicht nicht.',
+    fitTooBig: 'Zu groß für den Speicher dieses Geräts.',
+    fitUnsupported: 'Dieser Browser kann dieses Modell nicht auf dem Gerät ausführen.',
+    download: 'Herunterladen',
+    resume: 'Download fortsetzen',
+    stop: 'Download stoppen',
+    delete: 'Modell löschen',
+    cancel: 'Abbrechen',
+    progress: (percent) => `Wird geladen: ${percent} %`,
+    progressBytes: (loaded, total) => `Wird geladen: ${loaded} von ${total}`,
+    stopped:
+      'Gestoppt. Vollständig geladene Dateien bleiben: der nächste Download macht dort weiter.',
+    failed: 'Der Download wurde nicht fertig. Versuchen Sie es noch einmal.',
+    ready: (_model, size) => `Geladen: ${size} auf diesem Gerät.`,
+    kept: 'Dieser Browser behält das Modell, bis Sie es löschen.',
+    mayEvict:
+      'Dieser Browser hat nicht zugesagt, es zu behalten: bei wenig Platz kann er es löschen.',
+    consentTitle: (model) => `${model} herunterladen?`,
+    consentText: (size) =>
+      `${size} werden heruntergeladen und in diesem Browser auf diesem Gerät gespeichert - bei einer getakteten Verbindung kostet das Datenvolumen. Sie können es hier jederzeit löschen.`,
+    consentFrom: (hosts) => `Von: ${hosts}.`,
+    consentLicence: 'Mit dem Download akzeptieren Sie seine Lizenz:',
+    consentOk: (size) => `${size} herunterladen`,
+    deleteAsk: (model, size) => `${model} (${size}) von diesem Gerät löschen?`,
+    total: (size) => `Auf diesem Gerät: ${size}`,
+    overLimit: (total, limit) =>
+      `Die Modelle auf diesem Gerät belegen ${total} - mehr als ${limit}. Der Browser kann sie bei wenig Platz löschen; löschen Sie, was Sie nicht nutzen.`,
+    overLimitAfter: (total, limit) =>
+      `Mit diesem würden die Modelle auf dem Gerät ${total} belegen - mehr als ${limit}. Prüfen Sie, ob genug Platz ist.`,
+    showAll: 'Alle Modelle zeigen',
+    showFewer: 'Weniger Modelle zeigen',
+  },
 }
 
 /** The label set of a chat language; English is the library's own defaults. */

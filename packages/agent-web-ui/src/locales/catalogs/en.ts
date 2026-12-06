@@ -349,4 +349,47 @@ export const catalog = {
   readAloudLoading: 'Preparing the audio…',
   readAloudCode: 'Here is a code block; it is not read out.',
   readAloudFailed: 'It could not be read aloud.',
+  'dm.title': 'Models on this device',
+  'dm.size': 'Download {size}',
+  'dm.sizeMemory': 'Download {size} · needs {memory} of graphics memory',
+  'dm.onDevice': 'On the device',
+  'dm.partial': 'Partly downloaded',
+  'dm.licence': 'Its licence:',
+  'dm.licenceOnCard': 'read it on the model’s card',
+  'dm.nonCommercial': 'Not for commercial use: its licence allows research and evaluation only.',
+  'dm.commercialLimited':
+    'Commercial use only for organisations under $10 million in annual revenue (its licence).',
+  'dm.fitHeavy':
+    'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
+  'dm.fitTooBig': 'Too large for this device’s memory.',
+  'dm.fitUnsupported': 'This browser cannot run models on the device.',
+  'dm.download': 'Download',
+  'dm.resume': 'Continue the download',
+  'dm.stop': 'Stop the download',
+  'dm.delete': 'Delete the model',
+  'dm.progressBytes': 'Downloading: {loaded} of {total}',
+  'dm.stopped':
+    'Stopped. The files that arrived whole are kept: downloading again goes on from there.',
+  'dm.failed': 'The download did not finish. Nothing broken is kept - try again.',
+  'dm.ready': 'Downloaded: {size} on this device.',
+  'dm.kept': 'This browser keeps the model until you delete it.',
+  'dm.mayEvict':
+    'This browser did not promise to keep it: when the device runs short of space it may delete the model - then download it here again.',
+  'dm.consentTitle': 'Download {model}?',
+  'dm.consentLicence': 'By downloading it you accept the model’s licence:',
+  'dm.consentOk': 'Download {size}',
+  'dm.deleteAsk': 'Delete {model} from this device? Downloading it again fetches it all again.',
+  'dm.showAll': 'Show all models',
+  'dm.progress': 'Downloading: {percent}%',
+  'dm.fitUnknown': 'This browser does not say how much memory the device has: it may not fit.',
+  'dm.consentText':
+    '{size} will be downloaded and kept in this browser on this device - on a metered connection it costs data. You can delete it here at any time.',
+  'dm.consentFrom': 'From: {hosts}.',
+  'dm.total': 'On this device: {size}',
+  'dm.overLimit':
+    'The models on this device take {total} - more than {limit}. The browser may delete them when space runs short; delete the ones you do not use.',
+  'dm.overLimitAfter':
+    'With this one, the models on this device would take {total} - more than {limit}. Check that the device has room.',
+  'dm.showFewer': 'Show fewer models',
+  'dm.selected': 'Chosen',
 } satisfies Record<string, AgentLabelEntry>

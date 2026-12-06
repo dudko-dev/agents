@@ -315,11 +315,10 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   const row = page.locator('[data-provider="webllm"]')
   await expect(row.getByRole('button', { name: 'Remove, with its models' })).toBeVisible()
   await row.getByRole('button', { name: 'Models on this device' }).click()
-  page.once('dialog', (d) => void d.accept())
-  await page
-    .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
-    .getByRole('button', { name: 'Delete the model' })
-    .click()
+  const toDelete = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+  await toDelete.getByRole('button', { name: 'Delete the model' }).click()
+  // Asked first, in the row (the shared component's question).
+  await toDelete.getByTestId('device-delete-confirm').click()
   await expect(
     page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]').getByText('On the device'),
   ).toHaveCount(0)
@@ -350,18 +349,18 @@ test('"Show all": names, not ids; a licence that forbids or limits commercial us
   await page.getByRole('button', { name: 'Show all models' }).click()
   const all = page.getByTestId('device-all')
   // Every row by its name, never WebLLM's id; one build of each model for this GPU (16-bit here).
-  const names = await all.locator('.prow__name').allTextContents()
+  const names = await all.locator('.awr-dm__name').allTextContents()
   expect(names.length).toBeGreaterThan(50)
   expect(names.filter((n) => /MLC|q\d+f\d+/.test(n))).toEqual([])
   expect(new Set(names).size).toBe(names.length)
   await expect(all.locator('[data-device-model$="q4f32_1-MLC"]')).toHaveCount(0)
   const research = all.locator('[data-device-model="Qwen2.5-3B-Instruct-q4f16_1-MLC"]')
-  await expect(research.locator('.prow__name')).toHaveText('Qwen2.5 3B Instruct')
-  await expect(research.getByTestId('device-build')).toHaveText('4-bit')
+  await expect(research.locator('.awr-dm__name')).toHaveText('Qwen2.5 3B Instruct')
+  await expect(research.getByTestId('device-notes')).toHaveText('4-bit')
   await expect(
     all
       .locator('[data-device-model="Llama-3.1-8B-Instruct-q4f16_1-MLC-1k"]')
-      .getByTestId('device-build'),
+      .getByTestId('device-notes'),
   ).toHaveText('4-bit · a short memory: 1,024 tokens')
   await expect(research.getByTestId('device-commercial')).toHaveAttribute('data-commercial', 'no')
   await expect(research.getByTestId('device-commercial')).toHaveText(
@@ -748,11 +747,9 @@ test.describe('offline, after the app is updated', () => {
       await page.getByRole('button', { name: 'Settings' }).click()
       const row = page.locator('[data-provider="webllm"]')
       await row.getByRole('button', { name: 'Models on this device' }).click()
-      page.once('dialog', (d) => void d.accept())
-      await page
-        .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
-        .getByRole('button', { name: 'Delete the model' })
-        .click()
+      const toDelete = page.locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+      await toDelete.getByRole('button', { name: 'Delete the model' }).click()
+      await toDelete.getByTestId('device-delete-confirm').click()
       await expect.poll(workerKeptIn).toEqual([])
       // By the deletion itself: still the same version, no other update in between.
       expect(await ownCaches()).toEqual([`agent-app-shell-${NEXT}`])

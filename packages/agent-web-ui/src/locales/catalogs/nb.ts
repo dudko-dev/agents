@@ -346,4 +346,47 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Forbereder lyden …',
   readAloudCode: 'Her er en kodeblokk; den leses ikke opp.',
   readAloudFailed: 'Det kunne ikke leses høyt.',
+  'dm.title': 'Modeller på denne enheten',
+  'dm.size': 'Last ned {size}',
+  'dm.sizeMemory': 'Nedlasting {size} · trenger {memory} grafikkminne',
+  'dm.onDevice': 'På enheten',
+  'dm.partial': 'Delvis lastet ned',
+  'dm.licence': 'Lisensen:',
+  'dm.licenceOnCard': 'les den på modellens kort',
+  'dm.nonCommercial': 'Ikke for kommersiell bruk: lisensen tillater bare forskning og evaluering.',
+  'dm.commercialLimited':
+    'Kommersiell bruk bare for organisasjoner med under 10 millioner dollar i årlig omsetning (ifølge lisensen).',
+  'dm.fitHeavy':
+    'En stor modell for denne enheten: på en iPhone, eller en enhet med lite minne, kan nettleseren lukke fanen mens den kjører. Prøv den først på noe kort.',
+  'dm.fitTooBig': 'For stor for minnet på denne enheten.',
+  'dm.fitUnsupported': 'Denne nettleseren kan ikke kjøre modeller på enheten.',
+  'dm.download': 'Last ned',
+  'dm.resume': 'Fortsett nedlastingen',
+  'dm.stop': 'Stopp nedlastingen',
+  'dm.delete': 'Slett modellen',
+  'dm.progressBytes': 'Laster ned: {loaded} av {total}',
+  'dm.stopped': 'Stoppet. Filene som kom hele, beholdes: en ny nedlasting fortsetter derfra.',
+  'dm.failed': 'Nedlastingen ble ikke ferdig. Ingenting ødelagt beholdes - prøv igjen.',
+  'dm.ready': 'Lastet ned: {size} på denne enheten.',
+  'dm.kept': 'Denne nettleseren beholder modellen til du sletter den.',
+  'dm.mayEvict':
+    'Nettleseren lovet ikke å beholde den: når enheten får lite plass, kan den slette modellen - last den da ned her igjen.',
+  'dm.consentTitle': 'Laste ned {model}?',
+  'dm.consentLicence': 'Ved å laste den ned godtar du modellens lisens:',
+  'dm.consentOk': 'Last ned {size}',
+  'dm.deleteAsk': 'Slette {model} fra denne enheten? Å laste den ned igjen henter alt på nytt.',
+  'dm.showAll': 'Vis alle modeller',
+  'dm.progress': 'Laster ned: {percent} %',
+  'dm.fitUnknown':
+    'Denne nettleseren sier ikke hvor mye minne enheten har: modellen får kanskje ikke plass.',
+  'dm.consentText':
+    '{size} lastes ned og lagres i denne nettleseren på denne enheten - på en forbindelse med datagrense koster det data. Du kan slette den her når som helst.',
+  'dm.consentFrom': 'Fra: {hosts}.',
+  'dm.total': 'På denne enheten: {size}',
+  'dm.overLimit':
+    'Modellene på denne enheten tar {total} - mer enn {limit}. Nettleseren kan slette dem når plassen blir knapp; slett dem du ikke bruker.',
+  'dm.overLimitAfter':
+    'Med denne ville modellene på enheten ta {total} - mer enn {limit}. Sjekk at enheten har plass.',
+  'dm.showFewer': 'Vis færre modeller',
+  'dm.selected': 'Valgt',
 }

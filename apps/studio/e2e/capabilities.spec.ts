@@ -350,8 +350,36 @@ test('a model on this device is offered; nothing downloads until asked', async (
   })
   await page.goto('./')
   await page.getByLabel('Provider').selectOption('device')
-  await expect(page.locator('select[name="device-model"]')).toHaveValue('Qwen3.5-0.8B-q4f16_1-MLC')
   await expect(page.getByTestId('device-model')).toBeVisible()
+  // The shared "Models on this device" list: the chosen one marked, each with its size and licence.
+  const chosen = page.locator('[data-device-model="Qwen3.5-0.8B-q4f16_1-MLC"]')
+  await expect(chosen).toHaveAttribute('data-selected', 'true')
+  await expect(chosen).toContainText('Download 404 MB')
+  await expect(chosen.getByRole('link', { name: 'Apache License 2.0' })).toBeVisible()
   await expect(page.getByTestId('model-state')).toHaveText('not loaded')
+  // Download opens the consent (the size stated); Cancel - still nothing fetched.
+  const gemma = page.locator('[data-device-model="gemma3-1b-it-q4f16_1-MLC"]')
+  await gemma.getByRole('button', { name: 'Download and load' }).click()
+  await expect(gemma.getByTestId('device-consent')).toContainText('537 MB will be downloaded')
+  // `DEVICE_RENDERS=<dir>`: the list with that consent open at 1280 / 390 / 320 px, no sideways
+  // scroll at any of them.
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    expect(
+      await page.evaluate(() =>
+        Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
+      ),
+      `${width} px`,
+    ).toBe(0)
+    if (process.env.DEVICE_RENDERS) {
+      await gemma.scrollIntoViewIfNeeded()
+      await page.screenshot({
+        path: `${process.env.DEVICE_RENDERS}/devmodels-studio-dark-${width}.png`,
+        fullPage: width !== 1280,
+      })
+    }
+  }
+  await gemma.getByRole('button', { name: 'Cancel' }).click()
+  await expect(gemma.getByTestId('device-consent')).toHaveCount(0)
   expect(fetched).toEqual([])
 })

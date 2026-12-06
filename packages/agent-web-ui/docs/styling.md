@@ -217,6 +217,17 @@ The title, the message box's placeholder and what shows before the first message
 words a person reads: `title`, `placeholder`, `emptyState` on `<AgentChat>`; `chatTitle`,
 `placeholder`, `emptyState` (or the `empty` slot) on `<dd-agent-chat>`. [docs/chat.md](../../agent-web-react/docs/chat.md#label-reference) lists every label.
 
+## Models on this device
+
+`<DeviceModels>` / `<dd-device-models>` wear the chat's tokens: its root is `.awr-theme.awr-dm`
+(`data-awr-theme` for a forced scheme), a row `.awr-dm__row` (`[data-phase]`, `[data-fit]`,
+`[data-selected]`), its name `.awr-dm__name`, badges `.awr-dm__badge` (`--ok`, `--selected`), the
+lines `.awr-dm__meta` / `.awr-dm__line`, notes `.awr-dm__note` (`--awr-warn`), `.awr-dm__ok`,
+`.awr-dm__error`, the progress `.awr-dm__progress`, the consent `.awr-dm__consent`, the delete
+question `.awr-dm__confirm`, the totals `.awr-dm__total` and the 5 GB warning `.awr-dm__warn`. The
+buttons are the chat's `.awr-btn`, 36 px tall here. Map your palette onto `.awr-dm` as onto
+`.awr-chat` (`:root :where(.awr-dm) { --awr-bg: …; }`).
+
 ## The pipeline editor
 
 `PipelineEditor` has a stylesheet of its own, `pipeline.css`, standing alone. It is a root of its

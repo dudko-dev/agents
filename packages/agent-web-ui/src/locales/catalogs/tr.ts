@@ -349,4 +349,47 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Ses hazırlanıyor…',
   readAloudCode: 'Burada bir kod bloğu var; okunmuyor.',
   readAloudFailed: 'Sesli okunamadı.',
+  'dm.title': 'Bu cihazdaki modeller',
+  'dm.size': '{size} indir',
+  'dm.sizeMemory': 'İndirme {size} · {memory} grafik belleği gerekir',
+  'dm.onDevice': 'Cihazda',
+  'dm.partial': 'Kısmen indirildi',
+  'dm.licence': 'Lisansı:',
+  'dm.licenceOnCard': 'modelin kartında okuyun',
+  'dm.nonCommercial':
+    'Ticari kullanım için değil: lisansı yalnızca araştırma ve değerlendirmeye izin verir.',
+  'dm.commercialLimited':
+    'Ticari kullanım yalnızca yıllık geliri 10 milyon doların altındaki kuruluşlar için (lisansına göre).',
+  'dm.fitHeavy':
+    'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
+  'dm.fitTooBig': 'Bu cihazın belleği için fazla büyük.',
+  'dm.fitUnsupported': 'Bu tarayıcı modelleri cihazda çalıştıramaz.',
+  'dm.download': 'İndir',
+  'dm.resume': 'İndirmeye devam et',
+  'dm.stop': 'İndirmeyi durdur',
+  'dm.delete': 'Modeli sil',
+  'dm.progressBytes': 'İndiriliyor: {loaded} / {total}',
+  'dm.stopped': 'Durduruldu. Tam gelen dosyalar saklanır: yeniden indirme oradan devam eder.',
+  'dm.failed': 'İndirme tamamlanmadı. Bozuk hiçbir şey saklanmadı - yeniden deneyin.',
+  'dm.ready': 'İndirildi: bu cihazda {size}.',
+  'dm.kept': 'Bu tarayıcı modeli siz silene kadar saklar.',
+  'dm.mayEvict':
+    'Tarayıcı onu saklayacağına söz vermedi: cihazda yer azalınca modeli silebilir - o zaman buradan yeniden indirin.',
+  'dm.consentTitle': '{model} indirilsin mi?',
+  'dm.consentLicence': 'İndirerek modelin lisansını kabul edersiniz:',
+  'dm.consentOk': '{size} indir',
+  'dm.deleteAsk': '{model} bu cihazdan silinsin mi? Yeniden indirmek her şeyi baştan indirir.',
+  'dm.showAll': 'Tüm modelleri göster',
+  'dm.progress': 'İndiriliyor: %{percent}',
+  'dm.fitUnknown': 'Bu tarayıcı cihazın ne kadar belleği olduğunu söylemiyor: model sığmayabilir.',
+  'dm.consentText':
+    '{size} indirilecek ve bu cihazda, bu tarayıcıda saklanacak - kotalı bir bağlantıda veri harcar. Burada istediğiniz zaman silebilirsiniz.',
+  'dm.consentFrom': 'Kaynak: {hosts}.',
+  'dm.total': 'Bu cihazda: {size}',
+  'dm.overLimit':
+    'Bu cihazdaki modeller {total} yer kaplıyor - {limit} sınırından fazla. Yer azaldığında tarayıcı bunları silebilir; kullanmadıklarınızı silin.',
+  'dm.overLimitAfter':
+    'Bununla cihazdaki modeller {total} yer kaplayacak - {limit} sınırından fazla. Cihazda yer olduğundan emin olun.',
+  'dm.showFewer': 'Daha az model göster',
+  'dm.selected': 'Seçildi',
 }

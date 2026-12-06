@@ -152,6 +152,12 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   over every part of the skin's own backdrop, the main surface's maximum opacity, the fallbacks, one layer of blur, never a
   `backdrop-filter` on the header / message box themselves - they hold fixed menus) each with a
   mutation check; the React package's `e2e/skin.spec.ts`, the element's `e2e/skin.spec.ts`.
+- `src/device-models.ts` — "Models on this device"'s pure half: `deviceModelsView` (rows, what each
+  offers - one download at a time, nothing offered for `too-big` / `unsupported`, an unread device
+  `unknown` -, the totals, the 5 GB warning `DEVICE_MODELS_WARN_BYTES` = 5 GiB), `deviceModelConsent`
+  (the size and the total with it), `deviceModelFitOf`, `deviceModelsReducer`. Labels: the
+  `deviceModels` group (`dm.*` in the catalogs, most the app's own `device.*` / `od.*` words).
+  `tests/device-models.test.ts`.
 - `src/follow-scroll.ts` — `followsAfterScroll` / `followsAfterResize`: when the transcript keeps
   following an answer (a move up by the person, however small, stops it).
 - `src/dom-root.ts` — where a component lives: its shadow root or its document (`rootOf`,

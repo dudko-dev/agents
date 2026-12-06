@@ -631,7 +631,93 @@ export interface AgentLabels {
   skillConsentDeny: string
   /** The reason a "Deny" gives the agent. */
   skillConsentDeclined: string
+
+  // ── models on this device (`<DeviceModels>`) ───────────────────────────────
+  /** The words of "Models on this device": the list, its rows, the consent, the totals. */
+  deviceModels: DeviceModelsLabels
 }
+
+/**
+ * The words of "Models on this device" (`<DeviceModels>`, `<dd-device-models>`). Sizes reach the
+ * phrases already written (`bytes` writes them), so a host may pass its own way of writing them.
+ */
+export interface DeviceModelsLabels {
+  /** The list's heading. */
+  title: string
+  /** A size in bytes as a person reads it ("968 MB", "2.3 GB"). */
+  bytes: (n: number) => string
+  /** The download's size, in the row. */
+  size: (size: string) => string
+  /** The download's size and the memory it needs to run, in the row. */
+  sizeMemory: (size: string, memory: string) => string
+  /** The badge of a model on the device. */
+  onDevice: string
+  /** The badge of a model partly downloaded. */
+  partial: string
+  /** The badge of the model the host marked as chosen. */
+  selected: string
+  /** Before the licence's link. */
+  licence: string
+  /** The link's words when the licence has no name (the model's card). */
+  licenceOnCard: string
+  /** The licence forbids commercial use. */
+  nonCommercial: string
+  /** The licence limits commercial use. */
+  commercialLimited: string
+  /** Fit `heavy`: offered, with this note. */
+  fitHeavy: string
+  /** Fit `unknown`: offered, with this note. */
+  fitUnknown: string
+  /** Fit `too-big`: not offered. */
+  fitTooBig: string
+  /** Fit `unsupported`: not offered. */
+  fitUnsupported: string
+  download: string
+  /** Download of a model partly downloaded. */
+  resume: string
+  stop: string
+  delete: string
+  cancel: string
+  /** The progress as a share (the engine reports no bytes). */
+  progress: (percent: number) => string
+  /** The progress in bytes. */
+  progressBytes: (loaded: string, total: string) => string
+  stopped: string
+  failed: string
+  /** A model on the device. */
+  ready: (model: string, size: string) => string
+  /** The browser promised to keep it (`navigator.storage.persist()`). */
+  kept: string
+  /** The browser did not: it may delete it when space runs short. */
+  mayEvict: string
+  consentTitle: (model: string) => string
+  /** What the person agrees to: the size, kept on this device. */
+  consentText: (size: string) => string
+  /** Where the download comes from. */
+  consentFrom: (hosts: string) => string
+  /** Before the licence's link in the consent. */
+  consentLicence: string
+  /** The consent's confirm button: the one place a download starts. */
+  consentOk: (size: string) => string
+  /** The question before a model is deleted. */
+  deleteAsk: (model: string, size: string) => string
+  /** The models on the device, in all (whole, partly downloaded or coming). */
+  total: (size: string) => string
+  /** The models on the device (and chosen) take more than the limit (5 GB). */
+  overLimit: (total: string, limit: string) => string
+  /** In a consent: with this model, the total would be more than the limit. */
+  overLimitAfter: (total: string, limit: string) => string
+  showAll: string
+  showFewer: string
+}
+
+/** A model's size: kB, MB, GB (1,024 per step, as browsers' storage pages count). */
+const sizeOf = (n: number): string =>
+  n < 1024 * 1024
+    ? kb(n)
+    : n < 1024 ** 3
+      ? `${Math.round(n / 1024 / 1024)} MB`
+      : `${(n / 1024 ** 3).toFixed(1)} GB`
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -1153,6 +1239,50 @@ export const defaultLabels: AgentLabels = {
   skillConsentAlways: 'Always for this server',
   skillConsentDeny: 'Deny',
   skillConsentDeclined: 'the user declined the skill',
+  deviceModels: {
+    title: 'Models on this device',
+    bytes: (n) => sizeOf(n),
+    size: (size) => `Download ${size}`,
+    sizeMemory: (size, memory) => `Download ${size} · needs ${memory} of memory`,
+    onDevice: 'On the device',
+    partial: 'Partly downloaded',
+    selected: 'Chosen',
+    licence: 'Licence:',
+    licenceOnCard: 'on the model’s card',
+    nonCommercial: 'Not for commercial use: its licence allows research and evaluation only.',
+    commercialLimited: 'Its licence limits commercial use.',
+    fitHeavy: 'A big model for this device: it may be slow, or the browser may close the tab.',
+    fitUnknown: 'This browser does not say how much memory the device has: it may not fit.',
+    fitTooBig: 'Too large for this device’s memory.',
+    fitUnsupported: 'This browser cannot run this model on the device.',
+    download: 'Download',
+    resume: 'Continue the download',
+    stop: 'Stop the download',
+    delete: 'Delete the model',
+    cancel: 'Cancel',
+    progress: (percent) => `Downloading: ${percent}%`,
+    progressBytes: (loaded, total) => `Downloading: ${loaded} of ${total}`,
+    stopped:
+      'Stopped. The files that arrived whole are kept: downloading again goes on from there.',
+    failed: 'The download did not finish. Try again.',
+    ready: (_model, size) => `Downloaded: ${size} on this device.`,
+    kept: 'This browser keeps the model until you delete it.',
+    mayEvict: 'This browser did not promise to keep it: it may delete it when space runs short.',
+    consentTitle: (model) => `Download ${model}?`,
+    consentText: (size) =>
+      `${size} will be downloaded and kept in this browser on this device - on a metered connection it costs data. You can delete it here at any time.`,
+    consentFrom: (hosts) => `From: ${hosts}.`,
+    consentLicence: 'By downloading it you accept its licence:',
+    consentOk: (size) => `Download ${size}`,
+    deleteAsk: (model, size) => `Delete ${model} (${size}) from this device?`,
+    total: (size) => `On this device: ${size}`,
+    overLimit: (total, limit) =>
+      `The models on this device take ${total} - more than ${limit}. The browser may delete them when space runs short; delete the ones you do not use.`,
+    overLimitAfter: (total, limit) =>
+      `With this one, the models on this device would take ${total} - more than ${limit}. Check that the device has room.`,
+    showAll: 'Show all models',
+    showFewer: 'Show fewer models',
+  },
 }
 
 /** Overrides: any label, with the nested groups merged key by key. */
@@ -1175,6 +1305,7 @@ export type AgentLabelsOverride = Partial<
     | 'questionReasons'
     | 'fileKinds'
     | 'appSandboxReasons'
+    | 'deviceModels'
   >
 > & {
   status?: Partial<AgentLabels['status']>
@@ -1193,6 +1324,7 @@ export type AgentLabelsOverride = Partial<
   questionReasons?: Partial<AgentLabels['questionReasons']>
   fileKinds?: Partial<AgentLabels['fileKinds']>
   appSandboxReasons?: Partial<AgentLabels['appSandboxReasons']>
+  deviceModels?: Partial<AgentLabels['deviceModels']>
 }
 
 const NESTED = [
@@ -1212,6 +1344,7 @@ const NESTED = [
   'questionReasons',
   'fileKinds',
   'appSandboxReasons',
+  'deviceModels',
 ] as const
 
 /** `base` with `over` applied (nested groups merged, not replaced). */

@@ -73,7 +73,7 @@ not install this package itself: `@dudko.dev/agent-web-react` depends on it.
 
 | Import | What | Imports |
 | --- | --- | --- |
-| `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame | the core, dynamically (saved chats, other tabs) |
+| `@dudko.dev/agent-web-ui` | the reducer and its types, the labels, the pure helpers, voice, saved chats, the sandboxed frame, the view model of "Models on this device" (`deviceModelsView`, `deviceModelConsent`, `deviceModelFitOf`, `deviceModelsReducer`, `DEVICE_MODELS_WARN_BYTES`) | the core, dynamically (saved chats, other tabs) |
 | `@dudko.dev/agent-web-ui/mcp-app` | MCP Apps on the page's side: the frame's policy and shell, the bridge, the link to a sandbox page, an app's requests | nothing |
 | `@dudko.dev/agent-web-ui/mcp-app-sandbox` | the MCP Apps sandbox page for a SERVER (a Worker, Node, Deno, Bun): the page, its headers, a `Request` → `Response` handler | nothing |
 | `@dudko.dev/agent-web-ui/pipeline` | the pipeline editor's logic: the reducer of a pipeline run, the editing helpers, the code generator, the editor's strings | the core |

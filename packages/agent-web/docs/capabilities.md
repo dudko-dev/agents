@@ -344,6 +344,11 @@ from the window, and the window must be the model's real one:
   app config it was built with) and never assumes more — even when
   `contextWindowTokens` says more; it compacts by tokens even without a
   `compaction` config. `agent.contextWindowTokens` is the window in use.
+- **A screen for them.** The React package's `<DeviceModels>` (`<dd-device-models>` without React)
+  lists the models a page can run in the browser - size, licence, fit for this device, what is on
+  the device, the total warned past 5 GB - and asks before every download (the size stated; only
+  the consent's confirm calls the page's download). The engines stay the page's: neither package
+  imports WebLLM or transformers.js.
 - **Raising it**: Qwen3 and Llama 3.x take far more than 4096. A larger window
   costs KV-cache memory, not a new download:
 

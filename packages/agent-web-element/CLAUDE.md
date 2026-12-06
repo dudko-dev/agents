@@ -132,6 +132,11 @@ this file is the why.
 
 ## Layout
 
+- `src/device-models.ts` (`./device-models`: defines `<dd-device-models>`), `src/device-models-element.ts`
+  (the React package's `DeviceModels` in a shadow root with the chat's sheet; data checked -
+  `deviceModelsOf`, `deviceStatusesOf`, `pickDeviceModelsOptions` -, events `dd-device-download`
+  (from the consent's confirm only) / `-stop` / `-delete` / `-consent`; its own browser build;
+  `tests/device-models.test.ts`, `e2e/device-models.spec.ts` - shadow project only).
 - `src/index.ts` (`.`: defines the tag), `src/element.ts` (`./element`: the class,
   `defineAgentChat`, re-exports), `src/chat.tsx`, `src/props.ts`, `src/events.ts`,
   `src/styles.ts`, `src/css.d.ts` (the three virtual modules); the editor's `src/pipeline.ts`

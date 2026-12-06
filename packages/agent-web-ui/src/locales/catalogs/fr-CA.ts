@@ -11,4 +11,5 @@ export const catalog: AgentLabelCatalog = {
   ...fr,
   'mode.askWritesHint': tight(fr['mode.askWritesHint'] as string),
   'cmd.readOnly': tight(fr['cmd.readOnly'] as string),
+  'dm.overLimit': tight(fr['dm.overLimit'] as string),
 }

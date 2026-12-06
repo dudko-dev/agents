@@ -353,4 +353,47 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Valmistellaan ääntä…',
   readAloudCode: 'Tässä on koodilohko; sitä ei lueta.',
   readAloudFailed: 'Sitä ei voitu lukea ääneen.',
+  'dm.title': 'Mallit tällä laitteella',
+  'dm.size': 'Lataa {size}',
+  'dm.sizeMemory': 'Lataus {size} · tarvitsee {memory} grafiikkamuistia',
+  'dm.onDevice': 'Laitteella',
+  'dm.partial': 'Osittain ladattu',
+  'dm.licence': 'Sen lisenssi:',
+  'dm.licenceOnCard': 'lue se mallin kortista',
+  'dm.nonCommercial':
+    'Ei kaupalliseen käyttöön: sen lisenssi sallii vain tutkimuksen ja arvioinnin.',
+  'dm.commercialLimited':
+    'Kaupallinen käyttö vain organisaatioille, joiden vuotuinen liikevaihto on alle 10 miljoonaa dollaria (lisenssin mukaan).',
+  'dm.fitHeavy':
+    'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
+  'dm.fitTooBig': 'Liian suuri tämän laitteen muistille.',
+  'dm.fitUnsupported': 'Tämä selain ei pysty ajamaan malleja laitteella.',
+  'dm.download': 'Lataa',
+  'dm.resume': 'Jatka latausta',
+  'dm.stop': 'Pysäytä lataus',
+  'dm.delete': 'Poista malli',
+  'dm.progressBytes': 'Ladataan: {loaded} / {total}',
+  'dm.stopped': 'Pysäytetty. Kokonaan saapuneet tiedostot säilyvät: uusi lataus jatkaa siitä.',
+  'dm.failed': 'Lataus ei valmistunut. Mitään rikkinäistä ei säilytetä - yritä uudelleen.',
+  'dm.ready': 'Ladattu: {size} tällä laitteella.',
+  'dm.kept': 'Tämä selain säilyttää mallin, kunnes poistat sen.',
+  'dm.mayEvict':
+    'Selain ei luvannut säilyttää sitä: kun laitteen tila käy vähiin, se voi poistaa mallin - lataa se silloin täältä uudelleen.',
+  'dm.consentTitle': 'Ladataanko {model}?',
+  'dm.consentLicence': 'Lataamalla hyväksyt mallin lisenssin:',
+  'dm.consentOk': 'Lataa {size}',
+  'dm.deleteAsk': 'Poistetaanko {model} tältä laitteelta? Uusi lataus hakee kaiken uudelleen.',
+  'dm.showAll': 'Näytä kaikki mallit',
+  'dm.progress': 'Ladataan: {percent} %',
+  'dm.fitUnknown': 'Tämä selain ei kerro, paljonko laitteessa on muistia: malli ei ehkä mahdu.',
+  'dm.consentText':
+    '{size} ladataan ja säilytetään tässä selaimessa tällä laitteella - käytön mukaan laskutetulla yhteydellä se kuluttaa dataa. Voit poistaa sen täältä milloin tahansa.',
+  'dm.consentFrom': 'Mistä: {hosts}.',
+  'dm.total': 'Tällä laitteella: {size}',
+  'dm.overLimit':
+    'Tämän laitteen mallit vievät {total} - enemmän kuin {limit}. Selain voi poistaa ne, kun tila loppuu; poista ne, joita et käytä.',
+  'dm.overLimitAfter':
+    'Tämän kanssa laitteen mallit veisivät {total} - enemmän kuin {limit}. Tarkista, että laitteessa on tilaa.',
+  'dm.showFewer': 'Näytä vähemmän malleja',
+  'dm.selected': 'Valittu',
 }

@@ -380,4 +380,49 @@ export const catalog: AgentLabelCatalog = {
   readAloudLoading: 'Préparation de l’audio…',
   readAloudCode: 'Ici, un bloc de code ; il n’est pas lu.',
   readAloudFailed: 'Impossible de le lire à voix haute.',
+  'dm.title': 'Modèles sur cet appareil',
+  'dm.size': 'Télécharger {size}',
+  'dm.sizeMemory': 'Téléchargement de {size} · demande {memory} de mémoire graphique',
+  'dm.onDevice': 'Sur l’appareil',
+  'dm.partial': 'Téléchargé en partie',
+  'dm.licence': 'Sa licence :',
+  'dm.licenceOnCard': 'lisez-la sur la fiche du modèle',
+  'dm.nonCommercial':
+    'Pas d’usage commercial : sa licence n’autorise que la recherche et l’évaluation.',
+  'dm.commercialLimited':
+    'Usage commercial réservé aux organisations de moins de 10 millions de dollars de chiffre d’affaires annuel (selon sa licence).',
+  'dm.fitHeavy':
+    'Un gros modèle pour cet appareil : sur un iPhone, ou un appareil avec peu de mémoire, le navigateur peut fermer l’onglet pendant qu’il tourne. Essayez-le d’abord sur quelque chose de court.',
+  'dm.fitTooBig': 'Trop grand pour la mémoire de cet appareil.',
+  'dm.fitUnsupported': 'Ce navigateur ne peut pas exécuter de modèles sur l’appareil.',
+  'dm.download': 'Télécharger',
+  'dm.resume': 'Reprendre le téléchargement',
+  'dm.stop': 'Arrêter le téléchargement',
+  'dm.delete': 'Supprimer le modèle',
+  'dm.progressBytes': 'Téléchargement : {loaded} sur {total}',
+  'dm.stopped':
+    'Arrêté. Les fichiers arrivés entiers sont gardés : un nouveau téléchargement reprend à partir de là.',
+  'dm.failed': 'Le téléchargement n’a pas abouti. Rien d’abîmé n’est gardé - réessayez.',
+  'dm.ready': 'Téléchargé : {size} sur cet appareil.',
+  'dm.kept': 'Ce navigateur garde le modèle jusqu’à ce que vous le supprimiez.',
+  'dm.mayEvict':
+    'Le navigateur n’a pas promis de le garder : si l’appareil manque de place, il peut supprimer le modèle - téléchargez-le alors de nouveau ici.',
+  'dm.consentTitle': 'Télécharger {model} ?',
+  'dm.consentLicence': 'En le téléchargeant, vous acceptez la licence du modèle :',
+  'dm.consentOk': 'Télécharger {size}',
+  'dm.deleteAsk': 'Supprimer {model} de cet appareil ? Le retélécharger récupère tout à nouveau.',
+  'dm.showAll': 'Afficher tous les modèles',
+  'dm.progress': 'Téléchargement : {percent} %',
+  'dm.fitUnknown':
+    'Ce navigateur n’indique pas la mémoire de l’appareil : le modèle risque de ne pas tenir.',
+  'dm.consentText':
+    '{size} seront téléchargés et conservés dans ce navigateur, sur cet appareil - sur une connexion limitée, cela consomme des données. Vous pouvez le supprimer ici à tout moment.',
+  'dm.consentFrom': 'Depuis : {hosts}.',
+  'dm.total': 'Sur cet appareil : {size}',
+  'dm.overLimit':
+    'Les modèles de cet appareil occupent {total} - plus de {limit}. Le navigateur peut les supprimer quand la place manque ; supprimez ceux que vous n’utilisez pas.',
+  'dm.overLimitAfter':
+    'Avec celui-ci, les modèles de l’appareil occuperaient {total} - plus de {limit}. Vérifiez que l’appareil a de la place.',
+  'dm.showFewer': 'Afficher moins de modèles',
+  'dm.selected': 'Choisi',
 }

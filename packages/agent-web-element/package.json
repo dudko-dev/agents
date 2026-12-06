@@ -7,6 +7,7 @@
   "sideEffects": [
     "./dist/index.js",
     "./dist/pipeline.js",
+    "./dist/device-models.js",
     "./dist/browser/*.js"
   ],
   "module": "./dist/index.js",
@@ -26,8 +27,13 @@
       "types": "./dist/pipeline.d.ts",
       "default": "./dist/pipeline.js"
     },
+    "./device-models": {
+      "types": "./dist/device-models.d.ts",
+      "default": "./dist/device-models.js"
+    },
     "./browser": "./dist/browser/agent-web-element.js",
     "./browser/pipeline-editor": "./dist/browser/pipeline-editor.js",
+    "./browser/device-models": "./dist/browser/device-models.js",
     "./package.json": "./package.json"
   },
   "files": [

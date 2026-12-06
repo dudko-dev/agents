@@ -26,42 +26,66 @@ const LLAMA = {
 export const DEVICE_MODELS: readonly {
   id: string
   label: string
+  /** The name alone (the list of models on this device shows the size beside it). */
+  name: string
+  /** Bytes of the weights (WebLLM's `tensor-cache.json`, as the app's catalogue records them). */
+  bytes: number
+  /** WebLLM's `vram_required_MB`. */
+  memoryMB: number
   contextWindow: number
   licence: { name: string; url: string }
 }[] = [
   {
     id: 'Qwen3.5-0.8B-q4f16_1-MLC',
     label: 'Qwen3.5 0.8B · ~0.6 GB',
+    name: 'Qwen3.5 0.8B',
+    bytes: 423_937_664,
+    memoryMB: 1_629,
     contextWindow: 32_768,
     licence: APACHE,
   },
   {
     id: 'gemma3-1b-it-q4f16_1-MLC',
     label: 'Gemma 3 1B · ~0.7 GB',
+    name: 'Gemma 3 1B',
+    bytes: 562_628_864,
+    memoryMB: 711,
     contextWindow: 8_192,
     licence: GEMMA,
   },
   {
     id: 'Llama-3.2-1B-Instruct-q4f16_1-MLC',
     label: 'Llama 3.2 1B · ~0.9 GB',
+    name: 'Llama 3.2 1B',
+    bytes: 695_242_752,
+    memoryMB: 879,
     contextWindow: 16_384,
     licence: LLAMA,
   },
   {
     id: 'Qwen3.5-2B-q4f16_1-MLC',
     label: 'Qwen3.5 2B · ~1.5 GB',
+    name: 'Qwen3.5 2B',
+    bytes: 1_059_315_328,
+    memoryMB: 2_245,
     contextWindow: 32_768,
     licence: APACHE,
   },
   {
     id: 'Llama-3.2-3B-Instruct-q4f16_1-MLC',
     label: 'Llama 3.2 3B · ~2 GB',
+    name: 'Llama 3.2 3B',
+    bytes: 1_807_423_488,
+    memoryMB: 2_264,
     contextWindow: 8_192,
     licence: LLAMA,
   },
   {
     id: 'Qwen3.5-4B-q4f16_1-MLC',
     label: 'Qwen3.5 4B · ~2.7 GB',
+    name: 'Qwen3.5 4B',
+    bytes: 2_367_117_312,
+    memoryMB: 3_868,
     contextWindow: 16_384,
     licence: APACHE,
   },
