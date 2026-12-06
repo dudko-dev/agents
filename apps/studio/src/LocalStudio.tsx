@@ -87,7 +87,7 @@ import { SitePreview } from './SitePreview.tsx'
 import { createDeployTools, deployFolder, type Deployment } from './deploy.ts'
 import { DeployCard } from './DeployCard.tsx'
 import { publish, PublishGate, tokenRef, type PublishTarget } from './publish.ts'
-import { configureNode } from './node-tools.ts'
+import { checkNodeOutputs, configureNode } from './node-tools.ts'
 
 type Tab = 'editor' | 'runs'
 
@@ -1441,7 +1441,14 @@ export const LocalStudio = ({
     },
     [snapshotNow],
   )
-  const pipeline = usePipeline(definition ?? EMPTY, { resolveNode, onEvent })
+  // After a node answered: the files it declares (`settings.outputs`) must be in the workspace -
+  // the fact, not the node's own account of it. Missing ones are asked for again, once, then put
+  // under its output for the review (the core's checkNode).
+  const checkNode = useCallback(
+    (node: PipelineNode) => checkNodeOutputs(workspace, node),
+    [workspace],
+  )
+  const pipeline = usePipeline(definition ?? EMPTY, { resolveNode, onEvent, checkNode })
   stopRef.current = pipeline.stop
   // A question left open when the run ended (stopped, failed) is not a question any more.
   useEffect(() => {

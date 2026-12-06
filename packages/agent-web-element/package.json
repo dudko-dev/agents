@@ -115,15 +115,15 @@
     "@dudko.dev/agent-web": ">=0.0.60"
   },
   "devDependencies": {
-    "@ai-sdk/google": "^4.0.128",
+    "@ai-sdk/google": "^4.0.133",
     "@dudko.dev/agent-web": "workspace:*",
     "@dudko.dev/agent-web-react": "workspace:*",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^22.9.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.2",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsup": "^9.0.0",

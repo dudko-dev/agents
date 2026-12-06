@@ -1022,6 +1022,18 @@ the same in both. Only the adapter that runs a node with `createAgent` differs.
   optional field: a model that gives none, or the plain-text fallback, still routes). Without it
   a person watching a loop sees only "fix-product" again and again; with it, what the review
   wanted. Kept with the route only, one line, 500 characters.
+- **A node's answer is a claim; the host may check it** (`checkNode`). Pipeline Studio's website
+  generator ran a review loop three times on a builder that answered "both files written and
+  verified" with no file written: its long page went out in ONE `fs_write`, the step's time
+  limit (or the output cap) stopped the call mid-stream, and the agent's final answer was written
+  from its plan, not from the workspace. The reviewer said "no index.html", the builder was sent
+  back with that, did the same thing again and said the same thing. The engine cannot know what
+  "done" means for a node - the host can (a file is there or not) - so the adapter takes a check
+  after the node answered: the same agent asked again with the facts (it was about to be sent
+  back anyway, but this time told exactly what is missing, while its input is still in front of
+  it), and the facts under the answer when that fails too, so the route call and the next node do
+  not have to trust the claim. It is the adapter's, not the engine's: a check reads the world, and
+  the engine is a pure scheduler. The texts are in the engine file so the two cores say the same.
 - **A run may start at a node** (`start: { nodeId, from }`): run again from a step with what it
   got then, instead of from the entry. The handed-in outputs are not visits of the run - not
   counted, never terminal.

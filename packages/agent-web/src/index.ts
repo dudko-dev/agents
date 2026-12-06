@@ -71,6 +71,7 @@ export type { PlanShape, ReplanShape } from './agent/schemas.js'
 export { createPlan } from './agent/planner.js'
 export {
   CUT_STEP_NOTE,
+  TIMED_OUT_STEP_NOTE,
   executeStep,
   replanWanted,
   shouldReplan,
@@ -86,6 +87,7 @@ export {
   createPipelineControl,
   nodeResolver,
   pickPipelineRoute,
+  PIPELINE_CHECK_RETRIES,
   PIPELINE_NOTE_MAX_CHARS,
   withPipelineNote,
 } from './pipeline/index.js'
@@ -93,6 +95,8 @@ export type {
   NodeResolverOptions,
   Pipeline,
   PipelineBeforeNode,
+  PipelineCheckAnswer,
+  PipelineCheckNode,
   PipelineControl,
   PipelineOptions,
   PipelineRouteOptions,
@@ -103,17 +107,21 @@ export type {
 export {
   matchPipelineRoute,
   normalizePipeline,
+  normalizePipelineProblems,
+  PIPELINE_CHECK_LIMITS,
   PIPELINE_LIMITS,
   PIPELINE_ROUTER_SYSTEM,
   pipelineRouteReason,
   PipelineNodeError,
   PipelineValidationError,
   preparePipeline,
+  renderPipelineCheckRequest,
   renderPipelineNodeInput,
   renderPipelineRoutePrompt,
   runPipelineGraph,
   testPipelineCondition,
   validatePipeline,
+  withPipelineCheckNote,
 } from './pipeline/engine.js'
 export type {
   PipelineAbortBehaviour,

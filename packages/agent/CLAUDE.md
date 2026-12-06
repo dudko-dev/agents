@@ -471,7 +471,9 @@
     the browser sibling's `src/pipeline/engine.ts`, byte for byte: change both, with tests
     (`tests/pipeline-agent.test.ts` compares the two files and the two `tests/pipeline.test.ts`).
     `pipeline.ts` is this package's adapter: a node run by `createAgent`, the route call
-    (`generateStructured` on the planner model), `nodeResolver`. A definition is untrusted input: the
+    (`generateStructured` on the planner model), `nodeResolver`, and the host's check after a node
+    answered (`checkNode` / `checkRetries`, `pipeline.node.checked`: the browser sibling's names
+    and rules; the texts live in the engine file). A definition is untrusted input: the
     caps, the `otherwise` rule, the condition input bound and the join deferral each need a test
     and a mutation check, and so does the loop's pass rule: when EVERY waiting node waits for another,
     `passReach` (dominators from the entry; an edge to a node that dominates its source is a loop's

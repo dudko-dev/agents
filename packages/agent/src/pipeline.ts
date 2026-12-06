@@ -11,12 +11,15 @@ import {
 } from './decision.ts'
 import {
   matchPipelineRoute,
+  normalizePipelineProblems,
   PIPELINE_ROUTER_SYSTEM,
   pipelineRouteReason,
   preparePipeline,
+  renderPipelineCheckRequest,
   renderPipelineNodeInput,
   renderPipelineRoutePrompt,
   runPipelineGraph,
+  withPipelineCheckNote,
   type PipelineDefinition,
   type PipelineNode,
   type PipelineNodeRunner,
@@ -55,7 +58,39 @@ export interface PipelineOptions {
   // Otherwise: the agent config of a node. One agent is created per node, on its first visit,
   // and kept until `pipeline.close()`.
   resolveNode?: (node: PipelineNode) => IAgentConfig | Promise<IAgentConfig>
+  // Checked after a node's agent answered, before its route is picked: what the answer still
+  // lacks, as facts the host verified (a file the node had to write that is not there, say) - one
+  // line each; none, an empty list or undefined is "done". With problems the same agent is asked
+  // again (`checkRetries` times) with its input and the problems; still not done, the problems go
+  // under its output (`withPipelineCheckNote`), so the route call and the next node see the
+  // facts, not only the claim. A `pipeline.node.checked` event each time. A check that throws
+  // fails the node. Agents only: a `runNode` of your own checks for itself. The browser
+  // sibling's names and rules.
+  checkNode?: PipelineCheckNode
+  // How many times a node is asked again after a failed check (default 1, 0-5).
+  checkRetries?: number
 }
+
+// What `checkNode` is given: the node's answer, and which attempt it is (1 = the first).
+export interface PipelineCheckAnswer {
+  visit: number
+  text: string
+  attempt: number
+}
+
+export type PipelineCheckNode = (
+  node: PipelineNode,
+  answer: PipelineCheckAnswer,
+  signal: AbortSignal,
+) => readonly string[] | undefined | void | Promise<readonly string[] | undefined | void>
+
+// The default and the largest `checkRetries`.
+export const PIPELINE_CHECK_RETRIES = { default: 1, max: 5 } as const
+
+const checkRetriesOf = (value: unknown): number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0
+    ? Math.min(value, PIPELINE_CHECK_RETRIES.max)
+    : PIPELINE_CHECK_RETRIES.default
 
 export interface PipelineRunOptions {
   input: string
@@ -329,7 +364,8 @@ export const createPipeline = (
   options: PipelineOptions,
 ): Pipeline => {
   const plan = preparePipeline(definition)
-  const { resolveNode } = options
+  const { resolveNode, checkNode } = options
+  const retries = checkRetriesOf(options.checkRetries)
   if (!options.runNode && !resolveNode) {
     throw new Error('createPipeline needs `resolveNode` (or `runNode`)')
   }
@@ -355,27 +391,60 @@ export const createPipeline = (
     (control: RunControl | undefined): PipelineNodeRunner<AgentEvent> =>
     async (node, input, ctx) => {
       const entry = await agentOf(node)
-      const result = await entry.agent.run({
-        input: renderPipelineNodeInput(input),
-        signal: ctx.signal,
-        ...(control ? { control } : {}),
-        onEvent: ctx.emit,
-      })
-      // A node's agent with persistence.journal may park its run: a pipeline cannot wait for it.
-      if (result.parked) {
-        throw new Error(
-          `node "${node.id}": its run parked (it waits for ${result.parked.items.length} answer(s) from outside), and a pipeline node cannot wait`,
-        )
+      const ask = async (request: string) => {
+        const result = await entry.agent.run({
+          input: request,
+          signal: ctx.signal,
+          ...(control ? { control } : {}),
+          onEvent: ctx.emit,
+        })
+        // A node's agent with persistence.journal may park its run: a pipeline cannot wait for it.
+        if (result.parked) {
+          throw new Error(
+            `node "${node.id}": its run parked (it waits for ${result.parked.items.length} answer(s) from outside), and a pipeline node cannot wait`,
+          )
+        }
+        return result
       }
-      if (!node.routes?.length) return { text: result.text, usage: result.usage }
-      const picked = await pickPipelineRoute(node, result.text, {
+      const request = renderPipelineNodeInput(input)
+      const first = await ask(request)
+      let text = first.text
+      let usage = first.usage
+      // The host's check: what the answer claims is held against what is there.
+      if (checkNode) {
+        for (let attempt = 1; ; attempt += 1) {
+          const problems = normalizePipelineProblems(
+            await checkNode(node, { visit: input.visit, text, attempt }, ctx.signal),
+          )
+          if (ctx.signal.aborted) throw ctx.signal.reason ?? new Error('aborted')
+          if (!problems.length) break
+          const retrying = attempt <= retries
+          ctx.emit({
+            type: 'pipeline.node.checked',
+            nodeId: node.id,
+            visit: input.visit,
+            problems,
+            attempt,
+            retrying,
+          })
+          if (!retrying) {
+            text = withPipelineCheckNote(text, problems)
+            break
+          }
+          const again = await ask(renderPipelineCheckRequest(request, problems))
+          text = again.text
+          usage = addUsage(usage, again.usage)
+        }
+      }
+      if (!node.routes?.length) return { text, usage }
+      const picked = await pickPipelineRoute(node, text, {
         config: entry.config,
         signal: ctx.signal,
         onEvent: ctx.emit,
       })
       return {
-        text: result.text,
-        usage: addUsage(result.usage, picked.usage),
+        text,
+        usage: addUsage(usage, picked.usage),
         ...(picked.route ? { route: picked.route } : {}),
         ...(picked.route && picked.reason ? { reason: picked.reason } : {}),
       }

@@ -40,6 +40,13 @@ export interface UsePipelineOptions {
   configure?: NodeResolverOptions['configure']
   /** Run a node yourself: the pipeline then only schedules (a test, a mock, a custom runner). */
   runNode?: PipelineNodeRunner<AgentEvent>
+  /**
+   * The core's check after a node's agent answered (`checkNode`): what it still lacks, as facts
+   * you verified (a file it had to write that is not there). The node is asked again with them
+   * (`checkRetries`, default 1), then they go under its output.
+   */
+  checkNode?: PipelineOptions['checkNode']
+  checkRetries?: PipelineOptions['checkRetries']
   /** Every raw event, after the reducer folded it. */
   onEvent?: AgentEventHandler
 }
@@ -200,6 +207,8 @@ export const usePipeline = (
           opts.tools,
           opts.mcpServers,
           opts.configure,
+          opts.checkNode,
+          opts.checkRetries,
         ]
         if (!built.current || built.current.key.some((value, i) => value !== key[i])) {
           close()
@@ -217,7 +226,12 @@ export const usePipeline = (
               : undefined)
           built.current = {
             key,
-            pipeline: createPipeline(def, { runNode: opts.runNode, resolveNode }),
+            pipeline: createPipeline(def, {
+              runNode: opts.runNode,
+              resolveNode,
+              ...(opts.checkNode ? { checkNode: opts.checkNode } : {}),
+              ...(opts.checkRetries !== undefined ? { checkRetries: opts.checkRetries } : {}),
+            }),
           }
         }
         const done = await built.current.pipeline.run({

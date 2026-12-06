@@ -35,7 +35,14 @@
   React package's `useWebLLMModel` with `src/device-model.ts` (literal dynamic imports), loaded only
   on "Download and load", each model's licence linked beside it (and on the site's /terms/). The
   examples (`src/examples.ts`) are business cases (fictional samples, a deliverable each; the website
-  generator is the nine-step chain); `tests/examples.test.ts` validates every graph. Node tools
+  generator is the nine-step chain); `tests/examples.test.ts` validates every graph, runs each with one
+  round of fixes to its end, and holds the two rules of the examples: a node that writes files plans
+  them first and declares them (`settings.outputs`, checked after every visit by `checkNodeOutputs`
+  in `node-tools.ts` - the core's `checkNode`: asked again once, then the facts under its answer),
+  and every reviewer grades findings critical / high / medium / low / suggestion with ONE rule (only
+  critical and high send work back - `findings()`, `FIXES`, `APPROVE` in `examples.ts`). A node's
+  step has `NODE_STEP_TIMEOUT_MS` (10 minutes), not the core's 120 s: a page written in one call ran
+  past it and was lost. Node tools
   beyond files (`src/node-tools.ts`, `configureNode`): `images` -> the core's `media` (generate_image
   into `settings.imageFolder`), `search` -> the core's `search` (Gemini grounding, the Google key's
   vault ref), and **`deploy`, the human step** (`src/deploy.ts`): `toolApproval.rules.deploy = 'ask'`
