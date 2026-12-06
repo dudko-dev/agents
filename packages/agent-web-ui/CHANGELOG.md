@@ -1,3 +1,13 @@
+# 1.2.0 / 2026-12-06
+
+### :tada: Enhancements
+- The Orchestrator mode in the chat's state: the reducer folds `orchestrator.*` and the graph's run into `ChatMessage.graph` / `AgentUiState.graph` (`GraphView`: its versions, the edits that were refused or wait for approval, the run as the pipeline view folds it); the controller's `run(goal, { mode })` (#306)
+- `./pipeline`: `graphVersionDiff`, `renderGraphVersionDiff`, `graphVersionCanvas`, `graphEdgeKey`, `graphForStudio`, `graphSheetLayout`; `pipelineStateReducer` folds `pipeline.revised`, a failed visit and a node removed by an edit; `pipeline.css`: the graph sheet (#305, #306)
+- `./pipeline-format`: hand a graph's version to Pipeline Studio through one same-origin storage slot - `writeStudioHandoff`, `takeStudioHandoff`, `STUDIO_HANDOFF_KEY` (taken once, at most 10 minutes old) (#306)
+- Labels `graphOpen`, `graphVersion`, `graphByPlanner`, `graphByEditor`, `graphTriggers`, `graphEditRefused`, `graphEditPending`, `graphOpenStudio`, `graphDownload`, `graphSummary`, `graphNodes`, `graphConnections`, `graphVisitsPerNode`, `graphTotalRuns`, `graphMaxEdits`, `graphVisitsUsed`, `graphNote` in all 33 locales (#306)
+- Models on this device: an `images` group (`DeviceModelGroup`, `DEVICE_MODEL_GROUPS`), between chat and speech to text; label `deviceModels.groupImages` in all 33 locales (#298)
+- Peer `@dudko.dev/agent-web` `>=1.2.0` (was `>=1.0.1`): the reducer folds the core's `orchestrator.*` events and the controller passes `mode`
+
 # 1.1.0 / 2026-12-06
 
 ### :tada: Enhancements

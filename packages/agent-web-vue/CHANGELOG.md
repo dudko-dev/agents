@@ -1,3 +1,8 @@
+# 1.2.0 / 2026-12-06
+
+### :tada: Enhancements
+- On ui 1.2.0: the Orchestrator mode - `run(goal, { mode })`, and the run's graph of agents in the state (`state.value.graph`, `state.value.messages[].graph`); peer `@dudko.dev/agent-web` `>=1.2.0` (was `>=1.0.1`)
+
 # 1.1.0 / 2026-12-06
 
 ### :tada: Enhancements
