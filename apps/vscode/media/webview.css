@@ -29,8 +29,8 @@ body {
   white-space: nowrap;
 }
 
-/* The header: the model chip, the mode picker, the gear. */
-.mode-bar {
+/* The header: past chats, the gear (at the end). */
+.chat-bar {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -40,7 +40,6 @@ body {
   position: relative;
 }
 
-.mode-bar select,
 .setup-select {
   min-width: 0;
   color: var(--vscode-dropdown-foreground);
@@ -51,34 +50,8 @@ body {
   font: inherit;
 }
 
-.mode-bar select {
-  flex: 1;
-}
-
-.setup-chip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  max-width: 55%;
-  min-width: 0;
-  padding: 2px 8px;
-  border: 1px solid var(--vscode-widget-border, var(--vscode-dropdown-border, transparent));
-  border-radius: 10px;
-  background: var(--vscode-badge-background, var(--vscode-input-background));
-  color: var(--vscode-badge-foreground, var(--vscode-foreground));
-  font: inherit;
-  cursor: pointer;
-  overflow: hidden;
-  white-space: nowrap;
-}
-
-.setup-chip__provider {
-  opacity: 0.8;
-}
-
-.setup-chip__model {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.chat-bar > :last-child {
+  margin-left: auto;
 }
 
 .setup-gear,
@@ -94,32 +67,13 @@ body {
 }
 
 .setup-gear:hover,
-.setup-close:hover,
-.setup-chip:hover {
+.setup-close:hover {
   background: var(--vscode-toolbar-hoverBackground);
 }
 
 :focus-visible {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 1px;
-}
-
-/* The chip's menu: the model (and a model per role). */
-.setup-menu {
-  position: absolute;
-  z-index: 10;
-  top: calc(100% + 2px);
-  left: 8px;
-  right: 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  background: var(--vscode-quickInput-background, var(--vscode-editorWidget-background));
-  color: var(--vscode-quickInput-foreground, var(--vscode-foreground));
-  border: 1px solid var(--vscode-widget-border, var(--vscode-contrastBorder, transparent));
-  border-radius: 6px;
-  box-shadow: 0 4px 12px var(--vscode-widget-shadow, rgb(0 0 0 / 0.3));
 }
 
 .setup-role {
@@ -132,18 +86,6 @@ body {
 .setup-role__label {
   grid-column: 1 / -1;
   color: var(--vscode-descriptionForeground);
-}
-
-.setup-more summary {
-  cursor: pointer;
-  color: var(--vscode-textLink-foreground);
-  margin-bottom: 6px;
-}
-
-.setup-more[open] {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 /* The quick start card, in the chat's place until the agent is set up. */

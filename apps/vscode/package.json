@@ -138,10 +138,9 @@
         "category": "Agent"
       },
       {
-        "command": "dudkoAgent.chooseMode",
-        "title": "Choose the Chat's Mode…",
-        "category": "Agent",
-        "icon": "$(list-selection)"
+        "command": "dudkoAgent.reviewChanges",
+        "title": "Review Changes",
+        "category": "Agent"
       },
       {
         "command": "dudkoAgent.stopCommand",
@@ -200,14 +199,9 @@
           "group": "navigation@1"
         },
         {
-          "command": "dudkoAgent.chooseMode",
-          "when": "view == dudkoAgent.chat",
-          "group": "navigation@2"
-        },
-        {
           "command": "dudkoAgent.openSettings",
           "when": "view == dudkoAgent.chat",
-          "group": "navigation@3"
+          "group": "navigation@2"
         }
       ],
       "commandPalette": [
@@ -243,7 +237,7 @@
               "xAI",
               "Any server with OpenAI's API (Ollama, LM Studio, vLLM, OpenRouter): set the base URL"
             ],
-            "markdownDescription": "The provider. Easier: pick it in the chat (the setup card, or the model chip in its header). Keys: the chat's ⚙ → Keys.",
+            "markdownDescription": "The provider. Easier: pick it in the chat (the setup card, or ⚙ → Models). Keys: the chat's ⚙ → Keys.",
             "order": 1
           },
           "dudkoAgent.model.id": {
@@ -624,7 +618,7 @@
               "xAI",
               "Any server with OpenAI's API (Ollama, LM Studio, vLLM, OpenRouter): set the base URL"
             ],
-            "markdownDescription": "The planner's provider (it writes the plan). Empty: the model's. Easier: the chat's model chip → A model per role.",
+            "markdownDescription": "The planner's provider (it writes the plan). Empty: the model's. Easier: the chat's ⚙ → Models.",
             "order": 1
           },
           "dudkoAgent.planner.id": {
@@ -738,14 +732,14 @@
             }
           },
           {
-            "id": "modes",
+            "id": "access",
             "title": "What it may do",
-            "description": "It reads freely and asks before every change, command and push. A mode narrows the work.\n[Choose the Mode](command:dudkoAgent.chooseMode)",
+            "description": "It reads freely and asks before every change, command and push. /review reviews your changes without changing anything.\n[Review Changes](command:dudkoAgent.reviewChanges)",
             "media": {
-              "markdown": "media/walkthrough/modes.md"
+              "markdown": "media/walkthrough/access.md"
             },
             "completionEvents": [
-              "onCommand:dudkoAgent.chooseMode"
+              "onCommand:dudkoAgent.reviewChanges"
             ]
           }
         ]

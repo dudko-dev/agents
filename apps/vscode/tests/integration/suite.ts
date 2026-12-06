@@ -42,7 +42,7 @@ it('activates; its commands, view and settings are there', async () => {
     'dudkoAgent.setApiKey',
     'dudkoAgent.clearApiKey',
     'dudkoAgent.openSettings',
-    'dudkoAgent.chooseMode',
+    'dudkoAgent.reviewChanges',
     'dudkoAgent.stopCommand',
     'dudkoAgent.clearReviewComments',
   ]) {
@@ -470,9 +470,8 @@ it("the code: the Problems panel and the language servers' symbols, through the 
   }
 })
 
-it('Review mode: no tool that writes; a finding shown as a comment at its line', async () => {
+it('`/review`: one read-only turn, no tool that writes; a finding shown as a comment at its line', async () => {
   const testing = await extension()
-  await testing.setMode('review')
   const seen: ScriptedCall[] = []
   const { model } = scriptedModel(
     stepScript(
@@ -494,12 +493,13 @@ it('Review mode: no tool that writes; a finding shown as a comment at its line',
   testing.setModel(model)
   const chat = chatOn(testing)
   try {
-    await chat.run('Review my change')
+    await chat.run('/review my change')
     const offered = seen[0]!.tools
     for (const t of ['edit_file', 'create_file', 'run_command', 'git_commit', 'git_stage'])
       assert.ok(!offered.includes(t), t)
     assert.ok(offered.includes('add_review_comment'))
-    assert.match(seen[0]!.system, /Mode: Review/)
+    assert.match(seen[0]!.system, /Review: you review changes/)
+    assert.match(seen[0]!.user, /Review: my change/)
     const comments = testing.reviewComments()
     assert.equal(comments.length, 1)
     assert.ok(comments[0]!.fsPath.endsWith('main.ts'))
@@ -509,7 +509,6 @@ it('Review mode: no tool that writes; a finding shown as a comment at its line',
     await vscode.commands.executeCommand('dudkoAgent.clearReviewComments')
     assert.equal(testing.reviewComments().length, 0)
   } finally {
-    await testing.setMode('write')
     chat.dispose()
     testing.setModel(undefined)
   }

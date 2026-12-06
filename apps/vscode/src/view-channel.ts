@@ -1,7 +1,6 @@
 // The chat view's page and its channel to the host, without `vscode`: `view.ts` wires them to a
 // `WebviewView`; the browser test (`e2e/webview.spec.ts`) to a Playwright page - the same code.
 import { createHostBridge, type FetchHandler } from './bridge.ts'
-import type { WorkMode } from './mode-names.ts'
 import { webviewMessageOf, type HostMessage, type ViewCommand } from './protocol.ts'
 import { pickDefaultModel } from './models.ts'
 import type { Setup } from './setup.ts'
@@ -59,10 +58,7 @@ export interface ViewChannelOptions {
   onCommand: (command: ViewCommand) => void
   /** The editor's context now (sent after `init`, and again by `view.ts` on a change). */
   context?: () => Record<string, string>
-  /** The chat's mode now, and the person's pick of another (`modes.ts`). */
-  mode?: () => WorkMode
-  setMode?: (mode: WorkMode) => void
-  /** The quick start, the model chip and the settings panel (`setup.ts`). */
+  /** The quick start, and the settings panel (`setup.ts`). */
   setup?: Setup
   /** The past chats (`chat-history.ts`, through `extension.ts`). */
   chats?: {
@@ -86,6 +82,9 @@ const said = (err: unknown): string =>
 /** One view's channel: every message checked (`webviewMessageOf`), the fetches bridged. */
 export const createViewChannel = (o: ViewChannelOptions) => {
   const bridge = createHostBridge(o.handler, o.post)
+  /** The page said it is ready (its chat is mounted after `init`); a review asked before waits. */
+  let ready = false
+  let reviewPending = false
   const setup = o.setup
   /** The setup as it is now, to the view. */
   const postSetup = async () => {
@@ -141,6 +140,11 @@ export const createViewChannel = (o: ViewChannelOptions) => {
     await postSetup()
   }
   return {
+    /** "Agent: Review Changes": the chat sends `/review` - now, or once the page is ready. */
+    review: () => {
+      if (ready) o.post({ type: 'review' })
+      else reviewPending = true
+    },
     /** The settings or the keys changed elsewhere: the view shows them. */
     refreshSetup: () => {
       void postSetup()
@@ -158,10 +162,14 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           const sessionId = o.session()
           o.post({ type: 'init', lang: o.lang(), ...(sessionId ? { sessionId } : {}) })
           if (o.context) o.post({ type: 'context', context: o.context() })
-          if (o.mode) o.post({ type: 'mode', mode: o.mode() })
           void postSetup()
           if (o.chats) o.post(o.chats.list())
           if (o.mcp) void o.mcp.state().then(o.post, () => {})
+          ready = true
+          if (reviewPending) {
+            reviewPending = false
+            o.post({ type: 'review' })
+          }
           return
         }
         case 'list-chats':
@@ -208,9 +216,6 @@ export const createViewChannel = (o: ViewChannelOptions) => {
           return
         case 'command':
           o.onCommand(message.command)
-          return
-        case 'mode':
-          o.setMode?.(message.mode)
           return
         default:
           bridge.receive(message)

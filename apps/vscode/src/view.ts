@@ -3,7 +3,6 @@
 // this host (`view-channel.ts`, `bridge.ts`), which serves it the local gateway.
 import * as vscode from 'vscode'
 import type { FetchHandler } from './bridge.ts'
-import type { WorkMode } from './mode-names.ts'
 import type { HostMessage, ViewCommand } from './protocol.ts'
 import type { ViewChannelOptions } from './view-channel.ts'
 import type { Setup } from './setup.ts'
@@ -20,14 +19,16 @@ const nonceOf = (): string => {
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
   #view: vscode.WebviewView | undefined
-  #channels = new Set<{ dispose(): void; refreshSetup(): void; refreshChats(): void }>()
+  #channels = new Set<ReturnType<typeof createViewChannel>>()
+  /** "Agent: Review Changes" asked before the view was made: handed to its channel. */
+  #reviewPending = false
+  #channel: ReturnType<typeof createViewChannel> | undefined
 
   constructor(
     private readonly context: vscode.ExtensionContext,
     private readonly handler: FetchHandler,
     private readonly onCommand: (command: ViewCommand) => void,
     private readonly editorContext?: () => Record<string, string>,
-    private readonly modes?: { get: () => WorkMode; set: (mode: WorkMode) => void },
     private readonly setup?: Setup,
     private readonly extra: Pick<ViewChannelOptions, 'chats' | 'mcp'> = {},
   ) {}
@@ -44,11 +45,15 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       setSession: (id) => void this.context.workspaceState.update(SESSION_STATE, id),
       onCommand: this.onCommand,
       ...(this.editorContext ? { context: this.editorContext } : {}),
-      ...(this.modes ? { mode: this.modes.get, setMode: this.modes.set } : {}),
       ...(this.setup ? { setup: this.setup } : {}),
       ...this.extra,
     })
     this.#channels.add(channel)
+    this.#channel = channel
+    if (this.#reviewPending) {
+      this.#reviewPending = false
+      channel.review()
+    }
     view.webview.html = webviewHtml({
       cspSource: view.webview.cspSource,
       nonce: nonceOf(),
@@ -62,6 +67,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
       channel.dispose()
       this.#channels.delete(channel)
       if (this.#view === view) this.#view = undefined
+      if (this.#channel === channel) this.#channel = undefined
     })
   }
 
@@ -76,12 +82,16 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
     void this.#view?.webview.postMessage({ type: 'context', context } satisfies HostMessage)
   }
 
-  /** The chat's mode changed (a command, the picker of another view): the picker shows it. */
-  postMode(mode: WorkMode): void {
-    void this.#view?.webview.postMessage({ type: 'mode', mode } satisfies HostMessage)
+  /**
+   * "Agent: Review Changes": the chat sends `/review`. The view may still be loading (the command
+   * opened it): its page is told once it says it is ready.
+   */
+  review(): void {
+    if (this.#channel) this.#channel.review()
+    else this.#reviewPending = true
   }
 
-  /** The settings or the keys changed: the chat's setup card, chip and panel show it. */
+  /** The settings or the keys changed: the chat's setup card and panel show it. */
   refreshSetup(): void {
     for (const c of this.#channels) c.refreshSetup()
   }

@@ -9,11 +9,14 @@
 git and runs commands and tests, every change and every command asked in the chat (a file change
 shown in VS Code's diff first, a command as its exact line); the Problems panel and the code's
 symbols / outline / references / definitions / implementations / call hierarchy (read-only); an
-opt-in code index searched by meaning (`search_code_semantic`); the chat's modes (Write code, Fix a failing test,
-Review, Study the project); a project's conventions (instructions, skills, `.claude` permissions)
+opt-in code index searched by meaning (`search_code_semantic`); `/review` (one read-only turn,
+findings as comments; **Agent: Review Changes** sends it) - the chat has no modes; a project's conventions (instructions, skills, `.claude` permissions)
 and, on request, the editor's context; a quick start IN the chat (provider buttons, the key pasted
-there, the model picked from the provider's own listing), a model chip and a settings panel in its
-header; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
+there, the model picked from the provider's own listing), a settings panel (⚙: the models, a
+model per role, keys, switches) in its header and a quick model switch under the message box (the
+composer's model chip, `quick-model.ts`: the connected providers' models and "All models…"; a pick
+posts the same `set-model` as ⚙ → Models) - the header has only ☰ and ⚙; the status bar entry's
+tooltip names the model; the chat in the Secondary Side Bar (`viewsContainers.secondarySidebar`, VS Code ≥ 1.104 -
 `engines.vscode` is `^1.104.0` for it), **Agent: Open Chat** (`Ctrl+Alt+A`); the person's MCP
 servers and the project's (`.mcp.json`, `.vscode/mcp.json`; stdio, Streamable HTTP, HTTP+SSE; OAuth -
 CIMD or DCR - or a header token), their own skill folders, the workspace's past chats and
@@ -109,11 +112,16 @@ change it with the code.
   result is drawn under the answer by the webview (`test-run.ts`, `renderToolCard`; text only).
   The integration suite waits for the card BEFORE anything else (as for a diff) - keep that
   pattern.
-- **Security boundary: modes** (`src/modes.ts`, `agentConfig`): a mode only filters the tools that
-  were mounted (`keeps`), its approval is the stricter of its own and the trust / setting's, the
-  rules are the same in every mode; Review mounts nothing that writes or runs (core 'read-only'),
-  Study writes `.md` only (`markdownOnly` in `planChange`). A new mode or tool: `tests/modes.test.ts`
-  checks the subset. Names live in `mode-names.ts` (pure: the webview bundles it).
+- **Security boundary: `/review`** (`src/review.ts`, `agentConfig`'s `reviewTurn`, the runner's
+  `runTurn`): the chat has NO modes - one prompt (`GENERAL_PREAMBLE`: how to work, fix a failing
+  test, study the project) and the tools the trust and the approval mode mount (all but
+  `add_review_comment`). A turn whose text starts with `/review` (`reviewRequestOf`,
+  `review-command.ts` - pure: the webview bundles it) runs alone on the runner's second agent: only
+  `REVIEW_TOOLS` (reading, code, git's reading tools, `add_review_comment`), the core in 'read-only'
+  whatever the approval mode, the same rules, no MCP server; the next turn is the chat's agent
+  again. Nothing reads a stored mode (none is kept, none is migrated). A tool a review may use joins
+  `REVIEW_TOOLS`; `tests/review.test.ts` checks the set, and its read-only guard has a mutation
+  check.
 - **Code tools** (`src/tools/code-tools.ts`): read-only, every place a provider names through the
   reading guard (outside / link / deny list: left out), review comments plain text
   (`MarkdownString.appendText`) at a guarded file. VS Code's stable API cannot read another
@@ -239,9 +247,9 @@ change it with the code.
   or send the project, start a server, call a provider or ask the person - the code index starts
   (`codeIndex.start()`) when the chat view is resolved or one of its own commands runs, never
   before; the chat opens by itself only for a person who never set it up (no provider, no key).
-- **Finding code**: `modes.ts`'s `FIND_CODE_LINE` (in "Write code" and "Study") orders it - the
+- **Finding code**: `review.ts`'s `FIND_CODE_LINE` (in the general prompt) orders it - the
   language servers' symbols, then `search_code_semantic`, then `search_text`. A new code tool joins
-  `CODE_READ_TOOLS` (every mode keeps it), `conventions.ts`'s `KNOWN_TOOLS` and `Read` mapping.
+  `CODE_READ_TOOLS` (a review keeps it too), `conventions.ts`'s `KNOWN_TOOLS` and `Read` mapping.
 - **Security boundary: MCP servers** (`src/mcp-config.ts`, `src/vscode-mcp.ts`, `agentConfig`;
   `tests/mcp-config.test.ts`): `dudkoAgent.mcp.servers` is application-scoped AND only its USER
   value is read (`inspect().globalValue`); checked (`readMcpServers`: names, args, env, absolute
@@ -262,8 +270,8 @@ change it with the code.
   redirect - the site's build checks it - else DCR); each
   server asked about in a modal before it starts / is connected to, the answer kept by
   `fingerprintOf` (command, args, env names AND values, cwd - or the URL: any change is asked
-  again; "Never" kept, "Not now" for the window); mounted only trusted + `ask-writes` + "Write
-  code"; `rules['<server>__*'] = 'ask'` so every call is asked (a server's `readOnlyHint` is its
+  again; "Never" kept, "Not now" for the window); mounted only trusted + `ask-writes`, never in a
+  `/review`; `rules['<server>__*'] = 'ask'` so every call is asked (a server's `readOnlyHint` is its
   claim) unless a rule denies; OAuth through VS Code's URI handler (`/mcp-oauth`, the flow started
   only by "Sign in" after a modal), the tokens in SecretStorage (`dudkoAgent.mcpOAuth.*`). A new
   MCP surface gets its guard test and a mutation check.

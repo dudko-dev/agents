@@ -2,6 +2,7 @@
 // The chat lives in the Secondary Side Bar, which is often closed - and its icon shows only while
 // it is open. So: a status bar entry (`dudkoAgent.statusBar`, on by default), the walkthrough, and
 // the chat opened once after the install.
+import { PROVIDER_LABELS, isProvider } from './setup-names.ts'
 
 /** The global state's mark: the chat was opened once after the install. */
 export const WELCOMED_STATE = 'dudkoAgent.welcomed'
@@ -41,6 +42,19 @@ export const openChatKeys = (platform: string): string =>
 export const whereHintText = (platform: string): string =>
   `Agent: the chat is in the Secondary Side Bar, on the right - closed until you open it. ${openChatKeys(platform)}, Agent in the status bar or the Agent button at the top right of a file opens it.`
 
-/** The status bar entry's tooltip. */
-export const entryTooltip = (platform: string): string =>
-  `Open the Agent chat (${openChatKeys(platform)}) - in the Secondary Side Bar, on the right`
+/**
+ * The status bar entry's tooltip: where the chat is, and the model it uses now (the provider and
+ * the model's id; the models are chosen in the chat's settings, ⚙).
+ */
+export const entryTooltip = (
+  platform: string,
+  model?: { provider: string; id: string },
+): string => {
+  const open = `Open the Agent chat (${openChatKeys(platform)}) - in the Secondary Side Bar, on the right`
+  const provider = model && isProvider(model.provider) ? PROVIDER_LABELS[model.provider] : undefined
+  const id = model?.id.trim()
+  const using = provider
+    ? `Model: ${provider} · ${id || 'none chosen yet'}`
+    : 'Model: none chosen yet'
+  return `${open}\n${using}`
+}

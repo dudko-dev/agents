@@ -261,8 +261,8 @@ package, six private apps and private examples (with their shared package):
   Face after a consent naming the size, checked by size and hash, run on onnxruntime-web's
   WebAssembly in a worker - the code never leaves the computer), the vectors in
   the extension's global storage, kept up to date by a file watcher; the deny list, ignored,
-  dependency, generated, binary and large files never sent; every hit guarded again); modes (Write code, Fix a failing test, Review - findings as VS Code comments, nothing that
-  writes -, Study the project) that only ever take tools away; the project's
+  dependency, generated, binary and large files never sent; every hit guarded again); no modes - `/review` (one turn, read-only
+  whatever the approval mode: findings as VS Code comments, nothing that writes or runs); the project's
   conventions (CLAUDE.md / AGENTS.md / Copilot / Cursor / GEMINI.md instructions as quoted data
   under a preamble, `.claude/skills` / `.agents/skills` / `~/.claude/skills`, `.claude/settings*.json`
   permissions mapped onto approval rules that only NARROW - deny / ask, never an allow -, hooks never run, `.vscode/settings.json`

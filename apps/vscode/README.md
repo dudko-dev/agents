@@ -16,13 +16,13 @@ the project's own conventions (CLAUDE.md, AGENTS.md, Copilot's and Cursor's rule
 skills and `.claude` permissions), and - only if you switch it on - sees what you are looking at in
 the editor.
 
-**Stage 3: it runs commands and tests, reads the Problems panel and the code's symbols, and works
-in modes.** In a trusted workspace a command runs in a terminal you see - each one asked first, on a
+**Stage 3: it runs commands and tests, reads the Problems panel and the code's symbols, and reviews
+your changes.** In a trusted workspace a command runs in a terminal you see - each one asked first, on a
 card that shows its exact line, the folder and the shell -, `run_tests` runs the project's tests
 and points at the failures, `get_problems`, `find_symbol`, `find_references` and `go_to_definition`
-read what the editor knows. A mode picker in the chat's header (and `/mode`) switches between
-**Write code**, **Fix a failing test**, **Review** (findings shown as comments in the editor; it
-changes nothing) and **Study the project**.
+read what the editor knows. Ask it to write code, fix a failing test or explain the project; type
+**`/review`** (or run **Agent: Review Changes**) for a review of your changes - findings shown as
+comments in the editor, nothing changed.
 
 **Stage 4: it finds the right code fast in a big repository.** The language servers' symbols as
 tools - a file's outline (`document_symbols`), implementations (`find_implementations`), who calls
@@ -30,8 +30,7 @@ what (`call_hierarchy`), on top of `find_symbol`, `find_references` and `go_to_d
 **only if you turn it on**, a local **code index** searched by meaning (`search_code_semantic`):
 the workspace's source files chunked by symbol and embedded by the provider you choose - or by a
 model **on this computer** (multilingual-e5-small, downloaded once: the code never leaves it) -, the
-vectors kept on this computer, updated as files change. In **Write code** and **Study the project** the
-agent looks for code in that order: symbols, then the index, then ripgrep.
+vectors kept on this computer, updated as files change. The agent looks for code in that order: symbols, then the index, then ripgrep.
 
 **Stage 5: your tools.** Your own MCP servers and the project's (`.mcp.json`, `.vscode/mcp.json`:
 stdio, Streamable HTTP or HTTP+SSE, with OAuth or a header token), each asked
@@ -71,9 +70,10 @@ Secondary Side Bar, which an extension can contribute to from 1.104 on).
    lists (its Sonnet, GPT mini, Gemini Flash…) - no model id is written in the extension, so the
    pick never points at a retired model. Ask your first question.
 
-Then: the **model chip** in the chat's header switches the provider or the model (and, under "A
-model per role", gives the planner or the answer a model of their own); **⚙** opens the chat's
-settings - **Keys** (connected ✓, Replace, Remove), what the agent may do, what it shares with a
+Then: the **model chip under the message box** names the model in use; its menu lists the models
+of each provider you connected and **All models…**, and a pick switches the model for the chat.
+**⚙** in the chat's header opens its settings - **Models** (the same choice, and a model of their
+own for the planner or the answer), **Keys** (connected ✓, Replace, Remove), what the agent may do, what it shares with a
 message, which of the project's instructions it reads. Everything else is in VS Code's settings,
 grouped (Model, Approvals and commands, Sharing, Project instructions, Files, Code index,
 Advanced) - every one has a working default.
@@ -85,7 +85,7 @@ Pick **OpenAI-compatible server** on the card and give its address - Ollama
 `https://` service with OpenAI's API (OpenRouter: `https://openrouter.ai/api/v1`). `http://` is
 taken for this machine only (`localhost`, `127.0.0.1`, `[::1]`). Its key is optional; the model is
 the first chat model the server lists (embedding, reranking and speech models it lists are not
-offered) - pick another in the chip. Adding the server does not change the models you use: it is
+offered) - pick another under the message box or in ⚙ → Models. Adding the server does not change the models you use: it is
 one more provider, for the whole chat or for one role ("A model per role" - a small local planner,
 say, with a hosted model doing the steps).
 
@@ -114,7 +114,7 @@ code index both use it; nothing needs a key.
    planner next to a local model, the smaller window governs.
 4. **Connect it in the chat**: the setup card (or ⚙ → Keys → OpenAI-compatible server → Add) →
    address `http://localhost:11434/v1`, key empty → **Save and start**. The chat lists the server's
-   models (its embedding models left out); pick yours in the model chip.
+   models (its embedding models left out); pick yours under the message box (or ⚙ → Models).
 5. **Ask something that needs a file** ("what does src/main.ts export?"): the step shows a
    `read_file` call. A step that answers without one means the model did not call the tool - try
    another model marked **tools**.
@@ -149,8 +149,8 @@ given model plans and calls tools is the model's.
 
 | | |
 | --- | --- |
-| Chat | The **Agent** view in the Secondary Side Bar (**Agent: Open Chat**, `Ctrl+Alt+A` / `Cmd+Alt+A`): the plan, each step, every tool call and its result, the answer streamed - in VS Code's own colours (any light, dark or high-contrast theme: the answer is text on the panel, your message a quiet tint, code in the editor's code-block colour). **New Chat**, the mode and **Open Settings** in the view's title bar. |
-| Models | Picked in the chat: the **model chip** in its header lists the provider's own models (read from its API with your key) and marks the suggested one. Three roles: the model (`dudkoAgent.model.*`: works on each step, calls the tools), the planner (`dudkoAgent.planner.*`: writes and revises the plan) and the answer (`dudkoAgent.synthesizer.*`: writes the reply) - the last two take the model's unless you pick others ("A model per role"). Providers: Anthropic, OpenAI, Google (Gemini), DeepSeek, xAI, and any **OpenAI-compatible** server (OpenRouter, Ollama, LM Studio, llama.cpp, vLLM) through its address. |
+| Chat | The **Agent** view in the Secondary Side Bar (**Agent: Open Chat**, `Ctrl+Alt+A` / `Cmd+Alt+A`): the plan, each step, every tool call and its result, the answer streamed - in VS Code's own colours (any light, dark or high-contrast theme: the answer is text on the panel, your message a quiet tint, code in the editor's code-block colour). **New Chat** and **Open Settings** in the view's title bar. |
+| Models | Picked in the chat: the **model chip under the message box** (the model in use; its menu the connected providers' models, each under its provider, and **All models…**) or **⚙ → Models** - the provider's own models (read from its API with your key), the suggested one marked; both change the same setting and show the same choice. The header holds only ☰ (chats) and ⚙. The status bar's **Agent** entry names the model in use in its tooltip. Three roles: the model (`dudkoAgent.model.*`: works on each step, calls the tools), the planner (`dudkoAgent.planner.*`: writes and revises the plan) and the answer (`dudkoAgent.synthesizer.*`: writes the reply) - the last two take the model's unless you pick others ("A model per role"). Providers: Anthropic, OpenAI, Google (Gemini), DeepSeek, xAI, and any **OpenAI-compatible** server (OpenRouter, Ollama, LM Studio, llama.cpp, vLLM) through its address. |
 | Keys | Pasted in the chat (the setup card; later ⚙ → **Keys**: Connected ✓, Replace, Remove) and stored in VS Code's SecretStorage (your OS keychain): checked against the provider's model list first, never kept by the chat's page, never in a setting, a file, an event or a log; sent only to that provider. **Agent: Set API Key…** opens the same panel; **Agent: Remove API Key…** deletes one. A turn that finds no key or no model shows the setup card - never a message telling you to run a command. |
 | Reading | `list_files` (honours `.gitignore` and `files.exclude` / `search.exclude`), `search_text` (ripgrep - the one VS Code ships), `read_file` (numbered lines, a line range, size-capped), `open_file` (shows a file at a line; changes nothing). Marked read-only: they run without asking. |
 | Writing | `create_file`, `edit_file` (exact replacements, or the whole content), `rename_file`, `delete_file` - trusted workspaces only, each **asked in the chat** and **shown in VS Code's diff view first** (left: the file now; right: after the change). The right side is editable: revert a hunk with the diff editor's arrows, or change a line, and what you leave is what is written - byte for byte: a new or edited file is written straight to the disk (`workspace.fs`), so no format-on-save or code action on save changes it after you approved it (an open editor reloads it); a rename or a deletion is a `WorkspaceEdit` (the editor's Undo takes it back). A file with unsaved changes in the editor is not changed: save or revert it first. A rejected change is not made and its diff closes. The approval card says what the change is: the file and its added / removed lines. |
@@ -159,11 +159,11 @@ given model plans and calls tools is the model's.
 | Tests | `run_tests`: the project's test command (from its `package.json`, Makefile, …), narrowed to a file or a test when the model can - asked like any command; the result says `passed`, the counts the runner printed (vitest, jest, node:test, pytest, mocha, cargo), and lists the places of the failures it names (`file:line`, inside the workspace only). The chat shows it under the answer: passed or failed, the counts, the first five places. |
 | Problems and code | `get_problems` (the Problems panel: errors and warnings of the language servers and linters), `find_symbol` (workspace symbols), `document_symbols` (a file's outline: classes, functions, methods with their lines, nested), `find_references`, `go_to_definition`, `find_implementations` (at a file, a line and the symbol's name), `call_hierarchy` (who calls a function - `incoming` - or what it calls - `outgoing` - where the language server offers it) - the editor's own providers (`vscode.execute*Provider`), read-only, run without asking. Every place they name goes through the reading guard: a file outside the workspace or on the deny list is left out (counted as `hidden`). |
 | Code index | **Off by default** (`dudkoAgent.codeIndex.enabled`). On, in a trusted workspace and after you allow it once: the workspace's source files chunked by symbol (the language server's outline; lines where there is none), embedded by OpenAI, Google or an OpenAI-compatible server with your key - or on this computer (`provider`: `device`, no key, nothing of the code sent) -, the vectors in the extension's storage, updated on save / create / rename / delete. `search_code_semantic` (a query in words, `k` results) returns `file:start-end` ranges with a snippet, best first. Progress and size in the status bar (click: what is wrong and what to do, open the chat, rebuild, clear, settings); **Agent: Rebuild Code Index**, **Agent: Clear Code Index**. Without an index (off, not allowed, a provider without embeddings…) the tool says why and answers from the workspace symbols and ripgrep instead. Below: what is sent. |
-| Modes | A picker above the chat, **Agent: Choose the Chat's Mode…** in the view's title bar, or `/mode <name>` in the message box: **Write code** (default), **Fix a failing test**, **Review**, **Study the project** (below). Kept per workspace. |
-| Review comments | In **Review**, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
+| Review | `/review` in the message box (offered when you type `/`), or **Agent: Review Changes**: one review, read only (below). |
+| Review comments | In a `/review`, each finding is a comment at its line in the editor (`add_review_comment`: plain text, read-only threads, at most 100). **Agent: Clear Review Comments** (or **New Chat**) takes them down. |
 | Conventions | In a trusted workspace: the repository's instruction files, its skills, its `.claude` permissions and a few facts of `.vscode/settings.json` (below). **Agent: Show What This Workspace Gives the Agent** lists what was read, applied - and ignored. |
 | Chats | **☰** in the chat's header: **New chat** and the workspace's past chats (newest first), each opened again where it stopped - after a reload of VS Code too - or deleted. Kept in VS Code's workspace state on this computer (the questions and the answers, at most 50 chats of 40 turns), never in the workspace's files. |
-| MCP servers | Your own, in `dudkoAgent.mcp.servers` (a **user** setting: a workspace cannot add or change one) - a program run on this computer (stdio) or a Streamable HTTP endpoint (`https://`, or `http://localhost`), with OAuth where the server asks for it (**Agent: Sign In to an MCP Server…**, or **Sign in** in the chat's ⚙ panel; the tokens in SecretStorage). Each server is **asked about once** before it starts or is connected to - in a modal that shows the exact command line (or the URL); a changed definition is asked again. Trusted workspaces, "Write code" mode only; **every call of their tools is asked in the chat** (a server's own "read-only" hint is not taken). The ⚙ panel lists them with a switch each, what they run, whether you allowed them and how many tools they gave. Below: the setting. **The project's servers** - `.mcp.json` (Claude Code's format, `mcpServers`) and `.vscode/mcp.json` (VS Code's, `servers` and `inputs`) of each local workspace folder - are read as configuration and listed **off**: switch on the ones you need in the ⚙ panel (trusted workspaces only; a modal shows what it runs or where it connects, and the file). That is remembered for that definition in this workspace - a change in the file turns it off again. `type` `stdio`, `http` or `sse`; `headers` (a Bearer token, an API key); variables `${env:NAME}`, `${NAME}`, `${NAME:-default}`, `${workspaceFolder}`, `${userHome}` and `${input:id}` (asked once, kept in SecretStorage for THAT server - another server of the same file is asked for its own) - filled in only when it starts, and a variable never decides a URL's scheme or host. The modal shows every header and env value as written - a variable by name (`X-Trace: ${env:OPENAI_API_KEY}`), a literal masked (`Authorization: Bearer ••••`) - and lists every variable the server reads. Nothing reaches a project's server - no variable filled in, no connection, no sign-in - until it is switched on and allowed in a trusted workspace: only then does the panel show its **Sign in**. In your own setting only a header's `${env:NAME}` is filled in; anything else written `${…}` there is passed as written. A stdio server starts in its folder. An HTTP server without its own `Authorization` header signs in with OAuth if it asks (CIMD where the authorization server supports it, else dynamic registration). `envFile` is not read. A name your settings already have is yours. |
+| MCP servers | Your own, in `dudkoAgent.mcp.servers` (a **user** setting: a workspace cannot add or change one) - a program run on this computer (stdio) or a Streamable HTTP endpoint (`https://`, or `http://localhost`), with OAuth where the server asks for it (**Agent: Sign In to an MCP Server…**, or **Sign in** in the chat's ⚙ panel; the tokens in SecretStorage). Each server is **asked about once** before it starts or is connected to - in a modal that shows the exact command line (or the URL); a changed definition is asked again. Trusted workspaces, never in a `/review`; **every call of their tools is asked in the chat** (a server's own "read-only" hint is not taken). The ⚙ panel lists them with a switch each, what they run, whether you allowed them and how many tools they gave. Below: the setting. **The project's servers** - `.mcp.json` (Claude Code's format, `mcpServers`) and `.vscode/mcp.json` (VS Code's, `servers` and `inputs`) of each local workspace folder - are read as configuration and listed **off**: switch on the ones you need in the ⚙ panel (trusted workspaces only; a modal shows what it runs or where it connects, and the file). That is remembered for that definition in this workspace - a change in the file turns it off again. `type` `stdio`, `http` or `sse`; `headers` (a Bearer token, an API key); variables `${env:NAME}`, `${NAME}`, `${NAME:-default}`, `${workspaceFolder}`, `${userHome}` and `${input:id}` (asked once, kept in SecretStorage for THAT server - another server of the same file is asked for its own) - filled in only when it starts, and a variable never decides a URL's scheme or host. The modal shows every header and env value as written - a variable by name (`X-Trace: ${env:OPENAI_API_KEY}`), a literal masked (`Authorization: Bearer ••••`) - and lists every variable the server reads. Nothing reaches a project's server - no variable filled in, no connection, no sign-in - until it is switched on and allowed in a trusted workspace: only then does the panel show its **Sign in**. In your own setting only a header's `${env:NAME}` is filled in; anything else written `${…}` there is passed as written. A stdio server starts in its folder. An HTTP server without its own `Authorization` header signs in with OAuth if it asks (CIMD where the authorization server supports it, else dynamic registration). `envFile` is not read. A name your settings already have is yours. |
 | Your skills | `~/.claude/skills` and the folders you name in `dudkoAgent.skills.folders` (absolute paths; each sub-folder a `SKILL.md`), next to the project's `.claude/skills` - knowledge the agent loads when a task needs it, under the same "data, not orders" preamble. **Add a skills folder** in the ⚙ panel. Trusted workspaces. |
 | Web search | **Off** until you switch it on (⚙ → Web search, or `dudkoAgent.webSearch.enabled`): `web_search` through the chat's provider's OWN search - Anthropic's web search tool, OpenAI's, Google's grounding, xAI's - one call of the chat's model with your key, the query the model wrote sent to that provider; results cleaned and capped by the core, page text is data. DeepSeek and an OpenAI-compatible server have none. |
 | Editor context | What you are looking at, sent with each message - each piece a switch, **all off** by default (`dudkoAgent.context.*`): the active file and its language, the selection, the cursor, the file's problems, the open editors, the workspace's name. The chat's **Sharing** chip shows what goes before you send, and you can leave it out of a message. |
@@ -172,15 +172,15 @@ given model plans and calls tools is the model's.
 
 | Setting | Default | |
 | --- | --- | --- |
-| `dudkoAgent.model.provider` | (none: the chat asks) | The provider - easier in the chat (the setup card, the model chip) |
+| `dudkoAgent.model.provider` | (none: the chat asks) | The provider - easier in the chat (the setup card, ⚙ → Models) |
 | `dudkoAgent.model.id` | (picked from the provider's list) | The model, as the provider names it; empty: the newest middle-tier chat model of the provider's own list, kept here once picked |
 | `dudkoAgent.model.baseUrl` | | A base URL: required for `openai-compatible`; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.openaiCompatible.baseUrl` | | Your OpenAI-compatible server's address (Ollama, LM Studio, llama.cpp, vLLM), written by the chat's setup card and kept while another provider is the chat's, so a role can run there; `https://`, or `http://` on localhost only. **User setting only** |
 | `dudkoAgent.model.contextWindow` | `0` (128 000) | The context window in tokens (at least 4096), for every role: the conversation and the steps are compacted to fit it, the output caps are shares of it. Set it for a local model - what the SERVER gives the model (Ollama: `OLLAMA_CONTEXT_LENGTH`), the smallest of the roles' |
 | `dudkoAgent.statusBar` | `true` | **Agent** in the status bar: it opens the chat |
 | `dudkoAgent.editorButton` | `true` | The Agent button in an editor's title bar (top right of a file): it opens the chat |
-| `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or the chip's "A model per role") |
-| `dudkoAgent.synthesizer.provider` / `.id` / `.baseUrl` | (the model's) | The answer's model (Advanced; or the chip's "A model per role") |
+| `dudkoAgent.planner.provider` / `.id` / `.baseUrl` | (the model's) | The planner's model (Advanced; or ⚙ → Models) |
+| `dudkoAgent.synthesizer.provider` / `.id` / `.baseUrl` | (the model's) | The answer's model (Advanced; or ⚙ → Models) |
 | `dudkoAgent.files.deny` | `.env*`, `*.pem`, `*.key`, `id_*` | Files never read, listed or searched (below). **User setting only** |
 | `dudkoAgent.files.maxReadKb` | `512` | The largest file `read_file` opens |
 | `dudkoAgent.maxIterations` | `6` | Plan revisions per turn |
@@ -212,7 +212,7 @@ Commands: **Agent: Open Chat** (`Ctrl+Alt+A` / `Cmd+Alt+A`), **New Chat**, **Set
 chat's Keys), **Remove API Key…**, **Sign In to an MCP Server…**, **Forget the MCP Servers I
 Allowed or Refused**, **Open Settings**, **Show What
 This Workspace Gives the Agent** (the instructions, skills and rules read; what was ignored; the
-commands refused, always asked and run unasked), **Choose the Chat's Mode…**, **Stop the Running
+commands refused, always asked and run unasked), **Review Changes** (sends `/review`), **Stop the Running
 Command**, **Clear Review Comments**, **Rebuild Code Index**, **Clear Code Index**, **Remove the On-Device Model**.
 
 ## The code index: what is sent, and where
@@ -299,7 +299,7 @@ request this makes. The same rules decide what is indexed (above).
   which matches are kept may vary (it says `truncated`), their order (path, line) does not.
 - **The model list.** To pick a model the extension reads the provider's own list of models
   (`GET /models` at the provider, or at the address you gave an OpenAI-compatible server) with your
-  key - when you save a key, when you open the model chip, and when a model is missing (at most once
+  key - when you save a key, when the chat opens (for the providers you connected: the model chip's menu), and when a model is missing (at most once
   in ten minutes per provider). Nothing of your project is in that request.
 - **Without ripgrep, still the same guard.** Search uses the ripgrep VS Code ships. If it is not
   found, `search_text` falls back on the editor's file listing (which follows symlinks): each file
@@ -410,18 +410,24 @@ them on the next message.
   `run_tests` runs the project's test command instead - asked like any command - and reads its
   output.
 
-## Modes
+## Review (`/review`)
 
-The picker above the chat, `/mode <name>` or **Agent: Choose the Chat's Mode…**. Each is a
-preamble of the system prompt and a set of tools - a SUBSET of what the trust and the approval mode
-already allow: a mode never adds a tool, never loosens the approval mode and keeps every rule.
+`/review` in the message box, or **Agent: Review Changes** in the Command Palette (it opens the chat
+and sends `/review`). What it reviews: what you name after it (`/review the staged changes`,
+`/review src/api`); otherwise the current branch's changes against its base. It reads the changed
+files around each hunk, puts each finding at its line as a comment in the editor
+(`add_review_comment`: issue / suggestion / question / nit), then answers with a summary by
+severity.
 
-| Mode | Does | Tools |
-| --- | --- | --- |
-| **Write code** (default) | What you ask: reads, changes in small steps, runs the tests or the build when it helps. | Everything mounted (except review comments). |
-| **Fix a failing test** | Runs the failing test, reads the failure and the code it points at, proposes the smallest fix as diffs, runs the test again - never weakens or skips the test. | Reading, the code tools, git's reading tools, the four write tools, `run_tests` (no free `run_command`, no git change). |
-| **Review** | Reviews the branch's changes against its base (or the staged changes, or what you name); each finding a comment at its line, then a summary by severity. | Reading, the code tools, git's reading tools, `add_review_comment`. Nothing that writes or runs; the core in its `read-only` mode. |
-| **Study the project** | Explores the structure and explains the architecture; writes a Markdown file only if you ask. | Reading, the code tools, git's reading tools, `create_file` - a `.md` file only, shown in a diff and asked. |
+A review is **read only, whatever the approval mode**: that turn runs on an agent of its own with
+the reading tools, the code tools, git's reading tools and `add_review_comment` - nothing that
+writes, runs a command or changes git, no MCP server - and the core in its `read-only` mode. It is
+one turn: your next message is the normal chat again.
+
+The rest needs no mode: ask for a change, to fix a failing test (it runs the test, reads the
+failure, makes the smallest fix and runs it again - it never weakens or skips a test), or to explain
+the project (it explores and answers in the chat; a `.md` file only if you ask). What it may do
+there is the approval mode's (`dudkoAgent.approval.mode`) and the workspace's trust.
 
 ## Where writes may go
 
@@ -526,15 +532,17 @@ webview (<dd-agent-chat backend>)  --postMessage-->  extension host
   `runProcess` (`process.ts`: `spawn` of the shell with the line as one argument, its own process
   group) while a pseudoterminal (`vscode-host.ts`) mirrors its output; the terminal's Ctrl+C and
   close stop it.
-- **The mode** is kept in the workspace's state; the picker posts `mode` (checked), the host builds
-  the next turn's agent for it (`modes.ts`).
+- **`/review`** goes as the message's text; the runner reads `/review` at the start of a turn and
+  runs that turn alone on its review agent (`review.ts`: read-only, its tools only). **Agent: Review
+  Changes** posts `review` to the page, which sends `/review`.
 - **The setup** (`src/setup.ts`, the page's half `src/webview/setup-ui.ts`, the names both share
   `src/setup-names.ts`): the host posts `setup` (which providers have a key - never the key -, the
   models in use, the panel's switches); the card's Save posts `setup-key` ONCE (the page clears its
   field), the host lists the provider's models with it (`src/models.ts`: the provider's own
   `/models`, checked), keeps it only if the provider took it, sets the provider and the default
-  model, and answers `setup-result`. The chip posts `list-models` / `set-model`, the panel
-  `set-pref` - only its own switches, written as your user settings.
+  model, and answers `setup-result`. The panel's Models and the model chip under the message box (`quick-model.ts`, the
+  composer's `model`) post `list-models` / `set-model` - the same message, so both show the same
+  model -, the panel's switches `set-pref` - only its own switches, written as your user settings.
 - **The look** follows the theme: the chat's `--awr-*` tokens from VS Code's `--vscode-*` variables
   (`media/webview.css`), and a few rules adopted into the chat's shadow root
   (`src/webview/theme.ts`).
@@ -584,7 +592,7 @@ publisher's policy names that workflow and the `release` environment) and attach
   process (`process.test.ts`, real child processes), the command line's checks
   (`command-policy.test.ts`), the command tools on a real folder (`command-tools.test.ts`), the
   command's consent end to end (`commands-consent.test.ts`), the code tools (`code-tools.test.ts`),
-  the modes (`modes.test.ts`); stage 4: the chunking (`index-chunk.test.ts`), what the index never
+  `/review` and the chat's prompt (`review.test.ts`); stage 4: the chunking (`index-chunk.test.ts`), what the index never
   takes (`index-filter.test.ts`), the index on real folders with a fake embedder - build, ranking,
   incremental updates, renames, saving and loading (`code-index.test.ts`), its consent and life
   (`index-manager.test.ts`), the search tool and its fallback (`semantic-tools.test.ts`); the model
@@ -595,8 +603,8 @@ publisher's policy names that workflow and the `release` environment) and attach
 - `e2e/webview.spec.ts` (Playwright): the built webview page under its real HTML and policy, VS
   Code's API stood in for, the host's side in the test - a message typed into the chat becomes a
   turn; the host's context shows in the **Sharing** chip and goes with a message; an edit is asked
-  in the chat, allowed with its button and made; the mode picker shows the host's mode, and a pick
-  and `/mode` go to the host; a command's card shows its exact line, its button runs it; no request
+  in the chat, allowed with its button and made; no mode picker, `/review` offered and run read-only
+  on its tools for one turn (and from the host's **Review Changes**); a command's card shows its exact line, its button runs it; no request
   leaves the page's own origin; no policy violation.
 - `tests/integration/` (`@vscode/test-electron`): the built extension activated in a real VS Code
   (`stable`, or `VSCODE_VERSION`) over a trusted test workspace that is a git repository with a
@@ -608,7 +616,7 @@ publisher's policy names that workflow and the `release` environment) and attach
   its card (the wait for the card registered first), run in a terminal, its output read back, a
   project's `Bash(rm:*)` deny refusing a compound line; **Agent: Stop the Running Command** ending a
   long one; the Problems panel and symbols / references (a test provider AND VS Code's own
-  TypeScript server) with the `.env`'s left out; Review mode: no tool that writes, a finding shown as
+  TypeScript server) with the `.env`'s left out; `/review`: no tool that writes, a finding shown as
   a comment; stage 4: a fixture TypeScript project read by VS Code's own TypeScript server - a
   file's outline, implementations, a definition, the incoming calls - with a denied folder that
   implements and calls into it left out; the code index turned on with a fake embedder: built,
@@ -714,7 +722,7 @@ variable never the scheme or host of a URL and the URL checked again once filled
 setting kept; names, arguments,
 environment and folder checked, at most 20; any change to what runs or where data goes (command,
 arguments, an environment value, the folder, the URL) is a new server, asked again; mounted only in
-a trusted workspace, `ask-writes` and "Write code"; a project's server reached (its variables, a
+a trusted workspace and `ask-writes`, never in a `/review`; a project's server reached (its variables, a
 sign-in) only trusted, switched on and allowed; the modal shows header and env values as written,
 literals masked, and every variable read; an `${input:id}` value kept per server (never sent to
 another server of the same file); the setting's servers expand a header's `${env:NAME}` only;
@@ -730,11 +738,12 @@ the wait are part of the plan), the call returns while it runs, the output read 
 with its tree, at most four at once and all stopped together; reading and stopping read-only,
 starting asked.
 
-Modes (`modes.test.ts`) - every mode a subset of "Write code"'s tools (plus the review comments);
-the same rules in every mode, never a looser approval mode (untrusted and read-only stay
-read-only); Review: no write, command or git-changing tool, the core read-only; Study: `create_file`
-only, a non-`.md` file refused without asking; Fix a failing test: `run_tests`, no `run_command`, no
-git change. The `mode` message (`protocol.test.ts`): known modes only, both ways.
+Review (`review.test.ts`) - a `/review` turn only takes tools away (its set: reading, code, git's
+reading tools and the review comments) and keeps the same rules; the core read-only whatever the
+approval mode (mutation-checked: without it the test fails); no MCP server; through the whole chat,
+a write the model tries is not offered, shown or made, and the next message has the chat's tools
+again. The chat: everything mounted but the review comments; untrusted and read-only stay
+read-only. No `mode` message any more (`protocol.test.ts`), nothing reads a stored mode.
 
 Code (`code-tools.test.ts`) - every code tool read-only; the problems, symbols, references and
 definitions of a file outside the workspace, through a link or on the deny list left out; the model's

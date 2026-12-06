@@ -8,7 +8,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createAgentRunner } from '../src/agent-runner.ts'
 import { createLocalGateway } from '../src/gateway.ts'
-import type { WorkMode } from '../src/mode-names.ts'
 import { BRIDGE_BASE_URL, type HostMessage } from '../src/protocol.ts'
 import { runProcess, shellOf } from '../src/tools/process.ts'
 import { createViewChannel, webviewHtml } from '../src/view-channel.ts'
@@ -71,7 +70,6 @@ const openView = async (
   page: Page,
   gateway: ReturnType<typeof createLocalGateway>,
   context?: () => Record<string, string>,
-  modes?: { get: () => WorkMode; set: (m: WorkMode) => void },
 ) => {
   const commands: string[] = []
   let chain = Promise.resolve()
@@ -88,7 +86,6 @@ const openView = async (
     setSession: (id) => void (session = id),
     onCommand: (c) => void commands.push(c),
     ...(context ? { context } : {}),
-    ...(modes ? { mode: modes.get, setMode: modes.set } : {}),
   })
   await page.exposeFunction('toHost', (raw: unknown) => channel.receive(raw))
   await page.goto(`${origin}/view.html`)
@@ -243,36 +240,80 @@ test('the editor context: the "Sharing" chip shows it; an approval is answered i
   await runner.dispose()
 })
 
-test("the mode picker: the host's mode shown; a pick and `/mode` go to the host", async ({
+test('no mode picker; `/review` is offered, runs one read-only turn on its own tools, then the chat is the chat again', async ({
   page,
 }) => {
   session = undefined
-  const { gateway, runner } = await workspaceAgent()
-  let mode: WorkMode = 'review'
-  const picks: WorkMode[] = []
-  const { channel } = await openView(page, gateway, undefined, {
-    get: () => mode,
-    set: (m) => {
-      picks.push(m)
-      mode = m
+  const root = path.join(await tempDir(), 'project')
+  await mkdir(path.join(root, 'src'), { recursive: true })
+  await writeFile(path.join(root, 'src', 'main.ts'), 'export const a = 1\n')
+  const seen: { tools: string[]; user: string }[] = []
+  const { model } = scriptedModel((call) => {
+    if (call.stage === 'planner')
+      return { text: planJson([{ id: 's1', description: 'Look', tools: ['read_file'] }]) }
+    if (call.stage === 'replanner') return { text: JSON.stringify({ mode: 'finish', reason: '.' }) }
+    if (call.stage === 'synthesizer')
+      return { text: call.system.includes('Review: you review') ? 'No findings.' : 'Hello.' }
+    if (call.toolResults.length === 0) seen.push({ tools: call.tools, user: call.user })
+    return { text: 'ok' }
+  })
+  const runner = createAgentRunner({
+    settings: () => ({
+      model: { provider: 'anthropic', id: 'x', baseUrl: '' },
+      planner: { provider: '', id: '', baseUrl: '' },
+      synthesizer: { provider: '', id: '', baseUrl: '' },
+      maxIterations: 4,
+    }),
+    key: async () => undefined,
+    host: fsHost([{ name: 'project', path: root }]),
+    modelOverride: () => model,
+    trusted: () => true,
+    approvalMode: () => 'ask-writes',
+    write: { readText: (abs) => readFile(abs, 'utf8'), apply: async () => {} },
+    review: async () => ({ finalText: () => undefined, close: async () => {} }),
+    reviewComments: { add: async () => {} },
+    code: {
+      problems: () => [],
+      workspaceSymbols: async () => [],
+      references: async () => [],
+      definitions: async () => [],
+      implementations: async () => [],
+      documentSymbols: async () => [],
+      callHierarchy: async () => [],
     },
   })
-  const picker = page.getByRole('combobox', { name: 'Mode' })
-  await expect(picker).toHaveValue('review')
-  await picker.selectOption({ label: 'Study the project' })
-  await expect.poll(() => picks).toEqual(['study'])
-  // The message box's command.
-  const box = page.locator('dd-agent-chat').getByRole('textbox')
-  await box.fill('/mode fix')
+  const gateway = createLocalGateway({ runTurn: runner.runTurn })
+  const { channel } = await openView(page, gateway)
+  const chat = page.locator('dd-agent-chat')
+  const box = chat.getByRole('textbox')
+  await expect(box).toBeVisible()
+  // The header: no mode picker (and no "Mode" label anywhere).
+  await expect(page.getByRole('combobox')).toHaveCount(0)
+  await expect(page.locator('select#mode')).toHaveCount(0)
+  await expect(page.getByText('Write code', { exact: true })).toHaveCount(0)
+  // `/` offers `/review`; `/mode` is gone.
+  await box.fill('/')
+  const palette = chat.getByRole('listbox')
+  await expect(palette.getByRole('option', { name: /review/ })).toBeVisible()
+  await expect(palette.getByRole('option', { name: /^\/?mode\b/ })).toHaveCount(0)
+  await box.fill('/review src/main.ts')
   await box.press('Enter')
-  await expect.poll(() => picks).toEqual(['study', 'fix-test'])
-  await expect(picker).toHaveValue('fix-test')
-  // The host changes it (a command): the picker follows; an unknown mode from it is dropped.
-  await page.evaluate(() => window.postMessage({ type: 'mode', mode: 'write' }, '*'))
-  await expect(picker).toHaveValue('write')
-  await page.evaluate(() => window.postMessage({ type: 'mode', mode: 'autopilot' }, '*'))
-  await page.waitForTimeout(100)
-  await expect(picker).toHaveValue('write')
+  await expect(chat.getByText('No findings.')).toBeVisible()
+  expect(seen[0]!.user).toContain('Review: src/main.ts')
+  expect(seen[0]!.tools).toContain('add_review_comment')
+  for (const t of ['edit_file', 'create_file', 'delete_file', 'rename_file'])
+    expect(seen[0]!.tools).not.toContain(t)
+  // The next message: the normal chat, its write tools back.
+  await box.fill('Hi')
+  await box.press('Enter')
+  await expect(chat.getByText('Hello.')).toBeVisible()
+  expect(seen[1]!.tools).toContain('edit_file')
+  expect(seen[1]!.tools).not.toContain('add_review_comment')
+  // "Agent: Review Changes": the host tells the page, which sends `/review` itself.
+  channel.review()
+  await expect(chat.getByText('No findings.')).toHaveCount(2)
+  expect(seen[2]!.user).toContain("Review the current branch's changes against its base")
+  expect(seen[2]!.tools).not.toContain('edit_file')
   channel.dispose()
   gateway.close()
   await runner.dispose()
