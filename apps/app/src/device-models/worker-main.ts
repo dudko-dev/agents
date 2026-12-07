@@ -17,6 +17,7 @@ import { loadTranscriber, type Runtime, type Transcriber } from './stt.ts'
 import { externalTable, loadChatterboxMtl, type CbmVoice } from './chatterbox-mtl.ts'
 import { clipTokenizer, loadLcm } from './lcm.ts'
 import { loadQwenTts } from './qwen-tts.ts'
+import { loadKitten, readVoicePacks } from './kitten.ts'
 import { cjkSplits, loadVoxCpm, splitCjk } from './voxcpm.ts'
 import { fluxDecode, fluxDenoise, fluxEncode } from './flux.ts'
 import { sanaDecode, sanaDenoise, sanaEncode, SANA_ROW_BYTES, SANA_SCALE_BYTES } from './sana.ts'
@@ -556,6 +557,15 @@ const sayerOf = (id: DeviceModelId): Promise<Sayer> => {
         (text) => splitCjk(tokenizer.encode(text, { add_special_tokens: false }), splits),
       )
     }
+    // Kitten TTS (English): the app's own adapter on onnxruntime-web itself, its voices and
+    // vocabulary from its own files, its phonemes from misaki-js as Kokoro's.
+    if (m.tts === 'kitten') {
+      const { parts, bytes, ort, session } = await ortPartsOf(m)
+      const vocab = JSON.parse(new TextDecoder().decode(await bytes(parts.vocab ?? '')))
+      const packs = readVoicePacks(await bytes(parts.voices ?? ''))
+      const g2p = (await import('./kokoro-g2p.ts')).kokoroG2p((url) => scope.fetch(url), assets)
+      return loadKitten(ort, await session('model'), vocab, packs, g2p)
+    }
     // Kokoro's phonemes: misaki-js and its data, loaded only for it (a chunk of its own).
     const g2p =
       m.tts === 'kokoro'
@@ -582,6 +592,8 @@ const presetVoice = async (m: DeviceModel, voice: string): Promise<Float32Array>
   if (!m.voices?.includes(voice)) throw new Missing()
   // Qwen3-TTS's speakers are in the model itself: the name is the voice (`say`'s 4th argument).
   if (m.tts === 'qwen3') return new Float32Array(0)
+  // Kitten TTS's voices are packs in one file its sayer read once: the name is the voice.
+  if (m.tts === 'kitten') return new Float32Array(0)
   // VoxCPM2's voices are descriptions its loop reads by the name, as Qwen3-TTS's speakers.
   if (m.tts === 'voxcpm') return new Float32Array(0)
   const hit = await (await openCache()).match(modelFileUrl(m, `voices/${voice}.bin`))

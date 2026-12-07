@@ -115,6 +115,7 @@ describe('the catalogue', () => {
       'kokoro-82m-en',
       'qwen3-tts-0.6b',
       'voxcpm2',
+      'kitten-tts-2-mini-en',
     ])
     assert.equal(M.kind, 'speech')
     assert.equal(M.license, 'OpenRAIL-M')
