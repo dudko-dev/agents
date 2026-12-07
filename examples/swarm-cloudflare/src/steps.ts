@@ -56,8 +56,10 @@ import {
   type SubagentOutcome,
   type TurnOutcome,
   type TurnResult,
+  sumUsage,
 } from 'swarm-shared/workflow'
 import {
+  chooseTurnMode,
   createSteering,
   GraphRefused,
   graphReviseInputOf,
@@ -71,6 +73,7 @@ import {
   type IGraphVersion,
   type IPipelineInput,
   type ITurnGraphStore,
+  type ITurnModeChoice,
   type IUserMessage,
 } from 'swarm-shared'
 import type { IAgentSetup } from './agent-config.ts'
@@ -157,6 +160,9 @@ export interface ISessionPort {
   graphVersion: (turn: number, version: number) => Promise<IGraphVersion | null>
   recordGraph: (turn: number, row: IGraphVersion) => Promise<IGraphVersion | null>
   startGraph: (turn: number, plan: { usage: IUsage }) => Promise<{ started: boolean }>
+  // SESSION_MODE=auto: a turn's recorded mode choice.
+  turnMode: (turn: number) => Promise<ITurnModeChoice | null>
+  recordTurnMode: (turn: number, choice: ITurnModeChoice) => Promise<ITurnModeChoice | null>
 }
 
 export interface IStepDeps {
@@ -1124,6 +1130,54 @@ const withSessionAgent = async <T>(
   }
 }
 
+// The step `mode` of a turn of a SESSION_MODE=auto session (swarm-shared's chooseTurnMode): the
+// core's chooseMode on the turn's input (the session agent's decision model first, then its
+// language model, 'plan' when both fail), RECORDED in the object before it is answered, and the
+// turn.started marker written with it (`mode`). A retry finds the choice on record; the step's
+// result is cached by the engine, so a replay never asks again. `orchestrator`: the instance goes on
+// with the step `plan`; `plan`: with the turn's phase 0.
+export const runModeStep = async (
+  deps: IStepDeps,
+  sessionId: string,
+  turn: number,
+): Promise<{ status: string }> => {
+  const port = deps.port(sessionId)
+  const phase = await port.turnPhase(turn, 0)
+  if ('applied' in phase) return { status: phase.applied }
+  if ('gone' in phase) return { status: 'gone' }
+  if (phase.stopping) {
+    await port.turnOutcome(turn, 0, { status: 'stopped' })
+    return { status: 'stopped' }
+  }
+  const input = phase.input
+  const on = await port.turnMode(turn)
+  const choice =
+    on ??
+    (await refusing(() =>
+      withSessionAgent(deps, sessionId, (agent) =>
+        chooseTurnMode({
+          store: {
+            recorded: async () => (await port.turnMode(turn)) ?? undefined,
+            record: async (c) => {
+              const stored = await port.recordTurnMode(turn, c)
+              if (!stored) throw new TurnRefused(`turn ${turn}: the session is gone`)
+              return stored
+            },
+          },
+          choose: (options) => agent.chooseMode(options),
+          input: input.input,
+          history: input.history,
+        }),
+      ),
+    ))
+  await port.started(sessionId, turn, {
+    messageIds: input.messageIds,
+    input: input.input,
+    mode: choice,
+  })
+  return { status: choice.mode }
+}
+
 // The step `plan` of an orchestrated turn (swarm-shared's planOrchestratedTurn): the core's
 // planGraph on the turn's input; a graph is checked, recorded as version 1 in the object and run
 // as the turn's pipeline child (`graph`: the instance then waits for it); no graph (`plain`): the
@@ -1163,7 +1217,11 @@ export const runPlanStep = async (
     ),
   )
   if (plan.kind !== 'graph') return { status: 'plain' }
-  const { started } = await port.startGraph(turn, { usage: plan.usage })
+  // SESSION_MODE=auto: the graph's turn carries what its mode choice cost too.
+  const chosen = await port.turnMode(turn)
+  const { started } = await port.startGraph(turn, {
+    usage: chosen ? sumUsage(chosen.usage, plan.usage) : plan.usage,
+  })
   return { status: started ? 'graph' : 'gone' }
 }
 

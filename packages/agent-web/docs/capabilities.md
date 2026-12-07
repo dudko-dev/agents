@@ -3535,6 +3535,17 @@ const agent = await createAgent({
   each node agent's events as a helper's (`subagent.start` / `subagent.event` / `subagent.complete`,
   tagged with `nodeId` / `visit`). `orchestrator.fallback` (`reason`, `issues?`), `orchestrator.edit` (above). With `mode: 'auto'`,
   `triage.decided` carries `mode: 'orchestrator'` when it chose a graph.
+- **The question on its own** - `agent.chooseMode({ input, history?, sessionId?, signal? })`
+  answers `mode: 'auto'`'s question without a run, for a host that runs the stages itself: `{ mode:
+  'plan' | 'orchestrator', planning, reason, by, usage, events }`. The same function a run in
+  `mode: 'auto'` asks: the decision model first when `decisionModel` is set (point `'triage'`;
+  `decision.triage: false` turns that off), the language model's triage when its answer is not
+  accepted (below `decision.confidenceThreshold`, an error, `decision.timeoutMs`), and `'plan'`
+  (`by: 'fallback'`) when that fails too. `planning: false`: one piece of work (a run would make
+  one direct step). `usage` counts both calls (`decisionCalls` for the decision model) and goes
+  into `usage` / `sessionUsage(sessionId)`; `events` holds `decision` (when it was asked) and
+  `triage.decided`. Without `history` the memory's transcript of `sessionId` is read. Only a stop
+  throws. The Node sibling's `agent.chooseMode`, the same answer.
 - Settings (`orchestrator`): `maxNodes` (16), `maxTotalNodes` (32), `maxEdits` (8, for the graph's
   edits mid-run), `maxNodeVisits` (3, ≤ 10), `maxRuns` (48), `maxConcurrent` (3 nodes at once),
   `nodeBudgetShare` (0.5), `defaultTools` (`'read-only'`), `nodePlanning` (`false`: a node is one

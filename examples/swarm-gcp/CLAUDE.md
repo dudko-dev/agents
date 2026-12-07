@@ -151,6 +151,14 @@ bumps, no CHANGELOG.
   `tests/steps.test.ts` ("steering: ...", on the emulator) pins it.
 - **Answers are checked three times**: by the gateway (swarm-shared), by the reducer or the
   child's wait in the session's transaction, by the core.
+- **Auto** (`SESSION_MODE=auto`, swarm-shared's `choosesMode` / `chooseTurnMode`): the meta
+  carries `auto` (fixed at create), the turn's phase 0 says `auto`; `chooseModeTurn` records the
+  core's `chooseMode` answer as the blob `mode.<turn>` (written once) and writes the turn.started
+  marker with it, then the task runs `planGraphTurn` or the turn as any turn; a later task
+  reads the record (one that may only report what is on record asks nothing); `turnOutcome` adds
+  the choice's usage to a completed turn, `planGraphTurn` to the graph's plan usage.
+  `tests/orchestrator.test.ts` (the record, a second delivery, the fallback) and
+  `e2e/orchestrator-auto.test.ts` (both modes with the scripted model).
 - **Orchestrator mode** (`SESSION_MODE=orchestrator`; swarm-shared's `orchestrator-state.ts` and
   `orchestrator-host.ts` hold the rules - the security boundary): the session's meta carries
   `orchestrated` (fixed at create) and `graphTurn`; a turn's first task plans (`planGraphTurn`:

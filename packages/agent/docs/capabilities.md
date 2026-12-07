@@ -1886,10 +1886,12 @@ const agent = await createAgent({
 
 ### Running the graph on your own workers
 
-A host that runs a graph itself - a durable workflow, a queue, one job per node - takes the two
+A host that runs a graph itself - a durable workflow, a queue, one job per node - takes the
 decisions of the Orchestrator mode from the agent and does the rest:
 
 ```ts
+const choice = await agent.chooseMode({ input, history })
+// { mode: 'plan' | 'orchestrator', planning, reason, by, usage, events }
 const plan = await agent.planGraph({ input, history, workers: 'tiers' })
 // { kind: 'graph', graph, definition, thought, usage } | { kind: 'empty' } | { kind: 'fallback', reason }
 // ...run `plan.definition` with runPipelineGraph, a node per job; at each pause between waves:
@@ -1898,6 +1900,15 @@ const p = await agent.proposeGraphEdit({ request: input, graph, version, edits, 
 // | { decision: 'edit', version, graph, definition, revision, diff, widens, tainted }
 ```
 
+- **`chooseMode` is `mode: 'auto'`'s question** - the same function a run in that mode asks
+  first: a graph of agents (`'orchestrator'`) or the plan mode (`'plan'`; `planning: false` when
+  the request is one piece of work, which a host may run with `run({ planning: false })`). The
+  decision model answers it when `decisionModel` is set (point `'triage'`; `decision.triage:
+  false` turns that off): below `decision.confidenceThreshold`, on an error or after
+  `decision.timeoutMs` the language model's triage answers instead, and when that fails too the
+  answer is `'plan'` (`by: 'fallback'`). `usage` counts both calls (`decisionCalls` for the
+  decision model) and goes into `agent.usage`; `events` holds the `decision` event (when the
+  decision model was asked) and `triage.decided`, for the host to record. Only a stop throws.
 - **The same planner, editor and rules** as a run: the catalogue, `config.orchestrator`, one
   repair, the fallback, the frozen nodes, `maxEdits` (pass the edits applied so far), the checks
   of a planned graph, the secret scan. Their usage counts in `agent.usage`; they emit nothing - the
@@ -1912,8 +1923,10 @@ const p = await agent.proposeGraphEdit({ request: input, graph, version, edits, 
   `tainted`; asking the person, applying the `revision` at that wave and recording it is the
   host's. The engine's determinism contract makes that replayable: the same answers of the node
   runner and of the reviser give the same run.
-- The browser sibling reserves the names: a page runs its graph in the run itself.
-- The Temporal swarm is such a host (`SESSION_MODE=orchestrator`: the plan and every applied edit
+- The browser sibling has `chooseMode` (the same name, question and answer) and reserves the
+  other two: a page runs its graph in the run itself.
+- The swarm is such a host (`SESSION_MODE=orchestrator`, or `auto`: `chooseMode` per turn, its
+  answer recorded before anything runs; the plan and every applied edit
   recorded, a node visit a child workflow that runs only a recorded node; its README's
   "Orchestrator mode").
 

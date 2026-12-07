@@ -31,7 +31,9 @@ import {
   graphTurnOutcomeOf,
   graphWorkflowIdOf,
   initialChildWait,
+  choosesMode,
   isOrchestrated,
+  sumUsage,
   orchestratedPipelineInput,
   initialState,
   pipelineFinished,
@@ -62,7 +64,7 @@ import {
   type TurnOutcome,
 } from 'swarm-shared/workflow'
 import { pipelineWorkflowIdOf, subagentWorkflowIdOf } from 'swarm-shared/workflow'
-import type { IGraphReviseResult, IGraphVersion, IParkedRow } from 'swarm-shared'
+import type { IGraphReviseResult, IGraphVersion, IParkedRow, ITurnModeChoice } from 'swarm-shared'
 import type { IUsage } from '@dudko.dev/agent'
 import {
   docIdOf,
@@ -178,6 +180,8 @@ export interface ISessionMeta {
   live: number
   // The Orchestrator mode: the session's options say so (fixed at its start), and the turn whose
   // graph runs as its pipeline child (the watchdog leaves that turn to the graph).
+  // SESSION_MODE=auto: each fresh turn asks first which mode it runs in (step: chooseModeTurn).
+  auto?: true
   orchestrated?: true
   graphTurn?: number
 }
@@ -215,7 +219,7 @@ export interface ISettledDoc {
 // `orchestrated`: the turn is planned as a graph first (a session started with the mode, the
 // turn's first phase).
 export type TurnPhase =
-  | { input: ITurnInput; stopping: boolean; orchestrated?: true }
+  | { input: ITurnInput; stopping: boolean; orchestrated?: true; auto?: true }
   | { applied: string }
   | { gone: true }
 
@@ -483,6 +487,15 @@ class SessionTx {
     }
     const input = await getBlob<ITurnInput>(this.u, this.blob('phase'))
     if (!input) return { applied: 'gone' }
+    // SESSION_MODE=auto: what the turn's mode choice cost is the turn's (a graph's turn adds it with
+    // the plan's usage instead, startGraph). Read before anything is written.
+    const chosen =
+      outcome.status === 'completed'
+        ? await getBlob<ITurnModeChoice>(this.u, this.blob(`mode.${turn}`))
+        : undefined
+    if (outcome.status === 'completed' && chosen) {
+      outcome = { ...outcome, usage: sumUsage(chosen.usage, outcome.usage) }
+    }
     await this.setPhase(scope, k, { status: outcome.status })
     finishTurn(s.state, input, outcome, this.now)
     if (outcome.status === 'parked') {
@@ -1026,6 +1039,7 @@ export class SessionCore {
         timerSeq: 0,
         live: 0,
         ...(isOrchestrated(options) ? { orchestrated: true as const } : {}),
+        ...(choosesMode(options) ? { auto: true as const } : {}),
       }
       t.init(state, meta)
       if (first) {
@@ -1304,6 +1318,7 @@ export class SessionCore {
       input,
       stopping: meta.stopping === turn,
       ...(meta.orchestrated && k === 0 && !input.answers ? { orchestrated: true as const } : {}),
+      ...(meta.auto && k === 0 && !input.answers ? { auto: true as const } : {}),
     }
   }
 
@@ -1564,6 +1579,28 @@ export class SessionCore {
       if (on) return on
       await putBlob(t.u, ref, row)
       return row
+    })
+  }
+
+  // SESSION_MODE=auto: a turn's mode choice (blob `mode.<turn>`), recorded once: a retried or
+  // concurrent record returns what is on record.
+  async turnMode(sessionId: string, turn: number): Promise<ITurnModeChoice | undefined> {
+    if (!(await this.meta(sessionId))) return undefined
+    return readBlob<ITurnModeChoice>(this.p.db, this.p.blob(sessionId, `mode.${turn}`))
+  }
+
+  recordTurnMode(
+    sessionId: string,
+    turn: number,
+    choice: ITurnModeChoice,
+  ): Promise<ITurnModeChoice> {
+    return this.tx(sessionId, async (t) => {
+      if (!(await t.meta())) throw new Error('the session is gone')
+      const ref = this.p.blob(sessionId, `mode.${turn}`)
+      const on = await getBlob<ITurnModeChoice>(t.u, ref)
+      if (on) return on
+      await putBlob(t.u, ref, choice)
+      return choice
     })
   }
 

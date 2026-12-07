@@ -128,6 +128,22 @@ export interface ITriage {
 const decided = (choice: string): Pick<ITriage, 'planning' | 'mode'> =>
   choice === 'graph' ? { planning: true, mode: 'orchestrator' } : { planning: choice === 'plan' }
 
+// `mode: 'auto'`: which mode a request is carried out in - the triage with the graph as a third
+// answer. ONE function for both callers: a run in `mode: 'auto'` (runner.ts) and the host call
+// `agent.chooseMode` (orchestrator-api.ts). The decision model first (when there is one and
+// `decision.triage` is not off), else the language model, else - whatever fails - the plan mode.
+export const triageMode = (
+  input: string,
+  history: IConversationTurn[] | undefined,
+  ctx: IAgentInternalContext,
+  signal?: AbortSignal,
+): Promise<ITriage> => triageRun(input, history, ctx, signal, true)
+
+// The mode a triage chose: a graph of agents, or the plan mode (a direct answer included - the
+// plan mode without its planner).
+export const modeOfTriage = (t: ITriage): 'plan' | 'orchestrator' =>
+  t.mode === 'orchestrator' ? 'orchestrator' : 'plan'
+
 export const triageRun = async (
   input: string,
   history: IConversationTurn[] | undefined,

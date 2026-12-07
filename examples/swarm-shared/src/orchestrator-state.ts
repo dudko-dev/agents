@@ -32,6 +32,10 @@ import type {
 // started without it never asks the platform's patch (its recorded commands stay the same).
 export const isOrchestrated = (options: ISessionOptions): boolean => options.mode === 'orchestrator'
 
+// Whether each fresh turn asks first which mode it runs in (SESSION_MODE=auto). The only other
+// reading of `options.mode`: a session started without 'auto' never asks the platform's patch.
+export const choosesMode = (options: ISessionOptions): boolean => options.mode === 'auto'
+
 // The tools whose results the run does not control (the core's own list): an edit of the graph
 // after a visit that called one is "tainted" - it needs a person's yes.
 export const UNTRUSTED_TOOLS: readonly string[] = ['web_fetch', 'web_search']

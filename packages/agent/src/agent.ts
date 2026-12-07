@@ -17,10 +17,13 @@ import { createSandboxTools, RUN_JS_TOOL } from './sandbox.ts'
 import { createDynamicSubagentTool } from './subagent-dynamic.ts'
 import { resolveAgentMode, resolveOrchestrator } from './orchestrator-shared.ts'
 import {
+  chooseMode,
   planGraph,
   proposeGraphEdit,
   type GraphEditProposal,
   type GraphPlanResult,
+  type IChooseModeOptions,
+  type IModeChoice,
   type IPlanGraphOptions,
   type IProposeGraphEditOptions,
 } from './orchestrator-api.ts'
@@ -131,6 +134,9 @@ export interface IAgent {
   // request out as a graph (`planGraph`), and ask the graph editor about one pause between waves
   // (`proposeGraphEdit`). The same planner, editor, checks and `config.orchestrator` as a run;
   // nothing is applied, approved or run - the host does that. Their usage counts in `agent.usage`.
+  // `chooseMode` asks first whether a request is worth a graph: what `mode: 'auto'` asks before a
+  // run (the decision model when configured, else the language model; 'plan' when both fail).
+  chooseMode: (options: IChooseModeOptions) => Promise<IModeChoice>
   planGraph: (options: IPlanGraphOptions) => Promise<GraphPlanResult>
   proposeGraphEdit: (options: IProposeGraphEditOptions) => Promise<GraphEditProposal>
   // The "autopilot toggle": applies to the next tool call, including calls
@@ -844,6 +850,7 @@ export const createAgent = async (
     },
     listLearnedSkills: () => (learning ? learning.learned().map((s) => ({ ...s })) : []),
     forgetSkill: async (name: string) => (learning ? learning.forget(name) : false),
+    chooseMode: (options: IChooseModeOptions) => chooseMode(ctx, options),
     planGraph: (options: IPlanGraphOptions) =>
       planGraph(ctx, resolveOrchestrator(config.orchestrator), options),
     proposeGraphEdit: (options: IProposeGraphEditOptions) =>

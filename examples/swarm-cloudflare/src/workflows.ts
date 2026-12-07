@@ -56,7 +56,14 @@ import {
   type IChildParams,
   type ITurnParams,
 } from './session.ts'
-import { runChildPhase, runPlanStep, runReviseStep, runTurnPhase, TurnRefused } from './steps.ts'
+import {
+  runChildPhase,
+  runModeStep,
+  runPlanStep,
+  runReviseStep,
+  runTurnPhase,
+  TurnRefused,
+} from './steps.ts'
 
 type Options = ITurnParams['options']
 
@@ -127,7 +134,30 @@ const waitResume = async (step: WorkflowStep, k: number): Promise<{ stop?: boole
 
 export class TurnWorkflow extends WorkflowEntrypoint<Env, ITurnParams> {
   override async run(event: Readonly<WorkflowEvent<ITurnParams>>, step: WorkflowStep) {
-    const { sessionId, turn, options, orchestrated } = event.payload
+    const { sessionId, turn, options, auto } = event.payload
+    let orchestrated = event.payload.orchestrated
+    // SESSION_MODE=auto: the turn's mode first (step `mode`: recorded in the object, cached by the
+    // engine - a replay never asks again); 'orchestrator' goes on as an orchestrated turn.
+    if (auto) {
+      let status: string
+      try {
+        ;({ status } = await step.do('mode', phaseConfig(options), () =>
+          guard(() => runModeStep(stepDepsOf(this.env), sessionId, turn)),
+        ))
+      } catch (err) {
+        const error = messageOf(err)
+        await step.do('mode failed', REPORT, async () => {
+          await sessionPort(this.env, sessionId).turnOutcome(turn, 0, { status: 'failed', error })
+          return true
+        })
+        return { status: 'failed' }
+      }
+      if (status === 'orchestrator') {
+        orchestrated = true
+      } else if (status !== 'plan') {
+        return { status }
+      }
+    }
     // The Orchestrator mode: the plan first; a graph runs as the turn's pipeline child, and this
     // instance waits for it (the object applies the graph's outcome as the turn's). No graph: the
     // turn's phase 0, as any turn.

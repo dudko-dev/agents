@@ -24,7 +24,7 @@ import { runContext } from './context.ts'
 import { executeStepAttempt } from './executor.ts'
 import { checkLimits, resolveLimits } from './limits.ts'
 import { createInitialPlan, filterPlanSkills, planStepCap } from './planner.ts'
-import { triageRun } from './triage.ts'
+import { triageMode, triageRun } from './triage.ts'
 import {
   createGraphPlan,
   graphOwnWords,
@@ -945,7 +945,7 @@ const runAgentLoopInner = async (
       let graphFirst = mode === 'orchestrator'
       if (mode === 'auto') {
         // A third answer: a graph of agents.
-        const decided = await triageRun(input, history, proxiedCtx, signal, true)
+        const decided = await triageMode(input, history, proxiedCtx, signal)
         proxiedCtx.emit({ type: 'triage.decided', ...decided })
         planned = decided.planning
         graphFirst = decided.mode === 'orchestrator'

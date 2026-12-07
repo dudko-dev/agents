@@ -45,6 +45,7 @@ import {
   type IStopRequest,
   type IStreamBatch,
   type IGraphVersion,
+  type ITurnModeChoice,
   type IUserMessage,
   type TurnOutcome,
   type AcceptResult,
@@ -142,6 +143,9 @@ export const RPC_METHODS = [
   'graphVersion',
   'recordGraph',
   'startGraph',
+  // SESSION_MODE=auto: a turn's recorded mode choice
+  'turnMode',
+  'recordTurnMode',
 ] as const satisfies readonly (keyof SessionHost)[]
 
 export type RpcMethod = (typeof RPC_METHODS)[number]
@@ -438,6 +442,14 @@ export class SessionHost {
 
   recordGraph(turn: number, row: IGraphVersion): IGraphVersion | null {
     return this.core.recordGraph(turn, row)
+  }
+
+  turnMode(turn: number): ITurnModeChoice | null {
+    return this.core.turnMode(turn)
+  }
+
+  recordTurnMode(turn: number, choice: ITurnModeChoice): ITurnModeChoice | null {
+    return this.core.recordTurnMode(turn, choice)
   }
 
   startGraph(turn: number, plan: { usage: IUsage }): { started: boolean } {

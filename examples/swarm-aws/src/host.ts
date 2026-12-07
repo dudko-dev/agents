@@ -253,6 +253,8 @@ export class Swarm {
       writeStream: (batch: IStreamBatch) => core.writeStream(batch),
       graphVersion: (turn, version) => core.graphVersion(sessionId, turn, version),
       recordGraph: (turn, row) => core.recordGraph(sessionId, turn, row),
+      turnMode: (turn) => core.turnMode(sessionId, turn),
+      recordTurnMode: (turn, choice) => core.recordTurnMode(sessionId, turn, choice),
       startGraph: async (turn, plan) =>
         this.settle(sessionId, await core.startGraph(sessionId, turn, plan)),
     }

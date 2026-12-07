@@ -10,6 +10,7 @@ import { after, test } from 'node:test'
 import type {
   GraphEditProposal,
   GraphPlanResult,
+  IModeChoice,
   IGraphPlan,
   IProposeGraphEditOptions,
 } from '@dudko.dev/agent'
@@ -19,6 +20,7 @@ import {
   pipelineNodeWorkflowIdOf,
   START_CURSOR,
   type IPipelineNodeInput,
+  type ISessionOptions,
   type PipelineNodeOutcome,
 } from 'swarm-shared'
 import { agentSetupFromEnv } from '../src/agent-config.ts'
@@ -69,6 +71,8 @@ const definitionOf = (g: IGraphPlan): PipelineDefinition => ({
 })
 
 interface IFakeAgent {
+  chooses: number
+  choose: () => IModeChoice
   plans: number
   proposals: IProposeGraphEditOptions[]
   plan: () => GraphPlanResult
@@ -76,6 +80,10 @@ interface IFakeAgent {
 }
 
 const fake = (o: Partial<IFakeAgent> = {}): IFakeAgent => ({
+  chooses: 0,
+  choose: () => {
+    throw new Error('chooseMode is asked only in SESSION_MODE=auto')
+  },
   plans: 0,
   proposals: [],
   plan: () => {
@@ -99,6 +107,14 @@ const depsOf = (t: ITestSwarm, agent: IFakeAgent): IStepDeps => {
     setup: agentSetupFromEnv(vars),
     runtime: runtimeConfig(vars),
     createAgent: (async () => ({
+      chooseMode: async () => {
+        agent.chooses += 1
+        return agent.choose()
+      },
+      // SESSION_MODE=auto's plan mode: the turn runs as an ordinary one.
+      run: async () => {
+        throw new Error('the ordinary turn ran')
+      },
       planGraph: async () => {
         agent.plans += 1
         return agent.plan()
@@ -122,9 +138,9 @@ const done = (text: string): PipelineNodeOutcome => ({
   usage: USAGE,
 })
 
-const started = async (agent: IFakeAgent, text = 'go') => {
+const started = async (agent: IFakeAgent, text = 'go', options: ISessionOptions = ORCH) => {
   const t = testSwarm()
-  await t.swarm.create('s1', ORCH, 0, message(text))
+  await t.swarm.create('s1', options, 0, message(text))
   const deps = depsOf(t, agent)
   const advance = () =>
     advancePipeline({ swarm: t.swarm, pipelines: {}, steps: () => deps }, 's1', G)
@@ -287,4 +303,64 @@ it('the record: a version once, a pause answer once', async () => {
   const second = { ...first, delivered: ['m2'] }
   assert.deepEqual(await t.swarm.core.recordRevision('s1', G, 1, first), first)
   assert.deepEqual(await t.swarm.core.recordRevision('s1', G, 1, second), first)
+})
+
+// --- SESSION_MODE=auto -----------------------------------------------------------------------------
+
+const AUTO = { ...OPTIONS, mode: 'auto' as const }
+const choice = (mode: 'plan' | 'orchestrator'): IModeChoice => ({
+  mode,
+  planning: true,
+  reason: `the decision model said ${mode}`,
+  by: 'decision-model',
+  usage: { ...USAGE, decisionCalls: 1 },
+  events: [{ type: 'decision', point: 'triage', accepted: true, threshold: 0.8 } as never],
+})
+
+it('auto -> orchestrator: the choice is recorded once, then the turn is planned as a graph', async () => {
+  const agent = fake({ choose: () => choice('orchestrator') })
+  const { t, deps } = await started(agent, 'a team job', AUTO)
+  const phase = await t.swarm.core.turnPhase('s1', 1, 0)
+  assert.ok('input' in phase && phase.auto === true && phase.orchestrated === undefined)
+  // An attempt that may only report what is on record asks nothing.
+  assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0, undefined, true), { status: 'unrecorded' })
+  assert.equal(agent.chooses, 0)
+  assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'graph' })
+  // A second delivery of the turn's task: the record answers, nothing is asked again.
+  assert.deepEqual(await runTurnPhase(deps, 's1', 1, 0), { status: 'graph' })
+  assert.equal(agent.chooses, 1)
+  assert.equal(agent.plans, 1)
+  const recorded = await t.swarm.core.turnMode('s1', 1)
+  assert.equal(recorded?.mode, 'orchestrator')
+  assert.equal(recorded?.by, 'decision-model')
+  assert.equal(recorded?.usage.decisionCalls, 1)
+  const first = (await eventsAfter(t.paths, 's1', START_CURSOR, 1000)).map(
+    (r) => JSON.parse(r.json) as { type: string; mode?: { mode: string } },
+  )[0]
+  assert.equal(first?.type, 'turn.started')
+  assert.equal(first?.mode?.mode, 'orchestrator')
+})
+
+it('auto -> plan: the choice is recorded once, then the turn runs as an ordinary one', async () => {
+  const agent = fake({ choose: () => choice('plan') })
+  const { t, deps } = await started(agent, 'look it up', AUTO)
+  await assert.rejects(runTurnPhase(deps, 's1', 1, 0), /the ordinary turn ran/)
+  await assert.rejects(runTurnPhase(deps, 's1', 1, 0), /the ordinary turn ran/)
+  assert.equal(agent.chooses, 1, 'the second attempt read the record')
+  assert.equal(agent.plans, 0, 'no graph planned')
+  assert.equal((await t.swarm.core.turnMode('s1', 1))?.mode, 'plan')
+})
+
+it('auto: a chooseMode that fails is the plan mode, recorded', async () => {
+  const agent = fake({
+    choose: () => {
+      throw new Error('no model')
+    },
+  })
+  const { t, deps } = await started(agent, 'x', AUTO)
+  await assert.rejects(runTurnPhase(deps, 's1', 1, 0), /the ordinary turn ran/)
+  const recorded = await t.swarm.core.turnMode('s1', 1)
+  assert.equal(recorded?.mode, 'plan')
+  assert.equal(recorded?.by, 'fallback')
+  assert.equal(agent.plans, 0)
 })

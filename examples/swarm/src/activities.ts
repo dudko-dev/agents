@@ -59,10 +59,14 @@ import {
   GraphRefused,
   orchestratedNodeInput,
   orchestratedVisitConfig,
+  chooseTurnMode,
+  isTurnModeChoice,
   planOrchestratedTurn,
   reviseOrchestratedGraph,
   untrustedOf,
   type ITurnGraphStore,
+  type ITurnModeChoice,
+  type ITurnModeStore,
   PIPELINE_TEXT_MAX_CHARS,
   pipelineWorkflowIdOf,
   subagentWorkflowIdOf,
@@ -292,7 +296,7 @@ export interface IActivityDeps {
 // The Orchestrator mode's worker side (orchestrator.ts): the session agent's two calls, its config
 // (what a node's agent is built from, and nothing else), the recorded graphs, and a node's agent.
 export interface IOrchestratorDeps {
-  agent: Pick<IAgent, 'planGraph' | 'proposeGraphEdit'>
+  agent: Pick<IAgent, 'planGraph' | 'proposeGraphEdit' | 'chooseMode'>
   base: IAgentConfig
   catalog: readonly IToolCatalogEntry[]
   graphs: IGraphStore
@@ -952,6 +956,53 @@ export const createActivities = (deps: IActivityDeps) => {
     }
   }
 
+  // SESSION_MODE=auto: the turn's mode as recorded - the `mode` of its turn.started marker (the
+  // marker is written once: the first answer recorded is the one that stays).
+  const recordedTurnMode = async (
+    sessionId: string,
+    turn: number,
+  ): Promise<ITurnModeChoice | undefined> => {
+    const [row] = await events.after(sessionId, { turn, attempt: -1, seq: 0 }, 1)
+    if (!row || row.cursor.turn !== turn || row.cursor.attempt !== 0 || row.cursor.seq !== 0) {
+      return undefined
+    }
+    try {
+      const mode = (JSON.parse(row.json) as { mode?: unknown }).mode
+      return isTurnModeChoice(mode) ? mode : undefined
+    } catch {
+      return undefined
+    }
+  }
+
+  // SESSION_MODE=auto: one turn's mode (swarm-shared's chooseTurnMode: the core's chooseMode - the
+  // session agent's decision model first, then its language model, 'plan' when both fail),
+  // RECORDED as the turn.started marker's `mode` before it is returned; a retry answers from the
+  // record. The workflow keeps the answer in its history, so a replay never asks again either.
+  const orchestratorChoose = async (input: ITurnInput): Promise<ITurnModeChoice> => {
+    const o = orchestrator()
+    const store: ITurnModeStore = {
+      recorded: () => recordedTurnMode(input.sessionId, input.turn),
+      record: async (choice) => {
+        await events.marker({
+          kind: 'started',
+          sessionId: input.sessionId,
+          turn: input.turn,
+          body: { messageIds: input.messageIds, input: input.input, mode: choice },
+        })
+        return (await recordedTurnMode(input.sessionId, input.turn)) ?? choice
+      },
+    }
+    return guarded('the mode choice', (signal) =>
+      chooseTurnMode({
+        store,
+        choose: (options) => o.agent.chooseMode(options),
+        input: input.input,
+        history: input.history,
+        signal,
+      }),
+    )
+  }
+
   // An orchestrated turn's plan (swarm-shared's planOrchestratedTurn): recorded as version 1, the
   // recorded definition returned; a retry returns the record; no graph = an ordinary turn.
   const orchestratorPlan = async (input: ITurnInput): Promise<OrchestratorPlan> => {
@@ -1119,6 +1170,7 @@ export const createActivities = (deps: IActivityDeps) => {
     runSubagent,
     pipelineDefinition,
     runPipelineNode,
+    orchestratorChoose,
     orchestratorPlan,
     orchestratorRevise,
     runOrchestratedNode,

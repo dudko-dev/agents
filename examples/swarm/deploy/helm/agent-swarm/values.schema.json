@@ -280,7 +280,7 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["plan", "orchestrator"]
+          "enum": ["plan", "orchestrator", "auto"]
         }
       },
       "additionalProperties": false

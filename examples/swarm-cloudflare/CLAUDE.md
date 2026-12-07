@@ -115,6 +115,13 @@ keep it out). No version bumps, no CHANGELOG.
   effect is inside a named `step.do`, step names are deterministic (`phase k`, `resume <k>.<round>`,
   `settled <n>.<round>`, `stream <point>`), results are small JSON strings. Renaming a step breaks
   instances in flight. `tests/workflows.test.ts` replays a `PipelineWorkflow` killed mid-graph.
+- **Auto** (`SESSION_MODE=auto`, swarm-shared's `choosesMode` / `chooseTurnMode`):
+  `ITurnParams.auto` is fixed when a fresh turn's instance is created; its step `mode`
+  (`runModeStep`) records the core's `chooseMode` answer in the object (`mode:<turn>`, written once;
+  `turnMode` / `recordTurnMode` on the RPC allowlist) and writes the turn.started marker with it,
+  then the instance goes on as `orchestrated` or with `phase 0`; `turnOutcome` adds the choice's
+  usage to a completed turn, `runPlanStep` to the graph's plan usage. `tests/orchestrator.test.ts`
+  (both modes, an instance killed after the step: not asked again).
 - **Orchestrator mode** (`SESSION_MODE=orchestrator`; swarm-shared's `orchestrator-state.ts` and
   `orchestrator-host.ts` hold the rules - the security boundary): `ITurnParams.orchestrated` is
   fixed when the turn's instance is created (a session without the mode never gets it, so its

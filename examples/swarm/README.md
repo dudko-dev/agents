@@ -552,7 +552,7 @@ visits are named by the `pipeline.node.started` events of its stream.
 ## Orchestrator mode: a turn as a graph of agents
 
 `SESSION_MODE=orchestrator` (read by the gateway, fixed when a session starts - `session.mode` in
-the chart) runs every turn of the session as a **graph of agents**, durable and spread across the
+the chart; `auto` decides it per turn, [below](#auto-a-graph-only-when-the-turn-is-worth-one)) runs every turn of the session as a **graph of agents**, durable and spread across the
 swarm, with the core's own planner, editor and checks (`agent.planGraph`, `agent.proposeGraphEdit`;
 [the core's docs](../../packages/agent/docs/capabilities.md#running-the-graph-on-your-own-workers)).
 Without it nothing changes: a session started before it, or with `plan`, schedules exactly what it
@@ -609,6 +609,28 @@ the engine's `pipeline.*` events, `orchestrator.edit` (applied or refused) and `
 then `turn.ended`. Each visit has its own stream,
 `GET /sessions/:id/pipelines/graph-<turn>/nodes/:nodeId/:visit/events` (`pipeline.node.started`
 names it).
+
+### Auto: a graph only when the turn is worth one
+
+`SESSION_MODE=auto` decides per turn. Before a fresh turn runs, an activity
+(`orchestratorChoose`) asks the core's `agent.chooseMode` - the question `mode: 'auto'` asks
+before a run - whether the turn is work for a graph of agents or for the plan mode:
+
+- **The decision model first.** When the worker's agent has a decision model (`decisionModel`),
+  it answers the closed question (point `triage`), within `decision.confidenceThreshold` and
+  `decision.timeoutMs`; `decision.triage: false` skips it. Below the threshold, on an error or a
+  timeout, the language model's triage ("You are the Triage") answers; when that fails too, the
+  turn runs in the plan mode.
+- **Recorded once.** The answer is the `mode` of the turn's `turn.started` marker - `{ mode, by,
+  reason, usage, decision? }` (`by`: `decision-model`, `model` or `fallback`; `decision`: the
+  decision model's own event, when it was asked) - written before the turn runs, and the
+  activity's result is in the workflow's history: a retried activity reads the record, a replay
+  reads the history; nothing decides twice.
+- **Then the turn.** `orchestrator`: exactly the steps above (plan, run, revise, answer).
+  `plan`: an ordinary turn. What the choice cost (`decisionCalls` for the decision model) is
+  added to the usage of a turn that completes on its first run.
+- A parked turn that resumes keeps the mode it started in; a session started with `plan` or
+  `orchestrator` never asks.
 
 ## What happens on a crash
 
@@ -780,7 +802,7 @@ workflow's input, so a running session never depends on a worker's environment):
 | `SUBAGENT_MAX_PER_SESSION` | `50` | Static subagent calls in a session (`0`: none) |
 | `PIPELINE_MAX_PER_ROUND` | `2` | Pipeline calls in one round of a turn (1-64); more are refused with a tool error |
 | `PIPELINE_MAX_PER_SESSION` | `20` | Pipeline calls in a session (`0`: none) |
-| `SESSION_MODE` | `plan` | `orchestrator`: each turn runs as a graph of agents ([Orchestrator mode](#orchestrator-mode-a-turn-as-a-graph-of-agents)) |
+| `SESSION_MODE` | `plan` | `orchestrator`: each turn runs as a graph of agents ([Orchestrator mode](#orchestrator-mode-a-turn-as-a-graph-of-agents)); `auto`: each turn asks first whether it is worth a graph - the decision model when the agent has one, else its language model ([Auto](#auto-a-graph-only-when-the-turn-is-worth-one)) |
 
 **`worker`**
 

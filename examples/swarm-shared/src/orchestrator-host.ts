@@ -28,6 +28,8 @@ import type {
   GraphEditProposal,
   GraphPlanResult,
   IAgentConfig,
+  IChooseModeOptions,
+  IModeChoice,
   IGraphPlan,
   IPlanGraphOptions,
   IProposeGraphEditOptions,
@@ -39,7 +41,12 @@ import type {
   PipelineRevision,
 } from '@dudko.dev/agent/pipeline-engine'
 import { graphEditDecision } from './orchestrator-state.ts'
-import type { IGraphReviseInput, IGraphReviseResult, OrchestratorPlan } from './session-types.ts'
+import type {
+  IGraphReviseInput,
+  IGraphReviseResult,
+  ITurnModeChoice,
+  OrchestratorPlan,
+} from './session-types.ts'
 
 export const MODEL_TIERS = ['light', 'standard', 'strong'] as const
 export type ModelTier = (typeof MODEL_TIERS)[number]
@@ -226,6 +233,85 @@ export interface ITurnGraphStore {
 }
 
 const zero = (): IUsage => ({ inputTokens: 0, outputTokens: 0, totalTokens: 0 })
+
+// --- the mode (SESSION_MODE=auto) ---------------------------------------------------------------
+
+// A platform's record of one turn's mode choice. `record` writes it unless one is on record and
+// returns what IS on record (a second, different choice for the same turn is never written).
+export interface ITurnModeStore {
+  recorded: () => Promise<ITurnModeChoice | undefined>
+  record: (choice: ITurnModeChoice) => Promise<ITurnModeChoice>
+}
+
+export interface IChooseTurnDeps {
+  store: ITurnModeStore
+  choose: (options: IChooseModeOptions) => Promise<IModeChoice>
+  input: string
+  history?: IChooseModeOptions['history']
+  signal?: AbortSignal
+}
+
+const messageOf = (err: unknown): string => {
+  const text = err instanceof Error ? err.message : String(err)
+  return text.length > 300 ? `${text.slice(0, 300)}…` : text
+}
+
+// What is recorded of the core's answer: the mode, who decided and why, what it cost, and the
+// decision model's event when it was asked.
+export const turnModeOf = (choice: IModeChoice): ITurnModeChoice => {
+  const decision = choice.events.find((e) => e.type === 'decision') as
+    Record<string, unknown> | undefined
+  return {
+    mode: choice.mode === 'orchestrator' ? 'orchestrator' : 'plan',
+    by: choice.by,
+    reason: choice.reason,
+    usage: choice.usage,
+    ...(decision ? { decision: { ...decision } } : {}),
+  }
+}
+
+// A record read back from a platform's store (a JSON column, a stream row): a choice only when it
+// has the shape of one - anything else is "nothing on record" (and the turn asks).
+export const isTurnModeChoice = (value: unknown): value is ITurnModeChoice => {
+  if (!value || typeof value !== 'object') return false
+  const v = value as Record<string, unknown>
+  return (
+    (v.mode === 'plan' || v.mode === 'orchestrator') &&
+    (v.by === 'decision-model' || v.by === 'model' || v.by === 'fallback') &&
+    typeof v.reason === 'string' &&
+    !!v.usage &&
+    typeof v.usage === 'object'
+  )
+}
+
+// SESSION_MODE=auto: the turn's mode, chosen once. A choice on record is returned as it is (a retry
+// never asks again); otherwise the core's `chooseMode` (the decision model first when the session
+// agent has one, then the language model, 'plan' when both fail) and the answer is RECORDED before
+// it is returned - what runs is what is on record. Anything else that fails is the plan mode too,
+// recorded as such; only a stop throws.
+export const chooseTurnMode = async (d: IChooseTurnDeps): Promise<ITurnModeChoice> => {
+  const on = await d.store.recorded()
+  if (on) return on
+  let choice: ITurnModeChoice
+  try {
+    choice = turnModeOf(
+      await d.choose({
+        input: d.input,
+        ...(d.history ? { history: d.history } : {}),
+        ...(d.signal ? { signal: d.signal } : {}),
+      }),
+    )
+  } catch (err) {
+    if (d.signal?.aborted) throw err
+    choice = {
+      mode: 'plan',
+      by: 'fallback',
+      reason: `could not choose: ${messageOf(err)}`,
+      usage: zero(),
+    }
+  }
+  return d.store.record(choice)
+}
 
 // --- the plan ------------------------------------------------------------------------------------
 

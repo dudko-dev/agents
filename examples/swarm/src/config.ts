@@ -106,12 +106,12 @@ export const databaseConfig = (env: Env, name = 'DATABASE_URL'): IDatabaseConfig
 }
 
 // SESSION_MODE=orchestrator: every turn is laid out as a graph of agents (README, "Orchestrator
-// mode"). 'plan' (the default) leaves `mode` out of the options: a session is started exactly as
-// before.
-const sessionMode = (env: Env): Pick<ISessionOptions, 'mode'> =>
-  oneOf(env, 'SESSION_MODE', ['plan', 'orchestrator'] as const, 'plan') === 'orchestrator'
-    ? { mode: 'orchestrator' }
-    : {}
+// mode"); auto: each turn asks first which of the two it is (the core's chooseMode). 'plan' (the
+// default) leaves `mode` out of the options: a session is started exactly as before.
+const sessionMode = (env: Env): Pick<ISessionOptions, 'mode'> => {
+  const mode = oneOf(env, 'SESSION_MODE', ['plan', 'orchestrator', 'auto'] as const, 'plan')
+  return mode === 'plan' ? {} : { mode }
+}
 
 export const sessionOptions = (env: Env): ISessionOptions => ({
   idleTimeoutMs: int(env, 'SESSION_IDLE_TIMEOUT_MS', 86_400_000),

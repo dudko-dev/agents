@@ -33,6 +33,10 @@ export const PATCH_CHILD_PARKING = 'swarm-child-parking-v1'
 // a `pipeline` child. Consulted only by a session whose options say so - every session recorded
 // before it takes the old path without asking.
 export const PATCH_ORCHESTRATOR = 'swarm-orchestrator-v1'
+// SESSION_MODE=auto (`options.mode: 'auto'`): a fresh turn asks first which mode it runs in (the
+// activity `orchestratorChoose`, the core's chooseMode), then runs as an orchestrated or an ordinary
+// turn. Consulted only by a session whose options say auto.
+export const PATCH_AUTO_MODE = 'swarm-auto-mode-v1'
 
 // Signals, not updates: a signal is accepted by the server even while no worker runs, so the
 // gateway answers at once and a swarm scaled to zero still takes messages.

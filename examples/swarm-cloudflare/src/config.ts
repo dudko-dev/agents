@@ -203,6 +203,12 @@ export const apiConfig = (env: Env): IApiConfig => {
 export const leaseTtlMs = (env: Env): number =>
   int(env, 'LEASE_TTL_MS', 15_000, { min: 1000, max: 2_147_483_647 })
 
+// SESSION_MODE: 'orchestrator' or 'auto' as a session option; 'plan' (the default) adds nothing.
+const sessionModeOf = (env: Env): { mode?: 'orchestrator' | 'auto' } => {
+  const mode = oneOf(env, 'SESSION_MODE', ['plan', 'orchestrator', 'auto'] as const, 'plan')
+  return mode === 'plan' ? {} : { mode }
+}
+
 // Fixed when a session starts (its object keeps them), so a running session never depends on a
 // later deploy's vars.
 export const sessionOptions = (env: Env): ISessionOptions => ({
@@ -221,10 +227,8 @@ export const sessionOptions = (env: Env): ISessionOptions => ({
   pipelineMaxPerRound: int(env, 'PIPELINE_MAX_PER_ROUND', 2, { min: 1, max: 64 }),
   pipelineMaxPerSession: int(env, 'PIPELINE_MAX_PER_SESSION', 20, { min: 0, max: 10_000 }),
   // SESSION_MODE=orchestrator: every turn runs as a graph of agents (README, "Orchestrator mode");
-  // 'plan' (the default) leaves `mode` out - a session is started exactly as before.
-  ...(oneOf(env, 'SESSION_MODE', ['plan', 'orchestrator'] as const, 'plan') === 'orchestrator'
-    ? { mode: 'orchestrator' as const }
-    : {}),
+  // auto: each turn asks first; 'plan' (the default) leaves `mode` out - a session as before.
+  ...sessionModeOf(env),
 })
 
 export const limiterConfig = (env: Env): ILimiterConfig | undefined => {
