@@ -8,6 +8,7 @@ import {
   DEVICE_MODELS,
   KOKORO_G2P_BYTES,
   RUNTIME_BYTES,
+  WEBGPU_RUNTIME_BYTES,
   modelBytes,
   modelFileUrl,
   modelUrls,
@@ -49,7 +50,7 @@ test.use({
 })
 
 const RENDERS = process.env.T0_RENDERS
-const STUBBED = ['supertonic-3', 'kokoro-82m-en'] as const
+const STUBBED = ['supertonic-3', 'kokoro-82m-en', 'qwen3-tts-0.6b'] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
 const stubSize = (id: (typeof STUBBED)[number]) =>
@@ -258,4 +259,53 @@ test('Kokoro-82M (English): English only on its row, its consent says the phonem
     'George · British English',
   )
   await render(page, 'kokoro-voice', 'voice', true)
+})
+
+test('Qwen3-TTS 0.6B: only with a graphics chip; its ten languages and licence on the row; its files from both pinned repositories after the yes; its nine speakers by name', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await fakeGpu(page, { f16: false })
+  await startVoice(page)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-qwen3-tts-0.6b')
+  await expect(row).toContainText('Qwen3-TTS 0.6B')
+  await expect(row).toContainText('Apache-2.0')
+  await expect(row).toContainText('Languages: English, Chinese, Japanese, Korean')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('qwen3-tts-0.6b')))
+  await expect(consent).toContainText(formatBytes('en-US', WEBGPU_RUNTIME_BYTES))
+  await render(page, 'qwen-consent', 'tts-device-more')
+  expect(requests, 'nothing fetched before the yes').toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  const urls = modelUrls('qwen3-tts-0.6b')
+  expect([...requests].sort()).toEqual([...urls].sort())
+  // The speech decoder from the codec's own repository, at its pinned commit.
+  expect(
+    urls.filter((u) => u.includes('/Qwen3-TTS-Tokenizer-12Hz-ONNX-WebGPU/resolve/')),
+  ).toHaveLength(1)
+  await page.locator('input[name="read-engine"][value="model"]').check()
+  await page.getByTestId('read-model').selectOption('qwen3-tts-0.6b')
+  const voices = page.getByTestId('read-model-voice')
+  await expect(voices.locator('option')).toHaveCount(9)
+  await expect(voices.locator('option').first()).toHaveText('Ryan · English')
+  await expect(voices.locator('option', { hasText: 'Uncle Fu' })).toHaveText('Uncle Fu · Chinese')
+  await expect(voices.locator('option', { hasText: 'Sohee' })).toHaveText('Sohee · Korean')
+  await render(page, 'qwen-voice', 'voice', true)
+})
+
+test('Qwen3-TTS 0.6B is not offered without a graphics chip', async ({ page, context }) => {
+  await context.route(/^https:\/\/([\w-]+\.)*(huggingface\.co|hf\.co)\//, () => {
+    /* never answered */
+  })
+  await startVoice(page)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  await expect(more.getByTestId('device-model-supertonic-3')).toBeVisible()
+  await expect(more.getByTestId('device-model-qwen3-tts-0.6b')).toHaveCount(0)
 })

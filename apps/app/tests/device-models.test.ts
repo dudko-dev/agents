@@ -249,6 +249,11 @@ describe('the catalogue', () => {
         }
         if (m.sessions)
           assert.deepEqual(Object.keys(m.dtype).sort(), Object.keys(m.sessions).sort())
+      } else if (m.tts === 'qwen3') {
+        // Qwen3-TTS: the app's own loop; its talker at 4 bits, its code predictor at 8 (32-bit
+        // math both - no 8-bit kernel needed on WebGPU: MatMulNBits), the tables at 4.
+        assert.equal(m.dtype, 'q4')
+        assert.equal(m.device, 'webgpu')
       } else if (m.device === 'webgpu') {
         assert.equal(m.dtype, 'q4')
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
@@ -273,6 +278,7 @@ describe('the catalogue', () => {
         'janus-pro-1b',
         'chatterbox',
         'chatterbox-turbo',
+        'qwen3-tts-0.6b',
       ],
     )
     // 16-bit math only where its files are of it (Granite's embeddings and language model).

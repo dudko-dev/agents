@@ -14,6 +14,7 @@ import {
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
 import { loadCanary, loadNemotron, loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
 import { loadTranscriber, type Runtime, type Transcriber } from './stt.ts'
+import { loadQwenTts } from './qwen-tts.ts'
 import { loadSayer, type Sayer } from './tts.ts'
 
 /**
@@ -209,11 +210,11 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
 class Missing extends Error {}
 
 /**
- * A NeMo model on onnxruntime-web itself: each part's bytes read from the cache at its pinned
+ * A model's parts on onnxruntime-web itself: each part's bytes read from the cache at its pinned
  * address (a part not among the model's files, or not kept, is `Missing`), a session on the
  * worker's own device; never a request.
  */
-const nemoTranscriber = async (m: DeviceModel): Promise<Transcriber> => {
+const ortPartsOf = async (m: DeviceModel) => {
   const parts = m.nemoParts
   if (!parts || !served) throw new Missing()
   const cache = await openCache()
@@ -241,6 +242,12 @@ const nemoTranscriber = async (m: DeviceModel): Promise<Transcriber> => {
       ...(external ? { externalData: external } : {}),
     })
   }
+  return { parts, bytes, ort, session }
+}
+
+/** A NeMo model on onnxruntime-web itself (`ortPartsOf`). */
+const nemoTranscriber = async (m: DeviceModel): Promise<Transcriber> => {
+  const { parts, bytes, ort, session } = await ortPartsOf(m)
   const vocab = nemoVocab(new TextDecoder().decode(await bytes(parts.vocab ?? '')))
   if (m.arch === 'nemotron')
     return loadNemotron(
@@ -384,6 +391,23 @@ const sayerOf = (id: DeviceModelId): Promise<Sayer> => {
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     await needsF16(m)
     const tf = await loadRuntime(m.device)
+    // Qwen3-TTS: the app's own loop on onnxruntime-web itself, its tokenizer from its own file.
+    if (m.tts === 'qwen3') {
+      const { parts, bytes, ort, session } = await ortPartsOf(m)
+      const json = JSON.parse(new TextDecoder().decode(await bytes(parts.tokenizer ?? '')))
+      const tokenizer = new tf.PreTrainedTokenizer(json, {})
+      return loadQwenTts(
+        ort,
+        {
+          text: await session('text'),
+          codec: await session('codec'),
+          talker: await session('talker'),
+          predictor: await session('predictor'),
+          decoder: await session('decoder'),
+        },
+        (text) => tokenizer.encode(text, { add_special_tokens: false }),
+      )
+    }
     // Kokoro's phonemes: misaki-js and its data, loaded only for it (a chunk of its own).
     const g2p =
       m.tts === 'kokoro'
@@ -408,6 +432,8 @@ const sayerOf = (id: DeviceModelId): Promise<Sayer> => {
  */
 const presetVoice = async (m: DeviceModel, voice: string): Promise<Float32Array> => {
   if (!m.voices?.includes(voice)) throw new Missing()
+  // Qwen3-TTS's speakers are in the model itself: the name is the voice (`say`'s 4th argument).
+  if (m.tts === 'qwen3') return new Float32Array(0)
   const hit = await (await openCache()).match(modelFileUrl(m, `voices/${voice}.bin`))
   if (!hit) throw new Missing()
   return new Float32Array(await hit.arrayBuffer())

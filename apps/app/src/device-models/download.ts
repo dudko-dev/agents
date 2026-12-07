@@ -1,4 +1,4 @@
-import { MODEL_HOST, modelBytes, modelFileUrl, modelPrefix, type DeviceModel } from './models.ts'
+import { MODEL_HOST, modelBytes, modelFileUrl, modelSources, type DeviceModel } from './models.ts'
 import { Sha256 } from './sha256.ts'
 
 /**
@@ -58,11 +58,12 @@ const SEGMENT = /^[\w-][\w.-]*$/
  * shape is refused here, before any request.
  */
 export const isModelFileUrl = (model: DeviceModel, url: string): boolean => {
-  if (!REPO.test(model.repo) || model.repo.includes('..') || !COMMIT.test(model.revision))
-    return false
   const file = model.files.find((f) => modelFileUrl(model, f.path) === url)
   if (!file || !file.path.split('/').every((s) => SEGMENT.test(s) && s !== '.' && s !== '..'))
     return false
+  // The file's own repository and commit (another repository's, `from`, is held to the same shape).
+  const { repo, revision } = file.from ?? model
+  if (!REPO.test(repo) || repo.includes('..') || !COMMIT.test(revision)) return false
   let u: URL
   try {
     u = new URL(url)
@@ -78,7 +79,7 @@ export const isModelFileUrl = (model: DeviceModel, url: string): boolean => {
     !u.search &&
     !u.hash &&
     u.href === url &&
-    u.pathname === `/${model.repo}/resolve/${model.revision}/${file.path}`
+    u.pathname === `/${repo}/resolve/${revision}/${file.path}`
   )
 }
 
@@ -115,12 +116,18 @@ export interface DownloadDeps {
 
 const aborted = (signal: AbortSignal) => signal.reason ?? new DOMException('Aborted', 'AbortError')
 
-/** Delete what the cache keeps of a model's repository at any revision but this one. */
+/**
+ * Delete what the cache keeps of a model's repositories (its own, and any its files come `from`)
+ * at any revision but the pinned one.
+ */
 export const clearOtherRevisions = async (model: DeviceModel, cache: ModelCache): Promise<void> => {
-  const prefix = modelPrefix(model)
-  const own = `${prefix}${model.revision}/`
-  for (const key of await cache.keys())
-    if (key.startsWith(prefix) && !key.startsWith(own)) await cache.delete(key)
+  const keys = await cache.keys()
+  for (const { repo, revision } of modelSources(model)) {
+    const prefix = `${MODEL_HOST}/${repo}/resolve/`
+    const own = `${prefix}${revision}/`
+    for (const key of keys)
+      if (key.startsWith(prefix) && !key.startsWith(own)) await cache.delete(key)
+  }
 }
 
 /** Download every file of a model not kept yet, into the cache. Throws on any refusal. */

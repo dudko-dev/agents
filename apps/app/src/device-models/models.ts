@@ -88,6 +88,12 @@ export interface ModelFile {
   bytes: number
   /** Its SHA-256 (64 lowercase hex digits) at `revision`. */
   sha256: string
+  /**
+   * A file of ANOTHER repository (Qwen3-TTS's speech decoder lives in its codec's): that
+   * repository and its pinned commit, checked as the model's own are (`isModelFileUrl`). Absent:
+   * the model's `repo` at its `revision`.
+   */
+  from?: { repo: string; revision: string }
 }
 
 export interface DeviceModel {
@@ -142,8 +148,8 @@ export interface DeviceModel {
   /** The attribution its licence asks for (CC-BY): on its row, in its consent, on the terms page. */
   attribution?: string
   /**
-   * A model the app runs on onnxruntime-web itself (`NEMO_ARCHS`): which of its files is which
-   * part - each one of `files`.
+   * A model the app runs on onnxruntime-web itself (`NEMO_ARCHS`, Qwen3-TTS): which of its files
+   * is which part - each one of `files`.
    */
   nemoParts?: Readonly<Record<string, string>>
   /** Its licence restricts USES (OpenRAIL-M's Attachment A): said in the consent before the yes. */
@@ -160,7 +166,7 @@ export interface DeviceModel {
 }
 
 /** How a model of preset voices is run, by its own code in the worker (`tts.ts`). */
-export type TtsArch = 'supertonic' | 'kokoro'
+export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3'
 
 /** How a model of speech to text is run, each by its own code in the worker (`stt.ts`). */
 export type SttArch =
@@ -196,6 +202,7 @@ export const DEVICE_MODEL_IDS = [
   'chatterbox-turbo',
   'supertonic-3',
   'kokoro-82m-en',
+  'qwen3-tts-0.6b',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -1544,6 +1551,86 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     ],
   },
   /**
+   * Read aloud ON THIS DEVICE in one of nine voices, in ten languages: Qwen's Qwen3-TTS 12 Hz 0.6B
+   * CustomVoice (Apache-2.0), danyalmalik's split for onnxruntime-web's WebGPU backend (Apache-2.0;
+   * ONLY its weights - the app it was made for is under another licence, and none of its code is
+   * used): the text and codec embeddings, the talker (4-bit weights, 32-bit math and KV cache) and
+   * the code predictor (8-bit), and the speech decoder from the codec's OWN repository (`from`) -
+   * 658 MB. The app's own loop runs them (`qwen-tts.ts`, on onnxruntime-web itself: `nemoParts`
+   * names the parts). WebGPU ONLY: its attention normalises Q and K inside the fused
+   * GroupQueryAttention, which onnxruntime runs on WebGPU (and CUDA) only - its CPU refuses it.
+   * No `shader-f16`. A language it lacks is read by the device's voice.
+   */
+  'qwen3-tts-0.6b': {
+    id: 'qwen3-tts-0.6b',
+    kind: 'speech',
+    label: 'Qwen3-TTS 0.6B',
+    repo: 'danyalmalik/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX-WebGPU',
+    revision: 'ccdd14012062ee383dda616d7799cc955924af8a',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice',
+    files: [
+      {
+        path: 'tokenizer.json',
+        bytes: 11_423_986,
+        sha256: '09267689b8362020b9763b65dd5be7e086b31e28d72e02837a9e781de9a91bc7',
+      },
+      {
+        path: 'text_embed_q4.onnx',
+        bytes: 97_239_399,
+        sha256: '6a0d7fa5c29e1a60ccce507a92827ddb432ddf49dfea8c166a886c5c7d138df9',
+      },
+      {
+        path: 'codec_embed_q4.onnx',
+        bytes: 21_627_240,
+        sha256: 'e5f424a00c8c565f1d660f6dffd69ff3be9bceeacdd55b5c0eb936bd72958cd5',
+      },
+      {
+        path: 'talker/model.onnx',
+        bytes: 276_512,
+        sha256: '2edc5aed01da638848a17123ee0673782d6d5a406339969e4198e555a2ab8ff3',
+      },
+      {
+        path: 'talker/model.onnx.data',
+        bytes: 301_203_456,
+        sha256: '026537338baf696232457b7e624a9c8794f16caa358a5a8cc88d92f61a091e3c',
+      },
+      {
+        path: 'code_predictor/model.onnx',
+        bytes: 56_354,
+        sha256: '6ac4c6c4cc831ff024015537d1ae16c0d3e72b17e4ef512c4c5924a26a7b7a4c',
+      },
+      {
+        path: 'code_predictor/model.onnx.data',
+        bytes: 157_483_008,
+        sha256: '35284527836a5c52836f58d4fe0e140eb3a9a442cbeed44cd8d494c5eb056bf8',
+      },
+      {
+        path: 'tok_decoder_q4.onnx',
+        bytes: 100_611_208,
+        sha256: '75b53ce2ef29c390eeda17c6ffd76a34cf05cef9e0da0de05c42dfe563084a93',
+        from: {
+          repo: 'danyalmalik/Qwen3-TTS-Tokenizer-12Hz-ONNX-WebGPU',
+          revision: 'b2aa169358f3ba36110a9c9ce7d5a75209e39b7f',
+        },
+      },
+    ],
+    dtype: 'q4',
+    device: 'webgpu',
+    gpuMemory: GB,
+    tts: 'qwen3',
+    nemoParts: {
+      tokenizer: 'tokenizer.json',
+      text: 'text_embed_q4.onnx',
+      codec: 'codec_embed_q4.onnx',
+      talker: 'talker/model.onnx',
+      predictor: 'code_predictor/model.onnx',
+      decoder: 'tok_decoder_q4.onnx',
+    },
+    languages: ['en', 'zh', 'ja', 'ko', 'de', 'fr', 'ru', 'pt', 'es', 'it'],
+    voices: ['ryan', 'aiden', 'vivian', 'serena', 'uncle_fu', 'dylan', 'eric', 'ono_anna', 'sohee'],
+  },
+  /**
    * A voice of your own ON THIS DEVICE (read aloud, "A voice of your own"): Resemble AI's
    * Chatterbox, onnx-community's ONNX for transformers.js (`ChatterboxModel`): zero-shot - a few
    * seconds of the person's clip (24 kHz) give the speaker; the language model writes speech
@@ -1796,8 +1883,26 @@ const modelOf = (id: DeviceModelId | DeviceModel): DeviceModel =>
  * a catalogue bump finds nothing kept and downloads again.
  */
 export const modelFileUrl = (id: DeviceModelId | DeviceModel, path: string): string => {
+  const { repo, revision } = fileSource(modelOf(id), path)
+  return `${MODEL_HOST}/${repo}/resolve/${revision}/${path}`
+}
+
+/** The repository and commit a file of a model comes from (its own `from`, else the model's). */
+export const fileSource = (
+  m: Pick<DeviceModel, 'repo' | 'revision' | 'files'>,
+  path: string,
+): { repo: string; revision: string } =>
+  m.files.find((f) => f.path === path)?.from ?? { repo: m.repo, revision: m.revision }
+
+/** Every repository a model's files come from, each with its pinned commit (its own first). */
+export const modelSources = (
+  id: DeviceModelId | DeviceModel,
+): { repo: string; revision: string }[] => {
   const m = modelOf(id)
-  return `${MODEL_HOST}/${m.repo}/resolve/${m.revision}/${path}`
+  const out = [{ repo: m.repo, revision: m.revision }]
+  for (const f of m.files)
+    if (f.from && !out.some((s) => s.repo === f.from?.repo)) out.push({ ...f.from })
+  return out
 }
 
 /** Every address of a model, in its files' order (also its cache keys). */
@@ -1810,6 +1915,10 @@ export const modelUrls = (id: DeviceModelId | DeviceModel): string[] =>
  */
 export const modelPrefix = (id: DeviceModelId | DeviceModel): string =>
   `${MODEL_HOST}/${modelOf(id).repo}/resolve/`
+
+/** The same for every repository a model's files come from (`modelSources`). */
+export const modelPrefixes = (id: DeviceModelId | DeviceModel): string[] =>
+  modelSources(id).map((s) => `${MODEL_HOST}/${s.repo}/resolve/`)
 
 /**
  * e5 needs a prefix on every text: "query: " for what is searched for, "passage: " for what is
@@ -2134,7 +2243,11 @@ export const SPEAK_MAX_CHARS = 600
 export const speakBoundMs = (chars: number): number => 180_000 + Math.max(0, chars) * 5_000
 
 /** The models that read aloud in voices of their own, each a separate choice in Settings → Voice. */
-export const DEVICE_TTS_MODELS: readonly DeviceModelId[] = ['supertonic-3', 'kokoro-82m-en']
+export const DEVICE_TTS_MODELS: readonly DeviceModelId[] = [
+  'supertonic-3',
+  'kokoro-82m-en',
+  'qwen3-tts-0.6b',
+]
 
 /** Whether a model of preset voices reads a language (its own list). */
 export const ttsSpeaks = (id: DeviceModelId, language: string): boolean =>

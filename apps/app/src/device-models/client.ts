@@ -8,7 +8,7 @@ import {
   browserAbility,
   fitTogether,
   modelBytes,
-  modelPrefix,
+  modelPrefixes,
   modelUrls,
   type DeviceAbility,
   type DeviceModel,
@@ -434,7 +434,7 @@ export const stopDeviceDownload = (id: DeviceModelId): void => {
 
 /**
  * "Delete the downloaded model": the worker that runs it stopped (its memory freed), then every
- * file of its repository out of the cache - any revision.
+ * file of its repositories (`modelPrefixes`) out of the cache - any revision.
  */
 export const deleteDeviceModel = async (id: DeviceModelId): Promise<void> => {
   stopDeviceDownload(id)
@@ -442,9 +442,9 @@ export const deleteDeviceModel = async (id: DeviceModelId): Promise<void> => {
   try {
     if (await caches.has(STORAGE.deviceModels)) {
       const cache = await openCache()
-      const prefix = modelPrefix(id)
+      const prefixes = modelPrefixes(id)
       for (const req of await cache.keys())
-        if (req.url.startsWith(prefix)) await cache.delete(req.url)
+        if (prefixes.some((p) => req.url.startsWith(p))) await cache.delete(req.url)
     }
   } catch {
     /* no Cache API here */
