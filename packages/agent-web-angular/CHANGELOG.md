@@ -1,50 +1,5 @@
-# 1.3.0 / 2026-12-07
-
-### :bug: Fixes
-- **Angular 20 is now the minimum:** peer `@angular/core` `>=20` (was `>=17`). Angular 17-19 have unpatched XSS advisories in `@angular/core` (GHSA-jrmj-c5cx-3cw6, GHSA-prjf-86w9-mfqv, GHSA-g93w-mfhg-p222, GHSA-rgjc-h3x7-9mwg, GHSA-692r-grfm-v8x7, GHSA-f3m7-gqxr-g87x, GHSA-jj27-h5hq-8x99, GHSA-hh8m-fm6v-7cvg): none of them is fixed for 19.2.25 or older. Each one is fixed on 20, so use Angular 20.3.28 or newer. The tests run on Angular 20 (20.3.36) and the newest Angular (#344). The API is unchanged. An app still on Angular 17-19 can stay on 1.2.0, but should upgrade Angular.
-
-# 1.2.0 / 2026-12-06
+# 1.3.1 / 2026-12-07
 
 ### :tada: Enhancements
-- On ui 1.2.0: the Orchestrator mode - `run(goal, { mode })`, and the run's graph of agents in the state (`state().graph`, `messages()[].graph`); peer `@dudko.dev/agent-web` `>=1.2.0` (was `>=1.0.1`)
+- Depends on `@dudko.dev/agent-web-ui` 1.3.0: the `--awr-density` token (the chat's paddings and gaps, `1` by default) (#347)
 
-# 1.1.0 / 2026-12-06
-
-### :tada: Enhancements
-- `./pipeline`: `injectPipeline` - the ui package's run controller with its snapshot as signals, disposed with the injector; re-exports `pipelineNodeView` and the controller's types (#282)
-- On ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
-
-# 1.0.0 / 2026-12-04
-
-### :tada: Enhancements
-- The first stable version: the public API as it was, from here under semantic versioning
-- On ui 1.0.0: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 1.0.0) shows its one step and no plan thought
-
-# 0.0.5 / 2026-12-01
-
-### :tada: Enhancements
-- README: `skin` (`glass`) through the element (#247)
-- On ui 0.0.11
-
-# 0.0.4 / 2026-12-01
-
-### :tada: Enhancements
-- README: `data-awr-motion` on your `.awr-chat` root for the chat's motion (#237)
-- On ui 0.0.10
-
-# 0.0.3 / 2026-12-01
-
-### :tada: Enhancements
-- Page context: `send(text, { context })`, `previewPageContext`, `pageContextCollector` from the ui package's controller (#222)
-- Depends on `@dudko.dev/agent-web-ui` 0.0.7
-
-# 0.0.2 / 2026-11-30
-
-### :tada: Enhancements
-- No source maps in the package (#199). Depends on `@dudko.dev/agent-web-ui` 0.0.3
-- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200)
-
-# 0.0.1 / 2026-11-30
-
-### :tada: Enhancements
-- First release: Angular bindings for `@dudko.dev/agent-web`, the in-browser agent. `injectAgent(config, options?)` - `@dudko.dev/agent-web-ui`'s `createAgentController` with its snapshot as a read-only `Signal` (`state`) and `computed` signals over it (`isReady`, `isRunning`, `status`, `messages`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `agent`), plus the controller's methods (`run`, `stop`, `send`, `approve`, `deny`, `answerQuestion`, `setApprovalMode`, `reset`, `reload`, `loadChat`, `compact`, …) and the controller itself. Called in an injection context (or with `options.injector`); the controller is disposed when that injector is destroyed. `config` may be a `Signal`: a new object rebuilds the agent (the transcript kept), the same object never does. No controller on the server (`PLATFORM_ID`). Plain functions over `@angular/core` - no decorators, no ng-packagr, plain ESM + CJS; zone-less friendly. Peers: `@angular/core` `>=17` (tested on 17 and 22), `@dudko.dev/agent-web` `>=0.0.46`
