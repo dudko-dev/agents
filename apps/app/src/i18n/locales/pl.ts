@@ -250,6 +250,12 @@ const pl: Catalog = {
   'img.title': 'Obrazy',
   'img.lead':
     'Asystent może tworzyć obrazy za pomocą modelu obrazów połączonego dostawcy. Za każdy obraz płacisz swoim kluczem.',
+  'img.leadOff':
+    'Asystent może tworzyć obrazy za pomocą modelu obrazów połączonego dostawcy (za każdy obraz płacisz swoim kluczem), Twojego własnego serwera lub na tym urządzeniu.',
+  'img.leadServer':
+    'Asystent tworzy obrazy za pomocą modelu obrazów Twojego serwera {server}. Działa tam: żaden dostawca nie obciąża za to Twojego klucza.',
+  'img.leadDevice':
+    'Asystent tworzy obrazy za pomocą {model} na tym urządzeniu. Działa tutaj: za darmo i offline po pobraniu modelu.',
   'img.off': 'Wyłączone',
   'img.model': 'Model obrazów',
   'img.auto': 'Automatycznie: {model}',
@@ -262,6 +268,10 @@ const pl: Catalog = {
   'img.picturesDraw': 'Zawsze rysuj',
   'img.picturesNote':
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (zużywa to limit obrazów tego klucza), czy narysować go jako SVG.',
+  'img.picturesNoteServer':
+    '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (robi go Twój serwer), czy narysować go jako SVG.',
+  'img.picturesNoteDevice':
+    '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (powstaje na tym urządzeniu, za darmo), czy narysować go jako SVG.',
   'img.deviceNote':
     'Obrazy tworzy {model} na tym urządzeniu: opis nie jest nigdzie wysyłany i to nic nie kosztuje. Obraz ma 384 × 384 piksele i powstaje kilka minut; czat pokazuje postęp, z przyciskiem Zatrzymaj.',
   'img.deviceNoteCpu':
@@ -354,6 +364,8 @@ const pl: Catalog = {
   'voice.modelOther': '{model} nie mówi w tym języku: przeczytał to głos urządzenia.',
   'voice.readSends':
     'Tekst odpowiedzi trafia do {provider} z Twoim kluczem za każdym razem, gdy naciśniesz Posłuchaj.',
+  'voice.readSendsServer':
+    'Tekst odpowiedzi trafia do Twojego serwera {provider} za każdym razem, gdy naciśniesz Posłuchaj.',
   'voice.ttsModel': 'Model tekstu na mowę',
   'voice.ttsCostOpenai':
     'OpenAI pobiera opłatę za czytany tekst: ok. $0.015 za minutę (gpt-4o-mini-tts), $15 za milion znaków (tts-1).',

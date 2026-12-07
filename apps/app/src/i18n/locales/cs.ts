@@ -249,6 +249,12 @@ const cs: Catalog = {
   'img.title': 'Obrázky',
   'img.lead':
     'Asistent může vytvářet obrázky pomocí obrazového modelu připojeného poskytovatele. Každý obrázek se platí vaším klíčem.',
+  'img.leadOff':
+    'Asistent může vytvářet obrázky pomocí obrazového modelu připojeného poskytovatele (každý obrázek se platí vaším klíčem), vašeho vlastního serveru nebo na tomto zařízení.',
+  'img.leadServer':
+    'Asistent vytváří obrázky pomocí obrazového modelu vašeho serveru {server}. Běží tam: žádný poskytovatel za to neúčtuje váš klíč.',
+  'img.leadDevice':
+    'Asistent vytváří obrázky pomocí {model} na tomto zařízení. Běží tady: zdarma a po stažení modelu i offline.',
   'img.off': 'Vypnuto',
   'img.model': 'Obrazový model',
   'img.auto': 'Automaticky: {model}',
@@ -261,6 +267,10 @@ const cs: Catalog = {
   'img.picturesDraw': 'Vždy kreslit',
   'img.picturesNote':
     '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (čerpá kvótu obrázků tohoto klíče), nebo ho nakreslit jako SVG.',
+  'img.picturesNoteServer':
+    '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (udělá ho váš server), nebo ho nakreslit jako SVG.',
+  'img.picturesNoteDevice':
+    '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (vznikne na tomto zařízení, zdarma), nebo ho nakreslit jako SVG.',
   'img.deviceNote':
     'Obrázky vytváří {model} v tomto zařízení: popis se nikam neposílá a je to zdarma. Obrázek má 384 × 384 pixelů a trvá několik minut; chat ukazuje, jak daleko je, s tlačítkem Zastavit.',
   'img.deviceNoteCpu':
@@ -351,6 +361,8 @@ const cs: Catalog = {
   'voice.modelOther': '{model} tímto jazykem nemluví: přečetl to hlas zařízení.',
   'voice.readSends':
     'Text odpovědi jde do {provider} s vaším klíčem pokaždé, když stisknete Poslechnout.',
+  'voice.readSendsServer':
+    'Text odpovědi jde na váš server {provider} pokaždé, když stisknete Poslechnout.',
   'voice.ttsModel': 'Model textu na řeč',
   'voice.ttsCostOpenai':
     'OpenAI účtuje přečtený text: asi $0.015 za minutu (gpt-4o-mini-tts), $15 za milion znaků (tts-1).',

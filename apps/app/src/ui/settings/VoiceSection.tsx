@@ -33,6 +33,7 @@ import { OwnVoices } from './OwnVoices.tsx'
 import { voicesOn } from '../../voice-clone/own.ts'
 import { useListings } from '../../models/store.ts'
 import { Switch } from './Switch.tsx'
+import { readSendsKey } from './media-wording.ts'
 
 /** Whether this browser has a speech recognizer of its own (the Web Speech API). */
 const browserRecognizes = (): boolean =>
@@ -566,7 +567,7 @@ export default function VoiceSection({
                   </select>
                 </label>
                 <p className="note" data-testid="tts-sends">
-                  {t('voice.readSends', { provider: ttsName })}
+                  {t(readSendsKey(tts.provider), { provider: ttsName })}
                 </p>
                 {ttsCost && <p className="muted small">{t(ttsCost)}</p>}
               </>

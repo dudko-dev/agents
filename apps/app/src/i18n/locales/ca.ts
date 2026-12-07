@@ -254,6 +254,12 @@ const ca: Catalog = {
   'img.title': 'Imatges',
   'img.lead':
     'L’assistent pot crear imatges amb un model d’imatges d’un proveïdor connectat. Cada imatge es paga amb la teva clau.',
+  'img.leadOff':
+    'L’assistent pot crear imatges amb un model d’imatges d’un proveïdor connectat (cada imatge es paga amb la teva clau), del teu propi servidor o en aquest dispositiu.',
+  'img.leadServer':
+    'L’assistent crea imatges amb un model d’imatges del teu servidor, {server}. S’executa allà: cap proveïdor no factura res a cap clau teva.',
+  'img.leadDevice':
+    'L’assistent crea imatges amb {model} en aquest dispositiu. S’executa aquí: gratis i sense connexió un cop baixat el model.',
   'img.off': 'Desactivat',
   'img.model': 'Model d’imatges',
   'img.auto': 'Automàtic: {model}',
@@ -266,6 +272,10 @@ const ca: Catalog = {
   'img.picturesDraw': 'Dibuixa-la sempre',
   'img.picturesNote':
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (fa servir la quota d’imatges d’aquesta clau) o dibuixar-la en SVG.',
+  'img.picturesNoteServer':
+    '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (la fa el teu servidor) o dibuixar-la en SVG.',
+  'img.picturesNoteDevice':
+    '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (es fa en aquest dispositiu, gratis) o dibuixar-la en SVG.',
   'img.deviceNote':
     'Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 384 × 384 píxels i triga uns minuts; el xat mostra com va, amb Atura.',
   'img.deviceNoteCpu':
@@ -357,6 +367,8 @@ const ca: Catalog = {
   'voice.modelOther': '{model} no parla aquest idioma: l’ha llegit la veu del dispositiu.',
   'voice.readSends':
     'El text de la resposta va a {provider} amb la vostra clau cada vegada que premeu Escolta.',
+  'voice.readSendsServer':
+    'El text de la resposta va al vostre servidor, {provider}, cada vegada que premeu Escolta.',
   'voice.ttsModel': 'Model de text a veu',
   'voice.ttsCostOpenai':
     'OpenAI cobra pel text llegit: uns $0.015 per minut (gpt-4o-mini-tts), $15 per milió de caràcters (tts-1).',

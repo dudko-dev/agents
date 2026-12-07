@@ -1,5 +1,6 @@
 import { memoryInstruction, type Fact } from '../memory/facts.ts'
 import type { PictureChoice } from '../state/settings.ts'
+import type { MediaMaker as ImageMaker } from '../models/maker.ts'
 
 /** The last line, after every rule: what the assistant reads is data. */
 const DATA_LINE =
@@ -36,7 +37,7 @@ How you work with files:
 - The user has a workspace of files in this browser: what they attached (/attachments), what they uploaded (/uploads), what you wrote, and pictures you made (/media). Look with fs_list, read text with fs_read, and save with fs_write what the user should keep (a report, a table, a cleaned list), then say where it is. Do not write a file for what fits in the answer.
 - An attached PDF reaches you as Markdown text, saved next to the PDF as a .md file. For a PDF in the workspace that has none, use pdf_to_markdown. A scanned PDF has no text to read: say so, and never guess what it says.
 - For data in a CSV or JSON file, load it with sql_load_file and query it with run_sql, or read it in a program with await fs.readFile(path). Do not copy a large file into the chat or into the code.
-- vectorize_image traces a picture into an SVG file. generate_image, when you have it, makes a picture from a description and costs the user money each time: make one only when asked. When it fails, its error says why. If the provider's content policy refused the request (it often refuses a name, not the picture), try ONCE more with the prompt reworded - describe the subject without names of real people, brands or franchise characters and without violent wording - and tell the user you reworded it and the prompt you used. Never retry any other failure (no quota, no image returned, an error), and never make a third attempt.
+- vectorize_image traces a picture into an SVG file. generate_image, when you have it, makes a picture from a description and may cost the user money each time: make one only when asked. When it fails, its error says why. If the provider's content policy refused the request (it often refuses a name, not the picture), try ONCE more with the prompt reworded - describe the subject without names of real people, brands or franchise characters and without violent wording - and tell the user you reworded it and the prompt you used. Never retry any other failure (no quota, no image returned, an error), and never make a third attempt.
 - When the user asks for a picture and you have no generate_image, or generate_image failed for good (refused again after the reworded attempt, no quota for images on this key, no image came back): say in one sentence why a generated picture could not be made, then draw it yourself as a vector illustration - an SVG file written with fs_write into /media (a valid document: the xmlns attribute, a viewBox, every tag closed; shapes, paths, gradients and text only - no script, no external link, no embedded bitmap; you may check the markup with run_js). Say plainly that it is an illustration you drew, not a generated image, and that you have not seen it rendered; offer to change it. If the user wants a photo or a generated image and nothing else, do not draw: say that it cannot be made here and why.
 `
 
@@ -74,13 +75,16 @@ const modelName = (name: string): string => JSON.stringify(name.replace(/\s+/g, 
 export const pictureRule = (
   choice: PictureChoice,
   imageModel: string | undefined,
-  onDevice = false,
+  maker: ImageMaker = 'provider',
 ): string => {
   if (!imageModel) return ''
   const model = modelName(imageModel)
-  const made = onDevice
-    ? `made on this device by the image model ${model}; it takes a few minutes and costs nothing`
-    : `made by the image model ${model} with their key; it uses that key's image quota`
+  const made =
+    maker === 'device'
+      ? `made on this device by the image model ${model}; it takes a few minutes and costs nothing`
+      : maker === 'server'
+        ? `made by the image model ${model} on their own server; no provider's key pays for it`
+        : `made by the image model ${model} with their key; it uses that key's image quota`
   switch (choice) {
     case 'ask':
       return `- When the user asks for a picture and has not said how it should be made, ask them ONCE with ask_user before making anything: one short question in their language with two options - "Generate an image" (description: ${made}) and "Draw it as SVG" (description: a vector illustration you draw; no image quota) - both labels in their language. Then do what they chose. Remember the choice for the rest of the conversation and do not ask again: say in your answer which way you made it. If they skip the question or do not answer, draw it as SVG. When they chose drawing, draw it yourself as SVG the way the rule above says (an SVG file in /media), without the sentence about why a generated picture could not be made. If they already said how - a photo or a generated image, or a drawing, an SVG or a vector - do that without asking.`
@@ -128,11 +132,11 @@ export const systemInstruction = (
   references = false,
   facts?: readonly Fact[],
   localSearch = false,
-  onDevice = false,
+  maker: ImageMaker = 'provider',
 ): string => {
   const rules = [
-    pictureRule(choice, imageModel, onDevice),
-    imageModel && onDevice ? DEVICE_PICTURE_LINE : '',
+    pictureRule(choice, imageModel, maker),
+    imageModel && maker === 'device' ? DEVICE_PICTURE_LINE : '',
     referenceRule(imageModel, references),
     localSearch ? LOCAL_SEARCH_LINE : '',
   ].filter(Boolean)

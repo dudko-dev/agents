@@ -242,6 +242,12 @@ const tr: Catalog = {
   'img.title': 'Görseller',
   'img.lead':
     'Asistan, bağlı bir sağlayıcının görsel modeliyle resim oluşturabilir. Her resmin ücreti anahtarınızla ödenir.',
+  'img.leadOff':
+    'Asistan, bağlı bir sağlayıcının görsel modeliyle (her resmin ücreti anahtarınızla ödenir), kendi sunucunuzla ya da bu cihazda resim oluşturabilir.',
+  'img.leadServer':
+    'Asistan, sunucunuzun ({server}) görsel modeliyle resim oluşturur. Orada çalışır: hiçbir sağlayıcı bunun için anahtarınızdan ücret almaz.',
+  'img.leadDevice':
+    'Asistan, bu cihazda {model} ile resim oluşturur. Burada çalışır: ücretsizdir ve model indirildikten sonra çevrimdışı da çalışır.',
   'img.off': 'Kapalı',
   'img.model': 'Görsel modeli',
   'img.auto': 'Otomatik: {model}',
@@ -254,6 +260,10 @@ const tr: Catalog = {
   'img.picturesDraw': 'Her zaman çiz',
   'img.picturesNote':
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu anahtarın görsel kotasını kullanır) yoksa SVG olarak mı çizeceğini sorar.',
+  'img.picturesNoteServer':
+    '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (sunucunuz yapar) yoksa SVG olarak mı çizeceğini sorar.',
+  'img.picturesNoteDevice':
+    '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu cihazda, ücretsiz yapılır) yoksa SVG olarak mı çizeceğini sorar.',
   'img.deviceNote':
     'Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 384 × 384 pikseldir ve birkaç dakika sürer; sohbet ne kadarının bittiğini Durdur düğmesiyle gösterir.',
   'img.deviceNoteCpu':
@@ -343,6 +353,7 @@ const tr: Catalog = {
   'voice.modelOther': '{model} bu dili konuşmuyor: cihazın sesi okudu.',
   'voice.readSends':
     'Dinle’ye her bastığınızda yanıtın metni anahtarınızla {provider} sağlayıcısına gider.',
+  'voice.readSendsServer': 'Dinle’ye her bastığınızda yanıtın metni sunucunuza ({provider}) gider.',
   'voice.ttsModel': 'Metinden konuşmaya modeli',
   'voice.ttsCostOpenai':
     'OpenAI okunan metin için ücret alır: dakikada yaklaşık $0.015 (gpt-4o-mini-tts), milyon karakter başına $15 (tts-1).',

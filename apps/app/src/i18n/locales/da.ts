@@ -244,6 +244,12 @@ const da: Catalog = {
   'img.title': 'Billeder',
   'img.lead':
     'Assistenten kan lave billeder med en billedmodel fra en tilsluttet udbyder. Hvert billede betales med din nøgle.',
+  'img.leadOff':
+    'Assistenten kan lave billeder med en billedmodel fra en tilsluttet udbyder (hvert billede betales med din nøgle), fra din egen server eller på denne enhed.',
+  'img.leadServer':
+    'Assistenten laver billeder med en billedmodel på din server, {server}. Den kører der: ingen udbyder opkræver noget via din nøgle.',
+  'img.leadDevice':
+    'Assistenten laver billeder med {model} på denne enhed. Den kører her: gratis og offline, når modellen er hentet.',
   'img.off': 'Fra',
   'img.model': 'Billedmodel',
   'img.auto': 'Automatisk: {model}',
@@ -256,6 +262,10 @@ const da: Catalog = {
   'img.picturesDraw': 'Tegn altid',
   'img.picturesNote':
     '»Spørg mig«: én gang pr. chat spørger assistenten, om den skal generere et billede (det bruger denne nøgles billedkvote) eller tegne det som SVG.',
+  'img.picturesNoteServer':
+    '»Spørg mig«: én gang pr. chat spørger assistenten, om den skal generere et billede (din server laver det) eller tegne det som SVG.',
+  'img.picturesNoteDevice':
+    '»Spørg mig«: én gang pr. chat spørger assistenten, om den skal generere et billede (laves på denne enhed, gratis) eller tegne det som SVG.',
   'img.deviceNote':
     'Billeder laves af {model} på denne enhed: beskrivelsen sendes ingen steder hen, og det er gratis. Et billede er 384 × 384 pixel og tager et par minutter; chatten viser, hvor langt det er, med Stop.',
   'img.deviceNoteCpu':
@@ -345,6 +355,8 @@ const da: Catalog = {
     'Din stemme på denne enhed taler kun engelsk: dette blev læst af enhedens stemme.',
   'voice.modelOther': '{model} taler ikke dette sprog: det blev læst af enhedens stemme.',
   'voice.readSends': 'Svarets tekst sendes til {provider} med din nøgle, hver gang du trykker Lyt.',
+  'voice.readSendsServer':
+    'Svarets tekst sendes til din server, {provider}, hver gang du trykker Lyt.',
   'voice.ttsModel': 'Tekst-til-tale-model',
   'voice.ttsCostOpenai':
     'OpenAI tager betaling for den læste tekst: ca. $0.015 pr. minut (gpt-4o-mini-tts), $15 pr. million tegn (tts-1).',

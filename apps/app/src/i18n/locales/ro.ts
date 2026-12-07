@@ -252,6 +252,12 @@ const ro: Catalog = {
   'img.title': 'Imagini',
   'img.lead':
     'Asistentul poate crea imagini cu un model de imagini al unui furnizor conectat. Fiecare imagine se plătește cu cheia dumneavoastră.',
+  'img.leadOff':
+    'Asistentul poate crea imagini cu un model de imagini al unui furnizor conectat (fiecare imagine se plătește cu cheia dumneavoastră), al propriului server sau pe acest dispozitiv.',
+  'img.leadServer':
+    'Asistentul creează imagini cu un model de imagini al serverului dumneavoastră, {server}. Rulează acolo: niciun furnizor nu facturează nimic pe o cheie a dumneavoastră.',
+  'img.leadDevice':
+    'Asistentul creează imagini cu {model} pe acest dispozitiv. Rulează aici: gratuit și offline după ce modelul este descărcat.',
   'img.off': 'Dezactivat',
   'img.model': 'Model de imagini',
   'img.auto': 'Automat: {model}',
@@ -264,6 +270,10 @@ const ro: Catalog = {
   'img.picturesDraw': 'Să deseneze mereu',
   'img.picturesNote':
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (folosește cota de imagini a acestei chei) sau să o deseneze ca SVG.',
+  'img.picturesNoteServer':
+    '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (o face serverul dumneavoastră) sau să o deseneze ca SVG.',
+  'img.picturesNoteDevice':
+    '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (făcută pe acest dispozitiv, gratuit) sau să o deseneze ca SVG.',
   'img.deviceNote':
     'Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 384 × 384 pixeli și durează câteva minute; chatul arată cât s-a făcut, cu Oprește.',
   'img.deviceNoteCpu':
@@ -355,6 +365,8 @@ const ro: Catalog = {
   'voice.modelOther': '{model} nu vorbește această limbă: a citit-o vocea dispozitivului.',
   'voice.readSends':
     'Textul răspunsului merge la {provider} cu cheia dvs. de fiecare dată când apăsați Ascultă.',
+  'voice.readSendsServer':
+    'Textul răspunsului merge la serverul dvs., {provider}, de fiecare dată când apăsați Ascultă.',
   'voice.ttsModel': 'Model text în vorbire',
   'voice.ttsCostOpenai':
     'OpenAI taxează textul citit: circa $0.015 pe minut (gpt-4o-mini-tts), $15 pe milion de caractere (tts-1).',

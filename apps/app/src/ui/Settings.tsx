@@ -6,6 +6,7 @@ import { TIERS } from '../models/families.ts'
 import { canMakeImages, imagesTakeReferences, pickImageModel } from '../models/image.ts'
 import { canSearch, pickSearchModel, searchModels } from '../models/search.ts'
 import { TAB_LABEL, visibleTabs, type SettingsTab } from './settings/tabs.ts'
+import { IMAGE_ASK_NOTE, IMAGE_LEAD, mediaMakerOf } from './settings/media-wording.ts'
 import type { RolePicks } from '../models/rank.ts'
 import type { RoleFallback, RoleModel } from '../models/roles.ts'
 import { useListings, useModels } from '../models/store.ts'
@@ -332,12 +333,21 @@ const ImagesSection = ({
   const offerDevice = device.ready !== undefined || device.chosen
   const deviceModel = device.ready ?? (device.chosen ? device.model : undefined)
   const value = device.inUse || (device.chosen && !provider) ? 'device' : (provider ?? '')
+  // Who makes the pictures decides what the words say about money: a provider's key, the
+  // person's own server, or this device (free).
+  const maker = mediaMakerOf(value)
+  const lead = t(IMAGE_LEAD[maker ?? 'off'], {
+    server: provider ? PROVIDERS[provider].label : '',
+    model: DEVICE_MODELS[device.ready ?? device.model].label,
+  })
   return (
     <section className="settings__section" aria-labelledby="set-images">
       <h2 id="set-images" className="section-title">
         {t('img.title')}
       </h2>
-      <p className="muted">{t('img.lead')}</p>
+      <p className="muted" data-testid="image-lead" data-maker={maker ?? 'off'}>
+        {lead}
+      </p>
       {able.length === 0 && !offerDevice ? (
         <p className="note">{t('img.none')}</p>
       ) : (
@@ -412,7 +422,9 @@ const ImagesSection = ({
                   </label>
                 ))}
               </div>
-              <p className="muted small">{t('img.picturesNote')}</p>
+              <p className="muted small" data-testid="image-ask-note">
+                {t(IMAGE_ASK_NOTE[maker ?? 'provider'])}
+              </p>
             </fieldset>
           )}
         </div>
