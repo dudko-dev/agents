@@ -440,6 +440,6 @@ describe('the gate stays closed', () => {
     const voice = src('ui/settings/VoiceSection.tsx')
     assert.match(voice, /id === voice\.deviceSttModel \|\| sttStates\[id\] === 'ready'/)
     assert.match(voice, /\{sttHere\.map\(\(id\) =>/)
-    assert.match(voice, /<DeviceModel key=\{voice\.deviceSttModel\} ids=\{sttOthers\} \/>/)
+    assert.match(voice, /<DeviceModel key=\{sttOthers\.join\('\|'\)\} ids=\{sttOthers\} \/>/)
   })
 })

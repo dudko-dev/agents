@@ -264,7 +264,7 @@ export default function VoiceSection({
               // (a fresh list when the choice changes: one row per model, never the chosen twice).
               <details className="device-more" data-testid="stt-device-more">
                 <summary>{t('od.sttMore')}</summary>
-                <DeviceModel key={voice.deviceSttModel} ids={sttOthers} />
+                <DeviceModel key={sttOthers.join('|')} ids={sttOthers} />
               </details>
             )}
           </>
@@ -490,7 +490,8 @@ export default function VoiceSection({
               // The models that read aloud in voices of their own, each its own download.
               <details className="device-more" data-testid="tts-device-more">
                 <summary>{t('od.ttsMore')}</summary>
-                <DeviceModel ids={ttsOffered} />
+                {/* A hook per row: a new list (the WebGPU probe answered) is a new list. */}
+                <DeviceModel key={ttsOffered.join('|')} ids={ttsOffered} />
               </details>
             )}
             {!usesProvider &&

@@ -8,6 +8,7 @@ import {
 } from '@dudko.dev/agent-web-react'
 import { formatBytes, type Translate } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
+import { QWEN_SPEAKER_LANGUAGE } from '../../device-models/qwen-tts.ts'
 import {
   askToKeepStorage,
   deleteDeviceModel,
@@ -58,7 +59,17 @@ const listOf = (locale: string, items: string[]): string => {
  * English"), any other by its own name (Supertonic's F1-M5).
  */
 export const presetVoiceLabel = (id: DeviceModelId, voice: string, locale: string): string => {
-  if (DEVICE_MODELS[id].tts !== 'kokoro') return voice
+  const tts = DEVICE_MODELS[id].tts
+  // Qwen3-TTS: its speaker's name and native language ("Uncle Fu · Chinese").
+  if (tts === 'qwen3') {
+    const name = voice
+      .split('_')
+      .map((w) => `${w.charAt(0).toUpperCase()}${w.slice(1)}`)
+      .join(' ')
+    const native = QWEN_SPEAKER_LANGUAGE[voice]
+    return native ? `${name} · ${languageName(locale, native)}` : name
+  }
+  if (tts !== 'kokoro') return voice
   const name = voice.replace(/^[a-z]+_/, '')
   const english = languageName(locale, voice.startsWith('b') ? 'en-GB' : 'en-US')
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} · ${english}`

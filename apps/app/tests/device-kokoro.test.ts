@@ -115,7 +115,7 @@ describe('no eSpeak NG (GPL), ever', () => {
 describe('Kokoro-82M (English)', () => {
   const M = DEVICE_MODELS['kokoro-82m-en']
   test('the catalogue: Apache-2.0, English voices only (American a*, British b*), 8-bit on WebAssembly', () => {
-    assert.deepEqual(DEVICE_TTS_MODELS, ['supertonic-3', 'kokoro-82m-en'])
+    assert.deepEqual(DEVICE_TTS_MODELS, ['supertonic-3', 'kokoro-82m-en', 'qwen3-tts-0.6b'])
     assert.equal(M.license, 'Apache-2.0')
     assert.equal(M.tts, 'kokoro')
     assert.deepEqual(M.languages, ['en'])

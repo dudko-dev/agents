@@ -782,6 +782,34 @@ its own.
   voice "Heart · American English" (`presetVoiceLabel`). Ran FOR REAL in Node (pinned weights,
   misaki-js 0.2.0): af_heart and bm_george read a sentence with a year in it, and Moonshine base
   transcribed both back word for word; not in a browser here. e2e: `e2e/device-tts.spec.ts`.
+  QWEN3-TTS 0.6B (checked 2026-12-07): `qwen3-tts-0.6b` (kind `speech`, `tts: 'qwen3'`; Qwen's
+  Qwen3-TTS 12Hz 0.6B CustomVoice, Apache-2.0, in danyalmalik's split for onnxruntime-web's WebGPU
+  backend - its WEIGHTS only (Apache-2.0): the app it was made for is under PolyForm Noncommercial
+  and none of its code is used or read - at a pinned commit: the text and codec embedding tables
+  (4-bit), the talker (28 layers, 4-bit weights, 32-bit math and KV cache) and the code predictor
+  (8-bit), each with its `.data`; and the speech decoder from the CODEC's own repository
+  (`danyalmalik/Qwen3-TTS-Tokenizer-12Hz-ONNX-WebGPU`, pinned too) - 658 MB; ten `languages`, nine
+  `voices` - its speakers, in the model: no voice file, `presetVoice` passes the name). A file of
+  ANOTHER repository: `ModelFile.from` (repo + commit), `fileSource` / `modelSources` /
+  `modelPrefixes` - `isModelFileUrl` holds it to the same shape at ITS commit, `clearOtherRevisions`
+  and "Delete" cover every repository (tested, mutation-checked). `qwen-tts.ts` is the app's OWN loop,
+  written from the reference `qwen_tts` (Apache-2.0) and the ONNX card: the reference's non-streaming
+  CustomVoice prompt (`qwenPrompt`, `qwenCodecPrefix` - a dialect speaker reading Chinese takes its
+  dialect's id; a language it lacks: "auto"), per 80 ms frame code 0 from the talker (temperature
+  0.9, top-k 50, repetition penalty 1.05, the control ids masked but the stop code, no stop in the
+  first two frames), codes 1-15 from the code predictor with a fresh cache, the next input the sum
+  of the 16 codes' embeddings plus tts-pad, at most `QWEN_MAX_FRAMES`; the decoder in chunks of 300
+  frames with 25 of context; 24 kHz. The worker builds its sessions with NeMo's builder
+  (`ortPartsOf`: `nemoParts` names the parts) and its tokenizer from its own `tokenizer.json`
+  (`PreTrainedTokenizer`). WebGPU ONLY - not a choice: its GroupQueryAttention carries the fused
+  Q/K RMS norm, which onnxruntime runs on WebGPU and CUDA only (its CPU refuses it, checked
+  2026-12-07); no `shader-f16`; `gpuMemory` 1 GB. Settings names a voice "Uncle Fu · Chinese"
+  (`presetVoiceLabel`, `QWEN_SPEAKER_LANGUAGE`). Voice's list of voice models is keyed by its ids
+  (`VoiceSection`: a hook per row - the list changes when the WebGPU probe answers). Ran FOR REAL on
+  the pinned weights in Node with onnxruntime-node's WebGPU backend on SwiftShader (Chromium's
+  `vk_swiftshader_icd.json` as `VK_ICD_FILENAMES`; ~35 s a frame there - a real GPU not measured).
+  Guards: `tests/device-qwen-tts.test.ts` (19 mutation checks in the PR); e2e in
+  `e2e/device-tts.spec.ts` (stand-in bytes, a fake adapter; and not offered without one).
   EMBEDDINGGEMMA 2 (checked 2026-12-06): `embeddinggemma-2` (kind `embeddings`, `textOnly`;
   onnx-community's ONNX at a pinned commit, its text model `model_q4` with its `.onnx_data` on
   WebAssembly - 197.1 MB; Apache-2.0; 768 numbers, so its key is `device|embeddinggemma-2@<commit>|768`),
@@ -972,7 +1000,7 @@ its own.
   still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
-  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3 and Kokoro-82M (above).
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M and Qwen3-TTS 0.6B (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that

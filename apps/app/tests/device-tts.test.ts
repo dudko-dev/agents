@@ -110,7 +110,7 @@ describe('the adapter (Supertonic)', () => {
 
 describe('the catalogue', () => {
   test('Supertonic 3: OpenRAIL-M with its use restrictions, 31 languages, ten voices among its files, on WebAssembly', () => {
-    assert.deepEqual(DEVICE_TTS_MODELS, ['supertonic-3', 'kokoro-82m-en'])
+    assert.deepEqual(DEVICE_TTS_MODELS, ['supertonic-3', 'kokoro-82m-en', 'qwen3-tts-0.6b'])
     assert.equal(M.kind, 'speech')
     assert.equal(M.license, 'OpenRAIL-M')
     assert.equal(M.useRestrictions, true)
@@ -290,7 +290,8 @@ describe('the page', () => {
   test('Settings → Voice: the picker lists the models on this device, the others to download below; the consent says the use restrictions', () => {
     const voice = src('ui/settings/VoiceSection.tsx')
     assert.match(voice, /\{voice\.readModelsHere\.map\(\(id\) =>/)
-    assert.match(voice, /<DeviceModel ids=\{ttsOffered\} \/>/)
+    // A hook per row: the list keyed by its ids (it changes when the WebGPU probe answers).
+    assert.match(voice, /<DeviceModel key=\{ttsOffered\.join\('\|'\)\} ids=\{ttsOffered\} \/>/)
     const ui = src('ui/settings/DeviceModel.tsx')
     assert.match(ui, /DEVICE_MODELS\[row\.model\.id\]\.useRestrictions && \(/)
     assert.match(ui, /t\('od\.ttsLicence'/)

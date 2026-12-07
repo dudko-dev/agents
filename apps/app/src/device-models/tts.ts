@@ -55,8 +55,8 @@ const cls = (tf: Runtime, name: string): Loadable => {
   return c
 }
 
-/** Which of transformers.js's model classes loads it, per kind. */
-export const TTS_MODEL_CLASS: Readonly<Record<TtsArch, string>> = {
+/** Which of transformers.js's model classes loads it, per kind (Qwen3-TTS: none - `qwen-tts.ts`). */
+export const TTS_MODEL_CLASS: Readonly<Record<Exclude<TtsArch, 'qwen3'>, string>> = {
   supertonic: 'AutoModelForTextToWaveform',
   kokoro: 'StyleTextToSpeech2Model',
 }
