@@ -186,6 +186,23 @@ const scriptSteps = (s: ScenarioSwitches): ScriptStep[] => {
 
 /** The scripted language model. */
 export const scriptedModel = (switches: ScenarioSwitches) => {
+  // The answer says only what the run did: its table's rows are the file, the cover and the
+  // email (words.ts), each kept when its step ended done (its words in the synthesizer's prompt) -
+  // not refused, denied or switched off; an email that did not go is said.
+  const finalAnswer = (info: CallInfo): string => {
+    const w = switches.words
+    const wrote = info.user.includes(w.done.write)
+    const sent = switches.tools && info.user.includes(w.done.send)
+    const keep = [switches.files && wrote, switches.files && switches.images && wrote, sent]
+    let row = -1
+    const lines = w.final.split('\n').filter((line) => {
+      if (!/^\| (?!-|\|)/.test(line)) return true
+      row += 1
+      return keep[row] !== false
+    })
+    const text = lines.join('\n')
+    return switches.tools && !sent ? `${text}\n\n${w.declined}` : text
+  }
   const route = (info: CallInfo): Reply => {
     const steps = scriptStepsFor(info.tools)
     switch (info.stage) {
@@ -220,7 +237,7 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
       case 'triage':
         return { text: JSON.stringify({ route: 'plan', reason: 'Several steps.' }) }
       case 'synthesizer':
-        return { text: switches.words.final }
+        return { text: finalAnswer(info) }
       default:
         return { text: switches.words.title }
     }

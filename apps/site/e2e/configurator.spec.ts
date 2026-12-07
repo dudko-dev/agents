@@ -228,6 +228,11 @@ for (const width of [320, 390]) {
     await page.getByRole('button', { name: /Settings/ }).tap()
     await expect(page.getByRole('tab', { name: 'Parts' })).toBeVisible()
     expect(await scroll()).toBeLessThanOrEqual(0)
+    // The docs' support bubble steps aside while the chat is on screen (it covered Send).
+    await page.locator('dd-agent-chat').scrollIntoViewIfNeeded()
+    await expect(page.locator('.support__fab')).toBeHidden()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect(page.locator('.support__fab')).toBeVisible()
     await context.close()
   })
 }
@@ -652,16 +657,22 @@ test('Agent: every feature changes the run and the code; approval, mode, models,
     await flip(label)
     await settled()
   }
-  // Approval: autopilot asks nothing (the run ends); every call asks at the first tool.
+  // Approval: autopilot asks nothing (the run ends, the email sent); every call asks at the first.
   await page.getByRole('radio', { name: 'Autopilot' }).click()
   await expect(status).toHaveText(/^Done/, { timeout: 30_000 })
   await expect(chat.locator('.awr-approval')).toHaveCount(0)
+  await expect(chat.locator('.awr-msg--assistant .awr-md').last()).toContainText('Sent to')
   await expect(code(page)).toContainText("mode: 'autopilot'")
   await page.getByRole('radio', { name: 'Ask every call' }).click()
   await expect(chat.locator('.awr-approval').first()).toBeVisible({ timeout: 30_000 })
   await expect(chat.locator('.awr-approval').first()).not.toContainText('send_email')
   await page.getByRole('radio', { name: 'Read-only' }).click()
   await expect(code(page)).toContainText("'read-only'")
+  // The email refused: the answer does not claim it went.
+  await expect(status).toHaveText(/^Done/, { timeout: 30_000 })
+  const answer = chat.locator('.awr-msg--assistant .awr-md').last()
+  await expect(answer).toContainText('nothing was sent')
+  await expect(answer).not.toContainText('Sent to')
   await page.getByRole('radio', { name: 'Ask before writes' }).click()
   // Mode, models, limits: the code.
   await page.getByRole('radio', { name: 'Orchestrator' }).click()
@@ -711,6 +722,8 @@ test('the code tabs, Copy, Replay and Wide view', async ({ page, context }) => {
     ['Angular', 'CUSTOM_ELEMENTS_SCHEMA'],
     ['Svelte', '<script'],
   ]) {
+    // Every tab in reach: none hidden under Copy (they wrap).
+    await expect(page.getByRole('tab', { name: tab, exact: true })).toBeInViewport({ ratio: 1 })
     await page.getByRole('tab', { name: tab, exact: true }).click()
     await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute(
       'aria-selected',
@@ -734,6 +747,10 @@ test('the code tabs, Copy, Replay and Wide view', async ({ page, context }) => {
   await expect(block(page)).toHaveClass(/is-wide/)
   const frame = await page.locator('.ccfg__frame').boundingBox()
   expect(frame!.width).toBeGreaterThan(1100)
+  for (const tab of ['React', '<dd-agent-chat>', 'Vue', 'Angular', 'Svelte'])
+    await expect(page.getByRole('tab', { name: tab, exact: true }), tab).toBeInViewport({
+      ratio: 1,
+    })
   await expect(page.getByRole('button', { name: 'Close wide view' })).toBeFocused()
   await page.keyboard.press('Escape')
   await expect(block(page)).not.toHaveClass(/is-wide/)

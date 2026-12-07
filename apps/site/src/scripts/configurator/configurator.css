@@ -52,6 +52,10 @@
 .ccfg__tabs:not(.ccfg__tabs--code) button {
   font-size: 0.8125rem;
 }
+/* The code tabs wrap rather than scroll: a tab hidden under Copy is a tab nobody finds. */
+.ccfg__tabs--code {
+  flex-wrap: wrap;
+}
 .ccfg__tabs--code button {
   flex: none;
   padding: 0 var(--space-3);
@@ -574,4 +578,9 @@ html.ccfg-wide-open {
   .ccfg__wide {
     display: none;
   }
+}
+
+/* The support bubble steps aside while the configurator's chat is on screen (mount.ts). */
+html.ccfg-chat-in-view:not(.support-open) .support__fab {
+  visibility: hidden;
 }
