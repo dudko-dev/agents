@@ -7,7 +7,7 @@ and a **Workflow instance per turn and per child** (a static subagent call, a pi
 pipeline node visit), with the Node core [`@dudko.dev/agent`](../../packages/agent) running in
 workerd under `nodejs_compat`. One Worker; nothing else to run.
 
-This is an **example**, not a package: private in the workspace, never published. Its
+This is an **example**, not an npm package: you take it from the repository. Its
 platform-independent part - the session reducer, the answer checks, the ids, the cursor and the
 HTTP API itself - is [`swarm-shared`](../swarm-shared), the same code the Temporal swarm runs.
 

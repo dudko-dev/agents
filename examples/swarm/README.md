@@ -8,7 +8,7 @@ static subagents and pipelines (graphs of agents) run as child workflows, and li
 every worker. Self-hosted Temporal for the durable part, Postgres for the state, no Redis, one
 image, a Helm chart.
 
-This is an **example**, not a package: private in the workspace, never published. Read it, run it,
+This is an **example**, not an npm package: you take it from the repository. Read it, run it,
 copy what you need.
 
 The same API and session semantics on Cloudflare Durable Objects + Workflows, with no Temporal
@@ -110,7 +110,7 @@ the event stream - is a fetch-style handler over Web APIs in [`swarm-shared`](..
 (`(request: Request) => Promise<Response>`, the same on any platform); here it runs on `node:http`,
 no framework, behind a small adapter ([`src/gateway.ts`](src/gateway.ts)).
 
-**`swarm-shared`** ([`examples/swarm-shared`](../swarm-shared), private, never published) is the
+**`swarm-shared`** ([`examples/swarm-shared`](../swarm-shared), part of the example, not on npm) is the
 part of the swarm that does not depend on Temporal, Postgres or Node: the session's logic, its ids
 and types, the answer checks, the cursor and the HTTP API. It ships built JavaScript (the image
 copies it into `node_modules`, where Node strips no types); `build` makes it, and nx builds it

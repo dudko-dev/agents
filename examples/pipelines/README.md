@@ -9,7 +9,7 @@ The Studio also works without one, in the browser (its default mode: pipelines a
 device, your own provider key); connect an executor for runs that go on with the tab closed, a
 failed node retried where it failed and secrets kept on the server.
 
-It is an **example**, not a package: private in the workspace, never published. Each person who
+It is an **example**, not an npm package: you take it from the repository. Each person who
 wants it deploys it to their own Cloudflare account, with their own model key. Nothing here deploys
 or logs in to anything.
 

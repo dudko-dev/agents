@@ -141,7 +141,7 @@ export default defineConfig({
             { label: 'Google Cloud', slug: 'docs/deploy/gcp' },
             { label: 'AWS', slug: 'docs/deploy/aws' },
             { label: 'Pipelines executor', slug: 'docs/deploy/pipelines' },
-            { label: 'Support chat', slug: 'docs/deploy/support' },
+            { label: 'A chat on your site', slug: 'docs/deploy/support' },
           ],
         },
         { label: 'Open the app', link: '/app/', attrs: { 'data-astro-reload': '' } },

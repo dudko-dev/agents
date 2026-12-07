@@ -8,7 +8,7 @@ per pipeline step and per timer; the Node core [`@dudko.dev/agent`](../../packag
 containers on **Cloud Run** (a gateway service and a worker service, one image) or, from the same
 code, in **Firebase Functions (2nd gen)**.
 
-This is an **example**, not a package: private in the workspace, never published. Its
+This is an **example**, not an npm package: you take it from the repository. Its
 platform-independent part - the session reducer, the answer checks, the ids, the cursor and the
 HTTP API itself - is [`swarm-shared`](../swarm-shared), the same code the Temporal swarm and the
 [Cloudflare one](../swarm-cloudflare) run.
@@ -231,8 +231,8 @@ how they run here:
   is over on record (the last attempt finished it and died before it could say so): then that
   outcome is reported, not a failure (`tests/worker.test.ts`). What is
   guaranteed today: a failure **between** two planned steps resumes at the next step, and nothing
-  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not**, until the core's fix
-  lands (`@dudko.dev/agent`, PR #90): a run that fails **inside** a step, after a tool call of that
+  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not** (a limit of the core,
+  `@dudko.dev/agent`): a run that fails **inside** a step, after a tool call of that
   step ran, is resumed under the next iteration's journal positions - that step's tool calls run
   again (at least once, not exactly once). The Temporal and Cloudflare swarms have the same
   limit; nothing here works around it, and nothing here needs to change when it is fixed.
@@ -670,8 +670,8 @@ with a short retention, or deletes it by hand:
 - **Interactive MCP OAuth**, MCP elicitation, `remember` on an approval: as in
   [examples/swarm](../swarm/README.md#limits-of-this-version). Steering a running turn reaches a
   run at its next boundary, as there.
-- **A run that fails in the middle of a step** re-runs that step's tool calls (the core's limit,
-  PR #90; see [What happens on a crash](#what-happens-on-a-crash)).
+- **A run that fails in the middle of a step** re-runs that step's tool calls (the core's limit;
+  see [What happens on a crash](#what-happens-on-a-crash)).
 - **One attempt is one request of at most 29 minutes.** A longer turn continues in the next
   attempt (from the journal), spending one of `TURN_MAX_ATTEMPTS` each time; a single model call
   or tool call longer than that can never finish.

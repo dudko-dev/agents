@@ -169,8 +169,8 @@ export const PAGES = [
   [
     'examples/support-cloudflare/README.md',
     'deploy/support',
-    'Support chat on Cloudflare',
-    'A public support chat built on the Cloudflare swarm: an agent with skills and one tool, visitor auth, Turnstile, budgets, guards and the site widget.',
+    'A public chat on your site',
+    'Put an AI chat any visitor may use on your own site: one Cloudflare Worker, Turnstile, a classifier, daily budgets, safe links and e-mail, and the widget.',
   ],
   [
     'apps/vscode/README.md',
@@ -221,6 +221,10 @@ export const MAINTAINER_HEADINGS = [
   'Build and load it',
   'Demo & deployment',
   'Testing against a real model',
+  'Our instance',
+  'Our deployment',
+  'Deploy runbook',
+  'Runbook',
 ]
 /** Text no published page may carry, wherever it is (prose, a table, a code block). */
 export const MAINTAINER_TEXT = [
@@ -235,6 +239,25 @@ export const MAINTAINER_TEXT = [
   /release-plan\.mjs/,
   /\bvsce (?:publish|package)\b/,
   /\b(?:CHROME_RENDERS|CHROME_SCREENSHOTS|ELEMENT_RENDERS|RENDERS=1)\b/,
+  // OUR OWN instance and infrastructure, as configuration (agent.dudko.dev, the product's address,
+  // is fine): the support Worker's host, the AI Gateway's custom domain, its name and key alias, an
+  // address on our mail zone (not a package name, `@dudko.dev/...`), a real (non-test) Turnstile
+  // site key, Workers Builds wired to our repository. A recipe uses placeholders
+  // (`your-site.example`); ours goes in the project's MAINTAINERS.md.
+  /\bsupport\.agent\.dudko\.dev\b/i,
+  /\bai\.dudko\.dev\b/i,
+  /\bai-dudko-dev\b/i,
+  /\b[a-z0-9._%+-]+@dudko\.dev\b(?!\/)/i,
+  /\b0x4AAAA[\w-]{8,}/,
+  /\bconnect(?:ed)?\s+(?:it\s+)?to\s+`?dudko-dev\/agents\b/i,
+  // Notes addressed to us rather than to a user: a pointer into the maintainers' files, monorepo
+  // jargon, where we measured something, an internal decision's date, a PR number as narrative.
+  /\bsee\s+(?:the\s+)?(?:CLAUDE|MAINTAINERS)\.md\b/i,
+  /\]\((?:[^)\s]*\/)?(?:CLAUDE|MAINTAINERS)\.md(?:#[^)]*)?\)/,
+  /\bprivate\s+in\s+the\s+workspace\b/i,
+  /\b(?:this\s+project's|our)\s+(?:sandbox|dev\s+box|CI)\b/i,
+  /\(decided\s+\d{4}-\d{2}-\d{2}/i,
+  /\b(?:PR|pull\s+request)\s+#\d+/i,
 ]
 /**
  * Building from the monorepo: a maintainer's command. Only the self-hosting pages (the Deploy

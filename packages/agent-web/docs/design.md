@@ -858,8 +858,7 @@ containers) and everything else is refused - including SVG, which a page would e
 picture it has seen (the message gives an attachment's path); it never handles the bytes, which
 would cost tokens and could not be checked. Decisions, each with its reason:
 
-- *A model that takes none makes the picture from the text, and says so* - not a refusal (decided
-  2026-11-29): a refusal leaves the person with nothing; a picture from the
+- *A model that takes none makes the picture from the text, and says so* - not a refusal: a refusal leaves the person with nothing; a picture from the
   description with a result that says plainly that their photo was not sent leaves them a
   picture and an agent that cannot claim otherwise. The files are then not even read.
 - *The capability is declared, not guessed*: `media.imageInputs`, else the model object's own
@@ -1567,9 +1566,8 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   dropped when the server's tools are listed again.
 - **Consent is the agent's gate, not a second one.** An app's call goes through the same
   `toolApproval` - mode, rules, handler, timeout - so a host has one policy and one prompt.
-  `'autopilot'` means for an app what it means for the model: nothing is asked (decided
-  2026-11-30: "a mode that never asks at all" - an app held to `'ask-writes'` under
-  autopilot asked before every picture it traced, and a mode that still asks is not the mode the
+  `'autopilot'` means for an app what it means for the model: nothing is asked ("a
+  mode that never asks at all" - an app held to `'ask-writes'` under autopilot asked before every picture it traced, and a mode that still asks is not the mode the
   person chose); a rule is how a host keeps one tool gated under every mode. One difference: an
   app's "always allow" is kept apart (the user trusted the agent, or the app, not both), in a set
   the HOST may own (`options.remembered`) - an agent is rebuilt whenever a host changes its

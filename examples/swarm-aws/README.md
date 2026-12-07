@@ -8,7 +8,7 @@ per near timer; the Node core [`@dudko.dev/agent`](../../packages/agent) runs in
 functions (a gateway behind a streaming Function URL, and a worker fed by the queues) or, from the
 same code, in containers on **ECS Fargate**.
 
-This is an **example**, not a package: private in the workspace, never published. Its
+This is an **example**, not an npm package: you take it from the repository. Its
 platform-independent part - the session reducer, the answer checks, the ids, the cursor and the
 HTTP API itself - is [`swarm-shared`](../swarm-shared), the same code the Temporal swarm, the
 [Cloudflare one](../swarm-cloudflare) and the [Google Cloud one](../swarm-gcp) run.
@@ -296,8 +296,8 @@ how they run here:
   message is done - unless its run is over on record (the last attempt finished it and died before
   it could say so): then that outcome is reported, not a failure (`tests/worker.test.ts`). What is
   guaranteed today: a failure **between** two planned steps resumes at the next step, and nothing
-  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not**, until the core's
-  fix lands (`@dudko.dev/agent`, PR #90): a run that fails **inside** a step, after a tool call of
+  the run did before is done again (`e2e/crash.test.ts` (a)). What is **not** (a limit of the
+  core, `@dudko.dev/agent`): a run that fails **inside** a step, after a tool call of
   that step ran, is resumed under the next iteration's journal positions - that step's tool calls
   run again (at least once, not exactly once). The other swarms have the same limit; nothing here
   works around it, and nothing here needs to change when it is fixed.
@@ -723,8 +723,8 @@ hand (a `Query` of `pk = s#<id>` and a batch of deletes).
 - **Interactive MCP OAuth**, MCP elicitation, `remember` on an approval: as in
   [examples/swarm](../swarm/README.md#limits-of-this-version). Steering a running turn reaches a
   run at its next boundary, as there.
-- **A run that fails in the middle of a step** re-runs that step's tool calls (the core's limit,
-  PR #90; see [What happens on a crash](#what-happens-on-a-crash)).
+- **A run that fails in the middle of a step** re-runs that step's tool calls (the core's limit;
+  see [What happens on a crash](#what-happens-on-a-crash)).
 - **One attempt is one delivery**: 14 minutes at most on Lambda. A longer turn continues in the
   next attempt (from the journal), spending one of `TURN_MAX_ATTEMPTS` each time.
 - **A stopped or failed attempt's in-flight tool call** is not undone: the journal closes every
@@ -778,8 +778,8 @@ Everything. Nothing here has run on AWS. What that means, concretely:
   an event source mapping's own behaviour (its scaling, what it does with a function that is
   throttled, `maximum_concurrency`), an invocation cut at its timeout, the packaged `node_modules`
   (`package:lambda`) loaded by the runtime from the zip.
-- **ECS**: the image was not built on this machine at all (no Docker daemon was running; CI builds
-  it and starts it read-only as uid 1000). Never run on Fargate: `readonlyRootFilesystem` with the
+- **ECS**: the image is built and started read-only as uid 1000 by the example's tests, never on
+  Fargate. Not seen there: `readonlyRootFilesystem` with the
   `/tmp` volume, secrets injected by the agent, the load balancer in front of an event stream, the
   worker's shutdown inside `stopTimeout`.
 - **Terraform**: `fmt` and `validate` pass (the configuration is well-formed against the
