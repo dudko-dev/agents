@@ -21,7 +21,7 @@ package, six private apps and private examples (with their shared package):
   base for the React package and for other front ends (a web component, Vue / Angular / Svelte).
 - `packages/agent-web-angular` — `@dudko.dev/agent-web-angular`, Angular bindings: `injectAgent` -
   the ui package's controller with its snapshot as signals, disposed with the injector; headless,
-  plain functions over `@angular/core` (no decorators, no ng-packagr), tested on Angular 17 and the
+  plain functions over `@angular/core` (no decorators, no ng-packagr), tested on Angular 20 and the
   newest. `agent-web-ui` a dependency, the core and `@angular/core` peers. Its `./pipeline` entry:
   `injectPipeline`, a pipeline run (the ui package's `createPipelineRunController`) as signals.
 - `packages/agent-web-react` — `@dudko.dev/agent-web-react`, React bindings (on `agent-web-ui`); its

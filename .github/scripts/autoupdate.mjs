@@ -27,7 +27,7 @@ const manifests = () =>
   )
 
 /**
- * The names of a manifest's `npm:` aliases (`"angular-core-17": "npm:@angular/core@^17.3.12"`,
+ * The names of a manifest's `npm:` aliases (`"angular-core-20": "npm:@angular/core@^20.3.36"`,
  * `"svelte4": "npm:svelte@^4.2.20"`). Each exists to test a package on an OLD major - the floor of
  * its peer range - next to the newest one under the real name. `pnpm update --latest` rewrites an
  * alias to the target's newest major (it turned `svelte4` into Svelte 5, and `angular-core-17`

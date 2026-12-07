@@ -84,7 +84,7 @@ body:
       placeholder: |
         - Node 22.11 / Chrome 131 / Safari 18
         - macOS 15, Windows 11, Ubuntu 24.04
-        - React 19 / Vue 3.5 / Angular 19 / Svelte 5
+        - React 19 / Vue 3.5 / Angular 20 / Svelte 5
         - Provider and model: Anthropic, claude-...
       render: markdown
     validations:

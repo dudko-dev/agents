@@ -20,16 +20,17 @@ its life tied to an Angular injector. The README is the user's manual; this file
   (`@dudko.dev/agent-web-element`, with `CUSTOM_ELEMENTS_SCHEMA`) - the README says so.
 - **Plain functions, no compiler.** Only `inject`, `signal`, `computed`, `effect`, `untracked`,
   `isSignal`, `DestroyRef`, `PLATFORM_ID`, `Injector`, `runInInjectionContext`,
-  `assertInInjectionContext` of `@angular/core` - all public since 17. No decorator, no
-  `@Injectable`, no component, no `ɵ` API in `src/`: the package is built by tsup (ESM + CJS +
-  d.ts) and needs no ng-packagr or partial compilation. A decorator here would need the Angular
-  compiler - don't add one.
+  `assertInInjectionContext` of `@angular/core` - all public in every supported Angular (20+). No
+  decorator, no `@Injectable`, no component, no `ɵ` API in `src/`: the package is built by tsup
+  (ESM + CJS + d.ts) and needs no ng-packagr or partial compilation. A decorator here would need
+  the Angular compiler - don't add one.
 - **What is inside.** Nothing a host has: `@angular/*` and `@dudko.dev/agent-web` are peers,
   `@dudko.dev/agent-web-ui` a dependency, all `external` (`tsup.config.ts`; `tests/entries.test.ts`).
 - **The signal rules** (each a guard below): `state` holds the controller's snapshot object itself
   (`set` skips an equal value, and the controller keeps one object until a change: the signal
   changes exactly when the state does); the write is `untracked` (a method called in a user's
-  effect must not throw NG0600 on Angular 17); a config `Signal` is applied by an `effect` that
+  `computed` must not throw NG0600 - an effect may write since Angular 19, a computed never: the
+  guard's test calls a method from a `computed`); a config `Signal` is applied by an `effect` that
   calls `update` only for a NEW object (the object the controller was made with included).
 - **SSR.** No controller off the browser (`PLATFORM_ID !== 'browser'`): the initial snapshot,
   inert methods (the same answers as React's `useAgent` before it has a controller), no effect.
@@ -51,9 +52,9 @@ its life tied to an Angular injector. The README is the user's manual; this file
   an Angular injector made in Node (`tests/helpers/angular.ts`: a root-scoped environment injector
   with zoneless change detection - what effects need - and a `PLATFORM_ID`; a child injector per
   "component", destroyed as the component's teardown). It uses `ɵINJECTOR_SCOPE` - tests only.
-- `tests/angular-version.test.ts` — each run is on the Angular it claims: `VERSION.major` is 17 in
-  the Angular-17 run (`angular-17.ts` sets `AGENT_WEB_ANGULAR_EXPECT_MAJOR`), newer in the other,
-  and the `angular-core-17` alias is 17 (`autoupdate.mjs` never updates an `npm:` alias).
+- `tests/angular-version.test.ts` — each run is on the Angular it claims: `VERSION.major` is 20 in
+  the Angular-20 run (`angular-20.ts` sets `AGENT_WEB_ANGULAR_EXPECT_MAJOR`), newer in the other,
+  and the `angular-core-20` alias is 20 (`autoupdate.mjs` never updates an `npm:` alias).
 - `tests/entries.test.ts` — the built files: nothing bundled, no decorator, no `ɵ` API.
 - `tests/types.ts` — a type-level test: a standalone `@Component` using `injectAgent` the way an
   app does, typechecked against Angular's types (`tests/tsconfig.json`, part of `typecheck`).
@@ -64,9 +65,12 @@ its life tied to an Angular injector. The README is the user's manual; this file
   the template (status, consent, the answer) and the component destroyed mid-run. CI: the
   "Browser (angular)" job of `ci.yml`. Run: `CI=1 E2E_PORT=4541 pnpm nx test:e2e
   @dudko.dev/agent-web-angular -- --trace off`.
-- `tests/helpers/angular-17.ts` — `--import` it to run the suite on Angular 17: a resolve hook maps
-  `@angular/core` to the `angular-core-17` dev dependency (`npm:@angular/core@^17`). `test` runs
-  the suite twice, on the newest Angular and on 17. Keep both green: 17 is the peer range's floor.
+- `tests/helpers/angular-20.ts` — `--import` it to run the suite on Angular 20: a resolve hook maps
+  `@angular/core` to the `angular-core-20` dev dependency (`npm:@angular/core@^20`). `test` runs
+  the suite twice, on the newest Angular and on 20. Keep both green: 20 is the peer range's floor.
+  It was 17 until 1.3.0: Angular 17-19 have XSS advisories with no fix on those majors, so the
+  floor moved to the oldest major that has one. Keep the alias at a patch outside every advisory's
+  range (`^20.3.36`; the newest fix on 20 is 20.3.28).
 
 ## Guards (each with a test and a mutation check - list them in the PR when you touch one)
 
@@ -82,7 +86,7 @@ disposes the agent (the request never allowed, no further model call).
 pnpm nx typecheck @dudko.dev/agent-web-angular
 pnpm nx format:check @dudko.dev/agent-web-angular
 pnpm nx build @dudko.dev/agent-web-angular
-pnpm nx test @dudko.dev/agent-web-angular       # Angular latest, then Angular 17
+pnpm nx test @dudko.dev/agent-web-angular       # Angular latest, then Angular 20
 pnpm nx test:e2e @dudko.dev/agent-web-angular   # Playwright, the JIT page
 ```
 

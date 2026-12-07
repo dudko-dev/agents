@@ -49,7 +49,7 @@ npm install @dudko.dev/agent-web-angular @dudko.dev/agent-web
 npm install @ai-sdk/google
 ```
 
-- `@angular/core` **17 or newer** (signals) and `@dudko.dev/agent-web` are peers: your app's own
+- `@angular/core` **20 or newer** and `@dudko.dev/agent-web` are peers: your app's own
   copies.
 - `@dudko.dev/agent-web-ui` comes with it (a regular dependency, imported, not bundled).
 - **Plain ESM / CJS.** The package is a few plain functions over `@angular/core` (`inject`,
@@ -189,8 +189,8 @@ signals do not cover. Do not `dispose()` it yourself: the injector does.
   **exactly** when the agent's state does, never with the same value twice.
 - `isReady`, `messages`, … are `computed` over `state`. Each keeps its value while its part is the
   same object: a template that reads only `messages()` is not re-checked when the mode changes.
-- The write is `untracked`, so a method called inside your own `effect` updates the signals on
-  every supported Angular (17 included, where an effect may not write signals by default).
+- The write is `untracked`, so a method called inside your own `effect` or `computed` updates the
+  signals (a `computed` may not write signals itself).
 
 ### A config that changes
 

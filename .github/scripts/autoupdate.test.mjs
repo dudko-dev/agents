@@ -10,10 +10,10 @@ test('compatAliases names every npm: alias, in any dependency field, and nothing
   assert.deepEqual(
     compatAliases({
       dependencies: { a: '^1.0.0', 'old-a': 'npm:a@^1.0.0' },
-      devDependencies: { 'angular-core-17': 'npm:@angular/core@^17.3.12', b: 'workspace:*' },
+      devDependencies: { 'angular-core-20': 'npm:@angular/core@^20.3.36', b: 'workspace:*' },
       optionalDependencies: { svelte4: 'npm:svelte@^4.2.20' },
     }),
-    ['angular-core-17', 'old-a', 'svelte4'],
+    ['angular-core-20', 'old-a', 'svelte4'],
   )
   assert.deepEqual(compatAliases({}), [])
 })
@@ -21,7 +21,7 @@ test('compatAliases names every npm: alias, in any dependency field, and nothing
 // The aliases that exist to test an old major: each must still point at that major, or the check
 // that uses it tests the newest one instead (#275 moved `angular-core-17` to Angular 22).
 test('the workspace’s compat aliases stay on their old major', () => {
-  const want = { 'angular-core-17': 17, svelte4: 4 }
+  const want = { 'angular-core-20': 20, svelte4: 4 }
   const seen = {}
   for (const group of ['packages', 'apps']) {
     for (const dir of readdirSync(new URL(`${group}/`, root))) {
