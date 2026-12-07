@@ -280,6 +280,8 @@ const ro: Catalog = {
     'Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 512 × 512 pixeli și durează câteva minute; chatul arată cât s-a făcut, cu Oprește.',
   'img.deviceNote512':
     'Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 512 × 512 pixeli și durează câteva minute; chatul arată cât s-a făcut, cu Oprește.',
+  'img.deviceNote1024':
+    'Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 1024 × 1024 pixeli și durează câteva minute; chatul arată cât s-a făcut, cu Oprește.',
   'img.deviceOffer':
     'Imaginile se pot face și pe acest dispozitiv, fără furnizor și fără să se trimită ceva: descărcați {model} ({size}) mai jos, apoi alegeți „{option}” mai sus. Rulează pe cipul grafic și durează câteva minute pe imagine.',
   'img.deviceModel': 'Model pe acest dispozitiv',
@@ -715,6 +717,8 @@ const ro: Catalog = {
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe procesor: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 512 × 512 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
   'od.consentImages512':
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 512 × 512 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
+  'od.consentImages1024':
+    '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 1024 × 1024 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
   'od.consentSpeech':
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: clipul dvs. și textul pe care îl citește nu sunt trimise nicăieri și este gratuit. Vorbește doar engleză. Mediul său de rulare ({runtime}) vine de pe acest site.',
   'od.consentSpeechMany':
@@ -726,6 +730,8 @@ const ro: Catalog = {
     '{license}: orice utilizare legală, inclusiv comercială, dar nu și utilizările interzise de Anexa A - printre ele utilizarea militară, rănirea minorilor, hărțuirea, dezinformarea și discriminarea.',
   'od.imageLicenceRail':
     '{license}: orice utilizare legală, inclusiv comercială, dar nu și utilizările interzise de Anexa A - printre ele rănirea minorilor, hărțuirea, dezinformarea și discriminarea.',
+  'od.imageLicenceGemma':
+    '{license}; codificatorul său de text, Gemma 2, conform Termenilor de utilizare Gemma: orice utilizare legală, inclusiv comercială, dar nu utilizările interzise de Politica sa de utilizare interzisă - printre ele vătămarea minorilor, hărțuirea, dezinformarea, uzurparea identității și conținutul sexual explicit.',
   'od.ttsLicence':
     '{license}: orice utilizare legală, și comercială, dar nu utilizările interzise de anexa A - printre ele vătămarea minorilor, dezinformarea, hărțuirea, uzurparea identității cuiva fără consimțământ și prezentarea vorbirii sale drept negenerată de o mașină.',
   'od.heavy':

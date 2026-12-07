@@ -145,9 +145,11 @@ const consentWhatOf = (m: DeviceModelEntry) =>
       ? 'od.consentImagesCpu'
       : m.painter === 'flux'
         ? 'od.consentImages512'
-        : m.clone === 'mtl'
-          ? 'od.consentSpeechMany'
-          : CONSENT_WHAT[m.kind]
+        : m.painter === 'sana'
+          ? 'od.consentImages1024'
+          : m.clone === 'mtl'
+            ? 'od.consentSpeechMany'
+            : CONSENT_WHAT[m.kind]
 
 /** The question before a model is deleted (a reader's: the device's voice reads instead). */
 const deleteAskOf = (m: DeviceModelEntry) => (m.tts ? 'od.deleteAskReader' : DELETE_ASK[m.kind])
@@ -358,6 +360,12 @@ export const useOnDeviceRows = (
               {t('od.imageLicence', { license: DEVICE_MODELS[row.model.id].license })}
             </p>
           )}
+        {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].gemmaTerms && (
+          // Its text encoder is Gemma: the Gemma Terms of Use and Prohibited Use Policy, before the yes.
+          <p className="small" data-testid="device-use-restrictions">
+            {t('od.imageLicenceGemma', { license: DEVICE_MODELS[row.model.id].license })}
+          </p>
+        )}
         {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].attribution && (
           // CC-BY: the attribution, said before the yes too.
           <p className="small" data-testid="device-attribution">

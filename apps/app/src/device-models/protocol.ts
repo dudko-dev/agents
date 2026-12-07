@@ -64,7 +64,7 @@ export type DeviceRequest =
       tensor?: Uint8Array
     }
 
-/** FLUX.2 klein's stages, each in a worker of its own (`client.ts`' `fluxStage`). */
+/** The stages of FLUX.2 klein and SANA-Sprint, each in a worker of its own (`client.ts`' `stagedPicture`). */
 export type FluxStage = 'encode' | 'denoise' | 'decode'
 export const FLUX_STAGES: readonly FluxStage[] = ['encode', 'denoise', 'decode']
 

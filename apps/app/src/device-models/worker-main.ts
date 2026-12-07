@@ -19,6 +19,7 @@ import { clipTokenizer, loadLcm } from './lcm.ts'
 import { loadQwenTts } from './qwen-tts.ts'
 import { cjkSplits, loadVoxCpm, splitCjk } from './voxcpm.ts'
 import { fluxDecode, fluxDenoise, fluxEncode } from './flux.ts'
+import { sanaDecode, sanaDenoise, sanaEncode, SANA_ROW_BYTES, SANA_SCALE_BYTES } from './sana.ts'
 import { loadSayer, type Sayer } from './tts.ts'
 
 /**
@@ -256,12 +257,13 @@ const ortPartsOf = async (m: DeviceModel) => {
 }
 
 /**
- * FLUX.2 klein: ONE of its parts (its stage's), kept first, the runtime, then that part's session
- * from the cache with its shards - never the other parts (each stage is a worker of its own, which
- * the page ends after it). The encoder's comes with its tokenizer.
+ * A model of stages (FLUX.2 klein, SANA-Sprint): ONE of its parts (its stage's), kept first, the
+ * runtime, then that part's session from the cache with its shards - never the other parts (each
+ * stage is a worker of its own, which the page ends after it). The encoder's comes with its
+ * tokenizer - and SANA's with the rows of its 4-bit embedding table.
  */
-const fluxPartOf = async (m: DeviceModel, part: 'encoder' | 'transformer' | 'vae') => {
-  if (m.kind !== 'image' || m.painter !== 'flux') throw new Missing()
+const stagedPartOf = async (m: DeviceModel, part: 'encoder' | 'transformer' | 'vae') => {
+  if (m.kind !== 'image' || (m.painter !== 'flux' && m.painter !== 'sana')) throw new Missing()
   if (!(await modelKept(m, await openCache()))) throw new Missing()
   await needsF16(m)
   const tf = await loadRuntime(m.device)
@@ -270,12 +272,23 @@ const fluxPartOf = async (m: DeviceModel, part: 'encoder' | 'transformer' | 'vae
   let tokenize = (_text: string): number[] => {
     throw new Error('no tokenizer')
   }
+  let rowOf = async (_id: number): Promise<{ q: Uint8Array; scales: Uint8Array }> => {
+    throw new Error('no table')
+  }
   if (part === 'encoder') {
     const json = JSON.parse(new TextDecoder().decode(await bytes(parts.tokenizer ?? '')))
     const tokenizer = new tf.PreTrainedTokenizer(json, {})
     tokenize = (text) => tokenizer.encode(text, { add_special_tokens: false })
+    if (m.painter === 'sana') {
+      const table = await bytes(parts.table ?? '')
+      const scales = await bytes(parts.scales ?? '')
+      rowOf = async (id) => ({
+        q: table.subarray(id * SANA_ROW_BYTES, (id + 1) * SANA_ROW_BYTES),
+        scales: scales.subarray(id * SANA_SCALE_BYTES, (id + 1) * SANA_SCALE_BYTES),
+      })
+    }
   }
-  return { ort, session: built, tokenize, tf }
+  return { ort, session: built, tokenize, rowOf, tf }
 }
 
 /** A NeMo model on onnxruntime-web itself (`ortPartsOf`). */
@@ -666,11 +679,44 @@ const onMessage = async (event: MessageEvent) => {
         out.buffer,
       ])
     }
+    if (req.op === 'image' && DEVICE_MODELS[req.model].painter === 'sana') {
+      // SANA-Sprint: the ONE stage asked, its ONE part built (the page ends this worker after).
+      const m = DEVICE_MODELS[req.model]
+      if (req.stage === 'encode') {
+        const { ort, session, tokenize, rowOf } = await stagedPartOf(m, 'encoder')
+        const caption = await sanaEncode(ort, session, tokenize, rowOf, req.prompt)
+        const tensor = new Uint8Array(caption.buffer)
+        return scope.postMessage({ rid, op: 'ok', tensor } satisfies DeviceResponse, [
+          tensor.buffer,
+        ])
+      }
+      if (req.stage === 'denoise' && req.tensor && req.tensor.byteLength % 4 === 0) {
+        const { ort, session } = await stagedPartOf(m, 'transformer')
+        const caption = new Float32Array(req.tensor.slice().buffer)
+        const x = await sanaDenoise(ort, session, caption, Math.random, (d, t) =>
+          post({ rid, op: 'progress', loaded: d, total: t }),
+        )
+        const tensor = new Uint8Array(x.buffer)
+        return scope.postMessage({ rid, op: 'ok', tensor } satisfies DeviceResponse, [
+          tensor.buffer,
+        ])
+      }
+      if (req.stage === 'decode' && req.tensor && req.tensor.byteLength % 4 === 0) {
+        const { ort, session, tf } = await stagedPartOf(m, 'vae')
+        const picture = await sanaDecode(ort, session, new Float32Array(req.tensor.slice().buffer))
+        const raw = new tf.RawImage(picture.rgb, picture.width, picture.height, 3)
+        const png = new Uint8Array(await (await raw.toBlob('image/png')).arrayBuffer())
+        return scope.postMessage({ rid, op: 'ok', image: png } satisfies DeviceResponse, [
+          png.buffer,
+        ])
+      }
+      throw new Error('not a stage of this model')
+    }
     if (req.op === 'image' && DEVICE_MODELS[req.model].painter === 'flux') {
       // FLUX.2 klein: the ONE stage asked, its ONE part built (the page ends this worker after).
       const m = DEVICE_MODELS[req.model]
       if (req.stage === 'encode') {
-        const { ort, session, tokenize } = await fluxPartOf(m, 'encoder')
+        const { ort, session, tokenize } = await stagedPartOf(m, 'encoder')
         const bits = await fluxEncode(ort, session, tokenize, req.prompt)
         const tensor = new Uint8Array(bits.buffer, bits.byteOffset, bits.byteLength)
         return scope.postMessage({ rid, op: 'ok', tensor } satisfies DeviceResponse, [
@@ -678,7 +724,7 @@ const onMessage = async (event: MessageEvent) => {
         ])
       }
       if (req.stage === 'denoise' && req.tensor && req.tensor.byteLength % 2 === 0) {
-        const { ort, session } = await fluxPartOf(m, 'transformer')
+        const { ort, session } = await stagedPartOf(m, 'transformer')
         const embeds = new Uint16Array(req.tensor.slice().buffer)
         const x = await fluxDenoise(ort, session, embeds, Math.random, (d, t) =>
           post({ rid, op: 'progress', loaded: d, total: t }),
@@ -689,7 +735,7 @@ const onMessage = async (event: MessageEvent) => {
         ])
       }
       if (req.stage === 'decode' && req.tensor && req.tensor.byteLength % 4 === 0) {
-        const { ort, session, tf } = await fluxPartOf(m, 'vae')
+        const { ort, session, tf } = await stagedPartOf(m, 'vae')
         const picture = await fluxDecode(ort, session, new Float32Array(req.tensor.slice().buffer))
         const raw = new tf.RawImage(picture.rgb, picture.width, picture.height, 3)
         const png = new Uint8Array(await (await raw.toBlob('image/png')).arrayBuffer())

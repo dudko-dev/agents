@@ -282,6 +282,8 @@ const qu: Catalog = {
     'Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 512 × 512 píxelniyuq, wakin minutokunatam unan; chatmi rikuchin hayk’akama chayasqanta, «Sayachiy» nisqawan.',
   'img.deviceNote512':
     'Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 512 × 512 píxelniyuq, wakin minutokunatam unan; chatmi rikuchin hayk’akama chayasqanta, «Sayachiy» nisqawan.',
+  'img.deviceNote1024':
+    'Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 1024 × 1024 píxelniyuq, wakin minutokunatam unan; chatmi rikuchin hayk’akama chayasqanta, «Sayachiy» nisqawan.',
   'img.deviceOffer':
     'Rikch’aykunataqa kay antaypipas ruwakunmanmi, mana proveedorwan, mana imatapas kachaspa: uraypi {model} ({size}) uraykachiy, chaymanta hawapi «{option}» akllay. Gráfico chippi llamk’an, sapa rikch’aypaq wakin minutokunata unan.',
   'img.deviceModel': 'Kay antaypi modelo',
@@ -727,6 +729,8 @@ const qu: Catalog = {
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, procesadorpi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 512 × 512 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
   'od.consentImages512':
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 512 × 512 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
+  'od.consentImages1024':
+    '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 1024 × 1024 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
   'od.consentSpeech':
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: takiykipas ñawinchasqan qillqapas mana maymanpas kachakunchu, mana qullqiyuqchu. Inglés simillapim riman. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun.',
   'od.consentSpeechMany':
@@ -738,6 +742,8 @@ const qu: Catalog = {
     '{license}: kamachikuyman hina ima llamk’aypas, qhatuypaqpas, ichaqa mana Attachment A hark’asqankunachu - chaykunapi awqanakuypaq, wawakunata k’irichiy, ñak’arichiy, llulla willakuy, t’aqanakuypas.',
   'od.imageLicenceRail':
     '{license}: kamachikuyman hina ima llamk’aypas, qhatuypaqpas, ichaqa mana Attachment A hark’asqankunachu - chaykunapi wawakunata k’irichiy, ñak’arichiy, llulla willakuy, t’aqanakuypas.',
+  'od.imageLicenceGemma':
+    "{license}; qillqa tikrachiqnin, Gemma 2, Gemma Terms of Use nisqanman hina: ima allin kamachiyuq llamk'achiypas, qhatuypaqpas, ichaqa mana Prohibited Use Policy nisqan hark'asqankunachu - chaykunamanta wawakunata k'irichiy, ñak'arichiy, llulla willakuy, huk runa kani niy, qhawachina sexual imakunapas.",
   'od.ttsLicence':
     '{license}: imaymana chaninchasqa llamk’achiy, qhatuypaqpas, ichaqa manam A yapasqan hark’asqakunachu - chaykunapi wawakunata k’irichiy, llulla willakuy, ñak’arichiy, huk runa hina rikhuriy mana munasqanwan, rimayninta mana makinapa ruwasqan hina qhawachiy.',
   'od.heavy':

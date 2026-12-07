@@ -282,6 +282,8 @@ const de: Catalog = {
     'Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat 512 × 512 Pixel und dauert ein paar Minuten; der Chat zeigt, wie weit es ist, mit Stopp.',
   'img.deviceNote512':
     'Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat 512 × 512 Pixel und dauert ein paar Minuten; der Chat zeigt, wie weit es ist, mit Stopp.',
+  'img.deviceNote1024':
+    'Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat 1024 × 1024 Pixel und dauert ein paar Minuten; der Chat zeigt, wie weit es ist, mit Stopp.',
   'img.deviceOffer':
     'Bilder können auch auf diesem Gerät entstehen, ohne Anbieter und ohne dass etwas gesendet wird: Laden Sie {model} ({size}) unten herunter und wählen Sie dann oben „{option}“. Es läuft auf dem Grafikchip und braucht ein paar Minuten pro Bild.',
   'img.deviceModel': 'Modell auf diesem Gerät',
@@ -731,6 +733,8 @@ const de: Catalog = {
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Prozessor: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 512 × 512 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
   'od.consentImages512':
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 512 × 512 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
+  'od.consentImages1024':
+    '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 1024 × 1024 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
   'od.consentSpeech':
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Ihr Clip und der Text, den es vorliest, werden nirgendwohin gesendet, und es ist kostenlos. Es spricht nur Englisch. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website.',
   'od.consentSpeechMany':
@@ -742,6 +746,8 @@ const de: Catalog = {
     '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter militärische Nutzung, Schaden für Minderjährige, Belästigung, Desinformation und Diskriminierung.',
   'od.imageLicenceRail':
     '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter Schaden für Minderjährige, Belästigung, Desinformation und Diskriminierung.',
+  'od.imageLicenceGemma':
+    '{license}; sein Textencoder Gemma 2 unter den Gemma-Nutzungsbedingungen: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die ihre Richtlinie zur verbotenen Nutzung verbietet - darunter Schaden für Minderjährige, Belästigung, Desinformation, Identitätstäuschung und sexuell explizite Inhalte.',
   'od.ttsLicence':
     '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter Schaden für Minderjährige, Desinformation, Belästigung, sich ohne Einwilligung als jemand anderes auszugeben und seine Sprache als nicht maschinell erzeugt auszugeben.',
   'od.heavy':

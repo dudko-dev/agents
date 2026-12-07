@@ -161,8 +161,16 @@ export interface DeviceModel {
    * `chatterbox-mtl.ts`). Absent: through transformers.js' `ChatterboxModel`.
    */
   clone?: 'mtl'
-  /** A model of pictures: how it is run (absent: Janus-Pro through transformers.js; `lcm`: `lcm.ts`). */
-  painter?: 'lcm' | 'flux'
+  /**
+   * A model of pictures: how it is run (absent: Janus-Pro through transformers.js; `lcm`: `lcm.ts`;
+   * `flux` / `sana`: `flux.ts` / `sana.ts`, three stages each in a worker of its own).
+   */
+  painter?: 'lcm' | 'flux' | 'sana'
+  /**
+   * Its text encoder is Google's Gemma (SANA-Sprint's Gemma 2 2B): the Gemma Terms of Use and its
+   * Prohibited Use Policy said in the consent before the yes (`od.imageLicenceGemma`).
+   */
+  gemmaTerms?: true
   /**
    * A part whose external data is in SHARDS (FLUX.2 klein: each under the 2 GiB an ArrayBuffer
    * holds): the part (a `nemoParts` key) → its shards, each one of `files`, handed to its session
@@ -222,6 +230,7 @@ export const DEVICE_MODEL_IDS = [
   'qwen3-tts-0.6b',
   'voxcpm2',
   'flux2-klein-4b',
+  'sana-sprint-0.6b',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -1903,7 +1912,7 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
    * (each under the 2 GiB an ArrayBuffer holds: `partData`) pinned with its size and SHA-256.
    * `flux.ts` is the app's own pipeline. Its math is 16-bit: only where the adapter has
    * `shader-f16` (`f16`). Its three stages each run in a worker OF ITS OWN, ended after its stage
-   * (`client.ts`' `fluxStage`): onnxruntime's WebGPU backend does not free the graphics memory of
+   * (`client.ts`' `stagedPicture`): onnxruntime's WebGPU backend does not free the graphics memory of
    * a session that has run (its card), so its memory is the largest stage's - the transformer's
    * 4.1 GB of weights. NOT run here on the real weights (6.1 GB, and no `shader-f16` on
    * SwiftShader): checked are the files' hashes and the graphs' inputs and outputs.
@@ -1986,6 +1995,78 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
         'transformer_q8-00001.data',
         'transformer_q8-00002.data',
       ],
+    },
+  },
+  /**
+   * Pictures ON THIS DEVICE at 1024 px: NVlabs' SANA-Sprint 0.6B 1024px (Apache-2.0; a TrigFlow
+   * consistency model, two steps, its text encoder Gemma 2 2B IT under the Gemma Terms of Use and
+   * the Gemma Prohibited Use Policy - `gemmaTerms`), UtopiaIA's export for onnxruntime-web's WebGPU
+   * backend (Apache-2.0, its card and NOTICE read 2026-12-07) at a pinned commit: Gemma 2 (4-bit
+   * weights, 32-bit math) with its token embeddings as a 4-bit table of its own, the transformer and
+   * the DC-AE decoder (16-bit) - and the Gemma tokenizer from the original repository at the commit
+   * the export names (`from`). 3 GB. `sana.ts` is the app's own pipeline. 16-bit math: only where
+   * the adapter has `shader-f16` (`f16`). Its three stages each in a worker OF ITS OWN, as FLUX.2
+   * klein's (`client.ts`' `stagedPicture`). Ran FOR REAL in Node (onnxruntime-node CPU, the pinned
+   * files): "a red fox sitting in the snow, watercolor painting" → a watercolour of a red fox in
+   * the snow, 1024 px, in about a minute on 4 cores.
+   */
+  'sana-sprint-0.6b': {
+    id: 'sana-sprint-0.6b',
+    kind: 'image',
+    label: 'SANA-Sprint 0.6B',
+    repo: 'UtopiaIA/sana-sprint-0.6b-1024px-onnx-web',
+    revision: '131c0f31f7607f8e92e7209dfeb968e8b7f44374',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers',
+    files: [
+      {
+        path: 'tokenizer/tokenizer.json',
+        bytes: 34_362_873,
+        sha256: '5f7eee611703c5ce5d1eee32d9cdcfe465647b8aff0c1dfb3bed7ad7dbb05060',
+        from: {
+          repo: 'Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers',
+          revision: 'aa76e7f4f4928f378716b6716a2130fba3caf5b1',
+        },
+      },
+      {
+        path: 'text_encoder/embed_tokens_q4.bin',
+        bytes: 294_912_000,
+        sha256: 'd35527833b24b6f06b81f7823cdd6c820ccd329b270e021e6d0862b6621eb6a2',
+      },
+      {
+        path: 'text_encoder/embed_tokens_q4_scales.bin',
+        bytes: 36_864_000,
+        sha256: '383dbe086c9e40c573ac7289939889b95c43134f53e47776511203a6747faaf6',
+      },
+      {
+        path: 'text_encoder/model_q4.onnx',
+        bytes: 1_298_421_504,
+        sha256: '3f39b9db293dbaa0c504811fb4164956eddc4cb8eee09a1a22496fca6ceea90e',
+      },
+      {
+        path: 'transformer/model_fp16.onnx',
+        bytes: 1_189_024_647,
+        sha256: 'bfc4993efd67fd5164a8cfb981284c340a74a6b5e36deb23baea986cf0085d83',
+      },
+      {
+        path: 'vae_decoder/model_fp16.onnx',
+        bytes: 318_818_869,
+        sha256: 'a1c88900bbbdc80f876ca8f7dc2735829fe16615d7acccafc4ba8eff3e6b0591',
+      },
+    ],
+    dtype: 'q4f16',
+    device: 'webgpu',
+    f16: true,
+    gpuMemory: 2 * GB,
+    painter: 'sana',
+    gemmaTerms: true,
+    nemoParts: {
+      tokenizer: 'tokenizer/tokenizer.json',
+      table: 'text_encoder/embed_tokens_q4.bin',
+      scales: 'text_encoder/embed_tokens_q4_scales.bin',
+      encoder: 'text_encoder/model_q4.onnx',
+      transformer: 'transformer/model_fp16.onnx',
+      vae: 'vae_decoder/model_fp16.onnx',
     },
   },
   /**
@@ -2692,6 +2773,7 @@ export const DEVICE_IMAGE_MODELS: readonly DeviceModelId[] = [
   'janus-pro-1b',
   'lcm-dreamshaper-v7',
   'flux2-klein-4b',
+  'sana-sprint-0.6b',
 ]
 
 /** The model of pictures a setting names - one of the list, else the default (Janus-Pro). */
@@ -2721,9 +2803,9 @@ export const imagesOnDeviceShown = (input: {
 /** The picture Janus-Pro makes, in pixels (576 tokens of 16 × 16 → 384 × 384). */
 export const DEVICE_IMAGE_SIZE = 384
 
-/** The (square) picture a model of pictures makes, in pixels: LCM 512, Janus-Pro 384. */
+/** The (square) picture a model of pictures makes, in pixels: SANA-Sprint 1024, LCM and FLUX.2 klein 512, Janus-Pro 384. */
 export const imageSizeOf = (id: DeviceModelId): number =>
-  DEVICE_MODELS[id].painter ? 512 : DEVICE_IMAGE_SIZE
+  DEVICE_MODELS[id].painter === 'sana' ? 1024 : DEVICE_MODELS[id].painter ? 512 : DEVICE_IMAGE_SIZE
 
 /**
  * The longest a picture may take before its worker is stopped (`client.ts`): a bound against a

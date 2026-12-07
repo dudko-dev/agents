@@ -290,6 +290,8 @@ export const en = {
     'Pictures are made by {model} on this device: the description is not sent anywhere, and it is free. A picture is 512 × 512 pixels and takes a few minutes; the chat shows how far it is, with Stop.',
   'img.deviceNote512':
     'Pictures are made by {model} on this device: the description is not sent anywhere, and it is free. A picture is 512 × 512 pixels and takes a few minutes; the chat shows how far it is, with Stop.',
+  'img.deviceNote1024':
+    'Pictures are made by {model} on this device: the description is not sent anywhere, and it is free. A picture is 1024 × 1024 pixels and takes a few minutes; the chat shows how far it is, with Stop.',
   'img.deviceOffer':
     'Pictures can also be made on this device, with no provider and nothing sent: download {model} ({size}) below, then choose “{option}” above. It runs on the graphics chip and takes a few minutes a picture.',
   'img.deviceModel': 'Model on this device',
@@ -728,6 +730,8 @@ export const en = {
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the processor: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 512 × 512 pixels in a few minutes. Its runtime ({runtime}) comes from this site. The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.',
   'od.consentImages512':
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 512 × 512 pixels in a few minutes. Its runtime ({runtime}) comes from this site. The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.',
+  'od.consentImages1024':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 1024 × 1024 pixels in a few minutes. Its runtime ({runtime}) comes from this site. The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.',
   'od.consentSpeech':
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: your clip and the text it reads are not sent anywhere for it, and it is free. It speaks English only. Its runtime ({runtime}) comes from this site.',
   'od.consentSpeechMany':
@@ -739,6 +743,8 @@ export const en = {
     '{license}: any lawful use, commercial too, but not the uses its Attachment A forbids - among them military use, harming minors, harassment, disinformation and discrimination.',
   'od.imageLicenceRail':
     '{license}: any lawful use, commercial too, but not the uses its Attachment A forbids - among them harming minors, harassment, disinformation and discrimination.',
+  'od.imageLicenceGemma':
+    '{license}; its text encoder, Gemma 2, under the Gemma Terms of Use: any lawful use, commercial too, but not the uses its Prohibited Use Policy forbids - among them harming minors, harassment, disinformation, impersonation and sexually explicit content.',
   'od.ttsLicence':
     '{license}: any lawful use, commercial too, but not the uses its Attachment A forbids - among them harming minors, disinformation, harassment, impersonating someone without their consent, and passing its speech off as not machine-made.',
   'od.heavy':

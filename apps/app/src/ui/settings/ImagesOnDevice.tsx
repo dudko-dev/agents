@@ -76,9 +76,18 @@ const ImagesOnDevice = ({
       )}
       {inUse ? (
         <p className="muted small" data-testid="image-device-note">
-          {t(cpu ? 'img.deviceNoteCpu' : m.painter ? 'img.deviceNote512' : 'img.deviceNote', {
-            model,
-          })}
+          {t(
+            cpu
+              ? 'img.deviceNoteCpu'
+              : m.painter === 'sana'
+                ? 'img.deviceNote1024'
+                : m.painter
+                  ? 'img.deviceNote512'
+                  : 'img.deviceNote',
+            {
+              model,
+            },
+          )}
         </p>
       ) : chosen && state !== 'ready' && state !== 'unknown' && state !== 'downloading' ? (
         <p className="note" data-testid="image-device-absent">

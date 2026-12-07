@@ -272,6 +272,8 @@ const sq: Catalog = {
     'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 512 × 512 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
   'img.deviceNote512':
     'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 512 × 512 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
+  'img.deviceNote1024':
+    'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 1024 × 1024 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
   'img.deviceOffer':
     'Figurat mund të bëhen edhe në këtë pajisje, pa ofrues dhe pa dërguar asgjë: shkarkoni {model} ({size}) më poshtë, pastaj zgjidhni «{option}» më lart. Punon në çipin grafik dhe zgjat disa minuta për figurë.',
   'img.deviceModel': 'Modeli në këtë pajisje',
@@ -707,6 +709,8 @@ const sq: Catalog = {
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në procesor: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 512 × 512 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
   'od.consentImages512':
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 512 × 512 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
+  'od.consentImages1024':
+    '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 1024 × 1024 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
   'od.consentSpeech':
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: klipi juaj dhe teksti që lexon nuk dërgohen askund, dhe është falas. Flet vetëm anglisht. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.consentSpeechMany':
@@ -718,6 +722,8 @@ const sq: Catalog = {
     '{license}: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Shtojca A - mes tyre përdorimi ushtarak, dëmtimi i të miturve, ngacmimi, dezinformimi dhe diskriminimi.',
   'od.imageLicenceRail':
     '{license}: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Shtojca A - mes tyre dëmtimi i të miturve, ngacmimi, dezinformimi dhe diskriminimi.',
+  'od.imageLicenceGemma':
+    '{license}; koduesi i tij i tekstit, Gemma 2, sipas Kushteve të përdorimit të Gemma: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Politika e saj e përdorimit të ndaluar - mes tyre dëmtimi i të miturve, ngacmimi, dezinformimi, imitimi i të tjerëve dhe përmbajtja seksuale eksplicite.',
   'od.ttsLicence':
     '{license}: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Shtojca A - mes tyre dëmtimi i të miturve, dezinformimi, ngacmimi, paraqitja si dikush tjetër pa pëlqimin e tij dhe paraqitja e zërit të tij si jo i krijuar nga makina.',
   'od.heavy':

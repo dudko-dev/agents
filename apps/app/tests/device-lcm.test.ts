@@ -279,7 +279,12 @@ describe('LCM-Dreamshaper v7: the catalogue, the worker, the choice', () => {
   })
 
   test('a choice beside Janus-Pro (the default); 512 px; offered without a graphics chip, not on a phone', () => {
-    assert.deepEqual(DEVICE_IMAGE_MODELS, ['janus-pro-1b', LCM_ID, 'flux2-klein-4b'])
+    assert.deepEqual(DEVICE_IMAGE_MODELS, [
+      'janus-pro-1b',
+      LCM_ID,
+      'flux2-klein-4b',
+      'sana-sprint-0.6b',
+    ])
     assert.equal(DEVICE_IMAGE_MODEL, 'janus-pro-1b')
     assert.equal(deviceImageModelOf(LCM_ID), LCM_ID)
     assert.equal(deviceImageModelOf('whisper-base'), 'janus-pro-1b')
