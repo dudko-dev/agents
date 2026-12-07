@@ -268,8 +268,13 @@ const qu: Catalog = {
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay llavepa rikch’ay cuotantam utilizan) utaq SVG hina siqinanta.',
   'img.deviceNote':
     'Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 384 × 384 píxelniyuq, wakin minutokunatam unan; chatmi rikuchin hayk’akama chayasqanta, «Sayachiy» nisqawan.',
+  'img.deviceNoteCpu':
+    'Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 512 × 512 píxelniyuq, wakin minutokunatam unan; chatmi rikuchin hayk’akama chayasqanta, «Sayachiy» nisqawan.',
   'img.deviceOffer':
     'Rikch’aykunataqa kay antaypipas ruwakunmanmi, mana proveedorwan, mana imatapas kachaspa: uraypi {model} ({size}) uraykachiy, chaymanta hawapi «{option}» akllay. Gráfico chippi llamk’an, sapa rikch’aypaq wakin minutokunata unan.',
+  'img.deviceModel': 'Kay antaypi modelo',
+  'img.deviceOfferCpu':
+    'Rikch’aykunataqa kay antaypipas ruwakunmanmi, mana proveedorwan, mana imatapas kachaspa: uraypi {model} ({size}) uraykachiy, chaymanta hawapi «{option}» akllay. Procesadorpi llamk’an, sapa rikch’aypaq wakin minutokunata unan.',
   'img.deviceAbsent':
     'Rikch’aykuna kay antaypi ruwakunanmi, ichaqa {model} mana kaypichu - qullusqa, navegador pichasqa, utaq huk antaymi. Uraypi uraykachiy utaq huk proveedorta akllay: chaykama mana rikch’aykuna ruwakunchu.',
   'img.deviceMaking': 'Kay antaypi rikch’ayta ruwachkan: {percent}%',
@@ -702,6 +707,8 @@ const qu: Catalog = {
     '{size} Hugging Face (huggingface.co) nisqamanta, kay maskanapi kay antawapi waqaychasqa. Kaypim llamk’an: grabacionniykikuna, willañiqikunaykipa rimanakuyniykikunapa qillqanpas manam maymanpas paypaq kachakunchu. Ruwasqanqa qillqasqaykihinam purin: transcripcionqa willakuyniykiman, maskay tarisqan rakikunataq rimanakuypa modelonman. Llamk’achiqnin ({runtime}) kay k’itimanta hamun.',
   'od.consentImages':
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 384 × 384 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
+  'od.consentImagesCpu':
+    '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, procesadorpi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 512 × 512 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
   'od.consentSpeech':
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: takiykipas ñawinchasqan qillqapas mana maymanpas kachakunchu, mana qullqiyuqchu. Inglés simillapim riman. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun.',
   'od.consentReader':
@@ -709,6 +716,8 @@ const qu: Catalog = {
   'od.license': 'Saqillay: {license}.',
   'od.imageLicence':
     '{license}: kamachikuyman hina ima llamk’aypas, qhatuypaqpas, ichaqa mana Attachment A hark’asqankunachu - chaykunapi awqanakuypaq, wawakunata k’irichiy, ñak’arichiy, llulla willakuy, t’aqanakuypas.',
+  'od.imageLicenceRail':
+    '{license}: kamachikuyman hina ima llamk’aypas, qhatuypaqpas, ichaqa mana Attachment A hark’asqankunachu - chaykunapi wawakunata k’irichiy, ñak’arichiy, llulla willakuy, t’aqanakuypas.',
   'od.ttsLicence':
     '{license}: imaymana chaninchasqa llamk’achiy, qhatuypaqpas, ichaqa manam A yapasqan hark’asqakunachu - chaykunapi wawakunata k’irichiy, llulla willakuy, ñak’arichiy, huk runa hina rikhuriy mana munasqanwan, rimayninta mana makinapa ruwasqan hina qhawachiy.',
   'od.heavy':

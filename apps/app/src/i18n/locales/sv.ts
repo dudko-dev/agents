@@ -262,8 +262,13 @@ const sv: Catalog = {
     '”Fråga mig”: en gång per chatt frågar assistenten om den ska generera en bild (det använder den här nyckelns bildkvot) eller rita den som SVG.',
   'img.deviceNote':
     'Bilder skapas av {model} på den här enheten: beskrivningen skickas ingenstans, och det är gratis. En bild är 384 × 384 pixlar och tar några minuter; chatten visar hur långt den har kommit, med Stoppa.',
+  'img.deviceNoteCpu':
+    'Bilder skapas av {model} på den här enheten: beskrivningen skickas ingenstans, och det är gratis. En bild är 512 × 512 pixlar och tar några minuter; chatten visar hur långt den har kommit, med Stoppa.',
   'img.deviceOffer':
     'Bilder kan också skapas på den här enheten, utan leverantör och utan att något skickas: ladda ned {model} ({size}) nedan och välj sedan ”{option}” ovan. Den körs på grafikkretsen och tar några minuter per bild.',
+  'img.deviceModel': 'Modell på den här enheten',
+  'img.deviceOfferCpu':
+    'Bilder kan också skapas på den här enheten, utan leverantör och utan att något skickas: ladda ned {model} ({size}) nedan och välj sedan ”{option}” ovan. Den körs på processorn och tar några minuter per bild.',
   'img.deviceAbsent':
     'Bilder ska skapas på den här enheten, men {model} finns inte här - raderad, rensad av webbläsaren eller så är det en annan enhet. Ladda ned den nedan eller välj en leverantör: tills dess skapas inga bilder.',
   'img.deviceMaking': 'Bilden skapas på den här enheten: {percent} %',
@@ -686,6 +691,8 @@ const sv: Catalog = {
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här: dina inspelningar och texten i dina filer och chattar skickas ingenstans för den. Det den gör går vidare som allt du skriver: en transkription in i ditt meddelande, de avsnitt en sökning hittar till chattens modell. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.consentImages':
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: beskrivningarna av dina bilder skickas ingenstans, och det är gratis. Den gör en kvadratisk bild på 384 × 384 pixlar på några minuter. Dess körmiljö ({runtime}) kommer från den här webbplatsen. Bilden den gör går vidare som vilken bild som helst: till chattens modell, om den läser bilder.',
+  'od.consentImagesCpu':
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på processorn: beskrivningarna av dina bilder skickas ingenstans, och det är gratis. Den gör en kvadratisk bild på 512 × 512 pixlar på några minuter. Dess körmiljö ({runtime}) kommer från den här webbplatsen. Bilden den gör går vidare som vilken bild som helst: till chattens modell, om den läser bilder.',
   'od.consentSpeech':
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: ditt klipp och texten den läser skickas ingenstans, och det är gratis. Den talar bara engelska. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.consentReader':
@@ -693,6 +700,8 @@ const sv: Catalog = {
   'od.license': 'Licens: {license}.',
   'od.imageLicence':
     '{license}: all laglig användning, även kommersiell, men inte den användning som bilaga A förbjuder - bland annat militär användning, att skada minderåriga, trakasserier, desinformation och diskriminering.',
+  'od.imageLicenceRail':
+    '{license}: all laglig användning, även kommersiell, men inte den användning som bilaga A förbjuder - bland annat att skada minderåriga, trakasserier, desinformation och diskriminering.',
   'od.ttsLicence':
     '{license}: all laglig användning, även kommersiell, men inte de användningar som dess bilaga A förbjuder - bland annat att skada minderåriga, desinformation, trakasserier, att utge sig för någon utan samtycke och att utge talet för att inte vara maskingjort.',
   'od.heavy':

@@ -50,12 +50,18 @@ import {
   resolveSemantic,
   semanticOffOf,
 } from './models/embeddings.ts'
-import { deviceModelsGpuBuilt, useDeviceModel, useWebgpu } from './device-models/client.ts'
 import {
-  DEVICE_IMAGE_MODEL,
+  deviceModelsBuilt,
+  deviceModelsGpuBuilt,
+  useDeviceModel,
+  useWebgpu,
+} from './device-models/client.ts'
+import {
   DEVICE_MODELS,
   deviceEmbeddingKey,
   deviceEmbeddingModelOf,
+  deviceImageModelOf,
+  type DeviceModelId,
 } from './device-models/models.ts'
 import { KeyForm, ServerKeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
@@ -287,10 +293,17 @@ export const App = ({
   // Who makes images (Settings: Images), and with which model of its listing - or the model of
   // pictures on this device, only while it is here AND WebGPU gives an adapter (asked only once
   // the model is here: nothing is probed for a person who never downloaded it).
-  const deviceImageState = useDeviceModel(DEVICE_IMAGE_MODEL).state
-  const deviceImageHere = deviceImageState === 'ready' && deviceModelsGpuBuilt()
-  const deviceImageGpu = useWebgpu(deviceImageHere)
-  const deviceImage = deviceImageHere && deviceImageGpu === true ? DEVICE_IMAGE_MODEL : undefined
+  // The model chosen (`settings.deviceImageModel`: Janus-Pro on the graphics chip, or LCM on the
+  // processor - no adapter asked for it).
+  const deviceImageId = deviceImageModelOf(settings.deviceImageModel)
+  const deviceImageOnGpu = DEVICE_MODELS[deviceImageId].device === 'webgpu'
+  const deviceImageState = useDeviceModel(deviceImageId).state
+  const deviceImageHere =
+    deviceImageState === 'ready' &&
+    (deviceImageOnGpu ? deviceModelsGpuBuilt() : deviceModelsBuilt())
+  const deviceImageGpu = useWebgpu(deviceImageHere && deviceImageOnGpu)
+  const deviceImage =
+    deviceImageHere && (!deviceImageOnGpu || deviceImageGpu === true) ? deviceImageId : undefined
   const imageSource = resolveImageSource({
     enabled: settings.imageGeneration,
     engine: settings.imageEngine,
@@ -323,13 +336,19 @@ export const App = ({
           : undefined,
     [imageDevice, imageProvider, imageModelId, imageLabel, imageReferences, imageVersion],
   )
+  const setDeviceImageModel = useCallback(
+    (id: DeviceModelId) => update({ deviceImageModel: deviceImageModelOf(id) }),
+    [update],
+  )
   const imageDeviceSettings = useMemo(
     () => ({
       chosen: settings.imageEngine === 'device',
+      model: deviceImageId,
+      onModel: setDeviceImageModel,
       ready: deviceImage,
       inUse: imageDevice !== undefined,
     }),
-    [settings.imageEngine, deviceImage, imageDevice],
+    [settings.imageEngine, deviceImageId, setDeviceImageModel, deviceImage, imageDevice],
   )
   const setImageProvider = useCallback(
     (id: ProviderId | 'device' | undefined) =>

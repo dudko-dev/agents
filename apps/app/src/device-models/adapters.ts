@@ -20,7 +20,7 @@ import {
 import {
   DEVICE_EMBEDDING_KEY,
   DEVICE_EMBEDDING_MODEL,
-  DEVICE_IMAGE_SIZE,
+  imageSizeOf,
   E5_WINDOW,
   embeddingWindowOf,
   IMAGE_BOUND_MS,
@@ -259,8 +259,8 @@ const IMAGE_FAILURE_TEXT: Record<DeviceImageFailure, string> = {
 
 /**
  * `generate_image` "On this device": the core's image model, run by the on-device model of
- * pictures in its worker on the graphics chip - the description goes to that worker and nowhere
- * else, the picture (a 384 × 384 PNG) comes back as a provider's would. One picture a call; a
+ * pictures in its worker (Janus-Pro on the graphics chip, LCM on the processor) - the description goes to that worker and nowhere
+ * else, the picture (a square PNG: 384 px from Janus-Pro, 512 from LCM - `imageSizeOf`) comes back as a provider's would. One picture a call; a
  * size or an aspect ratio asked for is not taken (said as a warning), nor reference pictures
  * (`supportsFileInputs` false). The run's Stop stops it (its signal terminates the worker).
  */
@@ -281,11 +281,12 @@ export const deviceImageModel = (
       const prompt = (options.prompt ?? '').trim()
       if (!prompt) throw new Error('a picture on this device needs a description')
       const warnings: ImageV4Warning[] = []
-      if (options.size && options.size !== `${DEVICE_IMAGE_SIZE}x${DEVICE_IMAGE_SIZE}`)
+      const side = imageSizeOf(model)
+      if (options.size && options.size !== `${side}x${side}`)
         warnings.push({
           type: 'unsupported',
           feature: 'size',
-          details: `this model makes ${DEVICE_IMAGE_SIZE}x${DEVICE_IMAGE_SIZE} pictures only`,
+          details: `this model makes ${side}x${side} pictures only`,
         })
       if (options.aspectRatio && options.aspectRatio !== '1:1')
         warnings.push({

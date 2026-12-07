@@ -263,8 +263,13 @@ const cs: Catalog = {
     '„Zeptat se mě“: jednou za chat se asistent zeptá, zda obrázek vygenerovat (čerpá kvótu obrázků tohoto klíče), nebo ho nakreslit jako SVG.',
   'img.deviceNote':
     'Obrázky vytváří {model} v tomto zařízení: popis se nikam neposílá a je to zdarma. Obrázek má 384 × 384 pixelů a trvá několik minut; chat ukazuje, jak daleko je, s tlačítkem Zastavit.',
+  'img.deviceNoteCpu':
+    'Obrázky vytváří {model} v tomto zařízení: popis se nikam neposílá a je to zdarma. Obrázek má 512 × 512 pixelů a trvá několik minut; chat ukazuje, jak daleko je, s tlačítkem Zastavit.',
   'img.deviceOffer':
     'Obrázky lze vytvářet i v tomto zařízení, bez poskytovatele a bez odesílání: stáhněte {model} ({size}) níže a pak nahoře zvolte „{option}“. Běží na grafickém čipu a jeden obrázek trvá několik minut.',
+  'img.deviceModel': 'Model v tomto zařízení',
+  'img.deviceOfferCpu':
+    'Obrázky lze vytvářet i v tomto zařízení, bez poskytovatele a bez odesílání: stáhněte {model} ({size}) níže a pak nahoře zvolte „{option}“. Běží na procesoru a jeden obrázek trvá několik minut.',
   'img.deviceAbsent':
     'Obrázky se mají vytvářet v tomto zařízení, ale {model} tu není - byl smazán, vymazal jej prohlížeč, nebo jde o jiné zařízení. Stáhněte jej níže, nebo zvolte poskytovatele: do té doby se žádné obrázky nevytvářejí.',
   'img.deviceMaking': 'Obrázek se vytváří v tomto zařízení: {percent} %',
@@ -682,6 +687,8 @@ const cs: Catalog = {
     '{size} z Hugging Face (huggingface.co), uložené v tomto prohlížeči v tomto zařízení. Běží tady: vaše nahrávky a text vašich souborů a chatů se kvůli němu nikam neposílají. Co vytvoří, jde dál jako všechno, co napíšete: přepis do vaší zprávy, pasáže, které najde hledání, modelu chatu. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
   'od.consentImages':
     '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na grafickém čipu: popisy vašich obrázků se nikam neposílají a je to zdarma. Za několik minut vytvoří čtvercový obrázek 384 × 384 pixelů. Jeho běhové prostředí ({runtime}) pochází z tohoto webu. Vytvořený obrázek jde dál jako každý obrázek: k modelu chatu, pokud čte obrázky.',
+  'od.consentImagesCpu':
+    '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na procesoru: popisy vašich obrázků se nikam neposílají a je to zdarma. Za několik minut vytvoří čtvercový obrázek 512 × 512 pixelů. Jeho běhové prostředí ({runtime}) pochází z tohoto webu. Vytvořený obrázek jde dál jako každý obrázek: k modelu chatu, pokud čte obrázky.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na grafickém čipu: váš klip a text, který čte, se nikam neposílají a je to zdarma. Mluví jen anglicky. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
   'od.consentReader':
@@ -689,6 +696,8 @@ const cs: Catalog = {
   'od.license': 'Licence: {license}.',
   'od.imageLicence':
     '{license}: jakékoli zákonné použití, i komerční, ale ne použití, která zakazuje jeho příloha A - mezi nimi vojenské použití, ubližování nezletilým, obtěžování, dezinformace a diskriminace.',
+  'od.imageLicenceRail':
+    '{license}: jakékoli zákonné použití, i komerční, ale ne použití, která zakazuje jeho příloha A - mezi nimi ubližování nezletilým, obtěžování, dezinformace a diskriminace.',
   'od.ttsLicence':
     '{license}: jakékoli zákonné použití, i komerční, ale ne to, co zakazuje jeho příloha A - mimo jiné ubližování nezletilým, dezinformace, obtěžování, vydávání se za někoho bez jeho souhlasu a vydávání jeho řeči za nevytvořenou strojem.',
   'od.heavy':

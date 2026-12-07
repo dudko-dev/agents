@@ -260,8 +260,13 @@ const nl: Catalog = {
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (dat gebruikt het afbeeldingsquotum van deze sleutel) of tekenen als SVG.',
   'img.deviceNote':
     'Afbeeldingen worden gemaakt door {model} op dit apparaat: de beschrijving wordt nergens heen gestuurd en het is gratis. Een afbeelding is 384 × 384 pixels en duurt een paar minuten; de chat toont hoe ver het is, met Stoppen.',
+  'img.deviceNoteCpu':
+    'Afbeeldingen worden gemaakt door {model} op dit apparaat: de beschrijving wordt nergens heen gestuurd en het is gratis. Een afbeelding is 512 × 512 pixels en duurt een paar minuten; de chat toont hoe ver het is, met Stoppen.',
   'img.deviceOffer':
     'Afbeeldingen kunnen ook op dit apparaat worden gemaakt, zonder provider en zonder iets te versturen: download {model} ({size}) hieronder en kies dan hierboven ‘{option}’. Het draait op de grafische chip en duurt een paar minuten per afbeelding.',
+  'img.deviceModel': 'Model op dit apparaat',
+  'img.deviceOfferCpu':
+    'Afbeeldingen kunnen ook op dit apparaat worden gemaakt, zonder provider en zonder iets te versturen: download {model} ({size}) hieronder en kies dan hierboven ‘{option}’. Het draait op de processor en duurt een paar minuten per afbeelding.',
   'img.deviceAbsent':
     'Afbeeldingen moeten op dit apparaat worden gemaakt, maar {model} is hier niet - verwijderd, gewist door de browser, of dit is een ander apparaat. Download het hieronder of kies een provider: tot die tijd worden er geen afbeeldingen gemaakt.',
   'img.deviceMaking': 'De afbeelding wordt op dit apparaat gemaakt: {percent}%',
@@ -692,6 +697,8 @@ const nl: Catalog = {
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier: je opnamen en de tekst van je bestanden en chats worden er nergens heen voor gestuurd. Wat het maakt, gaat verder zoals alles wat je schrijft: een transcriptie in je bericht, de passages die een zoekopdracht vindt naar het model van de chat. De runtime ({runtime}) komt van deze site.',
   'od.consentImages':
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van 384 × 384 pixels. De runtime ({runtime}) komt van deze site. De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.',
+  'od.consentImagesCpu':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de processor: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van 512 × 512 pixels. De runtime ({runtime}) komt van deze site. De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.',
   'od.consentSpeech':
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: uw opname en de tekst die het voorleest worden nergens heen gestuurd, en het is gratis. Het spreekt alleen Engels. De runtime ({runtime}) komt van deze site.',
   'od.consentReader':
@@ -699,6 +706,8 @@ const nl: Catalog = {
   'od.license': 'Licentie: {license}.',
   'od.imageLicence':
     '{license}: elk rechtmatig gebruik, ook commercieel, maar niet het gebruik dat bijlage A verbiedt - waaronder militair gebruik, minderjarigen schaden, intimidatie, desinformatie en discriminatie.',
+  'od.imageLicenceRail':
+    '{license}: elk rechtmatig gebruik, ook commercieel, maar niet het gebruik dat bijlage A verbiedt - waaronder minderjarigen schaden, intimidatie, desinformatie en discriminatie.',
   'od.ttsLicence':
     '{license}: elk rechtmatig gebruik, ook commercieel, maar niet wat de bijlage A verbiedt - waaronder minderjarigen schaden, desinformatie, intimidatie, je zonder toestemming voor iemand anders uitgeven en de spraak laten doorgaan voor niet door een machine gemaakt.',
   'od.heavy':

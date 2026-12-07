@@ -27,6 +27,7 @@ import {
   DEVICE_STT_MODELS,
   DEVICE_TTS_MODELS,
   DEVICE_CLONE_MODELS,
+  DEVICE_IMAGE_MODELS,
   type DeviceModelId,
 } from '../device-models/models.ts'
 import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
@@ -105,6 +106,11 @@ export interface AppSettings {
    * Added without a version: a record without it reads as `provider`.
    */
   imageEngine: ModelEngine
+  /**
+   * Which model of pictures on this device (`DEVICE_IMAGE_MODELS`: Janus-Pro, LCM-Dreamshaper).
+   * Added without a version: absent = Janus-Pro.
+   */
+  deviceImageModel?: DeviceModelId
   /**
    * The ONE model that answers in the chat (the composer's menu), of any connected provider.
    * Absent: Auto - the three roles. Since version 4 (versions 2 and 3 kept one id per provider:
@@ -458,6 +464,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
     imageGeneration: value.imageGeneration !== false,
     // The device only when it was chosen; anything else is a provider, as before.
     imageEngine: value.imageEngine === 'device' ? 'device' : 'provider',
+    ...(DEVICE_IMAGE_MODELS.includes(value.deviceImageModel as DeviceModelId)
+      ? { deviceImageModel: value.deviceImageModel as DeviceModelId }
+      : {}),
     ...(chatModel ? { chatModel } : {}),
     ...(roleModels ? { roleModels } : {}),
     ...(typeof value.autoAcross === 'boolean' ? { autoAcross: value.autoAcross } : {}),

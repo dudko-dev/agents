@@ -1,0 +1,122 @@
+{
+ "source": "transformers.js 4.3.2 CLIPTokenizer on openai/clip-vit-large-patch14 tokenizer.json (the same vocabulary and merges as the pinned tokenizer/), max_length 77, recorded 2026-12-07",
+ "cases": [
+  {
+   "prompt": "A red fox in the snow, watercolor",
+   "ids": [
+    49406,
+    320,
+    736,
+    3240,
+    530,
+    518,
+    2583,
+    267,
+    14211,
+    49407
+   ]
+  },
+  {
+   "prompt": "Self-portrait of an astronaut's cat, 4k, highly detailed!!!",
+   "ids": [
+    49406,
+    1322,
+    268,
+    5352,
+    539,
+    550,
+    18376,
+    568,
+    2368,
+    267,
+    275,
+    330,
+    267,
+    5302,
+    12609,
+    995,
+    49407
+   ]
+  },
+  {
+   "prompt": "Café au lait — naïve art, 1990s",
+   "ids": [
+    49406,
+    15304,
+    2566,
+    572,
+    585,
+    2005,
+    1097,
+    35689,
+    563,
+    794,
+    267,
+    272,
+    280,
+    280,
+    271,
+    338,
+    49407
+   ]
+  },
+  {
+   "prompt": "  Multiple   spaces\tand\nnewlines  ",
+   "ids": [
+    49406,
+    6470,
+    9006,
+    537,
+    1218,
+    3418,
+    49407
+   ]
+  },
+  {
+   "prompt": "Кошка на крыше",
+   "ids": [
+    49406,
+    27152,
+    13506,
+    141,
+    230,
+    27152,
+    27080,
+    22705,
+    27080,
+    27152,
+    16370,
+    45001,
+    141,
+    230,
+    140,
+    369,
+    49407
+   ]
+  },
+  {
+   "prompt": "日本の桜",
+   "ids": [
+    49406,
+    39121,
+    44353,
+    21575,
+    162,
+    94,
+    506,
+    49407
+   ]
+  },
+  {
+   "prompt": "emoji 🦊 fox",
+   "ids": [
+    49406,
+    16327,
+    6040,
+    488,
+    3240,
+    49407
+   ]
+  }
+ ]
+}

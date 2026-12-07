@@ -265,8 +265,13 @@ const it: Catalog = {
     '«Chiedimelo»: una volta per chat, l’assistente chiede se generare un’immagine (usa la quota di immagini di questa chiave) o disegnarla in SVG.',
   'img.deviceNote':
     'Le immagini le crea {model} su questo dispositivo: la descrizione non viene inviata da nessuna parte ed è gratis. Un’immagine è di 384 × 384 pixel e richiede qualche minuto; la chat mostra a che punto è, con Interrompi.',
+  'img.deviceNoteCpu':
+    'Le immagini le crea {model} su questo dispositivo: la descrizione non viene inviata da nessuna parte ed è gratis. Un’immagine è di 512 × 512 pixel e richiede qualche minuto; la chat mostra a che punto è, con Interrompi.',
   'img.deviceOffer':
     'Le immagini si possono creare anche su questo dispositivo, senza fornitore e senza inviare nulla: scarica {model} ({size}) qui sotto, poi scegli «{option}» qui sopra. Funziona sul chip grafico e richiede qualche minuto per immagine.',
+  'img.deviceModel': 'Modello su questo dispositivo',
+  'img.deviceOfferCpu':
+    'Le immagini si possono creare anche su questo dispositivo, senza fornitore e senza inviare nulla: scarica {model} ({size}) qui sotto, poi scegli «{option}» qui sopra. Funziona sul processore e richiede qualche minuto per immagine.',
   'img.deviceAbsent':
     'Le immagini devono essere create su questo dispositivo, ma {model} non c’è: eliminato, cancellato dal browser o questo è un altro dispositivo. Scaricalo qui sotto o scegli un fornitore: fino ad allora non si crea alcuna immagine.',
   'img.deviceMaking': 'Immagine in creazione su questo dispositivo: {percent}%',
@@ -694,6 +699,8 @@ const it: Catalog = {
     '{size} da Hugging Face (huggingface.co), conservati in questo browser su questo dispositivo. Funziona qui: le tue registrazioni e il testo dei tuoi file e delle tue chat non vengono inviati da nessuna parte per questo. Ciò che produce prosegue come tutto ciò che scrivi: una trascrizione nel tuo messaggio, i passi che una ricerca trova al modello della chat. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.consentImages':
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 384 × 384 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
+  'od.consentImagesCpu':
+    '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul processore: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 512 × 512 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
   'od.consentSpeech':
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: la tua clip e il testo che legge non vengono inviati da nessuna parte, ed è gratis. Parla solo inglese. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.consentReader':
@@ -701,6 +708,8 @@ const it: Catalog = {
   'od.license': 'Licenza: {license}.',
   'od.imageLicence':
     '{license}: qualsiasi uso lecito, anche commerciale, ma non gli usi vietati dal suo allegato A, tra cui l’uso militare, nuocere ai minori, le molestie, la disinformazione e la discriminazione.',
+  'od.imageLicenceRail':
+    '{license}: qualsiasi uso lecito, anche commerciale, ma non gli usi vietati dal suo allegato A, tra cui nuocere ai minori, le molestie, la disinformazione e la discriminazione.',
   'od.ttsLicence':
     '{license}: qualsiasi uso lecito, anche commerciale, ma non gli usi che il suo Allegato A vieta - tra cui nuocere ai minori, la disinformazione, le molestie, fingersi qualcun altro senza il suo consenso e spacciare la sua voce per non generata da una macchina.',
   'od.heavy':

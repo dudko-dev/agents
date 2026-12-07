@@ -118,7 +118,8 @@ describe('where its parts run', () => {
       worker.indexOf('const painterOf'),
       worker.indexOf('const unconditionalAsJanus'),
     )
-    assert.match(painter, /if \(m\.kind !== 'image'\) throw new Missing\(\)/)
+    // Janus-Pro's painter only (LCM's is `lcmOf`).
+    assert.match(painter, /if \(m\.kind !== 'image' \|\| m\.painter\) throw new Missing\(\)/)
     assert.match(
       painter,
       /if \(!\(await modelKept\(m, await openCache\(\)\)\)\) throw new Missing\(\)/,
@@ -389,14 +390,17 @@ describe('who makes the pictures', () => {
   })
   test('the app offers the device only when its model is here, WebGPU answers and the build has the GPU worker', () => {
     const app = src('App.tsx')
+    // The model chosen; one for the graphics chip only with the GPU worker and an adapter, one
+    // on the processor with the models' worker - no adapter asked for it.
+    assert.match(app, /const deviceImageId = deviceImageModelOf\(settings\.deviceImageModel\)/)
     assert.match(
       app,
-      /const deviceImageHere = deviceImageState === 'ready' && deviceModelsGpuBuilt\(\)/,
+      /deviceImageState === 'ready' &&\s+\(deviceImageOnGpu \? deviceModelsGpuBuilt\(\) : deviceModelsBuilt\(\)\)/,
     )
-    assert.match(app, /const deviceImageGpu = useWebgpu\(deviceImageHere\)/)
+    assert.match(app, /const deviceImageGpu = useWebgpu\(deviceImageHere && deviceImageOnGpu\)/)
     assert.match(
       app,
-      /const deviceImage = deviceImageHere && deviceImageGpu === true \? DEVICE_IMAGE_MODEL : undefined/,
+      /deviceImageHere && \(!deviceImageOnGpu \|\| deviceImageGpu === true\) \? deviceImageId : undefined/,
     )
     // The agent: the device's model, no reference pictures, the core waits its bound.
     const agent = src('agent/use-app-agent.ts')

@@ -203,7 +203,7 @@ describe('the catalogue', () => {
         // Every address of the catalogue is one the download takes.
         assert.equal(isModelFileUrl(m, modelFileUrl(m, f.path)), true, f.path)
       }
-      if (m.kind === 'image') {
+      if (m.kind === 'image' && !m.painter) {
         // Janus-Pro: the weights under the DeepSeek Model License (its code is MIT), linked to
         // the licence's own text in DeepSeek's repository - the card names no file of its own.
         assert.equal(m.license, 'DeepSeek Model License')

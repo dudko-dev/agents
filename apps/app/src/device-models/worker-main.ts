@@ -14,6 +14,7 @@ import {
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
 import { loadCanary, loadNemotron, loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
 import { loadTranscriber, type Runtime, type Transcriber } from './stt.ts'
+import { clipTokenizer, loadLcm } from './lcm.ts'
 import { loadQwenTts } from './qwen-tts.ts'
 import { loadSayer, type Sayer } from './tts.ts'
 
@@ -290,13 +291,47 @@ interface Painter {
   tf: typeof import('@huggingface/transformers')
 }
 
+/**
+ * LCM-Dreamshaper: the app's own pipeline (`lcm.ts`) on onnxruntime-web itself - its parts read
+ * from the cache (`ortPartsOf`), its CLIP tokenizer from its own vocabulary and merges.
+ */
+const lcms = new Map<
+  DeviceModelId,
+  Promise<{ lcm: ReturnType<typeof loadLcm>; tf: typeof import('@huggingface/transformers') }>
+>()
+const lcmOf = (id: DeviceModelId) => {
+  const had = lcms.get(id)
+  if (had) return had
+  const made = (async () => {
+    const m = DEVICE_MODELS[id]
+    if (m.kind !== 'image' || m.painter !== 'lcm') throw new Missing()
+    if (!(await modelKept(m, await openCache()))) throw new Missing()
+    const tf = await loadRuntime(m.device)
+    const { parts, bytes, ort, session } = await ortPartsOf(m)
+    const text = (path: string) => bytes(path).then((b) => new TextDecoder().decode(b))
+    const tokenize = clipTokenizer(
+      JSON.parse(await text(parts.vocab ?? '')) as Record<string, number>,
+      await text(parts.merges ?? ''),
+    )
+    const lcm = loadLcm(
+      ort,
+      { text: await session('text'), unet: await session('unet'), vae: await session('vae') },
+      tokenize,
+    )
+    return { lcm, tf }
+  })()
+  lcms.set(id, made)
+  made.catch(() => lcms.delete(id))
+  return made
+}
+
 const painters = new Map<DeviceModelId, Promise<Painter>>()
 const painterOf = (id: DeviceModelId): Promise<Painter> => {
   const had = painters.get(id)
   if (had) return had
   const made = (async () => {
     const m = DEVICE_MODELS[id]
-    if (m.kind !== 'image') throw new Missing()
+    if (m.kind !== 'image' || m.painter) throw new Missing()
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     const tf = await loadRuntime(m.device)
     const [processor, model] = await Promise.all([
@@ -520,6 +555,15 @@ const onMessage = async (event: MessageEvent) => {
       return scope.postMessage({ rid, op: 'ok', audio: out, rate } satisfies DeviceResponse, [
         out.buffer,
       ])
+    }
+    if (req.op === 'image' && DEVICE_MODELS[req.model].painter === 'lcm') {
+      const { lcm, tf } = await lcmOf(req.model)
+      const picture = await lcm.paint(req.prompt, (loaded, total) =>
+        post({ rid, op: 'progress', loaded, total }),
+      )
+      const raw = new tf.RawImage(picture.rgb, picture.width, picture.height, 3)
+      const png = new Uint8Array(await (await raw.toBlob('image/png')).arrayBuffer())
+      return scope.postMessage({ rid, op: 'ok', image: png } satisfies DeviceResponse, [png.buffer])
     }
     if (req.op === 'image') {
       const { processor, model, tf } = await painterOf(req.model)

@@ -266,8 +266,13 @@ const ro: Catalog = {
     '„Să mă întrebe”: o dată pe conversație, asistentul întreabă dacă să genereze o imagine (folosește cota de imagini a acestei chei) sau să o deseneze ca SVG.',
   'img.deviceNote':
     'Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 384 × 384 pixeli și durează câteva minute; chatul arată cât s-a făcut, cu Oprește.',
+  'img.deviceNoteCpu':
+    'Imaginile le face {model} pe acest dispozitiv: descrierea nu este trimisă nicăieri și este gratuit. O imagine are 512 × 512 pixeli și durează câteva minute; chatul arată cât s-a făcut, cu Oprește.',
   'img.deviceOffer':
     'Imaginile se pot face și pe acest dispozitiv, fără furnizor și fără să se trimită ceva: descărcați {model} ({size}) mai jos, apoi alegeți „{option}” mai sus. Rulează pe cipul grafic și durează câteva minute pe imagine.',
+  'img.deviceModel': 'Model pe acest dispozitiv',
+  'img.deviceOfferCpu':
+    'Imaginile se pot face și pe acest dispozitiv, fără furnizor și fără să se trimită ceva: descărcați {model} ({size}) mai jos, apoi alegeți „{option}” mai sus. Rulează pe procesor și durează câteva minute pe imagine.',
   'img.deviceAbsent':
     'Imaginile trebuie făcute pe acest dispozitiv, dar {model} nu este aici - șters, curățat de browser sau acesta este alt dispozitiv. Descărcați-l mai jos sau alegeți un furnizor: până atunci nu se fac imagini.',
   'img.deviceMaking': 'Imaginea se face pe acest dispozitiv: {percent}%',
@@ -690,6 +695,8 @@ const ro: Catalog = {
     '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: înregistrările tale și textul fișierelor și conversațiilor tale nu sunt trimise nicăieri pentru el. Ce produce merge mai departe ca orice scrii: o transcriere în mesajul tău, pasajele găsite de o căutare către modelul conversației. Mediul său de execuție ({runtime}) vine de pe acest site.',
   'od.consentImages':
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 384 × 384 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
+  'od.consentImagesCpu':
+    '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe procesor: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 512 × 512 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
   'od.consentSpeech':
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: clipul dvs. și textul pe care îl citește nu sunt trimise nicăieri și este gratuit. Vorbește doar engleză. Mediul său de rulare ({runtime}) vine de pe acest site.',
   'od.consentReader':
@@ -697,6 +704,8 @@ const ro: Catalog = {
   'od.license': 'Licență: {license}.',
   'od.imageLicence':
     '{license}: orice utilizare legală, inclusiv comercială, dar nu și utilizările interzise de Anexa A - printre ele utilizarea militară, rănirea minorilor, hărțuirea, dezinformarea și discriminarea.',
+  'od.imageLicenceRail':
+    '{license}: orice utilizare legală, inclusiv comercială, dar nu și utilizările interzise de Anexa A - printre ele rănirea minorilor, hărțuirea, dezinformarea și discriminarea.',
   'od.ttsLicence':
     '{license}: orice utilizare legală, și comercială, dar nu utilizările interzise de anexa A - printre ele vătămarea minorilor, dezinformarea, hărțuirea, uzurparea identității cuiva fără consimțământ și prezentarea vorbirii sale drept negenerată de o mașină.',
   'od.heavy':

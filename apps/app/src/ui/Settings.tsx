@@ -12,8 +12,8 @@ import { useListings, useModels } from '../models/store.ts'
 import { asProviderError, type ProviderError } from '../providers/errors.ts'
 import { PROVIDERS, newServerProvider, providerRows } from '../providers/registry.ts'
 import { isServerProvider, type ProviderId } from '../providers/types.ts'
-import { deviceModelsGpuBuilt } from '../device-models/client.ts'
-import { DEVICE_IMAGE_MODEL, DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
+import { deviceModelsBuilt } from '../device-models/client.ts'
+import { DEVICE_MODELS, type DeviceModelId } from '../device-models/models.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { PICTURE_CHOICES, type PictureChoice } from '../state/settings.ts'
 import type { VoiceSettings } from '../state/use-voice.ts'
@@ -291,6 +291,10 @@ const PICTURE_LABEL: Record<PictureChoice, MessageKey> = {
 export interface ImageDeviceSettings {
   /** The person chose the device (`settings.imageEngine`). */
   chosen: boolean
+  /** Which model of pictures on this device is chosen (`settings.deviceImageModel`). */
+  model: DeviceModelId
+  /** Choose another (Settings → Images, `image-device-model`). */
+  onModel: (id: DeviceModelId) => void
   /** Its model when it can run now (downloaded, a WebGPU adapter): only then is it offered. */
   ready: DeviceModelId | undefined
   /** It makes the pictures now (`resolveImageSource`). */
@@ -326,7 +330,7 @@ const ImagesSection = ({
   // "On this device" is offered only while its model can run here - or while it is the person's
   // choice (then the select says so, and the part below says why nothing is made).
   const offerDevice = device.ready !== undefined || device.chosen
-  const deviceModel = device.ready ?? (device.chosen ? DEVICE_IMAGE_MODEL : undefined)
+  const deviceModel = device.ready ?? (device.chosen ? device.model : undefined)
   const value = device.inUse || (device.chosen && !provider) ? 'device' : (provider ?? '')
   return (
     <section className="settings__section" aria-labelledby="set-images">
@@ -413,11 +417,16 @@ const ImagesSection = ({
           )}
         </div>
       )}
-      {/* The model of pictures on this device: its download and what it does (lazy). Only in a
-          build that runs models on the graphics chip. */}
-      {deviceModelsGpuBuilt() && (
+      {/* The models of pictures on this device: the choice, the download and what it does
+          (lazy). Only in a build that runs models on this device. */}
+      {deviceModelsBuilt() && (
         <Suspense fallback={null}>
-          <ImagesOnDevice chosen={device.chosen} inUse={device.inUse} />
+          <ImagesOnDevice
+            chosen={device.chosen}
+            inUse={device.inUse}
+            model={device.model}
+            onModel={device.onModel}
+          />
         </Suspense>
       )}
     </section>

@@ -267,8 +267,13 @@ const ptBR: Catalog = {
     '“Perguntar para mim”: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (usa a cota de imagens desta chave) ou desenhá-la em SVG.',
   'img.deviceNote':
     'As imagens são criadas por {model} neste dispositivo: a descrição não é enviada a lugar nenhum, e é grátis. Uma imagem tem 384 × 384 pixels e leva alguns minutos; o chat mostra o andamento, com Parar.',
+  'img.deviceNoteCpu':
+    'As imagens são criadas por {model} neste dispositivo: a descrição não é enviada a lugar nenhum, e é grátis. Uma imagem tem 512 × 512 pixels e leva alguns minutos; o chat mostra o andamento, com Parar.',
   'img.deviceOffer':
     'As imagens também podem ser criadas neste dispositivo, sem provedor e sem enviar nada: baixe {model} ({size}) abaixo e depois escolha “{option}” acima. Ele roda no chip gráfico e leva alguns minutos por imagem.',
+  'img.deviceModel': 'Modelo neste dispositivo',
+  'img.deviceOfferCpu':
+    'As imagens também podem ser criadas neste dispositivo, sem provedor e sem enviar nada: baixe {model} ({size}) abaixo e depois escolha “{option}” acima. Ele roda no processador e leva alguns minutos por imagem.',
   'img.deviceAbsent':
     'As imagens devem ser criadas neste dispositivo, mas {model} não está aqui - excluído, limpo pelo navegador, ou este é outro dispositivo. Baixe-o abaixo ou escolha um provedor: até lá, nenhuma imagem é criada.',
   'img.deviceMaking': 'Criando a imagem neste dispositivo: {percent}%',
@@ -693,6 +698,8 @@ const ptBR: Catalog = {
     '{size} do Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Ele roda aqui: suas gravações e o texto dos seus arquivos e conversas não são enviados para lugar nenhum por causa dele. O que ele produz segue como tudo o que você escreve: uma transcrição para a sua mensagem, os trechos que uma busca encontra para o modelo da conversa. O ambiente de execução ({runtime}) vem deste site.',
   'od.consentImages':
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Roda aqui, no chip gráfico: as descrições das suas imagens não são enviadas a lugar nenhum, e é grátis. Cria uma imagem quadrada de 384 × 384 pixels em alguns minutos. Seu ambiente de execução ({runtime}) vem deste site. A imagem criada segue como qualquer imagem: para o modelo do chat, se ele lê imagens.',
+  'od.consentImagesCpu':
+    '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Roda aqui, no processador: as descrições das suas imagens não são enviadas a lugar nenhum, e é grátis. Cria uma imagem quadrada de 512 × 512 pixels em alguns minutos. Seu ambiente de execução ({runtime}) vem deste site. A imagem criada segue como qualquer imagem: para o modelo do chat, se ele lê imagens.',
   'od.consentSpeech':
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Roda aqui, no chip gráfico: seu clipe e o texto que ele lê não são enviados a lugar nenhum, e é grátis. Fala só inglês. Seu ambiente de execução ({runtime}) vem deste site.',
   'od.consentReader':
@@ -700,6 +707,8 @@ const ptBR: Catalog = {
   'od.license': 'Licença: {license}.',
   'od.imageLicence':
     '{license}: qualquer uso lícito, inclusive comercial, mas não os usos que o Anexo A proíbe - entre eles uso militar, prejudicar menores, assédio, desinformação e discriminação.',
+  'od.imageLicenceRail':
+    '{license}: qualquer uso lícito, inclusive comercial, mas não os usos que o Anexo A proíbe - entre eles prejudicar menores, assédio, desinformação e discriminação.',
   'od.ttsLicence':
     '{license}: qualquer uso lícito, comercial também, mas não os usos que seu Anexo A proíbe - entre eles prejudicar menores, desinformação, assédio, se passar por alguém sem consentimento e apresentar sua fala como não gerada por máquina.',
   'od.heavy':

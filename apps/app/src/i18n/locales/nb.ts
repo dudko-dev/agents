@@ -259,8 +259,13 @@ const nb: Catalog = {
     '«Spør meg»: én gang per chat spør assistenten om den skal generere et bilde (det bruker bildekvoten til denne nøkkelen) eller tegne det som SVG.',
   'img.deviceNote':
     'Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er 384 × 384 piksler og tar noen minutter; chatten viser hvor langt det har kommet, med Stopp.',
+  'img.deviceNoteCpu':
+    'Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er 512 × 512 piksler og tar noen minutter; chatten viser hvor langt det har kommet, med Stopp.',
   'img.deviceOffer':
     'Bilder kan også lages på denne enheten, uten leverandør og uten at noe sendes: last ned {model} ({size}) nedenfor, og velg så «{option}» ovenfor. Den kjører på grafikkbrikken og bruker noen minutter per bilde.',
+  'img.deviceModel': 'Modell på denne enheten',
+  'img.deviceOfferCpu':
+    'Bilder kan også lages på denne enheten, uten leverandør og uten at noe sendes: last ned {model} ({size}) nedenfor, og velg så «{option}» ovenfor. Den kjører på prosessoren og bruker noen minutter per bilde.',
   'img.deviceAbsent':
     'Bilder skal lages på denne enheten, men {model} er ikke her - slettet, fjernet av nettleseren, eller dette er en annen enhet. Last den ned nedenfor, eller velg en leverandør: inntil da lages ingen bilder.',
   'img.deviceMaking': 'Bildet lages på denne enheten: {percent} %',
@@ -682,6 +687,8 @@ const nb: Catalog = {
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her: opptakene dine og teksten i filene og chattene dine sendes ingen steder for den. Det den lager, går videre som alt du skriver: en transkripsjon inn i meldingen din, avsnittene et søk finner til chattens modell. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
   'od.consentImages':
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 384 × 384 piksler på noen minutter. Kjøremiljøet ({runtime}) kommer fra dette nettstedet. Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.',
+  'od.consentImagesCpu':
+    '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på prosessoren: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 512 × 512 piksler på noen minutter. Kjøremiljøet ({runtime}) kommer fra dette nettstedet. Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.',
   'od.consentSpeech':
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: klippet ditt og teksten den leser sendes ingen steder, og det er gratis. Den snakker bare engelsk. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
   'od.consentReader':
@@ -689,6 +696,8 @@ const nb: Catalog = {
   'od.license': 'Lisens: {license}.',
   'od.imageLicence':
     '{license}: all lovlig bruk, også kommersiell, men ikke bruken vedlegg A forbyr - blant annet militær bruk, skade på mindreårige, trakassering, desinformasjon og diskriminering.',
+  'od.imageLicenceRail':
+    '{license}: all lovlig bruk, også kommersiell, men ikke bruken vedlegg A forbyr - blant annet skade på mindreårige, trakassering, desinformasjon og diskriminering.',
   'od.ttsLicence':
     '{license}: all lovlig bruk, også kommersiell, men ikke bruken vedlegg A forbyr - blant annet å skade mindreårige, desinformasjon, trakassering, å utgi seg for noen uten samtykke og å utgi talen for ikke maskinlaget.',
   'od.heavy':

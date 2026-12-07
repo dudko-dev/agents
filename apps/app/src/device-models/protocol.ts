@@ -97,7 +97,7 @@ export const SAY_MAX_CHARS = 300
 /** The longest description a picture is asked with (the core's `generate_image` takes 4,000). */
 export const MAX_PROMPT_CHARS = 4_000
 
-/** A picture the worker may hand back: a 384 × 384 PNG is well under a megabyte; 16 MB is a bound. */
+/** A picture the worker may hand back: a 512 × 512 PNG is well under a megabyte; 16 MB is a bound. */
 export const MAX_IMAGE_BYTES = 16 * 1024 * 1024
 
 const FAILURES: readonly DeviceFailure[] = ['download', 'aborted', 'missing', 'failed', 'no-gpu']

@@ -138,7 +138,8 @@ const DELETE_ASK = {
 } as const
 
 /** A model's consent words: a model of voices of its own reads text, nothing else. */
-const consentWhatOf = (m: DeviceModelEntry) => (m.tts ? 'od.consentReader' : CONSENT_WHAT[m.kind])
+const consentWhatOf = (m: DeviceModelEntry) =>
+  m.tts ? 'od.consentReader' : m.painter === 'lcm' ? 'od.consentImagesCpu' : CONSENT_WHAT[m.kind]
 
 /** The question before a model is deleted (a reader's: the device's voice reads instead). */
 const deleteAskOf = (m: DeviceModelEntry) => (m.tts ? 'od.deleteAskReader' : DELETE_ASK[m.kind])
@@ -321,15 +322,22 @@ export const useOnDeviceRows = (
         {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].useRestrictions && (
           // A licence that limits USE (OpenRAIL-M's Attachment A): said before the yes.
           <p className="small" data-testid="device-use-restrictions">
-            {t('od.ttsLicence', { license: DEVICE_MODELS[row.model.id].license })}
+            {t(
+              DEVICE_MODELS[row.model.id].kind === 'image'
+                ? 'od.imageLicenceRail'
+                : 'od.ttsLicence',
+              { license: DEVICE_MODELS[row.model.id].license },
+            )}
           </p>
         )}
-        {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].kind === 'image' && (
-          // A licence that limits USE (not only commercial use): its Attachment A, said before the yes.
-          <p className="small" data-testid="device-use-restrictions">
-            {t('od.imageLicence', { license: DEVICE_MODELS[row.model.id].license })}
-          </p>
-        )}
+        {isDeviceModelId(row.model.id) &&
+          DEVICE_MODELS[row.model.id].kind === 'image' &&
+          !DEVICE_MODELS[row.model.id].useRestrictions && (
+            // A licence that limits USE (not only commercial use): its Attachment A, said before the yes.
+            <p className="small" data-testid="device-use-restrictions">
+              {t('od.imageLicence', { license: DEVICE_MODELS[row.model.id].license })}
+            </p>
+          )}
         {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].attribution && (
           // CC-BY: the attribution, said before the yes too.
           <p className="small" data-testid="device-attribution">

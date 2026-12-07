@@ -156,6 +156,8 @@ export interface DeviceModel {
   useRestrictions?: true
   /** A model that reads aloud in voices of its own: how it runs (`tts.ts`). Absent: none. */
   tts?: TtsArch
+  /** A model of pictures: how it is run (absent: Janus-Pro through transformers.js; `lcm`: `lcm.ts`). */
+  painter?: 'lcm'
   /** Its preset voices (each `voices/<id>.bin` among its files). */
   voices?: readonly string[]
   /**
@@ -198,6 +200,7 @@ export const DEVICE_MODEL_IDS = [
   'granite-speech-2b',
   'voxtral-mini-realtime',
   'janus-pro-1b',
+  'lcm-dreamshaper-v7',
   'chatterbox',
   'chatterbox-turbo',
   'supertonic-3',
@@ -1199,6 +1202,73 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     device: 'webgpu',
   },
   /**
+   * Pictures on this device with no graphics chip: LCM-Dreamshaper v7 (a Latent Consistency Model
+   * distilled from DreamShaper 7, a fine-tune of Stable Diffusion 1.5) - four steps, a 512 × 512
+   * picture. davidb727's copy of SimianLuo's ONNX export with the UNet's weights at 8 bits
+   * (dynamic int8 - `MatMulInteger` / `ConvInteger`, CPU kernels), the CLIP text encoder and the
+   * VAE decoder unchanged - 1.4 GB, on WebAssembly. The app's own pipeline runs it (`lcm.ts`:
+   * the CLIP tokenizer, LCM's scheduler, the UNet loop, the decoder; `nemoParts` names the
+   * parts). Under the CreativeML OpenRAIL-M licence (the copy's LICENSE and NOTICE: the upstream
+   * repository says MIT, but the weights it derives from are OpenRAIL-M, whose use restrictions
+   * apply - said in the consent before the yes). Why not on the graphics chip (checked 2026-12-07):
+   * the 16-bit builds are either without a licence (aislamov's) or made for DirectML (the Olive
+   * build's `GroupNorm`, which neither onnxruntime's CPU nor its WebGPU backend has), and the
+   * 32-bit UNet's 3.4 GB of weights do not fit the 4 GB of a WebAssembly runtime's memory.
+   */
+  'lcm-dreamshaper-v7': {
+    id: 'lcm-dreamshaper-v7',
+    kind: 'image',
+    label: 'LCM-Dreamshaper v7',
+    repo: 'davidb727/lcm-dreamshaper-v7-int8',
+    revision: 'd3bc0838ec4708d292d867b51484dfb0c351c7e7',
+    license: 'OpenRAIL-M',
+    licenseUrl:
+      'https://huggingface.co/davidb727/lcm-dreamshaper-v7-int8/blob/d3bc0838ec4708d292d867b51484dfb0c351c7e7/LICENSE',
+    files: [
+      {
+        path: 'tokenizer/vocab.json',
+        bytes: 1_059_962,
+        sha256: 'e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349',
+      },
+      {
+        path: 'tokenizer/merges.txt',
+        bytes: 524_619,
+        sha256: '9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a',
+      },
+      {
+        path: 'text_encoder/model.onnx',
+        bytes: 492_588_002,
+        sha256: '767d3fad6f9d5c0067f420f7227cb2b9816b6237216d35dcad006bcad9a1f65c',
+      },
+      {
+        path: 'unet/model.onnx',
+        bytes: 3_054_356,
+        sha256: '487cddff25f4e2fdf4e8f09f23e54fe4a2aa68afe710645c5441401091773745',
+      },
+      {
+        path: 'unet/model.onnx.data',
+        bytes: 860_934_400,
+        sha256: '5e254ceb35b79da4ec472c282456110073e7af31a8224691af870b8f0134e4c1',
+      },
+      {
+        path: 'vae_decoder/model.onnx',
+        bytes: 198_093_688,
+        sha256: '0ea3df9f76ff9de5cea29106f246bf9b71297d418b013404f91dae5a0ddba98e',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+    painter: 'lcm',
+    useRestrictions: true,
+    nemoParts: {
+      vocab: 'tokenizer/vocab.json',
+      merges: 'tokenizer/merges.txt',
+      text: 'text_encoder/model.onnx',
+      unet: 'unet/model.onnx',
+      vae: 'vae_decoder/model.onnx',
+    },
+  },
+  /**
    * Read aloud ON THIS DEVICE in a voice of the model's own: Supertone's Supertonic 3 (OpenRAIL-M:
    * any lawful use, commercial too, with the use restrictions of its Attachment A - said in the
    * consent, `od.ttsLicence`, and on `/terms/`), open-world-group's ONNX for transformers.js (the
@@ -2197,11 +2267,24 @@ export const browserAbility = (): DeviceAbility => {
   }
 }
 
-/** The model of pictures on this device (one is offered). */
+/** The model of pictures on this device by default (Janus-Pro). */
 export const DEVICE_IMAGE_MODEL: DeviceModelId = 'janus-pro-1b'
 
-/** The picture it makes, in pixels (Janus-Pro: 576 tokens of 16 × 16 → 384 × 384). */
+/** The models of pictures on this device, each a separate choice (Settings → Images). */
+export const DEVICE_IMAGE_MODELS: readonly DeviceModelId[] = ['janus-pro-1b', 'lcm-dreamshaper-v7']
+
+/** The model of pictures a setting names - one of the list, else the default (Janus-Pro). */
+export const deviceImageModelOf = (chosen: unknown): DeviceModelId =>
+  DEVICE_IMAGE_MODELS.includes(chosen as DeviceModelId)
+    ? (chosen as DeviceModelId)
+    : DEVICE_IMAGE_MODEL
+
+/** The picture Janus-Pro makes, in pixels (576 tokens of 16 × 16 → 384 × 384). */
 export const DEVICE_IMAGE_SIZE = 384
+
+/** The (square) picture a model of pictures makes, in pixels: LCM 512, Janus-Pro 384. */
+export const imageSizeOf = (id: DeviceModelId): number =>
+  DEVICE_MODELS[id].painter === 'lcm' ? 512 : DEVICE_IMAGE_SIZE
 
 /**
  * The longest a picture may take before its worker is stopped (`client.ts`): a bound against a

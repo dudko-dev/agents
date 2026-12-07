@@ -268,8 +268,13 @@ const ca: Catalog = {
     '«Pregunta-m’ho»: una vegada per xat, l’assistent pregunta si cal generar una imatge (fa servir la quota d’imatges d’aquesta clau) o dibuixar-la en SVG.',
   'img.deviceNote':
     'Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 384 × 384 píxels i triga uns minuts; el xat mostra com va, amb Atura.',
+  'img.deviceNoteCpu':
+    'Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 512 × 512 píxels i triga uns minuts; el xat mostra com va, amb Atura.',
   'img.deviceOffer':
     'Les imatges també es poden fer en aquest dispositiu, sense proveïdor i sense enviar res: baixeu {model} ({size}) a sota i després trieu «{option}» a dalt. Funciona amb el xip gràfic i triga uns minuts per imatge.',
+  'img.deviceModel': 'Model en aquest dispositiu',
+  'img.deviceOfferCpu':
+    'Les imatges també es poden fer en aquest dispositiu, sense proveïdor i sense enviar res: baixeu {model} ({size}) a sota i després trieu «{option}» a dalt. Funciona amb el processador i triga uns minuts per imatge.',
   'img.deviceAbsent':
     'Les imatges s’han de fer en aquest dispositiu, però {model} no hi és: s’ha suprimit, el navegador l’ha esborrat o és un altre dispositiu. Baixeu-lo a sota o trieu un proveïdor: fins aleshores no es fa cap imatge.',
   'img.deviceMaking': 'S’està fent la imatge en aquest dispositiu: {percent} %',
@@ -697,6 +702,8 @@ const ca: Catalog = {
     '{size} de Hugging Face (huggingface.co), desats en aquest navegador d’aquest dispositiu. Funciona aquí: les vostres gravacions i el text dels vostres fitxers i xats no s’envien enlloc per a això. El que produeix continua com tot el que escriviu: una transcripció al vostre missatge, els fragments que troba una cerca al model del xat. L’entorn d’execució ({runtime}) ve d’aquest lloc.',
   'od.consentImages':
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 384 × 384 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
+  'od.consentImagesCpu':
+    '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el processador: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 512 × 512 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
   'od.consentSpeech':
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: el vostre clip i el text que llegeix no s’envien enlloc, i és gratuït. Només parla anglès. El seu entorn d’execució ({runtime}) ve d’aquest lloc.',
   'od.consentReader':
@@ -704,6 +711,8 @@ const ca: Catalog = {
   'od.license': 'Llicència: {license}.',
   'od.imageLicence':
     '{license}: qualsevol ús lícit, també comercial, però no els usos que prohibeix el seu annex A, entre ells l’ús militar, fer mal a menors, l’assetjament, la desinformació i la discriminació.',
+  'od.imageLicenceRail':
+    '{license}: qualsevol ús lícit, també comercial, però no els usos que prohibeix el seu annex A, entre ells fer mal a menors, l’assetjament, la desinformació i la discriminació.',
   'od.ttsLicence':
     '{license}: qualsevol ús lícit, també comercial, però no els que prohibeix el seu annex A - entre d’altres, perjudicar menors, la desinformació, l’assetjament, fer-se passar per algú sense el seu consentiment i fer passar la seva veu per no generada per una màquina.',
   'od.heavy':
