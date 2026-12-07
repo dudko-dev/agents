@@ -711,6 +711,27 @@ its own.
   ~2 s on 4 cores, 3.7 s to load), and Moonshine base transcribed the English back word for word;
   not run in a browser here. Guards: `tests/device-tts.test.ts` (15 mutation checks in the PR); e2e
   `e2e/device-tts.spec.ts` (stand-in bytes; `T0_RENDERS=<dir>`).
+  KOKORO, ENGLISH (checked 2026-12-06): `kokoro-82m-en` (kind `speech`, `tts: 'kokoro'`; onnx-community's
+  ONNX at a pinned commit, `model_quantized` on WebAssembly + its 28 English voices `a*` / `b*` -
+  102 MB; Apache-2.0; `languages: ['en']`, the rest read by the device's voice). Phonemes: misaki-js
+  0.2.0 (npm, Apache-2.0, pinned exactly; its NOTICE / THIRD_PARTY_NOTICES read: a port of misaki,
+  spaCy's rules MIT, "No eSpeak NG or other GPL code") - NEVER the npm `phonemizer` (eSpeak NG in
+  WebAssembly, GPL-3.0 whatever npm says), `kokoro-js` or `kitten-tts-webgpu`.
+  `tests/device-kokoro.test.ts` is THE GUARD: no such package in `pnpm-lock.yaml`, the app's
+  dependencies or an import of `src/`, and no eSpeak name in the build (`dist/`, read when built:
+  `GPL_SPEECH_IN_CODE` - `googleSpeaks` / misaki's "bespeak" are not hits) - mutation-checked.
+  `device-models/kokoro-g2p.ts` (a chunk of the worker, imported only for Kokoro): misaki-js's
+  `createEnglishG2P` on its `data/` as `?url&no-inline` assets of THIS site (each under 25 MiB,
+  `KOKORO_G2P_BYTES` 27 MB held within 1 % by the build), read through the worker's gated fetch; a
+  name not listed fails. `tts.ts`' Kokoro adapter: the accent by the voice (`a*` US, `b*` GB),
+  `StyleTextToSpeech2Model` on the token ids with the voice's style row for that many tokens
+  (`kokoroStyle`), speed 1, 24 kHz; the worker passes the voice's NAME (`say`'s 4th argument).
+  Its consent's runtime is the models' runtime plus the phoneme data (`runtimeBytesOf`). OFFLINE:
+  the data is the plan's `ondeviceG2p`, kept only while Kokoro is on the device (`g2pModels`,
+  `g2pModelAmong`), and `planFileTypeOk` takes JSON / bytes for those files only. Settings names a
+  voice "Heart · American English" (`presetVoiceLabel`). Ran FOR REAL in Node (pinned weights,
+  misaki-js 0.2.0): af_heart and bm_george read a sentence with a year in it, and Moonshine base
+  transcribed both back word for word; not in a browser here. e2e: `e2e/device-tts.spec.ts`.
   OFFLINE: the build names the worker's files (entry, chunks, WebAssembly) in the shell plan's
   `ondevice` (`vite.config.ts`, `ONDEVICE_WORKER_ENTRY`); after a download the page asks the service
   worker to keep them now (`keep-ondevice`; `ondevice-kept` reads it), and every later install keeps
@@ -887,7 +908,7 @@ its own.
   still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
-  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device") and Supertonic 3 (above).
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3 and Kokoro-82M (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that

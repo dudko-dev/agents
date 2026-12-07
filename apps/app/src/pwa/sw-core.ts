@@ -28,6 +28,12 @@ export interface ShellPlan {
   /** Where the files of the models for the graphics chip are kept (their repositories' prefixes). */
   gpuModels: string[]
   /**
+   * Kokoro's phoneme data (misaki-js's files): kept like `ondevice`, but only while Kokoro is on
+   * the device - its files under a prefix of `g2pModels`.
+   */
+  ondeviceG2p: string[]
+  g2pModels: string[]
+  /**
    * "Chat on this device"'s worker (`device-chat/device-chat.worker.ts`: WebLLM, ~6 MB of
    * JavaScript): cached on install ONLY while a chat model's download is recorded on the device
    * (`deviceChatKept`), at a download (`sync-device-chat`), and taken out of the app's caches when
@@ -90,11 +96,13 @@ export const installList = (
   modelKept: boolean,
   chatKept: boolean,
   gpuModelKept = false,
+  g2pModelKept = false,
 ): string[] => {
   const out = [...plan.precache]
   for (const url of [
     ...(modelKept ? plan.ondevice : []),
     ...(modelKept && gpuModelKept ? plan.ondeviceGpu : []),
+    ...(modelKept && g2pModelKept ? plan.ondeviceG2p : []),
     ...(chatKept ? plan.deviceChat : []),
   ])
     if (!out.includes(url)) out.push(url)
@@ -108,11 +116,32 @@ export const installList = (
 export const gpuModelAmong = (plan: ShellPlan, keys: readonly string[]): boolean =>
   keys.some((k) => plan.gpuModels.some((p) => k.startsWith(p)))
 
-/** The runtime files a kept model needs: the WebGPU part only with a model for the graphics chip. */
-export const runtimeFilesOf = (plan: ShellPlan, gpuModelKept: boolean): string[] => [
+/** Whether Kokoro is among the addresses the models' cache holds (only looked at). */
+export const g2pModelAmong = (plan: ShellPlan, keys: readonly string[]): boolean =>
+  keys.some((k) => plan.g2pModels.some((p) => k.startsWith(p)))
+
+/**
+ * The runtime files a kept model needs: the WebGPU part only with a model for the graphics chip,
+ * Kokoro's phoneme data only with Kokoro.
+ */
+export const runtimeFilesOf = (
+  plan: ShellPlan,
+  gpuModelKept: boolean,
+  g2pModelKept = false,
+): string[] => [
   ...plan.ondevice,
   ...(gpuModelKept ? plan.ondeviceGpu : []),
+  ...(g2pModelKept ? plan.ondeviceG2p : []),
 ]
+
+/**
+ * Whether a file of the plan may be kept with this type: an asset's of `assetTypeOk`, and Kokoro's
+ * phoneme data also as JSON or bytes - only those files, named by the plan.
+ */
+export const planFileTypeOk = (plan: ShellPlan, url: string, contentType: string | null): boolean =>
+  assetTypeOk(contentType) ||
+  (plan.ondeviceG2p.includes(url) &&
+    /^application\/(json|octet-stream)/i.test((contentType ?? '').trim()))
 
 /** The app's own caches among the origin's: this version's first, then the earlier ones. */
 export const ownCaches = (names: string[], version: string): string[] => [

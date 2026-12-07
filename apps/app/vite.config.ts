@@ -10,6 +10,7 @@ import { buildManifest } from './src/pwa/manifest.ts'
 import type { ShellPlan } from './src/pwa/sw-core.ts'
 import {
   DEVICE_MODELS,
+  KOKORO_G2P_BYTES,
   RUNTIME_BYTES,
   WEBGPU_RUNTIME_BYTES,
   WEBGPU_WASM,
@@ -193,6 +194,12 @@ const ONDEVICE_FILES = new Set<string>()
  * (`ShellPlan.ondeviceGpu`), kept only while a model for the graphics chip is on the device.
  */
 const ONDEVICE_GPU_FILES = new Set<string>()
+/**
+ * Kokoro's phoneme data (misaki-js's `data/`, `?url` assets of the worker's `kokoro-g2p` chunk):
+ * named for the plan's `ondeviceG2p`, kept only while Kokoro is on the device (`g2pModels`).
+ */
+const ONDEVICE_G2P_FILES = new Set<string>()
+const KOKORO_G2P_CHUNK = /\/src\/device-models\/kokoro-g2p\.ts$/
 const ONDEVICE_GPU_WORKER_ENTRY = /\/src\/device-models\/device-models-gpu\.worker\.ts$/
 /**
  * "Chat on this device"'s worker files (`device-chat.worker.ts`: WebLLM bundled, no WebAssembly of
@@ -259,6 +266,9 @@ const workerFiles = (): Plugin => ({
         files.add(f.fileName)
         for (const a of f.viteMetadata?.importedAssets ?? [])
           if ((a.endsWith('.wasm') || WEBGPU_WASM_ASSET.test(a)) && bundle[a]) files.add(a)
+        if (files === ONDEVICE_FILES && KOKORO_G2P_CHUNK.test(f.facadeModuleId ?? ''))
+          for (const a of f.viteMetadata?.importedAssets ?? [])
+            if (bundle[a]) ONDEVICE_G2P_FILES.add(a)
       }
       return
     }
@@ -380,6 +390,11 @@ const appShell = (): Plugin => ({
         .filter((f) => bundle[f])
         .sort()
         .map((f) => `${base}${f}`),
+      ondeviceG2p: [...ONDEVICE_G2P_FILES].sort().map((f) => `${base}${f}`),
+      g2pModels: Object.values(DEVICE_MODELS)
+        .filter((m) => m.tts === 'kokoro')
+        .map((m) => modelPrefix(m))
+        .sort(),
       gpuModels: Object.values(DEVICE_MODELS)
         .filter((m) => m.device === 'webgpu')
         .map((m) => modelPrefix(m))
@@ -435,6 +450,15 @@ const appShell = (): Plugin => ({
     if (Math.abs(gpuRuntime - WEBGPU_RUNTIME_BYTES) > WEBGPU_RUNTIME_BYTES / 100)
       throw new Error(
         `app-shell: the on-device WebGPU runtime is ${gpuRuntime} bytes, WEBGPU_RUNTIME_BYTES says ${WEBGPU_RUNTIME_BYTES} (src/device-models/models.ts)`,
+      )
+    // Kokoro's phoneme data: what its consent says on top of the runtime, within 1 %.
+    const g2p = [...ONDEVICE_G2P_FILES].reduce(
+      (n, f) => n + (bundle[f] ? assetBytes(bundle[f]) : 0),
+      0,
+    )
+    if (Math.abs(g2p - KOKORO_G2P_BYTES) > KOKORO_G2P_BYTES / 100)
+      throw new Error(
+        `app-shell: Kokoro's phoneme data is ${g2p} bytes, KOKORO_G2P_BYTES says ${KOKORO_G2P_BYTES} (src/device-models/models.ts)`,
       )
     // No file Cloudflare would refuse to serve.
     const tooBig = Object.values(bundle).filter((f) => assetBytes(f) > MAX_ASSET_BYTES)

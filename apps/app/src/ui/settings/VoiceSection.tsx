@@ -27,7 +27,7 @@ import {
   useDeviceModelStates,
   useWebgpu,
 } from '../../device-models/client.ts'
-import { DeviceModel, languageName } from './DeviceModel.tsx'
+import { DeviceModel, languageName, presetVoiceLabel } from './DeviceModel.tsx'
 import { DeviceVoices } from './DeviceVoices.tsx'
 import { OwnVoices } from './OwnVoices.tsx'
 import { voicesOn } from '../../voice-clone/own.ts'
@@ -476,7 +476,7 @@ export default function VoiceSection({
                   >
                     {(DEVICE_MODELS[readModel].voices ?? []).map((v) => (
                       <option key={v} value={v}>
-                        {v}
+                        {presetVoiceLabel(readModel, v, locale)}
                       </option>
                     ))}
                   </select>

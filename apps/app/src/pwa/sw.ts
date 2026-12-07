@@ -7,8 +7,10 @@ import {
   assetTypeOk,
   cacheNameOf,
   cacheable,
+  g2pModelAmong,
   gpuModelAmong,
   installList,
+  planFileTypeOk,
   ownCaches,
   runtimeFilesOf,
   staleCaches,
@@ -49,13 +51,17 @@ const CACHE = cacheNameOf(plan.version)
  * Whether a model is kept on the device (the cache has an entry), and whether one for the graphics
  * chip is (an entry under `plan.gpuModels`): only looked at, never read.
  */
-const deviceModelsKept = async (): Promise<{ any: boolean; gpu: boolean }> => {
+const deviceModelsKept = async (): Promise<{ any: boolean; gpu: boolean; g2p: boolean }> => {
   try {
-    if (!(await caches.has(DEVICE_MODELS_CACHE))) return { any: false, gpu: false }
+    if (!(await caches.has(DEVICE_MODELS_CACHE))) return { any: false, gpu: false, g2p: false }
     const keys = (await (await caches.open(DEVICE_MODELS_CACHE)).keys()).map((r) => r.url)
-    return { any: keys.length > 0, gpu: gpuModelAmong(plan, keys) }
+    return {
+      any: keys.length > 0,
+      gpu: gpuModelAmong(plan, keys),
+      g2p: g2pModelAmong(plan, keys),
+    }
   } catch {
-    return { any: false, gpu: false }
+    return { any: false, gpu: false, g2p: false }
   }
 }
 
@@ -77,15 +83,16 @@ const deviceChatKept = async (): Promise<boolean> => {
 const keep = async (cache: Cache, url: string): Promise<boolean> => {
   const res = await fetch(url, { cache: 'no-cache' })
   const asset = url.startsWith(`${plan.scope}assets/`)
-  if (!cacheable(res) || (asset && !assetTypeOk(res.headers.get('content-type')))) return false
+  if (!cacheable(res) || (asset && !planFileTypeOk(plan, url, res.headers.get('content-type'))))
+    return false
   await cache.put(url, res)
   return true
 }
 
 /** Whether every file of the on-device runtime the kept models need is in this version's cache. */
-const runtimeKept = async (gpu: boolean): Promise<boolean> => {
+const runtimeKept = async (gpu: boolean, g2p = false): Promise<boolean> => {
   const cache = await caches.open(CACHE)
-  for (const url of runtimeFilesOf(plan, gpu))
+  for (const url of runtimeFilesOf(plan, gpu, g2p))
     if (!(await cache.match(url, { ignoreVary: true }))) return false
   return plan.ondevice.length > 0
 }
@@ -102,10 +109,12 @@ self.addEventListener('install', (event) => {
         // chat's worker.
         const models = await deviceModelsKept()
         await Promise.all(
-          installList(plan, models.any, await deviceChatKept(), models.gpu).map(async (url) => {
-            if (!(await keep(cache, url)))
-              throw new Error(`the app shell could not be cached: ${url}`)
-          }),
+          installList(plan, models.any, await deviceChatKept(), models.gpu, models.g2p).map(
+            async (url) => {
+              if (!(await keep(cache, url)))
+                throw new Error(`the app shell could not be cached: ${url}`)
+            },
+          ),
         )
       } catch (err) {
         // A half-filled cache would be answered from later (ownCaches): none at all.
@@ -133,13 +142,13 @@ self.addEventListener('message', (event) => {
     (async () => {
       let kept = false
       try {
-        const { gpu } = await deviceModelsKept()
+        const { gpu, g2p } = await deviceModelsKept()
         if (type === 'keep-ondevice') {
           const cache = await caches.open(CACHE)
-          for (const url of runtimeFilesOf(plan, gpu))
+          for (const url of runtimeFilesOf(plan, gpu, g2p))
             if (!(await cache.match(url, { ignoreVary: true }))) await keep(cache, url)
         }
-        kept = await runtimeKept(gpu)
+        kept = await runtimeKept(gpu, g2p)
       } catch {
         kept = false
       }

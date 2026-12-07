@@ -67,6 +67,9 @@ importers:
       ai:
         specifier: ^7.1.1
         version: 7.1.1(zod@4.6.7)
+      misaki-js:
+        specifier: 0.2.0
+        version: 0.2.0
       onnxruntime-web:
         specifier: 1.31.0-dev.20260914-8d85527a0
         version: 1.31.0-dev.20260914-8d85527a0
@@ -5441,6 +5444,10 @@ packages:
         optional: true
       uglify-js:
         optional: true
+
+  misaki-js@0.2.0:
+    resolution: {integrity: sha512-87ueVp5Fn3quKG8dPrXWbfP9RI6sh16phJz1UBSS8tcx7JZr6h/EciayxP0MF5J6Pyfx9mCzcp/CIJZ33LQu0w==}
+    engines: {node: '>=18'}
 
   mlly@1.8.2:
     resolution: {integrity: sha512-d+ObxMQFmbt10sretNDytwt85VrbkhhUA/JBGm1MPaWJ65Cl4wOgLaB1NYvJSZ0Ef03MMEU/0xpPMXUIQ29UfA==}
@@ -11489,6 +11496,8 @@ snapshots:
       webpack: 5.113.0(@swc/core@1.16.22)
     optionalDependencies:
       '@swc/core': 1.16.22
+
+  misaki-js@0.2.0: {}
 
   mlly@1.8.2:
     dependencies:

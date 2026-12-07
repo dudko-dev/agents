@@ -53,6 +53,17 @@ const listOf = (locale: string, items: string[]): string => {
   }
 }
 
+/**
+ * A preset voice as Settings names it: Kokoro's by its name and English ("Heart · American
+ * English"), any other by its own name (Supertonic's F1-M5).
+ */
+export const presetVoiceLabel = (id: DeviceModelId, voice: string, locale: string): string => {
+  if (DEVICE_MODELS[id].tts !== 'kokoro') return voice
+  const name = voice.replace(/^[a-z]+_/, '')
+  const english = languageName(locale, voice.startsWith('b') ? 'en-GB' : 'en-US')
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} · ${english}`
+}
+
 /** What a model of speech to text understands, said on its row: "English only", or the list. */
 export const languagesNote = (
   model: Pick<DeviceModelEntry, 'languages'>,
