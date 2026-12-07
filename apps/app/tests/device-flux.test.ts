@@ -6,8 +6,12 @@ import { consentHolds, isModelFileUrl } from '../src/device-models/download.ts'
 import {
   DEVICE_IMAGE_MODELS,
   DEVICE_MODELS,
+  DEVICE_MEMORY_CAP_GB,
   GB,
+  SMALL_GPU_BUFFER,
   deviceFit,
+  gpuMemoryFits,
+  gpuMemoryPastCap,
   imageSizeOf,
   modelBytes,
   modelUrls,
@@ -359,6 +363,80 @@ describe('the catalogue and the guards', () => {
     assert.match(
       w,
       /const fluxPartOf = async \(m: DeviceModel, part: 'encoder' \| 'transformer' \| 'vae'\)/,
+    )
+  })
+})
+
+describe('the memory rule at the browser’s cap: a shader-f16 model past it is offered with a warning', () => {
+  const M = DEVICE_MODELS['flux2-klein-4b']
+  // Chrome's `navigator.deviceMemory` says 8 at most: half of it (4 GB) is under FLUX's 4.5 GB on
+  // every device, however much it has.
+  const chrome: DeviceAbility = {
+    webAssembly: true,
+    simd: true,
+    worker: true,
+    caches: true,
+    ios: false,
+    webgpu: true,
+    f16: true,
+    memoryGb: 8,
+    gpuBuffer: 4 * GB,
+  }
+  test('the cap is 8 GB, and FLUX’s 4.5 GB is over half of it', () => {
+    assert.equal(DEVICE_MEMORY_CAP_GB, 8)
+    assert.equal(M.gpuMemory, 4.5 * GB)
+    assert.equal(gpuMemoryFits(M.gpuMemory!, chrome), false)
+  })
+  test('an f16 model at the cap: offered with the warning (gpu-unsure), not too big', () => {
+    assert.equal(deviceFit('flux2-klein-4b', chrome), 'gpu-unsure')
+    assert.equal(gpuMemoryPastCap(M, chrome), true)
+    // A browser that says more than 8 GB: judged by half of it, as before (9 GB: 4.5 fits).
+    assert.equal(deviceFit('flux2-klein-4b', { ...chrome, memoryGb: 16 }), 'ok')
+    assert.equal(deviceFit('flux2-klein-4b', { ...chrome, memoryGb: 9 }), 'ok')
+  })
+  test('an f16 model below the cap: still too big (half of what is said)', () => {
+    for (const memoryGb of [4, 6, 7.9])
+      assert.equal(deviceFit('flux2-klein-4b', { ...chrome, memoryGb }), 'too-big', `${memoryGb}`)
+    assert.equal(gpuMemoryPastCap(M, { ...chrome, memoryGb: 4 }), false)
+    // Granite (f16, 2 GB) below the cap: half of 3 GB is under 2 GB - too big, as before.
+    assert.equal(deviceFit('granite-speech-2b', { ...chrome, memoryGb: 3 }), 'too-big')
+  })
+  test('the browser says no memory (Safari, Firefox): too big, as before', () => {
+    const { memoryGb: _, ...none } = chrome
+    assert.equal(deviceFit('flux2-klein-4b', none), 'too-big')
+    assert.equal(gpuMemoryPastCap(M, none), false)
+  })
+  test('a small graphics chip (maxBufferSize under 1 GB): too big, even at the cap', () => {
+    const small = { ...chrome, gpuBuffer: SMALL_GPU_BUFFER - 1 }
+    assert.equal(deviceFit('flux2-klein-4b', small), 'too-big')
+    assert.equal(gpuMemoryPastCap(M, small), false)
+    assert.equal(
+      deviceFit('flux2-klein-4b', { ...chrome, gpuBuffer: SMALL_GPU_BUFFER }),
+      'gpu-unsure',
+    )
+  })
+  test('without shader-f16 it is not offered at all', () => {
+    assert.equal(deviceFit('flux2-klein-4b', { ...chrome, f16: false }), 'no-f16')
+  })
+  test('a model without f16: the half-of-memory rule exactly, at the cap too', () => {
+    // No model of 32-bit math in the catalogue is over 4 GB: the rule itself, on such a model.
+    assert.equal(gpuMemoryPastCap({}, chrome), false)
+    assert.equal(gpuMemoryPastCap({ f16: undefined }, { ...chrome, memoryGb: 16 }), false)
+    // Voxtral (3.5 GB, no f16): fits at the cap, too big under 7 GB - as before.
+    assert.equal(DEVICE_MODELS['voxtral-mini-realtime'].f16, undefined)
+    assert.equal(deviceFit('voxtral-mini-realtime', chrome), 'ok')
+    assert.equal(deviceFit('voxtral-mini-realtime', { ...chrome, memoryGb: 6 }), 'too-big')
+    // No model without f16 is ever 'gpu-unsure', whatever the memory said.
+    for (const id of Object.keys(DEVICE_MODELS) as (keyof typeof DEVICE_MODELS)[])
+      if (!DEVICE_MODELS[id].f16)
+        for (const memoryGb of [1, 2, 4, 8, 16])
+          assert.notEqual(deviceFit(id, { ...chrome, memoryGb }), 'gpu-unsure', `${id} ${memoryGb}`)
+  })
+  test('Settings says how much graphics memory, from the catalogue entry, on the row and in the consent', () => {
+    const ui = src('ui/settings/DeviceModel.tsx')
+    assert.match(
+      ui,
+      /fit === 'gpu-unsure'[\s\S]{0,400}fit: 'heavy'[\s\S]{0,200}t\('od\.gpuMemoryUnsure', \{[\s\S]{0,80}memory: formatBytes\(locale, model\.gpuMemory/,
     )
   })
 })

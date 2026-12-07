@@ -742,6 +742,8 @@ const sq: Catalog = {
   'od.attribution': 'Atribuimi: {text}',
   'od.f16Only':
     '{model} kërkon llogaritje 16-bit në çipin grafik (shader-f16), që ky nuk e ka: nuk ofrohet këtu. Zgjidhni një model tjetër.',
+  'od.gpuMemoryUnsure':
+    '{model} kërkon rreth {memory} memorie grafike, gjë që ky shfletues nuk mund ta kontrollojë para shkarkimit: në një çip grafik më të dobët mund të mos niset.',
   'od.sttNoteEnglish':
     'Zërin tuaj e kthen në tekst {model} në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. {model} kupton vetëm anglisht: për një gjuhë tjetër, zgjidhni një model tjetër ose një ofrues.',
   'od.sttNoteGiven':

@@ -426,21 +426,17 @@ describe('whether a model fits - said before the download', () => {
     ios: false,
   }
   test('a desktop: every model, and any two together', () => {
-    // FLUX.2 klein's largest stage needs 4.5 GB of graphics memory: more than half of 8 GB.
+    // FLUX.2 klein's largest stage needs 4.5 GB of graphics memory: more than half of the 8 GB
+    // Chrome says at most - offered there with the warning (`gpu-unsure`), never `too-big`.
     for (const id of DEVICE_MODEL_IDS)
       assert.equal(
-        deviceFit(id, {
-          ...desktop,
-          webgpu: true,
-          f16: true,
-          memoryGb: id === 'flux2-klein-4b' ? 16 : 8,
-        }),
-        'ok',
+        deviceFit(id, { ...desktop, webgpu: true, f16: true, memoryGb: 8 }),
+        id === 'flux2-klein-4b' ? 'gpu-unsure' : 'ok',
         id,
       )
     assert.equal(
-      deviceFit('flux2-klein-4b', { ...desktop, webgpu: true, f16: true, memoryGb: 8 }),
-      'too-big',
+      deviceFit('flux2-klein-4b', { ...desktop, webgpu: true, f16: true, memoryGb: 16 }),
+      'ok',
     )
     assert.equal(fitTogether(['multilingual-e5-small', 'whisper-small'], desktop), true)
   })

@@ -736,6 +736,8 @@ const da: Catalog = {
   'od.attribution': 'Kreditering: {text}',
   'od.f16Only':
     '{model} kræver 16-bit beregning på grafikchippen (shader-f16), som denne ikke har: den tilbydes ikke her. Vælg en anden model.',
+  'od.gpuMemoryUnsure':
+    '{model} kræver omkring {memory} grafikhukommelse, hvilket denne browser ikke kan kontrollere før downloadet: på en svagere grafikchip starter den måske ikke.',
   'od.sttNoteEnglish':
     'Din stemme gøres til tekst af {model} på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. {model} forstår kun engelsk: til et andet sprog skal du vælge en anden model eller en udbyder.',
   'od.sttNoteGiven':

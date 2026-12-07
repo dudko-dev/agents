@@ -752,6 +752,8 @@ const nl: Catalog = {
   'od.attribution': 'Naamsvermelding: {text}',
   'od.f16Only':
     '{model} heeft 16-bits rekenwerk op de grafische chip nodig (shader-f16), en deze heeft dat niet: het wordt hier niet aangeboden. Kies een ander model.',
+  'od.gpuMemoryUnsure':
+    '{model} heeft ongeveer {memory} grafisch geheugen nodig, wat deze browser vóór de download niet kan controleren: op een zwakkere grafische chip start het misschien niet.',
   'od.sttNoteEnglish':
     'Je stem wordt door {model} op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. {model} begrijpt alleen Engels: kies voor een andere taal een ander model of een aanbieder.',
   'od.sttNoteGiven':

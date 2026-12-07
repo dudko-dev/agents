@@ -741,6 +741,8 @@ const cs: Catalog = {
   'od.attribution': 'Uvedení autorství: {text}',
   'od.f16Only':
     '{model} potřebuje 16bitové výpočty na grafickém čipu (shader-f16), které tento nemá: zde se nenabízí. Zvolte jiný model.',
+  'od.gpuMemoryUnsure':
+    '{model} potřebuje asi {memory} grafické paměti, což tento prohlížeč před stažením ověřit nedokáže: na slabším grafickém čipu se nemusí spustit.',
   'od.sttNoteEnglish':
     'Váš hlas převádí na text {model} v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. {model} rozumí jen angličtině: pro jiný jazyk zvolte jiný model nebo poskytovatele.',
   'od.sttNoteGiven':

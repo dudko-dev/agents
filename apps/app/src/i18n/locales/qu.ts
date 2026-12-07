@@ -762,6 +762,8 @@ const qu: Catalog = {
   'od.attribution': 'Ruraqninta riqsichiy: {text}',
   'od.f16Only':
     '{model} 16 bit yupaykunata chip gráfico nisqapi (shader-f16) munan, kaypataq mana kanchu: manam kaypi qusqachu. Huk modelota akllay.',
+  'od.gpuMemoryUnsure':
+    '{model} yaqa {memory} memoria gráfica nisqata munan, kay navegadortaq manam chayta uraykachiy ñawpaqta qhawayta atinchu: aswan pisi kallpayuq chip gráfico nisqapiqa manachá qallarinmanchu.',
   'od.sttNoteEnglish':
     'Kunkaykiqa qillqaman tukun {model} nisqawan kay antawapi: grabacionqa manam kachakunchu, mana qullqiyuqmi; chaymantataq qillqaqa rimanakuypa modelonman rin qillqasqaykihina. {model} inglés simillatam entiendin: huk simipaq, huk modelota utaq huk qukuqta akllay.',
   'od.sttNoteGiven':

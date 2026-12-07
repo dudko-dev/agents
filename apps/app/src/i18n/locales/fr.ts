@@ -766,6 +766,8 @@ const fr: Catalog = {
   'od.attribution': 'Attribution : {text}',
   'od.f16Only':
     '{model} a besoin de calcul 16 bits sur la puce graphique (shader-f16), que celle-ci n’a pas : il n’est pas proposé ici. Choisissez un autre modèle.',
+  'od.gpuMemoryUnsure':
+    '{model} a besoin d’environ {memory} de mémoire graphique, ce que ce navigateur ne peut pas vérifier avant le téléchargement : sur une puce graphique plus faible, il risque de ne pas démarrer.',
   'od.sttNoteEnglish':
     'Votre voix est transformée en texte par {model} sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. {model} ne comprend que l’anglais : pour une autre langue, choisissez un autre modèle ou un fournisseur.',
   'od.sttNoteGiven':

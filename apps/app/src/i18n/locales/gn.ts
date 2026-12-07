@@ -738,6 +738,8 @@ const gn: Catalog = {
   'od.attribution': 'Mba’e jára: {text}',
   'od.f16Only':
     '{model} oikotevẽ papapy 16 bit rehegua chip gráfico-pe (shader-f16), ko’ãva ndoguerekói: ndojeikuaaukái ko’ápe. Eiporavo ambue modelo.',
+  'od.gpuMemoryUnsure':
+    '{model} oikotevẽ {memory} rupi memoria gráfica, ha ko navegador ndaikatúi ohecha upéva oñemboguejy mboyve: peteĩ chip gráfico ikangyvévape ikatu ndoñepyrũi.',
   'od.sttNoteEnglish':
     'Ne ñe’ẽ oiko moñe’ẽrãramo {model} rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. {model} ontende inglyesñe’ẽ añoite: ambue ñe’ẽrã, eiporavo ambue modelo térã peteĩ me’ẽhára.',
   'od.sttNoteGiven':

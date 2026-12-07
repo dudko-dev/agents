@@ -723,6 +723,8 @@ const ht: Catalog = {
   'od.attribution': 'Atribisyon: {text}',
   'od.f16Only':
     '{model} bezwen kalkil 16 bit sou chip grafik la (shader-f16), e sa a pa genyen l: li pa ofri isit la. Chwazi yon lòt modèl.',
+  'od.gpuMemoryUnsure':
+    '{model} bezwen anviwon {memory} memwa grafik, e navigatè sa a pa ka verifye sa anvan telechajman an: sou yon chip grafik ki pi fèb, li ka pa demare.',
   'od.sttNoteEnglish':
     '{model} sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. {model} konprann angle sèlman: pou yon lòt lang, chwazi yon lòt modèl oswa yon founisè.',
   'od.sttNoteGiven':

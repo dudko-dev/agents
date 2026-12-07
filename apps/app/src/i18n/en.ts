@@ -762,6 +762,8 @@ export const en = {
   'od.attribution': 'Attribution: {text}',
   'od.f16Only':
     '{model} needs 16-bit math on the graphics chip (shader-f16), which this one does not have: it is not offered here. Choose another model.',
+  'od.gpuMemoryUnsure':
+    '{model} needs about {memory} of graphics memory, which this browser cannot check before the download: on a weaker graphics chip it may not start.',
   'od.sttNoteEnglish':
     'Your voice is turned into text by {model} on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. {model} understands English only: for another language, choose another model or a provider.',
   'od.sttNoteGiven':

@@ -743,6 +743,8 @@ const fi: Catalog = {
   'od.attribution': 'Nimeäminen: {text}',
   'od.f16Only':
     '{model} tarvitsee 16-bittistä laskentaa grafiikkapiirillä (shader-f16), jota tässä ei ole: sitä ei tarjota täällä. Valitse toinen malli.',
+  'od.gpuMemoryUnsure':
+    '{model} tarvitsee noin {memory} grafiikkamuistia, eikä tämä selain voi tarkistaa sitä ennen latausta: heikommalla grafiikkapiirillä se ei ehkä käynnisty.',
   'od.sttNoteEnglish':
     '{model} muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. {model} ymmärtää vain englantia: valitse toiselle kielelle toinen malli tai tarjoaja.',
   'od.sttNoteGiven':
