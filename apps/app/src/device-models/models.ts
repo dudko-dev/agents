@@ -173,7 +173,7 @@ export interface DeviceModel {
 }
 
 /** How a model of preset voices is run, by its own code in the worker (`tts.ts`). */
-export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3'
+export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3' | 'voxcpm'
 
 /** How a model of speech to text is run, each by its own code in the worker (`stt.ts`). */
 export type SttArch =
@@ -214,6 +214,7 @@ export const DEVICE_MODEL_IDS = [
   'supertonic-3',
   'kokoro-82m-en',
   'qwen3-tts-0.6b',
+  'voxcpm2',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -1772,6 +1773,120 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     voices: ['ryan', 'aiden', 'vivian', 'serena', 'uncle_fu', 'dylan', 'eric', 'ono_anna', 'sohee'],
   },
   /**
+   * Read aloud ON THIS DEVICE in 30 languages, at 48 kHz: OpenBMB's VoxCPM2 (2B, Apache-2.0; a
+   * diffusion autoregressive model - continuous audio latents, no audio tokens), danyalmalik's split
+   * for onnxruntime-web's WebGPU backend (Apache-2.0, its LICENSE shipped; ONLY its weights and its
+   * card's description of the generation - the app it was made for is under another licence, and
+   * none of its code is used or read): the text embedding, the 28-layer base LM and the 8-layer
+   * residual LM with their KV caches, the bridge, the patch encoder and one DiT step (4-bit
+   * weights, 32-bit math), the AudioVAE decoder (8-bit convolutions) - 1.5 GB, every file pinned.
+   * The app's own loop runs them (`voxcpm.ts`, on onnxruntime-web itself: `nemoParts`). No voice
+   * ships with it: its voices are DESIGNED by a description before the text (its card) - four,
+   * named as Supertonic's (`VOXCPM_VOICES`); a voice may differ a little from piece to piece.
+   * Every part runs on onnxruntime's CPU too (Node, checked 2026-12-07), but at 2B it is offered on
+   * the graphics chip only, as Whisper large is; no `shader-f16`. Ran FOR REAL in Node on these
+   * pinned files (`tests/device-voxcpm.test.ts` says what).
+   */
+  voxcpm2: {
+    id: 'voxcpm2',
+    kind: 'speech',
+    label: 'VoxCPM2',
+    repo: 'danyalmalik/VoxCPM2-ONNX-WebGPU',
+    revision: '4b9c4acdf2e6caa718be098c7e1080a25554e294',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/openbmb/VoxCPM2',
+    files: [
+      {
+        path: 'tokenizer.json',
+        bytes: 3_676_772,
+        sha256: 'f8984687e4a92a3503d521396d454b7d68e9fdaab2a0288eb3536c7c1aa4bc20',
+      },
+      {
+        path: 'onnx/text_embed_q4.onnx',
+        bytes: 94_013_799,
+        sha256: '1d74eabef2f84b3ee55b1924a22048022cc32762301d2019efdade11a0828347',
+      },
+      {
+        path: 'onnx/base_lm_q4.onnx',
+        bytes: 860_667_961,
+        sha256: '4f169f433bf9dbf2f35beaaba7b0c27fb666c5f32b657cb246376632b8024304',
+      },
+      {
+        path: 'onnx/bridge_q4.onnx',
+        bytes: 9_209_030,
+        sha256: '5b9b494640a7811e38ccd582d467b1b851eb845e0838e4bbe984899e4e1df66b',
+      },
+      {
+        path: 'onnx/residual_lm_q4.onnx',
+        bytes: 236_262_053,
+        sha256: '1ad3b35969040f2e254b66dd1b016e10a5e2c2dbee2df63818f6e87edb95c032',
+      },
+      {
+        path: 'onnx/feat_encoder_q4.onnx',
+        bytes: 165_510_260,
+        sha256: 'a8b7f58d769169bab18a0864457d8f12ac1f269e9c23506a3ac0c04e356701f4',
+      },
+      {
+        path: 'onnx/dit_step_q4.onnx',
+        bytes: 136_039_200,
+        sha256: '6c92d7dac948c30843e784082438fe270cbb4e442069f3ba4d8a5ef3bb0367bb',
+      },
+      {
+        path: 'onnx/vae_decoder_q4c8.onnx',
+        bytes: 51_935_118,
+        sha256: '1b703b656ab68c8d7546531bc367cf5442e9e1fb52c6afba08e84bd069e20f3c',
+      },
+    ],
+    dtype: 'q4',
+    device: 'webgpu',
+    gpuMemory: 2 * GB,
+    tts: 'voxcpm',
+    nemoParts: {
+      tokenizer: 'tokenizer.json',
+      text: 'onnx/text_embed_q4.onnx',
+      base: 'onnx/base_lm_q4.onnx',
+      bridge: 'onnx/bridge_q4.onnx',
+      residual: 'onnx/residual_lm_q4.onnx',
+      encoder: 'onnx/feat_encoder_q4.onnx',
+      dit: 'onnx/dit_step_q4.onnx',
+      vae: 'onnx/vae_decoder_q4c8.onnx',
+    },
+    // Its card's 30 (OpenBMB's), as ISO 639-1.
+    languages: [
+      'en',
+      'zh',
+      'ar',
+      'my',
+      'da',
+      'nl',
+      'fi',
+      'fr',
+      'de',
+      'el',
+      'he',
+      'hi',
+      'id',
+      'it',
+      'ja',
+      'km',
+      'ko',
+      'lo',
+      'ms',
+      'no',
+      'pl',
+      'pt',
+      'ru',
+      'es',
+      'sw',
+      'sv',
+      'tl',
+      'th',
+      'tr',
+      'vi',
+    ],
+    voices: ['F1', 'F2', 'M1', 'M2'],
+  },
+  /**
    * A voice of your own ON THIS DEVICE (read aloud, "A voice of your own"): Resemble AI's
    * Chatterbox, onnx-community's ONNX for transformers.js (`ChatterboxModel`): zero-shot - a few
    * seconds of the person's clip (24 kHz) give the speaker; the language model writes speech
@@ -2515,6 +2630,7 @@ export const DEVICE_TTS_MODELS: readonly DeviceModelId[] = [
   'supertonic-3',
   'kokoro-82m-en',
   'qwen3-tts-0.6b',
+  'voxcpm2',
 ]
 
 /** Whether a model of preset voices reads a language (its own list). */

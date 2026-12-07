@@ -110,7 +110,12 @@ describe('the adapter (Supertonic)', () => {
 
 describe('the catalogue', () => {
   test('Supertonic 3: OpenRAIL-M with its use restrictions, 31 languages, ten voices among its files, on WebAssembly', () => {
-    assert.deepEqual(DEVICE_TTS_MODELS, ['supertonic-3', 'kokoro-82m-en', 'qwen3-tts-0.6b'])
+    assert.deepEqual(DEVICE_TTS_MODELS, [
+      'supertonic-3',
+      'kokoro-82m-en',
+      'qwen3-tts-0.6b',
+      'voxcpm2',
+    ])
     assert.equal(M.kind, 'speech')
     assert.equal(M.license, 'OpenRAIL-M')
     assert.equal(M.useRestrictions, true)
