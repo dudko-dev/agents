@@ -540,6 +540,7 @@ const de: Catalog = {
   'dv.title': 'Ihre Stimme auf diesem Gerät',
   'dv.lead':
     'Machen Sie aus ein paar Sekunden Ihres eigenen Clips eine Stimme und hören Sie Antworten darin - hier gemacht, auf dem Grafikchip, von Chatterbox. Der Clip bleibt auf diesem Gerät und wird nie gesendet. Nur Englisch.',
+  'dv.model': 'Modell, das die Stimme macht',
   'dv.clipReady': 'Clip bereit ({size}). Er bleibt auf diesem Gerät.',
   'dv.created': 'Die Stimme {name} ist bereit. Wählen Sie oben bei Vorlesen „{option}“.',
   'dv.notKept': 'Die Stimme wurde nicht erstellt: Dieser Browser konnte den Clip nicht speichern.',

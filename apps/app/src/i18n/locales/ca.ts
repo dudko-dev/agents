@@ -534,6 +534,7 @@ const ca: Catalog = {
   'dv.title': 'La vostra veu en aquest dispositiu',
   'dv.lead':
     'Feu una veu amb uns segons d’un clip vostre i escolteu-hi les respostes: es fa aquí, amb el xip gràfic, amb Chatterbox. El clip es desa en aquest dispositiu per fer la veu i no s’envia mai enlloc. Només anglès.',
+  'dv.model': 'Model que fa la veu',
   'dv.clipReady': 'Clip a punt ({size}). Es queda en aquest dispositiu.',
   'dv.created': 'La veu {name} és a punt. Trieu «{option}» a Lectura en veu alta, a dalt.',
   'dv.notKept': 'La veu no s’ha fet: aquest navegador no ha pogut desar el clip.',

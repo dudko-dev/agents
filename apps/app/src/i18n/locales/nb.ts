@@ -522,6 +522,7 @@ const nb: Catalog = {
   'dv.title': 'Din stemme på denne enheten',
   'dv.lead':
     'Lag en stemme av noen sekunder av ditt eget klipp, og hør svar i den - laget her, på grafikkbrikken, av Chatterbox. Klippet blir på denne enheten og sendes aldri noe sted. Bare engelsk.',
+  'dv.model': 'Modell som lager stemmen',
   'dv.clipReady': 'Klippet er klart ({size}). Det blir på denne enheten.',
   'dv.created': 'Stemmen {name} er klar. Velg «{option}» under Opplesning ovenfor.',
   'dv.notKept': 'Stemmen ble ikke laget: denne nettleseren kunne ikke beholde klippet.',

@@ -532,6 +532,7 @@ const ptBR: Catalog = {
   'dv.title': 'Sua voz neste dispositivo',
   'dv.lead':
     'Crie uma voz com alguns segundos de um clipe seu e ouça as respostas com ela - feita aqui, no chip gráfico, pelo Chatterbox. O clipe fica neste dispositivo e nunca é enviado. Só inglês.',
+  'dv.model': 'Modelo que cria a voz',
   'dv.clipReady': 'Clipe pronto ({size}). Ele fica neste dispositivo.',
   'dv.created': 'A voz {name} está pronta. Escolha “{option}” em Ler em voz alta, acima.',
   'dv.notKept': 'A voz não foi criada: este navegador não conseguiu guardar o clipe.',

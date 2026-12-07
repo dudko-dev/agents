@@ -508,6 +508,7 @@ const ht: Catalog = {
   'dv.title': 'Vwa ou sou aparèy sa a',
   'dv.lead':
     'Fè yon vwa ak kèk segonn nan pwòp klip ou epi tande repons yo nan li - li fèt isit la, sou chip grafik la, pa Chatterbox. Klip la rete sou aparèy sa a epi li pa janm voye. Angle sèlman.',
+  'dv.model': 'Modèl ki fè vwa a',
   'dv.clipReady': 'Klip la pare ({size}). Li rete sou aparèy sa a.',
   'dv.created': 'Vwa {name} la pare. Chwazi “{option}” anba Li awotvwa anlè a.',
   'dv.notKept': 'Vwa a pa fèt: navigatè sa a pa t ka kenbe klip la.',

@@ -653,6 +653,17 @@ its own.
   `tests/device-voice.test.ts`; e2e `e2e/device-voice.spec.ts` (a TINY Chatterbox for real on
   SwiftShader: consent, a voice from a picked clip, Listen PLAYED, no speech synthesis, no host;
   `DVOICE_RENDERS=<dir>`).
+  CHATTERBOX-TURBO (checked 2026-12-06): `chatterbox-turbo` (kind `speech`, no `tts`; Resemble AI's
+  OWN ONNX `ResembleAI/chatterbox-turbo-ONNX` at a pinned commit, every part `q4` on WebGPU - 691.3
+  MB; MIT; English), a second model of "Your voice on this device" beside Chatterbox
+  (`DEVICE_CLONE_MODELS`, `deviceCloneModelOf`, `settings.cloneModel` - absent = Chatterbox; Settings'
+  `device-clone-model`). The same `ChatterboxModel` of transformers.js 4.3.2 runs it (its config is
+  `chatterbox` with a GPT-2 text model; its embeddings take the ids alone) through the same `speak`
+  op; the clips are the voices, so either model reads every voice made here; the chat reads with the
+  chosen one (`ChatVoice.readAloud.model`). Ran FOR REAL in Node on its pinned weights: two English
+  sentences, and Moonshine base transcribed both back word for word. Guards:
+  `tests/device-voice.test.ts` (12 mutation checks in the PR); e2e `e2e/device-clone-turbo.spec.ts`
+  (stand-in bytes, a fake adapter; `T0_RENDERS=<dir>`).
   SPEECH TO TEXT, MANY MODELS (the owner's "every model that can run, each a separate option",
   checked 2026-12-06): besides Whisper - Moonshine base (`moonshine-base`, MIT, English, 8-bit, wasm),
   Parakeet CTC 0.6B (`parakeet-ctc-0.6b`, CC-BY-4.0, English, 8-bit with external data, wasm -

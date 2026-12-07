@@ -522,6 +522,7 @@ const sq: Catalog = {
   'dv.title': 'Zëri juaj në këtë pajisje',
   'dv.lead':
     'Bëni një zë nga disa sekonda të klipit tuaj dhe dëgjoni përgjigjet me të - bëhet këtu, në çipin grafik, nga Chatterbox. Klipi mbetet në këtë pajisje dhe nuk dërgohet kurrë askund. Vetëm anglisht.',
+  'dv.model': 'Modeli që bën zërin',
   'dv.clipReady': 'Klipi është gati ({size}). Mbetet në këtë pajisje.',
   'dv.created': 'Zëri {name} është gati. Zgjidhni «{option}» te Leximi me zë, më lart.',
   'dv.notKept': 'Zëri nuk u bë: ky shfletues nuk mundi ta ruante klipin.',

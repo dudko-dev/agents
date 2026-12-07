@@ -541,6 +541,7 @@ export const en = {
   'dv.title': 'Your voice on this device',
   'dv.lead':
     'Make a voice from a few seconds of your own clip and hear answers in it - made here, on the graphics chip, by Chatterbox. The clip is kept on this device to make the voice and is never sent anywhere. English only.',
+  'dv.model': 'Model that makes the voice',
   'dv.clipReady': 'Clip ready ({size}). It stays on this device.',
   'dv.created': 'The voice {name} is ready. Choose “{option}” under Read aloud above.',
   'dv.notKept': 'The voice was not made: this browser could not keep the clip.',

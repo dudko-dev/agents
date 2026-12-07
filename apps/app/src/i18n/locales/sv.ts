@@ -525,6 +525,7 @@ const sv: Catalog = {
   'dv.title': 'Din röst på den här enheten',
   'dv.lead':
     'Gör en röst av några sekunder av ditt eget klipp och hör svar i den - görs här, på grafikkretsen, av Chatterbox. Klippet stannar på den här enheten och skickas aldrig någonstans. Endast engelska.',
+  'dv.model': 'Modell som gör rösten',
   'dv.clipReady': 'Klippet är klart ({size}). Det stannar på den här enheten.',
   'dv.created': 'Rösten {name} är klar. Välj ”{option}” under Läs upp ovan.',
   'dv.notKept': 'Rösten skapades inte: den här webbläsaren kunde inte spara klippet.',

@@ -523,6 +523,7 @@ const fi: Catalog = {
   'dv.title': 'Oma äänesi tällä laitteella',
   'dv.lead':
     'Tee ääni muutaman sekunnin omasta leikkeestäsi ja kuuntele vastaukset sillä - tehdään täällä, grafiikkasirulla, Chatterboxilla. Leike pysyy tällä laitteella eikä sitä lähetetä minnekään. Vain englanti.',
+  'dv.model': 'Malli, joka tekee äänen',
   'dv.clipReady': 'Leike valmis ({size}). Se pysyy tällä laitteella.',
   'dv.created': 'Ääni {name} on valmis. Valitse ”{option}” kohdasta Lue ääneen yllä.',
   'dv.notKept': 'Ääntä ei tehty: tämä selain ei voinut tallentaa leikettä.',

@@ -529,6 +529,7 @@ const hu: Catalog = {
   'dv.title': 'Saját hangja ezen az eszközön',
   'dv.lead':
     'Készítsen hangot néhány másodpercnyi saját felvételéből, és hallgassa a válaszokat vele - itt készül, a grafikus chipen, a Chatterbox által. A felvétel ezen az eszközön marad, és sehová nem megy el. Csak angolul.',
+  'dv.model': 'A hangot készítő modell',
   'dv.clipReady': 'A felvétel kész ({size}). Ezen az eszközön marad.',
   'dv.created': 'A(z) {name} hang kész. Fent a Felolvasásnál válassza: „{option}”.',
   'dv.notKept': 'A hang nem készült el: ez a böngésző nem tudta megőrizni a felvételt.',

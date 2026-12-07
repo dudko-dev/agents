@@ -518,6 +518,7 @@ const gn: Catalog = {
   'dv.title': 'Ne ñe’ẽ ko mba’e’okápe',
   'dv.lead':
     'Ejapo peteĩ ñe’ẽ mbovy aravo’i ne jehaipyrégui ha ehendu umi mbohovái hese - ojejapo ko’ápe, chip gráfico-pe, Chatterbox rupive. Jehaipyre opyta ko mba’e’okápe ha noñemondói mamove. Inglés añoite.',
+  'dv.model': "Modelo ojapóva ñe'ẽ",
   'dv.clipReady': 'Jehaipyre oĩma ({size}). Opyta ko mba’e’okápe.',
   'dv.created': 'Ñe’ẽ {name} oĩma. Eiporavo “{option}” Moñe’ẽ hatãme yvate.',
   'dv.notKept': 'Ñe’ẽ ndojejapói: ko navegador ndaikatúi oñongatu jehaipyre.',

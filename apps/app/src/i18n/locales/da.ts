@@ -517,6 +517,7 @@ const da: Catalog = {
   'dv.title': 'Din stemme på denne enhed',
   'dv.lead':
     'Lav en stemme af et par sekunder af dit eget klip, og hør svar i den - lavet her, på grafikchippen, af Chatterbox. Klippet gemmes på denne enhed og sendes aldrig nogen steder hen. Kun engelsk.',
+  'dv.model': 'Model, der laver stemmen',
   'dv.clipReady': 'Klippet er klar ({size}). Det bliver på denne enhed.',
   'dv.created': 'Stemmen {name} er klar. Vælg “{option}” under Oplæsning ovenfor.',
   'dv.notKept': 'Stemmen blev ikke lavet: denne browser kunne ikke gemme klippet.',

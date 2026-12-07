@@ -12,7 +12,7 @@ import {
 import { useDeviceModel, useDeviceModelStates } from '../device-models/client.ts'
 import {
   DEVICE_MODELS,
-  DEVICE_SPEECH_MODEL,
+  deviceCloneModelOf,
   DEVICE_TTS_MODELS,
   type DeviceModelId,
 } from '../device-models/models.ts'
@@ -64,6 +64,8 @@ export interface ChatVoice {
         /** The person's voice made on this device (Chatterbox, English): which, and the device's
          * voice for the other languages. */
         engine: 'clone'
+        /** The model that reads in it (`DEVICE_CLONE_MODELS`). */
+        model: DeviceModelId
         voice: string
         deviceVoice: string | undefined
       }
@@ -123,6 +125,9 @@ export interface VoiceSettings {
   onCloneVoice: (name: string | undefined) => void
   /** Its model is on this device (so a voice of it can read). */
   cloneReady: boolean
+  /** The model that makes and reads the voices (Chatterbox or Chatterbox-Turbo). */
+  cloneModel: DeviceModelId
+  onCloneModel: (id: DeviceModelId) => void
   /** The models on this device that read in voices of their own (downloaded), and the chosen. */
   readModelsHere: DeviceModelId[]
   readModel: DeviceModelId | undefined
@@ -251,7 +256,8 @@ export const useVoice = (input: {
   const deviceVoice = settings.deviceVoice
   // The person's voice on this device: only while its model is here and the voice is listed -
   // else the device's voice (never a provider instead).
-  const cloneReady = useDeviceModel(DEVICE_SPEECH_MODEL).state === 'ready'
+  const cloneModel = deviceCloneModelOf(settings.cloneModel)
+  const cloneReady = useDeviceModel(cloneModel).state === 'ready'
   const cloneVoice =
     settings.cloneVoice && settings.deviceVoices.some((v) => v.name === settings.cloneVoice)
       ? settings.cloneVoice
@@ -275,11 +281,21 @@ export const useVoice = (input: {
         : readEngine === 'provider' && ttsChoice
           ? { engine: 'provider', choice: ttsChoice, deviceVoice }
           : readEngine === 'clone' && cloneReady && cloneVoice
-            ? { engine: 'clone', voice: cloneVoice, deviceVoice }
+            ? { engine: 'clone', model: cloneModel, voice: cloneVoice, deviceVoice }
             : readEngine === 'model' && readModel && readModelVoice
               ? { engine: 'model', model: readModel, voice: readModelVoice, deviceVoice }
               : { engine: 'device', voice: deviceVoice },
-    [readOn, readEngine, ttsChoice, deviceVoice, cloneReady, cloneVoice, readModel, readModelVoice],
+    [
+      readOn,
+      readEngine,
+      ttsChoice,
+      deviceVoice,
+      cloneModel,
+      cloneReady,
+      cloneVoice,
+      readModel,
+      readModelVoice,
+    ],
   )
   const chat = useMemo<ChatVoice>(
     () => ({
@@ -330,6 +346,8 @@ export const useVoice = (input: {
       cloneVoice,
       onCloneVoice: (name) => set({ cloneVoice: name }),
       cloneReady,
+      cloneModel,
+      onCloneModel: (id) => set({ cloneModel: deviceCloneModelOf(id) }),
       readModelsHere,
       readModel: settings.readModel,
       onReadModel: (readModel) => set({ readModel }),

@@ -26,6 +26,7 @@ import {
   DEVICE_EMBEDDING_MODELS,
   DEVICE_STT_MODELS,
   DEVICE_TTS_MODELS,
+  DEVICE_CLONE_MODELS,
   type DeviceModelId,
 } from '../device-models/models.ts'
 import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
@@ -192,6 +193,11 @@ export interface AppSettings {
   deviceVoices: DeviceVoice[]
   /** Which of them reads aloud (`readAloudEngine` `clone`). */
   cloneVoice?: string
+  /**
+   * The model that makes and reads them (`DEVICE_CLONE_MODELS`: Chatterbox, Chatterbox-Turbo).
+   * Added without a version: absent = Chatterbox.
+   */
+  cloneModel?: DeviceModelId
   /**
    * The model on this device that reads aloud in voices of its own (`readAloudEngine` `model`,
    * `DEVICE_TTS_MODELS`) and which of its voices. Added without a version: absent = none.
@@ -499,6 +505,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
     deviceVoices: parseDeviceVoices(value.deviceVoices),
     ...(typeof value.cloneVoice === 'string' && VOICE_NAME.test(value.cloneVoice)
       ? { cloneVoice: value.cloneVoice }
+      : {}),
+    ...(DEVICE_CLONE_MODELS.includes(value.cloneModel as DeviceModelId)
+      ? { cloneModel: value.cloneModel as DeviceModelId }
       : {}),
     ...(speechModel ? { speechModel } : {}),
     ...(speechVoice ? { speechVoice } : {}),
