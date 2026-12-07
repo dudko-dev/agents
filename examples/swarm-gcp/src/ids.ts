@@ -14,5 +14,6 @@ export const runIdOf = async (stream: string, turn: number, runNo: number): Prom
   `run-${(await sha256Hex(`${stream}\n${turn}\n${runNo}`)).slice(0, 32)}`
 
 // A child's workflow id (swarm-shared names it: `subagent-<session>-<run>-<item>`, a node visit's
-// with `.<node>.<visit>` after its pipeline's): what a task's body may carry.
-export const WORKFLOW_ID = /^(subagent|pipeline)-[A-Za-z0-9_.-]{1,400}$/
+// with `.<node>.<visit>` after its pipeline's, an orchestrated turn's graph `graph-<session>-<turn>`):
+// what a task's body may carry.
+export const WORKFLOW_ID = /^(subagent|pipeline|graph)-[A-Za-z0-9_.-]{1,400}$/

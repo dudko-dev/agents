@@ -151,8 +151,23 @@ bumps, no CHANGELOG.
   `tests/steps.test.ts` ("steering: ...", on the emulator) pins it.
 - **Answers are checked three times**: by the gateway (swarm-shared), by the reducer or the
   child's wait in the session's transaction, by the core.
+- **Orchestrator mode** (`SESSION_MODE=orchestrator`; swarm-shared's `orchestrator-state.ts` and
+  `orchestrator-host.ts` hold the rules - the security boundary): the session's meta carries
+  `orchestrated` (fixed at create) and `graphTurn`; a turn's first task plans (`planGraphTurn`:
+  version 1 recorded as the blob `graph.<turn>.1`, written once) and `startGraph` starts the
+  turn's pipeline once (a turn being stopped ends stopped); the turn's phase then answers
+  `graph`, `live().graph` keeps the watchdog off it, and the graph's outcome is applied as the
+  turn's phase 0 (`finishChild`); a stop of the turn stops the graph. The replay asks the editor
+  at a pause only when the pause has no answer on record (`revisions.<workflowId>`, recorded once
+  - the first replay to record it decides), reading the steered messages from the count
+  delivered. A node visit with `orchestrated` runs `runOrchestratedVisit` (the recorded version,
+  never parks). The task bodies may name `graph-<session>-...` (`WORKFLOW_ID`, `workflowIdOf`).
+  `tests/orchestrator.test.ts` and `e2e/orchestrator.test.ts` pin it, every guard mutation-checked.
 - **A pipeline's replay is a function of its log**: nothing in `pipeline-run.ts` may depend on the
-  clock or on what another replay did; the log's order is the session's (`SessionTx.settle`).
+  clock or on what another replay did; the log's order is the session's (`SessionTx.settle`). An
+  orchestrated graph's editor answers are part of that log: each pause's is asked by the first
+  replay that reaches it without one and recorded once (`recordRevision`); every replay - that one
+  included - then takes the one on record.
 - Shared logic belongs in `swarm-shared`, not here. The copies from the other swarms
   (`planTurn` / `requestsOf` / `createEventWriter` in `steps.ts`, `eventRowOf` and the marker rows
   in `store.ts`, the bucket math in `limiter.ts`, `redact.ts`, `json.ts`, the env validators of

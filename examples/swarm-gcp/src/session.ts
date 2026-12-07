@@ -27,7 +27,12 @@ import {
   closeChildWait,
   emptyUsage,
   finishTurn,
+  graphItemIdOf,
+  graphTurnOutcomeOf,
+  graphWorkflowIdOf,
   initialChildWait,
+  isOrchestrated,
+  orchestratedPipelineInput,
   initialState,
   pipelineFinished,
   startChildren,
@@ -57,7 +62,8 @@ import {
   type TurnOutcome,
 } from 'swarm-shared/workflow'
 import { pipelineWorkflowIdOf, subagentWorkflowIdOf } from 'swarm-shared/workflow'
-import type { IParkedRow } from 'swarm-shared'
+import type { IGraphReviseResult, IGraphVersion, IParkedRow } from 'swarm-shared'
+import type { IUsage } from '@dudko.dev/agent'
 import {
   docIdOf,
   getBlob,
@@ -170,6 +176,10 @@ export interface ISessionMeta {
   watchdogAt?: number
   // Children that work (running or stopping).
   live: number
+  // The Orchestrator mode: the session's options say so (fixed at its start), and the turn whose
+  // graph runs as its pipeline child (the watchdog leaves that turn to the graph).
+  orchestrated?: true
+  graphTurn?: number
 }
 
 export interface IOutboxDoc {
@@ -202,8 +212,12 @@ export interface ISettledDoc {
 }
 
 // What a turn's attempt is given: its input, or why there is nothing to run.
+// `orchestrated`: the turn is planned as a graph first (a session started with the mode, the
+// turn's first phase).
 export type TurnPhase =
-  { input: ITurnInput; stopping: boolean } | { applied: string } | { gone: true }
+  | { input: ITurnInput; stopping: boolean; orchestrated?: true }
+  | { applied: string }
+  | { gone: true }
 
 export type ChildInput = ISubagentInput | IPipelineInput | IPipelineNodeInput
 
@@ -757,6 +771,19 @@ class SessionTx {
       runs?: number
       stoppedBy?: string
     }
+    if (c.kind === 'pipeline' && (input as IPipelineInput | undefined)?.orchestrated) {
+      // An orchestrated turn's graph: the graph is the turn - its outcome is the turn's (with the
+      // plan's usage), once.
+      const turn = input?.turn ?? 0
+      const planUsage =
+        (await getBlob<IUsage>(this.u, this.blob(`graphplan.${turn}`))) ?? emptyUsage()
+      await this.turnOutcome(
+        turn,
+        0,
+        graphTurnOutcomeOf(outcome as PipelineOutcome, planUsage, c.workflowId),
+      )
+      return
+    }
     const body: Record<string, unknown> = {
       status: o.status,
       ...(c.kind === 'pipeline'
@@ -875,6 +902,8 @@ const alarmOf = (state: ISessionState, meta: ISessionMeta): number | undefined =
 // What the watchdog checks: the turn that runs and the children that work.
 export interface ILive {
   sessionId: string
+  // The running turn is an orchestrated turn whose graph runs (its pipeline child is watched).
+  graph?: true
   turn?: number
   k?: number
   phaseAt?: number
@@ -889,6 +918,15 @@ export interface IPipelineRecord {
   // The definition it runs with: read once from the worker's, then kept.
   definition?: unknown
   settled: ISettledDoc[]
+  // An orchestrated turn's graph: the editor's answer at each pause (by wave), as recorded once.
+  revisions: Record<number, IRecordedRevision>
+}
+
+// The editor's answer at one pause of an orchestrated graph, and the steered messages it was
+// handed: the first replay to record it decides; every later replay takes it from here.
+export interface IRecordedRevision {
+  result: IGraphReviseResult
+  delivered: string[]
 }
 
 export class SessionCore {
@@ -987,6 +1025,7 @@ export class SessionCore {
         childOrd: 0,
         timerSeq: 0,
         live: 0,
+        ...(isOrchestrated(options) ? { orchestrated: true as const } : {}),
       }
       t.init(state, meta)
       if (first) {
@@ -1052,6 +1091,11 @@ export class SessionCore {
         // The parked turn ended as stopped (no task of it runs: nothing to tell); its children
         // are stopped (a waiting one at once, a working one at its heartbeat).
         await t.stopChildren(state, meta)
+      }
+      // An orchestrated turn being stopped: its graph is told to abort (its visits with it).
+      if (state.running && state.stopping) {
+        const graph = await t.child(graphWorkflowIdOf(sessionId, state.running.turn))
+        if (graph) await t.stopChild(state, meta, graph)
       }
       await t.pump(state, meta)
     })
@@ -1130,6 +1174,9 @@ export class SessionCore {
     return {
       sessionId,
       ...(meta.currentTurn !== undefined ? { turn: meta.currentTurn, k: meta.currentK } : {}),
+      ...(meta.currentTurn !== undefined && meta.graphTurn === meta.currentTurn
+        ? { graph: true as const }
+        : {}),
       ...(meta.phaseAt !== undefined ? { phaseAt: meta.phaseAt } : {}),
       maxTurnAttempts: meta.maxTurnAttempts,
       children,
@@ -1251,7 +1298,13 @@ export class SessionCore {
     const input = await readBlob<ITurnInput>(this.p.db, this.p.blob(sessionId, 'phase'))
     // The input is the phase's own: a session that moved on meanwhile wrote another.
     if (!input || input.turn !== turn) return { gone: true }
-    return { input, stopping: meta.stopping === turn }
+    // An orchestrated turn whose graph runs: its outcome is the graph's (nothing to run here).
+    if (meta.graphTurn === turn) return { applied: 'graph' }
+    return {
+      input,
+      stopping: meta.stopping === turn,
+      ...(meta.orchestrated && k === 0 && !input.answers ? { orchestrated: true as const } : {}),
+    }
   }
 
   // Steering: the running turn's steering list from `from` on, for an attempt of its phase `k`
@@ -1393,11 +1446,17 @@ export class SessionCore {
     const settled = (await this.p.settled(sessionId, workflowId).orderBy('n').get()).docs.map(
       (d) => d.data() as ISettledDoc,
     )
+    const revisions =
+      (await readBlob<Record<number, IRecordedRevision>>(
+        db,
+        this.p.blob(sessionId, `revisions.${workflowId}`),
+      )) ?? {}
     return {
       child,
       input,
       ...(definition !== undefined ? { definition } : {}),
       settled,
+      revisions,
     }
   }
 
@@ -1480,6 +1539,99 @@ export class SessionCore {
       if (!s || !c || c.kind !== 'node') return
       await t.stopChild(s.state, s.meta, c)
       await t.pump(s.state, s.meta)
+    })
+  }
+
+  // --- the Orchestrator mode ---------------------------------------------------------------------
+
+  // The recorded versions of a turn's graph (blobs `graph.<turn>.<version>`): what a node visit is
+  // checked against (steps.ts, swarm-shared's orchestratedVisitConfig). Written once per version:
+  // a retried or concurrent record returns what is on record.
+  async graphVersion(
+    sessionId: string,
+    turn: number,
+    version: number,
+  ): Promise<IGraphVersion | undefined> {
+    if (!(await this.meta(sessionId))) return undefined
+    return readBlob<IGraphVersion>(this.p.db, this.p.blob(sessionId, `graph.${turn}.${version}`))
+  }
+
+  recordGraph(sessionId: string, turn: number, row: IGraphVersion): Promise<IGraphVersion> {
+    return this.tx(sessionId, async (t) => {
+      if (!(await t.meta())) throw new Error('the session is gone')
+      const ref = this.p.blob(sessionId, `graph.${turn}.${row.version}`)
+      const on = await getBlob<IGraphVersion>(t.u, ref)
+      if (on) return on
+      await putBlob(t.u, ref, row)
+      return row
+    })
+  }
+
+  // The plan of an orchestrated turn laid out a graph (version 1, recorded): the graph runs as the
+  // turn's pipeline child with the recorded definition. Once: a retried start finds the child. A
+  // turn being stopped meanwhile ends stopped instead.
+  startGraph(
+    sessionId: string,
+    turn: number,
+    plan: { usage: IUsage },
+  ): Promise<{ started: boolean }> {
+    return this.tx(sessionId, async (t) => {
+      const s = await t.loaded()
+      const input = await getBlob<ITurnInput>(t.u, this.p.blob(sessionId, 'phase'))
+      const recorded = await getBlob<IGraphVersion>(t.u, this.p.blob(sessionId, `graph.${turn}.1`))
+      if (
+        !s ||
+        !input ||
+        input.turn !== turn ||
+        !recorded ||
+        s.state.running?.turn !== turn ||
+        s.meta.phase?.turn !== turn ||
+        s.meta.phase.k !== 0 ||
+        (await t.applied(turnScope(turn), 0))
+      ) {
+        return { started: false }
+      }
+      const workflowId = graphWorkflowIdOf(sessionId, turn)
+      if (await t.child(workflowId)) return { started: true }
+      if (s.state.stopping) {
+        await t.turnOutcome(turn, 0, { status: 'stopped' })
+        return { started: false }
+      }
+      await putBlob(t.u, this.p.blob(sessionId, `graphplan.${turn}`), plan.usage)
+      await putBlob(t.u, this.p.blob(sessionId, `definition.${workflowId}`), recorded.definition)
+      await t.addChild(
+        s.meta,
+        { workflowId, kind: 'pipeline', itemId: graphItemIdOf(turn), state: 'running', k: 0 },
+        orchestratedPipelineInput(s.state, input, recorded.definition),
+      )
+      s.meta.graphTurn = turn
+      t.effect({
+        kind: 'task',
+        task: 'pipeline',
+        name: pipelineTaskOf(workflowId, 0),
+        body: { sessionId, workflowId },
+        start: { child: workflowId },
+      })
+      await t.save(s.state, s.meta)
+      return { started: true }
+    })
+  }
+
+  // The editor's answer at one pause of a graph, recorded by the first replay that got it; every
+  // replay takes the one on record (two replays at once never hand the engine two answers).
+  recordRevision(
+    sessionId: string,
+    workflowId: string,
+    wave: number,
+    revision: IRecordedRevision,
+  ): Promise<IRecordedRevision> {
+    return this.tx(sessionId, async (t) => {
+      const ref = this.p.blob(sessionId, `revisions.${workflowId}`)
+      const all = (await getBlob<Record<number, IRecordedRevision>>(t.u, ref)) ?? {}
+      const on = all[wave]
+      if (on) return on
+      await putBlob(t.u, ref, { ...all, [wave]: revision })
+      return revision
     })
   }
 

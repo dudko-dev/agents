@@ -4,7 +4,12 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { childWorkflowIdOf, pipelineNodeWorkflowIdOf, pipelineWorkflowIdOf } from 'swarm-shared'
+import {
+  childWorkflowIdOf,
+  graphWorkflowIdOf,
+  pipelineNodeWorkflowIdOf,
+  pipelineWorkflowIdOf,
+} from 'swarm-shared'
 import { agentSetupFromEnv, PROVIDERS } from '../src/agent-config.ts'
 import {
   apiConfig,
@@ -390,7 +395,17 @@ test('task ids are valid for Cloud Tasks whatever the name, one per name, with n
   // What a task's body may name as a child: the shapes swarm-shared makes, nothing with a slash.
   assert.match(sub, WORKFLOW_ID)
   assert.match(node, WORKFLOW_ID)
-  for (const bad of ['turn-x', 'subagent-a/b', 'pipeline-', '../x', 'subagent-a b']) {
+  assert.match(graphWorkflowIdOf(session, 3), WORKFLOW_ID)
+  assert.match(`${graphWorkflowIdOf(session, 3)}.find.1`, WORKFLOW_ID)
+  for (const bad of [
+    'turn-x',
+    'graph-',
+    'graph-a/b',
+    'subagent-a/b',
+    'pipeline-',
+    '../x',
+    'subagent-a b',
+  ]) {
     assert.doesNotMatch(bad, WORKFLOW_ID, bad)
   }
 })
@@ -402,4 +417,11 @@ test('apiConfig: CONTEXT_KEYS - none by default (a context is ignored), else the
     'path',
     'title',
   ])
+})
+
+test('SESSION_MODE: orchestrator is a session option; plan (the default) adds nothing', () => {
+  assert.equal('mode' in sessionOptions({}), false, 'a session is started exactly as before')
+  assert.equal('mode' in sessionOptions({ SESSION_MODE: 'plan' }), false)
+  assert.equal(sessionOptions({ SESSION_MODE: 'orchestrator' }).mode, 'orchestrator')
+  assert.throws(() => sessionOptions({ SESSION_MODE: 'auto' }), /SESSION_MODE/)
 })
