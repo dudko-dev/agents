@@ -661,6 +661,34 @@ its own.
   4 threads, the pinned files): "a red fox sitting in the snow, watercolor painting" → a watercolour
   of a red fox in a snowy wood, 4 steps in 54 s, the decoder 11 s. Guards: `tests/device-lcm.test.ts`
   (19 mutation checks in the PR); e2e `e2e/device-lcm.spec.ts` (stand-in bytes; `T1_RENDERS=<dir>`).
+  FLUX.2 KLEIN 4B (checked 2026-12-07; NOT run on the real weights here): `flux2-klein-4b` (kind
+  `image`, `painter: 'flux'`, group `images` beside Janus-Pro and LCM; Black Forest Labs' FLUX.2
+  [klein] 4B, Apache-2.0, its text encoder Qwen3-4B, Apache-2.0; cgb's export for onnxruntime-web's
+  WebGPU backend at a pinned commit, Apache-2.0: the text encoder (28 of 36 layers, 4-bit), the
+  transformer `transformer_q8_v2` (8-bit weights, DP4A matmuls, 16-bit math), the VAE decoder (32-bit,
+  its batch norm and unpatchify folded in), the Qwen tokenizer - 6.1 GB; the external data in SHARDS,
+  each under the 2 GiB an ArrayBuffer holds: `partData` names them, `ortPartsOf` hands each to its
+  session under its own name). `f16` (16-bit math: offered only with `shader-f16`; Settings → Images
+  lists it only where it can run - `cannotRunHere`). Its three stages EACH IN A WORKER OF ITS OWN,
+  ended after its stage (`client.ts`' `fluxPicture` / `fluxStage`): onnxruntime's WebGPU backend
+  does not free the graphics memory of a session that ran (its card); the worker's `fluxPartOf`
+  builds only its stage's part; what a stage gives goes to the next through the page (`stage` and
+  `tensor` in `protocol.ts`, at most `MAX_TENSOR_BYTES`). `flux.ts` is the app's OWN pipeline, from
+  diffusers' `Flux2KleinPipeline` and the card: Qwen3's chat template without thinking
+  (`fluxPrompt`), 512 ids padded with `<|endoftext|>` and masked (`fluxIds`), the encoder's 7680-wide
+  16-bit embeddings; noise over the DYNAMICALLY SHIFTED sigmas of its scheduler config (`fluxSigmas`:
+  `mu` linear from 0.5 at 256 image tokens to 1.15 at 4096 - at 1024 and 4 steps 1, 0.849, 0.652,
+  0.385, 0, the card's; diffusers' pipeline computes another `mu`, `compute_empirical_mu`, the export
+  follows the config), sigma as the timestep, `x += (σ_next − σ) × v`, no guidance (distilled);
+  positions (0, 0, 0, i) for the text and (0, y, x, 0) for the picture; the tokens unpacked channel
+  first into the VAE, 512 × 512. Its words: `od.consentImages512`, `img.deviceNote512` (the GPU
+  sentences with 512). DeepSeek's Attachment A (`od.imageLicence`) is shown for Janus-Pro's licence
+  only. `gpuMemory` 4.5 GB (the largest stage: the transformer's 4.1 GB of weights): over half of
+  the 8 GB Chrome's `navigator.deviceMemory` says at most, so under `gpuMemoryFits` it is listed but
+  not downloadable there - the owner's call. Checked: every file's size and SHA-256 at the commit,
+  the three graphs' inputs and outputs (read from their protobuf). Guards: `tests/device-flux.test.ts`
+  (fake sessions, the page's three workers; mutation checks in the PR); e2e `e2e/device-flux.spec.ts`
+  (stand-in bytes, a fake adapter with `shader-f16`; `T1_RENDERS=<dir>`).
   YOUR VOICE (checked 2026-12-06): Chatterbox (`chatterbox`, kind `speech`, group
   `text-to-speech`; onnx-community's English ONNX at a pinned commit, its four parts with their
   `.onnx_data`, `fp32` except the language model's `q4`, all on WebGPU - 1.4 GB; MIT; character
@@ -1081,7 +1109,7 @@ its own.
   (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
   `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
   still, two caches. The "Models on this device" screen
-  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
+  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper, FLUX.2 klein -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Qwen3-TTS 0.6B and VoxCPM2 (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the

@@ -260,6 +260,8 @@ const sq: Catalog = {
     'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 384 × 384 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
   'img.deviceNoteCpu':
     'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 512 × 512 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
+  'img.deviceNote512':
+    'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 512 × 512 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
   'img.deviceOffer':
     'Figurat mund të bëhen edhe në këtë pajisje, pa ofrues dhe pa dërguar asgjë: shkarkoni {model} ({size}) më poshtë, pastaj zgjidhni «{option}» më lart. Punon në çipin grafik dhe zgjat disa minuta për figurë.',
   'img.deviceModel': 'Modeli në këtë pajisje',
@@ -691,6 +693,8 @@ const sq: Catalog = {
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 384 × 384 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
   'od.consentImagesCpu':
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në procesor: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 512 × 512 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
+  'od.consentImages512':
+    '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 512 × 512 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
   'od.consentSpeech':
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: klipi juaj dhe teksti që lexon nuk dërgohen askund, dhe është falas. Flet vetëm anglisht. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.consentSpeechMany':

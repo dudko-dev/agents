@@ -162,7 +162,13 @@ export interface DeviceModel {
    */
   clone?: 'mtl'
   /** A model of pictures: how it is run (absent: Janus-Pro through transformers.js; `lcm`: `lcm.ts`). */
-  painter?: 'lcm'
+  painter?: 'lcm' | 'flux'
+  /**
+   * A part whose external data is in SHARDS (FLUX.2 klein: each under the 2 GiB an ArrayBuffer
+   * holds): the part (a `nemoParts` key) → its shards, each one of `files`, handed to its session
+   * under its own name.
+   */
+  partData?: Readonly<Record<string, readonly string[]>>
   /** Its preset voices (each `voices/<id>.bin` among its files). */
   voices?: readonly string[]
   /**
@@ -215,6 +221,7 @@ export const DEVICE_MODEL_IDS = [
   'kokoro-82m-en',
   'qwen3-tts-0.6b',
   'voxcpm2',
+  'flux2-klein-4b',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -1887,6 +1894,101 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     voices: ['F1', 'F2', 'M1', 'M2'],
   },
   /**
+   * Pictures ON THIS DEVICE, the strongest: Black Forest Labs' FLUX.2 [klein] 4B (Apache-2.0; a
+   * distilled flow transformer, 4 steps, its text encoder Qwen3-4B, Apache-2.0), cgb's export for
+   * onnxruntime-web's WebGPU backend (Apache-2.0, its card read 2026-12-07) at a pinned commit: the
+   * text encoder (28 of Qwen3's 36 layers, 4-bit), the transformer (`transformer_q8_v2`: 8-bit
+   * weights with DP4A matmuls, 16-bit math), the VAE decoder (32-bit, its batch norm and unpatchify
+   * folded in) and the Qwen tokenizer - 6.1 GB, every file and every shard of the external data
+   * (each under the 2 GiB an ArrayBuffer holds: `partData`) pinned with its size and SHA-256.
+   * `flux.ts` is the app's own pipeline. Its math is 16-bit: only where the adapter has
+   * `shader-f16` (`f16`). Its three stages each run in a worker OF ITS OWN, ended after its stage
+   * (`client.ts`' `fluxStage`): onnxruntime's WebGPU backend does not free the graphics memory of
+   * a session that has run (its card), so its memory is the largest stage's - the transformer's
+   * 4.1 GB of weights. NOT run here on the real weights (6.1 GB, and no `shader-f16` on
+   * SwiftShader): checked are the files' hashes and the graphs' inputs and outputs.
+   */
+  'flux2-klein-4b': {
+    id: 'flux2-klein-4b',
+    kind: 'image',
+    label: 'FLUX.2 klein 4B',
+    repo: 'cgb/flux2-klein-4b-onnx-webgpu',
+    revision: '1be6b745c3fab83f318a449a88dd4895ab17ef0c',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/black-forest-labs/FLUX.2-klein-4B',
+    files: [
+      {
+        path: 'tokenizer/tokenizer.json',
+        bytes: 11_422_654,
+        sha256: 'aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4',
+      },
+      {
+        path: 'text_encoder_q4.onnx',
+        bytes: 5_341_471,
+        sha256: 'e1670f1d203cf2e5cadecce4b2c13d436eefa228a66b7bc6bc629074e9dc0a1b',
+      },
+      {
+        path: 'text_encoder_q4-00000.data',
+        bytes: 1_599_733_760,
+        sha256: 'ed37b81331f4eda3bc150448f2d360b4e42951c57dcb9874ec8d0c7c78fa6f6d',
+      },
+      {
+        path: 'text_encoder_q4-00001.data',
+        bytes: 594_170_880,
+        sha256: '89040c34be052e09698afad17bfea3e1158306369612ae347655dfbd4cfa0f3f',
+      },
+      {
+        path: 'transformer_q8_v2.onnx',
+        bytes: 4_918_638,
+        sha256: 'a25aa3bdc8e5732f4838f5ea3071f4d43f915f6adddf4678567a1de65e0fafcc',
+      },
+      {
+        path: 'transformer_q8-00000.data',
+        bytes: 1_585_446_912,
+        sha256: '80aa4b75cdab0395f4374c51eecb59e005a6f81b3e573dddd9826a865bcd11be',
+      },
+      {
+        path: 'transformer_q8-00001.data',
+        bytes: 1_566_572_544,
+        sha256: '32576185e1f0ab3937141b0c57acad1f37f298c5e7951b3367096c129e5eca28',
+      },
+      {
+        path: 'transformer_q8-00002.data',
+        bytes: 981_258_240,
+        sha256: '5062b615c62206a2dad22ce01fec6f674b0421336179cadec93fec77d1b2b455',
+      },
+      {
+        path: 'vae_decoder.onnx',
+        bytes: 760_826,
+        sha256: '05f3f6de75b760d5f3b6cbd6efa40ddc8bb7bc4dad58c1dabc85e96383871a7d',
+      },
+      {
+        path: 'vae_decoder.onnx.data',
+        bytes: 198_508_544,
+        sha256: '357f7da253bfb9e3d5762a4f64fd126eae53b8b79466b7da2da2784d5fce89ae',
+      },
+    ],
+    dtype: 'q8',
+    device: 'webgpu',
+    f16: true,
+    gpuMemory: 4.5 * GB,
+    painter: 'flux',
+    nemoParts: {
+      tokenizer: 'tokenizer/tokenizer.json',
+      encoder: 'text_encoder_q4.onnx',
+      transformer: 'transformer_q8_v2.onnx',
+      vae: 'vae_decoder.onnx',
+    },
+    partData: {
+      encoder: ['text_encoder_q4-00000.data', 'text_encoder_q4-00001.data'],
+      transformer: [
+        'transformer_q8-00000.data',
+        'transformer_q8-00001.data',
+        'transformer_q8-00002.data',
+      ],
+    },
+  },
+  /**
    * A voice of your own ON THIS DEVICE (read aloud, "A voice of your own"): Resemble AI's
    * Chatterbox, onnx-community's ONNX for transformers.js (`ChatterboxModel`): zero-shot - a few
    * seconds of the person's clip (24 kHz) give the speaker; the language model writes speech
@@ -2561,7 +2663,11 @@ export const browserAbility = (): DeviceAbility => {
 export const DEVICE_IMAGE_MODEL: DeviceModelId = 'janus-pro-1b'
 
 /** The models of pictures on this device, each a separate choice (Settings → Images). */
-export const DEVICE_IMAGE_MODELS: readonly DeviceModelId[] = ['janus-pro-1b', 'lcm-dreamshaper-v7']
+export const DEVICE_IMAGE_MODELS: readonly DeviceModelId[] = [
+  'janus-pro-1b',
+  'lcm-dreamshaper-v7',
+  'flux2-klein-4b',
+]
 
 /** The model of pictures a setting names - one of the list, else the default (Janus-Pro). */
 export const deviceImageModelOf = (chosen: unknown): DeviceModelId =>
@@ -2574,7 +2680,7 @@ export const DEVICE_IMAGE_SIZE = 384
 
 /** The (square) picture a model of pictures makes, in pixels: LCM 512, Janus-Pro 384. */
 export const imageSizeOf = (id: DeviceModelId): number =>
-  DEVICE_MODELS[id].painter === 'lcm' ? 512 : DEVICE_IMAGE_SIZE
+  DEVICE_MODELS[id].painter ? 512 : DEVICE_IMAGE_SIZE
 
 /**
  * The longest a picture may take before its worker is stopped (`client.ts`): a bound against a

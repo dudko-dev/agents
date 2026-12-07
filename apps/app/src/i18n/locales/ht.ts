@@ -256,6 +256,8 @@ const ht: Catalog = {
     'Se {model} ki fè imaj yo sou aparèy sa a: deskripsyon an pa voye okenn kote, epi li gratis. Yon imaj gen 384 × 384 piksèl epi li pran kèk minit; chat la montre kote li rive, ak Kanpe.',
   'img.deviceNoteCpu':
     'Se {model} ki fè imaj yo sou aparèy sa a: deskripsyon an pa voye okenn kote, epi li gratis. Yon imaj gen 512 × 512 piksèl epi li pran kèk minit; chat la montre kote li rive, ak Kanpe.',
+  'img.deviceNote512':
+    'Se {model} ki fè imaj yo sou aparèy sa a: deskripsyon an pa voye okenn kote, epi li gratis. Yon imaj gen 512 × 512 piksèl epi li pran kèk minit; chat la montre kote li rive, ak Kanpe.',
   'img.deviceOffer':
     'Ou ka fè imaj sou aparèy sa a tou, san founisè epi san voye anyen: telechaje {model} ({size}) anba a, apre sa chwazi “{option}” anlè a. Li mache sou chip grafik la epi li pran kèk minit pou chak imaj.',
   'img.deviceModel': 'Modèl sou aparèy sa a',
@@ -673,6 +675,8 @@ const ht: Catalog = {
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 384 × 384 piksèl nan kèk minit. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a. Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.',
   'od.consentImagesCpu':
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou pwosesè a: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 512 × 512 piksèl nan kèk minit. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a. Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.',
+  'od.consentImages512':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 512 × 512 piksèl nan kèk minit. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a. Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.',
   'od.consentSpeech':
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: klip ou ak tèks li li a pa voye okenn kote, epi li gratis. Li pale angle sèlman. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a.',
   'od.consentSpeechMany':

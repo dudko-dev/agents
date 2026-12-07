@@ -260,6 +260,8 @@ const da: Catalog = {
     'Billeder laves af {model} på denne enhed: beskrivelsen sendes ingen steder hen, og det er gratis. Et billede er 384 × 384 pixel og tager et par minutter; chatten viser, hvor langt det er, med Stop.',
   'img.deviceNoteCpu':
     'Billeder laves af {model} på denne enhed: beskrivelsen sendes ingen steder hen, og det er gratis. Et billede er 512 × 512 pixel og tager et par minutter; chatten viser, hvor langt det er, med Stop.',
+  'img.deviceNote512':
+    'Billeder laves af {model} på denne enhed: beskrivelsen sendes ingen steder hen, og det er gratis. Et billede er 512 × 512 pixel og tager et par minutter; chatten viser, hvor langt det er, med Stop.',
   'img.deviceOffer':
     'Billeder kan også laves på denne enhed, uden udbyder og uden at sende noget: hent {model} ({size}) nedenfor, og vælg så “{option}” ovenfor. Den kører på grafikchippen og tager et par minutter pr. billede.',
   'img.deviceModel': 'Model på denne enhed',
@@ -686,6 +688,8 @@ const da: Catalog = {
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: beskrivelserne af dine billeder sendes ingen steder hen, og det er gratis. Den laver et kvadratisk billede på 384 × 384 pixel på et par minutter. Dens kørselsmiljø ({runtime}) kommer fra dette websted. Billedet, den laver, går videre som ethvert billede: til chattens model, hvis den læser billeder.',
   'od.consentImagesCpu':
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på processoren: beskrivelserne af dine billeder sendes ingen steder hen, og det er gratis. Den laver et kvadratisk billede på 512 × 512 pixel på et par minutter. Dens kørselsmiljø ({runtime}) kommer fra dette websted. Billedet, den laver, går videre som ethvert billede: til chattens model, hvis den læser billeder.',
+  'od.consentImages512':
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: beskrivelserne af dine billeder sendes ingen steder hen, og det er gratis. Den laver et kvadratisk billede på 512 × 512 pixel på et par minutter. Dens kørselsmiljø ({runtime}) kommer fra dette websted. Billedet, den laver, går videre som ethvert billede: til chattens model, hvis den læser billeder.',
   'od.consentSpeech':
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: dit klip og teksten, den læser, sendes ingen steder hen, og det er gratis. Den taler kun engelsk. Dens kørselsmiljø ({runtime}) kommer fra dette websted.',
   'od.consentSpeechMany':

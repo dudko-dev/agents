@@ -272,6 +272,8 @@ const fr: Catalog = {
     'Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 384 × 384 pixels et prend quelques minutes ; la discussion montre où elle en est, avec Arrêter.',
   'img.deviceNoteCpu':
     'Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 512 × 512 pixels et prend quelques minutes ; la discussion montre où elle en est, avec Arrêter.',
+  'img.deviceNote512':
+    'Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 512 × 512 pixels et prend quelques minutes ; la discussion montre où elle en est, avec Arrêter.',
   'img.deviceOffer':
     'Les images peuvent aussi être faites sur cet appareil, sans fournisseur et sans rien envoyer : téléchargez {model} ({size}) ci-dessous, puis choisissez « {option} » ci-dessus. Il fonctionne sur la puce graphique et prend quelques minutes par image.',
   'img.deviceModel': 'Modèle sur cet appareil',
@@ -715,6 +717,8 @@ const fr: Catalog = {
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 384 × 384 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
   'od.consentImagesCpu':
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur le processeur : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 512 × 512 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
+  'od.consentImages512':
+    '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 512 × 512 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
   'od.consentSpeech':
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : votre extrait et le texte qu’il lit ne sont envoyés nulle part, et c’est gratuit. Il ne parle qu’anglais. Son environnement d’exécution ({runtime}) vient de ce site.',
   'od.consentSpeechMany':
