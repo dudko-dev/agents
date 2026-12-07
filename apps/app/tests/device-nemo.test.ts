@@ -10,9 +10,13 @@ import {
   sttLanguage,
 } from '../src/device-models/models.ts'
 import {
+  CANARY_MAX_TOKENS,
   TDT_DURATIONS,
   TDT_MAX_SYMBOLS,
+  loadCanary,
   loadTdt,
+  melFilters,
+  nemoFeatures,
   nemoText,
   nemoVocab,
   tdtGreedy,
@@ -219,7 +223,6 @@ describe('Parakeet TDT 0.6B v3: the catalogue and the worker', () => {
     for (const f of m.files) assert.match(f.sha256, /^[0-9a-f]{64}$/, f.path)
     assert.equal(modelBytes(m), 670_619_803)
     assert.ok(DEVICE_STT_MODELS.includes(m.id))
-    assert.deepEqual(NEMO_ARCHS, ['parakeet-tdt'])
     // Every part names one of its pinned files.
     for (const path of Object.values(m.nemoParts ?? {}))
       assert.ok(
@@ -263,5 +266,146 @@ describe('Parakeet TDT 0.6B v3: the catalogue and the worker', () => {
       /ort: \(\) => import\('onnxruntime-web\/webgpu'\)/,
     )
     assert.doesNotMatch(src('device-models/nemo.ts'), /fetch\(|import\(/)
+  })
+})
+
+describe('Canary 1B v2: the features made here, the decoder loop (nemo.ts)', () => {
+  test("nemoFeatures: the numbers of onnx-asr's nemo128.onnx (recorded), edges included", () => {
+    const fx = JSON.parse(
+      readFileSync(new URL('./fixtures/device-nemo/nemo128.json', import.meta.url), 'utf8'),
+    ) as { frames: number; at: number[]; values: number[] }
+    const n = 8000
+    const x = new Float32Array(n)
+    let seed = 12345
+    const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648 - 0.5
+    for (let i = 0; i < n; i++)
+      x[i] =
+        0.3 * Math.sin((2 * Math.PI * 440 * i) / 16000) +
+        0.2 * Math.sin((2 * Math.PI * 1830 * i) / 16000) * (i / n) +
+        0.05 * rnd()
+    const f = nemoFeatures(x)
+    assert.equal(f.frames, fx.frames)
+    let k = 0
+    let worst = 0
+    for (let b = 0; b < 128; b++)
+      for (const t of fx.at)
+        worst = Math.max(worst, Math.abs(f.data[b * f.frames + t]! - fx.values[k++]!))
+    assert.ok(worst < 2e-3, `worst ${worst}`)
+  })
+
+  test('the mel filters: 128 Slaney bands over 257 bins, each a triangle', () => {
+    const bank = melFilters()
+    assert.equal(bank.length, 128)
+    assert.equal(bank[0]!.length, 257)
+    for (const f of bank) assert.ok(f.some((v) => v > 0))
+  })
+
+  const vocab = [
+    '<unk>',
+    '<|endoftext|>',
+    '<|startofcontext|>',
+    '<|startoftranscript|>',
+    '<|emo:undefined|>',
+    '<|en|>',
+    '<|ru|>',
+    '<|pnc|>',
+    '<|noitn|>',
+    '<|notimestamp|>',
+    '<|nodiarize|>',
+    '▁hi',
+    '▁there',
+  ]
+  const canary = (answers: number[], frames = 3) => {
+    const calls: Record<string, T>[] = []
+    let n = 0
+    const tr = loadCanary(
+      ort,
+      {
+        encoder: {
+          run: async () => ({
+            encoder_embeddings: new T('float32', new Float32Array(frames * 1024), [
+              1,
+              frames,
+              1024,
+            ]),
+            encoder_mask: new T('int64', new BigInt64Array(frames).fill(1n), [1, frames]),
+          }),
+        } as OrtSession,
+        decoder: {
+          run: async (f: Record<string, unknown>) => {
+            calls.push(f as Record<string, T>)
+            const ids = f.input_ids as T
+            const len = ids.dims[1]!
+            const logits = new Float32Array(len * vocab.length)
+            logits[(len - 1) * vocab.length + (answers[n++] ?? 1)] = 1
+            const mems = (f.decoder_mems as T).dims[2]!
+            return {
+              logits: new T('float32', logits, [1, len, vocab.length]),
+              decoder_hidden_states: new T('float32', new Float32Array(10 * (mems + len) * 1024), [
+                10,
+                1,
+                mems + len,
+                1024,
+              ]),
+            }
+          },
+        } as OrtSession,
+      },
+      vocab,
+    )
+    return { tr, calls }
+  }
+
+  test("the prompt in the language given (Canary 2's), then one token at a time on its memories, until the end", async () => {
+    const { tr, calls } = canary([11, 12, 1])
+    assert.equal(await tr.run(new Float32Array(16_000), 'ru'), 'hi there')
+    assert.deepEqual(
+      [...(calls[0]!.input_ids!.data as BigInt64Array)].map(Number),
+      [2, 3, 4, 6, 6, 7, 8, 9, 10],
+    )
+    assert.deepEqual(calls[0]!.decoder_mems!.dims, [10, 1, 0, 1024])
+    assert.deepEqual([...(calls[1]!.input_ids!.data as BigInt64Array)].map(Number), [11])
+    assert.deepEqual(calls[1]!.decoder_mems!.dims, [10, 1, 9, 1024])
+    assert.deepEqual(calls[2]!.decoder_mems!.dims, [10, 1, 10, 1024])
+    assert.equal(calls.length, 3)
+  })
+
+  test('no language: English; a language it lacks in its vocabulary is refused', async () => {
+    const { tr, calls } = canary([1])
+    await tr.run(new Float32Array(16_000))
+    assert.equal(Number((calls[0]!.input_ids!.data as BigInt64Array)[3]), 5)
+    await assert.rejects(canary([1]).tr.run(new Float32Array(16_000), 'xx'), /no <\|xx\|>/)
+  })
+
+  test(`at most ${CANARY_MAX_TOKENS} tokens a piece`, async () => {
+    const { tr, calls } = canary(Array.from({ length: 5000 }, () => 11))
+    await tr.run(new Float32Array(16_000), 'en')
+    assert.equal(calls.length, CANARY_MAX_TOKENS)
+  })
+
+  test('the catalogue: pinned, CC-BY with its attribution, 8-bit on WebAssembly, told the language', () => {
+    const m = DEVICE_MODELS['canary-1b-v2']
+    assert.equal(m.repo, 'istupakov/canary-1b-v2-onnx')
+    assert.match(m.revision, /^[0-9a-f]{40}$/)
+    assert.equal(m.license, 'CC-BY-4.0')
+    assert.match(m.attribution ?? '', /Canary 1B v2 by NVIDIA, CC-BY-4.0.*istupakov/)
+    assert.equal(m.device, 'wasm')
+    assert.equal(m.arch, 'canary')
+    for (const f of m.files) assert.match(f.sha256, /^[0-9a-f]{64}$/, f.path)
+    assert.equal(modelBytes(m), 1_029_326_602)
+    assert.deepEqual(NEMO_ARCHS, ['parakeet-tdt', 'canary'])
+    for (const path of Object.values(m.nemoParts ?? {}))
+      assert.ok(
+        m.files.some((f) => f.path === path),
+        path,
+      )
+    assert.equal(m.languages?.length, 25)
+    assert.deepEqual(sttHears(m.id, 'ru'), { kind: 'given', language: 'ru' })
+    assert.deepEqual(sttHears(m.id, 'ja'), { kind: 'given', language: 'en' })
+    assert.equal(sttLanguage(m.id, 'pt-BR'), 'pt')
+    assert.match(
+      src('device-models/worker-main.ts'),
+      /if \(m\.arch === 'canary'\)\s+return loadCanary\(/,
+    )
   })
 })

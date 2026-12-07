@@ -168,12 +168,13 @@ export type SttArch =
   | 'moonshine'
   | 'parakeet-ctc'
   | 'parakeet-tdt'
+  | 'canary'
   | 'cohere-asr'
   | 'granite-speech'
   | 'voxtral-realtime'
 
 /** The architectures the app's own adapter runs on onnxruntime-web itself (`nemo.ts`). */
-export const NEMO_ARCHS: readonly SttArch[] = ['parakeet-tdt']
+export const NEMO_ARCHS: readonly SttArch[] = ['parakeet-tdt', 'canary']
 
 export const DEVICE_MODEL_IDS = [
   'multilingual-e5-small',
@@ -184,6 +185,7 @@ export const DEVICE_MODEL_IDS = [
   'moonshine-base',
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
+  'canary-1b-v2',
   'cohere-transcribe',
   'granite-speech-2b',
   'voxtral-mini-realtime',
@@ -555,6 +557,84 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
       preprocessor: 'nemo128.onnx',
       encoder: 'encoder-model.int8.onnx',
       decoder_joint: 'decoder_joint-model.int8.onnx',
+      vocab: 'vocab.txt',
+    },
+    languages: [
+      'bg',
+      'hr',
+      'cs',
+      'da',
+      'nl',
+      'en',
+      'et',
+      'fi',
+      'fr',
+      'de',
+      'el',
+      'hu',
+      'it',
+      'lv',
+      'lt',
+      'mt',
+      'pl',
+      'pt',
+      'ro',
+      'sk',
+      'sl',
+      'es',
+      'sv',
+      'ru',
+      'uk',
+    ],
+  },
+  /**
+   * Speech to text in 25 European languages, told the language: NVIDIA's Canary 1B v2 (a
+   * FastConformer encoder and a Transformer decoder; punctuation and capitals), istupakov's ONNX for
+   * onnx-asr - the 8-bit encoder and decoder, 981.6 MB on WebAssembly. Its repository ships no
+   * preprocessor: the log-mel features are made by the app (`nemoFeatures`, held to onnx-asr's
+   * `nemo128.onnx`). transformers.js 4.3.2 has no Canary class: the app's own adapter (`nemo.ts`,
+   * `loadCanary`) on onnxruntime-web itself. CC-BY-4.0, its attribution said. Ran FOR REAL in Node
+   * (onnxruntime-node, these pinned files, one thread): the JFK clip in 5 s and a Russian sentence,
+   * word for word.
+   */
+  'canary-1b-v2': {
+    id: 'canary-1b-v2',
+    kind: 'transcription',
+    label: 'Canary 1B v2',
+    repo: 'istupakov/canary-1b-v2-onnx',
+    revision: '5ebc1520cef7b6b318b3526ad17adbfe00bc1bfc',
+    license: 'CC-BY-4.0',
+    licenseUrl: 'https://huggingface.co/nvidia/canary-1b-v2',
+    attribution:
+      'Canary 1B v2 by NVIDIA, CC-BY-4.0 (creativecommons.org/licenses/by/4.0); converted to ONNX and quantized to 8 bits by istupakov',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 68,
+        sha256: 'f90ace8e35326dcd47c7330b230644fa0835083ed1e89e2f59aa08ba10d74f54',
+      },
+      {
+        path: 'vocab.txt',
+        bytes: 208_022,
+        sha256: '2c9efe6104fd29522ea27ce0e3aef5d37c690af4e5a4232e643e23ca403ffea3',
+      },
+      {
+        path: 'encoder-model.int8.onnx',
+        bytes: 859_078_138,
+        sha256: '6d96e9945898e5ace48f4efecd459ca1df81859730be27b8af6b197639403ee1',
+      },
+      {
+        path: 'decoder-model.int8.onnx',
+        bytes: 170_040_374,
+        sha256: '52d83aa7aad41fbbe4f9dfcd341d784735a6eb4c6eb0d3290fc27a0d8ac39abf',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+    arch: 'canary',
+    nemoParts: {
+      encoder: 'encoder-model.int8.onnx',
+      decoder: 'decoder-model.int8.onnx',
       vocab: 'vocab.txt',
     },
     languages: [
@@ -1556,6 +1636,7 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'moonshine-base',
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
+  'canary-1b-v2',
   'cohere-transcribe',
   'granite-speech-2b',
   'voxtral-mini-realtime',
@@ -1719,6 +1800,8 @@ const TRANSCRIBE_BOUNDS: Partial<Record<DeviceModelId, readonly [number, number]
   'parakeet-ctc-0.6b': [90_000, 10_000],
   // The same size of encoder, then a loop of small steps.
   'parakeet-tdt-0.6b-v3': [90_000, 10_000],
+  // A bigger encoder, then the decoder token by token.
+  'canary-1b-v2': [120_000, 15_000],
   'cohere-transcribe': [180_000, 6_000],
   'granite-speech-2b': [180_000, 6_000],
   'voxtral-mini-realtime': [240_000, 8_000],
@@ -1733,8 +1816,9 @@ export const sttLanguage = (id: DeviceModelId, locale: string): string | undefin
   const m = DEVICE_MODELS[id]
   const arch = m.arch ?? 'whisper'
   if (arch === 'whisper') return whisperLanguage(locale)
-  // Cohere is given the language and has no detection: the app's, when it is one of its own.
-  if (arch === 'cohere-asr') {
+  // Cohere and Canary are given the language and have no detection: the app's, when it is one of
+  // their own.
+  if (arch === 'cohere-asr' || arch === 'canary') {
     const code = locale.toLowerCase().split(/[-_]/)[0]
     return m.languages?.includes(code) ? code : 'en'
   }

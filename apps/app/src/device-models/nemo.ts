@@ -174,3 +174,214 @@ export const loadTdt = (ort: Ort, s: TdtSessions, vocab: readonly string[]): Tra
     },
   }
 }
+
+/**
+ * NeMo's log-mel features as its 128-band preprocessor makes them (the same numbers as onnx-asr's
+ * `nemo128.onnx`; `tests/device-nemo.test.ts` holds them to it on a recorded clip): pre-emphasis
+ * 0.97, a centred STFT (512 points, a 400-sample symmetric Hann window, hop 160, reflected at the
+ * edges), the
+ * power spectrum, 128 Slaney mel bands (0-8 kHz), log(x + 2^-24), then each band normalised over
+ * the clip (mean 0, the unbiased deviation + 1e-5). For a model whose repository ships no
+ * preprocessor (Canary). Channels first: `data[band * frames + t]`.
+ */
+export const NEMO_MEL = {
+  rate: 16_000,
+  nFft: 512,
+  win: 400,
+  hop: 160,
+  bands: 128,
+  preemph: 0.97,
+  logGuard: 2 ** -24,
+  stdGuard: 1e-5,
+} as const
+
+const hzToMel = (hz: number): number => {
+  // Slaney: linear below 1 kHz, logarithmic above.
+  const fSp = 200 / 3
+  const minLogHz = 1000
+  const minLogMel = minLogHz / fSp
+  const logStep = Math.log(6.4) / 27
+  return hz < minLogHz ? hz / fSp : minLogMel + Math.log(hz / minLogHz) / logStep
+}
+const melToHz = (mel: number): number => {
+  const fSp = 200 / 3
+  const minLogHz = 1000
+  const minLogMel = minLogHz / fSp
+  const logStep = Math.log(6.4) / 27
+  return mel < minLogMel ? fSp * mel : minLogHz * Math.exp(logStep * (mel - minLogMel))
+}
+
+let filters: Float32Array[] | undefined
+/** The mel filter bank (librosa's `mel(sr=16000, n_fft=512, n_mels=128)`, Slaney-normalised). */
+export const melFilters = (): Float32Array[] => {
+  if (filters) return filters
+  const { rate, nFft, bands } = NEMO_MEL
+  const bins = nFft / 2 + 1
+  const fft = Array.from({ length: bins }, (_, i) => (i * rate) / nFft)
+  const lo = hzToMel(0)
+  const hi = hzToMel(rate / 2)
+  const pts = Array.from({ length: bands + 2 }, (_, i) =>
+    melToHz(lo + ((hi - lo) * i) / (bands + 1)),
+  )
+  filters = Array.from({ length: bands }, (_, b) => {
+    const f = new Float32Array(bins)
+    const enorm = 2 / (pts[b + 2]! - pts[b]!)
+    for (let k = 0; k < bins; k++) {
+      const down = (fft[k]! - pts[b]!) / (pts[b + 1]! - pts[b]!)
+      const up = (pts[b + 2]! - fft[k]!) / (pts[b + 2]! - pts[b + 1]!)
+      f[k] = Math.max(0, Math.min(down, up)) * enorm
+    }
+    return f
+  })
+  return filters
+}
+
+/** An in-place radix-2 FFT of `re` / `im` (length a power of two). */
+const fftInPlace = (re: Float64Array, im: Float64Array): void => {
+  const n = re.length
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1
+    for (; j & bit; bit >>= 1) j ^= bit
+    j ^= bit
+    if (i < j) {
+      ;[re[i], re[j]] = [re[j]!, re[i]!]
+      ;[im[i], im[j]] = [im[j]!, im[i]!]
+    }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const ang = (-2 * Math.PI) / len
+    for (let i = 0; i < n; i += len)
+      for (let k = 0; k < len / 2; k++) {
+        const wr = Math.cos(ang * k)
+        const wi = Math.sin(ang * k)
+        const a = i + k
+        const b = a + len / 2
+        const xr = re[b]! * wr - im[b]! * wi
+        const xi = re[b]! * wi + im[b]! * wr
+        re[b] = re[a]! - xr
+        im[b] = im[a]! - xi
+        re[a] = re[a]! + xr
+        im[a] = im[a]! + xi
+      }
+  }
+}
+
+export const nemoFeatures = (samples: Float32Array): { data: Float32Array; frames: number } => {
+  const { nFft, win, hop, bands, preemph, logGuard, stdGuard } = NEMO_MEL
+  const n = samples.length
+  const x = new Float64Array(n)
+  for (let i = 0; i < n; i++) x[i] = i === 0 ? samples[0]! : samples[i]! - preemph * samples[i - 1]!
+  const frames = Math.floor(n / hop) + 1
+  // The window, symmetric, centred inside the FFT's length.
+  const w = new Float64Array(nFft)
+  const off = (nFft - win) / 2
+  for (let i = 0; i < win; i++) w[off + i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (win - 1))
+  const bank = melFilters()
+  const bins = nFft / 2 + 1
+  const data = new Float32Array(bands * frames)
+  const re = new Float64Array(nFft)
+  const im = new Float64Array(nFft)
+  for (let t = 0; t < frames; t++) {
+    const start = t * hop - nFft / 2
+    for (let i = 0; i < nFft; i++) {
+      const at = start + i
+      const j = at < 0 ? -at : at >= n ? 2 * n - 2 - at : at
+      re[i] = j >= 0 && j < n ? x[j]! * w[i]! : 0
+      im[i] = 0
+    }
+    fftInPlace(re, im)
+    for (let b = 0; b < bands; b++) {
+      const f = bank[b]!
+      let e = 0
+      for (let k = 0; k < bins; k++) if (f[k]) e += f[k]! * (re[k]! * re[k]! + im[k]! * im[k]!)
+      data[b * frames + t] = Math.log(e + logGuard)
+    }
+  }
+  // Each band normalised over the clip's frames.
+  const valid = frames
+  for (let b = 0; b < bands; b++) {
+    let mean = 0
+    for (let t = 0; t < valid; t++) mean += data[b * frames + t]!
+    mean /= valid
+    let v = 0
+    for (let t = 0; t < valid; t++) v += (data[b * frames + t]! - mean) ** 2
+    const std = Math.sqrt(v / Math.max(1, valid - 1)) + stdGuard
+    for (let t = 0; t < frames; t++)
+      data[b * frames + t] = t < valid ? (data[b * frames + t]! - mean) / std : 0
+  }
+  return { data, frames }
+}
+
+/** Canary 2's task prompt: transcribe in the given language, punctuated, no timestamps. */
+export const canaryPrompt = (language: string): string[] => [
+  '<|startofcontext|>',
+  '<|startoftranscript|>',
+  '<|emo:undefined|>',
+  `<|${language}|>`,
+  `<|${language}|>`,
+  '<|pnc|>',
+  '<|noitn|>',
+  '<|notimestamp|>',
+  '<|nodiarize|>',
+]
+/** At most this many tokens a piece writes (onnx-asr's bound for the whole sequence). */
+export const CANARY_MAX_TOKENS = 1_024
+
+/** The sessions of a Canary model, by their part. */
+export interface CanarySessions {
+  encoder: OrtSession
+  decoder: OrtSession
+}
+
+/**
+ * A Canary transcriber (an attention encoder-decoder): the features made here (`nemoFeatures`),
+ * the encoder once, then the decoder token by token on its own memories, greedy, until
+ * `<|endoftext|>`. `language`: one of its languages (`sttLanguage`), else English.
+ */
+export const loadCanary = (ort: Ort, s: CanarySessions, vocab: readonly string[]): Transcriber => {
+  const ids = new Map(vocab.map((t, i) => [t, i] as const))
+  const idOf = (t: string): number => {
+    const id = ids.get(t)
+    if (id === undefined) throw new Error(`no ${t}`)
+    return id
+  }
+  const eos = idOf('<|endoftext|>')
+  const piece = async (samples: Float32Array, language: string): Promise<number[]> => {
+    if (samples.length === 0) return []
+    const prompt = canaryPrompt(language).map(idOf)
+    const f = nemoFeatures(samples)
+    const enc = await s.encoder.run({
+      audio_signal: new ort.Tensor('float32', f.data, [1, NEMO_MEL.bands, f.frames]),
+      length: new ort.Tensor('int64', BigInt64Array.of(BigInt(f.frames)), [1]),
+    })
+    let mems: OrtTensor = { data: new Float32Array(0), dims: [10, 1, 0, 1024] }
+    let input = prompt
+    const out: number[] = []
+    while (out.length < CANARY_MAX_TOKENS) {
+      const r = await s.decoder.run({
+        input_ids: new ort.Tensor('int64', BigInt64Array.from(input, BigInt), [1, input.length]),
+        encoder_embeddings: enc.encoder_embeddings,
+        encoder_mask: enc.encoder_mask,
+        decoder_mems: new ort.Tensor('float32', f32(mems), mems.dims),
+      })
+      const [, len, size] = r.logits.dims
+      const next = argmax(r.logits.data as ArrayLike<number>, (len - 1) * size, len * size)
+      if (next === eos) break
+      out.push(next)
+      mems = r.decoder_hidden_states
+      input = [next]
+    }
+    return out
+  }
+  return {
+    run: async (samples, language) => {
+      const texts: string[] = []
+      for (const p of piecesOf(samples))
+        texts.push(nemoText(vocab, await piece(p, language ?? 'en')))
+      return texts.filter(Boolean).join(' ')
+    },
+    dispose: async () => {
+      await Promise.all(Object.values(s).map((x: OrtSession) => x.release?.()))
+    },
+  }
+}
