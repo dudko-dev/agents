@@ -126,7 +126,13 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   from the record, the swarm's `graphEditDecision`, an applied edit recorded as the next version; a
   retried pause answered from the record), turns a failed visit into `{ failed }`, and writes no
   turn markers of its own. `pipelineNode` with `orchestrated` runs `runOrchestratedNode`, never
-  parks. Security boundary: a node runs only if it matches (canonicalJson) a version recorded for
+  parks. `SESSION_MODE=auto` (`options.mode: 'auto'`, swarm-shared's `choosesMode`): behind
+  `PATCH_AUTO_MODE`, consulted only by such a session for a fresh turn - the activity
+  `orchestratorChoose` (swarm-shared's `chooseTurnMode` over the core's `chooseMode`) records the
+  choice as the turn.started marker's `mode` (written once; a retry reads it back) and returns it;
+  the workflow then runs `orchestratedTurn` or `runTurn` and adds the choice's usage to a completed
+  turn (`tests/orchestrator.test.ts`, `tests/integration/orchestrator-auto.test.ts`: both modes and
+  a replay of the session's history). Security boundary: a node runs only if it matches (canonicalJson) a version recorded for
   its session and turn, and its agent is `orchestratedNodeConfig` (the worker's config narrowed:
   nothing named = no tool, a name the agent lacks or another model refused, a tier = the agent's
   tier, an ask a denial) - the rules are swarm-shared's `orchestrator-host.ts` (shared with the
@@ -161,7 +167,7 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   `pipeline-state.ts` (the `pipeline` workflow's pure logic: the abort latch, the stream log, node
   input / output, outcomes), `answers.ts` (the answer checks per kind, gateway + workflows).
 - `src/activities.ts` (`runTurn`, `runSubagent`, `pipelineDefinition`, `runPipelineNode`,
-  `orchestratorPlan`, `orchestratorRevise`, `runOrchestratedNode`,
+  `orchestratorChoose`, `orchestratorPlan`, `orchestratorRevise`, `runOrchestratedNode`,
   `endTurn`, `writeMarkers`, `writeStream`, `planTurn`, `runIdOf`), `lease.ts` (the heartbeat
   lease, its fence and the turn scope), `subagents.ts` (SUBAGENTS: the tools, `dispatch`, the child
   and session agent configs), `child-ask.ts` (CHILD_ASK: a child agent's `onRequest`),

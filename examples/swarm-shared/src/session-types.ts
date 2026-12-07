@@ -73,12 +73,27 @@ export interface ISessionOptions {
   pipelineMaxPerRound?: number
   pipelineMaxPerSession?: number
   // 'orchestrator': each turn is laid out as a graph of agents and run as one (orchestrator-state.ts,
-  // "Orchestrator mode" in examples/swarm/README.md). Absent: the plan mode, as before - a session
-  // started without it never takes the orchestrator's path.
+  // "Orchestrator mode" in examples/swarm/README.md). 'auto': each fresh turn asks first which of
+  // the two it is (the core's `agent.chooseMode`, recorded once per turn - ITurnModeChoice). Absent:
+  // the plan mode, as before - a session started without it never takes the orchestrator's path.
   mode?: SessionMode
 }
 
-export type SessionMode = 'plan' | 'orchestrator'
+export type SessionMode = 'plan' | 'orchestrator' | 'auto'
+
+// SESSION_MODE=auto: what one turn's mode choice decided (the core's `agent.chooseMode`), RECORDED
+// once per turn before anything of the turn runs - a retry, a replay or a second worker reads the
+// record and never decides again. It is also the `mode` of the turn's `turn.started` marker on the
+// stream, and its usage is the turn's (added to what the turn spent).
+export interface ITurnModeChoice {
+  mode: 'plan' | 'orchestrator'
+  // Who decided: the decision model, the language model, or neither (everything failed: plan).
+  by: 'decision-model' | 'model' | 'fallback'
+  reason: string
+  usage: IUsage
+  // The core's `decision` event, when the decision model was asked (accepted or not).
+  decision?: Record<string, unknown>
+}
 
 // What one turn is given. `answers`: a parked turn goes on with the answers to every item it waits
 // for (the activity resumes its run with them). `subagents` / `pipelines`: how many static

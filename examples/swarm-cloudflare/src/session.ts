@@ -31,7 +31,9 @@ import {
   graphTurnOutcomeOf,
   graphWorkflowIdOf,
   initialChildWait,
+  choosesMode,
   isOrchestrated,
+  sumUsage,
   orchestratedPipelineInput,
   initialState,
   pipelineFinished,
@@ -62,7 +64,7 @@ import {
   type TurnOutcome,
 } from 'swarm-shared/workflow'
 import { pipelineWorkflowIdOf, subagentWorkflowIdOf } from 'swarm-shared/workflow'
-import type { IGraphVersion, IParkedRow } from 'swarm-shared'
+import type { IGraphVersion, IParkedRow, ITurnModeChoice } from 'swarm-shared'
 import type { IUsage } from '@dudko.dev/agent'
 import type { PipelineDefinition } from '@dudko.dev/agent/pipeline-engine'
 import {
@@ -112,6 +114,9 @@ export interface ITurnParams {
   // (step `plan`); a graph runs as a pipeline child and the instance waits for GRAPH_DONE_EVENT.
   // Fixed when the instance is created, so a replay names the same steps.
   orchestrated?: true
+  // SESSION_MODE=auto (a fresh turn): the instance asks first which mode the turn runs in (step
+  // `mode`, the choice recorded in the object); 'orchestrator' then goes on as `orchestrated`.
+  auto?: true
 }
 
 // A child's Workflow instance: its session and its workflow id (swarm-shared's naming).
@@ -535,6 +540,7 @@ export class SessionCore {
               maxTurnAttempts: state.options.maxTurnAttempts,
             },
             ...(isOrchestrated(state.options) ? { orchestrated: true as const } : {}),
+            ...(choosesMode(state.options) ? { auto: true as const } : {}),
           }
           this.effect({
             kind: 'create',
@@ -655,6 +661,12 @@ export class SessionCore {
       if (!input) return { applied: 'gone' }
       this.markApplied(scope, k, outcome.status)
       const now = this.now()
+      // SESSION_MODE=auto: what the turn's mode choice cost is the turn's (a graph's turn adds it
+      // with the plan's usage instead, finishGraph).
+      const chosen = getBlob<ITurnModeChoice>(this.sql, `mode:${turn}`)
+      if (outcome.status === 'completed' && chosen) {
+        outcome = { ...outcome, usage: sumUsage(chosen.usage, outcome.usage) }
+      }
       finishTurn(s.state, input, outcome, now)
       if (outcome.status === 'parked') {
         this.recordTurnPark(s.meta.sessionId, turn, outcome.runId, outcome.requests)
@@ -1081,6 +1093,24 @@ export class SessionCore {
       if (on) return on
       putBlob(this.sql, key, row)
       return row
+    })
+  }
+
+  // SESSION_MODE=auto: a turn's mode choice (blob `mode:<turn>`), recorded once: a retried
+  // record returns what is on record.
+  turnMode(turn: number): ITurnModeChoice | null {
+    if (!this.tables()) return null
+    return getBlob<ITurnModeChoice>(this.sql, `mode:${turn}`) ?? null
+  }
+
+  recordTurnMode(turn: number, choice: ITurnModeChoice): ITurnModeChoice | null {
+    return this.tx(() => {
+      if (!this.tables()) return null
+      const key = `mode:${turn}`
+      const on = getBlob<ITurnModeChoice>(this.sql, key)
+      if (on) return on
+      putBlob(this.sql, key, choice)
+      return choice
     })
   }
 

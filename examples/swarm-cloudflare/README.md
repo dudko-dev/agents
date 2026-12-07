@@ -353,6 +353,14 @@ how they run here:
   version recorded for its session and turn, on the agent's own config narrowed to it (no tool
   named = none; an ask is a denial). The graph's events are in the session's stream, in the turn;
   the graph's answer is the turn's.
+- **Auto** - `SESSION_MODE=auto` (the semantics are
+  [examples/swarm's](../swarm/README.md#auto-a-graph-only-when-the-turn-is-worth-one)): a fresh
+  turn's instance runs a step `mode` first - the core's `chooseMode` (the agent's decision model
+  first when it has one, else its language model's triage; the plan mode when both fail) - and
+  records the answer in the session's object (`mode:<turn>`, written once) and as the turn's
+  `turn.started` marker's `mode` (`{ mode, by, reason, usage, decision? }`). `orchestrator`: the
+  steps above; `plan`: its `phase 0`. The step's result is cached by the engine, so a replay never
+  asks again; the choice's usage is the turn's.
 
 ## What happens on a crash
 
@@ -498,7 +506,7 @@ fails the request with the variable's name in the log (`/readyz` answers `down`)
 | `SESSION_MAX_QUEUED_MESSAGES` | `50` | |
 | `SUBAGENT_MAX_PER_ROUND` / `SUBAGENT_MAX_PER_SESSION` | `4` / `50` | |
 | `PIPELINE_MAX_PER_ROUND` / `PIPELINE_MAX_PER_SESSION` | `2` / `20` | |
-| `SESSION_MODE` | `plan` | `orchestrator`: each turn runs as a graph of agents (Orchestrator mode, above) |
+| `SESSION_MODE` | `plan` | `orchestrator`: each turn runs as a graph of agents (Orchestrator mode, above); `auto`: each turn asks first whether it is worth a graph - the decision model when the agent has one, else its language model (Auto, above) |
 
 **The steps**
 

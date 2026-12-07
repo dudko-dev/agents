@@ -60,8 +60,10 @@ import {
   type SubagentOutcome,
   type TurnOutcome,
   type TurnResult,
+  sumUsage,
 } from 'swarm-shared/workflow'
 import {
+  chooseTurnMode,
   createSteering,
   GraphRefused,
   orchestratedNodeInput,
@@ -70,6 +72,7 @@ import {
   untrustedOf,
   type IGraphVersion,
   type ITurnGraphStore,
+  type ITurnModeChoice,
   type IUserMessage,
 } from 'swarm-shared'
 import type { IAgentSetup } from './agent-config.ts'
@@ -162,6 +165,9 @@ export interface ISessionPort {
   graphVersion: (turn: number, version: number) => Promise<IGraphVersion | undefined>
   recordGraph: (turn: number, row: IGraphVersion) => Promise<IGraphVersion>
   startGraph: (turn: number, plan: { usage: IUsage }) => Promise<{ started: boolean }>
+  // SESSION_MODE=auto: a turn's recorded mode choice.
+  turnMode: (turn: number) => Promise<ITurnModeChoice | undefined>
+  recordTurnMode: (turn: number, choice: ITurnModeChoice) => Promise<ITurnModeChoice>
 }
 
 export interface IStepDeps {
@@ -984,7 +990,14 @@ export const runTurnPhase = async (
   const input = phase.input
   // The Orchestrator mode: the plan first (a graph recorded as version 1 runs as the turn's
   // pipeline child - the turn's outcome is the graph's); no graph: the turn as any turn.
-  if (phase.orchestrated) {
+  // SESSION_MODE=auto: the turn's mode first (recorded once; a later attempt reads the record).
+  let orchestrated = phase.orchestrated === true
+  if (phase.auto) {
+    const chosen = await chooseModeTurn(deps, sessionId, turn, input, recordedOnly)
+    if (chosen === 'unrecorded') return { status: 'unrecorded' }
+    orchestrated = chosen === 'orchestrator'
+  }
+  if (orchestrated) {
     const planned = await planGraphTurn(deps, sessionId, turn, input, recordedOnly)
     if (planned !== 'plain') return { status: planned }
   }
@@ -1278,6 +1291,46 @@ export const withSessionAgent = async <T>(
   }
 }
 
+// SESSION_MODE=auto: one turn's mode (swarm-shared's chooseTurnMode: the core's chooseMode - the
+// session agent's decision model first, then its language model, 'plan' when both fail), RECORDED
+// in the session before it is used, and the turn.started marker written with it (`mode`). A later
+// attempt of the phase reads the record and asks nothing; one that may only report what is on
+// record asks nothing either (`unrecorded` without a record).
+const chooseModeTurn = async (
+  deps: IStepDeps,
+  sessionId: string,
+  turn: number,
+  input: { input: string; history: IConversationTurn[]; messageIds: string[] },
+  recordedOnly: boolean,
+): Promise<'plan' | 'orchestrator' | 'unrecorded'> => {
+  const port = deps.port(sessionId)
+  const on = await port.turnMode(turn)
+  if (!on && recordedOnly) return 'unrecorded'
+  const choice =
+    on ??
+    (await refusingGraph(() =>
+      withSessionAgent(deps, (agent) =>
+        chooseTurnMode({
+          store: {
+            recorded: () => port.turnMode(turn),
+            record: (c) => port.recordTurnMode(turn, c),
+          },
+          choose: (options) => agent.chooseMode(options),
+          input: input.input,
+          history: input.history,
+        }),
+      ),
+    ))
+  if (!recordedOnly) {
+    await port.started(sessionId, turn, {
+      messageIds: input.messageIds,
+      input: input.input,
+      mode: choice,
+    })
+  }
+  return choice.mode
+}
+
 // An orchestrated turn's plan (swarm-shared's planOrchestratedTurn): the core's planGraph, a graph
 // checked and recorded as version 1, then started as the turn's pipeline child (once) - `graph`;
 // no graph - `plain` (the turn runs as any turn). An attempt that may only report what is on
@@ -1312,7 +1365,11 @@ const planGraphTurn = async (
     ),
   )
   if (plan.kind !== 'graph') return 'plain'
-  const { started } = await port.startGraph(turn, { usage: plan.usage })
+  // SESSION_MODE=auto: the graph's turn carries what its mode choice cost too.
+  const chosen = await port.turnMode(turn)
+  const { started } = await port.startGraph(turn, {
+    usage: chosen ? sumUsage(chosen.usage, plan.usage) : plan.usage,
+  })
   return started ? 'graph' : 'gone'
 }
 

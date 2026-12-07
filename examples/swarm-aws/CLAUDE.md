@@ -141,6 +141,14 @@ it out). No version bumps, no CHANGELOG.
 - **A pipeline's replay is a function of its log** (`pipeline-run.ts`). An orchestrated graph's
   editor answers are part of that log: each pause's is asked by the first replay that reaches it
   without one and recorded once (`recordRevision`); every replay then takes the one on record.
+- **Auto** (`SESSION_MODE=auto`, swarm-shared's `choosesMode` / `chooseTurnMode`): the meta
+  carries `auto` (fixed at create), the turn's phase 0 says `auto`; `chooseModeTurn` records the
+  core's `chooseMode` answer as the blob `mode.<turn>` (written once) and writes the turn.started
+  marker with it, then the message runs `planGraphTurn` or the turn as any turn; a later message
+  reads the record (one that may only report what is on record asks nothing); `turnOutcome` adds
+  the choice's usage to a completed turn, `planGraphTurn` to the graph's plan usage.
+  `tests/orchestrator.test.ts` (the record, a second delivery, the fallback) and
+  `e2e/orchestrator-auto.test.ts` (both modes with the scripted model).
 - **Orchestrator mode** (`SESSION_MODE=orchestrator`; swarm-shared's `orchestrator-state.ts` and
   `orchestrator-host.ts` hold the rules - the security boundary): the session's meta carries
   `orchestrated` (fixed at create) and `graphTurn`; a turn's first message plans

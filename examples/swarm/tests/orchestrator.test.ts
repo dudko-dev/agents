@@ -13,6 +13,8 @@ import type {
   GraphEditProposal,
   GraphPlanResult,
   IAgentConfig,
+  IChooseModeOptions,
+  IModeChoice,
   IAgentRunOptions,
   IAgentRunResult,
   IGraphPlan,
@@ -197,6 +199,7 @@ const definitionOf = (g: IGraphPlan): PipelineDefinition => ({
 })
 
 interface IFake {
+  choose?: (o: IChooseModeOptions) => Promise<IModeChoice>
   plan?: (o: IPlanGraphOptions) => Promise<GraphPlanResult>
   propose?: (o: IProposeGraphEditOptions) => Promise<GraphEditProposal>
   config?: IAgentConfig
@@ -217,7 +220,11 @@ const setup = (f: IFake = {}) => {
       return JSON.parse(JSON.stringify(rows.get(k))) as IGraphVersionRow
     },
   }
-  const calls = { plan: [] as IPlanGraphOptions[], propose: [] as IProposeGraphEditOptions[] }
+  const calls = {
+    choose: [] as IChooseModeOptions[],
+    plan: [] as IPlanGraphOptions[],
+    propose: [] as IProposeGraphEditOptions[],
+  }
   const built: IAgentConfig[] = []
   const runInputs: string[] = []
   const batches: unknown[] = []
@@ -234,7 +241,27 @@ const setup = (f: IFake = {}) => {
     marker: async (m) => void markers.push(m),
     streamMarkers: async () => {},
     streamBatch: async (b) => void batches.push(b),
-    after: async () => [],
+    // The turn.started markers, as the stream has them: the first one of a turn is kept.
+    after: async (sessionId, after, limit) => {
+      const kept = new Map<number, { body: Record<string, unknown> }>()
+      for (const m of markers as {
+        kind: string
+        sessionId: string
+        turn: number
+        body: Record<string, unknown>
+      }[]) {
+        if (m.kind === 'started' && m.sessionId === sessionId && !kept.has(m.turn))
+          kept.set(m.turn, m)
+      }
+      return [...kept.entries()]
+        .filter(([turn]) => turn > after.turn || (turn === after.turn && after.attempt < 0))
+        .sort(([a], [b]) => a - b)
+        .slice(0, limit)
+        .map(([turn, m]) => ({
+          cursor: { turn, attempt: 0, seq: 0 },
+          json: JSON.stringify({ ...m.body, type: 'turn.started', turn }),
+        }))
+    },
   }
   const parked = {} as IParkedStore
   const activities = createActivities({
@@ -246,6 +273,11 @@ const setup = (f: IFake = {}) => {
     routeHeartbeatMs: 5,
     orchestrator: {
       agent: {
+        chooseMode: async (o) => {
+          calls.choose.push(o)
+          if (!f.choose) assert.fail('chooseMode is asked only in SESSION_MODE=auto')
+          return f.choose(o)
+        },
         planGraph: async (o) => {
           calls.plan.push(o)
           return f.plan ? f.plan(o) : { kind: 'empty', thought: '', usage }
@@ -622,4 +654,62 @@ test('runOrchestratedNode: the untrusted tools a visit called are reported', asy
     nodeInput(definitionOf(g).nodes[0]!),
   )
   assert.deepEqual(out.status === 'completed' ? out.untrusted : undefined, ['web_fetch'])
+})
+
+// --- SESSION_MODE=auto: the activity orchestratorChoose -------------------------------------------
+
+const choiceOf = (mode: 'plan' | 'orchestrator', by: IModeChoice['by'] = 'decision-model') =>
+  ({
+    mode,
+    planning: true,
+    reason: `${by} said ${mode}`,
+    by,
+    usage: { ...usage, decisionCalls: 1 },
+    events: [
+      { type: 'decision', point: 'triage', accepted: true, choice: 'graph', threshold: 0.8 },
+    ],
+  }) as unknown as IModeChoice
+
+test("orchestratorChoose: the core is asked once; the choice is the turn.started marker's mode", async () => {
+  const t = setup({ choose: async () => choiceOf('orchestrator') })
+  const out = await new MockActivityEnvironment().run(t.activities.orchestratorChoose, turnInput)
+  assert.equal(out.mode, 'orchestrator')
+  assert.equal(out.by, 'decision-model')
+  assert.equal(out.usage.decisionCalls, 1)
+  assert.equal((out.decision as { point: string }).point, 'triage')
+  assert.equal(t.calls.choose.length, 1)
+  assert.equal(t.calls.choose[0]?.input, turnInput.input)
+  assert.deepEqual(t.calls.choose[0]?.history, turnInput.history)
+  const marker = t.markers[0] as { kind: string; body: { mode: unknown; messageIds: string[] } }
+  assert.equal(marker.kind, 'started')
+  assert.deepEqual(marker.body.mode, out)
+  assert.deepEqual(marker.body.messageIds, ['m1'])
+  assert.equal(t.calls.plan.length, 0, 'choosing plans nothing')
+  // A retry of the activity answers from the record: the core is not asked again.
+  const again = await new MockActivityEnvironment().run(t.activities.orchestratorChoose, turnInput)
+  assert.deepEqual(again, out)
+  assert.equal(t.calls.choose.length, 1)
+})
+
+test('orchestratorChoose: the plan mode, and a core that fails, are recorded as plan', async () => {
+  const plain = setup({ choose: async () => choiceOf('plan', 'model') })
+  const out = await new MockActivityEnvironment().run(
+    plain.activities.orchestratorChoose,
+    turnInput,
+  )
+  assert.equal(out.mode, 'plan')
+  assert.equal(out.by, 'model')
+  const failing = setup({
+    choose: async () => {
+      throw new Error('no model')
+    },
+  })
+  const fell = await new MockActivityEnvironment().run(
+    failing.activities.orchestratorChoose,
+    turnInput,
+  )
+  assert.equal(fell.mode, 'plan')
+  assert.equal(fell.by, 'fallback')
+  assert.match(fell.reason, /no model/)
+  assert.deepEqual((failing.markers[0] as { body: { mode: unknown } }).body.mode, fell)
 })

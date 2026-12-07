@@ -219,9 +219,10 @@ test('apiConfig: CONTEXT_KEYS - none by default (a context is ignored), else the
   ])
 })
 
-test('SESSION_MODE: orchestrator is a session option; plan (the default) adds nothing', () => {
+test('SESSION_MODE: orchestrator and auto are session options; plan (the default) adds nothing', () => {
   assert.equal('mode' in sessionOptions({}), false, 'a session is started exactly as before')
   assert.equal('mode' in sessionOptions({ SESSION_MODE: 'plan' }), false)
   assert.equal(sessionOptions({ SESSION_MODE: 'orchestrator' }).mode, 'orchestrator')
-  assert.throws(() => sessionOptions({ SESSION_MODE: 'auto' }), /SESSION_MODE/)
+  assert.equal(sessionOptions({ SESSION_MODE: 'auto' }).mode, 'auto')
+  assert.throws(() => sessionOptions({ SESSION_MODE: 'graph' }), /SESSION_MODE/)
 })

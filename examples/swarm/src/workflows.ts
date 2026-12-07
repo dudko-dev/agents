@@ -77,6 +77,7 @@ import {
   initialGraphState,
   initialState,
   isAbortError,
+  choosesMode,
   isOrchestrated,
   nodeInputOf,
   nodeOutputOf,
@@ -117,6 +118,7 @@ import {
   graphMessageSignal,
   messageSignal,
   PATCH_CHILD_PARKING,
+  PATCH_AUTO_MODE,
   PATCH_ORCHESTRATOR,
   PATCH_PIPELINES,
   PATCH_SUBAGENTS,
@@ -197,7 +199,7 @@ export async function session(input: ISessionInput): Promise<ISessionView> {
   const state = initialState(input.sessionId, input.options, input.carry)
   const o = state.options
 
-  const { runTurn, orchestratorPlan } = proxyActivities<SwarmActivities>({
+  const { runTurn, orchestratorPlan, orchestratorChoose } = proxyActivities<SwarmActivities>({
     startToCloseTimeout: o.turnTimeoutMs,
     heartbeatTimeout: o.heartbeatTimeoutMs,
     // A stop waits until the run is really aborted: the next turn must not overlap it.
@@ -361,6 +363,15 @@ export async function session(input: ISessionInput): Promise<ISessionView> {
     }
   }
 
+  // SESSION_MODE=auto: the turn's mode first (an activity: its answer is in the history, and the
+  // activity records it - a retry or a replay never decides again), then the turn as that mode
+  // runs it. What the choice cost is the turn's.
+  const autoTurn = async (next: ITurnInput): Promise<TurnOutcome> => {
+    const choice = await orchestratorChoose(next)
+    const out = choice.mode === 'orchestrator' ? await orchestratedTurn(next) : await runTurn(next)
+    return out.status === 'completed' ? { ...out, usage: sumUsage(choice.usage, out.usage) } : out
+  }
+
   for (;;) {
     // The turn.ended markers first: a client waiting on the stream learns the outcome.
     while (state.endings.length) {
@@ -404,7 +415,11 @@ export async function session(input: ISessionInput): Promise<ISessionView> {
       // Behind the patch, asked only by a session whose options say orchestrator (a recorded one
       // never does), and only for a turn's first run - a parked turn goes on as it is.
       const orchestrate = !next.answers && isOrchestrated(o) && patched(PATCH_ORCHESTRATOR)
-      outcome = await scope.run(() => (orchestrate ? orchestratedTurn(next) : runTurn(next)))
+      // SESSION_MODE=auto: the same, behind a patch of its own, asked only by such a session.
+      const auto = !next.answers && choosesMode(o) && patched(PATCH_AUTO_MODE)
+      outcome = await scope.run(() =>
+        auto ? autoTurn(next) : orchestrate ? orchestratedTurn(next) : runTurn(next),
+      )
     } catch (err) {
       outcome =
         state.stopping && isCancellation(err)

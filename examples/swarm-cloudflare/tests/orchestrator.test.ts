@@ -60,6 +60,14 @@ const nodeOf = (req: IChatRequest): string | undefined =>
 before(async () => {
   llm = await startLocalOpenAI((req) => {
     const system = systemOf(req)
+    // SESSION_MODE=auto: the core's triage (no decision model here: the language model decides).
+    if (system.includes('You are the Triage')) {
+      count('triage')
+      const team = userOf(req).includes('team')
+      return {
+        text: JSON.stringify({ route: team ? 'graph' : 'plan', reason: team ? 'a team' : 'steps' }),
+      }
+    }
     if (system.includes('You are the Orchestrator')) {
       count('orchestrator')
       return { text: JSON.stringify(graphFor(userOf(req))) }
@@ -392,4 +400,68 @@ test('the graph instance killed after its edit replays: the same steps, the edit
   for (const name of engine.ran[1] ?? []) {
     assert.ok(!engine.ran[0]!.includes(name), `${name} ran twice`)
   }
+})
+
+// --- SESSION_MODE=auto ----------------------------------------------------------------------------
+
+const AUTO = { ...OPTIONS, mode: 'auto' as const }
+const startedOf = (t: ITestHost, sessionId: string) =>
+  eventsAfter(t.storage.sql, sessionId, START_CURSOR, 10_000)
+    .map((r) => JSON.parse(r.json) as { type: string; mode?: Record<string, unknown> })
+    .find((e) => e.type === 'turn.started')
+
+test('auto -> orchestrator: the step `mode` records the choice, then the turn runs as a graph', async () => {
+  const t = testHost()
+  t.host.create('a1', AUTO, message('a team job: solo work'))
+  const p = platform(t)
+  await p.pump()
+  const params = p.creates.get('turn-a1-1')!.params as unknown as ITurnParams
+  assert.equal(params.auto, true)
+  assert.equal('orchestrated' in params, false)
+  const engine = p.engines.get('turn-a1-1')!
+  // The instance dies when it asks for the plan: the restart answers `mode` from the cache.
+  engine.killAt = 'plan'
+  const triageBefore = calls.triage ?? 0
+  await p.until('the kill', () => engine.asked[0]?.includes('plan') ?? false)
+  p.restart('turn-a1-1')
+  await p.until('the turn to end', () => p.done.has('turn-a1-1'))
+  assert.equal(
+    calls.triage,
+    triageBefore + 1,
+    'the mode was replayed from the step, not asked again',
+  )
+  assert.deepEqual(engine.asked[1]?.slice(0, 2), ['mode', 'plan'])
+  const end = turnEnded(t, 'a1')
+  assert.equal(end?.status, 'completed', JSON.stringify(end))
+  assert.equal(end?.text, 'solo did it')
+  const mode = startedOf(t, 'a1')?.mode
+  assert.equal(mode?.mode, 'orchestrator')
+  assert.equal(mode?.by, 'model')
+  assert.equal(t.host.turnMode(1)?.mode, 'orchestrator')
+  assert.ok(typesOf(t, 'a1').includes('orchestrator.graph'))
+  // The choice's tokens are the turn's: more than the plan and the visits alone would make.
+  assert.ok((end?.usage as { totalTokens: number }).totalTokens > 0)
+})
+
+test('auto -> plan: the triage says plan; an ordinary turn, no graph', async () => {
+  const t = testHost()
+  t.host.create('a2', AUTO, message('hello, look it up'))
+  const p = platform(t)
+  await p.pump()
+  const engine = p.engines.get('turn-a2-1')!
+  engine.killAt = 'phase 0'
+  const triageBefore = calls.triage ?? 0
+  const orchestratorBefore = calls.orchestrator ?? 0
+  await p.until('the kill', () => engine.asked[0]?.includes('phase 0') ?? false)
+  p.restart('turn-a2-1')
+  await p.until('the turn to end', () => p.done.has('turn-a2-1'))
+  assert.equal(calls.triage, triageBefore + 1, 'asked once, replayed after the kill')
+  assert.equal(calls.orchestrator ?? 0, orchestratorBefore, 'no graph planned')
+  assert.ok(!engine.asked[1]!.includes('plan'))
+  const end = turnEnded(t, 'a2')
+  assert.equal(end?.status, 'completed', JSON.stringify(end))
+  assert.equal(end?.text, 'hi there')
+  assert.equal(startedOf(t, 'a2')?.mode?.mode, 'plan')
+  assert.equal(t.host.turnMode(1)?.mode, 'plan')
+  assert.ok(!typesOf(t, 'a2').some((x) => x.startsWith('orchestrator.')))
 })
