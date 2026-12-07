@@ -113,6 +113,13 @@ for (const width of WIDTHS) {
       'The assistant makes pictures with Janus-Pro-1B on this device. It runs here: free, and offline once the model is downloaded.',
     )
     await expect(lead(page)).not.toContainText('key')
+    // Chosen but not downloaded: the part on this device (a lazy chunk) says the model is missing
+    // and offers its card - the render waits for it, never a section that ends at the select.
+    const part = page.getByTestId('image-device')
+    await expect(part.getByTestId('image-device-absent')).toContainText('Janus-Pro-1B is not here')
+    await expect(
+      part.getByRole('region', { name: 'Models on this device' }).getByRole('listitem'),
+    ).toContainText('Janus-Pro-1B')
     await check(page, 'device', width)
   })
 }
