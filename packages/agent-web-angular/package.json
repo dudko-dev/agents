@@ -1,6 +1,6 @@
 {
   "name": "@dudko.dev/agent-web-angular",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": false,
   "description": "Angular bindings for @dudko.dev/agent-web, the in-browser LLM agent: injectAgent() - the agent's chat state as Angular signals plus its methods (run, stop, steer, consent, questions), tied to the component's life. Headless, zoneless-friendly, SSR-safe; plain functions over @angular/core, no decorators.",
   "type": "module",
