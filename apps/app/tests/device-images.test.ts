@@ -16,6 +16,7 @@ import {
   DEVICE_MODELS,
   IMAGE_BOUND_MS,
   deviceFit,
+  imagesOnDeviceShown,
   modelBytes,
   runtimeBytesOf,
   WEBGPU_RUNTIME_BYTES,
@@ -451,5 +452,31 @@ describe('what the assistant is told, and what the person reads', () => {
     const chat = src('ui/ChatScreen.tsx')
     assert.match(chat, /<DeviceImageLine \/>/)
     assert.match(chat, /onClick=\{\(\) => stopDeviceImage\(\)\}/)
+  })
+})
+
+describe('Settings → Images: the device chosen but its model missing', () => {
+  test('chosen: always shown, even where the model cannot run and nothing else is offered', () => {
+    const janus = { model: 'janus-pro-1b' as const, webgpu: false, offered: 1 }
+    assert.equal(imagesOnDeviceShown({ ...janus, chosen: true }), true)
+    assert.equal(imagesOnDeviceShown({ ...janus, chosen: true, webgpu: undefined }), true)
+    // Not chosen, no adapter, nothing else: nothing to offer, hidden.
+    assert.equal(imagesOnDeviceShown({ ...janus, chosen: false }), false)
+  })
+
+  test('not chosen: shown with an adapter, another model, or a model of the processor', () => {
+    const base = { chosen: false, model: 'janus-pro-1b' as const, webgpu: false, offered: 1 }
+    assert.equal(imagesOnDeviceShown({ ...base, webgpu: true }), true)
+    assert.equal(imagesOnDeviceShown({ ...base, offered: 2 }), true)
+    assert.equal(imagesOnDeviceShown({ ...base, model: 'lcm-dreamshaper-v7' }), true)
+  })
+
+  test('the part uses the rule (no hidden branch of its own)', () => {
+    const part = src('ui/settings/ImagesOnDevice.tsx')
+    assert.match(
+      part,
+      /if \(!imagesOnDeviceShown\(\{ chosen, model: id, webgpu, offered: offered\.length \}\)\) return null/,
+    )
+    assert.equal(part.match(/return null/g)?.length, 1)
   })
 })

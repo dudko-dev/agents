@@ -6,6 +6,7 @@ import {
   DEVICE_MODELS,
   cannotRunHere,
   deviceFit,
+  imagesOnDeviceShown,
   modelBytes,
   type DeviceModelId,
 } from '../../device-models/models.ts'
@@ -47,8 +48,9 @@ const ImagesOnDevice = ({
         !cannotRunHere(deviceFit(m, ability))),
   )
   const m = DEVICE_MODELS[id]
-  // The chosen model cannot run here (Janus-Pro without an adapter) and nothing else is offered.
-  if (m.device === 'webgpu' && webgpu !== true && offered.length < 2) return null
+  // The chosen model cannot run here (Janus-Pro without an adapter) and nothing else is offered:
+  // hidden - unless the person CHOSE the device, then it says the model is missing and why.
+  if (!imagesOnDeviceShown({ chosen, model: id, webgpu, offered: offered.length })) return null
   const model = m.label
   const size = formatBytes(locale, modelBytes(id))
   const cpu = m.device !== 'webgpu'

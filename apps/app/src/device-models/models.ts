@@ -2700,6 +2700,24 @@ export const deviceImageModelOf = (chosen: unknown): DeviceModelId =>
     ? (chosen as DeviceModelId)
     : DEVICE_IMAGE_MODEL
 
+/**
+ * Whether Settings → Images shows its part "On this device" (the choice, the card with the
+ * download). Hidden only when nobody chose the device, the model set is for the graphics chip,
+ * there is no adapter and nothing else can be offered. CHOSEN, it is always shown - as Voice shows
+ * its device model chosen even where it cannot run - so the person sees that the model is missing
+ * (`img.deviceAbsent`), why it cannot run here, and can download another or choose a provider.
+ */
+export const imagesOnDeviceShown = (input: {
+  chosen: boolean
+  model: DeviceModelId
+  webgpu: boolean | undefined
+  offered: number
+}): boolean =>
+  input.chosen ||
+  DEVICE_MODELS[input.model].device !== 'webgpu' ||
+  input.webgpu === true ||
+  input.offered >= 2
+
 /** The picture Janus-Pro makes, in pixels (576 tokens of 16 × 16 → 384 × 384). */
 export const DEVICE_IMAGE_SIZE = 384
 
