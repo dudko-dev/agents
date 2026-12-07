@@ -1,3 +1,8 @@
+# 1.3.0 / 2026-12-07
+
+### :bug: Fixes
+- **Angular 20 is now the minimum:** peer `@angular/core` `>=20` (was `>=17`). Angular 17-19 have unpatched XSS advisories in `@angular/core` (GHSA-jrmj-c5cx-3cw6, GHSA-prjf-86w9-mfqv, GHSA-g93w-mfhg-p222, GHSA-rgjc-h3x7-9mwg, GHSA-692r-grfm-v8x7, GHSA-f3m7-gqxr-g87x, GHSA-jj27-h5hq-8x99, GHSA-hh8m-fm6v-7cvg): none of them is fixed for 19.2.25 or older. Each one is fixed on 20, so use Angular 20.3.28 or newer. The tests run on Angular 20 (20.3.36) and the newest Angular (#344). The API is unchanged. An app still on Angular 17-19 can stay on 1.2.0, but should upgrade Angular.
+
 # 1.2.0 / 2026-12-06
 
 ### :tada: Enhancements
