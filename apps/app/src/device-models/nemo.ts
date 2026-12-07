@@ -33,10 +33,15 @@ export interface Ort {
   ) => unknown
 }
 
-/** The vocabulary as `vocab.txt` lists it (`<token> <id>` a line): the token of each id. */
+/**
+ * The vocabulary as `vocab.txt` lists it - `<token> <id>` a line (onnx-asr's), or one token a line,
+ * its id its line (sherpa-onnx's): the token of each id.
+ */
 export const nemoVocab = (text: string): string[] => {
+  const lines = text.split('\n').filter((l) => l.length > 0)
+  if (!lines.every((l) => /^\S+ \d+$/.test(l))) return lines
   const out: string[] = []
-  for (const line of text.split('\n')) {
+  for (const line of lines) {
     const at = line.lastIndexOf(' ')
     if (at <= 0) continue
     const id = Number(line.slice(at + 1))
@@ -266,8 +271,18 @@ const fftInPlace = (re: Float64Array, im: Float64Array): void => {
   }
 }
 
-export const nemoFeatures = (samples: Float32Array): { data: Float32Array; frames: number } => {
-  const { nFft, win, hop, bands, preemph, logGuard, stdGuard } = NEMO_MEL
+/** How a model's preprocessor differs from Canary's (its config): normalised or not, its log guard. */
+export interface MelOptions {
+  normalize?: boolean
+  logGuard?: number
+}
+
+export const nemoFeatures = (
+  samples: Float32Array,
+  options: MelOptions = {},
+): { data: Float32Array; frames: number } => {
+  const { nFft, win, hop, bands, preemph, stdGuard } = NEMO_MEL
+  const logGuard = options.logGuard ?? NEMO_MEL.logGuard
   const n = samples.length
   const x = new Float64Array(n)
   for (let i = 0; i < n; i++) x[i] = i === 0 ? samples[0]! : samples[i]! - preemph * samples[i - 1]!
@@ -297,6 +312,7 @@ export const nemoFeatures = (samples: Float32Array): { data: Float32Array; frame
       data[b * frames + t] = Math.log(e + logGuard)
     }
   }
+  if (options.normalize === false) return { data, frames }
   // Each band normalised over the clip's frames.
   const valid = frames
   for (let b = 0; b < bands; b++) {
@@ -378,6 +394,122 @@ export const loadCanary = (ort: Ort, s: CanarySessions, vocab: readonly string[]
       const texts: string[] = []
       for (const p of piecesOf(samples))
         texts.push(nemoText(vocab, await piece(p, language ?? 'en')))
+      return texts.filter(Boolean).join(' ')
+    },
+    dispose: async () => {
+      await Promise.all(Object.values(s).map((x: OrtSession) => x.release?.()))
+    },
+  }
+}
+
+/**
+ * Nemotron 3.5 ASR streaming (cache-aware FastConformer, RNN-T): jeffpeng3's 4-bit ONNX of its
+ * encoder for 1,120 ms chunks, its prediction network and joint. Its features are not normalised
+ * (its preprocessor's `normalize: NA`, log guard 1e-10). The encoder takes `NEMOTRON.cache` mel
+ * frames of context then `NEMOTRON.chunk` new ones, time first, with its caches carried from chunk
+ * to chunk and the language - `NEMOTRON.auto`: it finds it (and writes its tag, `<ru-RU>`, left out
+ * of the text). Greedy RNN-T: per encoder frame, tokens until the blank, at most
+ * `NEMOTRON.maxSymbols`.
+ */
+export const NEMOTRON = {
+  cache: 9,
+  chunk: 112,
+  layers: 24,
+  model: 1024,
+  channelCache: 56,
+  timeCache: 8,
+  hidden: 640,
+  maxSymbols: 10,
+  auto: 101,
+  logGuard: 1e-10,
+} as const
+
+export interface NemotronSessions {
+  encoder: OrtSession
+  decoder: OrtSession
+  joint: OrtSession
+}
+
+export const loadNemotron = (
+  ort: Ort,
+  s: NemotronSessions,
+  vocab: readonly string[],
+): Transcriber => {
+  const size = vocab.length
+  const blank = size - 1
+  if (vocab[blank] !== '<blank>' && vocab[blank] !== '<blk>') throw new Error('no blank')
+  const N = NEMOTRON
+  const piece = async (samples: Float32Array): Promise<number[]> => {
+    if (samples.length === 0) return []
+    const f = nemoFeatures(samples, { normalize: false, logGuard: N.logGuard })
+    const window = N.cache + N.chunk
+    let cch: OrtTensor = {
+      data: new Float32Array(N.layers * N.channelCache * N.model),
+      dims: [1, N.layers, N.channelCache, N.model],
+    }
+    let cct: OrtTensor = {
+      data: new Float32Array(N.layers * N.model * N.timeCache),
+      dims: [1, N.layers, N.model, N.timeCache],
+    }
+    let ccl = 0n
+    let h: Float32Array<ArrayBufferLike> = new Float32Array(2 * N.hidden)
+    let c: Float32Array<ArrayBufferLike> = new Float32Array(2 * N.hidden)
+    let dec: Float32Array<ArrayBufferLike> = new Float32Array(N.hidden)
+    const step = async (token: number) => {
+      const r = await s.decoder.run({
+        targets: new ort.Tensor('int64', BigInt64Array.of(BigInt(token)), [1, 1]),
+        h_in: new ort.Tensor('float32', h, [2, 1, N.hidden]),
+        c_in: new ort.Tensor('float32', c, [2, 1, N.hidden]),
+      })
+      h = f32(r.h_out)
+      c = f32(r.c_out)
+      dec = f32(r.decoder_output)
+    }
+    await step(blank)
+    const out: number[] = []
+    for (let base = 0; base < f.frames; base += N.chunk) {
+      // Time first: the chunk's frames with the context before them (zeros before the start).
+      const audio = new Float32Array(window * NEMO_MEL.bands)
+      for (let i = 0; i < window; i++) {
+        const t = base - N.cache + i
+        if (t < 0 || t >= f.frames) continue
+        for (let b = 0; b < NEMO_MEL.bands; b++)
+          audio[i * NEMO_MEL.bands + b] = f.data[b * f.frames + t]!
+      }
+      const fresh = Math.min(N.chunk, f.frames - base)
+      const r = await s.encoder.run({
+        audio_signal: new ort.Tensor('float32', audio, [1, window, NEMO_MEL.bands]),
+        length: new ort.Tensor('int64', BigInt64Array.of(BigInt(N.cache + fresh)), [1]),
+        cache_last_channel: new ort.Tensor('float32', f32(cch), cch.dims),
+        cache_last_time: new ort.Tensor('float32', f32(cct), cct.dims),
+        cache_last_channel_len: new ort.Tensor('int64', BigInt64Array.of(ccl), [1]),
+        lang_id: new ort.Tensor('int64', BigInt64Array.of(BigInt(N.auto)), [1]),
+      })
+      cch = r.cache_last_channel_next
+      cct = r.cache_last_time_next
+      ccl = BigInt(Number(r.cache_last_channel_len_next.data[0] ?? 0))
+      const enc = f32(r.outputs)
+      const count = r.outputs.dims[1] ?? 0
+      for (let t = 0; t < count; t++) {
+        const frame = enc.subarray(t * N.model, (t + 1) * N.model)
+        for (let k = 0; k < N.maxSymbols; k++) {
+          const j = await s.joint.run({
+            encoder_output: new ort.Tensor('float32', frame, [1, 1, N.model]),
+            decoder_output: new ort.Tensor('float32', dec, [1, 1, N.hidden]),
+          })
+          const token = argmax(j.joint_output.data as ArrayLike<number>, 0, size)
+          if (token === blank) break
+          out.push(token)
+          await step(token)
+        }
+      }
+    }
+    return out
+  }
+  return {
+    run: async (samples) => {
+      const texts: string[] = []
+      for (const p of piecesOf(samples)) texts.push(nemoText(vocab, await piece(p)))
       return texts.filter(Boolean).join(' ')
     },
     dispose: async () => {

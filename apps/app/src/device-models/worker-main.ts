@@ -12,7 +12,7 @@ import {
   type DeviceModelId,
 } from './models.ts'
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
-import { loadCanary, loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
+import { loadCanary, loadNemotron, loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
 import { loadTranscriber, type Runtime, type Transcriber } from './stt.ts'
 import { loadSayer, type Sayer } from './tts.ts'
 
@@ -228,11 +228,30 @@ const nemoTranscriber = async (m: DeviceModel): Promise<Transcriber> => {
       create(model: Uint8Array, options: Record<string, unknown>): Promise<OrtSession>
     }
   }
-  const session = async (part: string) =>
-    ort.InferenceSession.create(await bytes(parts[part] ?? ''), {
+  // A part whose weights are apart (`<part>.data`, among the model's files) gets them as its
+  // external data, under the name its graph gives them.
+  const session = async (part: string) => {
+    const path = parts[part] ?? ''
+    const data = `${path}.data`
+    const external = m.files.some((f) => f.path === data)
+      ? [{ path: data.split('/').pop(), data: await bytes(data) }]
+      : undefined
+    return ort.InferenceSession.create(await bytes(path), {
       executionProviders: [m.device],
+      ...(external ? { externalData: external } : {}),
     })
+  }
   const vocab = nemoVocab(new TextDecoder().decode(await bytes(parts.vocab ?? '')))
+  if (m.arch === 'nemotron')
+    return loadNemotron(
+      ort,
+      {
+        encoder: await session('encoder'),
+        decoder: await session('decoder'),
+        joint: await session('joint'),
+      },
+      vocab,
+    )
   if (m.arch === 'canary')
     return loadCanary(
       ort,

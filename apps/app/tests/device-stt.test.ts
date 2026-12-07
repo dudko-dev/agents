@@ -157,7 +157,10 @@ describe('the adapters, model by model', () => {
     // Every model of speech to text names its kind (Whisper by default).
     for (const id of DEVICE_STT_MODELS) {
       const arch = DEVICE_MODELS[id].arch ?? 'whisper'
-      assert.ok(arch === 'parakeet-tdt' || arch === 'canary' || MODEL_CLASS[arch], id)
+      assert.ok(
+        arch === 'parakeet-tdt' || arch === 'canary' || arch === 'nemotron' || MODEL_CLASS[arch],
+        id,
+      )
     }
   })
 
@@ -318,6 +321,7 @@ describe('the catalogue of speech to text', () => {
       'parakeet-ctc-0.6b',
       'parakeet-tdt-0.6b-v3',
       'canary-1b-v2',
+      'nemotron-3.5-asr',
       'cohere-transcribe',
       'granite-speech-2b',
       'voxtral-mini-realtime',

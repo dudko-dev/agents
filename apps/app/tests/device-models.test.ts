@@ -216,6 +216,9 @@ describe('the catalogue', () => {
         // Attribution: the licence's condition, said on the row, in the consent, on the terms.
         assert.match(m.attribution ?? '', /CC-BY-4\.0/)
         assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
+      } else if (m.license === 'OpenMDW-1.1') {
+        // Nemotron 3.5 ASR: the Linux Foundation's permissive model licence, linked to its text.
+        assert.equal(m.licenseUrl, 'https://openmdw.ai/license/1-1/')
       } else {
         assert.ok(m.license === 'MIT' || m.license === 'Apache-2.0', m.license)
         assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\//)
@@ -250,6 +253,9 @@ describe('the catalogue', () => {
         assert.equal(m.dtype, 'q4')
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
           assert.match(f.path, /_q4\.onnx$/)
+      } else if (m.arch === 'nemotron') {
+        // Nemotron's export: its weights at 4 bits (MatMulNBits), run on WebAssembly.
+        assert.equal(m.dtype, 'q4')
       } else if (m.textOnly) {
         // EmbeddingGemma's text model: its 4-bit build, on WebAssembly.
         assert.equal(m.dtype, 'q4')

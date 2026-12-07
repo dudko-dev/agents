@@ -66,7 +66,9 @@ const cls = (tf: Runtime, name: string): Loadable => {
 
 /** Which of transformers.js's model classes loads it, per kind (the pipeline's or its own). */
 /** (The NeMo ones transformers.js has no class for run apart: `nemo.ts`.) */
-export const MODEL_CLASS: Readonly<Record<Exclude<SttArch, 'parakeet-tdt' | 'canary'>, string>> = {
+export const MODEL_CLASS: Readonly<
+  Record<Exclude<SttArch, 'parakeet-tdt' | 'canary' | 'nemotron'>, string>
+> = {
   whisper: 'AutoModelForSpeechSeq2Seq',
   moonshine: 'AutoModelForSpeechSeq2Seq',
   'cohere-asr': 'AutoModelForSpeechSeq2Seq',
@@ -87,7 +89,8 @@ export const loadTranscriber = async (
   model: Record<string, unknown>,
 ): Promise<Transcriber> => {
   const arch = m.arch ?? 'whisper'
-  if (arch === 'parakeet-tdt' || arch === 'canary') throw new Error('not a transformers.js model')
+  if (arch === 'parakeet-tdt' || arch === 'canary' || arch === 'nemotron')
+    throw new Error('not a transformers.js model')
   const net = cls(tf, MODEL_CLASS[arch])
   if (arch === 'granite-speech') {
     const [processor, gen] = await Promise.all([
