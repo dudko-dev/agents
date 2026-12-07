@@ -251,6 +251,10 @@ export class Swarm {
         this.startNodeVisit(sessionId, pipelineWorkflowId, input),
       stopNodeVisit: (workflowId) => this.stopNodeVisit(sessionId, workflowId),
       writeStream: (batch: IStreamBatch) => core.writeStream(batch),
+      graphVersion: (turn, version) => core.graphVersion(sessionId, turn, version),
+      recordGraph: (turn, row) => core.recordGraph(sessionId, turn, row),
+      startGraph: async (turn, plan) =>
+        this.settle(sessionId, await core.startGraph(sessionId, turn, plan)),
     }
   }
 
@@ -523,7 +527,9 @@ export class Swarm {
       // the lease watched, the last delivery) - not this guess (review M5).
       return 'redrive'
     }
-    if (live.turn !== undefined && live.k !== undefined) {
+    // An orchestrated turn whose graph runs: the graph (its pipeline child) is watched instead -
+    // the turn's own task has nothing left to do, and its silence is not a fault.
+    if (live.turn !== undefined && live.k !== undefined && !live.graph) {
       const v = await verdict(
         'turn',
         turnScope(live.turn),

@@ -126,11 +126,16 @@ const intOf = (v: unknown, what: string, max = 2_147_483_647): number => {
 const generationOf = (v: unknown): number => (v === undefined ? 0 : intOf(v, 'r', 100_000))
 
 const workflowIdOf = (v: unknown, sessionId: string): string => {
-  // A child of THIS session: swarm-shared names it with the session's id after its kind.
+  // A child of THIS session: swarm-shared names it with the session's id after its kind (an
+  // orchestrated turn's graph: `graph-<session>-<turn>`).
   if (
     typeof v !== 'string' ||
     !WORKFLOW_ID.test(v) ||
-    !(v.startsWith(`subagent-${sessionId}-`) || v.startsWith(`pipeline-${sessionId}-`))
+    !(
+      v.startsWith(`subagent-${sessionId}-`) ||
+      v.startsWith(`pipeline-${sessionId}-`) ||
+      v.startsWith(`graph-${sessionId}-`)
+    )
   ) {
     throw new BadMessage('"workflowId" is not a child of the session')
   }
@@ -368,6 +373,7 @@ export const createWorker = (deps: IWorkerDeps): IWorker => {
             swarm,
             pipelines: deps.steps().setup.pipelines,
             log: (level, message, fields) => log[level](message, fields),
+            steps: deps.steps,
           },
           sessionId,
           workflowId,

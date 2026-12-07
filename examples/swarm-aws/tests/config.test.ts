@@ -5,7 +5,12 @@ import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { childWorkflowIdOf, pipelineNodeWorkflowIdOf, pipelineWorkflowIdOf } from 'swarm-shared'
+import {
+  childWorkflowIdOf,
+  graphWorkflowIdOf,
+  pipelineNodeWorkflowIdOf,
+  pipelineWorkflowIdOf,
+} from 'swarm-shared'
 import { agentSetupFromEnv, PROVIDERS } from '../src/agent-config.ts'
 import {
   apiConfig,
@@ -495,10 +500,20 @@ test("a child's workflow id is what a message may carry - and nothing else is", 
     childWorkflowIdOf('s1', 'run-1', 'item_1'),
     pipelineWorkflowIdOf('s1', 'run-1', 'p'),
     pipelineNodeWorkflowIdOf(pipelineWorkflowIdOf('s1', 'run-1', 'p'), 'node', 2),
+    graphWorkflowIdOf('s1', 3),
+    pipelineNodeWorkflowIdOf(graphWorkflowIdOf('s1', 3), 'find', 1),
   ]) {
     assert.match(id, WORKFLOW_ID)
   }
-  for (const bad of ['turn-s1-1', 'subagent-', 'subagent-s1/../x', 'pipeline-s1 x', '']) {
+  for (const bad of [
+    'turn-s1-1',
+    'graph-',
+    'graph-s1/x',
+    'subagent-',
+    'subagent-s1/../x',
+    'pipeline-s1 x',
+    '',
+  ]) {
     assert.doesNotMatch(bad, WORKFLOW_ID)
   }
 })
@@ -510,4 +525,11 @@ test('apiConfig: CONTEXT_KEYS - none by default (a context is ignored), else the
     'path',
     'title',
   ])
+})
+
+test('SESSION_MODE: orchestrator is a session option; plan (the default) adds nothing', () => {
+  assert.equal('mode' in sessionOptions({}), false, 'a session is started exactly as before')
+  assert.equal('mode' in sessionOptions({ SESSION_MODE: 'plan' }), false)
+  assert.equal(sessionOptions({ SESSION_MODE: 'orchestrator' }).mode, 'orchestrator')
+  assert.throws(() => sessionOptions({ SESSION_MODE: 'auto' }), /SESSION_MODE/)
 })

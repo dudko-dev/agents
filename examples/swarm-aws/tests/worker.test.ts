@@ -234,6 +234,8 @@ it('a message that is not a task is dropped - and nothing is touched, nothing wr
     { task: 'child', sessionId: 's1', workflowId: 'turn-s1-1', k: 0 },
     { task: 'child', sessionId: 's1', k: 0 },
     { task: 'pipeline', sessionId: 's1', workflowId: 'pipeline-s10-run-1-p' },
+    { task: 'pipeline', sessionId: 's1', workflowId: 'graph-s2-1' },
+    { task: 'child', sessionId: 's1', workflowId: 'graph-s2-1.find.1', k: 0 },
     { task: 'pipeline', sessionId: 's1', workflowId: 5 },
     { task: 'timer', sessionId: 's1', at: 'now' },
     { task: 'timer', sessionId: '../x' },
