@@ -544,6 +544,8 @@ const qu: Catalog = {
   'dv.title': 'Kunkaykiqa kay antaypi',
   'dv.lead':
     'Wakin segundo takiykimanta huk kunkata ruway, kutichiykunatataq chaywan uyariy - kaypi ruwakun, gráfico chippi, Chatterboxwan. Takiqa kay antaypi qhepan, manataq maymanpas kachakunchu. Inglés simillapi.',
+  'dv.leadMany':
+    'Wakin segundo takiykimanta huk kunkata ruway, kutichiykunatataq chaywan uyariy - kaypi ruwakun, gráfico chippi, Chatterboxwan. Takiqa kay antaypi qhepan, manataq maymanpas kachakunchu.',
   'dv.model': 'Kunkata ruwaq modelo',
   'dv.clipReady': 'Takiqa listum ({size}). Kay antaypim qhepan.',
   'dv.created': 'Kunka {name} listum. Hawapi «Kunkawan ñawinchay»-pi «{option}» akllay.',
@@ -711,6 +713,8 @@ const qu: Catalog = {
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, procesadorpi: rikch’aykunaykip willakuyninkunaqa mana maymanpas kachakunchu, mana qullqiyuqchu. Wakin minutokunapi tawa k’uchuyuq 512 × 512 píxel rikch’ayta ruwan. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun. Ruwasqan rikch’ayqa ima rikch’aypas hinam purin: chatpa modelonman, rikch’aykunata ñawinchaptinqa.',
   'od.consentSpeech':
     '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: takiykipas ñawinchasqan qillqapas mana maymanpas kachakunchu, mana qullqiyuqchu. Inglés simillapim riman. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun.',
+  'od.consentSpeechMany':
+    '{size} Hugging Facemanta (huggingface.co), kay navegadorpi kay antaypi waqaychasqa. Kaypi llamk’an, gráfico chippi: takiykipas ñawinchasqan qillqapas mana maymanpas kachakunchu, mana qullqiyuqchu. Llamk’ananpaq kaqninqa ({runtime}) kay web kitimanta hamun.',
   'od.consentReader':
     '{size} Hugging Face (huggingface.co) nisqamanta, kay maskanapi kay antawapi waqaychasqa. Kaypim llamk’an: ñawisqan qillqaqa manam maymanpas kachakunchu, mana qullqiyuqmi. Llamk’achiqnin ({runtime}) kay k’itimanta hamun.',
   'od.license': 'Saqillay: {license}.',

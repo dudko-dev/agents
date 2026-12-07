@@ -528,6 +528,8 @@ const fi: Catalog = {
   'dv.title': 'Oma äänesi tällä laitteella',
   'dv.lead':
     'Tee ääni muutaman sekunnin omasta leikkeestäsi ja kuuntele vastaukset sillä - tehdään täällä, grafiikkasirulla, Chatterboxilla. Leike pysyy tällä laitteella eikä sitä lähetetä minnekään. Vain englanti.',
+  'dv.leadMany':
+    'Tee ääni muutaman sekunnin omasta leikkeestäsi ja kuuntele vastaukset sillä - tehdään täällä, grafiikkasirulla, Chatterboxilla. Leike pysyy tällä laitteella eikä sitä lähetetä minnekään.',
   'dv.model': 'Malli, joka tekee äänen',
   'dv.clipReady': 'Leike valmis ({size}). Se pysyy tällä laitteella.',
   'dv.created': 'Ääni {name} on valmis. Valitse ”{option}” kohdasta Lue ääneen yllä.',
@@ -693,6 +695,8 @@ const fi: Catalog = {
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, suorittimella: kuviesi kuvauksia ei lähetetä minnekään, ja se on maksutonta. Se tekee neliön muotoisen 512 × 512 pikselin kuvan muutamassa minuutissa. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta. Sen tekemä kuva menee eteenpäin kuten mikä tahansa kuva: keskustelun mallille, jos se lukee kuvia.',
   'od.consentSpeech':
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: leikettäsi ja sen lukemaa tekstiä ei lähetetä minnekään, ja se on maksutonta. Se puhuu vain englantia. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
+  'od.consentSpeechMany':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: leikettäsi ja sen lukemaa tekstiä ei lähetetä minnekään, ja se on maksutonta. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
   'od.consentReader':
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä: sen lukemaa tekstiä ei lähetetä minnekään, ja se on ilmaista. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
   'od.license': 'Lisenssi: {license}.',

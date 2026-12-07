@@ -249,6 +249,12 @@ describe('the catalogue', () => {
         }
         if (m.sessions)
           assert.deepEqual(Object.keys(m.dtype).sort(), Object.keys(m.sessions).sort())
+      } else if (m.clone === 'mtl') {
+        // Chatterbox Multilingual: its language model at 4 bits, the other parts as exported
+        // (32-bit), all on WebGPU - the app's own loop.
+        assert.equal(m.dtype, 'q4')
+        assert.equal(m.device, 'webgpu')
+        assert.ok(m.files.some((f) => f.path.endsWith('_q4.onnx')))
       } else if (m.tts === 'qwen3') {
         // Qwen3-TTS: the app's own loop; its talker at 4 bits, its code predictor at 8 (32-bit
         // math both - no 8-bit kernel needed on WebGPU: MatMulNBits), the tables at 4.
@@ -278,6 +284,7 @@ describe('the catalogue', () => {
         'janus-pro-1b',
         'chatterbox',
         'chatterbox-turbo',
+        'chatterbox-mtl',
         'qwen3-tts-0.6b',
       ],
     )

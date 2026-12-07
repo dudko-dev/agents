@@ -527,6 +527,8 @@ const sq: Catalog = {
   'dv.title': 'Zëri juaj në këtë pajisje',
   'dv.lead':
     'Bëni një zë nga disa sekonda të klipit tuaj dhe dëgjoni përgjigjet me të - bëhet këtu, në çipin grafik, nga Chatterbox. Klipi mbetet në këtë pajisje dhe nuk dërgohet kurrë askund. Vetëm anglisht.',
+  'dv.leadMany':
+    'Bëni një zë nga disa sekonda të klipit tuaj dhe dëgjoni përgjigjet me të - bëhet këtu, në çipin grafik, nga Chatterbox. Klipi mbetet në këtë pajisje dhe nuk dërgohet kurrë askund.',
   'dv.model': 'Modeli që bën zërin',
   'dv.clipReady': 'Klipi është gati ({size}). Mbetet në këtë pajisje.',
   'dv.created': 'Zëri {name} është gati. Zgjidhni «{option}» te Leximi me zë, më lart.',
@@ -691,6 +693,8 @@ const sq: Catalog = {
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në procesor: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 512 × 512 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
   'od.consentSpeech':
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: klipi juaj dhe teksti që lexon nuk dërgohen askund, dhe është falas. Flet vetëm anglisht. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
+  'od.consentSpeechMany':
+    '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: klipi juaj dhe teksti që lexon nuk dërgohen askund, dhe është falas. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.consentReader':
     '{size} nga Hugging Face (huggingface.co), ruhen në këtë shfletues në këtë pajisje. Punon këtu: teksti që lexon nuk dërgohet askund dhe është falas. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.license': 'Licenca: {license}.',

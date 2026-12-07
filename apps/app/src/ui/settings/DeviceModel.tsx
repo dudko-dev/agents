@@ -139,7 +139,13 @@ const DELETE_ASK = {
 
 /** A model's consent words: a model of voices of its own reads text, nothing else. */
 const consentWhatOf = (m: DeviceModelEntry) =>
-  m.tts ? 'od.consentReader' : m.painter === 'lcm' ? 'od.consentImagesCpu' : CONSENT_WHAT[m.kind]
+  m.tts
+    ? 'od.consentReader'
+    : m.painter === 'lcm'
+      ? 'od.consentImagesCpu'
+      : m.clone === 'mtl'
+        ? 'od.consentSpeechMany'
+        : CONSENT_WHAT[m.kind]
 
 /** The question before a model is deleted (a reader's: the device's voice reads instead). */
 const deleteAskOf = (m: DeviceModelEntry) => (m.tts ? 'od.deleteAskReader' : DELETE_ASK[m.kind])
@@ -231,7 +237,7 @@ export const useOnDeviceRows = (
             group: GROUP[model.kind],
             // What it understands, and the attribution its licence asks for: on the row.
             notes: [
-              ...(model.kind === 'transcription' || model.tts
+              ...(model.kind === 'transcription' || model.tts || model.clone
                 ? [languagesNote(model, t, locale)]
                 : []),
               ...(model.attribution ? [t('od.attribution', { text: model.attribution })] : []),

@@ -39,6 +39,8 @@ export type DeviceRequest =
       /** The person's clip, 24 kHz mono (at most `CLIP_SECONDS`), and its key (its voice's name). */
       clip: Float32Array
       voice: string
+      /** The piece's language (ISO 639-1), for a model of several (Chatterbox Multilingual). */
+      language?: string
     }
   | {
       rid: number
@@ -165,7 +167,17 @@ export const readRequest = (data: unknown): DeviceRequest | undefined => {
       typeof m.voice === 'string' &&
       m.voice.length > 0 &&
       m.voice.length <= 64
-      ? { rid: m.rid, op: 'speak', model, text: m.text, clip: m.clip, voice: m.voice }
+      ? {
+          rid: m.rid,
+          op: 'speak',
+          model,
+          text: m.text,
+          clip: m.clip,
+          voice: m.voice,
+          ...(typeof m.language === 'string' && /^[a-z]{2}$/.test(m.language)
+            ? { language: m.language }
+            : {}),
+        }
       : undefined
   if (m.op === 'say')
     return typeof m.text === 'string' &&

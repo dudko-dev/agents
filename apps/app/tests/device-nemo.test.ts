@@ -564,7 +564,11 @@ describe('Nemotron 3.5 ASR: chunk by chunk with its caches, greedy RNN-T (nemo.t
     assert.equal(m.languages?.length, 35)
     assert.deepEqual(sttHears(m.id, 'ru'), { kind: 'auto' })
     const w = src('device-models/worker-main.ts')
-    assert.match(w, /const external = m\.files\.some\(\(f\) => f\.path === data\)/)
+    assert.match(
+      w,
+      /const data = \[`\$\{path\}\.data`, `\$\{path\}_data`\]\.find\(\(d\) => m\.files\.some\(\(f\) => f\.path === d\)\)/,
+    )
+    assert.match(w, /const external = data\s+\?/)
     assert.match(w, /\[\{ path: data\.split\('\/'\)\.pop\(\), data: await bytes\(data\) \}\]/)
     assert.match(w, /\.\.\.\(external \? \{ externalData: external \} : \{\}\)/)
     assert.match(w, /if \(m\.arch === 'nemotron'\)\s+return loadNemotron\(/)

@@ -545,6 +545,8 @@ const de: Catalog = {
   'dv.title': 'Ihre Stimme auf diesem Gerät',
   'dv.lead':
     'Machen Sie aus ein paar Sekunden Ihres eigenen Clips eine Stimme und hören Sie Antworten darin - hier gemacht, auf dem Grafikchip, von Chatterbox. Der Clip bleibt auf diesem Gerät und wird nie gesendet. Nur Englisch.',
+  'dv.leadMany':
+    'Machen Sie aus ein paar Sekunden Ihres eigenen Clips eine Stimme und hören Sie Antworten darin - hier gemacht, auf dem Grafikchip, von Chatterbox. Der Clip bleibt auf diesem Gerät und wird nie gesendet.',
   'dv.model': 'Modell, das die Stimme macht',
   'dv.clipReady': 'Clip bereit ({size}). Er bleibt auf diesem Gerät.',
   'dv.created': 'Die Stimme {name} ist bereit. Wählen Sie oben bei Vorlesen „{option}“.',
@@ -715,6 +717,8 @@ const de: Catalog = {
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Prozessor: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 512 × 512 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
   'od.consentSpeech':
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Ihr Clip und der Text, den es vorliest, werden nirgendwohin gesendet, und es ist kostenlos. Es spricht nur Englisch. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website.',
+  'od.consentSpeechMany':
+    '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Ihr Clip und der Text, den es vorliest, werden nirgendwohin gesendet, und es ist kostenlos. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website.',
   'od.consentReader':
     '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Es läuft hier: Der Text, den es vorliest, wird nirgendwohin gesendet, und es ist kostenlos. Die Laufzeit ({runtime}) kommt von dieser Website.',
   'od.license': 'Lizenz: {license}.',

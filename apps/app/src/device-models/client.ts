@@ -612,12 +612,13 @@ export const speakOnDevice = async (
   voice: { name: string; clip: Float32Array },
   signal: AbortSignal | undefined,
   boundMs: number,
+  language?: string,
 ): Promise<Float32Array> => {
   if (signal?.aborted) throw abortReason(signal)
   const clip = voice.clip.slice()
   const running = call(
     'speech',
-    { op: 'speak', model: id, text, clip, voice: voice.name },
+    { op: 'speak', model: id, text, clip, voice: voice.name, ...(language ? { language } : {}) },
     { ...(signal ? { signal } : {}) },
     [clip.buffer],
   )

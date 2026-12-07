@@ -546,6 +546,8 @@ const fr: Catalog = {
   'dv.title': 'Votre voix sur cet appareil',
   'dv.lead':
     'Créez une voix à partir de quelques secondes de votre propre extrait et écoutez les réponses avec elle - faite ici, sur la puce graphique, par Chatterbox. L’extrait est conservé sur cet appareil et n’est jamais envoyé. Anglais uniquement.',
+  'dv.leadMany':
+    'Créez une voix à partir de quelques secondes de votre propre extrait et écoutez les réponses avec elle - faite ici, sur la puce graphique, par Chatterbox. L’extrait est conservé sur cet appareil et n’est jamais envoyé.',
   'dv.model': 'Modèle qui crée la voix',
   'dv.clipReady': 'Extrait prêt ({size}). Il reste sur cet appareil.',
   'dv.created':
@@ -715,6 +717,8 @@ const fr: Catalog = {
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur le processeur : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 512 × 512 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
   'od.consentSpeech':
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : votre extrait et le texte qu’il lit ne sont envoyés nulle part, et c’est gratuit. Il ne parle qu’anglais. Son environnement d’exécution ({runtime}) vient de ce site.',
+  'od.consentSpeechMany':
+    '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : votre extrait et le texte qu’il lit ne sont envoyés nulle part, et c’est gratuit. Son environnement d’exécution ({runtime}) vient de ce site.',
   'od.consentReader':
     '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Il fonctionne ici : le texte qu’il lit n’est envoyé nulle part, et c’est gratuit. Son moteur d’exécution ({runtime}) vient de ce site.',
   'od.license': 'Licence : {license}.',

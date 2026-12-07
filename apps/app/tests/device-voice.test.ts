@@ -113,7 +113,10 @@ describe('the worker’s messages for speech', () => {
       worker.indexOf('const speakerOf'),
       worker.indexOf('/** Speech tokens'),
     )
-    assert.match(speaker, /if \(m\.kind !== 'speech' \|\| m\.tts\) throw new Missing\(\)/)
+    assert.match(
+      speaker,
+      /if \(m\.kind !== 'speech' \|\| m\.tts \|\| m\.clone\) throw new Missing\(\)/,
+    )
     assert.match(
       speaker,
       /if \(!\(await modelKept\(m, await openCache\(\)\)\)\) throw new Missing\(\)/,
@@ -340,7 +343,7 @@ describe('Chatterbox-Turbo: a second model of your voice on this device', () => 
     assert.equal(modelBytes(turbo), 724_921_295)
   })
   test('each a separate choice, Chatterbox the default; the setting keeps only one of them', () => {
-    assert.deepEqual(DEVICE_CLONE_MODELS, ['chatterbox', 'chatterbox-turbo'])
+    assert.deepEqual(DEVICE_CLONE_MODELS, ['chatterbox', 'chatterbox-turbo', 'chatterbox-mtl'])
     assert.equal(deviceCloneModelOf(undefined), 'chatterbox')
     assert.equal(deviceCloneModelOf('chatterbox-turbo'), 'chatterbox-turbo')
     assert.equal(deviceCloneModelOf('supertonic-3'), 'chatterbox')
@@ -364,7 +367,10 @@ describe('Chatterbox-Turbo: a second model of your voice on this device', () => 
   })
   test('the worker runs it as Chatterbox: a model without preset voices, through ChatterboxModel', () => {
     const worker = src('device-models/worker-main.ts')
-    assert.match(worker, /if \(m\.kind !== 'speech' \|\| m\.tts\) throw new Missing\(\)/)
+    assert.match(
+      worker,
+      /if \(m\.kind !== 'speech' \|\| m\.tts \|\| m\.clone\) throw new Missing\(\)/,
+    )
     assert.match(worker, /tf\.ChatterboxModel\.from_pretrained\(m\.repo,/)
   })
 })

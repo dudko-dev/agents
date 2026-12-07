@@ -536,6 +536,8 @@ const it: Catalog = {
   'dv.title': 'La tua voce su questo dispositivo',
   'dv.lead':
     'Crea una voce da pochi secondi di una tua clip e ascolta le risposte con essa: fatta qui, sul chip grafico, da Chatterbox. La clip resta su questo dispositivo e non viene mai inviata. Solo inglese.',
+  'dv.leadMany':
+    'Crea una voce da pochi secondi di una tua clip e ascolta le risposte con essa: fatta qui, sul chip grafico, da Chatterbox. La clip resta su questo dispositivo e non viene mai inviata.',
   'dv.model': 'Modello che crea la voce',
   'dv.clipReady': 'Clip pronta ({size}). Resta su questo dispositivo.',
   'dv.created': 'La voce {name} è pronta. Scegli «{option}» in Lettura ad alta voce, qui sopra.',
@@ -703,6 +705,8 @@ const it: Catalog = {
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul processore: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 512 × 512 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
   'od.consentSpeech':
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: la tua clip e il testo che legge non vengono inviati da nessuna parte, ed è gratis. Parla solo inglese. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
+  'od.consentSpeechMany':
+    '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: la tua clip e il testo che legge non vengono inviati da nessuna parte, ed è gratis. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.consentReader':
     '{size} da Hugging Face (huggingface.co), conservati in questo browser su questo dispositivo. Funziona qui: il testo che legge non viene inviato da nessuna parte ed è gratis. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.license': 'Licenza: {license}.',

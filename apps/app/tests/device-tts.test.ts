@@ -199,7 +199,10 @@ describe('the worker', () => {
     assert.match(sayer, /await loadRuntime\(m\.device\)/)
     assert.ok(sayer.indexOf('modelKept') < sayer.indexOf('loadRuntime'))
     const speaker = worker.slice(worker.indexOf('const speakerOf'), worker.indexOf('const sayerOf'))
-    assert.match(speaker, /if \(m\.kind !== 'speech' \|\| m\.tts\) throw new Missing\(\)/)
+    assert.match(
+      speaker,
+      /if \(m\.kind !== 'speech' \|\| m\.tts \|\| m\.clone\) throw new Missing\(\)/,
+    )
   })
 })
 

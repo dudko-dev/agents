@@ -546,6 +546,8 @@ export const en = {
   'dv.title': 'Your voice on this device',
   'dv.lead':
     'Make a voice from a few seconds of your own clip and hear answers in it - made here, on the graphics chip, by Chatterbox. The clip is kept on this device to make the voice and is never sent anywhere. English only.',
+  'dv.leadMany':
+    'Make a voice from a few seconds of your own clip and hear answers in it - made here, on the graphics chip, by Chatterbox. The clip is kept on this device to make the voice and is never sent anywhere.',
   'dv.model': 'Model that makes the voice',
   'dv.clipReady': 'Clip ready ({size}). It stays on this device.',
   'dv.created': 'The voice {name} is ready. Choose “{option}” under Read aloud above.',
@@ -712,6 +714,8 @@ export const en = {
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the processor: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 512 × 512 pixels in a few minutes. Its runtime ({runtime}) comes from this site. The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.',
   'od.consentSpeech':
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: your clip and the text it reads are not sent anywhere for it, and it is free. It speaks English only. Its runtime ({runtime}) comes from this site.',
+  'od.consentSpeechMany':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: your clip and the text it reads are not sent anywhere for it, and it is free. Its runtime ({runtime}) comes from this site.',
   'od.consentReader':
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: the text it reads is not sent anywhere for it, and it is free. Its runtime ({runtime}) comes from this site.',
   'od.license': 'Licence: {license}.',

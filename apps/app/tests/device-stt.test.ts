@@ -398,7 +398,7 @@ describe('the catalogue of speech to text', () => {
     const ui = src('ui/settings/DeviceModel.tsx')
     assert.match(
       ui,
-      /model\.kind === 'transcription' \|\| model\.tts\s+\? \[languagesNote\(model, t, locale\)\]/,
+      /model\.kind === 'transcription' \|\| model\.tts \|\| model\.clone\s+\? \[languagesNote\(model, t, locale\)\]/,
     )
     assert.match(ui, /t\('od\.englishOnly'\)/)
     assert.match(ui, /t\('od\.languagesMany'\)/)

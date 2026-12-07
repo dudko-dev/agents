@@ -14,6 +14,7 @@ import {
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
 import { loadCanary, loadNemotron, loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
 import { loadTranscriber, type Runtime, type Transcriber } from './stt.ts'
+import { externalTable, loadChatterboxMtl, type CbmVoice } from './chatterbox-mtl.ts'
 import { clipTokenizer, loadLcm } from './lcm.ts'
 import { loadQwenTts } from './qwen-tts.ts'
 import { loadSayer, type Sayer } from './tts.ts'
@@ -230,14 +231,12 @@ const ortPartsOf = async (m: DeviceModel) => {
       create(model: Uint8Array, options: Record<string, unknown>): Promise<OrtSession>
     }
   }
-  // A part whose weights are apart (`<part>.data`, among the model's files) gets them as its
-  // external data, under the name its graph gives them.
+  // A part whose weights are apart (`<part>.data`, or `<part>_data` - the name its exporter gave,
+  // among the model's files) gets them as its external data, under the name its graph gives them.
   const session = async (part: string) => {
     const path = parts[part] ?? ''
-    const data = `${path}.data`
-    const external = m.files.some((f) => f.path === data)
-      ? [{ path: data.split('/').pop(), data: await bytes(data) }]
-      : undefined
+    const data = [`${path}.data`, `${path}_data`].find((d) => m.files.some((f) => f.path === d))
+    const external = data ? [{ path: data.split('/').pop(), data: await bytes(data) }] : undefined
     return ort.InferenceSession.create(await bytes(path), {
       executionProviders: [m.device],
       ...(external ? { externalData: external } : {}),
@@ -397,7 +396,7 @@ const speakerOf = (id: DeviceModelId): Promise<Speaker> => {
   if (had) return had
   const made = (async () => {
     const m = DEVICE_MODELS[id]
-    if (m.kind !== 'speech' || m.tts) throw new Missing()
+    if (m.kind !== 'speech' || m.tts || m.clone) throw new Missing()
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     const tf = await loadRuntime(m.device)
     const [processor, model] = await Promise.all([
@@ -412,6 +411,53 @@ const speakerOf = (id: DeviceModelId): Promise<Speaker> => {
   })()
   speakers.set(id, made)
   made.catch(() => speakers.delete(id))
+  return made
+}
+
+/**
+ * Chatterbox Multilingual: the app's own loop (`chatterbox-mtl.ts`) on onnxruntime-web itself -
+ * its parts from the cache (`ortPartsOf`), its tokenizer from its own file, the text positions
+ * read from its embedding graph's own table; and the voice of the clip last read.
+ */
+const mtls = new Map<
+  DeviceModelId,
+  Promise<{
+    model: ReturnType<typeof loadChatterboxMtl>
+    voice?: { key: string; read: CbmVoice }
+  }>
+>()
+const mtlOf = (id: DeviceModelId) => {
+  const had = mtls.get(id)
+  if (had) return had
+  const made = (async () => {
+    const m = DEVICE_MODELS[id]
+    if (m.kind !== 'speech' || m.clone !== 'mtl') throw new Missing()
+    if (!(await modelKept(m, await openCache()))) throw new Missing()
+    const tf = await loadRuntime(m.device)
+    const { parts, bytes, ort, session } = await ortPartsOf(m)
+    const json = JSON.parse(new TextDecoder().decode(await bytes(parts.tokenizer ?? '')))
+    const tokenizer = new tf.PreTrainedTokenizer(json, {})
+    const embedPath = parts.embed ?? ''
+    const positions = externalTable(
+      await bytes(embedPath),
+      await bytes(`${embedPath}_data`),
+      'text_pos_emb.weight',
+    )
+    const model = loadChatterboxMtl(
+      ort,
+      {
+        speech: await session('speech'),
+        embed: await session('embed'),
+        lm: await session('lm'),
+        decoder: await session('decoder'),
+      },
+      (text) => tokenizer.encode(text, { add_special_tokens: false }),
+      positions.row,
+    )
+    return { model } as { model: typeof model; voice?: { key: string; read: CbmVoice } }
+  })()
+  mtls.set(id, made)
+  made.catch(() => mtls.delete(id))
   return made
 }
 
@@ -523,6 +569,14 @@ const onMessage = async (event: MessageEvent) => {
         downloads.delete(rid)
       }
       return post({ rid, op: 'ok' })
+    }
+    if (req.op === 'speak' && DEVICE_MODELS[req.model].clone === 'mtl') {
+      const mtl = await mtlOf(req.model)
+      // The person's clip is read once per voice: its speaker is kept for the next pieces.
+      if (mtl.voice?.key !== req.voice)
+        mtl.voice = { key: req.voice, read: await mtl.model.voice(req.clip) }
+      const audio = await mtl.model.speak(req.text, req.language ?? 'en', mtl.voice.read)
+      return scope.postMessage({ rid, op: 'ok', audio } satisfies DeviceResponse, [audio.buffer])
     }
     if (req.op === 'speak') {
       const speaker = await speakerOf(req.model)

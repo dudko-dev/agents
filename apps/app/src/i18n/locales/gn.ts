@@ -523,6 +523,8 @@ const gn: Catalog = {
   'dv.title': 'Ne ñe’ẽ ko mba’e’okápe',
   'dv.lead':
     'Ejapo peteĩ ñe’ẽ mbovy aravo’i ne jehaipyrégui ha ehendu umi mbohovái hese - ojejapo ko’ápe, chip gráfico-pe, Chatterbox rupive. Jehaipyre opyta ko mba’e’okápe ha noñemondói mamove. Inglés añoite.',
+  'dv.leadMany':
+    'Ejapo peteĩ ñe’ẽ mbovy aravo’i ne jehaipyrégui ha ehendu umi mbohovái hese - ojejapo ko’ápe, chip gráfico-pe, Chatterbox rupive. Jehaipyre opyta ko mba’e’okápe ha noñemondói mamove.',
   'dv.model': "Modelo ojapóva ñe'ẽ",
   'dv.clipReady': 'Jehaipyre oĩma ({size}). Opyta ko mba’e’okápe.',
   'dv.created': 'Ñe’ẽ {name} oĩma. Eiporavo “{option}” Moñe’ẽ hatãme yvate.',
@@ -687,6 +689,8 @@ const gn: Catalog = {
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, procesador-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái 512 × 512 píxel mbovy aravo’ípe. Ijapopyrã ({runtime}) ou ko tenda guive. Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.',
   'od.consentSpeech':
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne jehaipyre ha moñe’ẽrã omoñe’ẽva noñemondói mamove, ha ndojehepymeẽi. Oñe’ẽ inglés-pe añoite. Ijapopyrã ({runtime}) ou ko tenda guive.',
+  'od.consentSpeechMany':
+    '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne jehaipyre ha moñe’ẽrã omoñe’ẽva noñemondói mamove, ha ndojehepymeẽi. Ijapopyrã ({runtime}) ou ko tenda guive.',
   'od.consentReader':
     "{size} Hugging Face (huggingface.co) guive, oñeñongatu ko kundahárape ko mba’e’okápe. Omba'apo ko'ápe: moñe'ẽrã omoñe'ẽva ndojeguerahaukái mamove, ha ndahepýi. Iñemomba’apoha ({runtime}) ou ko tendágui.",
   'od.license': 'Ñemoneĩ: {license}.',

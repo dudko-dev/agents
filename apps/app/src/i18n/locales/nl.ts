@@ -534,6 +534,8 @@ const nl: Catalog = {
   'dv.title': 'Uw stem op dit apparaat',
   'dv.lead':
     'Maak een stem van een paar seconden van uw eigen opname en hoor de antwoorden ermee - hier gemaakt, op de grafische chip, door Chatterbox. De opname blijft op dit apparaat en wordt nergens heen gestuurd. Alleen Engels.',
+  'dv.leadMany':
+    'Maak een stem van een paar seconden van uw eigen opname en hoor de antwoorden ermee - hier gemaakt, op de grafische chip, door Chatterbox. De opname blijft op dit apparaat en wordt nergens heen gestuurd.',
   'dv.model': 'Model dat de stem maakt',
   'dv.clipReady': 'Opname klaar ({size}). Die blijft op dit apparaat.',
   'dv.created': 'De stem {name} is klaar. Kies ‘{option}’ bij Voorlezen hierboven.',
@@ -701,6 +703,8 @@ const nl: Catalog = {
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de processor: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van 512 × 512 pixels. De runtime ({runtime}) komt van deze site. De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.',
   'od.consentSpeech':
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: uw opname en de tekst die het voorleest worden nergens heen gestuurd, en het is gratis. Het spreekt alleen Engels. De runtime ({runtime}) komt van deze site.',
+  'od.consentSpeechMany':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: uw opname en de tekst die het voorleest worden nergens heen gestuurd, en het is gratis. De runtime ({runtime}) komt van deze site.',
   'od.consentReader':
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier: de tekst die het voorleest wordt nergens heen gestuurd, en het is gratis. De runtime ({runtime}) komt van deze site.',
   'od.license': 'Licentie: {license}.',

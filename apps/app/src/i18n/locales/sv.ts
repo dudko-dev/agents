@@ -530,6 +530,8 @@ const sv: Catalog = {
   'dv.title': 'Din röst på den här enheten',
   'dv.lead':
     'Gör en röst av några sekunder av ditt eget klipp och hör svar i den - görs här, på grafikkretsen, av Chatterbox. Klippet stannar på den här enheten och skickas aldrig någonstans. Endast engelska.',
+  'dv.leadMany':
+    'Gör en röst av några sekunder av ditt eget klipp och hör svar i den - görs här, på grafikkretsen, av Chatterbox. Klippet stannar på den här enheten och skickas aldrig någonstans.',
   'dv.model': 'Modell som gör rösten',
   'dv.clipReady': 'Klippet är klart ({size}). Det stannar på den här enheten.',
   'dv.created': 'Rösten {name} är klar. Välj ”{option}” under Läs upp ovan.',
@@ -695,6 +697,8 @@ const sv: Catalog = {
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på processorn: beskrivningarna av dina bilder skickas ingenstans, och det är gratis. Den gör en kvadratisk bild på 512 × 512 pixlar på några minuter. Dess körmiljö ({runtime}) kommer från den här webbplatsen. Bilden den gör går vidare som vilken bild som helst: till chattens modell, om den läser bilder.',
   'od.consentSpeech':
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: ditt klipp och texten den läser skickas ingenstans, och det är gratis. Den talar bara engelska. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
+  'od.consentSpeechMany':
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: ditt klipp och texten den läser skickas ingenstans, och det är gratis. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.consentReader':
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här: texten den läser skickas ingenstans, och det är gratis. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.license': 'Licens: {license}.',

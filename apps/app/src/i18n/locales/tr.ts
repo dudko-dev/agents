@@ -524,6 +524,8 @@ const tr: Catalog = {
   'dv.title': 'Bu cihazdaki sesiniz',
   'dv.lead':
     'Kendi kaydınızın birkaç saniyesinden bir ses yapın ve yanıtları onunla dinleyin - burada, grafik çipinde, Chatterbox ile yapılır. Kayıt bu cihazda kalır ve hiçbir yere gönderilmez. Yalnızca İngilizce.',
+  'dv.leadMany':
+    'Kendi kaydınızın birkaç saniyesinden bir ses yapın ve yanıtları onunla dinleyin - burada, grafik çipinde, Chatterbox ile yapılır. Kayıt bu cihazda kalır ve hiçbir yere gönderilmez.',
   'dv.model': 'Sesi oluşturan model',
   'dv.clipReady': 'Kayıt hazır ({size}). Bu cihazda kalır.',
   'dv.created': '{name} sesi hazır. Yukarıda Sesli okuma altında “{option}” seçin.',
@@ -689,6 +691,8 @@ const tr: Catalog = {
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, işlemcide çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 512 × 512 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
   'od.consentSpeech':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: kaydınız ve okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Yalnızca İngilizce konuşur. Çalışma ortamı ({runtime}) bu siteden gelir.',
+  'od.consentSpeechMany':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: kaydınız ve okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.consentReader':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.license': 'Lisans: {license}.',

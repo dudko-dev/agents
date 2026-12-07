@@ -46,8 +46,8 @@ const src = (path: string) => readFileSync(new URL(`../src/${path}`, import.meta
  * Qwen3-TTS 0.6B CustomVoice: a model transformers.js 4.3.2 has no class for, run by the app's own
  * loop (`qwen-tts.ts`) on onnxruntime-web itself. Here on fake sessions. The same loop ran on the
  * pinned weights on 2026-12-07 with onnxruntime-node's WebGPU backend on SwiftShader (its CPU
- * refuses the talker's fused Q/K norm): the reference's prompt, sampling and decoder, and Moonshine
- * base transcribed what it read back word for word (the PR says what).
+ * refuses the talker's fused Q/K norm): the reference's prompt, sampling and decoder, and Whisper
+ * base transcribed what it read back word for word (Moonshine base did not; the PR says what).
  */
 
 class T implements OrtTensor {
