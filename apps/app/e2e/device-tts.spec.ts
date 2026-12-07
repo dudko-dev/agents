@@ -46,11 +46,11 @@ test.use({
   colorScheme: 'dark',
   serviceWorkers: 'block',
   locale: 'en-US',
-  ...(process.env.T0_RENDERS ? { deviceScaleFactor: 2 } : {}),
+  ...(process.env.T0_RENDERS || process.env.T1_RENDERS ? { deviceScaleFactor: 2 } : {}),
 })
 
-const RENDERS = process.env.T0_RENDERS
-const STUBBED = ['supertonic-3', 'kokoro-82m-en', 'qwen3-tts-0.6b'] as const
+const RENDERS = process.env.T0_RENDERS || process.env.T1_RENDERS
+const STUBBED = ['supertonic-3', 'kokoro-82m-en', 'qwen3-tts-0.6b', 'voxcpm2'] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
 const stubSize = (id: (typeof STUBBED)[number]) =>
@@ -151,7 +151,9 @@ const render = async (page: Page, name: string, testId: string, fullPage = false
     await page.setViewportSize({ width, height: 900 })
     await page.getByTestId(testId).first().scrollIntoViewIfNeeded()
     expect(await sidewaysScroll(page), `${name} at ${width}px`).toBeLessThanOrEqual(0)
-    await page.screenshot({ path: join(RENDERS, `t0-tts-${name}-${width}.png`), fullPage })
+    // A later wave's render (`t1-…`) keeps its own name.
+    const file = name.startsWith('t1-') ? name : `t0-tts-${name}`
+    await page.screenshot({ path: join(RENDERS, `${file}-${width}.png`), fullPage })
   }
   await page.setViewportSize({ width: 1280, height: 900 })
 }
@@ -308,4 +310,46 @@ test('Qwen3-TTS 0.6B is not offered without a graphics chip', async ({ page, con
   await more.locator('summary').click()
   await expect(more.getByTestId('device-model-supertonic-3')).toBeVisible()
   await expect(more.getByTestId('device-model-qwen3-tts-0.6b')).toHaveCount(0)
+})
+
+test('VoxCPM2: only with a graphics chip; its 30 languages, licence and memory on the row; exactly its pinned files after the yes; its four designed voices', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await fakeGpu(page, { f16: false })
+  await startVoice(page)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-voxcpm2')
+  await expect(row).toContainText('VoxCPM2')
+  await expect(row).toContainText('Apache-2.0')
+  await expect(row).toContainText('Languages: English, Chinese, Arabic')
+  await expect(row).toContainText('2 GB')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('voxcpm2')))
+  await render(page, 't1-voxcpm2-consent', 'device-consent')
+  expect(requests, 'nothing fetched before the yes').toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual([...modelUrls('voxcpm2')].sort())
+  await render(page, 't1-voxcpm2-ready', 'device-model-voxcpm2')
+  await page.locator('input[name="read-engine"][value="model"]').check()
+  await page.getByTestId('read-model').selectOption('voxcpm2')
+  const voices = page.getByTestId('read-model-voice')
+  await expect(voices.locator('option')).toHaveText(['F1', 'F2', 'M1', 'M2'])
+  await render(page, 't1-voxcpm2-voice', 'voice', true)
+})
+
+test('VoxCPM2 is not offered without a graphics chip', async ({ page, context }) => {
+  await context.route(/^https:\/\/([\w-]+\.)*(huggingface\.co|hf\.co)\//, () => {
+    /* never answered */
+  })
+  await startVoice(page)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  await expect(more.getByTestId('device-model-supertonic-3')).toBeVisible()
+  await expect(more.getByTestId('device-model-voxcpm2')).toHaveCount(0)
 })

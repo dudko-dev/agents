@@ -611,6 +611,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) (the denoiser 8-bit, the rest 32-bit) | Read aloud in its own voices (10), 31 languages | 198.3 MB | [OpenRAIL-M](https://huggingface.co/supertone-oss-archive/supertonic-3/blob/main/LICENSE) (use restrictions, said in the consent) |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (8-bit; its phonemes by [misaki-js](https://www.npmjs.com/package/misaki-js), served by this site) | Read aloud in English, 28 voices (American and British) | 102 MB (+ 27 MB of phoneme data from this site) | Apache-2.0 (misaki-js Apache-2.0) |
 | [Qwen3-TTS 12Hz 0.6B CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) (4-bit, [danyalmalik's ONNX for WebGPU](https://huggingface.co/danyalmalik/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX-WebGPU) and its codec's decoder, run by the app's own loop on onnxruntime-web; on the graphics chip only, about 1 GB of its memory) | Read aloud in 10 languages, 9 voices | 658 MB | Apache-2.0 |
+| [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (4-bit, [danyalmalik's ONNX for WebGPU](https://huggingface.co/danyalmalik/VoxCPM2-ONNX-WebGPU), run by the app's own loop on onnxruntime-web; on the graphics chip only, about 2 GB of its memory) | Read aloud in 30 languages at 48 kHz, 4 designed voices | 1.5 GB | Apache-2.0 |
 | [Janus-Pro-1B](https://huggingface.co/deepseek-ai/Janus-Pro-1B) (on the graphics chip) | Pictures | 1.5 GB | [DeepSeek Model License](https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL) (code MIT) |
 | [LCM-Dreamshaper v7](https://huggingface.co/SimianLuo/LCM_Dreamshaper_v7) (the UNet at 8 bits, [davidb727's ONNX](https://huggingface.co/davidb727/lcm-dreamshaper-v7-int8), run by the app's own pipeline on onnxruntime-web; on the processor - no graphics chip needed) | Pictures, 512 × 512, 4 steps | 1.4 GB | [CreativeML OpenRAIL-M](https://huggingface.co/davidb727/lcm-dreamshaper-v7-int8/blob/d3bc0838ec4708d292d867b51484dfb0c351c7e7/LICENSE) (use restrictions: said in the consent) |
 
@@ -642,7 +643,10 @@ phoneme data (27 MB) comes from this site with its first reading and is kept for
 Kokoro is on the device. **Qwen3-TTS 0.6B** reads ten languages (English, Chinese, Japanese,
 Korean, German, French, Russian, Portuguese, Spanish, Italian) in its nine voices; it runs on the
 graphics chip only (its attention needs onnxruntime's WebGPU backend) and is offered only where the
-browser gives a WebGPU adapter. Granite Speech does 16-bit math and is offered only where the graphics chip has it
+browser gives a WebGPU adapter. **VoxCPM2** reads 30 languages at 48 kHz, on the graphics chip
+only. It ships no voices: its four (F1, F2, M1, M2) are described to it in words before each
+piece (its own "voice design"), so a voice can sound a little different from one piece to the
+next. Granite Speech does 16-bit math and is offered only where the graphics chip has it
 (`shader-f16`); the app's worker checks it again before loading it. Whisper small makes about
 half the mistakes of base in Russian (OpenAI's paper: 11.4 % against 20.5 % of words wrong on
 FLEURS) for three times the download and the work. The app tells Whisper the app's language and

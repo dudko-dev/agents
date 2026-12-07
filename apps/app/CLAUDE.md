@@ -871,6 +871,28 @@ its own.
   transcribed it back word for word (Moonshine base gave nothing back on the same file).
   Guards: `tests/device-qwen-tts.test.ts` (20 mutation checks in the PR); e2e in
   `e2e/device-tts.spec.ts` (stand-in bytes, a fake adapter; and not offered without one).
+  VOXCPM2 (checked 2026-12-07): `voxcpm2` (kind `speech`, `tts: 'voxcpm'`; OpenBMB's VoxCPM2, 2B,
+  Apache-2.0, in danyalmalik's split for onnxruntime-web's WebGPU backend at a pinned commit - its
+  WEIGHTS and its card's description of the generation only (Apache-2.0); the app it was made for is
+  PolyForm Noncommercial and none of its code is used or read: the text embedding, the base LM (28
+  layers) and the residual LM (8) with their KV caches, the bridge, the patch encoder, one DiT step
+  (all 4-bit, 32-bit math) and the AudioVAE decoder (8-bit convolutions) - 1.5 GB, the largest file
+  821 MB; 30 `languages` (its card's), no language tag; `gpuMemory` 2 GB, no `shader-f16`).
+  `voxcpm.ts` is the app's OWN loop, from the ONNX card and OpenBMB's card: the text with its voice's
+  DESCRIPTION in parentheses first (voice design - no voice ships with it; four, named F1 / F2 / M1 /
+  M2 as Supertonic's, `VOXCPM_VOICES`; a voice may differ a little from piece to piece), its
+  tokenizer's one change (`cjkSplits` / `splitCjk`: a token of several Chinese characters read as
+  its characters), no BOS, `<|audio_start|>` (101); the prompt through base → bridge (mask 0) →
+  residual, the last rows kept; per 160 ms patch the DiT from noise over ten swayed timesteps (`t =
+  s + cos(πs/2) − 1 + s`), Euler from the second (CFG-zero*), CFG 2, conditioned on the patch before;
+  no stop before the fourth patch, then the stop head of the state the patch was made from; at most
+  `min(6 × tokens + 10, 2000)` patches; the patch encoded and fed back one row on; the AudioVAE on
+  all the latents, 48 kHz. Every part has CPU kernels too, but at 2B it is offered on the graphics
+  chip only. Ran FOR REAL in Node (onnxruntime-node CPU, the pinned files): English word for word by
+  Whisper base (4.3 s of speech in 21 s on 4 cores), Russian, German and Chinese with a word or two
+  lost; every part also builds on onnxruntime-node's WebGPU backend (SwiftShader). Guards:
+  `tests/device-voxcpm.test.ts` (mutation checks in the PR); e2e in `e2e/device-tts.spec.ts`
+  (stand-in bytes, a fake adapter; `T1_RENDERS=<dir>`).
   EMBEDDINGGEMMA 2 (checked 2026-12-06): `embeddinggemma-2` (kind `embeddings`, `textOnly`;
   onnx-community's ONNX at a pinned commit, its text model `model_q4` with its `.onnx_data` on
   WebAssembly - 197.1 MB; Apache-2.0; 768 numbers, so its key is `device|embeddinggemma-2@<commit>|768`),
@@ -1061,7 +1083,7 @@ its own.
   still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
-  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M and Qwen3-TTS 0.6B (above).
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Qwen3-TTS 0.6B and VoxCPM2 (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that
