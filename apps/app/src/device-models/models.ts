@@ -53,13 +53,13 @@ export const WEBGPU_WASM = {
 
 /**
  * The WebGPU runtime, a worker of its own (`device-models-gpu.worker.ts`), served by this site and
- * fetched with the first model for the graphics chip: the worker (44,620 bytes, and Kokoro's phonemes, 26,012), transformers.js with
- * onnxruntime-web's WebGPU build (582,396) and that build's WebAssembly gzipped (6,625,019) - 6.9 MB,
+ * fetched with the first model for the graphics chip: the worker (119,955 bytes, and Kokoro's phonemes, 26,012), transformers.js with
+ * onnxruntime-web's WebGPU build (582,396) and that build's WebAssembly gzipped (6,625,019) - 7 MB,
  * what that model's consent
  * says (`od.gpuFirst` while it is the first). The build fails when its files are more than 1 % away
  * from this (`vite.config.ts`). Never fetched for a model on the CPU.
  */
-export const WEBGPU_RUNTIME_BYTES = 7_278_047
+export const WEBGPU_RUNTIME_BYTES = 7_353_005
 
 /**
  * Kokoro's phoneme data (misaki-js's `data/`: lexicons, its tagger, the BART fallback - both
@@ -187,7 +187,7 @@ export interface DeviceModel {
 }
 
 /** How a model of preset voices is run, by its own code in the worker (`tts.ts`). */
-export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3' | 'voxcpm' | 'kitten'
+export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3' | 'voxcpm' | 'kitten' | 'phonon'
 
 /**
  * A model whose English phonemes are misaki-js's (Kokoro, Kitten TTS): its consent's runtime counts
@@ -241,6 +241,7 @@ export const DEVICE_MODEL_IDS = [
   'sana-sprint-0.6b',
   'kitten-tts-2-mini-en',
   'qwen3-asr-0.6b',
+  'phonon-31m-en',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -2231,6 +2232,204 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     },
   },
   /**
+   * Read aloud in English, the smallest: Gradium's Phonon 31M (Apache-2.0 - its card read
+   * 2026-12-07; built on Kyutai's Pocket TTS and Mimi; Gradium's 40M models are CC BY-NC and not
+   * offered), onnx-community's export at a pinned commit - the one whose graphs its card's streaming
+   * snippet describes (`flow_lm` + `mimi_decoder`; the commit after it changed the graphs without its
+   * card) -, 32-bit on WebAssembly (the card: faster there than 4-bit), its tokenizer and 25 of its
+   * voices (gradium/phonon-voices, Apache-2.0: the card's English (US) and (UK) ones, by name -
+   * `PHONON_VOICES`) - 160.3 MB. `phonon.ts` is the app's own loop. No phonemizer (a Unigram
+   * tokenizer). Ran FOR REAL in Node (onnxruntime-node, the pinned files): Zoey, Easton and Maeve
+   * read a sentence with a year in it, and Whisper base transcribed all three back word for word.
+   */
+  'phonon-31m-en': {
+    id: 'phonon-31m-en',
+    kind: 'speech',
+    label: 'Phonon 31M (English)',
+    repo: 'onnx-community/phonon-31m-en-ONNX',
+    revision: '4f0cda7c60dddb4862d0e68ff9ff60c32ffdc9f4',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/gradium/phonon-31m-en',
+    files: [
+      {
+        path: 'tokenizer.json',
+        bytes: 303_009,
+        sha256: '401de2690406fccc33f139921ba2d4fc22784b5c32f52c7b6db33ff0f635bf4a',
+      },
+      {
+        path: 'onnx/flow_lm.onnx',
+        bytes: 120_089_751,
+        sha256: '27f933db151b81d30606b27f9a490dc9d73d93a4ee302c4f5ac29401fa858974',
+      },
+      {
+        path: 'onnx/mimi_decoder.onnx',
+        bytes: 41_267_821,
+        sha256: '842ba85dc849f9ed19d2a34dfaed2985fde729de75c7647f6033707454ec1d3d',
+      },
+      {
+        path: 'voices/NbpkqMVS3CJeq2j8.bin',
+        bytes: 256000,
+        sha256: '2023c0fddede488a609b911803345ebc333b406fbfb39d3444fae5c7459000db',
+      },
+      {
+        path: 'voices/NIWIOv5vTi5eRMj8.bin',
+        bytes: 256000,
+        sha256: '762de2a472be583d3e358ad1c1e3fca0e16e7d0be7c96c70ff5116ce7437e633',
+      },
+      {
+        path: 'voices/vjFyp2BcCyTlUmYb.bin',
+        bytes: 256000,
+        sha256: 'a2bbd50a8587c0236c0d84ed81e10d91bce89ff92bb6604f830c4dcc0fc294e2',
+      },
+      {
+        path: 'voices/4SZHfMpw-p46Ywgs.bin',
+        bytes: 256000,
+        sha256: '331b969dbe31746edfdff9937fa8c27029d21c1fb3f41a6aa3dee6def0d17ce2',
+      },
+      {
+        path: 'voices/bXwrkHhURL1VFJdG.bin',
+        bytes: 256000,
+        sha256: '6c0812d2a2da1659202b46b8e08c68708a6ba30cf684ffc05737a1e7eda01383',
+      },
+      {
+        path: 'voices/nGzMHMPAWGaJFHOo.bin',
+        bytes: 256000,
+        sha256: 'a5e6eadb0436a229373833fe0cb790d3317e04ab227d4c8fbd2e3e68411dd329',
+      },
+      {
+        path: 'voices/LMDIYE0Oa377Qh6Z.bin',
+        bytes: 256000,
+        sha256: '6467e69cb22525b9a2784f661a543c0b018cba655ccc30be2e153ed2ac0f30ef',
+      },
+      {
+        path: 'voices/40QrMVgAxFiUnP9f.bin',
+        bytes: 256000,
+        sha256: '186b193668d0e53f7570d24aa0f68609b6111208740eede15c15d52861c0457a',
+      },
+      {
+        path: 'voices/0zLApsZfVLLNaEGl.bin',
+        bytes: 256000,
+        sha256: 'fc996d45cca76d38aa33f9cbedf5ac9c70bd692029287c8d4c49bc2a06b90206',
+      },
+      {
+        path: 'voices/_6Aslh2DxfmnRLmP.bin',
+        bytes: 256000,
+        sha256: 'c1d99829cddde28781e82aa81f020fb33a529b79c980406e0e03fb57f3dc1e08',
+      },
+      {
+        path: 'voices/qIxlZ7Ei8KvWlyQH.bin',
+        bytes: 256000,
+        sha256: '1b81d1228569972a7abeb81a854d34f18f37c1f6f7243a02b31c184308ebbae7',
+      },
+      {
+        path: 'voices/d9XCyhjo4JhkHF1d.bin',
+        bytes: 256000,
+        sha256: 'ab542932f553e16be04d530ea2cddf1fbfc655d13074343d416bb76efaee86ae',
+      },
+      {
+        path: 'voices/6PWnV0Nq4wu7RVBT.bin',
+        bytes: 256000,
+        sha256: 'f00756d86bcd873c0ab3c240a52a7470ac7f02e8cb12718e86d7563ecd9fa932',
+      },
+      {
+        path: 'voices/GgfEkEJtxZR7gnpy.bin',
+        bytes: 256000,
+        sha256: 'ad1c36dc0e9a601ee13c75a418314263b7555ab44ee4428490c27c36d9b0ffa6',
+      },
+      {
+        path: 'voices/uem82D50GRv2Dwma.bin',
+        bytes: 256000,
+        sha256: 'd6f8b84bd21462f3adf3b9a1b867ed01cfb57f7bc07ec000e7745d792f6be6d3',
+      },
+      {
+        path: 'voices/y9bQqIDnyxwqK01t.bin',
+        bytes: 256000,
+        sha256: '67398bd736ee16da7c4311f7810b5e4c31f7470780e36538f1a9ad5574f857ea',
+      },
+      {
+        path: 'voices/gDT1nz7Ie36ZhL-C.bin',
+        bytes: 256000,
+        sha256: '3158772a170e412789815f86182f953c8b55abf1d657817b7d0c4fa80498a06c',
+      },
+      {
+        path: 'voices/m9MxpY6IUGXtWp76.bin',
+        bytes: 256000,
+        sha256: '4a5e5aa843c7f0435301924a168b02578a532b4bd9e174af8036738214383625',
+      },
+      {
+        path: 'voices/X6NceqF285Gr04gb.bin',
+        bytes: 256000,
+        sha256: '58792454eab6b4f10235bec6f37c50794965ad60e24af349acaf784cdae3539b',
+      },
+      {
+        path: 'voices/YyKcxPG7iIgS3jsK.bin',
+        bytes: 256000,
+        sha256: 'f73e14157996adc0b4269acbe3d5b6d7d069e814452edd811686aaa913090af4',
+      },
+      {
+        path: 'voices/zUCxzrOrugTSis03.bin',
+        bytes: 256000,
+        sha256: '4c24cb5301e5a0412d4db3161f76b710f6674b25226c9ea6851c900873c7c0fb',
+      },
+      {
+        path: 'voices/JOW0vchyswkQUMDS.bin',
+        bytes: 256000,
+        sha256: '40de871900a04e3ba8ca5c4cb2cbff899d2c1f0e763584758fb775f0a641c99d',
+      },
+      {
+        path: 'voices/dME3IWyZBvmh1n1q.bin',
+        bytes: 256000,
+        sha256: '235d93042993b414466b634d85a819525962f4eabd49f6b72bc04dcc452b493b',
+      },
+      {
+        path: 'voices/Zn7g6NxLqXlJb7Qi.bin',
+        bytes: 256000,
+        sha256: 'b9e3ac95e09b85eea9bf92b79ac498bea93ab8c3c6e1402e14af5968bdcc0f14',
+      },
+      {
+        path: 'voices/gfP44RlHwr2kEwk7.bin',
+        bytes: 256000,
+        sha256: '03e842cf581b6ca3071706e8314c5536dc9b0b649aef602477100e6c22406bd2',
+      },
+    ],
+    dtype: 'fp32',
+    device: 'wasm',
+    tts: 'phonon',
+    languages: ['en'],
+    voices: [
+      'Zoey',
+      'Juniper',
+      'Everly',
+      'Harper',
+      'Hadley',
+      'Delia',
+      'Easton',
+      'Micah',
+      'Trevor',
+      'Russell',
+      'Preston',
+      'Miles',
+      'Maeve',
+      'Freya',
+      'Pippa',
+      'Elodie_Rose',
+      'Imogen',
+      'Lottie',
+      'Alfie',
+      'Hugh',
+      'Edwin',
+      'Spencer',
+      'Toby',
+      'Teddy',
+      'Bryony',
+    ],
+    nemoParts: {
+      tokenizer: 'tokenizer.json',
+      flow: 'onnx/flow_lm.onnx',
+      mimi: 'onnx/mimi_decoder.onnx',
+    },
+  },
+  /**
    * A voice of your own ON THIS DEVICE (read aloud, "A voice of your own"): Resemble AI's
    * Chatterbox, onnx-community's ONNX for transformers.js (`ChatterboxModel`): zero-shot - a few
    * seconds of the person's clip (24 kHz) give the speaker; the language model writes speech
@@ -3026,6 +3225,7 @@ export const DEVICE_TTS_MODELS: readonly DeviceModelId[] = [
   'qwen3-tts-0.6b',
   'voxcpm2',
   'kitten-tts-2-mini-en',
+  'phonon-31m-en',
 ]
 
 /** Whether a model of preset voices reads a language (its own list). */

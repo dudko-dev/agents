@@ -612,6 +612,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [Supertonic 3](https://huggingface.co/supertone-oss-archive/supertonic-3) (the denoiser 8-bit, the rest 32-bit) | Read aloud in its own voices (10), 31 languages | 198.3 MB | [OpenRAIL-M](https://huggingface.co/supertone-oss-archive/supertonic-3/blob/main/LICENSE) (use restrictions, said in the consent) |
 | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) (8-bit; its phonemes by [misaki-js](https://www.npmjs.com/package/misaki-js), served by this site) | Read aloud in English, 28 voices (American and British) | 102 MB (+ 27 MB of phoneme data from this site) | Apache-2.0 (misaki-js Apache-2.0) |
 | [Kitten TTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini) (its own 8-bit ONNX, run by the app's own adapter on onnxruntime-web; its phonemes by [misaki-js](https://www.npmjs.com/package/misaki-js), as Kokoro's; English only - its other languages need eSpeak NG, GPL) | Read aloud in English, 11 voices | 84.4 MB (+ 27 MB of phoneme data from this site) | Apache-2.0 (misaki-js Apache-2.0) |
+| [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) (32-bit, [onnx-community's ONNX](https://huggingface.co/onnx-community/phonon-31m-en-ONNX), run by the app's own loop on onnxruntime-web; no phonemizer) | Read aloud in English, 25 voices (American and British) | 160.3 MB | Apache-2.0 (its voices from gradium/phonon-voices, Apache-2.0) |
 | [Qwen3-TTS 12Hz 0.6B CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) (4-bit, [danyalmalik's ONNX for WebGPU](https://huggingface.co/danyalmalik/Qwen3-TTS-12Hz-0.6B-CustomVoice-ONNX-WebGPU) and its codec's decoder, run by the app's own loop on onnxruntime-web; on the graphics chip only, about 1 GB of its memory) | Read aloud in 10 languages, 9 voices | 658 MB | Apache-2.0 |
 | [VoxCPM2](https://huggingface.co/openbmb/VoxCPM2) (4-bit, [danyalmalik's ONNX for WebGPU](https://huggingface.co/danyalmalik/VoxCPM2-ONNX-WebGPU), run by the app's own loop on onnxruntime-web; on the graphics chip only, about 2 GB of its memory) | Read aloud in 30 languages at 48 kHz, 4 designed voices | 1.5 GB | Apache-2.0 |
 | [Janus-Pro-1B](https://huggingface.co/deepseek-ai/Janus-Pro-1B) (on the graphics chip) | Pictures | 1.5 GB | [DeepSeek Model License](https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL) (code MIT) |
@@ -669,7 +670,7 @@ WebAssembly. Whisper large v3 turbo on the **graphics chip**, through WebGPU (on
 listed only where the browser has WebGPU and gives it a graphics chip (recent Chrome and Edge,
 Safari 26), and never runs on the CPU instead (it would take minutes a sentence); not on an iPhone
 or a device of 2 GB. Its runtime is a worker of its own, fetched from this site with the first
-model that needs it - 6.9 MB: onnxruntime-web's WebGPU build with transformers.js (569 kB), and
+model that needs it - 7 MB: onnxruntime-web's WebGPU build with transformers.js (569 kB), and
 that build's WebAssembly, a 25.6 MiB file - over what the site's host serves as one file - served
 gzipped (6.3 MB) and unpacked in the worker, which uses it only when it is byte for byte the
 pinned build's (its size and SHA-256). Its consent says that size. The app loads code from its own

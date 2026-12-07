@@ -286,6 +286,10 @@ describe('the catalogue', () => {
       } else if (m.arch === 'nemotron' || m.arch === 'qwen3-asr') {
         // Nemotron's and Qwen3-ASR's exports: their weights at 4 bits (MatMulNBits), on WebAssembly.
         assert.equal(m.dtype, 'q4')
+      } else if (m.tts === 'phonon') {
+        // Phonon: 32-bit on WebAssembly (its card: faster there than its 4-bit build).
+        assert.equal(m.dtype, 'fp32')
+        assert.equal(m.device, 'wasm')
       } else if (m.textOnly) {
         // EmbeddingGemma's text model: its 4-bit build, on WebAssembly.
         assert.equal(m.dtype, 'q4')
@@ -1015,7 +1019,7 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     assert.match(vite, /if \(Math\.abs\(runtime - RUNTIME_BYTES\) > RUNTIME_BYTES \/ 100\)/)
     // The WebGPU runtime: its worker, transformers.js with the WebGPU build, the gzipped
     // WebAssembly - held by the build the same way.
-    assert.equal(formatBytes('en', WEBGPU_RUNTIME_BYTES), '6.9 MB')
+    assert.equal(formatBytes('en', WEBGPU_RUNTIME_BYTES), '7 MB')
     assert.match(
       vite,
       /if \(Math\.abs\(gpuRuntime - WEBGPU_RUNTIME_BYTES\) > WEBGPU_RUNTIME_BYTES \/ 100\)/,

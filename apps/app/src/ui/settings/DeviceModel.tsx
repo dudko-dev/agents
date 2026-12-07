@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { PHONON_VOICES } from '../../device-models/phonon.ts'
 import {
   DeviceModels,
   type AgentLabelsOverride,
@@ -72,6 +73,11 @@ export const presetVoiceLabel = (id: DeviceModelId, voice: string, locale: strin
   // Kitten TTS: its voice's name and American English ("Eleanor · American English").
   if (tts === 'kitten')
     return `${voice.charAt(0).toUpperCase()}${voice.slice(1)} · ${languageName(locale, 'en-US')}`
+  // Phonon: its voice's name and accent ("Maeve · British English").
+  if (tts === 'phonon') {
+    const accent = PHONON_VOICES[voice]?.accent === 'gb' ? 'en-GB' : 'en-US'
+    return `${voice.replace('_', '-')} · ${languageName(locale, accent)}`
+  }
   if (tts !== 'kokoro') return voice
   const name = voice.replace(/^[a-z]+_/, '')
   const english = languageName(locale, voice.startsWith('b') ? 'en-GB' : 'en-US')

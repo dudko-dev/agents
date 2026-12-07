@@ -58,6 +58,7 @@ const STUBBED = [
   'qwen3-tts-0.6b',
   'voxcpm2',
   'kitten-tts-2-mini-en',
+  'phonon-31m-en',
 ] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
@@ -68,7 +69,7 @@ const stubSize = (id: (typeof STUBBED)[number]) =>
 const stubCatalogue = async (context: BrowserContext) => {
   const swaps = STUBBED.flatMap((id) =>
     DEVICE_MODELS[id].files.map((f) => ({
-      from: new RegExp(`bytes:(?:0x[0-9a-f]+|\\d+),sha256:([\`'"])${f.sha256}\\1`, 'g'),
+      from: new RegExp(`bytes:(?:0x[0-9a-f]+|\\d+(?:e\\d+)?),sha256:([\`'"])${f.sha256}\\1`, 'g'),
       bytes: stub(f.path).byteLength,
       hash: sha256(stub(f.path)),
     })),
@@ -304,6 +305,43 @@ test('Kitten TTS 2 Mini (English): English only on its row, its consent says the
   await expect(voices.locator('option').first()).toHaveText('Eleanor · American English')
   await expect(voices.locator('option').last()).toHaveText('Danny · American English')
   await render(page, 't2-kitten-tts-voice', 'voice', true)
+})
+
+test('Phonon 31M (English): English only, Apache-2.0, no phoneme data; exactly its pinned files - its 25 voices among them - after the yes; its voices by name and accent', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-phonon-31m-en')
+  await expect(row).toContainText('English only')
+  await expect(row).toContainText('Apache-2.0')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('phonon-31m-en')))
+  // No phoneme data: the models' runtime alone.
+  await expect(consent).toContainText(`Its runtime (${formatBytes('en-US', RUNTIME_BYTES)})`)
+  await render(page, 't2-phonon-consent', 'device-consent')
+  expect(requests).toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('phonon-31m-en').sort())
+  expect(requests.filter((u) => u.includes('/voices/'))).toHaveLength(25)
+  await render(page, 't2-phonon-ready', 'device-model-phonon-31m-en')
+  await page.locator('input[name="read-engine"][value="model"]').check()
+  await expect(page.getByTestId('read-model').locator('option')).toHaveText([
+    'Phonon 31M (English)',
+  ])
+  const voices = page.getByTestId('read-model-voice')
+  await expect(voices.locator('option')).toHaveCount(25)
+  await expect(voices.locator('option').first()).toHaveText('Zoey · American English')
+  await expect(voices.locator('option', { hasText: 'Elodie' })).toHaveText(
+    'Elodie-Rose · British English',
+  )
+  await render(page, 't2-phonon-voice', 'voice', true)
 })
 
 test('Qwen3-TTS 0.6B: only with a graphics chip; its ten languages and licence on the row; its files from both pinned repositories after the yes; its nine speakers by name', async ({
