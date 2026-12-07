@@ -1,3 +1,8 @@
+# 1.3.0 / 2026-12-07
+
+### :tada: Enhancements
+- `agent.chooseMode({ input, history? })`: the choice `mode: 'auto'` makes - a plan or an orchestrated graph - as a call of its own for a host that runs the stages itself (the swarms' `SESSION_MODE=auto`). Returns `{ mode, planning, reason, by, usage, events }`: `by` says whether `config.decisionModel` answered, the triage model call did, or every way failed and it fell back to `'plan'`; its usage counts in `agent.usage`. The agent's own `'auto'` goes through the same function; types `IChooseModeOptions`, `IModeChoice` (#334)
+
 # 1.2.0 / 2026-12-06
 
 ### :tada: Enhancements
