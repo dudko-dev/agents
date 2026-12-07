@@ -155,8 +155,10 @@ describe('the adapters, model by model', () => {
       'voxtral-realtime': 'VoxtralRealtimeForConditionalGeneration',
     })
     // Every model of speech to text names its kind (Whisper by default).
-    for (const id of DEVICE_STT_MODELS)
-      assert.ok(MODEL_CLASS[DEVICE_MODELS[id].arch ?? 'whisper'], id)
+    for (const id of DEVICE_STT_MODELS) {
+      const arch = DEVICE_MODELS[id].arch ?? 'whisper'
+      assert.ok(arch === 'parakeet-tdt' || MODEL_CLASS[arch], id)
+    }
   })
 
   test('Whisper: the pipeline, told the language, cutting long audio itself', async () => {
@@ -314,6 +316,7 @@ describe('the catalogue of speech to text', () => {
       'whisper-large-v3-turbo',
       'moonshine-base',
       'parakeet-ctc-0.6b',
+      'parakeet-tdt-0.6b-v3',
       'cohere-transcribe',
       'granite-speech-2b',
       'voxtral-mini-realtime',
@@ -325,6 +328,7 @@ describe('the catalogue of speech to text', () => {
     assert.deepEqual(sttHears('moonshine-base', 'ru'), { kind: 'english' })
     assert.deepEqual(sttHears('parakeet-ctc-0.6b', 'ru'), { kind: 'english' })
     assert.deepEqual(sttHears('granite-speech-2b', 'ru'), { kind: 'auto' })
+    assert.deepEqual(sttHears('parakeet-tdt-0.6b-v3', 'ru'), { kind: 'auto' })
     assert.deepEqual(sttHears('voxtral-mini-realtime', 'ru'), { kind: 'auto' })
     assert.deepEqual(sttHears('cohere-transcribe', 'pl'), { kind: 'given', language: 'pl' })
     assert.deepEqual(sttHears('cohere-transcribe', 'ru'), { kind: 'given', language: 'en' })

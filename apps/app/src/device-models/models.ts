@@ -141,6 +141,11 @@ export interface DeviceModel {
   languages?: readonly string[]
   /** The attribution its licence asks for (CC-BY): on its row, in its consent, on the terms page. */
   attribution?: string
+  /**
+   * A model the app runs on onnxruntime-web itself (`NEMO_ARCHS`): which of its files is which
+   * part - each one of `files`.
+   */
+  nemoParts?: Readonly<Record<string, string>>
   /** Its licence restricts USES (OpenRAIL-M's Attachment A): said in the consent before the yes. */
   useRestrictions?: true
   /** A model that reads aloud in voices of its own: how it runs (`tts.ts`). Absent: none. */
@@ -159,7 +164,16 @@ export type TtsArch = 'supertonic' | 'kokoro'
 
 /** How a model of speech to text is run, each by its own code in the worker (`stt.ts`). */
 export type SttArch =
-  'whisper' | 'moonshine' | 'parakeet-ctc' | 'cohere-asr' | 'granite-speech' | 'voxtral-realtime'
+  | 'whisper'
+  | 'moonshine'
+  | 'parakeet-ctc'
+  | 'parakeet-tdt'
+  | 'cohere-asr'
+  | 'granite-speech'
+  | 'voxtral-realtime'
+
+/** The architectures the app's own adapter runs on onnxruntime-web itself (`nemo.ts`). */
+export const NEMO_ARCHS: readonly SttArch[] = ['parakeet-tdt']
 
 export const DEVICE_MODEL_IDS = [
   'multilingual-e5-small',
@@ -169,6 +183,7 @@ export const DEVICE_MODEL_IDS = [
   'whisper-large-v3-turbo',
   'moonshine-base',
   'parakeet-ctc-0.6b',
+  'parakeet-tdt-0.6b-v3',
   'cohere-transcribe',
   'granite-speech-2b',
   'voxtral-mini-realtime',
@@ -485,6 +500,90 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     device: 'wasm',
     arch: 'moonshine',
     languages: ['en'],
+  },
+  /**
+   * Speech to text in 25 European languages: NVIDIA's Parakeet TDT 0.6B v3 (FastConformer with a
+   * Token-and-Duration Transducer; punctuation and capitals; the language detected), istupakov's
+   * ONNX for onnx-asr - the 8-bit encoder, the joint network and the log-mel features
+   * (`nemo128.onnx`), 639.6 MB on WebAssembly. transformers.js 4.3.2 has no TDT class: the app's own
+   * adapter (`nemo.ts`) runs the three on onnxruntime-web itself (`nemoParts`). CC-BY-4.0: the
+   * attribution is said on its row, in its consent and on the terms page. Ran FOR REAL in Node
+   * (onnxruntime-node, these pinned files): the JFK clip word for word with punctuation (11 s in
+   * 1.5 s on one CPU thread) and a Russian sentence.
+   */
+  'parakeet-tdt-0.6b-v3': {
+    id: 'parakeet-tdt-0.6b-v3',
+    kind: 'transcription',
+    label: 'Parakeet TDT 0.6B v3',
+    repo: 'istupakov/parakeet-tdt-0.6b-v3-onnx',
+    revision: '8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce',
+    license: 'CC-BY-4.0',
+    licenseUrl: 'https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3',
+    attribution:
+      'Parakeet TDT 0.6B v3 by NVIDIA, CC-BY-4.0 (creativecommons.org/licenses/by/4.0); converted to ONNX and quantized to 8 bits by istupakov',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 97,
+        sha256: '666903c76b9798caf2c210afd4f6cd60b08a8dbf9800ec8d7a3bc0d2148ac466',
+      },
+      {
+        path: 'vocab.txt',
+        bytes: 93_939,
+        sha256: 'd58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d',
+      },
+      {
+        path: 'nemo128.onnx',
+        bytes: 139_764,
+        sha256: 'a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f',
+      },
+      {
+        path: 'encoder-model.int8.onnx',
+        bytes: 652_183_999,
+        sha256: '6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09',
+      },
+      {
+        path: 'decoder_joint-model.int8.onnx',
+        bytes: 18_202_004,
+        sha256: 'eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+    arch: 'parakeet-tdt',
+    nemoParts: {
+      preprocessor: 'nemo128.onnx',
+      encoder: 'encoder-model.int8.onnx',
+      decoder_joint: 'decoder_joint-model.int8.onnx',
+      vocab: 'vocab.txt',
+    },
+    languages: [
+      'bg',
+      'hr',
+      'cs',
+      'da',
+      'nl',
+      'en',
+      'et',
+      'fi',
+      'fr',
+      'de',
+      'el',
+      'hu',
+      'it',
+      'lv',
+      'lt',
+      'mt',
+      'pl',
+      'pt',
+      'ro',
+      'sk',
+      'sl',
+      'es',
+      'sv',
+      'ru',
+      'uk',
+    ],
   },
   /**
    * Speech to text, English: NVIDIA's Parakeet CTC 0.6B (FastConformer, CTC - one pass, no
@@ -1456,6 +1555,7 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'whisper-large-v3-turbo',
   'moonshine-base',
   'parakeet-ctc-0.6b',
+  'parakeet-tdt-0.6b-v3',
   'cohere-transcribe',
   'granite-speech-2b',
   'voxtral-mini-realtime',
@@ -1617,6 +1717,8 @@ const TRANSCRIBE_BOUNDS: Partial<Record<DeviceModelId, readonly [number, number]
   'moonshine-base': [60_000, 2_000],
   // 0.6B on one CPU thread: one pass, but a big one.
   'parakeet-ctc-0.6b': [90_000, 10_000],
+  // The same size of encoder, then a loop of small steps.
+  'parakeet-tdt-0.6b-v3': [90_000, 10_000],
   'cohere-transcribe': [180_000, 6_000],
   'granite-speech-2b': [180_000, 6_000],
   'voxtral-mini-realtime': [240_000, 8_000],
@@ -1650,7 +1752,8 @@ export const sttHears = (
   const m = DEVICE_MODELS[id]
   if (m.languages?.length === 1 && m.languages[0] === 'en') return { kind: 'english' }
   const arch = m.arch ?? 'whisper'
-  if (arch === 'granite-speech' || arch === 'voxtral-realtime') return { kind: 'auto' }
+  if (arch === 'granite-speech' || arch === 'voxtral-realtime' || arch === 'parakeet-tdt')
+    return { kind: 'auto' }
   return { kind: 'given', language: sttLanguage(id, locale) ?? 'en' }
 }
 

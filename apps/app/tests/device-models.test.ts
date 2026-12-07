@@ -861,10 +861,16 @@ describe('the runtime’s fetch: nothing but the app’s own files', () => {
     // The two entries: each its device and the WebAssembly its build carries.
     const cpu = src('device-models/device-models.worker.ts')
     assert.match(cpu, /import wasmUrl from 'onnxruntime-web\/ort-wasm-simd-threaded\.wasm\?url'/)
-    assert.match(cpu, /serveDeviceModels\(\{ device: 'wasm', wasmUrl \}\)/)
+    assert.match(
+      cpu,
+      /serveDeviceModels\(\{ device: 'wasm', wasmUrl, ort: \(\) => import\('onnxruntime-web\/wasm'\) \}\)/,
+    )
     const gpu = src('device-models/device-models-gpu.worker.ts')
     assert.match(gpu, /import wasmUrl from '#ort-webgpu-wasm\?url'/)
-    assert.match(gpu, /serveDeviceModels\(\{ device: 'webgpu', wasmUrl \}\)/)
+    assert.match(
+      gpu,
+      /serveDeviceModels\(\{ device: 'webgpu', wasmUrl, ort: \(\) => import\('onnxruntime-web\/webgpu'\) \}\)/,
+    )
     // The page starts the worker of the model's device.
     assert.match(
       src('device-models/client.ts'),

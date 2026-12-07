@@ -698,6 +698,22 @@ its own.
   model hears (`sttHears`: `od.sttNote` for Whisper, `od.sttNoteGiven`, `od.sttNoteEnglish`,
   `od.sttNoteAuto`). e2e `e2e/device-stt.spec.ts` (stand-in bytes through the same seam, nothing
   run; `T0_RENDERS=<dir>` writes the renders).
+  PARAKEET TDT 0.6B V3 (checked 2026-12-07): `parakeet-tdt-0.6b-v3` (kind `transcription`, `arch`
+  `parakeet-tdt`; istupakov's ONNX for onnx-asr at a pinned commit - the 8-bit encoder, the joint
+  network, `nemo128.onnx` for the log-mel features, `vocab.txt` - 639.6 MB on WebAssembly;
+  CC-BY-4.0 with its `attribution`; 25 European languages, found by itself - `sttHears` `auto`).
+  transformers.js 4.3.2 has no TDT class: `nemo.ts` is the app's OWN adapter on onnxruntime-web
+  itself - `ServedRuntime.ort`, the very module transformers.js uses in that worker build (the wasm
+  entry imports `onnxruntime-web/wasm`, which `ortForTransformers` makes transformers.js's too; the
+  GPU entry `onnxruntime-web/webgpu`), set up by `loadRuntime` first. The worker's `nemoTranscriber`
+  reads each part (`DeviceModel.nemoParts`, each one of `files`) from the cache at its pinned
+  address and makes a session on the model's own device - no request. Greedy TDT as NVIDIA's (the
+  token's argmax over the vocabulary with `<blk>` last, the duration's over 0-4, at most
+  `TDT_MAX_SYMBOLS` a frame), in 30-second pieces. Ran FOR REAL: in Node (onnxruntime-node) the JFK
+  clip word for word with punctuation and a Russian sentence; and in Chromium (a local run, not a
+  test: the files put in the cache from a local server - Playwright cannot route 600 MB) a dictation
+  of the JFK clip, transcribed in 11 s on one thread. Guards: `tests/device-nemo.test.ts` (15
+  mutation checks in the PR); e2e in `e2e/device-stt.spec.ts` (stand-in bytes).
   READ ALOUD IN A MODEL'S OWN VOICES (checked 2026-12-06): Supertonic 3 (`supertonic-3`, kind
   `speech` with `tts: 'supertonic'`, group `text-to-speech`; open-world-group's ONNX at a pinned
   commit - the denoiser `q8`, text encoder and vocoder `fp32`, on WebAssembly, 198.3 MB; 31
