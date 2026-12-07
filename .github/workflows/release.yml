@@ -95,7 +95,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-          cache: pnpm
+          # No cache: this job holds the npm OIDC token and `contents: write`, and what it
+          # publishes must not install from a store another run wrote (as publish-vscode.yml).
       - run: pnpm install --frozen-lockfile
 
       # The checks already ran in CI for this commit; build what is published (and what it needs).
