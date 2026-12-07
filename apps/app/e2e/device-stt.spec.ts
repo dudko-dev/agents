@@ -31,10 +31,12 @@ test.use({
   colorScheme: 'dark',
   serviceWorkers: 'block',
   locale: 'en-US',
-  ...(process.env.T0_RENDERS || process.env.T1_RENDERS ? { deviceScaleFactor: 2 } : {}),
+  ...(process.env.T0_RENDERS || process.env.T1_RENDERS || process.env.T2_RENDERS
+    ? { deviceScaleFactor: 2 }
+    : {}),
 })
 
-const RENDERS = process.env.T0_RENDERS || process.env.T1_RENDERS
+const RENDERS = process.env.T0_RENDERS || process.env.T1_RENDERS || process.env.T2_RENDERS
 const STUBBED = [
   'moonshine-base',
   'moonshine-streaming-small',
@@ -42,6 +44,7 @@ const STUBBED = [
   'parakeet-tdt-0.6b-v3',
   'canary-1b-v2',
   'nemotron-3.5-asr',
+  'qwen3-asr-0.6b',
 ] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
@@ -144,7 +147,7 @@ const render = async (page: Page, name: string, testId: string, fullPage = false
     await page.getByTestId(testId).first().scrollIntoViewIfNeeded()
     expect(await sidewaysScroll(page), `${name} at ${width}px`).toBeLessThanOrEqual(0)
     // A later wave's render (`t1-…`) keeps its own name.
-    const file = name.startsWith('t1-') ? name : `t0-${name}`
+    const file = /^t[12]-/.test(name) ? name : `t0-${name}`
     await page.screenshot({ path: join(RENDERS, `${file}-${width}.png`), fullPage })
   }
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -408,4 +411,33 @@ test('Moonshine Streaming small: English only, MIT; downloaded only after the ye
     'Moonshine Streaming small understands English only',
   )
   await render(page, 't1-moonshine-streaming-chosen', 'stt-sends')
+})
+
+test('Qwen3-ASR 0.6B: 30 languages it finds by itself, Apache-2.0; downloaded only after the yes - exactly its pinned files -, then chosen', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('stt-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-qwen3-asr-0.6b')
+  await expect(row).toContainText('Cantonese')
+  await expect(row).toContainText('Filipino')
+  await expect(row).toContainText('Apache-2.0')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('qwen3-asr-0.6b')))
+  await render(page, 't2-qwen3-asr-consent', 'stt-device-more')
+  expect(requests).toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('qwen3-asr-0.6b').sort())
+  await render(page, 't2-qwen3-asr-ready', 'stt-device-more')
+  await page.getByTestId('stt-device-model').selectOption('qwen3-asr-0.6b')
+  await expect(page.getByTestId('stt-sends')).toContainText(
+    'Qwen3-ASR 0.6B finds the language by itself',
+  )
+  await render(page, 't2-qwen3-asr-chosen', 'stt-sends')
 })

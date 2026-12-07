@@ -162,7 +162,11 @@ describe('the adapters, model by model', () => {
     for (const id of DEVICE_STT_MODELS) {
       const arch = DEVICE_MODELS[id].arch ?? 'whisper'
       assert.ok(
-        arch === 'parakeet-tdt' || arch === 'canary' || arch === 'nemotron' || MODEL_CLASS[arch],
+        arch === 'parakeet-tdt' ||
+          arch === 'canary' ||
+          arch === 'nemotron' ||
+          arch === 'qwen3-asr' ||
+          MODEL_CLASS[arch],
         id,
       )
     }
@@ -360,10 +364,13 @@ describe('the catalogue of speech to text', () => {
       'cohere-transcribe',
       'granite-speech-2b',
       'voxtral-mini-realtime',
+      'qwen3-asr-0.6b',
     ])
+    // ISO 639 codes: two letters, or three where there are none (Qwen3-ASR's Cantonese `yue`,
+    // Filipino `fil`) - each a name `Intl.DisplayNames` knows.
     for (const id of DEVICE_STT_MODELS) {
       const langs = DEVICE_MODELS[id].languages
-      if (langs) for (const l of langs) assert.match(l, /^[a-z]{2}$/, `${id}: ${l}`)
+      if (langs) for (const l of langs) assert.match(l, /^[a-z]{2,3}$/, `${id}: ${l}`)
     }
     assert.deepEqual(sttHears('moonshine-base', 'ru'), { kind: 'english' })
     assert.deepEqual(sttHears('parakeet-ctc-0.6b', 'ru'), { kind: 'english' })

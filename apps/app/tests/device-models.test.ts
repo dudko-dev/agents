@@ -283,8 +283,8 @@ describe('the catalogue', () => {
         assert.equal(m.dtype, 'q4')
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx')))
           assert.match(f.path, /_q4\.onnx$/)
-      } else if (m.arch === 'nemotron') {
-        // Nemotron's export: its weights at 4 bits (MatMulNBits), run on WebAssembly.
+      } else if (m.arch === 'nemotron' || m.arch === 'qwen3-asr') {
+        // Nemotron's and Qwen3-ASR's exports: their weights at 4 bits (MatMulNBits), on WebAssembly.
         assert.equal(m.dtype, 'q4')
       } else if (m.textOnly) {
         // EmbeddingGemma's text model: its 4-bit build, on WebAssembly.
