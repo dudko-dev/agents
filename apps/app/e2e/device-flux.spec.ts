@@ -143,6 +143,7 @@ test('FLUX.2 klein 4B with shader-f16 and Chrome’s 8 GB report: chosen beside 
     'Janus-Pro-1B',
     'LCM-Dreamshaper v7',
     'FLUX.2 klein 4B',
+    'SANA-Sprint 0.6B',
   ])
   await model.selectOption(FLUX)
   await expect(part.getByTestId('image-device-offer')).toContainText('It runs on the graphics chip')

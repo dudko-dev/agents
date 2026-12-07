@@ -273,6 +273,8 @@ const nb: Catalog = {
     'Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er 512 × 512 piksler og tar noen minutter; chatten viser hvor langt det har kommet, med Stopp.',
   'img.deviceNote512':
     'Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er 512 × 512 piksler og tar noen minutter; chatten viser hvor langt det har kommet, med Stopp.',
+  'img.deviceNote1024':
+    'Bilder lages av {model} på denne enheten: beskrivelsen sendes ingen steder, og det er gratis. Et bilde er 1024 × 1024 piksler og tar noen minutter; chatten viser hvor langt det har kommet, med Stopp.',
   'img.deviceOffer':
     'Bilder kan også lages på denne enheten, uten leverandør og uten at noe sendes: last ned {model} ({size}) nedenfor, og velg så «{option}» ovenfor. Den kjører på grafikkbrikken og bruker noen minutter per bilde.',
   'img.deviceModel': 'Modell på denne enheten',
@@ -707,6 +709,8 @@ const nb: Catalog = {
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på prosessoren: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 512 × 512 piksler på noen minutter. Kjøremiljøet ({runtime}) kommer fra dette nettstedet. Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.',
   'od.consentImages512':
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 512 × 512 piksler på noen minutter. Kjøremiljøet ({runtime}) kommer fra dette nettstedet. Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.',
+  'od.consentImages1024':
+    '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 1024 × 1024 piksler på noen minutter. Kjøremiljøet ({runtime}) kommer fra dette nettstedet. Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.',
   'od.consentSpeech':
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: klippet ditt og teksten den leser sendes ingen steder, og det er gratis. Den snakker bare engelsk. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
   'od.consentSpeechMany':
@@ -718,6 +722,8 @@ const nb: Catalog = {
     '{license}: all lovlig bruk, også kommersiell, men ikke bruken vedlegg A forbyr - blant annet militær bruk, skade på mindreårige, trakassering, desinformasjon og diskriminering.',
   'od.imageLicenceRail':
     '{license}: all lovlig bruk, også kommersiell, men ikke bruken vedlegg A forbyr - blant annet skade på mindreårige, trakassering, desinformasjon og diskriminering.',
+  'od.imageLicenceGemma':
+    '{license}; tekstkoderen, Gemma 2, under Gemmas bruksvilkår: all lovlig bruk, også kommersiell, men ikke bruk som retningslinjene for forbudt bruk forbyr - blant annet å skade mindreårige, trakassering, desinformasjon, å utgi seg for andre og seksuelt eksplisitt innhold.',
   'od.ttsLicence':
     '{license}: all lovlig bruk, også kommersiell, men ikke bruken vedlegg A forbyr - blant annet å skade mindreårige, desinformasjon, trakassering, å utgi seg for noen uten samtykke og å utgi talen for ikke maskinlaget.',
   'od.heavy':

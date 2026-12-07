@@ -277,6 +277,8 @@ const hr: Catalog = {
     'Slike izrađuje {model} na ovom uređaju: opis se nikamo ne šalje i besplatno je. Slika ima 512 × 512 piksela i traje nekoliko minuta; razgovor pokazuje koliko je gotovo, uz Zaustavi.',
   'img.deviceNote512':
     'Slike izrađuje {model} na ovom uređaju: opis se nikamo ne šalje i besplatno je. Slika ima 512 × 512 piksela i traje nekoliko minuta; razgovor pokazuje koliko je gotovo, uz Zaustavi.',
+  'img.deviceNote1024':
+    'Slike izrađuje {model} na ovom uređaju: opis se nikamo ne šalje i besplatno je. Slika ima 1024 × 1024 piksela i traje nekoliko minuta; razgovor pokazuje koliko je gotovo, uz Zaustavi.',
   'img.deviceOffer':
     'Slike se mogu izrađivati i na ovom uređaju, bez pružatelja i bez slanja: preuzmite {model} ({size}) u nastavku, zatim gore odaberite „{option}”. Radi na grafičkom čipu i treba nekoliko minuta po slici.',
   'img.deviceModel': 'Model na ovom uređaju',
@@ -715,6 +717,8 @@ const hr: Catalog = {
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na procesoru: opisi vaših slika nikamo se ne šalju i besplatno je. Za nekoliko minuta izradi kvadratnu sliku od 512 × 512 piksela. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice. Izrađena slika ide dalje kao svaka slika: modelu razgovora, ako čita slike.',
   'od.consentImages512':
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: opisi vaših slika nikamo se ne šalju i besplatno je. Za nekoliko minuta izradi kvadratnu sliku od 512 × 512 piksela. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice. Izrađena slika ide dalje kao svaka slika: modelu razgovora, ako čita slike.',
+  'od.consentImages1024':
+    '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: opisi vaših slika nikamo se ne šalju i besplatno je. Za nekoliko minuta izradi kvadratnu sliku od 1024 × 1024 piksela. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice. Izrađena slika ide dalje kao svaka slika: modelu razgovora, ako čita slike.',
   'od.consentSpeech':
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: vaš isječak i tekst koji čita nikamo se ne šalju i besplatno je. Govori samo engleski. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice.',
   'od.consentSpeechMany':
@@ -726,6 +730,8 @@ const hr: Catalog = {
     '{license}: svaka zakonita uporaba, i komercijalna, ali ne one koje zabranjuje njegov Prilog A - među njima vojna uporaba, nanošenje štete maloljetnicima, uznemiravanje, dezinformacije i diskriminacija.',
   'od.imageLicenceRail':
     '{license}: svaka zakonita uporaba, i komercijalna, ali ne one koje zabranjuje njegov Prilog A - među njima nanošenje štete maloljetnicima, uznemiravanje, dezinformacije i diskriminacija.',
+  'od.imageLicenceGemma':
+    '{license}; njegov tekstni koder, Gemma 2, prema Uvjetima korištenja Gemme: svaka zakonita upotreba, i komercijalna, ali ne upotrebe koje zabranjuju njezina Pravila o zabranjenoj upotrebi - među ostalim nanošenje štete maloljetnicima, uznemiravanje, dezinformacije, lažno predstavljanje i seksualno eksplicitan sadržaj.',
   'od.ttsLicence':
     '{license}: svaka zakonita upotreba, i komercijalna, ali ne upotrebe koje zabranjuje njegov Prilog A - među njima nanošenje štete maloljetnicima, dezinformacije, uznemiravanje, lažno predstavljanje bez pristanka i predstavljanje njegovog govora kao da ga nije stvorio stroj.',
   'od.heavy':

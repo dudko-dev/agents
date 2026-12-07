@@ -261,6 +261,12 @@ describe('the catalogue', () => {
         assert.equal(m.dtype, 'q8')
         assert.equal(m.device, 'webgpu')
         assert.equal(m.f16, true)
+      } else if (m.painter === 'sana') {
+        // SANA-Sprint: the app's own pipeline; Gemma 2 at 4 bits (32-bit math), the transformer
+        // and the DC-AE decoder in 16-bit (`f16`) - all on WebGPU.
+        assert.equal(m.dtype, 'q4f16')
+        assert.equal(m.device, 'webgpu')
+        assert.equal(m.f16, true)
       } else if (m.tts === 'voxcpm') {
         // VoxCPM2: the app's own loop; every part at 4 bits (MatMulNBits, 32-bit math), the
         // AudioVAE's convolutions at 8 (`_q4c8`, dequantized in the graph), all on WebGPU.
@@ -301,13 +307,14 @@ describe('the catalogue', () => {
         'qwen3-tts-0.6b',
         'voxcpm2',
         'flux2-klein-4b',
+        'sana-sprint-0.6b',
       ],
     )
     // 16-bit math only where its files are of it (Granite's embeddings and language model,
     // FLUX.2 klein's encoder output and transformer).
     assert.deepEqual(
       DEVICE_MODEL_IDS.filter((id) => DEVICE_MODELS[id].f16),
-      ['granite-speech-2b', 'flux2-klein-4b'],
+      ['granite-speech-2b', 'flux2-klein-4b', 'sana-sprint-0.6b'],
     )
     // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
     // bytes, as Chrome's and Firefox's storage pages count).

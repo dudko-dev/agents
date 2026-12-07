@@ -276,6 +276,8 @@ const hu: Catalog = {
     'A képeket a(z) {model} készíti ezen az eszközön: a leírás sehová nem megy el, és ingyenes. Egy kép 512 × 512 képpontos, és néhány percig tart; a csevegés mutatja, hol tart, Leállítás gombbal.',
   'img.deviceNote512':
     'A képeket a(z) {model} készíti ezen az eszközön: a leírás sehová nem megy el, és ingyenes. Egy kép 512 × 512 képpontos, és néhány percig tart; a csevegés mutatja, hol tart, Leállítás gombbal.',
+  'img.deviceNote1024':
+    'A képeket a(z) {model} készíti ezen az eszközön: a leírás sehová nem megy el, és ingyenes. Egy kép 1024 × 1024 képpontos, és néhány percig tart; a csevegés mutatja, hol tart, Leállítás gombbal.',
   'img.deviceOffer':
     'Képek ezen az eszközön is készülhetnek, szolgáltató nélkül és anélkül, hogy bármi elmenne: töltse le lent a(z) {model} modellt ({size}), majd fent válassza az „{option}” lehetőséget. A grafikus chipen fut, és képenként néhány percig tart.',
   'img.deviceModel': 'Modell ezen az eszközön',
@@ -717,6 +719,8 @@ const hu: Catalog = {
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a processzoron: a képek leírásai sehová nem mennek el, és ingyenes. Néhány perc alatt egy 512 × 512 képpontos, négyzet alakú képet készít. A futtatókörnyezete ({runtime}) erről a webhelyről jön. Az elkészült kép úgy megy tovább, mint bármely kép: a csevegés modelljéhez, ha az képeket olvas.',
   'od.consentImages512':
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a képek leírásai sehová nem mennek el, és ingyenes. Néhány perc alatt egy 512 × 512 képpontos, négyzet alakú képet készít. A futtatókörnyezete ({runtime}) erről a webhelyről jön. Az elkészült kép úgy megy tovább, mint bármely kép: a csevegés modelljéhez, ha az képeket olvas.',
+  'od.consentImages1024':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a képek leírásai sehová nem mennek el, és ingyenes. Néhány perc alatt egy 1024 × 1024 képpontos, négyzet alakú képet készít. A futtatókörnyezete ({runtime}) erről a webhelyről jön. Az elkészült kép úgy megy tovább, mint bármely kép: a csevegés modelljéhez, ha az képeket olvas.',
   'od.consentSpeech':
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a felvétele és a felolvasott szöveg sehová nem megy el, és ingyenes. Csak angolul beszél. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
   'od.consentSpeechMany':
@@ -728,6 +732,8 @@ const hu: Catalog = {
     '{license}: bármilyen jogszerű felhasználás, kereskedelmi is, de nem az A melléklete által tiltott felhasználások - köztük katonai felhasználás, kiskorúak bántalmazása, zaklatás, dezinformáció és megkülönböztetés.',
   'od.imageLicenceRail':
     '{license}: bármilyen jogszerű felhasználás, kereskedelmi is, de nem az A melléklete által tiltott felhasználások - köztük kiskorúak bántalmazása, zaklatás, dezinformáció és megkülönböztetés.',
+  'od.imageLicenceGemma':
+    '{license}; szövegkódolója, a Gemma 2, a Gemma felhasználási feltételei szerint: bármilyen jogszerű felhasználás, kereskedelmi is, de nem a tiltott felhasználási szabályzata által tiltottak - köztük kiskorúak károsítása, zaklatás, dezinformáció, megszemélyesítés és szexuálisan explicit tartalom.',
   'od.ttsLicence':
     '{license}: bármilyen jogszerű felhasználás, kereskedelmi is, de nem az A melléklete által tiltottak - köztük kiskorúak bántalmazása, dezinformáció, zaklatás, más személy megszemélyesítése a beleegyezése nélkül, és a beszédének nem gépi eredetűként való feltüntetése.',
   'od.heavy':

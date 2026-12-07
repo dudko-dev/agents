@@ -355,14 +355,14 @@ describe('the catalogue and the guards', () => {
     const c = src('device-models/client.ts')
     assert.match(
       c,
-      /const fluxStage = async \(body: Body\) => \{\s+try \{\s+return await call\('image', body/,
+      /const stage = async \(body: Body\) => \{\s+try \{\s+return await call\('image', body/,
     )
     assert.match(c, /\} finally \{\s+\/\/[^\n]*\n\s+stop\('image', 'aborted'\)/)
     const w = src('device-models/worker-main.ts')
     // The worker builds the ONE part of its stage, never the others.
     assert.match(
       w,
-      /const fluxPartOf = async \(m: DeviceModel, part: 'encoder' \| 'transformer' \| 'vae'\)/,
+      /const stagedPartOf = async \(m: DeviceModel, part: 'encoder' \| 'transformer' \| 'vae'\)/,
     )
   })
 })

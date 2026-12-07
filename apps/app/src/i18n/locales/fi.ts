@@ -275,6 +275,8 @@ const fi: Catalog = {
     'Kuvat tekee {model} tällä laitteella: kuvausta ei lähetetä minnekään, ja se on maksutonta. Kuva on 512 × 512 pikseliä ja vie muutaman minuutin; keskustelu näyttää edistymisen ja Pysäytä-painikkeen.',
   'img.deviceNote512':
     'Kuvat tekee {model} tällä laitteella: kuvausta ei lähetetä minnekään, ja se on maksutonta. Kuva on 512 × 512 pikseliä ja vie muutaman minuutin; keskustelu näyttää edistymisen ja Pysäytä-painikkeen.',
+  'img.deviceNote1024':
+    'Kuvat tekee {model} tällä laitteella: kuvausta ei lähetetä minnekään, ja se on maksutonta. Kuva on 1024 × 1024 pikseliä ja vie muutaman minuutin; keskustelu näyttää edistymisen ja Pysäytä-painikkeen.',
   'img.deviceOffer':
     'Kuvia voi tehdä myös tällä laitteella, ilman palveluntarjoajaa ja lähettämättä mitään: lataa {model} ({size}) alta ja valitse sitten yltä ”{option}”. Se toimii grafiikkasirulla ja vie muutaman minuutin kuvaa kohden.',
   'img.deviceModel': 'Malli tällä laitteella',
@@ -709,6 +711,8 @@ const fi: Catalog = {
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, suorittimella: kuviesi kuvauksia ei lähetetä minnekään, ja se on maksutonta. Se tekee neliön muotoisen 512 × 512 pikselin kuvan muutamassa minuutissa. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta. Sen tekemä kuva menee eteenpäin kuten mikä tahansa kuva: keskustelun mallille, jos se lukee kuvia.',
   'od.consentImages512':
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: kuviesi kuvauksia ei lähetetä minnekään, ja se on maksutonta. Se tekee neliön muotoisen 512 × 512 pikselin kuvan muutamassa minuutissa. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta. Sen tekemä kuva menee eteenpäin kuten mikä tahansa kuva: keskustelun mallille, jos se lukee kuvia.',
+  'od.consentImages1024':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: kuviesi kuvauksia ei lähetetä minnekään, ja se on maksutonta. Se tekee neliön muotoisen 1024 × 1024 pikselin kuvan muutamassa minuutissa. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta. Sen tekemä kuva menee eteenpäin kuten mikä tahansa kuva: keskustelun mallille, jos se lukee kuvia.',
   'od.consentSpeech':
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: leikettäsi ja sen lukemaa tekstiä ei lähetetä minnekään, ja se on maksutonta. Se puhuu vain englantia. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
   'od.consentSpeechMany':
@@ -720,6 +724,8 @@ const fi: Catalog = {
     '{license}: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei sen liitteen A kieltämiä käyttötapoja - niiden joukossa sotilaallinen käyttö, alaikäisten vahingoittaminen, häirintä, disinformaatio ja syrjintä.',
   'od.imageLicenceRail':
     '{license}: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei sen liitteen A kieltämiä käyttötapoja - niiden joukossa alaikäisten vahingoittaminen, häirintä, disinformaatio ja syrjintä.',
+  'od.imageLicenceGemma':
+    '{license}; sen tekstikooderi Gemma 2 Gemman käyttöehtojen mukaan: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei käyttöjä, jotka sen kielletyn käytön käytäntö kieltää - muun muassa alaikäisten vahingoittaminen, häirintä, disinformaatio, toisena esiintyminen ja seksuaalisesti avoin sisältö.',
   'od.ttsLicence':
     '{license}: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei sen liitteen A kieltämiä käyttöjä - muun muassa alaikäisten vahingoittaminen, disinformaatio, häirintä, toisena esiintyminen ilman suostumusta ja sen puheen esittäminen muuna kuin koneen tuottamana.',
   'od.heavy':

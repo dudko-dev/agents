@@ -695,6 +695,30 @@ its own.
   the three graphs' inputs and outputs (read from their protobuf). Guards: `tests/device-flux.test.ts`
   (fake sessions, the page's three workers; mutation checks in the PR); e2e `e2e/device-flux.spec.ts`
   (stand-in bytes, a fake adapter with `shader-f16`; `T1_RENDERS=<dir>`).
+  SANA-SPRINT 0.6B (checked 2026-12-07): `sana-sprint-0.6b` (kind `image`, `painter: 'sana'`, group
+  `images` beside the others; NVlabs' SANA-Sprint 0.6B 1024px, Apache-2.0; UtopiaIA's export for
+  onnxruntime-web's WebGPU backend at a pinned commit, Apache-2.0 (its card and NOTICE read): Gemma 2 2B
+  IT as the text encoder (4-bit weights, 32-bit math) with its token embeddings as a 4-bit TABLE of its
+  own (two values a byte, the even column low, stored + 8, a 16-bit scale per 32 - `sanaEmbeddings`
+  reads only the prompt's rows), the transformer and the DC-AE decoder in 16-bit; the Gemma tokenizer
+  from the ORIGINAL repository at the commit the export names (`ModelFile.from`) - 3 GB). Its text
+  encoder is under the Gemma Terms of Use and Prohibited Use Policy: `gemmaTerms` →
+  `od.imageLicenceGemma` in the consent, `/terms/`. `f16` (offered only with `shader-f16`),
+  `gpuMemory` 2 GB. Its three stages each in a worker of its own, as FLUX.2 klein's (`client.ts`'
+  `stagedPicture`, the worker's `stagedPartOf`; progress out of 4). `sana.ts` is the app's OWN
+  pipeline, from diffusers' `SanaSprintPipeline` / `SCMScheduler`: the pipeline's
+  `complex_human_instruction` before the prompt (lower case), `<bos>`, the caption = row 0 and every
+  row from the instruction's last token on, cut at the instruction + 298 (`sanaIds` - its padding left
+  out: the graph takes no mask); TrigFlow in two steps (π/2 as 1.5708, 1.3, 0): the input `x / σ_d ×
+  √(c² + (1−c)²)` with `c = sin s / (sin s + cos s)` as its time, guidance 4.5 × 0.1, the flow
+  `((1−2c)·in + (1−2c+2c²)·out) / √(…) × σ_d`, `x0 = cos s · x − sin s · flow`, then `cos t · x0 + sin t
+  · noise × σ_d`; the DC-AE on `x0 / σ_d / 0.41407` → 1024 × 1024. Its words `od.consentImages1024`,
+  `img.deviceNote1024`; `imageSizeOf` 1024; `DEVICE_PICTURE_LINE` says 384, 512 or 1024. Ran FOR REAL in
+  Node (onnxruntime-node CPU, the pinned files fetched into memory): "a red fox sitting in the snow,
+  watercolor painting" → a watercolour of a red fox in the snow, the encoder 17 s, two steps 22 s, the
+  decoder 25 s on 4 cores; not in a browser here (SwiftShader has no `shader-f16`). Guards:
+  `tests/device-sana.test.ts` (mutation checks in its PR); e2e `e2e/device-sana.spec.ts` (stand-in
+  bytes - the minifier writes `294912e3`, which its stub swap matches; `T2_RENDERS=<dir>`).
   YOUR VOICE (checked 2026-12-06): Chatterbox (`chatterbox`, kind `speech`, group
   `text-to-speech`; onnx-community's English ONNX at a pinned commit, its four parts with their
   `.onnx_data`, `fp32` except the language model's `q4`, all on WebGPU - 1.4 GB; MIT; character
@@ -1115,7 +1139,7 @@ its own.
   (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
   `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
   still, two caches. The "Models on this device" screen
-  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper, FLUX.2 klein -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
+  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper, FLUX.2 klein, SANA-Sprint -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Qwen3-TTS 0.6B and VoxCPM2 (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the

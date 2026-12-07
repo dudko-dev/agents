@@ -114,7 +114,7 @@ export const referenceRule = (imageModel: string | undefined, references: boolea
  * to ask it - one fixed sentence, only while it is the image model.
  */
 export const DEVICE_PICTURE_LINE =
-  '- generate_image runs on this device: it makes one small square picture (384 or 512 pixels a side, by the model on this device) and takes a few minutes; it takes no size, aspect ratio or reference picture - say so when the user wants another shape or size. Write its prompt in English (the model understands English best), a short concrete description of what is seen and its style, even when the user writes in another language.'
+  '- generate_image runs on this device: it makes one small square picture (384, 512 or 1024 pixels a side, by the model on this device) and takes a few minutes; it takes no size, aspect ratio or reference picture - say so when the user wants another shape or size. Write its prompt in English (the model understands English best), a short concrete description of what is seen and its style, even when the user writes in another language.'
 
 /**
  * The instruction with the picture rule of the setting (none without an image model), the rule

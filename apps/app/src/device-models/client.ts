@@ -572,8 +572,8 @@ export const generateImageOnDevice = async (
   }
   note({ model: id, done: 0, total: 0 })
   const running =
-    DEVICE_MODELS[id].painter === 'flux'
-      ? fluxPicture(id, prompt, signal, note)
+    DEVICE_MODELS[id].painter === 'flux' || DEVICE_MODELS[id].painter === 'sana'
+      ? stagedPicture(id, prompt, signal, note)
       : call(
           'image',
           { op: 'image', model: id, prompt },
@@ -607,20 +607,22 @@ export const generateImageOnDevice = async (
 }
 
 /**
- * FLUX.2 klein's picture: its three stages one after another, EACH IN A FRESH WORKER ended as soon
- * as its stage is done - onnxruntime's WebGPU backend does not give back the graphics memory of a
- * session that has run, and only ending the worker frees it (its card). What a stage gives (the
- * prompt's embeddings, then the latents) goes to the next through the page. Progress: the encoder
- * is step 1, the transformer's four steps 2-5, the decoder 6.
+ * A picture of a model of stages (FLUX.2 klein, SANA-Sprint): its three stages one after another,
+ * EACH IN A FRESH WORKER ended as soon as its stage is done - onnxruntime's WebGPU backend does not
+ * give back the graphics memory of a session that has run, and only ending the worker frees it
+ * (FLUX's card). What a stage gives (the prompt's embeddings, then the latents) goes to the next
+ * through the page. Progress: the encoder is step 1, the transformer's steps (FLUX 4, SANA 2)
+ * after it, the decoder last.
  */
-const fluxPicture = async (
+const stagedPicture = async (
   id: DeviceModelId,
   prompt: string,
   signal: AbortSignal | undefined,
   note: (next: DeviceImageProgress | undefined) => void,
 ): Promise<{ image?: Uint8Array }> => {
-  const total = 6
-  const fluxStage = async (body: Body) => {
+  const steps = DEVICE_MODELS[id].painter === 'sana' ? 2 : 4
+  const total = steps + 2
+  const stage = async (body: Body) => {
     try {
       return await call('image', body, {
         ...(signal ? { signal } : {}),
@@ -631,10 +633,10 @@ const fluxPicture = async (
       stop('image', 'aborted')
     }
   }
-  const embeds = await fluxStage({ op: 'image', model: id, prompt, stage: 'encode' })
+  const embeds = await stage({ op: 'image', model: id, prompt, stage: 'encode' })
   if (!embeds.tensor) throw new DeviceModelError('failed')
   note({ model: id, done: 1, total })
-  const latents = await fluxStage({
+  const latents = await stage({
     op: 'image',
     model: id,
     prompt,
@@ -642,8 +644,8 @@ const fluxPicture = async (
     tensor: embeds.tensor,
   })
   if (!latents.tensor) throw new DeviceModelError('failed')
-  note({ model: id, done: 5, total })
-  return fluxStage({ op: 'image', model: id, prompt, stage: 'decode', tensor: latents.tensor })
+  note({ model: id, done: 1 + steps, total })
+  return stage({ op: 'image', model: id, prompt, stage: 'decode', tensor: latents.tensor })
 }
 
 /**

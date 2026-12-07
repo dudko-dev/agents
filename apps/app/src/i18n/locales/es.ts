@@ -283,6 +283,8 @@ const es: Catalog = {
     'Las imágenes las crea {model} en este dispositivo: la descripción no se envía a ningún sitio y es gratis. Una imagen mide 512 × 512 píxeles y tarda unos minutos; el chat muestra cuánto falta, con Detener.',
   'img.deviceNote512':
     'Las imágenes las crea {model} en este dispositivo: la descripción no se envía a ningún sitio y es gratis. Una imagen mide 512 × 512 píxeles y tarda unos minutos; el chat muestra cuánto falta, con Detener.',
+  'img.deviceNote1024':
+    'Las imágenes las crea {model} en este dispositivo: la descripción no se envía a ningún sitio y es gratis. Una imagen mide 1024 × 1024 píxeles y tarda unos minutos; el chat muestra cuánto falta, con Detener.',
   'img.deviceOffer':
     'Las imágenes también pueden crearse en este dispositivo, sin proveedor y sin enviar nada: descargue {model} ({size}) abajo y luego elija «{option}» arriba. Funciona con el chip gráfico y tarda unos minutos por imagen.',
   'img.deviceModel': 'Modelo en este dispositivo',
@@ -725,6 +727,8 @@ const es: Catalog = {
     '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el procesador: las descripciones de sus imágenes no se envían a ningún sitio, y es gratis. Crea una imagen cuadrada de 512 × 512 píxeles en unos minutos. Su entorno de ejecución ({runtime}) viene de este sitio. La imagen que crea sigue como cualquier imagen: al modelo del chat, si lee imágenes.',
   'od.consentImages512':
     '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el chip gráfico: las descripciones de sus imágenes no se envían a ningún sitio, y es gratis. Crea una imagen cuadrada de 512 × 512 píxeles en unos minutos. Su entorno de ejecución ({runtime}) viene de este sitio. La imagen que crea sigue como cualquier imagen: al modelo del chat, si lee imágenes.',
+  'od.consentImages1024':
+    '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el chip gráfico: las descripciones de sus imágenes no se envían a ningún sitio, y es gratis. Crea una imagen cuadrada de 1024 × 1024 píxeles en unos minutos. Su entorno de ejecución ({runtime}) viene de este sitio. La imagen que crea sigue como cualquier imagen: al modelo del chat, si lee imágenes.',
   'od.consentSpeech':
     '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el chip gráfico: su clip y el texto que lee no se envían a ningún sitio, y es gratis. Solo habla inglés. Su entorno de ejecución ({runtime}) viene de este sitio.',
   'od.consentSpeechMany':
@@ -736,6 +740,8 @@ const es: Catalog = {
     '{license}: cualquier uso lícito, también comercial, pero no los usos que prohíbe su anexo A, entre ellos el uso militar, dañar a menores, el acoso, la desinformación y la discriminación.',
   'od.imageLicenceRail':
     '{license}: cualquier uso lícito, también comercial, pero no los usos que prohíbe su anexo A, entre ellos dañar a menores, el acoso, la desinformación y la discriminación.',
+  'od.imageLicenceGemma':
+    '{license}; su codificador de texto, Gemma 2, bajo las Condiciones de uso de Gemma: cualquier uso lícito, también comercial, pero no los usos que prohíbe su Política de uso prohibido - entre ellos dañar a menores, el acoso, la desinformación, la suplantación de identidad y el contenido sexual explícito.',
   'od.ttsLicence':
     '{license}: cualquier uso lícito, también comercial, pero no los que prohíbe su anexo A - entre ellos dañar a menores, la desinformación, el acoso, hacerse pasar por alguien sin su consentimiento y presentar su voz como no generada por una máquina.',
   'od.heavy':
