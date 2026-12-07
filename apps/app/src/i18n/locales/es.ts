@@ -760,6 +760,8 @@ const es: Catalog = {
   'od.attribution': 'Atribución: {text}',
   'od.f16Only':
     '{model} necesita cálculo de 16 bits en el chip gráfico (shader-f16), que este no tiene: aquí no se ofrece. Elija otro modelo.',
+  'od.gpuMemoryUnsure':
+    '{model} necesita unos {memory} de memoria gráfica, algo que este navegador no puede comprobar antes de la descarga: en un chip gráfico más débil puede que no arranque.',
   'od.sttNoteEnglish':
     '{model} convierte tu voz en texto en este dispositivo: la grabación no se envía y es gratis; después el texto va al modelo del chat como todo lo que escribes. {model} solo entiende inglés: para otro idioma, elige otro modelo o un proveedor.',
   'od.sttNoteGiven':

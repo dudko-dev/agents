@@ -747,6 +747,8 @@ const sk: Catalog = {
   'od.attribution': 'Uvedenie autorstva: {text}',
   'od.f16Only':
     '{model} potrebuje 16-bitové výpočty na grafickom čipe (shader-f16), ktoré tento nemá: tu sa neponúka. Vyberte iný model.',
+  'od.gpuMemoryUnsure':
+    '{model} potrebuje asi {memory} grafickej pamäte, čo tento prehliadač pred stiahnutím nedokáže overiť: na slabšom grafickom čipe sa nemusí spustiť.',
   'od.sttNoteEnglish':
     'Váš hlas prevádza na text {model} v tomto zariadení: nahrávka sa neposiela a je to zadarmo; text potom ide modelu četu ako všetko, čo napíšete. {model} rozumie len angličtine: pre iný jazyk vyberte iný model alebo poskytovateľa.',
   'od.sttNoteGiven':

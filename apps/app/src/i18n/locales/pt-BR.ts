@@ -753,6 +753,8 @@ const ptBR: Catalog = {
   'od.attribution': 'Atribuição: {text}',
   'od.f16Only':
     '{model} precisa de cálculo de 16 bits no chip gráfico (shader-f16), que este não tem: não é oferecido aqui. Escolha outro modelo.',
+  'od.gpuMemoryUnsure':
+    '{model} precisa de cerca de {memory} de memória gráfica, o que este navegador não consegue verificar antes do download: em um chip gráfico mais fraco, pode não iniciar.',
   'od.sttNoteEnglish':
     'Sua voz é transformada em texto pelo {model} neste dispositivo: a gravação não é enviada e é grátis; depois o texto vai para o modelo da conversa como tudo o que você digita. {model} entende só inglês: para outro idioma, escolha outro modelo ou um provedor.',
   'od.sttNoteGiven':

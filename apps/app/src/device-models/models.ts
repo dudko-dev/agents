@@ -2566,6 +2566,12 @@ export type DeviceFit =
   | 'no-f16'
   /** Too big for this device: not offered (Settings says why, before any download). */
   | 'too-big'
+  /**
+   * A model of 16-bit math (`shader-f16`) past half of the memory the browser says, where it says
+   * its cap (`DEVICE_MEMORY_CAP_GB`): its graphics memory cannot be judged here - offered, and its
+   * row and consent say how much it needs and that it may not start (`gpuMemoryPastCap`).
+   */
+  | 'gpu-unsure'
 
 /** What may be in a tab's memory at once on a device Safari closes tabs on, or one of 2 GB (in `MB`). */
 export const RESIDENT_LIMIT_MB = 200
@@ -2588,7 +2594,8 @@ export const deviceFit = (id: DeviceModelId, ability: DeviceAbility): DeviceFit 
   const m = DEVICE_MODELS[id]
   if (m.device === 'webgpu' && ability.webgpu !== true) return 'no-webgpu'
   if (m.f16 && ability.f16 !== true) return 'no-f16'
-  if (m.gpuMemory !== undefined && !gpuMemoryFits(m.gpuMemory, ability)) return 'too-big'
+  if (m.gpuMemory !== undefined && !gpuMemoryFits(m.gpuMemory, ability))
+    return gpuMemoryPastCap(m, ability) ? 'gpu-unsure' : 'too-big'
   const mb = modelBytes(id) / MB
   const small = ability.memoryGb !== undefined && ability.memoryGb <= 2
   if ((ability.ios || small) && mb > RESIDENT_LIMIT_MB) return 'too-big'
@@ -2615,6 +2622,24 @@ export const gpuMemoryFits = (bytes: number, ability: DeviceAbility): boolean =>
   if (ability.memoryGb === undefined) return bytes <= UNKNOWN_GPU_MEMORY
   return bytes <= (ability.memoryGb * GB) / 2
 }
+
+/**
+ * The most `navigator.deviceMemory` says: Chrome and Edge round down and cap it at 8 GB (the spec's
+ * upper bound), so 8 means "8 GB or more" - a 32 GB desktop says 8 too.
+ */
+export const DEVICE_MEMORY_CAP_GB = 8
+
+/**
+ * Whether a heavy model that `gpuMemoryFits` refuses is offered all the same, with the warning
+ * (`deviceFit` → `gpu-unsure`): ONLY a model of 16-bit math (`f16`: its adapter has `shader-f16`,
+ * no phone's chip), ONLY where the browser says its cap (8 GB or more - the half-of-memory rule
+ * can never let past 4 GB there, whatever the device has), and never on a small graphics chip
+ * (`SMALL_GPU_BUFFER`). Every other model keeps `gpuMemoryFits` as it is.
+ */
+export const gpuMemoryPastCap = (m: Pick<DeviceModel, 'f16'>, ability: DeviceAbility): boolean =>
+  m.f16 === true &&
+  (ability.memoryGb ?? 0) >= DEVICE_MEMORY_CAP_GB &&
+  !(ability.gpuBuffer !== undefined && ability.gpuBuffer < SMALL_GPU_BUFFER)
 
 /** Fits that keep a model out of the lists (it cannot run here at all, or not on this chip). */
 export const cannotRunHere = (fit: DeviceFit): boolean => fit === 'no-webgpu' || fit === 'no-f16'

@@ -750,6 +750,8 @@ const hr: Catalog = {
   'od.attribution': 'Navođenje autora: {text}',
   'od.f16Only':
     '{model} treba 16-bitno računanje na grafičkom čipu (shader-f16), koje ovaj nema: ovdje se ne nudi. Odaberite drugi model.',
+  'od.gpuMemoryUnsure':
+    '{model} treba oko {memory} grafičke memorije, što ovaj preglednik ne može provjeriti prije preuzimanja: na slabijem grafičkom čipu možda se neće pokrenuti.',
   'od.sttNoteEnglish':
     'Vaš glas u tekst pretvara {model} na ovom uređaju: snimka se ne šalje i besplatno je; tekst zatim ide modelu razgovora kao sve što utipkate. {model} razumije samo engleski: za drugi jezik odaberite drugi model ili pružatelja.',
   'od.sttNoteGiven':

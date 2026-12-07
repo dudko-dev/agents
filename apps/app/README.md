@@ -631,6 +631,10 @@ Moonshine (made for short pieces: given a recording in 30-second pieces) and Par
 only. The models for the graphics chip that need a lot of its memory say how much, and are judged
 as the chat models are: at most half the memory the browser says the device has, and where it
 says none (Safari, Firefox) at most 2 GB - so Cohere Transcribe and Voxtral are not offered there.
+One exception, for models of 16-bit math (`shader-f16`) only: Chrome and Edge say 8 GB at most,
+whatever the device has, so where the browser says 8 GB such a model past half of it (FLUX.2 klein,
+about 4.5 GB) is offered all the same, its row and consent saying how much graphics memory it needs
+and that it may not start on a weaker graphics chip.
 Read aloud can be done by a voice model on this device too: **Supertonic 3** (Supertone,
 OpenRAIL-M - any lawful use, commercial too, but not the uses its Attachment A forbids: the consent
 says them). It reads 31 languages in ten voices of its own on the CPU (no phonemizer, nothing

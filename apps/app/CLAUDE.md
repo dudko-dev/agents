@@ -684,8 +684,14 @@ its own.
   first into the VAE, 512 × 512. Its words: `od.consentImages512`, `img.deviceNote512` (the GPU
   sentences with 512). DeepSeek's Attachment A (`od.imageLicence`) is shown for Janus-Pro's licence
   only. `gpuMemory` 4.5 GB (the largest stage: the transformer's 4.1 GB of weights): over half of
-  the 8 GB Chrome's `navigator.deviceMemory` says at most, so under `gpuMemoryFits` it is listed but
-  not downloadable there - the owner's call. Checked: every file's size and SHA-256 at the commit,
+  the 8 GB Chrome's `navigator.deviceMemory` says at most (its cap, `DEVICE_MEMORY_CAP_GB`). The
+  owner's call (2026-12-07): a model with `f16` that `gpuMemoryFits` refuses is OFFERED where the
+  browser says 8 GB or more (`gpuMemoryPastCap`; never with no report, never under a 1 GB
+  `maxBufferSize`) - `deviceFit` → `gpu-unsure`, shown as the component's `heavy` with
+  `od.gpuMemoryUnsure` (the catalogue's `gpuMemory` by `formatBytes`: it may not start on a weaker
+  graphics chip) on its row and in its consent. Every model without `f16` keeps `gpuMemoryFits`
+  exactly; below the cap an `f16` model is `too-big` as before. Tests in `tests/device-flux.test.ts`
+  ("the memory rule at the browser's cap", 9 mutation checks in its PR); the e2e reports 8 GB. Checked: every file's size and SHA-256 at the commit,
   the three graphs' inputs and outputs (read from their protobuf). Guards: `tests/device-flux.test.ts`
   (fake sessions, the page's three workers; mutation checks in the PR); e2e `e2e/device-flux.spec.ts`
   (stand-in bytes, a fake adapter with `shader-f16`; `T1_RENDERS=<dir>`).

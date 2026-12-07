@@ -81,7 +81,8 @@ const hub = async (context: BrowserContext) => {
   return requests
 }
 
-const fakeGpu = (page: Page, { f16 = true, memory = 16 } = {}) =>
+// Chrome's `navigator.deviceMemory` says 8 at most, whatever the device has: a realistic report.
+const fakeGpu = (page: Page, { f16 = true, memory = 8 } = {}) =>
   page.addInitScript(
     ({ limits, f16, memory }) => {
       const adapter = {
@@ -128,7 +129,7 @@ const openImages = async (page: Page) => {
   await page.getByRole('tab', { name: 'Images' }).click()
 }
 
-test('FLUX.2 klein 4B with shader-f16: chosen beside the others, its consent (the graphics chip, 512 px, Apache-2.0), nothing before the yes, exactly its pinned files and shards; then the maker of pictures', async ({
+test('FLUX.2 klein 4B with shader-f16 and Chrome’s 8 GB report: chosen beside the others, its consent (the graphics chip, 512 px, Apache-2.0, the graphics memory it needs), nothing before the yes, exactly its pinned files and shards; then the maker of pictures', async ({
   page,
   context,
 }) => {
@@ -147,12 +148,18 @@ test('FLUX.2 klein 4B with shader-f16: chosen beside the others, its consent (th
   await expect(part.getByTestId('image-device-offer')).toContainText('It runs on the graphics chip')
   const card = part.getByTestId(`device-model-${FLUX}`)
   await expect(card).toContainText('Apache-2.0')
+  // Over half of the 8 GB Chrome says: offered all the same, its graphics memory said honestly.
+  const memory = formatBytes('en-US', DEVICE_MODELS[FLUX].gpuMemory!)
+  const warning = `FLUX.2 klein 4B needs about ${memory} of graphics memory, which this browser cannot check before the download: on a weaker graphics chip it may not start.`
+  expect(memory).toBe('4.5 GB')
+  await expect(card.getByTestId('device-fit')).toHaveText(warning)
   await card.getByTestId('device-download').click()
   const consent = card.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize))
   await expect(consent).toContainText('on the graphics chip')
   await expect(consent).toContainText('512 × 512 pixels')
   await expect(consent).toContainText('Apache-2.0')
+  await expect(consent.getByTestId('device-consent-fit')).toHaveText(warning)
   // Apache-2.0: no use restrictions (DeepSeek's Attachment A is Janus-Pro's only).
   await expect(consent.getByTestId('device-use-restrictions')).toHaveCount(0)
   await render(page, 'consent', 'device-consent')
@@ -175,6 +182,22 @@ test('FLUX.2 klein 4B with shader-f16: chosen beside the others, its consent (th
   )
   await expect(part.getByTestId('image-device-note')).toContainText('512 × 512')
   await render(page, 'chosen', 'image-device')
+})
+
+test('below the cap (6 GB said): FLUX.2 klein 4B is listed but not offered for download', async ({
+  page,
+  context,
+}) => {
+  await context.route(/^https:\/\/([\w-]+\.)*(huggingface\.co|hf\.co)\//, () => {
+    /* never answered */
+  })
+  await fakeGpu(page, { memory: 6 })
+  await openImages(page)
+  const part = page.getByTestId('image-device')
+  await part.getByTestId('image-device-model').selectOption(FLUX)
+  const card = part.getByTestId(`device-model-${FLUX}`)
+  await expect(card.getByTestId('device-fit')).toHaveText('Too large for this device’s memory.')
+  await expect(card.getByTestId('device-download')).toHaveCount(0)
 })
 
 test('no shader-f16: FLUX.2 klein 4B is not offered', async ({ page, context }) => {

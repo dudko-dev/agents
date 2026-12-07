@@ -749,6 +749,8 @@ const pl: Catalog = {
   'od.attribution': 'Uznanie autorstwa: {text}',
   'od.f16Only':
     '{model} wymaga obliczeń 16-bitowych na układzie graficznym (shader-f16), których ten nie ma: nie jest tu oferowany. Wybierz inny model.',
+  'od.gpuMemoryUnsure':
+    '{model} wymaga około {memory} pamięci graficznej, czego ta przeglądarka nie może sprawdzić przed pobraniem: na słabszym układzie graficznym może się nie uruchomić.',
   'od.sttNoteEnglish':
     'Twój głos zamienia na tekst {model} na tym urządzeniu: nagranie nie jest wysyłane i jest to bezpłatne; tekst trafia potem do modelu czatu jak wszystko, co wpisujesz. {model} rozumie tylko angielski: dla innego języka wybierz inny model albo dostawcę.',
   'od.sttNoteGiven':

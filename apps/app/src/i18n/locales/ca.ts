@@ -757,6 +757,8 @@ const ca: Catalog = {
   'od.attribution': 'Atribució: {text}',
   'od.f16Only':
     '{model} necessita càlcul de 16 bits al xip gràfic (shader-f16), que aquest no té: aquí no s’ofereix. Trieu un altre model.',
+  'od.gpuMemoryUnsure':
+    '{model} necessita uns {memory} de memòria gràfica, cosa que aquest navegador no pot comprovar abans de la baixada: en un xip gràfic més feble potser no s’engegarà.',
   'od.sttNoteEnglish':
     '{model} converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. {model} només entén l’anglès: per a un altre idioma, trieu un altre model o un proveïdor.',
   'od.sttNoteGiven':

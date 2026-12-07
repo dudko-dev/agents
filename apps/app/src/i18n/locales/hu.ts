@@ -752,6 +752,8 @@ const hu: Catalog = {
   'od.attribution': 'Szerzőség feltüntetése: {text}',
   'od.f16Only':
     'A(z) {model} 16 bites számítást igényel a grafikus chipen (shader-f16), ami ennek nincs: itt nem érhető el. Válasszon másik modellt.',
+  'od.gpuMemoryUnsure':
+    'A(z) {model} körülbelül {memory} grafikus memóriát igényel, amit ez a böngésző a letöltés előtt nem tud ellenőrizni: gyengébb grafikus chipen lehet, hogy nem indul el.',
   'od.sttNoteEnglish':
     'A hangodat a {model} alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A(z) {model} csak angolul ért: más nyelvhez válassz másik modellt vagy szolgáltatót.',
   'od.sttNoteGiven':

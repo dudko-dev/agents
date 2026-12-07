@@ -739,6 +739,8 @@ const tr: Catalog = {
   'od.attribution': 'Atıf: {text}',
   'od.f16Only':
     '{model}, grafik yongasında 16 bit hesaplama (shader-f16) gerektirir; bu yongada yok: burada sunulmuyor. Başka bir model seçin.',
+  'od.gpuMemoryUnsure':
+    '{model} yaklaşık {memory} grafik belleği gerektirir; bu tarayıcı bunu indirmeden önce denetleyemez: daha zayıf bir grafik yongasında başlamayabilir.',
   'od.sttNoteEnglish':
     'Sesinizi bu cihazda {model} metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. {model} yalnızca İngilizce anlar: başka bir dil için başka bir model ya da bir sağlayıcı seçin.',
   'od.sttNoteGiven':

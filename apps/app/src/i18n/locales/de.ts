@@ -767,6 +767,8 @@ const de: Catalog = {
   'od.attribution': 'Namensnennung: {text}',
   'od.f16Only':
     '{model} braucht 16-Bit-Rechnung auf dem Grafikchip (shader-f16), die dieser nicht hat: Es wird hier nicht angeboten. Wählen Sie ein anderes Modell.',
+  'od.gpuMemoryUnsure':
+    '{model} braucht etwa {memory} Grafikspeicher, was dieser Browser vor dem Download nicht prüfen kann: Auf einem schwächeren Grafikchip startet es vielleicht nicht.',
   'od.sttNoteEnglish':
     'Ihre Stimme wird von {model} auf diesem Gerät in Text umgewandelt: Die Aufnahme wird nicht gesendet, und es ist kostenlos; der Text geht dann an das Modell des Chats wie alles, was Sie tippen. {model} versteht nur Englisch: Für eine andere Sprache wählen Sie ein anderes Modell oder einen Anbieter.',
   'od.sttNoteGiven':

@@ -750,6 +750,8 @@ const ro: Catalog = {
   'od.attribution': 'Atribuire: {text}',
   'od.f16Only':
     '{model} are nevoie de calcul pe 16 biți pe cipul grafic (shader-f16), pe care acesta nu îl are: nu este oferit aici. Alegeți alt model.',
+  'od.gpuMemoryUnsure':
+    '{model} are nevoie de aproximativ {memory} de memorie grafică, lucru pe care acest browser nu îl poate verifica înainte de descărcare: pe un cip grafic mai slab s-ar putea să nu pornească.',
   'od.sttNoteEnglish':
     'Vocea ta e transformată în text de {model} pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. {model} înțelege doar engleza: pentru altă limbă, alege alt model sau un furnizor.',
   'od.sttNoteGiven':

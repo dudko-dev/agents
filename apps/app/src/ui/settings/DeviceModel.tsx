@@ -269,9 +269,19 @@ export const useOnDeviceRows = (
                               ? t('device.unknownRow')
                               : t('device.tooBig'),
                       }
-                    : fit === 'heavy'
-                      ? { fit: 'heavy', fitNote: t('od.heavy') }
-                      : {}),
+                    : fit === 'gpu-unsure'
+                      ? {
+                          // Offered past what the browser can say (its 8 GB cap): how much graphics
+                          // memory it needs, from the catalogue, on its row and in its consent.
+                          fit: 'heavy',
+                          fitNote: t('od.gpuMemoryUnsure', {
+                            model: model.label,
+                            memory: formatBytes(locale, model.gpuMemory ?? 0),
+                          }),
+                        }
+                      : fit === 'heavy'
+                        ? { fit: 'heavy', fitNote: t('od.heavy') }
+                        : {}),
             ...(consentNote
               ? {
                   consentNote: t(consentWhatOf(model), {

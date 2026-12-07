@@ -745,6 +745,8 @@ const sv: Catalog = {
   'od.attribution': 'Erkännande: {text}',
   'od.f16Only':
     '{model} behöver 16-bitars beräkning på grafikkretsen (shader-f16), som den här inte har: den erbjuds inte här. Välj en annan modell.',
+  'od.gpuMemoryUnsure':
+    '{model} behöver ungefär {memory} grafikminne, vilket den här webbläsaren inte kan kontrollera före nedladdningen: på en svagare grafikkrets kanske den inte startar.',
   'od.sttNoteEnglish':
     'Din röst blir text med {model} på den här enheten: inspelningen skickas inte, och det är gratis; texten går sedan till chattens modell som allt du skriver. {model} förstår bara engelska: för ett annat språk, välj en annan modell eller en leverantör.',
   'od.sttNoteGiven':
