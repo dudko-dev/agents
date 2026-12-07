@@ -35,7 +35,7 @@ import type { IRunStore } from '../src/db/runs.ts'
 import { silentLogger } from '../src/log.ts'
 import {
   graphNodeMatches,
-  OrchestratedNodeRefused,
+  GraphRefused,
   orchestratedNodeConfig,
   orchestratedNodeProblems,
   orchestratedNodeInput,
@@ -94,7 +94,7 @@ test('a name the agent lacks refuses the node', () => {
   for (const tools of [['delete_all'], ['other__x'], ['read', 'nope']]) {
     assert.throws(
       () => orchestratedNodeConfig(base, node({ tools })),
-      (err: unknown) => err instanceof OrchestratedNodeRefused && /is not a tool/.test(String(err)),
+      (err: unknown) => err instanceof GraphRefused && /is not a tool/.test(String(err)),
       tools.join(','),
     )
   }

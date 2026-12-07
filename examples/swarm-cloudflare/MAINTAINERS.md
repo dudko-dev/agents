@@ -32,7 +32,12 @@ pnpm nx run swarm-cloudflare:test:e2e      # wrangler dev, a few minutes
   themselves with `cloudflare:*` stubbed and a small engine playing the runtime
   (`tests/workflows.test.ts`: a `PipelineWorkflow` killed in the middle of its graph replays the
   same steps in the same order, makes none of them again and starts each visit once; a `settled`
-  wait that timed out is taken again); the log filter (`tests/redact.test.ts`). The tests that run the
+  wait that timed out is taken again); the Orchestrator mode (`tests/orchestrator.test.ts`: the
+  real Workflow classes, the object and the real core on a small runtime - a graph turn with a
+  failed visit and an edit recorded as version 2, small talk, a steered message reaching the editor
+  once, a stop mid-graph, the graph's instance killed after its edit and replayed, a forged node and
+  a node of another version refused, a version recorded once, the graph started once; every guard
+  mutation-checked, the shared rules in swarm-shared's `tests/orchestrator-host.test.ts`); the log filter (`tests/redact.test.ts`). The tests that run the
   real core move their own time (`tests/helpers/time.ts`: the core's lease timers, the object's
   clock, a step's clock and its wait for a lease) and hold a slow model at a gate: nothing in them
   waits on, or races, the clock. Why `node --test` and not `@cloudflare/vitest-pool-workers`:

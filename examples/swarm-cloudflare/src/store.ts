@@ -580,21 +580,28 @@ export const streamMarkerRow = (m: IStreamMarker): IEventRow => ({
 // pipeline's workflow.
 export const PIPELINE_STREAM_RUN = 'pipeline'
 
-export const streamBatchRows = (batch: IStreamBatch, maxBytes: number): IEventRow[] => [
-  ...(batch.started
-    ? [markerRow({ kind: 'started', stream: batch.stream, turn: 1, body: batch.started })]
-    : []),
-  ...batch.events.map((e) => ({
-    stream: batch.stream,
-    turn: 1,
-    runId: PIPELINE_STREAM_RUN,
-    attempt: 1,
-    seq: e.seq,
-    turnAttempt: 1,
-    type: e.event.type,
-    json: eventJson(e.event, maxBytes),
-  })),
-]
+// A batch that names its turn goes to that turn of the stream (an orchestrated turn's graph, in
+// the session's stream), keyed by a run id of that turn (`graph-<turn>`).
+export const streamBatchRows = (batch: IStreamBatch, maxBytes: number): IEventRow[] => {
+  const turn = batch.turn ?? 1
+  const attempt = batch.turnAttempt ?? 1
+  const runId = batch.turn === undefined ? PIPELINE_STREAM_RUN : `graph-${turn}`
+  return [
+    ...(batch.started
+      ? [markerRow({ kind: 'started', stream: batch.stream, turn, body: batch.started })]
+      : []),
+    ...batch.events.map((e) => ({
+      stream: batch.stream,
+      turn,
+      runId,
+      attempt,
+      seq: e.seq,
+      turnAttempt: attempt,
+      type: e.event.type,
+      json: eventJson(e.event, maxBytes),
+    })),
+  ]
+}
 
 export const streamExists = (sql: ISql, stream: string): boolean =>
   sql.exec('SELECT 1 AS x FROM events WHERE stream = ? LIMIT 1', stream).toArray().length > 0

@@ -115,6 +115,19 @@ keep it out). No version bumps, no CHANGELOG.
   effect is inside a named `step.do`, step names are deterministic (`phase k`, `resume <k>.<round>`,
   `settled <n>.<round>`, `stream <point>`), results are small JSON strings. Renaming a step breaks
   instances in flight. `tests/workflows.test.ts` replays a `PipelineWorkflow` killed mid-graph.
+- **Orchestrator mode** (`SESSION_MODE=orchestrator`; swarm-shared's `orchestrator-state.ts` and
+  `orchestrator-host.ts` hold the rules - the security boundary): `ITurnParams.orchestrated` is
+  fixed when the turn's instance is created (a session without the mode never gets it, so its
+  steps never change); step `plan` (`runPlanStep`) records version 1 in the object
+  (`graphVersion` / `recordGraph`: blobs `graph:<turn>:<v>`, written once) and `startGraph` starts
+  the turn's pipeline child (once; a turn being stopped ends stopped); the turn's instance waits
+  for `graph-done`. The object applies the graph's outcome as the turn's phase 0
+  (`finishGraph`), and a stop of the turn stops the graph. `PipelineWorkflow` with
+  `orchestrated`: the definition from its input, no stream start, batches in the session's stream
+  at the turn, step `revise <wave>` (`runReviseStep`: the steered messages read from the object
+  from the count delivered, swarm-shared's `reviseOrchestratedGraph`). A node visit with
+  `orchestrated` runs `runOrchestratedVisit` (swarm-shared's `orchestratedVisitConfig` against the
+  recorded version; never parks). `tests/orchestrator.test.ts` pins it, every guard mutation-checked.
 - **The RPC surface is an allowlist** (`RPC_METHODS`, host.ts): a new host method is private until
   it is named there; `tests/durability.test.ts` and `tests/workflows.test.ts` pin it. `steering`
   (a turn step's read of its steering list) is one: read only, `null` unless the turn and the

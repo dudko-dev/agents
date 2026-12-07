@@ -129,7 +129,9 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   parks. Security boundary: a node runs only if it matches (canonicalJson) a version recorded for
   its session and turn, and its agent is `orchestratedNodeConfig` (the worker's config narrowed:
   nothing named = no tool, a name the agent lacks or another model refused, a tier = the agent's
-  tier, an ask a denial); every guard has a test and a mutation check.
+  tier, an ask a denial) - the rules are swarm-shared's `orchestrator-host.ts` (shared with the
+  other platforms), `orchestrator.ts` here binds them to this worker; every guard has a test and a
+  mutation check.
 - **Run ids**: a fresh run's id is named by the activity (`runIdOf(stream, turn, runNo)`,
   `agent.run({ runId })`); the lease takes only the run the activity named. A run that is on record
   is resumed (planTurn), never started again under its id; one that cannot be resumed is superseded

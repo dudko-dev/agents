@@ -28,7 +28,7 @@
 //     a step by itself, and a nudge is then a no-op; Miniflare's (`wrangler dev`) resumes an
 //     instance only when something sends it an event - a dev server killed mid-step would wait
 //     forever without it (e2e/crash.test.ts).
-import type { IJournalEntry, IRunSnapshot } from '@dudko.dev/agent'
+import type { IJournalEntry, IRunSnapshot, IUsage } from '@dudko.dev/agent'
 import {
   createGatewayHandler,
   errorMessage,
@@ -44,6 +44,7 @@ import {
   type ISessionView,
   type IStopRequest,
   type IStreamBatch,
+  type IGraphVersion,
   type IUserMessage,
   type TurnOutcome,
   type AcceptResult,
@@ -137,6 +138,10 @@ export const RPC_METHODS = [
   'startNodeVisit',
   'stopNodeVisit',
   'writeStream',
+  // an orchestrated turn's graph (the Orchestrator mode)
+  'graphVersion',
+  'recordGraph',
+  'startGraph',
 ] as const satisfies readonly (keyof SessionHost)[]
 
 export type RpcMethod = (typeof RPC_METHODS)[number]
@@ -424,6 +429,19 @@ export class SessionHost {
 
   writeStream(batch: IStreamBatch): void {
     this.core.writeStream(batch)
+  }
+
+  // The recorded versions of an orchestrated turn's graph, and the start of its pipeline child.
+  graphVersion(turn: number, version: number): IGraphVersion | null {
+    return this.core.graphVersion(turn, version)
+  }
+
+  recordGraph(turn: number, row: IGraphVersion): IGraphVersion | null {
+    return this.core.recordGraph(turn, row)
+  }
+
+  startGraph(turn: number, plan: { usage: IUsage }): { started: boolean } {
+    return this.settle(this.core.startGraph(turn, plan))
   }
 
   // --- the outbox, the alarm -----------------------------------------------------------------------
