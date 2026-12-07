@@ -442,6 +442,9 @@ test('the RPC surface is an allowlist: every call the Worker and the steps make,
     startNodeVisit: true,
     stopNodeVisit: true,
     writeStream: true,
+    graphVersion: true,
+    recordGraph: true,
+    startGraph: true,
   }
   const gateway = ['exists', 'owner', 'create', 'message', 'answer', 'answerChild', 'stop', 'view']
   const allowed = new Set<string>(RPC_METHODS)

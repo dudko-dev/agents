@@ -28,7 +28,12 @@ with the same session semantics. **Private, never published** (not in
   from a platform (`platform.ts`: `ISessionBackend`, `IEventFeed`, the row types, the errors a backend throws),
   a turn worker's side of steering (`steering.ts`: `createSteering` - reads the turn's steering
   list, sends to the run's control, tags the core's events, counts what was delivered) and
-  the JSON logger (`log.ts`). `index.ts` and `workflow.ts` are exports only.
+  the JSON logger (`log.ts`), and the Orchestrator mode's worker-side rules (`orchestrator-host.ts`:
+  what a node may be and the agent it runs as, the plan recorded as version 1, a pause's edit
+  decided and recorded, a visit checked against the record - every platform's activities / steps
+  call them with their own store; a security boundary: every guard has a test in
+  `tests/orchestrator-host.test.ts` and a mutation check). `index.ts` and `workflow.ts` are exports
+  only.
 
 ## Rules
 

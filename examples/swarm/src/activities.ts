@@ -56,9 +56,13 @@ import {
 import {
   childWorkflowIdOf,
   createSteering,
-  emptyUsage,
-  graphEditDecision,
+  GraphRefused,
+  orchestratedNodeInput,
+  orchestratedVisitConfig,
+  planOrchestratedTurn,
+  reviseOrchestratedGraph,
   untrustedOf,
+  type ITurnGraphStore,
   PIPELINE_TEXT_MAX_CHARS,
   pipelineWorkflowIdOf,
   subagentWorkflowIdOf,
@@ -93,14 +97,7 @@ import type { IRunRow, IRunStore } from './db/runs.ts'
 import type { ChildAsk } from './child-ask.ts'
 import { withTurnScope, type ITurnScope, type TurnIntent } from './lease.ts'
 import { errorMessage, type ILogger } from './log.ts'
-import { canonicalJson } from './pipelines.ts'
-import {
-  graphNodeMatches,
-  graphProblems,
-  OrchestratedNodeRefused,
-  orchestratedNodeConfig,
-  orchestratedNodeInput,
-} from './orchestrator.ts'
+import { canonicalJson, pipelineNodeConfig } from './pipelines.ts'
 import { steeringQuery, TURN_REFUSED } from './session-api.ts'
 
 // The core's isAuthError: the provider refused the credentials (401 / 403 anywhere down the cause
@@ -937,13 +934,26 @@ export const createActivities = (deps: IActivityDeps) => {
       events: [{ seq: 1, event: event as IStreamBatch['events'][number]['event'] }],
     })
 
-  // An orchestrated turn's plan: the core's planGraph (the model tiers as its only workers: every
-  // node runs through `pipelineNode`, never a tool's execute) on the turn's input and history. A
-  // graph is checked against the session agent's config (graphProblems) and RECORDED as version 1
-  // for the session and the turn - the definition returned is the recorded one, so what the
-  // workflow runs is what a node is checked against. A retry finds it recorded and returns it (no
-  // second plan). No graph (small talk, the core's fallback, a graph that names what this agent
-  // lacks): the turn runs as an ordinary one.
+  // The record of one turn's graph versions (swarm_graphs).
+  const turnGraphs = (o: IOrchestratorDeps, sessionId: string, turn: number): ITurnGraphStore => ({
+    version: (v) => o.graphs.version(sessionId, turn, v),
+    record: (row) => o.graphs.record({ ...row, sessionId, turn }),
+  })
+
+  // A refusal of the rules (swarm-shared's GraphRefused) is never retried.
+  const refusing = async <T>(fn: () => Promise<T>): Promise<T> => {
+    try {
+      return await fn()
+    } catch (err) {
+      if (err instanceof GraphRefused) {
+        throw ApplicationFailure.nonRetryable(err.message, TURN_REFUSED)
+      }
+      throw err
+    }
+  }
+
+  // An orchestrated turn's plan (swarm-shared's planOrchestratedTurn): recorded as version 1, the
+  // recorded definition returned; a retry returns the record; no graph = an ordinary turn.
   const orchestratorPlan = async (input: ITurnInput): Promise<OrchestratorPlan> => {
     const o = orchestrator()
     await events.marker({
@@ -952,173 +962,38 @@ export const createActivities = (deps: IActivityDeps) => {
       turn: input.turn,
       body: { messageIds: input.messageIds, input: input.input },
     })
-    const recorded = await o.graphs.version(input.sessionId, input.turn, 1)
-    if (recorded) {
-      return { kind: 'graph', version: 1, definition: recorded.definition, usage: emptyUsage() }
-    }
-    const plan = await guarded('the planner', (signal) =>
-      o.agent.planGraph({
-        input: input.input,
-        history: input.history,
-        signal,
-        workers: 'tiers',
-      }),
+    const store = turnGraphs(o, input.sessionId, input.turn)
+    return guarded('the planner', (signal) =>
+      refusing(() =>
+        planOrchestratedTurn({
+          store,
+          base: o.base,
+          plan: (options) => o.agent.planGraph(options),
+          input: input.input,
+          history: input.history,
+          signal,
+          announce: (event) => announce(input.sessionId, input.turn, event),
+        }),
+      ),
     )
-    if (plan.kind !== 'graph') {
-      const reason =
-        plan.kind === 'empty' ? 'the request needs no graph' : `no graph: ${plan.reason}`
-      if (plan.kind === 'fallback') {
-        await announce(input.sessionId, input.turn, {
-          type: 'orchestrator.fallback',
-          reason: plan.reason,
-          ...(plan.issues ? { issues: plan.issues } : {}),
-        })
-      }
-      return { kind: 'plain', reason, usage: plan.usage }
-    }
-    const problems = graphProblems(o.base, plan.definition)
-    if (problems.length) {
-      log.warn('orchestrator: graph refused', { sessionId: input.sessionId, problems })
-      await announce(input.sessionId, input.turn, {
-        type: 'orchestrator.fallback',
-        reason: 'the graph names what this swarm cannot run',
-        issues: problems,
-      })
-      return { kind: 'plain', reason: `graph refused: ${problems.join('; ')}`, usage: plan.usage }
-    }
-    const stored = await o.graphs.record({
-      sessionId: input.sessionId,
-      turn: input.turn,
-      version: 1,
-      graph: plan.graph,
-      definition: plan.definition,
-    })
-    await announce(input.sessionId, input.turn, {
-      type: 'orchestrator.graph',
-      version: 1,
-      graph: stored.graph,
-      definition: stored.definition,
-      thought: plan.thought,
-    })
-    return { kind: 'graph', version: 1, definition: stored.definition, usage: plan.usage }
   }
 
-  // One pause between waves of an orchestrated graph: the core's proposeGraphEdit on the RECORDED
-  // version the engine runs (the workflow names a version, never a graph), with the edits applied
-  // so far counted from the record (`orchestrator.maxEdits` holds across pauses and retries). The
-  // swarm decides (graphEditDecision): an edit that widens what the graph does or follows
-  // untrusted input is applied under 'autopilot' only - refused under 'read-only' and, in v1,
-  // under the ask modes. An applied edit is checked against the session agent's config and
-  // recorded as the next version; a retry whose edit is on record already returns it.
-  const orchestratorRevise = async (input: IGraphReviseInput): Promise<IGraphReviseResult> => {
+  // One pause between waves (swarm-shared's reviseOrchestratedGraph): the editor on the RECORDED
+  // version, the edits counted from the record, the swarm's approval decision, an applied edit
+  // recorded as the next version; a retried pause answered from the record.
+  const orchestratorRevise = (input: IGraphReviseInput): Promise<IGraphReviseResult> => {
     const o = orchestrator()
-    const { sessionId, turn } = input
-    const current = await o.graphs.version(sessionId, turn, input.version)
-    if (!current) {
-      throw ApplicationFailure.nonRetryable(
-        `turn ${turn} has no graph version ${input.version} on record`,
-        TURN_REFUSED,
-      )
-    }
-    const next = await o.graphs.version(sessionId, turn, input.version + 1)
-    if (next) {
-      // This pause's edit, applied by an attempt whose result was lost: the same answer again.
-      if (next.atWave === input.view.wave && next.revision) {
-        return {
-          decision: 'edit',
-          version: next.version,
-          revision: { ...next.revision, definition: next.definition },
-          events: [
-            {
-              type: 'orchestrator.edit',
-              version: next.version,
-              mode: 'edit',
-              ops: [],
-              reason: next.revision.reason ?? '',
-              trigger: 'failure',
-              status: 'applied',
-              graph: next.graph,
-              definition: next.definition,
-            },
-          ],
-          usage: emptyUsage(),
-        }
-      }
-      throw ApplicationFailure.nonRetryable(
-        `turn ${turn}: graph version ${input.version} is not the latest on record`,
-        TURN_REFUSED,
-      )
-    }
-    const proposal = await guarded('the graph editor', (signal) =>
-      o.agent.proposeGraphEdit({
-        request: input.request,
-        graph: current.graph,
-        version: current.version,
-        edits: current.version - 1,
-        view: { ...input.view, definition: current.definition },
-        messages: input.messages,
-        untrusted: input.untrusted,
-        workers: 'tiers',
-        signal,
-      }),
+    return guarded('the graph editor', (signal) =>
+      refusing(() =>
+        reviseOrchestratedGraph({
+          store: turnGraphs(o, input.sessionId, input.turn),
+          base: o.base,
+          propose: (options) => o.agent.proposeGraphEdit(options),
+          input,
+          signal,
+        }),
+      ),
     )
-    const base = { version: current.version, usage: proposal.usage }
-    const evs = proposal.events as IGraphReviseResult['events']
-    if (proposal.decision === 'keep' || proposal.decision === 'refused') {
-      return { decision: proposal.decision, ...base, events: evs }
-    }
-    if (proposal.decision === 'finish') {
-      return {
-        decision: 'finish',
-        ...base,
-        revision: { finish: true, ...(proposal.reason ? { reason: proposal.reason } : {}) },
-        events: evs,
-      }
-    }
-    const problems = graphProblems(o.base, proposal.definition)
-    const verdict = problems.length
-      ? { apply: false as const, reason: problems.join('; ') }
-      : graphEditDecision(o.base.toolApproval?.mode, proposal)
-    if (!verdict.apply) {
-      return {
-        decision: 'refused',
-        ...base,
-        events: [
-          ...evs.filter((e) => !(e.type === 'orchestrator.edit' && e.status === 'applied')),
-          {
-            type: 'orchestrator.edit',
-            version: current.version,
-            mode: 'edit',
-            ops: [],
-            reason: proposal.reason,
-            trigger: proposal.trigger,
-            status: 'refused',
-            issues: [verdict.reason],
-            diff: proposal.diff,
-            ...(proposal.widens.length ? { widens: proposal.widens } : {}),
-            ...(proposal.tainted ? { tainted: true } : {}),
-          },
-        ],
-      }
-    }
-    const { definition: _definition, ...revision } = proposal.revision
-    void _definition
-    const stored = await o.graphs.record({
-      sessionId,
-      turn,
-      version: current.version + 1,
-      atWave: input.view.wave,
-      graph: proposal.graph,
-      definition: proposal.definition,
-      revision,
-    })
-    return {
-      decision: 'edit',
-      version: stored.version,
-      revision: { ...(stored.revision ?? revision), definition: stored.definition },
-      events: evs,
-      usage: proposal.usage,
-    }
   }
 
   // One visit of a node of an orchestrated turn's graph. The node must be, byte for byte, a node
@@ -1136,22 +1011,22 @@ export const createActivities = (deps: IActivityDeps) => {
       throw ApplicationFailure.nonRetryable(`${where} is not a node of a graph`, TURN_REFUSED)
     }
     const recorded = await o.graphs.version(input.sessionId, input.turn, input.orchestrated.version)
-    if (!graphNodeMatches(recorded?.definition, input.node)) {
-      log.warn('orchestrator: node refused', {
-        sessionId: input.sessionId,
-        turn: input.turn,
-        node: input.node?.id,
-      })
-      throw ApplicationFailure.nonRetryable(
-        `${where} is not a node of graph version ${input.orchestrated.version} as recorded for this session and turn`,
-        TURN_REFUSED,
-      )
-    }
     let config: IAgentConfig
     try {
-      config = orchestratedNodeConfig(o.base, input.node, o.catalog)
+      config = orchestratedVisitConfig(
+        recorded,
+        input.orchestrated.version,
+        input.node,
+        o.base,
+        (n) => pipelineNodeConfig(o.base, n, o.catalog),
+      )
     } catch (err) {
-      if (err instanceof OrchestratedNodeRefused) {
+      if (err instanceof GraphRefused) {
+        log.warn('orchestrator: node refused', {
+          sessionId: input.sessionId,
+          turn: input.turn,
+          node: input.node?.id,
+        })
         throw ApplicationFailure.nonRetryable(`${where}: ${err.message}`, TURN_REFUSED)
       }
       throw err

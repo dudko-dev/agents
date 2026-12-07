@@ -22,7 +22,9 @@ import {
   preparePipeline,
   runPipelineGraph,
   type PipelineDefinition,
+  type PipelineEvent,
   type PipelineNodeRunner,
+  type PipelineRevisionView,
 } from '@dudko.dev/agent/pipeline-engine'
 import {
   completedOutcomeOf,
@@ -32,6 +34,10 @@ import {
   failedOutcomeOf,
   isAbortError,
   nodeInputOf,
+  graphReportOf,
+  graphRevised,
+  graphVisitFinished,
+  initialGraphState,
   nodeOutputOf,
   sumUsage,
   type IPipelineInput,
@@ -43,13 +49,14 @@ import type { Env } from './env-types.ts'
 import { ConfigError } from './env.ts'
 import { sessionPort, setupOf, stepDepsOf } from './runtime.ts'
 import {
+  GRAPH_DONE_EVENT,
   resumeEventOf,
   SETTLED_EVENT,
   type ChildPhase,
   type IChildParams,
   type ITurnParams,
 } from './session.ts'
-import { runChildPhase, runTurnPhase, TurnRefused } from './steps.ts'
+import { runChildPhase, runPlanStep, runReviseStep, runTurnPhase, TurnRefused } from './steps.ts'
 
 type Options = ITurnParams['options']
 
@@ -120,7 +127,32 @@ const waitResume = async (step: WorkflowStep, k: number): Promise<{ stop?: boole
 
 export class TurnWorkflow extends WorkflowEntrypoint<Env, ITurnParams> {
   override async run(event: Readonly<WorkflowEvent<ITurnParams>>, step: WorkflowStep) {
-    const { sessionId, turn, options } = event.payload
+    const { sessionId, turn, options, orchestrated } = event.payload
+    // The Orchestrator mode: the plan first; a graph runs as the turn's pipeline child, and this
+    // instance waits for it (the object applies the graph's outcome as the turn's). No graph: the
+    // turn's phase 0, as any turn.
+    if (orchestrated) {
+      let status: string
+      try {
+        ;({ status } = await step.do('plan', phaseConfig(options), () =>
+          guard(() => runPlanStep(stepDepsOf(this.env), sessionId, turn)),
+        ))
+      } catch (err) {
+        const error = messageOf(err)
+        await step.do('plan failed', REPORT, async () => {
+          await sessionPort(this.env, sessionId).turnOutcome(turn, 0, { status: 'failed', error })
+          return true
+        })
+        return { status: 'failed' }
+      }
+      if (status === 'graph') {
+        await waitLong(step, 'graph', GRAPH_DONE_EVENT)
+        return { status: 'graph' }
+      }
+      if (status !== 'plain') {
+        return { status }
+      }
+    }
     for (let k = 0; ; k++) {
       let status: string
       try {
@@ -208,39 +240,48 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env, IChildParams> {
       return { status: 'gone' }
     }
     const input = phase.input as IPipelineInput
+    // An orchestrated turn's graph: the planner's recorded definition is its input; its events go
+    // to the session's stream in the turn (the turn's own markers are the object's); the editor is
+    // asked at every pause (step `revise <wave>`).
+    const orchestrated = Boolean(input.orchestrated && input.definition)
+    const graph = initialGraphState(input.orchestrated?.version ?? 1)
     // Read once: a replay runs the graph it ran with (a later deploy may change PIPELINES).
-    const definition = JSON.parse(
-      await step.do('definition', REPORT, async () => {
-        const p = setupOf(this.env).pipelines[input.name]
-        if (!p) {
-          throw new NonRetryableError(`pipeline "${input.name}" is not configured (PIPELINES)`)
-        }
-        return JSON.stringify(p.definition)
-      }),
-    ) as PipelineDefinition
+    const definition = orchestrated
+      ? (input.definition as PipelineDefinition)
+      : (JSON.parse(
+          await step.do('definition', REPORT, async () => {
+            const p = setupOf(this.env).pipelines[input.name]
+            if (!p) {
+              throw new NonRetryableError(`pipeline "${input.name}" is not configured (PIPELINES)`)
+            }
+            return JSON.stringify(p.definition)
+          }),
+        ) as PipelineDefinition)
     const log = createStreamLog(input)
     // One write at a time, in order, each named by where it is made (so a replay names them the
     // same); each takes what is queued when it runs - a replayed one, answered from its cache,
     // takes nothing, and the next live write takes it all.
-    let writing: Promise<unknown> = step.do('stream start', REPORT, async () => {
-      await port().writeStream({
-        stream: input.stream,
-        started: {
-          input: input.task,
-          name: input.name,
-          parent: { sessionId: input.sessionId, turn: input.turn, runId: input.parentRunId },
-          itemId: input.itemId,
-          workflowId: input.workflowId,
-        },
-        events: [],
-      })
-      return true
-    })
+    let writing: Promise<unknown> = orchestrated
+      ? Promise.resolve()
+      : step.do('stream start', REPORT, async () => {
+          await port().writeStream({
+            stream: input.stream,
+            started: {
+              input: input.task,
+              name: input.name,
+              parent: { sessionId: input.sessionId, turn: input.turn, runId: input.parentRunId },
+              itemId: input.itemId,
+              workflowId: input.workflowId,
+            },
+            events: [],
+          })
+          return true
+        })
     const flush = (name: string): void => {
       writing = writing.then(() =>
         step.do(`stream ${name}`, REPORT, async () => {
           for (let batch = log.take(); batch; batch = log.take()) {
-            await port().writeStream(batch)
+            await port().writeStream(orchestrated ? { ...batch, turn: input.turn } : batch)
           }
           return true
         }),
@@ -277,7 +318,9 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env, IChildParams> {
     const cancels: Promise<unknown>[] = []
     const runNode: PipelineNodeRunner = async (node, nodeInput, ctx) => {
       tally.runs += 1
-      const args = nodeInputOf(input, node, nodeInput)
+      const args = orchestrated
+        ? { ...nodeInputOf(input, node, nodeInput), orchestrated: { version: graph.version } }
+        : nodeInputOf(input, node, nodeInput)
       const visit = `${node.id}.${nodeInput.visit}`
       await step.do(`start ${visit}`, REPORT, () => port().startNodeVisit(workflowId, args))
       const outcome = new Promise<PipelineNodeOutcome>((resolve) => {
@@ -300,6 +343,11 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env, IChildParams> {
         if (o.status === 'completed') {
           tally.usage = sumUsage(tally.usage, o.usage)
         }
+        if (orchestrated) {
+          // A visit that failed says so: the editor is asked at the pause.
+          if (o.status === 'failed') return { text: '', failed: o.error }
+          if (o.status === 'completed') graphVisitFinished(graph, o.untrusted)
+        }
         return nodeOutputOf(o)
       } finally {
         ctx.signal.removeEventListener('abort', cancel)
@@ -315,6 +363,26 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env, IChildParams> {
           log.push(e)
         },
         onAbort: 'reject',
+        ...(orchestrated
+          ? {
+              // The editor's answer is a step's result: a replay hands the engine the same
+              // revision at the same pause (its determinism contract).
+              revise: async (view: PipelineRevisionView) => {
+                const { result, delivered } = JSON.parse(
+                  await step.do(`revise ${view.wave}`, phaseConfig(input.options), async () =>
+                    JSON.stringify(
+                      await guard(() => runReviseStep(stepDepsOf(this.env), input, graph, view)),
+                    ),
+                  ),
+                ) as Awaited<ReturnType<typeof runReviseStep>>
+                graph.delivered.push(...delivered)
+                for (const e of result.events) log.push(e as unknown as PipelineEvent)
+                graphRevised(graph, result)
+                flush(`revise ${view.wave}`)
+                return result.revision
+              },
+            }
+          : {}),
       })
       outcome = completedOutcomeOf(result, tally)
     } catch (err) {
@@ -328,6 +396,9 @@ export class PipelineWorkflow extends WorkflowEntrypoint<Env, IChildParams> {
     await Promise.allSettled(cancels)
     flush('end')
     await writing
+    if (orchestrated) {
+      outcome = { ...outcome, usage: sumUsage(outcome.usage, graph.usage), ...graphReportOf(graph) }
+    }
     await step.do('outcome', REPORT, async () => {
       await port().childOutcome(workflowId, 0, outcome)
       return true

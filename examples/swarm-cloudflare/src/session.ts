@@ -27,7 +27,12 @@ import {
   closeChildWait,
   emptyUsage,
   finishTurn,
+  graphItemIdOf,
+  graphTurnOutcomeOf,
+  graphWorkflowIdOf,
   initialChildWait,
+  isOrchestrated,
+  orchestratedPipelineInput,
   initialState,
   pipelineFinished,
   startChildren,
@@ -57,7 +62,9 @@ import {
   type TurnOutcome,
 } from 'swarm-shared/workflow'
 import { pipelineWorkflowIdOf, subagentWorkflowIdOf } from 'swarm-shared/workflow'
-import type { IParkedRow } from 'swarm-shared'
+import type { IGraphVersion, IParkedRow } from 'swarm-shared'
+import type { IUsage } from '@dudko.dev/agent'
+import type { PipelineDefinition } from '@dudko.dev/agent/pipeline-engine'
 import {
   cancelOwned,
   cancelTurn,
@@ -101,6 +108,10 @@ export interface ITurnParams {
   sessionId: string
   turn: number
   options: Pick<ISessionOptions, 'turnTimeoutMs' | 'maxTurnAttempts'>
+  // The Orchestrator mode (a session whose options say so, a fresh turn): the instance plans first
+  // (step `plan`); a graph runs as a pipeline child and the instance waits for GRAPH_DONE_EVENT.
+  // Fixed when the instance is created, so a replay names the same steps.
+  orchestrated?: true
 }
 
 // A child's Workflow instance: its session and its workflow id (swarm-shared's naming).
@@ -118,6 +129,9 @@ export const turnInstanceOf = (sessionId: string, turn: number): string =>
 export const resumeEventOf = (k: number): string => `resume-${k}`
 // What a pipeline's instance waits for: its node visits settling, one at a time (or a stop).
 export const SETTLED_EVENT = 'settled'
+// What an orchestrated turn's instance waits for once its graph started: the graph is over (the
+// turn's outcome is applied by then).
+export const GRAPH_DONE_EVENT = 'graph-done'
 
 export type ChildKind = 'subagent' | 'pipeline' | 'node'
 
@@ -387,6 +401,11 @@ export class SessionCore {
         }
         this.stopChildren(state)
       }
+      // An orchestrated turn being stopped: its graph is told to abort (its visits with it).
+      if (state.running && state.stopping) {
+        const graph = this.child(graphWorkflowIdOf(meta.sessionId, state.running.turn))
+        if (graph) this.stopChild(state, graph)
+      }
       this.pump(state, meta)
     })
   }
@@ -515,6 +534,7 @@ export class SessionCore {
               turnTimeoutMs: state.options.turnTimeoutMs,
               maxTurnAttempts: state.options.maxTurnAttempts,
             },
+            ...(isOrchestrated(state.options) ? { orchestrated: true as const } : {}),
           }
           this.effect({
             kind: 'create',
@@ -978,6 +998,14 @@ export class SessionCore {
             ...(o.status !== 'failed' && o.attempt ? { attempt: o.attempt } : {}),
           }),
     }
+    const graph =
+      c.kind === 'pipeline' ? this.inputOf<IPipelineInput>(c.workflowId)?.orchestrated : undefined
+    if (graph) {
+      // An orchestrated turn's graph: the graph is the turn - its outcome is the turn's (with the
+      // plan's usage), and the turn's instance, waiting for it, ends.
+      this.finishGraph(state, c, outcome as PipelineOutcome)
+      return
+    }
     this.events([markerRow({ kind: 'ended', stream: this.streamOf(c), turn: 1, body })])
     cancelOwned(this.sql, state.sessionId, c.workflowId)
     const now = this.now()
@@ -1033,6 +1061,93 @@ export class SessionCore {
         payload: { stop: true },
       })
     }
+  }
+
+  // --- the Orchestrator mode -----------------------------------------------------------------------
+
+  // The recorded versions of a turn's graph (blobs `graph:<turn>:<version>`): what a node visit is
+  // checked against (steps.ts, swarm-shared's orchestratedVisitConfig). Written once per version:
+  // a retried record returns what is on record.
+  graphVersion(turn: number, version: number): IGraphVersion | null {
+    if (!this.tables()) return null
+    return getBlob<IGraphVersion>(this.sql, `graph:${turn}:${version}`) ?? null
+  }
+
+  recordGraph(turn: number, row: IGraphVersion): IGraphVersion | null {
+    return this.tx(() => {
+      if (!this.tables()) return null
+      const key = `graph:${turn}:${row.version}`
+      const on = getBlob<IGraphVersion>(this.sql, key)
+      if (on) return on
+      putBlob(this.sql, key, row)
+      return row
+    })
+  }
+
+  // The plan of an orchestrated turn laid out a graph (version 1, recorded): the graph runs as the
+  // turn's `pipeline` child, with the recorded definition. Once: a retried start finds the child.
+  // A turn being stopped meanwhile ends stopped instead.
+  startGraph(turn: number, plan: { usage: IUsage }): { started: boolean } {
+    return this.tx(() => {
+      if (!this.tables()) return { started: false }
+      const s = this.loaded()
+      const input = getBlob<ITurnInput>(this.sql, 'phase')
+      const recorded = getBlob<IGraphVersion>(this.sql, `graph:${turn}:1`)
+      if (
+        !s ||
+        !input ||
+        !recorded ||
+        s.state.running?.turn !== turn ||
+        s.meta.phase?.turn !== turn ||
+        s.meta.phase.k !== 0 ||
+        this.applied(`turn:${turn}`, 0)
+      ) {
+        return { started: false }
+      }
+      const workflowId = graphWorkflowIdOf(s.meta.sessionId, turn)
+      if (this.child(workflowId)) return { started: true }
+      if (s.state.stopping) {
+        this.markApplied(`turn:${turn}`, 0, 'stopped')
+        finishTurn(s.state, input, { status: 'stopped' }, this.now())
+        this.effect(this.graphDone(s.meta.sessionId, turn))
+        this.pump(s.state, s.meta)
+        return { started: false }
+      }
+      putBlob(this.sql, `graphplan:${turn}`, plan.usage)
+      this.addChild(
+        { workflowId, kind: 'pipeline', itemId: graphItemIdOf(turn), state: 'running', k: 0 },
+        orchestratedPipelineInput(s.state, input, recorded.definition as PipelineDefinition),
+      )
+      this.startInstance(s.state, 'pipeline', workflowId)
+      this.save(s.state, s.meta)
+      return { started: true }
+    })
+  }
+
+  private graphDone(sessionId: string, turn: number): Effect {
+    return {
+      kind: 'event',
+      workflow: 'turn',
+      id: turnInstanceOf(sessionId, turn),
+      type: GRAPH_DONE_EVENT,
+      payload: {},
+    }
+  }
+
+  // The graph is over: its outcome is the turn's (phase 0), once.
+  private finishGraph(state: ISessionState, c: IChildRecord, outcome: PipelineOutcome): void {
+    const input = this.inputOf<IPipelineInput>(c.workflowId)
+    const turn = input?.turn ?? 0
+    const scope = `turn:${turn}`
+    const phase = getBlob<ITurnInput>(this.sql, 'phase')
+    const sessionId = state.sessionId
+    if (!this.applied(scope, 0) && phase && phase.turn === turn && state.running?.turn === turn) {
+      const planUsage = getBlob<IUsage>(this.sql, `graphplan:${turn}`) ?? emptyUsage()
+      const result = graphTurnOutcomeOf(outcome, planUsage, c.workflowId)
+      this.markApplied(scope, 0, result.status)
+      finishTurn(state, phase, result, this.now())
+    }
+    this.effect(this.graphDone(sessionId, turn))
   }
 
   // --- a pipeline's instance ---------------------------------------------------------------------

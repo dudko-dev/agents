@@ -339,6 +339,20 @@ how they run here:
   together. The engine's events go to the pipeline's own stream in order; a visit's outcome comes
   back through the object as a `settled` event, taken one at a time in a named wait - so a replay
   of the pipeline's instance makes the same calls and starts the same visits.
+- **Orchestrator mode** - `SESSION_MODE=orchestrator` (the semantics are
+  [examples/swarm's](../swarm/README.md#orchestrator-mode-a-turn-as-a-graph-of-agents)): a turn's
+  instance runs a step `plan` first (the core's `planGraph`; a graph is checked against the agent
+  and recorded as version 1 in the session's object). No graph: its `phase 0`, as any turn. A
+  graph runs as the turn's `PipelineWorkflow` (`graph-<session>-<turn>`, the recorded definition)
+  while the turn's instance waits for `graph-done`; at every pause between waves a step
+  `revise <wave>` asks the graph editor on the recorded version, reads what the person steered into
+  the turn meanwhile, decides by the approval mode (an edit that widens what runs, or follows
+  untrusted input, is applied under `autopilot` only - refused under `read-only` and the ask
+  modes) and records an applied edit as the next version; its result is the step's, so a replay of
+  the graph's instance hands the engine the same revision. A node visit runs only a node of a
+  version recorded for its session and turn, on the agent's own config narrowed to it (no tool
+  named = none; an ask is a denial). The graph's events are in the session's stream, in the turn;
+  the graph's answer is the turn's.
 
 ## What happens on a crash
 
@@ -484,6 +498,7 @@ fails the request with the variable's name in the log (`/readyz` answers `down`)
 | `SESSION_MAX_QUEUED_MESSAGES` | `50` | |
 | `SUBAGENT_MAX_PER_ROUND` / `SUBAGENT_MAX_PER_SESSION` | `4` / `50` | |
 | `PIPELINE_MAX_PER_ROUND` / `PIPELINE_MAX_PER_SESSION` | `2` / `20` | |
+| `SESSION_MODE` | `plan` | `orchestrator`: each turn runs as a graph of agents (Orchestrator mode, above) |
 
 **The steps**
 
