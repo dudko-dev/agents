@@ -277,6 +277,10 @@
           "type": "integer",
           "minimum": 0,
           "maximum": 10000
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["plan", "orchestrator"]
         }
       },
       "additionalProperties": false

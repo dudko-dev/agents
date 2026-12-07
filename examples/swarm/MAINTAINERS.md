@@ -37,7 +37,18 @@ DATABASE_URL=postgres://swarm:swarm@localhost:5432/swarm pnpm nx run swarm:test:
   **replay** of recorded histories (`tests/fixtures/*.history.json`: a session from before static
   subagents, two with subagent children, one with a pipeline child, the pipeline workflow and a
   node visit, and - with children that waited for a person - two sessions, a subagent child and a
-  node visit that parked and were answered) against this workflow code.
+  node visit that parked and were answered, and an orchestrated session turn and its graph's
+  `pipeline` child with an applied edit) against this workflow code.
+- **The Orchestrator mode** (`tests/orchestrator.test.ts`, swarm-shared's
+  `tests/orchestrator-state.test.ts` and its gateway test): a node's agent from the worker's config
+  only (nothing named = no tool, a name the agent lacks or another model refused, a tier, an ask
+  denied), the recorded-graph match (byte for byte; another session, turn or version runs nothing),
+  the plan and an edit checked and recorded, the edits counted from the record, a stale version
+  refused, a retried pause answered from the record, the approval decision per mode (a widening or
+  tainted edit applied under `autopilot` only), the untrusted tools carried to the next pause, and
+  the graph's visit streams served under their session only. It is a security boundary: every
+  guard has a mutation check (break the guard, a test fails) - run them again after a change
+  there.
 - **Integration tests** (`tests/integration/*.test.ts`) need a **Postgres** (`DATABASE_URL`; they
   migrate it) and start a **Temporal dev server** with `@temporalio/testing` (downloaded once from
   temporal.download; or set `TEMPORAL_CLI_PATH` to a `temporal` binary). The model is the agent
@@ -58,7 +69,11 @@ DATABASE_URL=postgres://swarm:swarm@localhost:5432/swarm pnpm nx run swarm:test:
   that wait for a person (`child-parking.test.ts`): a subagent child and a pipeline node visit
   that park on a write and are answered through the gateway (the write runs once, the next node
   runs), a deny answer, two children waiting at once and a partial answer, a stop while a child
-  waits, `CHILD_ASK=deny`, and a worker killed while a child waits.
+  waits, `CHILD_ASK=deny`, and a worker killed while a child waits; and the Orchestrator mode
+  (`orchestrator.test.ts`, `orchestrator-crash.test.ts`): a graph turn whose visit fails and whose
+  editor adds a node (recorded as version 2), small talk as an ordinary turn, a stop mid-graph, a
+  message steered into the graph that reaches the editor once, and a worker killed mid-visit (the
+  recorded node resumed on another worker, its write run once).
   `SWARM_TEST_VERBOSE=1` shows the child workers' output.
 - CI: [`.github/workflows/swarm.yml`](../../.github/workflows/swarm.yml) runs both against a
   Postgres service, builds the image (no push) and smoke-tests it, and checks the Helm chart (lint,

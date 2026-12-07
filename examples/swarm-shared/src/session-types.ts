@@ -1,7 +1,13 @@
 // The shapes the gateway, the session workflow and the turn activity share. Types only: the
 // workflow bundle imports this file, so nothing here may touch Node.
 import type { IConversationTurn, IUsage } from '@dudko.dev/agent'
-import type { PipelineNode, PipelineNodeInput } from '@dudko.dev/agent/pipeline-engine'
+import type {
+  PipelineDefinition,
+  PipelineNode,
+  PipelineNodeInput,
+  PipelineRevision,
+  PipelineRevisionView,
+} from '@dudko.dev/agent/pipeline-engine'
 
 // A message the user sent. `id` makes a retried POST harmless (the workflow drops a repeat);
 // `at` is the gateway's clock, for display only.
@@ -66,7 +72,13 @@ export interface ISessionOptions {
   // their own (PIPELINE_DEFAULTS in session-state.ts for a session started before them).
   pipelineMaxPerRound?: number
   pipelineMaxPerSession?: number
+  // 'orchestrator': each turn is laid out as a graph of agents and run as one (orchestrator-state.ts,
+  // "Orchestrator mode" in examples/swarm/README.md). Absent: the plan mode, as before - a session
+  // started without it never takes the orchestrator's path.
+  mode?: SessionMode
 }
+
+export type SessionMode = 'plan' | 'orchestrator'
 
 // What one turn is given. `answers`: a parked turn goes on with the answers to every item it waits
 // for (the activity resumes its run with them). `subagents` / `pipelines`: how many static
@@ -215,12 +227,17 @@ export interface IPipelineInput {
   name: string
   task: string
   options: Pick<ISessionOptions, 'turnTimeoutMs' | 'heartbeatTimeoutMs' | 'maxTurnAttempts'>
+  // An orchestrated turn's graph (orchestrator-state.ts): the definition the planner laid out
+  // (version 1, recorded for the session and the turn), run in place of a configured pipeline; the
+  // graph editor is asked at every pause between waves. Absent: a pipeline of PIPELINES.
+  definition?: PipelineDefinition
+  orchestrated?: { version: number }
 }
 
 // How a pipeline came out; the parent turns it into the item's answer. `runs` and `usage`: the
 // node visits it started and what the finished ones spent. `stoppedBy`: a cap of the
 // definition's `limits` cut the run short (it still has an answer: its last terminal node's).
-export type PipelineOutcome =
+export type PipelineOutcome = (
   | {
       status: 'completed'
       text: string
@@ -237,6 +254,16 @@ export type PipelineOutcome =
       nodeId?: string
       visit?: number
     }
+) &
+  IGraphReport
+
+// What an orchestrated graph reports beside its outcome: the steered messages it handed the graph
+// editor (their ids, in order: they stay with the turn) and the edits it applied. Absent for a
+// pipeline of PIPELINES.
+export interface IGraphReport {
+  steeredIds?: string[]
+  edits?: number
+}
 
 // What a child workflow `pipelineNode` is given: ONE visit of one node - one agent.run of the
 // node's agent (the worker's, see examples/swarm's pipelines.ts) on the rendered input, and the
@@ -252,6 +279,9 @@ export interface IPipelineNodeInput {
   node: PipelineNode
   input: PipelineNodeInput
   options: Pick<ISessionOptions, 'turnTimeoutMs' | 'heartbeatTimeoutMs' | 'maxTurnAttempts'>
+  // A node of an orchestrated turn's graph, of this version of it: the worker runs it only if it is
+  // that version's node, byte for byte, as recorded for the session and the turn.
+  orchestrated?: { version: number }
 }
 
 // How a node visit came out. `route`: one of the node's labels (or none).
@@ -263,6 +293,9 @@ export type PipelineNodeOutcome =
       text: string
       usage: IUsage
       route?: string
+      // An orchestrated node: the tools it called that read what the run does not control
+      // (UNTRUSTED_TOOLS) - an edit of the graph after them needs a person's yes.
+      untrusted?: string[]
     }
   | { status: 'stopped'; runId?: string; attempt?: number; usage?: IUsage }
   | { status: 'failed'; error: string }
@@ -271,6 +304,11 @@ export type PipelineNodeOutcome =
 // engine's events, numbered by the workflow). `started`: the stream's turn.started marker's body.
 export interface IStreamBatch {
   stream: string
+  // Where in the stream: turn 1, attempt 1 (a pipeline's own stream) unless said. An orchestrated
+  // turn's graph writes into the SESSION's stream, in its turn: the planner's announcement in the
+  // turn.started slot (attempt 0, after the marker), the engine's events in attempt 1.
+  turn?: number
+  turnAttempt?: number
   started?: Record<string, unknown>
   events: { seq: number; event: { type: string } & Record<string, unknown> }[]
 }
@@ -421,4 +459,41 @@ export interface IStreamMarker {
     | 'pipeline.call.resumed'
     | 'pipeline.call.ended'
   body: Record<string, unknown>
+}
+
+// --- the Orchestrator mode (orchestrator-state.ts) ------------------------------------------------
+
+// What the planner of an orchestrated turn decided (the activity `orchestratorPlan`): a graph - its
+// definition, recorded as version 1 for the session and the turn - or none, and the turn runs as an
+// ordinary one (small talk, or a graph that could not be laid out).
+export type OrchestratorPlan =
+  | { kind: 'graph'; version: 1; definition: PipelineDefinition; usage: IUsage }
+  | { kind: 'plain'; reason: string; usage: IUsage }
+
+// One pause between two waves of an orchestrated graph, as the `pipeline` workflow hands it to the
+// activity `orchestratorRevise`. The graph itself is not in it: the activity reads the recorded
+// version (`version`) - a workflow input never says what the graph is.
+export interface IGraphReviseInput {
+  sessionId: string
+  turn: number
+  // The person's request the graph serves.
+  request: string
+  version: number
+  // The engine's view at the pause, without its definition (the recorded version's).
+  view: Omit<PipelineRevisionView, 'definition'>
+  // What the person said into the turn since the last pause.
+  messages: string[]
+  // Untrusted tools the visits used since the last applied edit (UNTRUSTED_TOOLS).
+  untrusted: string[]
+}
+
+// What the editor decided and the swarm made of it. `revision`: what the engine applies at this
+// pause (an applied edit, recorded as `version`; or `finish`). `events`: the editor's
+// `orchestrator.edit` events, with the swarm's own decision, for the stream.
+export interface IGraphReviseResult {
+  decision: 'keep' | 'refused' | 'finish' | 'edit'
+  version: number
+  revision?: PipelineRevision
+  events: ({ type: string } & Record<string, unknown>)[]
+  usage: IUsage
 }

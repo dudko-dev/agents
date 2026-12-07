@@ -549,6 +549,67 @@ The same cursor and replay rules (`?after=` / `Last-Event-ID`), the same auth an
 the subagent routes. `GET /sessions/:id/pipelines` lists a session's calls; a pipeline's node
 visits are named by the `pipeline.node.started` events of its stream.
 
+## Orchestrator mode: a turn as a graph of agents
+
+`SESSION_MODE=orchestrator` (read by the gateway, fixed when a session starts - `session.mode` in
+the chart) runs every turn of the session as a **graph of agents**, durable and spread across the
+swarm, with the core's own planner, editor and checks (`agent.planGraph`, `agent.proposeGraphEdit`;
+[the core's docs](../../packages/agent/docs/capabilities.md#running-the-graph-on-your-own-workers)).
+Without it nothing changes: a session started before it, or with `plan`, schedules exactly what it
+did.
+
+1. **Plan.** An activity (`orchestratorPlan`) asks the planner ("You are the Orchestrator") to lay
+   the turn's input and the conversation out as a graph. Its only workers are the model tiers: on
+   the swarm every node runs as a child workflow, never through a tool. A graph is checked against
+   the worker's agent (below) and **recorded** as version 1 for the session and the turn
+   (`swarm_graphs`). Small talk (no graph), the core's fallback, or a graph that names what the
+   agent does not have: the turn runs as an ordinary one.
+2. **Run.** The session starts a `pipeline` child with the recorded definition: the core's engine
+   schedules, every node visit is a `pipelineNode` child on any worker (a wave in parallel), and a
+   crashed worker's visit resumes from that visit's own journal on another.
+3. **Revise.** At every pause between waves the graph editor ("You are the Graph Editor") is asked
+   through an activity (`orchestratorRevise`) - on the triggers of the agent's
+   `orchestrator.reviseOn`: a failed visit, a review sending work back, a message from the person.
+   It is shown the recorded version the engine runs and the edits applied so far (counted from
+   the record, so `orchestrator.maxEdits` holds across pauses and retries). An edit it makes is
+   checked, decided by the worker's approval mode and **recorded** as the next version before the
+   engine applies it; the activity's result is in the history, so a replay hands the engine the
+   same revision at the same pause.
+4. **Answer.** The graph's answer (its last terminal node's) is the turn's, with the usage of the
+   plan, the visits and the edits.
+
+**Which edits apply.** One that narrows what the graph does is applied in every mode. One that
+widens it (a new tool, a new node's tools) or follows a visit that read untrusted input
+(`web_fetch`, `web_search`) needs a person's yes: under `autopilot` it is applied; under
+`read-only` it is refused; under `ask-writes` / `ask-all` it is refused too, with "this swarm
+cannot ask while a graph runs" - nothing waits for a person while a graph runs in this version. A
+refused edit is an `orchestrator.edit` event with `status: 'refused'` and the reason; the graph
+goes on as it was.
+
+**What a node is.** A node's agent is the worker's agent narrowed to what the node names, and
+nothing else: the tools it names (each a native tool of the worker or `<server>__<tool>` of its
+`MCP_SERVERS`; a node that names none gets no tool at all), its tier (`standard`: the worker's
+model; `light` / `strong`: the agent's `executorTiers`). A name the agent lacks, any other model,
+`skills` or a node of kind `human` refuses the node. Its role and instructions are the run's input;
+an "ask" of the approval mode is a denial (a node does not wait for a person in this version).
+
+**Only a recorded node runs.** `runOrchestratedNode` runs a node only if it is, byte for byte, a
+node of a graph version recorded for that session and turn - what the core's planner or editor
+produced, the core checked and the swarm recorded. A workflow input that names another node,
+another tool, another model or other instructions runs nothing (`TurnRefused`).
+
+**Messages while the graph runs.** A message posted with `"steer": true` while the graph runs is
+forwarded to it and handed to the graph editor at the next pause (`trigger: 'message'`): it stays
+with the turn (`steered`). One that arrives after the last pause is queued for the next turn, as an
+ordinary message.
+
+**Events.** The graph is the turn, so its events are in the **session's** stream, in that turn:
+`turn.started`, `orchestrator.graph` (the version 1, its definition) or `orchestrator.fallback`,
+the engine's `pipeline.*` events, `orchestrator.edit` (applied or refused) and `pipeline.revised`,
+then `turn.ended`. Each visit has its own stream,
+`GET /sessions/:id/pipelines/graph-<turn>/nodes/:nodeId/:visit/events` (`pipeline.node.started`
+names it).
+
 ## What happens on a crash
 
 - **A worker dies** (SIGKILL, OOM, the node goes away). Its turn's heartbeat stops;
@@ -719,6 +780,7 @@ workflow's input, so a running session never depends on a worker's environment):
 | `SUBAGENT_MAX_PER_SESSION` | `50` | Static subagent calls in a session (`0`: none) |
 | `PIPELINE_MAX_PER_ROUND` | `2` | Pipeline calls in one round of a turn (1-64); more are refused with a tool error |
 | `PIPELINE_MAX_PER_SESSION` | `20` | Pipeline calls in a session (`0`: none) |
+| `SESSION_MODE` | `plan` | `orchestrator`: each turn runs as a graph of agents ([Orchestrator mode](#orchestrator-mode-a-turn-as-a-graph-of-agents)) |
 
 **`worker`**
 
@@ -789,7 +851,11 @@ under the same names - for anything else, build the `IAgentConfig` in code
   inputs and outputs included), `swarm_runs` the snapshots, `swarm_journal` every model response and
   tool result, `swarm_parked` the parked items (tool inputs); Temporal's history holds the messages,
   the conversation, the answers, the subagents' answers, and each pipeline's definition, its nodes'
-  inputs and outputs and its own events (workflow inputs and activity results).
+  inputs and outputs and its own events (workflow inputs and activity results). `swarm_graphs` holds
+  the graphs of orchestrated turns.
+- **An orchestrated turn's nodes run only as recorded** ([Orchestrator mode](#orchestrator-mode-a-turn-as-a-graph-of-agents)):
+  a node's tools and model come only from the worker's agent, and a node runs only if it is a node
+  of a graph version recorded for its session and turn.
   Protect both stores (access, backups, encryption at rest); there is no payload codec in this
   version.
 - **Answers are untrusted.** Whoever holds a gateway token can answer any item of any session: an
@@ -815,6 +881,9 @@ under the same names - for anything else, build the `IAgentConfig` in code
 - **A pipeline runs in ONE workflow history**: its definition, every node's input and output and
   its own events are in it - keep `maxRuns` modest (the default is 25; the core allows 1000) and
   node outputs short (each is clipped to 32,000 characters). A pipeline cannot continue-as-new.
+- **The Orchestrator mode asks nobody while a graph runs**: an edit that needs a person's yes is
+  refused under the ask modes, a node's "ask" is a denial, and a graph has no node of kind `human`.
+  Parking an edit for a person comes later.
 - **`remember` on an approval is refused**: the core's "always allow" lasts for one agent
   instance, and the next call may run on any worker.
 - **Steering is opt-in and reaches a run at a boundary**: a message waits for the next turn unless

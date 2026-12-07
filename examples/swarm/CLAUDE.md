@@ -113,6 +113,23 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   `<session>/<item>`, a visit's `<session>/<item>/<node>/<visit>`. A node resolves against the
   worker (`pipelineNodeConfig`); anything it names that the worker cannot honour is a ConfigError
   at start.
+- **Orchestrator mode** (`ISessionOptions.mode: 'orchestrator'`, `SESSION_MODE`; README
+  "Orchestrator mode"; swarm-shared's `orchestrator-state.ts`, `orchestrator.ts` here): behind
+  `PATCH_ORCHESTRATOR`, consulted ONLY when the options say orchestrator and the turn is fresh (no
+  answers) - a recorded session never asks it. `orchestratorPlan` (the core's `planGraph`,
+  `workers: 'tiers'`) records version 1 in `swarm_graphs` (`sql/004_graphs.sql`) and returns the
+  RECORDED definition; no graph = `runTurn`. The session starts `pipeline` (`graphWorkflowIdOf`,
+  item `graph-<turn>`, its events in the SESSION's stream at the turn, attempt 0 for the plan's
+  event and 1 for the engine's) and forwards the turn's steered messages (`graphMessageSignal`).
+  `pipeline` with `orchestrated` takes its definition from its input, gives the engine `revise`
+  (`orchestratorRevise`: the core's `proposeGraphEdit` on the recorded version, the edits counted
+  from the record, the swarm's `graphEditDecision`, an applied edit recorded as the next version; a
+  retried pause answered from the record), turns a failed visit into `{ failed }`, and writes no
+  turn markers of its own. `pipelineNode` with `orchestrated` runs `runOrchestratedNode`, never
+  parks. Security boundary: a node runs only if it matches (canonicalJson) a version recorded for
+  its session and turn, and its agent is `orchestratedNodeConfig` (the worker's config narrowed:
+  nothing named = no tool, a name the agent lacks or another model refused, a tier = the agent's
+  tier, an ask a denial); every guard has a test and a mutation check.
 - **Run ids**: a fresh run's id is named by the activity (`runIdOf(stream, turn, runNo)`,
   `agent.run({ runId })`); the lease takes only the run the activity named. A run that is on record
   is resumed (planTurn), never started again under its id; one that cannot be resumed is superseded
@@ -142,10 +159,13 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   `pipeline-state.ts` (the `pipeline` workflow's pure logic: the abort latch, the stream log, node
   input / output, outcomes), `answers.ts` (the answer checks per kind, gateway + workflows).
 - `src/activities.ts` (`runTurn`, `runSubagent`, `pipelineDefinition`, `runPipelineNode`,
+  `orchestratorPlan`, `orchestratorRevise`, `runOrchestratedNode`,
   `endTurn`, `writeMarkers`, `writeStream`, `planTurn`, `runIdOf`), `lease.ts` (the heartbeat
   lease, its fence and the turn scope), `subagents.ts` (SUBAGENTS: the tools, `dispatch`, the child
   and session agent configs), `child-ask.ts` (CHILD_ASK: a child agent's `onRequest`),
   `pipelines.ts` (PIPELINES: the tools, `dispatch`, the checks, a node's agent config),
+  `orchestrator.ts` (the Orchestrator mode: an orchestrated node's checks and agent config, the
+  recorded-graph match),
   `worker.ts` (the worker and its agents - session, subagents, every pipeline node -, its health
   port, the SDK's logger). `log.ts` — swarm-shared's JSON logger on stdout.
 - `src/gateway.ts` — swarm-shared's fetch handler (the routes, the checks, the stream: its
@@ -154,7 +174,7 @@ checks, the cursor, the HTTP API - is `swarm-shared` (`examples/swarm-shared`, i
   `backend.ts` (swarm-shared's `ISessionBackend` on Temporal + the session table),
   `gateway-main.ts` (the role: the backend, the `IEventFeed` of `db/events.ts` + `db/notify.ts`).
 - `src/db/` — `pool.ts`, `migrate.ts`, `runs.ts` (snapshots, binding, fencing), `journal.ts` (the
-  call journal, fenced), `parked.ts` (the parked items), `events.ts` (the log, the batching writer,
+  call journal, fenced), `parked.ts` (the parked items), `graphs.ts` (the recorded graph versions), `events.ts` (the log, the batching writer,
   the markers), `notify.ts` (the LISTEN fan-out), `limiter.ts`, `json.ts`.
 - `sql/` — migrations. `scripts/bundle-workflows.ts` — `build`; `scripts/prune-image.ts` — the
   image's last build step (drops the bundler, other platforms' core-bridge binaries, `.d.ts`,

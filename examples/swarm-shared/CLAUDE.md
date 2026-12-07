@@ -14,7 +14,10 @@ with the same session semantics. **Private, never published** (not in
 
 - `./workflow` - what a workflow may import: the session's logic as plain functions over plain data
   (`session-state.ts`), a child's wait for a person (`child-state.ts`), the pipeline workflow's
-  logic (`pipeline-state.ts`), the answer checks per kind (`answers.ts`), the ids and stream keys
+  logic (`pipeline-state.ts`), the Orchestrator mode's (`orchestrator-state.ts`: the approval
+  decision for a graph edit - a widening or tainted one applied under `autopilot` only -, the
+  graph's child input, its outcome as the turn's, the pause as the editor's activity is given it,
+  the edits and untrusted tools counted; every guard mutation-checked), the answer checks per kind (`answers.ts`), the ids and stream keys
   (`session-ids.ts`), the shapes (`session-types.ts`), and `action-record-shared.ts` - a COPY of
   the core's `neutralizeActionRecords` (the reducer builds the turn's user content in the history
   with it; `tests/action-record.test.ts` holds it to the core's).

@@ -90,6 +90,8 @@ session:
   # Pipelines (a child workflow per call, one per node visit under it): the same two caps.
   pipelineMaxPerRound: 2
   pipelineMaxPerSession: 20
+  # plan, or orchestrator: each turn runs as a graph of agents (the app's README, "Orchestrator mode").
+  mode: plan
 
 gateway:
   replicaCount: 2

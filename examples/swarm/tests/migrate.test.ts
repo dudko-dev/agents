@@ -12,7 +12,7 @@ test('the shipped migrations are named, ordered and create what the adapters use
   const files = await loadMigrations()
   assert.deepEqual(
     files.map((f) => f.name),
-    ['001_init.sql', '002_parking.sql', '003_child_parking.sql'],
+    ['001_init.sql', '002_parking.sql', '003_child_parking.sql', '004_graphs.sql'],
   )
   const sql = files[0]!.sql
   for (const table of ['swarm_sessions', 'swarm_runs', 'swarm_events', 'swarm_limiter']) {
@@ -38,6 +38,10 @@ test('the shipped migrations are named, ordered and create what the adapters use
   ]) {
     assert.match(children, new RegExp(`ALTER TABLE swarm_parked ADD COLUMN ${column}`))
   }
+  // The Orchestrator mode's recorded graphs: one row per version of a turn's graph.
+  const graphs = files[3]!.sql
+  assert.match(graphs, /CREATE TABLE swarm_graphs /)
+  assert.match(graphs, /PRIMARY KEY \(session_id, turn, version\)/)
   assert.match(children, /ON swarm_parked \(session_id, owner_id\)/)
 })
 

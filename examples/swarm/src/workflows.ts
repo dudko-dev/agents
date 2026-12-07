@@ -41,10 +41,13 @@ import {
 import {
   preparePipeline,
   runPipelineGraph,
+  type PipelineEvent,
   type PipelineNodeRunner,
+  type PipelineRevisionView,
 } from '@dudko.dev/agent/pipeline-engine'
 import {
   acceptAnswer,
+  acceptGraphMessage,
   acceptChildAnswer,
   acceptMessage,
   acceptStop,
@@ -63,15 +66,25 @@ import {
   emptyUsage,
   failedOutcomeOf,
   finishTurn,
+  graphMessagesToSend,
+  graphReportOf,
+  graphReviseInputOf,
+  graphRevised,
+  graphTurnOutcomeOf,
+  graphVisitFinished,
   hasWork,
   initialChildWait,
+  initialGraphState,
   initialState,
   isAbortError,
+  isOrchestrated,
   nodeInputOf,
   nodeOutputOf,
+  orchestratedPipelineInput,
   pipelineFinished,
   shouldContinueAsNew,
   startChildren,
+  steeredMessages,
   steeringFor,
   sumUsage,
   takeChildAnswers,
@@ -84,6 +97,8 @@ import {
   type IChildWait,
   type IPipelineInput,
   type IPipelineNodeInput,
+  type ITurnInput,
+  type IUserMessage,
   type ISessionCarry,
   type ISessionOptions,
   type ISessionView,
@@ -99,8 +114,10 @@ import {
   answerSignal,
   childParkSignal,
   childStateQuery,
+  graphMessageSignal,
   messageSignal,
   PATCH_CHILD_PARKING,
+  PATCH_ORCHESTRATOR,
   PATCH_PIPELINES,
   PATCH_SUBAGENTS,
   PIPELINE_NODE_WORKFLOW,
@@ -180,7 +197,7 @@ export async function session(input: ISessionInput): Promise<ISessionView> {
   const state = initialState(input.sessionId, input.options, input.carry)
   const o = state.options
 
-  const { runTurn } = proxyActivities<SwarmActivities>({
+  const { runTurn, orchestratorPlan } = proxyActivities<SwarmActivities>({
     startToCloseTimeout: o.turnTimeoutMs,
     heartbeatTimeout: o.heartbeatTimeoutMs,
     // A stop waits until the run is really aborted: the next turn must not overlap it.
@@ -300,6 +317,50 @@ export async function session(input: ISessionInput): Promise<ISessionView> {
     )
   }
 
+  // An orchestrated turn (swarm-shared's orchestrator-state.ts): the planner lays it out as a
+  // graph (recorded as version 1), the graph runs as a `pipeline` child - in the turn's
+  // cancellation scope, so a stop cancels it - and its answer is the turn's. What the person
+  // steers into the turn meanwhile is forwarded to the child (the graph editor reads it at the
+  // next pause). No graph: the turn runs as an ordinary one.
+  const orchestratedTurn = async (next: ITurnInput): Promise<TurnOutcome> => {
+    const plan = await orchestratorPlan(next)
+    if (plan.kind === 'plain') {
+      const out = await runTurn(next)
+      return out.status === 'completed' ? { ...out, usage: sumUsage(plan.usage, out.usage) } : out
+    }
+    const graph = orchestratedPipelineInput(state, next, plan.definition)
+    const child = await startChild<typeof pipeline>(PIPELINE_WORKFLOW, {
+      workflowId: graph.workflowId,
+      args: [graph],
+      parentClosePolicy: ParentClosePolicy.REQUEST_CANCEL,
+    })
+    const sent = new Set<string>()
+    let over = false
+    const forwarding = (async () => {
+      for (;;) {
+        await condition(() => over || graphMessagesToSend(steeredMessages(state), sent).length > 0)
+        if (over) return
+        const batch = graphMessagesToSend(steeredMessages(state), sent)
+        for (const m of batch) sent.add(m.id)
+        try {
+          await child.signal(graphMessageSignal, batch)
+        } catch (err) {
+          if (isCancellation(err)) throw err
+          // The graph is over: what it did not take goes back to the queue (finishTurn).
+        }
+      }
+    })().catch(() => undefined)
+    try {
+      return graphTurnOutcomeOf(await child.result(), plan.usage, graph.workflowId)
+    } catch (err) {
+      if (isCancellation(err)) throw err
+      return { status: 'failed', error: messageOf(err) }
+    } finally {
+      over = true
+      await forwarding
+    }
+  }
+
   for (;;) {
     // The turn.ended markers first: a client waiting on the stream learns the outcome.
     while (state.endings.length) {
@@ -340,7 +401,10 @@ export async function session(input: ISessionInput): Promise<ISessionView> {
     let outcome: TurnOutcome
     scope = new CancellationScope()
     try {
-      outcome = await scope.run(() => runTurn(next))
+      // Behind the patch, asked only by a session whose options say orchestrator (a recorded one
+      // never does), and only for a turn's first run - a parked turn goes on as it is.
+      const orchestrate = !next.answers && isOrchestrated(o) && patched(PATCH_ORCHESTRATOR)
+      outcome = await scope.run(() => (orchestrate ? orchestratedTurn(next) : runTurn(next)))
     } catch (err) {
       outcome =
         state.stopping && isCancellation(err)
@@ -466,30 +530,54 @@ export async function pipeline(input: IPipelineInput): Promise<PipelineOutcome> 
     startToCloseTimeout: '15 seconds',
     retry: { initialInterval: '1s', maximumInterval: '10s' },
   })
+  // An orchestrated turn's graph (orchestrator-state.ts): its definition is the input's (the
+  // planner's, recorded), its events go to the session's stream in the turn (no turn.started or
+  // turn.ended of its own: they are the turn's), and the graph editor is asked at every pause.
+  const orchestrated = Boolean(input.orchestrated && input.definition)
+  const graph = initialGraphState(input.orchestrated?.version ?? 1)
+  const { orchestratorRevise } = proxyActivities<SwarmActivities>({
+    startToCloseTimeout: o.turnTimeoutMs,
+    heartbeatTimeout: o.heartbeatTimeoutMs,
+    cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
+    retry: {
+      initialInterval: '1s',
+      backoffCoefficient: 2,
+      maximumInterval: '30s',
+      maximumAttempts: o.maxTurnAttempts,
+      nonRetryableErrorTypes: [TURN_REFUSED],
+    },
+  })
+  if (orchestrated) {
+    setHandler(graphMessageSignal, (messages: IUserMessage[]) => {
+      for (const m of messages) acceptGraphMessage(graph, m)
+    })
+  }
   const root = CancellationScope.current()
   const log = createStreamLog(input)
   let closed = false
   // One write at a time, in order, whatever happens to the run (a cancelled scope schedules
   // nothing, so the writer is not cancellable).
   const writer = CancellationScope.nonCancellable(async () => {
-    await writeStream({
-      stream: input.stream,
-      started: {
-        input: input.task,
-        name: input.name,
-        parent: { sessionId: input.sessionId, turn: input.turn, runId: input.parentRunId },
-        itemId: input.itemId,
-        workflowId: input.workflowId,
-      },
-      events: [],
-    })
+    if (!orchestrated) {
+      await writeStream({
+        stream: input.stream,
+        started: {
+          input: input.task,
+          name: input.name,
+          parent: { sessionId: input.sessionId, turn: input.turn, runId: input.parentRunId },
+          itemId: input.itemId,
+          workflowId: input.workflowId,
+        },
+        events: [],
+      })
+    }
     for (;;) {
       await condition(() => closed || log.pending() > 0)
       const batch = log.take()
       if (!batch) {
         return
       }
-      await writeStream(batch)
+      await writeStream(orchestrated ? { ...batch, turn: input.turn } : batch)
     }
   })
   const tally: ITally = { runs: 0, usage: emptyUsage() }
@@ -497,7 +585,9 @@ export async function pipeline(input: IPipelineInput): Promise<PipelineOutcome> 
   const visits: Promise<unknown>[] = []
   const runNode: PipelineNodeRunner = async (node, nodeInput, ctx) => {
     tally.runs += 1
-    const args = nodeInputOf(input, node, nodeInput)
+    const args: IPipelineNodeInput = orchestrated
+      ? { ...nodeInputOf(input, node, nodeInput), orchestrated: { version: graph.version } }
+      : nodeInputOf(input, node, nodeInput)
     // Its own scope: a failure elsewhere in the wave aborts ctx.signal (the engine's rule), and
     // that cancels this visit; a stop cancels it with the workflow's scope.
     const scope = new CancellationScope()
@@ -517,6 +607,16 @@ export async function pipeline(input: IPipelineInput): Promise<PipelineOutcome> 
       if (outcome.status === 'completed') {
         tally.usage = sumUsage(tally.usage, outcome.usage)
       }
+      if (orchestrated) {
+        // A visit that failed says so: the graph editor is asked at the pause (the engine's
+        // rule with a reviser).
+        if (outcome.status === 'failed') {
+          return { text: '', failed: outcome.error }
+        }
+        if (outcome.status === 'completed') {
+          graphVisitFinished(graph, outcome.untrusted)
+        }
+      }
       return nodeOutputOf(outcome)
     } catch (err) {
       // A Temporal failure says "Child Workflow execution failed"; the reason is its cause.
@@ -528,7 +628,10 @@ export async function pipeline(input: IPipelineInput): Promise<PipelineOutcome> 
   let outcome: PipelineOutcome
   let cancelled: unknown
   try {
-    const { definition } = await pipelineDefinition({ name: input.name })
+    const { definition } =
+      orchestrated && input.definition
+        ? { definition: input.definition }
+        : await pipelineDefinition({ name: input.name })
     const plan = preparePipeline(definition)
     const latch = createAbortLatch()
     root.cancelRequested.catch(() => latch.abort())
@@ -537,6 +640,18 @@ export async function pipeline(input: IPipelineInput): Promise<PipelineOutcome> 
       signal: latch.signal,
       onEvent: (event) => log.push(event),
       onAbort: 'reject',
+      ...(orchestrated
+        ? {
+            // The editor's answer is an activity result: a replay hands the engine the same
+            // revision at the same pause (its determinism contract).
+            revise: async (view: PipelineRevisionView) => {
+              const out = await orchestratorRevise(graphReviseInputOf(graph, input, view))
+              for (const e of out.events) log.push(e as unknown as PipelineEvent)
+              graphRevised(graph, out)
+              return out.revision
+            },
+          }
+        : {}),
     })
     outcome = completedOutcomeOf(result, tally)
   } catch (err) {
@@ -551,6 +666,16 @@ export async function pipeline(input: IPipelineInput): Promise<PipelineOutcome> 
   await Promise.allSettled(visits)
   closed = true
   await writer
+  if (orchestrated) {
+    // The turn's: the session writes its turn.ended (with the plan's usage and the answer).
+    outcome = { ...outcome, usage: sumUsage(outcome.usage, graph.usage), ...graphReportOf(graph) }
+    if (cancelled || root.consideredCancelled) {
+      throw isCancellation(cancelled)
+        ? cancelled
+        : new CancelledFailure('the session stopped the graph')
+    }
+    return outcome
+  }
   await CancellationScope.nonCancellable(() =>
     endTurn({
       sessionId: input.stream,
@@ -579,7 +704,7 @@ export async function pipeline(input: IPipelineInput): Promise<PipelineOutcome> 
 // parks on a person waits here for the answers (the pipeline simply waits for the visit).
 export async function pipelineNode(input: IPipelineNodeInput): Promise<PipelineNodeOutcome> {
   const o = input.options
-  const { runPipelineNode } = proxyActivities<SwarmActivities>({
+  const { runPipelineNode, runOrchestratedNode } = proxyActivities<SwarmActivities>({
     startToCloseTimeout: o.turnTimeoutMs,
     heartbeatTimeout: o.heartbeatTimeoutMs,
     cancellationType: ActivityCancellationType.WAIT_CANCELLATION_COMPLETED,
@@ -595,7 +720,10 @@ export async function pipelineNode(input: IPipelineNodeInput): Promise<PipelineN
     startToCloseTimeout: '1 minute',
     retry: { initialInterval: '1s', maximumInterval: '10s' },
   })
-  const parking = patched(PATCH_CHILD_PARKING)
+  // A node of an orchestrated turn's graph: its own activity (the node is checked against the
+  // graph recorded for the turn), and it never waits for a person (v1: an ask is a denial).
+  const orchestrated = input.orchestrated !== undefined
+  const parking = !orchestrated && patched(PATCH_CHILD_PARKING)
   const wait = initialChildWait()
   setHandler(answerSignal, (answer) => {
     acceptChildAnswer(wait, { ...answer, by: 'client' })
@@ -604,19 +732,21 @@ export async function pipelineNode(input: IPipelineNodeInput): Promise<PipelineN
   let outcome: PipelineNodeOutcome
   let cancelled: unknown
   try {
-    outcome = parking
-      ? await untilAnswered<PipelineNodeOutcome>(
-          wait,
-          (answers) => runPipelineNode({ ...input, park: true, ...(answers ? { answers } : {}) }),
-          tellSession(input.sessionId, {
-            itemId: input.itemId,
-            kind: 'pipeline',
-            workflowId: input.workflowId,
-            nodeId: input.node.id,
-            visit: input.input.visit,
-          }),
-        )
-      : ((await runPipelineNode(input)) as PipelineNodeOutcome)
+    outcome = orchestrated
+      ? ((await runOrchestratedNode(input)) as PipelineNodeOutcome)
+      : parking
+        ? await untilAnswered<PipelineNodeOutcome>(
+            wait,
+            (answers) => runPipelineNode({ ...input, park: true, ...(answers ? { answers } : {}) }),
+            tellSession(input.sessionId, {
+              itemId: input.itemId,
+              kind: 'pipeline',
+              workflowId: input.workflowId,
+              nodeId: input.node.id,
+              visit: input.input.visit,
+            }),
+          )
+        : ((await runPipelineNode(input)) as PipelineNodeOutcome)
   } catch (err) {
     if (isCancellation(err)) {
       cancelled = err
