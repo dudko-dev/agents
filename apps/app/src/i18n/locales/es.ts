@@ -542,6 +542,8 @@ const es: Catalog = {
   'dv.title': 'Su voz en este dispositivo',
   'dv.lead':
     'Cree una voz con unos segundos de un clip suyo y escuche las respuestas con ella: se hace aquí, con el chip gráfico, con Chatterbox. El clip se guarda en este dispositivo y nunca se envía. Solo inglés.',
+  'dv.leadMany':
+    'Cree una voz con unos segundos de un clip suyo y escuche las respuestas con ella: se hace aquí, con el chip gráfico, con Chatterbox. El clip se guarda en este dispositivo y nunca se envía.',
   'dv.model': 'Modelo que crea la voz',
   'dv.clipReady': 'Clip listo ({size}). Se queda en este dispositivo.',
   'dv.created': 'La voz {name} está lista. Elija «{option}» en Leer en voz alta, arriba.',
@@ -709,6 +711,8 @@ const es: Catalog = {
     '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el procesador: las descripciones de sus imágenes no se envían a ningún sitio, y es gratis. Crea una imagen cuadrada de 512 × 512 píxeles en unos minutos. Su entorno de ejecución ({runtime}) viene de este sitio. La imagen que crea sigue como cualquier imagen: al modelo del chat, si lee imágenes.',
   'od.consentSpeech':
     '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el chip gráfico: su clip y el texto que lee no se envían a ningún sitio, y es gratis. Solo habla inglés. Su entorno de ejecución ({runtime}) viene de este sitio.',
+  'od.consentSpeechMany':
+    '{size} de Hugging Face (huggingface.co), guardado en este navegador en este dispositivo. Funciona aquí, con el chip gráfico: su clip y el texto que lee no se envían a ningún sitio, y es gratis. Su entorno de ejecución ({runtime}) viene de este sitio.',
   'od.consentReader':
     '{size} de Hugging Face (huggingface.co), guardados en este navegador de este dispositivo. Funciona aquí: el texto que lee no se envía a ninguna parte y es gratis. El entorno de ejecución ({runtime}) viene de este sitio.',
   'od.license': 'Licencia: {license}.',

@@ -533,6 +533,8 @@ const sk: Catalog = {
   'dv.title': 'Váš hlas v tomto zariadení',
   'dv.lead':
     'Vytvorte hlas z niekoľkých sekúnd vlastného klipu a počúvajte ním odpovede - vzniká tu, na grafickom čipe, pomocou Chatterboxu. Klip zostáva v tomto zariadení a nikam sa neposiela. Len angličtina.',
+  'dv.leadMany':
+    'Vytvorte hlas z niekoľkých sekúnd vlastného klipu a počúvajte ním odpovede - vzniká tu, na grafickom čipe, pomocou Chatterboxu. Klip zostáva v tomto zariadení a nikam sa neposiela.',
   'dv.model': 'Model, ktorý vytvára hlas',
   'dv.clipReady': 'Klip je pripravený ({size}). Zostáva v tomto zariadení.',
   'dv.created': 'Hlas {name} je pripravený. Hore pri Čítaní nahlas zvoľte „{option}“.',
@@ -697,6 +699,8 @@ const sk: Catalog = {
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na procesore: popisy vašich obrázkov sa nikam neposielajú a je to zadarmo. Za niekoľko minút vytvorí štvorcový obrázok 512 × 512 pixelov. Jeho behové prostredie ({runtime}) pochádza z tejto stránky. Vytvorený obrázok ide ďalej ako každý obrázok: k modelu chatu, ak číta obrázky.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na grafickom čipe: váš klip a text, ktorý číta, sa nikam neposielajú a je to zadarmo. Hovorí len po anglicky. Jeho behové prostredie ({runtime}) pochádza z tejto stránky.',
+  'od.consentSpeechMany':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na grafickom čipe: váš klip a text, ktorý číta, sa nikam neposielajú a je to zadarmo. Jeho behové prostredie ({runtime}) pochádza z tejto stránky.',
   'od.consentReader':
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu: text, ktorý číta, sa nikam neposiela a je to zadarmo. Jeho behové prostredie ({runtime}) pochádza z tohto webu.',
   'od.license': 'Licencia: {license}.',

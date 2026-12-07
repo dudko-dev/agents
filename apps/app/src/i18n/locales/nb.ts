@@ -527,6 +527,8 @@ const nb: Catalog = {
   'dv.title': 'Din stemme på denne enheten',
   'dv.lead':
     'Lag en stemme av noen sekunder av ditt eget klipp, og hør svar i den - laget her, på grafikkbrikken, av Chatterbox. Klippet blir på denne enheten og sendes aldri noe sted. Bare engelsk.',
+  'dv.leadMany':
+    'Lag en stemme av noen sekunder av ditt eget klipp, og hør svar i den - laget her, på grafikkbrikken, av Chatterbox. Klippet blir på denne enheten og sendes aldri noe sted.',
   'dv.model': 'Modell som lager stemmen',
   'dv.clipReady': 'Klippet er klart ({size}). Det blir på denne enheten.',
   'dv.created': 'Stemmen {name} er klar. Velg «{option}» under Opplesning ovenfor.',
@@ -691,6 +693,8 @@ const nb: Catalog = {
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på prosessoren: beskrivelsene av bildene dine sendes ingen steder, og det er gratis. Den lager et kvadratisk bilde på 512 × 512 piksler på noen minutter. Kjøremiljøet ({runtime}) kommer fra dette nettstedet. Bildet den lager, går videre som ethvert bilde: til chattens modell, hvis den leser bilder.',
   'od.consentSpeech':
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: klippet ditt og teksten den leser sendes ingen steder, og det er gratis. Den snakker bare engelsk. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
+  'od.consentSpeechMany':
+    '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her, på grafikkbrikken: klippet ditt og teksten den leser sendes ingen steder, og det er gratis. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
   'od.consentReader':
     '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her: teksten den leser, sendes ingen steder, og det er gratis. Kjøremiljøet ({runtime}) kommer fra dette nettstedet.',
   'od.license': 'Lisens: {license}.',

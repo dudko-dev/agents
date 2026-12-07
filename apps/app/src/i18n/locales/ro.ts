@@ -536,6 +536,8 @@ const ro: Catalog = {
   'dv.title': 'Vocea dvs. pe acest dispozitiv',
   'dv.lead':
     'Faceți o voce din câteva secunde din propriul clip și ascultați răspunsurile cu ea - făcută aici, pe cipul grafic, de Chatterbox. Clipul rămâne pe acest dispozitiv și nu este trimis nicăieri. Doar engleză.',
+  'dv.leadMany':
+    'Faceți o voce din câteva secunde din propriul clip și ascultați răspunsurile cu ea - făcută aici, pe cipul grafic, de Chatterbox. Clipul rămâne pe acest dispozitiv și nu este trimis nicăieri.',
   'dv.model': 'Modelul care face vocea',
   'dv.clipReady': 'Clip gata ({size}). Rămâne pe acest dispozitiv.',
   'dv.created': 'Vocea {name} e gata. Alegeți „{option}” la Citire cu voce tare, mai sus.',
@@ -699,6 +701,8 @@ const ro: Catalog = {
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe procesor: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 512 × 512 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
   'od.consentSpeech':
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: clipul dvs. și textul pe care îl citește nu sunt trimise nicăieri și este gratuit. Vorbește doar engleză. Mediul său de rulare ({runtime}) vine de pe acest site.',
+  'od.consentSpeechMany':
+    '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: clipul dvs. și textul pe care îl citește nu sunt trimise nicăieri și este gratuit. Mediul său de rulare ({runtime}) vine de pe acest site.',
   'od.consentReader':
     '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: textul pe care îl citește nu e trimis nicăieri și e gratuit. Mediul său de execuție ({runtime}) vine de pe acest site.',
   'od.license': 'Licență: {license}.',

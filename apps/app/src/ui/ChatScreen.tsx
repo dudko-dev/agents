@@ -6,7 +6,7 @@ import {
   useDeviceImageProgress,
 } from '../device-models/client.ts'
 import { deviceClip } from '../voice-clone/device-voices.ts'
-import { DEVICE_MODELS, sayBoundMs, speakBoundMs } from '../device-models/models.ts'
+import { DEVICE_MODELS, cloneSpeaksIn, sayBoundMs, speakBoundMs } from '../device-models/models.ts'
 import type {
   ComposerModelOption,
   McpAppsConnectionLike,
@@ -640,13 +640,23 @@ export const ChatScreen = ({
                   synthesize: synthesizeOnDeviceWith(reading.voice, {
                     t,
                     clip: deviceClip,
-                    speak: (text, voice, signal) =>
-                      speakOnDevice(reading.model, text, voice, signal, speakBoundMs(text.length)),
+                    language: (text) =>
+                      languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
+                    speak: (text, voice, signal, language) =>
+                      speakOnDevice(
+                        reading.model,
+                        text,
+                        voice,
+                        signal,
+                        speakBoundMs(text.length),
+                        language,
+                      ),
                   }),
                 }),
                 createBrowserSpeaker({ voice: reading.deviceVoice }),
                 locale,
                 () => setReadOther(true),
+                (lang) => cloneSpeaksIn(reading.model, lang),
               )
             : reading.engine === 'model'
               ? // A model on this device in one of its own voices; a language it lacks, the
@@ -972,7 +982,8 @@ export const ChatScreen = ({
               <p className="notice notice--bar" role="status" data-testid="read-other-language">
                 <InfoIcon />
                 <span>
-                  {reading?.engine === 'model'
+                  {reading?.engine === 'model' ||
+                  (reading?.engine === 'clone' && DEVICE_MODELS[reading.model].languages)
                     ? t('voice.modelOther', { model: DEVICE_MODELS[reading.model].label })
                     : t('voice.cloneOther')}
                 </span>

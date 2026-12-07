@@ -190,17 +190,21 @@ export const synthesizeOnDeviceWith =
         text: string,
         voice: { name: string; clip: Float32Array },
         signal: AbortSignal,
+        language?: string,
       ) => Promise<Float32Array>
+      /** The text's language (ISO 639-1), for a model of several languages. */
+      language?: (text: string) => string | undefined
     },
   ): SynthesizeSpeech =>
   async (text, { signal }) => {
     try {
       const clip = await deps.clip(voice)
       if (!clip) throw new Error('no clip')
+      const language = deps.language?.(text)
       const parts: Float32Array[] = []
       for (const piece of piecesOf(text, SPEAK_MAX_CHARS)) {
         if (signal.aborted) throw signal.reason ?? new DOMException('Aborted', 'AbortError')
-        parts.push(await deps.speak(piece, { name: voice, clip }, signal))
+        parts.push(await deps.speak(piece, { name: voice, clip }, signal, language))
       }
       return wavOf(parts, SPEECH_RATE)
     } catch (err) {
@@ -260,15 +264,22 @@ export const wavOf = (parts: readonly Float32Array[], rate: number): Blob => {
 }
 
 /**
- * Read aloud by language: a piece in a language the cloned voice speaks (`cloneSpeaks`: English)
+ * Read aloud by language: a piece in a language the cloned voice speaks (`speaks`: the model's -
+ * `cloneSpeaksIn`; Chatterbox's English)
  * in that voice; any other piece by the other speaker (the device's voice) - said once
  * (`onOther`), so the person knows why another voice reads.
  */
 export const byCloneLanguage =
-  (clone: SpeakText, other: SpeakText, locale: string, onOther: () => void): SpeakText =>
+  (
+    clone: SpeakText,
+    other: SpeakText,
+    locale: string,
+    onOther: () => void,
+    speaks: (lang: string) => boolean = cloneSpeaks,
+  ): SpeakText =>
   (text, options) => {
     const lang = languageOfText(text, [options.lang, locale]) ?? locale
-    if (cloneSpeaks(lang)) return clone(text, options)
+    if (speaks(lang)) return clone(text, options)
     onOther()
     return other(text, options)
   }

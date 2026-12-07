@@ -534,6 +534,8 @@ const hr: Catalog = {
   'dv.title': 'Vaš glas na ovom uređaju',
   'dv.lead':
     'Izradite glas od nekoliko sekundi vlastitog isječka i slušajte odgovore njime - izrađuje se ovdje, na grafičkom čipu, uz Chatterbox. Isječak ostaje na ovom uređaju i nikamo se ne šalje. Samo engleski.',
+  'dv.leadMany':
+    'Izradite glas od nekoliko sekundi vlastitog isječka i slušajte odgovore njime - izrađuje se ovdje, na grafičkom čipu, uz Chatterbox. Isječak ostaje na ovom uređaju i nikamo se ne šalje.',
   'dv.model': 'Model koji stvara glas',
   'dv.clipReady': 'Isječak je spreman ({size}). Ostaje na ovom uređaju.',
   'dv.created': 'Glas {name} je spreman. Gore pod Čitanje naglas odaberite „{option}”.',
@@ -699,6 +701,8 @@ const hr: Catalog = {
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na procesoru: opisi vaših slika nikamo se ne šalju i besplatno je. Za nekoliko minuta izradi kvadratnu sliku od 512 × 512 piksela. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice. Izrađena slika ide dalje kao svaka slika: modelu razgovora, ako čita slike.',
   'od.consentSpeech':
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: vaš isječak i tekst koji čita nikamo se ne šalju i besplatno je. Govori samo engleski. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice.',
+  'od.consentSpeechMany':
+    '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje, na grafičkom čipu: vaš isječak i tekst koji čita nikamo se ne šalju i besplatno je. Njegovo izvršno okruženje ({runtime}) dolazi s ove stranice.',
   'od.consentReader':
     '{size} s Hugging Facea (huggingface.co), sprema se u ovom pregledniku na ovom uređaju. Radi ovdje: tekst koji čita ne šalje se nikamo i besplatno je. Njegovo okruženje za izvođenje ({runtime}) dolazi s ove stranice.',
   'od.license': 'Licenca: {license}.',

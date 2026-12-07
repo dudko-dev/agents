@@ -690,6 +690,29 @@ its own.
   sentences, and Moonshine base transcribed both back word for word. Guards:
   `tests/device-voice.test.ts` (12 mutation checks in the PR); e2e `e2e/device-clone-turbo.spec.ts`
   (stand-in bytes, a fake adapter; `T0_RENDERS=<dir>`).
+  CHATTERBOX MULTILINGUAL (checked 2026-12-07): `chatterbox-mtl` (kind `speech`, `clone: 'mtl'`, a third
+  model of "Your voice on this device"; Resemble AI's Multilingual V3, MIT, Masterx's ONNX with
+  onnx-community's V2 graph contract at a pinned commit - the speech encoder, the embeddings, the
+  language model at 4 bits, the conditional decoder, each with its `.onnx_data` (`ortPartsOf` takes
+  `<part>.data` or `<part>_data`) - 1.4 GB on WebGPU; `languages` the 20 that need no front-end: not
+  Hebrew (poor, its card), Chinese or Japanese (Cangjie / kana conversion the app does not have) -
+  `cloneLanguagesOf` / `cloneSpeaksIn`, `byCloneLanguage`'s `speaks`; a piece's language goes with
+  `speak` (`protocol.ts`: two letters only). `chatterbox-mtl.ts` is the app's OWN loop, written from
+  Resemble AI's `mtl_tts.py` / `t3.py` (MIT) and the card: the reference's `punc_norm`, `[<lang>]text`
+  inside the prompt its tokenizer names (`cbmPrompt`: those ids are outside the tokenizer's vocabulary,
+  so the app writes them), TWO rows in one batch - the unconditional one's text embeddings zero but
+  for their learned positions, read from the embedding graph's own `text_pos_emb.weight`
+  (`externalTable`: the initializer's offset in its external data) -, per token `cond + 0.5 × (cond -
+  uncond)`, repetition penalty 1.2 (the reference's 2 ran past the text without its attention-based
+  stop, which needs attention maps the graph does not give), temperature 0.8, min-p 0.05 (a NaN or
+  -Infinity of the guidance never drawn), at most `cbmMaxTokens`, the clip's tokens before the new
+  ones into the decoder, the last token's samples dropped. Speakers: transformers.js' `speakerOf`
+  refuses it, the worker's `mtlOf` (kept first, then the runtime) runs it, the clip read once per
+  voice. Settings: `dv.leadMany`, `od.consentSpeechMany`, its languages on its row. Ran FOR REAL in
+  Node (onnxruntime-node CPU, the pinned files, the repository's reference clip): English, German,
+  Russian word for word by Whisper base, Spanish and French with a word or two misheard. Guards:
+  `tests/device-chatterbox-mtl.test.ts` (21 mutation checks in the PR); e2e
+  `e2e/device-clone-mtl.spec.ts` (stand-in bytes; `T1_RENDERS=<dir>`).
   SPEECH TO TEXT, MANY MODELS (the owner's "every model that can run, each a separate option",
   checked 2026-12-06): besides Whisper - Moonshine base (`moonshine-base`, MIT, English, 8-bit, wasm),
   Parakeet CTC 0.6B (`parakeet-ctc-0.6b`, CC-BY-4.0, English, 8-bit with external data, wasm -
@@ -833,8 +856,10 @@ its own.
   (`presetVoiceLabel`, `QWEN_SPEAKER_LANGUAGE`). Voice's list of voice models is keyed by its ids
   (`VoiceSection`: a hook per row - the list changes when the WebGPU probe answers). Ran FOR REAL on
   the pinned weights in Node with onnxruntime-node's WebGPU backend on SwiftShader (Chromium's
-  `vk_swiftshader_icd.json` as `VK_ICD_FILENAMES`; ~35 s a frame there - a real GPU not measured).
-  Guards: `tests/device-qwen-tts.test.ts` (19 mutation checks in the PR); e2e in
+  `vk_swiftshader_icd.json` as `VK_ICD_FILENAMES`; ~38 s a frame there - a real GPU not measured):
+  ryan read "Hello there. This answer is read aloud on this device." (7.7 s) and Whisper base
+  transcribed it back word for word (Moonshine base gave nothing back on the same file).
+  Guards: `tests/device-qwen-tts.test.ts` (20 mutation checks in the PR); e2e in
   `e2e/device-tts.spec.ts` (stand-in bytes, a fake adapter; and not offered without one).
   EMBEDDINGGEMMA 2 (checked 2026-12-06): `embeddinggemma-2` (kind `embeddings`, `textOnly`;
   onnx-community's ONNX at a pinned commit, its text model `model_q4` with its `.onnx_data` on

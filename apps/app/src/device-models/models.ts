@@ -156,6 +156,11 @@ export interface DeviceModel {
   useRestrictions?: true
   /** A model that reads aloud in voices of its own: how it runs (`tts.ts`). Absent: none. */
   tts?: TtsArch
+  /**
+   * A model of your own voice the app runs itself (`mtl`: Chatterbox Multilingual,
+   * `chatterbox-mtl.ts`). Absent: through transformers.js' `ChatterboxModel`.
+   */
+  clone?: 'mtl'
   /** A model of pictures: how it is run (absent: Janus-Pro through transformers.js; `lcm`: `lcm.ts`). */
   painter?: 'lcm'
   /** Its preset voices (each `voices/<id>.bin` among its files). */
@@ -203,6 +208,7 @@ export const DEVICE_MODEL_IDS = [
   'lcm-dreamshaper-v7',
   'chatterbox',
   'chatterbox-turbo',
+  'chatterbox-mtl',
   'supertonic-3',
   'kokoro-82m-en',
   'qwen3-tts-0.6b',
@@ -1891,6 +1897,107 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     },
     device: 'webgpu',
   },
+  /**
+   * Your voice ON THIS DEVICE in 20 languages: Resemble AI's Chatterbox Multilingual V3 (MIT; its
+   * LICENSE and NOTICE in the repository), Masterx's ONNX export with onnx-community's V2 graph
+   * contract - the speech encoder, the embeddings, the language model at 4 bits, the conditional
+   * decoder, each with its `.onnx_data` - 1.4 GB, all on WebGPU (32-bit math; the language model's
+   * weights at 4 bits). The app's own loop runs it (`chatterbox-mtl.ts`: classifier-free guidance,
+   * the reference's prompt; `nemoParts` names the parts). Its languages: those that need no text
+   * front-end of their own - not Hebrew (poor, its card), Chinese or Japanese (they need Cangjie /
+   * kana conversion the app does not have). No watermark on this path (Resemble's package adds
+   * PerTh; the ONNX graphs do not).
+   */
+  'chatterbox-mtl': {
+    id: 'chatterbox-mtl',
+    kind: 'speech',
+    label: 'Chatterbox Multilingual',
+    repo: 'Masterx/chatterbox-multilingual-v3-ONNX',
+    revision: '19b94afe41de738624b2f3afc75b4cd56221fbeb',
+    license: 'MIT',
+    licenseUrl:
+      'https://huggingface.co/Masterx/chatterbox-multilingual-v3-ONNX/blob/19b94afe41de738624b2f3afc75b4cd56221fbeb/LICENSE',
+    files: [
+      {
+        path: 'tokenizer.json',
+        bytes: 72_765,
+        sha256: '8763bb615f5e0ad49fbb53b65d371e37961f64bb0a55b96c0205f4a59ba5be13',
+      },
+      {
+        path: 'onnx/speech_encoder.onnx',
+        bytes: 1_204_600,
+        sha256: '012a9583c0a9560afa11307b585f1e799fca0e1701bdae53fa34766da78f8eae',
+      },
+      {
+        path: 'onnx/speech_encoder.onnx_data',
+        bytes: 591_274_880,
+        sha256: 'f1f663a1a03aa885f8f0fcaa730dd8dfbce8caad514093b13c9682a4a2842990',
+      },
+      {
+        path: 'onnx/embed_tokens.onnx',
+        bytes: 17_616,
+        sha256: 'c8dd692ee8dfc9099baf39c8074e9bcc0a760e8c25ae1cac4a8c62c7cf4536bc',
+      },
+      {
+        path: 'onnx/embed_tokens.onnx_data',
+        bytes: 68_808_704,
+        sha256: 'd263116bec8ae582953c99bdffa9ecd53914d1ae2732da8455e361ed5baa2a9a',
+      },
+      {
+        path: 'onnx/language_model_q4.onnx',
+        bytes: 228_633,
+        sha256: '91846c24706116f87b39aac5b13aa1a67243b6f973bc433327d143b8eff9fde6',
+      },
+      {
+        path: 'onnx/language_model_q4.onnx_data',
+        bytes: 353_621_248,
+        sha256: '621a963492f871ccc841592c6ca117bf88dbea4c0c25d61be4391197c8b878b0',
+      },
+      {
+        path: 'onnx/conditional_decoder.onnx',
+        bytes: 6_371_670,
+        sha256: 'f494d8fed14f269e969a58ccbd627cdfb5eb889d0816c7fde09621fdcb160128',
+      },
+      {
+        path: 'onnx/conditional_decoder.onnx_data',
+        bytes: 533_970_816,
+        sha256: 'f41f149c1a30c273133739e873294e28dbc3c4ae6376b0a501e9cd21de286835',
+      },
+    ],
+    dtype: 'q4',
+    device: 'webgpu',
+    gpuMemory: 2 * GB,
+    clone: 'mtl',
+    nemoParts: {
+      tokenizer: 'tokenizer.json',
+      speech: 'onnx/speech_encoder.onnx',
+      embed: 'onnx/embed_tokens.onnx',
+      lm: 'onnx/language_model_q4.onnx',
+      decoder: 'onnx/conditional_decoder.onnx',
+    },
+    languages: [
+      'en',
+      'ar',
+      'da',
+      'de',
+      'el',
+      'es',
+      'fi',
+      'fr',
+      'hi',
+      'it',
+      'ko',
+      'ms',
+      'nl',
+      'no',
+      'pl',
+      'pt',
+      'ru',
+      'sv',
+      'sw',
+      'tr',
+    ],
+  },
 }
 
 /** The embedding model (one is offered) and the default speech-to-text model. */
@@ -2299,8 +2406,12 @@ export const IMAGE_BOUND_MS = 15 * 60_000
 
 /** The voice of your own on this device: the default model, and what it speaks. */
 export const DEVICE_SPEECH_MODEL: DeviceModelId = 'chatterbox'
-/** The models that make a voice of your own from a clip, each a separate choice (English). */
-export const DEVICE_CLONE_MODELS: readonly DeviceModelId[] = ['chatterbox', 'chatterbox-turbo']
+/** The models that make a voice of your own from a clip, each a separate choice. */
+export const DEVICE_CLONE_MODELS: readonly DeviceModelId[] = [
+  'chatterbox',
+  'chatterbox-turbo',
+  'chatterbox-mtl',
+]
 /** The clone model a setting names - one of the list, else the default (Chatterbox). */
 export const deviceCloneModelOf = (chosen: unknown): DeviceModelId =>
   DEVICE_CLONE_MODELS.includes(chosen as DeviceModelId)
@@ -2311,6 +2422,12 @@ export const CLONE_LANGUAGES: readonly string[] = ['en']
 /** Whether the cloned voice reads in the app's language (`en`, `en-GB`: yes). */
 export const cloneSpeaks = (locale: string): boolean =>
   CLONE_LANGUAGES.includes(locale.toLowerCase().split(/[-_]/)[0])
+/** The languages a model of your own voice reads (its own list; Chatterbox's: English). */
+export const cloneLanguagesOf = (id: DeviceModelId): readonly string[] =>
+  DEVICE_MODELS[id].languages ?? CLONE_LANGUAGES
+/** Whether a model of your own voice reads a language (`en`, `fr-CA`: by the base language). */
+export const cloneSpeaksIn = (id: DeviceModelId, locale: string): boolean =>
+  cloneLanguagesOf(id).includes(locale.toLowerCase().split(/[-_]/)[0])
 /** Its clip and its voice: 24 kHz mono. */
 export const SPEECH_RATE = 24_000
 /** At most this much of the clip is given to the speaker (Chatterbox's own example: ~10 s). */

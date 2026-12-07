@@ -532,6 +532,8 @@ const pl: Catalog = {
   'dv.title': 'Twój głos na tym urządzeniu',
   'dv.lead':
     'Zrób głos z kilku sekund własnego nagrania i słuchaj nim odpowiedzi - powstaje tutaj, na układzie graficznym, dzięki Chatterbox. Nagranie zostaje na tym urządzeniu i nigdzie nie jest wysyłane. Tylko angielski.',
+  'dv.leadMany':
+    'Zrób głos z kilku sekund własnego nagrania i słuchaj nim odpowiedzi - powstaje tutaj, na układzie graficznym, dzięki Chatterbox. Nagranie zostaje na tym urządzeniu i nigdzie nie jest wysyłane.',
   'dv.model': 'Model, który tworzy głos',
   'dv.clipReady': 'Nagranie gotowe ({size}). Zostaje na tym urządzeniu.',
   'dv.created': 'Głos {name} jest gotowy. Wybierz „{option}” w Czytaniu na głos powyżej.',
@@ -699,6 +701,8 @@ const pl: Catalog = {
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na procesorze: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz 512 × 512 pikseli. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny. Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: twoje nagranie i czytany tekst nie są nigdzie wysyłane i to nic nie kosztuje. Mówi tylko po angielsku. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
+  'od.consentSpeechMany':
+    '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: twoje nagranie i czytany tekst nie są nigdzie wysyłane i to nic nie kosztuje. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.consentReader':
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: czytany tekst nie jest nigdzie wysyłany i jest to bezpłatne. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.license': 'Licencja: {license}.',

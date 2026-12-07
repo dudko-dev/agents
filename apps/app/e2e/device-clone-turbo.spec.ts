@@ -136,7 +136,11 @@ test('Chatterbox-Turbo: a choice beside Chatterbox (the default), downloaded onl
   await openVoice(page)
   const part = page.getByTestId('device-voices')
   const model = part.getByTestId('device-clone-model')
-  await expect(model.locator('option')).toHaveText(['Chatterbox', 'Chatterbox-Turbo'])
+  await expect(model.locator('option')).toHaveText([
+    'Chatterbox',
+    'Chatterbox-Turbo',
+    'Chatterbox Multilingual',
+  ])
   await expect(model).toHaveValue('chatterbox')
   await expect(part.getByTestId('device-model-chatterbox')).toBeVisible()
 

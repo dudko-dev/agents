@@ -540,6 +540,8 @@ const pt: Catalog = {
   'dv.title': 'A sua voz neste dispositivo',
   'dv.lead':
     'Crie uma voz com alguns segundos de um clipe seu e ouça as respostas com ela - feita aqui, no chip gráfico, pelo Chatterbox. O clipe fica neste dispositivo e nunca é enviado. Só inglês.',
+  'dv.leadMany':
+    'Crie uma voz com alguns segundos de um clipe seu e ouça as respostas com ela - feita aqui, no chip gráfico, pelo Chatterbox. O clipe fica neste dispositivo e nunca é enviado.',
   'dv.model': 'Modelo que cria a voz',
   'dv.clipReady': 'Clipe pronto ({size}). Fica neste dispositivo.',
   'dv.created': 'A voz {name} está pronta. Escolha «{option}» em Ler em voz alta, acima.',
@@ -707,6 +709,8 @@ const pt: Catalog = {
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Corre aqui, no processador: as descrições das suas imagens não são enviadas para lado nenhum, e é gratuito. Cria uma imagem quadrada de 512 × 512 píxeis em alguns minutos. O seu ambiente de execução ({runtime}) vem deste site. A imagem criada segue como qualquer imagem: para o modelo do chat, se este ler imagens.',
   'od.consentSpeech':
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Corre aqui, no chip gráfico: o seu clipe e o texto que lê não são enviados para lado nenhum, e é gratuito. Só fala inglês. O seu ambiente de execução ({runtime}) vem deste site.',
+  'od.consentSpeechMany':
+    '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Corre aqui, no chip gráfico: o seu clipe e o texto que lê não são enviados para lado nenhum, e é gratuito. O seu ambiente de execução ({runtime}) vem deste site.',
   'od.consentReader':
     '{size} da Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Funciona aqui: o texto que lê não é enviado para lado nenhum, e é gratuito. O ambiente de execução ({runtime}) vem deste site.',
   'od.license': 'Licença: {license}.',

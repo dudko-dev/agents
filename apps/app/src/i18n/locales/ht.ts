@@ -513,6 +513,8 @@ const ht: Catalog = {
   'dv.title': 'Vwa ou sou aparèy sa a',
   'dv.lead':
     'Fè yon vwa ak kèk segonn nan pwòp klip ou epi tande repons yo nan li - li fèt isit la, sou chip grafik la, pa Chatterbox. Klip la rete sou aparèy sa a epi li pa janm voye. Angle sèlman.',
+  'dv.leadMany':
+    'Fè yon vwa ak kèk segonn nan pwòp klip ou epi tande repons yo nan li - li fèt isit la, sou chip grafik la, pa Chatterbox. Klip la rete sou aparèy sa a epi li pa janm voye.',
   'dv.model': 'Modèl ki fè vwa a',
   'dv.clipReady': 'Klip la pare ({size}). Li rete sou aparèy sa a.',
   'dv.created': 'Vwa {name} la pare. Chwazi “{option}” anba Li awotvwa anlè a.',
@@ -673,6 +675,8 @@ const ht: Catalog = {
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou pwosesè a: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 512 × 512 piksèl nan kèk minit. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a. Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.',
   'od.consentSpeech':
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: klip ou ak tèks li li a pa voye okenn kote, epi li gratis. Li pale angle sèlman. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a.',
+  'od.consentSpeechMany':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: klip ou ak tèks li li a pa voye okenn kote, epi li gratis. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a.',
   'od.consentReader':
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la: tèks li li a pa voye okenn kote, epi li gratis. Motè li ({runtime}) soti nan sit sa a.',
   'od.license': 'Lisans: {license}.',

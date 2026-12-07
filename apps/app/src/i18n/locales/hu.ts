@@ -534,6 +534,8 @@ const hu: Catalog = {
   'dv.title': 'Saját hangja ezen az eszközön',
   'dv.lead':
     'Készítsen hangot néhány másodpercnyi saját felvételéből, és hallgassa a válaszokat vele - itt készül, a grafikus chipen, a Chatterbox által. A felvétel ezen az eszközön marad, és sehová nem megy el. Csak angolul.',
+  'dv.leadMany':
+    'Készítsen hangot néhány másodpercnyi saját felvételéből, és hallgassa a válaszokat vele - itt készül, a grafikus chipen, a Chatterbox által. A felvétel ezen az eszközön marad, és sehová nem megy el.',
   'dv.model': 'A hangot készítő modell',
   'dv.clipReady': 'A felvétel kész ({size}). Ezen az eszközön marad.',
   'dv.created': 'A(z) {name} hang kész. Fent a Felolvasásnál válassza: „{option}”.',
@@ -701,6 +703,8 @@ const hu: Catalog = {
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a processzoron: a képek leírásai sehová nem mennek el, és ingyenes. Néhány perc alatt egy 512 × 512 képpontos, négyzet alakú képet készít. A futtatókörnyezete ({runtime}) erről a webhelyről jön. Az elkészült kép úgy megy tovább, mint bármely kép: a csevegés modelljéhez, ha az képeket olvas.',
   'od.consentSpeech':
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a felvétele és a felolvasott szöveg sehová nem megy el, és ingyenes. Csak angolul beszél. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
+  'od.consentSpeechMany':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a felvétele és a felolvasott szöveg sehová nem megy el, és ingyenes. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
   'od.consentReader':
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: a felolvasott szöveg nem megy sehová, és ingyenes. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
   'od.license': 'Licenc: {license}.',
