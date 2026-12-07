@@ -326,9 +326,13 @@ const ht: Catalog = {
   'voice.online': 'sou entènèt',
   'voice.readProvider': 'Yon vwa {provider}',
   'voice.readClone': 'Vwa ou sou aparèy sa a',
+  'voice.readModel': 'Yon modèl vwa sou aparèy sa a',
   'voice.cloneNote':
     '{voice} li angle sou aparèy sa a: anyen pa voye. Lòt lang yo, se vwa aparèy la anba a ki li yo. Premye moso a pran tan.',
+  'voice.modelNote':
+    '{model} li sou aparèy sa a ak vwa ou chwazi a: anyen pa voye, epi li gratis. Yon lang li pa genyen se vwa aparèy la anba a ki li l. Premye moso a pran yon ti tan.',
   'voice.cloneOther': 'Vwa ou sou aparèy sa a pale angle sèlman: se vwa aparèy la ki li sa a.',
+  'voice.modelOther': '{model} pa pale lang sa a: se vwa aparèy la ki li l.',
   'voice.readSends': 'Tèks repons lan ale kay {provider} ak kle ou chak fwa ou peze Koute.',
   'voice.ttsModel': 'Modèl tèks an vwa',
   'voice.ttsCostOpenai':
@@ -661,9 +665,13 @@ const ht: Catalog = {
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: deskripsyon imaj ou yo pa voye okenn kote, epi li gratis. Li fè yon imaj kare 384 × 384 piksèl nan kèk minit. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a. Imaj li fè a kontinye tankou nenpòt imaj: bay modèl chat la, si li li imaj.',
   'od.consentSpeech':
     '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la, sou chip grafik la: klip ou ak tèks li li a pa voye okenn kote, epi li gratis. Li pale angle sèlman. Anviwònman egzekisyon li ({runtime}) soti nan sit sa a.',
+  'od.consentReader':
+    '{size} soti nan Hugging Face (huggingface.co), kenbe nan navigatè sa a sou aparèy sa a. Li mache isit la: tèks li li a pa voye okenn kote, epi li gratis. Motè li ({runtime}) soti nan sit sa a.',
   'od.license': 'Lisans: {license}.',
   'od.imageLicence':
     '{license}: nenpòt itilizasyon legal, menm komèsyal, men pa itilizasyon Aneks A li entèdi yo - pami yo itilizasyon militè, fè minè mal, arasman, dezenfòmasyon ak diskriminasyon.',
+  'od.ttsLicence':
+    '{license}: nenpòt itilizasyon legal, menm komèsyal, men pa sa Anèks A li a entèdi - pami yo fè timoun mal, fo enfòmasyon, arasman, pran pòz yon lòt moun san konsantman l, ak fè kwè vwa li pa soti nan yon machin.',
   'od.heavy':
     'Yon gwo modèl pou aparèy sa a: sou yon iPhone, oswa yon aparèy ki gen ti memwa, navigatè a ka fèmen onglè a pandan l ap mache. Eseye l sou yon bagay kout anvan.',
   'od.download': 'Telechaje ({size})',
@@ -701,6 +709,7 @@ const ht: Catalog = {
   'od.sttNoteAuto':
     '{model} sou aparèy sa a fè vwa w tounen tèks: yo pa voye anrejistreman an, epi li gratis; apre sa tèks la ale bay modèl chat la tankou tout sa ou tape. {model} jwenn lang lan poukont li, pami sa ki sou liy li a.',
   'od.sttMore': 'Lòt modèl pou vwa an tèks',
+  'od.ttsMore': 'Modèl vwa sou aparèy sa a',
   'od.mayEvict':
     'Navigatè a ka retire l lè aparèy la manke espas - epi Safari, pou yon sit ki pa sou ekran Akèy la, apre 7 jou san vizit. Ou ka telechaje l ankò.',
   'od.noSpace':
@@ -713,6 +722,8 @@ const ht: Catalog = {
     'Efase {model} ({size}) sou aparèy sa a? Imaj sou aparèy sa a kanpe jiskaske ou telechaje l ankò - okenn founisè pa pran plas li.',
   'od.deleteAskSpeech':
     'Efase {model} ({size}) sou aparèy sa a? Vwa ou yo sou aparèy sa a sispann li jiskaske ou telechaje l ankò; se vwa aparèy la k ap li pito.',
+  'od.deleteAskReader':
+    'Efase {model} ({size}) sou aparèy sa a? Li sispann li awotvwa jiskaske ou telechaje l ankò; se vwa aparèy la k ap li pito.',
   'od.cloneFailed': 'vwa ou sou aparèy sa a pa t ka li l (petèt aparèy la manke memwa)',
   'od.errMissing':
     'Yo pa t ka transkri mesaj vokal la: modèl la pa sou aparèy sa a (telechaje l nan Paramèt → Vwa).',

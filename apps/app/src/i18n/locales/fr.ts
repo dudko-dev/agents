@@ -343,10 +343,14 @@ const fr: Catalog = {
   'voice.online': 'en ligne',
   'voice.readProvider': 'Une voix de {provider}',
   'voice.readClone': 'Votre voix sur cet appareil',
+  'voice.readModel': 'Un modèle de voix sur cet appareil',
   'voice.cloneNote':
     '{voice} lit l’anglais sur cet appareil : rien n’est envoyé. Les autres langues sont lues par la voix de l’appareil, ci-dessous. Le premier passage prend un moment.',
+  'voice.modelNote':
+    '{model} lit sur cet appareil avec la voix choisie : rien n’est envoyé, et c’est gratuit. Une langue qu’il n’a pas est lue par la voix de l’appareil ci-dessous. Le premier passage prend un moment.',
   'voice.cloneOther':
     'Votre voix sur cet appareil ne parle qu’anglais : ceci a été lu par la voix de l’appareil.',
+  'voice.modelOther': '{model} ne parle pas cette langue : c’est la voix de l’appareil qui l’a lu.',
   'voice.readSends':
     'Le texte de la réponse part chez {provider} avec votre clé chaque fois que vous appuyez sur Écouter.',
   'voice.ttsModel': 'Modèle texte en parole',
@@ -703,9 +707,13 @@ const fr: Catalog = {
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 384 × 384 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
   'od.consentSpeech':
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : votre extrait et le texte qu’il lit ne sont envoyés nulle part, et c’est gratuit. Il ne parle qu’anglais. Son environnement d’exécution ({runtime}) vient de ce site.',
+  'od.consentReader':
+    '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Il fonctionne ici : le texte qu’il lit n’est envoyé nulle part, et c’est gratuit. Son moteur d’exécution ({runtime}) vient de ce site.',
   'od.license': 'Licence : {license}.',
   'od.imageLicence':
     '{license} : tout usage licite, commercial compris, sauf les usages que son annexe A interdit - entre autres l’usage militaire, nuire à des mineurs, le harcèlement, la désinformation et la discrimination.',
+  'od.ttsLicence':
+    '{license} : tout usage licite, commercial aussi, mais pas les usages que son annexe A interdit - entre autres nuire à des mineurs, la désinformation, le harcèlement, se faire passer pour quelqu’un sans son consentement et faire passer sa voix pour non générée par une machine.',
   'od.heavy':
     'Un gros modèle pour cet appareil : sur un iPhone, ou un appareil avec peu de mémoire, le navigateur peut fermer l’onglet pendant qu’il tourne. Essayez-le d’abord sur quelque chose de court.',
   'od.download': 'Télécharger ({size})',
@@ -744,6 +752,7 @@ const fr: Catalog = {
   'od.sttNoteAuto':
     'Votre voix est transformée en texte par {model} sur cet appareil : l’enregistrement n’est pas envoyé, et c’est gratuit ; le texte va ensuite au modèle de la conversation comme tout ce que vous tapez. {model} reconnaît la langue tout seul, parmi celles que sa ligne indique.',
   'od.sttMore': 'Autres modèles de reconnaissance vocale',
+  'od.ttsMore': 'Modèles de voix sur cet appareil',
   'od.mayEvict':
     'Le navigateur peut le supprimer quand l’appareil manque de place - et Safari, pour un site non ajouté à l’écran d’accueil, après 7 jours sans visite. Il peut être téléchargé de nouveau.',
   'od.noSpace':
@@ -756,6 +765,8 @@ const fr: Catalog = {
     'Supprimer {model} ({size}) de cet appareil ? Les images sur cet appareil s’arrêtent jusqu’à ce que vous le téléchargiez de nouveau ; aucun fournisseur ne prend le relais.',
   'od.deleteAskSpeech':
     'Supprimer {model} ({size}) de cet appareil ? Vos voix sur cet appareil ne lisent plus jusqu’à ce que vous le téléchargiez de nouveau ; la voix de l’appareil lit à la place.',
+  'od.deleteAskReader':
+    'Supprimer {model} ({size}) de cet appareil ? Il cesse de lire à voix haute jusqu’à ce que vous le téléchargiez à nouveau ; la voix de l’appareil lit à sa place.',
   'od.cloneFailed':
     'votre voix sur cet appareil n’a pas pu le lire (l’appareil manque peut-être de mémoire)',
   'od.errMissing':

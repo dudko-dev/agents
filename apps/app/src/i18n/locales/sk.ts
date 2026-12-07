@@ -335,10 +335,14 @@ const sk: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'Hlas {provider}',
   'voice.readClone': 'Váš hlas v tomto zariadení',
+  'voice.readModel': 'Hlasový model v tomto zariadení',
   'voice.cloneNote':
     '{voice} číta po anglicky v tomto zariadení: nič sa neposiela. Iné jazyky číta hlas zariadenia nižšie. Prvá časť chvíľu trvá.',
+  'voice.modelNote':
+    '{model} číta v tomto zariadení zvoleným hlasom: nič sa neposiela a je to zadarmo. Jazyk, ktorý nemá, prečíta hlas zariadenia nižšie. Prvá časť chvíľu trvá.',
   'voice.cloneOther':
     'Váš hlas v tomto zariadení hovorí len po anglicky: toto prečítal hlas zariadenia.',
+  'voice.modelOther': '{model} týmto jazykom nehovorí: prečítal to hlas zariadenia.',
   'voice.readSends':
     'Text odpovede ide do {provider} s vaším kľúčom zakaždým, keď stlačíte Vypočuť.',
   'voice.ttsModel': 'Model textu na reč',
@@ -685,9 +689,13 @@ const sk: Catalog = {
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na grafickom čipe: popisy vašich obrázkov sa nikam neposielajú a je to zadarmo. Za niekoľko minút vytvorí štvorcový obrázok 384 × 384 pixelov. Jeho behové prostredie ({runtime}) pochádza z tejto stránky. Vytvorený obrázok ide ďalej ako každý obrázok: k modelu chatu, ak číta obrázky.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na grafickom čipe: váš klip a text, ktorý číta, sa nikam neposielajú a je to zadarmo. Hovorí len po anglicky. Jeho behové prostredie ({runtime}) pochádza z tejto stránky.',
+  'od.consentReader':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu: text, ktorý číta, sa nikam neposiela a je to zadarmo. Jeho behové prostredie ({runtime}) pochádza z tohto webu.',
   'od.license': 'Licencia: {license}.',
   'od.imageLicence':
     '{license}: akékoľvek zákonné použitie, aj komerčné, ale nie použitia, ktoré zakazuje jeho príloha A - medzi nimi vojenské použitie, ubližovanie maloletým, obťažovanie, dezinformácie a diskriminácia.',
+  'od.ttsLicence':
+    '{license}: akékoľvek zákonné použitie, aj komerčné, ale nie to, čo zakazuje jeho príloha A - okrem iného ubližovanie maloletým, dezinformácie, obťažovanie, vydávanie sa za niekoho bez jeho súhlasu a vydávanie jeho reči za nevytvorenú strojom.',
   'od.heavy':
     'Veľký model pre toto zariadenie: na iPhone alebo zariadení s malou pamäťou môže prehliadač kartu počas behu zavrieť. Skúste ho najprv na niečom krátkom.',
   'od.download': 'Stiahnuť ({size})',
@@ -725,6 +733,7 @@ const sk: Catalog = {
   'od.sttNoteAuto':
     'Váš hlas prevádza na text {model} v tomto zariadení: nahrávka sa neposiela a je to zadarmo; text potom ide modelu četu ako všetko, čo napíšete. {model} rozpozná jazyk sám, z tých, ktoré uvádza jeho riadok.',
   'od.sttMore': 'Ďalšie modely prevodu reči na text',
+  'od.ttsMore': 'Hlasové modely v tomto zariadení',
   'od.mayEvict':
     'Prehliadač ho môže odstrániť, keď v zariadení dôjde miesto - a Safari pri webe, ktorý nie je pridaný na plochu, po 7 dňoch bez návštevy. Dá sa stiahnuť znova.',
   'od.noSpace':
@@ -737,6 +746,8 @@ const sk: Catalog = {
     'Odstrániť {model} ({size}) z tohto zariadenia? Obrázky v tomto zariadení sa zastavia, kým ho znova nestiahnete - žiadny poskytovateľ ich neprevezme.',
   'od.deleteAskSpeech':
     'Odstrániť {model} ({size}) z tohto zariadenia? Vaše hlasy v tomto zariadení prestanú čítať, kým ho znova nestiahnete; namiesto nich číta hlas zariadenia.',
+  'od.deleteAskReader':
+    'Odstrániť {model} ({size}) z tohto zariadenia? Prestane predčítať, kým ho znova nestiahnete; namiesto neho číta hlas zariadenia.',
   'od.cloneFailed':
     'váš hlas v tomto zariadení to nedokázal prečítať (zariadeniu môže chýbať pamäť)',
   'od.errMissing':

@@ -338,10 +338,14 @@ const it: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'Una voce di {provider}',
   'voice.readClone': 'La tua voce su questo dispositivo',
+  'voice.readModel': 'Un modello vocale su questo dispositivo',
   'voice.cloneNote':
     '{voice} legge l’inglese su questo dispositivo: non viene inviato nulla. Le altre lingue le legge la voce del dispositivo, qui sotto. La prima parte richiede un po’.',
+  'voice.modelNote':
+    '{model} legge su questo dispositivo con la voce scelta: non viene inviato nulla ed è gratis. Una lingua che non ha la legge la voce del dispositivo qui sotto. Il primo pezzo richiede un po’ di tempo.',
   'voice.cloneOther':
     'La tua voce su questo dispositivo parla solo inglese: questo è stato letto dalla voce del dispositivo.',
+  'voice.modelOther': '{model} non parla questa lingua: l’ha letto la voce del dispositivo.',
   'voice.readSends':
     'Il testo della risposta va a {provider} con la vostra chiave ogni volta che premete Ascolta.',
   'voice.ttsModel': 'Modello testo-voce',
@@ -691,9 +695,13 @@ const it: Catalog = {
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 384 × 384 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
   'od.consentSpeech':
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: la tua clip e il testo che legge non vengono inviati da nessuna parte, ed è gratis. Parla solo inglese. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
+  'od.consentReader':
+    '{size} da Hugging Face (huggingface.co), conservati in questo browser su questo dispositivo. Funziona qui: il testo che legge non viene inviato da nessuna parte ed è gratis. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.license': 'Licenza: {license}.',
   'od.imageLicence':
     '{license}: qualsiasi uso lecito, anche commerciale, ma non gli usi vietati dal suo allegato A, tra cui l’uso militare, nuocere ai minori, le molestie, la disinformazione e la discriminazione.',
+  'od.ttsLicence':
+    '{license}: qualsiasi uso lecito, anche commerciale, ma non gli usi che il suo Allegato A vieta - tra cui nuocere ai minori, la disinformazione, le molestie, fingersi qualcun altro senza il suo consenso e spacciare la sua voce per non generata da una macchina.',
   'od.heavy':
     'Un modello grande per questo dispositivo: su un iPhone, o un dispositivo con poca memoria, il browser può chiudere la scheda mentre funziona. Provalo prima su qualcosa di breve.',
   'od.download': 'Scarica ({size})',
@@ -732,6 +740,7 @@ const it: Catalog = {
   'od.sttNoteAuto':
     'La tua voce viene trasformata in testo da {model} su questo dispositivo: la registrazione non viene inviata ed è gratis; il testo poi va al modello della chat come tutto ciò che digiti. {model} riconosce da sé la lingua, tra quelle elencate nella sua riga.',
   'od.sttMore': 'Altri modelli di riconoscimento vocale',
+  'od.ttsMore': 'Modelli vocali su questo dispositivo',
   'od.mayEvict':
     'Il browser può rimuoverlo quando il dispositivo resta senza spazio - e Safari, per un sito non aggiunto alla schermata Home, dopo 7 giorni senza visite. Si può scaricare di nuovo.',
   'od.noSpace':
@@ -744,6 +753,8 @@ const it: Catalog = {
     'Eliminare {model} ({size}) da questo dispositivo? Le immagini su questo dispositivo si fermano finché non lo scarichi di nuovo: nessun fornitore subentra.',
   'od.deleteAskSpeech':
     'Eliminare {model} ({size}) da questo dispositivo? Le tue voci su questo dispositivo smettono di leggere finché non lo scarichi di nuovo; legge la voce del dispositivo.',
+  'od.deleteAskReader':
+    'Eliminare {model} ({size}) da questo dispositivo? Smette di leggere ad alta voce finché non lo scarichi di nuovo; al suo posto legge la voce del dispositivo.',
   'od.cloneFailed':
     'la tua voce su questo dispositivo non ha potuto leggerlo (forse manca memoria)',
   'od.errMissing':

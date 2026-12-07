@@ -42,6 +42,17 @@ export type DeviceRequest =
     }
   | {
       rid: number
+      op: 'say'
+      model: DeviceModelId
+      /** A piece of the answer to read. */
+      text: string
+      /** One of the model's preset voices (`DeviceModel.voices`). */
+      voice: string
+      /** The piece's language (ISO 639-1), when known. */
+      language?: string
+    }
+  | {
+      rid: number
       op: 'image'
       model: DeviceModelId
       /** The picture's description, as `generate_image` was given it. */
@@ -72,11 +83,16 @@ export type DeviceResponse =
       text?: string
       image?: Uint8Array
       audio?: Float32Array
+      /** The audio's sample rate (a model of preset voices says its own). */
+      rate?: number
     }
   | { rid: number; op: 'error'; kind: DeviceFailure }
 
 /** Speech a piece may come back as: two minutes at 24 kHz. */
 export const MAX_SPEECH_SAMPLES = SPEECH_RATE * 120
+
+/** The longest piece a model of preset voices is asked to read (Supertonic's card: 300). */
+export const SAY_MAX_CHARS = 300
 
 /** The longest description a picture is asked with (the core's `generate_image` takes 4,000). */
 export const MAX_PROMPT_CHARS = 4_000
@@ -107,7 +123,14 @@ export const readResponse = (data: unknown): DeviceResponse | undefined => {
     )
   if (typeof m.text === 'string') out.text = m.text
   if (m.image instanceof Uint8Array && m.image.byteLength <= MAX_IMAGE_BYTES) out.image = m.image
-  if (m.audio instanceof Float32Array && m.audio.length <= MAX_SPEECH_SAMPLES) out.audio = m.audio
+  const rate =
+    typeof m.rate === 'number' && Number.isInteger(m.rate) && m.rate >= 8_000 && m.rate <= 48_000
+      ? m.rate
+      : undefined
+  if (rate) out.rate = rate
+  // Two minutes of speech at its rate (a clone's: 24 kHz) - no more.
+  if (m.audio instanceof Float32Array && m.audio.length <= (rate ? rate * 120 : MAX_SPEECH_SAMPLES))
+    out.audio = m.audio
   return out
 }
 
@@ -143,6 +166,23 @@ export const readRequest = (data: unknown): DeviceRequest | undefined => {
       m.voice.length > 0 &&
       m.voice.length <= 64
       ? { rid: m.rid, op: 'speak', model, text: m.text, clip: m.clip, voice: m.voice }
+      : undefined
+  if (m.op === 'say')
+    return typeof m.text === 'string' &&
+      m.text.trim() &&
+      m.text.length <= SAY_MAX_CHARS &&
+      typeof m.voice === 'string' &&
+      /^[A-Za-z0-9_]{1,32}$/.test(m.voice)
+      ? {
+          rid: m.rid,
+          op: 'say',
+          model,
+          text: m.text,
+          voice: m.voice,
+          ...(typeof m.language === 'string' && /^[a-z]{2,3}$/.test(m.language)
+            ? { language: m.language }
+            : {}),
+        }
       : undefined
   if (m.op === 'image')
     return typeof m.prompt === 'string' && m.prompt.trim() && m.prompt.length <= MAX_PROMPT_CHARS

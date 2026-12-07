@@ -34,11 +34,11 @@ export const GB = 1_024 * MB
 
 /**
  * The runtime, served by this site (`/app/assets/`) and fetched at the first use: the worker
- * (35,009 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
+ * (39,270 bytes), transformers.js with onnxruntime-web's JavaScript (537,610) and its WebAssembly
  * (14,264,838) - 14.1 MB, what the consent says. The build fails when the files it makes are more
  * than 1 % away from this (`vite.config.ts`), so the consent never says a stale size.
  */
-export const RUNTIME_BYTES = 14_837_457
+export const RUNTIME_BYTES = 14_841_718
 
 /**
  * onnxruntime-web's WebGPU build's WebAssembly (`ort-wasm-simd-threaded.asyncify.wasm` of the
@@ -53,13 +53,13 @@ export const WEBGPU_WASM = {
 
 /**
  * The WebGPU runtime, a worker of its own (`device-models-gpu.worker.ts`), served by this site and
- * fetched with the first model for the graphics chip: the worker (35,023 bytes), transformers.js with
+ * fetched with the first model for the graphics chip: the worker (39,284 bytes), transformers.js with
  * onnxruntime-web's WebGPU build (582,396) and that build's WebAssembly gzipped (6,625,019) - 6.9 MB,
  * what that model's consent
  * says (`od.gpuFirst` while it is the first). The build fails when its files are more than 1 % away
  * from this (`vite.config.ts`). Never fetched for a model on the CPU.
  */
-export const WEBGPU_RUNTIME_BYTES = 7_242_438
+export const WEBGPU_RUNTIME_BYTES = 7_246_699
 
 /** What a model's worker loads from this site to run it (`od.consentWhat`'s runtime). */
 export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number =>
@@ -131,7 +131,16 @@ export interface DeviceModel {
   languages?: readonly string[]
   /** The attribution its licence asks for (CC-BY): on its row, in its consent, on the terms page. */
   attribution?: string
+  /** Its licence restricts USES (OpenRAIL-M's Attachment A): said in the consent before the yes. */
+  useRestrictions?: true
+  /** A model that reads aloud in voices of its own: how it runs (`tts.ts`). Absent: none. */
+  tts?: TtsArch
+  /** Its preset voices (each `voices/<id>.bin` among its files). */
+  voices?: readonly string[]
 }
+
+/** How a model of preset voices is run, by its own code in the worker (`tts.ts`). */
+export type TtsArch = 'supertonic'
 
 /** How a model of speech to text is run, each by its own code in the worker (`stt.ts`). */
 export type SttArch =
@@ -149,6 +158,7 @@ export const DEVICE_MODEL_IDS = [
   'voxtral-mini-realtime',
   'janus-pro-1b',
   'chatterbox',
+  'supertonic-3',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -828,6 +838,144 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     device: 'webgpu',
   },
   /**
+   * Read aloud ON THIS DEVICE in a voice of the model's own: Supertone's Supertonic 3 (OpenRAIL-M:
+   * any lawful use, commercial too, with the use restrictions of its Attachment A - said in the
+   * consent, `od.ttsLicence`, and on `/terms/`), open-world-group's ONNX for transformers.js (the
+   * official graphs in its three-model layout, the weights unchanged). 31 languages, ten preset
+   * voices (F1-F5, M1-M5), 44.1 kHz. On WebAssembly as its card advises there: the text encoder and
+   * the vocoder at 32 bits, the denoiser at 8 (the same word error rate, 2.6 times faster) - 198 MB,
+   * any browser. No phonemizer: its tokenizer reads the text itself (no eSpeak, no GPL).
+   */
+  'supertonic-3': {
+    id: 'supertonic-3',
+    kind: 'speech',
+    label: 'Supertonic 3',
+    repo: 'open-world-group/Supertonic-3-ONNX',
+    revision: '0642207fc25f1a390cde0d7a4536de477d372b4a',
+    license: 'OpenRAIL-M',
+    licenseUrl: 'https://huggingface.co/supertone-oss-archive/supertonic-3/blob/main/LICENSE',
+    useRestrictions: true,
+    files: [
+      {
+        path: 'config.json',
+        bytes: 248,
+        sha256: 'c3a83525979fc6bd9364806c776dbe7b794d89f607a0583d2daaa82cf05e6f98',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 184_532,
+        sha256: 'd79d9c9d2d6f20c7aa24c90ed813cacb4ec357f9c2f205937c09c2a1daf0924a',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 120,
+        sha256: '3cc9ab497121c40a8e96de13b6e1182286e0718c9d7fb4741478843a25de3639',
+      },
+      {
+        path: 'onnx/text_encoder.onnx',
+        bytes: 40_268_818,
+        sha256: '033c428baf08080ca9182ef31ff8d7f573abd4a0a2e20ff1027cfcc0cfcdeeba',
+      },
+      {
+        path: 'onnx/latent_denoiser_quantized.onnx',
+        bytes: 65_477_984,
+        sha256: 'bc483663f05719ec82f66f7b06e18e115267b182ac436d411336f2afca9f6c44',
+      },
+      {
+        path: 'onnx/voice_decoder.onnx',
+        bytes: 101_435_767,
+        sha256: '06b5f91037a6599f471b88ff458eb6db52acb0ca27caa6a6050338a7dd3c1d09',
+      },
+      {
+        path: 'voices/F1.bin',
+        bytes: 51_712,
+        sha256: '019785697aca6281e17cfce81e5a2d84fd88d76a4c94b0aed68c78babeaf1583',
+      },
+      {
+        path: 'voices/F2.bin',
+        bytes: 51_712,
+        sha256: '86e36ecdf30408950ef0dd1cc279cba59ba00dfc6dc7ecf1d32cddd5c507c8cb',
+      },
+      {
+        path: 'voices/F3.bin',
+        bytes: 51_712,
+        sha256: 'd903a7f68bf47074f2156923e5fdf8879db61e801c96541f4750b4bd6050a0e7',
+      },
+      {
+        path: 'voices/F4.bin',
+        bytes: 51_712,
+        sha256: '61c6d9eb706739bd55e12547b53b1eaa9f9afda0ddc1f7b6d4f19c6ae6a5fcc8',
+      },
+      {
+        path: 'voices/F5.bin',
+        bytes: 51_712,
+        sha256: 'c2d044f0af29f6b6e8dc4982a93faeb395a9f8e8b86125d30a8dcafa886e2f05',
+      },
+      {
+        path: 'voices/M1.bin',
+        bytes: 51_712,
+        sha256: '557ffde80ca66147001f1748fe28b22678ed32074ef418e5207fecfaebeb61b5',
+      },
+      {
+        path: 'voices/M2.bin',
+        bytes: 51_712,
+        sha256: '49f01b6ac1194483ca75fefb046481f22e395c15fa0f8c3e3986d77369c1caeb',
+      },
+      {
+        path: 'voices/M3.bin',
+        bytes: 51_712,
+        sha256: 'aa9b632f93c1f41a0e93c1f98cd64a11a0f4f7ef895b4d6aa9e79bf7584a4172',
+      },
+      {
+        path: 'voices/M4.bin',
+        bytes: 51_712,
+        sha256: '4fbb02d3723ed7934b3993025dada03485f463eef93828b8782b4f54c8efd1bf',
+      },
+      {
+        path: 'voices/M5.bin',
+        bytes: 51_712,
+        sha256: 'b0ace32c5912363283942a4a5b069512f54b184fdc8ea45a07bbb4e121acdaef',
+      },
+    ],
+    dtype: { text_encoder: 'fp32', latent_denoiser: 'q8', voice_decoder: 'fp32' },
+    device: 'wasm',
+    tts: 'supertonic',
+    languages: [
+      'en',
+      'ko',
+      'ja',
+      'ar',
+      'bg',
+      'cs',
+      'da',
+      'de',
+      'el',
+      'es',
+      'et',
+      'fi',
+      'fr',
+      'hi',
+      'hr',
+      'hu',
+      'id',
+      'it',
+      'lt',
+      'lv',
+      'nl',
+      'pl',
+      'pt',
+      'ro',
+      'ru',
+      'sk',
+      'sl',
+      'sv',
+      'tr',
+      'uk',
+      'vi',
+    ],
+    voices: ['F1', 'F2', 'F3', 'F4', 'F5', 'M1', 'M2', 'M3', 'M4', 'M5'],
+  },
+  /**
    * A voice of your own ON THIS DEVICE (read aloud, "A voice of your own"): Resemble AI's
    * Chatterbox, onnx-community's ONNX for transformers.js (`ChatterboxModel`): zero-shot - a few
    * seconds of the person's clip (24 kHz) give the speaker; the language model writes speech
@@ -1255,3 +1403,17 @@ export const SPEAK_MAX_CHARS = 600
  * faster - not measured here. Three minutes and five seconds a character.
  */
 export const speakBoundMs = (chars: number): number => 180_000 + Math.max(0, chars) * 5_000
+
+/** The models that read aloud in voices of their own, each a separate choice in Settings → Voice. */
+export const DEVICE_TTS_MODELS: readonly DeviceModelId[] = ['supertonic-3']
+
+/** Whether a model of preset voices reads a language (its own list). */
+export const ttsSpeaks = (id: DeviceModelId, language: string): boolean =>
+  DEVICE_MODELS[id].languages?.includes(language.toLowerCase().split(/[-_]/)[0]) === true
+
+/**
+ * The longest one piece may take before its worker is stopped: a bound, not a measurement. On
+ * this sandbox's CPU (Node, 4 cores) Supertonic 3 read 4 s of speech in about 2 s, after 3.7 s to
+ * load; WebAssembly on one thread is slower. A minute and a half, and a second a character.
+ */
+export const sayBoundMs = (chars: number): number => 90_000 + Math.max(0, chars) * 1_000

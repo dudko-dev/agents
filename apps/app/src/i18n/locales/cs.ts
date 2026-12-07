@@ -335,9 +335,13 @@ const cs: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'Hlas {provider}',
   'voice.readClone': 'Váš hlas v tomto zařízení',
+  'voice.readModel': 'Hlasový model v tomto zařízení',
   'voice.cloneNote':
     '{voice} čte anglicky v tomto zařízení: nic se neodesílá. Jiné jazyky čte hlas zařízení níže. První část chvíli trvá.',
+  'voice.modelNote':
+    '{model} čte v tomto zařízení zvoleným hlasem: nic se neposílá a je to zdarma. Jazyk, který nemá, přečte hlas zařízení níže. První část chvíli trvá.',
   'voice.cloneOther': 'Váš hlas v tomto zařízení mluví jen anglicky: tohle přečetl hlas zařízení.',
+  'voice.modelOther': '{model} tímto jazykem nemluví: přečetl to hlas zařízení.',
   'voice.readSends':
     'Text odpovědi jde do {provider} s vaším klíčem pokaždé, když stisknete Poslechnout.',
   'voice.ttsModel': 'Model textu na řeč',
@@ -679,9 +683,13 @@ const cs: Catalog = {
     '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na grafickém čipu: popisy vašich obrázků se nikam neposílají a je to zdarma. Za několik minut vytvoří čtvercový obrázek 384 × 384 pixelů. Jeho běhové prostředí ({runtime}) pochází z tohoto webu. Vytvořený obrázek jde dál jako každý obrázek: k modelu chatu, pokud čte obrázky.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), uloženo v tomto prohlížeči v tomto zařízení. Běží zde, na grafickém čipu: váš klip a text, který čte, se nikam neposílají a je to zdarma. Mluví jen anglicky. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
+  'od.consentReader':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prohlížeči v tomto zařízení. Běží zde: text, který čte, se nikam neposílá, a je to zdarma. Jeho běhové prostředí ({runtime}) pochází z tohoto webu.',
   'od.license': 'Licence: {license}.',
   'od.imageLicence':
     '{license}: jakékoli zákonné použití, i komerční, ale ne použití, která zakazuje jeho příloha A - mezi nimi vojenské použití, ubližování nezletilým, obtěžování, dezinformace a diskriminace.',
+  'od.ttsLicence':
+    '{license}: jakékoli zákonné použití, i komerční, ale ne to, co zakazuje jeho příloha A - mimo jiné ubližování nezletilým, dezinformace, obtěžování, vydávání se za někoho bez jeho souhlasu a vydávání jeho řeči za nevytvořenou strojem.',
   'od.heavy':
     'Velký model pro toto zařízení: na iPhonu nebo zařízení s malou pamětí může prohlížeč kartu během běhu zavřít. Zkuste ho nejdřív na něčem krátkém.',
   'od.download': 'Stáhnout ({size})',
@@ -719,6 +727,7 @@ const cs: Catalog = {
   'od.sttNoteAuto':
     'Váš hlas převádí na text {model} v tomto zařízení: nahrávka se neposílá a je to zdarma; text pak jde modelu chatu jako všechno, co napíšete. {model} rozpozná jazyk sám, z těch, které uvádí jeho řádek.',
   'od.sttMore': 'Další modely převodu řeči na text',
+  'od.ttsMore': 'Hlasové modely v tomto zařízení',
   'od.mayEvict':
     'Prohlížeč ho může odstranit, když v zařízení dojde místo - a Safari u webu, který není přidaný na plochu, po 7 dnech bez návštěvy. Lze ho stáhnout znovu.',
   'od.noSpace':
@@ -731,6 +740,8 @@ const cs: Catalog = {
     'Smazat {model} ({size}) z tohoto zařízení? Obrázky v tomto zařízení se zastaví, dokud jej znovu nestáhnete - žádný poskytovatel je nepřevezme.',
   'od.deleteAskSpeech':
     'Smazat {model} ({size}) z tohoto zařízení? Vaše hlasy v tomto zařízení přestanou číst, dokud jej znovu nestáhnete; místo nich čte hlas zařízení.',
+  'od.deleteAskReader':
+    'Smazat {model} ({size}) z tohoto zařízení? Přestane předčítat, dokud jej znovu nestáhnete; místo něj čte hlas zařízení.',
   'od.cloneFailed':
     'váš hlas v tomto zařízení to nedokázal přečíst (zařízení může mít málo paměti)',
   'od.errMissing':

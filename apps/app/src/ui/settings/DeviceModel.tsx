@@ -115,6 +115,12 @@ const DELETE_ASK = {
   speech: 'od.deleteAskSpeech',
 } as const
 
+/** A model's consent words: a model of voices of its own reads text, nothing else. */
+const consentWhatOf = (m: DeviceModelEntry) => (m.tts ? 'od.consentReader' : CONSENT_WHAT[m.kind])
+
+/** The question before a model is deleted (a reader's: the device's voice reads instead). */
+const deleteAskOf = (m: DeviceModelEntry) => (m.tts ? 'od.deleteAskReader' : DELETE_ASK[m.kind])
+
 export interface OnDeviceRows {
   models: DeviceModelInfo[]
   statuses: Record<string, DeviceModelStatus>
@@ -202,7 +208,9 @@ export const useOnDeviceRows = (
             group: GROUP[model.kind],
             // What it understands, and the attribution its licence asks for: on the row.
             notes: [
-              ...(model.kind === 'transcription' ? [languagesNote(model, t, locale)] : []),
+              ...(model.kind === 'transcription' || model.tts
+                ? [languagesNote(model, t, locale)]
+                : []),
               ...(model.attribution ? [t('od.attribution', { text: model.attribution })] : []),
             ],
             licence: {
@@ -235,7 +243,7 @@ export const useOnDeviceRows = (
                       : {}),
             ...(consentNote
               ? {
-                  consentNote: t(CONSENT_WHAT[model.kind], {
+                  consentNote: t(consentWhatOf(model), {
                     size: formatBytes(locale, bytes),
                     runtime: formatBytes(locale, runtimeBytesOf(id)),
                   }),
@@ -288,6 +296,12 @@ export const useOnDeviceRows = (
             {t('od.gpuFirst', { size: formatBytes(locale, WEBGPU_RUNTIME_BYTES) })}
           </p>
         )}
+        {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].useRestrictions && (
+          // A licence that limits USE (OpenRAIL-M's Attachment A): said before the yes.
+          <p className="small" data-testid="device-use-restrictions">
+            {t('od.ttsLicence', { license: DEVICE_MODELS[row.model.id].license })}
+          </p>
+        )}
         {isDeviceModelId(row.model.id) && DEVICE_MODELS[row.model.id].kind === 'image' && (
           // A licence that limits USE (not only commercial use): its Attachment A, said before the yes.
           <p className="small" data-testid="device-use-restrictions">
@@ -318,7 +332,7 @@ export const useOnDeviceRows = (
       ) : null,
     deleteAsk: (id, size) =>
       isDeviceModelId(id)
-        ? t(DELETE_ASK[DEVICE_MODELS[id].kind], {
+        ? t(deleteAskOf(DEVICE_MODELS[id]), {
             model: DEVICE_MODELS[id].label,
             size,
           })
@@ -381,7 +395,7 @@ export const DeviceModel = (
             }
           : {
               consentText: (s: string) =>
-                t(CONSENT_WHAT[model.kind], {
+                t(consentWhatOf(model), {
                   size: s,
                   runtime: formatBytes(locale, runtimeBytesOf(id)),
                 }),

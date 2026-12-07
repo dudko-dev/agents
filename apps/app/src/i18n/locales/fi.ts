@@ -332,9 +332,13 @@ const fi: Catalog = {
   'voice.online': 'verkossa',
   'voice.readProvider': 'Palvelun {provider} ääni',
   'voice.readClone': 'Oma äänesi tällä laitteella',
+  'voice.readModel': 'Puhemalli tällä laitteella',
   'voice.cloneNote':
     '{voice} lukee englantia tällä laitteella: mitään ei lähetetä. Muut kielet lukee laitteen ääni alla. Ensimmäinen pala vie hetken.',
+  'voice.modelNote':
+    '{model} lukee tällä laitteella valitulla äänellä: mitään ei lähetetä, ja se on ilmaista. Kielen, jota sillä ei ole, lukee alla oleva laitteen ääni. Ensimmäinen osa kestää hetken.',
   'voice.cloneOther': 'Oma äänesi tällä laitteella puhuu vain englantia: tämän luki laitteen ääni.',
+  'voice.modelOther': '{model} ei puhu tätä kieltä: sen luki laitteen ääni.',
   'voice.readSends':
     'Vastauksen teksti menee palveluun {provider} avaimellasi aina, kun painat Kuuntele.',
   'voice.ttsModel': 'Teksti puheeksi -malli',
@@ -681,9 +685,13 @@ const fi: Catalog = {
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: kuviesi kuvauksia ei lähetetä minnekään, ja se on maksutonta. Se tekee neliön muotoisen 384 × 384 pikselin kuvan muutamassa minuutissa. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta. Sen tekemä kuva menee eteenpäin kuten mikä tahansa kuva: keskustelun mallille, jos se lukee kuvia.',
   'od.consentSpeech':
     '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä, grafiikkasirulla: leikettäsi ja sen lukemaa tekstiä ei lähetetä minnekään, ja se on maksutonta. Se puhuu vain englantia. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
+  'od.consentReader':
+    '{size} Hugging Facesta (huggingface.co), tallennetaan tähän selaimeen tällä laitteella. Se toimii täällä: sen lukemaa tekstiä ei lähetetä minnekään, ja se on ilmaista. Sen suoritusympäristö ({runtime}) tulee tältä sivustolta.',
   'od.license': 'Lisenssi: {license}.',
   'od.imageLicence':
     '{license}: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei sen liitteen A kieltämiä käyttötapoja - niiden joukossa sotilaallinen käyttö, alaikäisten vahingoittaminen, häirintä, disinformaatio ja syrjintä.',
+  'od.ttsLicence':
+    '{license}: mikä tahansa laillinen käyttö, myös kaupallinen, mutta ei sen liitteen A kieltämiä käyttöjä - muun muassa alaikäisten vahingoittaminen, disinformaatio, häirintä, toisena esiintyminen ilman suostumusta ja sen puheen esittäminen muuna kuin koneen tuottamana.',
   'od.heavy':
     'Suuri malli tälle laitteelle: iPhonessa tai vähämuistisessa laitteessa selain voi sulkea välilehden mallin ollessa käynnissä. Kokeile ensin jollain lyhyellä.',
   'od.download': 'Lataa ({size})',
@@ -721,6 +729,7 @@ const fi: Catalog = {
   'od.sttNoteAuto':
     '{model} muuttaa äänesi tekstiksi tällä laitteella: tallennetta ei lähetetä, ja se on ilmaista; teksti menee sitten keskustelun mallille kuten kaikki mitä kirjoitat. {model} tunnistaa kielen itse niistä, jotka sen rivillä luetellaan.',
   'od.sttMore': 'Muut puheesta tekstiksi -mallit',
+  'od.ttsMore': 'Puhemallit tällä laitteella',
   'od.mayEvict':
     'Selain voi poistaa sen, kun laitteelta loppuu tila - ja Safari, jos sivustoa ei ole lisätty Koti-valikkoon, 7 päivän jälkeen ilman käyntiä. Sen voi ladata uudelleen.',
   'od.noSpace':
@@ -733,6 +742,8 @@ const fi: Catalog = {
     'Poistetaanko {model} ({size}) tältä laitteelta? Kuvat tällä laitteella loppuvat, kunnes lataat sen uudelleen - mikään palveluntarjoaja ei korvaa sitä.',
   'od.deleteAskSpeech':
     'Poistetaanko {model} ({size}) tältä laitteelta? Äänesi tällä laitteella lakkaavat lukemasta, kunnes lataat sen uudelleen; laitteen ääni lukee sen sijaan.',
+  'od.deleteAskReader':
+    'Poistetaanko {model} ({size}) tältä laitteelta? Se lakkaa lukemasta ääneen, kunnes lataat sen uudelleen; sen sijaan lukee laitteen ääni.',
   'od.cloneFailed':
     'oma äänesi tällä laitteella ei voinut lukea sitä (laitteelta voi puuttua muistia)',
   'od.errMissing':

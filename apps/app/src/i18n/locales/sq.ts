@@ -330,10 +330,14 @@ const sq: Catalog = {
   'voice.online': 'në linjë',
   'voice.readProvider': 'Një zë i {provider}',
   'voice.readClone': 'Zëri juaj në këtë pajisje',
+  'voice.readModel': 'Një model zëri në këtë pajisje',
   'voice.cloneNote':
     '{voice} lexon anglisht në këtë pajisje: nuk dërgohet asgjë. Gjuhët e tjera i lexon zëri i pajisjes më poshtë. Pjesa e parë zgjat pak.',
+  'voice.modelNote':
+    '{model} lexon në këtë pajisje me zërin e zgjedhur: nuk dërgohet asgjë dhe është falas. Një gjuhë që nuk e ka e lexon zëri i pajisjes më poshtë. Pjesa e parë zgjat pak.',
   'voice.cloneOther':
     'Zëri juaj në këtë pajisje flet vetëm anglisht: këtë e lexoi zëri i pajisjes.',
+  'voice.modelOther': '{model} nuk e flet këtë gjuhë: e lexoi zëri i pajisjes.',
   'voice.readSends':
     'Teksti i përgjigjes shkon te {provider} me çelësin tuaj sa herë që shtypni Dëgjo.',
   'voice.ttsModel': 'Modeli tekst në zë',
@@ -679,9 +683,13 @@ const sq: Catalog = {
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: përshkrimet e figurave tuaja nuk dërgohen askund, dhe është falas. Bën një figurë katrore 384 × 384 piksel në disa minuta. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt. Figura që bën vazhdon si çdo figurë: te modeli i bisedës, nëse ai lexon figura.',
   'od.consentSpeech':
     '{size} nga Hugging Face (huggingface.co), ruhet në këtë shfletues në këtë pajisje. Punon këtu, në çipin grafik: klipi juaj dhe teksti që lexon nuk dërgohen askund, dhe është falas. Flet vetëm anglisht. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
+  'od.consentReader':
+    '{size} nga Hugging Face (huggingface.co), ruhen në këtë shfletues në këtë pajisje. Punon këtu: teksti që lexon nuk dërgohet askund dhe është falas. Mjedisi i tij i ekzekutimit ({runtime}) vjen nga ky sajt.',
   'od.license': 'Licenca: {license}.',
   'od.imageLicence':
     '{license}: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Shtojca A - mes tyre përdorimi ushtarak, dëmtimi i të miturve, ngacmimi, dezinformimi dhe diskriminimi.',
+  'od.ttsLicence':
+    '{license}: çdo përdorim i ligjshëm, edhe tregtar, por jo përdorimet që ndalon Shtojca A - mes tyre dëmtimi i të miturve, dezinformimi, ngacmimi, paraqitja si dikush tjetër pa pëlqimin e tij dhe paraqitja e zërit të tij si jo i krijuar nga makina.',
   'od.heavy':
     'Një model i madh për këtë pajisje: në një iPhone, ose në një pajisje me pak memorie, shfletuesi mund ta mbyllë skedën ndërsa punon. Provojeni fillimisht me diçka të shkurtër.',
   'od.download': 'Shkarko ({size})',
@@ -720,6 +728,7 @@ const sq: Catalog = {
   'od.sttNoteAuto':
     'Zërin tuaj e kthen në tekst {model} në këtë pajisje: regjistrimi nuk dërgohet dhe është falas; teksti shkon pastaj te modeli i bisedës si gjithçka që shkruani. {model} e gjen vetë gjuhën, ndër ato që rendit rreshti i tij.',
   'od.sttMore': 'Modele të tjera të të folurit në tekst',
+  'od.ttsMore': 'Modele zëri në këtë pajisje',
   'od.mayEvict':
     'Shfletuesi mund ta heqë kur pajisjes i mbaron hapësira - dhe Safari, për një sajt që nuk është shtuar në Ekranin bazë, pas 7 ditësh pa vizitë. Mund të shkarkohet përsëri.',
   'od.noSpace':
@@ -732,6 +741,8 @@ const sq: Catalog = {
     'Të fshihet {model} ({size}) nga kjo pajisje? Figurat në këtë pajisje ndalen derisa ta shkarkoni përsëri - asnjë ofrues nuk e zë vendin.',
   'od.deleteAskSpeech':
     'Të fshihet {model} ({size}) nga kjo pajisje? Zërat tuaj në këtë pajisje ndalojnë së lexuari derisa ta shkarkoni përsëri; lexon zëri i pajisjes.',
+  'od.deleteAskReader':
+    'Të fshihet {model} ({size}) nga kjo pajisje? Ndalon së lexuari me zë derisa ta shkarkoni sërish; në vend të tij lexon zëri i pajisjes.',
   'od.cloneFailed': 'zëri juaj në këtë pajisje nuk mundi ta lexonte (mund të mungojë memoria)',
   'od.errMissing':
     'Mesazhi zanor nuk u transkriptua dot: modeli nuk është në këtë pajisje (shkarkojeni te Cilësimet → Zëri).',

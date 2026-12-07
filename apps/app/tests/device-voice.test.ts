@@ -111,7 +111,7 @@ describe('the worker’s messages for speech', () => {
       worker.indexOf('const speakerOf'),
       worker.indexOf('/** Speech tokens'),
     )
-    assert.match(speaker, /if \(m\.kind !== 'speech'\) throw new Missing\(\)/)
+    assert.match(speaker, /if \(m\.kind !== 'speech' \|\| m\.tts\) throw new Missing\(\)/)
     assert.match(
       speaker,
       /if \(!\(await modelKept\(m, await openCache\(\)\)\)\) throw new Missing\(\)/,
@@ -300,7 +300,7 @@ describe('the choice', () => {
     const voice = src('state/use-voice.ts')
     assert.match(
       voice,
-      /readEngine === 'clone' && cloneReady && cloneVoice\s+\? \{ engine: 'clone', voice: cloneVoice, deviceVoice \}\s+: \{ engine: 'device', voice: deviceVoice \}/,
+      /readEngine === 'clone' && cloneReady && cloneVoice\s+\? \{ engine: 'clone', voice: cloneVoice, deviceVoice \}\s+: readEngine === 'model' && readModel && readModelVoice\s+\? \{ engine: 'model', model: readModel, voice: readModelVoice, deviceVoice \}\s+: \{ engine: 'device', voice: deviceVoice \}/,
     )
     assert.match(
       voice,

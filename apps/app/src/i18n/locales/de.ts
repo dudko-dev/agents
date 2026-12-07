@@ -340,10 +340,15 @@ const de: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'Eine Stimme von {provider}',
   'voice.readClone': 'Ihre Stimme auf diesem Gerät',
+  'voice.readModel': 'Ein Sprachmodell auf diesem Gerät',
   'voice.cloneNote':
     '{voice} liest Englisch auf diesem Gerät: Nichts wird gesendet. Andere Sprachen liest die Stimme des Geräts unten. Das erste Stück dauert eine Weile.',
+  'voice.modelNote':
+    '{model} liest auf diesem Gerät mit der gewählten Stimme: Nichts wird gesendet, und es ist kostenlos. Eine Sprache, die es nicht hat, liest die Stimme des Geräts unten. Das erste Stück dauert eine Weile.',
   'voice.cloneOther':
     'Ihre Stimme auf diesem Gerät spricht nur Englisch: Das hat die Stimme des Geräts vorgelesen.',
+  'voice.modelOther':
+    '{model} spricht diese Sprache nicht: Die Stimme des Geräts hat es vorgelesen.',
   'voice.readSends':
     'Der Text der Antwort geht mit Ihrem Schlüssel an {provider}, jedes Mal, wenn Sie Anhören drücken.',
   'voice.ttsModel': 'Text-zu-Sprache-Modell',
@@ -702,9 +707,13 @@ const de: Catalog = {
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 384 × 384 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
   'od.consentSpeech':
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Ihr Clip und der Text, den es vorliest, werden nirgendwohin gesendet, und es ist kostenlos. Es spricht nur Englisch. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website.',
+  'od.consentReader':
+    '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Es läuft hier: Der Text, den es vorliest, wird nirgendwohin gesendet, und es ist kostenlos. Die Laufzeit ({runtime}) kommt von dieser Website.',
   'od.license': 'Lizenz: {license}.',
   'od.imageLicence':
     '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter militärische Nutzung, Schaden für Minderjährige, Belästigung, Desinformation und Diskriminierung.',
+  'od.ttsLicence':
+    '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter Schaden für Minderjährige, Desinformation, Belästigung, sich ohne Einwilligung als jemand anderes auszugeben und seine Sprache als nicht maschinell erzeugt auszugeben.',
   'od.heavy':
     'Ein großes Modell für dieses Gerät: Auf einem iPhone oder einem Gerät mit wenig Speicher kann der Browser den Tab schließen, während es läuft. Probieren Sie es zuerst mit etwas Kurzem.',
   'od.download': 'Laden ({size})',
@@ -744,6 +753,7 @@ const de: Catalog = {
   'od.sttNoteAuto':
     'Ihre Stimme wird von {model} auf diesem Gerät in Text umgewandelt: Die Aufnahme wird nicht gesendet, und es ist kostenlos; der Text geht dann an das Modell des Chats wie alles, was Sie tippen. {model} erkennt die Sprache selbst - unter denen, die seine Zeile nennt.',
   'od.sttMore': 'Weitere Modelle für Sprache zu Text',
+  'od.ttsMore': 'Sprachmodelle auf diesem Gerät',
   'od.mayEvict':
     'Der Browser kann es entfernen, wenn auf dem Gerät der Platz knapp wird - und Safari bei einer Website, die nicht zum Home-Bildschirm hinzugefügt ist, nach 7 Tagen ohne Besuch. Es lässt sich erneut herunterladen.',
   'od.noSpace':
@@ -756,6 +766,8 @@ const de: Catalog = {
     '{model} ({size}) von diesem Gerät löschen? Bilder auf diesem Gerät gibt es dann nicht mehr, bis Sie es wieder herunterladen - kein Anbieter springt ein.',
   'od.deleteAskSpeech':
     '{model} ({size}) von diesem Gerät löschen? Ihre Stimmen auf diesem Gerät lesen nicht mehr vor, bis Sie es wieder herunterladen; stattdessen liest die Stimme des Geräts.',
+  'od.deleteAskReader':
+    '{model} ({size}) von diesem Gerät löschen? Es liest nicht mehr vor, bis Sie es wieder herunterladen; stattdessen liest die Stimme des Geräts.',
   'od.cloneFailed':
     'Ihre Stimme auf diesem Gerät konnte es nicht vorlesen (dem Gerät fehlt vielleicht Speicher)',
   'od.errMissing':

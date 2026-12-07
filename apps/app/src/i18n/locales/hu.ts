@@ -335,10 +335,14 @@ const hu: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'A(z) {provider} egyik hangja',
   'voice.readClone': 'Saját hangja ezen az eszközön',
+  'voice.readModel': 'Hangmodell ezen az eszközön',
   'voice.cloneNote':
     'A(z) {voice} angolul olvas ezen az eszközön: semmi nem megy el. Más nyelveket az eszköz lenti hangja olvas. Az első rész eltart egy ideig.',
+  'voice.modelNote':
+    'A(z) {model} ezen az eszközön olvas a választott hangon: semmi sem megy el, és ingyenes. Az általa nem ismert nyelvet az eszköz lenti hangja olvassa. Az első rész eltart egy ideig.',
   'voice.cloneOther':
     'Saját hangja ezen az eszközön csak angolul beszél: ezt az eszköz hangja olvasta fel.',
+  'voice.modelOther': 'A(z) {model} nem beszéli ezt a nyelvet: az eszköz hangja olvasta fel.',
   'voice.readSends':
     'A válasz szövege az Ön kulcsával a(z) {provider} felé megy minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.ttsModel': 'Felolvasó modell',
@@ -689,9 +693,13 @@ const hu: Catalog = {
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a képek leírásai sehová nem mennek el, és ingyenes. Néhány perc alatt egy 384 × 384 képpontos, négyzet alakú képet készít. A futtatókörnyezete ({runtime}) erről a webhelyről jön. Az elkészült kép úgy megy tovább, mint bármely kép: a csevegés modelljéhez, ha az képeket olvas.',
   'od.consentSpeech':
     '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut, a grafikus chipen: a felvétele és a felolvasott szöveg sehová nem megy el, és ingyenes. Csak angolul beszél. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
+  'od.consentReader':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: a felolvasott szöveg nem megy sehová, és ingyenes. A futtatókörnyezete ({runtime}) erről a webhelyről jön.',
   'od.license': 'Licenc: {license}.',
   'od.imageLicence':
     '{license}: bármilyen jogszerű felhasználás, kereskedelmi is, de nem az A melléklete által tiltott felhasználások - köztük katonai felhasználás, kiskorúak bántalmazása, zaklatás, dezinformáció és megkülönböztetés.',
+  'od.ttsLicence':
+    '{license}: bármilyen jogszerű felhasználás, kereskedelmi is, de nem az A melléklete által tiltottak - köztük kiskorúak bántalmazása, dezinformáció, zaklatás, más személy megszemélyesítése a beleegyezése nélkül, és a beszédének nem gépi eredetűként való feltüntetése.',
   'od.heavy':
     'Nagy modell ehhez az eszközhöz: iPhone-on vagy kevés memóriájú eszközön a böngésző futás közben bezárhatja a lapot. Először valami röviddel próbálja ki.',
   'od.download': 'Letöltés ({size})',
@@ -730,6 +738,7 @@ const hu: Catalog = {
   'od.sttNoteAuto':
     'A hangodat a {model} alakítja szöveggé ezen az eszközön: a felvétel nem megy el, és ingyenes; a szöveg ezután a csevegés modelljéhez kerül, mint bármi, amit begépelsz. A(z) {model} maga ismeri fel a nyelvet a sorában felsoroltak közül.',
   'od.sttMore': 'További beszédfelismerő modellek',
+  'od.ttsMore': 'Hangmodellek ezen az eszközön',
   'od.mayEvict':
     'A böngésző eltávolíthatja, ha az eszközön kevés a hely - a Safari pedig a Főképernyőhöz nem adott webhelynél 7 nap látogatás nélkül. Újra letölthető.',
   'od.noSpace':
@@ -742,6 +751,8 @@ const hu: Catalog = {
     'Törli a(z) {model} modellt ({size}) erről az eszközről? Az eszközön készülő képek leállnak, amíg újra le nem tölti - egyetlen szolgáltató sem veszi át.',
   'od.deleteAskSpeech':
     'Törli a(z) {model} modellt ({size}) erről az eszközről? Az eszközön lévő hangjai nem olvasnak fel, amíg újra le nem tölti; helyettük az eszköz hangja olvas.',
+  'od.deleteAskReader':
+    'Törlöd a(z) {model} modellt ({size}) erről az eszközről? Nem olvas fel, amíg újra le nem töltöd; helyette az eszköz hangja olvas.',
   'od.cloneFailed':
     'saját hangja ezen az eszközön nem tudta felolvasni (lehet, hogy kevés a memória)',
   'od.errMissing':

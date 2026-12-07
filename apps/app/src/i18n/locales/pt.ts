@@ -339,10 +339,14 @@ const pt: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'Uma voz de {provider}',
   'voice.readClone': 'A sua voz neste dispositivo',
+  'voice.readModel': 'Um modelo de voz neste dispositivo',
   'voice.cloneNote':
     '{voice} lê em inglês neste dispositivo: nada é enviado. Os outros idiomas são lidos pela voz do dispositivo, abaixo. O primeiro excerto demora um pouco.',
+  'voice.modelNote':
+    '{model} lê neste dispositivo com a voz escolhida: nada é enviado, e é gratuito. Um idioma que não tem é lido pela voz do dispositivo abaixo. O primeiro trecho demora um pouco.',
   'voice.cloneOther':
     'A sua voz neste dispositivo só fala inglês: isto foi lido pela voz do dispositivo.',
+  'voice.modelOther': '{model} não fala este idioma: foi lido pela voz do dispositivo.',
   'voice.readSends':
     'O texto da resposta vai para {provider} com a sua chave sempre que carrega em Ouvir.',
   'voice.ttsModel': 'Modelo de texto para fala',
@@ -695,9 +699,13 @@ const pt: Catalog = {
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Corre aqui, no chip gráfico: as descrições das suas imagens não são enviadas para lado nenhum, e é gratuito. Cria uma imagem quadrada de 384 × 384 píxeis em alguns minutos. O seu ambiente de execução ({runtime}) vem deste site. A imagem criada segue como qualquer imagem: para o modelo do chat, se este ler imagens.',
   'od.consentSpeech':
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Corre aqui, no chip gráfico: o seu clipe e o texto que lê não são enviados para lado nenhum, e é gratuito. Só fala inglês. O seu ambiente de execução ({runtime}) vem deste site.',
+  'od.consentReader':
+    '{size} da Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Funciona aqui: o texto que lê não é enviado para lado nenhum, e é gratuito. O ambiente de execução ({runtime}) vem deste site.',
   'od.license': 'Licença: {license}.',
   'od.imageLicence':
     '{license}: qualquer utilização lícita, incluindo comercial, mas não as utilizações que o Anexo A proíbe - entre elas uso militar, prejudicar menores, assédio, desinformação e discriminação.',
+  'od.ttsLicence':
+    '{license}: qualquer uso lícito, comercial também, mas não os usos que o seu Anexo A proíbe - entre eles prejudicar menores, desinformação, assédio, fazer-se passar por alguém sem consentimento e apresentar a sua fala como não gerada por máquina.',
   'od.heavy':
     'Um modelo grande para este dispositivo: num iPhone, ou num aparelho com pouca memória, o navegador pode fechar o separador enquanto corre. Experimente primeiro com algo curto.',
   'od.download': 'Transferir ({size})',
@@ -736,6 +744,7 @@ const pt: Catalog = {
   'od.sttNoteAuto':
     'A sua voz é transformada em texto pelo {model} neste dispositivo: a gravação não é enviada e é gratuito; o texto segue depois para o modelo da conversa como tudo o que escreve. {model} identifica o idioma sozinho, entre os indicados na sua linha.',
   'od.sttMore': 'Outros modelos de voz para texto',
+  'od.ttsMore': 'Modelos de voz neste dispositivo',
   'od.mayEvict':
     'O navegador pode removê-lo quando o dispositivo ficar sem espaço - e o Safari, para um site que não está no ecrã principal, após 7 dias sem visita. Pode ser transferido de novo.',
   'od.noSpace':
@@ -748,6 +757,8 @@ const pt: Catalog = {
     'Eliminar {model} ({size}) deste dispositivo? As imagens neste dispositivo param até o voltar a transferir - nenhum fornecedor o substitui.',
   'od.deleteAskSpeech':
     'Eliminar {model} ({size}) deste dispositivo? As suas vozes neste dispositivo deixam de ler até o voltar a transferir; a voz do dispositivo lê em vez delas.',
+  'od.deleteAskReader':
+    'Eliminar {model} ({size}) deste dispositivo? Deixa de ler em voz alta até o transferir de novo; a voz do dispositivo lê em vez dele.',
   'od.cloneFailed': 'a sua voz neste dispositivo não conseguiu ler isto (talvez falte memória)',
   'od.errMissing':
     'Não foi possível transcrever a mensagem de voz: o modelo não está neste dispositivo (transfira-o em Definições → Voz).',

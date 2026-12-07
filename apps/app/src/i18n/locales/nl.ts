@@ -333,10 +333,14 @@ const nl: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'Een stem van {provider}',
   'voice.readClone': 'Uw stem op dit apparaat',
+  'voice.readModel': 'Een stemmodel op dit apparaat',
   'voice.cloneNote':
     '{voice} leest Engels voor op dit apparaat: er wordt niets verstuurd. Andere talen leest de stem van het apparaat hieronder. Het eerste stuk duurt even.',
+  'voice.modelNote':
+    '{model} leest op dit apparaat voor met de gekozen stem: er wordt niets verstuurd en het is gratis. Een taal die het niet heeft, leest de stem van het apparaat hieronder. Het eerste stuk duurt even.',
   'voice.cloneOther':
     'Uw stem op dit apparaat spreekt alleen Engels: dit is voorgelezen door de stem van het apparaat.',
+  'voice.modelOther': '{model} spreekt deze taal niet: de stem van het apparaat las het voor.',
   'voice.readSends':
     'De tekst van het antwoord gaat met uw sleutel naar {provider}, elke keer dat u op Luisteren drukt.',
   'voice.ttsModel': 'Tekst-naar-spraakmodel',
@@ -689,9 +693,13 @@ const nl: Catalog = {
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: de beschrijvingen van uw afbeeldingen worden nergens heen gestuurd, en het is gratis. Het maakt in een paar minuten een vierkante afbeelding van 384 × 384 pixels. De runtime ({runtime}) komt van deze site. De gemaakte afbeelding gaat verder zoals elke afbeelding: naar het model van de chat, als dat afbeeldingen leest.',
   'od.consentSpeech':
     '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier, op de grafische chip: uw opname en de tekst die het voorleest worden nergens heen gestuurd, en het is gratis. Het spreekt alleen Engels. De runtime ({runtime}) komt van deze site.',
+  'od.consentReader':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Het draait hier: de tekst die het voorleest wordt nergens heen gestuurd, en het is gratis. De runtime ({runtime}) komt van deze site.',
   'od.license': 'Licentie: {license}.',
   'od.imageLicence':
     '{license}: elk rechtmatig gebruik, ook commercieel, maar niet het gebruik dat bijlage A verbiedt - waaronder militair gebruik, minderjarigen schaden, intimidatie, desinformatie en discriminatie.',
+  'od.ttsLicence':
+    '{license}: elk rechtmatig gebruik, ook commercieel, maar niet wat de bijlage A verbiedt - waaronder minderjarigen schaden, desinformatie, intimidatie, je zonder toestemming voor iemand anders uitgeven en de spraak laten doorgaan voor niet door een machine gemaakt.',
   'od.heavy':
     'Een groot model voor dit apparaat: op een iPhone, of een apparaat met weinig geheugen, kan de browser het tabblad sluiten terwijl het draait. Probeer het eerst op iets korts.',
   'od.download': 'Downloaden ({size})',
@@ -730,6 +738,7 @@ const nl: Catalog = {
   'od.sttNoteAuto':
     'Je stem wordt door {model} op dit apparaat omgezet in tekst: de opname wordt niet verstuurd en het is gratis; de tekst gaat daarna naar het model van de chat zoals alles wat je typt. {model} herkent de taal zelf, uit de talen die zijn regel noemt.',
   'od.sttMore': 'Andere modellen voor spraak naar tekst',
+  'od.ttsMore': 'Stemmodellen op dit apparaat',
   'od.mayEvict':
     'De browser kan het verwijderen als het apparaat ruimte tekortkomt - en Safari, voor een site die niet op het beginscherm staat, na 7 dagen zonder bezoek. Het kan opnieuw worden gedownload.',
   'od.noSpace':
@@ -742,6 +751,8 @@ const nl: Catalog = {
     '{model} ({size}) van dit apparaat verwijderen? Afbeeldingen op dit apparaat stoppen tot u het opnieuw downloadt - geen enkele provider neemt het over.',
   'od.deleteAskSpeech':
     '{model} ({size}) van dit apparaat verwijderen? Uw stemmen op dit apparaat lezen niet meer voor tot u het opnieuw downloadt; de stem van het apparaat leest dan.',
+  'od.deleteAskReader':
+    '{model} ({size}) van dit apparaat verwijderen? Het leest niet meer voor tot je het opnieuw downloadt; de stem van het apparaat leest in plaats daarvan.',
   'od.cloneFailed':
     'uw stem op dit apparaat kon het niet voorlezen (het apparaat heeft misschien te weinig geheugen)',
   'od.errMissing':

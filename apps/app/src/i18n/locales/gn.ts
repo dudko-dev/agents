@@ -330,9 +330,13 @@ const gn: Catalog = {
   'voice.online': 'en línea',
   'voice.readProvider': "{provider} ñe'ẽ",
   'voice.readClone': 'Ne ñe’ẽ ko mba’e’okápe',
+  'voice.readModel': "Peteĩ modelo ñe'ẽ rehegua ko mba'e'okápe",
   'voice.cloneNote':
     '{voice} omoñe’ẽ inglés-pe ko mba’e’okápe: ndojemondói mba’eve. Ambue ñe’ẽ omoñe’ẽ mba’e’oka ñe’ẽ iguýpe. Peteĩha pehẽ oipyhy aravo.',
+  'voice.modelNote':
+    "{model} omoñe'ẽ ko mba'e'okápe ñe'ẽ poravopyrépe: mba'eve ndojeguerahaukái, ha ndahepýi. Ñe'ẽ ndoguerekóiva omoñe'ẽ mba'e'oka ñe'ẽ iguýpe. Peteĩha pehẽ ohasa sapy'ami.",
   'voice.cloneOther': 'Ne ñe’ẽ ko mba’e’okápe oñe’ẽ inglés-pe añoite: kóva omoñe’ẽ mba’e’oka ñe’ẽ.',
+  'voice.modelOther': "{model} ndoñe'ẽi ko ñe'ẽme: omoñe'ẽ mba'e'oka ñe'ẽ.",
   'voice.readSends': 'Mbohovái jehai oho {provider}-pe ne clave reheve opa jey rejopy jave Ehendu.',
   'voice.ttsModel': "Jehai ñe'ẽme modelo",
   'voice.ttsCostOpenai':
@@ -675,9 +679,13 @@ const gn: Catalog = {
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái 384 × 384 píxel mbovy aravo’ípe. Ijapopyrã ({runtime}) ou ko tenda guive. Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.',
   'od.consentSpeech':
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne jehaipyre ha moñe’ẽrã omoñe’ẽva noñemondói mamove, ha ndojehepymeẽi. Oñe’ẽ inglés-pe añoite. Ijapopyrã ({runtime}) ou ko tenda guive.',
+  'od.consentReader':
+    "{size} Hugging Face (huggingface.co) guive, oñeñongatu ko kundahárape ko mba’e’okápe. Omba'apo ko'ápe: moñe'ẽrã omoñe'ẽva ndojeguerahaukái mamove, ha ndahepýi. Iñemomba’apoha ({runtime}) ou ko tendágui.",
   'od.license': 'Ñemoneĩ: {license}.',
   'od.imageLicence':
     '{license}: oimeraẽ jeporu léipe oĩva, ñemuhápe avei, ndaha’éi katu umi jeporu Attachment A ojokóva - umíva apytépe tembiporu ñorairõrã, mitãnguérape mba’evai jejapo, jejopy, marandu japu ha jeheja rei.',
+  'od.ttsLicence':
+    "{license}: ojeporu porã opaichagua, ñemúpe ğuarã avei, ndaha'éi katu umi ijehaipyre A omboykéva - ipype mitãnguérape ojapo vai, japu ñemyasãi, ñembohasa asy, ambuéramo ñembojegua hemiandu'ỹre ha iñe'ẽ ñemombe'u nda'ijapopyréiramo máquinape.",
   'od.heavy':
     'Peteĩ modelo tuicháva ko mba’e’okápe guarã: iPhone-pe, térã mba’e’oka imandu’a michĩvape, kundahára ikatu omboty tendayke omba’apo aja. Eha’ã raẽ peteĩ mba’e mbykývape.',
   'od.download': 'Emboguejy ({size})',
@@ -716,6 +724,7 @@ const gn: Catalog = {
   'od.sttNoteAuto':
     'Ne ñe’ẽ oiko moñe’ẽrãramo {model} rupive ko mba’e’okápe: ñe’ẽ ñongatupy ndojeguerahaukái, ha ndahepýi; upéi moñe’ẽrã oho ñomongeta modelo-pe rehaiháicha. {model} ojuhu ñe’ẽ ijehegui, umi ilínea omombe’úva apytépe.',
   'od.sttMore': "Ambue ñe'ẽ jehai rehegua",
+  'od.ttsMore': "Modelo ñe'ẽ rehegua ko mba'e'okápe",
   'od.mayEvict':
     'Kundahára ikatu oipe’a mba’e’oka ndorekovéirõ tenda - ha Safari, peteĩ tenda ndojemoĩriva pantalla de inicio-pe, 7 ára rire ojeike’ỹre. Ikatu oñemboguejy jey.',
   'od.noSpace':
@@ -728,6 +737,8 @@ const gn: Catalog = {
     '¿Embogue {model} ({size}) ko mba’e’okágui? Ta’ãnga ko mba’e’okápe opa remboguejy jey peve - ndaipóri proveedor ojapóva hendaguépe.',
   'od.deleteAskSpeech':
     '¿Embogue {model} ({size}) ko mba’e’okágui? Ne ñe’ẽnguéra ko mba’e’okápe nomoñe’ẽmo’ãi remboguejy jey peve; omoñe’ẽ hendaguépe mba’e’oka ñe’ẽ.',
+  'od.deleteAskReader':
+    "¿Embogue {model} ({size}) ko mba'e'okágui? Ndomoñe'ẽmbaveimahína remboguejy jey peve; mba'e'oka ñe'ẽ omoñe'ẽ hendaguépe.",
   'od.cloneFailed': 'ne ñe’ẽ ko mba’e’okápe ndaikatúi omoñe’ẽ (ikatu ndaipóri memoria)',
   'od.errMissing':
     'Ndaikatúi ojehai pe ñe’ẽ marandu: pe modelo ndaipóri ko mba’e’okápe (emboguejy Ñemboheko → Ñe’ẽ-pe).',

@@ -338,10 +338,14 @@ const ro: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'O voce {provider}',
   'voice.readClone': 'Vocea dvs. pe acest dispozitiv',
+  'voice.readModel': 'Un model de voce pe acest dispozitiv',
   'voice.cloneNote':
     '{voice} citește în engleză pe acest dispozitiv: nu se trimite nimic. Celelalte limbi sunt citite de vocea dispozitivului, mai jos. Prima bucată durează puțin.',
+  'voice.modelNote':
+    '{model} citește pe acest dispozitiv cu vocea aleasă: nu se trimite nimic și e gratuit. O limbă pe care nu o are e citită de vocea dispozitivului de mai jos. Prima bucată durează puțin.',
   'voice.cloneOther':
     'Vocea dvs. pe acest dispozitiv vorbește doar engleză: asta a fost citit de vocea dispozitivului.',
+  'voice.modelOther': '{model} nu vorbește această limbă: a citit-o vocea dispozitivului.',
   'voice.readSends':
     'Textul răspunsului merge la {provider} cu cheia dvs. de fiecare dată când apăsați Ascultă.',
   'voice.ttsModel': 'Model text în vorbire',
@@ -687,9 +691,13 @@ const ro: Catalog = {
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: descrierile imaginilor dvs. nu sunt trimise nicăieri și este gratuit. Face o imagine pătrată de 384 × 384 pixeli în câteva minute. Mediul său de rulare ({runtime}) vine de pe acest site. Imaginea făcută merge mai departe ca orice imagine: la modelul chatului, dacă acesta citește imagini.',
   'od.consentSpeech':
     '{size} de la Hugging Face (huggingface.co), păstrat în acest browser pe acest dispozitiv. Rulează aici, pe cipul grafic: clipul dvs. și textul pe care îl citește nu sunt trimise nicăieri și este gratuit. Vorbește doar engleză. Mediul său de rulare ({runtime}) vine de pe acest site.',
+  'od.consentReader':
+    '{size} de la Hugging Face (huggingface.co), păstrați în acest browser pe acest dispozitiv. Rulează aici: textul pe care îl citește nu e trimis nicăieri și e gratuit. Mediul său de execuție ({runtime}) vine de pe acest site.',
   'od.license': 'Licență: {license}.',
   'od.imageLicence':
     '{license}: orice utilizare legală, inclusiv comercială, dar nu și utilizările interzise de Anexa A - printre ele utilizarea militară, rănirea minorilor, hărțuirea, dezinformarea și discriminarea.',
+  'od.ttsLicence':
+    '{license}: orice utilizare legală, și comercială, dar nu utilizările interzise de anexa A - printre ele vătămarea minorilor, dezinformarea, hărțuirea, uzurparea identității cuiva fără consimțământ și prezentarea vorbirii sale drept negenerată de o mașină.',
   'od.heavy':
     'Un model mare pentru acest dispozitiv: pe un iPhone sau pe un dispozitiv cu puțină memorie, browserul poate închide fila în timp ce rulează. Încercați-l mai întâi pe ceva scurt.',
   'od.download': 'Descarcă ({size})',
@@ -728,6 +736,7 @@ const ro: Catalog = {
   'od.sttNoteAuto':
     'Vocea ta e transformată în text de {model} pe acest dispozitiv: înregistrarea nu e trimisă și e gratuit; textul merge apoi la modelul conversației ca orice tastezi. {model} recunoaște singur limba, dintre cele enumerate pe rândul lui.',
   'od.sttMore': 'Alte modele de vorbire în text',
+  'od.ttsMore': 'Modele de voce pe acest dispozitiv',
   'od.mayEvict':
     'Browserul îl poate elimina când dispozitivul rămâne fără spațiu - iar Safari, pentru un site neadăugat pe ecranul principal, după 7 zile fără vizită. Poate fi descărcat din nou.',
   'od.noSpace':
@@ -740,6 +749,8 @@ const ro: Catalog = {
     'Ștergeți {model} ({size}) de pe acest dispozitiv? Imaginile pe acest dispozitiv se opresc până îl descărcați din nou - niciun furnizor nu preia.',
   'od.deleteAskSpeech':
     'Ștergeți {model} ({size}) de pe acest dispozitiv? Vocile dvs. de pe acest dispozitiv nu mai citesc până îl descărcați din nou; citește vocea dispozitivului.',
+  'od.deleteAskReader':
+    'Ștergi {model} ({size}) de pe acest dispozitiv? Nu mai citește cu voce tare până nu îl descarci din nou; în locul lui citește vocea dispozitivului.',
   'od.cloneFailed': 'vocea dvs. pe acest dispozitiv nu a putut citi (poate lipsește memoria)',
   'od.errMissing':
     'Mesajul vocal nu a putut fi transcris: modelul nu e pe acest dispozitiv (descarcă-l din Setări → Voce).',

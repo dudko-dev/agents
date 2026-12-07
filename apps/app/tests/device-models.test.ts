@@ -208,6 +208,10 @@ describe('the catalogue', () => {
         // the licence's own text in DeepSeek's repository - the card names no file of its own.
         assert.equal(m.license, 'DeepSeek Model License')
         assert.equal(m.licenseUrl, 'https://github.com/deepseek-ai/Janus/blob/main/LICENSE-MODEL')
+      } else if (m.license === 'OpenRAIL-M') {
+        // Use-based restrictions (its Attachment A): said in the consent before the yes.
+        assert.equal(m.useRestrictions, true, id)
+        assert.match(m.licenseUrl, /^https:\/\/huggingface\.co\/.+\/LICENSE$/)
       } else if (m.license === 'CC-BY-4.0') {
         // Attribution: the licence's condition, said on the row, in the consent, on the terms.
         assert.match(m.attribution ?? '', /CC-BY-4\.0/)
@@ -219,7 +223,7 @@ describe('the catalogue', () => {
       // The small ones on WebAssembly at 8 bits; the ones for the graphics chip at 4 bits (32-bit
       // math: any WebGPU adapter, no `shader-f16`) - and their files are the `_q4` ones; a model
       // of parts names each part's (Janus: the prompt's embeddings at 8 bits, run on the CPU).
-      if (m.device === 'webgpu' && typeof m.dtype === 'object') {
+      if (typeof m.dtype === 'object') {
         for (const f of m.files.filter((f) => f.path.endsWith('.onnx'))) {
           const part = f.path.replace(/^onnx\//, '').replace(/(_q4f16|_q4|_quantized)?\.onnx$/, '')
           const dtype = m.dtype[part]
@@ -235,7 +239,8 @@ describe('the catalogue', () => {
             f.path,
           )
           // A part at 8 bits runs on the CPU (the WebGPU backend has no 8-bit integer kernels).
-          if (dtype === 'q8') assert.equal(m.sessions?.[part], 'wasm', part)
+          if (dtype === 'q8' && m.device === 'webgpu')
+            assert.equal(m.sessions?.[part], 'wasm', part)
           // A part of 16-bit math: the model is offered only where the adapter has `shader-f16`.
           if (dtype === 'q4f16') assert.equal(m.f16, true, `${id}: ${part} needs shader-f16`)
         }
@@ -1479,7 +1484,7 @@ describe('the choice: saved at turn-on, never changed by itself', () => {
       ui,
       /embeddings: 'od\.deleteAskSearch',\s+transcription: 'od\.deleteAskVoice',\s+image: 'od\.deleteAskImages',/,
     )
-    assert.match(ui, /t\(DELETE_ASK\[DEVICE_MODELS\[id\]\.kind\]/)
+    assert.match(ui, /t\(deleteAskOf\(DEVICE_MODELS\[id\]\)/)
     assert.match(en['od.deleteAskImages'], /no provider takes over/)
     assert.match(en['od.deleteAskSearch'], /Search by meaning turns off/)
   })

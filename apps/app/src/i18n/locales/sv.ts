@@ -334,10 +334,14 @@ const sv: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'En röst från {provider}',
   'voice.readClone': 'Din röst på den här enheten',
+  'voice.readModel': 'En röstmodell på den här enheten',
   'voice.cloneNote':
     '{voice} läser engelska på den här enheten: inget skickas. Andra språk läses av enhetens röst nedan. Första biten tar en stund.',
+  'voice.modelNote':
+    '{model} läser på den här enheten med den valda rösten: inget skickas, och det är gratis. Ett språk den inte har läses av enhetens röst nedan. Den första delen tar en stund.',
   'voice.cloneOther':
     'Din röst på den här enheten talar bara engelska: detta lästes av enhetens röst.',
+  'voice.modelOther': '{model} talar inte det här språket: enhetens röst läste upp det.',
   'voice.readSends':
     'Svarets text går till {provider} med din nyckel varje gång du trycker på Lyssna.',
   'voice.ttsModel': 'Text-till-tal-modell',
@@ -683,9 +687,13 @@ const sv: Catalog = {
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: beskrivningarna av dina bilder skickas ingenstans, och det är gratis. Den gör en kvadratisk bild på 384 × 384 pixlar på några minuter. Dess körmiljö ({runtime}) kommer från den här webbplatsen. Bilden den gör går vidare som vilken bild som helst: till chattens modell, om den läser bilder.',
   'od.consentSpeech':
     '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här, på grafikkretsen: ditt klipp och texten den läser skickas ingenstans, och det är gratis. Den talar bara engelska. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
+  'od.consentReader':
+    '{size} från Hugging Face (huggingface.co), sparas i den här webbläsaren på den här enheten. Den körs här: texten den läser skickas ingenstans, och det är gratis. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
   'od.license': 'Licens: {license}.',
   'od.imageLicence':
     '{license}: all laglig användning, även kommersiell, men inte den användning som bilaga A förbjuder - bland annat militär användning, att skada minderåriga, trakasserier, desinformation och diskriminering.',
+  'od.ttsLicence':
+    '{license}: all laglig användning, även kommersiell, men inte de användningar som dess bilaga A förbjuder - bland annat att skada minderåriga, desinformation, trakasserier, att utge sig för någon utan samtycke och att utge talet för att inte vara maskingjort.',
   'od.heavy':
     'En stor modell för den här enheten: på en iPhone, eller en enhet med lite minne, kan webbläsaren stänga fliken medan den körs. Prova den först på något kort.',
   'od.download': 'Hämta ({size})',
@@ -723,6 +731,7 @@ const sv: Catalog = {
   'od.sttNoteAuto':
     'Din röst blir text med {model} på den här enheten: inspelningen skickas inte, och det är gratis; texten går sedan till chattens modell som allt du skriver. {model} känner själv igen språket, bland dem som dess rad listar.',
   'od.sttMore': 'Andra modeller för tal till text',
+  'od.ttsMore': 'Röstmodeller på den här enheten',
   'od.mayEvict':
     'Webbläsaren kan ta bort den när enheten får ont om utrymme - och Safari, för en webbplats som inte lagts till på hemskärmen, efter 7 dagar utan besök. Den kan hämtas igen.',
   'od.noSpace':
@@ -735,6 +744,8 @@ const sv: Catalog = {
     'Radera {model} ({size}) från den här enheten? Bilder på den här enheten stannar tills du laddar ned den igen - ingen leverantör tar över.',
   'od.deleteAskSpeech':
     'Radera {model} ({size}) från den här enheten? Dina röster på den här enheten slutar läsa tills du laddar ned den igen; enhetens röst läser i stället.',
+  'od.deleteAskReader':
+    'Ta bort {model} ({size}) från den här enheten? Den slutar läsa upp tills du laddar ned den igen; enhetens röst läser i stället.',
   'od.cloneFailed':
     'din röst på den här enheten kunde inte läsa det (enheten har kanske för lite minne)',
   'od.errMissing':

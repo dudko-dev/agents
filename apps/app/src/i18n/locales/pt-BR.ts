@@ -339,10 +339,14 @@ const ptBR: Catalog = {
   'voice.online': 'on-line',
   'voice.readProvider': 'Uma voz de {provider}',
   'voice.readClone': 'Sua voz neste dispositivo',
+  'voice.readModel': 'Um modelo de voz neste dispositivo',
   'voice.cloneNote':
     '{voice} lê em inglês neste dispositivo: nada é enviado. Os outros idiomas são lidos pela voz do dispositivo, abaixo. O primeiro trecho demora um pouco.',
+  'voice.modelNote':
+    '{model} lê neste dispositivo com a voz escolhida: nada é enviado, e é grátis. Um idioma que ele não tem é lido pela voz do dispositivo abaixo. O primeiro trecho demora um pouco.',
   'voice.cloneOther':
     'Sua voz neste dispositivo fala só inglês: isto foi lido pela voz do dispositivo.',
+  'voice.modelOther': '{model} não fala este idioma: foi lido pela voz do dispositivo.',
   'voice.readSends':
     'O texto da resposta vai para {provider} com a sua chave cada vez que você toca em Ouvir.',
   'voice.ttsModel': 'Modelo de texto para fala',
@@ -690,9 +694,13 @@ const ptBR: Catalog = {
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Roda aqui, no chip gráfico: as descrições das suas imagens não são enviadas a lugar nenhum, e é grátis. Cria uma imagem quadrada de 384 × 384 pixels em alguns minutos. Seu ambiente de execução ({runtime}) vem deste site. A imagem criada segue como qualquer imagem: para o modelo do chat, se ele lê imagens.',
   'od.consentSpeech':
     '{size} do Hugging Face (huggingface.co), guardado neste navegador neste dispositivo. Roda aqui, no chip gráfico: seu clipe e o texto que ele lê não são enviados a lugar nenhum, e é grátis. Fala só inglês. Seu ambiente de execução ({runtime}) vem deste site.',
+  'od.consentReader':
+    '{size} do Hugging Face (huggingface.co), guardados neste navegador neste dispositivo. Funciona aqui: o texto que ele lê não é enviado a lugar nenhum, e é grátis. O ambiente de execução ({runtime}) vem deste site.',
   'od.license': 'Licença: {license}.',
   'od.imageLicence':
     '{license}: qualquer uso lícito, inclusive comercial, mas não os usos que o Anexo A proíbe - entre eles uso militar, prejudicar menores, assédio, desinformação e discriminação.',
+  'od.ttsLicence':
+    '{license}: qualquer uso lícito, comercial também, mas não os usos que seu Anexo A proíbe - entre eles prejudicar menores, desinformação, assédio, se passar por alguém sem consentimento e apresentar sua fala como não gerada por máquina.',
   'od.heavy':
     'Um modelo grande para este dispositivo: em um iPhone, ou um aparelho com pouca memória, o navegador pode fechar a aba enquanto ele roda. Teste primeiro com algo curto.',
   'od.download': 'Baixar ({size})',
@@ -731,6 +739,7 @@ const ptBR: Catalog = {
   'od.sttNoteAuto':
     'Sua voz é transformada em texto pelo {model} neste dispositivo: a gravação não é enviada e é grátis; depois o texto vai para o modelo da conversa como tudo o que você digita. {model} identifica o idioma sozinho, entre os listados na sua linha.',
   'od.sttMore': 'Outros modelos de voz para texto',
+  'od.ttsMore': 'Modelos de voz neste dispositivo',
   'od.mayEvict':
     'O navegador pode removê-lo quando o dispositivo ficar sem espaço - e o Safari, para um site que não está na tela de início, após 7 dias sem visita. Ele pode ser baixado de novo.',
   'od.noSpace':
@@ -743,6 +752,8 @@ const ptBR: Catalog = {
     'Excluir {model} ({size}) deste dispositivo? As imagens neste dispositivo param até você baixá-lo de novo - nenhum provedor assume.',
   'od.deleteAskSpeech':
     'Excluir {model} ({size}) deste dispositivo? Suas vozes neste dispositivo param de ler até você baixá-lo de novo; a voz do dispositivo lê no lugar.',
+  'od.deleteAskReader':
+    'Excluir {model} ({size}) deste dispositivo? Ele para de ler em voz alta até você baixá-lo de novo; a voz do dispositivo lê no lugar.',
   'od.cloneFailed': 'sua voz neste dispositivo não conseguiu ler isso (talvez falte memória)',
   'od.errMissing':
     'Não foi possível transcrever a mensagem de voz: o modelo não está neste dispositivo (baixe-o em Configurações → Voz).',

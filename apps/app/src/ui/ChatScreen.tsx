@@ -1,7 +1,17 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { speakOnDevice, stopDeviceImage, useDeviceImageProgress } from '../device-models/client.ts'
+import {
+  sayOnDevice,
+  speakOnDevice,
+  stopDeviceImage,
+  useDeviceImageProgress,
+} from '../device-models/client.ts'
 import { deviceClip } from '../voice-clone/device-voices.ts'
-import { DEVICE_MODELS, DEVICE_SPEECH_MODEL, speakBoundMs } from '../device-models/models.ts'
+import {
+  DEVICE_MODELS,
+  DEVICE_SPEECH_MODEL,
+  sayBoundMs,
+  speakBoundMs,
+} from '../device-models/models.ts'
 import type {
   ComposerModelOption,
   McpAppsConnectionLike,
@@ -16,13 +26,16 @@ import {
   createAudioSpeaker,
   createBrowserSpeaker,
   createRecordingRecognizer,
+  languageOfText,
 } from '@dudko.dev/agent-web-react'
 import { Markdown, isMarkdownPath } from '@dudko.dev/agent-web-react/markdown'
 import type { McpElicitationResult, PendingElicitation } from '@dudko.dev/agent-web-react/mcp'
 import { APP_SANDBOX } from '../mcp/app-sandbox.ts'
 import {
   byCloneLanguage,
+  byModelLanguage,
   synthesizeOnDeviceWith,
+  synthesizeWithModel,
   synthesizeWith,
   transcribeWith,
   withReadFallback,
@@ -646,7 +659,32 @@ export const ChatScreen = ({
                 locale,
                 () => setReadOther(true),
               )
-            : createBrowserSpeaker({ voice: reading.voice }),
+            : reading.engine === 'model'
+              ? // A model on this device in one of its own voices; a language it lacks, the
+                // device's voice.
+                byModelLanguage(
+                  reading.model,
+                  createAudioSpeaker({
+                    synthesize: synthesizeWithModel({
+                      t,
+                      language: (text) =>
+                        languageOfText(text, [locale])?.toLowerCase().split(/[-_]/)[0],
+                      say: (text, language, signal) =>
+                        sayOnDevice(
+                          reading.model,
+                          text,
+                          reading.voice,
+                          language,
+                          signal,
+                          sayBoundMs(text.length),
+                        ),
+                    }),
+                  }),
+                  createBrowserSpeaker({ voice: reading.deviceVoice }),
+                  locale,
+                  () => setReadOther(true),
+                )
+              : createBrowserSpeaker({ voice: reading.voice }),
     [reading, t, locale],
   )
   const [readOther, setReadOther] = useState(false)
@@ -944,7 +982,11 @@ export const ChatScreen = ({
             {readOther && (
               <p className="notice notice--bar" role="status" data-testid="read-other-language">
                 <InfoIcon />
-                <span>{t('voice.cloneOther')}</span>
+                <span>
+                  {reading?.engine === 'model'
+                    ? t('voice.modelOther', { model: DEVICE_MODELS[reading.model].label })
+                    : t('voice.cloneOther')}
+                </span>
                 <button
                   type="button"
                   className="btn btn--small"

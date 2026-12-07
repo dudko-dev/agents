@@ -340,10 +340,14 @@ const ca: Catalog = {
   'voice.online': 'en línia',
   'voice.readProvider': 'Una veu de {provider}',
   'voice.readClone': 'La vostra veu en aquest dispositiu',
+  'voice.readModel': 'Un model de veu en aquest dispositiu',
   'voice.cloneNote':
     '{voice} llegeix en anglès en aquest dispositiu: no s’envia res. Els altres idiomes els llegeix la veu del dispositiu, a sota. La primera part triga una estona.',
+  'voice.modelNote':
+    '{model} llegeix en aquest dispositiu amb la veu triada: no s’envia res i és gratuït. Un idioma que no té el llegeix la veu del dispositiu de sota. El primer fragment triga una mica.',
   'voice.cloneOther':
     'La vostra veu en aquest dispositiu només parla anglès: això ho ha llegit la veu del dispositiu.',
+  'voice.modelOther': '{model} no parla aquest idioma: l’ha llegit la veu del dispositiu.',
   'voice.readSends':
     'El text de la resposta va a {provider} amb la vostra clau cada vegada que premeu Escolta.',
   'voice.ttsModel': 'Model de text a veu',
@@ -694,9 +698,13 @@ const ca: Catalog = {
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 384 × 384 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
   'od.consentSpeech':
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: el vostre clip i el text que llegeix no s’envien enlloc, i és gratuït. Només parla anglès. El seu entorn d’execució ({runtime}) ve d’aquest lloc.',
+  'od.consentReader':
+    '{size} de Hugging Face (huggingface.co), desats en aquest navegador d’aquest dispositiu. Funciona aquí: el text que llegeix no s’envia enlloc i és gratuït. L’entorn d’execució ({runtime}) ve d’aquest lloc.',
   'od.license': 'Llicència: {license}.',
   'od.imageLicence':
     '{license}: qualsevol ús lícit, també comercial, però no els usos que prohibeix el seu annex A, entre ells l’ús militar, fer mal a menors, l’assetjament, la desinformació i la discriminació.',
+  'od.ttsLicence':
+    '{license}: qualsevol ús lícit, també comercial, però no els que prohibeix el seu annex A - entre d’altres, perjudicar menors, la desinformació, l’assetjament, fer-se passar per algú sense el seu consentiment i fer passar la seva veu per no generada per una màquina.',
   'od.heavy':
     'Un model gran per a aquest dispositiu: en un iPhone, o un dispositiu amb poca memòria, el navegador pot tancar la pestanya mentre funciona. Proveu-lo primer amb alguna cosa curta.',
   'od.download': 'Baixa ({size})',
@@ -735,6 +743,7 @@ const ca: Catalog = {
   'od.sttNoteAuto':
     '{model} converteix la vostra veu en text en aquest dispositiu: la gravació no s’envia i és gratuït; després el text va al model del xat com tot el que escriviu. {model} detecta l’idioma tot sol, entre els que indica la seva fila.',
   'od.sttMore': 'Altres models de veu a text',
+  'od.ttsMore': 'Models de veu en aquest dispositiu',
   'od.mayEvict':
     'El navegador el pot eliminar quan el dispositiu es quedi sense espai - i Safari, per a un lloc que no és a la pantalla d’inici, després de 7 dies sense visites. Es pot tornar a baixar.',
   'od.noSpace':
@@ -747,6 +756,8 @@ const ca: Catalog = {
     'Voleu suprimir {model} ({size}) d’aquest dispositiu? Les imatges en aquest dispositiu s’aturen fins que el torneu a baixar; cap proveïdor no en pren el relleu.',
   'od.deleteAskSpeech':
     'Voleu suprimir {model} ({size}) d’aquest dispositiu? Les vostres veus en aquest dispositiu deixen de llegir fins que el torneu a baixar; en llegeix la veu del dispositiu.',
+  'od.deleteAskReader':
+    'Voleu suprimir {model} ({size}) d’aquest dispositiu? Deixa de llegir en veu alta fins que el torneu a baixar; en el seu lloc llegeix la veu del dispositiu.',
   'od.cloneFailed':
     'la vostra veu en aquest dispositiu no ho ha pogut llegir (potser falta memòria)',
   'od.errMissing':

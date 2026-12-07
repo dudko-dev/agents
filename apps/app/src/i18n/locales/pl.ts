@@ -337,10 +337,14 @@ const pl: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'Głos {provider}',
   'voice.readClone': 'Twój głos na tym urządzeniu',
+  'voice.readModel': 'Model głosu na tym urządzeniu',
   'voice.cloneNote':
     '{voice} czyta po angielsku na tym urządzeniu: nic nie jest wysyłane. Inne języki czyta głos urządzenia poniżej. Pierwszy fragment trwa chwilę.',
+  'voice.modelNote':
+    '{model} czyta na tym urządzeniu wybranym głosem: nic nie jest wysyłane i jest to bezpłatne. Język, którego nie ma, czyta głos urządzenia poniżej. Pierwszy fragment chwilę trwa.',
   'voice.cloneOther':
     'Twój głos na tym urządzeniu mówi tylko po angielsku: to przeczytał głos urządzenia.',
+  'voice.modelOther': '{model} nie mówi w tym języku: przeczytał to głos urządzenia.',
   'voice.readSends':
     'Tekst odpowiedzi trafia do {provider} z Twoim kluczem za każdym razem, gdy naciśniesz Posłuchaj.',
   'voice.ttsModel': 'Model tekstu na mowę',
@@ -687,9 +691,13 @@ const pl: Catalog = {
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz 384 × 384 piksele. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny. Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: twoje nagranie i czytany tekst nie są nigdzie wysyłane i to nic nie kosztuje. Mówi tylko po angielsku. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
+  'od.consentReader':
+    '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: czytany tekst nie jest nigdzie wysyłany i jest to bezpłatne. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.license': 'Licencja: {license}.',
   'od.imageLicence':
     '{license}: każde zgodne z prawem użycie, także komercyjne, ale nie użycia zakazane w jego załączniku A - wśród nich użycie wojskowe, krzywdzenie nieletnich, nękanie, dezinformacja i dyskryminacja.',
+  'od.ttsLicence':
+    '{license}: każde zgodne z prawem użycie, także komercyjne, ale nie te, których zakazuje jego załącznik A - m.in. krzywdzenie nieletnich, dezinformacja, nękanie, podszywanie się pod kogoś bez jego zgody i przedstawianie jego mowy jako niewygenerowanej maszynowo.',
   'od.heavy':
     'Duży model dla tego urządzenia: na iPhonie lub urządzeniu z małą pamięcią przeglądarka może zamknąć kartę podczas jego działania. Najpierw wypróbuj go na czymś krótkim.',
   'od.download': 'Pobierz ({size})',
@@ -727,6 +735,7 @@ const pl: Catalog = {
   'od.sttNoteAuto':
     'Twój głos zamienia na tekst {model} na tym urządzeniu: nagranie nie jest wysyłane i jest to bezpłatne; tekst trafia potem do modelu czatu jak wszystko, co wpisujesz. {model} sam rozpoznaje język spośród wymienionych w jego wierszu.',
   'od.sttMore': 'Inne modele zamiany mowy na tekst',
+  'od.ttsMore': 'Modele głosu na tym urządzeniu',
   'od.mayEvict':
     'Przeglądarka może go usunąć, gdy na urządzeniu zabraknie miejsca - a Safari, dla witryny niedodanej do ekranu początkowego, po 7 dniach bez odwiedzin. Można go pobrać ponownie.',
   'od.noSpace':
@@ -739,6 +748,8 @@ const pl: Catalog = {
     'Usunąć {model} ({size}) z tego urządzenia? Obrazy na tym urządzeniu przestaną powstawać, dopóki nie pobierzesz go ponownie - żaden dostawca go nie zastąpi.',
   'od.deleteAskSpeech':
     'Usunąć {model} ({size}) z tego urządzenia? Twoje głosy na tym urządzeniu przestaną czytać, dopóki nie pobierzesz go ponownie; zamiast nich czyta głos urządzenia.',
+  'od.deleteAskReader':
+    'Usunąć {model} ({size}) z tego urządzenia? Przestanie czytać na głos, dopóki nie pobierzesz go ponownie; zamiast niego czyta głos urządzenia.',
   'od.cloneFailed': 'twój głos na tym urządzeniu nie mógł tego przeczytać (może brakować pamięci)',
   'od.errMissing':
     'Nie udało się przetranskrybować wiadomości głosowej: modelu nie ma na tym urządzeniu (pobierz go w Ustawienia → Głos).',

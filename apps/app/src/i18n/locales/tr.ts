@@ -327,9 +327,13 @@ const tr: Catalog = {
   'voice.online': 'çevrimiçi',
   'voice.readProvider': '{provider} sesi',
   'voice.readClone': 'Bu cihazdaki sesiniz',
+  'voice.readModel': 'Bu cihazda bir ses modeli',
   'voice.cloneNote':
     '{voice} bu cihazda İngilizce okur: hiçbir şey gönderilmez. Diğer dilleri aşağıdaki cihaz sesi okur. İlk parça biraz sürer.',
+  'voice.modelNote':
+    '{model} bu cihazda seçilen sesle okur: hiçbir şey gönderilmez ve ücretsizdir. Bilmediği bir dili aşağıdaki cihaz sesi okur. İlk parça biraz sürer.',
   'voice.cloneOther': 'Bu cihazdaki sesiniz yalnızca İngilizce konuşur: bunu cihazın sesi okudu.',
+  'voice.modelOther': '{model} bu dili konuşmuyor: cihazın sesi okudu.',
   'voice.readSends':
     'Dinle’ye her bastığınızda yanıtın metni anahtarınızla {provider} sağlayıcısına gider.',
   'voice.ttsModel': 'Metinden konuşmaya modeli',
@@ -677,9 +681,13 @@ const tr: Catalog = {
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 384 × 384 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
   'od.consentSpeech':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: kaydınız ve okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Yalnızca İngilizce konuşur. Çalışma ortamı ({runtime}) bu siteden gelir.',
+  'od.consentReader':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.license': 'Lisans: {license}.',
   'od.imageLicence':
     '{license}: ticari dahil her türlü yasal kullanım; ancak Ek A’nın yasakladığı kullanımlar hariç - aralarında askerî kullanım, reşit olmayanlara zarar, taciz, dezenformasyon ve ayrımcılık var.',
+  'od.ttsLicence':
+    '{license}: ticari dahil her yasal kullanım, ancak Ek A’nın yasakladıkları değil - aralarında reşit olmayanlara zarar vermek, dezenformasyon, taciz, birinin rızası olmadan onun kimliğine bürünmek ve ürettiği konuşmayı makine üretimi değilmiş gibi göstermek var.',
   'od.heavy':
     'Bu cihaz için büyük bir model: iPhone’da ya da belleği az bir cihazda tarayıcı, model çalışırken sekmeyi kapatabilir. Önce kısa bir şeyle deneyin.',
   'od.download': 'İndir ({size})',
@@ -717,6 +725,7 @@ const tr: Catalog = {
   'od.sttNoteAuto':
     'Sesinizi bu cihazda {model} metne çevirir: kayıt gönderilmez ve ücretsizdir; metin ardından yazdığınız her şey gibi sohbetin modeline gider. {model} dili kendisi bulur; satırında sayılanlar arasından.',
   'od.sttMore': 'Diğer konuşmadan metne modelleri',
+  'od.ttsMore': 'Bu cihazdaki ses modelleri',
   'od.mayEvict':
     'Cihazda yer azaldığında tarayıcı onu kaldırabilir - Safari ise Ana Ekran’a eklenmemiş bir site için 7 gün ziyaret edilmezse. Yeniden indirilebilir.',
   'od.noSpace':
@@ -729,6 +738,8 @@ const tr: Catalog = {
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki görseller, onu yeniden indirene kadar durur - hiçbir sağlayıcı yerine geçmez.',
   'od.deleteAskSpeech':
     '{model} ({size}) bu cihazdan silinsin mi? Bu cihazdaki sesleriniz, onu yeniden indirene kadar okumaz; yerine cihazın sesi okur.',
+  'od.deleteAskReader':
+    '{model} ({size}) bu cihazdan silinsin mi? Yeniden indirene kadar sesli okumayı bırakır; onun yerine cihazın sesi okur.',
   'od.cloneFailed': 'bu cihazdaki sesiniz bunu okuyamadı (cihazın belleği yetmiyor olabilir)',
   'od.errMissing':
     'Sesli mesajın dökümü çıkarılamadı: model bu cihazda değil (Ayarlar → Ses bölümünden indirin).',

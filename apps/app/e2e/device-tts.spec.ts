@@ -1,0 +1,220 @@
+import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import type { BrowserContext, Page } from '@playwright/test'
+import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
+import { formatBytes } from '../src/i18n/format.ts'
+import { DEVICE_MODELS, modelBytes, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
+import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { expect, test } from './test.ts'
+
+/**
+ * Reading aloud with a model on this device in a voice of its own (Supertonic 3), in "Models on
+ * this device" and Settings → Voice: its row (31 languages, the licence), the consent with the use
+ * restrictions of OpenRAIL-M, nothing fetched before the yes; once downloaded, "A voice model on
+ * this device" in "Read by", its voices, the note. Downloads are of STAND-INS through the same
+ * seam as the speech-to-text spec; nothing runs them - the adapter ran on the real runtime in Node
+ * (`tests/device-tts.test.ts`). `T0_RENDERS=<dir>` writes the renders (`t0-tts-*`).
+ *
+ * (The speech-to-text models of the T0 wave in "Models on this device" and Settings → Voice, over
+ * the BUILT app: every one a row of its own with its languages ("English only" or the list), its
+ * licence (Parakeet's CC-BY attribution on the row and in the consent), its graphics memory where
+ * it is heavy; the ones for the graphics chip only where WebGPU gives an adapter, Granite only with
+ * `shader-f16`, the heaviest only where the browser says the memory; nothing fetched before the
+ * yes; Voice's picker lists the models ON the device, the others in the list under it.
+ *
+ * Downloads are of STAND-INS: a few bytes per file, which the test's seam (`stubCatalogue`, as
+ * `device-models.spec.ts`' `fixtureCatalogue`) writes into the catalogue this browser is served -
+ * the real guards check them. Nothing runs them: the adapters themselves ran on the real runtime
+ * in Node (`tests/device-stt.test.ts` says which). `T0_RENDERS=<dir>` writes the renders, dark,
+ * at 1280 / 390 / 320 px.
+ */
+
+const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium'
+test.use({
+  launchOptions: {
+    ...(existsSync(PREINSTALLED_CHROMIUM) ? { executablePath: PREINSTALLED_CHROMIUM } : {}),
+  },
+  colorScheme: 'dark',
+  serviceWorkers: 'block',
+  locale: 'en-US',
+  ...(process.env.T0_RENDERS ? { deviceScaleFactor: 2 } : {}),
+})
+
+const RENDERS = process.env.T0_RENDERS
+const STUBBED = ['supertonic-3'] as const
+const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
+const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
+const stubSize = (id: (typeof STUBBED)[number]) =>
+  DEVICE_MODELS[id].files.reduce((n, f) => n + stub(f.path).byteLength, 0)
+
+/** The test's seam: the two models' catalogue entries given the stand-ins' sizes and hashes. */
+const stubCatalogue = async (context: BrowserContext) => {
+  const swaps = STUBBED.flatMap((id) =>
+    DEVICE_MODELS[id].files.map((f) => ({
+      from: new RegExp(`bytes:(?:0x[0-9a-f]+|\\d+),sha256:([\`'"])${f.sha256}\\1`, 'g'),
+      bytes: stub(f.path).byteLength,
+      hash: sha256(stub(f.path)),
+    })),
+  )
+  await context.route(/\/app\/assets\/[^/?#]+\.js$/, async (route) => {
+    try {
+      const res = await route.fetch()
+      let text = await res.text()
+      for (const s of swaps)
+        text = text.replace(s.from, (_m, q: string) => `bytes:${s.bytes},sha256:${q}${s.hash}${q}`)
+      await route.fulfill({ response: res, body: text })
+    } catch {
+      /* the page went away meanwhile */
+    }
+  })
+}
+
+/** Hugging Face, as the stand-ins: every request recorded. */
+const hub = async (context: BrowserContext) => {
+  const files = new Map(
+    STUBBED.flatMap((id) =>
+      DEVICE_MODELS[id].files.map((f) => [modelFileUrl(id, f.path), stub(f.path)] as const),
+    ),
+  )
+  const requests: string[] = []
+  await context.route(/^https:\/\/([\w-]+\.)*(huggingface\.co|hf\.co)\//, async (route) => {
+    const url = route.request().url()
+    requests.push(url)
+    const body = files.get(url)
+    try {
+      await route.fulfill(
+        body
+          ? {
+              status: 200,
+              body: Buffer.from(body),
+              headers: { 'access-control-allow-origin': '*' },
+            }
+          : { status: 404, body: 'not here' },
+      )
+    } catch {
+      /* the page went away meanwhile */
+    }
+  })
+  return requests
+}
+
+/** A fake WebGPU adapter (and the device's memory as the browser says it - `null`: unsaid). */
+const fakeGpu = (page: Page, { f16 = true, memory = 8 as number | null } = {}) =>
+  page.addInitScript(
+    ({ f16, memory, limits }) => {
+      const adapter = {
+        features: new Set(f16 ? ['shader-f16'] : []),
+        limits: { ...limits, maxBufferSize: 4 * 1024 ** 3 },
+      }
+      Object.defineProperty(Navigator.prototype, 'gpu', {
+        get: () => ({ requestAdapter: async () => adapter }),
+        configurable: true,
+      })
+      Object.defineProperty(Navigator.prototype, 'deviceMemory', {
+        get: () => memory ?? undefined,
+        configurable: true,
+      })
+    },
+    { f16, memory, limits: { ...WEBLLM_MIN_LIMITS } },
+  )
+
+const script = (c: GeminiCall) =>
+  c.stage === 'planner'
+    ? plan('Answer')
+    : c.stage === 'replanner'
+      ? { text: JSON.stringify({ decision: 'continue', reason: 'ok' }) }
+      : { text: 'ok' }
+
+const startVoice = async (page: Page) => {
+  await mockGemini(page, script)
+  await page.goto('./')
+  await connectGoogle(page)
+  await page.getByRole('button', { name: 'Start chatting' }).click()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Voice' }).click()
+  await page.getByTestId('stt-engine').getByLabel('On this device').check()
+}
+
+const render = async (page: Page, name: string, testId: string, fullPage = false) => {
+  if (!RENDERS) return
+  mkdirSync(RENDERS, { recursive: true })
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.getByTestId(testId).first().scrollIntoViewIfNeeded()
+    expect(await sidewaysScroll(page), `${name} at ${width}px`).toBeLessThanOrEqual(0)
+    await page.screenshot({ path: join(RENDERS, `t0-tts-${name}-${width}.png`), fullPage })
+  }
+  await page.setViewportSize({ width: 1280, height: 900 })
+}
+
+test('Supertonic 3: its row and consent (the use restrictions), nothing before the yes; downloaded, it reads aloud in a voice of its own', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  // Read aloud by the device's voice until a voice model is here: no "voice model" choice yet.
+  await expect(page.locator('input[name="read-engine"][value="model"]')).toHaveCount(0)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-supertonic-3')
+  await expect(row).toContainText('Supertonic 3')
+  await expect(row).toContainText('Languages: English, Korean, Japanese')
+  await expect(row).toContainText('OpenRAIL-M')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('supertonic-3')))
+  await expect(consent).toContainText('the text it reads is not sent anywhere')
+  await expect(consent.getByTestId('device-use-restrictions')).toContainText(
+    'impersonating someone without their consent',
+  )
+  expect(requests).toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('supertonic-3').sort())
+
+  // Now it is offered: chosen, its voices and its note.
+  const choice = page.locator('input[name="read-engine"][value="model"]')
+  await expect(choice).toHaveCount(1)
+  await choice.check()
+  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  const voices = page.getByTestId('read-model-voice')
+  await expect(voices.locator('option')).toHaveCount(10)
+  await voices.selectOption('M2')
+  await expect(voices).toHaveValue('M2')
+  await expect(page.getByTestId('read-model-note')).toContainText(
+    'Supertonic 3 reads on this device in the voice chosen',
+  )
+  await render(page, 'voice', 'voice', true)
+  // Kept across a reload (the setting), still only while the model is here.
+  await page.reload()
+  await page.getByRole('button', { name: 'Settings' }).click()
+  await page.getByRole('tab', { name: 'Voice' }).click()
+  await expect(page.locator('input[name="read-engine"][value="model"]')).toBeChecked()
+  await expect(page.getByTestId('read-model-voice')).toHaveValue('M2')
+})
+
+test('Models on this device: the Text to speech group lists Supertonic 3 (renders)', async ({
+  page,
+  context,
+}) => {
+  await context.route(/^https:\/\/([\w-]+\.)*(huggingface\.co|hf\.co)\//, () => {
+    /* never answered */
+  })
+  await fakeGpu(page)
+  await page.goto('./')
+  await page.getByRole('button', { name: /^Chat on this device/ }).click()
+  const group = page.getByTestId('device-group-text-to-speech')
+  await expect(group.getByTestId('device-model-supertonic-3')).toContainText('OpenRAIL-M')
+  await render(page, 'screen', 'device-group-text-to-speech')
+  // Its consent with the real size, the use restrictions before the yes.
+  const row = group.getByTestId('device-model-supertonic-3')
+  await row.getByTestId('device-download').click()
+  await expect(row.getByTestId('device-consent')).toContainText(
+    formatBytes('en-US', modelBytes('supertonic-3')),
+  )
+  await expect(row.getByTestId('device-use-restrictions')).toBeVisible()
+  await render(page, 'consent', 'device-group-text-to-speech')
+})

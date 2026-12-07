@@ -350,10 +350,14 @@ export const en = {
   'voice.online': 'online',
   'voice.readProvider': 'A voice of {provider}',
   'voice.readClone': 'Your voice on this device',
+  'voice.readModel': 'A voice model on this device',
   'voice.cloneNote':
     '{voice} reads English on this device: nothing is sent. Other languages are read by the device’s voice below. The first piece takes a while.',
+  'voice.modelNote':
+    '{model} reads on this device in the voice chosen: nothing is sent, and it is free. A language it does not have is read by the device’s voice below. The first piece takes a while.',
   'voice.cloneOther':
     'Your voice on this device speaks English only: this was read by the device’s voice.',
+  'voice.modelOther': '{model} does not speak this language: it was read by the device’s voice.',
   'voice.readSends':
     "The answer's text goes to {provider} with your key each time you press Listen.",
   'voice.ttsModel': 'Text-to-speech model',
@@ -700,9 +704,13 @@ export const en = {
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: the descriptions of your pictures are not sent anywhere for it, and it is free. It makes a square picture of 384 × 384 pixels in a few minutes. Its runtime ({runtime}) comes from this site. The picture it makes goes on like any picture: to the chat’s model, when it reads pictures.',
   'od.consentSpeech':
     '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here, on the graphics chip: your clip and the text it reads are not sent anywhere for it, and it is free. It speaks English only. Its runtime ({runtime}) comes from this site.',
+  'od.consentReader':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: the text it reads is not sent anywhere for it, and it is free. Its runtime ({runtime}) comes from this site.',
   'od.license': 'Licence: {license}.',
   'od.imageLicence':
     '{license}: any lawful use, commercial too, but not the uses its Attachment A forbids - among them military use, harming minors, harassment, disinformation and discrimination.',
+  'od.ttsLicence':
+    '{license}: any lawful use, commercial too, but not the uses its Attachment A forbids - among them harming minors, disinformation, harassment, impersonating someone without their consent, and passing its speech off as not machine-made.',
   'od.heavy':
     'A big model for this device: on an iPhone, or a device with little memory, the browser may close the tab while it runs. Try it on something short first.',
   'od.download': 'Download ({size})',
@@ -740,6 +748,7 @@ export const en = {
   'od.sttNoteAuto':
     'Your voice is turned into text by {model} on this device: the recording is not sent, and it is free; the text then goes to the chat’s model like anything you type. {model} finds the language by itself, among those its row lists.',
   'od.sttMore': 'Other models of speech to text',
+  'od.ttsMore': 'Voice models on this device',
   'od.mayEvict':
     'The browser may remove it when the device runs short of space - and Safari, for a site not added to the Home Screen, after 7 days without a visit. It can be downloaded again.',
   'od.noSpace':
@@ -752,6 +761,8 @@ export const en = {
     'Delete {model} ({size}) from this device? Pictures on this device stop until you download it again - no provider takes over.',
   'od.deleteAskSpeech':
     'Delete {model} ({size}) from this device? Your voices on this device stop reading until you download it again; the device’s voice reads instead.',
+  'od.deleteAskReader':
+    'Delete {model} ({size}) from this device? It stops reading aloud until you download it again; the device’s voice reads instead.',
   'od.cloneFailed':
     'your voice on this device could not read it (the device may be short of memory)',
   'od.errMissing':

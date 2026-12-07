@@ -24,6 +24,7 @@ import {
 import {
   DEFAULT_DEVICE_STT,
   DEVICE_STT_MODELS,
+  DEVICE_TTS_MODELS,
   type DeviceModelId,
 } from '../device-models/models.ts'
 import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
@@ -64,7 +65,7 @@ export const DICTATION_ENGINES = ['provider', 'browser'] as const
 export type DictationEngine = (typeof DICTATION_ENGINES)[number]
 
 /** Who reads answers aloud: `device` - the browser's own voices (the default); `provider` - its TTS. */
-export const READ_ALOUD_ENGINES = ['device', 'provider', 'clone'] as const
+export const READ_ALOUD_ENGINES = ['device', 'provider', 'clone', 'model'] as const
 export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number]
 
 /**
@@ -190,6 +191,12 @@ export interface AppSettings {
   deviceVoices: DeviceVoice[]
   /** Which of them reads aloud (`readAloudEngine` `clone`). */
   cloneVoice?: string
+  /**
+   * The model on this device that reads aloud in voices of its own (`readAloudEngine` `model`,
+   * `DEVICE_TTS_MODELS`) and which of its voices. Added without a version: absent = none.
+   */
+  readModel?: DeviceModelId
+  readModelVoice?: string
   /**
    * Memory (Settings → Memory): the assistant knows the facts it keeps about the person in every
    * new chat, and can save and forget them (`memory/`). ON unless the person turns it off; off,
@@ -468,9 +475,18 @@ export const parseSettings = (raw: string | null): AppSettings => {
     ...(transcriptionModel ? { transcriptionModel } : {}),
     readAloud: value.readAloud !== false,
     readAloudEngine:
-      value.readAloudEngine === 'provider' || value.readAloudEngine === 'clone'
+      value.readAloudEngine === 'provider' ||
+      value.readAloudEngine === 'clone' ||
+      value.readAloudEngine === 'model'
         ? value.readAloudEngine
         : 'device',
+    ...(DEVICE_TTS_MODELS.includes(value.readModel as DeviceModelId)
+      ? { readModel: value.readModel as DeviceModelId }
+      : {}),
+    ...(typeof value.readModelVoice === 'string' &&
+    /^[A-Za-z0-9_]{1,32}$/.test(value.readModelVoice)
+      ? { readModelVoice: value.readModelVoice }
+      : {}),
     deviceVoices: parseDeviceVoices(value.deviceVoices),
     ...(typeof value.cloneVoice === 'string' && VOICE_NAME.test(value.cloneVoice)
       ? { cloneVoice: value.cloneVoice }

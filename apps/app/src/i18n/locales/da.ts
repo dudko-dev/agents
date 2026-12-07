@@ -329,10 +329,14 @@ const da: Catalog = {
   'voice.online': 'online',
   'voice.readProvider': 'En stemme fra {provider}',
   'voice.readClone': 'Din stemme på denne enhed',
+  'voice.readModel': 'En stemmemodel på denne enhed',
   'voice.cloneNote':
     '{voice} læser engelsk på denne enhed: intet sendes. Andre sprog læses af enhedens stemme nedenfor. Første stykke tager et stykke tid.',
+  'voice.modelNote':
+    '{model} læser på denne enhed med den valgte stemme: intet sendes, og det er gratis. Et sprog, den ikke har, læses af enhedens stemme nedenfor. Det første stykke tager lidt tid.',
   'voice.cloneOther':
     'Din stemme på denne enhed taler kun engelsk: dette blev læst af enhedens stemme.',
+  'voice.modelOther': '{model} taler ikke dette sprog: det blev læst af enhedens stemme.',
   'voice.readSends': 'Svarets tekst sendes til {provider} med din nøgle, hver gang du trykker Lyt.',
   'voice.ttsModel': 'Tekst-til-tale-model',
   'voice.ttsCostOpenai':
@@ -674,9 +678,13 @@ const da: Catalog = {
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: beskrivelserne af dine billeder sendes ingen steder hen, og det er gratis. Den laver et kvadratisk billede på 384 × 384 pixel på et par minutter. Dens kørselsmiljø ({runtime}) kommer fra dette websted. Billedet, den laver, går videre som ethvert billede: til chattens model, hvis den læser billeder.',
   'od.consentSpeech':
     '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her, på grafikchippen: dit klip og teksten, den læser, sendes ingen steder hen, og det er gratis. Den taler kun engelsk. Dens kørselsmiljø ({runtime}) kommer fra dette websted.',
+  'od.consentReader':
+    '{size} fra Hugging Face (huggingface.co), gemt i denne browser på denne enhed. Den kører her: teksten, den læser, sendes ingen steder hen, og det er gratis. Dens afviklingsmiljø ({runtime}) kommer fra dette websted.',
   'od.license': 'Licens: {license}.',
   'od.imageLicence':
     '{license}: enhver lovlig brug, også kommerciel, men ikke de former for brug, som bilag A forbyder - blandt andet militær brug, skade på mindreårige, chikane, desinformation og diskrimination.',
+  'od.ttsLicence':
+    '{license}: enhver lovlig brug, også kommerciel, men ikke de anvendelser, dets bilag A forbyder - blandt andet at skade mindreårige, desinformation, chikane, at udgive sig for en anden uden samtykke og at udgive dens tale for ikke maskinskabt.',
   'od.heavy':
     'En stor model til denne enhed: på en iPhone eller en enhed med lidt hukommelse kan browseren lukke fanen, mens den kører. Prøv den først på noget kort.',
   'od.download': 'Hent ({size})',
@@ -714,6 +722,7 @@ const da: Catalog = {
   'od.sttNoteAuto':
     'Din stemme gøres til tekst af {model} på denne enhed: optagelsen sendes ikke, og det er gratis; teksten går derefter til chattens model som alt, hvad du skriver. {model} finder selv sproget blandt dem, dens række nævner.',
   'od.sttMore': 'Andre modeller til tale til tekst',
+  'od.ttsMore': 'Stemmemodeller på denne enhed',
   'od.mayEvict':
     'Browseren kan fjerne den, når enheden mangler plads - og Safari, for et websted der ikke er føjet til hjemmeskærmen, efter 7 dage uden besøg. Den kan hentes igen.',
   'od.noSpace':
@@ -726,6 +735,8 @@ const da: Catalog = {
     'Slet {model} ({size}) fra denne enhed? Billeder på denne enhed stopper, indtil du henter den igen - ingen udbyder tager over.',
   'od.deleteAskSpeech':
     'Slet {model} ({size}) fra denne enhed? Dine stemmer på denne enhed holder op med at læse, til du henter den igen; enhedens stemme læser i stedet.',
+  'od.deleteAskReader':
+    'Slet {model} ({size}) fra denne enhed? Den holder op med at læse højt, indtil du henter den igen; enhedens stemme læser i stedet.',
   'od.cloneFailed':
     'din stemme på denne enhed kunne ikke læse det (enheden mangler måske hukommelse)',
   'od.errMissing':
