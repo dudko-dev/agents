@@ -529,6 +529,7 @@ const nl: Catalog = {
   'dv.title': 'Uw stem op dit apparaat',
   'dv.lead':
     'Maak een stem van een paar seconden van uw eigen opname en hoor de antwoorden ermee - hier gemaakt, op de grafische chip, door Chatterbox. De opname blijft op dit apparaat en wordt nergens heen gestuurd. Alleen Engels.',
+  'dv.model': 'Model dat de stem maakt',
   'dv.clipReady': 'Opname klaar ({size}). Die blijft op dit apparaat.',
   'dv.created': 'De stem {name} is klaar. Kies ‘{option}’ bij Voorlezen hierboven.',
   'dv.notKept': 'De stem is niet gemaakt: deze browser kon de opname niet bewaren.',

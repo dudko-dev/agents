@@ -6,12 +6,7 @@ import {
   useDeviceImageProgress,
 } from '../device-models/client.ts'
 import { deviceClip } from '../voice-clone/device-voices.ts'
-import {
-  DEVICE_MODELS,
-  DEVICE_SPEECH_MODEL,
-  sayBoundMs,
-  speakBoundMs,
-} from '../device-models/models.ts'
+import { DEVICE_MODELS, sayBoundMs, speakBoundMs } from '../device-models/models.ts'
 import type {
   ComposerModelOption,
   McpAppsConnectionLike,
@@ -646,13 +641,7 @@ export const ChatScreen = ({
                     t,
                     clip: deviceClip,
                     speak: (text, voice, signal) =>
-                      speakOnDevice(
-                        DEVICE_SPEECH_MODEL,
-                        text,
-                        voice,
-                        signal,
-                        speakBoundMs(text.length),
-                      ),
+                      speakOnDevice(reading.model, text, voice, signal, speakBoundMs(text.length)),
                   }),
                 }),
                 createBrowserSpeaker({ voice: reading.deviceVoice }),

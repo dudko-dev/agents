@@ -597,6 +597,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
 | [Whisper large v3 turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (4-bit, on the graphics chip) | Speech to text | 726.6 MB | MIT |
 | [Chatterbox](https://huggingface.co/ResembleAI/chatterbox) (on the graphics chip, English) | Your voice | 1.4 GB | MIT |
+| [Chatterbox-Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX) (Resemble AI's own ONNX, 4-bit, on the graphics chip, English) | Your voice, the lighter choice (Settings → Voice → "Model that makes the voice") | 691.3 MB | MIT |
 | [Moonshine base](https://huggingface.co/UsefulSensors/moonshine-base) (8-bit) | Speech to text, English only | 63.8 MB | MIT |
 | [Parakeet CTC 0.6B](https://huggingface.co/nvidia/parakeet-ctc-0.6b) (8-bit) | Speech to text, English only | 584.3 MB | CC-BY-4.0 (by NVIDIA; ONNX by onnx-community - said on its row and in its consent) |
 | [Cohere Transcribe 03-2026](https://huggingface.co/CohereLabs/cohere-transcribe-03-2026) (4-bit, on the graphics chip, needs about 2.5 GB of its memory) | Speech to text, 14 languages | 2 GB | Apache-2.0 |

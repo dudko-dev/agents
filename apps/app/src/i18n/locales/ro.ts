@@ -531,6 +531,7 @@ const ro: Catalog = {
   'dv.title': 'Vocea dvs. pe acest dispozitiv',
   'dv.lead':
     'Faceți o voce din câteva secunde din propriul clip și ascultați răspunsurile cu ea - făcută aici, pe cipul grafic, de Chatterbox. Clipul rămâne pe acest dispozitiv și nu este trimis nicăieri. Doar engleză.',
+  'dv.model': 'Modelul care face vocea',
   'dv.clipReady': 'Clip gata ({size}). Rămâne pe acest dispozitiv.',
   'dv.created': 'Vocea {name} e gata. Alegeți „{option}” la Citire cu voce tare, mai sus.',
   'dv.notKept': 'Vocea nu a fost făcută: acest browser nu a putut păstra clipul.',

@@ -266,6 +266,7 @@ describe('the catalogue', () => {
         'voxtral-mini-realtime',
         'janus-pro-1b',
         'chatterbox',
+        'chatterbox-turbo',
       ],
     )
     // 16-bit math only where its files are of it (Granite's embeddings and language model).

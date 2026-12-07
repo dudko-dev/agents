@@ -539,6 +539,7 @@ const qu: Catalog = {
   'dv.title': 'Kunkaykiqa kay antaypi',
   'dv.lead':
     'Wakin segundo takiykimanta huk kunkata ruway, kutichiykunatataq chaywan uyariy - kaypi ruwakun, gráfico chippi, Chatterboxwan. Takiqa kay antaypi qhepan, manataq maymanpas kachakunchu. Inglés simillapi.',
+  'dv.model': 'Kunkata ruwaq modelo',
   'dv.clipReady': 'Takiqa listum ({size}). Kay antaypim qhepan.',
   'dv.created': 'Kunka {name} listum. Hawapi «Kunkawan ñawinchay»-pi «{option}» akllay.',
   'dv.notKept': 'Kunkaqa mana ruwakunchu: kay navegadorqa mana takita waqaychayta atirqanchu.',

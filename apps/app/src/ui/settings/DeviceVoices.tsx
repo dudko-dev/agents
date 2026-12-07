@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useDeviceModel, useWebgpu } from '../../device-models/client.ts'
-import { DEVICE_SPEECH_MODEL } from '../../device-models/models.ts'
+import { DEVICE_CLONE_MODELS, DEVICE_MODELS } from '../../device-models/models.ts'
 import { formatBytes } from '../../i18n/format.ts'
 import type { MessageKey } from '../../i18n/en.ts'
 import { useI18n } from '../../i18n/react.tsx'
@@ -21,7 +21,8 @@ import { DeviceModel } from './DeviceModel.tsx'
 export function DeviceVoices({ voice }: { voice: VoiceSettings }) {
   const { t, locale } = useI18n()
   const webgpu = useWebgpu()
-  const ready = useDeviceModel(DEVICE_SPEECH_MODEL).state === 'ready'
+  const model = voice.cloneModel
+  const ready = useDeviceModel(model).state === 'ready'
   const [name, setName] = useState('')
   const [clip, setClip] = useState<Blob | undefined>()
   const [recording, setRecording] = useState(false)
@@ -104,7 +105,24 @@ export function DeviceVoices({ voice }: { voice: VoiceSettings }) {
     <div className="fields ownvoices" data-testid="device-voices">
       <h3 className="subsection-title">{t('dv.title')}</h3>
       <p className="muted small">{t('dv.lead')}</p>
-      <DeviceModel id={DEVICE_SPEECH_MODEL} />
+      {/* Each model a separate choice (the lighter Turbo, or the first); the voices are clips,
+          so either reads every voice made here. */}
+      <label className="field">
+        <span className="field__label">{t('dv.model')}</span>
+        <select
+          className="select"
+          data-testid="device-clone-model"
+          value={model}
+          onChange={(e) => voice.onCloneModel(e.target.value as typeof model)}
+        >
+          {DEVICE_CLONE_MODELS.map((id) => (
+            <option key={id} value={id}>
+              {DEVICE_MODELS[id].label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <DeviceModel key={model} id={model} />
       {ready && (
         <>
           {voice.deviceVoices.length > 0 && (

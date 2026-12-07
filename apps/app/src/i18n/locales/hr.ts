@@ -529,6 +529,7 @@ const hr: Catalog = {
   'dv.title': 'Vaš glas na ovom uređaju',
   'dv.lead':
     'Izradite glas od nekoliko sekundi vlastitog isječka i slušajte odgovore njime - izrađuje se ovdje, na grafičkom čipu, uz Chatterbox. Isječak ostaje na ovom uređaju i nikamo se ne šalje. Samo engleski.',
+  'dv.model': 'Model koji stvara glas',
   'dv.clipReady': 'Isječak je spreman ({size}). Ostaje na ovom uređaju.',
   'dv.created': 'Glas {name} je spreman. Gore pod Čitanje naglas odaberite „{option}”.',
   'dv.notKept': 'Glas nije izrađen: ovaj preglednik nije mogao spremiti isječak.',

@@ -541,6 +541,7 @@ const fr: Catalog = {
   'dv.title': 'Votre voix sur cet appareil',
   'dv.lead':
     'Créez une voix à partir de quelques secondes de votre propre extrait et écoutez les réponses avec elle - faite ici, sur la puce graphique, par Chatterbox. L’extrait est conservé sur cet appareil et n’est jamais envoyé. Anglais uniquement.',
+  'dv.model': 'Modèle qui crée la voix',
   'dv.clipReady': 'Extrait prêt ({size}). Il reste sur cet appareil.',
   'dv.created':
     'La voix {name} est prête. Choisissez « {option} » sous Lecture à voix haute, plus haut.',

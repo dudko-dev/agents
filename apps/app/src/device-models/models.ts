@@ -174,6 +174,7 @@ export const DEVICE_MODEL_IDS = [
   'voxtral-mini-realtime',
   'janus-pro-1b',
   'chatterbox',
+  'chatterbox-turbo',
   'supertonic-3',
   'kokoro-82m-en',
 ] as const
@@ -1349,6 +1350,101 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     },
     device: 'webgpu',
   },
+  /**
+   * A voice of your own ON THIS DEVICE, the lighter choice: Resemble AI's Chatterbox-Turbo
+   * (350M, English; a GPT-2 language model and a ONE-step decoder), Resemble's OWN ONNX
+   * (`ResembleAI/chatterbox-turbo-ONNX`), run by the same `ChatterboxModel` of transformers.js
+   * 4.3.2 (its config says `chatterbox`; its embeddings take the ids alone, no exaggeration) - every
+   * part at 4 bits, on the graphics chip: 691.3 MB against the first one's 1.4 GB. MIT (its card).
+   * Ran FOR REAL in Node (2026-12-06, these pinned files, onnxruntime-node's CPU): a clip of 10 s
+   * gave the speaker, 5.8 s of speech in 15 s on 4 cores, and Moonshine base transcribed it back
+   * word for word. Greedy, with its `generation_config`'s repetition penalty (1.2), as its card's
+   * example. No watermark on this path (Resemble's package adds PerTh).
+   */
+  'chatterbox-turbo': {
+    id: 'chatterbox-turbo',
+    kind: 'speech',
+    label: 'Chatterbox-Turbo',
+    repo: 'ResembleAI/chatterbox-turbo-ONNX',
+    revision: 'd21799bd0354adb85e348b8a0442a8405110a2cf',
+    license: 'MIT',
+    licenseUrl: 'https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX',
+    languages: ['en'],
+    files: [
+      {
+        path: 'config.json',
+        bytes: 1_188,
+        sha256: '6b52ed838c3bc347ef519659d82fbd35b9ee805fc7a6da92fc46bc58dfa08770',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 55,
+        sha256: '91d2e5ff0fd172d5e8ac4818ef8bcd9b9ee4f7e562831edc8cc3b3702e64f923',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 130,
+        sha256: '1c320b2eea5f45678d17d891d51c38467775091dbf26a074635ba5e98ede5950',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 3_562_272,
+        sha256: '3f04e34bea22f9144d1a19151154095bc9ce0430bf421304f5797e716288a906',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 414,
+        sha256: '0d637373c70a54c3c7202c0c12b40ff4f346c329960283f5a88031717d73c66f',
+      },
+      {
+        path: 'onnx/embed_tokens_q4.onnx',
+        bytes: 2_844,
+        sha256: 'fd6ba1d22902e8f539d3dd6d7c1c44b98ebb4c84ebbb5e47fcb826ddcf667561',
+      },
+      {
+        path: 'onnx/embed_tokens_q4.onnx_data',
+        bytes: 37_286_384,
+        sha256: 'f54a51e234b509b64c3a03bb79e1149fba7e2eba6c2d9c222f18883379e1f5d8',
+      },
+      {
+        path: 'onnx/speech_encoder_q4.onnx',
+        bytes: 1_200_346,
+        sha256: '37956c20b67bed85a0da4bc83509d67b5969a1b257d1c546516a5236a17ad71e',
+      },
+      {
+        path: 'onnx/speech_encoder_q4.onnx_data',
+        bytes: 229_560_112,
+        sha256: '58956db217c6443e49c91bdd54d7cf76b4a243f225c748b7bf746459fc27bc7d',
+      },
+      {
+        path: 'onnx/language_model_q4.onnx',
+        bytes: 274_572,
+        sha256: 'b39d03d3f8b943b9e60c6fce3fb41191dbc1df4589f913291db1e214eef669b1',
+      },
+      {
+        path: 'onnx/language_model_q4.onnx_data',
+        bytes: 204_456_572,
+        sha256: '2c029dc0acf48752473d8c74c72b5ceaaad76b9886fe106eaf2022142d5b5d5e',
+      },
+      {
+        path: 'onnx/conditional_decoder_q4.onnx',
+        bytes: 2_179_022,
+        sha256: 'dccb7a6cea3472dc7f7d070eeb70ade18e6327fb4ec61a3d62cf211bfed90ea2',
+      },
+      {
+        path: 'onnx/conditional_decoder_q4.onnx_data',
+        bytes: 246_397_384,
+        sha256: 'b5c5317e0b79a1a19dd3d5e2b2091ea06b15716716ab801a54eaeb906c6971ec',
+      },
+    ],
+    dtype: {
+      embed_tokens: 'q4',
+      speech_encoder: 'q4',
+      language_model: 'q4',
+      conditional_decoder: 'q4',
+    },
+    device: 'webgpu',
+  },
 }
 
 /** The embedding model (one is offered) and the default speech-to-text model. */
@@ -1704,8 +1800,15 @@ export const DEVICE_IMAGE_SIZE = 384
  */
 export const IMAGE_BOUND_MS = 15 * 60_000
 
-/** The voice of your own on this device (one model is offered), and what it speaks. */
+/** The voice of your own on this device: the default model, and what it speaks. */
 export const DEVICE_SPEECH_MODEL: DeviceModelId = 'chatterbox'
+/** The models that make a voice of your own from a clip, each a separate choice (English). */
+export const DEVICE_CLONE_MODELS: readonly DeviceModelId[] = ['chatterbox', 'chatterbox-turbo']
+/** The clone model a setting names - one of the list, else the default (Chatterbox). */
+export const deviceCloneModelOf = (chosen: unknown): DeviceModelId =>
+  DEVICE_CLONE_MODELS.includes(chosen as DeviceModelId)
+    ? (chosen as DeviceModelId)
+    : DEVICE_SPEECH_MODEL
 /** Chatterbox speaks English only (this checkpoint): any other language is read by the device. */
 export const CLONE_LANGUAGES: readonly string[] = ['en']
 /** Whether the cloned voice reads in the app's language (`en`, `en-GB`: yes). */

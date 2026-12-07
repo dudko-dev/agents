@@ -519,6 +519,7 @@ const tr: Catalog = {
   'dv.title': 'Bu cihazdaki sesiniz',
   'dv.lead':
     'Kendi kaydınızın birkaç saniyesinden bir ses yapın ve yanıtları onunla dinleyin - burada, grafik çipinde, Chatterbox ile yapılır. Kayıt bu cihazda kalır ve hiçbir yere gönderilmez. Yalnızca İngilizce.',
+  'dv.model': 'Sesi oluşturan model',
   'dv.clipReady': 'Kayıt hazır ({size}). Bu cihazda kalır.',
   'dv.created': '{name} sesi hazır. Yukarıda Sesli okuma altında “{option}” seçin.',
   'dv.notKept': 'Ses oluşturulmadı: bu tarayıcı kaydı saklayamadı.',

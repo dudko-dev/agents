@@ -531,6 +531,7 @@ const it: Catalog = {
   'dv.title': 'La tua voce su questo dispositivo',
   'dv.lead':
     'Crea una voce da pochi secondi di una tua clip e ascolta le risposte con essa: fatta qui, sul chip grafico, da Chatterbox. La clip resta su questo dispositivo e non viene mai inviata. Solo inglese.',
+  'dv.model': 'Modello che crea la voce',
   'dv.clipReady': 'Clip pronta ({size}). Resta su questo dispositivo.',
   'dv.created': 'La voce {name} è pronta. Scegli «{option}» in Lettura ad alta voce, qui sopra.',
   'dv.notKept': 'La voce non è stata creata: questo browser non ha potuto conservare la clip.',

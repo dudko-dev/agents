@@ -10,7 +10,9 @@ import {
 import {
   CLIP_SECONDS,
   DEVICE_MODELS,
+  DEVICE_CLONE_MODELS,
   DEVICE_SPEECH_MODEL,
+  deviceCloneModelOf,
   SPEAK_MAX_CHARS,
   SPEECH_RATE,
   cloneSpeaks,
@@ -300,11 +302,11 @@ describe('the choice', () => {
     const voice = src('state/use-voice.ts')
     assert.match(
       voice,
-      /readEngine === 'clone' && cloneReady && cloneVoice\s+\? \{ engine: 'clone', voice: cloneVoice, deviceVoice \}\s+: readEngine === 'model' && readModel && readModelVoice\s+\? \{ engine: 'model', model: readModel, voice: readModelVoice, deviceVoice \}\s+: \{ engine: 'device', voice: deviceVoice \}/,
+      /readEngine === 'clone' && cloneReady && cloneVoice\s+\? \{ engine: 'clone', model: cloneModel, voice: cloneVoice, deviceVoice \}\s+: readEngine === 'model' && readModel && readModelVoice\s+\? \{ engine: 'model', model: readModel, voice: readModelVoice, deviceVoice \}\s+: \{ engine: 'device', voice: deviceVoice \}/,
     )
     assert.match(
       voice,
-      /const cloneReady = useDeviceModel\(DEVICE_SPEECH_MODEL\)\.state === 'ready'/,
+      /const cloneModel = deviceCloneModelOf\(settings\.cloneModel\)\s+const cloneReady = useDeviceModel\(cloneModel\)\.state === 'ready'/,
     )
   })
   test('the clip is the person’s own, recorded or chosen in Settings under the one instruction, kept here and never sent', () => {
@@ -313,5 +315,56 @@ describe('the choice', () => {
     assert.match(ui, /const kept = await keepDeviceClip\(trimmed, clip\)/)
     assert.doesNotMatch(ui, /fetch\(|createServerVoice|getCredential/)
     assert.match(ui, /if \(webgpu !== true\) return null/)
+  })
+})
+
+describe('Chatterbox-Turbo: a second model of your voice on this device', () => {
+  const turbo = DEVICE_MODELS['chatterbox-turbo']
+  test('Resemble’s own ONNX, pinned, every part at 4 bits on the graphics chip, MIT, English', () => {
+    assert.equal(turbo.repo, 'ResembleAI/chatterbox-turbo-ONNX')
+    assert.match(turbo.revision, /^[0-9a-f]{40}$/)
+    assert.equal(turbo.license, 'MIT')
+    assert.equal(turbo.kind, 'speech')
+    assert.equal(turbo.tts, undefined)
+    assert.equal(turbo.device, 'webgpu')
+    assert.deepEqual(turbo.languages, ['en'])
+    assert.deepEqual(turbo.dtype, {
+      embed_tokens: 'q4',
+      speech_encoder: 'q4',
+      language_model: 'q4',
+      conditional_decoder: 'q4',
+    })
+    for (const f of turbo.files.filter((f) => f.path.startsWith('onnx/')))
+      assert.match(f.path, /_q4\.onnx(_data)?$/, f.path)
+    for (const f of turbo.files) assert.match(f.sha256, /^[0-9a-f]{64}$/, f.path)
+    assert.equal(modelBytes(turbo), 724_921_295)
+  })
+  test('each a separate choice, Chatterbox the default; the setting keeps only one of them', () => {
+    assert.deepEqual(DEVICE_CLONE_MODELS, ['chatterbox', 'chatterbox-turbo'])
+    assert.equal(deviceCloneModelOf(undefined), 'chatterbox')
+    assert.equal(deviceCloneModelOf('chatterbox-turbo'), 'chatterbox-turbo')
+    assert.equal(deviceCloneModelOf('supertonic-3'), 'chatterbox')
+    assert.equal(
+      parseSettings(JSON.stringify({ cloneModel: 'chatterbox-turbo' })).cloneModel,
+      'chatterbox-turbo',
+    )
+    for (const bad of ['kokoro-82m-en', 'turbo', 3])
+      assert.equal(parseSettings(JSON.stringify({ cloneModel: bad })).cloneModel, undefined)
+  })
+  test('the chosen model reads (the chat speaks with it) and Settings shows and downloads it', () => {
+    assert.match(src('ui/ChatScreen.tsx'), /speakOnDevice\(\s*reading\.model,/)
+    const ui = src('ui/settings/DeviceVoices.tsx')
+    assert.match(ui, /const ready = useDeviceModel\(model\)\.state === 'ready'/)
+    assert.match(ui, /<DeviceModel key=\{model\} id=\{model\} \/>/)
+    assert.match(ui, /onChange=\{\(e\) => voice\.onCloneModel\(/)
+    assert.match(
+      src('state/use-voice.ts'),
+      /onCloneModel: \(id\) => set\(\{ cloneModel: deviceCloneModelOf\(id\) \}\)/,
+    )
+  })
+  test('the worker runs it as Chatterbox: a model without preset voices, through ChatterboxModel', () => {
+    const worker = src('device-models/worker-main.ts')
+    assert.match(worker, /if \(m\.kind !== 'speech' \|\| m\.tts\) throw new Missing\(\)/)
+    assert.match(worker, /tf\.ChatterboxModel\.from_pretrained\(m\.repo,/)
   })
 })

@@ -527,6 +527,7 @@ const pl: Catalog = {
   'dv.title': 'Twój głos na tym urządzeniu',
   'dv.lead':
     'Zrób głos z kilku sekund własnego nagrania i słuchaj nim odpowiedzi - powstaje tutaj, na układzie graficznym, dzięki Chatterbox. Nagranie zostaje na tym urządzeniu i nigdzie nie jest wysyłane. Tylko angielski.',
+  'dv.model': 'Model, który tworzy głos',
   'dv.clipReady': 'Nagranie gotowe ({size}). Zostaje na tym urządzeniu.',
   'dv.created': 'Głos {name} jest gotowy. Wybierz „{option}” w Czytaniu na głos powyżej.',
   'dv.notKept': 'Głos nie powstał: ta przeglądarka nie mogła zachować nagrania.',

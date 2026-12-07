@@ -525,6 +525,7 @@ const cs: Catalog = {
   'dv.title': 'Váš hlas v tomto zařízení',
   'dv.lead':
     'Vytvořte hlas z několika sekund vlastního klipu a poslouchejte jím odpovědi - vzniká zde, na grafickém čipu, pomocí Chatterboxu. Klip zůstává v tomto zařízení a nikam se neposílá. Jen angličtina.',
+  'dv.model': 'Model, který vytváří hlas',
   'dv.clipReady': 'Klip je připraven ({size}). Zůstává v tomto zařízení.',
   'dv.created': 'Hlas {name} je připraven. Nahoře u Čtení nahlas zvolte „{option}“.',
   'dv.notKept': 'Hlas nebyl vytvořen: tento prohlížeč nemohl klip uložit.',
