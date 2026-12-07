@@ -264,8 +264,13 @@ const pl: Catalog = {
     '„Zapytaj mnie”: raz na czat asystent pyta, czy wygenerować obraz (zużywa to limit obrazów tego klucza), czy narysować go jako SVG.',
   'img.deviceNote':
     'Obrazy tworzy {model} na tym urządzeniu: opis nie jest nigdzie wysyłany i to nic nie kosztuje. Obraz ma 384 × 384 piksele i powstaje kilka minut; czat pokazuje postęp, z przyciskiem Zatrzymaj.',
+  'img.deviceNoteCpu':
+    'Obrazy tworzy {model} na tym urządzeniu: opis nie jest nigdzie wysyłany i to nic nie kosztuje. Obraz ma 512 × 512 pikseli i powstaje kilka minut; czat pokazuje postęp, z przyciskiem Zatrzymaj.',
   'img.deviceOffer':
     'Obrazy mogą też powstawać na tym urządzeniu, bez dostawcy i bez wysyłania czegokolwiek: pobierz {model} ({size}) poniżej, a potem wybierz wyżej „{option}”. Działa na układzie graficznym, a jeden obraz zajmuje kilka minut.',
+  'img.deviceModel': 'Model na tym urządzeniu',
+  'img.deviceOfferCpu':
+    'Obrazy mogą też powstawać na tym urządzeniu, bez dostawcy i bez wysyłania czegokolwiek: pobierz {model} ({size}) poniżej, a potem wybierz wyżej „{option}”. Działa na procesorze, a jeden obraz zajmuje kilka minut.',
   'img.deviceAbsent':
     'Obrazy mają powstawać na tym urządzeniu, ale {model} go tu nie ma - usunięty, wyczyszczony przez przeglądarkę albo to inne urządzenie. Pobierz go poniżej lub wybierz dostawcę: do tego czasu obrazy nie powstają.',
   'img.deviceMaking': 'Obraz powstaje na tym urządzeniu: {percent}%',
@@ -690,6 +695,8 @@ const pl: Catalog = {
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: twoje nagrania i tekst twoich plików i czatów nie są nigdzie dla niego wysyłane. To, co tworzy, idzie dalej jak wszystko, co piszesz: transkrypcja do twojej wiadomości, fragmenty znalezione przez wyszukiwanie do modelu czatu. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.consentImages':
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz 384 × 384 piksele. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny. Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.',
+  'od.consentImagesCpu':
+    '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na procesorze: opisy twoich obrazów nie są nigdzie wysyłane i to nic nie kosztuje. W kilka minut tworzy kwadratowy obraz 512 × 512 pikseli. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny. Utworzony obraz idzie dalej jak każdy obraz: do modelu czatu, jeśli czyta obrazy.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj, na układzie graficznym: twoje nagranie i czytany tekst nie są nigdzie wysyłane i to nic nie kosztuje. Mówi tylko po angielsku. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
   'od.consentReader':
@@ -697,6 +704,8 @@ const pl: Catalog = {
   'od.license': 'Licencja: {license}.',
   'od.imageLicence':
     '{license}: każde zgodne z prawem użycie, także komercyjne, ale nie użycia zakazane w jego załączniku A - wśród nich użycie wojskowe, krzywdzenie nieletnich, nękanie, dezinformacja i dyskryminacja.',
+  'od.imageLicenceRail':
+    '{license}: każde zgodne z prawem użycie, także komercyjne, ale nie użycia zakazane w jego załączniku A - wśród nich krzywdzenie nieletnich, nękanie, dezinformacja i dyskryminacja.',
   'od.ttsLicence':
     '{license}: każde zgodne z prawem użycie, także komercyjne, ale nie te, których zakazuje jego załącznik A - m.in. krzywdzenie nieletnich, dezinformacja, nękanie, podszywanie się pod kogoś bez jego zgody i przedstawianie jego mowy jako niewygenerowanej maszynowo.',
   'od.heavy':

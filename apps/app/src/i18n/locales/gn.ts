@@ -259,8 +259,13 @@ const gn: Catalog = {
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (oipuru ko clave ta’ãnga cuota) térã ohaíta SVG ramo.',
   'img.deviceNote':
     'Ta’ãnga ojapo {model} ko mba’e’okápe: pe ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Peteĩ ta’ãnga oguereko 384 × 384 píxel ha oipyhy mbovy aravo’i; chat ohechauka mboy ojejapóma, “Ejoko” reheve.',
+  'img.deviceNoteCpu':
+    'Ta’ãnga ojapo {model} ko mba’e’okápe: pe ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Peteĩ ta’ãnga oguereko 512 × 512 píxel ha oipyhy mbovy aravo’i; chat ohechauka mboy ojejapóma, “Ejoko” reheve.',
   'img.deviceOffer':
     'Ta’ãnga ikatu avei ojejapo ko mba’e’okápe, proveedor’ỹre ha ndojemondói mba’eve: emboguejy {model} ({size}) iguýpe, upéi eiporavo “{option}” yvate. Omba’apo chip gráfico-pe ha oipyhy mbovy aravo’i peteĩ ta’ãngápe.',
+  'img.deviceModel': 'Modelo ko mba’e’okápe',
+  'img.deviceOfferCpu':
+    'Ta’ãnga ikatu avei ojejapo ko mba’e’okápe, proveedor’ỹre ha ndojemondói mba’eve: emboguejy {model} ({size}) iguýpe, upéi eiporavo “{option}” yvate. Omba’apo procesador-pe ha oipyhy mbovy aravo’i peteĩ ta’ãngápe.',
   'img.deviceAbsent':
     'Ta’ãnga ojejapova’erã ko mba’e’okápe, {model} katu ndaipóri ko’ápe - oñembogue, navegador omopotĩ térã ambue mba’e’oka. Emboguejy iguýpe térã eiporavo peteĩ proveedor: upe peve ndojejapói ta’ãnga.',
   'img.deviceMaking': 'Ta’ãnga ojejapo ko mba’e’okápe: {percent}%',
@@ -678,6 +683,8 @@ const gn: Catalog = {
     '{size} Hugging Face (huggingface.co) guive, oñeñongatu ko kundahárape ko mba’e’okápe. Omba’apo ko’ápe: ne ñe’ẽ ñongatupy ha ne marandurenda ha ñomongeta moñe’ẽrã ndojeguerahaukái mamove hese g̃uarã. Umi ojapóva oho tenonde ojehaiháicha: pe moñe’ẽrã ne marandúpe, umi jeheka ojuhúva oho ñomongeta modelo-pe. Iñemomba’apoha ({runtime}) ou ko tendágui.',
   'od.consentImages':
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái 384 × 384 píxel mbovy aravo’ípe. Ijapopyrã ({runtime}) ou ko tenda guive. Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.',
+  'od.consentImagesCpu':
+    '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, procesador-pe: ne ta’ãnga ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Ojapo peteĩ ta’ãnga irundyjovái 512 × 512 píxel mbovy aravo’ípe. Ijapopyrã ({runtime}) ou ko tenda guive. Ta’ãnga ojapóva oho ambue ta’ãngaicha: chat modelo-pe, omoñe’ẽramo ta’ãnga.',
   'od.consentSpeech':
     '{size} Hugging Face-gui (huggingface.co), oñeñongatu ko navegador-pe ko mba’e’okápe. Omba’apo ko’ápe, chip gráfico-pe: ne jehaipyre ha moñe’ẽrã omoñe’ẽva noñemondói mamove, ha ndojehepymeẽi. Oñe’ẽ inglés-pe añoite. Ijapopyrã ({runtime}) ou ko tenda guive.',
   'od.consentReader':
@@ -685,6 +692,8 @@ const gn: Catalog = {
   'od.license': 'Ñemoneĩ: {license}.',
   'od.imageLicence':
     '{license}: oimeraẽ jeporu léipe oĩva, ñemuhápe avei, ndaha’éi katu umi jeporu Attachment A ojokóva - umíva apytépe tembiporu ñorairõrã, mitãnguérape mba’evai jejapo, jejopy, marandu japu ha jeheja rei.',
+  'od.imageLicenceRail':
+    '{license}: oimeraẽ jeporu léipe oĩva, ñemuhápe avei, ndaha’éi katu umi jeporu Attachment A ojokóva - umíva apytépe mitãnguérape mba’evai jejapo, jejopy, marandu japu ha jeheja rei.',
   'od.ttsLicence':
     "{license}: ojeporu porã opaichagua, ñemúpe ğuarã avei, ndaha'éi katu umi ijehaipyre A omboykéva - ipype mitãnguérape ojapo vai, japu ñemyasãi, ñembohasa asy, ambuéramo ñembojegua hemiandu'ỹre ha iñe'ẽ ñemombe'u nda'ijapopyréiramo máquinape.",
   'od.heavy':

@@ -635,6 +635,32 @@ its own.
   native CPU ~3 min a good picture; a real GPU not measured here. Guards: `tests/device-images.test.ts`;
   e2e `e2e/device-images.spec.ts` runs a TINY Janus (`tiny-models.ts`) for real on SwiftShader -
   consent, download, a picture in the chat, the progress line, Stop (`DIMG_RENDERS=<dir>`).
+  LCM-DREAMSHAPER V7 (checked 2026-12-07): `lcm-dreamshaper-v7` (kind `image`, `painter: 'lcm'`, group
+  `images` beside Janus-Pro; davidb727's copy of SimianLuo's ONNX export at a pinned commit - the
+  UNet's weights at 8 bits (dynamic int8: `MatMulInteger` / `ConvInteger`, CPU kernels) with its
+  `.data`, the CLIP text encoder and the VAE decoder as exported, the CLIP vocabulary and merges -
+  1.4 GB on WebAssembly; CreativeML OpenRAIL-M, the copy's own LICENSE and NOTICE (the upstream says
+  MIT, its weights derive from OpenRAIL-M models): `useRestrictions` → `od.imageLicenceRail` in the
+  consent (Attachment A, no "military use" - that is DeepSeek's), `/terms/`). NOT on the graphics
+  chip, checked 2026-12-07: the 16-bit builds are without a licence (aislamov's) or made for
+  DirectML (the Olive build's `com.microsoft.GroupNorm`, which neither onnxruntime's CPU nor its
+  WebGPU backend has - both refused the session), and the 32-bit UNet's 3.4 GB of weights do not
+  fit the 4 GB of a WebAssembly runtime's memory. `lcm.ts` is the app's OWN pipeline, written from
+  diffusers' `LCMScheduler` / `LatentConsistencyModelPipeline`: CLIP's tokenizer (`clipTokenizer`:
+  byte-level BPE with `</w>`, lower case, 77 ids with the end token kept on a long prompt - held to
+  transformers.js' `CLIPTokenizer` by `tests/fixtures/device-lcm/`), LCM's four timesteps (999, 759,
+  499, 259), the guidance as the UNet's `timestep_cond` (8.5 - its pipeline's default; no
+  unconditional pass), the boundary condition (`lcmScalings`, timestep × 10), the VAE on latents /
+  0.18215 → a 512 × 512 PNG (`tf.RawImage`), progress by step. The worker's `lcmOf` (kept first,
+  then the runtime, then `ortPartsOf`); Janus-Pro's `painterOf` refuses it. The choice:
+  `DEVICE_IMAGE_MODELS`, `settings.deviceImageModel` (absent = Janus-Pro; `deviceImageModelOf`),
+  `App.tsx` asks an adapter only for a model of the graphics chip, Settings → Images'
+  `image-device-model` (the models that can run here and the one chosen; `img.deviceModel`), its
+  words `img.deviceNoteCpu` / `img.deviceOfferCpu` / `od.consentImagesCpu`; `imageSizeOf` for the
+  core's size warning; `DEVICE_PICTURE_LINE` says 384 or 512. Ran FOR REAL in Node (onnxruntime-node,
+  4 threads, the pinned files): "a red fox sitting in the snow, watercolor painting" → a watercolour
+  of a red fox in a snowy wood, 4 steps in 54 s, the decoder 11 s. Guards: `tests/device-lcm.test.ts`
+  (19 mutation checks in the PR); e2e `e2e/device-lcm.spec.ts` (stand-in bytes; `T1_RENDERS=<dir>`).
   YOUR VOICE (checked 2026-12-06): Chatterbox (`chatterbox`, kind `speech`, group
   `text-to-speech`; onnx-community's English ONNX at a pinned commit, its four parts with their
   `.onnx_data`, `fp32` except the language model's `q4`, all on WebGPU - 1.4 GB; MIT; character
@@ -998,7 +1024,7 @@ its own.
   (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
   `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
   still, two caches. The "Models on this device" screen
-  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
+  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M and Qwen3-TTS 0.6B (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the

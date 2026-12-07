@@ -256,8 +256,13 @@ const tr: Catalog = {
     '“Bana sor”: asistan her sohbette bir kez, görsel mi oluşturacağını (bu anahtarın görsel kotasını kullanır) yoksa SVG olarak mı çizeceğini sorar.',
   'img.deviceNote':
     'Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 384 × 384 pikseldir ve birkaç dakika sürer; sohbet ne kadarının bittiğini Durdur düğmesiyle gösterir.',
+  'img.deviceNoteCpu':
+    'Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 512 × 512 pikseldir ve birkaç dakika sürer; sohbet ne kadarının bittiğini Durdur düğmesiyle gösterir.',
   'img.deviceOffer':
     'Görseller bu cihazda da, sağlayıcı olmadan ve hiçbir şey gönderilmeden oluşturulabilir: aşağıdan {model} ({size}) indirin, sonra yukarıda “{option}” seçin. Grafik çipinde çalışır ve görsel başına birkaç dakika sürer.',
+  'img.deviceModel': 'Bu cihazdaki model',
+  'img.deviceOfferCpu':
+    'Görseller bu cihazda da, sağlayıcı olmadan ve hiçbir şey gönderilmeden oluşturulabilir: aşağıdan {model} ({size}) indirin, sonra yukarıda “{option}” seçin. İşlemcide çalışır ve görsel başına birkaç dakika sürer.',
   'img.deviceAbsent':
     'Görseller bu cihazda oluşturulacak şekilde ayarlı, ama {model} burada değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz. Aşağıdan indirin veya bir sağlayıcı seçin: o zamana kadar görsel oluşturulmaz.',
   'img.deviceMaking': 'Görsel bu cihazda oluşturuluyor: %{percent}',
@@ -680,6 +685,8 @@ const tr: Catalog = {
     'Hugging Face’ten (huggingface.co) {size}, bu cihazdaki bu tarayıcıda saklanır. Burada çalışır: kayıtlarınız ve dosyalarınızla sohbetlerinizin metni bunun için hiçbir yere gönderilmez. Ürettiği şey, yazdığınız her şey gibi yoluna devam eder: döküm mesajınıza, bir aramanın bulduğu parçalar sohbetin modeline. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.consentImages':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 384 × 384 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
+  'od.consentImagesCpu':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, işlemcide çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 512 × 512 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
   'od.consentSpeech':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: kaydınız ve okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Yalnızca İngilizce konuşur. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.consentReader':
@@ -687,6 +694,8 @@ const tr: Catalog = {
   'od.license': 'Lisans: {license}.',
   'od.imageLicence':
     '{license}: ticari dahil her türlü yasal kullanım; ancak Ek A’nın yasakladığı kullanımlar hariç - aralarında askerî kullanım, reşit olmayanlara zarar, taciz, dezenformasyon ve ayrımcılık var.',
+  'od.imageLicenceRail':
+    '{license}: ticari dahil her türlü yasal kullanım; ancak Ek A’nın yasakladığı kullanımlar hariç - aralarında reşit olmayanlara zarar, taciz, dezenformasyon ve ayrımcılık var.',
   'od.ttsLicence':
     '{license}: ticari dahil her yasal kullanım, ancak Ek A’nın yasakladıkları değil - aralarında reşit olmayanlara zarar vermek, dezenformasyon, taciz, birinin rızası olmadan onun kimliğine bürünmek ve ürettiği konuşmayı makine üretimi değilmiş gibi göstermek var.',
   'od.heavy':

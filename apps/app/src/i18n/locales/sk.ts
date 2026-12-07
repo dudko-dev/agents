@@ -263,8 +263,13 @@ const sk: Catalog = {
     '„Opýtať sa ma“: raz za chat sa asistent opýta, či má obrázok vygenerovať (čerpá kvótu obrázkov tohto kľúča), alebo ho nakresliť ako SVG.',
   'img.deviceNote':
     'Obrázky vytvára {model} v tomto zariadení: popis sa nikam neposiela a je to zadarmo. Obrázok má 384 × 384 pixelov a trvá niekoľko minút; chat ukazuje, ako ďaleko je, s tlačidlom Zastaviť.',
+  'img.deviceNoteCpu':
+    'Obrázky vytvára {model} v tomto zariadení: popis sa nikam neposiela a je to zadarmo. Obrázok má 512 × 512 pixelov a trvá niekoľko minút; chat ukazuje, ako ďaleko je, s tlačidlom Zastaviť.',
   'img.deviceOffer':
     'Obrázky sa dajú vytvárať aj v tomto zariadení, bez poskytovateľa a bez odosielania: stiahnite {model} ({size}) nižšie a potom hore zvoľte „{option}“. Beží na grafickom čipe a jeden obrázok trvá niekoľko minút.',
+  'img.deviceModel': 'Model v tomto zariadení',
+  'img.deviceOfferCpu':
+    'Obrázky sa dajú vytvárať aj v tomto zariadení, bez poskytovateľa a bez odosielania: stiahnite {model} ({size}) nižšie a potom hore zvoľte „{option}“. Beží na procesore a jeden obrázok trvá niekoľko minút.',
   'img.deviceAbsent':
     'Obrázky sa majú vytvárať v tomto zariadení, ale {model} tu nie je - bol odstránený, vymazal ho prehliadač, alebo ide o iné zariadenie. Stiahnite ho nižšie alebo zvoľte poskytovateľa: dovtedy sa obrázky nevytvárajú.',
   'img.deviceMaking': 'Obrázok sa vytvára v tomto zariadení: {percent} %',
@@ -688,6 +693,8 @@ const sk: Catalog = {
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu: vaše nahrávky a text vašich súborov a četov sa kvôli nemu nikam neposielajú. Čo vytvorí, ide ďalej ako všetko, čo napíšete: prepis do vašej správy, pasáže, ktoré nájde hľadanie, modelu četu. Jeho behové prostredie ({runtime}) pochádza z tohto webu.',
   'od.consentImages':
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na grafickom čipe: popisy vašich obrázkov sa nikam neposielajú a je to zadarmo. Za niekoľko minút vytvorí štvorcový obrázok 384 × 384 pixelov. Jeho behové prostredie ({runtime}) pochádza z tejto stránky. Vytvorený obrázok ide ďalej ako každý obrázok: k modelu chatu, ak číta obrázky.',
+  'od.consentImagesCpu':
+    '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na procesore: popisy vašich obrázkov sa nikam neposielajú a je to zadarmo. Za niekoľko minút vytvorí štvorcový obrázok 512 × 512 pixelov. Jeho behové prostredie ({runtime}) pochádza z tejto stránky. Vytvorený obrázok ide ďalej ako každý obrázok: k modelu chatu, ak číta obrázky.',
   'od.consentSpeech':
     '{size} z Hugging Face (huggingface.co), uložené v tomto prehliadači v tomto zariadení. Beží tu, na grafickom čipe: váš klip a text, ktorý číta, sa nikam neposielajú a je to zadarmo. Hovorí len po anglicky. Jeho behové prostredie ({runtime}) pochádza z tejto stránky.',
   'od.consentReader':
@@ -695,6 +702,8 @@ const sk: Catalog = {
   'od.license': 'Licencia: {license}.',
   'od.imageLicence':
     '{license}: akékoľvek zákonné použitie, aj komerčné, ale nie použitia, ktoré zakazuje jeho príloha A - medzi nimi vojenské použitie, ubližovanie maloletým, obťažovanie, dezinformácie a diskriminácia.',
+  'od.imageLicenceRail':
+    '{license}: akékoľvek zákonné použitie, aj komerčné, ale nie použitia, ktoré zakazuje jeho príloha A - medzi nimi ubližovanie maloletým, obťažovanie, dezinformácie a diskriminácia.',
   'od.ttsLicence':
     '{license}: akékoľvek zákonné použitie, aj komerčné, ale nie to, čo zakazuje jeho príloha A - okrem iného ubližovanie maloletým, dezinformácie, obťažovanie, vydávanie sa za niekoho bez jeho súhlasu a vydávanie jeho reči za nevytvorenú strojom.',
   'od.heavy':

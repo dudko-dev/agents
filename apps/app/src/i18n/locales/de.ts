@@ -268,8 +268,13 @@ const de: Catalog = {
     '„Mich fragen“: Einmal pro Chat fragt der Assistent, ob er ein Bild generieren (das verbraucht das Bildkontingent dieses Schlüssels) oder es als SVG zeichnen soll.',
   'img.deviceNote':
     'Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat 384 × 384 Pixel und dauert ein paar Minuten; der Chat zeigt, wie weit es ist, mit Stopp.',
+  'img.deviceNoteCpu':
+    'Bilder macht {model} auf diesem Gerät: Die Beschreibung wird nirgendwohin gesendet, und es ist kostenlos. Ein Bild hat 512 × 512 Pixel und dauert ein paar Minuten; der Chat zeigt, wie weit es ist, mit Stopp.',
   'img.deviceOffer':
     'Bilder können auch auf diesem Gerät entstehen, ohne Anbieter und ohne dass etwas gesendet wird: Laden Sie {model} ({size}) unten herunter und wählen Sie dann oben „{option}“. Es läuft auf dem Grafikchip und braucht ein paar Minuten pro Bild.',
+  'img.deviceModel': 'Modell auf diesem Gerät',
+  'img.deviceOfferCpu':
+    'Bilder können auch auf diesem Gerät entstehen, ohne Anbieter und ohne dass etwas gesendet wird: Laden Sie {model} ({size}) unten herunter und wählen Sie dann oben „{option}“. Es läuft auf dem Prozessor und braucht ein paar Minuten pro Bild.',
   'img.deviceAbsent':
     'Bilder sollen auf diesem Gerät entstehen, aber {model} ist nicht da - gelöscht, vom Browser entfernt oder ein anderes Gerät. Laden Sie es unten herunter oder wählen Sie einen Anbieter: bis dahin entstehen keine Bilder.',
   'img.deviceMaking': 'Das Bild entsteht auf diesem Gerät: {percent} %',
@@ -706,6 +711,8 @@ const de: Catalog = {
     '{size} von Hugging Face (huggingface.co), gespeichert in diesem Browser auf diesem Gerät. Es läuft hier: Ihre Aufnahmen und der Text Ihrer Dateien und Chats werden dafür nirgendwohin gesendet. Was es erzeugt, geht weiter wie alles, was Sie schreiben: ein Transkript in Ihre Nachricht, die Stellen, die eine Suche findet, an das Modell des Chats. Die Laufzeit ({runtime}) kommt von dieser Website.',
   'od.consentImages':
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 384 × 384 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
+  'od.consentImagesCpu':
+    '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Prozessor: Die Beschreibungen Ihrer Bilder werden dafür nirgendwohin gesendet, und es ist kostenlos. Es macht in ein paar Minuten ein quadratisches Bild mit 512 × 512 Pixeln. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website. Das Bild geht weiter wie jedes Bild: an das Modell des Chats, wenn es Bilder liest.',
   'od.consentSpeech':
     '{size} von Hugging Face (huggingface.co), in diesem Browser auf diesem Gerät gespeichert. Es läuft hier, auf dem Grafikchip: Ihr Clip und der Text, den es vorliest, werden nirgendwohin gesendet, und es ist kostenlos. Es spricht nur Englisch. Seine Laufzeitumgebung ({runtime}) kommt von dieser Website.',
   'od.consentReader':
@@ -713,6 +720,8 @@ const de: Catalog = {
   'od.license': 'Lizenz: {license}.',
   'od.imageLicence':
     '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter militärische Nutzung, Schaden für Minderjährige, Belästigung, Desinformation und Diskriminierung.',
+  'od.imageLicenceRail':
+    '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter Schaden für Minderjährige, Belästigung, Desinformation und Diskriminierung.',
   'od.ttsLicence':
     '{license}: jede rechtmäßige Nutzung, auch kommerziell, aber nicht die Nutzungen, die sein Anhang A verbietet - darunter Schaden für Minderjährige, Desinformation, Belästigung, sich ohne Einwilligung als jemand anderes auszugeben und seine Sprache als nicht maschinell erzeugt auszugeben.',
   'od.heavy':

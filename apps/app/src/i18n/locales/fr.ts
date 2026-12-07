@@ -270,8 +270,13 @@ const fr: Catalog = {
     '« Me demander » : une fois par discussion, l’assistant demande s’il faut générer une image (cela utilise le quota d’images de cette clé) ou la dessiner en SVG.',
   'img.deviceNote':
     'Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 384 × 384 pixels et prend quelques minutes ; la discussion montre où elle en est, avec Arrêter.',
+  'img.deviceNoteCpu':
+    'Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 512 × 512 pixels et prend quelques minutes ; la discussion montre où elle en est, avec Arrêter.',
   'img.deviceOffer':
     'Les images peuvent aussi être faites sur cet appareil, sans fournisseur et sans rien envoyer : téléchargez {model} ({size}) ci-dessous, puis choisissez « {option} » ci-dessus. Il fonctionne sur la puce graphique et prend quelques minutes par image.',
+  'img.deviceModel': 'Modèle sur cet appareil',
+  'img.deviceOfferCpu':
+    'Les images peuvent aussi être faites sur cet appareil, sans fournisseur et sans rien envoyer : téléchargez {model} ({size}) ci-dessous, puis choisissez « {option} » ci-dessus. Il fonctionne sur le processeur et prend quelques minutes par image.',
   'img.deviceAbsent':
     'Les images doivent être faites sur cet appareil, mais {model} n’y est pas : supprimé, effacé par le navigateur, ou c’est un autre appareil. Téléchargez-le ci-dessous ou choisissez un fournisseur : d’ici là, aucune image n’est faite.',
   'img.deviceMaking': 'Image en cours sur cet appareil : {percent} %',
@@ -706,6 +711,8 @@ const fr: Catalog = {
     '{size} depuis Hugging Face (huggingface.co), gardés dans ce navigateur sur cet appareil. Il fonctionne ici : vos enregistrements et le texte de vos fichiers et conversations ne sont envoyés nulle part pour lui. Ce qu’il produit poursuit son chemin comme tout ce que vous écrivez : une transcription dans votre message, les passages qu’une recherche trouve au modèle de la conversation. Son moteur d’exécution ({runtime}) vient de ce site.',
   'od.consentImages':
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 384 × 384 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
+  'od.consentImagesCpu':
+    '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur le processeur : les descriptions de vos images ne sont envoyées nulle part, et c’est gratuit. Il fait une image carrée de 512 × 512 pixels en quelques minutes. Son environnement d’exécution ({runtime}) vient de ce site. L’image faite suit son cours comme toute image : vers le modèle de la discussion, s’il lit les images.',
   'od.consentSpeech':
     '{size} depuis Hugging Face (huggingface.co), conservé dans ce navigateur sur cet appareil. Il fonctionne ici, sur la puce graphique : votre extrait et le texte qu’il lit ne sont envoyés nulle part, et c’est gratuit. Il ne parle qu’anglais. Son environnement d’exécution ({runtime}) vient de ce site.',
   'od.consentReader':
@@ -713,6 +720,8 @@ const fr: Catalog = {
   'od.license': 'Licence : {license}.',
   'od.imageLicence':
     '{license} : tout usage licite, commercial compris, sauf les usages que son annexe A interdit - entre autres l’usage militaire, nuire à des mineurs, le harcèlement, la désinformation et la discrimination.',
+  'od.imageLicenceRail':
+    '{license} : tout usage licite, commercial compris, sauf les usages que son annexe A interdit - entre autres nuire à des mineurs, le harcèlement, la désinformation et la discrimination.',
   'od.ttsLicence':
     '{license} : tout usage licite, commercial aussi, mais pas les usages que son annexe A interdit - entre autres nuire à des mineurs, la désinformation, le harcèlement, se faire passer pour quelqu’un sans son consentement et faire passer sa voix pour non générée par une machine.',
   'od.heavy':
