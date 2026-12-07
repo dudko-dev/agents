@@ -60,6 +60,56 @@ test('the guard catches what the Chrome page once carried (the owner’s complai
   )
 })
 
+/** The rule of MAINTAINER_TEXT that `text` trips, by its source (one rule per sample). */
+const rulesHit = (text: string) =>
+  (MAINTAINER_TEXT as RegExp[]).filter((re) => re.test(text)).map((re) => re.source)
+
+// Each sample names the ONE rule it is for: if that rule is taken out (a mutation), the sample is
+// caught by nothing, and this test fails - so every rule below is pinned by its own case.
+const OWN_INSTANCE: [string, string][] = [
+  ['backend="https://support.agent.dudko.dev"', 'support\\.agent'],
+  ['SUPPORT_AGENT_AI_GATEWAY_URL:https://ai.dudko.dev', '\\bai\\.dudko'],
+  ['a gateway (e.g. `ai-dudko-dev`) and its key alias `ai-dudko-dev-ant`', 'ai-dudko-dev'],
+  ['the sender `support@dudko.dev`', '@dudko\\.dev'],
+  ['| `SUPPORT_AGENT_TURNSTILE_SITE_KEY` | `0x4AAAAAAGaApN5OvxgjFhEi` |', '0x4AAAA'],
+  ['Workers Builds: Settings → Build, connected to `dudko-dev/agents`, branch `main`', 'connect'],
+  ['on another host - see CLAUDE.md, "Voice: which providers".', 'see\\s+(?:the'],
+  ["the rules are in [the maintainers' notes](../MAINTAINERS.md#guards).", '\\]\\('],
+  ['It is an **example**, private in the workspace, never published.', 'private\\s+in'],
+  ["Measured in this project's sandbox (4 CPU cores).", "this\\s+project's"],
+  ['- **Your consent is what you do** (decided 2026-12-06): your recording', 'decided'],
+  ['not a refusal (decided\n  2026-11-29: a refusal leaves nothing)', 'decided'],
+  ["until the core's fix lands (`@dudko.dev/agent`, PR #90)", '(?:PR|pull\\s+request)'],
+]
+
+test('the guard refuses our own instance and notes addressed to us, one rule per case', () => {
+  for (const [sample, rule] of OWN_INSTANCE) {
+    const hit = rulesHit(sample)
+    assert.equal(hit.length, 1, `${sample}: exactly one rule, got ${hit.join(' | ')}`)
+    assert.ok(hit[0]!.includes(rule), `${sample}: ${hit[0]} is not ${rule}`)
+    assert.ok(maintainerOnly(sample, 'examples/support-cloudflare/README.md').length > 0, sample)
+  }
+  // A section about our own deployment, whatever it says.
+  for (const h of ['Our instance', 'Our deployment', 'Deploy runbook', 'Runbook'])
+    assert.deepEqual(maintainerOnly(`## ${h}\n\nText.`, 'examples/README.md'), [`heading "${h}"`])
+})
+
+test('the guard stays precise: the product’s address, package names and placeholders pass', () => {
+  for (const ok of [
+    'The app is at https://agent.dudko.dev/app/ and the docs at agent.dudko.dev/docs/.',
+    'npm install @dudko.dev/agent @dudko.dev/agent-web-element',
+    '`import { createAgent } from "@dudko.dev/agent"`',
+    'backend="https://chat.your-site.example", the sender `support@your-site.example`',
+    'SUPPORT_AGENT_AI_GATEWAY_URL:https://ai.your-site.example',
+    "Turnstile's test site key `1x00000000000000000000AA` always passes.",
+    'The sandbox page is https://agent-demo-apps.dudko.workers.dev/sandbox/v1/.',
+    'The project reads CLAUDE.md, AGENTS.md and GEMINI.md from your workspace.',
+    'Connect your repository and branch; fork `dudko-dev/agents` first.',
+    'A trigger fires #3 of 5; the pull request you open is yours.',
+  ])
+    assert.deepEqual(maintainerOnly(ok, 'apps/app/README.md'), [], ok)
+})
+
 test('only the self-hosting (Deploy) pages may show building from the monorepo', () => {
   for (const source of BUILD_ALLOWED) {
     const page = (PAGES as Page[]).find((p) => p.source === source)

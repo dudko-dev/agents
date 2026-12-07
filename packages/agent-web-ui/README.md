@@ -119,8 +119,8 @@ database to follow (pass `loadAgentCore` instead of the core's module: the follo
 resolves). `agentCoreIfLoaded()` answers without importing; `AgentCoreModule` is the module's type.
 
 So a chat whose agent is on a server (`createRemoteAgentController`, the element's `backend`)
-never loads the core: the support chat of agent.dudko.dev went from 1.35 MB (399 KB gzip) to
-0.62 MB (182 KB gzip) on its first open - React and the chat. A page that builds an agent imports
+never loads the core: the support chat of agent.dudko.dev is 0.62 MB (182 KB gzip) on its first
+open - React and the chat - where the same chat with the core is 1.35 MB (399 KB gzip). A page that builds an agent imports
 the core itself anyway (its model, its stores); your bundler puts the core in a chunk of its own.
 
 ## The reducer is the seam

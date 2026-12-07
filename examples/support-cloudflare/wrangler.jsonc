@@ -1,7 +1,7 @@
 // The support chat of agent.dudko.dev: one Worker, `agent-support`. The swarm runtime of
 // examples/swarm-cloudflare (a Durable Object per session and one per rate bucket, a Workflow per
 // turn), its counters, the AI binding (Workers AI / AI Gateway) and Email Workers' send_email.
-// Deploying is the owner's step (README, "Deploying"); nothing here deploys or logs in.
+// Deploying ours is the owner's step (MAINTAINERS.md); nothing here deploys or logs in.
 // Local runs (`pnpm dev`, the e2e) use .wrangler.local.jsonc - this file without "ai", which is
 // remote-only (scripts/local-config.mjs writes it).
 {

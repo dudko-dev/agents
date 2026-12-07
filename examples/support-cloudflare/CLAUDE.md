@@ -2,8 +2,10 @@
 
 > The workspace project `support-cloudflare` at `examples/support-cloudflare`. The root `CLAUDE.md`
 > has the workspace commands and the shared rules; `examples/swarm-cloudflare/CLAUDE.md` the rules
-> of the runtime underneath. `README.md` is the user's guide (the guards, every variable, the
-> owner's deploy steps). This file is about this project only.
+> of the runtime underneath. `README.md` is the user's guide - a generic recipe for a public chat on
+> anyone's site (the guards and why, every variable, deploying your own), with placeholder
+> addresses only. OUR instance (agent.dudko.dev's addresses, gateway and key aliases, mail zone,
+> the deploy runbook) is in [MAINTAINERS.md](MAINTAINERS.md), never in the README. This file is about this project only.
 
 > **Maintainers' material is not in the README.** The README is the user's manual, published on the
 > site. Building, testing, publishing, CI, version bumps and how the pictures are made go in

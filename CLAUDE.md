@@ -142,7 +142,11 @@ package, six private apps and private examples (with their shared package):
   order: Start here, Apps, Node agent, Browser agent, React, Any framework, Deploy. A page is for the people who USE what it
   describes: building, testing, publishing, CI, store uploads, version bumps and how the pictures
   are made go in that project's `MAINTAINERS.md` (or `CLAUDE.md`), which the site does not publish
-  and neither npm (`files`) nor the `.vsix` (`.vscodeignore`) ships. `sync-docs.mjs` refuses a page
+  and neither npm (`files`) nor the `.vsix` (`.vscodeignore`) ships. Nor does a page describe OUR
+  instance (our infrastructure hosts, gateway and key aliases, mail addresses, Turnstile key,
+  Workers Builds wiring) or carry notes to us (pointers to CLAUDE.md / MAINTAINERS.md, PR numbers
+  as narrative, internal decision dates): a recipe uses placeholders (`your-site.example`).
+  `sync-docs.mjs` refuses a page
   that carries it (`MAINTAINER_HEADINGS`, `MAINTAINER_TEXT`; monorepo build commands only on the
   Deploy pages, `BUILD_ALLOWED`) and `tests/no-maintainer-docs.test.ts` checks the sources, the
   built HTML and llms*.txt. The pictures they show (a
@@ -386,7 +390,8 @@ package, six private apps and private examples (with their shared package):
   NOT committed - the nx target `knowledge` writes it before its typecheck, build, test and
   test:e2e (and the site's test:e2e, which holds the site's page list to it). `test:e2e` is Playwright
   against `wrangler dev` (local only); CI runs it in `support-cloudflare.yml`. Nothing here deploys
-  or logs in to Cloudflare; the owner does (its README's "Deploying"). Its own `CLAUDE.md` has the
+  or logs in to Cloudflare; the owner does (its `MAINTAINERS.md`: our instance's addresses, aliases
+  and runbook). Its README is a generic recipe for anyone's site, with placeholder addresses. Its own `CLAUDE.md` has the
   rules.
 
 **Each package has its own `CLAUDE.md`. Read it before changing that package** — layout, conventions

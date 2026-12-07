@@ -34,7 +34,7 @@ The Studio opens straight into work - no executor, no account:
   (**Start from an example** opens a chooser; **Example** above the list does the same later).
   Each example is a job someone would pay for, with a realistic sample input (fictional companies)
   and a deliverable a business uses; its card says the business question, **what you get** and its
-  node count (`src/examples.ts`):
+  node count:
   1. **Website generator** (the flagship, nine steps): Idea → Elaboration → Design system
      (`tokens.css`, `guidelines.md`) → Interfaces (native web components, `DEPENDENCIES.md` with
      each dependency's licence and maintenance - by default none) → Product (the pages, with
@@ -77,14 +77,14 @@ The Studio opens straight into work - no executor, no account:
   Each example is laid out to read at **Fit** on a laptop (three columns, no edge over a card).
   The canvas, saved or not, is kept across a reload.
 - **Pipelines and versions on this device**: IndexedDB, a database of the Studio's own
-  (`agent-studio-local`, `src/local-store.ts`). Save version writes the canvas as the next version
+  (`agent-studio-local`). Save version writes the canvas as the next version
   (v1, v2, ...) after the format's validator passed it (a secret VALUE is refused, as an executor
   refuses it); a version never changes after.
 - **The model**: Google Gemini, Anthropic, OpenAI, OpenRouter with your own key, or your own
   OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM: http on this machine, or https).
   The key is kept in the core's encrypted vault (`VaultCredentialStore`, database `agent-studio`,
   ref `provider:<id>` - never the executor's record) and sent to that provider only, straight from
-  the page (`src/local-models.ts`). A node's Model field can name another provider's model whose
+  the page. A node's Model field can name another provider's model whose
   key is saved (`<provider>:<model>`). Or a model **on this device** (WebLLM on WebGPU: Qwen3.5,
   Gemma 3, Llama 3.2): downloaded from the model hosts once you press **Download and load**, kept
   in the browser's cache, then no call leaves the device; its licence is linked beside it.
@@ -93,7 +93,7 @@ The Studio opens straight into work - no executor, no account:
   of its plan, thinking, temperature, and whether it plans at all ("No plan: one step" - the
   core's `planning: false` - for a node whose work is a single step) and whether it writes a separate final answer ("None:
   the steps' own words" - `synthesize: false`). Left empty, a node runs with 16,000 tokens a call and 8
-  rounds a step (`NODE_AGENT_DEFAULTS` in `src/node-tools.ts`) - room for a whole page in one write
+  rounds a step - room for a whole page in one write
   and for a write, a check and a fix; a model on this device keeps the core's own (its window is a
   few thousand tokens), and so does the cap of a node set to think (reasoning counts against it).
   Thinking **off** turns it off (the core's `none`), not just "unset". A step whose output still hits the cap is not taken as done: the core
@@ -103,8 +103,8 @@ The Studio opens straight into work - no executor, no account:
   writing a page, and the write never ran.
 - **What a node says it wrote is checked.** A node may declare the files it must leave in the
   workspace (`settings.outputs`, a list of paths: the examples' nodes do; set it in the definition's
-  JSON). After it answers, each one must be there and not empty (`checkNodeOutputs` in
-  `src/node-tools.ts`, the core's `checkNode`): a missing one is asked for again, once, with what is
+  JSON). After it answers, each one must be there and not empty (the core's
+  `checkNode`): a missing one is asked for again, once, with what is
   missing and how to write it (in parts); still missing, the facts go under the node's answer -
   "[Checked after this step - NOT done ...]" - so the review and the route call read them, not
   only "both files written and verified". The executor mode has no workspace and ignores it.
@@ -123,7 +123,7 @@ The Studio opens straight into work - no executor, no account:
   your own **MCP servers**
   (Streamable HTTP, added in the MCP panel - none, a bearer token for this visit, or OAuth, which
   brings you back to /studio/; the server must allow this origin), and **skills**: six **built-in**
-  ones (`src/builtin-skills.ts`) - `site-design-system` (tokens by semantic role, light and dark,
+  ones - `site-design-system` (tokens by semantic role, light and dark,
   contrast-checked pairs, no raw values, the nested radius rule), `site-layout-responsive` (mobile
   first, 320 px with no sideways scroll, grid, a 60-75ch measure, 44 px targets, safe areas, sized
   images), `site-motion` (transform and opacity only, token curves, one IntersectionObserver reveal
@@ -138,8 +138,8 @@ The Studio opens straight into work - no executor, no account:
   qa-nonfunctional-testing). The Skills panel lists them read-only (**View**); **Duplicate to edit**
   makes your copy, which replaces the built-in for every node that names it, and **Reset** removes
   the copy. A skill of your own cannot take a built-in's name any other way. Plus your own skills
-  (a name, when to use it, its instructions). Yours and your copies are kept in this browser
-  (`src/skills-store.ts`, `src/capabilities.tsx`). Answers are
+  (a name, when to use it, its instructions). Yours and your copies are kept in this browser.
+  Answers are
   rendered as Markdown.
 - **Run** from the editor's run bar: the version on the canvas (an unsaved canvas is saved first)
   runs IN the page - the core's pipeline engine through the React package's `usePipeline`, one real
@@ -156,13 +156,13 @@ The Studio opens straight into work - no executor, no account:
 - **A limit ends the run**: a run that reaches a limit of its pipeline (`limits.onLimit:
   'stop'`) is **Stopped at a limit**, saying which node reached which one, with what it had.
   Usage is shown in tokens (per visit and for the run), never as an amount of money.
-- **Files** (`src/FilesView.tsx`): the tree beside the file picked - a page opens in the live
+- **Files**: the tree beside the file picked - a page opens in the live
   Preview, a picture as a picture, Markdown rendered, anything else as text (SVG as text: it can
   carry script) - each file and the whole workspace to download. The same view shows a snapshot
   after a visit. A Preview or the Files view opens where you are looking (scrolled into view under
   the header and focused), and the sidebar scrolls by itself on a wide screen, so a long list never
   makes the canvas taller.
-- **Delete all files** (the Files panel and the workspace's Files view; `src/clear-files.ts`): empties
+- **Delete all files** (the Files panel and the workspace's Files view): empties
   the workspace in this browser - ONE workspace for every pipeline here, so the question says "in
   this browser", with how many files and how large, Cancel focused (a modal dialog, never
   `window.confirm`). Off while a run goes (it writes there), gone with no files. Only the
@@ -171,10 +171,10 @@ The Studio opens straight into work - no executor, no account:
   is nothing to show. The executor mode has no such action: an executor keeps no workspace, and its
   API has no route to delete a run's files.
 - **Deploy is asked of you.** A node with the `deploy` tool stops on a card - "Deploy needs your
-  approval" - through the core's tool-approval gate (`deploy` is `ask` on every node, whatever else;
-  `src/node-tools.ts`). On the card you choose where it goes (`src/DeployCard.tsx`): **This
+  approval" - through the core's tool-approval gate (`deploy` is `ask` on every node, whatever else).
+  On the card you choose where it goes: **This
   browser** (a .zip to download and the live preview here), **GitHub** or **GitLab** - your own
-  repository, straight from the page, no backend of ours (`src/publish.ts`):
+  repository, straight from the page, no backend of ours:
   - GitHub: the repository (`owner/name`), a branch (`site/<run id>` by default; an existing one
     moves forward, never forced), a commit message, and optionally **Open a pull request** into the
     default branch and **Enable GitHub Pages** for the branch's root. The Git Data API: a blob per
@@ -194,7 +194,7 @@ The Studio opens straight into work - no executor, no account:
   Rejected, the run stops at Deploy and says nothing was published. The deployed bar links the
   commit, the pull / merge request and GitHub Pages; a failed push is said there (the folder is
   still deployed here). Each node's card lists the files it wrote in the run.
-- **Preview** (`src/SitePreview.tsx`, `src/site-preview.ts`): the page RUNS - its scripts, its web
+- **Preview**: the page RUNS - its scripts, its web
   components - in a frame on ANOTHER origin: the site preview of
   [`apps/app-sandbox`](../app-sandbox/README.md) (`https://agent-demo-apps.dudko.workers.dev/site-preview/v1/`,
   static files Cloudflare serves without running a script - nothing of the site passes through
@@ -210,9 +210,9 @@ The Studio opens straight into work - no executor, no account:
   WebSocket or beacon to anywhere, its own files included), no worker, frame, form or plugin,
   framed by the Studio only. An inline `<script>` does not run (only the site's own files). Desktop
   / phone width, **Reload** (a new nonce, a new session), **Download .zip** of the page's folder
-  (`src/zip.ts`: a stored ZIP written in the page, no dependency). When the preview site does not
+  (a stored ZIP written in the page). When the preview site does not
   answer (offline, blocked, a browser without service workers in a frame), the pane falls back to
-  the page with NOTHING of it run (`src/preview.ts`: an empty `sandbox`, a policy of the document's
+  the page with NOTHING of it run (an empty `sandbox`, a policy of the document's
   own, the Studio's own inherited by the `srcdoc` frame; its stylesheets and images inlined) and
   says why. What the live frame does not stop: a link the person clicks (or the page's script)
   can navigate the frame itself to another address - that is a navigation, not a connection.
@@ -234,8 +234,7 @@ The Studio opens straight into work - no executor, no account:
 Nothing leaves the device except the calls to the model provider you picked, the files a live
 Preview posts to the preview frame (another origin of this project's, kept in that browser), and
 a push you approve on the Deploy card (to the API of GitHub or GitLab only); nothing is sent to an
-executor in this mode - not even with a saved executor connection in the vault (`src/mode.ts`,
-`executorStartup`; the executor's component is not mounted).
+executor in this mode - not even with a saved executor connection in the vault (the executor's part of the page is not loaded).
 
 What the in-browser engine does not do (the executor does): a run lives as long as the page (a
 reload or a closed tab ends it; it is shown as **Interrupted**, with what it had) and does not go
@@ -252,8 +251,8 @@ The [pipelines executor](../../examples/pipelines/README.md) you deploy with you
 - **Connect** to an executor - its URL (https anywhere, or http on this machine) and an operator
   token. The token is kept in the core's encrypted vault (`IndexedDBVault`, its own database
   `agent-studio`; never in localStorage, a cookie or a URL) TOGETHER with the executor's address,
-  as one record, so the next visit connects again. The token is bound to that address
-  (`src/binding.ts`): it is filled in and sent for that exact origin (scheme, host, port) only. The
+  as one record, so the next visit connects again. The token is bound to that address:
+  it is filled in and sent for that exact origin (scheme, host, port) only. The
   form's last address is also in localStorage, which any script of this origin could change: when
   it differs from the vault's, the token is not sent to it - the page asks you to enter the token
   of that executor, or to use the saved address.
@@ -264,7 +263,7 @@ The [pipelines executor](../../examples/pipelines/README.md) you deploy with you
   refused there) and by the executor again. A node's secret NAMES are a field under the inspector.
 - **Run** from the editor's run bar: the version on the canvas (an unsaved canvas is saved first).
   The canvas goes live: node statuses, the edges that fired, each node's activity, the answer - the
-  executor's event stream folded by the ui package's own reducer (`src/run-fold.ts`). The stream
+  executor's event stream folded by the ui package's own reducer. The stream
   ending means the run ended only when the run says so (`done`, `failed`, `cancelled`); otherwise
   the page reads the run again and reconnects from the last event it saw, with a backoff. A 401 /
   403 stops it and says **Not authorised**, with the way to the executor settings.

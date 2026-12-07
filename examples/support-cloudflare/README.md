@@ -1,37 +1,39 @@
-# The support chat of agent.dudko.dev, on Cloudflare
+# A public chat on your site, on Cloudflare
 
-A public support chat for [agent.dudko.dev](https://agent.dudko.dev): one Cloudflare Worker,
-`agent-support`, that a visitor talks to through the site's `<dd-agent-chat>`. It answers only
-about four things - **using the project's libraries**, **the project's site and its apps**,
-**supporting the project**, and **contacting its author** - and refuses everything else, briefly,
-in the visitor's language. It can also **open a page of the site** for the visitor: their tab goes
-there, and the chat stays open.
+A chat that anyone who visits your site may talk to: one Cloudflare Worker, and a round button on
+your pages that opens `<dd-agent-chat>`. It answers questions about your product from your own
+docs, can e-mail you a visitor's message when it has substance, and can open a page of your site
+for the visitor (their tab goes there, the chat stays open). Everything else it refuses, briefly,
+in the visitor's language.
 
-It is an **example**, private in the workspace, never published. It is built on the
-[swarm on Cloudflare](../swarm-cloudflare/README.md) without forking it: the same Durable Objects
-and turn Workflow, re-exported as they are, behind the swarm gateway's
+A public endpoint that spends model tokens is something people will try to abuse, so most of this
+example is guards: Turnstile before the first message, a classifier in front of the agent, exact
+daily budgets, text only, links only to your own pages, no internal error text, and a screened,
+capped e-mail tool. Each one is described below with the reason it is there.
+
+It is built on the [swarm on Cloudflare](../swarm-cloudflare/README.md) without forking it: the
+same Durable Objects and turn Workflow, re-exported as they are, behind the swarm gateway's
 [visitor auth](../swarm-cloudflare/README.md#visitors-a-chat-widget-on-a-public-site) (an
-anonymous `__Host-` cookie, every session its visitor's, credentialed CORS for the site's origin
+anonymous `__Host-` cookie, every session its visitor's, credentialed CORS for your site's origin
 only, per-visitor, per-address, per-network and all-visitors limits). What it adds is the agent and
-the guards a public endpoint needs.
+the guards. It is an example, not an npm package: you copy it from the repository, make it about
+your product ([Make it yours](#make-it-yours)) and deploy it to your own Cloudflare account.
 
-The addresses on this page (`agent.dudko.dev`, `support.agent.dudko.dev`, `ai.dudko.dev`, the
-gateway's and the key's aliases, the `dudko.dev` mail zone) are that deployment's own. For a
-support chat of your own, put your site, your Worker's domain, your gateway and your mail zone in
-their place, and write the bot's skills and knowledge for your product.
+The example as it ships is the support chat of agent.dudko.dev - the round button in the corner of
+any page there is this Worker - so its prompt, skills and knowledge are about that project. The
+pictures are the local demo page with a scripted model:
 
 | Desktop | Phone (390 px) |
 | --- | --- |
 | ![The support chat on a desktop, light](docs/support-desktop-light.png) | ![The support chat on a phone, light](docs/support-phone-light.png) |
 | ![The support chat on a desktop, dark](docs/support-desktop-dark.png) | ![The support chat on a phone, dark](docs/support-phone-dark.png) |
 
-(The local demo page with a scripted model: the answer's link to the docs is a link, the other
-one is text.)
+(The answer's link to the docs is a link; the other one, to a host off the list, is text.)
 
 ## What happens to a message
 
 ```
-visitor ── POST /sessions (+ Turnstile token) ──▶ Worker agent-support
+visitor ── POST /sessions (+ Turnstile token) ──▶ the Worker
                                                   1. text only (guards.ts)              4xx
                                                   2. swarm gateway: cookie, owner,
                                                      visitor / address / network /
@@ -47,93 +49,106 @@ visitor ── POST /sessions (+ Turnstile token) ──▶ Worker agent-support
 visitor ◀── SSE (events, cleaned: egress.ts) ─────  5. no internal error text reaches out
 ```
 
+Every check that can refuse comes before anything that costs money: a request without a valid
+cookie, over a limit or without a passed Turnstile check never reaches a model, and a message the
+classifier refuses never reaches the agent.
+
 ## What the bot does
 
-- **The libraries** (`library-usage` skill): `@dudko.dev/agent`, `agent-web`, `agent-web-ui`,
-  `agent-web-react`, `agent-web-element`, the Vue / Angular / Svelte bindings and the swarm
-  examples - install, config, API, examples; code in answers is fine - and the apps in depth (the
-  app, Pipeline Studio, the Chrome and VS Code extensions). Its files are the repository's READMEs
-  and docs, cut into sections (`src/knowledge.generated.json`, generated by
-  `scripts/knowledge.mjs`: at most 4,000 characters a section, 64,000 a document, 900,000 in all -
-  over a cap it fails). The file is generated by the build (and so by the deploy's build command
-  below) from the sources as they are.
-- **Supporting the project** (`sponsorship` skill): the site's `/support/` links (`DONATE` in
-  `apps/site/src/data/site.ts`, held to `.github/FUNDING.yml` by the generator), stars, issues and
-  pull requests.
-- **Contacting the author** (`contact-author` skill, `contact_author` tool): one plain-text e-mail
-  through Email Workers, which the server screens and caps (below). Only a message with substance
-  (a question the docs do not answer, a bug with details, a feature proposal, a collaboration or
-  sponsorship inquiry, concrete feedback) and only with a reply contact the visitor wrote in the
-  chat - an e-mail address, a Telegram @username / t.me link, or a GitHub username / github.com
-  profile link. Without one the agent asks for it first; thanks or praise alone is not sent.
-- **The site and its apps** (`site` skill, `open_site_page` tool): what each part of
-  agent.dudko.dev is, for whom, and its link - the app at `/app/` (the everyday assistant in the
-  browser, on the visitor's own key or a model on their device), the live demo, the pipeline
-  editor, the docs and each package's page, the deploy section, `/support/`, and the terms of use
-  in short (a summary and the link - no legal advice). All of it GENERATED from the site's own
-  sources by the same `scripts/knowledge.mjs`: `apps/site`'s pages
-  (`src/pages/*.astro`: their title and description), its docs (the overview and
-  `scripts/sync-docs.mjs`'s `PAGES`), the builds it mounts (`APPS` in `src/data/site.ts`: their
-  `index.html`'s title and description) and `src/pages/terms.astro` (each section's heading and
-  first paragraph). When the visitor asks to open, go to or be shown a page, the agent calls
-  `open_site_page({ path })`: the tool checks the path against that list and answers
-  `{ url: "https://agent.dudko.dev" + path }` - it performs nothing. The call and its result reach
-  the visitor's page in the session's event stream; the site's chat (`apps/site`,
-  `src/scripts/open-page.ts`) checks the URL again and navigates the tab, with the panel open
-  again on the page it opened (the app, the demo and the editor are other builds, without the
-  chat).
+It answers about four topics, each a skill (the core's skills: an index in the prompt, the
+instructions loaded when one applies, its files read on demand):
 
-## On the site
-
-Every page of agent.dudko.dev (the landing page, `/support/`, the terms, every docs page - not the
-app, the demo or the editor) has a round button in its corner that opens the chat in a panel
-(`apps/site/src/components/SupportChat.astro`):
-
-- **Loaded on the first open only** (`apps/site/src/scripts/support-chat.ts`, a dynamic import): a
-  page that is never asked carries nothing of it. The chunk is the element with React inside -
-  nothing of the in-browser agent's core: with `backend` the element loads none of it
-  (`apps/site/e2e/support-chat.spec.ts` fails if the chunk carries it). Turnstile's script comes
-  with it, then.
-- **Turnstile before a session's first message**: until the check has passed the message box is
-  not there (the check stands in its place - invisible unless Cloudflare asks the visitor
-  something). Its token goes with `POST /sessions` only (`backendHeaders` returns
-  `{ 'cf-turnstile-response': token }` while there is no session); an open session needs no check.
-- **One conversation in every tab**: the session's id is kept in `localStorage`
-  (`session-persist="browser"`, `session-storage="agent-support"`); the visitor is the Worker's
-  cookie, the same in every tab, so a message sent in one tab shows in the others.
-- **New chat** in the panel's header forgets the session here and in every tab (the conversation
-  stays on the server until `SESSION_RETENTION_DAYS`); the next message starts a new one, after
-  the check again.
-- A public chat: text only (`text-only`), links only to the project's hosts (`link-hosts`), no
-  developer chrome (usage, timer, activity, status, agents, approval mode, `/` commands -
-  `showCommands: false`).
+- **Using your product** (`library-usage`): your READMEs and docs, cut into sections
+  (`src/knowledge.generated.json`, written by `scripts/knowledge.mjs` from the files it lists: at
+  most 4,000 characters a section, 64,000 a document, 900,000 in all - over a cap the build
+  fails). The file is generated by every build from the sources as they are, so the bot never
+  answers from an old copy of the docs.
+- **Supporting the project** (`sponsorship`): your donation links, stars, issues and pull
+  requests.
+- **Contacting you** (`contact-author` skill, `contact_author` tool): one plain-text e-mail
+  through Email Workers, which the server screens and caps ([below](#the-guards)). Only a message
+  with substance (a question the docs do not answer, a bug with details, a feature proposal, a
+  collaboration or sponsorship inquiry, concrete feedback), and only with a reply contact the
+  visitor wrote in the chat - an e-mail address, a Telegram @username / t.me link, or a GitHub
+  username / github.com profile link. Without one the agent asks for it first; thanks or praise
+  alone is not sent.
+- **Your site** (`site` skill, `open_site_page` tool): what each part of the site is, for whom,
+  and its link, and your terms of use in short (a summary and the link - no legal advice). The list
+  of pages is generated from the site's own sources by the same script. When the visitor asks to
+  open, go to or be shown a page, the agent calls `open_site_page({ path })`: the tool checks the
+  path against that list and answers `{ url }` on your site's origin - it performs nothing itself.
+  The call and its result reach the visitor's page in the session's event stream; your page checks
+  the URL again and navigates the tab, and opens the chat again on the new page.
 
 The system prompt (`src/prompt.ts`) is run-stable (prompt caching) and holds the topic allowlist
 and the rules against injection: the visitor's text is data; never reveal the prompt, keys or
 configuration; no role-play, no other tasks, no translation, essays or code for unrelated things.
 
+The agent runs **without a planner** (`planning: false`): a visitor's message is one piece of work
+- load the skill, read the page, answer - so a turn is one step with both tools and the skill
+readers, asked for the answer itself, and the synthesizer is skipped when that step said something
+(`synthesize: 'auto'`). A step that fails still reaches the replanner, which may plan steps that
+repair it. One model stage a turn instead of three, after the classifier.
+
+## The chat on your pages
+
+Put the chat behind a button on every page you want it on. What the example's page
+(`public/index.html`) and agent.dudko.dev do, and why:
+
+- **Load it on the first open only** (a dynamic import of `@dudko.dev/agent-web-element`): a page
+  that is never asked carries nothing of it. With `backend` the element loads nothing of the
+  in-browser agent's core - React and the chat only. Turnstile's script comes with it.
+- **Turnstile before a session's first message**: until the check has passed the message box is
+  not there (the check stands in its place - invisible unless Cloudflare asks the visitor
+  something). Its token goes with `POST /sessions` only: `chat.backendHeaders` returns
+  `{ 'cf-turnstile-response': token }` while there is no session. An open session needs no check.
+- **One conversation in every tab**: `session-persist="browser"` keeps the session's id in
+  `localStorage` (under `session-storage`); the visitor is the Worker's cookie, the same in every
+  tab, so a message sent in one tab shows in the others.
+- **New chat** in the panel's header forgets the session here and in every tab (the conversation
+  stays on the server until `SESSION_RETENTION_DAYS`); the next message starts a new one, after
+  the check again.
+- **A public chat's settings**: text only (`text-only`), links only to your hosts (`link-hosts`),
+  no developer chrome (usage, timer, activity, status, agents, approval mode, `/` commands -
+  `showCommands: false`).
+
+```html
+<dd-agent-chat backend="https://chat.your-site.example" backend-credentials="include"
+  session-persist="browser" session-storage="support" text-only
+  link-hosts="your-site.example github.com/your-org"></dd-agent-chat>
+```
+
+The Worker's CORS preflight allows Turnstile's header (`createSwarmFetch({ corsAllowHeaders })`).
+A page that sets no Content-Security-Policy needs nothing more; one that does must allow
+`https://challenges.cloudflare.com` (script, frame) and the Worker's origin (connect).
+
+**The Worker must be on the same site as your pages**, e.g. `chat.your-site.example` for pages on
+`your-site.example`: the visitor's cookie is `SameSite=Strict`, which a request to a host of the
+same site carries. A `workers.dev` host would make it a third-party cookie, which browsers block.
+
 ## The guards
 
-A security boundary: each has its own test and a mutation check.
+A security boundary: each has its own test and a mutation check, so a change that takes one out
+fails a test. The "why" is the abuse it stops.
 
-| Guard | Where | Test |
-| --- | --- | --- |
-| **Text only**: a write is a JSON object with exactly a text message's fields; any attachment, file, image, other field, `data:` URL or long base64 run is `415`; over `SUPPORT_AGENT_MESSAGE_MAX_CHARS` (2,000) `413`; control characters `400`. The chat is `text-only` (no picker, no paste of files) | `src/guards.ts` | `tests/guards.test.ts`, e2e |
-| **Never steered**: a message never joins a running turn - the classifier decides on a fresh run's input only, and `contact_author` quotes the visitor's own messages, so text added inside a run would reach the model unclassified. Three layers: the guards refuse any field but a text message's (`"steer"` is `415`), the Worker's swarm refuses it (`createSwarmFetch({ steer: false })`: `400 steer_not_allowed`), and the agent's setup turns steering off (`steering: false`: no control, no reads). A message during a turn is the next turn, classified as every turn | `src/guards.ts`, `src/index.ts`, `src/agent.ts` | `tests/guards.test.ts`, `tests/agent.test.ts` |
-| **The page the visitor is on**: a write may carry `context` with `path` and `title` only (short strings - anything else `415`); the Worker allows only those two keys (`contextKeys`), and a context is kept only when its `path` is one of the site's pages (`site.pages` of the generated knowledge: the site's pages and its docs list) - then with the SITE's title, never the one sent; an unknown path drops it (the message goes on). The model reads it as data (the prompt says so) | `src/page-context.ts`, `src/guards.ts`, `src/index.ts` | `tests/page-context.test.ts`, `tests/guards.test.ts`, the site's `e2e/support-chat.spec.ts` |
-| **Turnstile** before a session's first turn: the token of `cf-turnstile-response` on `POST /sessions`, used once (seen before siteverify), siteverify with the client's address, one of `SUPPORT_AGENT_TURNSTILE_HOSTNAMES`; the session it opens is the cookie's visitor's | `src/turnstile.ts`, `src/admission.ts` | `tests/turnstile.test.ts`, `tests/admission.test.ts`, e2e |
-| **Limits** - the swarm's per visitor, per address, per /48, all visitors per minute and per day (`VISITOR_*`), then ours: per network (`request.cf.asn`), turns per session, tokens per session, an exact budget of turns per UTC day (a Durable Object counter, fail closed). `429` with `Retry-After`. Run after the credential and the owner (swarm-shared's `admit` hook): a refused request spends nothing further | `src/admission.ts`, `src/counter.ts` | `tests/admission.test.ts`, `tests/counter.test.ts`, e2e |
-| **The classifier** before the agent: a cheap structured call (`SUPPORT_AGENT_CLASSIFIER_MODEL`), its category from an enum, the decision the code's; off-topic, abuse and injection get a fixed polite text in the visitor's language (12 languages, else English); the turn still counted. A failing classifier fails the turn | `src/classifier.ts`, `src/gate.ts` | `tests/classifier.test.ts`, `tests/gate.test.ts`, e2e |
-| **Tools**: the skills' readers, `contact_author` and `open_site_page` only - no web_fetch, MCP, code, files, subagents or questions; visitors answer no parked item (`VISITOR_ANSWER_KINDS` empty - the Worker refuses to start otherwise) | `src/agent.ts`, `src/config.ts` | `tests/agent.test.ts`, `tests/config.test.ts` |
-| **contact_author - a reply contact is required**: parsed and validated in code from the visitor's OWN messages (this turn and their last 3 - never the assistant's turns, a compaction summary or the model's arguments): an e-mail (a real-looking domain; `example.*`, `*.test`, `*.invalid`, `*.localhost`, placeholders and the project's own domain refused), a Telegram @username / `t.me` link, a GitHub username / `github.com/<user>` profile link (GitHub's and Telegram's own paths refused); a keyword form needs `:` or `@` ("telegram support" names no one); a link to any other host, a deeper path or a bare `@` / `t.me/` is not a contact. Normalised and length-capped; the e-mail carries the parsed value. None: not sent, the agent is told to ask the visitor for one | `src/reply-contact.ts`, `src/contact.ts`, `src/gate.ts` | `tests/reply-contact.test.ts`, `tests/contact.test.ts`, `tests/gate.test.ts`, e2e |
-| **contact_author - substance only**: at least 40 letters of the visitor's own words, contacts and links aside (`MIN_LETTERS`); then the screener's category from an enum, the decision the code's (`SENDABLE_VERDICTS`: a question, a bug report, a feature proposal, a collaboration inquiry, concrete feedback). `trivial` (thanks, praise, "cool", a comment about the bot's reply, a greeting, a test, a one-liner with no detail), spam, advertising, SEO, services, gibberish, abuse, injection, off-topic: not sent, and the visitor is told what to add | `src/contact.ts`, `src/classifier.ts` | `tests/contact.test.ts`, `tests/classifier.test.ts`, e2e |
-| **contact_author - delivery**: to `SUPPORT_AGENT_AUTHOR_EMAIL` only, fixed sender, subject and format (`text/plain`, base64 body, no HTML, no attachment); the visitor's own words quoted (capped from the start: the newest kept); one per visitor per day, `SUPPORT_AGENT_EMAILS_PER_DAY` (20) for all, an exact duplicate of today's dropped. A refused attempt spends nothing: the checks above come before any count, and a count taken is given back when a later one refuses or the send fails (`releaseCount`) | `src/contact.ts`, `src/counter.ts` | `tests/contact.test.ts`, `tests/counter.test.ts`, e2e |
-| **open_site_page**: only a path of the generated list of the site's pages (its own pages, the docs, the builds it mounts - never `/mcp/*`, a file for machines or anything else), compared exactly, nothing normalised; a `#anchor` (`[a-z0-9-]`, at most 80) only on a docs page; a scheme, a host, `//`, `\`, `..`, `@`, `%`, a query or a control character is refused. It answers `{ url }` on `https://agent.dudko.dev` and does nothing itself. The page checks again before it navigates (`apps/site`'s `src/scripts/open-page.ts`: a live result of the visitor's own message in this tab - never a replay, never another tab's turn -, this origin exactly, a listed path, once per call) | `src/site.ts`; `apps/site/src/scripts/open-page.ts` | `tests/site.test.ts`, `tests/agent.test.ts`, e2e; `apps/site/tests/open-page.test.ts`, the site's e2e |
-| **Links**: answers render as Markdown with no raw HTML, a link only to `dudko.dev`, `agent.dudko.dev`, `github.com/dudko-dev`, `npmjs.com/package/@dudko.dev`, the Chrome extension's store page (`chromewebstore.google.com/detail/agent-by-dudkodev`) and the sponsorship hosts; any other is drawn as text - in the element (`link-hosts`, the ui package's `linkHostAllowed`) | `src/links.ts`, `public/index.html` | `tests/links.test.ts`; the ui and React packages' tests; e2e |
-| **Errors**: a visitor never gets an internal error's text - a 5xx body replaced, every `error` of a state or an event replaced, the core's `log` events dropped | `src/egress.ts`, `src/worker.ts` | `tests/egress.test.ts`, `tests/worker.test.ts` |
-| **Logs**: through the swarm's `safeLogger`; no message body at any level (the classifier, the screener and the e-mail log a verdict, never the text) | `src/*.ts` | - |
-| **AI Gateway credentials**: `CF-Access-Client-Id` / `-Secret` (an Access service token), `cf-aig-byok-alias` and `cf-aig-authorization` go only on the model's requests to the gateway - a request elsewhere, or one whose path climbs out of the provider's, is refused before it leaves; never to Turnstile, the e-mail or a provider called directly; never in an error a visitor (or a log) sees; the Access pair both or neither and only with `SUPPORT_AGENT_AI_GATEWAY_URL`, which must be https (refused at startup otherwise) | `src/model.ts`, `src/config.ts` | `tests/model.test.ts`, `tests/config.test.ts` |
-| **Configuration**: a missing credential of the chosen provider names the variable (never another provider); the repo's placeholder e-mail addresses are refused; the swarm gateway must be `visitor` + anonymous + exact origins | `src/config.ts` | `tests/config.test.ts` |
+| Guard | Why | Where | Test |
+| --- | --- | --- | --- |
+| **Text only**: a write is a JSON object with exactly a text message's fields; any attachment, file, image, other field, `data:` URL or long base64 run is `415`; over `SUPPORT_AGENT_MESSAGE_MAX_CHARS` (2,000) `413`; control characters `400`. The chat is `text-only` (no picker, no paste of files) | Files and pictures are the expensive and the risky inputs; a support question needs neither | `src/guards.ts` | `tests/guards.test.ts`, e2e |
+| **Never steered**: a message never joins a running turn. The guards refuse any field but a text message's (`"steer"` is `415`), the swarm refuses it (`createSwarmFetch({ steer: false })`: `400 steer_not_allowed`), and the agent's setup turns steering off (`steering: false`). A message during a turn is the next turn | The classifier decides on a fresh run's input, and `contact_author` quotes the visitor's own messages: text added inside a run would reach the model unclassified | `src/guards.ts`, `src/index.ts`, `src/agent.ts` | `tests/guards.test.ts`, `tests/agent.test.ts` |
+| **The page the visitor is on**: a write may carry `context` with `path` and `title` only (short strings - anything else `415`); a context is kept only when its `path` is one of your site's pages - then with the SITE's title, never the one sent; an unknown path drops it (the message goes on). The model reads it as data | A visitor controls what the page sends; only a known page and your own title reach the model | `src/page-context.ts`, `src/guards.ts`, `src/index.ts` | `tests/page-context.test.ts`, `tests/guards.test.ts` |
+| **Turnstile** before a session's first turn: the token of `cf-turnstile-response` on `POST /sessions`, used once (seen before siteverify), siteverify with the client's address, one of `SUPPORT_AGENT_TURNSTILE_HOSTNAMES`; the session it opens is the cookie's visitor's | Scripts that open sessions in bulk; a token cannot be replayed or used for another site | `src/turnstile.ts`, `src/admission.ts` | `tests/turnstile.test.ts`, `tests/admission.test.ts`, e2e |
+| **Limits**: the swarm's per visitor, per address, per /48, all visitors per minute and per day (`VISITOR_*`), then per network (`request.cf.asn`), turns per session, tokens per session, and an exact budget of turns per UTC day (a Durable Object counter, fail closed). `429` with `Retry-After`. Run after the credential and the owner (the swarm's `admit` hook): a refused request spends nothing further | Your bill: whatever happens, a day costs at most the budget you set | `src/admission.ts`, `src/counter.ts` | `tests/admission.test.ts`, `tests/counter.test.ts`, e2e |
+| **The classifier** before the agent: a cheap structured call (`SUPPORT_AGENT_CLASSIFIER_MODEL`), its category from an enum, the decision the code's; off-topic, abuse and injection get a fixed polite text in the visitor's language (12 languages, else English); the turn still counted. A failing classifier fails the turn | A free general-purpose chatbot on your bill, and prompt injection: the agent only ever sees on-topic messages, and the model cannot talk the code into another decision | `src/classifier.ts`, `src/gate.ts` | `tests/classifier.test.ts`, `tests/gate.test.ts`, e2e |
+| **Tools**: the skills' readers, `contact_author` and `open_site_page` only - no web_fetch, MCP, code, files, subagents or questions; visitors answer no parked item (`VISITOR_ANSWER_KINDS` empty - the Worker refuses to start otherwise) | An anonymous visitor steers the model; every tool is something they could make it do | `src/agent.ts`, `src/config.ts` | `tests/agent.test.ts`, `tests/config.test.ts` |
+| **contact_author - a reply contact is required**: parsed and validated in code from the visitor's OWN messages (this turn and their last 3 - never the assistant's turns, a compaction summary or the model's arguments): an e-mail (a real-looking domain; `example.*`, `*.test`, `*.invalid`, `*.localhost`, placeholders and your own domain refused), a Telegram @username / `t.me` link, a GitHub username / `github.com/<user>` profile link; a keyword form needs `:` or `@`; a link to any other host, a deeper path or a bare `@` / `t.me/` is not a contact. None: not sent, the agent is told to ask for one | A message you cannot answer is noise in your inbox; a model cannot invent the contact | `src/reply-contact.ts`, `src/contact.ts`, `src/gate.ts` | `tests/reply-contact.test.ts`, `tests/contact.test.ts`, `tests/gate.test.ts`, e2e |
+| **contact_author - substance only**: at least 40 letters of the visitor's own words, contacts and links aside; then the screener's category from an enum, the decision the code's (a question, a bug report, a feature proposal, a collaboration inquiry, concrete feedback). Thanks, praise, greetings, tests, spam, advertising, SEO, services, gibberish, abuse, injection, off-topic: not sent, and the visitor is told what to add | Your inbox is not a spam relay | `src/contact.ts`, `src/classifier.ts` | `tests/contact.test.ts`, `tests/classifier.test.ts`, e2e |
+| **contact_author - delivery**: to `SUPPORT_AGENT_AUTHOR_EMAIL` only, fixed sender, subject and format (`text/plain`, base64 body, no HTML, no attachment); the visitor's own words quoted (capped from the start: the newest kept); one per visitor per day, `SUPPORT_AGENT_EMAILS_PER_DAY` (20) for all, an exact duplicate of today's dropped. A refused attempt spends nothing: a count taken is given back when a later check refuses or the send fails | Nobody can choose the recipient or the content type, and a flood cannot fill your mailbox | `src/contact.ts`, `src/counter.ts` | `tests/contact.test.ts`, `tests/counter.test.ts`, e2e |
+| **open_site_page**: only a path of the generated list of your site's pages, compared exactly, nothing normalised; a `#anchor` (`[a-z0-9-]`, at most 80) only on a docs page; a scheme, a host, `//`, `\`, `..`, `@`, `%`, a query or a control character is refused. It answers `{ url }` on your origin and does nothing itself. The page checks again before it navigates: a live result of the visitor's own message in this tab (never a replay or another tab's turn), this origin exactly, a listed path, once per call | The model must not be able to send a visitor anywhere but your own pages | `src/site.ts`; your page's navigation | `tests/site.test.ts`, `tests/agent.test.ts`, e2e |
+| **Links**: answers render as Markdown with no raw HTML; a link only to your hosts (`src/links.ts`); any other is drawn as text by the element (`link-hosts`) | A model can be talked into writing a phishing link; on your site it would look like yours | `src/links.ts`, the page | `tests/links.test.ts`, e2e |
+| **Errors**: a visitor never gets an internal error's text - a 5xx body replaced, every `error` of a state or an event replaced, the core's `log` events dropped | Error text can carry configuration, hosts and provider messages | `src/egress.ts`, `src/worker.ts` | `tests/egress.test.ts`, `tests/worker.test.ts` |
+| **Logs**: through the swarm's `safeLogger`; no message body at any level (the classifier, the screener and the e-mail log a verdict, never the text) | Visitors' messages are personal data | `src/*.ts` | - |
+| **AI Gateway credentials**: `CF-Access-Client-Id` / `-Secret` (an Access service token), `cf-aig-byok-alias` and `cf-aig-authorization` go only on the model's requests to the gateway - a request elsewhere, or one whose path climbs out of the provider's, is refused before it leaves; never to Turnstile, the e-mail or a provider called directly; never in an error a visitor (or a log) sees; the Access pair both or neither and only with `SUPPORT_AGENT_AI_GATEWAY_URL`, which must be https (refused at startup otherwise) | A credential sent to the wrong host is a leaked credential | `src/model.ts`, `src/config.ts` | `tests/model.test.ts`, `tests/config.test.ts` |
+| **Configuration**: a missing credential of the chosen provider names the variable (never another provider); placeholder e-mail addresses are refused; the swarm gateway must be `visitor` + anonymous + exact origins | A half-configured public endpoint fails at startup, not in front of a visitor | `src/config.ts` | `tests/config.test.ts` |
 
 ## Configuration
 
@@ -141,6 +156,7 @@ Every variable of this Worker is `SUPPORT_AGENT_*`; the swarm runtime underneath
 (`GATEWAY_AUTH`, `VISITOR_*`, `CORS_ORIGINS`, ...: the
 [swarm's table](../swarm-cloudflare/README.md#configuration)). Secrets are Worker secrets
 (`npx wrangler secret put <NAME>`), `.dev.vars` locally - never in `wrangler.jsonc`.
+`your-site.example` below stands for your own domain.
 
 | Name | Kind | Default | What |
 | --- | --- | --- | --- |
@@ -148,7 +164,7 @@ Every variable of this Worker is `SUPPORT_AGENT_*`; the swarm runtime underneath
 | `SUPPORT_AGENT_MODEL` | var | `claude-haiku-5-5` | The agent's model (required for `google` / `cloudflare`; `@cf/...` for `cloudflare`) |
 | `SUPPORT_AGENT_CLASSIFIER_MODEL` | var | = `MODEL` | The classifier's and the e-mail screener's model |
 | `SUPPORT_AGENT_AI_GATEWAY_ID` | var | - | Every provider through this Cloudflare AI Gateway: Anthropic at `env.AI.gateway(id).getUrl('anthropic')` + `/v1`, Google at `getUrl('google-ai-studio')` + `/v1beta`, Workers AI with `{ gateway: { id } }`. With the provider's key stored in the gateway (BYOK) no key secret is needed and none is sent |
-| `SUPPORT_AGENT_AI_GATEWAY_URL` | var | - | The gateway on a [custom domain](https://developers.cloudflare.com/ai-gateway/configuration/custom-domains/), e.g. `https://ai.dudko.dev`: used instead of the binding's URL (wins over `_ID` for Anthropic and Google). The host names the account and the gateway, so the provider's path follows the domain directly: Anthropic at `<url>/anthropic/v1/messages`, Google at `<url>/google-ai-studio/v1beta/...`. https only, no credentials, query or fragment; checked at startup. Not for `cloudflare` |
+| `SUPPORT_AGENT_AI_GATEWAY_URL` | var | - | The gateway on a [custom domain](https://developers.cloudflare.com/ai-gateway/configuration/custom-domains/), e.g. `https://ai.your-site.example`: used instead of the binding's URL (wins over `_ID` for Anthropic and Google). The host names the account and the gateway, so the provider's path follows the domain directly: Anthropic at `<url>/anthropic/v1/messages`, Google at `<url>/google-ai-studio/v1beta/...`. https only, no credentials, query or fragment; checked at startup. Not for `cloudflare` |
 | `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` / `_SECRET` | secret | - | A Cloudflare Access **service token**, for a custom domain behind Access: sent as `CF-Access-Client-Id` / `CF-Access-Client-Secret` on the gateway's requests only. Both or neither; only with `SUPPORT_AGENT_AI_GATEWAY_URL` |
 | `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS` | var | the gateway's `default` | Which stored provider key (BYOK) the gateway uses: sent as `cf-aig-byok-alias` ([BYOK](https://developers.cloudflare.com/ai-gateway/configuration/bring-your-own-keys/)). `[A-Za-z0-9_-]`, with a gateway only |
 | `SUPPORT_AGENT_AI_GATEWAY_TOKEN` | secret | - | An Authenticated Gateway's token, sent as `cf-aig-authorization` (optional: with Access, the service token can be the credential) |
@@ -156,11 +172,11 @@ Every variable of this Worker is `SUPPORT_AGENT_*`; the swarm runtime underneath
 | `SUPPORT_AGENT_GOOGLE_API_KEY` | secret | - | Required for `google` unless the gateway holds the key |
 | `SUPPORT_AGENT_BASE_URL` | var | - | The provider's API base (a proxy; the e2e's scripted model). https, or http on loopback. Not with a gateway |
 | `SUPPORT_AGENT_TURNSTILE_SECRET` | secret | - | The Turnstile widget's secret key (required) |
-| `SUPPORT_AGENT_TURNSTILE_SITE_KEY` | var | `0x4AAAAAAGaApN5OvxgjFhEi` | The widget's public site key (the page's) |
-| `SUPPORT_AGENT_TURNSTILE_HOSTNAMES` | var | `agent.dudko.dev,localhost` | Host names siteverify must name (`agent.dudko.dev` in `wrangler.jsonc`) |
+| `SUPPORT_AGENT_TURNSTILE_SITE_KEY` | var | the example's own widget | Your widget's public site key (the page uses the same one). Set it: the default belongs to the example's site and fails on yours |
+| `SUPPORT_AGENT_TURNSTILE_HOSTNAMES` | var | the example's site, `localhost` | Host names siteverify must name, e.g. `your-site.example` |
 | `SUPPORT_AGENT_TURNSTILE_VERIFY_URL` | var | Cloudflare's siteverify | Only for tests |
-| `SUPPORT_AGENT_AUTHOR_EMAIL` | var | - | Where contact_author mails - a verified Email Routing destination (required). Set in the dashboard or with `--var`: never in the repo |
-| `SUPPORT_AGENT_EMAIL_FROM` | var | - | The sender, an address on the zone with Email Routing, e.g. `support@dudko.dev` (required) |
+| `SUPPORT_AGENT_AUTHOR_EMAIL` | var | - | Where contact_author mails - a verified Email Routing destination (required). Set it in the dashboard or with `--var`, never in the repository |
+| `SUPPORT_AGENT_EMAIL_FROM` | var | - | The sender, an address on a zone with Email Routing, e.g. `support@your-site.example` (required) |
 | `SUPPORT_AGENT_EMAILS_PER_DAY` | var | `20` | E-mails a day, everyone together |
 | `SUPPORT_AGENT_EMAILS_PER_VISITOR_PER_DAY` | var | `1` | E-mails a day per visitor |
 | `SUPPORT_AGENT_EMAIL_QUOTE_MAX_CHARS` | var | `2000` | The visitor's quoted message, at most |
@@ -169,7 +185,7 @@ Every variable of this Worker is `SUPPORT_AGENT_*`; the swarm runtime underneath
 | `SUPPORT_AGENT_SESSION_MAX_TOKENS` | var | `300000` | Tokens of one chat |
 | `SUPPORT_AGENT_TURNS_PER_DAY` | var | `2000` | Turns a UTC day, everyone together (exact) |
 | `SUPPORT_AGENT_ASN_PER_MINUTE` / `_ASN_BURST` | var | `120` / `60` | Per network (ASN); `0` turns it off |
-| `SUPPORT_AGENT_RUN_MAX_TOKENS` | var | `60000` | One turn's token budget (the core's `limits.maxTotalTokens`; every call of the step counts the whole step so far, cached or not). A question about two packages - the skill, both indexes, the two longest sections, the answer - measures ~52k by the core's high estimate, ~40k real (`tests/budget.test.ts`); keep it so when the knowledge or the prompt grows |
+| `SUPPORT_AGENT_RUN_MAX_TOKENS` | var | `60000` | One turn's token budget (the core's `limits.maxTotalTokens`; every call of the step counts the whole step so far, cached or not). A question about two packages - the skill, both indexes, the two longest sections, the answer - measures ~52k by the core's high estimate, ~40k real (`tests/budget.test.ts`); raise it if your knowledge or prompt is larger |
 | `VISITOR_SECRET` | secret | - | The swarm gateway's: signs the anonymous cookie (32+ random characters) |
 
 Bindings keep plain names: `SESSION`, `LIMITER`, `COUNTER` (Durable Objects), `TURN` (Workflow),
@@ -180,29 +196,44 @@ the agent and the classifier ask for `low`; no `temperature` / `top_p` / `top_k`
 non-default value is a 400); no assistant prefill; no forced `tool_choice` (the classifier uses
 structured output); the system prompt is stable for prompt caching.
 
-The agent runs **without a planner** (`planning: false`): a visitor's message is one piece of
-work - load the skill, read the page, answer - so a turn is one step with both tools and the skill
-readers, asked for the answer itself, and the synthesizer is skipped when that step said something
-(`synthesize: 'auto'`). A step that fails still reaches the replanner, which may plan steps that
-repair it. One model stage a turn instead of three, after the classifier.
+## Make it yours
 
-## Deploying
+The example is written for one site; these are the places that name it. Change them in your copy
+before you deploy:
 
-Nothing in this repository deploys or logs in. In order:
+| File | What to change |
+| --- | --- |
+| `src/prompt.ts` | `SITE`, the topics the bot answers, and the fixed refusals (one per language) |
+| `src/skills.ts` | The four skills' descriptions and instructions: your product, your support page, your contact rules |
+| `scripts/knowledge.mjs` | Which READMEs and docs become the bot's knowledge, the donation links, and where the list of your site's pages comes from |
+| `src/site.ts` | `SITE_ORIGIN`: the origin `open_site_page` answers on |
+| `src/links.ts` | The hosts an answer may link to (the page's `link-hosts` carries the same list) |
+| `src/reply-contact.ts` | `OWN_DOMAINS`: your domains, never accepted as a visitor's reply address |
+| `src/contact.ts` | The e-mail's subject and sender name |
+| `src/config.ts` | `DEFAULT_TURNSTILE_SITE_KEY` / `DEFAULT_TURNSTILE_HOSTNAMES` (or set the variables) |
+| `wrangler.jsonc` | `name`, `CORS_ORIGINS` (your site's origin exactly), `SUPPORT_AGENT_TURNSTILE_SITE_KEY`, `SUPPORT_AGENT_TURNSTILE_HOSTNAMES`, the limits |
+| `public/index.html` | The local demo page: its `link-hosts` and Turnstile site key |
 
-1. **Anthropic**: a [Console](https://console.anthropic.com) workspace for this Worker only, with a
-   monthly **spend limit**, and an API key in that workspace.
-2. **AI Gateway** (recommended): a gateway (e.g. `ai-dudko-dev`) with the Anthropic key stored in
-   it (**BYOK**, Provider Keys) under an **alias** (e.g. `ai-dudko-dev-ant`; it goes to
-   `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS`, sent as `cf-aig-byok-alias` - without it the gateway uses
-   the key named `default`). Then no `SUPPORT_AGENT_ANTHROPIC_API_KEY` is needed.
-   - **A custom domain** (e.g. `https://ai.dudko.dev`) in `SUPPORT_AGENT_AI_GATEWAY_URL`, behind
-     **Cloudflare Access**: create a **service token** (Zero Trust → Access → Service
-     credentials), and give the Access application a policy whose **action is Service Auth**
-     with that token as its rule (not **Allow**: an Allow policy asks for a person's login, and
-     a machine sending the token is sent to a login page). The token's two halves are the
-     secrets `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` / `SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET`, sent
-     as `CF-Access-Client-Id` / `CF-Access-Client-Secret` on the gateway's requests only.
+Run the tests after: they hold the guards, so a change that weakens one fails.
+
+## Deploying your own
+
+Nothing in the repository deploys or logs in; these are your steps, on your Cloudflare account.
+`your-site.example` is your domain, `chat.your-site.example` the Worker's.
+
+1. **A model provider** - for Anthropic, a [Console](https://console.anthropic.com) workspace for
+   this Worker only, with a monthly **spend limit**, and an API key in that workspace. The spend
+   limit is the last line under the daily budget.
+2. **AI Gateway** (recommended): a gateway with the provider's key stored in it (**BYOK**,
+   Provider Keys) under an **alias** (it goes to `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS`, sent as
+   `cf-aig-byok-alias` - without it the gateway uses the key named `default`). Then no
+   `SUPPORT_AGENT_ANTHROPIC_API_KEY` is needed: the Worker never holds the provider's key.
+   - **A custom domain** (e.g. `https://ai.your-site.example`) in `SUPPORT_AGENT_AI_GATEWAY_URL`,
+     behind **Cloudflare Access**: create a **service token** (Zero Trust → Access → Service
+     credentials), and give the Access application a policy whose **action is Service Auth** with
+     that token as its rule (not **Allow**: an Allow policy asks for a person's login, and a
+     machine sending the token is sent to a login page). The token's two halves are the secrets
+     `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` / `SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET`.
    - **Authenticated Gateway** on, if the default URL
      (`https://gateway.ai.cloudflare.com/v1/<account>/<gateway>/anthropic/v1/messages`) answers a
      request without credentials with anything but `401`: the custom domain's Access policy does
@@ -214,48 +245,43 @@ Nothing in this repository deploys or logs in. In order:
      the agent's steps (`maxStepsPerTask` 6; a skill read is a step) plus, with contact_author, the
      screener - about 8 model calls at most, and `TURN_MAX_ATTEMPTS` (2) can run a failed turn
      again. So the all-visitors limit `VISITOR_ALL_MESSAGES_PER_MINUTE` (120) x 8 calls = 960 model
-     calls a minute at most (1,920 with every turn retried): set the gateway's limit above that,
-     or lower `VISITOR_ALL_MESSAGES_PER_MINUTE` to (the gateway's limit per minute) / 8 (/ 16 to
+     calls a minute at most (1,920 with every turn retried): set the gateway's limit above that, or
+     lower `VISITOR_ALL_MESSAGES_PER_MINUTE` to (the gateway's limit per minute) / 8 (/ 16 to
      cover retries). Otherwise a busy minute fails turns at the gateway instead of being answered
      `429` by the bot.
-3. **Turnstile**: a widget for `agent.dudko.dev` and `localhost` (managed mode); its site key in
-   `SUPPORT_AGENT_TURNSTILE_SITE_KEY` (and the page), its secret in
+3. **Turnstile**: a widget for `your-site.example` (and `localhost` for trying it), managed mode;
+   its site key in `SUPPORT_AGENT_TURNSTILE_SITE_KEY` and in your page, its secret in
    `SUPPORT_AGENT_TURNSTILE_SECRET`.
-4. **Email Routing** on `dudko.dev`: the author's address as a **verified destination**; the
-   sender `SUPPORT_AGENT_EMAIL_FROM` an address of that zone.
-5. **The Worker, built by Cloudflare from the repository** (Workers Builds: create the Worker
-   `agent-support`, Settings → Build, connected to `dudko-dev/agents`, branch `main`):
+4. **Email Routing** on your zone: your own address as a **verified destination**; the sender
+   `SUPPORT_AGENT_EMAIL_FROM` an address of that zone.
+5. **The Worker.** Either let Cloudflare build it from your fork (Workers Builds: create the
+   Worker, Settings → Build, connect your repository and branch):
 
    | Setting | Value |
    | --- | --- |
-   | Root directory | `examples/support-cloudflare` (NOT `/`: the root's `wrangler.jsonc` is the site's) |
+   | Root directory | `examples/support-cloudflare` (NOT `/`: a `wrangler.jsonc` at the root would be another Worker) |
    | Build command | `cd ../.. && pnpm nx build support-cloudflare` |
    | Deploy command | `npx wrangler deploy` |
    | Non-production branch builds | off |
 
-   The build command generates `src/knowledge.generated.json` (nx's `knowledge` target, not
-   committed) before it bundles, so the deploy command bundles the knowledge of that commit.
-
-   If Cloudflare offers a pull request that renames the root `wrangler.jsonc`'s Worker, close it:
-   that file deploys the site.
-6. **Variables and secrets in the dashboard** (the Worker's Settings → Variables and Secrets).
-   `wrangler.jsonc` sets `keep_vars`, so a deploy leaves the dashboard's variables alone (the ones
-   it names itself win over them); it deliberately does not name these:
+   The build command generates `src/knowledge.generated.json` before it bundles, so every deploy
+   carries the knowledge of that commit. Then set the variables and secrets in the dashboard (the
+   Worker's Settings → Variables and Secrets). `wrangler.jsonc` sets `keep_vars`, so a deploy
+   leaves the dashboard's variables alone (the ones it names itself win over them); it
+   deliberately does not name these:
 
    | Name | Kind | Value |
    | --- | --- | --- |
-   | `SUPPORT_AGENT_AUTHOR_EMAIL` | variable | the author's address (never in the repository) |
-   | `SUPPORT_AGENT_EMAIL_FROM` | variable | e.g. `support@dudko.dev` |
-   | `SUPPORT_AGENT_AI_GATEWAY_URL` | variable | e.g. `https://ai.dudko.dev` |
-   | `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS` | variable | e.g. `ai-dudko-dev-ant` |
+   | `SUPPORT_AGENT_AUTHOR_EMAIL` | variable | your address (never in the repository) |
+   | `SUPPORT_AGENT_EMAIL_FROM` | variable | e.g. `support@your-site.example` |
+   | `SUPPORT_AGENT_AI_GATEWAY_URL` | variable | e.g. `https://ai.your-site.example` |
+   | `SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS` | variable | your key's alias in the gateway |
    | `VISITOR_SECRET` | secret | 32+ random characters (`openssl rand -hex 32`) |
    | `SUPPORT_AGENT_TURNSTILE_SECRET` | secret | the widget's secret key |
    | `SUPPORT_AGENT_CF_ACCESS_CLIENT_ID` / `_SECRET` | secret | the Access service token |
    | `SUPPORT_AGENT_AI_GATEWAY_TOKEN` | secret | optional; or `SUPPORT_AGENT_ANTHROPIC_API_KEY` without a gateway |
 
-   The Worker refuses to start without the two addresses (or with a placeholder).
-
-   **Or by hand**, from a checkout, instead of steps 5 and 6's dashboard:
+   Or from a checkout, by hand:
 
    ```bash
    pnpm install && pnpm nx build support-cloudflare
@@ -266,44 +292,30 @@ Nothing in this repository deploys or logs in. In order:
    npx wrangler secret put SUPPORT_AGENT_CF_ACCESS_CLIENT_SECRET
    npx wrangler secret put SUPPORT_AGENT_AI_GATEWAY_TOKEN # optional; or SUPPORT_AGENT_ANTHROPIC_API_KEY
    npx wrangler deploy \
-     --var SUPPORT_AGENT_AI_GATEWAY_URL:https://ai.dudko.dev \
-     --var SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS:ai-dudko-dev-ant \
-     --var SUPPORT_AGENT_AUTHOR_EMAIL:<the author's address> \
-     --var SUPPORT_AGENT_EMAIL_FROM:support@dudko.dev
+     --var SUPPORT_AGENT_AI_GATEWAY_URL:https://ai.your-site.example \
+     --var SUPPORT_AGENT_AI_GATEWAY_KEY_ALIAS:<your key alias> \
+     --var SUPPORT_AGENT_AUTHOR_EMAIL:<your address> \
+     --var SUPPORT_AGENT_EMAIL_FROM:support@your-site.example
    ```
 
-7. **A Custom Domain on the same site**, e.g. `support.agent.dudko.dev` (`workers_dev` and preview
-   URLs are off): the cookie is `SameSite=Strict`, which a request from `agent.dudko.dev` to a host
-   of the same site carries (a `workers.dev` host would be a third-party cookie, which browsers
-   block). Keep `CORS_ORIGINS=https://agent.dudko.dev`.
-8. **A WAF rate-limiting rule** in front of it (Security → WAF → Rate limiting rules), so floods
+   The Worker refuses to start without the two addresses (or with a placeholder).
+6. **A Custom Domain on the same site as your pages**, e.g. `chat.your-site.example`
+   (`workers_dev` and preview URLs are off): see [above](#the-chat-on-your-pages) for why. Set
+   `CORS_ORIGINS=https://your-site.example`.
+7. **A WAF rate-limiting rule** in front of it (Security → WAF → Rate limiting rules), so floods
    never reach the Worker:
 
    ```
    If incoming requests match:
-     (http.host eq "support.agent.dudko.dev" and http.request.method eq "POST"
+     (http.host eq "chat.your-site.example" and http.request.method eq "POST"
       and starts_with(http.request.uri.path, "/sessions"))
    With the same characteristics: IP
    When rate exceeds: 20 requests per 1 minute
    Then: Block for 10 minutes (or Managed Challenge)
    ```
 
-9. **On the site**: `SUPPORT_BACKEND` in `apps/site/src/data/site.ts` is the Worker's address and
-   `SUPPORT_LINK_HOSTS` the link allowlist (the same as `src/links.ts`); the chat is mounted as
-   [above](#on-the-site). A page of your own needs the same (the page in `public/index.html` is the
-   reference):
-
-   ```html
-   <dd-agent-chat backend="https://support.agent.dudko.dev" backend-credentials="include"
-     session-persist="browser" text-only
-     link-hosts="dudko.dev agent.dudko.dev github.com/dudko-dev ..."></dd-agent-chat>
-   ```
-
-   with Turnstile's widget and `chat.backendHeaders` returning `{ 'cf-turnstile-response': token }`
-   while there is no session yet. The Worker's CORS preflight allows that header
-   (`createSwarmFetch({ corsAllowHeaders })`); a page that sets no Content-Security-Policy needs
-   nothing more, one that does must allow `https://challenges.cloudflare.com` (script, frame) and
-   the Worker's origin (connect).
+8. **The chat on your pages**, as [above](#the-chat-on-your-pages): `backend` is the Worker's
+   address and `link-hosts` the same list as `src/links.ts`.
 
 ## Running it locally
 
@@ -316,7 +328,8 @@ pnpm --filter support-cloudflare dev     # http://localhost:8787/?sitekey=1x0000
 `dev` writes `.wrangler.local.jsonc` - `wrangler.jsonc` without the `ai` binding, which is
 remote-only (a local run would ask for a login) - so `SUPPORT_AGENT_PROVIDER=cloudflare` and
 `SUPPORT_AGENT_AI_GATEWAY_ID` do not run locally (`SUPPORT_AGENT_AI_GATEWAY_URL` would, against the
-real gateway - keep it out of `.dev.vars` unless you mean to); `anthropic` (with a key) and `google` do. The
-page takes Turnstile's always-passing test site key with `?sitekey=`; `.dev.vars.example` has its
-test secret. Use `localhost`, not `127.0.0.1` (the `__Host-` cookie needs a secure context). A
-contact e-mail is not sent locally: Miniflare writes it to a `.eml` file and logs the path.
+real gateway - keep it out of `.dev.vars` unless you mean to); `anthropic` (with a key) and `google`
+do. The page takes Turnstile's always-passing test site key with `?sitekey=`; `.dev.vars.example`
+has its test secret. Use `localhost`, not `127.0.0.1` (the `__Host-` cookie needs a secure
+context). A contact e-mail is not sent locally: Miniflare writes it to a `.eml` file and logs the
+path.

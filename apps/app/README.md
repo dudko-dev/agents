@@ -282,9 +282,8 @@ removing the one never deletes the other's.
   everything".
 - **Licences**: every row names its model's licence as the model's Hugging Face card says it -
   read for every model of the catalogue from Hugging Face's model API (`cardData.license`,
-  `license_name`, `license_link`; the base model's card where the MLC build's names none), with
-  the date, in `tests/fixtures/device-chat/licences.json` (`node scripts/webllm-licences.mjs`) -
-  linked to the licence the card links, else to the card. A custom licence goes by its own name
+  `license_name`, `license_link`; the base model's card where the MLC build's names none), as of
+  the date it was read - linked to the licence the card links, else to the card. A custom licence goes by its own name
   (Gemma Terms of Use, the Llama Community Licenses, Qwen Research License, LFM Open License
   v1.0), and a licence that forbids or limits commercial use says so in the row: Qwen2.5 3B and
   Qwen2.5 Coder 3B (research and evaluation only), LFM2.5 (commercial use only under $10 million
@@ -393,7 +392,7 @@ asks first, in the sandbox. What is not text (a picture, an archive inside the a
 out, and the dialog says how many files were. A skill you add is your responsibility: its text
 is instructions the model may follow.
 
-The archive is read by the app's own reader (`src/files/unzip.ts`: the central directory, then
+The archive is read by the app's own reader (the central directory, then
 `DecompressionStream('deflate-raw')`), which refuses - in words - a name that is absolute or has
 `..`, a backslash or a drive letter, a symbolic link, an encrypted entry, a compression other
 than stored / deflate, the same name twice, and an archive that is too large: 20 MB packed, 512
@@ -499,9 +498,9 @@ shares no word with the question but means it is found, and a hit both find rank
 hit found by meaning alone - none of the words in it - is marked as such in the tool's result
 (`match: "meaning"`), so the assistant knows it is approximate; and a part counts as found by
 meaning only above a floor of similarity for its model (each provider's models score unrelated
-text at another level - the values and why are in `src/knowledge/limits.ts`), so a search for
+text at another level), so a search for
 something that is not there (an invoice number that does not exist) still finds nothing. The
-floors are a judgment from how these models are commonly reported to score, not measured here,
+floors are a judgment from how these models are commonly reported to score, not measured,
 and they err on the high side: a relevant part just under its model's floor is found by its
 words or not at all.
 
@@ -703,11 +702,11 @@ image tokens' embeddings and the decoder on the graphics chip at 4 bits (32-bit 
 `shader-f16` needed), the prompt's embeddings (8-bit, run once a picture) and the text head (never
 run, loaded all the same) on the CPU of the same runtime.
 
-Measured on 2026-12-06 in this project's sandbox (4 CPU cores, no graphics chip): the same model on
+Measured on 2026-12-06 on a machine with 4 CPU cores and no graphics chip: the same model on
 onnxruntime's native CPU makes a picture in about 3 minutes, and a good one (a fox in the snow, a
 cabin by a lake at sunset); on Chromium's SOFTWARE WebGPU adapter (SwiftShader) one image token
 takes about 23 s - some 3.7 hours a picture. A real graphics chip is far faster than either; the
-time on one was not measured here. It was chosen over SD-Turbo, whose licence (the Stability AI
+time on one was not measured. It was chosen over SD-Turbo, whose licence (the Stability AI
 Community License: a revenue cap, registration for commercial use, "Powered by Stability AI" shown,
 an acceptable-use policy) and size (its UNet needs 16-bit math to fit) do not suit the app.
 
@@ -872,7 +871,7 @@ Settings → Voice: three switches, each on by default, and what each sends wher
 
 Not offered: Anthropic, DeepSeek and Kimi have no speech API; Qwen's speech-to-text models are not
 in its model list (the app offers only listed models) and its voices answer with a link to a file
-on another host - see CLAUDE.md, "Voice: which providers". OpenRouter's AI SDK package has no
+on another host. OpenRouter's AI SDK package has no
 speech-to-text or speech model, so with OpenRouter the app turns the recording into a WAV file on
 the device and sends it, with your key, as the audio input of one chat completion; OpenRouter
 passes it to that model's own provider. The model is told to put only the words between two tags;
@@ -900,9 +899,9 @@ Under Read aloud choose **Your voice on this device**: Listen then reads English
 the graphics chip, in the app's GPU worker; any other language is read by the device's voice, and
 the chat says so once. Its text tokenizer is plain character BPE - no phonemizer (no eSpeak, GPL).
 The browser path has no watermark (Resemble's own package adds its PerTh watermark; this ONNX path
-cannot). Speed: on this project's sandbox, with Chromium's SOFTWARE WebGPU adapter, "Hello there, my
-friend." took 48 minutes (Whisper wrote it back word for word); a real graphics chip was not
-measured here. A piece of an answer is stopped after three minutes and five seconds a character.
+cannot). Speed: on a machine without a graphics chip, with Chromium's SOFTWARE WebGPU adapter, "Hello
+there, my friend." took 48 minutes (Whisper wrote it back word for word); a real graphics chip was
+not measured. A piece of an answer is stopped after three minutes and five seconds a character.
 
 ### A voice of your own (your server, your consent)
 
@@ -921,7 +920,7 @@ that can):
 - **A voice your server already has** - its name (openedai-speech's `voice_to_speaker.yaml` with an
   XTTS v2 clip, Chatterbox TTS Server's predefined voices, a CosyVoice speaker). Nothing is sent.
 
-The rules, each in the code and tested (`tests/voice-clone.test.ts`, `e2e/voice-clone.spec.ts`):
+The rules, each in the code and tested:
 
 - **In the chat.** Record a voice message (or attach an audio file) and ask in so many words -
   "make my voice from this". The assistant's `make_voice` takes ONLY a recording or audio file you
@@ -929,7 +928,7 @@ The rules, each in the code and tested (`tests/voice-clone.test.ts`, `e2e/voice-
   an MCP server, a file the assistant fetched or wrote, a recording of another chat - all refused,
   nothing sent. The chat keeps the record under the answer: "Made voice <name> from your recording
   on <server>." It uses the server API chosen under "How" in Settings → Voice.
-- **Your consent is what you do** (decided 2026-12-06): your recording and your request
+- **Your consent is what you do**: your recording and your request
   in the chat, or your own clip in Settings. Settings says it in one plain line - "Use only your own
   voice, or one whose speaker has allowed you to copy it." - with nothing to tick. vLLM-Omni is told
   where it was asked (`consent: asked-in-chat-with-own-recording:<date>` or
@@ -957,24 +956,22 @@ voices by name only, and no provider was added for it (whether an account of the
 custom voice was not checked). Not checked by
 the tests: a real vLLM-Omni, Chatterbox or openedai-speech server, and how a cloned voice sounds.
 
-### What the Content-Security-Policy gives up for this
+### What the Content-Security-Policy allows, and why
 
-Before, `/app/*` could connect only to the model providers' hosts. A server a person adds is any
-host, and the header is static - so `connect-src` is now `'self' https: http://localhost:*
-http://127.0.0.1:*`. Everything else is as strict as it was (`script-src 'self'
-'wasm-unsafe-eval'`, `form-action 'none'`, …). The voice phase added
-`media-src blob:` - audio the app holds (a recording, a voice message, a provider's reading) is
-played from an object URL; no host, no `data:`. The MCP Apps phase gave `frame-src` ONE source
-(it was `'none'`): `https://agent-demo-apps.dudko.workers.dev`, the sandbox page a server's app
-runs behind - another site, so an app never runs on agent.dudko.dev. Nothing else can be framed,
-and an HTML preview keeps its own `frame-src 'none'`.
+A server a person adds is any host, and the header is static - so `/app/*`'s `connect-src` is
+`'self' https: http://localhost:* http://127.0.0.1:*`. Everything else is strict (`script-src
+'self' 'wasm-unsafe-eval'`, `form-action 'none'`, …). `media-src blob:`: audio the app holds (a
+recording, a voice message, a provider's reading) is played from an object URL; no host, no
+`data:`. `frame-src` has ONE source: `https://agent-demo-apps.dudko.workers.dev`, the sandbox page
+a server's app runs behind - another site, so an app never runs on agent.dudko.dev. Nothing else
+can be framed, and an HTML preview keeps its own `frame-src 'none'`.
 
 What that gives up: the policy no longer stops the PAGE'S OWN code from sending something to an
 arbitrary https host. What still holds:
 
 - no script but the app's own runs in the page (`script-src`), so there is no foreign code to
   make such a request;
-- the app's code makes a request in two places only (`tests/mcp.test.ts` scans the source): the
+- the app's code makes a request in two places only (a test scans the source for any other): the
   providers' `providerFetch` - fixed hosts, redirects refused - and one server's
   `createServerFetch`, which sends only to that server's origin (with OAuth: also to the
   authorization server it names, https only), redirects refused;
@@ -1022,7 +1019,7 @@ can be any model of any connected provider:
   role - kept, so it applies again when the model is back - and Models says so.
 - **Auto across providers** (a switch in Models, and a row of the menu; on by default only with
   two or more providers - with one, nothing changes): each provider's own pick for a role
-  competes with the others' (`models/rank.ts`): a quality class and a cost class per family
+  competes with the others': a quality class and a cost class per family
   (`RANK_DATA`, dated, relative classes - the app's reading of the vendors' tiers and list
   prices), the window, whether the model reads images, a vendor's own API before a reseller
   (OpenRouter) of the same model. Smart: the strongest; Balanced: the best value; Fast: the
@@ -1051,9 +1048,9 @@ can be any model of any connected provider:
   provider connected the two screens are one. After a key is connected the app opens the roles:
   with a second provider "Auto across providers" turns on, so that is where what changed shows.
 - **Every call goes straight to its own provider with its own key.** Each model is built with its
-  provider's credential, decrypted for that build and not kept (`agent/build.ts`); a provider's
-  key is never sent to another (`tests/helpers.test.ts`, and `e2e/mix-providers.spec.ts` reads
-  every request of both providers for the other's key). The agent is rebuilt when any of the
+  provider's credential, decrypted for that build and not kept; a provider's
+  key is never sent to another (a browser test reads every request of both providers for the
+  other's key). The agent is rebuilt when any of the
   credentials it uses changes - keyed on their versions, never on a secret.
 - A run fits every step to the smallest window of the three models, and an attached picture is
   read only when all three read images (one that does not refuses it for all). The image model
@@ -1231,20 +1228,19 @@ What crosses between tabs is which thing changed, never what it changed to: no k
 no message, no file. Any page of the site could send such a notice; a tab only reads its own
 storage again when it hears one.
 
-## One origin with the rest of the site (a decision, not an accident)
+## One origin with the rest of the site
 
 The app is served at `agent.dudko.dev/app/`, the same origin as the landing page, the docs, the
 demo (`/demo/`) and Pipeline Studio (`/studio/`). A browser separates storage by origin, not
-by path: script on any page of this origin can open the app's IndexedDB and ask the browser to
+by path: script on any page of this origin could open the app's IndexedDB and ask the browser to
 decrypt the vault (the non-extractable key stops copying the key material, not a same-origin
-`decrypt` call). The project keeps one origin and accepts that: the pages of this origin are
-ours. What follows from it:
+`decrypt` call). What that means for you:
 
-- An XSS-class bug on ANY page of `agent.dudko.dev` is a path to the app's keys. A change to the
-  demo, the docs or the site that renders third-party content is judged with that in mind.
-- `/app/*` has a strict Content-Security-Policy (`apps/site/public/_headers`): no inline or
-  third-party script runs inside the app. It does not protect against script on other paths.
-- Skills and MCP servers a user adds are text and data for the model, never script on the page;
+- The app's keys are as safe as every page of `agent.dudko.dev`, not only the app's: all of them
+  are the project's own pages.
+- `/app/*` has a strict Content-Security-Policy: no inline or third-party script runs inside the
+  app. It does not cover other paths.
+- Skills and MCP servers you add are text and data for the model, never script on the page;
   an MCP server's own UI runs on a separate sandbox host.
-- Moving the app to an origin of its own later means every user exports their data, enters their
-  keys again and reinstalls the PWA.
+- Should the app ever move to an origin of its own, you would export your data, enter your keys
+  again and reinstall the app.
