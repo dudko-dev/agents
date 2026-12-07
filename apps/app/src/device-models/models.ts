@@ -179,6 +179,7 @@ export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3'
 export type SttArch =
   | 'whisper'
   | 'moonshine'
+  | 'moonshine-streaming'
   | 'parakeet-ctc'
   | 'parakeet-tdt'
   | 'canary'
@@ -197,6 +198,7 @@ export const DEVICE_MODEL_IDS = [
   'whisper-small',
   'whisper-large-v3-turbo',
   'moonshine-base',
+  'moonshine-streaming-small',
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
   'canary-1b-v2',
@@ -519,6 +521,69 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     dtype: 'q8',
     device: 'wasm',
     arch: 'moonshine',
+    languages: ['en'],
+  },
+  /**
+   * Speech to text, Moonshine's second generation: Moonshine Streaming small (Useful Sensors /
+   * Moonshine AI, MIT; the `moonshine_streaming` architecture - a sliding-window encoder), English
+   * only. Workmind's ONNX for transformers.js (MIT, its card read 2026-12-07; it declares
+   * `model_type: moonshine` so transformers.js 4.3.2 runs it as Moonshine - the v2 differences are
+   * in the graphs), the 8-bit encoder and merged decoder (161.7 MB) on WebAssembly. Its front end
+   * reads 5 ms frames and refuses a part of one: each piece padded to whole frames
+   * (`MOONSHINE_FRAME`). The other community exports (Mazino0's split decoders - Mer0vin8ian's the
+   * same files -, Immortalizer's merge of them) are MIT too but made for onnxruntime alone: no
+   * config or preprocessor for transformers.js. Ran FOR REAL in Node (transformers.js 4.3.2 on
+   * onnxruntime-node, these pinned files, 2026-12-07): the JFK clip word for word in 0.9 s; the same
+   * clip unpadded is refused by its encoder.
+   */
+  'moonshine-streaming-small': {
+    id: 'moonshine-streaming-small',
+    kind: 'transcription',
+    label: 'Moonshine Streaming small',
+    repo: 'Workmind/moonshine-streaming-small-ONNX',
+    revision: 'bfd8beba2893ce694f67ce7c7424843ba3ae91eb',
+    license: 'MIT',
+    licenseUrl: 'https://huggingface.co/moonshine-ai/moonshine-streaming-small',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 1_745,
+        sha256: '849ca79b5af5603b1e7b8eeebf67265f931c70117434446fca6f35a26fc03df1',
+      },
+      {
+        path: 'generation_config.json',
+        bytes: 163,
+        sha256: 'fd54ad15ad0a14f68db3c58a8d8e5e8f3791ef95e1ea92ee46cd71b4a5d7528c',
+      },
+      {
+        path: 'preprocessor_config.json',
+        bytes: 284,
+        sha256: '58d5920c0d2ada22a7254d26727dede50aad3d5692cbe755c564a639d76af70a',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 3_761_754,
+        sha256: '7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 301,
+        sha256: 'd84ef83190b3821f41de5cc1ee258925aff99d705d1019708c037d15829d85dd',
+      },
+      {
+        path: 'onnx/encoder_model_quantized.onnx',
+        bytes: 74_923_158,
+        sha256: '69c786908794eb9e2e50d7137c4e755abdde7b4bdebffd68fe0c292eee5ffc55',
+      },
+      {
+        path: 'onnx/decoder_model_merged_quantized.onnx',
+        bytes: 90_830_447,
+        sha256: '3bd2e7a7e94c608b1988fa035be1f1b1f2acdbe059f7fe5cc70d85201c2835f5',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+    arch: 'moonshine-streaming',
     languages: ['en'],
   },
   /**
@@ -2008,6 +2073,7 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'whisper-small',
   'whisper-large-v3-turbo',
   'moonshine-base',
+  'moonshine-streaming-small',
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
   'canary-1b-v2',
@@ -2193,6 +2259,8 @@ export const transcribeBoundMs = (id: DeviceModelId, seconds: number): number =>
 const TRANSCRIBE_BOUNDS: Partial<Record<DeviceModelId, readonly [number, number]>> = {
   'whisper-large-v3-turbo': [120_000, 4_000],
   'moonshine-base': [60_000, 2_000],
+  // Three times base's weights, the same one pass a piece.
+  'moonshine-streaming-small': [60_000, 3_000],
   // 0.6B on one CPU thread: one pass, but a big one.
   'parakeet-ctc-0.6b': [90_000, 10_000],
   // The same size of encoder, then a loop of small steps.
