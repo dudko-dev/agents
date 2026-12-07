@@ -725,6 +725,18 @@ its own.
   clip and a Russian sentence, word for word) and in Chromium (a local run: a dictation of the JFK
   clip in 17 s). Guards: `tests/device-nemo.test.ts` (14 mutation checks in its PR); e2e in
   `e2e/device-stt.spec.ts`.
+  NEMOTRON 3.5 ASR (checked 2026-12-07): `nemotron-3.5-asr` (`arch` `nemotron`; jeffpeng3's ONNX
+  with a DYNAMIC chunk at a pinned commit - the 4-bit encoder, the prediction network, the joint,
+  each with its `.data` - 823.7 MB on WebAssembly; OpenMDW-1.1, its card read 2026-12-07 - any use,
+  commercial too; the conversion MIT; 35 languages, found by itself). Its multi-encoder repository
+  (jeffpeng3/…-multi-encoder-int4) is NOT usable here: its encoders' time dimension is fixed at 0.
+  `loadNemotron`: features not normalised (its preprocessor), the encoder fed `NEMOTRON.cache` frames
+  of context then `NEMOTRON.chunk` new ones, time first, its three caches carried chunk to chunk,
+  `lang_id` 101 (found by itself; its tag, `<ru-RU>`, left out of the text), greedy RNN-T. A part
+  with its weights apart gets them as `externalData` by name (the worker's `session`). Ran FOR REAL
+  in Node (the JFK clip and a Russian sentence, word for word) and in Chromium (a local run: a
+  dictation of the JFK clip in 42 s on one thread). Guards: `tests/device-nemo.test.ts` (14
+  mutation checks in its PR); e2e in `e2e/device-stt.spec.ts`.
   READ ALOUD IN A MODEL'S OWN VOICES (checked 2026-12-06): Supertonic 3 (`supertonic-3`, kind
   `speech` with `tts: 'supertonic'`, group `text-to-speech`; open-world-group's ONNX at a pinned
   commit - the denoiser `q8`, text encoder and vocoder `fp32`, on WebAssembly, 198.3 MB; 31

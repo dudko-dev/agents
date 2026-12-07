@@ -11,9 +11,11 @@ import {
 } from '../src/device-models/models.ts'
 import {
   CANARY_MAX_TOKENS,
+  NEMOTRON,
   TDT_DURATIONS,
   TDT_MAX_SYMBOLS,
   loadCanary,
+  loadNemotron,
   loadTdt,
   melFilters,
   nemoFeatures,
@@ -73,8 +75,15 @@ describe('Parakeet TDT: the adapter (nemo.ts)', () => {
     assert.equal(vocab.length, 8)
     assert.equal(vocab[7], '<blk>')
     assert.equal(nemoText(vocab, [1, 2, 3, 4, 0, 6, 1]), 'And so, And')
-    // A line without an id, or an id past the bound, is left out.
-    assert.deepEqual(nemoVocab('x\n▁a 2000000\n▁b 0'), ['▁b'])
+    // An id past the bound is left out.
+    assert.deepEqual(nemoVocab('▁a 2000000\n▁b 0'), ['▁b'])
+    // One token a line (sherpa-onnx's): its id is its line.
+    assert.deepEqual(nemoVocab('<unk>\n<bg-BG>\n▁\n<blank>\n'), [
+      '<unk>',
+      '<bg-BG>',
+      '▁',
+      '<blank>',
+    ])
   })
 
   test('greedy TDT: a token moves the prediction network on, a duration moves the frame on, the blank one frame', async () => {
@@ -393,7 +402,7 @@ describe('Canary 1B v2: the features made here, the decoder loop (nemo.ts)', () 
     assert.equal(m.arch, 'canary')
     for (const f of m.files) assert.match(f.sha256, /^[0-9a-f]{64}$/, f.path)
     assert.equal(modelBytes(m), 1_029_326_602)
-    assert.deepEqual(NEMO_ARCHS, ['parakeet-tdt', 'canary'])
+    assert.deepEqual(NEMO_ARCHS, ['parakeet-tdt', 'canary', 'nemotron'])
     for (const path of Object.values(m.nemoParts ?? {}))
       assert.ok(
         m.files.some((f) => f.path === path),
@@ -407,5 +416,157 @@ describe('Canary 1B v2: the features made here, the decoder loop (nemo.ts)', () 
       src('device-models/worker-main.ts'),
       /if \(m\.arch === 'canary'\)\s+return loadCanary\(/,
     )
+  })
+})
+
+describe('Nemotron 3.5 ASR: chunk by chunk with its caches, greedy RNN-T (nemo.ts)', () => {
+  const vocab = ['<unk>', '<ru-RU>', '▁hi', '▁there', '<blank>']
+  const nemotron = (joints: number[], frames = 2) => {
+    const calls: { part: string; feeds: Record<string, T> }[] = []
+    let j = 0
+    let chunk = 0
+    const run =
+      (part: string, answer: (f: Record<string, T>) => Record<string, OrtTensor>) =>
+      async (feeds: Record<string, unknown>) => {
+        calls.push({ part, feeds: feeds as Record<string, T> })
+        return answer(feeds as Record<string, T>)
+      }
+    const tr = loadNemotron(
+      ort,
+      {
+        encoder: {
+          run: run('encoder', () => {
+            chunk++
+            const out = new Float32Array(frames * 1024).fill(chunk)
+            return {
+              outputs: new T('float32', out, [1, frames, 1024]),
+              encoded_lengths: new T('int64', BigInt64Array.of(BigInt(frames)), [1]),
+              cache_last_channel_next: new T(
+                'float32',
+                new Float32Array(24 * 56 * 1024).fill(chunk),
+                [1, 24, 56, 1024],
+              ),
+              cache_last_time_next: new T(
+                'float32',
+                new Float32Array(24 * 1024 * 8),
+                [1, 24, 1024, 8],
+              ),
+              cache_last_channel_len_next: new T(
+                'int64',
+                BigInt64Array.of(BigInt(10 * chunk)),
+                [1],
+              ),
+            }
+          }),
+        } as OrtSession,
+        decoder: {
+          run: run('decoder', (f) => ({
+            decoder_output: new T(
+              'float32',
+              new Float32Array(640).fill(Number(f.targets!.data[0])),
+              [1, 640, 1],
+            ),
+            h_out: new T('float32', new Float32Array(1280), [2, 1, 640]),
+            c_out: new T('float32', new Float32Array(1280), [2, 1, 640]),
+          })),
+        } as OrtSession,
+        joint: {
+          run: run('joint', () => {
+            const o = new Float32Array(vocab.length)
+            o[joints[j++] ?? 4] = 1
+            return { joint_output: new T('float32', o, [1, 1, 1, vocab.length]) }
+          }),
+        } as OrtSession,
+      },
+      vocab,
+    )
+    return { tr, calls }
+  }
+
+  test('the first state from the blank; per frame tokens until the blank; the language tag left out of the text', async () => {
+    // Frame 0: <ru-RU>, ▁hi, blank; frame 1: ▁there, blank.
+    const { tr, calls } = nemotron([1, 2, 4, 3, 4])
+    assert.equal(await tr.run(new Float32Array(16_000)), 'hi there')
+    const dec = calls.filter((c) => c.part === 'decoder')
+    assert.deepEqual(
+      dec.map((c) => Number(c.feeds.targets!.data[0])),
+      [4, 1, 2, 3],
+    )
+    // Each joint gets the decoder's output of the last token written.
+    const joints = calls.filter((c) => c.part === 'joint')
+    assert.deepEqual(
+      joints.map((c) => c.feeds.decoder_output!.data[0]),
+      [4, 1, 2, 2, 3],
+    )
+    assert.deepEqual(joints[0]!.feeds.encoder_output!.dims, [1, 1, 1024])
+  })
+
+  test(`at most ${NEMOTRON.maxSymbols} tokens a frame`, async () => {
+    const { tr, calls } = nemotron(
+      Array.from({ length: 100 }, () => 2),
+      1,
+    )
+    await tr.run(new Float32Array(1_600))
+    assert.equal(calls.filter((c) => c.part === 'joint').length, NEMOTRON.maxSymbols)
+  })
+
+  test('the encoder: the context then the chunk, time first, its caches carried, the language found by itself', async () => {
+    const { tr, calls } = nemotron([], 1)
+    // 2.5 s: 251 frames → 3 chunks of 112.
+    await tr.run(new Float32Array(40_000))
+    const enc = calls.filter((c) => c.part === 'encoder').map((c) => c.feeds)
+    assert.equal(enc.length, 3)
+    const window = NEMOTRON.cache + NEMOTRON.chunk
+    assert.deepEqual(enc[0]!.audio_signal!.dims, [1, window, 128])
+    assert.deepEqual(
+      enc.map((e) => Number(e.length!.data[0])),
+      [9 + 112, 9 + 112, 9 + 27],
+    )
+    // Zeros before the start: the first chunk's context.
+    assert.ok([...enc[0]!.audio_signal!.data.slice(0, 9 * 128)].every((v) => v === 0))
+    assert.ok([...enc[1]!.audio_signal!.data.slice(0, 9 * 128)].some((v) => v !== 0))
+    assert.equal(enc[0]!.cache_last_channel!.data[0], 0)
+    assert.equal(enc[1]!.cache_last_channel!.data[0], 1)
+    assert.equal(enc[2]!.cache_last_channel!.data[0], 2)
+    assert.deepEqual(
+      enc.map((e) => Number(e.cache_last_channel_len!.data[0])),
+      [0, 10, 20],
+    )
+    for (const e of enc) assert.equal(Number(e.lang_id!.data[0]), NEMOTRON.auto)
+  })
+
+  test('its features are not normalised (its preprocessor), with its log guard', () => {
+    const x = new Float32Array(1_600).fill(0)
+    const raw = nemoFeatures(x, { normalize: false, logGuard: NEMOTRON.logGuard })
+    assert.ok(Math.abs(raw.data[0]! - Math.log(1e-10)) < 1e-3)
+    const normal = nemoFeatures(x)
+    assert.equal(normal.data[0], 0)
+  })
+
+  test('the catalogue and the worker: pinned, OpenMDW-1.1, external data by name, 35 languages found by itself', () => {
+    const m = DEVICE_MODELS['nemotron-3.5-asr']
+    assert.equal(m.repo, 'jeffpeng3/nemotron-3.5-asr-streaming-0.6b-onnx-int4-dynamic')
+    assert.match(m.revision, /^[0-9a-f]{40}$/)
+    assert.equal(m.license, 'OpenMDW-1.1')
+    assert.equal(m.device, 'wasm')
+    assert.equal(m.arch, 'nemotron')
+    assert.equal(modelBytes(m), 863_736_515)
+    for (const path of Object.values(m.nemoParts ?? {}))
+      assert.ok(
+        m.files.some((f) => f.path === path),
+        path,
+      )
+    for (const part of ['encoder', 'decoder', 'joint'])
+      assert.ok(
+        m.files.some((f) => f.path === `${m.nemoParts?.[part]}.data`),
+        part,
+      )
+    assert.equal(m.languages?.length, 35)
+    assert.deepEqual(sttHears(m.id, 'ru'), { kind: 'auto' })
+    const w = src('device-models/worker-main.ts')
+    assert.match(w, /const external = m\.files\.some\(\(f\) => f\.path === data\)/)
+    assert.match(w, /\[\{ path: data\.split\('\/'\)\.pop\(\), data: await bytes\(data\) \}\]/)
+    assert.match(w, /\.\.\.\(external \? \{ externalData: external \} : \{\}\)/)
+    assert.match(w, /if \(m\.arch === 'nemotron'\)\s+return loadNemotron\(/)
   })
 })

@@ -169,12 +169,13 @@ export type SttArch =
   | 'parakeet-ctc'
   | 'parakeet-tdt'
   | 'canary'
+  | 'nemotron'
   | 'cohere-asr'
   | 'granite-speech'
   | 'voxtral-realtime'
 
 /** The architectures the app's own adapter runs on onnxruntime-web itself (`nemo.ts`). */
-export const NEMO_ARCHS: readonly SttArch[] = ['parakeet-tdt', 'canary']
+export const NEMO_ARCHS: readonly SttArch[] = ['parakeet-tdt', 'canary', 'nemotron']
 
 export const DEVICE_MODEL_IDS = [
   'multilingual-e5-small',
@@ -186,6 +187,7 @@ export const DEVICE_MODEL_IDS = [
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
   'canary-1b-v2',
+  'nemotron-3.5-asr',
   'cohere-transcribe',
   'granite-speech-2b',
   'voxtral-mini-realtime',
@@ -663,6 +665,114 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
       'sv',
       'ru',
       'uk',
+    ],
+  },
+  /**
+   * Speech to text in 35 languages, found by itself: NVIDIA's Nemotron 3.5 ASR streaming 0.6B (a
+   * cache-aware FastConformer with an RNN-T decoder), jeffpeng3's ONNX - the encoder at 4 bits with
+   * a dynamic chunk, the prediction network and the joint - 823.7 MB on WebAssembly. OpenMDW-1.1
+   * (its card, read 2026-12-07: "permission ... to deal in the Model Materials without restriction",
+   * commercial use included; no restriction on what it makes); the ONNX conversion is tagged MIT.
+   * transformers.js 4.3.2 has no class for it: the app's own adapter (`nemo.ts`, `loadNemotron`) on
+   * onnxruntime-web itself, the features made by the app (not normalised, as its preprocessor), the
+   * encoder fed chunk by chunk with its caches. Ran FOR REAL in Node (onnxruntime-node, these pinned
+   * files, one thread): the JFK clip (11 s in 5.4 s) and a Russian sentence, word for word.
+   */
+  'nemotron-3.5-asr': {
+    id: 'nemotron-3.5-asr',
+    kind: 'transcription',
+    label: 'Nemotron 3.5 ASR',
+    repo: 'jeffpeng3/nemotron-3.5-asr-streaming-0.6b-onnx-int4-dynamic',
+    revision: '7382e961eed43484294a5479e6e341d6ae8ce386',
+    license: 'OpenMDW-1.1',
+    licenseUrl: 'https://openmdw.ai/license/1-1/',
+    files: [
+      {
+        path: 'genai_config.json',
+        bytes: 1_745,
+        sha256: 'c0446b05504381b3284e71eaeafe2aefdd7392018e2c24a8441b9e74a917394e',
+      },
+      {
+        path: 'vocab.txt',
+        bytes: 64_024,
+        sha256: 'ca88922ac5a92c911b79985b69634d7a4c2ef604d61b71bbe2982210dd77cd43',
+      },
+      {
+        path: 'encoder.onnx',
+        bytes: 459_975,
+        sha256: 'b41f0ac425656bc9510d0e61af0bbe0587b402cb9c8ccb7a3bbb879e66657bcf',
+      },
+      {
+        path: 'encoder.onnx.data',
+        bytes: 765_621_248,
+        sha256: '4ef0a6a1b4143058f5139390cb5b31e93e512bb0111a10520894e614998bcfb3',
+      },
+      {
+        path: 'decoder.onnx',
+        bytes: 4_398,
+        sha256: '656353e1ace4b2bea6ba0eca70b8c91bd6a93349346c2dc96b0a73a0a5475b8c',
+      },
+      {
+        path: 'decoder.onnx.data',
+        bytes: 59_760_640,
+        sha256: '4f2ced2289e1a62f7576ae9b42a97b972bdbc001eca8b41c4cc4c2421c0982eb',
+      },
+      {
+        path: 'joint.onnx',
+        bytes: 1_893,
+        sha256: '841c642d80036ba9ac22253b401d750f63478919930cb4e24d028834a08ced17',
+      },
+      {
+        path: 'joint.onnx.data',
+        bytes: 37_822_592,
+        sha256: '5e96c9d54ee68a924f58fd734cd64ddf6fa0dd0f81c981ceb1a5bac5e860d74c',
+      },
+    ],
+    dtype: 'q4',
+    device: 'wasm',
+    arch: 'nemotron',
+    nemoParts: {
+      encoder: 'encoder.onnx',
+      decoder: 'decoder.onnx',
+      joint: 'joint.onnx',
+      vocab: 'vocab.txt',
+    },
+    languages: [
+      'en',
+      'es',
+      'de',
+      'fr',
+      'it',
+      'ar',
+      'ja',
+      'ko',
+      'pt',
+      'ru',
+      'hi',
+      'zh',
+      'vi',
+      'he',
+      'nl',
+      'cs',
+      'da',
+      'pl',
+      'no',
+      'sv',
+      'th',
+      'tr',
+      'bg',
+      'el',
+      'et',
+      'fi',
+      'hr',
+      'hu',
+      'lt',
+      'lv',
+      'ro',
+      'sk',
+      'uk',
+      'mt',
+      'sl',
     ],
   },
   /**
@@ -1637,6 +1747,7 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
   'canary-1b-v2',
+  'nemotron-3.5-asr',
   'cohere-transcribe',
   'granite-speech-2b',
   'voxtral-mini-realtime',
@@ -1802,6 +1913,8 @@ const TRANSCRIBE_BOUNDS: Partial<Record<DeviceModelId, readonly [number, number]
   'parakeet-tdt-0.6b-v3': [90_000, 10_000],
   // A bigger encoder, then the decoder token by token.
   'canary-1b-v2': [120_000, 15_000],
+  // The encoder chunk by chunk, then a loop of small steps.
+  'nemotron-3.5-asr': [120_000, 12_000],
   'cohere-transcribe': [180_000, 6_000],
   'granite-speech-2b': [180_000, 6_000],
   'voxtral-mini-realtime': [240_000, 8_000],
@@ -1836,7 +1949,12 @@ export const sttHears = (
   const m = DEVICE_MODELS[id]
   if (m.languages?.length === 1 && m.languages[0] === 'en') return { kind: 'english' }
   const arch = m.arch ?? 'whisper'
-  if (arch === 'granite-speech' || arch === 'voxtral-realtime' || arch === 'parakeet-tdt')
+  if (
+    arch === 'granite-speech' ||
+    arch === 'voxtral-realtime' ||
+    arch === 'parakeet-tdt' ||
+    arch === 'nemotron'
+  )
     return { kind: 'auto' }
   return { kind: 'given', language: sttLanguage(id, locale) ?? 'en' }
 }

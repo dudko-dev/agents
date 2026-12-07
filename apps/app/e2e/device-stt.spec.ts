@@ -40,6 +40,7 @@ const STUBBED = [
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
   'canary-1b-v2',
+  'nemotron-3.5-asr',
 ] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
@@ -154,6 +155,7 @@ const SPEECH = [
   'Parakeet CTC 0.6B',
   'Parakeet TDT 0.6B v3',
   'Canary 1B v2',
+  'Nemotron 3.5 ASR',
   'Cohere Transcribe 03-2026',
   'Granite Speech 5.0 2B',
   'Voxtral Mini 4B Realtime',
@@ -342,4 +344,32 @@ test('Canary 1B v2: told the app’s language, its attribution; downloaded only 
   await expect(page.getByTestId('stt-sends')).toContainText('Canary 1B v2')
   await expect(page.getByTestId('stt-sends')).toContainText('English')
   await render(page, 'canary-chosen', 'stt-sends')
+})
+
+test('Nemotron 3.5 ASR: 35 languages it finds by itself, its licence (OpenMDW-1.1); downloaded only after the yes, then chosen', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('stt-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-nemotron-3.5-asr')
+  await expect(row).toContainText('Japanese')
+  await expect(row).toContainText('OpenMDW-1.1')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('nemotron-3.5-asr')))
+  await expect(consent).toContainText('OpenMDW-1.1')
+  await render(page, 'nemotron-consent', 'stt-device-more')
+  expect(requests).toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('nemotron-3.5-asr').sort())
+  await page.getByTestId('stt-device-model').selectOption('nemotron-3.5-asr')
+  await expect(page.getByTestId('stt-sends')).toContainText(
+    'Nemotron 3.5 ASR finds the language by itself',
+  )
+  await render(page, 'nemotron-chosen', 'stt-sends')
 })
