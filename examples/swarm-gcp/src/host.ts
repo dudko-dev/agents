@@ -237,6 +237,10 @@ export class Swarm {
         this.startNodeVisit(sessionId, pipelineWorkflowId, input),
       stopNodeVisit: (workflowId) => this.stopNodeVisit(sessionId, workflowId),
       writeStream: (batch: IStreamBatch) => core.writeStream(batch),
+      graphVersion: (turn, version) => core.graphVersion(sessionId, turn, version),
+      recordGraph: (turn, row) => core.recordGraph(sessionId, turn, row),
+      startGraph: async (turn, plan) =>
+        this.settle(sessionId, await core.startGraph(sessionId, turn, plan)),
     }
   }
 
@@ -483,7 +487,9 @@ export class Swarm {
       const spent = (phase?.attempts ?? 0) - states.filter((s) => s === 'running').length
       return spent >= live.maxTurnAttempts ? 'fail' : 'redrive'
     }
-    if (live.turn !== undefined && live.k !== undefined) {
+    // An orchestrated turn whose graph runs: the graph (its pipeline child) is watched instead -
+    // the turn's own task has nothing left to do, and its silence is not a fault.
+    if (live.turn !== undefined && live.k !== undefined && !live.graph) {
       const v = await verdict(
         'turn',
         turnTaskOf(sessionId, live.turn, live.k),

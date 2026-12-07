@@ -41,6 +41,7 @@ import {
   type IRunLease,
   type IRunSnapshot,
   type IToolCatalogEntry,
+  type IUsage,
   type ParkAnswer,
   type ParkedItem,
 } from '@dudko.dev/agent'
@@ -60,7 +61,17 @@ import {
   type TurnOutcome,
   type TurnResult,
 } from 'swarm-shared/workflow'
-import { createSteering, type IUserMessage } from 'swarm-shared'
+import {
+  createSteering,
+  GraphRefused,
+  orchestratedNodeInput,
+  orchestratedVisitConfig,
+  planOrchestratedTurn,
+  untrustedOf,
+  type IGraphVersion,
+  type ITurnGraphStore,
+  type IUserMessage,
+} from 'swarm-shared'
 import type { IAgentSetup } from './agent-config.ts'
 import type { IRuntimeConfig } from './config.ts'
 import { runIdOf } from './ids.ts'
@@ -147,6 +158,10 @@ export interface ISessionPort {
   ) => Promise<{ started: boolean }>
   stopNodeVisit: (workflowId: string) => Promise<void>
   writeStream: (batch: IStreamBatch) => Promise<void>
+  // The Orchestrator mode: a turn's recorded graph versions, and the start of its graph.
+  graphVersion: (turn: number, version: number) => Promise<IGraphVersion | undefined>
+  recordGraph: (turn: number, row: IGraphVersion) => Promise<IGraphVersion>
+  startGraph: (turn: number, plan: { usage: IUsage }) => Promise<{ started: boolean }>
 }
 
 export interface IStepDeps {
@@ -542,6 +557,8 @@ export interface IRunOne {
   // The session's own turn, phase `k`: what the user says into it while it runs reaches its run
   // (steering). Never a child's.
   steer?: { k: number }
+  // Sees every event of the run (an orchestrated node: the tools it called).
+  tap?: (event: AgentEvent) => void
 }
 
 export type RunOneResult = TurnResult | { status: 'unrecorded' }
@@ -841,6 +858,7 @@ export async function runOne(deps: IStepDeps, o: IRunOne): Promise<RunOneResult>
   }
   let last: { attempt?: number } = {}
   const onEvent = (event: AgentEvent): void => {
+    o.tap?.(event)
     if (event.type === 'lease.lost') gaveUp = true
     writer.push(steering ? steering.event(event) : event)
     last = { attempt: event.attempt }
@@ -964,6 +982,12 @@ export const runTurnPhase = async (
     return { status: 'stopped' }
   }
   const input = phase.input
+  // The Orchestrator mode: the plan first (a graph recorded as version 1 runs as the turn's
+  // pipeline child - the turn's outcome is the graph's); no graph: the turn as any turn.
+  if (phase.orchestrated) {
+    const planned = await planGraphTurn(deps, sessionId, turn, input, recordedOnly)
+    if (planned !== 'plain') return { status: planned }
+  }
   const budget: ITurnBudget = {
     ...(input.subagents ? { subagents: { ...input.subagents, dispatched: 0 } } : {}),
     ...(input.pipelines ? { pipelines: { ...input.pipelines, dispatched: 0 } } : {}),
@@ -1124,6 +1148,9 @@ const runNodeVisit = async (
   answers: Record<string, IAnswer> | undefined,
   how: IHow,
 ): Promise<PipelineNodeOutcome | IChildParked | { status: 'unrecorded' }> => {
+  if (input.orchestrated) {
+    return runOrchestratedVisit(deps, k, input, how)
+  }
   const pipeline = deps.setup.pipelines[input.pipeline]
   const node = pipeline?.definition.nodes.find((n) => n.id === input.node.id)
   if (!pipeline || !node) {
@@ -1213,5 +1240,171 @@ const runNodeVisit = async (
       text: answer,
       usage: out.usage,
     }
+  }
+}
+
+// --- the Orchestrator mode ---------------------------------------------------------------------
+
+// The record of one turn's graph versions, in the session's documents.
+export const turnGraphs = (port: ISessionPort, turn: number): ITurnGraphStore => ({
+  version: (v) => port.graphVersion(turn, v),
+  record: (row) => port.recordGraph(turn, row),
+})
+
+// A refusal of the rules (swarm-shared's GraphRefused) fails at once.
+export const refusingGraph = async <T>(fn: () => Promise<T>): Promise<T> => {
+  try {
+    return await fn()
+  } catch (err) {
+    if (err instanceof GraphRefused) throw new TurnRefused(err.message)
+    if (isModelCallRefused(err) || isAuthError(err)) throw new TurnRefused(errorMessage(err))
+    throw err
+  }
+}
+
+// The session's agent, for its two calls outside a run (the planner, the editor).
+export const withSessionAgent = async <T>(
+  deps: IStepDeps,
+  fn: (agent: Awaited<ReturnType<typeof createAgent>>) => Promise<T>,
+): Promise<T> => {
+  const { setup } = deps
+  const agent = await (deps.createAgent ?? createAgent)(
+    sessionAgentConfig(setup.config, setup.subagents, setup.pipelines, {}),
+  )
+  try {
+    return await fn(agent)
+  } finally {
+    await agent.close().catch(() => {})
+  }
+}
+
+// An orchestrated turn's plan (swarm-shared's planOrchestratedTurn): the core's planGraph, a graph
+// checked and recorded as version 1, then started as the turn's pipeline child (once) - `graph`;
+// no graph - `plain` (the turn runs as any turn). An attempt that may only report what is on
+// record starts a recorded graph and plans nothing.
+const planGraphTurn = async (
+  deps: IStepDeps,
+  sessionId: string,
+  turn: number,
+  input: { input: string; history: IConversationTurn[]; messageIds: string[] },
+  recordedOnly: boolean,
+): Promise<string> => {
+  const port = deps.port(sessionId)
+  const store = turnGraphs(port, turn)
+  if (recordedOnly && !(await store.version(1))) return 'unrecorded'
+  await port.started(sessionId, turn, { messageIds: input.messageIds, input: input.input })
+  const plan = await refusingGraph(() =>
+    withSessionAgent(deps, (agent) =>
+      planOrchestratedTurn({
+        store,
+        base: deps.setup.config,
+        plan: (options) => agent.planGraph(options),
+        input: input.input,
+        history: input.history,
+        announce: (event) =>
+          port.writeStream({
+            stream: sessionId,
+            turn,
+            turnAttempt: 0,
+            events: [{ seq: 1, event }],
+          }),
+      }),
+    ),
+  )
+  if (plan.kind !== 'graph') return 'plain'
+  const { started } = await port.startGraph(turn, { usage: plan.usage })
+  return started ? 'graph' : 'gone'
+}
+
+// One visit of a node of an orchestrated turn's graph: only a node of the version recorded for its
+// session and turn runs (swarm-shared's orchestratedVisitConfig), on the session agent's config
+// narrowed to it; an ask is a denial, it never parks.
+const runOrchestratedVisit = async (
+  deps: IStepDeps,
+  k: number,
+  input: IPipelineNodeInput,
+  how: IHow,
+): Promise<PipelineNodeOutcome | IChildParked | { status: 'unrecorded' }> => {
+  const port = deps.port(input.sessionId)
+  const version = input.orchestrated?.version ?? 0
+  const where = `turn ${input.turn}: node "${String(input.node?.id)}"`
+  const recorded = await port.graphVersion(input.turn, version)
+  let config: IAgentConfig
+  try {
+    config = orchestratedVisitConfig(recorded, version, input.node, deps.setup.config, (n) =>
+      pipelineNodeConfig(deps.setup.config, n, deps.setup.modelOf, [], 'deny'),
+    )
+  } catch (err) {
+    if (err instanceof GraphRefused) throw new TurnRefused(`${where}: ${err.message}`)
+    throw err
+  }
+  const node = input.node
+  const called = new Set<string>()
+  const text = orchestratedNodeInput(node, renderPipelineNodeInput(input.input))
+  const out = await runOne(deps, {
+    sessionId: input.sessionId,
+    stream: input.stream,
+    turn: 1,
+    config,
+    input: text,
+    history: [],
+    tap: (event) => {
+      if (event.type === 'step.complete') {
+        for (const call of event.result.toolCalls) called.add(call.name)
+      }
+    },
+    started: {
+      input: clip(text, PIPELINE_TEXT_MAX_CHARS),
+      pipeline: input.pipeline,
+      nodeId: node.id,
+      visit: input.input.visit,
+      from: input.input.from.map((f) => f.nodeId),
+      parent: { sessionId: input.sessionId, turn: input.turn },
+      itemId: input.itemId,
+      workflowId: input.workflowId,
+      version,
+    },
+    scope: { child: input.workflowId, k },
+    ...how,
+  } as IRunOne & { recordedOnly: true })
+  if (out.status === 'unrecorded') return out
+  if (out.status === 'parked') {
+    throw new TurnRefused(`${where} parked: a node of a graph cannot wait for answers`)
+  }
+  if (out.status !== 'completed') return out
+  // Every attempt's tool calls (a resumed run's earlier steps are in its snapshot).
+  const row = await port.latestRunOfTurn(input.stream, 1)
+  for (const step of row?.snapshot?.trace ?? []) {
+    for (const call of step.toolCalls ?? []) called.add(call.name)
+  }
+  const untrusted = untrustedOf(called)
+  const answer = clip(out.text, PIPELINE_TEXT_MAX_CHARS)
+  const base = {
+    status: 'completed' as const,
+    runId: out.runId,
+    attempt: out.attempt,
+    text: answer,
+    ...(untrusted.length ? { untrusted } : {}),
+  }
+  if (!node.routes?.length) return { ...base, usage: out.usage }
+  if (await port.childStopping(input.workflowId, k)) {
+    return { status: 'stopped', runId: out.runId, attempt: out.attempt, usage: out.usage }
+  }
+  const limits =
+    deps.runtime.limiter && deps.take
+      ? { sharedLimits: createSharedLimits(deps.take, deps.runtime.limiter) }
+      : {}
+  try {
+    const picked = await (deps.pickRoute ?? pickPipelineRoute)(node, out.text, {
+      config: { ...config, ...limits },
+    })
+    return {
+      ...base,
+      usage: addUsage(out.usage, picked.usage),
+      ...(picked.route ? { route: picked.route } : {}),
+    }
+  } catch (err) {
+    deps.log?.('warn', 'route call failed', { node: node.id, error: errorMessage(err) })
+    return { ...base, usage: out.usage }
   }
 }

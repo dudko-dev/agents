@@ -364,6 +364,8 @@ it('what a task may name: ids only - and a child only of its own session; nothin
     ['/tasks/child', { sessionId: 's1', workflowId: 'turn-s1-1', k: 0 }],
     ['/tasks/child', { sessionId: 's1', k: 0 }],
     ['/tasks/pipeline', { sessionId: 's1', workflowId: 'pipeline-s10-run-1-p' }],
+    ['/tasks/pipeline', { sessionId: 's1', workflowId: 'graph-s2-1' }],
+    ['/tasks/child', { sessionId: 's1', workflowId: 'graph-s2-1.find.1', k: 0 }],
     ['/tasks/pipeline', { sessionId: 's1', workflowId: 5 }],
     ['/tasks/timer', { sessionId: 's1', at: 'now' }],
     ['/tasks/timer', { sessionId: '../x' }],

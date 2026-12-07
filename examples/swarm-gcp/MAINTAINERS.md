@@ -32,7 +32,11 @@ tests always require it.
   against an attempt that lost its run, and - on the core's lease clock, moved by the test - a
   renew Firestore does not answer); how an attempt keeps its lease (`lease.test.ts`: what a renew
   is answered, a batch's write, a healthy holder's margin at the worst moments for a batch); a
-  pipeline's replay (`pipeline.test.ts`); the task driver against the Cloud Tasks stand-in (`tasks.test.ts`); the worker's auth (`task-auth.test.ts`) and
+  pipeline's replay (`pipeline.test.ts`); the Orchestrator mode (`orchestrator.test.ts`: the plan
+  recorded once, the graph started once, the watchdog off a turn whose graph runs, each pause's
+  editor answer asked once and taken from the record by every later replay, an edit recorded as
+  version 2, a forged node or a version not on record refused, a stop, small talk - every guard
+  mutation-checked); the task driver against the Cloud Tasks stand-in (`tasks.test.ts`); the worker's auth (`task-auth.test.ts`) and
   its handler (`worker.test.ts`); the gateway over Firestore (`gateway.test.ts`); the listener
   feed (`feed.test.ts`); the configuration, the limiter's math, the log filter; and what is
   deployed, as text (`deploy.test.ts`: also the functions' exact versions and their lockfile).
@@ -46,7 +50,8 @@ tests always require it.
   (a worker paused with `SIGSTOP` before its first snapshot and woken after the turn ended
   elsewhere), `stop`, `subagents` (two children side by side, the per-round cap, stop while they
   run), `child-parking` ((a), (d), (e)), `pipelines` (a wave, a routed node, the streams; stop
-  while a node runs), `limits` (the shared bucket refuses a call: the turn fails, not retried),
+  while a node runs), `orchestrator` (`SESSION_MODE=orchestrator`: a failed visit and an editor
+  edit, small talk, a steered message reaching the editor once, a stop mid-graph), `limits` (the shared bucket refuses a call: the turn fails, not retried),
   `mcp`, and `platform` (the worker refuses what is not a task; SIGTERM hands a turn over; a lost
   task; the sweep; the idle timer). Not mirrored: what is Postgres' or Temporal's own
   (`postgres.test.ts`'s races - their counterparts are in `store.test.ts` -, continue-as-new),

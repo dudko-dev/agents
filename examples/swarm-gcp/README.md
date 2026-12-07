@@ -198,6 +198,20 @@ how they run here:
   together. A visit's outcome is appended to the pipeline's log by the transition that takes it,
   which enqueues the next replay. The pipeline runs the definition it started with (kept at its
   first replay), whatever a later deploy sets `PIPELINES` to.
+- **Orchestrator mode** - `SESSION_MODE=orchestrator` (the semantics are
+  [examples/swarm's](../swarm/README.md#orchestrator-mode-a-turn-as-a-graph-of-agents)): a turn's
+  first task plans the turn (the core's `planGraph`; a graph is checked against the agent and
+  recorded as version 1 in the session's documents). No graph: the turn runs as any turn. A graph
+  runs as the turn's pipeline (`graph-<session>-<turn>`, the recorded definition), replayed from
+  its log like any pipeline; the turn's own task is done, and the watchdog watches the pipeline
+  instead. At every pause between waves the replay asks the graph editor on the recorded version
+  (with what the person steered into the turn meanwhile), decides by the approval mode (an edit
+  that widens what runs, or follows untrusted input, is applied under `autopilot` only - refused
+  under `read-only` and the ask modes), records an applied edit as the next version and records
+  the editor's answer for that pause: every later replay takes it from there. A node visit runs
+  only a node of a version recorded for its session and turn, on the agent's own config narrowed
+  to it (no tool named = none; an ask is a denial). The graph's events are in the session's
+  stream, in the turn; the graph's answer is the turn's.
 
 ## What happens on a crash
 
@@ -425,6 +439,7 @@ Cloud (`K_SERVICE`, `FUNCTION_TARGET`, ... set):
 | `SESSION_MAX_QUEUED_MESSAGES` | `50` | |
 | `SUBAGENT_MAX_PER_ROUND` / `SUBAGENT_MAX_PER_SESSION` | `4` / `50` | |
 | `PIPELINE_MAX_PER_ROUND` / `PIPELINE_MAX_PER_SESSION` | `2` / `20` | |
+| `SESSION_MODE` | `plan` | `orchestrator`: each turn runs as a graph of agents (Orchestrator mode, above) |
 
 **The worker**
 
