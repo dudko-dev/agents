@@ -7,4 +7,5 @@ import { serveDeviceModels } from './worker-main.ts'
  * transformers.js that build (`vite.config.ts`' `ortForTransformers`) and carries its WebAssembly
  * as the app's own hashed file. Everything else is `worker-main.ts`.
  */
-serveDeviceModels({ device: 'wasm', wasmUrl })
+// onnxruntime-web: the same module transformers.js imports in this build (`ortForTransformers`).
+serveDeviceModels({ device: 'wasm', wasmUrl, ort: () => import('onnxruntime-web/wasm') })

@@ -9,4 +9,5 @@ import { serveDeviceModels } from './worker-main.ts'
  * which `worker-main.ts` unpacks and checks byte for byte before the runtime gets it. Started only
  * for a model whose entry says `webgpu`, where WebGPU gives an adapter.
  */
-serveDeviceModels({ device: 'webgpu', wasmUrl })
+// onnxruntime-web: the same module transformers.js imports in this build (`ortForTransformers`).
+serveDeviceModels({ device: 'webgpu', wasmUrl, ort: () => import('onnxruntime-web/webgpu') })

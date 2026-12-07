@@ -5,13 +5,15 @@ import { assetsOnlyFetch, ownWebgpuWasm, runtimeFetch, sessionDevices } from './
 import {
   DEVICE_MODELS,
   MODEL_HOST,
+  NEMO_ARCHS,
   embeddingInput,
   modelFileUrl,
   type DeviceModel,
   type DeviceModelId,
 } from './models.ts'
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
-import { loadTranscriber, type Runtime } from './stt.ts'
+import { loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
+import { loadTranscriber, type Runtime, type Transcriber } from './stt.ts'
 import { loadSayer, type Sayer } from './tts.ts'
 
 /**
@@ -70,6 +72,11 @@ export interface ServedRuntime {
   device: Device
   /** `?url` of the WebAssembly the entry's build carries (for WebGPU: gzipped). */
   wasmUrl: string
+  /**
+   * onnxruntime-web itself - the very module transformers.js uses in this worker (its settings the
+   * worker's, made by `loadRuntime`) - for the models the app runs on it directly (`nemo.ts`).
+   */
+  ort: () => Promise<unknown>
 }
 
 let served: ServedRuntime | undefined
@@ -185,8 +192,10 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
         tokenizer,
       }) as unknown as Pipe
     }
-    // Speech to text: each kind of model by its own adapter (`stt.ts`).
-    const transcriber = await loadTranscriber(tf as unknown as Runtime, m, options, model)
+    // Speech to text: each kind of model by its own adapter (`stt.ts`; NeMo's apart, `nemo.ts`).
+    const transcriber = NEMO_ARCHS.includes(m.arch ?? 'whisper')
+      ? await nemoTranscriber(m)
+      : await loadTranscriber(tf as unknown as Runtime, m, options, model)
     const pipe = ((input: unknown, o?: Record<string, unknown>) =>
       transcriber.run(input as Float32Array, o?.language as string | undefined)) as Pipe
     pipe.dispose = async () => void (await transcriber.dispose?.())
@@ -198,6 +207,42 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
 }
 
 class Missing extends Error {}
+
+/**
+ * A NeMo model on onnxruntime-web itself: each part's bytes read from the cache at its pinned
+ * address (a part not among the model's files, or not kept, is `Missing`), a session on the
+ * worker's own device; never a request.
+ */
+const nemoTranscriber = async (m: DeviceModel): Promise<Transcriber> => {
+  const parts = m.nemoParts
+  if (!parts || !served) throw new Missing()
+  const cache = await openCache()
+  const bytes = async (path: string) => {
+    if (!m.files.some((f) => f.path === path)) throw new Missing()
+    const hit = await cache.match(modelFileUrl(m, path))
+    if (!hit) throw new Missing()
+    return new Uint8Array(await hit.arrayBuffer())
+  }
+  const ort = (await served.ort()) as Ort & {
+    InferenceSession: {
+      create(model: Uint8Array, options: Record<string, unknown>): Promise<OrtSession>
+    }
+  }
+  const session = async (part: string) =>
+    ort.InferenceSession.create(await bytes(parts[part] ?? ''), {
+      executionProviders: [m.device],
+    })
+  const vocab = nemoVocab(new TextDecoder().decode(await bytes(parts.vocab ?? '')))
+  return loadTdt(
+    ort,
+    {
+      preprocessor: await session('preprocessor'),
+      encoder: await session('encoder'),
+      decoder_joint: await session('decoder_joint'),
+    },
+    vocab,
+  )
+}
 
 /** A model that makes pictures, built from its parts (Janus: the processor and the six sessions). */
 interface Painter {

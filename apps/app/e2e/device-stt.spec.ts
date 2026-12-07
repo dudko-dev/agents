@@ -35,7 +35,7 @@ test.use({
 })
 
 const RENDERS = process.env.T0_RENDERS
-const STUBBED = ['moonshine-base', 'parakeet-ctc-0.6b'] as const
+const STUBBED = ['moonshine-base', 'parakeet-ctc-0.6b', 'parakeet-tdt-0.6b-v3'] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
 const stubSize = (id: (typeof STUBBED)[number]) =>
@@ -147,6 +147,7 @@ const SPEECH = [
   'Whisper large v3 turbo',
   'Moonshine base',
   'Parakeet CTC 0.6B',
+  'Parakeet TDT 0.6B v3',
   'Cohere Transcribe 03-2026',
   'Granite Speech 5.0 2B',
   'Voxtral Mini 4B Realtime',
@@ -273,4 +274,37 @@ test('Voice with WebGPU and shader-f16: the list of the other models (renders)',
   ])
     await expect(more.getByTestId(`device-model-${id}`)).toBeVisible()
   await render(page, 'voice', 'voice', true)
+})
+
+test('Parakeet TDT 0.6B v3: 25 languages it finds by itself, its attribution; downloaded only after the yes, then chosen in the picker', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('stt-device-more')
+  await more.locator('summary').click()
+  const tdt = more.getByTestId('device-model-parakeet-tdt-0.6b-v3')
+  await expect(tdt).toContainText('Russian')
+  await expect(tdt).toContainText('Ukrainian')
+  await expect(tdt).toContainText('Attribution: Parakeet TDT 0.6B v3 by NVIDIA, CC-BY-4.0')
+  await tdt.getByTestId('device-download').click()
+  const consent = tdt.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('parakeet-tdt-0.6b-v3')))
+  await expect(consent).toContainText('CC-BY-4.0')
+  await expect(consent.getByTestId('device-attribution')).toContainText('istupakov')
+  await render(page, 'tdt-consent', 'stt-device-more')
+  expect(requests).toEqual([])
+  await tdt.getByTestId('device-consent-ok').click()
+  await expect(tdt.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('parakeet-tdt-0.6b-v3').sort())
+
+  const select = page.getByTestId('stt-device-model')
+  await expect(select.locator('option')).toHaveText([/^Whisper base/, /^Parakeet TDT 0.6B v3/])
+  await select.selectOption('parakeet-tdt-0.6b-v3')
+  await expect(page.getByTestId('stt-sends')).toContainText(
+    'Parakeet TDT 0.6B v3 finds the language by itself',
+  )
+  await render(page, 'tdt-chosen', 'stt-sends')
 })
