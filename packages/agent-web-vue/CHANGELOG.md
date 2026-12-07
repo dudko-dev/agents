@@ -3,3 +3,52 @@
 ### :tada: Enhancements
 - Depends on `@dudko.dev/agent-web-ui` 1.3.0: the `--awr-density` token (the chat's paddings and gaps, `1` by default) (#347)
 
+# 1.2.0 / 2026-12-06
+
+### :tada: Enhancements
+- On ui 1.2.0: the Orchestrator mode - `run(goal, { mode })`, and the run's graph of agents in the state (`state.value.graph`, `state.value.messages[].graph`); peer `@dudko.dev/agent-web` `>=1.2.0` (was `>=1.0.1`)
+
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `./pipeline`: `usePipeline` (the ui package's run controller as refs, `.controller` for `<dd-pipeline-editor>`), `providePipeline` / `injectPipeline`; re-exports `createInitialPipelineRunSnapshot`, `pipelineNodeView` and the controller's types (#282)
+- On ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
+
+# 1.0.0 / 2026-12-04
+
+### :tada: Enhancements
+- The first stable version: the public API as it was, from here under semantic versioning
+- On ui 1.0.0: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 1.0.0) shows its one step and no plan thought
+
+# 0.0.5 / 2026-12-01
+
+### :tada: Enhancements
+- README: `skin` (`glass`) through the element (#247)
+- On ui 0.0.11
+
+# 0.0.4 / 2026-12-01
+
+### :tada: Enhancements
+- README: `data-awr-motion` on your `.awr-chat` root for the chat's motion (#237)
+- On ui 0.0.10
+
+# 0.0.3 / 2026-12-01
+
+### :tada: Enhancements
+- Page context: `send(text, { context })`, `previewPageContext`, `pageContextCollector` from the ui package's controller (#222)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.7
+
+# 0.0.2 / 2026-11-30
+
+### :tada: Enhancements
+- No source maps in the package (#199). Depends on `@dudko.dev/agent-web-ui` 0.0.3
+- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200). The core's vault is `VaultCredentialStore` (the README named a class that does not exist)
+
+# 0.0.1 / 2026-11-30
+
+### :tada: Enhancements
+- `useAgent(config, options?)`: the in-browser agent as Vue 3 state - `@dudko.dev/agent-web-ui`'s controller (`createAgentController`) and Vue's reactivity, nothing else. The snapshot as a read-only `shallowRef` (`state`, a new frozen object on every change and no update without one), computed refs (`status`, `isReady`, `isRunning`, `messages`, `pendingApprovals`, `pendingQuestions`, `approvalMode`), the built `agent`, and the controller's methods as stable functions (`run`, `stop`, `send`, `approve`, `deny`, `answerQuestion`, `setApprovalMode`, `reset`, `reload`, `loadChat`, …)
+- `config` and `options` as a value, a `Ref` or a getter: a NEW config object builds a new agent (the transcript stays), the same object never does; new options are handed over live. The config reaches the core raw (`toRaw`)
+- Lifecycle: created in `onBeforeMount` in a component (never on the server: the initial snapshot is rendered there) and at once in an `effectScope` where there is a `window`; disposed in `onScopeDispose` (unmount, `scope.stop()`) - the run aborted, its requests answered, the other-tab channels closed. Calls made before it exists (`loadChat`, `reset`, `reload`, `setApprovalMode`, `discardUndelivered`) wait for it, in order. Outside a setup or a scope it throws
+- `provideAgent` / `injectAgent` (and `AGENT_KEY`): one agent for a component subtree
+- Headless: no components, no CSS; the whole chat for Vue is `<dd-agent-chat>` (`@dudko.dev/agent-web-element`). `vue` (>= 3.4) and `@dudko.dev/agent-web` are peers, `@dudko.dev/agent-web-ui` a dependency - none of them bundled

@@ -3,3 +3,51 @@
 ### :tada: Enhancements
 - Depends on `@dudko.dev/agent-web-ui` 1.3.0: the `--awr-density` token (the chat's paddings and gaps, `1` by default) (#347)
 
+# 1.2.0 / 2026-12-06
+
+### :tada: Enhancements
+- On ui 1.2.0: the Orchestrator mode - `run(goal, { mode })`, and the run's graph of agents in the store (`$agent.graph`, `$agent.messages[].graph`); peer `@dudko.dev/agent-web` `>=1.2.0` (was `>=1.0.1`)
+
+# 1.1.0 / 2026-12-06
+
+### :tada: Enhancements
+- `./pipeline`: `createPipeline` - the ui package's run controller as a Svelte store (`$pipeline`) with its methods, made on the first subscriber and disposed after the last; usable as `<dd-pipeline-editor>`'s `controller`; the store contract shared with `createAgent` (#282)
+- On ui 1.1.0; peer `@dudko.dev/agent-web` `>=1.0.1` (was `>=0.0.60`)
+
+# 1.0.0 / 2026-12-04
+
+### :tada: Enhancements
+- The first stable version: the public API as it was, from here under semantic versioning
+- On ui 1.0.0: a run without a planner (the core's `planning: false`, `@dudko.dev/agent-web` 1.0.0) shows its one step and no plan thought
+
+# 0.0.5 / 2026-12-01
+
+### :tada: Enhancements
+- README: `skin` (`glass`) through the element (#247)
+- On ui 0.0.11
+
+# 0.0.4 / 2026-12-01
+
+### :tada: Enhancements
+- README: `data-awr-motion` on your `.awr-chat` root for the chat's motion (#237)
+- On ui 0.0.10
+
+# 0.0.3 / 2026-12-01
+
+### :tada: Enhancements
+- Page context: `send(text, { context })`, `previewPageContext`, `pageContextCollector` from the ui package's controller (#222)
+- Depends on `@dudko.dev/agent-web-ui` 0.0.7
+
+# 0.0.2 / 2026-11-30
+
+### :tada: Enhancements
+- No source maps in the package (#199). Depends on `@dudko.dev/agent-web-ui` 0.0.3
+- Docs: the README introduces the whole family - a table of the eight packages with their pages on agent.dudko.dev - and its header links this package's docs page (#200)
+
+# 0.0.1 / 2026-11-30
+
+### :tada: Enhancements
+- First release: Svelte bindings for `@dudko.dev/agent-web`, the in-browser agent - headless and thin, for Svelte 4 and Svelte 5. `createAgent(config, options?)` returns the agent as a Svelte readable store of `@dudko.dev/agent-web-ui/controller`'s snapshot (`$agent`: the UI state, `isReady`, `isRunning`, `pendingApprovals`, `pendingQuestions`, `approvalMode`, `sessionId`) with the controller's methods on it (`run`, `stop`, `send`, `stopSubagent`, `approve`, `deny`, `answerQuestion`, `setApprovalMode`, `reset`, `reload`, `loadChat`, `compact`, `sendUndelivered`, `discardUndelivered`, `sendRemote`, `stopRemote`, `forgetSkill`, `approveAppToolCall`, `sampleForApp`) and derived stores (`isReady`, `isRunning`, `messages`, `pendingApprovals`, `pendingQuestions`, `status`, `select(pick)`) - each called only when its own value changes
+- Lifecycle: the controller is made a microtask after the store's first subscriber and disposed a microtask after its last one leaves (a component unmounting aborts its run and leaves no channel, timer or listener); a leave and a return in the same tick keep it; `destroy()` ends a store at once. A server render makes no controller
+- `update(config, options?)`: a new config object builds a new agent (the transcript stays), the same object only takes the options
+- No logic of its own (the controller's, as React's `useAgent`), no `.svelte` file, no rune, no import of `svelte` at run time: plain ESM and CommonJS with types. `@dudko.dev/agent-web-ui` is a dependency; `@dudko.dev/agent-web` (`>=0.0.46`) and `svelte` (`>=4`) are peers
