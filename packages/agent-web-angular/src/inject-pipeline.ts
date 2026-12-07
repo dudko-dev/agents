@@ -97,7 +97,7 @@ export const injectPipeline = (
     )
     if (controller) {
       // `set` skips an equal value: the controller keeps one object until a change. `untracked`:
-      // a method called inside an effect may still write.
+      // a method called inside a computed may still write.
       const read = () => untracked(() => snapshot.set(controller.getSnapshot()))
       const unsubscribe = controller.subscribe(read)
       inject(DestroyRef).onDestroy(() => {

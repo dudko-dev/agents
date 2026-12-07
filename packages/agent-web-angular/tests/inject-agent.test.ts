@@ -260,6 +260,21 @@ test('guard: a method called inside an effect still updates the signals (a write
   injector.destroy()
 })
 
+// Since Angular 19 an effect may write signals, so the test above holds without `untracked` too.
+// A `computed` (and what is built like one: `linkedSignal`, a resource's params) still may not:
+// without `untracked` the binding's own write would throw NG0600 there.
+test('guard: a method called inside a computed still updates the signals (a write from a reactive context)', () => {
+  const { agent, injector } = mount(base(plain('ok').model), { autoStart: false })
+  const mode = computed(() => {
+    agent.setApprovalMode('read-only')
+    return agent.controller!.getSnapshot().approvalMode
+  })
+  assert.equal(mode(), 'read-only', 'the computed ran without NG0600')
+  assert.equal(agent.approvalMode(), 'read-only', 'the signal took the change')
+  assert.equal(agent.state(), agent.controller!.getSnapshot())
+  injector.destroy()
+})
+
 test('methods are the controller’s: consent, questions, steering and the mode through the signals', async () => {
   const note = noteTool()
   const { agent, injector } = mount(

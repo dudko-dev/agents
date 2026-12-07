@@ -172,7 +172,7 @@ export const injectAgent = (
     if (controller) {
       // `set` skips a value equal to the current one (`Object.is`): the controller hands back the
       // same object until something changed, so the signal changes exactly when the state does.
-      // `untracked`: a method called inside a reactive context (an effect) may still write.
+      // `untracked`: a method called inside a reactive context (a computed) may still write.
       const unsubscribe = controller.subscribe(() =>
         untracked(() => snapshot.set(controller.getSnapshot())),
       )
