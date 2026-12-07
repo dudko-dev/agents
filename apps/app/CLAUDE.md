@@ -833,6 +833,22 @@ its own.
   clip and a Russian sentence, word for word) and in Chromium (a local run: a dictation of the JFK
   clip in 17 s). Guards: `tests/device-nemo.test.ts` (14 mutation checks in its PR); e2e in
   `e2e/device-stt.spec.ts`.
+  QWEN3-ASR 0.6B (checked 2026-12-07): `qwen3-asr-0.6b` (`arch` `qwen3-asr`; Qwen's Qwen3-ASR 0.6B,
+  Apache-2.0; rhasspy's export for onnxruntime with a MERGED decoder at a pinned commit, Apache-2.0 -
+  the audio encoder and the Qwen3 decoder at 4 bits (MatMulNBits) with their `.data`, the 16-bit
+  embedding table the caller reads (`halfRow`), the tokenizer - 749 MB on WebAssembly; 30 languages,
+  found by itself - `sttHears` `auto`; `yue` and `fil` are three letters, which `Intl.DisplayNames`
+  names). transformers.js has no class for it: `qwen-asr.ts` is the app's OWN loop, written from
+  rhasspy's card and andrewleech's export tool (Apache-2.0): the prompt (`qwenAsrPrompt`: an empty
+  system turn, the user turn with one `<|audio_pad|>` per encoder row, the assistant's start), the
+  encoder's rows in place of the pads, the decoder greedy with its KV cache (`causalMask`, positions
+  from 0), until `<|im_end|>` / `<|endoftext|>` or `QWEN_ASR.maxTokens`, the text after `<asr_text>`,
+  30-second pieces. Its features are the app's own (`qwen-asr-mel.ts`' `whisperMel`: Whisper's
+  128-band log-mel, reflected edges, Slaney bands, no padding to 30 s, the last frame dropped - held
+  to transformers.js' `WhisperFeatureExtractor` by `tests/fixtures/device-qwen-asr/mel.json`). Ran FOR
+  REAL in Node (onnxruntime-node, the pinned files): the JFK clip (11 s in 3.8 s on 4 cores), a
+  Russian, a Chinese and a German sentence, word for word. Guards: `tests/device-qwen-asr.test.ts`
+  (mutation checks in its PR); e2e in `e2e/device-stt.spec.ts` (`T2_RENDERS=<dir>`).
   MOONSHINE STREAMING (checked 2026-12-07): `moonshine-streaming-small` (`arch`
   `moonshine-streaming`; Workmind's ONNX for transformers.js at a pinned commit - the 8-bit encoder
   and merged decoder, 161.7 MB, wasm; MIT, the weights Moonshine AI's / Useful Sensors', MIT; English
@@ -1154,7 +1170,7 @@ its own.
   (`formatBytes`: a MB of 1,048,576 bytes - the chat rows' download, memory and runtime too; WebLLM's
   `vram_required_MB` read as such MB, as Studio reads it); never thousands beside it. Two features
   still, two caches. The "Models on this device" screen
-  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper, FLUX.2 klein, SANA-Sprint -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
+  is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper, FLUX.2 klein, SANA-Sprint -, Speech to text - Whisper, Moonshine, Parakeet, Canary, Nemotron, Cohere, Granite, Voxtral, Qwen3-ASR -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
   guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Kitten TTS 2 Mini, Qwen3-TTS 0.6B and VoxCPM2 (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the

@@ -208,6 +208,7 @@ export type SttArch =
   | 'cohere-asr'
   | 'granite-speech'
   | 'voxtral-realtime'
+  | 'qwen3-asr'
 
 /** The architectures the app's own adapter runs on onnxruntime-web itself (`nemo.ts`). */
 export const NEMO_ARCHS: readonly SttArch[] = ['parakeet-tdt', 'canary', 'nemotron']
@@ -239,6 +240,7 @@ export const DEVICE_MODEL_IDS = [
   'flux2-klein-4b',
   'sana-sprint-0.6b',
   'kitten-tts-2-mini-en',
+  'qwen3-asr-0.6b',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -693,6 +695,99 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
       'sv',
       'ru',
       'uk',
+    ],
+  },
+  /**
+   * Speech to text in 30 languages, found by itself: Qwen's Qwen3-ASR 0.6B (Apache-2.0), rhasspy's
+   * export for onnxruntime with a MERGED decoder (one graph, a KV cache and any number of new
+   * positions - Apache-2.0, its card read 2026-12-07) at a pinned commit: the audio encoder and the
+   * Qwen3 decoder at 4 bits (MatMulNBits), each with its `.data`, the 16-bit embedding table the
+   * caller reads, the tokenizer - 749 MB on WebAssembly. `qwen-asr.ts` is the app's own loop
+   * (Whisper's 128-band log-mel without the 30-second padding - `qwen-asr-mel.ts` -, the encoder's
+   * rows in place of `<|audio_pad|>`, greedy until `<|im_end|>`, the text after `<asr_text>`). Ran
+   * FOR REAL in Node (onnxruntime-node, the pinned files): the JFK clip, a Russian, a Chinese and a
+   * German sentence, word for word.
+   */
+  'qwen3-asr-0.6b': {
+    id: 'qwen3-asr-0.6b',
+    kind: 'transcription',
+    label: 'Qwen3-ASR 0.6B',
+    repo: 'rhasspy/qwen3-asr-0.6b-onnx-int4-merged',
+    revision: '9ea8c26bbf497ef74a84ce19202ce62246af8ab4',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/Qwen/Qwen3-ASR-0.6B',
+    files: [
+      {
+        path: 'tokenizer.json',
+        bytes: 11_429_377,
+        sha256: 'bd2a97b55c8f7f9c328c73ee9b9178771037e9f566dfca8e238a063d41cbac92',
+      },
+      {
+        path: 'embed_tokens.bin',
+        bytes: 311_164_928,
+        sha256: 'e80150119fa5f7e56e85aed64c3a02d5c78eb7a37cfdcb973d0987316f15bee2',
+      },
+      {
+        path: 'encoder.int4.onnx',
+        bytes: 269_239,
+        sha256: 'fa42c87613923c9df9576f1bb40adbe6bf14fe5e0f249f1780d9da03d4aa4b78',
+      },
+      {
+        path: 'encoder.int4.onnx.data',
+        bytes: 121_314_432,
+        sha256: '25597bfb2765ac8d82fa725cbe9fe9b8322456a8db093df941def95ebbe41edb',
+      },
+      {
+        path: 'decoder_merged.int4.onnx',
+        bytes: 938_846,
+        sha256: 'c98ce48230eabc98456c4555108ec554b1cdf5838661c883c168f32d77fb19d4',
+      },
+      {
+        path: 'decoder_merged.int4.onnx.data',
+        bytes: 340_130_816,
+        sha256: '5b5c847632e2d74910c81285a4cf6d2479c4d57f897242e8bb3eba772dc3208b',
+      },
+    ],
+    dtype: 'q4',
+    device: 'wasm',
+    arch: 'qwen3-asr',
+    nemoParts: {
+      tokenizer: 'tokenizer.json',
+      embed: 'embed_tokens.bin',
+      encoder: 'encoder.int4.onnx',
+      decoder: 'decoder_merged.int4.onnx',
+    },
+    languages: [
+      'zh',
+      'en',
+      'yue',
+      'ar',
+      'de',
+      'fr',
+      'es',
+      'pt',
+      'id',
+      'it',
+      'ko',
+      'ru',
+      'th',
+      'vi',
+      'ja',
+      'tr',
+      'hi',
+      'ms',
+      'nl',
+      'sv',
+      'da',
+      'fi',
+      'pl',
+      'cs',
+      'fil',
+      'fa',
+      'el',
+      'hu',
+      'mk',
+      'ro',
     ],
   },
   /**
@@ -2445,6 +2540,7 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'cohere-transcribe',
   'granite-speech-2b',
   'voxtral-mini-realtime',
+  'qwen3-asr-0.6b',
 ]
 
 /** The models of Search by meaning on this device, each a separate choice; e5 the default. */
@@ -2671,7 +2767,8 @@ export const sttHears = (
     arch === 'granite-speech' ||
     arch === 'voxtral-realtime' ||
     arch === 'parakeet-tdt' ||
-    arch === 'nemotron'
+    arch === 'nemotron' ||
+    arch === 'qwen3-asr'
   )
     return { kind: 'auto' }
   return { kind: 'given', language: sttLanguage(id, locale) ?? 'en' }

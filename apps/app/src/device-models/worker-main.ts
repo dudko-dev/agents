@@ -18,6 +18,9 @@ import { externalTable, loadChatterboxMtl, type CbmVoice } from './chatterbox-mt
 import { clipTokenizer, loadLcm } from './lcm.ts'
 import { loadQwenTts } from './qwen-tts.ts'
 import { loadKitten, readVoicePacks } from './kitten.ts'
+import { halfRow, loadQwenAsr } from './qwen-asr.ts'
+import { whisperMel } from './qwen-asr-mel.ts'
+import { fromHalfBits } from './flux.ts'
 import { cjkSplits, loadVoxCpm, splitCjk } from './voxcpm.ts'
 import { fluxDecode, fluxDenoise, fluxEncode } from './flux.ts'
 import { sanaDecode, sanaDenoise, sanaEncode, SANA_ROW_BYTES, SANA_SCALE_BYTES } from './sana.ts'
@@ -202,7 +205,9 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
     // Speech to text: each kind of model by its own adapter (`stt.ts`; NeMo's apart, `nemo.ts`).
     const transcriber = NEMO_ARCHS.includes(m.arch ?? 'whisper')
       ? await nemoTranscriber(m)
-      : await loadTranscriber(tf as unknown as Runtime, m, options, model)
+      : m.arch === 'qwen3-asr'
+        ? await qwenAsrTranscriber(m, tf)
+        : await loadTranscriber(tf as unknown as Runtime, m, options, model)
     const pipe = ((input: unknown, o?: Record<string, unknown>) =>
       transcriber.run(input as Float32Array, o?.language as string | undefined)) as Pipe
     pipe.dispose = async () => void (await transcriber.dispose?.())
@@ -320,6 +325,28 @@ const nemoTranscriber = async (m: DeviceModel): Promise<Transcriber> => {
       decoder_joint: await session('decoder_joint'),
     },
     vocab,
+  )
+}
+
+/**
+ * Qwen3-ASR on onnxruntime-web itself (`qwen-asr.ts`): its encoder and merged decoder from the
+ * cache, its 16-bit embedding table read once, its tokenizer from its own file; the features are
+ * the app's own (`qwen-asr-mel.ts`).
+ */
+const qwenAsrTranscriber = async (
+  m: DeviceModel,
+  tf: typeof import('@huggingface/transformers'),
+): Promise<Transcriber> => {
+  const { parts, bytes, ort, session } = await ortPartsOf(m)
+  const json = JSON.parse(new TextDecoder().decode(await bytes(parts.tokenizer ?? '')))
+  const tokenizer = new tf.PreTrainedTokenizer(json, {})
+  const table = await bytes(parts.embed ?? '')
+  return loadQwenAsr(
+    ort,
+    { encoder: await session('encoder'), decoder: await session('decoder') },
+    (id) => halfRow(table, id, fromHalfBits),
+    async (samples) => whisperMel(samples),
+    (ids) => tokenizer.decode(ids, { skip_special_tokens: true }),
   )
 }
 
