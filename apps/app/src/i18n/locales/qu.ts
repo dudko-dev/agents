@@ -254,6 +254,12 @@ const qu: Catalog = {
   'img.title': 'Rikch’aykuna',
   'img.lead':
     'Yanapaqqa tinkisqa quqpa rikch’ay modelonwan rikch’aykunata ruwayta atin. Sapa rikch’aymi llaveykiwan pagakun.',
+  'img.leadOff':
+    'Yanapaqqa rikch’aykunata ruwayta atin tinkisqa quqpa rikch’ay modelonwan (sapa rikch’aymi llaveykiwan pagakun), servidorniykiwan utaq kay aparatopi.',
+  'img.leadServer':
+    'Yanapaqqa rikch’aykunata ruwan servidorniykipa {server} rikch’ay modelonwan. Chaypi llamk’an: mana mayqin quqpas llaveykiman cobranchu.',
+  'img.leadDevice':
+    'Yanapaqqa rikch’aykunata ruwan {model}-wan kay aparatopi. Kaypi llamk’an: mana qullqiyuq, modelo uraykachisqa kaptinqa mana internetwanpas.',
   'img.off': 'Wañuchisqa',
   'img.model': 'Rikch’ay modelo',
   'img.auto': 'Kikinmanta: {model}',
@@ -266,6 +272,10 @@ const qu: Catalog = {
   'img.picturesDraw': 'Sapa kuti siqiy',
   'img.picturesNote':
     '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay llavepa rikch’ay cuotantam utilizan) utaq SVG hina siqinanta.',
+  'img.picturesNoteServer':
+    '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (servidorniykim ruwan) utaq SVG hina siqinanta.',
+  'img.picturesNoteDevice':
+    '«Tapuway»: sapa chatpi huk kutilla, yanapaqqa tapun rikch’ayta ruwananta (kay aparatopi ruwakun, mana qullqiyuq) utaq SVG hina siqinanta.',
   'img.deviceNote':
     'Rikch’aykunataqa {model} kay antaypi ruwan: willakuyqa mana maymanpas kachakunchu, mana qullqiyuqchu. Huk rikch’ayqa 384 × 384 píxelniyuq, wakin minutokunatam unan; chatmi rikuchin hayk’akama chayasqanta, «Sayachiy» nisqawan.',
   'img.deviceNoteCpu':
@@ -358,6 +368,8 @@ const qu: Catalog = {
   'voice.modelOther': '{model} manam kay simipi rimanchu: antawapa kunkanmi ñawirqa.',
   'voice.readSends':
     'Kutichiypa qillqanqa {provider}-man llavekiwan rin, Uyariyta ñit’iptiyki sapa kuti.',
+  'voice.readSendsServer':
+    'Kutichiypa qillqanqa servidorniykiman {provider} rin, Uyariyta ñit’iptiyki sapa kuti.',
   'voice.ttsModel': 'Qillqa rimayman modelo',
   'voice.ttsCostOpenai':
     'OpenAI ñawinchasqa qillqamanta cobran: yaqa $0.015 sapa minuto (gpt-4o-mini-tts), $15 sapa hunu sanampa (tts-1).',

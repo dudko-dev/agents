@@ -247,6 +247,12 @@ const fi: Catalog = {
   'img.title': 'Kuvat',
   'img.lead':
     'Avustaja voi luoda kuvia yhdistetyn palveluntarjoajan kuvamallilla. Jokainen kuva maksetaan avaimellasi.',
+  'img.leadOff':
+    'Avustaja voi luoda kuvia yhdistetyn palveluntarjoajan kuvamallilla (jokainen kuva maksetaan avaimellasi), omalla palvelimellasi tai tällä laitteella.',
+  'img.leadServer':
+    'Avustaja luo kuvia palvelimesi {server} kuvamallilla. Se toimii siellä: mikään palveluntarjoaja ei laskuta siitä avaintasi.',
+  'img.leadDevice':
+    'Avustaja luo kuvia mallilla {model} tällä laitteella. Se toimii täällä: ilmaiseksi ja ilman verkkoa, kun malli on ladattu.',
   'img.off': 'Pois',
   'img.model': 'Kuvamalli',
   'img.auto': 'Automaattinen: {model}',
@@ -259,6 +265,10 @@ const fi: Catalog = {
   'img.picturesDraw': 'Piirrä aina',
   'img.picturesNote':
     '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (se kuluttaa tämän avaimen kuvakiintiötä) vai piirretäänkö se SVG:nä.',
+  'img.picturesNoteServer':
+    '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (palvelimesi tekee sen) vai piirretäänkö se SVG:nä.',
+  'img.picturesNoteDevice':
+    '”Kysy minulta”: kerran keskustelua kohden avustaja kysyy, luodaanko kuva (tehdään tällä laitteella, ilmaiseksi) vai piirretäänkö se SVG:nä.',
   'img.deviceNote':
     'Kuvat tekee {model} tällä laitteella: kuvausta ei lähetetä minnekään, ja se on maksutonta. Kuva on 384 × 384 pikseliä ja vie muutaman minuutin; keskustelu näyttää edistymisen ja Pysäytä-painikkeen.',
   'img.deviceNoteCpu':
@@ -348,6 +358,8 @@ const fi: Catalog = {
   'voice.modelOther': '{model} ei puhu tätä kieltä: sen luki laitteen ääni.',
   'voice.readSends':
     'Vastauksen teksti menee palveluun {provider} avaimellasi aina, kun painat Kuuntele.',
+  'voice.readSendsServer':
+    'Vastauksen teksti menee palvelimellesi {provider} aina, kun painat Kuuntele.',
   'voice.ttsModel': 'Teksti puheeksi -malli',
   'voice.ttsCostOpenai':
     'OpenAI laskuttaa luetusta tekstistä: noin $0.015 minuutilta (gpt-4o-mini-tts), $15 miljoonalta merkiltä (tts-1).',

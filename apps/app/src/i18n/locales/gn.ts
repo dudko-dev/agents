@@ -245,6 +245,12 @@ const gn: Catalog = {
   'img.title': 'Ta’ãngakuéra',
   'img.lead':
     'Pytyvõhára ikatu ojapo ta’ãnga peteĩ me’ẽhára oñembojoajúva ta’ãnga modelo rupive. Peteĩteĩva ta’ãnga ojehepyme’ẽ nde clave rupive.',
+  'img.leadOff':
+    'Pytyvõhára ikatu ojapo ta’ãnga peteĩ me’ẽhára oñembojoajúva ta’ãnga modelo rupive (peteĩteĩva ta’ãnga ojehepyme’ẽ nde clave rupive), nde servidor voi rupive térã ko mba’e’okápe.',
+  'img.leadServer':
+    'Pytyvõhára ojapo ta’ãnga nde servidor {server} ta’ãnga modelo rupive. Omba’apo upépe: ni peteĩ me’ẽhára ndohepyme’ẽukái nde clave rehe.',
+  'img.leadDevice':
+    'Pytyvõhára ojapo ta’ãnga {model} rupive ko mba’e’okápe. Omba’apo ko’ápe: hepyme’ẽ’ỹ, ha internet’ỹre modelo oñemboguejy rire.',
   'img.off': 'Ogue',
   'img.model': 'Ta’ãnga modelo',
   'img.auto': 'Ijeheguiete: {model}',
@@ -257,6 +263,10 @@ const gn: Catalog = {
   'img.picturesDraw': 'Eta’ãngaha’i tapiaite',
   'img.picturesNote':
     '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (oipuru ko clave ta’ãnga cuota) térã ohaíta SVG ramo.',
+  'img.picturesNoteServer':
+    '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (nde servidor ojapo) térã ohaíta SVG ramo.',
+  'img.picturesNoteDevice':
+    '«Eporandu chéve»: peteĩ jey peteĩteĩ chat-pe, pytyvõhára oporandu ojapótapa ta’ãnga (ojejapo ko mba’e’okápe, hepyme’ẽ’ỹ) térã ohaíta SVG ramo.',
   'img.deviceNote':
     'Ta’ãnga ojapo {model} ko mba’e’okápe: pe ñemombe’u noñemondói mamove, ha ndojehepymeẽi. Peteĩ ta’ãnga oguereko 384 × 384 píxel ha oipyhy mbovy aravo’i; chat ohechauka mboy ojejapóma, “Ejoko” reheve.',
   'img.deviceNoteCpu':
@@ -345,6 +355,8 @@ const gn: Catalog = {
   'voice.cloneOther': 'Ne ñe’ẽ ko mba’e’okápe oñe’ẽ inglés-pe añoite: kóva omoñe’ẽ mba’e’oka ñe’ẽ.',
   'voice.modelOther': "{model} ndoñe'ẽi ko ñe'ẽme: omoñe'ẽ mba'e'oka ñe'ẽ.",
   'voice.readSends': 'Mbohovái jehai oho {provider}-pe ne clave reheve opa jey rejopy jave Ehendu.',
+  'voice.readSendsServer':
+    'Mbohovái jehai oho nde servidor {provider}-pe opa jey rejopy jave Ehendu.',
   'voice.ttsModel': "Jehai ñe'ẽme modelo",
   'voice.ttsCostOpenai':
     "OpenAI ohepyme'ẽka jehai oñemoñe'ẽva rehe: $0.015 rupi minuto-pe (gpt-4o-mini-tts), $15 peteĩ millón letra rehe (tts-1).",

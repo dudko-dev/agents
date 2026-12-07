@@ -628,7 +628,7 @@ its own.
   first, the device when none makes images); `App.tsx` offers it only while the model is `ready`,
   the host builds the GPU worker and `useWebgpu(deviceImageHere)` answered yes (asked only once
   the model is here); `use-app-agent.ts` - `ImageChoice` is a provider's or `{ device }`, the
-  core's `media.timeoutMs` the bound + a minute, `pictureRule(..., onDevice)` and
+  core's `media.timeoutMs` the bound + a minute, `pictureRule(..., 'device')` and
   `DEVICE_PICTURE_LINE` (no key or quota; English prompts; square only). Settings → Images:
   "On this device · Janus-Pro-1B" in the provider select, and `ui/settings/ImagesOnDevice.tsx`
   (lazy: the card, `img.device*`). Measured: SwiftShader ~23 s an image token (hours a picture);
@@ -1160,7 +1160,14 @@ its own.
   (`media.imageInputs`: the SDK's own `supportsFileInputs` is "unknown" for a released Gemini id),
   the instruction adds `referenceRule` (pass the attached photo by its path, never describe a
   face; or: this model takes none - say so), Settings → Images says what leaves
-  (`img.references` / `img.noReferences`). The photo's path reaches the model because the React
+  (`img.references` / `img.noReferences`). What a picture costs is said by WHO makes it
+  (`models/maker.ts`' `MediaMaker`, `ui/settings/media-wording.ts`): a cloud provider - "paid for with
+  your key" (`img.lead`, `img.picturesNote`); one of the person's servers (`local:<id>`) - it runs
+  there, no key billed (`img.leadServer`, `img.picturesNoteServer`); this device - free, offline once
+  downloaded (`img.leadDevice`, `img.picturesNoteDevice`); off - every way named (`img.leadOff`).
+  The same for the assistant (`pictureRule`'s `maker`) and for read aloud by a server's voice
+  (`voice.readSendsServer`). Never "your key" for a server or the device: `tests/media-wording.test.ts`,
+  `e2e/images-wording.spec.ts` (`IMGW_RENDERS=<dir>`). The photo's path reaches the model because the React
   composer names saved attachments in the goal ("(also saved as /attachments/…)"). Reading the
   photo is part of the `generate_image` call: no card of its own (it goes only to the image
   provider the person chose; the call still only adds a file). `e2e/references.spec.ts`. A

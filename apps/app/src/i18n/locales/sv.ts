@@ -248,6 +248,12 @@ const sv: Catalog = {
   'img.title': 'Bilder',
   'img.lead':
     'Assistenten kan skapa bilder med en bildmodell från en ansluten leverantör. Varje bild betalas med din nyckel.',
+  'img.leadOff':
+    'Assistenten kan skapa bilder med en bildmodell från en ansluten leverantör (varje bild betalas med din nyckel), från din egen server eller på den här enheten.',
+  'img.leadServer':
+    'Assistenten skapar bilder med en bildmodell på din server, {server}. Den körs där: ingen leverantör debiterar någon nyckel du har för det.',
+  'img.leadDevice':
+    'Assistenten skapar bilder med {model} på den här enheten. Den körs här: gratis, och offline när modellen är nedladdad.',
   'img.off': 'Av',
   'img.model': 'Bildmodell',
   'img.auto': 'Automatiskt: {model}',
@@ -260,6 +266,10 @@ const sv: Catalog = {
   'img.picturesDraw': 'Rita alltid',
   'img.picturesNote':
     '”Fråga mig”: en gång per chatt frågar assistenten om den ska generera en bild (det använder den här nyckelns bildkvot) eller rita den som SVG.',
+  'img.picturesNoteServer':
+    '”Fråga mig”: en gång per chatt frågar assistenten om den ska generera en bild (din server gör den) eller rita den som SVG.',
+  'img.picturesNoteDevice':
+    '”Fråga mig”: en gång per chatt frågar assistenten om den ska generera en bild (görs på den här enheten, gratis) eller rita den som SVG.',
   'img.deviceNote':
     'Bilder skapas av {model} på den här enheten: beskrivningen skickas ingenstans, och det är gratis. En bild är 384 × 384 pixlar och tar några minuter; chatten visar hur långt den har kommit, med Stoppa.',
   'img.deviceNoteCpu':
@@ -351,6 +361,8 @@ const sv: Catalog = {
   'voice.modelOther': '{model} talar inte det här språket: enhetens röst läste upp det.',
   'voice.readSends':
     'Svarets text går till {provider} med din nyckel varje gång du trycker på Lyssna.',
+  'voice.readSendsServer':
+    'Svarets text går till din server, {provider}, varje gång du trycker på Lyssna.',
   'voice.ttsModel': 'Text-till-tal-modell',
   'voice.ttsCostOpenai':
     'OpenAI debiterar den upplästa texten: cirka $0.015 per minut (gpt-4o-mini-tts), $15 per miljon tecken (tts-1).',

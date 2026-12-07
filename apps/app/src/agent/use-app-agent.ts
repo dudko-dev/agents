@@ -24,7 +24,13 @@ import { deviceImageModel, deviceTranscriptionModel } from '../device-models/ada
 import { DEVICE_MODELS, IMAGE_BOUND_MS, type DeviceModelId } from '../device-models/models.ts'
 import { isDeviceStt, type SttChoice } from '../state/use-voice.ts'
 import { PROVIDERS, buildModel } from '../providers/registry.ts'
-import { serverIdOf, type ProviderId, type ServerProviderId } from '../providers/types.ts'
+import {
+  isServerProvider,
+  serverIdOf,
+  type ProviderId,
+  type ServerProviderId,
+} from '../providers/types.ts'
+import type { MediaMaker } from '../models/maker.ts'
 import { onFreeze } from '../state/other-tabs.ts'
 import { getCredential } from '../state/vault.ts'
 import { STORAGE } from '../storage.ts'
@@ -417,6 +423,13 @@ export const useAppAgent = (options: {
       ? DEVICE_MODELS[image.device].label
       : (image?.label ?? image?.modelId)
     : undefined
+  // Who makes the pictures: what the rule says they cost (a key's quota, the person's own
+  // server, or nothing on this device).
+  const imageMaker: MediaMaker = isDeviceImage(image)
+    ? 'device'
+    : image && isServerProvider(image.provider)
+      ? 'server'
+      : 'provider'
   const appInstruction = systemInstruction(
     options.pictures,
     imageName,
@@ -424,7 +437,7 @@ export const useAppAgent = (options: {
     !isDeviceImage(image) && Boolean(image?.references),
     extras.facts?.list,
     extras.localSearch,
-    isDeviceImage(image),
+    imageMaker,
   )
   // Without the converters (a host that names no worker for them) neither tool is named.
   const instruction = withHostInstruction(

@@ -256,6 +256,12 @@ const fr: Catalog = {
   'img.title': 'Images',
   'img.lead':
     'L’assistant peut créer des images avec un modèle d’images d’un fournisseur connecté. Chaque image est payée avec votre clé.',
+  'img.leadOff':
+    'L’assistant peut créer des images avec un modèle d’images d’un fournisseur connecté (chaque image est payée avec votre clé), de votre propre serveur ou sur cet appareil.',
+  'img.leadServer':
+    'L’assistant crée des images avec un modèle d’images de votre serveur, {server}. Il tourne là-bas : aucun fournisseur ne facture quoi que ce soit sur une de vos clés.',
+  'img.leadDevice':
+    'L’assistant crée des images avec {model} sur cet appareil. Il tourne ici : gratuit, et hors ligne une fois le modèle téléchargé.',
   'img.off': 'Désactivé',
   'img.model': 'Modèle d’images',
   'img.auto': 'Automatique : {model}',
@@ -268,6 +274,10 @@ const fr: Catalog = {
   'img.picturesDraw': 'Toujours dessiner',
   'img.picturesNote':
     '« Me demander » : une fois par discussion, l’assistant demande s’il faut générer une image (cela utilise le quota d’images de cette clé) ou la dessiner en SVG.',
+  'img.picturesNoteServer':
+    '« Me demander » : une fois par discussion, l’assistant demande s’il faut générer une image (votre serveur la fait) ou la dessiner en SVG.',
+  'img.picturesNoteDevice':
+    '« Me demander » : une fois par discussion, l’assistant demande s’il faut générer une image (faite sur cet appareil, gratuitement) ou la dessiner en SVG.',
   'img.deviceNote':
     'Les images sont faites par {model} sur cet appareil : la description n’est envoyée nulle part, et c’est gratuit. Une image fait 384 × 384 pixels et prend quelques minutes ; la discussion montre où elle en est, avec Arrêter.',
   'img.deviceNoteCpu':
@@ -360,6 +370,8 @@ const fr: Catalog = {
   'voice.modelOther': '{model} ne parle pas cette langue : c’est la voix de l’appareil qui l’a lu.',
   'voice.readSends':
     'Le texte de la réponse part chez {provider} avec votre clé chaque fois que vous appuyez sur Écouter.',
+  'voice.readSendsServer':
+    'Le texte de la réponse part vers votre serveur, {provider}, chaque fois que vous appuyez sur Écouter.',
   'voice.ttsModel': 'Modèle texte en parole',
   'voice.ttsCostOpenai':
     'OpenAI facture le texte lu : environ $0.015 la minute (gpt-4o-mini-tts), $15 par million de caractères (tts-1).',

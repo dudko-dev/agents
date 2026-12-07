@@ -248,6 +248,12 @@ const hu: Catalog = {
   'img.title': 'Képek',
   'img.lead':
     'Az asszisztens egy csatlakoztatott szolgáltató képmodelljével tud képeket készíteni. Minden képet az Ön kulcsával fizet ki.',
+  'img.leadOff':
+    'Az asszisztens képeket készíthet egy csatlakoztatott szolgáltató képmodelljével (minden képet az Ön kulcsával fizet ki), a saját szerverén vagy ezen az eszközön.',
+  'img.leadServer':
+    'Az asszisztens a szervere ({server}) képmodelljével készít képeket. Ott fut: egyetlen szolgáltató sem számláz érte az Ön kulcsára.',
+  'img.leadDevice':
+    'Az asszisztens a(z) {model} modellel készít képeket ezen az eszközön. Itt fut: ingyen, és a modell letöltése után offline is.',
   'img.off': 'Kikapcsolva',
   'img.model': 'Képmodell',
   'img.auto': 'Automatikus: {model}',
@@ -260,6 +266,10 @@ const hu: Catalog = {
   'img.picturesDraw': 'Mindig rajzoljon',
   'img.picturesNote':
     '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ez ennek a kulcsnak a képkvótáját használja), vagy rajzolja meg SVG-ként.',
+  'img.picturesNoteServer':
+    '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (a szervere készíti el), vagy rajzolja meg SVG-ként.',
+  'img.picturesNoteDevice':
+    '„Kérdezzen meg”: csevegésenként egyszer az asszisztens megkérdezi, hogy generáljon-e képet (ezen az eszközön készül, ingyen), vagy rajzolja meg SVG-ként.',
   'img.deviceNote':
     'A képeket a(z) {model} készíti ezen az eszközön: a leírás sehová nem megy el, és ingyenes. Egy kép 384 × 384 képpontos, és néhány percig tart; a csevegés mutatja, hol tart, Leállítás gombbal.',
   'img.deviceNoteCpu':
@@ -352,6 +362,8 @@ const hu: Catalog = {
   'voice.modelOther': 'A(z) {model} nem beszéli ezt a nyelvet: az eszköz hangja olvasta fel.',
   'voice.readSends':
     'A válasz szövege az Ön kulcsával a(z) {provider} felé megy minden alkalommal, amikor a Meghallgatásra nyom.',
+  'voice.readSendsServer':
+    'A válasz szövege a szerverére ({provider}) megy minden alkalommal, amikor a Meghallgatásra nyom.',
   'voice.ttsModel': 'Felolvasó modell',
   'voice.ttsCostOpenai':
     'Az OpenAI a felolvasott szöveg után számláz: kb. $0.015 percenként (gpt-4o-mini-tts), $15 millió karakterenként (tts-1).',

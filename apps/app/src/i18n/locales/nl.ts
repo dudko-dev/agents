@@ -246,6 +246,12 @@ const nl: Catalog = {
   'img.title': 'Afbeeldingen',
   'img.lead':
     'De assistent kan afbeeldingen maken met een afbeeldingsmodel van een verbonden aanbieder. Elke afbeelding wordt betaald met je sleutel.',
+  'img.leadOff':
+    'De assistent kan afbeeldingen maken met een afbeeldingsmodel van een verbonden aanbieder (elke afbeelding wordt betaald met je sleutel), van je eigen server of op dit apparaat.',
+  'img.leadServer':
+    'De assistent maakt afbeeldingen met een afbeeldingsmodel van je server, {server}. Het draait daar: geen aanbieder rekent iets af op een sleutel van jou.',
+  'img.leadDevice':
+    'De assistent maakt afbeeldingen met {model} op dit apparaat. Het draait hier: gratis, en offline zodra het model is gedownload.',
   'img.off': 'Uit',
   'img.model': 'Afbeeldingsmodel',
   'img.auto': 'Automatisch: {model}',
@@ -258,6 +264,10 @@ const nl: Catalog = {
   'img.picturesDraw': 'Altijd tekenen',
   'img.picturesNote':
     '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (dat gebruikt het afbeeldingsquotum van deze sleutel) of tekenen als SVG.',
+  'img.picturesNoteServer':
+    '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (je server maakt die) of tekenen als SVG.',
+  'img.picturesNoteDevice':
+    '‘Vraag het mij’: één keer per chat vraagt de assistent of hij een afbeelding moet genereren (gemaakt op dit apparaat, gratis) of tekenen als SVG.',
   'img.deviceNote':
     'Afbeeldingen worden gemaakt door {model} op dit apparaat: de beschrijving wordt nergens heen gestuurd en het is gratis. Een afbeelding is 384 × 384 pixels en duurt een paar minuten; de chat toont hoe ver het is, met Stoppen.',
   'img.deviceNoteCpu':
@@ -350,6 +360,8 @@ const nl: Catalog = {
   'voice.modelOther': '{model} spreekt deze taal niet: de stem van het apparaat las het voor.',
   'voice.readSends':
     'De tekst van het antwoord gaat met uw sleutel naar {provider}, elke keer dat u op Luisteren drukt.',
+  'voice.readSendsServer':
+    'De tekst van het antwoord gaat naar uw server, {provider}, elke keer dat u op Luisteren drukt.',
   'voice.ttsModel': 'Tekst-naar-spraakmodel',
   'voice.ttsCostOpenai':
     'OpenAI rekent de voorgelezen tekst af: ongeveer $0.015 per minuut (gpt-4o-mini-tts), $15 per miljoen tekens (tts-1).',

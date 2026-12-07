@@ -252,6 +252,12 @@ const pt: Catalog = {
   'img.title': 'Imagens',
   'img.lead':
     'O assistente pode criar imagens com um modelo de imagens de um fornecedor ligado. Cada imagem é paga com a sua chave.',
+  'img.leadOff':
+    'O assistente pode criar imagens com um modelo de imagens de um fornecedor ligado (cada imagem é paga com a sua chave), do seu próprio servidor ou neste dispositivo.',
+  'img.leadServer':
+    'O assistente cria imagens com um modelo de imagens do seu servidor, {server}. Corre lá: nenhum fornecedor cobra nada numa chave sua.',
+  'img.leadDevice':
+    'O assistente cria imagens com {model} neste dispositivo. Corre aqui: grátis e offline depois de o modelo ser descarregado.',
   'img.off': 'Desativado',
   'img.model': 'Modelo de imagens',
   'img.auto': 'Automático: {model}',
@@ -264,6 +270,10 @@ const pt: Catalog = {
   'img.picturesDraw': 'Desenhar sempre',
   'img.picturesNote':
     '«Perguntar-me»: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (usa a quota de imagens desta chave) ou desenhá-la em SVG.',
+  'img.picturesNoteServer':
+    '«Perguntar-me»: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (o seu servidor fá-la) ou desenhá-la em SVG.',
+  'img.picturesNoteDevice':
+    '«Perguntar-me»: uma vez por conversa, o assistente pergunta se deve gerar uma imagem (feita neste dispositivo, grátis) ou desenhá-la em SVG.',
   'img.deviceNote':
     'As imagens são criadas por {model} neste dispositivo: a descrição não é enviada para lado nenhum, e é gratuito. Uma imagem tem 384 × 384 píxeis e demora alguns minutos; o chat mostra o progresso, com Parar.',
   'img.deviceNoteCpu':
@@ -356,6 +366,8 @@ const pt: Catalog = {
   'voice.modelOther': '{model} não fala este idioma: foi lido pela voz do dispositivo.',
   'voice.readSends':
     'O texto da resposta vai para {provider} com a sua chave sempre que carrega em Ouvir.',
+  'voice.readSendsServer':
+    'O texto da resposta vai para o seu servidor, {provider}, sempre que carrega em Ouvir.',
   'voice.ttsModel': 'Modelo de texto para fala',
   'voice.ttsCostOpenai':
     'A OpenAI cobra pelo texto lido: cerca de $0.015 por minuto (gpt-4o-mini-tts), $15 por milhão de caracteres (tts-1).',

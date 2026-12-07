@@ -249,6 +249,12 @@ const hr: Catalog = {
   'img.title': 'Slike',
   'img.lead':
     'Asistent može izrađivati slike pomoću modela za slike povezanog pružatelja. Svaku sliku plaćate svojim ključem.',
+  'img.leadOff':
+    'Asistent može izrađivati slike pomoću modela za slike povezanog pružatelja (svaku sliku plaćate svojim ključem), vašeg vlastitog poslužitelja ili na ovom uređaju.',
+  'img.leadServer':
+    'Asistent izrađuje slike pomoću modela za slike vašeg poslužitelja {server}. Radi ondje: nijedan pružatelj to ne naplaćuje vašim ključem.',
+  'img.leadDevice':
+    'Asistent izrađuje slike pomoću {model} na ovom uređaju. Radi ovdje: besplatno i bez mreže nakon što se model preuzme.',
   'img.off': 'Isključeno',
   'img.model': 'Model za slike',
   'img.auto': 'Automatski: {model}',
@@ -261,6 +267,10 @@ const hr: Catalog = {
   'img.picturesDraw': 'Uvijek nacrtaj',
   'img.picturesNote':
     '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (troši kvotu slika ovog ključa) ili je nacrtati kao SVG.',
+  'img.picturesNoteServer':
+    '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (izrađuje je vaš poslužitelj) ili je nacrtati kao SVG.',
+  'img.picturesNoteDevice':
+    '„Pitaj me”: jednom po razgovoru asistent pita treba li generirati sliku (izrađuje se na ovom uređaju, besplatno) ili je nacrtati kao SVG.',
   'img.deviceNote':
     'Slike izrađuje {model} na ovom uređaju: opis se nikamo ne šalje i besplatno je. Slika ima 384 × 384 piksela i traje nekoliko minuta; razgovor pokazuje koliko je gotovo, uz Zaustavi.',
   'img.deviceNoteCpu':
@@ -353,6 +363,8 @@ const hr: Catalog = {
   'voice.modelOther': '{model} ne govori ovaj jezik: pročitao ga je glas uređaja.',
   'voice.readSends':
     'Tekst odgovora ide na {provider} s vašim ključem svaki put kad pritisnete Poslušaj.',
+  'voice.readSendsServer':
+    'Tekst odgovora ide na vaš poslužitelj {provider} svaki put kad pritisnete Poslušaj.',
   'voice.ttsModel': 'Model teksta u govor',
   'voice.ttsCostOpenai':
     'OpenAI naplaćuje pročitani tekst: oko $0.015 po minuti (gpt-4o-mini-tts), $15 za milijun znakova (tts-1).',

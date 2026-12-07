@@ -249,6 +249,12 @@ const sk: Catalog = {
   'img.title': 'Obrázky',
   'img.lead':
     'Asistent môže vytvárať obrázky pomocou obrazového modelu pripojeného poskytovateľa. Každý obrázok sa platí vaším kľúčom.',
+  'img.leadOff':
+    'Asistent môže vytvárať obrázky pomocou obrazového modelu pripojeného poskytovateľa (každý obrázok sa platí vaším kľúčom), vášho vlastného servera alebo na tomto zariadení.',
+  'img.leadServer':
+    'Asistent vytvára obrázky pomocou obrazového modelu vášho servera {server}. Beží tam: žiadny poskytovateľ za to neúčtuje váš kľúč.',
+  'img.leadDevice':
+    'Asistent vytvára obrázky pomocou {model} na tomto zariadení. Beží tu: zadarmo a po stiahnutí modelu aj offline.',
   'img.off': 'Vypnuté',
   'img.model': 'Obrazový model',
   'img.auto': 'Automaticky: {model}',
@@ -261,6 +267,10 @@ const sk: Catalog = {
   'img.picturesDraw': 'Vždy kresliť',
   'img.picturesNote':
     '„Opýtať sa ma“: raz za chat sa asistent opýta, či má obrázok vygenerovať (čerpá kvótu obrázkov tohto kľúča), alebo ho nakresliť ako SVG.',
+  'img.picturesNoteServer':
+    '„Opýtať sa ma“: raz za chat sa asistent opýta, či má obrázok vygenerovať (urobí ho váš server), alebo ho nakresliť ako SVG.',
+  'img.picturesNoteDevice':
+    '„Opýtať sa ma“: raz za chat sa asistent opýta, či má obrázok vygenerovať (vznikne na tomto zariadení, zadarmo), alebo ho nakresliť ako SVG.',
   'img.deviceNote':
     'Obrázky vytvára {model} v tomto zariadení: popis sa nikam neposiela a je to zadarmo. Obrázok má 384 × 384 pixelov a trvá niekoľko minút; chat ukazuje, ako ďaleko je, s tlačidlom Zastaviť.',
   'img.deviceNoteCpu':
@@ -352,6 +362,8 @@ const sk: Catalog = {
   'voice.modelOther': '{model} týmto jazykom nehovorí: prečítal to hlas zariadenia.',
   'voice.readSends':
     'Text odpovede ide do {provider} s vaším kľúčom zakaždým, keď stlačíte Vypočuť.',
+  'voice.readSendsServer':
+    'Text odpovede ide na váš server {provider} zakaždým, keď stlačíte Vypočuť.',
   'voice.ttsModel': 'Model textu na reč',
   'voice.ttsCostOpenai':
     'OpenAI účtuje prečítaný text: asi $0.015 za minútu (gpt-4o-mini-tts), $15 za milión znakov (tts-1).',

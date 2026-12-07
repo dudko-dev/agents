@@ -240,6 +240,12 @@ const ht: Catalog = {
   'img.title': 'Imaj',
   'img.lead':
     'Asistan an ka fè imaj ak yon modèl imaj yon founisè ki konekte. Chak imaj peye ak kle ou.',
+  'img.leadOff':
+    'Asistan an ka fè imaj ak yon modèl imaj yon founisè ki konekte (chak imaj peye ak kle ou), pwòp sèvè ou, oswa sou aparèy sa a.',
+  'img.leadServer':
+    'Asistan an fè imaj ak yon modèl imaj sèvè ou, {server}. Li mache la: okenn founisè pa fè kle ou peye pou sa.',
+  'img.leadDevice':
+    'Asistan an fè imaj ak {model} sou aparèy sa a. Li mache isit la: gratis, epi san entènèt yon fwa modèl la telechaje.',
   'img.off': 'Etenn',
   'img.model': 'Modèl imaj',
   'img.auto': 'Otomatik: {model}',
@@ -252,6 +258,10 @@ const ht: Catalog = {
   'img.picturesDraw': 'Toujou desinen',
   'img.picturesNote':
     '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (sa sèvi ak kota imaj kle sa a) oswa desinen l an SVG.',
+  'img.picturesNoteServer':
+    '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (se sèvè ou ki fè l) oswa desinen l an SVG.',
+  'img.picturesNoteDevice':
+    '«Mande m»: yon fwa pa chat, asistan an mande si pou l jenere yon imaj (fèt sou aparèy sa a, gratis) oswa desinen l an SVG.',
   'img.deviceNote':
     'Se {model} ki fè imaj yo sou aparèy sa a: deskripsyon an pa voye okenn kote, epi li gratis. Yon imaj gen 384 × 384 piksèl epi li pran kèk minit; chat la montre kote li rive, ak Kanpe.',
   'img.deviceNoteCpu':
@@ -341,6 +351,7 @@ const ht: Catalog = {
   'voice.cloneOther': 'Vwa ou sou aparèy sa a pale angle sèlman: se vwa aparèy la ki li sa a.',
   'voice.modelOther': '{model} pa pale lang sa a: se vwa aparèy la ki li l.',
   'voice.readSends': 'Tèks repons lan ale kay {provider} ak kle ou chak fwa ou peze Koute.',
+  'voice.readSendsServer': 'Tèks repons lan ale sou sèvè ou, {provider}, chak fwa ou peze Koute.',
   'voice.ttsModel': 'Modèl tèks an vwa',
   'voice.ttsCostOpenai':
     'OpenAI fè peye pou tèks ki li a: anviwon $0.015 pa minit (gpt-4o-mini-tts), $15 pou chak milyon karaktè (tts-1).',

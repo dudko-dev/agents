@@ -417,10 +417,10 @@ describe('who makes the pictures', () => {
 
 describe('what the assistant is told, and what the person reads', () => {
   test('on the device: no key or quota in the question, and how to ask it', () => {
-    const ask = pictureRule('ask', 'Janus-Pro-1B', true)
+    const ask = pictureRule('ask', 'Janus-Pro-1B', 'device')
     assert.match(ask, /made on this device by the image model "Janus-Pro-1B"/)
     assert.doesNotMatch(ask, /with their key|key's image quota/)
-    assert.match(pictureRule('ask', 'GPT Image', false), /with their key/)
+    assert.match(pictureRule('ask', 'GPT Image', 'provider'), /with their key/)
     const withDevice = systemInstruction(
       'generate',
       'Janus-Pro-1B',
@@ -428,12 +428,12 @@ describe('what the assistant is told, and what the person reads', () => {
       false,
       undefined,
       false,
-      true,
+      'device',
     )
     assert.ok(withDevice.includes(DEVICE_PICTURE_LINE))
     assert.ok(!systemInstruction('generate', 'GPT Image').includes(DEVICE_PICTURE_LINE))
     assert.ok(
-      !systemInstruction('generate', undefined, false, false, undefined, false, true).includes(
+      !systemInstruction('generate', undefined, false, false, undefined, false, 'device').includes(
         DEVICE_PICTURE_LINE,
       ),
     )

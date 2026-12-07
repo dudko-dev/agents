@@ -244,6 +244,12 @@ const sq: Catalog = {
   'img.title': 'Figura',
   'img.lead':
     'Asistenti mund të krijojë figura me një model figurash të një ofruesi të lidhur. Çdo figurë paguhet me çelësin tuaj.',
+  'img.leadOff':
+    'Asistenti mund të krijojë figura me një model figurash të një ofruesi të lidhur (çdo figurë paguhet me çelësin tuaj), të serverit tuaj ose në këtë pajisje.',
+  'img.leadServer':
+    'Asistenti krijon figura me një model figurash të serverit tuaj, {server}. Punon atje: asnjë ofrues nuk ju faturon për këtë në një çelës tuajin.',
+  'img.leadDevice':
+    'Asistenti krijon figura me {model} në këtë pajisje. Punon këtu: falas dhe pa internet, pasi të shkarkohet modeli.',
   'img.off': 'Fikur',
   'img.model': 'Modeli i figurave',
   'img.auto': 'Automatik: {model}',
@@ -256,6 +262,10 @@ const sq: Catalog = {
   'img.picturesDraw': 'Vizato gjithmonë',
   'img.picturesNote':
     '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (përdor kuotën e figurave të këtij çelësi) apo ta vizatojë si SVG.',
+  'img.picturesNoteServer':
+    '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (e bën serveri juaj) apo ta vizatojë si SVG.',
+  'img.picturesNoteDevice':
+    '«Më pyet»: një herë për bisedë, asistenti pyet nëse të gjenerojë një figurë (bëhet në këtë pajisje, falas) apo ta vizatojë si SVG.',
   'img.deviceNote':
     'Figurat i bën {model} në këtë pajisje: përshkrimi nuk dërgohet askund dhe është falas. Një figurë është 384 × 384 piksel dhe zgjat disa minuta; biseda tregon sa ka ecur, me Ndalo.',
   'img.deviceNoteCpu':
@@ -347,6 +357,8 @@ const sq: Catalog = {
   'voice.modelOther': '{model} nuk e flet këtë gjuhë: e lexoi zëri i pajisjes.',
   'voice.readSends':
     'Teksti i përgjigjes shkon te {provider} me çelësin tuaj sa herë që shtypni Dëgjo.',
+  'voice.readSendsServer':
+    'Teksti i përgjigjes shkon te serveri juaj, {provider}, sa herë që shtypni Dëgjo.',
   'voice.ttsModel': 'Modeli tekst në zë',
   'voice.ttsCostOpenai':
     'OpenAI faturon tekstin e lexuar: rreth $0.015 në minutë (gpt-4o-mini-tts), $15 për milion karaktere (tts-1).',

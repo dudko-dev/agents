@@ -262,6 +262,12 @@ export const en = {
   'img.title': 'Images',
   'img.lead':
     'The assistant can make pictures with an image model of a connected provider. Each picture is paid for with your key.',
+  'img.leadOff':
+    'The assistant can make pictures with an image model of a connected provider (each picture paid for with your key), of your own server, or on this device.',
+  'img.leadServer':
+    'The assistant makes pictures with an image model of your server, {server}. It runs there: no provider bills a key of yours for it.',
+  'img.leadDevice':
+    'The assistant makes pictures with {model} on this device. It runs here: free, and offline once the model is downloaded.',
   'img.off': 'Off',
   'img.model': 'Image model',
   'img.auto': 'Automatic: {model}',
@@ -274,6 +280,10 @@ export const en = {
   'img.picturesDraw': 'Always draw',
   'img.picturesNote':
     'Ask me: once per chat, the assistant asks whether to generate an image (it uses this key’s image quota) or to draw it as SVG.',
+  'img.picturesNoteServer':
+    'Ask me: once per chat, the assistant asks whether to generate an image (your server makes it) or to draw it as SVG.',
+  'img.picturesNoteDevice':
+    'Ask me: once per chat, the assistant asks whether to generate an image (made on this device, free) or to draw it as SVG.',
   'img.deviceNote':
     'Pictures are made by {model} on this device: the description is not sent anywhere, and it is free. A picture is 384 × 384 pixels and takes a few minutes; the chat shows how far it is, with Stop.',
   'img.deviceNoteCpu':
@@ -367,6 +377,8 @@ export const en = {
   'voice.modelOther': '{model} does not speak this language: it was read by the device’s voice.',
   'voice.readSends':
     "The answer's text goes to {provider} with your key each time you press Listen.",
+  'voice.readSendsServer':
+    "The answer's text goes to your server, {provider}, each time you press Listen.",
   'voice.ttsModel': 'Text-to-speech model',
   'voice.ttsCostOpenai':
     'OpenAI bills by the text read: about $0.015 a minute (gpt-4o-mini-tts), $15 per million characters (tts-1).',
