@@ -43,7 +43,10 @@ sets it: that workflow is where they run), and the end-to-end tests always requi
   delivery while a tool call is in flight); the worker's verdicts (`worker.test.ts`); the queues,
   the poller and the Lambda adapter against the SQS stand-in (`queue.test.ts`); the gateway over
   DynamoDB (`gateway.test.ts`); the polling feed (`feed.test.ts`); a pipeline's replay
-  (`pipeline.test.ts`); the Function URL adapter (`lambda-url.test.ts`); the built functions
+  (`pipeline.test.ts`); the Orchestrator mode (`orchestrator.test.ts`: the plan recorded once, the
+  graph started once, the watchdog off a turn whose graph runs, each pause's editor answer asked
+  once and taken from the record by every later replay, an edit recorded as version 2, a forged
+  node or a version not on record refused, a stop, small talk - every guard mutation-checked); the Function URL adapter (`lambda-url.test.ts`); the built functions
   invoked in-process (`lambda-entry.test.ts`); the configuration and the secrets
   (`config.test.ts`), the limiter's math, the log filter; and what is deployed, as text
   (`deploy.test.ts`).
@@ -57,7 +60,9 @@ sets it: that workflow is where they run), and the end-to-end tests always requi
   while a tool call is in flight), `zombie` (a worker paused with `SIGSTOP` before its first
   snapshot and woken after the turn ended elsewhere), `stop`, `subagents` (two children side by
   side, the per-round cap, stop while they run), `child-parking` ((a), (d), (e)), `pipelines` (a
-  wave, a routed node, the streams; stop while a node runs), `limits` (the shared bucket refuses a
+  wave, a routed node, the streams; stop while a node runs), `orchestrator`
+  (`SESSION_MODE=orchestrator`: a failed visit and an editor edit, small talk, a steered message
+  reaching the editor once, a stop mid-graph), `limits` (the shared bucket refuses a
   call: the turn fails, not retried), `mcp`, and `platform` (the worker is no endpoint and drops
   what is not a task; SIGTERM hands a turn over; a lost message; the sweep; the idle timer). Not
   mirrored: what is Postgres' or Temporal's own (`postgres.test.ts`'s races - their counterparts

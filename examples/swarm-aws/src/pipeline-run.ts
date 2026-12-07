@@ -17,8 +17,11 @@ import {
   preparePipeline,
   runPipelineGraph,
   type PipelineDefinition,
+  type PipelineEvent,
   type PipelineNodeRunner,
   type PipelineResult,
+  type PipelineRevision,
+  type PipelineRevisionView,
 } from '@dudko.dev/agent/pipeline-engine'
 import {
   completedOutcomeOf,
@@ -28,15 +31,28 @@ import {
   failedOutcomeOf,
   isAbortError,
   nodeInputOf,
+  graphReportOf,
+  graphReviseInputOf,
+  graphRevised,
+  graphVisitFinished,
+  initialGraphState,
   nodeOutputOf,
   sumUsage,
   type ITally,
   type PipelineNodeOutcome,
   type PipelineOutcome,
 } from 'swarm-shared/workflow'
+import { reviseOrchestratedGraph } from 'swarm-shared'
 import type { Swarm } from './host.ts'
 import type { IPipelineConfig } from './pipelines.ts'
-import { childScope } from './session.ts'
+import { childScope, type IRecordedRevision } from './session.ts'
+import {
+  refusingGraph,
+  turnGraphs,
+  TurnRefused,
+  withSessionAgent,
+  type IStepDeps,
+} from './steps.ts'
 
 // The log names a visit the engine did not start: this replay is not the run the log is of (the
 // engine changed under a pipeline in flight). The pipeline fails.
@@ -54,6 +70,8 @@ export const advancePipeline = async (
     swarm: Swarm
     pipelines: Record<string, IPipelineConfig>
     log?: (level: 'warn' | 'error', message: string, fields?: Record<string, unknown>) => void
+    // An orchestrated turn's graph: the session agent's calls (the graph editor).
+    steps?: () => IStepDeps
   },
   sessionId: string,
   workflowId: string,
@@ -69,9 +87,18 @@ export const advancePipeline = async (
     return { status: done }
   }
   const { input } = rec
+  // An orchestrated turn's graph: its definition is the planner's (recorded, kept at its start),
+  // its events go to the session's stream in the turn (the turn's markers are the session's), and
+  // the editor is asked at every pause - its answer recorded per wave, so every replay hands the
+  // engine the same revision.
+  const orchestrated = Boolean(input.orchestrated && input.definition)
+  const graph = initialGraphState(input.orchestrated?.version ?? 1)
   const report = async (outcome: PipelineOutcome): Promise<{ status: string }> => {
-    await swarm.childOutcome(sessionId, workflowId, 0, outcome)
-    return { status: outcome.status }
+    const out = orchestrated
+      ? { ...outcome, usage: sumUsage(outcome.usage, graph.usage), ...graphReportOf(graph) }
+      : outcome
+    await swarm.childOutcome(sessionId, workflowId, 0, out)
+    return { status: out.status }
   }
   const tally: ITally = { runs: 0, usage: emptyUsage() }
   // The definition the run started with: the worker's, read once and kept.
@@ -89,7 +116,7 @@ export const advancePipeline = async (
       configured.definition,
     )) as PipelineDefinition
   }
-  if (rec.child.advanced === undefined) {
+  if (rec.child.advanced === undefined && !orchestrated) {
     await core.writeStream({
       stream: input.stream,
       started: {
@@ -138,7 +165,9 @@ export const advancePipeline = async (
   }
   const runNode: PipelineNodeRunner = async (node, nodeInput, ctx) => {
     tally.runs += 1
-    const args = nodeInputOf(input, node, nodeInput)
+    const args = orchestrated
+      ? { ...nodeInputOf(input, node, nodeInput), orchestrated: { version: graph.version } }
+      : nodeInputOf(input, node, nodeInput)
     // A visit on the log was started by the replay that came before: no call for it.
     if (!settledIds.has(args.workflowId)) {
       await ask(() => swarm.startNodeVisit(sessionId, workflowId, args))
@@ -160,11 +189,66 @@ export const advancePipeline = async (
       if (o.status === 'completed') {
         tally.usage = sumUsage(tally.usage, o.usage)
       }
+      if (orchestrated) {
+        // A visit that failed says so: the editor is asked at the pause.
+        if (o.status === 'failed') return { text: '', failed: o.error }
+        if (o.status === 'completed') graphVisitFinished(graph, o.untrusted)
+      }
       return nodeOutputOf(o)
     } finally {
       ctx.signal.removeEventListener('abort', cancel)
     }
   }
+
+  // The editor at a pause: the answer on record for this wave, else asked now (the steered
+  // messages read from the session from the count handed over so far, the editor on the recorded
+  // version - swarm-shared's reviseOrchestratedGraph) and recorded - the first replay to record it
+  // decides. A refusal of the rules fails the graph.
+  const revise = (view: PipelineRevisionView): Promise<PipelineRevision | undefined> =>
+    new Promise((resolve, reject) => {
+      void ask(async () => {
+        let recorded: IRecordedRevision | undefined = rec.revisions[view.wave]
+        if (!recorded) {
+          const steps = deps.steps?.()
+          if (!steps) throw new Error('the Orchestrator mode is not set up on this worker')
+          const port = steps.port(sessionId)
+          const said = (await port.steering(input.turn, 0, graph.delivered.length)) ?? []
+          const g = {
+            ...graph,
+            inbox: said.map((m) => ({ id: m.id, text: m.text, at: m.at })),
+            delivered: [],
+          }
+          const reviseInput = graphReviseInputOf(g, input, view)
+          let result
+          try {
+            result = await refusingGraph(() =>
+              withSessionAgent(steps, (agent) =>
+                reviseOrchestratedGraph({
+                  store: turnGraphs(port, input.turn),
+                  base: steps.setup.config,
+                  propose: (options) => agent.proposeGraphEdit(options),
+                  input: reviseInput,
+                }),
+              ),
+            )
+          } catch (err) {
+            if (err instanceof TurnRefused) {
+              reject(err)
+              return
+            }
+            throw err
+          }
+          recorded = await core.recordRevision(sessionId, workflowId, view.wave, {
+            result,
+            delivered: g.delivered,
+          })
+        }
+        graph.delivered.push(...recorded.delivered)
+        for (const e of recorded.result.events) log.push(e as unknown as PipelineEvent)
+        graphRevised(graph, recorded.result)
+        resolve(recorded.result.revision)
+      })
+    })
 
   let result: { value: PipelineResult } | { error: unknown } | undefined
   try {
@@ -176,6 +260,7 @@ export const advancePipeline = async (
         log.push(e)
       },
       onAbort: 'reject',
+      ...(orchestrated ? { revise } : {}),
     }).then(
       (value) => {
         result = { value }
@@ -222,7 +307,11 @@ export const advancePipeline = async (
   for (let batch = log.take(); batch; batch = log.take()) {
     const events = batch.events.filter((e) => e.seq > written)
     if (events.length) {
-      await core.writeStream({ stream: batch.stream, events })
+      await core.writeStream({
+        stream: batch.stream,
+        ...(orchestrated ? { turn: input.turn } : {}),
+        events,
+      })
       written = Math.max(written, ...events.map((e) => e.seq))
     }
   }

@@ -178,6 +178,11 @@ export const sessionOptions = (env: Env): ISessionOptions => {
     subagentMaxPerSession: int(env, 'SUBAGENT_MAX_PER_SESSION', 50, { min: 0, max: 10_000 }),
     pipelineMaxPerRound: int(env, 'PIPELINE_MAX_PER_ROUND', 2, { min: 1, max: 64 }),
     pipelineMaxPerSession: int(env, 'PIPELINE_MAX_PER_SESSION', 20, { min: 0, max: 10_000 }),
+    // SESSION_MODE=orchestrator: every turn runs as a graph of agents (README, "Orchestrator
+    // mode"); 'plan' (the default) leaves `mode` out - a session is started exactly as before.
+    ...(oneOf(env, 'SESSION_MODE', ['plan', 'orchestrator'] as const, 'plan') === 'orchestrator'
+      ? { mode: 'orchestrator' as const }
+      : {}),
   }
 }
 

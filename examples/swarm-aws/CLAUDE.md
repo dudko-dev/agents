@@ -138,7 +138,19 @@ it out). No version bumps, no CHANGELOG.
 - **A reader never moves its cursor past a row it did not see** (`feed.ts` `settledRead`): a Query
   is read-committed per item, so a read during a batch's commit can miss rows of it. A new kind of
   row in a stream needs its place in `follows` (the stream's numbering), with a test.
-- **A pipeline's replay is a function of its log** (`pipeline-run.ts`).
+- **A pipeline's replay is a function of its log** (`pipeline-run.ts`). An orchestrated graph's
+  editor answers are part of that log: each pause's is asked by the first replay that reaches it
+  without one and recorded once (`recordRevision`); every replay then takes the one on record.
+- **Orchestrator mode** (`SESSION_MODE=orchestrator`; swarm-shared's `orchestrator-state.ts` and
+  `orchestrator-host.ts` hold the rules - the security boundary): the session's meta carries
+  `orchestrated` (fixed at create) and `graphTurn`; a turn's first message plans
+  (`planGraphTurn`: version 1 recorded as the blob `graph.<turn>.1`, written once) and
+  `startGraph` starts the turn's pipeline once (a turn being stopped ends stopped); the turn's
+  phase then answers `graph`, `live().graph` keeps the watchdog off it, and the graph's outcome is
+  applied as the turn's phase 0 (`finishChild`); a stop of the turn stops the graph. A node visit
+  with `orchestrated` runs `runOrchestratedVisit` (the recorded version, never parks). Messages may
+  name `graph-<session>-...` (`WORKFLOW_ID`, `workflowIdOf`). `tests/orchestrator.test.ts` and
+  `e2e/orchestrator.test.ts` pin it, every guard mutation-checked.
 - Shared logic belongs in `swarm-shared`, not here. The copies from the other swarms (`steps.ts`'s
   planning and event writer, the marker rows in `store.ts`, the bucket math, `redact.ts`,
   `json.ts`, the env validators, the node:http adapter) are candidates to move; when one of the
