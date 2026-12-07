@@ -20,7 +20,7 @@ import { expect, test } from './test.ts'
  * `device-models.spec.ts`' `fixtureCatalogue`) writes into the catalogue this browser is served -
  * the real guards check them. Nothing runs them: the adapters themselves ran on the real runtime
  * in Node (`tests/device-stt.test.ts` says which). `T0_RENDERS=<dir>` writes the renders, dark,
- * at 1280 / 390 / 320 px.
+ * at 1280 / 390 / 320 px (`T1_RENDERS` the same, for the renders a later wave names `t1-…`).
  */
 
 const PREINSTALLED_CHROMIUM = '/opt/pw-browsers/chromium'
@@ -31,12 +31,13 @@ test.use({
   colorScheme: 'dark',
   serviceWorkers: 'block',
   locale: 'en-US',
-  ...(process.env.T0_RENDERS ? { deviceScaleFactor: 2 } : {}),
+  ...(process.env.T0_RENDERS || process.env.T1_RENDERS ? { deviceScaleFactor: 2 } : {}),
 })
 
-const RENDERS = process.env.T0_RENDERS
+const RENDERS = process.env.T0_RENDERS || process.env.T1_RENDERS
 const STUBBED = [
   'moonshine-base',
+  'moonshine-streaming-small',
   'parakeet-ctc-0.6b',
   'parakeet-tdt-0.6b-v3',
   'canary-1b-v2',
@@ -142,7 +143,9 @@ const render = async (page: Page, name: string, testId: string, fullPage = false
     await page.setViewportSize({ width, height: 900 })
     await page.getByTestId(testId).first().scrollIntoViewIfNeeded()
     expect(await sidewaysScroll(page), `${name} at ${width}px`).toBeLessThanOrEqual(0)
-    await page.screenshot({ path: join(RENDERS, `t0-${name}-${width}.png`), fullPage })
+    // A later wave's render (`t1-…`) keeps its own name.
+    const file = name.startsWith('t1-') ? name : `t0-${name}`
+    await page.screenshot({ path: join(RENDERS, `${file}-${width}.png`), fullPage })
   }
   await page.setViewportSize({ width: 1280, height: 900 })
 }
@@ -152,6 +155,7 @@ const SPEECH = [
   'Whisper small',
   'Whisper large v3 turbo',
   'Moonshine base',
+  'Moonshine Streaming small',
   'Parakeet CTC 0.6B',
   'Parakeet TDT 0.6B v3',
   'Canary 1B v2',
@@ -372,4 +376,36 @@ test('Nemotron 3.5 ASR: 35 languages it finds by itself, its licence (OpenMDW-1.
     'Nemotron 3.5 ASR finds the language by itself',
   )
   await render(page, 'nemotron-chosen', 'stt-sends')
+})
+
+test('Moonshine Streaming small: English only, MIT; downloaded only after the yes - exactly its pinned files -, then chosen', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('stt-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-moonshine-streaming-small')
+  await expect(row).toContainText('Moonshine Streaming small')
+  await expect(row).toContainText('English only')
+  await expect(row).toContainText('MIT')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('moonshine-streaming-small')))
+  await expect(consent).toContainText('MIT')
+  await render(page, 't1-moonshine-streaming-consent', 'stt-device-more')
+  expect(requests).toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('moonshine-streaming-small').sort())
+  await render(page, 't1-moonshine-streaming-ready', 'stt-device-more')
+  const select = page.getByTestId('stt-device-model')
+  await expect(select.locator('option')).toHaveText([/^Whisper base/, /^Moonshine Streaming small/])
+  await select.selectOption('moonshine-streaming-small')
+  await expect(page.getByTestId('stt-sends')).toContainText(
+    'Moonshine Streaming small understands English only',
+  )
+  await render(page, 't1-moonshine-streaming-chosen', 'stt-sends')
 })

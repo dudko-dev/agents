@@ -10,6 +10,7 @@ import {
   gpuMemoryFits,
   modelBytes,
   sttHears,
+  modelUrls,
   sttLanguage,
   transcribeBoundMs,
   type DeviceAbility,
@@ -17,6 +18,7 @@ import {
 import {
   GRANITE_PROMPT,
   MODEL_CLASS,
+  MOONSHINE_FRAME,
   PIECE_SECONDS,
   STT_RATE,
   loadTranscriber,
@@ -25,6 +27,7 @@ import {
   voxtralChunkStarts,
   type Runtime,
 } from '../src/device-models/stt.ts'
+import { consentHolds, isModelFileUrl } from '../src/device-models/download.ts'
 import {
   probeWebgpu,
   resetDeviceModelsForTests,
@@ -149,6 +152,7 @@ describe('the adapters, model by model', () => {
     assert.deepEqual(MODEL_CLASS, {
       whisper: 'AutoModelForSpeechSeq2Seq',
       moonshine: 'AutoModelForSpeechSeq2Seq',
+      'moonshine-streaming': 'AutoModelForSpeechSeq2Seq',
       'cohere-asr': 'AutoModelForSpeechSeq2Seq',
       'parakeet-ctc': 'AutoModelForCTC',
       'granite-speech': 'GraniteSpeechForConditionalGeneration',
@@ -198,6 +202,36 @@ describe('the adapters, model by model', () => {
         [10 * STT_RATE, undefined],
       ],
     )
+  })
+
+  test('Moonshine Streaming: the Moonshine pipeline, each piece padded with silence to whole 5 ms frames', async () => {
+    const m = DEVICE_MODELS['moonshine-streaming-small']
+    assert.equal(m.arch, 'moonshine-streaming')
+    assert.equal(MODEL_CLASS['moonshine-streaming'], 'AutoModelForSpeechSeq2Seq')
+    // 80 samples at 16 kHz: its encoder reshapes the samples into 5 ms frames (the pinned JFK clip
+    // 37 samples short of a frame was refused by it on 2026-12-07; padded, word for word).
+    assert.equal(MOONSHINE_FRAME, (5 * STT_RATE) / 1000)
+    const heard: Float32Array[] = []
+    const f = fakeRuntime([], { pipeText: (a) => (heard.push(a), ` p${heard.length} `) })
+    const t = await loadTranscriber(f.tf, m, REV, MODEL)
+    const recording = seconds(31)
+    const odd = recording.subarray(0, recording.length - 37)
+    odd.fill(0.25)
+    assert.equal(await t.run(odd), 'p1 p2')
+    assert.deepEqual(
+      heard.map((a) => a.length),
+      [30 * STT_RATE, STT_RATE],
+    )
+    // The padding is silence after the speech, which stays as it was.
+    const last = heard[1]!
+    assert.equal(last[STT_RATE - 38], 0.25)
+    assert.deepEqual([...last.subarray(STT_RATE - 37)], new Array(37).fill(0))
+    assert.ok(f.calls.some((c) => c.what === 'AutoModelForSpeechSeq2Seq.from_pretrained'))
+    // Moonshine base takes its samples as they are.
+    heard.length = 0
+    const base = await loadTranscriber(f.tf, DEVICE_MODELS['moonshine-base'], REV, MODEL)
+    await base.run(odd.subarray(0, 1_000))
+    assert.equal(heard[0]!.length, 1_000)
   })
 
   test('Parakeet CTC: the CTC class, pieces, and empty pieces leave no gap', async () => {
@@ -318,6 +352,7 @@ describe('the catalogue of speech to text', () => {
       'whisper-small',
       'whisper-large-v3-turbo',
       'moonshine-base',
+      'moonshine-streaming-small',
       'parakeet-ctc-0.6b',
       'parakeet-tdt-0.6b-v3',
       'canary-1b-v2',
@@ -353,6 +388,48 @@ describe('the catalogue of speech to text', () => {
     assert.equal(DEVICE_MODELS['parakeet-ctc-0.6b'].device, 'wasm')
     for (const id of ['cohere-transcribe', 'granite-speech-2b', 'voxtral-mini-realtime'] as const)
       assert.equal(deviceFit(id, { ...desktop, webgpu: false }), 'no-webgpu')
+  })
+  test('Moonshine Streaming in the catalogue: English, on WebAssembly, the 8-bit pair at a pinned commit', () => {
+    const m = DEVICE_MODELS['moonshine-streaming-small']
+    assert.equal(m.repo, 'Workmind/moonshine-streaming-small-ONNX')
+    assert.equal(m.revision, 'bfd8beba2893ce694f67ce7c7424843ba3ae91eb')
+    assert.equal(m.license, 'MIT')
+    assert.equal(m.device, 'wasm')
+    assert.equal(m.dtype, 'q8')
+    assert.deepEqual(m.languages, ['en'])
+    assert.deepEqual(sttHears('moonshine-streaming-small', 'ru'), { kind: 'english' })
+    assert.equal(sttLanguage('moonshine-streaming-small', 'de'), undefined)
+    assert.deepEqual(
+      m.files.filter((f) => f.path.endsWith('.onnx')).map((f) => f.path),
+      ['onnx/encoder_model_quantized.onnx', 'onnx/decoder_model_merged_quantized.onnx'],
+    )
+    assert.equal(modelBytes(m), 169_517_852)
+    assert.equal(deviceFit('moonshine-streaming-small', { ...desktop, webgpu: false }), 'ok')
+    assert.ok(
+      transcribeBoundMs('moonshine-streaming-small', 60) > transcribeBoundMs('moonshine-base', 60),
+    )
+  })
+
+  test('Moonshine Streaming: only its pinned addresses, and only after a yes to it at its size', () => {
+    const m = DEVICE_MODELS['moonshine-streaming-small']
+    const urls = modelUrls(m)
+    for (const url of urls) {
+      assert.match(
+        url,
+        /^https:\/\/huggingface\.co\/Workmind\/moonshine-streaming-small-ONNX\/resolve\/bfd8beba2893ce694f67ce7c7424843ba3ae91eb\//,
+      )
+      assert.ok(isModelFileUrl(m, url), url)
+      assert.ok(!isModelFileUrl(m, url.replace(m.revision, 'main')), url)
+      assert.ok(!isModelFileUrl(DEVICE_MODELS['moonshine-base'], url), url)
+    }
+    // A file of the repository it does not list (the 32-bit decoder) is not one of its addresses.
+    assert.ok(!isModelFileUrl(m, urls[0]!.replace('config.json', 'onnx/decoder_model_merged.onnx')))
+    assert.ok(!isModelFileUrl({ ...m, revision: 'main' }, urls[0]!.replace(m.revision, 'main')))
+    const bytes = modelBytes(m)
+    assert.ok(consentHolds(m, { model: m.id, bytes }))
+    assert.ok(!consentHolds(m, undefined))
+    assert.ok(!consentHolds(m, { model: 'moonshine-base', bytes }))
+    assert.ok(!consentHolds(m, { model: m.id, bytes: modelBytes('moonshine-base') }))
   })
   test('Granite: offered only where the adapter has shader-f16 - not known is no', () => {
     assert.equal(deviceFit('granite-speech-2b', desktop), 'ok')

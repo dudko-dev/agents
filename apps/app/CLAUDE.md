@@ -714,7 +714,8 @@ its own.
   `tests/device-chatterbox-mtl.test.ts` (21 mutation checks in the PR); e2e
   `e2e/device-clone-mtl.spec.ts` (stand-in bytes; `T1_RENDERS=<dir>`).
   SPEECH TO TEXT, MANY MODELS (the owner's "every model that can run, each a separate option",
-  checked 2026-12-06): besides Whisper - Moonshine base (`moonshine-base`, MIT, English, 8-bit, wasm),
+  checked 2026-12-06): besides Whisper - Moonshine base (`moonshine-base`, MIT, English, 8-bit, wasm)
+  and Moonshine Streaming small (below),
   Parakeet CTC 0.6B (`parakeet-ctc-0.6b`, CC-BY-4.0, English, 8-bit with external data, wasm -
   `attribution`: on its row, in its consent - `device-attribution` - and on `/terms/`), Cohere
   Transcribe 03-2026 (`cohere-transcribe`, Apache-2.0, 14 languages, q4, webgpu), Granite Speech
@@ -774,6 +775,15 @@ its own.
   clip and a Russian sentence, word for word) and in Chromium (a local run: a dictation of the JFK
   clip in 17 s). Guards: `tests/device-nemo.test.ts` (14 mutation checks in its PR); e2e in
   `e2e/device-stt.spec.ts`.
+  MOONSHINE STREAMING (checked 2026-12-07): `moonshine-streaming-small` (`arch`
+  `moonshine-streaming`; Workmind's ONNX for transformers.js at a pinned commit - the 8-bit encoder
+  and merged decoder, 161.7 MB, wasm; MIT, the weights Moonshine AI's / Useful Sensors', MIT; English
+  only). Its config says `model_type: moonshine`, so it runs through the Moonshine pipeline; its
+  front end reads 5 ms frames and refuses a part of one, so every piece is padded to whole frames
+  (`MOONSHINE_FRAME`, `paddedToBlocks`). Of the other exports (all MIT): Mazino0's split decoders,
+  Mer0vin8ian's copy of them, Immortalizer's merge - onnxruntime-only, no transformers.js config. Ran
+  FOR REAL in Node (the JFK clip word for word, 0.9 s on 4 cores; unpadded, its encoder refuses it).
+  Guards in `tests/device-stt.test.ts`; e2e in `e2e/device-stt.spec.ts`.
   NEMOTRON 3.5 ASR (checked 2026-12-07): `nemotron-3.5-asr` (`arch` `nemotron`; jeffpeng3's ONNX
   with a DYNAMIC chunk at a pinned commit - the 4-bit encoder, the prediction network, the joint,
   each with its `.data` - 823.7 MB on WebAssembly; OpenMDW-1.1, its card read 2026-12-07 - any use,

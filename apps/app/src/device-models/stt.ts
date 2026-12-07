@@ -6,7 +6,7 @@ import type { DeviceModel, SttArch } from './models.ts'
  * so the tests run every adapter on a fake runtime, and the same code ran on the real one in Node
  * against the real (Moonshine, Parakeet) and tiny (Granite, Voxtral) models.
  *
- * - Whisper, Moonshine, Parakeet CTC, Cohere Transcribe: transformers.js's own
+ * - Whisper, Moonshine (and Moonshine Streaming), Parakeet CTC, Cohere Transcribe: transformers.js's own
  *   `AutomaticSpeechRecognitionPipeline` (it knows the four), built from its parts at the pinned
  *   revision. Whisper and Cohere cut long audio themselves; Moonshine (made for short pieces) and
  *   Parakeet (its attention grows with the length) get the recording in `PIECE_SECONDS` pieces.
@@ -33,6 +33,12 @@ export const PIECE_SECONDS = 30
 
 /** The longest answer Granite may write for a piece (30 s of fast speech is about 120 words). */
 export const GRANITE_MAX_TOKENS = 400
+
+/**
+ * Moonshine Streaming's frame: its audio front end reshapes the samples into 5 ms frames (80 at 16
+ * kHz) and fails on a part of one (its ONNX card; checked 2026-12-07 on the pinned weights).
+ */
+export const MOONSHINE_FRAME = 80
 
 /** Granite's instruction (its card's). */
 export const GRANITE_PROMPT =
@@ -71,6 +77,7 @@ export const MODEL_CLASS: Readonly<
 > = {
   whisper: 'AutoModelForSpeechSeq2Seq',
   moonshine: 'AutoModelForSpeechSeq2Seq',
+  'moonshine-streaming': 'AutoModelForSpeechSeq2Seq',
   'cohere-asr': 'AutoModelForSpeechSeq2Seq',
   'parakeet-ctc': 'AutoModelForCTC',
   'granite-speech': 'GraniteSpeechForConditionalGeneration',
@@ -145,11 +152,15 @@ export const loadTranscriber = async (
         textOf(await pipe(samples, { language: language ?? 'en', max_new_tokens: 1024 })),
       dispose,
     }
-  // Moonshine and Parakeet CTC: English only, no language to give - a piece at a time.
+  // Moonshine and Parakeet CTC: English only, no language to give - a piece at a time. Moonshine
+  // Streaming's front end reads 5 ms frames and refuses a part of one: each piece padded to whole
+  // frames.
+  const frame = arch === 'moonshine-streaming' ? MOONSHINE_FRAME : 0
   return {
     run: async (samples) => {
       const parts: string[] = []
-      for (const piece of piecesOf(samples)) parts.push(textOf(await pipe(piece)))
+      for (const piece of piecesOf(samples))
+        parts.push(textOf(await pipe(paddedToBlocks(piece, frame))))
       return joined(parts)
     },
     dispose,
