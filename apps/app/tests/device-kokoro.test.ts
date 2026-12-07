@@ -121,6 +121,7 @@ describe('Kokoro-82M (English)', () => {
       'qwen3-tts-0.6b',
       'voxcpm2',
       'kitten-tts-2-mini-en',
+      'phonon-31m-en',
     ])
     assert.equal(M.license, 'Apache-2.0')
     assert.equal(M.tts, 'kokoro')

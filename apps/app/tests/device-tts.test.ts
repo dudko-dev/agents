@@ -116,6 +116,7 @@ describe('the catalogue', () => {
       'qwen3-tts-0.6b',
       'voxcpm2',
       'kitten-tts-2-mini-en',
+      'phonon-31m-en',
     ])
     assert.equal(M.kind, 'speech')
     assert.equal(M.license, 'OpenRAIL-M')
@@ -190,10 +191,12 @@ describe('the worker', () => {
   const worker = src('device-models/worker-main.ts')
   test('reads only a voice the catalogue lists, from the cache at the pinned address', () => {
     assert.match(worker, /if \(!m\.voices\?\.includes\(voice\)\) throw new Missing\(\)/)
+    // Phonon's voices by name, each its own file (`PHONON_VOICES`); every other model's by its name.
     assert.match(
       worker,
-      /\(await openCache\(\)\)\.match\(modelFileUrl\(m, `voices\/\$\{voice\}\.bin`\)\)/,
+      /const path = m\.tts === 'phonon' \? phononVoiceFile\(voice\) : `voices\/\$\{voice\}\.bin`/,
     )
+    assert.match(worker, /\(await openCache\(\)\)\.match\(modelFileUrl\(m, path\)\)/)
   })
   test('a kept model of preset voices, on its own device; the clone path refuses it', () => {
     const sayer = worker.slice(worker.indexOf('const sayerOf'), worker.indexOf('const presetVoice'))

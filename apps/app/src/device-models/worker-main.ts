@@ -18,6 +18,7 @@ import { externalTable, loadChatterboxMtl, type CbmVoice } from './chatterbox-mt
 import { clipTokenizer, loadLcm } from './lcm.ts'
 import { loadQwenTts } from './qwen-tts.ts'
 import { loadKitten, readVoicePacks } from './kitten.ts'
+import { loadPhonon, phononVoiceFile, withByteFallback } from './phonon.ts'
 import { halfRow, loadQwenAsr } from './qwen-asr.ts'
 import { whisperMel } from './qwen-asr-mel.ts'
 import { fromHalfBits } from './flux.ts'
@@ -593,6 +594,23 @@ const sayerOf = (id: DeviceModelId): Promise<Sayer> => {
       const g2p = (await import('./kokoro-g2p.ts')).kokoroG2p((url) => scope.fetch(url), assets)
       return loadKitten(ort, await session('model'), vocab, packs, g2p)
     }
+    // Phonon: the app's own loop on onnxruntime-web itself, its tokenizer from its own file (with
+    // the byte fallback transformers.js does not apply), a word's start by its `▁`.
+    if (m.tts === 'phonon') {
+      const { parts, bytes, ort, session } = await ortPartsOf(m)
+      const json = JSON.parse(new TextDecoder().decode(await bytes(parts.tokenizer ?? '')))
+      const tokenizer = new tf.PreTrainedTokenizer(json, {})
+      const unigram = (tokenizer as unknown as { _tokenizer?: { model?: unknown } })._tokenizer
+        ?.model as Parameters<typeof withByteFallback>[0] | undefined
+      if (unigram?.tokens_to_ids) withByteFallback(unigram)
+      const pieces: string[] = (json.model?.vocab ?? []).map((p: [string, number]) => p[0])
+      return loadPhonon(
+        ort,
+        { flow: await session('flow'), mimi: await session('mimi') },
+        (text) => tokenizer.encode(text, { add_special_tokens: false }),
+        (id) => pieces[id]?.startsWith('▁') === true,
+      )
+    }
     // Kokoro's phonemes: misaki-js and its data, loaded only for it (a chunk of its own).
     const g2p =
       m.tts === 'kokoro'
@@ -623,7 +641,10 @@ const presetVoice = async (m: DeviceModel, voice: string): Promise<Float32Array>
   if (m.tts === 'kitten') return new Float32Array(0)
   // VoxCPM2's voices are descriptions its loop reads by the name, as Qwen3-TTS's speakers.
   if (m.tts === 'voxcpm') return new Float32Array(0)
-  const hit = await (await openCache()).match(modelFileUrl(m, `voices/${voice}.bin`))
+  // Phonon's voices by name, each its file (`PHONON_VOICES`).
+  const path = m.tts === 'phonon' ? phononVoiceFile(voice) : `voices/${voice}.bin`
+  if (!path) throw new Missing()
+  const hit = await (await openCache()).match(modelFileUrl(m, path))
   if (!hit) throw new Missing()
   return new Float32Array(await hit.arrayBuffer())
 }

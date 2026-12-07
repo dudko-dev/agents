@@ -593,7 +593,7 @@ its own.
   Whisper large v3 turbo `webgpu` only - never on WebAssembly instead (`deviceFit` → `no-webgpu`
   without an adapter, `od.gpuOnly`; the screen leaves it out - `hideGpuOnly` -, Voice's select too).
   The page's probe: `probeWebgpu` (an adapter, never the user agent), `useWebgpu` (with the host's
-  GPU worker). `WEBGPU_RUNTIME_BYTES` (6.9 MB: worker, transformers.js with the WebGPU build, the
+  GPU worker). `WEBGPU_RUNTIME_BYTES` (7 MB: worker, transformers.js with the WebGPU build, the
   .gz; held within 1 % by the build) is the GPU model's runtime (`runtimeBytesOf`), and the consent
   of the FIRST model for the graphics chip says it (`od.gpuFirst`, `firstOnGpu`). The service
   worker keeps it (`ShellPlan.ondeviceGpu`) only while a model under `plan.gpuModels` is on the
@@ -930,6 +930,23 @@ its own.
   misaki-js 0.2.0): Eleanor and Otis read a sentence with a year in it, and Whisper base transcribed both
   back word for word. Guards: `tests/device-kitten.test.ts` (mutation checks in its PR); e2e in
   `e2e/device-tts.spec.ts` (stand-in bytes; `T2_RENDERS=<dir>`).
+  PHONON 31M, ENGLISH (checked 2026-12-07): `phonon-31m-en` (kind `speech`, `tts: 'phonon'`; Gradium's
+  Phonon 31M, Apache-2.0 - built on Kyutai's Pocket TTS and Mimi; Gradium's 40M models are CC BY-NC,
+  not offered - in onnx-community's export at the commit its card's streaming snippet describes
+  (`flow_lm` + `mimi_decoder`, 32-bit on WebAssembly - faster there than its 4-bit build; the next
+  commit changed the graphs without its card), its tokenizer and 25 voices of gradium/phonon-voices
+  (Apache-2.0: the card's English (US) and (UK) ones, by name → file, `PHONON_VOICES`; `presetVoice`
+  reads `phononVoiceFile`) - 160.3 MB; `languages: ['en']`). No phonemizer: a Unigram tokenizer, with
+  the byte fallback transformers.js does not apply (`withByteFallback`). `phonon.ts` is the app's OWN
+  loop, from its card and transformers.js' Phonon pull request (#1811, Apache-2.0): the voice prompted
+  once (reused per piece), per sentence (`phononText`: spaces collapsed, a capital, a final stop;
+  chunks of at most 50 ids cut where a word starts) its text, then a latent a frame from NaN with
+  noise of variance 0.3, until the end logit passes 4 and 1 frame more (3 for four words or fewer),
+  at most (tokens / 3 + 2) s; `mimi_decoder` on the chunk's latents from an empty state, 24 kHz.
+  Settings names a voice "Maeve · British English". Ran FOR REAL in Node (onnxruntime-node, the pinned
+  files): Zoey, Easton and Maeve read a sentence with a year in it, and Whisper base transcribed all
+  three back word for word. Guards: `tests/device-phonon.test.ts` (mutation checks in its PR); e2e in
+  `e2e/device-tts.spec.ts` (`T2_RENDERS=<dir>`).
   QWEN3-TTS 0.6B (checked 2026-12-07): `qwen3-tts-0.6b` (kind `speech`, `tts: 'qwen3'`; Qwen's
   Qwen3-TTS 12Hz 0.6B CustomVoice, Apache-2.0, in danyalmalik's split for onnxruntime-web's WebGPU
   backend - its WEIGHTS only (Apache-2.0): the app it was made for is under PolyForm Noncommercial
@@ -1172,7 +1189,7 @@ its own.
   still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper, FLUX.2 klein, SANA-Sprint -, Speech to text - Whisper, Moonshine, Parakeet, Canary, Nemotron, Cohere, Granite, Voxtral, Qwen3-ASR -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
-  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Kitten TTS 2 Mini, Qwen3-TTS 0.6B and VoxCPM2 (above).
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Kitten TTS 2 Mini, Phonon 31M, Qwen3-TTS 0.6B and VoxCPM2 (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that
