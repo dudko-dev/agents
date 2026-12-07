@@ -15,6 +15,7 @@ import {
   WEBGPU_RUNTIME_BYTES,
   WEBGPU_WASM,
   modelPrefix,
+  usesMisaki,
 } from './src/device-models/models.ts'
 import { CHAT_RUNTIME_BYTES } from './src/device-chat/offline.ts'
 
@@ -392,7 +393,7 @@ const appShell = (): Plugin => ({
         .map((f) => `${base}${f}`),
       ondeviceG2p: [...ONDEVICE_G2P_FILES].sort().map((f) => `${base}${f}`),
       g2pModels: Object.values(DEVICE_MODELS)
-        .filter((m) => m.tts === 'kokoro')
+        .filter((m) => usesMisaki(m))
         .map((m) => modelPrefix(m))
         .sort(),
       gpuModels: Object.values(DEVICE_MODELS)

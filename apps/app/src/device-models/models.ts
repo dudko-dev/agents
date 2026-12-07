@@ -73,7 +73,7 @@ export const runtimeBytesOf = (id: DeviceModelId | DeviceModel): number => {
   const m = typeof id === 'string' ? DEVICE_MODELS[id] : id
   return (
     (m.device === 'webgpu' ? WEBGPU_RUNTIME_BYTES : RUNTIME_BYTES) +
-    (m.tts === 'kokoro' ? KOKORO_G2P_BYTES : 0)
+    (usesMisaki(m) ? KOKORO_G2P_BYTES : 0)
   )
 }
 
@@ -187,7 +187,14 @@ export interface DeviceModel {
 }
 
 /** How a model of preset voices is run, by its own code in the worker (`tts.ts`). */
-export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3' | 'voxcpm'
+export type TtsArch = 'supertonic' | 'kokoro' | 'qwen3' | 'voxcpm' | 'kitten'
+
+/**
+ * A model whose English phonemes are misaki-js's (Kokoro, Kitten TTS): its consent's runtime counts
+ * the phoneme data, and the service worker keeps that data while one of them is here.
+ */
+export const usesMisaki = (m: Pick<DeviceModel, 'tts'>): boolean =>
+  m.tts === 'kokoro' || m.tts === 'kitten'
 
 /** How a model of speech to text is run, each by its own code in the worker (`stt.ts`). */
 export type SttArch =
@@ -231,6 +238,7 @@ export const DEVICE_MODEL_IDS = [
   'voxcpm2',
   'flux2-klein-4b',
   'sana-sprint-0.6b',
+  'kitten-tts-2-mini-en',
 ] as const
 export type DeviceModelId = (typeof DEVICE_MODEL_IDS)[number]
 
@@ -2070,6 +2078,64 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     },
   },
   /**
+   * Read aloud in English, small and quick: KittenML's Kitten TTS 2 Mini (82M, Apache-2.0 - the
+   * models, voice packs and G2P files, its card read 2026-12-07), its own int8 ONNX (one graph for
+   * its 16 languages) at a pinned commit, on WebAssembly, with its eleven English voices
+   * (`voices_en.npz`) and its vocabulary - 84.4 MB. ENGLISH ONLY: its English phonemes are misaki's
+   * (the lexicon it was trained on), from misaki-js like Kokoro's; its other languages need eSpeak
+   * NG (GPL) and are not offered. `kitten.ts` is the app's own adapter. Ran FOR REAL in Node
+   * (onnxruntime-node, the pinned files): Eleanor and Otis read a sentence with a year in it, and
+   * Whisper base transcribed both back word for word.
+   */
+  'kitten-tts-2-mini-en': {
+    id: 'kitten-tts-2-mini-en',
+    kind: 'speech',
+    label: 'Kitten TTS 2 Mini (English)',
+    repo: 'KittenML/kitten-tts-2-mini',
+    revision: '8e89ae2a718ee4bb893c67d67657e520e6112faf',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/KittenML/kitten-tts-2-mini',
+    files: [
+      {
+        path: 'vocab.json',
+        bytes: 1_324,
+        sha256: 'b007200ac2a7973ac25c509f8346815076b9d9f33758cb0bfe4de99e2f58f851',
+      },
+      {
+        path: 'voices_en.npz',
+        bytes: 5_747_328,
+        sha256: '5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4',
+      },
+      {
+        path: 'kitten_tts_2_mini.onnx',
+        bytes: 82_711_386,
+        sha256: 'fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2',
+      },
+    ],
+    dtype: 'q8',
+    device: 'wasm',
+    tts: 'kitten',
+    languages: ['en'],
+    voices: [
+      'eleanor',
+      'martha',
+      'serena',
+      'iris',
+      'grace',
+      'edith',
+      'diana',
+      'otis',
+      'vincent',
+      'max',
+      'danny',
+    ],
+    nemoParts: {
+      vocab: 'vocab.json',
+      voices: 'voices_en.npz',
+      model: 'kitten_tts_2_mini.onnx',
+    },
+  },
+  /**
    * A voice of your own ON THIS DEVICE (read aloud, "A voice of your own"): Resemble AI's
    * Chatterbox, onnx-community's ONNX for transformers.js (`ChatterboxModel`): zero-shot - a few
    * seconds of the person's clip (24 kHz) give the speaker; the language model writes speech
@@ -2862,6 +2928,7 @@ export const DEVICE_TTS_MODELS: readonly DeviceModelId[] = [
   'kokoro-82m-en',
   'qwen3-tts-0.6b',
   'voxcpm2',
+  'kitten-tts-2-mini-en',
 ]
 
 /** Whether a model of preset voices reads a language (its own list). */

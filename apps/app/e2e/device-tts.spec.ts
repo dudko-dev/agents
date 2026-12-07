@@ -46,11 +46,19 @@ test.use({
   colorScheme: 'dark',
   serviceWorkers: 'block',
   locale: 'en-US',
-  ...(process.env.T0_RENDERS || process.env.T1_RENDERS ? { deviceScaleFactor: 2 } : {}),
+  ...(process.env.T0_RENDERS || process.env.T1_RENDERS || process.env.T2_RENDERS
+    ? { deviceScaleFactor: 2 }
+    : {}),
 })
 
-const RENDERS = process.env.T0_RENDERS || process.env.T1_RENDERS
-const STUBBED = ['supertonic-3', 'kokoro-82m-en', 'qwen3-tts-0.6b', 'voxcpm2'] as const
+const RENDERS = process.env.T0_RENDERS || process.env.T1_RENDERS || process.env.T2_RENDERS
+const STUBBED = [
+  'supertonic-3',
+  'kokoro-82m-en',
+  'qwen3-tts-0.6b',
+  'voxcpm2',
+  'kitten-tts-2-mini-en',
+] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
 const stubSize = (id: (typeof STUBBED)[number]) =>
@@ -152,7 +160,7 @@ const render = async (page: Page, name: string, testId: string, fullPage = false
     await page.getByTestId(testId).first().scrollIntoViewIfNeeded()
     expect(await sidewaysScroll(page), `${name} at ${width}px`).toBeLessThanOrEqual(0)
     // A later wave's render (`t1-…`) keeps its own name.
-    const file = name.startsWith('t1-') ? name : `t0-tts-${name}`
+    const file = /^t[12]-/.test(name) ? name : `t0-tts-${name}`
     await page.screenshot({ path: join(RENDERS, `${file}-${width}.png`), fullPage })
   }
   await page.setViewportSize({ width: 1280, height: 900 })
@@ -261,6 +269,41 @@ test('Kokoro-82M (English): English only on its row, its consent says the phonem
     'George · British English',
   )
   await render(page, 'kokoro-voice', 'voice', true)
+})
+
+test('Kitten TTS 2 Mini (English): English only on its row, its consent says the phoneme data from this site; exactly its pinned files after the yes; its eleven voices by name', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('tts-device-more')
+  await more.locator('summary').click()
+  const row = more.getByTestId('device-model-kitten-tts-2-mini-en')
+  await expect(row).toContainText('English only')
+  await expect(row).toContainText('Apache-2.0')
+  await row.getByTestId('device-download').click()
+  const consent = row.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('kitten-tts-2-mini-en')))
+  // The runtime it loads from this site: the models' runtime and misaki-js's phoneme data.
+  await expect(consent).toContainText(
+    `Its runtime (${formatBytes('en-US', RUNTIME_BYTES + KOKORO_G2P_BYTES)}) comes from this site`,
+  )
+  await render(page, 't2-kitten-tts-consent', 'device-consent')
+  expect(requests).toEqual([])
+  await row.getByTestId('device-consent-ok').click()
+  await expect(row.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('kitten-tts-2-mini-en').sort())
+  await render(page, 't2-kitten-tts-ready', 'device-model-kitten-tts-2-mini-en')
+  await page.locator('input[name="read-engine"][value="model"]').check()
+  const model = page.getByTestId('read-model')
+  await expect(model.locator('option')).toHaveText(['Kitten TTS 2 Mini (English)'])
+  const voices = page.getByTestId('read-model-voice')
+  await expect(voices.locator('option')).toHaveCount(11)
+  await expect(voices.locator('option').first()).toHaveText('Eleanor · American English')
+  await expect(voices.locator('option').last()).toHaveText('Danny · American English')
+  await render(page, 't2-kitten-tts-voice', 'voice', true)
 })
 
 test('Qwen3-TTS 0.6B: only with a graphics chip; its ten languages and licence on the row; its files from both pinned repositories after the yes; its nine speakers by name', async ({

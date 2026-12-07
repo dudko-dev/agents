@@ -120,6 +120,7 @@ describe('Kokoro-82M (English)', () => {
       'kokoro-82m-en',
       'qwen3-tts-0.6b',
       'voxcpm2',
+      'kitten-tts-2-mini-en',
     ])
     assert.equal(M.license, 'Apache-2.0')
     assert.equal(M.tts, 'kokoro')
@@ -278,7 +279,7 @@ describe('its phoneme data: served by this site, loaded for Kokoro only, kept of
   test('the build names the data and holds its size to what the consent says', () => {
     const vite = readFileSync(join(root, 'vite.config.ts'), 'utf8')
     assert.match(vite, /if \(Math\.abs\(g2p - KOKORO_G2P_BYTES\) > KOKORO_G2P_BYTES \/ 100\)/)
-    assert.match(vite, /\.filter\(\(m\) => m\.tts === 'kokoro'\)/)
+    assert.match(vite, /\.filter\(\(m\) => usesMisaki\(m\)\)/)
     // misaki-js's data/ as installed: what the constant says, each file under 25 MiB.
     const data = join(root, 'node_modules/misaki-js/data')
     const files = readdirSync(data).map((n) => statSync(join(data, n)).size)

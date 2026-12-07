@@ -899,6 +899,21 @@ its own.
   voice "Heart · American English" (`presetVoiceLabel`). Ran FOR REAL in Node (pinned weights,
   misaki-js 0.2.0): af_heart and bm_george read a sentence with a year in it, and Moonshine base
   transcribed both back word for word; not in a browser here. e2e: `e2e/device-tts.spec.ts`.
+  KITTEN TTS 2 MINI, ENGLISH (checked 2026-12-07): `kitten-tts-2-mini-en` (kind `speech`, `tts: 'kitten'`;
+  KittenML's own int8 ONNX - one graph for its 16 languages - at a pinned commit with `voices_en.npz` and
+  `vocab.json`, 84.4 MB on WebAssembly; Apache-2.0, the models, voice packs and G2P files - its card;
+  `languages: ['en']`, eleven voices). ENGLISH ONLY: it was trained on misaki's English phonemes, which
+  misaki-js gives (`kokoro-g2p.ts`, the same chunk and data as Kokoro's - `usesMisaki`: its consent's
+  runtime and the plan's `g2pModels`); its other languages need eSpeak NG (GPL). `kitten.ts` is the
+  app's OWN adapter on onnxruntime-web, from its card and the reference package's description of the
+  recipe (kittenml, Apache-2.0): `readVoicePacks` (the `.npz` as stored `.npy` float32 (510, 256), anything
+  else refused), `kittenTokens` (`[0] + ids + [10, 0]`, `(` `)` as a comma, `g` → `ɡ`, `ʉ` dropped - the
+  family's first vocabulary), the voice's row for the token count less one, speed 1, the end token's
+  frames cut, 5 ms fades, 24 kHz, a piece at most 350 phonemes; `presetVoice` passes the name. Settings
+  names a voice "Eleanor · American English". Ran FOR REAL in Node (onnxruntime-node, the pinned files,
+  misaki-js 0.2.0): Eleanor and Otis read a sentence with a year in it, and Whisper base transcribed both
+  back word for word. Guards: `tests/device-kitten.test.ts` (mutation checks in its PR); e2e in
+  `e2e/device-tts.spec.ts` (stand-in bytes; `T2_RENDERS=<dir>`).
   QWEN3-TTS 0.6B (checked 2026-12-07): `qwen3-tts-0.6b` (kind `speech`, `tts: 'qwen3'`; Qwen's
   Qwen3-TTS 12Hz 0.6B CustomVoice, Apache-2.0, in danyalmalik's split for onnxruntime-web's WebGPU
   backend - its WEIGHTS only (Apache-2.0): the app it was made for is under PolyForm Noncommercial
@@ -1141,7 +1156,7 @@ its own.
   still, two caches. The "Models on this device" screen
   is ONE grouped list (`group`: Chat - WebLLM -, Images - Janus-Pro, LCM-Dreamshaper, FLUX.2 klein, SANA-Sprint -, Speech to text - Whisper, Moonshine, Parakeet, Cohere, Granite, Voxtral -, Search by meaning -
   e5, EmbeddingGemma 2): #178's rows come from `ui/settings/DeviceModel.tsx`' `useOnDeviceRows` (its download, its
-  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Qwen3-TTS 0.6B and VoxCPM2 (above).
+  guards, its words as each row's `consentNote`), so the 5 GB total covers every group. Text to speech: Chatterbox ("Your voice on this device"), Supertonic 3, Kokoro-82M, Kitten TTS 2 Mini, Qwen3-TTS 0.6B and VoxCPM2 (above).
 - `src/models/search.ts` — web search: `canSearch` (a provider with `ProviderDef.search` and the
   capability), `searchModels` / `pickSearchModel` (pure, from the listing: `ProviderDef.search.
   rank`, the cheapest that searches, the person's `settings.searchModel` on top while that

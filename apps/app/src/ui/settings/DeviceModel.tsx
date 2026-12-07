@@ -69,6 +69,9 @@ export const presetVoiceLabel = (id: DeviceModelId, voice: string, locale: strin
     const native = QWEN_SPEAKER_LANGUAGE[voice]
     return native ? `${name} · ${languageName(locale, native)}` : name
   }
+  // Kitten TTS: its voice's name and American English ("Eleanor · American English").
+  if (tts === 'kitten')
+    return `${voice.charAt(0).toUpperCase()}${voice.slice(1)} · ${languageName(locale, 'en-US')}`
   if (tts !== 'kokoro') return voice
   const name = voice.replace(/^[a-z]+_/, '')
   const english = languageName(locale, voice.startsWith('b') ? 'en-GB' : 'en-US')
