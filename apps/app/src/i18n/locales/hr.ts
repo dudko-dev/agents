@@ -704,6 +704,9 @@ const hr: Catalog = {
   'od.start': 'Preuzmi model ({size})…',
   'od.semNote':
     'Tekst indeksiranih datoteka i razgovora u vektore pretvara {model} na ovom uređaju: za to se ništa ne šalje i besplatno je. Ono što pretraga nađe i dalje ide modelu razgovora, kao i kod svakog pružatelja. Prvi put potraje.',
+  'od.semSwitchAsk':
+    'Prebaciti na {model} na ovom uređaju? Cijeli vaš indeks ponovno se pretvara u vektore njime - ništa se ne šalje, ali potraje - a dosad napravljeni vektori brišu se.',
+  'od.semSwitch': 'Prebaci i napravi ponovno',
   'od.first': 'Najprije preuzmite model da biste ovo uključili.',
   'od.sttModel': 'Model na ovom uređaju',
   'od.sttNote':

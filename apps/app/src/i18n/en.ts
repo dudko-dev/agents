@@ -717,6 +717,9 @@ export const en = {
   'od.start': 'Download the model ({size})…',
   'od.semNote':
     'The text of the indexed files and chats is turned into vectors by {model} on this device: nothing is sent to make them, and it is free. What a search finds still goes to the chat’s model, as with any provider. The first time it takes a while.',
+  'od.semSwitchAsk':
+    'Switch to {model} on this device? Your whole index is turned into vectors again by it - nothing is sent, but it takes a while - and the vectors made so far are deleted.',
+  'od.semSwitch': 'Switch and make again',
   'od.first': 'Download the model first to turn this on.',
   'od.sttModel': 'Model on this device',
   'od.sttNote':

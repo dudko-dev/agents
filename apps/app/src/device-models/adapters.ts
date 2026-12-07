@@ -22,6 +22,7 @@ import {
   DEVICE_EMBEDDING_MODEL,
   DEVICE_IMAGE_SIZE,
   E5_WINDOW,
+  embeddingWindowOf,
   IMAGE_BOUND_MS,
   transcribeBoundMs,
   sttLanguage,
@@ -90,23 +91,19 @@ export const meanVector = (vectors: readonly number[][]): number[] => {
 export const deviceEmbedder = (
   embed: typeof embedOnDevice = embedOnDevice,
   key: string = DEVICE_EMBEDDING_KEY,
+  model: DeviceModelId = DEVICE_EMBEDDING_MODEL,
 ): Embedder => ({
   key,
   local: true,
   maxPerCall: Math.min(DEVICE_EMBED_BATCH, EMBEDDING_LIMITS.perRequest),
   embed: async (texts, purpose, signal) => {
     try {
-      const split = texts.map((t) => splitForWindow(t))
+      const split = texts.map((t) => splitForWindow(t, embeddingWindowOf(model)))
       const pieces = split.flat()
       const vectors: number[][] = []
       for (let at = 0; at < pieces.length; at += DEVICE_EMBED_BATCH)
         vectors.push(
-          ...(await embed(
-            DEVICE_EMBEDDING_MODEL,
-            pieces.slice(at, at + DEVICE_EMBED_BATCH),
-            purpose,
-            signal,
-          )),
+          ...(await embed(model, pieces.slice(at, at + DEVICE_EMBED_BATCH), purpose, signal)),
         )
       if (vectors.length !== pieces.length) throw new DeviceModelError('failed')
       let n = 0

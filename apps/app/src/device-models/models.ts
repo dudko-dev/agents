@@ -147,6 +147,11 @@ export interface DeviceModel {
   tts?: TtsArch
   /** Its preset voices (each `voices/<id>.bin` among its files). */
   voices?: readonly string[]
+  /**
+   * A multimodal model run on text only: its config's vision and audio encoders dropped before
+   * it loads (`worker-main.ts`), so only its text model's files are downloaded and loaded.
+   */
+  textOnly?: true
 }
 
 /** How a model of preset voices is run, by its own code in the worker (`tts.ts`). */
@@ -158,6 +163,7 @@ export type SttArch =
 
 export const DEVICE_MODEL_IDS = [
   'multilingual-e5-small',
+  'embeddinggemma-2',
   'whisper-base',
   'whisper-small',
   'whisper-large-v3-turbo',
@@ -229,6 +235,53 @@ export const DEVICE_MODELS: Record<DeviceModelId, DeviceModel> = {
     ],
     dtype: 'q8',
     device: 'wasm',
+  },
+  /**
+   * Search by meaning, the stronger choice: Google DeepMind's EmbeddingGemma 2 (Apache-2.0; 100+
+   * languages, 8K tokens, 768 numbers), onnx-community's ONNX - its TEXT model only, 4-bit on
+   * WebAssembly (197.1 MB): the vision and audio encoders are not downloaded and not loaded (the
+   * worker drops them from its config - `textOnly`). Its prefixes: "task: search result | query: "
+   * and "title: none | text: " (its card). Another model's vectors are another model's: switching
+   * re-embeds everything, and Settings asks first (`ks.semSwitchAsk`). e5 stays the default.
+   */
+  'embeddinggemma-2': {
+    id: 'embeddinggemma-2',
+    kind: 'embeddings',
+    label: 'EmbeddingGemma 2',
+    repo: 'onnx-community/embeddinggemma-2-ONNX',
+    revision: 'daa72c51243991dfcaf9f9137d2c573d8f7790c0',
+    license: 'Apache-2.0',
+    licenseUrl: 'https://huggingface.co/google/embeddinggemma-2',
+    files: [
+      {
+        path: 'config.json',
+        bytes: 5_031,
+        sha256: '8d011bfe08b5e345bbe0b81e5c6fd02c381920b345b986047bc2a33ce7b90d1d',
+      },
+      {
+        path: 'tokenizer.json',
+        bytes: 32_170_510,
+        sha256: '4d777ef5bdc1aa36227abdfb77c3e49e7b9c892d16e1b6bda41c393504828be4',
+      },
+      {
+        path: 'tokenizer_config.json',
+        bytes: 1_599,
+        sha256: '17bd5d6e9364ca49a534e1502076593317c298d4a663623091ed45388f004874',
+      },
+      {
+        path: 'onnx/model_q4.onnx',
+        bytes: 490_742,
+        sha256: 'f9eeba97acddf139b8ee2ddf04bc30dceafa88de93fadf74d7644e0d61a477a9',
+      },
+      {
+        path: 'onnx/model_q4.onnx_data',
+        bytes: 174_028_800,
+        sha256: 'c3975f2d1ab7a1878ae31a7d7a9b7804a827aff3800b60dfceafce21cac3df49',
+      },
+    ],
+    dtype: 'q4',
+    device: 'wasm',
+    textOnly: true,
   },
   /**
    * Speech to text, the default: Whisper base, multilingual (never a `.en` model), 8-bit weights
@@ -1312,8 +1365,24 @@ export const DEVICE_STT_MODELS: readonly DeviceModelId[] = [
   'voxtral-mini-realtime',
 ]
 
+/** The models of Search by meaning on this device, each a separate choice; e5 the default. */
+export const DEVICE_EMBEDDING_MODELS: readonly DeviceModelId[] = [
+  'multilingual-e5-small',
+  'embeddinggemma-2',
+]
+
 /** The e5 model's vectors: 384 numbers. */
 export const DEVICE_EMBEDDING_DIMENSIONS = 384
+
+/** How many numbers a model's vectors have (EmbeddingGemma 2: 768, its full size). */
+export const embeddingDimensionsOf = (id: DeviceModelId): number =>
+  id === 'embeddinggemma-2' ? 768 : DEVICE_EMBEDDING_DIMENSIONS
+
+/** The device's embedding model a setting names - one of the list, else the default (e5). */
+export const deviceEmbeddingModelOf = (chosen: unknown): DeviceModelId =>
+  DEVICE_EMBEDDING_MODELS.includes(chosen as DeviceModelId)
+    ? (chosen as DeviceModelId)
+    : DEVICE_EMBEDDING_MODEL
 
 /**
  * What a model's vectors are stored under (as `embeddingKey`: who, which model, the size) - WITH
@@ -1321,7 +1390,7 @@ export const DEVICE_EMBEDDING_DIMENSIONS = 384
  * clears them and everything is embedded again.
  */
 export const deviceEmbeddingKey = (m: Pick<DeviceModel, 'id' | 'revision'>): string =>
-  `device|${m.id}@${m.revision}|${DEVICE_EMBEDDING_DIMENSIONS}`
+  `device|${m.id}@${m.revision}|${embeddingDimensionsOf(m.id)}`
 
 export const DEVICE_EMBEDDING_KEY = deviceEmbeddingKey(DEVICE_MODELS[DEVICE_EMBEDDING_MODEL])
 
@@ -1377,6 +1446,33 @@ export const e5Input = (purpose: 'document' | 'query', text: string): string =>
  * one is embedded in pieces and its vector is their mean (`adapters.ts`).
  */
 export const E5_WINDOW = { maxChars: 1_000, maxEstimatedTokens: 480 } as const
+
+/**
+ * EmbeddingGemma 2 reads 8,192 tokens: the index's chunks (2,000 characters at most,
+ * `EMBEDDING_LIMITS.maxChunkChars`) go whole - the bound is only that.
+ */
+export const GEMMA_WINDOW = { maxChars: 2_000, maxEstimatedTokens: 4_000 } as const
+
+/** The window of a model's input (see `E5_WINDOW`, `GEMMA_WINDOW`). */
+export const embeddingWindowOf = (
+  id: DeviceModelId,
+): { maxChars: number; maxEstimatedTokens: number } =>
+  id === 'embeddinggemma-2' ? GEMMA_WINDOW : E5_WINDOW
+
+/**
+ * A text as a model of this device takes it: e5's "query: " / "passage: "; EmbeddingGemma's search
+ * prefixes (its card: "task: search result | query: " and "title: none | text: ").
+ */
+export const embeddingInput = (
+  id: DeviceModelId,
+  purpose: 'document' | 'query',
+  text: string,
+): string =>
+  id === 'embeddinggemma-2'
+    ? purpose === 'query'
+      ? `task: search result | query: ${text}`
+      : `title: none | text: ${text}`
+    : e5Input(purpose, text)
 
 /**
  * Whisper's languages (the codes its tokenizer has, `<|xx|>`). The app's language is given to it

@@ -702,6 +702,9 @@ const sk: Catalog = {
   'od.start': 'Stiahnuť model ({size})…',
   'od.semNote':
     'Text indexovaných súborov a četov prevádza na vektory {model} v tomto zariadení: nič sa kvôli tomu neposiela a je to zadarmo. Čo nájde hľadanie, ide naďalej modelu četu, ako pri každom poskytovateľovi. Prvý raz to chvíľu trvá.',
+  'od.semSwitchAsk':
+    'Prepnúť na {model} v tomto zariadení? Celý váš index sa ním znova prevedie na vektory – nič sa neodosiela, ale chvíľu to trvá – a doteraz vytvorené vektory sa vymažú.',
+  'od.semSwitch': 'Prepnúť a vytvoriť znova',
   'od.first': 'Ak to chcete zapnúť, najprv stiahnite model.',
   'od.sttModel': 'Model v tomto zariadení',
   'od.sttNote':

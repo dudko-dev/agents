@@ -592,6 +592,7 @@ licence, whether the browser has room for it - only **Download** starts it. A pr
 | Model | For | Download | Licence |
 | --- | --- | --- | --- |
 | [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) (8-bit) | Search by meaning | 129 MB | MIT |
+| [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (4-bit, its text model only - no picture or sound encoder downloaded) | Search by meaning, 100+ languages (e5 stays the default; switching models makes every vector again, asked first) | 197.1 MB | Apache-2.0 |
 | [Whisper base](https://huggingface.co/openai/whisper-base) (8-bit, the default) | Speech to text | 76 MB | Apache-2.0 |
 | [Whisper small](https://huggingface.co/openai/whisper-small) (8-bit) | Speech to text | 240 MB | Apache-2.0 |
 | [Whisper large v3 turbo](https://huggingface.co/openai/whisper-large-v3-turbo) (4-bit, on the graphics chip) | Speech to text | 726.6 MB | MIT |

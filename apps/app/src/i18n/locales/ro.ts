@@ -704,6 +704,9 @@ const ro: Catalog = {
   'od.start': 'Descarcă modelul ({size})…',
   'od.semNote':
     'Textul fișierelor și conversațiilor indexate e transformat în vectori de {model} pe acest dispozitiv: nu se trimite nimic pentru asta și e gratuit. Ce găsește o căutare merge în continuare la modelul conversației, ca la orice furnizor. Prima dată durează puțin.',
+  'od.semSwitchAsk':
+    'Treci la {model} pe acest dispozitiv? Tot indexul tău este transformat din nou în vectori de acesta – nu se trimite nimic, dar durează – iar vectorii făcuți până acum sunt șterși.',
+  'od.semSwitch': 'Schimbă și refă',
   'od.first': 'Descărcați mai întâi modelul ca să porniți asta.',
   'od.sttModel': 'Model pe acest dispozitiv',
   'od.sttNote':

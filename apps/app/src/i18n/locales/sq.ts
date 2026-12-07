@@ -696,6 +696,9 @@ const sq: Catalog = {
   'od.start': 'Shkarko modelin ({size})…',
   'od.semNote':
     'Tekstin e skedarëve dhe bisedave të indeksuara e kthen në vektorë {model} në këtë pajisje: për këtë nuk dërgohet asgjë dhe është falas. Ajo që gjen një kërkim shkon prapë te modeli i bisedës, si me çdo ofrues. Herën e parë zgjat pak.',
+  'od.semSwitchAsk':
+    'Të kalohet te {model} në këtë pajisje? I gjithë indeksi juaj shndërrohet sërish në vektorë prej tij - nuk dërgohet asgjë, por merr kohë - dhe vektorët e bërë deri tani fshihen.',
+  'od.semSwitch': 'Kalo dhe bëji sërish',
   'od.first': 'Shkarkoni fillimisht modelin për ta ndezur.',
   'od.sttModel': 'Modeli në këtë pajisje',
   'od.sttNote':

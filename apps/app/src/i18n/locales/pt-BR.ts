@@ -707,6 +707,9 @@ const ptBR: Catalog = {
   'od.start': 'Baixar o modelo ({size})…',
   'od.semNote':
     'O texto dos arquivos e conversas indexados é transformado em vetores pelo {model} neste dispositivo: nada é enviado para isso e é grátis. O que uma busca encontra continua indo para o modelo da conversa, como com qualquer provedor. Na primeira vez leva um tempo.',
+  'od.semSwitchAsk':
+    'Mudar para {model} neste dispositivo? Todo o seu índice é transformado em vetores de novo por ele (nada é enviado, mas leva um tempo) e os vetores feitos até agora são apagados.',
+  'od.semSwitch': 'Mudar e fazer de novo',
   'od.first': 'Baixe o modelo primeiro para ligar isto.',
   'od.sttModel': 'Modelo neste dispositivo',
   'od.sttNote':

@@ -711,6 +711,9 @@ const ca: Catalog = {
   'od.start': 'Baixa el model ({size})…',
   'od.semNote':
     '{model} converteix en vectors el text dels fitxers i xats indexats en aquest dispositiu: no s’envia res per fer-ho i és gratuït. El que troba una cerca continua anant al model del xat, com amb qualsevol proveïdor. La primera vegada triga una estona.',
+  'od.semSwitchAsk':
+    "Voleu canviar a {model} en aquest dispositiu? Tot el vostre índex es torna a convertir en vectors amb aquest model (no s'envia res, però triga una estona) i els vectors fets fins ara s'esborren.",
+  'od.semSwitch': 'Canvia i torna a fer',
   'od.first': 'Per activar-ho, primer baixeu el model.',
   'od.sttModel': 'Model en aquest dispositiu',
   'od.sttNote':

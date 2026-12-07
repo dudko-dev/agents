@@ -696,6 +696,9 @@ const cs: Catalog = {
   'od.start': 'Stáhnout model ({size})…',
   'od.semNote':
     'Text indexovaných souborů a chatů převádí na vektory {model} v tomto zařízení: nic se kvůli tomu neposílá a je to zdarma. Co najde hledání, jde dál modelu chatu, jako u každého poskytovatele. Poprvé to chvíli trvá.',
+  'od.semSwitchAsk':
+    'Přepnout na {model} v tomto zařízení? Celý váš index jím bude znovu převeden na vektory - nic se neodesílá, ale chvíli to trvá - a dosud vytvořené vektory se smažou.',
+  'od.semSwitch': 'Přepnout a vytvořit znovu',
   'od.first': 'Chcete-li to zapnout, nejprve stáhněte model.',
   'od.sttModel': 'Model v tomto zařízení',
   'od.sttNote':

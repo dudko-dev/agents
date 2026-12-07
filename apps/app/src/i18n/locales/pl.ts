@@ -704,6 +704,9 @@ const pl: Catalog = {
   'od.start': 'Pobierz model ({size})…',
   'od.semNote':
     'Tekst zindeksowanych plików i czatów zamienia na wektory {model} na tym urządzeniu: nic nie jest do tego wysyłane i jest to bezpłatne. To, co znajdzie wyszukiwanie, nadal trafia do modelu czatu, jak przy każdym dostawcy. Za pierwszym razem to chwilę trwa.',
+  'od.semSwitchAsk':
+    'Przełączyć na {model} na tym urządzeniu? Cały Twój indeks zostanie nim ponownie zamieniony na wektory – nic nie jest wysyłane, ale to chwilę potrwa – a dotychczasowe wektory zostaną usunięte.',
+  'od.semSwitch': 'Przełącz i utwórz ponownie',
   'od.first': 'Najpierw pobierz model, aby to włączyć.',
   'od.sttModel': 'Model na tym urządzeniu',
   'od.sttNote':

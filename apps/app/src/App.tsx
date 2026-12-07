@@ -52,9 +52,10 @@ import {
 } from './models/embeddings.ts'
 import { deviceModelsGpuBuilt, useDeviceModel, useWebgpu } from './device-models/client.ts'
 import {
-  DEVICE_EMBEDDING_KEY,
-  DEVICE_EMBEDDING_MODEL,
   DEVICE_IMAGE_MODEL,
+  DEVICE_MODELS,
+  deviceEmbeddingKey,
+  deviceEmbeddingModelOf,
 } from './device-models/models.ts'
 import { KeyForm, ServerKeyForm } from './ui/KeyForm.tsx'
 import { Mark } from './ui/Mark.tsx'
@@ -406,7 +407,9 @@ export const App = ({
   const embedModels = useModels(embedProvider)
   // On this device (saved at turn-on): on while the model is here - else it turns itself off.
   const semanticDevice = settings.semanticEngine === 'device'
-  const deviceEmbed = useDeviceModel(DEVICE_EMBEDDING_MODEL)
+  // Which model of this device embeds: the one saved (e5 by default).
+  const deviceEmbedModel = deviceEmbeddingModelOf(settings.deviceEmbeddingModel)
+  const deviceEmbed = useDeviceModel(deviceEmbedModel)
   const providerSemantic = resolveSemantic({
     on: semanticOn && !semanticDevice,
     provider: settings.roles.embeddings,
@@ -431,8 +434,8 @@ export const App = ({
         semantic.kind === 'device'
           ? {
               provider: 'device',
-              modelId: DEVICE_EMBEDDING_MODEL,
-              key: DEVICE_EMBEDDING_KEY,
+              modelId: deviceEmbedModel,
+              key: deviceEmbeddingKey(DEVICE_MODELS[deviceEmbedModel]),
               credentialVersion: 0,
             }
           : semanticOnProvider && semanticOnModel
@@ -446,7 +449,7 @@ export const App = ({
               ? 'off'
               : 'unknown',
       ),
-    [semantic.kind, semanticOnProvider, semanticOnModel, embedVersion],
+    [semantic.kind, semanticOnProvider, semanticOnModel, embedVersion, deviceEmbedModel],
   )
   // Why it turned itself off (`semanticOffOf`), as a string the effect can depend on - the
   // resolution is a new object at every render.
@@ -484,7 +487,12 @@ export const App = ({
       if (!chosen) return
       // On this device: that is saved - nothing goes to a provider, whatever is connected.
       if (chosen.provider === 'device') {
-        update({ semanticSearch: true, semanticEngine: 'device', semanticOff: undefined })
+        update({
+          semanticSearch: true,
+          semanticEngine: 'device',
+          deviceEmbeddingModel: deviceEmbeddingModelOf(chosen.model),
+          semanticOff: undefined,
+        })
         return
       }
       const embeds = chosen.provider
@@ -498,8 +506,9 @@ export const App = ({
       }))
     },
     provider: semanticDevice ? 'device' : embedProvider,
-    model:
-      settings.embeddingModel && settings.embeddingModel.provider === embedProvider
+    model: semanticDevice
+      ? deviceEmbedModel
+      : settings.embeddingModel && settings.embeddingModel.provider === embedProvider
         ? settings.embeddingModel.id
         : undefined,
     onProvider: (id) =>
@@ -509,10 +518,13 @@ export const App = ({
             semanticEngine: 'provider',
             roles: { ...stored.roles, embeddings: id },
           })),
+    // Off: the model shown - of the device's, the one the switch will turn on with.
     onModel: (id: string | undefined) =>
-      update({
-        embeddingModel: id && embedProvider ? { provider: embedProvider, id } : undefined,
-      }),
+      semanticDevice
+        ? update({ deviceEmbeddingModel: deviceEmbeddingModelOf(id) })
+        : update({
+            embeddingModel: id && embedProvider ? { provider: embedProvider, id } : undefined,
+          }),
     onSwitch: (provider, model) => {
       // While on: the person switched - everything is embedded again with these (the worker
       // clears the vectors of the model before).
@@ -520,7 +532,7 @@ export const App = ({
         !stored.semanticSearch
           ? {}
           : provider === 'device'
-            ? { semanticEngine: 'device' }
+            ? { semanticEngine: 'device', deviceEmbeddingModel: deviceEmbeddingModelOf(model) }
             : {
                 semanticEngine: 'provider',
                 roles: { ...stored.roles, embeddings: provider },
