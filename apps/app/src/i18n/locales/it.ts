@@ -267,6 +267,8 @@ const it: Catalog = {
     'Le immagini le crea {model} su questo dispositivo: la descrizione non viene inviata da nessuna parte ed è gratis. Un’immagine è di 384 × 384 pixel e richiede qualche minuto; la chat mostra a che punto è, con Interrompi.',
   'img.deviceNoteCpu':
     'Le immagini le crea {model} su questo dispositivo: la descrizione non viene inviata da nessuna parte ed è gratis. Un’immagine è di 512 × 512 pixel e richiede qualche minuto; la chat mostra a che punto è, con Interrompi.',
+  'img.deviceNote512':
+    'Le immagini le crea {model} su questo dispositivo: la descrizione non viene inviata da nessuna parte ed è gratis. Un’immagine è di 512 × 512 pixel e richiede qualche minuto; la chat mostra a che punto è, con Interrompi.',
   'img.deviceOffer':
     'Le immagini si possono creare anche su questo dispositivo, senza fornitore e senza inviare nulla: scarica {model} ({size}) qui sotto, poi scegli «{option}» qui sopra. Funziona sul chip grafico e richiede qualche minuto per immagine.',
   'img.deviceModel': 'Modello su questo dispositivo',
@@ -703,6 +705,8 @@ const it: Catalog = {
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 384 × 384 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
   'od.consentImagesCpu':
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul processore: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 512 × 512 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
+  'od.consentImages512':
+    '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: le descrizioni delle tue immagini non vengono inviate da nessuna parte, ed è gratis. Crea un’immagine quadrata di 512 × 512 pixel in qualche minuto. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito. L’immagine creata prosegue come ogni immagine: al modello della chat, se legge le immagini.',
   'od.consentSpeech':
     '{size} da Hugging Face (huggingface.co), conservato in questo browser su questo dispositivo. Funziona qui, sul chip grafico: la tua clip e il testo che legge non vengono inviati da nessuna parte, ed è gratis. Parla solo inglese. Il suo ambiente di esecuzione ({runtime}) arriva da questo sito.',
   'od.consentSpeechMany':

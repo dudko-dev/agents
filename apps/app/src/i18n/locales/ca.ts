@@ -270,6 +270,8 @@ const ca: Catalog = {
     'Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 384 × 384 píxels i triga uns minuts; el xat mostra com va, amb Atura.',
   'img.deviceNoteCpu':
     'Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 512 × 512 píxels i triga uns minuts; el xat mostra com va, amb Atura.',
+  'img.deviceNote512':
+    'Les imatges les fa {model} en aquest dispositiu: la descripció no s’envia enlloc i és gratuït. Una imatge fa 512 × 512 píxels i triga uns minuts; el xat mostra com va, amb Atura.',
   'img.deviceOffer':
     'Les imatges també es poden fer en aquest dispositiu, sense proveïdor i sense enviar res: baixeu {model} ({size}) a sota i després trieu «{option}» a dalt. Funciona amb el xip gràfic i triga uns minuts per imatge.',
   'img.deviceModel': 'Model en aquest dispositiu',
@@ -706,6 +708,8 @@ const ca: Catalog = {
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 384 × 384 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
   'od.consentImagesCpu':
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el processador: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 512 × 512 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
+  'od.consentImages512':
+    '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: les descripcions de les vostres imatges no s’envien enlloc, i és gratuït. Fa una imatge quadrada de 512 × 512 píxels en uns minuts. El seu entorn d’execució ({runtime}) ve d’aquest lloc. La imatge que fa segueix com qualsevol imatge: al model del xat, si llegeix imatges.',
   'od.consentSpeech':
     '{size} de Hugging Face (huggingface.co), desat en aquest navegador en aquest dispositiu. Funciona aquí, amb el xip gràfic: el vostre clip i el text que llegeix no s’envien enlloc, i és gratuït. Només parla anglès. El seu entorn d’execució ({runtime}) ve d’aquest lloc.',
   'od.consentSpeechMany':

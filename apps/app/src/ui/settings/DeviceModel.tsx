@@ -143,9 +143,11 @@ const consentWhatOf = (m: DeviceModelEntry) =>
     ? 'od.consentReader'
     : m.painter === 'lcm'
       ? 'od.consentImagesCpu'
-      : m.clone === 'mtl'
-        ? 'od.consentSpeechMany'
-        : CONSENT_WHAT[m.kind]
+      : m.painter === 'flux'
+        ? 'od.consentImages512'
+        : m.clone === 'mtl'
+          ? 'od.consentSpeechMany'
+          : CONSENT_WHAT[m.kind]
 
 /** The question before a model is deleted (a reader's: the device's voice reads instead). */
 const deleteAskOf = (m: DeviceModelEntry) => (m.tts ? 'od.deleteAskReader' : DELETE_ASK[m.kind])
@@ -338,7 +340,9 @@ export const useOnDeviceRows = (
         )}
         {isDeviceModelId(row.model.id) &&
           DEVICE_MODELS[row.model.id].kind === 'image' &&
-          !DEVICE_MODELS[row.model.id].useRestrictions && (
+          !DEVICE_MODELS[row.model.id].useRestrictions &&
+          // DeepSeek's Attachment A is Janus-Pro's only (FLUX.2 klein is Apache-2.0: none).
+          DEVICE_MODELS[row.model.id].license === 'DeepSeek Model License' && (
             // A licence that limits USE (not only commercial use): its Attachment A, said before the yes.
             <p className="small" data-testid="device-use-restrictions">
               {t('od.imageLicence', { license: DEVICE_MODELS[row.model.id].license })}

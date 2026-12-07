@@ -59,7 +59,17 @@ export type DeviceRequest =
       model: DeviceModelId
       /** The picture's description, as `generate_image` was given it. */
       prompt: string
+      /** A model of stages (FLUX.2 klein): the one this worker runs, and what the last one gave. */
+      stage?: FluxStage
+      tensor?: Uint8Array
     }
+
+/** FLUX.2 klein's stages, each in a worker of its own (`client.ts`' `fluxStage`). */
+export type FluxStage = 'encode' | 'denoise' | 'decode'
+export const FLUX_STAGES: readonly FluxStage[] = ['encode', 'denoise', 'decode']
+
+/** What a stage hands the next: the prompt's embeddings (512 × 7680 16-bit) are 7.5 MB. */
+export const MAX_TENSOR_BYTES = 8 * 1024 * 1024
 
 /** Why a request failed, by kind only. */
 export type DeviceFailure =
@@ -84,6 +94,8 @@ export type DeviceResponse =
       vectors?: number[][]
       text?: string
       image?: Uint8Array
+      /** A stage's result for the next stage (FLUX.2 klein), at most `MAX_TENSOR_BYTES`. */
+      tensor?: Uint8Array
       audio?: Float32Array
       /** The audio's sample rate (a model of preset voices says its own). */
       rate?: number
@@ -125,6 +137,8 @@ export const readResponse = (data: unknown): DeviceResponse | undefined => {
     )
   if (typeof m.text === 'string') out.text = m.text
   if (m.image instanceof Uint8Array && m.image.byteLength <= MAX_IMAGE_BYTES) out.image = m.image
+  if (m.tensor instanceof Uint8Array && m.tensor.byteLength <= MAX_TENSOR_BYTES)
+    out.tensor = m.tensor
   const rate =
     typeof m.rate === 'number' && Number.isInteger(m.rate) && m.rate >= 8_000 && m.rate <= 48_000
       ? m.rate
@@ -198,7 +212,20 @@ export const readRequest = (data: unknown): DeviceRequest | undefined => {
       : undefined
   if (m.op === 'image')
     return typeof m.prompt === 'string' && m.prompt.trim() && m.prompt.length <= MAX_PROMPT_CHARS
-      ? { rid: m.rid, op: 'image', model, prompt: m.prompt }
+      ? m.stage === undefined
+        ? { rid: m.rid, op: 'image', model, prompt: m.prompt }
+        : FLUX_STAGES.includes(m.stage as FluxStage) &&
+            (m.tensor === undefined ||
+              (m.tensor instanceof Uint8Array && m.tensor.byteLength <= MAX_TENSOR_BYTES))
+          ? {
+              rid: m.rid,
+              op: 'image',
+              model,
+              prompt: m.prompt,
+              stage: m.stage as FluxStage,
+              ...(m.tensor ? { tensor: m.tensor as Uint8Array } : {}),
+            }
+          : undefined
       : undefined
   if (m.op === 'transcribe')
     return m.samples instanceof Float32Array

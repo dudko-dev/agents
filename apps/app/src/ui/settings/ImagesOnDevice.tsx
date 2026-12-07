@@ -1,9 +1,11 @@
 import { formatBytes } from '../../i18n/format.ts'
 import { useI18n } from '../../i18n/react.tsx'
-import { useDeviceModel, useWebgpu } from '../../device-models/client.ts'
+import { abilityWith, useDeviceModel, useWebgpu } from '../../device-models/client.ts'
 import {
   DEVICE_IMAGE_MODELS,
   DEVICE_MODELS,
+  cannotRunHere,
+  deviceFit,
   modelBytes,
   type DeviceModelId,
 } from '../../device-models/models.ts'
@@ -35,9 +37,14 @@ const ImagesOnDevice = ({
   const { t, locale } = useI18n()
   const webgpu = useWebgpu()
   const state = useDeviceModel(id).state
-  // A model for the graphics chip only where there is one; the one chosen is always listed.
+  // A model for the graphics chip only where there is one - and one of 16-bit math (FLUX.2
+  // klein) only where it has `shader-f16`; the one chosen is always listed.
+  const ability = abilityWith(webgpu)
   const offered = DEVICE_IMAGE_MODELS.filter(
-    (m) => m === id || DEVICE_MODELS[m].device !== 'webgpu' || webgpu === true,
+    (m) =>
+      m === id ||
+      ((DEVICE_MODELS[m].device !== 'webgpu' || webgpu === true) &&
+        !cannotRunHere(deviceFit(m, ability))),
   )
   const m = DEVICE_MODELS[id]
   // The chosen model cannot run here (Janus-Pro without an adapter) and nothing else is offered.
@@ -67,7 +74,9 @@ const ImagesOnDevice = ({
       )}
       {inUse ? (
         <p className="muted small" data-testid="image-device-note">
-          {t(cpu ? 'img.deviceNoteCpu' : 'img.deviceNote', { model })}
+          {t(cpu ? 'img.deviceNoteCpu' : m.painter ? 'img.deviceNote512' : 'img.deviceNote', {
+            model,
+          })}
         </p>
       ) : chosen && state !== 'ready' && state !== 'unknown' && state !== 'downloading' ? (
         <p className="note" data-testid="image-device-absent">

@@ -255,6 +255,12 @@ describe('the catalogue', () => {
         assert.equal(m.dtype, 'q4')
         assert.equal(m.device, 'webgpu')
         assert.ok(m.files.some((f) => f.path.endsWith('_q4.onnx')))
+      } else if (m.painter === 'flux') {
+        // FLUX.2 klein: the app's own pipeline; the transformer at 8 bits (MatMulNBits, 16-bit
+        // math: `f16`), the text encoder at 4, the VAE at 32 - all on WebGPU.
+        assert.equal(m.dtype, 'q8')
+        assert.equal(m.device, 'webgpu')
+        assert.equal(m.f16, true)
       } else if (m.tts === 'voxcpm') {
         // VoxCPM2: the app's own loop; every part at 4 bits (MatMulNBits, 32-bit math), the
         // AudioVAE's convolutions at 8 (`_q4c8`, dequantized in the graph), all on WebGPU.
@@ -294,12 +300,14 @@ describe('the catalogue', () => {
         'chatterbox-mtl',
         'qwen3-tts-0.6b',
         'voxcpm2',
+        'flux2-klein-4b',
       ],
     )
-    // 16-bit math only where its files are of it (Granite's embeddings and language model).
+    // 16-bit math only where its files are of it (Granite's embeddings and language model,
+    // FLUX.2 klein's encoder output and transformer).
     assert.deepEqual(
       DEVICE_MODEL_IDS.filter((id) => DEVICE_MODELS[id].f16),
-      ['granite-speech-2b'],
+      ['granite-speech-2b', 'flux2-klein-4b'],
     )
     // The sizes Settings shows: the files' sum, said as the app says every size (a MB of 1,048,576
     // bytes, as Chrome's and Firefox's storage pages count).
@@ -418,8 +426,22 @@ describe('whether a model fits - said before the download', () => {
     ios: false,
   }
   test('a desktop: every model, and any two together', () => {
+    // FLUX.2 klein's largest stage needs 4.5 GB of graphics memory: more than half of 8 GB.
     for (const id of DEVICE_MODEL_IDS)
-      assert.equal(deviceFit(id, { ...desktop, webgpu: true, f16: true, memoryGb: 8 }), 'ok')
+      assert.equal(
+        deviceFit(id, {
+          ...desktop,
+          webgpu: true,
+          f16: true,
+          memoryGb: id === 'flux2-klein-4b' ? 16 : 8,
+        }),
+        'ok',
+        id,
+      )
+    assert.equal(
+      deviceFit('flux2-klein-4b', { ...desktop, webgpu: true, f16: true, memoryGb: 8 }),
+      'too-big',
+    )
     assert.equal(fitTogether(['multilingual-e5-small', 'whisper-small'], desktop), true)
   })
   test('an iPhone: the warning for the small ones, Whisper small not offered, two never together', () => {

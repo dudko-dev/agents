@@ -258,6 +258,8 @@ const tr: Catalog = {
     'Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 384 × 384 pikseldir ve birkaç dakika sürer; sohbet ne kadarının bittiğini Durdur düğmesiyle gösterir.',
   'img.deviceNoteCpu':
     'Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 512 × 512 pikseldir ve birkaç dakika sürer; sohbet ne kadarının bittiğini Durdur düğmesiyle gösterir.',
+  'img.deviceNote512':
+    'Görselleri bu cihazda {model} oluşturur: açıklama hiçbir yere gönderilmez ve ücretsizdir. Bir görsel 512 × 512 pikseldir ve birkaç dakika sürer; sohbet ne kadarının bittiğini Durdur düğmesiyle gösterir.',
   'img.deviceOffer':
     'Görseller bu cihazda da, sağlayıcı olmadan ve hiçbir şey gönderilmeden oluşturulabilir: aşağıdan {model} ({size}) indirin, sonra yukarıda “{option}” seçin. Grafik çipinde çalışır ve görsel başına birkaç dakika sürer.',
   'img.deviceModel': 'Bu cihazdaki model',
@@ -689,6 +691,8 @@ const tr: Catalog = {
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 384 × 384 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
   'od.consentImagesCpu':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, işlemcide çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 512 × 512 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
+  'od.consentImages512':
+    'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: görsellerinizin açıklamaları hiçbir yere gönderilmez ve ücretsizdir. Birkaç dakikada 512 × 512 piksellik kare bir görsel oluşturur. Çalışma ortamı ({runtime}) bu siteden gelir. Oluşturduğu görsel her görsel gibi devam eder: görselleri okuyorsa sohbetin modeline.',
   'od.consentSpeech':
     'Hugging Face’ten (huggingface.co) {size}, bu cihazda bu tarayıcıda saklanır. Burada, grafik çipinde çalışır: kaydınız ve okuduğu metin hiçbir yere gönderilmez ve ücretsizdir. Yalnızca İngilizce konuşur. Çalışma ortamı ({runtime}) bu siteden gelir.',
   'od.consentSpeechMany':

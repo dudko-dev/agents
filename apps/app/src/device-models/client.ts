@@ -286,6 +286,7 @@ const post = (
     vectors?: number[][]
     text?: string
     image?: Uint8Array
+    tensor?: Uint8Array
     audio?: Float32Array
     rate?: number
   }>((resolve, reject) => {
@@ -325,6 +326,7 @@ const call = async (
   vectors?: number[][]
   text?: string
   image?: Uint8Array
+  tensor?: Uint8Array
   audio?: Float32Array
   rate?: number
 }> => {
@@ -569,14 +571,17 @@ export const generateImageOnDevice = async (
     if (imageSeq === mine) noteImage(next)
   }
   note({ model: id, done: 0, total: 0 })
-  const running = call(
-    'image',
-    { op: 'image', model: id, prompt },
-    {
-      ...(signal ? { signal } : {}),
-      progress: (done, total) => note({ model: id, done, total }),
-    },
-  )
+  const running =
+    DEVICE_MODELS[id].painter === 'flux'
+      ? fluxPicture(id, prompt, signal, note)
+      : call(
+          'image',
+          { op: 'image', model: id, prompt },
+          {
+            ...(signal ? { signal } : {}),
+            progress: (done, total) => note({ model: id, done, total }),
+          },
+        )
   return new Promise<Uint8Array>((resolve, reject) => {
     const onAbort = () => {
       reject(abortReason(signal!))
@@ -599,6 +604,46 @@ export const generateImageOnDevice = async (
       })
       .catch(() => undefined)
   })
+}
+
+/**
+ * FLUX.2 klein's picture: its three stages one after another, EACH IN A FRESH WORKER ended as soon
+ * as its stage is done - onnxruntime's WebGPU backend does not give back the graphics memory of a
+ * session that has run, and only ending the worker frees it (its card). What a stage gives (the
+ * prompt's embeddings, then the latents) goes to the next through the page. Progress: the encoder
+ * is step 1, the transformer's four steps 2-5, the decoder 6.
+ */
+const fluxPicture = async (
+  id: DeviceModelId,
+  prompt: string,
+  signal: AbortSignal | undefined,
+  note: (next: DeviceImageProgress | undefined) => void,
+): Promise<{ image?: Uint8Array }> => {
+  const total = 6
+  const fluxStage = async (body: Body) => {
+    try {
+      return await call('image', body, {
+        ...(signal ? { signal } : {}),
+        progress: (done) => note({ model: id, done: 1 + done, total }),
+      })
+    } finally {
+      // Whatever the stage did, its worker goes: the next stage starts with the chip's memory free.
+      stop('image', 'aborted')
+    }
+  }
+  const embeds = await fluxStage({ op: 'image', model: id, prompt, stage: 'encode' })
+  if (!embeds.tensor) throw new DeviceModelError('failed')
+  note({ model: id, done: 1, total })
+  const latents = await fluxStage({
+    op: 'image',
+    model: id,
+    prompt,
+    stage: 'denoise',
+    tensor: embeds.tensor,
+  })
+  if (!latents.tensor) throw new DeviceModelError('failed')
+  note({ model: id, done: 5, total })
+  return fluxStage({ op: 'image', model: id, prompt, stage: 'decode', tensor: latents.tensor })
 }
 
 /**
