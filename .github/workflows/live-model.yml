@@ -58,8 +58,49 @@ env:
   MODEL_FILE: qwen2.5-3b-instruct-q4_k_m.gguf
 
 jobs:
+  # Which commit the smoke job checks out. `inputs.ref` exists only under `workflow_call` (the
+  # release passes the commit it is about to publish); it is honoured only when GitHub confirms
+  # that commit is on main, and the job then checks out the SHA the API returned, never the input
+  # itself. Everything else - a pull request, a run by hand - tests the event's own commit, in
+  # that event's own cache scope. Nothing of the repository runs here: only the REST API is asked.
+  #
+  # Why: under `workflow_call` this job runs in the release's context (the default branch), and
+  # `pnpm install` runs lifecycle scripts. Code from an arbitrary ref there could take the runner's
+  # cache token and plant entries in main's cache scope for a later privileged run to restore.
+  resolve:
+    name: Commit to test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.ref.outputs.sha }}
+    steps:
+      - id: ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          # Empty: the checkout's own default, the event's commit (as before this job existed).
+          if [ -z "$INPUT_REF" ]; then
+            echo "sha=" >>"$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ref="${INPUT_REF#refs/heads/}"
+          ref="${ref#refs/tags/}"
+          sha=$(gh api "repos/$REPO/commits/$ref" --jq .sha)
+          base=$(gh api "repos/$REPO/compare/$sha...main" --jq .merge_base_commit.sha)
+          if [ "$base" != "$sha" ]; then
+            echo "::error::refusing to test '$INPUT_REF' ($sha): it is not a commit on main"
+            exit 1
+          fi
+          echo "sha=$base" >>"$GITHUB_OUTPUT"
+
   smoke:
     name: Real model smoke
+    needs: resolve
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -68,7 +109,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ needs.resolve.outputs.sha }}
 
       - uses: pnpm/action-setup@v6
 
