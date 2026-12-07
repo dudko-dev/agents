@@ -497,6 +497,14 @@ For an answer still being written (`m.pending`), `parseMarkdownStreaming` keeps 
 changing its kind or getting shorter. Every node kind and rule:
 [Markdown](https://agent.dudko.dev/docs/ui/#markdown).
 
+## The ready-made chat, configured
+
+`<dd-agent-chat>` takes its parts, look, words and agent as properties and attributes - in Svelte
+as `{name}` and plain attributes: [the element's
+reference](https://agent.dudko.dev/docs/element/#properties).
+
+<!-- chat-configurator: svelte -->
+
 ## What it does not do
 
 - **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`; a pipeline editor: `<dd-pipeline-editor>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").

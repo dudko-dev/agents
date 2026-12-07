@@ -16,6 +16,7 @@ import {
 } from 'node:fs'
 import { dirname, join, posix, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { placeConfigurator } from './chat-configurator.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repo = resolve(here, '../../..')
@@ -406,8 +407,19 @@ export const transform = (markdown, source, pictures = new Set()) => {
   return text.replace(/^\n+/, '')
 }
 
-const frontmatter = (p) =>
-  `---\ntitle: ${JSON.stringify(p.title)}\ndescription: ${JSON.stringify(p.description)}\neditUrl: ${JSON.stringify(`${GITHUB}/edit/main/${p.source}`)}\n---\n\n`
+/** A page with the chat configurator drops its table of contents: the block takes that width. */
+export const frontmatter = (p, { configurator = false } = {}) =>
+  `---\ntitle: ${JSON.stringify(p.title)}\ndescription: ${JSON.stringify(p.description)}\neditUrl: ${JSON.stringify(`${GITHUB}/edit/main/${p.source}`)}\n${configurator ? 'tableOfContents: false\n' : ''}---\n\n`
+
+/**
+ * A page's Markdown from its source: the README's text for the site (`transform`), with the chat
+ * configurator placed where its marker is (`<!-- chat-configurator: vue -->`,
+ * scripts/chat-configurator.mjs).
+ */
+export const pageMarkdown = (source, page, pictures = new Set()) => {
+  const { text, placed } = placeConfigurator(transform(source, page.source, pictures))
+  return { body: text, configurator: placed }
+}
 
 const main = () => {
   // Only the generated sections: docs/index.md (the overview) is written by hand and lives here too.
@@ -420,14 +432,14 @@ const main = () => {
     const file = join(out, `${page.route}.md`)
     mkdirSync(dirname(file), { recursive: true })
     const source = readFileSync(join(repo, page.source), 'utf8')
-    const body = transform(source, page.source, pictures)
+    const { body, configurator } = pageMarkdown(source, page, pictures)
     const found = maintainerOnly(body, page.source)
     if (found.length)
       throw new Error(
         `${page.source} carries maintainer-only material (${found.join(', ')}): move it to ` +
           `${posix.dirname(page.source)}/MAINTAINERS.md or CLAUDE.md, which the site does not publish`,
       )
-    writeFileSync(file, frontmatter(page) + body)
+    writeFileSync(file, frontmatter(page, { configurator }) + body)
   }
   for (const path of pictures) {
     mkdirSync(dirname(join(media, path)), { recursive: true })

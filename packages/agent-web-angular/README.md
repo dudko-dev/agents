@@ -408,6 +408,11 @@ export class HelpComponent {
 }
 ```
 
+Its parts, look, words and agent are properties and attributes of the element:
+[its reference](https://agent.dudko.dev/docs/element/#properties).
+
+<!-- chat-configurator: angular -->
+
 ## What it does not do
 
 - No components, no markup, no CSS. (`<dd-agent-chat>` and `<dd-pipeline-editor>` have them.) Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").

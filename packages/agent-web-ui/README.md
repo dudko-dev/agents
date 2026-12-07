@@ -394,6 +394,15 @@ remove it now).
 
 Durations of 0 turn motion off the same way `none` does; distances of 0 make it `reduced`.
 
+## Density
+
+| Token | Default | |
+| --- | --- | --- |
+| `--awr-density` | `1` | Multiplies the chat's spacing: the paddings and gaps of its header, transcript, answers, activity, consent and question cards, footer and message box. `0.75` is compact, `1.25` roomy; text, icons and controls keep their size |
+
+Set it like any token (`.awr-chat { --awr-density: 0.75; }`, `dd-agent-chat { --awr-density: 0.75; }`).
+A part drawn outside `.awr-chat` / `.awr-theme` spaces itself as at `1`.
+
 ## Skins
 
 How to style the chat as a whole - the tokens, a palette per scheme, type, motion, parts:

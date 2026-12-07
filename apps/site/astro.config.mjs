@@ -155,6 +155,8 @@ export default defineConfig({
           projectName: 'dudko.dev agents',
           description: DESCRIPTION,
           details: LLMS_DETAILS,
+          // The chat configurator's poster (scripts/chat-configurator.mjs) is UI, not documentation.
+          customSelectors: { all: ['[data-chat-configurator]'] },
         }),
       ],
     }),

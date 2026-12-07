@@ -139,3 +139,13 @@ header.header .site-title img {
   width: var(--svc-bar-logo);
   height: var(--svc-bar-logo);
 }
+
+/* A page with the chat configurator (a README's marker, scripts/chat-configurator.mjs) has no
+   table of contents: the column it leaves goes to the block. The page's text keeps its measure;
+   the block takes the width of the whole main pane. */
+:root:has([data-chat-configurator]) .sl-container {
+  max-width: 76rem;
+}
+:root:has([data-chat-configurator]) .sl-markdown-content > :not(.ccfg) {
+  max-width: var(--sl-content-width);
+}
