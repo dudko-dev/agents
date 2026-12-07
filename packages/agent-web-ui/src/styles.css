@@ -12,6 +12,9 @@
   --awr-bg: #ffffff;
   --awr-fg: #1a1a1a;
   --awr-muted: #6b7280;
+  /* The icon buttons (the header's, the message box's, a file's): the secondary text's colour
+     unless the host gives icons one of their own (with a text colour of its own, usually). */
+  --awr-icon: var(--awr-muted);
   --awr-border: #e5e7eb;
   --awr-subtle: #f6f7f9;
   --awr-accent: #4f46e5;
@@ -1195,7 +1198,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--awr-muted);
+  color: var(--awr-icon);
   cursor: pointer;
 }
 .awr-iconbtn:hover:not(:disabled),
@@ -5128,4 +5131,38 @@ details:is(
   background: var(--awr-glass-surface-strong);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
+}
+/* The small parts drawn on the chat's background colour in the default look (a tool's name, a
+   file's card, a chip, an option of a question, a source, an input in a card): on glass they take
+   the skin's quiet translucent fill, so no opaque block of --awr-bg sits on the glass. */
+:where(.awr-chat[data-awr-skin='glass'])
+  :is(
+    .awr-tool__name,
+    .awr-filechip,
+    .awr-chip,
+    .awr-source,
+    .awr-seg,
+    .awr-question__option,
+    .awr-question__input,
+    .awr-elicit__input
+  ) {
+  background: var(--awr-subtle);
+}
+:where(.awr-chat[data-awr-skin='glass'])
+  :is(.awr-filechip.is-open, .awr-question__option.is-picked) {
+  background: color-mix(in srgb, var(--awr-accent) 16%, var(--awr-subtle));
+}
+/* A plain button (Always allow, Deny, a card's other buttons) the same; the accent's solid button
+   and the ghost one keep their own. */
+:where(.awr-chat[data-awr-skin='glass']) .awr-btn:where(:not(.awr-btn--primary, .awr-btn--ghost)) {
+  background: var(--awr-subtle);
+}
+/* The header's glass meets the chat's corners: where the header is at a corner of the chat (no
+   side panel on that side), its layer takes the chat's inner radius (outer minus the 1px border),
+   so its edge highlight follows the corner instead of being cut square. */
+:where(.awr-chat[data-awr-skin='glass']) > .awr-chat__main:first-child > .awr-chat__header::before {
+  border-top-left-radius: max(0px, calc(var(--awr-radius) - 1px));
+}
+:where(.awr-chat[data-awr-skin='glass']) > .awr-chat__main:last-child > .awr-chat__header::before {
+  border-top-right-radius: max(0px, calc(var(--awr-radius) - 1px));
 }

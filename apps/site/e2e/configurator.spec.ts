@@ -231,3 +231,515 @@ for (const width of [320, 390]) {
     await context.close()
   })
 }
+
+// ── the owner's report: corners, icons, languages, live updates, glass ─────────────────────────
+
+const ORANGE = '#f76b15'
+const ORANGE_RGB = 'rgb(247, 107, 21)'
+
+/** Open the block on /docs/react/ and wait until the run asks for consent (its resting state). */
+const openAtConsent = async (page: Page) => {
+  await offline(page)
+  await fast(page)
+  await page.goto('/docs/react/')
+  await openButton(page).click()
+  await expect(page.locator('dd-agent-chat .awr-approval')).toBeVisible({ timeout: 30_000 })
+  const fold = page.getByRole('button', { name: /^Settings/ })
+  if (await fold.isVisible()) await fold.click()
+}
+const designTab = (page: Page) => page.getByRole('tab', { name: 'Design', exact: true }).click()
+const agentTab = (page: Page) => page.getByRole('tab', { name: 'Agent', exact: true }).click()
+/** Set an <input> the way a person does (its value, then its `input` event). */
+const setInput = (page: Page, selector: string, value: string) =>
+  page.locator(selector).evaluate((i: HTMLInputElement, v) => {
+    i.value = v
+    i.dispatchEvent(new Event('input', { bubbles: true }))
+  }, value)
+
+/** What the chat draws, read inside its shadow root. */
+const look = (page: Page) =>
+  page.locator('dd-agent-chat').evaluate((host) => {
+    const sr = host.shadowRoot!
+    const cs = (sel: string, pseudo?: string) => {
+      const el = sr.querySelector(sel)
+      return el ? getComputedStyle(el, pseudo) : undefined
+    }
+    const root = sr.querySelector('.awr-chat')!
+    return {
+      title: cs('.awr-chat__title')?.color,
+      titleText: sr.querySelector('.awr-chat__title')?.textContent,
+      font: cs('.awr-chat__title')?.fontFamily,
+      radius: getComputedStyle(root).borderTopLeftRadius,
+      theme: root.getAttribute('data-awr-theme'),
+      skin: root.getAttribute('data-awr-skin'),
+      headerPad: cs('.awr-chat__header')?.paddingLeft,
+      accent: getComputedStyle(root).getPropertyValue('--awr-accent').trim(),
+      icons: [...sr.querySelectorAll('.awr-iconbtn')]
+        .filter((b) => b.getClientRects().length && !b.matches(':hover'))
+        .map((b) => getComputedStyle(b).color),
+      headerIcons: [...sr.querySelectorAll('.awr-chat__header .awr-iconbtn')].map(
+        (b) => getComputedStyle(b).color,
+      ),
+    }
+  })
+
+test('design: every control is on the chat at once - colours, title, font, radius, density, theme, skin', async ({
+  page,
+}) => {
+  await openAtConsent(page)
+  await designTab(page)
+  await page.locator('.ccfg__field', { hasText: 'Title' }).locator('input').fill('Assistant 111')
+  await setInput(page, 'input[aria-label="Text"]', ORANGE)
+  await setInput(page, 'input[aria-label="Accent"]', '#8e4ec6')
+  await page.locator('.ccfg__field', { hasText: 'Font' }).locator('select').selectOption('mono')
+  await setInput(page, '.ccfg__range input', '20')
+  await page.getByRole('radio', { name: 'Roomy' }).click()
+  // No wait: each control applies in its own event.
+  let l = await look(page)
+  expect(l.titleText).toBe('Assistant 111')
+  expect(l.title).toBe(ORANGE_RGB)
+  expect(l.font).toMatch(/monospace/)
+  expect(l.radius).toBe('20px')
+  expect(l.headerPad).toBe('15px') // 12px × 1.25
+  expect(l.accent).toBe('#8e4ec6')
+
+  // Rapid changes, each read in the same task as the change: the last one is what is drawn.
+  const last = await page.evaluate(() => {
+    const range = document.querySelector<HTMLInputElement>('.ccfg__range input')!
+    for (const v of ['0', '24', '3', '17', '7']) {
+      range.value = v
+      range.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    const text = document.querySelector<HTMLInputElement>('input[aria-label="Text"]')!
+    for (const v of ['#ff0000', '#00ff00', '#0a7f5a']) {
+      text.value = v
+      text.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+    const root = document.querySelector('dd-agent-chat')!.shadowRoot!.querySelector('.awr-chat')!
+    const title = root.querySelector('.awr-chat__title')!
+    return {
+      radius: getComputedStyle(root).borderTopLeftRadius,
+      title: getComputedStyle(title).color,
+    }
+  })
+  expect(last).toEqual({ radius: '7px', title: 'rgb(10, 127, 90)' })
+  // Theme and skin, clicked in a row: the last of each wins, on the chat and in the code.
+  for (const name of ['Light', 'Auto', 'Dark', 'Light'])
+    await page.getByRole('radio', { name }).click()
+  for (const name of ['Glass', 'Standard', 'Glass']) await page.getByRole('radio', { name }).click()
+  l = await look(page)
+  expect(l.theme).toBe('light')
+  expect(l.skin).toBe('glass')
+  await expect(code(page)).toContainText('skin="glass"')
+  await expect(code(page)).toContainText('theme="light"')
+  await expect(code(page)).toContainText("'--awr-radius': '7px'")
+  // A reset takes the colour off the chat (no value of an earlier choice left behind).
+  await page
+    .locator('.ccfg__field', { hasText: 'Text' })
+    .getByRole('button', { name: 'Reset' })
+    .click()
+  expect(
+    await page
+      .locator('dd-agent-chat')
+      .evaluate((el) => (el as HTMLElement).style.getPropertyValue('--awr-fg')),
+  ).toBe('')
+})
+
+for (const skin of ['Standard', 'Glass'])
+  for (const theme of ['Dark', 'Light', 'Auto'])
+    test(`icons follow the text colour: ${skin}, ${theme}`, async ({ page }) => {
+      await openAtConsent(page)
+      await designTab(page)
+      await page.getByRole('radio', { name: skin }).click()
+      await page.getByRole('radio', { name: theme }).click()
+      await setInput(page, 'input[aria-label="Text"]', ORANGE)
+      const l = await look(page)
+      expect(l.title).toBe(ORANGE_RGB)
+      expect(l.headerIcons.length).toBeGreaterThanOrEqual(2)
+      for (const c of l.headerIcons) expect(c).toBe(ORANGE_RGB)
+      for (const c of l.icons) expect(c).toBe(ORANGE_RGB)
+      await expect(code(page)).toContainText(`'--awr-icon': '${ORANGE}'`)
+    })
+
+for (const theme of ['Dark', 'Light'])
+  test(`glass is glass (${theme}): translucent, blurred, over a picture; nothing opaque on it`, async ({
+    page,
+  }) => {
+    await openAtConsent(page)
+    await designTab(page)
+    await page.getByRole('radio', { name: 'Glass' }).click()
+    await page.getByRole('radio', { name: theme }).click()
+    const alpha = (c: string) => {
+      const m = /rgba?\(([^)]+)\)/.exec(c)
+      if (!m) return 1
+      const p = m[1]!.split(/[\s,/]+/).filter(Boolean)
+      return p.length > 3 ? Number(p[3]) : 1
+    }
+    const g = await page.locator('dd-agent-chat').evaluate((host) => {
+      const sr = host.shadowRoot!
+      const of = (sel: string, pseudo?: string) => getComputedStyle(sr.querySelector(sel)!, pseudo)
+      const opaque: string[] = []
+      for (const el of sr.querySelectorAll<HTMLElement>('*')) {
+        if (!el.getClientRects().length) continue
+        // Solid by design: the accent's own fills (the person's message, the primary button,
+        // the send button, the status dot).
+        if (el.matches('.awr-msg__bubble, .awr-btn--primary, .awr-sendbtn, .awr-status__dot'))
+          continue
+        if (el.closest('.awr-media, .awr-imgbtn')) continue
+        opaque.push(`${el.className}|${getComputedStyle(el).backgroundColor}`)
+      }
+      return {
+        root: of('.awr-chat').backgroundColor,
+        header: of('.awr-chat__header', '::before').backgroundColor,
+        headerFilter: of('.awr-chat__header', '::before').backdropFilter,
+        composer: of('.awr-composer2', '::before').backgroundColor,
+        card: of('.awr-approval').backgroundColor,
+        cardFilter: of('.awr-approval').backdropFilter,
+        backgrounds: opaque,
+      }
+    })
+    expect(alpha(g.root)).toBe(0)
+    for (const c of [g.header, g.composer, g.card]) expect(alpha(c)).toBeLessThan(1)
+    expect(g.headerFilter).toMatch(/blur\(/)
+    expect(g.cardFilter).toMatch(/blur\(/)
+    const opaque = g.backgrounds.filter((b) => alpha(b.split('|')[1]!) >= 0.9)
+    expect(opaque).toEqual([])
+    // Something to be glass over: the frame behind the chat is a picture, not a flat colour.
+    const stage = await page
+      .locator('.ccfg__stage')
+      .evaluate((el) => getComputedStyle(el).backgroundImage)
+    expect(stage).toMatch(/gradient/)
+  })
+
+for (const phone of [false, true])
+  test(`corners nest at every radius (${phone ? '390 phone' : '1280'}): frame = chat + gap`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext(
+      phone
+        ? { viewport: { width: 390, height: 800 }, isMobile: true, hasTouch: true }
+        : { viewport: { width: 1280, height: 900 } },
+    )
+    const page = await context.newPage()
+    await openAtConsent(page)
+    await designTab(page)
+    for (const skin of ['Standard', 'Glass']) {
+      await page.getByRole('radio', { name: skin }).click()
+      for (const r of [0, 12, 24]) {
+        await setInput(page, '.ccfg__range input', String(r))
+        const m = await page.evaluate(() => {
+          const preview = document.querySelector('.ccfg__preview')!
+          const root = document
+            .querySelector('dd-agent-chat')!
+            .shadowRoot!.querySelector('.awr-chat')!
+          const header = root.querySelector('.awr-chat__header')!
+          const p = preview.getBoundingClientRect()
+          const c = root.getBoundingClientRect()
+          return {
+            left: c.left - p.left - 1,
+            right: p.right - 1 - c.right,
+            bottom: p.bottom - 1 - c.bottom,
+            outer: parseFloat(getComputedStyle(preview).borderBottomLeftRadius),
+            outerRight: parseFloat(getComputedStyle(preview).borderBottomRightRadius),
+            inner: parseFloat(getComputedStyle(root).borderBottomLeftRadius),
+            headerTop: c.top - header.getBoundingClientRect().top,
+            headerLayer: parseFloat(getComputedStyle(header, '::before').borderTopLeftRadius),
+          }
+        })
+        const where = `${skin} ${r}px`
+        expect(m.inner, where).toBe(r)
+        expect(m.left, where).toBeGreaterThan(0)
+        expect(Math.abs(m.left - m.right), where).toBeLessThanOrEqual(1)
+        expect(Math.abs(m.left - m.bottom), where).toBeLessThanOrEqual(1)
+        // Nested radii: the frame's corner is the chat's plus the gap plus the frame's border.
+        expect(Math.abs(m.outer - (r + m.left + 1)), where).toBeLessThanOrEqual(1)
+        expect(m.outerRight, where).toBe(m.outer)
+        // The header starts inside the chat's border, its glass layer rounded to the inner corner.
+        expect(m.headerTop, where).toBeLessThanOrEqual(0)
+        if (skin === 'Glass') expect(m.headerLayer, where).toBe(Math.max(0, r - 1))
+      }
+    }
+    await context.close()
+  })
+
+test('languages: each loads, the chat speaks it, and the run goes on to its consent card', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await openAtConsent(page)
+  await designTab(page)
+  const chat = page.locator('dd-agent-chat')
+  const select = page.locator('.ccfg__field', { hasText: 'Language' }).locator('select')
+  expect(await select.locator('option').count()).toBe(33)
+  const box = chat.locator('.awr-composer2__input')
+  for (const [lang, placeholder, goal] of [
+    ['ru', /Скажите что-нибудь ассистенту/, 'Подготовь заметки о выпуске v2.0'],
+    ['de', /Sagen Sie dem Assistenten etwas/, 'Bereite die Versionshinweise'],
+    ['uk', /Скажіть щось асистентові/, 'Prepare the release notes for v2.0'],
+    ['el', /Πείτε κάτι στον βοηθό/, 'Prepare the release notes for v2.0'],
+    ['fr', /\S/, 'Prépare les notes de version'],
+    ['en', /Tell the agent something/, 'Prepare the release notes for v2.0'],
+  ] as const) {
+    await select.selectOption(lang)
+    await expect(box, lang).toHaveAttribute('placeholder', placeholder)
+    if (lang === 'en') await expect(chat).not.toHaveAttribute('lang')
+    else await expect(chat).toHaveAttribute('lang', lang)
+    // The run plays again in its words where it has them, and never hangs on the way.
+    await expect(page.locator('.ccfg__status'), lang).toHaveText('Waiting for your consent', {
+      timeout: 30_000,
+    })
+    await expect(chat.locator('.awr-msg--user'), lang).toHaveCount(1)
+    await expect(chat.locator('.awr-msg--user'), lang).toContainText(goal)
+  }
+})
+
+test('a change while the run waits on its card plays it again - cleanly, also after quick changes', async ({
+  page,
+}) => {
+  await openAtConsent(page)
+  const chat = page.locator('dd-agent-chat')
+  await agentTab(page)
+  const search = page.getByRole('switch', { name: /Web search/ })
+  await page.locator('label.ccfg__switch', { hasText: 'Web search' }).click()
+  await expect(search).not.toBeChecked()
+  await expect(page.locator('.ccfg__status')).toHaveText('Waiting for your consent', {
+    timeout: 30_000,
+  })
+  await expect(chat.locator('.awr-search')).toHaveCount(0)
+  await expect(chat.locator('.awr-msg--user')).toHaveCount(1)
+  // Quick: the switch twice, then Replay twice - one run, from the start, on its card again.
+  await page.locator('label.ccfg__switch', { hasText: 'Web search' }).click()
+  await page.locator('label.ccfg__switch', { hasText: 'Web search' }).click()
+  await page.locator('label.ccfg__switch', { hasText: 'Web search' }).click()
+  await page.getByRole('button', { name: 'Replay' }).click()
+  await page.getByRole('button', { name: 'Replay' }).click()
+  await expect(page.locator('.ccfg__status')).toHaveText('Waiting for your consent', {
+    timeout: 30_000,
+  })
+  await expect(chat.locator('.awr-msg--user')).toHaveCount(1)
+  await expect(chat.locator('.awr-approval')).toHaveCount(1)
+  await expect(chat.locator('.awr-search').first()).toBeVisible()
+  // The run's timer counts this run, not the ones before it.
+  const timer = await chat.locator('.awr-tchip', { hasText: /\d+s/ }).first().textContent()
+  expect(timer).toMatch(/^\s*\d{1,2}s\s*$/)
+})
+
+// ── every control, one by one ────────────────────────────────────────────────────────────────
+
+/** Each Parts switch: what it hides in the chat at its resting state (consent), if anything. */
+const PART_EFFECT: Record<string, string | undefined> = {
+  showStatus: '.awr-chat__header .awr-status',
+  showTotalUsage: '.awr-chat__header .awr-usage',
+  history: '[aria-label="Show chats"]',
+  files: '[aria-label="Show files"]',
+  showActivity: '.awr-activity',
+  activityOpen: undefined, // a finished answer's activity: the test lets the run finish
+  showToolCalls: '.awr-tool',
+  showThoughts: '.awr-thought',
+  showUsage: '.awr-tool__cost',
+  showNotes: undefined, // the scripted run has no notes: prop and code only
+  showSearchResults: '.awr-search',
+  showMedia: '.awr-media',
+  showFileChips: '.awr-filechips',
+  showSubagents: undefined, // the scripted run starts no subagent: prop and code only
+  showQuestions: undefined, // the question card: the test catches it while it waits
+  showContext: '.awr-context', // off by default: it APPEARS
+  composer: '.awr-composer2',
+  showApprovalMode: '.awr-mode',
+  showTimer: '.awr-tchip:not(.awr-tchip--btn, .awr-agents)',
+  showAgents: '.awr-agents',
+  showCommands: '[aria-label="Commands"]',
+  textOnly: '[aria-label="Attach files"]',
+}
+
+test("Parts: every switch - the chat, the element's property and the code", async ({ page }) => {
+  test.setTimeout(180_000)
+  await openAtConsent(page)
+  const chat = page.locator('dd-agent-chat')
+  const switches = page.locator('label.ccfg__switch')
+  const names = (await switches.locator('code').allTextContents()).map((n) =>
+    n.replace(/^composer\./, ''),
+  )
+  expect(names.sort()).toEqual(Object.keys(PART_EFFECT).sort())
+  for (const [name, selector] of Object.entries(PART_EFFECT)) {
+    const sw = page.locator('label.ccfg__switch', {
+      has: page.locator('code', { hasText: new RegExp(`^(composer\\.)?${name}$`) }),
+    })
+    const input = sw.getByRole('switch')
+    const on = await input.isChecked()
+    const before = await code(page).textContent()
+    await sw.click()
+    await expect(input).toBeChecked({ checked: !on })
+    // The code follows (a default is never written: the changed value is, or the prop goes).
+    await expect(code(page), name).not.toHaveText(before!)
+    if (selector) {
+      const shown = name === 'textOnly' ? on : !on
+      if (shown) await expect(chat.locator(selector).first(), name).toBeVisible()
+      else await expect(chat.locator(selector), name).toHaveCount(0)
+    }
+    await sw.click()
+    await expect(input).toBeChecked({ checked: on })
+  }
+  // The element's properties carry the switches.
+  await page.locator('label.ccfg__switch', { hasText: 'showNotes' }).click()
+  await page.locator('label.ccfg__switch', { hasText: 'showSubagents' }).click()
+  expect(
+    await chat.evaluate((el) => (el as unknown as { options: Record<string, boolean> }).options),
+  ).toMatchObject({ showNotes: false, showSubagents: false })
+})
+
+test('Parts: the question card (showQuestions) and the open activity (activityOpen)', async ({
+  page,
+}) => {
+  await offline(page)
+  await page.addInitScript(() => {
+    ;(window as unknown as { __CCFG_TEST__: unknown }).__CCFG_TEST__ = {
+      pace: 2,
+      autoAnswerMs: 600_000,
+    }
+  })
+  await page.goto('/docs/react/')
+  await openButton(page).click()
+  const chat = page.locator('dd-agent-chat')
+  await expect(chat.locator('.awr-question')).toBeVisible({ timeout: 30_000 })
+  await page.locator('label.ccfg__switch', { hasText: 'showQuestions' }).click()
+  await expect(chat.locator('.awr-question')).toHaveCount(0)
+  await page.locator('label.ccfg__switch', { hasText: 'showQuestions' }).click()
+  await chat.locator('.awr-question__option').nth(1).click()
+  await chat.getByRole('button', { name: 'Allow once' }).click({ timeout: 30_000 })
+  await expect(page.locator('.ccfg__status')).toHaveText(/^Done/, { timeout: 30_000 })
+  const activity = chat.locator('.awr-msg--assistant details.awr-activity').last()
+  await expect(activity).not.toHaveAttribute('open')
+  await page.locator('label.ccfg__switch', { hasText: 'activityOpen' }).click()
+  await expect(activity).toHaveAttribute('open')
+})
+
+test('Agent: every feature changes the run and the code; approval, mode, models, limits', async ({
+  page,
+}) => {
+  test.setTimeout(240_000)
+  await openAtConsent(page)
+  const chat = page.locator('dd-agent-chat')
+  await agentTab(page)
+  const status = page.locator('.ccfg__status')
+  const settled = () =>
+    expect(status).toHaveText(/Waiting for your consent|^Done/, { timeout: 30_000 })
+  const flip = (label: string) => page.locator('label.ccfg__switch', { hasText: label }).click()
+  // [switch, what it does to the run (selector or tool name), what the code then says]
+  const FEATURES: [string, string, boolean, RegExp][] = [
+    ['Files', '.awr-filechips', true, /VirtualFileSystem/],
+    ['Your tools', 'send_email', true, /tools/],
+    ['MCP server', 'directory__list_team', false, /connectMcpHttp/],
+    ['Skills', 'load_skill', false, /defineSkill|skills/],
+    ['Web search', '.awr-search', true, /search/],
+    ['Pictures', '.awr-media', true, /media|image/],
+    ['Memory', '', false, /memory/i],
+    ['Questions', 'ask_user', true, /askUser/],
+  ]
+  for (const [label, effect, on, inCode] of FEATURES) {
+    const before = await code(page).textContent()
+    await flip(label)
+    await settled()
+    const after = await code(page).textContent()
+    expect(after, label).not.toBe(before)
+    expect(on ? before : after, label).toMatch(inCode)
+    if (effect.startsWith('.')) await expect(chat.locator(effect), label).toHaveCount(on ? 0 : 1)
+    else if (effect) {
+      const rows = chat.locator('.awr-tool__name', { hasText: effect })
+      if (on) await expect(rows, label).toHaveCount(0)
+      else await expect(rows.first(), label).toBeVisible()
+    }
+    await flip(label)
+    await settled()
+  }
+  // Approval: autopilot asks nothing (the run ends); every call asks at the first tool.
+  await page.getByRole('radio', { name: 'Autopilot' }).click()
+  await expect(status).toHaveText(/^Done/, { timeout: 30_000 })
+  await expect(chat.locator('.awr-approval')).toHaveCount(0)
+  await expect(code(page)).toContainText("mode: 'autopilot'")
+  await page.getByRole('radio', { name: 'Ask every call' }).click()
+  await expect(chat.locator('.awr-approval').first()).toBeVisible({ timeout: 30_000 })
+  await expect(chat.locator('.awr-approval').first()).not.toContainText('send_email')
+  await page.getByRole('radio', { name: 'Read-only' }).click()
+  await expect(code(page)).toContainText("'read-only'")
+  await page.getByRole('radio', { name: 'Ask before writes' }).click()
+  // Mode, models, limits: the code.
+  await page.getByRole('radio', { name: 'Orchestrator' }).click()
+  await expect(code(page)).toContainText("mode: 'orchestrator'")
+  const planner = page.locator('.ccfg__stage-model', { hasText: 'Planner' }).locator('select')
+  await planner.first().selectOption('anthropic')
+  await expect(code(page)).toContainText("providerType: 'anthropic'")
+  await planner.nth(1).selectOption('claude-opus-5')
+  await expect(code(page)).toContainText('claude-opus-5')
+  for (const [label, value, text] of [
+    ['Tool calls per run', '12', 'maxToolCalls: 12'],
+    ['Rounds', '3', 'maxIterations: 3'],
+    ['Tokens per run', '50000', 'maxTotalTokens: 50000'],
+  ]) {
+    const input = page.locator('.ccfg__field', { hasText: label }).locator('input')
+    await input.fill(value)
+    await input.dispatchEvent('change')
+    await expect(code(page), label).toContainText(text)
+  }
+})
+
+test('Labels: a word changed is on the chat and in the code; search; reset all', async ({
+  page,
+}) => {
+  await openAtConsent(page)
+  const chat = page.locator('dd-agent-chat')
+  await page.getByRole('tab', { name: 'Labels' }).click()
+  await page.getByLabel('approve', { exact: true }).fill('Yes, send it')
+  await expect(chat.locator('.awr-approval')).toContainText('Yes, send it')
+  await expect(code(page)).toContainText("approve: 'Yes, send it'")
+  await page.getByLabel('Search the labels').fill('deny')
+  await expect(page.getByLabel('approve', { exact: true })).toHaveCount(0)
+  await page.getByLabel('deny', { exact: true }).fill('Not now')
+  await expect(chat.locator('.awr-approval')).toContainText('Not now')
+  await page.getByRole('button', { name: 'Reset all' }).click()
+  await expect(chat.locator('.awr-approval')).not.toContainText('Yes, send it')
+  await expect(code(page)).not.toContainText('Yes, send it')
+})
+
+test('the code tabs, Copy, Replay and Wide view', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await openAtConsent(page)
+  for (const [tab, marker] of [
+    ['React', 'useAgent'],
+    ['<dd-agent-chat>', '<dd-agent-chat'],
+    ['Vue', ':config.prop'],
+    ['Angular', 'CUSTOM_ELEMENTS_SCHEMA'],
+    ['Svelte', '<script'],
+  ]) {
+    await page.getByRole('tab', { name: tab, exact: true }).click()
+    await expect(page.getByRole('tab', { name: tab, exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    )
+    await expect(code(page), tab).toContainText(marker)
+  }
+  await page.locator('.ccfg__copy').click()
+  await expect(page.locator('.ccfg__copy')).toHaveText('Copied')
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    await code(page).textContent(),
+  )
+  // Replay: the run from the start, on its card again, one request in the transcript.
+  await page.getByRole('button', { name: 'Replay' }).click()
+  await expect(page.locator('.ccfg__status')).toHaveText('Waiting for your consent', {
+    timeout: 30_000,
+  })
+  await expect(page.locator('dd-agent-chat .awr-msg--user')).toHaveCount(1)
+  // Wide view: the whole window; Escape closes it.
+  await page.getByRole('button', { name: 'Wide view' }).click()
+  await expect(block(page)).toHaveClass(/is-wide/)
+  const frame = await page.locator('.ccfg__frame').boundingBox()
+  expect(frame!.width).toBeGreaterThan(1100)
+  await expect(page.getByRole('button', { name: 'Close wide view' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(block(page)).not.toHaveClass(/is-wide/)
+  // Opened again, a click in the chat, then Escape: closed all the same.
+  await page.getByRole('button', { name: 'Wide view' }).click()
+  await page.locator('dd-agent-chat .awr-chat__title').click()
+  await page.keyboard.press('Escape')
+  await expect(block(page)).not.toHaveClass(/is-wide/)
+})

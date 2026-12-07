@@ -4,8 +4,17 @@
 // pretend tools, its approval rules).
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FRAMEWORKS, generate } from '../src/scripts/configurator/codegen.ts'
-import { defaultState, type ConfigState } from '../src/scripts/configurator/options.ts'
+import {
+  FRAMEWORKS,
+  generate,
+  previewTokens,
+  tokensOf,
+} from '../src/scripts/configurator/codegen.ts'
+import {
+  SITE_COLOURS,
+  defaultState,
+  type ConfigState,
+} from '../src/scripts/configurator/options.ts'
 
 const state = (change: (s: ConfigState) => void = () => {}): ConfigState => {
   const s = defaultState()
@@ -145,6 +154,38 @@ test('design: tokens (density among them), skin, theme, language and labels', ()
     'svelte',
   )
   assert.match(roomy, /--awr-density: 1\.25;/)
+})
+
+test("colours: a text colour is the icons' too; on glass the background is the canvas", () => {
+  const plain = state((s) => Object.assign(s.design, { fg: '#f76b15', bg: '#101010' }))
+  assert.deepEqual(tokensOf(plain), [
+    ['--awr-bg', '#101010'],
+    ['--awr-fg', '#f76b15'],
+    ['--awr-icon', '#f76b15'],
+  ])
+  assert.match(generate(plain, 'react'), /'--awr-icon': '#f76b15'/)
+  const glass = state((s) => Object.assign(s.design, { skin: 'glass', bg: '#101010' }))
+  assert.deepEqual(tokensOf(glass), [['--awr-glass-canvas', '#101010']])
+})
+
+test("the preview: the site's colours only in the standard dark look, the radius always", () => {
+  const dark = previewTokens(defaultState())
+  assert.equal(dark['--awr-bg'], SITE_COLOURS.bg)
+  assert.equal(dark['--awr-radius'], '12px')
+  // Auto follows the device: the chat's own palette, not the site's dark one.
+  for (const change of [
+    (s: ConfigState) => (s.design.theme = 'auto'),
+    (s: ConfigState) => (s.design.theme = 'light'),
+    (s: ConfigState) => (s.design.skin = 'glass'),
+  ]) {
+    const t = previewTokens(state(change))
+    assert.equal(t['--awr-bg'], undefined)
+    assert.equal(t['--awr-accent'], undefined)
+  }
+  // A colour of the person's wins over the site's.
+  const own = previewTokens(state((s) => (s.design.fg = '#f76b15')))
+  assert.equal(own['--awr-fg'], '#f76b15')
+  assert.equal(own['--awr-icon'], '#f76b15')
 })
 
 test('agent: features off, MCP, skills, memory, models per stage, mode and limits', () => {

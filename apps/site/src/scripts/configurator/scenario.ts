@@ -100,6 +100,8 @@ const infoOf = (options: Record<string, unknown>): CallInfo => {
 
 interface Reply {
   text?: string
+  /** The model's reasoning, streamed before the rest (a step's thought). */
+  reasoning?: string
   toolCalls?: { name: string; args: unknown }[]
 }
 
@@ -203,7 +205,11 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
           .filter((round) => round.length)
         let seen = 0
         for (const round of offered) {
-          if (info.results.length < seen + round.length) return { toolCalls: round }
+          if (info.results.length < seen + round.length)
+            // The step's first call thinks first (what `showThoughts` shows).
+            return seen === 0
+              ? { reasoning: switches.words.stepThought, toolCalls: round }
+              : { toolCalls: round }
           seen += round.length
         }
         const declined = info.results.some((r) => /declined|denied/i.test(r.value))
@@ -250,6 +256,7 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
       const r = route(infoOf(options))
       await sleep(switches.pace * 12)
       const content: unknown[] = []
+      if (r.reasoning) content.push({ type: 'reasoning', text: r.reasoning })
       if (r.text !== undefined) content.push({ type: 'text', text: r.text })
       content.push(...toolCallsOf(r))
       return {
@@ -269,6 +276,12 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
           async start(controller) {
             controller.enqueue({ type: 'stream-start', warnings: [] })
             await sleep(pace * 8)
+            if (r.reasoning) {
+              controller.enqueue({ type: 'reasoning-start', id: 'r1' })
+              controller.enqueue({ type: 'reasoning-delta', id: 'r1', delta: r.reasoning })
+              controller.enqueue({ type: 'reasoning-end', id: 'r1' })
+              if (pace) await sleep(pace)
+            }
             if (pieces.length) {
               controller.enqueue({ type: 'text-start', id: 't1' })
               for (let i = 0; i < pieces.length; i += 3) {

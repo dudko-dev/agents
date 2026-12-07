@@ -335,11 +335,18 @@
 }
 
 /* preview */
+/* The chat sits in its frame with a gap all round, and the frame's corners nest around the chat's
+   (outer = inner + gap + the frame's 1px border): the radius the person picks (--ccfg-r, set with
+   --awr-radius) never meets a corner of another size. The bar above keeps the frame's top corners. */
 .ccfg__preview {
+  --ccfg-r: 12px;
+  --ccfg-gap: var(--space-3);
+  --ccfg-outer: calc(var(--ccfg-r) + var(--ccfg-gap) + 1px);
   display: flex;
   flex-direction: column;
   height: var(--ccfg-h);
   overflow: hidden;
+  border-radius: var(--radius-lg) var(--radius-lg) var(--ccfg-outer) var(--ccfg-outer);
 }
 .ccfg__bar {
   display: flex;
@@ -370,27 +377,45 @@
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: var(--space-3);
+  padding: var(--ccfg-gap);
   background:
     radial-gradient(circle at 1px 1px, rgb(255 255 255 / 0.05) 1px, transparent 0) 0 0 / 16px 16px,
     var(--c-bg);
 }
+/* Glass needs something to be glass over: a picture behind the chat - colour fields and a grid of
+   lines whose blur shows through the header, the cards and the message box. The chat paints no
+   backdrop of its own here (--awr-glass-backdrop: transparent). --ccfg-glass-canvas: the person's
+   background colour, when one is chosen. */
 .ccfg__stage[data-skin='glass'] {
-  background: linear-gradient(135deg, #1e3a5f 0%, #3b2f63 45%, #0f5257 100%);
+  background:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(38% 30% at 18% 22%, rgb(56 189 248 / 0.85), transparent 70%),
+    radial-gradient(34% 28% at 82% 30%, rgb(236 72 153 / 0.7), transparent 70%),
+    radial-gradient(40% 32% at 30% 82%, rgb(250 204 21 / 0.55), transparent 70%),
+    radial-gradient(36% 30% at 85% 85%, rgb(52 211 153 / 0.7), transparent 70%),
+    var(--ccfg-glass-canvas, #141b33);
 }
 .ccfg__stage[data-skin='glass'][data-theme='light'] {
-  background: linear-gradient(135deg, #cfe3ff 0%, #f3d9ef 50%, #d4f1e6 100%);
+  background:
+    linear-gradient(rgb(15 23 42 / 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
+    linear-gradient(90deg, rgb(15 23 42 / 0.06) 1px, transparent 1px) 0 0 / 28px 28px,
+    radial-gradient(38% 30% at 18% 22%, rgb(56 189 248 / 0.6), transparent 70%),
+    radial-gradient(34% 28% at 82% 30%, rgb(236 72 153 / 0.45), transparent 70%),
+    radial-gradient(40% 32% at 30% 82%, rgb(250 204 21 / 0.45), transparent 70%),
+    radial-gradient(36% 30% at 85% 85%, rgb(52 211 153 / 0.5), transparent 70%),
+    var(--ccfg-glass-canvas, #eef2fb);
 }
 .ccfg__stage[data-theme='light']:not([data-skin='glass']) {
   background: #e9edf3;
 }
+/* The chat's own border is its edge (no second ring around it); its corners are --awr-radius. */
 .ccfg__chat {
   display: block;
   flex: 1;
   min-width: 0;
   height: 100%;
   border-radius: var(--awr-radius, 12px);
-  box-shadow: 0 0 0 1px var(--c-border);
   --awr-glass-backdrop: transparent;
 }
 
@@ -542,14 +567,8 @@ html.ccfg-wide-open {
     max-height: 26rem;
   }
   .ccfg__preview {
+    --ccfg-gap: var(--space-2);
     height: 34rem;
-  }
-  .ccfg__stage {
-    padding: 0;
-  }
-  .ccfg__chat {
-    border-radius: 0;
-    box-shadow: none;
   }
   .ccfg__badge,
   .ccfg__wide {

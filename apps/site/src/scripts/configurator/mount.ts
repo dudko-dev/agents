@@ -10,11 +10,10 @@ import type { AgentChatElement } from '@dudko.dev/agent-web-element/element'
 import * as core from '@dudko.dev/agent-web'
 import { defaultLabels } from '@dudko.dev/agent-web-ui'
 import { AGENT_LABEL_LOCALES, loadAgentLabels } from '@dudko.dev/agent-web-ui/locales'
-import { FRAMEWORKS, generate } from './codegen'
+import { FRAMEWORKS, generate, previewTokens } from './codegen'
 import { highlight } from './highlight'
 import {
   COMMON_LABELS,
-  DENSITY,
   FONTS,
   MODELS,
   PARTS,
@@ -99,10 +98,11 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
   const status = h('span', { class: 'ccfg__status', role: 'status' }, 'Starting…')
   const replay = h(
     'button',
-    { type: 'button', class: 'ccfg__ghost', onclick: () => rebuild() },
+    { type: 'button', class: 'ccfg__ghost', onclick: () => void rebuild() },
     'Replay',
   )
   const stage = h('div', { class: 'ccfg__stage' }, chat)
+  const preview = h('section', { class: 'ccfg__preview', 'aria-label': 'Live preview' })
 
   let files: InstanceType<typeof core.VirtualFileSystem> | undefined
   let runNext = false
@@ -145,14 +145,31 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
   }
 
   let playing = scenarioLang(state.design.lang)
-  const rebuild = () => {
+  // The run under way first ends: a new agent does not end the old one's run (the chat keeps it
+  // going on the agent it started with), and while it waits - on the consent card, say - a run
+  // of the new agent would not start at all. So: stop it, wait until it is over, start a new
+  // conversation, then the new agent. The newest call wins (`rebuilds`).
+  let rebuilds = 0
+  const runEnded = async () => {
+    for (let i = 0; i < 200 && chat.status === 'running'; i += 1)
+      await new Promise((r) => setTimeout(r, 10))
+  }
+  const rebuild = async () => {
+    const mine = ++rebuilds
     clearTimeout(answerTimer)
     answerTimer = undefined
     takenOver = false
+    runNext = false
+    status.textContent = 'Starting the scenario…'
+    if (chat.status === 'running') {
+      chat.stop()
+      await runEnded()
+    }
+    if (mine !== rebuilds) return
+    chat.reset()
     playing = scenarioLang(state.design.lang)
     files = new core.VirtualFileSystem({ memory: true, namespace: 'configurator' })
     runNext = true
-    status.textContent = 'Starting the scenario…'
     applyParts()
     chat.config = buildPreviewConfig(core, switches(), files)
   }
@@ -160,7 +177,11 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     if (!runNext) return
     runNext = false
     status.textContent = 'Playing the scenario'
-    void chat.run(scenarioWords(state.design.lang).goal)
+    void chat.run(scenarioWords(state.design.lang).goal).then((result) => {
+      // Not started (a run still going): say so rather than claim it plays.
+      if (!result && chat.status !== 'running')
+        status.textContent = 'Stopped - Replay to play again'
+    })
   })
   chat.addEventListener('dd-agent-event', (e) => {
     const event = (e as CustomEvent<{ event: { type: string } }>).detail.event
@@ -184,19 +205,21 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     chat.chatTitle = d.title
     if (d.lang === 'en') chat.removeAttribute('lang')
     else chat.setAttribute('lang', d.lang)
+    // Every token the preview takes comes from `previewTokens` (the code's own, plus the site's
+    // look), set on the element itself - what a page's rule on <dd-agent-chat> does - and every
+    // one not in it removed, so no value of an earlier choice is left behind.
     const st = chat.style
-    // The site's own dark palette unless a colour of the person's: the chat looks like the docs.
-    const siteLook = d.theme !== 'light' && d.skin === 'default'
-    const set = (k: string, v: string) => (v ? st.setProperty(k, v) : st.removeProperty(k))
-    set('--awr-accent', d.accent || (siteLook ? SITE_COLOURS.accent : ''))
-    set('--awr-glass-accent', d.skin === 'glass' ? d.accent : '')
-    set('--awr-bg', d.bg || (siteLook ? SITE_COLOURS.bg : ''))
-    set('--awr-fg', d.fg || (siteLook ? SITE_COLOURS.fg : ''))
-    set('--awr-radius', `${d.radius}px`)
-    set('--awr-font', FONTS.find((f) => f.id === d.font)?.css ?? '')
-    set('--awr-density', d.density === 'default' ? '' : String(DENSITY[d.density]))
+    const tokens = previewTokens(state)
+    for (const name of [...st].filter((n) => n.startsWith('--awr-')))
+      if (!(name in tokens)) st.removeProperty(name)
+    for (const [name, value] of Object.entries(tokens)) st.setProperty(name, value)
     stage.dataset.skin = d.skin
     stage.dataset.theme = d.theme
+    // The frame around the chat follows its corners: outer = inner + gap (+ the frame's border).
+    preview.style.setProperty('--ccfg-r', `${d.radius}px`)
+    // Glass: the person's background colour is the canvas of the picture behind the glass.
+    if (d.skin === 'glass' && d.bg) stage.style.setProperty('--ccfg-glass-canvas', d.bg)
+    else stage.style.removeProperty('--ccfg-glass-canvas')
   }
   const applyParts = () => {
     const options: Record<string, boolean> = {}
@@ -741,7 +764,7 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     if (what === 'labels') applyLabels()
     if (what === 'agent') {
       clearTimeout(rebuildTimer)
-      rebuildTimer = setTimeout(rebuild, 300)
+      rebuildTimer = setTimeout(() => void rebuild(), 300)
     }
     drawCode()
   }
@@ -765,37 +788,37 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     document.documentElement.classList.toggle('ccfg-wide-open', on)
     wide.setAttribute('aria-pressed', String(on))
     wide.textContent = on ? 'Close wide view' : 'Wide view'
+    // Moving the block takes the focus off the button: give it back, so the keyboard stays here.
+    wide.focus()
+    if (on) document.addEventListener('keydown', onEscape)
+    else document.removeEventListener('keydown', onEscape)
   }
-  wide.addEventListener('click', () => setWide(!root.classList.contains('is-wide')))
-  root.addEventListener('keydown', (e) => {
+  // On the document while wide: Escape closes it wherever the focus is (a click in the chat, or
+  // none at all). A key the chat used (its own menu, a dialog) is left to it.
+  const onEscape = (e: KeyboardEvent) => {
     if (e.key === 'Escape' && root.classList.contains('is-wide') && !e.defaultPrevented)
       setWide(false)
-  })
+  }
+  wide.addEventListener('click', () => setWide(!root.classList.contains('is-wide')))
   const scrim = h('div', { class: 'ccfg__wide-scrim', onclick: () => setWide(false) })
+  preview.append(
+    h(
+      'div',
+      { class: 'ccfg__bar' },
+      h('span', { class: 'ccfg__badge' }, 'Scripted · no key'),
+      status,
+      replay,
+      wide,
+    ),
+    stage,
+  )
 
   root.replaceChildren(
     scrim,
     h(
       'div',
       { class: 'ccfg__frame' },
-      h(
-        'div',
-        { class: 'ccfg__workbench' },
-        controls,
-        h(
-          'section',
-          { class: 'ccfg__preview', 'aria-label': 'Live preview' },
-          h(
-            'div',
-            { class: 'ccfg__bar' },
-            h('span', { class: 'ccfg__badge' }, 'Scripted · no key'),
-            status,
-            replay,
-            wide,
-          ),
-          stage,
-        ),
-      ),
+      h('div', { class: 'ccfg__workbench' }, controls, preview),
       h(
         'section',
         { class: 'ccfg__code', 'aria-label': 'The code' },
@@ -810,5 +833,5 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
   drawCode()
   applyDesign()
   applyLabels()
-  rebuild()
+  void rebuild()
 }
