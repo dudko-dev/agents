@@ -982,6 +982,8 @@ time: `skin="default" | "glass"` or one of your own). Each
 accepts a `className` and `labels`; data components take plain props so you can
 use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 
+<!-- chat-configurator: react -->
+
 | Component | Purpose |
 | --- | --- |
 | `<AgentChat>` | Full panel: transcript with per-answer activity + composer + optional history and files panels. Reads a `controller` prop or the `<AgentProvider>` / `<RemoteAgentProvider>` context. Says when the conversation runs in another tab of the site, waits for an answer there, or waits for it (`showOtherTabs`). `textOnly`: a text-only chat (no attachments, paste or drop of files, dictation or voice message); `allowRemember={false}`: no "Always allow" on consent cards - both for [an agent on a server](#an-agent-on-a-server--useremoteagent). |

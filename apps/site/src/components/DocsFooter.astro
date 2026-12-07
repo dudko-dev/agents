@@ -1,9 +1,12 @@
 ---
 // Starlight's own footer, then the site's support chat: the docs get the same button as the other
-// pages (SupportChat.astro). Nothing else of the footer changes.
+// pages (SupportChat.astro), and the chat configurator's loader (ChatConfigurator.astro: it acts
+// only on a page whose README placed the block). Nothing else of the footer changes.
 import Default from '@astrojs/starlight/components/Footer.astro'
+import ChatConfigurator from './ChatConfigurator.astro'
 import SupportChat from './SupportChat.astro'
 ---
 
 <Default><slot /></Default>
 <SupportChat />
+<ChatConfigurator />

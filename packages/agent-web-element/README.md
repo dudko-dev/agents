@@ -179,6 +179,8 @@ nothing; the element comes alive in the browser.
 Objects and functions are given as **properties**. Setting one re-renders the chat; only a NEW
 `config` object builds a new agent (setting the same object again changes nothing).
 
+<!-- chat-configurator: element -->
+
 | Property | What it is |
 | --- | --- |
 | `config` | What `createAgent` of `@dudko.dev/agent-web` takes: `model`, `credentials`, `tools`, `memory`, `toolApproval`, `askUser`, `learning`, … (`BrowserAgentConfig`). Required - unless `backend` is set (an agent on a server: then not used). A new object = a new agent; the conversation on screen starts over |

@@ -27,6 +27,9 @@
   --awr-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --awr-sidebar-width: 240px;
   --awr-files-width: 300px;
+  /* Spacing: the paddings and gaps of the chat's frame, transcript, cards and composer are
+     multiplied by it (0.75 compact, 1 the default, 1.25 roomy). Text and controls keep their size. */
+  --awr-density: 1;
   --awr-scrim: rgb(15 17 21 / 0.32);
   /* Motion (the "Motion" section at the end): enter durations by size, a shorter exit, the
      curves, and how far a part travels. Durations of 0 turn motion off - as `motion="none"`
@@ -314,8 +317,8 @@
 .awr-chat__header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: calc(8px * var(--awr-density, 1));
+  padding: calc(8px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1));
   border-bottom: 1px solid var(--awr-border);
   min-height: 44px;
 }
@@ -347,18 +350,19 @@
      page, which on a phone would scroll or bounce the whole window. */
   overscroll-behavior: contain;
   /* Its top padding, as a property: a tall app's sticky head sits flush with the top (below). */
-  --awr-chat-pad-top: 16px;
-  padding: var(--awr-chat-pad-top) 16px 16px;
+  --awr-chat-pad-top: calc(16px * var(--awr-density, 1));
+  padding: var(--awr-chat-pad-top) calc(16px * var(--awr-density, 1))
+    calc(16px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: calc(12px * var(--awr-density, 1));
 }
 
 /* ── Messages ─────────────────────────────────────────────────────────────── */
 .awr-messages {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: calc(10px * var(--awr-density, 1));
 }
 .awr-messages__empty {
   color: var(--awr-muted);
@@ -376,7 +380,7 @@
 }
 .awr-msg__bubble {
   max-width: 85%;
-  padding: 8px 12px;
+  padding: calc(8px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1));
   border-radius: 14px;
   white-space: pre-wrap;
   word-break: break-word;
@@ -401,10 +405,10 @@
   border: 1px solid var(--awr-border);
   border-radius: 10px;
   background: var(--awr-subtle);
-  padding: 10px 12px;
+  padding: calc(10px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--awr-density, 1));
 }
 .awr-activity__plan > summary {
   cursor: pointer;
@@ -426,7 +430,7 @@
 .awr-plan {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(6px * var(--awr-density, 1));
 }
 .awr-plan__thought {
   margin: 0;
@@ -443,12 +447,12 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--awr-density, 1));
 }
 .awr-step {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: calc(4px * var(--awr-density, 1));
 }
 .awr-step__head {
   display: flex;
@@ -672,10 +676,11 @@
   font-size: 13px;
 }
 .awr-chat__footer {
-  padding: 8px 12px 12px;
+  padding: calc(8px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1))
+    calc(12px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--awr-density, 1));
 }
 .awr-chat__meta {
   display: flex;
@@ -847,16 +852,16 @@
 .awr-approvals {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--awr-density, 1));
 }
 .awr-approval {
   border: 1px solid color-mix(in srgb, var(--awr-accent) 45%, var(--awr-border));
   background: color-mix(in srgb, var(--awr-accent) 7%, var(--awr-bg));
   border-radius: 10px;
-  padding: 10px 12px;
+  padding: calc(10px * var(--awr-density, 1)) calc(12px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--awr-density, 1));
 }
 .awr-approval__head {
   display: flex;
@@ -1074,7 +1079,7 @@
 .awr-msg__col {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(6px * var(--awr-density, 1));
   max-width: 85%;
   min-width: 0;
 }
@@ -1212,11 +1217,12 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(6px * var(--awr-density, 1));
   border: 1px solid var(--awr-border);
   border-radius: 14px;
   background: var(--awr-bg);
-  padding: 8px 8px 6px;
+  padding: calc(8px * var(--awr-density, 1)) calc(8px * var(--awr-density, 1))
+    calc(6px * var(--awr-density, 1));
 }
 .awr-composer2:focus-within {
   border-color: color-mix(in srgb, var(--awr-accent) 55%, var(--awr-border));
@@ -1932,11 +1938,13 @@
     max-width: 100%;
   }
   .awr-chat__body {
-    --awr-chat-pad-top: 12px;
-    padding: var(--awr-chat-pad-top) 10px 12px;
+    --awr-chat-pad-top: calc(12px * var(--awr-density, 1));
+    padding: var(--awr-chat-pad-top) calc(10px * var(--awr-density, 1))
+      calc(12px * var(--awr-density, 1));
   }
   .awr-chat__footer {
-    padding: 6px 8px 8px;
+    padding: calc(6px * var(--awr-density, 1)) calc(8px * var(--awr-density, 1))
+      calc(8px * var(--awr-density, 1));
   }
   .awr-thumb--msg {
     max-width: 70vw;
@@ -2616,17 +2624,17 @@
 .awr-questions {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: calc(8px * var(--awr-density, 1));
   min-width: 0;
 }
 .awr-question {
   border: 1px solid color-mix(in srgb, var(--awr-accent) 45%, var(--awr-border));
   background: color-mix(in srgb, var(--awr-accent) 7%, var(--awr-bg));
   border-radius: 10px;
-  padding: 12px;
+  padding: calc(12px * var(--awr-density, 1));
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: calc(10px * var(--awr-density, 1));
   min-width: 0;
   color: var(--awr-fg);
   font-family: var(--awr-font);

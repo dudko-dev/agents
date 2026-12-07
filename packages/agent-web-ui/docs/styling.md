@@ -77,6 +77,7 @@ Shape, type and layout:
 | `--awr-mono` | the system's monospace font | Code, paths, commands |
 | `--awr-sidebar-width` | `240px` | The saved chats panel |
 | `--awr-files-width` | `300px` | The files panel |
+| `--awr-density` | `1` | Spacing: multiplies the paddings and gaps of the header, transcript, answers, activity, cards, footer and message box (`0.75` compact, `1.25` roomy); text and controls keep their size |
 
 Motion has its own tokens ([Motion](#motion)), and so does the glass skin
 ([Skins](#skins-a-look-as-a-whole)).
@@ -154,6 +155,8 @@ media query, `.awr-chat:not([data-awr-skin])[data-awr-theme='dark']`).
 inside a shadow root is not used by browsers). The chat is drawn at 14 px and most of its parts
 are sized in pixels, so a larger `font-size` on it enlarges the text only, not the controls
 around it; CSS `zoom` on its container scales everything - check the result in your browsers.
+For a tighter or airier chat at the same text size, set `--awr-density` (`0.75` compact, `1.25`
+roomy): only the spacing changes.
 
 Its size is the container's: `<AgentChat>` fills its parent (`height: 100%`); `<dd-agent-chat>` is
 a block, 560 px tall until you size it (`dd-agent-chat { height: 100%; }`). Below `narrowWidth`

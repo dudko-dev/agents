@@ -352,6 +352,14 @@ export const Markdown = (props: { text: string }) => h('div', parseMarkdownCache
 For a message still streaming (`m.pending`), `parseMarkdownStreaming` keeps what was drawn stable
 as the rest arrives.
 
+## The ready-made chat, configured
+
+`<dd-agent-chat>` takes its parts, look, words and agent as properties and attributes - in a Vue
+template as `:name.prop="value"` and plain attributes: [the element's
+reference](https://agent.dudko.dev/docs/element/#properties).
+
+<!-- chat-configurator: vue -->
+
 ## What this package does not do
 
 - No components and no CSS (use `<dd-agent-chat>` and `<dd-pipeline-editor>`, or the ui package's `styles.css` with your own

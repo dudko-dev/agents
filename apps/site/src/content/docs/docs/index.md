@@ -67,6 +67,9 @@ Model providers are optional peer dependencies: install only the ones you use, f
   on AWS - and [a public chat for your own site](/docs/deploy/support/) built on the Cloudflare one.
 - **[Chat components](/docs/react/chat/)** — the drop-in chat and every part of it. The web
   component is the same chat for a page without React.
+- **[Configure the chat](/docs/element/#chat-configurator)** — switch its parts, its look and the
+  agent's features on a live chat (a scripted run, no key) and copy the code for React, plain HTML,
+  Vue, Angular or Svelte. Each of those pages has it, with its own code first.
 - **[Styling the chat](/docs/styling/)** — make the chat look like your product: tokens,
   light and dark palettes, type, skins, motion, parts and words - in React, the web component or
   your own UI.
