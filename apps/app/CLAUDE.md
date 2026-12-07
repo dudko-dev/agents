@@ -714,6 +714,17 @@ its own.
   test: the files put in the cache from a local server - Playwright cannot route 600 MB) a dictation
   of the JFK clip, transcribed in 11 s on one thread. Guards: `tests/device-nemo.test.ts` (15
   mutation checks in the PR); e2e in `e2e/device-stt.spec.ts` (stand-in bytes).
+  CANARY 1B V2 (checked 2026-12-07): `canary-1b-v2` (`arch` `canary`; istupakov's ONNX at a pinned
+  commit - the 8-bit encoder and decoder, `vocab.txt` - 981.6 MB on WebAssembly; CC-BY-4.0 with its
+  `attribution`; 25 European languages, TOLD the app's language when it is one of them, else English
+  - `sttLanguage`, `sttHears` `given`). Its repository ships no preprocessor, so the app makes the
+  log-mel features itself (`nemo.ts`' `nemoFeatures`: NeMo's 128 bands, reflected edges - held by
+  `tests/fixtures/device-nemo/nemo128.json`, recorded from onnx-asr's `nemo128.onnx`). `loadCanary`:
+  Canary 2's prompt (`canaryPrompt`), then the decoder greedy on its own memories until
+  `<|endoftext|>`, at most `CANARY_MAX_TOKENS`, in 30-second pieces. Ran FOR REAL in Node (the JFK
+  clip and a Russian sentence, word for word) and in Chromium (a local run: a dictation of the JFK
+  clip in 17 s). Guards: `tests/device-nemo.test.ts` (14 mutation checks in its PR); e2e in
+  `e2e/device-stt.spec.ts`.
   READ ALOUD IN A MODEL'S OWN VOICES (checked 2026-12-06): Supertonic 3 (`supertonic-3`, kind
   `speech` with `tts: 'supertonic'`, group `text-to-speech`; open-world-group's ONNX at a pinned
   commit - the denoiser `q8`, text encoder and vocoder `fp32`, on WebAssembly, 198.3 MB; 31

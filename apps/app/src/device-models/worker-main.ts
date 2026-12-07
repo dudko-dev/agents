@@ -12,7 +12,7 @@ import {
   type DeviceModelId,
 } from './models.ts'
 import { readRequest, type DeviceFailure, type DeviceResponse } from './protocol.ts'
-import { loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
+import { loadCanary, loadTdt, nemoVocab, type Ort, type OrtSession } from './nemo.ts'
 import { loadTranscriber, type Runtime, type Transcriber } from './stt.ts'
 import { loadSayer, type Sayer } from './tts.ts'
 
@@ -233,6 +233,12 @@ const nemoTranscriber = async (m: DeviceModel): Promise<Transcriber> => {
       executionProviders: [m.device],
     })
   const vocab = nemoVocab(new TextDecoder().decode(await bytes(parts.vocab ?? '')))
+  if (m.arch === 'canary')
+    return loadCanary(
+      ort,
+      { encoder: await session('encoder'), decoder: await session('decoder') },
+      vocab,
+    )
   return loadTdt(
     ort,
     {

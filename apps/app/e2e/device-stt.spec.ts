@@ -35,7 +35,12 @@ test.use({
 })
 
 const RENDERS = process.env.T0_RENDERS
-const STUBBED = ['moonshine-base', 'parakeet-ctc-0.6b', 'parakeet-tdt-0.6b-v3'] as const
+const STUBBED = [
+  'moonshine-base',
+  'parakeet-ctc-0.6b',
+  'parakeet-tdt-0.6b-v3',
+  'canary-1b-v2',
+] as const
 const sha256 = (b: Uint8Array) => createHash('sha256').update(b).digest('hex')
 const stub = (path: string) => new TextEncoder().encode(`stand-in for ${path}`)
 const stubSize = (id: (typeof STUBBED)[number]) =>
@@ -148,6 +153,7 @@ const SPEECH = [
   'Moonshine base',
   'Parakeet CTC 0.6B',
   'Parakeet TDT 0.6B v3',
+  'Canary 1B v2',
   'Cohere Transcribe 03-2026',
   'Granite Speech 5.0 2B',
   'Voxtral Mini 4B Realtime',
@@ -307,4 +313,33 @@ test('Parakeet TDT 0.6B v3: 25 languages it finds by itself, its attribution; do
     'Parakeet TDT 0.6B v3 finds the language by itself',
   )
   await render(page, 'tdt-chosen', 'stt-sends')
+})
+
+test('Canary 1B v2: told the app’s language, its attribution; downloaded only after the yes, then chosen', async ({
+  page,
+  context,
+}) => {
+  await stubCatalogue(context)
+  const requests = await hub(context)
+  await startVoice(page)
+  const more = page.getByTestId('stt-device-more')
+  await more.locator('summary').click()
+  const canary = more.getByTestId('device-model-canary-1b-v2')
+  await expect(canary).toContainText('Ukrainian')
+  await expect(canary).toContainText('Attribution: Canary 1B v2 by NVIDIA, CC-BY-4.0')
+  await canary.getByTestId('device-download').click()
+  const consent = canary.getByTestId('device-consent')
+  await expect(consent).toContainText(formatBytes('en-US', stubSize('canary-1b-v2')))
+  await expect(consent.getByTestId('device-attribution')).toContainText('istupakov')
+  await render(page, 'canary-consent', 'stt-device-more')
+  expect(requests).toEqual([])
+  await canary.getByTestId('device-consent-ok').click()
+  await expect(canary.getByTestId('device-ready')).toBeVisible()
+  expect([...requests].sort()).toEqual(modelUrls('canary-1b-v2').sort())
+  const select = page.getByTestId('stt-device-model')
+  await select.selectOption('canary-1b-v2')
+  // English here: Canary is told English (the app's language).
+  await expect(page.getByTestId('stt-sends')).toContainText('Canary 1B v2')
+  await expect(page.getByTestId('stt-sends')).toContainText('English')
+  await render(page, 'canary-chosen', 'stt-sends')
 })
