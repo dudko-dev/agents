@@ -12,6 +12,7 @@ import type { StoredMessage } from '../memory/store.js'
 import { stageCall, type AgentContext } from './internal.js'
 import { ORCHESTRATOR_TRIAGE_OPTION } from './orchestrator-shared.js'
 import { addUsage, type IUsage } from './loop-types.js'
+import type { AgentEvent } from '../events.js'
 
 // Triage (`planning: 'auto'`) - one short question before a run starts, about HOW it will be
 // carried out. Today it decides one thing - the planner or not; the answer is an object
@@ -150,6 +151,45 @@ export interface TriageOutcome extends Triage {
   usage: IUsage
   /** What the decision model's call cost, when it was asked. */
   decisionUsage?: IUsage
+}
+
+/**
+ * `mode: 'auto'`: which mode a request is carried out in - the triage with the graph as a third
+ * answer. ONE function for both callers: a run in `mode: 'auto'` (runner.ts) and the host call
+ * `agent.chooseMode`. The decision model first (when there is one and `decision.triage` is not
+ * off), else the language model, else - whatever fails - the plan mode. The Node sibling's
+ * `triageMode`.
+ */
+export const triageMode = (ctx: AgentContext, goal: string): Promise<TriageOutcome> =>
+  triageRun(ctx, goal, true)
+
+/** The mode a triage chose: a graph of agents, or the plan mode (a direct answer included). */
+export const modeOfTriage = (t: Triage): 'plan' | 'orchestrator' =>
+  t.mode === 'orchestrator' ? 'orchestrator' : 'plan'
+
+/** `agent.chooseMode`'s options (the Node sibling's `IChooseModeOptions`). */
+export interface IChooseModeOptions {
+  input: string
+  /** The conversation so far. Default: the memory's transcript of `sessionId`, when there is one. */
+  history?: StoredMessage[]
+  /** The memory session the usage is counted for (and its transcript read from). */
+  sessionId?: string
+  signal?: AbortSignal
+}
+
+/** `agent.chooseMode`'s answer (the Node sibling's `IModeChoice`). */
+export interface IModeChoice {
+  /** 'orchestrator': lay the request out as a graph; 'plan': run it in the plan mode. */
+  mode: 'plan' | 'orchestrator'
+  /** false: one piece of work (`mode: 'auto'` then runs one direct step, no planner). */
+  planning: boolean
+  reason: string
+  /** Who decided: the decision model, the language model, or neither (it failed: 'plan'). */
+  by: Triage['by']
+  /** What the question cost: the decision model's call (`decisionCalls`) and the language model's. */
+  usage: IUsage
+  /** What a run would have emitted: `decision` (when the decision model was asked), `triage.decided`. */
+  events: AgentEvent[]
 }
 
 export const triageRun = async (

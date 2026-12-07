@@ -129,7 +129,13 @@ import type { IDecisionModel } from '../decision.js'
 import { resolveDecisionModel } from '../decision-provider.js'
 import { decideReplan, decideReplanWithDecisionModel } from './replanner.js'
 import { synthesizeAnswer } from './synthesizer.js'
-import { triageRun } from './triage.js'
+import {
+  modeOfTriage,
+  triageMode,
+  triageRun,
+  type IChooseModeOptions,
+  type IModeChoice,
+} from './triage.js'
 import {
   createGraphPlan,
   createGraphReviser,
@@ -445,6 +451,14 @@ export interface Agent {
     pdf: boolean | undefined
     files: boolean | undefined
   }
+  /**
+   * `mode: 'auto'`'s question for a host that runs the stages itself: is this request worth a
+   * graph of agents (`'orchestrator'`) or the plan mode (`'plan'`)? The same function a run in
+   * `mode: 'auto'` asks - the decision model first (`config.decisionModel`, the `decision` event,
+   * `usage.decisionCalls`), the language model when its answer is not accepted, `'plan'` when
+   * everything fails. Its usage counts in `usage` / `sessionUsage`. Only a stop throws.
+   */
+  chooseMode(options: IChooseModeOptions): Promise<IModeChoice>
   /** `config.decisionModel`, resolved (a spec built into a model). Absent when the feature is off. */
   readonly decisionModel?: IDecisionModel
   /** The resolved models, for hosts that want to reuse them (e.g. warm-up). */
@@ -1616,7 +1630,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         !resumed &&
         (runMode === 'auto' || (runMode === 'plan' && (opts.planning ?? cfg.planning) === 'auto'))
       ) {
-        const triage = await triageRun(ctx, text, runMode === 'auto')
+        const triage = runMode === 'auto' ? await triageMode(ctx, text) : await triageRun(ctx, text)
         if (triage.decisionUsage) bumpUsage(triage.decisionUsage, 'decision')
         if (triage.usage.totalTokens > 0) bumpUsage(triage.usage, 'plan')
         if (isAborted()) return stop()
@@ -2637,6 +2651,67 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         content: { type: 'text', text: result.text },
         model: modelIdOf(synthesizerModel),
         stopReason: appSamplingStopReason(result.finishReason),
+      }
+    },
+    chooseMode: async (options: IChooseModeOptions): Promise<IModeChoice> => {
+      options.signal?.throwIfAborted()
+      const sessionId = options.sessionId ?? cfg.sessionId
+      let history = options.history
+      if (!history && config.memory) {
+        try {
+          history = await config.memory.load(sessionId)
+        } catch {
+          /* persistence is best-effort */
+        }
+      }
+      const events: AgentEvent[] = []
+      const ctx = {
+        config: cfg,
+        raw: config,
+        plannerModel,
+        executorModel,
+        ...(tiers ? { tiers } : {}),
+        synthesizerModel,
+        ...(decisionModel ? { decisionModel } : {}),
+        plannerMode,
+        executorMode,
+        tools: baseTools,
+        toolCatalog: '',
+        prompts,
+        emit: (event: AgentEvent) => {
+          if (event.type !== 'usage') events.push(event)
+        },
+        log,
+        ...(options.signal ? { signal: options.signal } : {}),
+        state: async () => undefined,
+        ...(history ? { history } : {}),
+        caching,
+        ...(mcpInstructions ? { mcpInstructions } : {}),
+      } as AgentContext
+      const triage = await triageMode(ctx, options.input)
+      let usage = emptyUsage()
+      for (const u of [triage.decisionUsage, triage.usage]) {
+        if (u && (u.totalTokens > 0 || (u.decisionCalls ?? 0) > 0)) {
+          usage = addUsage(usage, u)
+          charge(sessionId, u)
+        }
+      }
+      // A stop during the question: what it cost is counted, the answer is not given.
+      options.signal?.throwIfAborted()
+      events.push({
+        type: 'triage.decided',
+        planning: triage.planning,
+        reason: triage.reason,
+        by: triage.by,
+        ...(triage.mode ? { mode: triage.mode } : {}),
+      } as AgentEvent)
+      return {
+        mode: modeOfTriage(triage),
+        planning: triage.planning,
+        reason: triage.reason,
+        by: triage.by,
+        usage,
+        events,
       }
     },
     forgetSkill: async (name: string, onEvent?: (event: AgentEvent) => void) =>

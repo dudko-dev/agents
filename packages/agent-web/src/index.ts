@@ -457,7 +457,7 @@ export type {
   IOrchestratorResources,
   IResolvedOrchestrator,
 } from './agent/orchestrator-shared.js'
-export type { Triage } from './agent/triage.js'
+export type { IChooseModeOptions, IModeChoice, Triage } from './agent/triage.js'
 export {
   decisionEgressPolicy,
   resolveDecisionModel,

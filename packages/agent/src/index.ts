@@ -232,11 +232,14 @@ export type {
   IResolvedOrchestrator,
 } from './orchestrator-shared.ts'
 export type { ITriage } from './triage.ts'
-// The Orchestrator mode for a host that runs the graph itself (agent.planGraph / proposeGraphEdit).
+// The Orchestrator mode for a host that runs the graph itself (agent.chooseMode / planGraph /
+// proposeGraphEdit).
 export { portableDefinition } from './orchestrator-api.ts'
 export type {
   GraphEditProposal,
   GraphPlanResult,
+  IChooseModeOptions,
+  IModeChoice,
   IPlanGraphOptions,
   IProposeGraphEditOptions,
 } from './orchestrator-api.ts'

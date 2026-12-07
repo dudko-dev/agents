@@ -1,6 +1,7 @@
-// The Orchestrator mode's two calls for a host that runs the graph itself (a durable workflow, a
-// queue): `agent.planGraph` lays a request out as a graph, `agent.proposeGraphEdit` asks the graph
-// editor about ONE pause between waves. The same planner, editor, checks and settings as a run in
+// The Orchestrator mode's calls for a host that runs the graph itself (a durable workflow, a
+// queue): `agent.chooseMode` asks whether a request is worth a graph at all (what `mode: 'auto'`
+// asks before a run), `agent.planGraph` lays a request out as a graph, `agent.proposeGraphEdit`
+// asks the graph editor about ONE pause between waves. The same planner, editor, checks and settings as a run in
 // the Orchestrator mode; nothing is applied, approved or run here - the host does that, and records
 // what it did. The browser sibling has the same calls and names.
 import type { IConversationTurn, IUsage } from './types.ts'
@@ -27,6 +28,29 @@ import { FIND_TOOLS_TOOL } from './tool-search.ts'
 import { SPAWN_SUBAGENT_TOOL } from './subagent-dynamic-shared.ts'
 import { FORGET_SKILL_TOOL, SAVE_SKILL_TOOL } from './learning.ts'
 import type { IOrchestratorSnapshot } from './types.ts'
+import { modeOfTriage, triageMode, type ITriage } from './triage.ts'
+
+export interface IChooseModeOptions {
+  input: string
+  history?: IConversationTurn[]
+  signal?: AbortSignal
+}
+
+export interface IModeChoice {
+  // 'orchestrator': lay the request out as a graph (`planGraph`); 'plan': run it in the plan mode.
+  mode: 'plan' | 'orchestrator'
+  // false: the triage found ONE piece of work (`mode: 'auto'` then runs one direct step, no
+  // planner) - a host may run it with `planning: false`; true otherwise.
+  planning: boolean
+  reason: string
+  // Who decided: the decision model, the language model, or neither (it failed: 'plan').
+  by: ITriage['by']
+  // What the question cost: the decision model's call (`decisionCalls`) and the language model's.
+  usage: IUsage
+  // What a run would have emitted: the `decision` event (when the decision model was asked) and
+  // `triage.decided`, in order.
+  events: AgentEvent[]
+}
 
 export interface IPlanGraphOptions {
   input: string
@@ -159,6 +183,29 @@ const collecting = (
         }
       },
     },
+  }
+}
+
+// `mode: 'auto'`'s question, for a host: the same function a run asks (triage.ts `triageMode`) -
+// the decision model first, the language model when it is not accepted, the plan mode when
+// everything fails. Only a stop (`signal`) throws.
+export const chooseMode = async (
+  ctx: IAgentInternalContext,
+  options: IChooseModeOptions,
+): Promise<IModeChoice> => {
+  const c = collecting(ctx)
+  options.signal?.throwIfAborted()
+  const decided = await triageMode(options.input, options.history, c.ctx, options.signal)
+  // A stop during the question: what it cost is counted, the answer is not given.
+  options.signal?.throwIfAborted()
+  c.ctx.emit({ type: 'triage.decided', ...decided })
+  return {
+    mode: modeOfTriage(decided),
+    planning: decided.planning,
+    reason: decided.reason,
+    by: decided.by,
+    usage: c.usage,
+    events: c.events,
   }
 }
 

@@ -261,7 +261,11 @@ The Node sibling lets a host run the Orchestrator mode's graph itself, a node pe
 workflow: `agent.planGraph` (the graph, every node's tools spelled out) and `agent.proposeGraphEdit`
 (the graph editor at one pause between waves, nothing applied or approved). This package keeps the
 names and does not have the calls: a page runs its graph inside the run, where the edits, the
-consent and the resume already live, and a workflow engine is a server's.
+consent and the resume already live, and a workflow engine is a server's. The third host call,
+`agent.chooseMode` (`mode: 'auto'`'s question: a graph or the plan mode), IS here: it runs nothing
+and needs no workflow - it is the triage a run in `mode: 'auto'` asks (the same function,
+`triageMode`), so a host that decides per request before it starts a run gets the same answer, the
+decision model first, as the run itself would.
 
 ## Steering a run (`RunControl`)
 
