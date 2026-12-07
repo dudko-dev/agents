@@ -954,6 +954,31 @@ test("events: a child's own streams, keyed by their stream id", async () => {
   await until(() => open() === 0, 'closed')
 })
 
+test("events: an orchestrated turn's node visits, under the session; never another session's", async () => {
+  append('s1/graph-3/draft/1', row(1, 1, 1, 'plan.created'))
+  const visit = await frames(
+    await get('/sessions/s1/pipelines/graph-3/nodes/draft/1/events'),
+    (s) => ids(s).length >= 1,
+  )
+  assert.deepEqual(ids(visit.frames), ['1:1:1'])
+  // The graph's own events are the session's stream: no stream of its own here.
+  assert.deepEqual(await code(await get('/sessions/s1/pipelines/graph-3/events')), [
+    404,
+    'not_found',
+  ])
+  // Not a session: nothing, whatever the item says.
+  assert.equal((await get('/sessions/nope/pipelines/graph-3/nodes/draft/1/events')).status, 404)
+  // Only `graph-<turn>` skips the item check; anything like it is an item, which none answers.
+  for (const item of ['graph-0', 'graph-x', 'graph-3a', 'xgraph-3']) {
+    assert.equal(
+      (await get(`/sessions/s1/pipelines/${item}/nodes/draft/1/events`)).status,
+      404,
+      item,
+    )
+  }
+  await until(() => open() === 0, 'closed')
+})
+
 test('events: live after the replay, a keep-alive on an idle stream', async () => {
   rows.set('live', [row(1, 1, 1)])
   known.add('live')

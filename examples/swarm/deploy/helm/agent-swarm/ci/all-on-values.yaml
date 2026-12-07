@@ -48,6 +48,8 @@ temporal:
         namespace:
           - name: default
             retention: 3d
+session:
+  mode: orchestrator
 gateway:
   corsOrigins: https://app.example.com
   service:

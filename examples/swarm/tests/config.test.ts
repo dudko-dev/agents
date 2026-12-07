@@ -346,6 +346,18 @@ test('pipelines: PIPELINES, validated by the core and checked against the worker
   )
 })
 
+test('SESSION_MODE: orchestrator is a session option; plan (the default) adds nothing', () => {
+  assert.equal('mode' in sessionOptions({}), false, 'a session is started exactly as before')
+  assert.equal('mode' in sessionOptions({ SESSION_MODE: 'plan' }), false)
+  assert.equal(sessionOptions({ SESSION_MODE: 'orchestrator' }).mode, 'orchestrator')
+  assert.throws(() => sessionOptions({ SESSION_MODE: 'auto' }), /SESSION_MODE/)
+  assert.equal(
+    gatewayConfig({ ...base, SESSION_MODE: 'orchestrator' }).session.mode,
+    'orchestrator',
+    'the gateway reads it: fixed when a session starts',
+  )
+})
+
 test('pipelines: the caps are session options, bounded', () => {
   const o = sessionOptions({})
   assert.equal(o.pipelineMaxPerRound, 2)

@@ -53,7 +53,7 @@ approval mode, a Temporal address without a port, a root or writable container -
 | `image.*` | repository, tag (default: `appVersion`) or `digest`, pull policy |
 | `secrets.*` | the Secret and key of each secret: `databaseUrl`, `migrateDatabaseUrl`, `gatewayTokens`, `agentApiKey`, `temporalApiKey`, `temporalTls` (`ca.crt`, and `tls.crt` + `tls.key` with `clientCertificate`) |
 | `temporal.*` | `address`, `namespace`, `taskQueue`, `tls`; `enabled` runs the bundled Temporal chart (below) |
-| `session.*` | the session options: read by the gateway, fixed when a session starts (`SESSION_*`, `TURN_*`, `SUBAGENT_MAX_PER_*`, `PIPELINE_MAX_PER_*`) |
+| `session.*` | the session options: read by the gateway, fixed when a session starts (`SESSION_*`, `TURN_*`, `SUBAGENT_MAX_PER_*`, `PIPELINE_MAX_PER_*`, `session.mode` -> `SESSION_MODE`) |
 | `gateway.*` | replicas, auth, CORS, body and stream bounds, the Service, `preStopSleepSeconds`, `terminationGracePeriodSeconds`, the HPA (`autoscaling`), resources, scheduling, `extraEnv` / `extraEnvFrom` |
 | `worker.*` | concurrency, `shutdownGraceSeconds` (+ `terminationExtraSeconds` = the pod's grace period), lease, the shared limiter, autoscaling (HPA on CPU, or KEDA), resources, scheduling, extra env |
 | `agent.*` | the agent's non-secret settings: provider, model(s), base URL, system prompt, `toolApproval` and `toolRules`, `childAsk` (CHILD_ASK: `park` - a child's ask waits for a person - or `deny`), `mcpServers`, `subagents` (SUBAGENTS), `pipelines` (PIPELINES), caps, any other `AGENT_*` under `extra` |

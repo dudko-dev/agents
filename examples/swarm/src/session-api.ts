@@ -29,6 +29,10 @@ export const PATCH_PIPELINES = 'swarm-pipeline-children-v1'
 // A child that waits for a person (subagent, pipelineNode): its run parks, the workflow waits for
 // the answers and resumes it; and the session's markers about it (`*.waiting` / `*.resumed`).
 export const PATCH_CHILD_PARKING = 'swarm-child-parking-v1'
+// The Orchestrator mode (`options.mode: 'orchestrator'`): a turn is planned as a graph and run as
+// a `pipeline` child. Consulted only by a session whose options say so - every session recorded
+// before it takes the old path without asking.
+export const PATCH_ORCHESTRATOR = 'swarm-orchestrator-v1'
 
 // Signals, not updates: a signal is accepted by the server even while no worker runs, so the
 // gateway answers at once and a swarm scaled to zero still takes messages.
@@ -42,6 +46,10 @@ export const stateQuery = defineQuery<ISessionView>('state')
 // turn `turn`: null when that turn does not run (or is being stopped). Read only - a query writes
 // nothing to the history, so the activity may ask as often as it reads (STEER_POLL_MS).
 export const steeringQuery = defineQuery<IUserMessage[] | null, [number, number]>('steering')
+// What the person said into an orchestrated turn while its graph runs: the session forwards the
+// turn's steered messages to its `pipeline` child, which hands them to the graph editor at the next
+// pause between waves.
+export const graphMessageSignal = defineSignal<[IUserMessage[]]>('graphMessage')
 // A child of a parked turn to the session: it waits for a person, or it goes on.
 export const childParkSignal = defineSignal<[IChildParkNotice]>('childPark')
 // A child workflow's own state (subagent, pipelineNode).

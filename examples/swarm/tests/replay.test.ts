@@ -24,6 +24,14 @@
 //                                  same run, then its turn.ended (closing its items)
 //   node-parking.history.json      the same with a pipeline call whose node visit waits
 //   pipeline-node-parked.history.json  that visit (draft): parks, answered, resumed
+//   orchestrator.history.json      recorded with this code: a session started with
+//                                  mode 'orchestrator' - the patch marker (swarm-orchestrator-v1),
+//                                  orchestratorPlan, the `pipeline` child started with the
+//                                  planner's definition, its answer as the turn's, then stop + end
+//   orchestrator-pipeline.history.json  that child: three waves, an orchestratorRevise at every
+//                                  pause - keeps, then an applied edit (a review node added after
+//                                  b), the new node's visit (and its route), keeps - and the
+//                                  stream's batches into the session's stream
 //
 // A change that alters the commands a recorded session replays fails here: put it behind
 // patched() (session-api.ts, PATCH_*) or a new workflow type, and record a new fixture for it.
@@ -89,4 +97,12 @@ test('a pipeline node visit that parked and was answered replays on this code', 
     'pipeline-node-parked',
     'pipeline-fixture-node-parking-run-fixture-parent-p_pipe.draft.1',
   )
+})
+
+test('an orchestrated session turn replays on this code (deterministic)', async () => {
+  await replay('orchestrator')
+})
+
+test("an orchestrated turn's graph replays: the same revisions at the same pauses", async () => {
+  await replay('orchestrator-pipeline', 'orchestrator-pipeline-fixture')
 })

@@ -1913,6 +1913,9 @@ const p = await agent.proposeGraphEdit({ request: input, graph, version, edits, 
   host's. The engine's determinism contract makes that replayable: the same answers of the node
   runner and of the reviser give the same run.
 - The browser sibling reserves the names: a page runs its graph in the run itself.
+- The Temporal swarm is such a host (`SESSION_MODE=orchestrator`: the plan and every applied edit
+  recorded, a node visit a child workflow that runs only a recorded node; its README's
+  "Orchestrator mode").
 
 ## Model tiers and escalation
 

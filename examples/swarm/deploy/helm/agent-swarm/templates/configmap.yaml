@@ -53,6 +53,7 @@ data:
   SUBAGENT_MAX_PER_SESSION: {{ $s.subagentMaxPerSession | quote }}
   PIPELINE_MAX_PER_ROUND: {{ $s.pipelineMaxPerRound | quote }}
   PIPELINE_MAX_PER_SESSION: {{ $s.pipelineMaxPerSession | quote }}
+  SESSION_MODE: {{ $s.mode | quote }}
 ---
 apiVersion: v1
 kind: ConfigMap

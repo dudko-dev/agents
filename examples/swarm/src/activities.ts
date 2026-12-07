@@ -25,7 +25,11 @@
 // answer up there), owned by the child's workflow id (the answer goes to that child).
 import { createHash } from 'node:crypto'
 import { Context } from '@temporalio/activity'
-import { ApplicationFailure, type ActivityCancellationDetails } from '@temporalio/common'
+import {
+  ApplicationFailure,
+  CancelledFailure,
+  type ActivityCancellationDetails,
+} from '@temporalio/common'
 import {
   actionRecordOf,
   addUsage,
@@ -42,6 +46,7 @@ import {
   type IAgentConfig,
   type IAgentRunResult,
   type IConversationTurn,
+  type IToolCatalogEntry,
   type IUsage,
   type ParkAnswer,
   type ParkedItem,
@@ -51,6 +56,9 @@ import {
 import {
   childWorkflowIdOf,
   createSteering,
+  emptyUsage,
+  graphEditDecision,
+  untrustedOf,
   PIPELINE_TEXT_MAX_CHARS,
   pipelineWorkflowIdOf,
   subagentWorkflowIdOf,
@@ -59,6 +67,8 @@ import {
   type IChildBudget,
   type IChildParked,
   type IChildRun,
+  type IGraphReviseInput,
+  type IGraphReviseResult,
   type IParkedOwner,
   type IParkedRequest,
   type IPipelineCall,
@@ -71,17 +81,26 @@ import {
   type ITurnHistory,
   type ITurnInput,
   type IUserMessage,
+  type OrchestratorPlan,
   type PipelineNodeOutcome,
   type SubagentOutcome,
   type TurnResult,
 } from 'swarm-shared'
 import type { IEventStore } from './db/events.ts'
+import type { IGraphStore } from './db/graphs.ts'
 import type { IParkedStore } from './db/parked.ts'
 import type { IRunRow, IRunStore } from './db/runs.ts'
 import type { ChildAsk } from './child-ask.ts'
 import { withTurnScope, type ITurnScope, type TurnIntent } from './lease.ts'
 import { errorMessage, type ILogger } from './log.ts'
 import { canonicalJson } from './pipelines.ts'
+import {
+  graphNodeMatches,
+  graphProblems,
+  OrchestratedNodeRefused,
+  orchestratedNodeConfig,
+  orchestratedNodeInput,
+} from './orchestrator.ts'
 import { steeringQuery, TURN_REFUSED } from './session-api.ts'
 
 // The core's isAuthError: the provider refused the credentials (401 / 403 anywhere down the cause
@@ -269,6 +288,19 @@ export interface IActivityDeps {
   // agent parks on an ask) or not ('deny': an ask is a denial, a run that parks anyway - a
   // deferred tool result - is refused, as before child parking).
   childAsk?: ChildAsk
+  // The Orchestrator mode (a session whose options say so): absent, its activities refuse.
+  orchestrator?: IOrchestratorDeps
+}
+
+// The Orchestrator mode's worker side (orchestrator.ts): the session agent's two calls, its config
+// (what a node's agent is built from, and nothing else), the recorded graphs, and a node's agent.
+export interface IOrchestratorDeps {
+  agent: Pick<IAgent, 'planGraph' | 'proposeGraphEdit'>
+  base: IAgentConfig
+  catalog: readonly IToolCatalogEntry[]
+  graphs: IGraphStore
+  // A node's agent, for one visit (closed after it).
+  nodeAgent: (config: IAgentConfig) => Promise<Pick<IAgent, 'run' | 'close'>>
 }
 
 // Where a child's park is recorded: under the session (the gateway's lookup), in the parent's turn
@@ -301,6 +333,8 @@ interface IRunOne {
   // The session's own turn: what the user says into it while it runs reaches its run
   // (steering). Never a child's.
   steer?: boolean
+  // Sees every event of the run (an orchestrated node: the tools it called).
+  tap?: (event: AgentEvent) => void
 }
 
 const clip = (text: string, max: number): string =>
@@ -501,6 +535,7 @@ export const createActivities = (deps: IActivityDeps) => {
         })
       : undefined
     const onEvent = (event: AgentEvent): void => {
+      o.tap?.(event)
       writer.push(steering ? steering.event(event) : event)
       last = { attempt: event.attempt }
       // Throttled by the SDK; it also carries a stop to the activity sooner than the renew does.
@@ -840,6 +875,348 @@ export const createActivities = (deps: IActivityDeps) => {
     }
   }
 
+  // --- the Orchestrator mode (orchestrator.ts; swarm-shared's orchestrator-state.ts) -------------
+
+  const orchestrator = (): IOrchestratorDeps => {
+    if (!deps.orchestrator) {
+      throw ApplicationFailure.nonRetryable(
+        'the Orchestrator mode is not set up on this worker',
+        TURN_REFUSED,
+      )
+    }
+    return deps.orchestrator
+  }
+
+  // A call of the session agent outside a run (the planner, the editor): it heartbeats on its
+  // own, a user's stop aborts it (the activity ends cancelled), a lost turn moves it (retryable),
+  // refused credentials refuse the turn, anything else is retried.
+  const guarded = async <T>(what: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+    const ctx = Context.current()
+    const ac = new AbortController()
+    const onCancel = (): void => ac.abort(new Error(`${what} stopped`))
+    if (ctx.cancellationSignal.aborted) {
+      onCancel()
+    } else {
+      ctx.cancellationSignal.addEventListener('abort', onCancel, { once: true })
+    }
+    const beat = setInterval(
+      () => ctx.heartbeat({ orchestrator: what }),
+      deps.routeHeartbeatMs ?? 1000,
+    )
+    beat.unref?.()
+    try {
+      return await fn(ac.signal)
+    } catch (err) {
+      if (err instanceof ApplicationFailure) {
+        throw err
+      }
+      const why = revokedReason(ctx.cancellationDetails)
+      if (why) {
+        throw ApplicationFailure.retryable(`${what} left this worker: ${why}`, 'TurnMoved')
+      }
+      if (ac.signal.aborted) {
+        throw new CancelledFailure(`${what} stopped by the user`)
+      }
+      if (isModelCallRefused(err) || isAuthError(err)) {
+        throw ApplicationFailure.nonRetryable(errorMessage(err), TURN_REFUSED)
+      }
+      log.warn('orchestrator call failed', { what, error: errorMessage(err) })
+      throw ApplicationFailure.retryable(errorMessage(err), 'OrchestratorFailed')
+    } finally {
+      clearInterval(beat)
+      ctx.cancellationSignal.removeEventListener('abort', onCancel)
+    }
+  }
+
+  // The planner's announcement, in the session's stream: the turn.started slot, after its marker.
+  const announce = (sessionId: string, turn: number, event: Record<string, unknown>) =>
+    events.streamBatch({
+      stream: sessionId,
+      turn,
+      turnAttempt: 0,
+      events: [{ seq: 1, event: event as IStreamBatch['events'][number]['event'] }],
+    })
+
+  // An orchestrated turn's plan: the core's planGraph (the model tiers as its only workers: every
+  // node runs through `pipelineNode`, never a tool's execute) on the turn's input and history. A
+  // graph is checked against the session agent's config (graphProblems) and RECORDED as version 1
+  // for the session and the turn - the definition returned is the recorded one, so what the
+  // workflow runs is what a node is checked against. A retry finds it recorded and returns it (no
+  // second plan). No graph (small talk, the core's fallback, a graph that names what this agent
+  // lacks): the turn runs as an ordinary one.
+  const orchestratorPlan = async (input: ITurnInput): Promise<OrchestratorPlan> => {
+    const o = orchestrator()
+    await events.marker({
+      kind: 'started',
+      sessionId: input.sessionId,
+      turn: input.turn,
+      body: { messageIds: input.messageIds, input: input.input },
+    })
+    const recorded = await o.graphs.version(input.sessionId, input.turn, 1)
+    if (recorded) {
+      return { kind: 'graph', version: 1, definition: recorded.definition, usage: emptyUsage() }
+    }
+    const plan = await guarded('the planner', (signal) =>
+      o.agent.planGraph({
+        input: input.input,
+        history: input.history,
+        signal,
+        workers: 'tiers',
+      }),
+    )
+    if (plan.kind !== 'graph') {
+      const reason =
+        plan.kind === 'empty' ? 'the request needs no graph' : `no graph: ${plan.reason}`
+      if (plan.kind === 'fallback') {
+        await announce(input.sessionId, input.turn, {
+          type: 'orchestrator.fallback',
+          reason: plan.reason,
+          ...(plan.issues ? { issues: plan.issues } : {}),
+        })
+      }
+      return { kind: 'plain', reason, usage: plan.usage }
+    }
+    const problems = graphProblems(o.base, plan.definition)
+    if (problems.length) {
+      log.warn('orchestrator: graph refused', { sessionId: input.sessionId, problems })
+      await announce(input.sessionId, input.turn, {
+        type: 'orchestrator.fallback',
+        reason: 'the graph names what this swarm cannot run',
+        issues: problems,
+      })
+      return { kind: 'plain', reason: `graph refused: ${problems.join('; ')}`, usage: plan.usage }
+    }
+    const stored = await o.graphs.record({
+      sessionId: input.sessionId,
+      turn: input.turn,
+      version: 1,
+      graph: plan.graph,
+      definition: plan.definition,
+    })
+    await announce(input.sessionId, input.turn, {
+      type: 'orchestrator.graph',
+      version: 1,
+      graph: stored.graph,
+      definition: stored.definition,
+      thought: plan.thought,
+    })
+    return { kind: 'graph', version: 1, definition: stored.definition, usage: plan.usage }
+  }
+
+  // One pause between waves of an orchestrated graph: the core's proposeGraphEdit on the RECORDED
+  // version the engine runs (the workflow names a version, never a graph), with the edits applied
+  // so far counted from the record (`orchestrator.maxEdits` holds across pauses and retries). The
+  // swarm decides (graphEditDecision): an edit that widens what the graph does or follows
+  // untrusted input is applied under 'autopilot' only - refused under 'read-only' and, in v1,
+  // under the ask modes. An applied edit is checked against the session agent's config and
+  // recorded as the next version; a retry whose edit is on record already returns it.
+  const orchestratorRevise = async (input: IGraphReviseInput): Promise<IGraphReviseResult> => {
+    const o = orchestrator()
+    const { sessionId, turn } = input
+    const current = await o.graphs.version(sessionId, turn, input.version)
+    if (!current) {
+      throw ApplicationFailure.nonRetryable(
+        `turn ${turn} has no graph version ${input.version} on record`,
+        TURN_REFUSED,
+      )
+    }
+    const next = await o.graphs.version(sessionId, turn, input.version + 1)
+    if (next) {
+      // This pause's edit, applied by an attempt whose result was lost: the same answer again.
+      if (next.atWave === input.view.wave && next.revision) {
+        return {
+          decision: 'edit',
+          version: next.version,
+          revision: { ...next.revision, definition: next.definition },
+          events: [
+            {
+              type: 'orchestrator.edit',
+              version: next.version,
+              mode: 'edit',
+              ops: [],
+              reason: next.revision.reason ?? '',
+              trigger: 'failure',
+              status: 'applied',
+              graph: next.graph,
+              definition: next.definition,
+            },
+          ],
+          usage: emptyUsage(),
+        }
+      }
+      throw ApplicationFailure.nonRetryable(
+        `turn ${turn}: graph version ${input.version} is not the latest on record`,
+        TURN_REFUSED,
+      )
+    }
+    const proposal = await guarded('the graph editor', (signal) =>
+      o.agent.proposeGraphEdit({
+        request: input.request,
+        graph: current.graph,
+        version: current.version,
+        edits: current.version - 1,
+        view: { ...input.view, definition: current.definition },
+        messages: input.messages,
+        untrusted: input.untrusted,
+        workers: 'tiers',
+        signal,
+      }),
+    )
+    const base = { version: current.version, usage: proposal.usage }
+    const evs = proposal.events as IGraphReviseResult['events']
+    if (proposal.decision === 'keep' || proposal.decision === 'refused') {
+      return { decision: proposal.decision, ...base, events: evs }
+    }
+    if (proposal.decision === 'finish') {
+      return {
+        decision: 'finish',
+        ...base,
+        revision: { finish: true, ...(proposal.reason ? { reason: proposal.reason } : {}) },
+        events: evs,
+      }
+    }
+    const problems = graphProblems(o.base, proposal.definition)
+    const verdict = problems.length
+      ? { apply: false as const, reason: problems.join('; ') }
+      : graphEditDecision(o.base.toolApproval?.mode, proposal)
+    if (!verdict.apply) {
+      return {
+        decision: 'refused',
+        ...base,
+        events: [
+          ...evs.filter((e) => !(e.type === 'orchestrator.edit' && e.status === 'applied')),
+          {
+            type: 'orchestrator.edit',
+            version: current.version,
+            mode: 'edit',
+            ops: [],
+            reason: proposal.reason,
+            trigger: proposal.trigger,
+            status: 'refused',
+            issues: [verdict.reason],
+            diff: proposal.diff,
+            ...(proposal.widens.length ? { widens: proposal.widens } : {}),
+            ...(proposal.tainted ? { tainted: true } : {}),
+          },
+        ],
+      }
+    }
+    const { definition: _definition, ...revision } = proposal.revision
+    void _definition
+    const stored = await o.graphs.record({
+      sessionId,
+      turn,
+      version: current.version + 1,
+      atWave: input.view.wave,
+      graph: proposal.graph,
+      definition: proposal.definition,
+      revision,
+    })
+    return {
+      decision: 'edit',
+      version: stored.version,
+      revision: { ...(stored.revision ?? revision), definition: stored.definition },
+      events: evs,
+      usage: proposal.usage,
+    }
+  }
+
+  // One visit of a node of an orchestrated turn's graph. The node must be, byte for byte, a node
+  // of the graph version recorded for its session and turn (graphNodeMatches) - a workflow input
+  // that says anything else runs nothing. Its agent is the session agent's config narrowed to what
+  // the node names (orchestratedNodeConfig: a name the agent lacks or another model refuses it),
+  // built for the visit and closed after. Otherwise a pipeline node's visit: its own stream, a
+  // resume from its journal after a crash, the route call; an ask is a denial (v1: it cannot wait).
+  const runOrchestratedNode = async (
+    input: IPipelineNodeInput & IChildRun,
+  ): Promise<PipelineNodeOutcome | IChildParked> => {
+    const o = orchestrator()
+    const where = `turn ${input.turn}: node "${String(input.node?.id)}"`
+    if (!input.orchestrated) {
+      throw ApplicationFailure.nonRetryable(`${where} is not a node of a graph`, TURN_REFUSED)
+    }
+    const recorded = await o.graphs.version(input.sessionId, input.turn, input.orchestrated.version)
+    if (!graphNodeMatches(recorded?.definition, input.node)) {
+      log.warn('orchestrator: node refused', {
+        sessionId: input.sessionId,
+        turn: input.turn,
+        node: input.node?.id,
+      })
+      throw ApplicationFailure.nonRetryable(
+        `${where} is not a node of graph version ${input.orchestrated.version} as recorded for this session and turn`,
+        TURN_REFUSED,
+      )
+    }
+    let config: IAgentConfig
+    try {
+      config = orchestratedNodeConfig(o.base, input.node, o.catalog)
+    } catch (err) {
+      if (err instanceof OrchestratedNodeRefused) {
+        throw ApplicationFailure.nonRetryable(`${where}: ${err.message}`, TURN_REFUSED)
+      }
+      throw err
+    }
+    const agent = await o.nodeAgent(config)
+    const called = new Set<string>()
+    try {
+      const text = orchestratedNodeInput(input.node, renderPipelineNodeInput(input.input))
+      const out = await runOne({
+        stream: input.stream,
+        turn: 1,
+        agent,
+        input: text,
+        history: [],
+        cannotWait: true,
+        tap: (event) => {
+          if (event.type === 'step.complete') {
+            for (const call of event.result.toolCalls) called.add(call.name)
+          }
+        },
+        started: {
+          input: clip(text, PIPELINE_TEXT_MAX_CHARS),
+          pipeline: input.pipeline,
+          nodeId: input.node.id,
+          visit: input.input.visit,
+          from: input.input.from.map((f) => f.nodeId),
+          parent: { sessionId: input.sessionId, turn: input.turn },
+          itemId: input.itemId,
+          workflowId: input.workflowId,
+          version: input.orchestrated.version,
+        },
+      })
+      if (out.status === 'parked') {
+        return childParkedOf(out, false, where)
+      }
+      if (out.status !== 'completed') {
+        return out
+      }
+      // Every attempt's tool calls (a resumed run's earlier steps are in its snapshot).
+      const row = await runs.latestRunOfTurn(input.stream, 1)
+      for (const step of row?.snapshot?.trace ?? []) {
+        for (const call of step.toolCalls ?? []) called.add(call.name)
+      }
+      const untrusted = untrustedOf(called)
+      const answer = clip(out.text, PIPELINE_TEXT_MAX_CHARS)
+      const picked = input.node.routes?.length
+        ? await routeOf({ node: input.node, agent, config }, input.node, out.text)
+        : undefined
+      if (picked === 'stopped') {
+        return { status: 'stopped', runId: out.runId, attempt: out.attempt, usage: out.usage }
+      }
+      return {
+        status: 'completed',
+        runId: out.runId,
+        attempt: out.attempt,
+        text: answer,
+        usage: picked ? addUsage(out.usage, picked.usage) : out.usage,
+        ...(picked?.route ? { route: picked.route } : {}),
+        ...(untrusted.length ? { untrusted } : {}),
+      }
+    } finally {
+      await agent.close().catch(() => {})
+    }
+  }
+
   const endTurn = async (end: ITurnEnd): Promise<void> => {
     const { sessionId, turn, closes, ...body } = end
     await events.marker({ kind: 'ended', sessionId, turn, body })
@@ -867,6 +1244,9 @@ export const createActivities = (deps: IActivityDeps) => {
     runSubagent,
     pipelineDefinition,
     runPipelineNode,
+    orchestratorPlan,
+    orchestratorRevise,
+    runOrchestratedNode,
     endTurn,
     writeMarkers,
     writeStream,

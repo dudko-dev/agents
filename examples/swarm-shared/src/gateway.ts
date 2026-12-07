@@ -52,6 +52,7 @@ import {
 import {
   childWorkflowIdOf,
   pipelineEventsPath,
+  GRAPH_ITEM_ID,
   pipelineNodeStreamOf,
   pipelineStreamOf,
   subagentStreamOf,
@@ -986,6 +987,16 @@ export const createGatewayHandler = (deps: IGatewayDeps): IGatewayHandler => {
           r.name === 'pipelineNodeEvents'
             ? pipelineNodeStreamOf(r.sessionId, r.requestId, r.nodeId, Number(r.visit))
             : pipelineStreamOf(r.sessionId, r.requestId)
+        // A node visit of an orchestrated turn's graph (`graph-<turn>`): no item answers it - the
+        // graph is the turn itself; the session's own stream has its events. Its visits' streams
+        // are the session's (keyed under it), so the session existing is the check; the graph's
+        // own stream is the session's, never served here.
+        if (GRAPH_ITEM_ID.test(r.requestId)) {
+          if (r.name !== 'pipelineNodeEvents') {
+            throw new HttpError(404, 'not_found', `no such stream: ${stream}`)
+          }
+          return events(request, stream, url, cors, () => sessionExists(r.sessionId))
+        }
         return events(request, stream, url, cors, async () => {
           const item = await parkedItem(r.sessionId, r.requestId)
           return item?.answeredBy === 'pipeline'

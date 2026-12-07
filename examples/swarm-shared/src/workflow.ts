@@ -4,6 +4,7 @@
 // Cloudflare Workflow or Durable Object. tests/package.test.ts checks the built files.
 export * from './answers.ts'
 export * from './child-state.ts'
+export * from './orchestrator-state.ts'
 export * from './pipeline-state.ts'
 export * from './session-ids.ts'
 export * from './session-state.ts'

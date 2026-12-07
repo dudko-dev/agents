@@ -13,6 +13,7 @@ import { createAgent, type AgentEvent, type IAgent, type IAgentConfig } from '@d
 import { createActivities, type IPipelineNodeRuntime, type IPipelineRuntime } from './activities.ts'
 import type { IWorkerConfig } from './config.ts'
 import { createEventStore } from './db/events.ts'
+import { createGraphStore } from './db/graphs.ts'
 import { createPostgresJournal } from './db/journal.ts'
 import { createPostgresLimits } from './db/limiter.ts'
 import { createParkedStore } from './db/parked.ts'
@@ -201,6 +202,15 @@ export const startWorker = async (
       subagents,
       pipelines,
       childAsk,
+      // The Orchestrator mode: the session agent plans and edits, a node's agent is built from
+      // the worker's config narrowed to the node (orchestrator.ts), for one visit.
+      orchestrator: {
+        agent,
+        base: agentConfig,
+        catalog,
+        graphs: createGraphStore(pool),
+        nodeAgent: (config) => createAgent({ ...config, ...shared }, agentLogger(log)),
+      },
     }),
     maxConcurrentActivityTaskExecutions: cfg.maxConcurrentTurns,
     shutdownGraceTime: cfg.shutdownGraceMs,

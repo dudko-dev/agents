@@ -142,21 +142,29 @@ export const PIPELINE_STREAM_RUN = 'pipeline'
 
 // The rows of one batch of a pipeline's own stream: its turn.started (the first batch), then its
 // events. Written once: a retried batch is a no-op.
-export const streamBatchRows = (batch: IStreamBatch, maxBytes: number): IEventRow[] => [
-  ...(batch.started
-    ? [markerRow({ kind: 'started', sessionId: batch.stream, turn: 1, body: batch.started })]
-    : []),
-  ...batch.events.map((e) => ({
-    sessionId: batch.stream,
-    turn: 1,
-    runId: PIPELINE_STREAM_RUN,
-    attempt: 1,
-    seq: e.seq,
-    turnAttempt: 1,
-    type: e.event.type,
-    json: eventJson(e.event, maxBytes),
-  })),
-]
+// A batch that names its turn goes to that turn of the stream (an orchestrated turn's graph, in
+// the session's stream): its rows are keyed by a run id of that turn (`graph-<turn>`), so two
+// turns' graphs never take each other's keys.
+export const streamBatchRows = (batch: IStreamBatch, maxBytes: number): IEventRow[] => {
+  const turn = batch.turn ?? 1
+  const attempt = batch.turnAttempt ?? 1
+  const runId = batch.turn === undefined ? PIPELINE_STREAM_RUN : `graph-${turn}`
+  return [
+    ...(batch.started
+      ? [markerRow({ kind: 'started', sessionId: batch.stream, turn, body: batch.started })]
+      : []),
+    ...batch.events.map((e) => ({
+      sessionId: batch.stream,
+      turn,
+      runId,
+      attempt,
+      seq: e.seq,
+      turnAttempt: attempt,
+      type: e.event.type,
+      json: eventJson(e.event, maxBytes),
+    })),
+  ]
+}
 
 export interface IEventWriter {
   push: (event: AgentEvent) => void

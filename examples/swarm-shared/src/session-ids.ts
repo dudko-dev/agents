@@ -72,3 +72,13 @@ export const childWorkflowIdOf = (
         node.visit,
       )
     : subagentWorkflowIdOf(sessionId, runId, itemId)
+
+// An orchestrated turn's graph (orchestrator-state.ts): its `pipeline` child is named from the
+// session and the turn - one graph per turn, a replayed or retried start names the same one. Its
+// item id (in the node visits' ids and streams) is `graph-<turn>`, which no core item id is
+// (theirs are `p_<hash>`). The graph's own events go to the SESSION's
+// stream, in its turn; each visit has its own stream, as a pipeline's does.
+export const graphItemIdOf = (turn: number): string => `graph-${turn}`
+export const GRAPH_ITEM_ID = /^graph-([1-9][0-9]{0,9})$/
+export const graphWorkflowIdOf = (sessionId: string, turn: number): string =>
+  `graph-${sessionId}-${turn}`

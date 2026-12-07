@@ -69,6 +69,7 @@ test('./workflow: the session logic, none of the HTTP API, no clock, randomness 
     'action-record-shared.js',
     'answers.js',
     'child-state.js',
+    'orchestrator-state.js',
     'pipeline-state.js',
     'session-ids.js',
     'session-state.js',

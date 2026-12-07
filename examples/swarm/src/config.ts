@@ -105,6 +105,14 @@ export const databaseConfig = (env: Env, name = 'DATABASE_URL'): IDatabaseConfig
   return { url, poolMax: int(env, 'PG_POOL_MAX', 10, { min: 1, max: 1000 }) }
 }
 
+// SESSION_MODE=orchestrator: every turn is laid out as a graph of agents (README, "Orchestrator
+// mode"). 'plan' (the default) leaves `mode` out of the options: a session is started exactly as
+// before.
+const sessionMode = (env: Env): Pick<ISessionOptions, 'mode'> =>
+  oneOf(env, 'SESSION_MODE', ['plan', 'orchestrator'] as const, 'plan') === 'orchestrator'
+    ? { mode: 'orchestrator' }
+    : {}
+
 export const sessionOptions = (env: Env): ISessionOptions => ({
   idleTimeoutMs: int(env, 'SESSION_IDLE_TIMEOUT_MS', 86_400_000),
   turnTimeoutMs: int(env, 'TURN_TIMEOUT_MS', 1_800_000, { min: 1000 }),
@@ -117,6 +125,7 @@ export const sessionOptions = (env: Env): ISessionOptions => ({
   subagentMaxPerSession: int(env, 'SUBAGENT_MAX_PER_SESSION', 50, { min: 0, max: 10_000 }),
   pipelineMaxPerRound: int(env, 'PIPELINE_MAX_PER_ROUND', 2, { min: 1, max: 64 }),
   pipelineMaxPerSession: int(env, 'PIPELINE_MAX_PER_SESSION', 20, { min: 0, max: 10_000 }),
+  ...sessionMode(env),
 })
 
 export const gatewayAuth = (env: Env): GatewayAuth => {
