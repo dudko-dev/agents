@@ -739,7 +739,7 @@ export type {
 } from './parse.js'
 
 // ── Events ───────────────────────────────────────────────────────────────────
-export type { AgentEvent, AgentEventHandler, ReplanMode, Phase, UsagePhase } from './events.js'
+export type { AgentEvent, AgentEventHandler, ReplanMode, ReplanCause, Phase, UsagePhase } from './events.js'
 // The types of the two `mcp.elicitation-*` events (the connector itself is the `./mcp` entry).
 export type {
   McpElicitationFieldSchema,

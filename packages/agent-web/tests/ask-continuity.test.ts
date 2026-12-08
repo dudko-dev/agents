@@ -71,7 +71,7 @@ test('a pick: the replanner is told, adds the chosen work, and the run does it',
   assert.equal(replans.length, 1)
   assert.ok(replans[0].user.includes(ANSWERED))
   const decision = events.find((e) => e.type === 'replan.decision')
-  assert.equal(decision?.type === 'replan.decision' && decision.byAnswer, true)
+  assert.equal(decision?.type === 'replan.decision' && decision.cause, 'user-answer')
   assert.deepEqual(
     result.trace.map((t) => t.step.description),
     ['Ask which model', 'Make the picture with the model the user picked'],

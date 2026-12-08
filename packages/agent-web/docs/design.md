@@ -1571,8 +1571,8 @@ Counted from the run's own `user.question-answered` events (`automatic: false`),
 model's text nor a helper's mark can trigger it; one call per such step, bounded by the questions
 a run may ask, and none in a run without one. Not a revision of the failure kind (`maxRevisions`
 is for repairs). The decision model is not asked for it: what the person chose is a new
-instruction, not a closed continue / finish. The Node sibling has the same rule
-(`cause: 'user-answer'` where this core says `byAnswer`).
+instruction, not a closed continue / finish. The Node sibling has the same rule and the same
+event (`replan.decision.cause: 'user-answer'`; this core now carries `cause` too).
 
 ## MCP Apps: the host reads, the browser draws
 

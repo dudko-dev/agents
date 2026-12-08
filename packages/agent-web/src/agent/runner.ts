@@ -2289,7 +2289,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             mode: decision.decision,
             reason: decision.reason,
             ...(byUser ? { byUser: true } : {}),
-            ...(byAnswer ? { byAnswer: true as const } : {}),
+            cause: byUser
+              ? 'user-message'
+              : byAnswer
+                ? 'user-answer'
+                : quick
+                  ? 'decision-model'
+                  : 'llm-decision',
             ...(decision.failed ? { failed: true } : {}),
             ...(decision.confidence !== undefined ? { confidence: decision.confidence } : {}),
           })
