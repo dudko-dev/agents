@@ -172,6 +172,38 @@ its own.
     library is WebAssembly, run in the worker with the imports WebLLM gives it, under the app's CSP.
   - Its name is a word ("Chat on this device"): `PROVIDERS.webllm.label` is a getter set by the i18n
     provider (`setOnDeviceName`), as the servers' kind's is (`setServerKindName`).
+- **One source of truth for what can run: the capability registry** (`src/capabilities/`, the
+  owner's call of 2026-12-08, after the assistant spent the Google quota on Nano Banana when the
+  person had asked for FLUX, which was downloaded on the device and that the assistant could not see). For every capability - `chat`,
+  `image`, `transcription`, `speech`, `embeddings`, `decisions` - the backends that exist NOW. Each
+  `Backend` has an `id` (`device:<deviceModelId>` or `<providerId>/<modelId>`, e.g.
+  `local:abc/sdxl`), `label`, `kind` (`cloud` | `server` | `device`), `billing` (`paid`: the key's
+  quota | `free`), `state` (`{ s: 'ready' }` | `needs-download` with `bytes` | `downloading` |
+  `unavailable` with a `reason`), `provider`, `modelId`, a one-line `note`, `isDefault` (the
+  Settings choice), and `chat` (window with its source - provider / override / device / assumed -,
+  tool mode, vision) or `image` (references, side). `computeRegistry(inputs)` (`registry.ts`) is
+  PURE: the connected providers and their listings, the choices the app resolved from Settings
+  (`selected`), the device models' states and fit (`deviceFit`, the build's workers) and the per-model
+  overrides of the fine settings (`overrides(provider, model)`); `version` is a digest of the
+  content. `of` / `defaultOf` / `find` read it. `App.tsx` computes and publishes it in ONE place
+  (`use-publish.ts`' `usePublishRegistry`); `store.ts` holds it (`useCapabilities`,
+  `registrySnapshot`, `subscribeRegistry`). EVERY reader derives from it and builds no list of
+  its own: Settings' pickers, the agent's per-run instruction (`describeState`, at every run - never
+  frozen when the agent was built), the tools (`generate_image`'s `model`, and later voice and
+  embeddings), the run's error messages.
+  The POLICY (`policy.ts`' `decideUse`) is enforced in the tool wrappers, not only said in a
+  prompt: P1 a paid backend runs only when it is the Settings default and the person's words ask
+  for nothing else, or the person's words name it, or the person PICKED it in a question card in
+  this run; P2 when the person asked for something (a model family, "local" / "on this device",
+  "free" - `wishes.ts`, English and Russian, read from the person's message only), nothing else -
+  paid or free - is used in its place without that pick, and the tool tells the model to ask
+  (`ask_user`), naming what IS available; P3 a backend that is not ready never runs (one to
+  download names its size and Settings' consent card: the download stays the person's click); P4
+  an unknown `model` is refused with the list. The person's picks are `ledger.ts`' (`createRunLedger`
+  over the agent's events: `run.start`'s goal, and a `user.question-answered` that is a `choice`
+  and NOT `automatic`, matched to its `user.question-asked` options - never the model's text, never
+  a helper's events). Guards: `tests/capabilities.test.ts` (each rule, with mutation checks in the
+  PR).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
@@ -1248,6 +1280,11 @@ its own.
   `ChatScreen` gives the React package `composer.speech` (with the recognizer, or the browser's
   with `browser`, or `false`), `composer.voiceMessage` and `readAloud`; `use-app-agent` the
   transcription model (`media.transcriptionModel`, sharing `MAX_IMAGES_PER_RUN` media calls).
+- `src/capabilities/` — the capability registry and its policy (see Principles): `registry.ts`
+  (types, `computeRegistry`, `of` / `defaultOf` / `find`, `backendId` / `deviceBackendId`),
+  `store.ts`, `use-publish.ts` (App's one publisher; `selectedOf`), `wishes.ts` (what the person's
+  words ask for), `ledger.ts` (the person's real picks in a run), `policy.ts` (`decideUse`,
+  `backendLine`).
 - `src/models/image.ts` — the image role: `pickImageModel` (pure, from the listing:
   `ProviderDef.image.rank`, the person's choice on top), `resolveImageProvider`, `readsImages`.
   A provider makes images only where its AI SDK package has an image model (`ProviderDef.image`:
