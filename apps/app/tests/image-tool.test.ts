@@ -23,7 +23,9 @@ import { parseGoogleModels } from '../src/providers/list/google.ts'
 const google = parseGoogleModels(
   JSON.parse(readFileSync(new URL('./fixtures/google-models.json', import.meta.url), 'utf8')),
 )
-const NANO = backendId('google', pickImageModel('google', google)!.model.id)
+const NANO_MODEL = pickImageModel('google', google)!.model
+const NANO = backendId('google', NANO_MODEL.id)
+const NANO_LABEL = NANO_MODEL.label
 const FLUX = deviceBackendId('flux2-klein-4b')
 // A 1 × 1 PNG.
 const PNG = Uint8Array.from(
@@ -46,11 +48,11 @@ const fakeModel = (modelId: string): MediaImageModel =>
     }),
   }) as unknown as MediaImageModel
 
-const setup = (ready: DeviceModelId[]) => {
+const setup = (ready: DeviceModelId[], selected: string = NANO) => {
   const inputs: RegistryInputs = {
     connected: ['google'],
     listings: [{ provider: 'google', models: google }],
-    selected: { image: NANO },
+    selected: { image: selected },
     device: {
       state: (id) => (ready.includes(id) ? 'ready' : 'missing'),
       fit: () => 'ok',
@@ -79,10 +81,15 @@ const setup = (ready: DeviceModelId[]) => {
 }
 
 describe('generate_image over the registry', () => {
-  test('"через flux" with FLUX downloaded: FLUX on the device makes it, Google is never built', async () => {
+  test('"через flux" with FLUX downloaded, named by the person: FLUX on the device makes it, Google is never built', async () => {
     const { ledger, built, call } = setup(['flux2-klein-4b'])
-    ledger.observe({ type: 'run.start', goal: 'через flux' })
-    const out = await call({ prompt: 'an elephant' })
+    ledger.observe({ type: 'run.start', goal: 'картинку слона через flux' })
+    const out = await call({
+      prompt: 'an elephant',
+      model: FLUX,
+      choice: 'user-named',
+      quote: 'через flux',
+    })
     assert.deepEqual(built, [FLUX])
     assert.deepEqual(out.madeBy, {
       id: FLUX,
@@ -93,32 +100,46 @@ describe('generate_image over the registry', () => {
     assert.match(String(out.path), /^\/media\//)
   })
 
-  test('"через flux" with FLUX NOT downloaded: refused with the download named; nothing built', async () => {
+  test('"через flux" with FLUX NOT downloaded: refused with the download named; the default in its place too; nothing built', async () => {
     const { ledger, built, call } = setup([])
     ledger.observe({ type: 'run.start', goal: 'через flux' })
-    await assert.rejects(call({ prompt: 'an elephant' }), /not downloaded/)
-    await assert.rejects(call({ prompt: 'an elephant', model: NANO }), /ask_user/)
+    await assert.rejects(
+      call({ prompt: 'an elephant', model: FLUX, choice: 'user-named', quote: 'flux' }),
+      /not downloaded/,
+    )
+    // The model claims the paid default was the user's word: the quote is not theirs.
+    await assert.rejects(
+      call({ prompt: 'an elephant', model: NANO, choice: 'user-named', quote: 'nano banana' }),
+      /is not in what the person wrote/,
+    )
     assert.deepEqual(built, [])
   })
 
-  test('no flux at all: Nano Banana only after the person picked it in a card', async () => {
-    const { ledger, built, call } = setup([])
-    ledger.observe({ type: 'run.start', goal: 'сделай через midjourney' })
-    await assert.rejects(call({ prompt: 'an elephant', model: NANO }), /no such model/)
+  test('a paid model that is not the default: only after the person picked it in a card', async () => {
+    const { ledger, built, call } = setup(['flux2-klein-4b'], FLUX)
+    ledger.observe({ type: 'run.start', goal: 'нарисуй слона' })
+    await assert.rejects(
+      call({ prompt: 'an elephant', model: NANO, choice: 'user-picked' }),
+      /has not picked/,
+    )
+    await assert.rejects(
+      call({ prompt: 'an elephant', model: NANO, choice: 'default' }),
+      /ask_user|not the model chosen/,
+    )
     assert.deepEqual(built, [])
     ledger.observe({
       type: 'user.question-asked',
       id: 'q',
-      options: [{ label: 'Nano Banana', description: 'платно' }, { label: 'SVG' }],
+      options: [{ label: NANO_LABEL, description: 'платно' }, { label: 'SVG' }],
     })
     ledger.observe({
       type: 'user.question-answered',
       id: 'q',
       action: 'choice',
       automatic: false,
-      choice: ['Nano Banana'],
+      choice: [NANO_LABEL],
     })
-    const out = await call({ prompt: 'an elephant', model: NANO })
+    const out = await call({ prompt: 'an elephant', model: NANO, choice: 'user-picked' })
     assert.deepEqual(built, [NANO])
     assert.equal((out.madeBy as { cost: string }).cost, "paid with the key's image quota")
   })
@@ -126,7 +147,7 @@ describe('generate_image over the registry', () => {
   test('nothing asked for: the Settings default, and the result says it was paid', async () => {
     const { ledger, built, call } = setup(['flux2-klein-4b'])
     ledger.observe({ type: 'run.start', goal: 'картинку велика создай' })
-    const out = await call({ prompt: 'an elephant' })
+    const out = await call({ prompt: 'an elephant', choice: 'default' })
     assert.deepEqual(built, [NANO])
     assert.match(String(out.say), /paid with the key's image quota/)
   })

@@ -47,7 +47,8 @@ test.use({
 const RENDERS = process.env.IMGC_RENDERS
 const FLUX: DeviceModelId = 'flux2-klein-4b'
 const JANUS: DeviceModelId = 'janus-pro-1b'
-const NANO = pickImageModel('google', parseGoogleModels(fixture('google-models.json')))!.model.id
+const NANO_MODEL = pickImageModel('google', parseGoogleModels(fixture('google-models.json')))!.model
+const NANO = NANO_MODEL.id
 const HF = /^https:\/\/([\w-]+\.)*(huggingface\.co|hf\.co)\//
 const DROPPED =
   /Response has been disposed|Target page, context or browser has been closed|Request context disposed|Test ended\.|Test timeout of \d+ms exceeded/
@@ -127,12 +128,14 @@ const fakeGpu = (page: Page) =>
 const ASK = {
   question: 'FLUX is not available here. Which model should make the picture?',
   options: [
-    { label: 'Nano Banana', description: "Google, paid with your key's image quota" },
+    { label: NANO_MODEL.label, description: "Google, paid with your key's image quota" },
     { label: 'Draw it as SVG', description: 'free' },
   ],
 }
 
 const last = (c: GeminiCall) => c.functionResponses[c.functionResponses.length - 1]
+const asked = (c: GeminiCall) => c.functionResponses.some((r) => r.name === 'ask_user')
+const QUOTE_NOT_SAID_GOAL = 'слона в стиле акварели'
 
 /**
  * The scripted chat model: the executor calls generate_image as the person asked; refused, it asks
@@ -144,13 +147,30 @@ const script = (c: GeminiCall): GeminiReply => {
   if (c.stage === 'replanner') return { text: JSON.stringify({ decision: 'finish', reason: 'ok' }) }
   if (c.stage === 'executor') {
     const l = last(c)
-    if (!l) return { call: { name: 'generate_image', args: { prompt: 'an elephant' } } }
-    const told = resultText(l)
-    if (l.name === 'generate_image' && /ask_user/.test(told) && !/"madeBy"/.test(told))
-      return { call: { name: 'ask_user', args: ASK } }
-    if (l.name === 'ask_user' && told.includes('Nano Banana'))
+    if (!l) {
+      // What the scripted model makes of the message: the model it names, quoted - or a quote
+      // the person never wrote (QUOTE_NOT_SAID), which the tool must refuse.
+      const [model, quote] = c.user.includes(QUOTE_NOT_SAID_GOAL)
+        ? [`google/${NANO}`, 'через Nano Banana']
+        : c.user.includes('на этом устройстве')
+          ? [`device:${JANUS}`, 'на этом устройстве']
+          : [`device:${FLUX}`, 'через flux']
       return {
-        call: { name: 'generate_image', args: { prompt: 'an elephant', model: `google/${NANO}` } },
+        call: {
+          name: 'generate_image',
+          args: { prompt: 'an elephant', model, choice: 'user-named', quote },
+        },
+      }
+    }
+    const told = resultText(l)
+    if (l.name === 'generate_image' && !/"madeBy"/.test(told) && !asked(c))
+      return { call: { name: 'ask_user', args: ASK } }
+    if (l.name === 'ask_user' && told.includes(NANO_MODEL.label))
+      return {
+        call: {
+          name: 'generate_image',
+          args: { prompt: 'an elephant', model: `google/${NANO}`, choice: 'user-picked' },
+        },
       }
     return { text: told.includes('"madeBy"') ? 'Made.' : 'Not made.' }
   }
@@ -260,7 +280,7 @@ test('FLUX cannot run here: the assistant asks, and only the click on "Nano Bana
   expect(toolResults(gemini.calls, 'generate_image')[0]).toMatch(/ask_user/)
   expect(imageCalls(gemini.calls)).toEqual([])
   await render(page, 'imgc-ask-flux-missing', '.awr-question')
-  await card.getByRole('button', { name: /Nano Banana/ }).click()
+  await card.getByRole('button', { name: new RegExp(NANO_MODEL.label) }).click()
   await expect(answer(page)).toContainText('made by Nano Banana', { timeout: 60_000 })
   expect(imageCalls(gemini.calls)).toHaveLength(1)
   // The picture under the answer: drawn, not an empty card.
@@ -268,6 +288,21 @@ test('FLUX cannot run here: the assistant asks, and only the click on "Nano Bana
   await expect(picture).toBeVisible()
   expect(await picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
   await render(page, 'imgc-picture-shown', '.awr-msg--assistant')
+})
+
+test('a quote the person never wrote: the paid model is refused, nothing is spent', async ({
+  page,
+}) => {
+  const gemini = await mockGemini(page, script)
+  await start(page)
+  // Settings on FLUX would make Nano Banana a substitute; here the default is Nano Banana itself,
+  // and the model still claims the person named it - in words they did not write.
+  await send(page, `картинку ${QUOTE_NOT_SAID_GOAL}`)
+  await expect(page.locator('.awr-question')).toBeVisible({ timeout: 60_000 })
+  expect(toolResults(gemini.calls, 'generate_image')[0]).toContain(
+    'is not in what the person wrote',
+  )
+  expect(imageCalls(gemini.calls)).toEqual([])
 })
 
 /** A browser with a WebGPU adapter: Chromium's software one (as `device-images.spec.ts`). */
