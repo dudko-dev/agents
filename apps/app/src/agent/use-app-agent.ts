@@ -70,6 +70,10 @@ import { createKnowledgeTools } from '../knowledge/tools.ts'
 import { createVoiceTools } from '../voice-clone/tool.ts'
 import { getPersonClips } from '../voice-clone/person-clips.ts'
 import { readSettings, updateSettings } from '../state/settings.ts'
+import { createRunLedger } from '../capabilities/ledger.ts'
+import type { Backend } from '../capabilities/registry.ts'
+import { registrySnapshot } from '../capabilities/store.ts'
+import { createImageRouter, imageModelsNow } from './image-tool.ts'
 
 /** run_js's limits: small programs, exact results (the core's bounds: see its sandbox docs). */
 export const SANDBOX_LIMITS = {
@@ -226,6 +230,8 @@ export const useAppAgent = (options: {
       ].join('|')
     : ''
   const [built, setBuilt] = useState<Built | undefined>()
+  // What the person said and picked in the run going on (the agent's events): the image policy's.
+  const [ledger] = useState(createRunLedger)
   // The models that failed a run since the last `takeUnavailable`, by provider, id and why.
   const unavailable = useRef(new Map<string, ModelFailure>())
   // The images a provider refused to make since the last `takeImageRefusals` (their markers).
@@ -492,6 +498,34 @@ export const useAppAgent = (options: {
       HELPER_LIMITS.perRun,
     )
   }, [ready, extras, tools])
+  // `generate_image` over every image model that can run now (the capability registry), decided
+  // per call by the policy - the person's words and picks, paid only as they allow (`image-tool.ts`).
+  // Mounted with an image model of Settings (images on); the core's own tool of that name is
+  // replaced by it (a host tool wins), the core's `media` still configures the picture's view.
+  const imageRouter = useMemo(
+    () =>
+      ready?.image
+        ? createImageRouter({
+            registry: registrySnapshot,
+            ledger,
+            build: async (b: Backend) => {
+              if (b.provider === 'device') return deviceImageModel(b.modelId as DeviceModelId)
+              const own = await getCredential(b.provider)
+              const factory = PROVIDERS[b.provider].image
+              if (!own || !factory) return undefined
+              return watchImageModel(await factory.build(b.modelId, own), b.provider, (marker) =>
+                imageRefusals.current.push(marker),
+              )
+            },
+            files,
+            fitReference: FIT_REFERENCE,
+            maxCalls: MAX_IMAGES_PER_RUN,
+            timeoutMs: (b) => (b.kind === 'device' ? IMAGE_BOUND_MS + 60_000 : undefined),
+          })
+        : undefined,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [ready],
+  )
   const config = useMemo<BrowserAgentConfig>(
     () => ({
       model: ready?.medium as LanguageModel,
@@ -505,8 +539,15 @@ export const useAppAgent = (options: {
           }
         : {}),
       systemPrompt: instruction,
+      // Read at every run (and every stage): the date, and the image models as they are NOW -
+      // never what they were when the agent was built.
       describeState: () =>
-        describeContext(new Date(), context.current.locale, context.current.languageName),
+        [
+          describeContext(new Date(), context.current.locale, context.current.languageName),
+          imageRouter ? imageModelsNow(registrySnapshot()) : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
       // The person's MCP servers' tools are named `<server>__<tool>`: none can take a name of the
       // app's own tools, which are spread last.
       tools: {
@@ -520,6 +561,7 @@ export const useAppAgent = (options: {
         // Read-only: the core's default lets them run without a card - not in CONSENT_RULES.
         ...(extras.localSearch ? knowledgeTools : {}),
         ...(options.ownServer ? voiceTools : {}),
+        ...(imageRouter ? { generate_image: imageRouter } : {}),
       },
       // Bound to the workspace through the file tools: `fs.readFile` / `fs.writeFile` in a program
       // pass the consent gate as fs_read / fs_write do.
@@ -616,6 +658,7 @@ export const useAppAgent = (options: {
       extras,
       instruction,
       helperTool,
+      imageRouter,
       searching,
       memoryTools,
       learning,
@@ -628,6 +671,7 @@ export const useAppAgent = (options: {
   )
 
   const agent = useAgent(config, {
+    onEvent: ledger.observe,
     deps: [ready?.key ?? '', extrasKey(extras), instruction, searchKey, options.ownServer ?? ''],
   })
   session.current = agent.sessionId

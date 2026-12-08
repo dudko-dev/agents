@@ -209,6 +209,25 @@ its own.
   `user.question-answered` that is a `choice` and NOT `automatic`, matched to its
   `user.question-asked` options - never the model's text, never a helper's events). Guards:
   `tests/capabilities.test.ts` (each rule, with mutation checks in the PR).
+  `generate_image` is the app's own tool of that name (`agent/image-tool.ts`' `createImageRouter`: a
+  host tool wins over the core's), mounted with an image model of Settings: `model` (a registry id;
+  absent = the Settings default), `choice` (whose choice it is; left out = `default`, the most restrictive) and `quote` (for
+  `user-named`); each call is decided by `decideUse` over the registry AS IT IS at the call and the
+  run's ledger (`useAgent`'s `onEvent`), then run by the CORE's own media tool for that backend
+  (`createMedia` per backend, built at its first use: its budget, checks, the file in `/media`, the
+  picture shown once - a model on this device with its progress line and Stop, `IMAGE_BOUND_MS`). A
+  refusal is the tool's error in words (ask / download / setup / unknown): nothing built, nothing
+  paid. Its result carries `madeBy` (id, label, where, cost) and a sentence to say it. The list the
+  model works from is in the STATE of every request (`imageModelsNow` in `describeState`, read from
+  the registry at each run - never frozen at the agent's build) and the instruction's
+  `IMAGE_CHOICE_LINE` says how to use it: map the person's words to an id, "local" means an IMAGE
+  model on the device (never the chat model or a helper), a paid substitute only after `ask_user`,
+  the picture planned as the step after that question, the answer says which model made it and
+  whether it cost quota. Guards: `tests/image-tool.test.ts` (mutation checks in the PR),
+  `e2e/image-choice.spec.ts` (FLUX downloaded: the device, no image request to Google; not
+  downloaded: refused and asked; cannot run: asked, and only the click on Nano Banana spends - the
+  picture shown; a quote the person never wrote: refused; a tiny Janus not chosen in Settings,
+  asked for "on this device": made there with its progress line; `IMGC_RENDERS=<dir>`).
 - **Keys at rest are the core's vault only**: `IndexedDBVault` (AES-GCM, non-extractable
   key, IndexedDB). Never in `localStorage`, `sessionStorage`, a cache, a URL or a log.
   `e2e/app.spec.ts` ("the key at rest") scans every store; `tests/listing.test.ts` and
@@ -296,7 +315,8 @@ its own.
   MCP tool; `run_sql` / `sql_tables` are read-only (one in-memory database per run, nothing
   outside it). Eight tools run WITHOUT a card, by the core's `toolApproval.rules`
   (`src/agent/consent.ts`, exact names, `'allow'`): `generate_image` (a new file in `/media`,
-  never over an existing one, at most 4 a run, only with an image model the person picked),
+  never over an existing one, at most 4 a run, only with images on in Settings and only by the
+  registry's policy: a paid model only as the Settings default, by the person's word or their pick),
   `pdf_to_markdown` / `vectorize_image` (a file derived from one of the workspace) - but when
   what those two would write is already there, they ask through the run's gate as `fs_write` of
   that path (`replaceConsent` in `tools/docs/tools.ts`), before any work -, and the assistant's
