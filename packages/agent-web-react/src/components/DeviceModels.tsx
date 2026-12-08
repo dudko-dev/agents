@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   DEVICE_MODEL_GROUPS,
   deviceModelConsent,
@@ -31,6 +31,14 @@ export interface DeviceModelsProps {
   onDelete?: (id: string) => void | Promise<void>
   /** The consent of a model opened (a host may read the room the browser states, say). */
   onConsentOpen?: (id: string) => void
+  /**
+   * A model whose consent opens now, without its Download being pressed: the host's picker asked
+   * for it (the person chose a model that is not on the device). Still only the question - its
+   * confirm is the one caller of `onDownload`. Ignored for a model that cannot be downloaded.
+   */
+  consentFor?: string
+  /** The person said no to a consent (Cancel, or Esc in the dialog): nothing was downloaded. */
+  onConsentCancel?: (id: string) => void
   /** The confirm button is enabled (default: always) - false while the host says there is no room. */
   canConfirm?: (row: DeviceModelRowView) => boolean
   /** The hosts the download comes from, named in the consent. */
@@ -98,6 +106,8 @@ export const DeviceModels = ({
   onStop,
   onDelete,
   onConsentOpen,
+  consentFor,
+  onConsentCancel,
   canConfirm,
   hosts,
   extraBytes,
@@ -127,7 +137,10 @@ export const DeviceModels = ({
   const [expanded, setExpanded] = useState<readonly (DeviceModelGroup | 'other')[]>(() =>
     showAllAtFirst ? [...DEVICE_MODEL_GROUPS, 'other'] : [],
   )
-  const [open, setOpen] = useState<Open>()
+  // A consent the host's picker asked for is open from the first render.
+  const [open, setOpen] = useState<Open>(() =>
+    consentFor !== undefined ? { kind: 'consent', id: consentFor } : undefined,
+  )
   // What opened the dialog: the focus goes back there when it closes.
   const opener = useRef<HTMLElement | null>(null)
   const view = useMemo(
@@ -160,6 +173,27 @@ export const DeviceModels = ({
     opener.current = null
     if (inDialog && back?.isConnected) queueMicrotask(() => back.focus())
   }
+  /** The person said no: closed, and the host told (its picker keeps what was chosen before). */
+  const cancel = () => {
+    const was = open?.kind === 'consent' ? open.id : undefined
+    close()
+    if (was !== undefined) onConsentCancel?.(was)
+  }
+  // The host's picker asks for a model's consent: opened as its Download would open it.
+  const askedFor = consentFor
+    ? view.groups.flatMap((g) => g.rows).find((r) => r.model.id === consentFor && r.canDownload)
+    : undefined
+  useEffect(() => {
+    if (!askedFor) return
+    setOpen((o) =>
+      o?.kind === 'consent' && o.id === askedFor.model.id
+        ? o
+        : { kind: 'consent', id: askedFor.model.id },
+    )
+    onConsentOpen?.(askedFor.model.id)
+    // Once per request: a new `consentFor` (or the same one again after it was answered).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [consentFor, askedFor !== undefined])
 
   const fitNoteOf = (row: DeviceModelRowView): string | undefined =>
     row.fit === 'ok'
@@ -227,7 +261,7 @@ export const DeviceModels = ({
           </p>
         )}
         <div className="awr-dm__actions">
-          <button type="button" className="awr-btn" data-awr-cancel="" onClick={close}>
+          <button type="button" className="awr-btn" data-awr-cancel="" onClick={cancel}>
             {L.cancel}
           </button>
           <button
@@ -501,7 +535,7 @@ export const DeviceModels = ({
           onCancel={(e) => {
             // Esc: the consent closes, nothing is downloaded.
             e.preventDefault()
-            close()
+            cancel()
           }}
         >
           {consentOf(consent)}

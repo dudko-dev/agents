@@ -633,9 +633,19 @@ are not sent anywhere to make it work, and it costs nothing; what the model make
 anything you write - a transcript into your message, the passages a search finds to the chat's
 model. Nothing is downloaded until you ask: Settings first shows the size, that it comes from
 Hugging Face (huggingface.co), that it is kept in this browser, what stays and what goes, the
-licence, whether the browser has room for it - only **Download** starts it. A progress bar with
-**Stop** (the files that arrived whole stay, the next download goes on from there), then
-"Downloaded" with **Delete the downloaded model** (asked first: it turns its feature off).
+licence, whether the browser has room for it - only **Download** starts it.
+
+Every capability - pictures, speech to text, read aloud, search by meaning - has ONE picker: who
+does it (a connected provider, one of your servers, or **On this device**), and under it that
+one's model. "On this device" lists every model of that capability with its state: *Downloaded*,
+*Download · 1.4 GB*, *Downloading 42%*, or *Not available on this device* with why (no WebGPU, no
+16-bit math on the graphics chip, too little memory) - those are greyed and cannot be picked.
+Picking a model that is not downloaded opens its consent right there; **Download** shows the
+progress there and makes it your choice once it is whole; **Cancel** keeps what you had - nothing
+is ever chosen that does not work yet. "Manage downloads" under the picker lists the models on the
+device with their sizes, the total and **Delete** (asked first). A chosen model that is gone
+(deleted, cleared by the browser, a backup restored on another device) says *Needs download*, with
+one click to download it again - nothing else is used instead in the meantime.
 
 | Model | For | Download | Licence |
 | --- | --- | --- | --- |
@@ -675,9 +685,8 @@ transformers.js with the runtime's JavaScript (525 kB, 146 kB compressed) - noth
 anyone who never chooses a model here. Sizes here are as Settings says them, and as Chrome's and
 Firefox's storage pages count (a MB is 1,048,576 bytes); Safari's settings count by thousands, so
 there the same files read about 5 % larger. Each row says the languages its model understands
-("English only" for Moonshine and Parakeet). Settings → Voice's picker lists the models of speech
-to text on this device (and the one chosen); the others are downloaded from the list under it,
-"Other models of speech to text". Cohere Transcribe is given the app's language when it is one of
+("English only" for Moonshine and Parakeet). Settings → Voice's picker lists every model of
+speech to text with its state. Cohere Transcribe is given the app's language when it is one of
 its 14 (else English) and detects none; Granite Speech and Voxtral find the language themselves;
 Moonshine (made for short pieces: given a recording in 30-second pieces) and Parakeet hear English
 only. The models for the graphics chip that need a lot of its memory say how much, and are judged
@@ -690,8 +699,8 @@ and that it may not start on a weaker graphics chip.
 Read aloud can be done by a voice model on this device too: **Supertonic 3** (Supertone,
 OpenRAIL-M - any lawful use, commercial too, but not the uses its Attachment A forbids: the consent
 says them). It reads 31 languages in ten voices of its own on the CPU (no phonemizer, nothing
-sent); once downloaded (Settings → Voice → "Voice models on this device"), "A voice model on this
-device" appears in "Read by", with its voices. A language it does not have is read by the device's
+sent); choose **On this device** in Settings → Voice's "Read by" and pick it (downloaded first,
+after its consent), then one of its voices. A language it does not have is read by the device's
 voice, and the chat says so once. **Kokoro-82M** reads English only, in its 28 American and British voices; any other language is
 read by the device's voice. Its phonemes come from misaki-js (Apache-2.0, a JavaScript port of
 Kokoro's own G2P): no eSpeak NG and no GPL code anywhere - a test fails the build's checks if
@@ -734,11 +743,11 @@ restored on another device says the model is not there).
 
 ### Pictures on this device
 
-`generate_image` can make pictures on this device too: download **Janus-Pro-1B** (Settings →
-Images, or "Models on this device" → Images; its consent names the size, that it comes from
-Hugging Face, its licence and that licence's use restrictions), then choose **On this device** in
-Settings → Images. It is offered there only once it is downloaded and the browser gives WebGPU a
-graphics chip - also under Auto, when no connected provider makes pictures. Chosen and then gone
+`generate_image` can make pictures on this device too: in Settings → Images choose **On this
+device** and pick **Janus-Pro-1B** (its consent names the size, that it comes from Hugging Face,
+its licence and that licence's use restrictions); it makes the pictures once downloaded. Without a
+graphics chip WebGPU can use it is listed as not available here - also under Auto, when no
+connected provider makes pictures, the device makes them only with a model that is here and runs. Chosen and then gone
 (deleted, cleared, another device), no picture is made and Settings says why - no provider takes
 over. The description goes to the model's worker and nowhere else, and it costs nothing; the
 picture goes on like any picture made (into `/media`, and to the chat's model when it reads

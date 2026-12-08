@@ -759,6 +759,27 @@ const ptBR: Catalog = {
   'ks.semOffDevice':
     'A busca por significado se desligou sozinha: o modelo dela não está neste dispositivo - foi excluído, o navegador o apagou ou este é outro dispositivo (um backup não o leva). Nada foi enviado a um provedor e os vetores foram excluídos. Baixe o modelo de novo para ligá-la outra vez.',
   'od.title': 'Neste dispositivo',
+  'pick.model': 'Modelo',
+  'pick.choose': 'Escolha um modelo…',
+  'pick.checking': 'Verificando…',
+  'pick.downloaded': 'Baixado',
+  'pick.download': 'Baixar · {size}',
+  'pick.downloading': 'Baixando {percent}%',
+  'pick.needsDownload': 'Precisa baixar · {size}',
+  'pick.unavailable': 'Indisponível neste dispositivo: {reason}',
+  'pick.why.noWebgpu': 'sem WebGPU',
+  'pick.why.noF16': 'sem shader-f16',
+  'pick.why.memory': 'memória insuficiente',
+  'pick.why.memoryUnknown': 'o navegador não informa sua memória',
+  'pick.why.unsupported': 'este navegador não consegue executá-lo',
+  'pick.why.notChat': 'não é adequado para o chat',
+  'pick.redownload': 'Baixar de novo · {size}',
+  'pick.needsNote':
+    '{model} não está mais neste dispositivo (excluído ou apagado pelo navegador). Nada mais é usado no lugar: baixe-o de novo ou escolha outro.',
+  'pick.manage': 'Gerenciar downloads',
+  'pick.keep': 'Manter a escolha atual',
+  'pick.deviceLead':
+    'Os modelos neste dispositivo são gratuitos, e aquilo com que trabalham fica aqui. Um modelo ainda não baixado mostra primeiro o tamanho, a licença e a origem, e é escolhido quando o download termina.',
   'od.unsupported': 'Este navegador não consegue executar modelos no dispositivo.',
   'od.tooBig':
     'Este modelo é grande demais para este dispositivo: o navegador fecharia a aba enquanto ele roda. Escolha um menor ou um provedor.',

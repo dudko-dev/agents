@@ -520,10 +520,10 @@ describe('the gate stays closed', () => {
     assert.deepEqual(webgpuAbility(), { f16: false })
     resetDeviceModelsForTests()
   })
-  test('Voice’s picker lists the models on this device (and the one chosen), the rest below it', () => {
+  test('Voice’s ONE picker lists every model of speech to text, each with its state', () => {
     const voice = src('ui/settings/VoiceSection.tsx')
-    assert.match(voice, /id === voice\.deviceSttModel \|\| sttStates\[id\] === 'ready'/)
-    assert.match(voice, /\{sttHere\.map\(\(id\) =>/)
-    assert.match(voice, /<DeviceModel key=\{sttOthers\.join\('\|'\)\} ids=\{sttOthers\} \/>/)
+    assert.match(voice, /useDeviceModelsSource\('transcription', DEVICE_STT_MODELS\)/)
+    assert.match(voice, /modelTestId: 'stt-device-model'/)
+    assert.match(voice, /onPick: \(id: string\) => voice\.onSttDevice\(id as DeviceModelId\)/)
   })
 })

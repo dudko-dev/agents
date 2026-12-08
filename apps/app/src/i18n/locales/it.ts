@@ -760,6 +760,27 @@ const it: Catalog = {
   'ks.semOffDevice':
     'La ricerca per significato si è disattivata da sola: il suo modello non è su questo dispositivo - eliminato, cancellato dal browser, oppure questo è un altro dispositivo (un backup non lo contiene). Nulla è stato inviato a un fornitore e i vettori sono stati eliminati. Scarica di nuovo il modello per riattivarla.',
   'od.title': 'Su questo dispositivo',
+  'pick.model': 'Modello',
+  'pick.choose': 'Scegli un modello…',
+  'pick.checking': 'Verifica…',
+  'pick.downloaded': 'Scaricato',
+  'pick.download': 'Scarica · {size}',
+  'pick.downloading': 'Download {percent}%',
+  'pick.needsDownload': 'Da scaricare · {size}',
+  'pick.unavailable': 'Non disponibile su questo dispositivo: {reason}',
+  'pick.why.noWebgpu': 'niente WebGPU',
+  'pick.why.noF16': 'niente shader-f16',
+  'pick.why.memory': 'memoria insufficiente',
+  'pick.why.memoryUnknown': 'il browser non indica la sua memoria',
+  'pick.why.unsupported': 'questo browser non può eseguirlo',
+  'pick.why.notChat': 'non adatto alla chat',
+  'pick.redownload': 'Scarica di nuovo · {size}',
+  'pick.needsNote':
+    '{model} non è più su questo dispositivo (eliminato o cancellato dal browser). Al suo posto non viene usato nient’altro: scaricalo di nuovo o scegline un altro.',
+  'pick.manage': 'Gestisci i download',
+  'pick.keep': 'Mantieni la scelta attuale',
+  'pick.deviceLead':
+    'I modelli su questo dispositivo sono gratuiti e ciò su cui lavorano resta qui. Un modello non ancora scaricato mostra prima dimensione, licenza e provenienza, e viene scelto quando il download è finito.',
   'od.unsupported': 'Questo browser non può eseguire modelli sul dispositivo.',
   'od.tooBig':
     'Questo modello è troppo grande per questo dispositivo: il browser chiuderebbe la scheda mentre funziona. Scegline uno più piccolo o un fornitore.',

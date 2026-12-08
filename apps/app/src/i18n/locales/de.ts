@@ -771,6 +771,27 @@ const de: Catalog = {
   'ks.semOffDevice':
     'Die Suche nach Bedeutung hat sich selbst ausgeschaltet: Ihr Modell ist nicht auf diesem Gerät - gelöscht, vom Browser entfernt, oder dies ist ein anderes Gerät (eine Sicherung trägt es nicht mit). An keinen Anbieter wurde etwas gesendet, und die Vektoren wurden gelöscht. Laden Sie das Modell erneut herunter, um sie wieder einzuschalten.',
   'od.title': 'Auf diesem Gerät',
+  'pick.model': 'Modell',
+  'pick.choose': 'Modell wählen…',
+  'pick.checking': 'Wird geprüft…',
+  'pick.downloaded': 'Heruntergeladen',
+  'pick.download': 'Herunterladen · {size}',
+  'pick.downloading': 'Wird heruntergeladen: {percent} %',
+  'pick.needsDownload': 'Muss heruntergeladen werden · {size}',
+  'pick.unavailable': 'Auf diesem Gerät nicht verfügbar: {reason}',
+  'pick.why.noWebgpu': 'kein WebGPU',
+  'pick.why.noF16': 'kein shader-f16',
+  'pick.why.memory': 'zu wenig Speicher',
+  'pick.why.memoryUnknown': 'der Browser nennt seinen Speicher nicht',
+  'pick.why.unsupported': 'dieser Browser kann es nicht ausführen',
+  'pick.why.notChat': 'nicht für den Chat geeignet',
+  'pick.redownload': 'Erneut herunterladen · {size}',
+  'pick.needsNote':
+    '{model} ist nicht mehr auf diesem Gerät (gelöscht oder vom Browser entfernt). Nichts anderes wird stattdessen verwendet: Laden Sie es erneut herunter oder wählen Sie ein anderes.',
+  'pick.manage': 'Downloads verwalten',
+  'pick.keep': 'Aktuelle Auswahl behalten',
+  'pick.deviceLead':
+    'Modelle auf diesem Gerät sind kostenlos, und woran sie arbeiten, bleibt hier. Ein Modell, das noch nicht heruntergeladen ist, zeigt zuerst Größe, Lizenz und Quelle und wird ausgewählt, sobald der Download fertig ist.',
   'od.unsupported': 'Dieser Browser kann keine Modelle auf dem Gerät ausführen.',
   'od.tooBig':
     'Dieses Modell ist für dieses Gerät zu groß: Der Browser würde den Tab schließen, während es läuft. Wählen Sie ein kleineres oder einen Anbieter.',

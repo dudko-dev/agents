@@ -757,6 +757,27 @@ const nl: Catalog = {
   'ks.semOffDevice':
     'Zoeken op betekenis is vanzelf uitgegaan: het model staat niet op dit apparaat - verwijderd, door de browser gewist, of dit is een ander apparaat (een back-up neemt het niet mee). Er is niets naar een aanbieder gestuurd en de vectoren zijn verwijderd. Download het model opnieuw om het weer aan te zetten.',
   'od.title': 'Op dit apparaat',
+  'pick.model': 'Model',
+  'pick.choose': 'Kies een model…',
+  'pick.checking': 'Controleren…',
+  'pick.downloaded': 'Gedownload',
+  'pick.download': 'Downloaden · {size}',
+  'pick.downloading': 'Downloaden {percent}%',
+  'pick.needsDownload': 'Moet gedownload worden · {size}',
+  'pick.unavailable': 'Niet beschikbaar op dit apparaat: {reason}',
+  'pick.why.noWebgpu': 'geen WebGPU',
+  'pick.why.noF16': 'geen shader-f16',
+  'pick.why.memory': 'te weinig geheugen',
+  'pick.why.memoryUnknown': 'de browser vermeldt zijn geheugen niet',
+  'pick.why.unsupported': 'deze browser kan het niet uitvoeren',
+  'pick.why.notChat': 'niet geschikt voor chat',
+  'pick.redownload': 'Opnieuw downloaden · {size}',
+  'pick.needsNote':
+    '{model} staat niet meer op dit apparaat (verwijderd of door de browser gewist). Er wordt niets anders voor in de plaats gebruikt: download het opnieuw of kies een ander.',
+  'pick.manage': 'Downloads beheren',
+  'pick.keep': 'Huidige keuze behouden',
+  'pick.deviceLead':
+    'Modellen op dit apparaat zijn gratis, en waar ze aan werken blijft hier. Een model dat nog niet gedownload is, toont eerst zijn grootte, licentie en herkomst, en wordt gekozen zodra de download klaar is.',
   'od.unsupported': 'Deze browser kan geen modellen op het apparaat draaien.',
   'od.tooBig':
     'Dit model is te groot voor dit apparaat: de browser zou het tabblad sluiten terwijl het draait. Kies een kleiner model of een provider.',

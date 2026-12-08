@@ -493,9 +493,15 @@ describe('whether a model fits - said before the download', () => {
     assert.match(ui, /fit === 'no-f16'\s*\?\s*\{ fit: 'unsupported', fitNote: t\('od\.f16Only'/)
     assert.match(ui, /abilityWith\(webgpu\)/)
     assert.match(src('ui/OnDeviceSetup.tsx'), /hideGpuOnly: true/)
+    // Voice's pickers list it greyed, with why (the fit through the registry's device backends).
     const voice = src('ui/settings/VoiceSection.tsx')
-    assert.match(voice, /!cannotRunHere\(deviceFit\(id, ability\)\)/)
-    assert.match(voice, /abilityWith\(webgpu\)/)
+    assert.match(voice, /useDeviceModelsSource\('transcription', DEVICE_STT_MODELS\)/)
+    const source = src('ui/settings/device-source.tsx')
+    assert.match(
+      source,
+      /fitOfDeviceModel\(deviceFit\(id, ability\), ability\.memoryGb === undefined\)/,
+    )
+    assert.match(source, /abilityWith\(webgpu\)/)
     assert.equal(cannotRunHere('no-webgpu'), true)
     assert.equal(cannotRunHere('no-f16'), true)
     assert.equal(cannotRunHere('too-big'), false)

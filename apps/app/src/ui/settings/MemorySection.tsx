@@ -36,7 +36,8 @@ import {
   deviceFit,
 } from '../../device-models/models.ts'
 import { Dialog } from '../Dialog.tsx'
-import { DeviceModel } from './DeviceModel.tsx'
+import { CapabilityPicker } from '../CapabilityPicker.tsx'
+import { useDeviceModelsSource } from './device-source.tsx'
 import { memoryProblem } from './memory-text.ts'
 import { Switch } from './Switch.tsx'
 
@@ -296,7 +297,8 @@ export interface SemanticSettings {
   onEnabled: (on: boolean, chosen?: { provider: Embeds; model: string }) => void
   /** Off: the provider Settings suggests (undefined: none can); on: the one saved. */
   provider: Embeds | undefined
-  onProvider: (id: Embeds) => void
+  /** Off: the provider shown - with the device, the model of it shown (one that is here). */
+  onProvider: (id: Embeds, model?: string) => void
   /** Off: the person's model of that provider (undefined: the app's pick); on: the one saved. */
   model: string | undefined
   onModel: (id: string | undefined) => void
@@ -373,6 +375,7 @@ const SemanticSearch = ({
         : undefined,
   )
   const deviceStatus = useDeviceModel(deviceModel)
+  const deviceSource = useDeviceModelsSource('embeddings', DEVICE_EMBEDDING_MODELS)
   const deviceLabel = DEVICE_MODELS[deviceModel].label
   const provider: ProviderId | undefined = embeds === 'device' ? undefined : embeds
   const models = useModels(provider)
@@ -458,115 +461,103 @@ const SemanticSearch = ({
           {t('ks.semNoProvider')}
         </p>
       )}
-      {!unable && (able.length > 1 || deviceOffered) && (
-        <label className="field">
-          <span className="field__label">{t('chat.provider')}</span>
-          <select
-            className="select"
-            data-testid="semantic-provider"
-            value={embeds ?? ''}
-            onChange={(e) => {
-              const id = e.target.value as Embeds
-              if (on) choose({ provider: id })
-              else semantic.onProvider(id)
-            }}
-          >
-            {/* The saved provider, while on, even when this build cannot embed with it (not known: nothing is sent). */}
-            {(provider && !able.includes(provider) ? [provider, ...able] : able).map((id) => (
-              <option key={id} value={id}>
-                {PROVIDERS[id].label}
-              </option>
-            ))}
-            {/* Nothing suggested (no provider embeds): no choice is made for the person. */}
-            {!embeds && (
-              <option value="" disabled>
-                —
-              </option>
-            )}
-            {deviceOffered && <option value="device">{t('od.title')}</option>}
-          </select>
-        </label>
-      )}
-      {!unable && provider && candidates.length > 0 && (
-        <label className="field">
-          <span className="field__label">{t('ks.semModel')}</span>
-          <select
-            className="select"
-            data-testid="semantic-model"
-            value={pick && (on || pick.chosen) ? pick.model.id : ''}
-            onChange={(e) => {
-              const id = e.target.value || undefined
-              if (on) choose({ provider, model: id ?? auto?.model.id })
-              else semantic.onModel(id)
-            }}
-          >
-            {(!on || !pick) && (
-              <option value="">
-                {auto ? t('img.auto', { model: auto.model.label }) : t('tiers.chooseHere')}
-              </option>
-            )}
-            {candidates.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      {!unable && provider && candidates.length > 0 && !auto && !pick && (
-        <p className="note" data-testid="semantic-no-auto">
-          {t('ks.semNoAuto', { provider: name })}
-        </p>
-      )}
-      {!unable && provider && settled && candidates.length === 0 && !unread && (
-        <p className="note" data-testid="semantic-no-model">
-          {t('ks.semNoModel', { provider: name })}
-        </p>
-      )}
-      {!unable && provider && settled && unread && (
-        <div className="fields" data-testid="semantic-unread">
-          <p className="note">{t('ks.semUnread', { provider: name })}</p>
-          <div className="prow__actions">
-            <button type="button" className="btn" onClick={() => void models.refresh()}>
-              {t('tiers.refresh')}
-            </button>
-          </div>
-        </div>
-      )}
-      {!unable && onDevice && (
-        <>
-          {deviceModels.length > 1 && (
-            <label className="field">
-              <span className="field__label">{t('ks.semModel')}</span>
-              <select
-                className="select"
-                data-testid="semantic-device-model"
-                value={deviceModel}
-                onChange={(e) => {
-                  const id = deviceEmbeddingModelOf(e.target.value)
-                  // On: a switch, asked first (everything is embedded again); off: only shown.
-                  if (on) choose({ provider: 'device', model: id })
-                  else semantic.onModel(id)
-                }}
-              >
-                {deviceModels.map((id) => (
-                  <option key={id} value={id}>
-                    {DEVICE_MODELS[id].label}
-                  </option>
-                ))}
-              </select>
-            </label>
+      {!unable && (
+        // ONE picker: the providers that embed and "On this device" with every model and its
+        // state - a model that is not here is downloaded first (its consent at the picker), and
+        // only one that is here is shown, switched to (asked first, while on) or turned on.
+        <CapabilityPicker
+          testId="semantic"
+          label={t('chat.provider')}
+          options={(provider && !able.includes(provider) ? [provider, ...able] : able).map(
+            (id) => ({ value: id, label: PROVIDERS[id].label }),
           )}
-          <p className="note" data-testid="semantic-sends" data-engine="device">
-            {t('od.semNote', { model: deviceLabel })}
-          </p>
-          <DeviceModel key={deviceModel} id={deviceModel} />
-          {!on && !deviceReady && (
-            <p className="muted small" data-testid="semantic-device-first">
-              {t('od.first')}
-            </p>
-          )}
-        </>
+          value={embeds ?? ''}
+          onProvider={(id) => {
+            if (on) choose({ provider: id as ProviderId })
+            else semantic.onProvider(id as ProviderId)
+          }}
+          providerModel={(shown) =>
+            shown && shown === provider ? (
+              <>
+                {candidates.length > 0 && (
+                  <label className="field capick__attached">
+                    <span className="field__label">{t('ks.semModel')}</span>
+                    <select
+                      className="select"
+                      data-testid="semantic-model"
+                      value={pick && (on || pick.chosen) ? pick.model.id : ''}
+                      onChange={(e) => {
+                        const id = e.target.value || undefined
+                        if (on) choose({ provider, model: id ?? auto?.model.id })
+                        else semantic.onModel(id)
+                      }}
+                    >
+                      {(!on || !pick) && (
+                        <option value="">
+                          {auto
+                            ? t('img.auto', { model: auto.model.label })
+                            : t('tiers.chooseHere')}
+                        </option>
+                      )}
+                      {candidates.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {candidates.length > 0 && !auto && !pick && (
+                  <p className="note" data-testid="semantic-no-auto">
+                    {t('ks.semNoAuto', { provider: name })}
+                  </p>
+                )}
+                {settled && candidates.length === 0 && !unread && (
+                  <p className="note" data-testid="semantic-no-model">
+                    {t('ks.semNoModel', { provider: name })}
+                  </p>
+                )}
+                {settled && unread && (
+                  <div className="fields" data-testid="semantic-unread">
+                    <p className="note">{t('ks.semUnread', { provider: name })}</p>
+                    <div className="prow__actions">
+                      <button type="button" className="btn" onClick={() => void models.refresh()}>
+                        {t('tiers.refresh')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : null
+          }
+          {...(deviceOffered
+            ? {
+                device: {
+                  // Only a model that is here is the one shown (off) or switched to (on).
+                  model: onDevice && (deviceReady || on) ? deviceModel : undefined,
+                  modelLabel: t('ks.semModel'),
+                  source: deviceSource,
+                  onPick: (id: string) => {
+                    const m = deviceEmbeddingModelOf(id)
+                    if (on) choose({ provider: 'device', model: m })
+                    else semantic.onProvider('device', m)
+                  },
+                  modelTestId: 'semantic-device-model',
+                },
+              }
+            : {})}
+          note={(shown) =>
+            shown !== 'device' ? null : onDevice && deviceReady ? (
+              <p className="note" data-testid="semantic-sends" data-engine="device">
+                {t('od.semNote', { model: deviceLabel })}
+              </p>
+            ) : (
+              <p className="muted small" data-testid="semantic-device-first">
+                {t('pick.deviceLead')}
+              </p>
+            )
+          }
+        />
       )}
       {!unable && provider && pick && !draft && (
         <p className="note" data-testid="semantic-sends">

@@ -764,6 +764,27 @@ const pt: Catalog = {
   'ks.semOffDevice':
     'A pesquisa por significado desligou-se sozinha: o modelo dela não está neste dispositivo - foi apagado, o navegador limpou-o ou este é outro dispositivo (uma cópia de segurança não o leva). Nada foi enviado a um fornecedor e os vetores foram apagados. Transfira o modelo de novo para a voltar a ligar.',
   'od.title': 'Neste dispositivo',
+  'pick.model': 'Modelo',
+  'pick.choose': 'Escolha um modelo…',
+  'pick.checking': 'A verificar…',
+  'pick.downloaded': 'Transferido',
+  'pick.download': 'Transferir · {size}',
+  'pick.downloading': 'A transferir {percent}%',
+  'pick.needsDownload': 'Precisa de ser transferido · {size}',
+  'pick.unavailable': 'Indisponível neste dispositivo: {reason}',
+  'pick.why.noWebgpu': 'sem WebGPU',
+  'pick.why.noF16': 'sem shader-f16',
+  'pick.why.memory': 'memória insuficiente',
+  'pick.why.memoryUnknown': 'o navegador não indica a sua memória',
+  'pick.why.unsupported': 'este navegador não o consegue executar',
+  'pick.why.notChat': 'não é adequado para o chat',
+  'pick.redownload': 'Transferir novamente · {size}',
+  'pick.needsNote':
+    '{model} já não está neste dispositivo (eliminado ou apagado pelo navegador). Nada mais é usado em vez dele: transfira-o novamente ou escolha outro.',
+  'pick.manage': 'Gerir transferências',
+  'pick.keep': 'Manter a escolha atual',
+  'pick.deviceLead':
+    'Os modelos neste dispositivo são gratuitos, e aquilo com que trabalham fica aqui. Um modelo ainda não transferido mostra primeiro o tamanho, a licença e a origem, e é escolhido quando a transferência termina.',
   'od.unsupported': 'Este navegador não consegue executar modelos no dispositivo.',
   'od.tooBig':
     'Este modelo é grande demais para este dispositivo: o navegador fecharia o separador enquanto corre. Escolha um mais pequeno ou um fornecedor.',

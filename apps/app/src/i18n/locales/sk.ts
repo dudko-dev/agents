@@ -755,6 +755,27 @@ const sk: Catalog = {
   'ks.semOffDevice':
     'Hľadanie podľa významu sa samo vyplo: jeho model nie je v tomto zariadení - bol vymazaný, prehliadač ho odstránil alebo je to iné zariadenie (záloha ho neprenáša). Poskytovateľovi sa nič neposlalo a vektory boli vymazané. Stiahnite model znova, aby ste ho zapli.',
   'od.title': 'V tomto zariadení',
+  'pick.model': 'Model',
+  'pick.choose': 'Vyberte model…',
+  'pick.checking': 'Kontroluje sa…',
+  'pick.downloaded': 'Stiahnuté',
+  'pick.download': 'Stiahnuť · {size}',
+  'pick.downloading': 'Sťahuje sa {percent} %',
+  'pick.needsDownload': 'Treba stiahnuť · {size}',
+  'pick.unavailable': 'Na tomto zariadení nie je dostupný: {reason}',
+  'pick.why.noWebgpu': 'chýba WebGPU',
+  'pick.why.noF16': 'chýba shader-f16',
+  'pick.why.memory': 'príliš málo pamäte',
+  'pick.why.memoryUnknown': 'prehliadač neuvádza svoju pamäť',
+  'pick.why.unsupported': 'tento prehliadač ho nedokáže spustiť',
+  'pick.why.notChat': 'nie je vhodný na chat',
+  'pick.redownload': 'Stiahnuť znova · {size}',
+  'pick.needsNote':
+    '{model} už na tomto zariadení nie je (odstránený alebo vymazaný prehliadačom). Nič iné sa namiesto neho nepoužije: stiahnite ho znova alebo vyberte iný.',
+  'pick.manage': 'Spravovať stiahnuté',
+  'pick.keep': 'Ponechať súčasnú voľbu',
+  'pick.deviceLead':
+    'Modely na tomto zariadení sú zadarmo a to, s čím pracujú, zostáva tu. Model, ktorý ešte nie je stiahnutý, najprv ukáže svoju veľkosť, licenciu a zdroj a vyberie sa po dokončení sťahovania.',
   'od.unsupported': 'Tento prehliadač nedokáže spúšťať modely v zariadení.',
   'od.tooBig':
     'Tento model je pre toto zariadenie príliš veľký: prehliadač by kartu počas behu zavrel. Vyberte menší alebo poskytovateľa.',

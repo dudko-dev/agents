@@ -744,6 +744,27 @@ const gn: Catalog = {
   'ks.semOffDevice':
     'Jeheka he’iséicha rupi oñembogue ijeheguiete: imodelo ndaipóri ko mba’e’okápe - oñembogue, kundahára omopotĩ térã kóva ambue mba’e’oka (peteĩ ñongatu jey ndogueraháiva chupe). Mba’eve noñemondói me’ẽhárape, ha umi vector oñemboguepaite. Emboguejy jey pe modelo emyendy jey hag̃ua.',
   'od.title': 'Ko mba’e’okápe',
+  'pick.model': 'Modelo',
+  'pick.choose': 'Eiporavo peteĩ modelo…',
+  'pick.checking': 'Ojehechajey…',
+  'pick.downloaded': 'Oñemboguejýma',
+  'pick.download': 'Emboguejy · {size}',
+  'pick.downloading': 'Oñemboguejyhína {percent}%',
+  'pick.needsDownload': "Oñemboguejyva'erã · {size}",
+  'pick.unavailable': "Ndaipóri ko mba'e'okuépe: {reason}",
+  'pick.why.noWebgpu': 'ndaipóri WebGPU',
+  'pick.why.noF16': 'ndaipóri shader-f16',
+  'pick.why.memory': "michĩeterei mandu'arenda",
+  'pick.why.memoryUnknown': "kundahára ndohechaukái imandu'arenda",
+  'pick.why.unsupported': 'ko kundahára ndaikatúi omoñepyrũ',
+  'pick.why.notChat': 'ndoikói ñemongetarã',
+  'pick.redownload': 'Emboguejy jey · {size}',
+  'pick.needsNote':
+    "{model} ndaiporivéima ko mba'e'okuépe (ojepe'a térã kundahára omopotĩ). Ndojeporúi ambue hendaguépe: emboguejy jey térã eiporavo ambue.",
+  'pick.manage': 'Emboguejypyre ñangareko',
+  'pick.keep': "Ejejoko eiporavokue ko'ag̃agua",
+  'pick.deviceLead':
+    "Umi modelo ko mba'e'okuépe ndovaléi mba'eve, ha umi mba'e omba'apóva hese opyta ko'ápe. Peteĩ modelo noñemboguejýiva gueteri ohechauka raẽ itamaño, ilicencia ha moõgui ou, ha ojeporavo oñemboguejy rire.",
   'od.unsupported': 'Ko kundahára ndaikatúi omomba’apo modelokuéra mba’e’okápe.',
   'od.tooBig':
     'Ko modelo tuichaiterei ko mba’e’okápe guarã: kundahára omboty’ta pe tendayke omba’apo aja. Eiporavo peteĩ michĩvéva térã peteĩ me’ẽhára.',

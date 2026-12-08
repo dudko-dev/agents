@@ -301,9 +301,9 @@ describe('the page', () => {
   })
   test('Settings → Voice: the picker lists the models on this device, the others to download below; the consent says the use restrictions', () => {
     const voice = src('ui/settings/VoiceSection.tsx')
-    assert.match(voice, /\{voice\.readModelsHere\.map\(\(id\) =>/)
-    // A hook per row: the list keyed by its ids (it changes when the WebGPU probe answers).
-    assert.match(voice, /<DeviceModel key=\{ttsOffered\.join\('\|'\)\} ids=\{ttsOffered\} \/>/)
+    // "Read by" is ONE picker: every voice model with its state, picked once it is here.
+    assert.match(voice, /useDeviceModelsSource\('speech', DEVICE_TTS_MODELS\)/)
+    assert.match(voice, /modelTestId: 'read-model'/)
     const ui = src('ui/settings/DeviceModel.tsx')
     assert.match(ui, /DEVICE_MODELS\[row\.model\.id\]\.useRestrictions && \(/)
     assert.match(ui, /'od\.ttsLicence'/)

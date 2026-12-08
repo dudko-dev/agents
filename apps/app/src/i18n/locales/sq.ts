@@ -749,6 +749,27 @@ const sq: Catalog = {
   'ks.semOffDevice':
     'Kërkimi sipas kuptimit u fik vetë: modeli i tij nuk është në këtë pajisje - u fshi, e pastroi shfletuesi ose kjo është një pajisje tjetër (kopja rezervë nuk e mbart). Asgjë nuk iu dërgua ndonjë ofruesi dhe vektorët u fshinë. Shkarkojeni përsëri modelin për ta ndezur.',
   'od.title': 'Në këtë pajisje',
+  'pick.model': 'Modeli',
+  'pick.choose': 'Zgjidhni një model…',
+  'pick.checking': 'Po kontrollohet…',
+  'pick.downloaded': 'Shkarkuar',
+  'pick.download': 'Shkarko · {size}',
+  'pick.downloading': 'Po shkarkohet {percent}%',
+  'pick.needsDownload': 'Duhet shkarkuar · {size}',
+  'pick.unavailable': 'Nuk është i disponueshëm në këtë pajisje: {reason}',
+  'pick.why.noWebgpu': 'pa WebGPU',
+  'pick.why.noF16': 'pa shader-f16',
+  'pick.why.memory': 'shumë pak memorie',
+  'pick.why.memoryUnknown': 'shfletuesi nuk e tregon memorien e tij',
+  'pick.why.unsupported': 'ky shfletues nuk mund ta ekzekutojë',
+  'pick.why.notChat': 'nuk është i përshtatshëm për bisedë',
+  'pick.redownload': 'Shkarko përsëri · {size}',
+  'pick.needsNote':
+    '{model} nuk është më në këtë pajisje (fshirë ose pastruar nga shfletuesi). Asgjë tjetër nuk përdoret në vend të tij: shkarkojeni përsëri ose zgjidhni një tjetër.',
+  'pick.manage': 'Menaxho shkarkimet',
+  'pick.keep': 'Mbaj zgjedhjen aktuale',
+  'pick.deviceLead':
+    'Modelet në këtë pajisje janë falas, dhe ajo me të cilën punojnë mbetet këtu. Një model që ende nuk është shkarkuar tregon së pari madhësinë, licencën dhe burimin, dhe zgjidhet sapo të përfundojë shkarkimi.',
   'od.unsupported': 'Ky shfletues nuk mund të ekzekutojë modele në pajisje.',
   'od.tooBig':
     'Ky model është shumë i madh për këtë pajisje: shfletuesi do ta mbyllte skedën ndërsa punon. Zgjidhni një më të vogël ose një ofrues.',

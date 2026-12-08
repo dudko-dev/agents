@@ -756,6 +756,27 @@ const pl: Catalog = {
   'ks.semOffDevice':
     'Wyszukiwanie według znaczenia wyłączyło się samo: jego modelu nie ma na tym urządzeniu - usunięto go, przeglądarka go wyczyściła albo to inne urządzenie (kopia zapasowa go nie przenosi). Nic nie zostało wysłane do dostawcy, a wektory usunięto. Pobierz model ponownie, aby je włączyć.',
   'od.title': 'Na tym urządzeniu',
+  'pick.model': 'Model',
+  'pick.choose': 'Wybierz model…',
+  'pick.checking': 'Sprawdzanie…',
+  'pick.downloaded': 'Pobrano',
+  'pick.download': 'Pobierz · {size}',
+  'pick.downloading': 'Pobieranie {percent}%',
+  'pick.needsDownload': 'Wymaga pobrania · {size}',
+  'pick.unavailable': 'Niedostępny na tym urządzeniu: {reason}',
+  'pick.why.noWebgpu': 'brak WebGPU',
+  'pick.why.noF16': 'brak shader-f16',
+  'pick.why.memory': 'za mało pamięci',
+  'pick.why.memoryUnknown': 'przeglądarka nie podaje swojej pamięci',
+  'pick.why.unsupported': 'ta przeglądarka nie może go uruchomić',
+  'pick.why.notChat': 'nie nadaje się do czatu',
+  'pick.redownload': 'Pobierz ponownie · {size}',
+  'pick.needsNote':
+    '{model} nie ma już na tym urządzeniu (usunięty lub wyczyszczony przez przeglądarkę). Nic innego nie jest używane w zamian: pobierz go ponownie albo wybierz inny.',
+  'pick.manage': 'Zarządzaj pobranymi',
+  'pick.keep': 'Zachowaj obecny wybór',
+  'pick.deviceLead':
+    'Modele na tym urządzeniu są bezpłatne, a to, na czym pracują, zostaje tutaj. Model, który nie jest jeszcze pobrany, najpierw pokazuje rozmiar, licencję i źródło, a zostaje wybrany po zakończeniu pobierania.',
   'od.unsupported': 'Ta przeglądarka nie może uruchamiać modeli na urządzeniu.',
   'od.tooBig':
     'Ten model jest za duży dla tego urządzenia: przeglądarka zamknęłaby kartę podczas jego działania. Wybierz mniejszy albo dostawcę.',

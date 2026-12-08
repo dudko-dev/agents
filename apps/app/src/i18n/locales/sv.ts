@@ -752,6 +752,27 @@ const sv: Catalog = {
   'ks.semOffDevice':
     'Sökning efter betydelse stängde av sig själv: dess modell finns inte på den här enheten - raderad, rensad av webbläsaren, eller så är det här en annan enhet (en säkerhetskopia tar inte med den). Inget skickades till en leverantör, och vektorerna raderades. Hämta modellen igen för att slå på den.',
   'od.title': 'På den här enheten',
+  'pick.model': 'Modell',
+  'pick.choose': 'Välj en modell…',
+  'pick.checking': 'Kontrollerar…',
+  'pick.downloaded': 'Nedladdad',
+  'pick.download': 'Ladda ned · {size}',
+  'pick.downloading': 'Laddar ned {percent} %',
+  'pick.needsDownload': 'Behöver laddas ned · {size}',
+  'pick.unavailable': 'Inte tillgänglig på den här enheten: {reason}',
+  'pick.why.noWebgpu': 'ingen WebGPU',
+  'pick.why.noF16': 'ingen shader-f16',
+  'pick.why.memory': 'för lite minne',
+  'pick.why.memoryUnknown': 'webbläsaren anger inte sitt minne',
+  'pick.why.unsupported': 'den här webbläsaren kan inte köra den',
+  'pick.why.notChat': 'inte lämplig för chatt',
+  'pick.redownload': 'Ladda ned igen · {size}',
+  'pick.needsNote':
+    '{model} finns inte längre på den här enheten (raderad eller rensad av webbläsaren). Inget annat används i stället: ladda ned den igen eller välj en annan.',
+  'pick.manage': 'Hantera nedladdningar',
+  'pick.keep': 'Behåll nuvarande val',
+  'pick.deviceLead':
+    'Modeller på den här enheten är gratis, och det de arbetar med stannar här. En modell som inte är nedladdad ännu visar först storlek, licens och källa och väljs när nedladdningen är klar.',
   'od.unsupported': 'Den här webbläsaren kan inte köra modeller på enheten.',
   'od.tooBig':
     'Den här modellen är för stor för den här enheten: webbläsaren skulle stänga fliken medan den körs. Välj en mindre, eller en leverantör.',

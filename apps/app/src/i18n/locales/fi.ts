@@ -751,6 +751,27 @@ const fi: Catalog = {
   'ks.semOffDevice':
     'Merkityshaku kytkeytyi itse pois: sen malli ei ole tällä laitteella - poistettu, selaimen tyhjentämä, tai tämä on toinen laite (varmuuskopio ei sisällä sitä). Tarjoajalle ei lähetetty mitään, ja vektorit poistettiin. Lataa malli uudelleen kytkeäksesi sen päälle.',
   'od.title': 'Tällä laitteella',
+  'pick.model': 'Malli',
+  'pick.choose': 'Valitse malli…',
+  'pick.checking': 'Tarkistetaan…',
+  'pick.downloaded': 'Ladattu',
+  'pick.download': 'Lataa · {size}',
+  'pick.downloading': 'Ladataan {percent} %',
+  'pick.needsDownload': 'Pitää ladata · {size}',
+  'pick.unavailable': 'Ei käytettävissä tällä laitteella: {reason}',
+  'pick.why.noWebgpu': 'ei WebGPU:ta',
+  'pick.why.noF16': 'ei shader-f16:ta',
+  'pick.why.memory': 'liian vähän muistia',
+  'pick.why.memoryUnknown': 'selain ei kerro muistiaan',
+  'pick.why.unsupported': 'tämä selain ei voi ajaa sitä',
+  'pick.why.notChat': 'ei sovellu keskusteluun',
+  'pick.redownload': 'Lataa uudelleen · {size}',
+  'pick.needsNote':
+    '{model} ei ole enää tällä laitteella (poistettu tai selaimen tyhjentämä). Mitään muuta ei käytetä sen sijaan: lataa se uudelleen tai valitse toinen.',
+  'pick.manage': 'Hallitse latauksia',
+  'pick.keep': 'Pidä nykyinen valinta',
+  'pick.deviceLead':
+    'Tämän laitteen mallit ovat ilmaisia, ja se, mitä ne käsittelevät, pysyy täällä. Malli, jota ei ole vielä ladattu, näyttää ensin kokonsa, lisenssinsä ja lähteensä, ja se valitaan, kun lataus on valmis.',
   'od.unsupported': 'Tämä selain ei pysty ajamaan malleja laitteella.',
   'od.tooBig':
     'Tämä malli on liian suuri tälle laitteelle: selain sulkisi välilehden mallin ollessa käynnissä. Valitse pienempi tai palveluntarjoaja.',

@@ -43,8 +43,8 @@ const BackupSection = lazy(() => import('./settings/BackupSection.tsx'))
 const VoiceSection = lazy(() => import('./settings/VoiceSection.tsx'))
 /** Memory brings the core's credential scan and token estimate: a chunk of its own. */
 const MemorySection = lazy(() => import('./settings/MemorySection.tsx'))
-/** Pictures on this device bring the React package's model list (in the chat's chunk): lazy too. */
-const ImagesOnDevice = lazy(() => import('./settings/ImagesOnDevice.tsx'))
+/** Images' picker brings the React package's model list (in the chat's chunk): lazy too. */
+const ImagesPicker = lazy(() => import('./settings/ImagesOnDevice.tsx'))
 
 export { SETTINGS_TABS, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 
@@ -300,9 +300,9 @@ export interface ImageDeviceSettings {
   chosen: boolean
   /** Which model of pictures on this device is chosen (`settings.deviceImageModel`). */
   model: DeviceModelId
-  /** Choose another (Settings → Images, `image-device-model`). */
-  onModel: (id: DeviceModelId) => void
-  /** Its model when it can run now (downloaded, a WebGPU adapter): only then is it offered. */
+  /** A model of pictures on this device becomes the maker - only one that is here (the picker). */
+  onPick: (id: DeviceModelId) => void
+  /** Its model when it can run now (downloaded, a WebGPU adapter). */
   ready: DeviceModelId | undefined
   /** It makes the pictures now (`resolveImageSource`). */
   inUse: boolean
@@ -319,7 +319,7 @@ const ImagesSection = ({
   connected: ProviderId[]
   /** The provider in use (resolved: the person's choice, or the first that can), or none. */
   provider: ProviderId | undefined
-  onProvider: (id: ProviderId | 'device' | undefined) => void
+  onProvider: (id: ProviderId | undefined) => void
   device: ImageDeviceSettings
   /** When the person asks for a picture: ask, always generate, always draw. */
   pictures: PictureChoice
@@ -334,11 +334,9 @@ const ImagesSection = ({
   // What the app would pick by itself (the "Automatic" choice names it).
   const auto =
     provider && models.record ? pickImageModel(provider, models.record.listing.models) : undefined
-  // "On this device" is offered only while its model can run here - or while it is the person's
-  // choice (then the select says so, and the part below says why nothing is made).
-  const offerDevice = device.ready !== undefined || device.chosen
-  const deviceModel = device.ready ?? (device.chosen ? device.model : undefined)
-  const value = device.inUse || (device.chosen && !provider) ? 'device' : (provider ?? '')
+  // "On this device" is a provider of the picker wherever this build runs models on the device.
+  const deviceOffered = deviceModelsBuilt()
+  const value = device.inUse || device.chosen ? 'device' : (provider ?? '')
   // Who makes the pictures decides what the words say about money: a provider's key, the
   // person's own server, or this device (free).
   const maker = mediaMakerOf(value)
@@ -346,6 +344,64 @@ const ImagesSection = ({
     server: provider ? PROVIDERS[provider].label : '',
     model: DEVICE_MODELS[device.ready ?? device.model].label,
   })
+  // The provider's own image model, attached under it (only for the provider in use).
+  const providerModel = (shown: string) =>
+    shown && shown === provider ? (
+      <>
+        {pick && auto && (
+          <label className="field capick__attached">
+            <span className="field__label">{t('img.model')}</span>
+            <select
+              className="select"
+              data-testid="image-model"
+              value={pick.chosen ? pick.model.id : ''}
+              onChange={(e) => void models.setImageModel(e.target.value || undefined)}
+            >
+              <option value="">{t('img.auto', { model: auto.model.label })}</option>
+              {models.images.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {models.loaded && !models.refreshing && !pick && (
+          <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
+        )}
+        {/* What leaves with a picture of the person: their own picture, to this provider. */}
+        {pick && (
+          <p className="muted small" data-testid="image-references">
+            {imagesTakeReferences(provider, pick.model)
+              ? t('img.references', { provider: PROVIDERS[provider].label })
+              : t('img.noReferences')}
+          </p>
+        )}
+      </>
+    ) : null
+  const choices = ((provider && pick && value !== 'device') || device.inUse) && (
+    // Only with an image model: without one the assistant always draws.
+    <fieldset className="field choice" data-testid="image-pictures">
+      <legend>{t('img.pictures')}</legend>
+      <div className="choice__options">
+        {PICTURE_CHOICES.map((choice) => (
+          <label key={choice} className="choice__option">
+            <input
+              type="radio"
+              name="image-pictures"
+              value={choice}
+              checked={pictures === choice}
+              onChange={() => onPictures(choice)}
+            />
+            <span>{t(PICTURE_LABEL[choice])}</span>
+          </label>
+        ))}
+      </div>
+      <p className="muted small" data-testid="image-ask-note">
+        {t(IMAGE_ASK_NOTE[maker ?? 'provider'])}
+      </p>
+    </fieldset>
+  )
   return (
     <section className="settings__section" aria-labelledby="set-images">
       <h2 id="set-images" className="section-title">
@@ -354,97 +410,27 @@ const ImagesSection = ({
       <p className="muted" data-testid="image-lead" data-maker={maker ?? 'off'}>
         {lead}
       </p>
-      {able.length === 0 && !offerDevice ? (
-        <p className="note">{t('img.none')}</p>
-      ) : (
-        <div className="fields">
-          <label className="field">
-            <span className="field__label">{t('chat.provider')}</span>
-            <select
-              className="select"
-              data-testid="image-provider"
-              value={value}
-              onChange={(e) =>
-                onProvider((e.target.value || undefined) as ProviderId | 'device' | undefined)
-              }
-            >
-              <option value="">{t('img.off')}</option>
-              {able.map((id) => (
-                <option key={id} value={id}>
-                  {PROVIDERS[id].label}
-                </option>
-              ))}
-              {offerDevice && deviceModel && (
-                <option value="device">
-                  {`${t('od.title')} · ${DEVICE_MODELS[deviceModel].label}`}
-                </option>
-              )}
-            </select>
-          </label>
-          {provider && pick && auto && (
-            <label className="field">
-              <span className="field__label">{t('img.model')}</span>
-              <select
-                className="select"
-                data-testid="image-model"
-                value={pick.chosen ? pick.model.id : ''}
-                onChange={(e) => void models.setImageModel(e.target.value || undefined)}
-              >
-                <option value="">{t('img.auto', { model: auto.model.label })}</option>
-                {models.images.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label === m.id ? m.id : `${m.label} · ${m.id}`}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {provider && models.loaded && !models.refreshing && !pick && (
-            <p className="note">{t('img.noModel', { provider: PROVIDERS[provider].label })}</p>
-          )}
-          {/* What leaves with a picture of the person: their own picture, to this provider. */}
-          {provider && pick && (
-            <p className="muted small" data-testid="image-references">
-              {imagesTakeReferences(provider, pick.model)
-                ? t('img.references', { provider: PROVIDERS[provider].label })
-                : t('img.noReferences')}
-            </p>
-          )}
-          {/* Only with an image model: without one the assistant always draws. */}
-          {((provider && pick) || device.inUse) && (
-            <fieldset className="field choice" data-testid="image-pictures">
-              <legend>{t('img.pictures')}</legend>
-              <div className="choice__options">
-                {PICTURE_CHOICES.map((choice) => (
-                  <label key={choice} className="choice__option">
-                    <input
-                      type="radio"
-                      name="image-pictures"
-                      value={choice}
-                      checked={pictures === choice}
-                      onChange={() => onPictures(choice)}
-                    />
-                    <span>{t(PICTURE_LABEL[choice])}</span>
-                  </label>
-                ))}
-              </div>
-              <p className="muted small" data-testid="image-ask-note">
-                {t(IMAGE_ASK_NOTE[maker ?? 'provider'])}
-              </p>
-            </fieldset>
-          )}
-        </div>
-      )}
-      {/* The models of pictures on this device: the choice, the download and what it does
-          (lazy). Only in a build that runs models on this device. */}
-      {deviceModelsBuilt() && (
+      {able.length === 0 && !deviceOffered && <p className="note">{t('img.none')}</p>}
+      {(able.length > 0 || deviceOffered) && (
+        // ONE picker: off, the providers that make pictures, and "On this device" with its models
+        // and their state (lazy: the React package's model list is in the chat's chunk).
         <Suspense fallback={null}>
-          <ImagesOnDevice
+          <ImagesPicker
+            options={[
+              { value: '', label: t('img.off') },
+              ...able.map((id) => ({ value: id, label: PROVIDERS[id].label })),
+            ]}
+            value={value}
+            onProvider={(v) => onProvider((v || undefined) as ProviderId | undefined)}
+            providerModel={providerModel}
             chosen={device.chosen}
             inUse={device.inUse}
             model={device.model}
-            onModel={device.onModel}
-          />
+            onPick={device.onPick}
+            device={deviceOffered}
+          >
+            {choices}
+          </ImagesPicker>
         </Suspense>
       )}
     </section>
@@ -726,7 +712,7 @@ export const SettingsScreen = ({
   connected: ProviderId[]
   operator: ProviderId | undefined
   imageProvider: ProviderId | undefined
-  onImageProvider: (id: ProviderId | 'device' | undefined) => void
+  onImageProvider: (id: ProviderId | undefined) => void
   /** The model of pictures on this device: chosen, able to run, in use. */
   imageDevice: ImageDeviceSettings
   pictures: PictureChoice

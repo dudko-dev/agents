@@ -772,6 +772,27 @@ const fr: Catalog = {
   'ks.semOffDevice':
     'La recherche par le sens s’est désactivée d’elle-même : son modèle n’est pas sur cet appareil - supprimé, effacé par le navigateur, ou c’est un autre appareil (une sauvegarde ne le contient pas). Rien n’a été envoyé à un fournisseur, et les vecteurs ont été supprimés. Téléchargez de nouveau le modèle pour la réactiver.',
   'od.title': 'Sur cet appareil',
+  'pick.model': 'Modèle',
+  'pick.choose': 'Choisissez un modèle…',
+  'pick.checking': 'Vérification…',
+  'pick.downloaded': 'Téléchargé',
+  'pick.download': 'Télécharger · {size}',
+  'pick.downloading': 'Téléchargement {percent} %',
+  'pick.needsDownload': 'À télécharger · {size}',
+  'pick.unavailable': 'Indisponible sur cet appareil : {reason}',
+  'pick.why.noWebgpu': 'pas de WebGPU',
+  'pick.why.noF16': 'pas de shader-f16',
+  'pick.why.memory': 'trop peu de mémoire',
+  'pick.why.memoryUnknown': 'le navigateur n’indique pas sa mémoire',
+  'pick.why.unsupported': 'ce navigateur ne peut pas l’exécuter',
+  'pick.why.notChat': 'inadapté au chat',
+  'pick.redownload': 'Télécharger à nouveau · {size}',
+  'pick.needsNote':
+    '{model} n’est plus sur cet appareil (supprimé, ou effacé par le navigateur). Rien d’autre n’est utilisé à sa place : téléchargez-le à nouveau ou choisissez-en un autre.',
+  'pick.manage': 'Gérer les téléchargements',
+  'pick.keep': 'Garder le choix actuel',
+  'pick.deviceLead':
+    'Les modèles sur cet appareil sont gratuits, et ce sur quoi ils travaillent reste ici. Un modèle pas encore téléchargé indique d’abord sa taille, sa licence et sa source, et il est choisi une fois le téléchargement terminé.',
   'od.unsupported': 'Ce navigateur ne peut pas exécuter de modèles sur l’appareil.',
   'od.tooBig':
     'Ce modèle est trop gros pour cet appareil : le navigateur fermerait l’onglet pendant qu’il tourne. Choisissez-en un plus petit, ou un fournisseur.',

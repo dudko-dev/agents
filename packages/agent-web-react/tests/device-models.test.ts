@@ -223,15 +223,19 @@ test('guard: onDownload only from the consent’s confirm, onDelete only from th
     src,
     /data-testid="device-download"\s+onClick=\{\(e\) => ask\(row, e\.currentTarget\)\}/,
   )
-  assert.doesNotMatch(src, /useEffect/, 'nothing runs by itself')
+  // Nothing runs by itself: the one effect only OPENS a consent a host's picker asked for
+  // (`consentFor`) - the question, never the download.
+  assert.equal(src.match(/useEffect\(/g)?.length, 1, 'one effect')
+  const effect = src.slice(src.indexOf('useEffect(() =>'), src.indexOf('}, [consentFor'))
+  assert.doesNotMatch(effect, /onDownload|onDelete|onStop/)
   // The consent is ONE piece of markup (`consentOf`): drawn in the row (inline) or in the dialog -
   // the dialog holds nothing else, so its confirm is that same one caller of onDownload.
   assert.equal(src.match(/\{asking && consentOf\(asking\)\}/g)?.length, 1)
   assert.match(src, /<dialog[^>]*>[\s\S]*?\{consentOf\(consent\)\}\s*<\/dialog>/)
   assert.equal(src.match(/consentOf\(/g)?.length, 2, 'drawn in two places')
   assert.equal(src.match(/const consentOf = /g)?.length, 1, 'one markup')
-  // Esc on the dialog only closes it.
-  assert.match(src, /onCancel=\{\(e\) => \{[\s\S]{0,120}e\.preventDefault\(\)\s+close\(\)\s+\}\}/)
+  // Esc on the dialog only closes it (and tells the host the answer was no).
+  assert.match(src, /onCancel=\{\(e\) => \{[\s\S]{0,120}e\.preventDefault\(\)\s+cancel\(\)\s+\}\}/)
 })
 
 test('consent "dialog": nothing of the consent in the rows; Download still only opens it', () => {
@@ -292,4 +296,27 @@ test('a row’s own consent note (the host’s words) is data, and its text', ()
     src,
     /m\.consentNote \? <p data-testid="device-consent-note">\{m\.consentNote\}<\/p>/,
   )
+})
+
+// A host's picker asks for a model's consent (the person chose a model that is not on the device):
+// the same consent opens at once - and still downloads nothing; a model on the device, or one that
+// cannot be downloaded, opens none. Cancel tells the host.
+test('consentFor: the consent opens without Download pressed, and downloads nothing', () => {
+  const { out, calls } = html({ consentFor: 'qwen' })
+  const row = rowOf(out, 'qwen')
+  assert.match(row, /data-testid="device-consent"/)
+  assert.match(row, /data-testid="device-consent-ok"/)
+  assert.deepEqual(calls, [], 'opening the question is not a yes')
+  for (const id of ['big', 'missing-id']) {
+    assert.doesNotMatch(html({ consentFor: id }).out, /data-testid="device-consent"/, id)
+  }
+  const ready = html({ consentFor: 'qwen', statuses: { qwen: { phase: 'ready' } } })
+  assert.doesNotMatch(ready.out, /data-testid="device-consent"/, 'on the device: nothing to ask')
+})
+
+test('guard: onConsentCancel only from the consent’s Cancel and the dialog’s Esc', () => {
+  const src = readFileSync(new URL('../src/components/DeviceModels.tsx', import.meta.url), 'utf8')
+  assert.equal(src.match(/\bonConsentCancel\?\.\(/g)?.length, 1, 'one call, in `cancel`')
+  assert.equal(src.match(/\bcancel\(\)/g)?.length, 1, 'Esc calls it')
+  assert.match(src, /data-awr-cancel="" onClick=\{cancel\}/)
 })
