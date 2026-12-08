@@ -1,3 +1,9 @@
+# 1.4.0 / 2026-12-08
+
+### :bug: Fixes
+- Changing `lang` keeps the chat that is drawn and swaps its words when the language arrives, instead of drawing nothing and losing the agent's run and conversation (#349)
+- On `@dudko.dev/agent-web-ui` 1.4.0: the new tokens and the glass fixes (#349, #350)
+
 # 1.3.0 / 2026-12-07
 
 ### :tada: Enhancements
