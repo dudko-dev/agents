@@ -209,19 +209,27 @@ const render = async (page: Page, name: string, selector: string) => {
   await page.setViewportSize({ width: 1280, height: 900 })
 }
 
-/** Download FLUX (stand-ins) through Settings → Images' consent card, Settings left on Google. */
-const downloadFlux = async (page: Page) => {
+/**
+ * Download a model on this device through Settings → Images' picker (its consent at the picker),
+ * then put Settings back on Google: the model is on the device but NOT the Settings choice.
+ */
+const downloadOnDevice = async (page: Page, id: string, timeout = 5_000) => {
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Images' }).click()
-  const part = page.getByTestId('image-device')
-  await part.getByTestId('image-device-model').selectOption(FLUX)
-  const card = part.getByTestId(`device-model-${FLUX}`)
-  await card.getByTestId('device-download').click()
-  await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
-  await expect(page.getByTestId('image-provider')).toHaveValue('google')
+  const provider = page.getByTestId('image-provider')
+  await expect(provider).toHaveValue('google')
+  await provider.selectOption('device')
+  const model = page.getByTestId('image-device-model')
+  await model.selectOption(id)
+  await page.getByTestId('image-pending').getByTestId('device-consent-ok').click()
+  await expect(page.getByTestId('image-pending')).toHaveCount(0, { timeout })
+  await expect(model).toHaveValue(id)
+  await provider.selectOption('google')
+  await expect(provider).toHaveValue('google')
   await page.getByRole('button', { name: 'Back to the chat' }).click()
 }
+
+const downloadFlux = (page: Page) => downloadOnDevice(page, FLUX)
 
 test('"через flux" with FLUX downloaded: generate_image goes to the device, Google is never asked for a picture', async ({
   page,
@@ -342,15 +350,8 @@ test('"на этом устройстве" with a model downloaded but not chose
     const gemini = await mockGemini(page, script)
     await connectGoogle(page)
     await page.getByRole('button', { name: 'Start chatting' }).click()
-    await page.getByRole('button', { name: 'Settings' }).click()
-    await page.getByRole('tab', { name: 'Images' }).click()
-    const card = page.getByTestId(`device-model-${JANUS}`)
-    await card.getByTestId('device-download').click()
-    await card.getByTestId('device-consent-ok').click()
-    await expect(card.getByTestId('device-ready')).toBeVisible({ timeout: 60_000 })
-    // Settings stays on Google.
-    await expect(page.getByTestId('image-provider')).toHaveValue('google')
-    await page.getByRole('button', { name: 'Back to the chat' }).click()
+    // Downloaded through the picker, Settings back on Google.
+    await downloadOnDevice(page, JANUS, 60_000)
     await send(page, 'нарисуй слона на этом устройстве')
     const line = page.getByTestId('device-image-progress')
     await expect(line).toBeVisible({ timeout: 60_000 })
