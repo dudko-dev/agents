@@ -340,7 +340,7 @@ test('the decision fetch: the API origin only, POST only, no redirect', async ()
     const pinned = pinnedDecisionFetch('https://api.openai.com/v1')
     await pinned('https://api.openai.com/v1/decisions', { method: 'POST' })
     assert.equal(seen.length, 1)
-    assert.equal(seen[0][1]?.redirect, 'error')
+    assert.equal(seen[0]?.[1]?.redirect, 'error')
     await assert.rejects(pinned('https://evil.example/v1/decisions', { method: 'POST' }), /refused/)
     await assert.rejects(
       pinned('http://api.openai.com/v1/decisions', { method: 'POST' }),

@@ -60,7 +60,7 @@ test('decisionModel: a cloud one needs its provider key (the setup card says so)
 })
 
 test('decisionModel: your own server, read through logprobs, no key sent when there is none', async () => {
-  const seen: { path: string; auth?: string; body: string }[] = []
+  const seen: { path: string; auth?: string | undefined; body: string }[] = []
   const server = createServer((req, res) => {
     let body = ''
     req.on('data', (c) => (body += c))
