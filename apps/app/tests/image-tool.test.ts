@@ -149,6 +149,9 @@ describe('generate_image over the registry', () => {
     ledger.observe({ type: 'run.start', goal: 'картинку велика создай' })
     const out = await call({ prompt: 'an elephant', choice: 'default' })
     assert.deepEqual(built, [NANO])
+    // Left out: "default" - another model is refused, the default runs.
+    await assert.rejects(call({ prompt: 'an elephant', model: FLUX }), /not the model chosen/)
+    await call({ prompt: 'an elephant' })
     assert.match(String(out.say), /paid with the key's image quota/)
   })
 

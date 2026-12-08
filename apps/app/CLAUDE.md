@@ -211,7 +211,7 @@ its own.
   `tests/capabilities.test.ts` (each rule, with mutation checks in the PR).
   `generate_image` is the app's own tool of that name (`agent/image-tool.ts`' `createImageRouter`: a
   host tool wins over the core's), mounted with an image model of Settings: `model` (a registry id;
-  absent = the Settings default), `choice` (REQUIRED: whose choice it is) and `quote` (for
+  absent = the Settings default), `choice` (whose choice it is; left out = `default`, the most restrictive) and `quote` (for
   `user-named`); each call is decided by `decideUse` over the registry AS IT IS at the call and the
   run's ledger (`useAgent`'s `onEvent`), then run by the CORE's own media tool for that backend
   (`createMedia` per backend, built at its first use: its budget, checks, the file in `/media`, the

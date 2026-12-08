@@ -60,7 +60,7 @@ export const madeByOf = (b: Backend): MadeBy => ({
 export const IMAGE_ROUTER_DESCRIPTION =
   "Generate ONE image from a text prompt with an image model; the file is saved in the workspace folder /media and shown to the user, and you get back its path and which model made it (and whether it cost the key's quota). " +
   'model: the id of an image model from "Image models now" in the STATE; leave it out for the Settings default. ' +
-  'choice (required): whose choice the model is - "default" (the user did not ask for any model: the Settings default), "user-named" (the user asked for this model or kind in their own words, in any language: put those words, copied exactly from their message, in quote) or "user-picked" (the user picked it in your ask_user question). The call is checked against what the user really wrote and picked. ' +
+  'choice: whose choice the model is (left out: "default") - "default" (the user did not ask for any model: the Settings default), "user-named" (the user asked for this model or kind in their own words, in any language: put those words, copied exactly from their message, in quote) or "user-picked" (the user picked it in your ask_user question). The call is checked against what the user really wrote and picked. ' +
   'If the user asked for a model or a kind that is not available, the call is refused with what IS available: then tell them and ask with ask_user before using anything else. ' +
   'images (optional): paths of reference pictures in the workspace, for a model that takes them. ' +
   "A cloud model costs money each call and a run has a small budget of media calls: generate only what the user asked for. The prompt is sent to the model's service (a cloud provider, the user's server, or nobody for a model on this device)."
@@ -108,8 +108,11 @@ export const createImageRouter = (o: ImageRouterOptions): AgentTool => {
         ),
       choice: z
         .enum(USE_CHOICES as unknown as [UseChoice, ...UseChoice[]])
+        // Left out it is "default" - the most restrictive: only the Settings default runs. So a call
+        // that does not say whose choice it is can never reach another model, paid or free.
+        .optional()
         .describe(
-          'Whose choice the model is: "default", "user-named" (with quote) or "user-picked" (after ask_user)',
+          'Whose choice the model is: "default" (also when left out), "user-named" (with quote) or "user-picked" (after ask_user)',
         ),
       quote: z
         .string()
@@ -133,7 +136,7 @@ export const createImageRouter = (o: ImageRouterOptions): AgentTool => {
       const registry = o.registry()
       const decision = decideUse(registry, 'image', {
         ...(model !== undefined ? { requested: model } : {}),
-        choice,
+        choice: choice ?? 'default',
         ...(quote !== undefined ? { quote } : {}),
         said: o.ledger.said(),
         choices: o.ledger.choices(),
