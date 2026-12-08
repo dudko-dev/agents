@@ -511,7 +511,7 @@ Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
 
 ## What it does not do
 
-- **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`; a pipeline editor: `<dd-pipeline-editor>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
+- **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`; a pipeline editor: `<dd-pipeline-editor>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins"). Presets too: `<dd-agent-chat preset="paper" />` - a whole look (tokens, theme, skin) in one attribute, with your own `theme`, `skin` and `--awr-*` over it ([Presets](https://agent.dudko.dev/docs/styling/#presets)).
 - **No logic of its own.** What the agent does in a view is the controller's
   (`@dudko.dev/agent-web-ui/controller`); a fix or a feature there reaches React, the web component
   and this package at once.

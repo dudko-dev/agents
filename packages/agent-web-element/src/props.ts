@@ -5,7 +5,14 @@
  */
 
 /** The colour schemes the chat knows (`<AgentChat theme>`). */
-import type { AgentMotion, AgentSkin } from '@dudko.dev/agent-web-ui'
+import {
+  chatPresetIdOf,
+  chatPresetLook,
+  chatPresetOf,
+  type AgentMotion,
+  type AgentSkin,
+  type ChatPresetId,
+} from '@dudko.dev/agent-web-ui'
 
 export type ElementTheme = 'auto' | 'light' | 'dark'
 
@@ -291,6 +298,11 @@ export interface ElementInputs {
   motion?: AgentMotion
   /** The `skin` property, else the `skin` attribute, else `data-awr-skin`. */
   skin?: AgentSkin
+  /**
+   * The `preset` property, else the `preset` attribute: its tokens (`data-awr-preset`), and its
+   * theme and skin where `theme` / `skin` are not given.
+   */
+  preset?: ChatPresetId
   /** Markdown answers (default true). */
   markdown?: boolean
   /** `options` (only {@link CHAT_OPTION_KEYS} are read). */
@@ -317,7 +329,8 @@ export interface MarkdownRenderers<C, F> {
  *
  * - `title` and `placeholder` are text (the chat draws them as text nodes).
  * - `theme` is one of the three names; default `'auto'`. So is `motion` (`'auto'`, `'reduced'`,
- *   `'none'`), and `skin` a skin's name (default `'default'`).
+ *   `'none'`), and `skin` a skin's name (default `'default'`). A `preset` (a known id only) gives
+ *   its theme and skin where those are not given, and is passed on (`data-awr-preset`).
  * - Markdown is ON unless `markdown` is false: then answers are plain text, as `<AgentChat>`'s own
  *   default.
  * - `history` defaults to `true` (saved chats in IndexedDB), as a chat on a page is expected to
@@ -343,9 +356,13 @@ export const chatPropsOf = <C, F>(
   const dropped = options.dropped.map((key) => `options.${key}`)
 
   if (inputs.title !== undefined) props.title = inputs.title
-  props.theme = inputs.theme ?? 'auto'
+  // A preset: its id on the chat, its theme and skin under the page's own.
+  const preset = chatPresetIdOf(inputs.preset)
+  const look = chatPresetLook(preset ? chatPresetOf(preset) : undefined, inputs)
+  if (preset) props.preset = preset
+  props.theme = look.theme
   props.motion = inputs.motion ?? 'auto'
-  props.skin = inputs.skin ?? 'default'
+  props.skin = look.skin
   if (inputs.markdown !== false) {
     props.renderContent = markdown.renderContent
     props.renderFileContent = markdown.renderFileContent

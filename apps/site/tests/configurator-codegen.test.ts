@@ -6,10 +6,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   FRAMEWORKS,
+  codeTokens,
   generate,
   previewTokens,
   tokensOf,
 } from '../src/scripts/configurator/codegen.ts'
+import { presetOf } from '../src/scripts/configurator/presets.ts'
 import {
   SITE_COLOURS,
   defaultState,
@@ -252,4 +254,83 @@ test('a label with a quote stays a valid string', () => {
     'react',
   )
   assert.match(code, /send: 'Don\\'t wait'/)
+})
+
+/** A preset applied as the Design tab does: its id, theme, skin and radius; no token of its own. */
+const withPreset = (id: string, change: (s: ConfigState) => void = () => {}): ConfigState =>
+  state((s) => {
+    const p = presetOf(id)!
+    Object.assign(s.design, {
+      preset: p.id,
+      theme: p.theme,
+      skin: p.skin,
+      radius: parseInt(p.tokens['--awr-radius'] ?? '12', 10),
+      tokens: {},
+    })
+    change(s)
+  })
+
+test('a preset: `preset="…"` in every framework, no token block, its theme and skin not repeated', () => {
+  const paper = withPreset('paper')
+  assert.deepEqual(codeTokens(paper), [])
+  const react = generate(paper, 'react')
+  assert.match(react, /\n\s+preset="paper"\n/)
+  assert.doesNotMatch(react, /--awr-|theme=|skin=/)
+  assert.match(react, /style=\{\{ height: 640 \}\}/)
+  const html = generate(paper, 'element')
+  assert.match(
+    html,
+    /<dd-agent-chat id="chat" chat-title="Assistant" preset="paper"><\/dd-agent-chat>/,
+  )
+  assert.match(html, /dd-agent-chat \{\n {4}height: 640px;\n {2}\}/)
+  assert.doesNotMatch(html, /--awr-/)
+  for (const id of ['vue', 'angular', 'svelte'] as const) {
+    const code = generate(paper, id)
+    assert.match(code, /preset="paper"/, id)
+    assert.doesNotMatch(code, /--awr-|theme="/, id)
+  }
+  const liquid = generate(withPreset('liquid'), 'element')
+  assert.match(liquid, /preset="liquid"/)
+  assert.doesNotMatch(liquid, /skin=|theme=|--awr-/)
+})
+
+test('a preset tweaked: only the tokens changed on top of it, and a theme or skin of its own', () => {
+  const s = withPreset('paper', (s) => {
+    s.design.accent = '#0a7f5a'
+    s.design.density = 'compact'
+    s.design.tokens['--awr-card-bg'] = '#f6efe3' // the preset's own value: nothing changed
+    s.design.tokens['--awr-border'] = '#cccccc'
+  })
+  assert.deepEqual(codeTokens(s), [
+    ['--awr-accent', '#0a7f5a'],
+    ['--awr-density', '0.75'],
+    ['--awr-border', '#cccccc'],
+  ])
+  const react = generate(s, 'react')
+  assert.match(react, /preset="paper"/)
+  assert.match(react, /'--awr-accent': '#0a7f5a'/)
+  assert.doesNotMatch(react, /--awr-bg|--awr-card-bg|--awr-radius/)
+  const html = generate(s, 'element')
+  assert.match(html, /--awr-border: #cccccc;/)
+  assert.doesNotMatch(html, /--awr-bg|--awr-card-bg/)
+  // A theme / skin other than the preset's is written; the preset's own is not.
+  const flipped = generate(
+    withPreset('paper', (s) => (s.design.theme = 'dark')),
+    'element',
+  )
+  assert.match(flipped, /preset="paper" theme="dark"/)
+  const plain = generate(
+    withPreset('liquid', (s) => (s.design.skin = 'default')),
+    'react',
+  )
+  assert.match(plain, /preset="liquid"\n\s+skin="default"/)
+  // A changed radius is a token on top.
+  assert.deepEqual(codeTokens(withPreset('paper', (s) => (s.design.radius = 4))), [
+    ['--awr-radius', '4px'],
+  ])
+})
+
+test('the preview with a preset: no site colours, the radius, and only the changes on top', () => {
+  const t = previewTokens(withPreset('graphite', (s) => (s.design.accent = '#ff0000')))
+  assert.deepEqual(t, { '--awr-radius': '14px', '--awr-accent': '#ff0000' })
 })

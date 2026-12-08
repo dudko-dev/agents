@@ -13,6 +13,7 @@ import {
   type Framework,
   type StageModel,
 } from './options.ts'
+import { presetOf, type Preset } from './presets.ts'
 
 const q = (s: string) => `'${s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
 const indent = (text: string, by: string) =>
@@ -191,8 +192,39 @@ export const tokensOf = (s: ConfigState): [string, string][] => {
   return t
 }
 
+/** The preset the look starts from, if any (`design.preset`). */
+const presetOfState = (s: ConfigState): Preset | undefined =>
+  s.design.preset ? presetOf(s.design.preset) : undefined
+
 /**
- * The tokens of the live preview: the code's (`tokensOf`), the radius always (the frame around the
+ * The tokens the code writes: with a preset, only those changed on top of it (the chat takes the
+ * rest from `preset`); without, every one the choices give (`tokensOf`).
+ */
+export const codeTokens = (s: ConfigState): [string, string][] => {
+  const preset = presetOfState(s)
+  const all = tokensOf(s)
+  return preset ? all.filter(([k, v]) => preset.tokens[k] !== v) : all
+}
+
+/** The theme and skin the code writes: with a preset, only where they differ from its own. */
+const lookAttrs = (s: ConfigState): { theme?: string; skin?: string; preset?: string } => {
+  const d = s.design
+  const preset = presetOfState(s)
+  if (!preset)
+    return {
+      ...(d.theme !== 'auto' ? { theme: d.theme } : {}),
+      ...(d.skin !== 'default' ? { skin: d.skin } : {}),
+    }
+  return {
+    preset: preset.id,
+    ...(d.theme !== preset.theme ? { theme: d.theme } : {}),
+    ...(d.skin !== preset.skin ? { skin: d.skin } : {}),
+  }
+}
+
+/**
+ * The tokens of the live preview: the code's (`codeTokens`: the preset itself is the element's
+ * `preset`), the radius always (the frame around the
  * chat follows it), and - in the dark theme of the standard skin, for what the person left
  * unchosen - the site's own colours, so the chat looks like the docs around it.
  */
@@ -205,7 +237,7 @@ export const previewTokens = (s: ConfigState): Record<string, string> => {
     out['--awr-fg'] = SITE_COLOURS.fg
   }
   out['--awr-radius'] = `${d.radius}px`
-  for (const [k, v] of tokensOf(s)) out[k] = v
+  for (const [k, v] of codeTokens(s)) out[k] = v
   return out
 }
 
@@ -263,8 +295,10 @@ const react = (s: ConfigState): string => {
     lines.push(`const labels = ${obj(pairs)}`)
   }
   const props: string[] = ['controller={agent}', `title=${JSON.stringify(d.title)}`]
-  if (d.theme !== 'auto') props.push(`theme=${JSON.stringify(d.theme)}`)
-  if (d.skin !== 'default') props.push(`skin=${JSON.stringify(d.skin)}`)
+  const look = lookAttrs(s)
+  if (look.preset) props.push(`preset=${JSON.stringify(look.preset)}`)
+  if (look.theme) props.push(`theme=${JSON.stringify(look.theme)}`)
+  if (look.skin) props.push(`skin=${JSON.stringify(look.skin)}`)
   if (lang || labels.length) props.push('labels={labels}')
   if (s.parts.history) props.push('history')
   if (s.parts.files) props.push('files={files}')
@@ -273,7 +307,7 @@ const react = (s: ConfigState): string => {
   if (!s.parts.composer) props.push('composer={false}')
   else if (composer.length)
     props.push(`composer={{ ${composer.map(([k, v]) => `${k}: ${v}`).join(', ')} }}`)
-  const style = tokensOf(s).map(([k, v]) => `${q(k)}: ${q(v)}`)
+  const style = codeTokens(s).map(([k, v]) => `${q(k)}: ${q(v)}`)
   style.push('height: 640')
   props.push(
     style.length > 1
@@ -302,8 +336,10 @@ const elementAttrs = (s: ConfigState): string[] => {
   const d = s.design
   const attrs: string[] = [`chat-title=${JSON.stringify(d.title)}`]
   if (d.lang !== 'en') attrs.push(`lang="${d.lang}"`)
-  if (d.theme !== 'auto') attrs.push(`theme="${d.theme}"`)
-  if (d.skin !== 'default') attrs.push(`skin="${d.skin}"`)
+  const look = lookAttrs(s)
+  if (look.preset) attrs.push(`preset="${look.preset}"`)
+  if (look.theme) attrs.push(`theme="${look.theme}"`)
+  if (look.skin) attrs.push(`skin="${look.skin}"`)
   return attrs
 }
 
@@ -323,7 +359,7 @@ const elementProps = (s: ConfigState): [string, string][] => {
 }
 
 const elementCss = (s: ConfigState, selector = 'dd-agent-chat'): string => {
-  const t = tokensOf(s)
+  const t = codeTokens(s)
   t.push(['height', '640px'])
   return `${selector} {\n${t.map(([k, v]) => `  ${k}: ${v};`).join('\n')}\n}`
 }

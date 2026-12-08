@@ -178,7 +178,10 @@ export interface ConfigState {
     title: string
     /** Every other token the Design tab set (`--awr-*` → value), over the quick choices above. */
     tokens: Record<string, string>
-    /** The preset last applied (its id), until something of the look changes; '' for none. */
+    /**
+     * The preset the look starts from (its id; '' for none): the chat's `preset`, under the
+     * choices and `tokens` made since - kept until another preset or a reset of the look.
+     */
     preset: string
   }
   agent: {

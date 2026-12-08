@@ -147,7 +147,7 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   default look must not change: nothing before the section names a skin. `glass`: a palette per
   scheme (`--awr-glass-*` only), one mapping rule (the chat's tokens from the palette) and the
   fallbacks (`@supports`, `prefers-reduced-transparency`, `prefers-contrast: more`,
-  `forced-colors`), which change only the mapping's tokens - a dark palette (two classes' weight)
+  `forced-colors`), which change only the mapping's tokens - a dark palette
   must never declare one. Guards: `tests/skin.test.ts` (contrast of every text over every fill
   over every part of the skin's own backdrop, the main surface's maximum opacity, the fallbacks, one layer of blur, never a
   `backdrop-filter` on the header / message box themselves - they hold fixed menus) each with a
@@ -156,7 +156,15 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   data, the ONE copy - the docs' configurator (`apps/site/src/scripts/configurator/presets.ts`
   re-exports them; its `tests/configurator-presets.test.ts` computes every contrast and holds
   `docs/styling.md`'s "Presets" equal) and the app's Settings → Appearance (Paper, High contrast)
-  read them. `tests/presets.test.ts`.
+  read them. `tests/presets.test.ts`. The components take one by its id (`<AgentChat preset>`,
+  `<dd-agent-chat preset>`): `ChatPresetId` / `CHAT_PRESET_IDS`, `chatPresetIdOf`, and
+  `chatPresetLook` - THE precedence rule (an explicit theme / skin over the preset's, then the
+  defaults; a guard, mutation-checked). The tokens are `styles.css`' "Presets" section, LAST in the
+  sheet between `awr-preset-tokens:start` / `:end`, one rule per preset on
+  `:where(.awr-chat, .awr-theme)[data-awr-preset='<id>']` (ONE attribute's weight: over every
+  token rule before it - which is why the glass dark palette's scheme part is `:where()` - and under
+  a host's `.awr-chat` rule after the sheet); `tests/presets.test.ts` holds the section equal to
+  `CHAT_PRESETS` and checks the weights. The element moves the block onto its host.
 - `src/device-models.ts` — "Models on this device"'s pure half: `deviceModelsView` (rows, what each
   offers - one download at a time, nothing offered for `too-big` / `unsupported`, an unread device
   `unknown` -, the totals, the 5 GB warning `DEVICE_MODELS_WARN_BYTES` = 5 GiB), `deviceModelConsent`

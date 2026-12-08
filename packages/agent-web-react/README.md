@@ -978,14 +978,18 @@ and [docs/chat.md](docs/chat.md#in-your-language).
 All components are optional and styled by `styles.css` (class-prefixed `awr-`,
 themeable via `--awr-*` custom properties, light + dark, or `theme`; soft motion built in,
 `motion="auto" | "reduced" | "none"` and the `--awr-motion-*` tokens; skins switched at run
-time: `skin="default" | "glass"` or one of your own). Each
+time: `skin="default" | "glass"` or one of your own; a whole look in one word: `preset`). Each
 accepts a `className` and `labels`; data components take plain props so you can
 use them standalone. The full guide: [docs/chat.md](docs/chat.md).
 
 <!-- chat-configurator: react -->
 
 **Presets.** Seven complete looks - Graphite, Paper, Liquid glass, Frost, Terminal, High contrast,
-Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
+Orchid - each a theme, a skin and a block of `--awr-*` tokens: `<AgentChat preset="paper" />`
+(`preset`: `'graphite'` \| `'paper'` \| `'liquid'` \| `'frost'` \| `'terminal'` \| `'contrast'` \|
+`'orchid'`, the type `ChatPresetId` of `@dudko.dev/agent-web-ui`). A preset is a base to tweak:
+`theme` / `skin` given win over its own, and so do your `style` and your CSS on `.awr-chat` after the
+chat's sheet over its tokens; an unknown id is ignored (a warning in development). See
 [Presets](https://agent.dudko.dev/docs/styling/#presets) (and Design → Presets in the configurator).
 
 | Component | Purpose |

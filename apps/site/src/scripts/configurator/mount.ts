@@ -26,7 +26,7 @@ import {
 } from './options'
 import { buildPreviewConfig, type ScenarioSwitches } from './scenario'
 import { scenarioLang, scenarioWords } from './words'
-import { PRESETS, type Preset } from './presets'
+import { PRESETS, presetIdOf, type Preset } from './presets'
 import { TOKEN_GROUPS, type TokenControl } from './tokens'
 
 type Attrs = Record<string, string | boolean | number | undefined | ((e: Event) => void)>
@@ -205,6 +205,8 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
 
   const applyDesign = () => {
     const d = state.design
+    // The preset by its id (its tokens on the element's host), then the choices made on top.
+    chat.preset = presetIdOf(d.preset)
     chat.theme = d.theme
     chat.skin = d.skin
     chat.chatTitle = d.title
@@ -369,13 +371,17 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
     return [...groups].map(([title, list]) => group(title, ...list))
   }
 
-  /** A quick choice made: the token control of the same name gives way, the preset is no more. */
+  /** A quick choice made: the token control of the same name gives way (a preset stays the base). */
   const quick = (key: keyof typeof QUICK_TOKENS) => {
     delete state.design.tokens[QUICK_TOKENS[key]]
-    state.design.preset = ''
   }
 
   // ── presets and every token ──────────────────────────────────────────────────────────────
+  /**
+   * A preset is the BASE of the look: the chat takes it by its id (`preset`), the person's own
+   * changes go on top of it (`tokens` holds only those), and the code writes `preset="…"` plus
+   * them. It stays until another preset or "Reset the look".
+   */
   const applyPreset = (p: Preset) => {
     const keep = { lang: state.design.lang, title: state.design.title }
     const radius = parseInt(p.tokens['--awr-radius'] ?? '', 10)
@@ -385,7 +391,7 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
       skin: p.skin,
       theme: p.theme,
       radius: Number.isFinite(radius) ? radius : defaultState().design.radius,
-      tokens: { ...p.tokens },
+      tokens: {},
       preset: p.id,
     }
     changed('design')
@@ -457,7 +463,6 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
   const setToken = (name: string, value: string) => {
     if (value) state.design.tokens[name] = value
     else delete state.design.tokens[name]
-    state.design.preset = ''
     changed('design')
   }
   /** The marks of the Design tab that follow the state: the chosen preset, what each group changed. */
@@ -574,7 +579,6 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
             class: 'ccfg__ghost ccfg__tok-group-reset',
             onclick: () => {
               for (const c of g.tokens) delete state.design.tokens[c.name]
-              state.design.preset = ''
               changed('design')
               drawPanel()
             },
@@ -605,7 +609,6 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
         state.design.skin,
         (v) => {
           state.design.skin = v
-          state.design.preset = ''
           changed('design')
           // The glass groups of the token controls come and go with the skin.
           drawPanel()
@@ -621,7 +624,6 @@ export const mountConfigurator = (root: HTMLElement, opts: MountOptions) => {
         state.design.theme,
         (v) => {
           state.design.theme = v
-          state.design.preset = ''
           changed('design')
         },
       ),

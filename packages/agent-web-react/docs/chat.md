@@ -2298,6 +2298,14 @@ drawn), or forced colours are on. Tune it with the `--awr-glass-*` tokens (`--aw
 `--awr-glass-saturate`, `--awr-glass-fill`, …). A skin of your own is a block of `--awr-*`
 overrides (and any rules) under `[data-awr-skin='your-name']` - the ui package's README, "Skins".
 
+**Preset** — `preset="graphite" | "paper" | "liquid" | "frost" | "terminal" | "contrast" |
+"orchid"` (`ChatPresetId`; `data-awr-preset` on the root): a whole look in one word - the preset's
+`--awr-*` tokens (the stylesheet's "Presets" section), and its theme and skin. A base to tweak:
+`theme` / `skin` given win over the preset's; your inline `style` and your CSS on `.awr-chat`
+after the chat's sheet win over its tokens (`<AgentChat preset="paper" style={{ '--awr-accent':
+'#0a7f5a' }}>`). Switched at run time like the skin. An unknown id is ignored, with a warning in
+development. The looks: [Presets](https://agent.dudko.dev/docs/styling/#presets).
+
 ## Inside a shadow root
 
 The chat works the same when it is mounted inside a shadow root - a web component's, as

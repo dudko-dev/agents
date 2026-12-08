@@ -4,5 +4,7 @@
 export {
   CHAT_PRESETS as PRESETS,
   chatPresetCss as presetCss,
+  chatPresetIdOf as presetIdOf,
+  chatPresetOf as presetOf,
   type ChatPreset as Preset,
 } from '@dudko.dev/agent-web-ui'

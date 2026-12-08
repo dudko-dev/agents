@@ -48,7 +48,7 @@ const glassDefaults = (scheme: 'light' | 'dark'): Record<string, string> => {
         .filter(([k]) => k?.startsWith('--')),
     )
   }
-  return scheme === 'dark' ? rule(`${GLASS}[data-awr-theme='dark']`) : rule(GLASS)
+  return scheme === 'dark' ? rule(`${GLASS}:where([data-awr-theme='dark'])`) : rule(GLASS)
 }
 
 const resolve = (tokens: Record<string, string>, name: string): RgbaColor => {
