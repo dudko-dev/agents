@@ -1126,7 +1126,17 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     const actions = createActionRecorder({ fileOp })
     for (const done of resumed?.trace ?? []) for (const call of done.toolCalls) actions.add(call)
     let seq = 0
+    // The person's own answers to the run's questions (`ask_user`: a pick or their words, never
+    // one nobody gave - a time limit, a stop): a step in which they answered is weighed by the
+    // replanner, so an answer that selects work leads to that work in the same run.
+    let personAnswers = 0
     const emit = (event: AgentEvent): void => {
+      if (
+        event.type === 'user.question-answered' &&
+        event.automatic === false &&
+        (event.action === 'choice' || event.action === 'other')
+      )
+        personAnswers += 1
       actions.observe(event)
       const numbered = { ...event, seq: ++seq, attempt }
       try {
@@ -1996,6 +2006,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           break
         }
         iter += 1
+        const answersBefore = personAnswers
         const step = remaining.shift() as IPlanStep
         inFlight = step
         const stepNo = result.trace.length + 1
@@ -2220,8 +2231,18 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         deliver('step')
         const fresh = userUpdates.filter((u) => !u.reconciled).length
         const byUser = fresh > 0 && iter < cfg.maxIterations && !isAborted() && !breach()
+        // The person answered a question in this step: what they chose may be work the plan does
+        // not hold yet (a plan of "ask which" alone ends after the question otherwise). Not a
+        // revision of the failure kind either, and bounded by the questions a run may ask.
+        const byAnswer =
+          !byUser &&
+          personAnswers > answersBefore &&
+          iter < cfg.maxIterations &&
+          !isAborted() &&
+          !breach()
         const wantReplan =
           byUser ||
+          byAnswer ||
           (cfg.replan &&
             iter < cfg.maxIterations &&
             revisions < cfg.maxRevisions &&
@@ -2236,15 +2257,16 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         if (wantReplan && !isAborted()) {
           // A message from the user is weighed by the replanner itself: what the user wants now
           // is not a closed question.
-          const quick = byUser
-            ? undefined
-            : await decideReplanWithDecisionModel(
-                ctx,
-                text,
-                done,
-                remaining.map((s) => s.description),
-                (u) => bumpUsage(u, 'decision'),
-              )
+          const quick =
+            byUser || byAnswer
+              ? undefined
+              : await decideReplanWithDecisionModel(
+                  ctx,
+                  text,
+                  done,
+                  remaining.map((s) => s.description),
+                  (u) => bumpUsage(u, 'decision'),
+                )
           const decision =
             quick ??
             (await decideReplan(
@@ -2253,6 +2275,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               done,
               remaining.map((s) => s.description),
               fresh,
+              byAnswer,
             ))
           if (!quick) bumpUsage(decision.usage, 'replan')
           // A replanner that could not be asked (both attempts failed) is not a reason to drop
@@ -2266,6 +2289,13 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
             mode: decision.decision,
             reason: decision.reason,
             ...(byUser ? { byUser: true } : {}),
+            cause: byUser
+              ? 'user-message'
+              : byAnswer
+                ? 'user-answer'
+                : quick
+                  ? 'decision-model'
+                  : 'llm-decision',
             ...(decision.failed ? { failed: true } : {}),
             ...(decision.confidence !== undefined ? { confidence: decision.confidence } : {}),
           })
@@ -2274,7 +2304,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           if (!decision.failed) for (const u of userUpdates) u.reconciled = true
           if (decision.decision === 'finish') break
           if (decision.decision === 'revise' && decision.plan.length > 0) {
-            if (!byUser) revisions += 1
+            if (!byUser && !byAnswer) revisions += 1
             remaining = decision.plan
               .slice(0, Math.min(cfg.maxPlanSteps, cfg.maxIterations - iter))
               // With tiers a revised step may open with its rating: "[high] ...".

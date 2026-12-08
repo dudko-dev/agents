@@ -656,10 +656,21 @@ const runAgentLoopInner = async (
   // proxiedCtx must be in scope BEFORE callPersistence so the persistence
   // error log carries the runId tag (the proxy attaches it; ctx.emit alone
   // does not). Order of declaration matters here.
+  // The person's own answers to the run's questions (ask_user: a pick or their words, never one
+  // nobody gave - a time limit, a stop): a step in which they answered is weighed by the
+  // replanner, so an answer that selects work leads to that work in the same run.
+  let personAnswers = 0
   const proxiedCtx: IAgentInternalContext = {
     ...ctx,
     run: state,
     emit: (event: AgentEvent) => {
+      if (
+        event.type === 'user.question-answered' &&
+        event.automatic === false &&
+        (event.action === 'choice' || event.action === 'other')
+      ) {
+        personAnswers += 1
+      }
       if (event.type === 'usage') {
         accumulateUsage(totalUsage, event.usage)
         ctx.onUsage?.(event.usage)
@@ -1308,6 +1319,7 @@ const runAgentLoopInner = async (
     // iterations that actually ran a step; an early break on token cap or
     // last-step doesn't inflate result.iterations by 1.
     iterations++
+    const answersBefore = personAnswers
     resumeAt = { iterations: iterations - 1 }
     if (journal) {
       startJournalSegment(journal, String(iterations))
@@ -1517,6 +1529,14 @@ const runAgentLoopInner = async (
     deliver('step')
     const freshUpdates = state.userUpdates.filter((u) => !u.reconciled).length
     const byUser = freshUpdates > 0 && iterations < ctx.config.maxIterations && !signal?.aborted
+    // The person answered a question in this step: what they chose may be work the plan does not
+    // hold yet (a plan of "ask which" alone ends after the question otherwise). Bounded by the
+    // questions a run may ask; not a revision of the failure kind.
+    const byAnswer =
+      !byUser &&
+      personAnswers > answersBefore &&
+      iterations < ctx.config.maxIterations &&
+      !signal?.aborted
 
     const nextStep = currentPlan.steps[stepIndex + 1] ?? null
     const isLastPlannedStep = nextStep === null
@@ -1531,7 +1551,7 @@ const runAgentLoopInner = async (
       iterations < ctx.config.maxIterations &&
       revisions < maxRevisions &&
       !signal?.aborted
-    if (isLastPlannedStep && !byUser && !failedLast) {
+    if (isLastPlannedStep && !byUser && !byAnswer && !failedLast) {
       proxiedCtx.emit({
         type: 'replan.decision',
         mode: 'finish',
@@ -1546,6 +1566,7 @@ const runAgentLoopInner = async (
     // 'failure' rule on error, so it can never stall the run.
     const wantReplanner =
       byUser ||
+      byAnswer ||
       (await replanTriggered(ctx.config.replanAfter, result, {
         signal,
         timeoutMs: ctx.config.llmTimeoutMs ?? 0,
@@ -1578,9 +1599,10 @@ const runAgentLoopInner = async (
       await maybeCompactTrace(trace)
       // A message from the user is weighed by the replanner itself: what the user wants now is
       // not a closed question.
-      const quick = byUser
-        ? undefined
-        : await decideWithDecisionModel(input, currentPlan, trace, nextStep, proxiedCtx, signal)
+      const quick =
+        byUser || byAnswer
+          ? undefined
+          : await decideWithDecisionModel(input, currentPlan, trace, nextStep, proxiedCtx, signal)
       decidedConfidence = quick?.confidence
       decision =
         quick?.decision ??
@@ -1592,6 +1614,7 @@ const runAgentLoopInner = async (
           proxiedCtx,
           signal,
           freshUpdates,
+          byAnswer,
         ))
     } catch (err) {
       const stopped = await journalStop('replan')
@@ -1629,9 +1652,11 @@ const runAgentLoopInner = async (
       reason: decision.reason,
       cause: byUser
         ? 'user-message'
-        : decidedConfidence !== undefined
-          ? 'decision-model'
-          : 'llm-decision',
+        : byAnswer
+          ? 'user-answer'
+          : decidedConfidence !== undefined
+            ? 'decision-model'
+            : 'llm-decision',
       ...(replanFailed ? { failed: true } : {}),
       ...(decidedConfidence !== undefined ? { confidence: decidedConfidence } : {}),
     })

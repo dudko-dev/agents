@@ -868,6 +868,15 @@ reason? }`: `action` is `'choice'` (with the labels in `choice`), `'other'`, `'d
 (so it is in `step.tool-result` and the trace, like any tool result), never into a question event,
 a log line or an error message.
 
+**An answer leads to its work, in the same run.** After a step in which the person answered a
+question - a pick, or their own words; not a decline, a time limit or a stop - the replanner is
+consulted, also after the plan's last step and whatever `replanAfter` says, and told that the
+answer may select work the plan does not hold: a plan of "ask which model" alone goes on to make
+the picture with the model they picked instead of ending after the question (`replan.decision`
+with `cause: 'user-answer'`; not counted against `maxRevisions`, one call per such step - bounded by
+`maxPerRun` questions - and none without an answer). The Node sibling does the same, with the
+same event.
+
 **Subagents.** A helper the model started (`subagents.dynamic`) has `ask_user` when its caller has
 it, and asks through the caller: the same handler, one count for the tree, the request and the
 event marked `subagent: { id, depth }`; its events reach the run as `subagent.event` envelopes, and
@@ -3757,7 +3766,7 @@ neither.
 | `orchestrator.graph` | `version, graph, definition, thought` — [`mode: 'orchestrator'`](#orchestrator-mode-the-agent-lays-out-its-own-pipeline) laid the work out as a graph; before `plan.created` (the nodes as steps), again on a resume |
 | `orchestrator.fallback` | `reason, issues?` — no graph that runs could be laid out; the run goes on in the plan mode |
 | `orchestrator.edit` | `version, mode, ops, reason, trigger, status: 'applied' \| 'refused' \| 'pending-approval', graph?, definition?, diff?, issues?, widens?, tainted?` — the graph editor decided at a pause between waves |
-| `replan.decision` | `mode: 'continue' \| 'revise' \| 'finish', reason, byUser?, failed?, confidence?` — `confidence` when a [decision model](#decision-models) made the decision and the replanner was not called; `byUser` when the replanner ran because the user sent a message; `failed: true` when the replanner call itself failed (its structured attempt and the prompted fallback) and `continue` is the fallback: the run carries on with the plan it has, an `error` event of phase `replan` comes just before, and the messages it was to weigh are weighed at the next boundary |
+| `replan.decision` | `mode: 'continue' \| 'revise' \| 'finish', reason, cause?, byUser?, failed?, confidence?` — `confidence` when a [decision model](#decision-models) made the decision and the replanner was not called; `byUser` when the replanner ran because the user sent a message; `cause` (the Node sibling's values): `'user-message'`, `'user-answer'` (the person answered a question - `ask_user` - in the step just done), `'decision-model'` or `'llm-decision'`; `failed: true` when the replanner call itself failed (its structured attempt and the prompted fallback) and `continue` is the fallback: the run carries on with the plan it has, an `error` event of phase `replan` comes just before, and the messages it was to weigh are weighed at the next boundary |
 | `final.text-delta` | `delta` — the answer, streamed |
 | `final` | `text` — the answer, whole |
 | `retry` | `phase: 'plan' \| 'execute' \| 'replan' \| 'synthesize', attempt, error` |

@@ -881,8 +881,10 @@ export type ReplanTrigger =
 // 'user-message': the replanner ran because the user sent a message mid-run (RunControl.send),
 // not because a step failed or the replan trigger fired.
 // 'decision-model': `config.decisionModel` decided, and the replanner was not called.
+// 'user-answer': the person answered a question (ask_user: a pick or their own words) in the step
+// just done - their answer may select work the plan does not hold.
 export type ReplanCause =
-  'last-step' | 'clean-step' | 'llm-decision' | 'user-message' | 'decision-model'
+  'last-step' | 'clean-step' | 'llm-decision' | 'user-message' | 'user-answer' | 'decision-model'
 
 // Phase of a `usage` event. 'compact' is a compaction summary call;
 // 'subagent' is usage a subagent tool spent (it counts against this run's

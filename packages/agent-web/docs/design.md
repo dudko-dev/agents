@@ -1559,6 +1559,21 @@ model ask anyway, for the case a guess is wrong half the time - "generate an ima
   `tools/ask-user-shared.ts`, a byte-for-byte copy of the Node package's `src/ask-user-shared.ts`:
   the same shapes in both cores by construction.
 
+### An answer that selects work leads to that work
+
+A question is usually a step of its own ("ask which model"), and the work its answer selects is not
+in the plan the planner wrote before anyone answered. The replanner runs by default only after a
+step that failed, so a clean question step that was the plan's last ended the run: the person
+picked "Nano Banana" and the answer then made nothing. Now a step in which the PERSON answered (a
+pick or their own words - never a decline, a time limit or a stop: nobody chose anything) is
+weighed by the replanner, with a sentence saying their answer may select work not in the plan.
+Counted from the run's own `user.question-answered` events (`automatic: false`), so neither the
+model's text nor a helper's mark can trigger it; one call per such step, bounded by the questions
+a run may ask, and none in a run without one. Not a revision of the failure kind (`maxRevisions`
+is for repairs). The decision model is not asked for it: what the person chose is a new
+instruction, not a closed continue / finish. The Node sibling has the same rule and the same
+event (`replan.decision.cause: 'user-answer'`; this core now carries `cause` too).
+
 ## MCP Apps: the host reads, the browser draws
 
 - **Two halves.** The core is the data side of a host - the extension in the handshake, the

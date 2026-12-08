@@ -420,6 +420,10 @@ const renderUserUpdates = (updates: string[] | undefined, fresh = 0, advice = ''
   return advice ? `${head}\n${advice}` : head
 }
 
+// The replanner's note after a step in which the user answered a question (ask_user): the same
+// words as the browser sibling's.
+export const REPLANNER_ANSWER_ADVICE = `The user answered a question in the step just done (its result says what they chose). If their answer selects work that is not done yet and is not in the remaining plan - doing what they picked - "revise" so the remaining plan does it now, in this run; "finish" only if the answer itself completes the goal, or the user declined or chose to stop.`
+
 const REPLANNER_UPDATES_ADVICE = `Weigh the [NEW] messages against the remaining plan: "revise" the remaining steps so they are honoured (and keep honouring the older ones), "finish" if the user says to stop or the request is already met, "continue" only if the remaining steps already fit them.`
 
 const SYNTHESIZER_UPDATES_ADVICE = `Answer with these in mind: they changed what was asked. Say plainly if one of them could not be honoured in time.`
@@ -528,12 +532,16 @@ export const buildReplannerUserPrompt = (
   // The page context in force - a message sent mid-run may have brought a new one: the replanner
   // weighs that message with what the user was looking at as they sent it.
   pageContext?: CleanPageContext,
+  // The person answered a question (ask_user) in the step just done.
+  answered = false,
 ): string =>
   [
     // On the request's own line: this list is not filtered, so an empty entry would add a line to
     // the golden (off) requests.
     `Original user request:\n${input}${pageContextSection(pageContext)}`,
     updates?.length ? `\n${renderUserUpdates(updates, newUpdates, REPLANNER_UPDATES_ADVICE)}` : '',
+    // Only after a step the person answered a question in: the other requests are as they were.
+    ...(answered ? [`\n${REPLANNER_ANSWER_ADVICE}`] : []),
     '',
     `Current plan:\n${renderPlan(plan)}`,
     '',

@@ -124,6 +124,8 @@ export interface ReplannerPromptContext {
   updates?: string[]
   /** How many of `updates` (the last ones) the plan has not been weighed against yet. */
   newUpdates?: number
+  /** The person answered a question (`ask_user`) in the step just done. */
+  answered?: boolean
   /** Set when `config.executorTiers` is on: the steps of a revised plan are rated too. */
   tiers?: boolean
 }
@@ -340,6 +342,9 @@ ${REPLANNER_RULES}`
 // control sends exactly the system and user prompts it always did.
 const REPLANNER_UPDATES_ADVICE = `Weigh the [NEW] messages against the remaining plan: "revise" the remaining steps so they are honoured (and keep honouring the older ones), "finish" if the user says to stop or the goal is already met, "continue" only if the remaining steps already fit them.`
 
+/** The replanner's note after a step in which the user answered a question (`ask_user`). */
+export const REPLANNER_ANSWER_ADVICE = `The user answered a question in the step just done (its result says what they chose). If their answer selects work that is not done yet and is not in the remaining plan - doing what they picked - "revise" so the remaining plan does it now, in this run; "finish" only if the answer itself completes the goal, or the user declined or chose to stop.`
+
 const SYNTHESIZER_UPDATES_ADVICE = `Answer with these in mind: they changed what was asked. Say plainly if one of them could not be honoured in time.`
 
 const SYNTHESIZER_SYSTEM = `You are the SYNTHESIZER. Answer the user's goal from what the agent did and found.
@@ -412,6 +417,7 @@ export const defaultPrompts: Prompts = {
       ctx.pageContext ?? '',
       stateBlock(ctx.state).trimStart(),
       updatesBlock(ctx.updates, ctx.newUpdates, REPLANNER_UPDATES_ADVICE),
+      ctx.answered ? REPLANNER_ANSWER_ADVICE : '',
       `Already done:\n${numbered(ctx.done, '(nothing yet)')}`,
       `Remaining plan:\n${numbered(ctx.remaining, '(none)')}`,
       'Decide: continue, revise, or finish.',

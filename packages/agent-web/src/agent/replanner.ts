@@ -50,6 +50,8 @@ export const decideReplan = async (
   remaining: string[],
   /** How many of the user's latest messages (`ctx.userUpdates()`) the plan has not been weighed against yet. */
   newUpdates = 0,
+  /** The person answered a question (`ask_user`) in the step just done. */
+  answered = false,
 ): Promise<ReplanOutcome> => {
   const state = await ctx.state()
   const updates = ctx.userUpdates?.()
@@ -63,6 +65,7 @@ export const decideReplan = async (
       mode,
       activeSkills: active.length ? renderActiveSkills(active) : undefined,
       ...(updates?.length ? { updates, newUpdates } : {}),
+      ...(answered ? { answered: true } : {}),
       // The page context in force: a message delivered with a new one is weighed with it.
       ...(ctx.pageContext?.() ? { pageContext: ctx.pageContext() } : {}),
       ...(ctx.tiers ? { tiers: true } : {}),
