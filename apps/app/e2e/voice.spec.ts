@@ -544,8 +544,8 @@ for (const width of [320, 390, 1280]) {
     await startOpenRouter(page)
     await openVoice(page)
     await expect(page.getByTestId('stt-none')).toHaveCount(0)
-    // The one provider that can: no provider choice, its name in what is sent where.
-    await expect(page.getByTestId('stt-provider')).toHaveCount(0)
+    // The one provider that can (beside "On this device"): chosen, its name in what is sent where.
+    await expect(page.getByTestId('stt-provider')).toHaveValue('openrouter')
     await expect(page.getByTestId('stt-model')).toContainText('Gemini 3.5 Flash Lite')
     const options = await page.getByTestId('stt-model').locator('option').allTextContents()
     expect(options.join('|')).toContain('Voxtral')

@@ -6,6 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { askAtPicker } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -136,7 +137,7 @@ const startVoice = async (page: Page) => {
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Voice' }).click()
-  await page.getByTestId('stt-engine').getByLabel('On this device').check()
+  await page.getByTestId('stt-provider').selectOption('device')
 }
 
 const render = async (page: Page, name: string, testId: string, fullPage = false) => {
@@ -175,22 +176,21 @@ test('Voice without WebGPU: Moonshine and Parakeet offered (English only, Parake
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  // The picker: the one chosen (not downloaded yet); the others in the list under it.
+  // The ONE picker: every model of speech to text with its state - those for the graphics chip
+  // greyed with why (no WebGPU here), never picked.
   const select = page.getByTestId('stt-device-model')
-  await expect(select.locator('option')).toHaveText([/^Whisper base/])
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
-  const moon = more.getByTestId('device-model-moonshine-base')
-  const parakeet = more.getByTestId('device-model-parakeet-ctc-0.6b')
-  await expect(moon).toContainText('English only')
+  const opt = (id: string) => select.locator(`option[value="${id}"]`)
+  await expect(opt('moonshine-base')).toContainText('Moonshine base · Download ·')
+  await expect(opt('whisper-small')).toContainText('Download')
+  for (const id of ['cohere-transcribe', 'granite-speech-2b', 'voxtral-mini-realtime']) {
+    await expect(opt(id)).toContainText('Not available on this device: no WebGPU')
+    await expect(opt(id)).toBeDisabled()
+  }
+
+  // Parakeet's consent at the picker: its size, its licence and the attribution - nothing fetched.
+  const parakeet = await askAtPicker(page, 'stt', 'parakeet-ctc-0.6b')
   await expect(parakeet).toContainText('English only')
   await expect(parakeet).toContainText('Attribution: Parakeet CTC 0.6B by NVIDIA, CC-BY-4.0')
-  await expect(more.getByTestId('device-model-whisper-small')).toContainText('About 100 languages')
-  for (const id of ['cohere-transcribe', 'granite-speech-2b', 'voxtral-mini-realtime'])
-    await expect(more.getByTestId(`device-model-${id}`)).toHaveCount(0)
-
-  // Parakeet's consent: its size, its licence and the attribution - and nothing fetched.
-  await parakeet.getByTestId('device-download').click()
   const consent = parakeet.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('parakeet-ctc-0.6b')))
   await expect(consent).toContainText('CC-BY-4.0')
@@ -198,21 +198,20 @@ test('Voice without WebGPU: Moonshine and Parakeet offered (English only, Parake
   expect(requests).toEqual([])
   await parakeet.getByRole('button', { name: 'Cancel' }).click()
   expect(requests).toEqual([])
+  // Cancelled: nothing chosen on the device.
+  await expect(select).toHaveValue('')
 
-  await moon.getByTestId('device-download').click()
+  const moon = await askAtPicker(page, 'stt', 'moonshine-base')
+  await expect(moon).toContainText('English only')
   await expect(moon.getByTestId('device-consent')).toContainText('MIT')
   expect(requests).toEqual([])
   await moon.getByTestId('device-consent-ok').click()
-  await expect(moon.getByTestId('device-ready')).toBeVisible()
+  // Whole on the device: chosen; the note says English only.
+  await expect(select).toHaveValue('moonshine-base')
   expect([...requests].sort()).toEqual(modelUrls('moonshine-base').sort())
-
-  // On the device now: the picker lists it; chosen, the note says English only.
-  await expect(select.locator('option')).toHaveText([/^Whisper base/, /^Moonshine base/])
-  await select.selectOption('moonshine-base')
   await expect(page.getByTestId('stt-sends')).toContainText(
     'Moonshine base understands English only',
   )
-  await expect(page.getByTestId('device-model-card-moonshine-base')).toBeVisible()
 })
 
 test('Models on this device: every speech model a row of its own - languages, licence, the heavy ones’ memory; Granite only with shader-f16, the heaviest only where the memory is said', async ({
@@ -277,8 +276,7 @@ test('Voice with WebGPU and shader-f16: the list of the other models (renders)',
   })
   await fakeGpu(page)
   await startVoice(page)
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
+  const select = page.getByTestId('stt-device-model')
   for (const id of [
     'whisper-small',
     'moonshine-base',
@@ -286,8 +284,10 @@ test('Voice with WebGPU and shader-f16: the list of the other models (renders)',
     'cohere-transcribe',
     'granite-speech-2b',
     'voxtral-mini-realtime',
-  ])
-    await expect(more.getByTestId(`device-model-${id}`)).toBeVisible()
+  ]) {
+    await expect(select.locator(`option[value="${id}"]`)).toContainText('Download')
+    await expect(select.locator(`option[value="${id}"]`)).toBeEnabled()
+  }
   await render(page, 'voice', 'voice', true)
 })
 
@@ -298,25 +298,21 @@ test('Parakeet TDT 0.6B v3: 25 languages it finds by itself, its attribution; do
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
-  const tdt = more.getByTestId('device-model-parakeet-tdt-0.6b-v3')
+  const tdt = await askAtPicker(page, 'stt', 'parakeet-tdt-0.6b-v3')
   await expect(tdt).toContainText('Russian')
   await expect(tdt).toContainText('Ukrainian')
   await expect(tdt).toContainText('Attribution: Parakeet TDT 0.6B v3 by NVIDIA, CC-BY-4.0')
-  await tdt.getByTestId('device-download').click()
   const consent = tdt.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('parakeet-tdt-0.6b-v3')))
   await expect(consent).toContainText('CC-BY-4.0')
   await expect(consent.getByTestId('device-attribution')).toContainText('istupakov')
-  await render(page, 'tdt-consent', 'stt-device-more')
+  await render(page, 'tdt-consent', 'stt-picker')
   expect(requests).toEqual([])
   await tdt.getByTestId('device-consent-ok').click()
-  await expect(tdt.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('stt-device-model')).toHaveValue('parakeet-tdt-0.6b-v3')
   expect([...requests].sort()).toEqual(modelUrls('parakeet-tdt-0.6b-v3').sort())
 
   const select = page.getByTestId('stt-device-model')
-  await expect(select.locator('option')).toHaveText([/^Whisper base/, /^Parakeet TDT 0.6B v3/])
   await select.selectOption('parakeet-tdt-0.6b-v3')
   await expect(page.getByTestId('stt-sends')).toContainText(
     'Parakeet TDT 0.6B v3 finds the language by itself',
@@ -331,19 +327,16 @@ test('Canary 1B v2: told the app’s language, its attribution; downloaded only 
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
-  const canary = more.getByTestId('device-model-canary-1b-v2')
+  const canary = await askAtPicker(page, 'stt', 'canary-1b-v2')
   await expect(canary).toContainText('Ukrainian')
   await expect(canary).toContainText('Attribution: Canary 1B v2 by NVIDIA, CC-BY-4.0')
-  await canary.getByTestId('device-download').click()
   const consent = canary.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('canary-1b-v2')))
   await expect(consent.getByTestId('device-attribution')).toContainText('istupakov')
-  await render(page, 'canary-consent', 'stt-device-more')
+  await render(page, 'canary-consent', 'stt-picker')
   expect(requests).toEqual([])
   await canary.getByTestId('device-consent-ok').click()
-  await expect(canary.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('stt-device-model')).toHaveValue('canary-1b-v2')
   expect([...requests].sort()).toEqual(modelUrls('canary-1b-v2').sort())
   const select = page.getByTestId('stt-device-model')
   await select.selectOption('canary-1b-v2')
@@ -360,19 +353,16 @@ test('Nemotron 3.5 ASR: 35 languages it finds by itself, its licence (OpenMDW-1.
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-nemotron-3.5-asr')
+  const row = await askAtPicker(page, 'stt', 'nemotron-3.5-asr')
   await expect(row).toContainText('Japanese')
   await expect(row).toContainText('OpenMDW-1.1')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('nemotron-3.5-asr')))
   await expect(consent).toContainText('OpenMDW-1.1')
-  await render(page, 'nemotron-consent', 'stt-device-more')
+  await render(page, 'nemotron-consent', 'stt-picker')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('stt-device-model')).toHaveValue('nemotron-3.5-asr')
   expect([...requests].sort()).toEqual(modelUrls('nemotron-3.5-asr').sort())
   await page.getByTestId('stt-device-model').selectOption('nemotron-3.5-asr')
   await expect(page.getByTestId('stt-sends')).toContainText(
@@ -388,24 +378,20 @@ test('Moonshine Streaming small: English only, MIT; downloaded only after the ye
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-moonshine-streaming-small')
+  const row = await askAtPicker(page, 'stt', 'moonshine-streaming-small')
   await expect(row).toContainText('Moonshine Streaming small')
   await expect(row).toContainText('English only')
   await expect(row).toContainText('MIT')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('moonshine-streaming-small')))
   await expect(consent).toContainText('MIT')
-  await render(page, 't1-moonshine-streaming-consent', 'stt-device-more')
+  await render(page, 't1-moonshine-streaming-consent', 'stt-picker')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('stt-device-model')).toHaveValue('nemotron-3.5-asr')
   expect([...requests].sort()).toEqual(modelUrls('moonshine-streaming-small').sort())
-  await render(page, 't1-moonshine-streaming-ready', 'stt-device-more')
+  await render(page, 't1-moonshine-streaming-ready', 'stt-picker')
   const select = page.getByTestId('stt-device-model')
-  await expect(select.locator('option')).toHaveText([/^Whisper base/, /^Moonshine Streaming small/])
   await select.selectOption('moonshine-streaming-small')
   await expect(page.getByTestId('stt-sends')).toContainText(
     'Moonshine Streaming small understands English only',
@@ -420,21 +406,18 @@ test('Qwen3-ASR 0.6B: 30 languages it finds by itself, Apache-2.0; downloaded on
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-qwen3-asr-0.6b')
+  const row = await askAtPicker(page, 'stt', 'qwen3-asr-0.6b')
   await expect(row).toContainText('Cantonese')
   await expect(row).toContainText('Filipino')
   await expect(row).toContainText('Apache-2.0')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('qwen3-asr-0.6b')))
-  await render(page, 't2-qwen3-asr-consent', 'stt-device-more')
+  await render(page, 't2-qwen3-asr-consent', 'stt-picker')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('stt-device-model')).toHaveValue('nemotron-3.5-asr')
   expect([...requests].sort()).toEqual(modelUrls('qwen3-asr-0.6b').sort())
-  await render(page, 't2-qwen3-asr-ready', 'stt-device-more')
+  await render(page, 't2-qwen3-asr-ready', 'stt-picker')
   await page.getByTestId('stt-device-model').selectOption('qwen3-asr-0.6b')
   await expect(page.getByTestId('stt-sends')).toContainText(
     'Qwen3-ASR 0.6B finds the language by itself',

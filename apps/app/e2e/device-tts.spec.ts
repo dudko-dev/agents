@@ -14,6 +14,7 @@ import {
   modelUrls,
 } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { askAtPicker } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -150,7 +151,6 @@ const startVoice = async (page: Page) => {
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Voice' }).click()
-  await page.getByTestId('stt-engine').getByLabel('On this device').check()
 }
 
 const render = async (page: Page, name: string, testId: string, fullPage = false) => {
@@ -174,15 +174,12 @@ test('Supertonic 3: its row and consent (the use restrictions), nothing before t
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  // Read aloud by the device's voice until a voice model is here: no "voice model" choice yet.
-  await expect(page.locator('input[name="read-engine"][value="model"]')).toHaveCount(0)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-supertonic-3')
+  // Read aloud by the device's voices until a voice model is chosen (downloaded first).
+  await expect(page.getByTestId('tts-provider')).toHaveValue('browser')
+  const row = await askAtPicker(page, 'tts', 'supertonic-3')
   await expect(row).toContainText('Supertonic 3')
   await expect(row).toContainText('Languages: English, Korean, Japanese')
   await expect(row).toContainText('OpenRAIL-M')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('supertonic-3')))
   await expect(consent).toContainText('the text it reads is not sent anywhere')
@@ -191,14 +188,11 @@ test('Supertonic 3: its row and consent (the use restrictions), nothing before t
   )
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
   expect([...requests].sort()).toEqual(modelUrls('supertonic-3').sort())
 
-  // Now it is offered: chosen, its voices and its note.
-  const choice = page.locator('input[name="read-engine"][value="model"]')
-  await expect(choice).toHaveCount(1)
-  await choice.check()
-  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  // Whole on the device: chosen - its voices and its note.
+  await expect(page.getByTestId('tts-provider')).toHaveValue('device')
   const voices = page.getByTestId('read-model-voice')
   await expect(voices.locator('option')).toHaveCount(10)
   await voices.selectOption('M2')
@@ -211,7 +205,7 @@ test('Supertonic 3: its row and consent (the use restrictions), nothing before t
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Voice' }).click()
-  await expect(page.locator('input[name="read-engine"][value="model"]')).toBeChecked()
+  await expect(page.getByTestId('tts-provider')).toHaveValue('device')
   await expect(page.getByTestId('read-model-voice')).toHaveValue('M2')
 })
 
@@ -230,7 +224,6 @@ test('Models on this device: the Text to speech group lists Supertonic 3 (render
   await render(page, 'screen', 'device-group-text-to-speech')
   // Its consent with the real size, the use restrictions before the yes.
   const row = group.getByTestId('device-model-supertonic-3')
-  await row.getByTestId('device-download').click()
   await expect(row.getByTestId('device-consent')).toContainText(
     formatBytes('en-US', modelBytes('supertonic-3')),
   )
@@ -245,12 +238,9 @@ test('Kokoro-82M (English): English only on its row, its consent says the phonem
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-kokoro-82m-en')
+  const row = await askAtPicker(page, 'tts', 'kokoro-82m-en')
   await expect(row).toContainText('English only')
   await expect(row).toContainText('Apache-2.0')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   // The runtime it loads from this site: the models' runtime and Kokoro's phoneme data.
   await expect(consent).toContainText(
@@ -258,11 +248,8 @@ test('Kokoro-82M (English): English only on its row, its consent says the phonem
   )
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
   expect([...requests].sort()).toEqual(modelUrls('kokoro-82m-en').sort())
-  await page.locator('input[name="read-engine"][value="model"]').check()
-  const model = page.getByTestId('read-model')
-  await expect(model.locator('option')).toHaveText(['Kokoro-82M (English)'])
   const voices = page.getByTestId('read-model-voice')
   await expect(voices.locator('option')).toHaveCount(28)
   await expect(voices.locator('option').first()).toHaveText('Heart · American English')
@@ -279,12 +266,9 @@ test('Kitten TTS 2 Mini (English): English only on its row, its consent says the
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-kitten-tts-2-mini-en')
+  const row = await askAtPicker(page, 'tts', 'kitten-tts-2-mini-en')
   await expect(row).toContainText('English only')
   await expect(row).toContainText('Apache-2.0')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('kitten-tts-2-mini-en')))
   // The runtime it loads from this site: the models' runtime and misaki-js's phoneme data.
@@ -294,12 +278,9 @@ test('Kitten TTS 2 Mini (English): English only on its row, its consent says the
   await render(page, 't2-kitten-tts-consent', 'device-consent')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
   expect([...requests].sort()).toEqual(modelUrls('kitten-tts-2-mini-en').sort())
   await render(page, 't2-kitten-tts-ready', 'device-model-kitten-tts-2-mini-en')
-  await page.locator('input[name="read-engine"][value="model"]').check()
-  const model = page.getByTestId('read-model')
-  await expect(model.locator('option')).toHaveText(['Kitten TTS 2 Mini (English)'])
   const voices = page.getByTestId('read-model-voice')
   await expect(voices.locator('option')).toHaveCount(11)
   await expect(voices.locator('option').first()).toHaveText('Eleanor · American English')
@@ -314,12 +295,9 @@ test('Phonon 31M (English): English only, Apache-2.0, no phoneme data; exactly i
   await stubCatalogue(context)
   const requests = await hub(context)
   await startVoice(page)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-phonon-31m-en')
+  const row = await askAtPicker(page, 'tts', 'phonon-31m-en')
   await expect(row).toContainText('English only')
   await expect(row).toContainText('Apache-2.0')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('phonon-31m-en')))
   // No phoneme data: the models' runtime alone.
@@ -327,14 +305,10 @@ test('Phonon 31M (English): English only, Apache-2.0, no phoneme data; exactly i
   await render(page, 't2-phonon-consent', 'device-consent')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
   expect([...requests].sort()).toEqual(modelUrls('phonon-31m-en').sort())
   expect(requests.filter((u) => u.includes('/voices/'))).toHaveLength(25)
   await render(page, 't2-phonon-ready', 'device-model-phonon-31m-en')
-  await page.locator('input[name="read-engine"][value="model"]').check()
-  await expect(page.getByTestId('read-model').locator('option')).toHaveText([
-    'Phonon 31M (English)',
-  ])
   const voices = page.getByTestId('read-model-voice')
   await expect(voices.locator('option')).toHaveCount(25)
   await expect(voices.locator('option').first()).toHaveText('Zoey · American English')
@@ -352,27 +326,23 @@ test('Qwen3-TTS 0.6B: only with a graphics chip; its ten languages and licence o
   const requests = await hub(context)
   await fakeGpu(page, { f16: false })
   await startVoice(page)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-qwen3-tts-0.6b')
+  const row = await askAtPicker(page, 'tts', 'qwen3-tts-0.6b')
   await expect(row).toContainText('Qwen3-TTS 0.6B')
   await expect(row).toContainText('Apache-2.0')
   await expect(row).toContainText('Languages: English, Chinese, Japanese, Korean')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('qwen3-tts-0.6b')))
   await expect(consent).toContainText(formatBytes('en-US', WEBGPU_RUNTIME_BYTES))
-  await render(page, 'qwen-consent', 'tts-device-more')
+  await render(page, 'qwen-consent', 'tts-picker')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
   const urls = modelUrls('qwen3-tts-0.6b')
   expect([...requests].sort()).toEqual([...urls].sort())
   // The speech decoder from the codec's own repository, at its pinned commit.
   expect(
     urls.filter((u) => u.includes('/Qwen3-TTS-Tokenizer-12Hz-ONNX-WebGPU/resolve/')),
   ).toHaveLength(1)
-  await page.locator('input[name="read-engine"][value="model"]').check()
   await page.getByTestId('read-model').selectOption('qwen3-tts-0.6b')
   const voices = page.getByTestId('read-model-voice')
   await expect(voices.locator('option')).toHaveCount(9)
@@ -387,10 +357,14 @@ test('Qwen3-TTS 0.6B is not offered without a graphics chip', async ({ page, con
     /* never answered */
   })
   await startVoice(page)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  await expect(more.getByTestId('device-model-supertonic-3')).toBeVisible()
-  await expect(more.getByTestId('device-model-qwen3-tts-0.6b')).toHaveCount(0)
+  // Listed, greyed with why - never picked (no graphics chip here).
+  await page.getByTestId('tts-provider').selectOption('device')
+  const option = page.getByTestId('read-model').locator('option[value="qwen3-tts-0.6b"]')
+  await expect(option).toContainText('Not available on this device: no WebGPU')
+  await expect(option).toBeDisabled()
+  await expect(
+    page.getByTestId('read-model').locator('option[value="supertonic-3"]'),
+  ).toContainText('Download')
 })
 
 test('VoxCPM2: only with a graphics chip; its 30 languages, licence and memory on the row; exactly its pinned files after the yes; its four designed voices', async ({
@@ -401,23 +375,19 @@ test('VoxCPM2: only with a graphics chip; its 30 languages, licence and memory o
   const requests = await hub(context)
   await fakeGpu(page, { f16: false })
   await startVoice(page)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  const row = more.getByTestId('device-model-voxcpm2')
+  const row = await askAtPicker(page, 'tts', 'voxcpm2')
   await expect(row).toContainText('VoxCPM2')
   await expect(row).toContainText('Apache-2.0')
   await expect(row).toContainText('Languages: English, Chinese, Arabic')
   await expect(row).toContainText('2 GB')
-  await row.getByTestId('device-download').click()
   const consent = row.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize('voxcpm2')))
   await render(page, 't1-voxcpm2-consent', 'device-consent')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(row.getByTestId('device-ready')).toBeVisible()
+  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
   expect([...requests].sort()).toEqual([...modelUrls('voxcpm2')].sort())
   await render(page, 't1-voxcpm2-ready', 'device-model-voxcpm2')
-  await page.locator('input[name="read-engine"][value="model"]').check()
   await page.getByTestId('read-model').selectOption('voxcpm2')
   const voices = page.getByTestId('read-model-voice')
   await expect(voices.locator('option')).toHaveText(['F1', 'F2', 'M1', 'M2'])
@@ -429,8 +399,12 @@ test('VoxCPM2 is not offered without a graphics chip', async ({ page, context })
     /* never answered */
   })
   await startVoice(page)
-  const more = page.getByTestId('tts-device-more')
-  await more.locator('summary').click()
-  await expect(more.getByTestId('device-model-supertonic-3')).toBeVisible()
-  await expect(more.getByTestId('device-model-voxcpm2')).toHaveCount(0)
+  // Listed, greyed with why - never picked (no graphics chip here).
+  await page.getByTestId('tts-provider').selectOption('device')
+  const option = page.getByTestId('read-model').locator('option[value="voxcpm2"]')
+  await expect(option).toContainText('Not available on this device: no WebGPU')
+  await expect(option).toBeDisabled()
+  await expect(
+    page.getByTestId('read-model').locator('option[value="supertonic-3"]'),
+  ).toContainText('Download')
 })

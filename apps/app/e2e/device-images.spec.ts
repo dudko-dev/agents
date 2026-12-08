@@ -17,6 +17,7 @@ import {
   type GeminiCall,
   type GeminiReply,
 } from './providers.ts'
+import { askAtPicker } from './picker.ts'
 import { expect, test } from './test.ts'
 import { tinyByUrl, tinyFiles } from './tiny-models.ts'
 
@@ -194,17 +195,14 @@ test('pictures on this device: the Images group and its consent, nothing fetched
     await page.getByRole('button', { name: 'Start chatting' }).click()
     await expect(box(page)).toBeVisible()
 
-    // Settings → Images: Google makes the pictures; "On this device" is NOT offered yet - the
-    // model is not here - but its download is, with what it does.
+    // Settings → Images: Google makes the pictures; "On this device" is a provider of the picker,
+    // Janus-Pro one of its models - not here yet: picked, its consent opens at the picker.
     await openImages(page)
     const select = page.getByTestId('image-provider')
-    await expect(select.locator('option')).toHaveText(['Off', 'Google AI'])
-    const part = page.getByTestId('image-device')
-    await expect(part.getByTestId('image-device-offer')).toContainText(
-      'Pictures can also be made on this device, with no provider and nothing sent',
-    )
-    const card = part.getByTestId(`device-model-${ID}`)
-    await card.getByTestId('device-download').click()
+    await expect(select).toHaveValue('google')
+    await expect(select.locator('option')).toHaveText(['Off', 'Google AI', 'On this device'])
+    const part = page.getByTestId('image-picker')
+    const card = await askAtPicker(page, 'image', ID)
     const consent = card.getByTestId('device-consent')
     await expect(consent).toContainText(formatBytes('en-US', tinySize()))
     await expect(consent).toContainText('huggingface.co')
@@ -216,16 +214,10 @@ test('pictures on this device: the Images group and its consent, nothing fetched
     )
     expect(requests).toEqual([])
     await card.getByTestId('device-consent-ok').click()
-    await expect(card.getByTestId('device-ready')).toBeVisible({ timeout: 60_000 })
+    // Whole on the device: chosen.
+    await expect(page.getByTestId('image-device-model')).toHaveValue(ID, { timeout: 60_000 })
     expect([...requests].sort()).toEqual(modelUrls(ID).sort())
-
-    // Now offered, and chosen.
-    await expect(select.locator('option')).toHaveText([
-      'Off',
-      'Google AI',
-      'On this device · Janus-Pro-1B',
-    ])
-    await select.selectOption('device')
+    await expect(select).toHaveValue('device')
     await expect(part.getByTestId('image-device-note')).toContainText(
       'Pictures are made by Janus-Pro-1B on this device',
     )
@@ -278,11 +270,9 @@ test('Stop on the progress line stops that picture: its worker ends, the assista
     await connectGoogle(page)
     await page.getByRole('button', { name: 'Start chatting' }).click()
     await openImages(page)
-    const card = page.getByTestId(`device-model-${ID}`)
-    await card.getByTestId('device-download').click()
+    const card = await askAtPicker(page, 'image', ID)
     await card.getByTestId('device-consent-ok').click()
-    await expect(card.getByTestId('device-ready')).toBeVisible({ timeout: 60_000 })
-    await page.getByTestId('image-provider').selectOption('device')
+    await expect(page.getByTestId('image-device-model')).toHaveValue(ID, { timeout: 60_000 })
     await backToChat(page)
     await send(page, 'Make me a picture of a fox')
     const line = page.getByTestId('device-image-progress')
