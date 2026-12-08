@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 / 2026-12-08
 
 - **Decisions**: `dudkoAgent.decisionModel` lets a small decision model answer the agent's closed
   questions (a direct answer or a plan, continue or finish) with a choice and a probability, in
@@ -8,3 +8,8 @@
   provider, or a server of yours (llama.cpp, vLLM) that returns token logprobs
   (`openai-compatible:<base URL>#<model>`). Off by default; `dudkoAgent.decisionThreshold`
   (default 0.8) - below it, or when the model is slow or fails, the ordinary model call runs.
+- An answer you give to the agent's question leads to that work in the same turn, instead of the
+  turn ending after the question (#366).
+- The answer never claims work that no tool did: the answering stage is told when nothing was done
+  or no file was written (#362).
+- The bundled cores 1.5.0 and the chat of agent-web-ui 1.7.0 (a run's decisions shown in the chat).
