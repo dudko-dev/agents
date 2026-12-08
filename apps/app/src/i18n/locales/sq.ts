@@ -161,7 +161,7 @@ const sq: Catalog = {
   'err.runCutOff':
     '{model} u ndërpre në {tokens} tokenë para se të mbaronte planin. Zgjidhni një model më të fuqishëm ose një me dritare më të madhe.',
   'err.runCutAssumed':
-    '{model} u ndërpre në {tokens} tokenë para se të mbaronte planin: pjesa e tij e një dritareje prej {window} tokenësh që aplikacioni e supozoi sepse {server} nuk tregon asnjë. Nëse serveri e ekzekuton me dritare më të madhe, vendoseni te Cilësimet → Ofruesit → {server}.',
+    '{model} u ndërpre në {tokens} tokenë para se të mbaronte planin: pjesa e tij e një dritareje prej {window} tokenësh, të cilën aplikacioni e supozoi sepse {server} nuk jep asnjë. Nëse serveri e ekzekuton me një dritare më të madhe, vendoseni te cilësimet e imëta të këtij modeli.',
   'err.runNoAnswer':
     '{model} nuk shkroi asnjë përgjigje. Provoni përsëri ose zgjidhni një model më të fuqishëm.',
   'err.toolsRefused':
@@ -230,6 +230,8 @@ const sq: Catalog = {
     'U kalua te {model} (dritare ~{window} tokenë): edhe e përmbledhur nga {by}, kjo bisedë është shumë e gjatë për të. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
   'chat.fitNone':
     'Kjo bisedë është shumë e gjatë për {model} (dritare ~{window} tokenë) dhe asnjë model i lidhur nuk mundi ta përmbledhë. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
+  'chat.runWindow': 'dritarja ~{tokens}',
+  'chat.runWindowCompacted': 'dritarja ~{tokens} · u ngjesh',
   'chat.fitOverhead':
     'Dritarja e {model} (~{window} tokenë) është shumë e vogël edhe vetëm për udhëzimet dhe mjetet e asistentit (rreth {tokens} tokenë). Zgjidhni një model me dritare më të madhe.',
   'chat.fitOverheadDevice':
@@ -616,6 +618,71 @@ const sq: Catalog = {
   'common.delete': 'Fshi',
   'common.dismiss': 'Mbyll',
   'common.working': 'Po punoj…',
+  'tune.title': 'Cilësime të imëta',
+  'tune.openFor': 'Cilësime të imëta për {model}',
+  'tune.lead':
+    'Të avancuara. Aplikacioni i cakton vetë të gjitha këto: ndryshoni një fushë vetëm kur ky model nuk punon mirë. Çdo fushë thotë çfarë jep Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Ruaj',
+  'tune.reset': 'Kthe në Auto',
+  'tune.resetAll': 'Kthe gjithçka në Auto',
+  'tune.errNumber': 'Shkruani një numër të plotë.',
+  'tune.errRange': 'Përdorni një numër nga {min} deri në {max}.',
+  'tune.window': 'Dritarja e kontekstit (token)',
+  'tune.windowNote':
+    'Sa lexon modeli njëherësh. Biseda përshtatet me të dhe ngjeshet para se të mbushet.',
+  'tune.srcProvider': 'Auto: ~{tokens} (nga ofruesi).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (e supozuar: serveri nuk jep asnjë). Vendosni dritaren me të cilën e ekzekuton serveri.',
+  'tune.srcDevice': '{tokens} (në këtë pajisje: e cakton modeli, jo këtu).',
+  'tune.windowClamped':
+    'Ofruesi jep ~{tokens}: një dritare më e madhe do të refuzohej, prandaj përdoret ~{tokens}.',
+  'tune.thinking': 'Të menduarit',
+  'tune.thinkingNote':
+    'Tokenët e të menduarit paguhen si dalje: një nivel më i lartë ndihmon në detyra të vështira, kushton më shumë dhe zgjat më shumë.',
+  'tune.thinkAutoOn': 'Auto: ky model mendon vetë si parazgjedhje.',
+  'tune.thinkAutoOff': 'Auto: nuk kërkohet asgjë; vendos ofruesi.',
+  'tune.optOff': 'Fikur',
+  'tune.optLow': 'I ulët',
+  'tune.optMedium': 'Mesatar',
+  'tune.optHigh': 'I lartë',
+  'tune.optBudget': 'Një buxhet tokenësh',
+  'tune.budget': 'Buxheti i të menduarit (token)',
+  'tune.budgetNote':
+    'Anthropic dhe Gemini pranojnë një buxhet të saktë; ofruesit e tjerë mendojnë në nivelin I lartë.',
+  'tune.cap': 'Kufiri i daljes së një thirrjeje (token)',
+  'tune.capNote':
+    'Sa më shumë që mund të shkruajë një thirrje. Një përgjigje ose skedar i gjatë kërkon më shumë.',
+  'tune.capAuto':
+    'Auto: rreth {answer} për një përgjigje dhe {step} për një hap (një pjesë e dritares).',
+  'tune.capAutoThinks': 'Auto: pa kufi ndërsa modeli mendon – vlen kufiri i ofruesit.',
+  'tune.capClamped': 'Mbi dritaren (~{tokens}): përdoret ~{tokens}.',
+  'tune.tools': 'Thirrjet e veglave',
+  'tune.toolsNote':
+    'Vendase: thirrjet e funksioneve të vetë modelit. Përmes udhëzimeve: JSON në tekst, që çdo model di ta shkruajë.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Të avancuara',
+  'adv.lead':
+    'Si punon agjenti me një përgjigje. Auto është ajo që aplikacioni bën vetë; ndryshojini vetëm kur duhet.',
+  'adv.compaction': 'Ngjesh bisedat e gjata',
+  'adv.compactionNote':
+    'Para se dritarja të mbushet, pjesa e mëparshme përmblidhet. Fikur: një bisedë e gjatë ndalet kur nuk nxë më.',
+  'adv.threshold': 'Ngjesh në (% të dritares)',
+  'adv.thresholdAuto':
+    'Auto: {value}%. Më i ulët ngjesh më herët, gjë që kushton një përmbledhje më shpesh.',
+  'adv.summariser': 'Kush shkruan përmbledhjet',
+  'adv.summariserAuto': 'Auto: modeli që shkruan përgjigjet ({model}).',
+  'adv.loopNote':
+    'Kufijtë e një përgjigjeje. Një ekzekutim që arrin një kufi ndalet në hapin tjetër dhe përsëri përgjigjet.',
+  'adv.maxPlanSteps': 'Hapa në një plan',
+  'adv.maxIterations': 'Hapa të ekzekutuar për përgjigje',
+  'adv.maxRevisions': 'Rishikime të planit për përgjigje',
+  'adv.maxToolCalls': 'Thirrje veglash për përgjigje',
+  'adv.helpersPerRun': 'Modele të tjera për përgjigje',
+  'adv.stepTimeout': 'Kufiri kohor i një hapi (sekonda)',
+  'adv.maxTotalTokens': 'Buxheti i tokenëve për përgjigje',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'pa kufi',
   'device.title': 'Modele në këtë pajisje',
   'device.lead':
     'Modele që punojnë në këtë shfletues, në këtë pajisje. Secili shkarkohet një herë - nga Hugging Face, kodi i modeleve të bisedës edhe nga GitHub - dhe pastaj punon edhe pa lidhje.',

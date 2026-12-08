@@ -1574,6 +1574,20 @@ its own.
   (`chat.tooSmall`) and one without native tool calls (`chat.noToolCalls`). The view lives as long
   as the page (a reload summarises again before the next run). `tests/run-errors.test.ts` +
   mutation checks; `e2e/run-errors.spec.ts` (`RUN_ERRORS_RENDERS=<dir>` writes the renders).
+- `src/agent/tuning.ts` — FINE SETTINGS (advanced; absent = Auto = today's config, `tuneConfig`
+  hands back the very object - `tests/tuning.test.ts` pins it): per model `settings.modelTuning`
+  (`provider|id` → window, thinking, output cap, tool way; `tuneModel` / `tunedListings` in
+  `App.tsx` - a cloud model never above its listed window; `modelOverridesOf` is the pure reader the
+  capability registry takes) and for the agent `settings.agentPrefs` (compaction on / off, threshold
+  %, summariser - the cores' `compaction.model` -, loop limits, `limits.maxTotalTokens`, helpers per
+  answer); both added without a version, bounds in `BOUNDS` (`checkNumber` refuses in words), a cap
+  above the run's window or a budget under the cap clamped and said (`TuningNote`). UI:
+  `ui/ModelTuneScreen.tsx` (`nav.ts`' `tune` screen, lazy; from the picker's row ⋯, a role's card,
+  a run error naming the window / the cap - `ChatScreen`'s `TUNE_FOR`, the field focused) and
+  `ui/settings/AgentAdvanced.tsx` (Settings → Models → Advanced, collapsed, lazy). A server's
+  "Context window" of its form moved there (`state/vault.ts`' `moveServerWindow`; a backup with it
+  still reads - `LOCAL_WINDOW_FIELD`). Under an answer `run-window` says the run's window and
+  whether it compacted. `e2e/fine-settings.spec.ts` (`FINE_RENDERS=<dir>`).
 - `src/tools/sql/` — `run_sql` / `sql_tables`: `guard` (text checks, a first line: ATTACH /
   DETACH, `load_extension`, the size-cap PRAGMAs however quoted, `VACUUM INTO`, length), `engine`
   (the bounds that hold: `max_page_count`, temp storage in memory, `SQLITE_LIMIT_LENGTH`,

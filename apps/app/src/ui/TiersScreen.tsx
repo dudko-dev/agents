@@ -135,6 +135,7 @@ export const TiersScreen = ({
   across,
   onAcross,
   onContinue,
+  onTune,
 }: {
   /** The provider the screen was opened for (after its key was connected, or from its row). */
   provider: ProviderId
@@ -148,6 +149,8 @@ export const TiersScreen = ({
   across: boolean
   onAcross: (on: boolean) => void
   onContinue: () => void
+  /** A model's fine settings (its window, thinking, cap, tools): absent, no link. */
+  onTune?: (provider: ProviderId, model: string) => void
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
@@ -237,6 +240,16 @@ export const TiersScreen = ({
                     ))
                   : groups.map((g) => options(g.models, g.provider))}
               </select>
+              {onTune && (
+                <button
+                  type="button"
+                  className="btn btn--small btn--ghost tier__tune"
+                  data-testid={`tune-${tier}`}
+                  onClick={() => onTune(pick.provider, pick.model.id)}
+                >
+                  {t('tune.openFor', { model: pick.model.label })}
+                </button>
+              )}
               {total > PICKER_FROM && (
                 <button
                   type="button"
@@ -263,6 +276,7 @@ export const TiersScreen = ({
           hidden={hidden}
           onShowAll={setShowAll}
           onPin={lists.pin}
+          onTune={onTune && ((c) => onTune(c.provider, c.id))}
           onPick={(choice) => {
             lists.used(choice)
             onChoice(picking, choice)
@@ -299,6 +313,7 @@ export const ProviderModelsScreen = ({
   onChoice,
   onRoles,
   onContinue,
+  onTune,
 }: {
   provider: ProviderId
   /** The roles in use (Auto - or Auto across providers - with the choices on top). */
@@ -310,6 +325,8 @@ export const ProviderModelsScreen = ({
   /** The roles across all providers (the screen of the In use card's Models). */
   onRoles: () => void
   onContinue: () => void
+  /** A model's fine settings (its window, thinking, cap, tools): absent, no link. */
+  onTune?: (provider: ProviderId, model: string) => void
 }) => {
   const { t, locale } = useI18n()
   const base = useId()
@@ -349,6 +366,16 @@ export const ProviderModelsScreen = ({
                   <span className="badge badge--accent tier__here">{t('tiers.inUseHere')}</span>
                 )}
               </div>
+              {model && onTune && !elsewhere && (
+                <button
+                  type="button"
+                  className="btn btn--small btn--ghost tier__tune"
+                  data-testid={`tune-${tier}`}
+                  onClick={() => onTune(provider, model.model.id)}
+                >
+                  {t('tune.openFor', { model: model.model.label })}
+                </button>
+              )}
               {model && (
                 <>
                   <p className="tier__model">{model.model.label}</p>
@@ -425,6 +452,7 @@ export const ProviderModelsScreen = ({
           hidden={hidden}
           onShowAll={setShowAll}
           onPin={lists.pin}
+          onTune={onTune && ((c) => onTune(c.provider, c.id))}
           onPick={(choice) => {
             lists.used(choice)
             onChoice(picking, choice)

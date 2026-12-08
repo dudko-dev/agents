@@ -161,7 +161,7 @@ const ht: Catalog = {
   'err.runCutOff':
     '{model} te koupe nan {tokens} token anvan li fini plan li. Chwazi yon modèl ki pi fò, oswa youn ki gen yon fenèt pi gwo.',
   'err.runCutAssumed':
-    '{model} te koupe nan {tokens} token anvan li fini plan li: se pati pa li nan yon fenèt {window} token aplikasyon an te sipoze paske {server} pa bay okenn. Si sèvè a kouri l ak yon fenèt pi gwo, mete l nan Paramèt → Founisè → {server}.',
+    '{model} te koupe nan {tokens} token anvan li fini plan li: pati pa li nan yon fenèt {window} token aplikasyon an te sipoze paske {server} pa bay okenn. Si sèvè a itilize yon fenèt pi gwo pou li, mete l nan reglaj fen modèl sa a.',
   'err.runNoAnswer': '{model} pa ekri okenn repons. Eseye ankò, oswa chwazi yon modèl ki pi fò.',
   'err.toolsRefused':
     '{server} refize apèl zouti pou {model}. Nan Paramèt → Founisè, mete apèl zouti li yo sou “Atravè enstriksyon”, oswa chwazi yon lòt modèl.',
@@ -229,6 +229,8 @@ const ht: Catalog = {
     'Chanje pou {model} (fenèt ~{window} token): menm rezime pa {by}, konvèsasyon sa a twò long pou li. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
   'chat.fitNone':
     'Konvèsasyon sa a twò long pou {model} (fenèt ~{window} token), e okenn modèl ki konekte pa t ka rezime l. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
+  'chat.runWindow': 'fenèt ~{tokens}',
+  'chat.runWindowCompacted': 'fenèt ~{tokens} · konprese',
   'chat.fitOverhead':
     'Fenèt {model} (~{window} token) twò piti menm pou enstriksyon ak zouti asistan an sèlman (anviwon {tokens} token). Chwazi yon modèl ki gen yon fenèt pi gran.',
   'chat.fitOverheadDevice':
@@ -600,6 +602,69 @@ const ht: Catalog = {
   'common.delete': 'Efase',
   'common.dismiss': 'Fèmen',
   'common.working': 'M ap travay…',
+  'tune.title': 'Reglaj fen',
+  'tune.openFor': 'Reglaj fen pou {model}',
+  'tune.lead':
+    'Avanse. Aplikasyon an regle tout bagay sa yo pou kont li: chanje yon chan sèlman si modèl sa a pa mache byen. Chak chan di sa Oto bay.',
+  'tune.optAuto': 'Oto',
+  'tune.save': 'Anrejistre',
+  'tune.reset': 'Retounen sou Oto',
+  'tune.resetAll': 'Remete tout sou Oto',
+  'tune.errNumber': 'Tape yon nonm antye.',
+  'tune.errRange': 'Sèvi ak yon nonm ant {min} ak {max}.',
+  'tune.window': 'Fenèt kontèks (token)',
+  'tune.windowNote':
+    'Konbyen modèl la li an yon sèl fwa. Konvèsasyon an ajiste sou li epi li konprese anvan li plen.',
+  'tune.srcProvider': 'Oto: ~{tokens} (soti nan founisè a).',
+  'tune.srcAssumed':
+    'Oto: ~{tokens} (sipoze: sèvè a pa bay okenn). Mete fenèt sèvè a itilize pou li.',
+  'tune.srcDevice': '{tokens} (sou aparèy sa a: se modèl la ki fikse li, pa isit la).',
+  'tune.windowClamped':
+    'Founisè a bay ~{tokens}: yon fenèt pi gwo t ap refize, kidonk se ~{tokens} ki itilize.',
+  'tune.thinking': 'Refleksyon',
+  'tune.thinkingNote':
+    'Token refleksyon yo peye tankou sòti: yon nivo pi wo ede nan travay difisil, li koute plis epi li pran plis tan.',
+  'tune.thinkAutoOn': 'Oto: modèl sa a reflechi pou kont li pa defo.',
+  'tune.thinkAutoOff': 'Oto: yo pa mande anyen; se founisè a ki deside.',
+  'tune.optOff': 'Fèmen',
+  'tune.optLow': 'Ba',
+  'tune.optMedium': 'Mwayen',
+  'tune.optHigh': 'Wo',
+  'tune.optBudget': 'Yon bidjè token',
+  'tune.budget': 'Bidjè refleksyon (token)',
+  'tune.budgetNote':
+    'Anthropic ak Gemini pran yon bidjè egzak; lòt founisè yo reflechi nan nivo Wo.',
+  'tune.cap': 'Limit sòti yon apèl (token)',
+  'tune.capNote': 'Pi plis yon apèl ka ekri. Yon repons oswa yon fichye long bezwen plis.',
+  'tune.capAuto':
+    'Oto: anviwon {answer} pou yon repons ak {step} pou yon etap (yon pati nan fenèt la).',
+  'tune.capAutoThinks': 'Oto: pa gen limit pandan modèl la ap reflechi – limit founisè a aplike.',
+  'tune.capClamped': 'Pi wo pase fenèt la (~{tokens}): se ~{tokens} ki itilize.',
+  'tune.tools': 'Apèl zouti',
+  'tune.toolsNote':
+    'Natif: pwòp apèl fonksyon modèl la. Atravè enstriksyon: JSON nan tèks la, ke nenpòt modèl ka ekri.',
+  'tune.toolsAuto': 'Oto: {way}.',
+  'adv.title': 'Avanse',
+  'adv.lead':
+    'Kijan ajan an travay sou yon repons. Oto se sa aplikasyon an fè pou kont li; chanje sa yo sèlman lè w bezwen.',
+  'adv.compaction': 'Konprese konvèsasyon long yo',
+  'adv.compactionNote':
+    'Anvan fenèt la plen, pati anvan an rezime. Fèmen: yon chat long kanpe lè li pa antre ankò.',
+  'adv.threshold': 'Konprese a (% fenèt la)',
+  'adv.thresholdAuto': 'Oto: {value}%. Pi ba konprese pi bonè, sa ki koute yon rezime pi souvan.',
+  'adv.summariser': 'Kiyès ki ekri rezime yo',
+  'adv.summariserAuto': 'Oto: modèl ki ekri repons yo ({model}).',
+  'adv.loopNote':
+    'Limit yon repons. Yon egzekisyon ki rive nan youn kanpe nan pwochen etap la epi li reponn kanmenm.',
+  'adv.maxPlanSteps': 'Etap nan yon plan',
+  'adv.maxIterations': 'Etap egzekite pou chak repons',
+  'adv.maxRevisions': 'Revizyon plan pou chak repons',
+  'adv.maxToolCalls': 'Apèl zouti pou chak repons',
+  'adv.helpersPerRun': 'Lòt modèl pou chak repons',
+  'adv.stepTimeout': 'Limit tan yon etap (segonn)',
+  'adv.maxTotalTokens': 'Bidjè token pou chak repons',
+  'adv.auto': 'Oto: {value}',
+  'adv.noLimit': 'pa gen limit',
   'device.title': 'Modèl sou aparèy sa a',
   'device.lead':
     'Modèl ki mache nan navigatè sa a, sou aparèy sa a. Ou telechaje chak yon sèl fwa - nan Hugging Face, epi kòd modèl chat yo nan GitHub tou - epi apre sa li mache menm san entènèt.',

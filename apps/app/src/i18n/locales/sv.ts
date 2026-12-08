@@ -165,7 +165,7 @@ const sv: Catalog = {
   'err.runCutOff':
     '{model} klipptes av vid {tokens} token innan planen var klar. Välj en starkare modell eller en med större fönster.',
   'err.runCutAssumed':
-    '{model} klipptes av vid {tokens} token innan planen var klar: dess andel av ett fönster på {window} token som appen antog eftersom {server} inte anger något. Kör servern den med större fönster, ange det under Inställningar → Leverantörer → {server}.',
+    '{model} avbröts vid {tokens} token innan planen var klar: dess del av ett fönster på {window} token som appen antog eftersom {server} inte anger något. Om servern kör den med ett större fönster, ange det i finjusteringarna för den här modellen.',
   'err.runNoAnswer': '{model} skrev inget svar. Försök igen eller välj en starkare modell.',
   'err.toolsRefused':
     '{server} avvisade verktygsanrop för {model}. Under Inställningar → Leverantörer ställer du in verktygsanrop på ”Via instruktioner” eller väljer en annan modell.',
@@ -233,6 +233,8 @@ const sv: Catalog = {
     'Bytte till {model} (fönster ~{window} token): även sammanfattad av {by} är konversationen för lång för den. Starta en ny chatt eller välj en modell med större fönster.',
   'chat.fitNone':
     'Den här konversationen är för lång för {model} (fönster ~{window} token), och ingen ansluten modell kunde sammanfatta den. Starta en ny chatt eller välj en modell med större fönster.',
+  'chat.runWindow': 'fönster ~{tokens}',
+  'chat.runWindowCompacted': 'fönster ~{tokens} · komprimerat',
   'chat.fitOverhead':
     'Fönstret för {model} (~{window} tokens) är för litet redan för assistentens instruktioner och verktyg (cirka {tokens} tokens). Välj en modell med större fönster.',
   'chat.fitOverheadDevice':
@@ -618,6 +620,68 @@ const sv: Catalog = {
   'common.delete': 'Radera',
   'common.dismiss': 'Stäng',
   'common.working': 'Arbetar…',
+  'tune.title': 'Finjusteringar',
+  'tune.openFor': 'Finjusteringar för {model}',
+  'tune.lead':
+    'Avancerat. Appen ställer in allt detta själv: ändra ett fält bara om modellen inte fungerar bra. Varje fält säger vad Auto ger.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Spara',
+  'tune.reset': 'Återställ till Auto',
+  'tune.resetAll': 'Återställ allt till Auto',
+  'tune.errNumber': 'Skriv ett heltal.',
+  'tune.errRange': 'Använd ett tal från {min} till {max}.',
+  'tune.window': 'Kontextfönster (token)',
+  'tune.windowNote':
+    'Hur mycket modellen läser på en gång. Samtalet anpassas till det och komprimeras innan det är fullt.',
+  'tune.srcProvider': 'Auto: ~{tokens} (från leverantören).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (antaget: servern anger inget). Ange fönstret servern kör den med.',
+  'tune.srcDevice': '{tokens} (på den här enheten: bestäms av modellen, inte här).',
+  'tune.windowClamped':
+    'Leverantören anger ~{tokens}: ett större fönster skulle nekas, så ~{tokens} används.',
+  'tune.thinking': 'Tänkande',
+  'tune.thinkingNote':
+    'Tänkande-token betalas som utdata: en högre nivå hjälper vid svåra uppgifter, kostar mer och tar längre tid.',
+  'tune.thinkAutoOn': 'Auto: modellen tänker av sig själv som standard.',
+  'tune.thinkAutoOff': 'Auto: inget begärs; leverantören avgör.',
+  'tune.optOff': 'Av',
+  'tune.optLow': 'Låg',
+  'tune.optMedium': 'Medel',
+  'tune.optHigh': 'Hög',
+  'tune.optBudget': 'En tokenbudget',
+  'tune.budget': 'Tänkbudget (token)',
+  'tune.budgetNote': 'Anthropic och Gemini tar en exakt budget; andra leverantörer tänker på Hög.',
+  'tune.cap': 'Utdatatak för ett anrop (token)',
+  'tune.capNote': 'Det mesta ett anrop får skriva. Ett långt svar eller en lång fil behöver mer.',
+  'tune.capAuto': 'Auto: cirka {answer} för ett svar och {step} för ett steg (en del av fönstret).',
+  'tune.capAutoThinks': 'Auto: inget tak medan modellen tänker – leverantörens gräns gäller.',
+  'tune.capClamped': 'Över fönstret (~{tokens}): ~{tokens} används.',
+  'tune.tools': 'Verktygsanrop',
+  'tune.toolsNote':
+    'Inbyggda: modellens egna funktionsanrop. Via instruktioner: JSON i texten, som alla modeller kan skriva.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Avancerat',
+  'adv.lead':
+    'Hur agenten arbetar fram ett svar. Auto är vad appen gör själv; ändra bara när du behöver.',
+  'adv.compaction': 'Komprimera långa samtal',
+  'adv.compactionNote':
+    'Innan fönstret är fullt sammanfattas den tidigare delen. Av: en lång chatt stannar när den inte längre får plats.',
+  'adv.threshold': 'Komprimera vid (% av fönstret)',
+  'adv.thresholdAuto':
+    'Auto: {value} %. Lägre komprimerar tidigare, vilket oftare kostar en sammanfattning.',
+  'adv.summariser': 'Vem som skriver sammanfattningarna',
+  'adv.summariserAuto': 'Auto: modellen som skriver svaren ({model}).',
+  'adv.loopNote':
+    'Gränser för ett svar. En körning som når en stannar vid nästa steg och svarar ändå.',
+  'adv.maxPlanSteps': 'Steg i en plan',
+  'adv.maxIterations': 'Utförda steg per svar',
+  'adv.maxRevisions': 'Planrevideringar per svar',
+  'adv.maxToolCalls': 'Verktygsanrop per svar',
+  'adv.helpersPerRun': 'Andra modeller per svar',
+  'adv.stepTimeout': 'Tidsgräns för ett steg (sekunder)',
+  'adv.maxTotalTokens': 'Tokenbudget per svar',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'ingen gräns',
   'device.title': 'Modeller på den här enheten',
   'device.lead':
     'Modeller som körs i den här webbläsaren, på den här enheten. Var och en laddas ner en gång - från Hugging Face, chattmodellernas kod även från GitHub - och fungerar sedan även offline.',

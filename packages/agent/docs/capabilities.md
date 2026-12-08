@@ -419,6 +419,7 @@ compaction: {
   maxToolOutputChars: 20_000, // per tool result the MODEL sees; 0 = unlimited
   clearToolResultsAfterTokens: 32_000, // default: 25% of the window; 0 = never
   keepToolResults: 3, // newest tool results kept verbatim when clearing
+  model: cheapModel, // a model object that writes the summaries (default: the synthesizer's model)
 }
 ```
 

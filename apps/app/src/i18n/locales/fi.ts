@@ -164,7 +164,7 @@ const fi: Catalog = {
   'err.runCutOff':
     '{model} katkesi {tokens} tokenin kohdalla ennen kuin suunnitelma valmistui. Valitse vahvempi malli tai malli, jolla on suurempi ikkuna.',
   'err.runCutAssumed':
-    '{model} katkesi {tokens} tokenin kohdalla ennen kuin suunnitelma valmistui: se on sen osuus {window} tokenin ikkunasta, jonka sovellus oletti, koska {server} ei kerro ikkunaa. Jos palvelin ajaa mallia suuremmalla ikkunalla, anna se kohdassa Asetukset → Palveluntarjoajat → {server}.',
+    '{model} katkesi {tokens} tokenin kohdalla ennen kuin suunnitelma valmistui: sen osuus {window} tokenin ikkunasta, jonka sovellus oletti, koska {server} ei ilmoita ikkunaa. Jos palvelin ajaa sitä suuremmalla ikkunalla, anna se tämän mallin hienosäädöissä.',
   'err.runNoAnswer':
     '{model} ei kirjoittanut vastausta. Yritä uudelleen tai valitse vahvempi malli.',
   'err.toolsRefused':
@@ -234,6 +234,8 @@ const fi: Catalog = {
     'Vaihdettu malliin {model} (ikkuna ~{window} tokenia): vaikka {by} tiivisti sen, keskustelu on sille liian pitkä. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
   'chat.fitNone':
     'Tämä keskustelu on liian pitkä mallille {model} (ikkuna ~{window} tokenia), eikä mikään yhdistetty malli pystynyt tiivistämään sitä. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
+  'chat.runWindow': 'ikkuna ~{tokens}',
+  'chat.runWindowCompacted': 'ikkuna ~{tokens} · tiivistetty',
   'chat.fitOverhead':
     'Mallin {model} ikkuna (~{window} tokenia) on liian pieni jo pelkästään avustajan ohjeille ja työkaluille (noin {tokens} tokenia). Valitse malli, jonka ikkuna on suurempi.',
   'chat.fitOverheadDevice':
@@ -617,6 +619,70 @@ const fi: Catalog = {
   'common.delete': 'Poista',
   'common.dismiss': 'Sulje',
   'common.working': 'Työskentelen…',
+  'tune.title': 'Hienosäädöt',
+  'tune.openFor': 'Hienosäädöt: {model}',
+  'tune.lead':
+    'Lisäasetukset. Sovellus säätää tämän kaiken itse: muuta kenttää vain, jos tämä malli ei toimi hyvin. Jokainen kenttä kertoo, mitä Auto antaa.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Tallenna',
+  'tune.reset': 'Palauta Autoon',
+  'tune.resetAll': 'Palauta kaikki Autoon',
+  'tune.errNumber': 'Kirjoita kokonaisluku.',
+  'tune.errRange': 'Käytä lukua {min}–{max}.',
+  'tune.window': 'Konteksti-ikkuna (tokenia)',
+  'tune.windowNote':
+    'Kuinka paljon malli lukee kerralla. Keskustelu sovitetaan siihen ja tiivistetään ennen kuin se täyttyy.',
+  'tune.srcProvider': 'Auto: ~{tokens} (palveluntarjoajalta).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (oletettu: palvelin ei ilmoita). Anna ikkuna, jolla palvelin sitä ajaa.',
+  'tune.srcDevice': '{tokens} (tällä laitteella: mallin asettama, ei täällä).',
+  'tune.windowClamped':
+    'Palveluntarjoaja ilmoittaa ~{tokens}: suurempi ikkuna hylättäisiin, joten käytetään ~{tokens}.',
+  'tune.thinking': 'Ajattelu',
+  'tune.thinkingNote':
+    'Ajattelutokenit maksetaan tulosteena: korkeampi taso auttaa vaikeissa tehtävissä, maksaa enemmän ja vie enemmän aikaa.',
+  'tune.thinkAutoOn': 'Auto: tämä malli ajattelee oletuksena itse.',
+  'tune.thinkAutoOff': 'Auto: mitään ei pyydetä; palveluntarjoaja päättää.',
+  'tune.optOff': 'Pois',
+  'tune.optLow': 'Matala',
+  'tune.optMedium': 'Keskitaso',
+  'tune.optHigh': 'Korkea',
+  'tune.optBudget': 'Tokenibudjetti',
+  'tune.budget': 'Ajattelubudjetti (tokenia)',
+  'tune.budgetNote':
+    'Anthropic ja Gemini ottavat tarkan budjetin; muut palveluntarjoajat ajattelevat tasolla Korkea.',
+  'tune.cap': 'Yhden kutsun tulosteraja (tokenia)',
+  'tune.capNote':
+    'Enintään se, mitä yksi kutsu saa kirjoittaa. Pitkä vastaus tai tiedosto tarvitsee enemmän.',
+  'tune.capAuto': 'Auto: noin {answer} vastaukselle ja {step} vaiheelle (osuus ikkunasta).',
+  'tune.capAutoThinks': 'Auto: ei rajaa mallin ajatellessa – palveluntarjoajan raja pätee.',
+  'tune.capClamped': 'Ikkunan yli (~{tokens}): käytetään ~{tokens}.',
+  'tune.tools': 'Työkalukutsut',
+  'tune.toolsNote':
+    'Natiivit: mallin omat funktiokutsut. Ohjeiden kautta: JSONia tekstissä, jota mikä tahansa malli osaa kirjoittaa.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Lisäasetukset',
+  'adv.lead':
+    'Miten agentti työstää vastauksen. Auto on se, mitä sovellus tekee itse; muuta vain tarvittaessa.',
+  'adv.compaction': 'Tiivistä pitkät keskustelut',
+  'adv.compactionNote':
+    'Ennen kuin ikkuna täyttyy, aiempi osa tiivistetään. Pois: pitkä keskustelu pysähtyy, kun se ei enää mahdu.',
+  'adv.threshold': 'Tiivistä kohdassa (% ikkunasta)',
+  'adv.thresholdAuto':
+    'Auto: {value} %. Matalampi tiivistää aiemmin, mikä maksaa tiivistelmän useammin.',
+  'adv.summariser': 'Kuka kirjoittaa tiivistelmät',
+  'adv.summariserAuto': 'Auto: malli, joka kirjoittaa vastaukset ({model}).',
+  'adv.loopNote':
+    'Yhden vastauksen rajat. Ajo, joka saavuttaa rajan, pysähtyy seuraavassa vaiheessa ja vastaa silti.',
+  'adv.maxPlanSteps': 'Vaiheita suunnitelmassa',
+  'adv.maxIterations': 'Suoritettuja vaiheita vastausta kohden',
+  'adv.maxRevisions': 'Suunnitelman tarkistuksia vastausta kohden',
+  'adv.maxToolCalls': 'Työkalukutsuja vastausta kohden',
+  'adv.helpersPerRun': 'Muita malleja vastausta kohden',
+  'adv.stepTimeout': 'Vaiheen aikaraja (sekuntia)',
+  'adv.maxTotalTokens': 'Tokenibudjetti vastausta kohden',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'ei rajaa',
   'device.title': 'Mallit tällä laitteella',
   'device.lead':
     'Malleja, jotka toimivat tässä selaimessa, tällä laitteella. Kukin ladataan kerran - Hugging Facesta, keskustelumallien koodi myös GitHubista - ja sen jälkeen se toimii myös ilman verkkoa.',

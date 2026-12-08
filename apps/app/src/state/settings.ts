@@ -31,6 +31,14 @@ import {
   type DeviceModelId,
 } from '../device-models/models.ts'
 import { SHARED_KEYS, onOtherTabChange, storageKey } from '../storage.ts'
+import {
+  parseAgentPrefs,
+  parseModelTunings,
+  tuningOf,
+  type AgentPrefs,
+  type ModelTuning,
+  type ModelTunings,
+} from '../agent/tuning.ts'
 import { isFrozen } from './other-tabs.ts'
 
 /**
@@ -289,6 +297,18 @@ export interface AppSettings {
    * Absent: OFF (the default). Added without a version: a record without it reads as off.
    */
   decisionRole?: DecisionRole
+  /**
+   * Fine settings per model (`agent/tuning.ts`), keyed by provider and model id: its window,
+   * thinking, output cap, the way tools are asked for. Added without a version: absent = Auto for
+   * every model (what the app did before). A server's "Context window" of the form moved here
+   * (`state/vault.ts` `moveServerWindow`).
+   */
+  modelTuning?: ModelTunings
+  /**
+   * The agent's own fine settings (Settings → Models → Advanced): compaction, the summariser, the
+   * loop's limits, the token budget. Added without a version: absent = Auto.
+   */
+  agentPrefs?: AgentPrefs
 }
 
 /** `settings.decisionRole`. */
@@ -488,6 +508,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
   const embeddingModel = parseRoleModel(value.embeddingModel)
   const semanticOff = parseSemanticOff(value.semanticOff)
   const speechModel = parseRoleModel(value.speechModel)
+  const modelTuning = parseModelTunings(value.modelTuning)
+  const agentPrefs = parseAgentPrefs(value.agentPrefs)
   const shortText = (v: unknown): string | undefined =>
     typeof v === 'string' && v.length > 0 && v.length <= 300 ? v : undefined
   const speechVoice = shortText(value.speechVoice)
@@ -584,6 +606,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
     ...(parseDecisionRole(value.decisionRole)
       ? { decisionRole: parseDecisionRole(value.decisionRole) as DecisionRole }
       : {}),
+    ...(modelTuning ? { modelTuning } : {}),
+    ...(agentPrefs ? { agentPrefs } : {}),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,
@@ -698,3 +722,10 @@ export const parseDeviceVoices = (value: unknown): DeviceVoice[] => {
   }
   return out
 }
+
+/**
+ * A model's fine settings as stored now (`agent/tuning.ts`): its window, thinking, output cap and
+ * tool way - empty for Auto. The one reader for whoever needs a model's overrides.
+ */
+export const modelOverrides = (provider: ProviderId, id: string): ModelTuning =>
+  tuningOf(readSettings().modelTuning, provider, id)

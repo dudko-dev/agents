@@ -663,6 +663,8 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           ...(strongModel ? { strong: strongModel } : {}),
         }
       : undefined
+  // Who writes the summaries: the host's `compaction.model`, else the synthesizer's model.
+  const summaryModel: LanguageModel = config.compaction?.model ?? synthesizerModel
 
   // Off unless set. A spec is resolved here: the key from `credentials`, the request pinned to
   // the API's host.
@@ -1521,7 +1523,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
       // The window holds the fixed prompt as well as the transcript.
       const fixed = fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name)))
       if (before + fixed > cfg.compaction.thresholdTokens) {
-        const compacted = await compressHistory(history, synthesizerModel, {
+        const compacted = await compressHistory(history, summaryModel, {
           thresholdTokens: Math.max(1, cfg.compaction.thresholdTokens - fixed),
           keepRecent: cfg.compaction.keepRecentTurns,
           summaryMaxTokens: cfg.budgets.compaction,
@@ -2196,7 +2198,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
               estimateMessagesTokens(history),
           )
           if (before > room) {
-            const compacted = await compactSteps(done, synthesizerModel, {
+            const compacted = await compactSteps(done, summaryModel, {
               thresholdTokens: room,
               keepRecent: cfg.compaction.keepRecentSteps,
               summaryMaxTokens: cfg.budgets.compaction,
@@ -2396,7 +2398,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
           const transcript = await config.memory.load(sessionId)
           const before = estimateMessagesTokens(transcript)
           const fixed = fixedPromptTokens(skills.filter((s) => activeSkillNames.has(s.name)))
-          const compacted = await compressHistory(transcript, synthesizerModel, {
+          const compacted = await compressHistory(transcript, summaryModel, {
             ...(byTokens
               ? {
                   thresholdTokens: Math.max(1, cfg.compaction.thresholdTokens - fixed),
@@ -2495,7 +2497,7 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
     const transcript = await config.memory.load(sessionId)
     const beforeTokens = estimateMessagesTokens(transcript)
     let usage = emptyUsage()
-    const compacted = await compressHistory(transcript, synthesizerModel, {
+    const compacted = await compressHistory(transcript, summaryModel, {
       thresholdTokens: cfg.compaction.thresholdTokens,
       keepRecent: cfg.compaction.keepRecentTurns,
       summaryMaxTokens: cfg.budgets.compaction,

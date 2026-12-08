@@ -138,7 +138,9 @@ export const helperProfiles = (
 }
 
 /** What the agent reads about the tool (the profiles are listed after it by the core). */
-export const HELPER_DESCRIPTION = `Hand one self-contained task to another model and get its answer back: a second opinion, a review, a sub-task for a stronger or a cheaper model, or the model the person names. The helper sees only the task you write - put everything it needs in it - and the person's files. At most ${HELPER_LIMITS.perRun} per answer; use it when another model really helps, not for every step.`
+export const helperDescription = (perRun: number): string =>
+  `Hand one self-contained task to another model and get its answer back: a second opinion, a review, a sub-task for a stronger or a cheaper model, or the model the person names. The helper sees only the task you write - put everything it needs in it - and the person's files. At most ${perRun} per answer; use it when another model really helps, not for every step.`
+export const HELPER_DESCRIPTION = helperDescription(HELPER_LIMITS.perRun)
 
 /** The helper's system instruction: run-stable, like the agent's own. */
 export const HELPER_INSTRUCTION = [

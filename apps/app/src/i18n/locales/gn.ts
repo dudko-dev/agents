@@ -164,7 +164,7 @@ const gn: Catalog = {
   'err.runCutOff':
     '{model} oñekytĩ {tokens} token-pe omohu’ã mboyve iplan. Eiporavo modelo imbaretevéva, térã ovetã tuichavéva.',
   'err.runCutAssumed':
-    '{model} oñekytĩ {tokens} token-pe omohu’ã mboyve iplan: kóva hína ipehẽngue peteĩ ovetã {window} token-gui, app oimo’ãva {server} ndohechaukáigui mba’eve. Pe servidor omomba’apóramo ovetã tuichavéva reheve, emoinge Ñemboheko → Me’ẽhára → {server}-pe.',
+    '{model} oñekytĩ {tokens} token-pe omohu’ã mboyve iplan: ipehẽngue peteĩ ovetã {window} token-gui app opensáva {server} ndohechaukáiramo. Servidor oiporúramo ovetã tuichavéva, emoĩ ko modelo ñemboheko porãme.',
   'err.runNoAnswer': '{model} ndohai mbohovái. Eha’ã jey, térã eiporavo modelo imbaretevéva.',
   'err.toolsRefused':
     '{server} ombotove tembiporu ñehenói {model}-pe guarã. Ñemboheko → Me’ẽhára-pe, emoĩ tembiporu ñehenói “Mbo’epy rupive”-pe, térã eiporavo ambue modelo.',
@@ -232,6 +232,8 @@ const gn: Catalog = {
     'Oñemoambue {model}-pe (ovetã ~{window} token): jepe {by} ombohapemi, ko ñemongeta ipukueterei chupe. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
   'chat.fitNone':
     'Ko ñemongeta ipukueterei {model}-pe guarã (ovetã ~{window} token), ha ni peteĩ modelo oñembojoajúva ndaikatúi ombohapemi. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
+  'chat.runWindow': 'ovetã ~{tokens}',
+  'chat.runWindowCompacted': 'ovetã ~{tokens} · oñembyky',
   'chat.fitOverhead':
     '{model} ovetã (~{window} token) michĩeterei pytyvõhára rembiapoukapy ha tembipuru añónte g̃uarã (amo {tokens} token). Eiporavo peteĩ modelo ovetã tuichavéva.',
   'chat.fitOverheadDevice':
@@ -611,6 +613,70 @@ const gn: Catalog = {
   'common.delete': 'Embogue',
   'common.dismiss': 'Emboty',
   'common.working': 'Amba’apo…',
+  'tune.title': 'Ñemboheko porã',
+  'tune.openFor': 'Ñemboheko porã {model}-pe',
+  'tune.lead':
+    'Hetavéva. App omoĩ opa ko’ã mba’e ijehegui: emoambue peteĩ kora ko modelo ndoikoporãirõ añoite. Peteĩteĩ kora he’i mba’épa ome’ẽ Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Ñongatu',
+  'tune.reset': 'Ejevy Auto-pe',
+  'tune.resetAll': 'Ejevy opavave Auto-pe',
+  'tune.errNumber': 'Ehai peteĩ papapy oĩmbáva.',
+  'tune.errRange': 'Eiporu papapy {min} guive {max} peve.',
+  'tune.window': 'Contexto ovetã (token)',
+  'tune.windowNote':
+    'Mboýpa modelo olee peteĩ jey. Ñomongeta oñemoĩ hese ha oñembyky henyhẽ mboyve.',
+  'tune.srcProvider': 'Auto: ~{tokens} (proveedor-gui).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (oñepensa: servidor ndohechaukái). Emoĩ ovetã servidor oiporúva hendive.',
+  'tune.srcDevice': '{tokens} (ko mba’e’okápe: modelo omoĩ, ndaha’éi ko’ápe).',
+  'tune.windowClamped':
+    'Proveedor he’i ~{tokens}: ovetã tuichavéva oñembotovéta, upévare ojeporu ~{tokens}.',
+  'tune.thinking': 'Jepy’amongeta',
+  'tune.thinkingNote':
+    'Token jepy’amongeta ojehepyme’ẽ ñembohovái ramo: nivel yvatevéva oipytyvõ tembiapo hasývape, hepyve ha are vé.',
+  'tune.thinkAutoOn': 'Auto: ko modelo opensa ijehegui.',
+  'tune.thinkAutoOff': 'Auto: ndojerurúi mba’eve; proveedor odesidi.',
+  'tune.optOff': 'Mbogue',
+  'tune.optLow': 'Michĩ',
+  'tune.optMedium': 'Mbytegua',
+  'tune.optHigh': 'Yvate',
+  'tune.optBudget': 'Peteĩ token presupuesto',
+  'tune.budget': 'Jepy’amongeta presupuesto (token)',
+  'tune.budgetNote':
+    'Anthropic ha Gemini ohupyty presupuesto hekopetéva; ambue proveedor opensa Yvate-pe.',
+  'tune.cap': 'Peteĩ ñehenói ñesẽ límite (token)',
+  'tune.capNote':
+    'Hetavéva peteĩ ñehenói ikatúva ohai. Ñembohovái térã archivo ipukúva oikotevẽ hetave.',
+  'tune.capAuto':
+    'Auto: {answer} rupi peteĩ ñembohováipe ha {step} peteĩ jeguatápe (ovetã pehẽngue).',
+  'tune.capAutoThinks': 'Auto: ndaipóri límite modelo opensa aja – proveedor límite oñemboaje.',
+  'tune.capClamped': 'Ovetã ári (~{tokens}): ojeporu ~{tokens}.',
+  'tune.tools': 'Tembiporu ñehenói',
+  'tune.toolsNote':
+    'Nativo: modelo función ñehenói ijeheguáva. Tembiapoukapy rupive: JSON texto-pe, opaite modelo ikatúva ohai.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Hetavéva',
+  'adv.lead':
+    'Mba’éichapa agente omba’apo peteĩ ñembohováire. Auto ha’e app ojapóva ijehegui; emoambue oikotevẽrõ añoite.',
+  'adv.compaction': 'Ñomongeta ipukúva mbyky',
+  'adv.compactionNote':
+    'Ovetã henyhẽ mboyve, pehẽngue ymaguare oñembyky. Mbogue: chat ipukúva opyta ndoikevéima vove.',
+  'adv.threshold': 'Mbyky (% ovetã)',
+  'adv.thresholdAuto': 'Auto: {value}%. Michĩvéva ombyky voive, upéva hepy py’yivéve.',
+  'adv.summariser': 'Máva ohai ñembyky',
+  'adv.summariserAuto': 'Auto: modelo ohaíva ñembohovái ({model}).',
+  'adv.loopNote':
+    'Peteĩ ñembohovái límite. Ñemboguata og̃uahẽva peteĩme opyta jeguata upeigua ha ombohovái avei.',
+  'adv.maxPlanSteps': 'Jeguata peteĩ plan-pe',
+  'adv.maxIterations': 'Jeguata ojejapóva peteĩ ñembohováipe',
+  'adv.maxRevisions': 'Plan ñemoambue peteĩ ñembohováipe',
+  'adv.maxToolCalls': 'Tembiporu ñehenói peteĩ ñembohováipe',
+  'adv.helpersPerRun': 'Ambue modelo peteĩ ñembohováipe',
+  'adv.stepTimeout': 'Jeguata ára límite (segundo)',
+  'adv.maxTotalTokens': 'Token presupuesto peteĩ ñembohováipe',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'ndaipóri límite',
   'device.title': 'Modelokuéra ko mba’e’okápe',
   'device.lead':
     'Modelo-kuéra omba’apóva ko kundahárape, ko mba’e’okápe. Peteĩteĩ oñemboguejy peteĩ jey - Hugging Face-gui, ha ñemongeta modelo-kuéra código GitHub-gui avei - ha upéi omba’apo joaju’ỹre avei.',

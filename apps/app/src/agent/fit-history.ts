@@ -46,13 +46,20 @@ export const knownRunWindow = (picks: RolePicks | undefined): number | undefined
 export const overheadTokens = (instruction: string): number =>
   BASE_PROMPT_TOKENS + estimateTokens(instruction)
 
-/** How much of the window the conversation may take: the core's share of it, minus the fixed part. */
-export const historyRoom = (window: number, overhead: number): number =>
-  Math.floor(window * THRESHOLD_RATIO) - overhead
+/**
+ * How much of the window the conversation may take: the core's share of it (or the person's,
+ * Settings → Models → Advanced), minus the fixed part.
+ */
+export const historyRoom = (window: number, overhead: number, ratio = THRESHOLD_RATIO): number =>
+  Math.floor(window * ratio) - overhead
 
 /** THE decision: the conversation fits this window as it is. */
-export const historyFits = (historyTokens: number, window: number, overhead: number): boolean =>
-  historyTokens <= historyRoom(window, overhead)
+export const historyFits = (
+  historyTokens: number,
+  window: number,
+  overhead: number,
+  ratio = THRESHOLD_RATIO,
+): boolean => historyTokens <= historyRoom(window, overhead, ratio)
 
 /** A model that may write the summary, with its window; built only when it is picked. */
 export interface Summariser {
@@ -72,8 +79,12 @@ export const pickSummariser = (
   target: number,
   previous: Summariser | undefined,
   others: readonly Summariser[],
+  ratio = THRESHOLD_RATIO,
+  /** The person's choice (Advanced): first, when its window is larger than the target. */
+  chosen?: Summariser,
 ): Summariser | undefined => {
-  const holds = (s: Summariser) => historyTokens <= Math.floor(s.window * THRESHOLD_RATIO)
+  if (chosen && chosen.window > target) return chosen
+  const holds = (s: Summariser) => historyTokens <= Math.floor(s.window * ratio)
   if (previous && previous.window > target && holds(previous)) return previous
   const bigger = [...(previous ? [previous] : []), ...others]
     .filter((s) => s.window > target)
@@ -175,31 +186,37 @@ export const fitHistory = async (input: {
   /** A bound on the summary's call. */
   timeoutMs?: number
   compress?: typeof compressHistory
+  /** The share of the window a conversation may fill (`thresholdRatio`; default the core's). */
+  ratio?: number
+  /** The model the person chose to summarise (Advanced). */
+  chosen?: Summariser
 }): Promise<FitOutcome> => {
-  const { store, sessionId, window, overhead } = input
+  const { store, sessionId, window } = input
+  const ratio = input.ratio ?? THRESHOLD_RATIO
+  const fits = (tokens: number) => historyFits(tokens, window!, input.overhead, ratio)
   if (window === undefined) {
     store.setView(sessionId, undefined)
     return { kind: 'none' }
   }
   // The instructions and tools alone leave no room: whatever the conversation, no summary helps.
-  if (historyRoom(window, overhead) <= 0) {
+  if (historyRoom(window, input.overhead, ratio) <= 0) {
     store.setView(sessionId, undefined)
-    return { kind: 'overhead', window, tokens: overhead }
+    return { kind: 'overhead', window, tokens: input.overhead }
   }
   const all = await store.full(sessionId)
   const tokens = estimateMessagesTokens(all)
-  if (historyFits(tokens, window, overhead)) {
+  if (fits(tokens)) {
     store.setView(sessionId, undefined)
     return { kind: 'none' }
   }
-  const room = historyRoom(window, overhead)
+  const room = historyRoom(window, input.overhead, ratio)
   // A view made for this window or a smaller one still serves, when it fits.
   const held = store.view(sessionId)
   if (held && held.window <= window && all.length >= held.covered) {
     const viewed = [held.summary, ...all.slice(held.covered)]
-    if (historyFits(estimateMessagesTokens(viewed), window, overhead)) return { kind: 'none' }
+    if (fits(estimateMessagesTokens(viewed))) return { kind: 'none' }
   }
-  const by = pickSummariser(tokens, window, input.previous, input.others)
+  const by = pickSummariser(tokens, window, input.previous, input.others, ratio, input.chosen)
   if (!by) return { kind: 'no-summary', window }
   const keep = keptRecent(all, room)
   const compress = input.compress ?? compressHistory
@@ -217,7 +234,7 @@ export const fitHistory = async (input: {
   if (compacted === all || compacted.length === 0 || compacted[0]?.role !== 'system')
     return { kind: 'no-summary', window }
   store.setView(sessionId, { summary: compacted[0], covered: all.length - keep, window })
-  return historyFits(estimateMessagesTokens(compacted), window, overhead)
+  return fits(estimateMessagesTokens(compacted))
     ? { kind: 'compacted', window, by: by.label }
     : { kind: 'too-long', window, by: by.label }
 }

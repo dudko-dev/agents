@@ -133,7 +133,7 @@ Smart while one is connected; a model with native tool calls comes first in ever
 connects the app to an OpenAI-compatible server of your own - and you may add **several**: Ollama
 for the chat, ComfyUI or LocalAI for pictures, vLLM-Omni for speech, a vLLM behind TLS on another
 machine, an OpenAI-compatible gateway. Each is a provider of its own, with its own name (yours to
-give; empty, its address), address, optional key, extra headers, context window, tool-call mode,
+give; empty, its address), address, optional key, extra headers, tool-call mode,
 pictures, image model, reference images, speech model and voices - and it shows as a section of its
 own in every model picker (the roles, the composer's model menu, Settings → Images, Settings →
 Voice), and Auto across providers ranks each one as a provider. **Edit** opens a server's form
@@ -151,7 +151,9 @@ The page calls each server straight from the browser, like any provider - there 
 ours - so a server on your computer sees requests from the origin `https://agent.dudko.dev`, and
 must be told to accept them (CORS). The form has the address, an optional key (only if the server
 asks for one; kept in the vault, sent to that address only), **extra headers** (optional, below),
-the context window, how tools are called and whether the models read pictures; "Test connection"
+how tools are called and whether the models read pictures (the context window is each model's
+**fine settings**, below: a window typed in the form of an earlier version moved there, to every
+model the server listed); "Test connection"
 lists the models (how many, the first few, and the address as the app will use it) and stores
 nothing. A server on this computer keeps everything on it; a server elsewhere (any https
 address) gets what any provider gets - the chat, the files sent with it, the key if there is one.
@@ -197,7 +199,7 @@ not).
   else in its `meta` is read). Without one the app assumes 4,096 tokens - Ollama's own default
   on a machine with less than 24 GiB of VRAM (32k up to 48 GiB, 256k above:
   docs.ollama.com/context-length, read 2026-11-30). Set the window the server was started with
-  in the form (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
+  in the model's fine settings (Ollama: `OLLAMA_CONTEXT_LENGTH`, llama-server: `-c`, vLLM: `--max-model-len`).
 - **Only models that can run the agent.** A server may list thousands of models (a gateway does).
   The chat's lists - the model menu, Settings → Models - offer the ones that can run the agent:
   not a model that is no chat model (embeddings, speech, pictures, rerankers, classifiers - by what
@@ -233,7 +235,7 @@ not).
 - **Why a run failed.** A failed run says what happened and what to do: the conversation too
   long for the model's window (or the instructions and tools alone, in a new chat), a model that
   wrote no plan the agent could read or none at all, a plan cut off at the share of a window the
-  app assumed (enter the server's window in its card), or a server that refused tool calls (set
+  app assumed (a button opens that model's fine settings with the window field focused), or a server that refused tool calls (set
   them to "Through instructions"). The provider's own text is never shown.
 - **Tools.** By default the app asks for tool calls in the core's prompted JSON ("Through
   instructions"), which any model can write; "Native function calling" is for a model and a
@@ -1188,6 +1190,52 @@ the app removes all of it the next time it opens, before anything is shown:
   with another connected provider, or the app opens on the start screen when there is none.
 
 Chats are untouched.
+
+## Fine settings (advanced)
+
+The app sets everything below by itself, and a person never needs to touch it - but sometimes
+does: a model that is cut off, a server started with a larger window than it says, a cheaper
+model to write the summaries. Each field shows **Auto** with the value Auto gives for the model
+in use, so you learn the numbers; each has **Reset to Auto**. Auto is exactly what the app does
+without them.
+
+**A model's fine settings** - kept per provider and model, so they follow the model into every
+role it plays. Open them from the model itself: the **⋯** on its row in the model picker, the
+**Fine-tune …** button on a role's card (Settings → Models → the In use card's Models, or
+a provider's Models), or straight from a run's error that names the window or the output cap (the
+field focused).
+
+| Field | Auto | Bounds |
+| --- | --- | --- |
+| Context window (tokens) | what the provider lists ("from the provider"); for one of your servers that lists none, 4,096 ("assumed") - set the window it was started with; a model on this device: the window it is loaded with, not set here | 2,048 - 10,000,000; a cloud model is never given more than its listed window (a larger one is said and the listed one used) |
+| Thinking | nothing asked - the model's own default (Claude 5, GPT-5, Gemini 2.5+ and the like think by default); Off, Low, Medium, High or a token budget (Anthropic and Gemini take an exact one; others think at High) - thinking is paid for as output. Not offered for a model on this device | a budget 1,024 - 128,000; one that leaves no room under the output cap is dropped for High, and said |
+| Output cap of one call | a share of the window (about 3,000 for an answer and 1,200 for a step at 128k), none while the model thinks | 256 - 1,000,000; above the run's window the window is used, and said |
+| Tool calls | what the provider (or your server's form) says: natively, or through instructions | - |
+
+The window and the tool way change what the roles and the chat's lists know of the model (a
+smaller window compacts sooner, and a chat moved to it is summarised to fit); thinking and the cap
+go to the stages the model runs (planner and answer: the Smart role's model; steps and revisions:
+the Balanced one's).
+
+**The agent's** - Settings → Models → **Advanced** (collapsed):
+
+| Setting | Auto | Bounds |
+| --- | --- | --- |
+| Compact long conversations | on | on / off (off: a long chat stops once it no longer fits, and nothing is summarised to fit a smaller model) |
+| Compact at (% of the window) | 85 % | 50 - 95 |
+| Who writes the summaries | the model that writes the answers | any connected chat model |
+| Steps in a plan | 8 | 1 - 30 |
+| Steps run per answer | 8 | 1 - 50 |
+| Plan revisions per answer | 2 | 0 - 10 |
+| Tool calls per answer | no limit | 1 - 500 |
+| Other models asked per answer (`ask_model`) | 4 | 0 - 10 (0: none) |
+| Time limit of a step (seconds) | 120 | 30 - 1,800 |
+| Token budget per answer | no limit | 10,000 - 100,000,000 |
+
+A run that reaches a limit stops at the next step and still answers. A number out of bounds is
+refused in words, never stored. All of it is in the settings (this device, no secret): followed by
+every open tab, in a backup and restored with it. Under each answer, beside its tokens, a small
+line says the window the run fitted and whether it compacted.
 
 ## Settings: Back, Close and Esc
 

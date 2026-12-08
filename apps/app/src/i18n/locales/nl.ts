@@ -162,7 +162,7 @@ const nl: Catalog = {
   'err.runCutOff':
     '{model} werd afgebroken bij {tokens} tokens voordat het plan af was. Kies een sterker model of een met een groter venster.',
   'err.runCutAssumed':
-    '{model} werd afgebroken bij {tokens} tokens voordat het plan af was: zijn deel van een venster van {window} tokens dat de app aannam omdat {server} er geen noemt. Draait de server het met een groter venster, vul dat dan in bij Instellingen → Aanbieders → {server}.',
+    '{model} werd afgebroken bij {tokens} tokens voordat het plan klaar was: zijn deel van een venster van {window} tokens dat de app aannam omdat {server} er geen noemt. Draait de server het met een groter venster, vul het dan in bij de fijnafstelling van dit model.',
   'err.runNoAnswer':
     '{model} schreef geen antwoord. Probeer het opnieuw of kies een sterker model.',
   'err.toolsRefused':
@@ -231,6 +231,8 @@ const nl: Catalog = {
     'Overgeschakeld naar {model} (venster ~{window} tokens): zelfs samengevat door {by} is dit gesprek er te lang voor. Begin een nieuwe chat of kies een model met een groter venster.',
   'chat.fitNone':
     'Dit gesprek is te lang voor {model} (venster ~{window} tokens) en geen enkel verbonden model kon het samenvatten. Begin een nieuwe chat of kies een model met een groter venster.',
+  'chat.runWindow': 'venster ~{tokens}',
+  'chat.runWindowCompacted': 'venster ~{tokens} · ingekort',
   'chat.fitOverhead':
     'Het venster van {model} (~{window} tokens) is al te klein voor alleen de instructies en hulpmiddelen van de assistent (ongeveer {tokens} tokens). Kies een model met een groter venster.',
   'chat.fitOverheadDevice':
@@ -623,6 +625,71 @@ const nl: Catalog = {
   'common.delete': 'Verwijderen',
   'common.dismiss': 'Sluiten',
   'common.working': 'Bezig…',
+  'tune.title': 'Fijnafstelling',
+  'tune.openFor': 'Fijnafstelling van {model}',
+  'tune.lead':
+    'Geavanceerd. De app stelt dit allemaal zelf in: wijzig een veld alleen als dit model niet goed werkt. Elk veld zegt wat Auto geeft.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Opslaan',
+  'tune.reset': 'Terug naar Auto',
+  'tune.resetAll': 'Alles terug naar Auto',
+  'tune.errNumber': 'Typ een geheel getal.',
+  'tune.errRange': 'Gebruik een getal van {min} tot {max}.',
+  'tune.window': 'Contextvenster (tokens)',
+  'tune.windowNote':
+    'Hoeveel het model in één keer leest. Het gesprek wordt erop afgestemd en ingekort voordat het vol is.',
+  'tune.srcProvider': 'Auto: ~{tokens} (van de aanbieder).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (aangenomen: de server noemt er geen). Vul het venster in waarmee de server het draait.',
+  'tune.srcDevice': '{tokens} (op dit apparaat: bepaald door het model, niet hier).',
+  'tune.windowClamped':
+    'De aanbieder noemt ~{tokens}: een groter venster zou worden geweigerd, dus wordt ~{tokens} gebruikt.',
+  'tune.thinking': 'Nadenken',
+  'tune.thinkingNote':
+    'Denktokens worden betaald als uitvoer: een hoger niveau helpt bij moeilijke taken, kost meer en duurt langer.',
+  'tune.thinkAutoOn': 'Auto: dit model denkt standaard uit zichzelf.',
+  'tune.thinkAutoOff': 'Auto: er wordt niets gevraagd; de aanbieder beslist.',
+  'tune.optOff': 'Uit',
+  'tune.optLow': 'Laag',
+  'tune.optMedium': 'Gemiddeld',
+  'tune.optHigh': 'Hoog',
+  'tune.optBudget': 'Een tokenbudget',
+  'tune.budget': 'Denkbudget (tokens)',
+  'tune.budgetNote':
+    'Anthropic en Gemini nemen een exact budget; andere aanbieders denken op Hoog.',
+  'tune.cap': 'Uitvoerlimiet van één aanroep (tokens)',
+  'tune.capNote':
+    'Het meeste dat één aanroep mag schrijven. Een lang antwoord of bestand heeft meer nodig.',
+  'tune.capAuto':
+    'Auto: ongeveer {answer} voor een antwoord en {step} voor een stap (een deel van het venster).',
+  'tune.capAutoThinks':
+    'Auto: geen limiet zolang het model denkt – de limiet van de aanbieder geldt.',
+  'tune.capClamped': 'Boven het venster (~{tokens}): ~{tokens} wordt gebruikt.',
+  'tune.tools': 'Toolaanroepen',
+  'tune.toolsNote':
+    'Native: de eigen functieaanroepen van het model. Via instructies: JSON in de tekst, die elk model kan schrijven.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Geavanceerd',
+  'adv.lead':
+    'Hoe de agent een antwoord uitwerkt. Auto is wat de app zelf doet; wijzig dit alleen als het nodig is.',
+  'adv.compaction': 'Lange gesprekken inkorten',
+  'adv.compactionNote':
+    'Voordat het venster vol is, wordt het eerdere deel samengevat. Uit: een lange chat stopt zodra hij niet meer past.',
+  'adv.threshold': 'Inkorten bij (% van het venster)',
+  'adv.thresholdAuto': 'Auto: {value}%. Lager kort eerder in, wat vaker een samenvatting kost.',
+  'adv.summariser': 'Wie de samenvattingen schrijft',
+  'adv.summariserAuto': 'Auto: het model dat de antwoorden schrijft ({model}).',
+  'adv.loopNote':
+    'Grenzen van één antwoord. Een run die er een bereikt, stopt bij de volgende stap en antwoordt toch.',
+  'adv.maxPlanSteps': 'Stappen in een plan',
+  'adv.maxIterations': 'Uitgevoerde stappen per antwoord',
+  'adv.maxRevisions': 'Planherzieningen per antwoord',
+  'adv.maxToolCalls': 'Toolaanroepen per antwoord',
+  'adv.helpersPerRun': 'Andere modellen per antwoord',
+  'adv.stepTimeout': 'Tijdslimiet van een stap (seconden)',
+  'adv.maxTotalTokens': 'Tokenbudget per antwoord',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'geen limiet',
   'device.title': 'Modellen op dit apparaat',
   'device.lead':
     'Modellen die in deze browser draaien, op dit apparaat. Elk wordt één keer gedownload - van Hugging Face, de code van de chatmodellen ook van GitHub - en werkt daarna ook offline.',

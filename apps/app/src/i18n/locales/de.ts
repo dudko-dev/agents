@@ -167,7 +167,7 @@ const de: Catalog = {
   'err.runCutOff':
     '{model} wurde bei {tokens} Token abgeschnitten, bevor sein Plan fertig war. Wählen Sie ein stärkeres Modell oder eines mit größerem Fenster.',
   'err.runCutAssumed':
-    '{model} wurde bei {tokens} Token abgeschnitten, bevor sein Plan fertig war: sein Anteil an einem Fenster von {window} Token, das die App annimmt, weil {server} keines nennt. Läuft es auf dem Server mit größerem Fenster, tragen Sie es unter Einstellungen → Anbieter → {server} ein.',
+    '{model} wurde bei {tokens} Tokens abgeschnitten, bevor der Plan fertig war: sein Anteil an einem Fenster von {window} Tokens, das die App angenommen hat, weil {server} keins nennt. Wenn der Server es mit einem größeren Fenster ausführt, tragen Sie es in den Feineinstellungen dieses Modells ein.',
   'err.runNoAnswer':
     '{model} hat keine Antwort geschrieben. Versuchen Sie es erneut oder wählen Sie ein stärkeres Modell.',
   'err.toolsRefused':
@@ -237,6 +237,8 @@ const de: Catalog = {
     'Zu {model} gewechselt (Fenster ~{window} Token): Auch von {by} zusammengefasst ist dieses Gespräch dafür zu lang. Beginnen Sie einen neuen Chat oder wählen Sie ein Modell mit größerem Fenster.',
   'chat.fitNone':
     'Dieses Gespräch ist für {model} zu lang (Fenster ~{window} Token), und kein verbundenes Modell konnte es zusammenfassen. Beginnen Sie einen neuen Chat oder wählen Sie ein Modell mit größerem Fenster.',
+  'chat.runWindow': 'Fenster ~{tokens}',
+  'chat.runWindowCompacted': 'Fenster ~{tokens} · verdichtet',
   'chat.fitOverhead':
     'Das Fenster von {model} (~{window} Tokens) ist schon für die Anweisungen und Werkzeuge des Assistenten allein zu klein (etwa {tokens} Tokens). Wähle ein Modell mit größerem Fenster.',
   'chat.fitOverheadDevice':
@@ -634,6 +636,72 @@ const de: Catalog = {
   'common.delete': 'Löschen',
   'common.dismiss': 'Schließen',
   'common.working': 'Arbeite…',
+  'tune.title': 'Feineinstellungen',
+  'tune.openFor': 'Feineinstellungen für {model}',
+  'tune.lead':
+    'Erweitert. Die App stellt all das selbst ein: Ändern Sie ein Feld nur, wenn dieses Modell nicht gut läuft. Jedes Feld sagt, was Automatisch ergibt.',
+  'tune.optAuto': 'Automatisch',
+  'tune.save': 'Speichern',
+  'tune.reset': 'Auf Automatisch zurücksetzen',
+  'tune.resetAll': 'Alles auf Automatisch zurücksetzen',
+  'tune.errNumber': 'Geben Sie eine ganze Zahl ein.',
+  'tune.errRange': 'Verwenden Sie eine Zahl von {min} bis {max}.',
+  'tune.window': 'Kontextfenster (Tokens)',
+  'tune.windowNote':
+    'Wie viel das Modell auf einmal liest. Das Gespräch wird daran angepasst und verdichtet, bevor es voll ist.',
+  'tune.srcProvider': 'Automatisch: ~{tokens} (vom Anbieter).',
+  'tune.srcAssumed':
+    'Automatisch: ~{tokens} (angenommen: der Server nennt keins). Tragen Sie das Fenster ein, mit dem der Server es ausführt.',
+  'tune.srcDevice': '{tokens} (auf diesem Gerät: vom Modell festgelegt, nicht hier).',
+  'tune.windowClamped':
+    'Der Anbieter nennt ~{tokens}: Ein größeres Fenster würde abgelehnt, daher wird ~{tokens} verwendet.',
+  'tune.thinking': 'Denken',
+  'tune.thinkingNote':
+    'Denk-Tokens werden als Ausgabe bezahlt: Eine höhere Stufe hilft bei schweren Aufgaben, kostet mehr und dauert länger.',
+  'tune.thinkAutoOn': 'Automatisch: Dieses Modell denkt von sich aus.',
+  'tune.thinkAutoOff': 'Automatisch: Es wird nichts verlangt; der Anbieter entscheidet.',
+  'tune.optOff': 'Aus',
+  'tune.optLow': 'Niedrig',
+  'tune.optMedium': 'Mittel',
+  'tune.optHigh': 'Hoch',
+  'tune.optBudget': 'Ein Token-Budget',
+  'tune.budget': 'Denkbudget (Tokens)',
+  'tune.budgetNote':
+    'Anthropic und Gemini nehmen ein genaues Budget; andere Anbieter denken auf Hoch.',
+  'tune.cap': 'Ausgabegrenze eines Aufrufs (Tokens)',
+  'tune.capNote':
+    'Das Meiste, was ein Aufruf schreiben darf. Eine lange Antwort oder Datei braucht mehr.',
+  'tune.capAuto':
+    'Automatisch: etwa {answer} für eine Antwort und {step} für einen Schritt (ein Anteil des Fensters).',
+  'tune.capAutoThinks':
+    'Automatisch: keine Grenze, während das Modell denkt – es gilt das Limit des Anbieters.',
+  'tune.capClamped': 'Über dem Fenster (~{tokens}): ~{tokens} wird verwendet.',
+  'tune.tools': 'Tool-Aufrufe',
+  'tune.toolsNote':
+    'Nativ: die eigenen Funktionsaufrufe des Modells. Über Anweisungen: JSON in seinem Text, das jedes Modell schreiben kann.',
+  'tune.toolsAuto': 'Automatisch: {way}.',
+  'adv.title': 'Erweitert',
+  'adv.lead':
+    'Wie der Agent eine Antwort erarbeitet. Automatisch ist, was die App selbst tut; ändern Sie das nur bei Bedarf.',
+  'adv.compaction': 'Lange Gespräche verdichten',
+  'adv.compactionNote':
+    'Bevor das Fenster voll ist, wird der frühere Teil zusammengefasst. Aus: Ein langer Chat bricht ab, sobald er nicht mehr passt.',
+  'adv.threshold': 'Verdichten bei (% des Fensters)',
+  'adv.thresholdAuto':
+    'Automatisch: {value} %. Niedriger verdichtet früher und kostet öfter eine Zusammenfassung.',
+  'adv.summariser': 'Wer die Zusammenfassungen schreibt',
+  'adv.summariserAuto': 'Automatisch: das Modell, das die Antworten schreibt ({model}).',
+  'adv.loopNote':
+    'Grenzen einer Antwort. Ein Lauf, der eine erreicht, hält beim nächsten Schritt an und antwortet trotzdem.',
+  'adv.maxPlanSteps': 'Schritte in einem Plan',
+  'adv.maxIterations': 'Ausgeführte Schritte pro Antwort',
+  'adv.maxRevisions': 'Planänderungen pro Antwort',
+  'adv.maxToolCalls': 'Tool-Aufrufe pro Antwort',
+  'adv.helpersPerRun': 'Befragte andere Modelle pro Antwort',
+  'adv.stepTimeout': 'Zeitlimit eines Schritts (Sekunden)',
+  'adv.maxTotalTokens': 'Token-Budget pro Antwort',
+  'adv.auto': 'Automatisch: {value}',
+  'adv.noLimit': 'keine Grenze',
   'device.title': 'Modelle auf diesem Gerät',
   'device.lead':
     'Modelle, die in diesem Browser auf diesem Gerät laufen. Jedes wird einmal geladen - von Hugging Face, der Code der Chat-Modelle auch von GitHub - und funktioniert danach auch offline.',

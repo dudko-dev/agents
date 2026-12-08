@@ -861,7 +861,7 @@ export const createAgent = async (
     compact: async (options: ICompactOptions): Promise<ICompactResult> => {
       const r = await compactHistory(
         options.history,
-        stageModel(ctx, 'compaction', ctx.synthesizerModel),
+        stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
         {
           thresholdTokens: compaction.thresholdTokens,
           keepRecentTurns: compaction.keepRecentTurns,

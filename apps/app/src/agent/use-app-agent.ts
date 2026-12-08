@@ -41,8 +41,9 @@ import { getCredential } from '../state/vault.ts'
 import { STORAGE } from '../storage.ts'
 import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
 import { FittingStore, overheadTokens } from './fit-history.ts'
+import { helpersPerRunOf, tuneConfig, type AgentPrefs, type ModelTunings } from './tuning.ts'
 import {
-  HELPER_DESCRIPTION,
+  helperDescription,
   HELPER_LIMITS,
   HELPER_TOOL,
   helperConfig,
@@ -147,6 +148,8 @@ interface Built {
   transcription?: MediaTranscriptionModel
   /** The helpers' models, by profile name (with more than one provider connected). */
   helpers: { profile: HelperProfile; model: LanguageModel }[]
+  /** The model the person chose to write the summaries (Advanced), when there is one. */
+  summariser?: LanguageModel
 }
 
 /**
@@ -219,8 +222,16 @@ export const useAppAgent = (options: {
   ownServer?: ServerProviderId
   /** What Settings → Voice has on (the STATE says what voice can do now, from the registry). */
   voiceOn?: { speechToText: boolean; readAloud: boolean }
+  /**
+   * The fine settings (`agent/tuning.ts`): each model's thinking and output cap (its window and
+   * tool way are in `picks` already) and the agent's compaction, summariser and limits. Absent or
+   * empty: the config as it always was.
+   */
+  tuning?: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
 }) => {
   const { picks, image, transcription, listings, versions } = options
+  // The model the person chose to write the summaries (Advanced), built like the roles'.
+  const summariserPick = options.tuning?.prefs?.summariser
   // The helpers' profiles: from the listings of more than one provider (none with one).
   const profiles = useMemo(() => helperProfiles(listings, (p) => PROVIDERS[p].label), [listings])
   // Every model of the run: the three roles', then the helpers'.
@@ -228,12 +239,14 @@ export const useAppAgent = (options: {
     ? [
         ...TIERS.map((t) => ({ provider: picks[t].provider, id: picks[t].model.id })),
         ...profiles.map((p) => ({ provider: p.provider, id: p.model.id })),
+        ...(summariserPick ? [summariserPick] : []),
       ]
     : []
   const key = picks
     ? [
         buildKey(slots, versions),
         `helpers:${profiles.map((p) => p.name).join(',')}`,
+        summariserPick ? `summary:${slotKey(summariserPick)}` : '',
         isDeviceImage(image)
           ? `image:device:${image.device}`
           : image
@@ -361,6 +374,7 @@ export const useAppAgent = (options: {
           cheap: of('cheap'),
           ...(imageModel ? { image: imageModel } : {}),
           ...(transcriptionModel ? { transcription: transcriptionModel } : {}),
+          ...(summariserPick ? { summariser: models.get(slotKey(summariserPick)) } : {}),
           helpers: profiles.map((profile) => ({
             profile,
             model: models.get(slotKey({ provider: profile.provider, id: profile.model.id }))!,
@@ -516,14 +530,15 @@ export const useAppAgent = (options: {
   const prompted = Boolean(facts?.prompted)
   // Helpers on other providers' models (`agent/helpers.ts`): the run's tools as host tools, so
   // each of their calls goes through this run's consent gate; at most `perRun` per answer.
+  const helpersPerRun = helpersPerRunOf(options.tuning?.prefs)
   const helperTool = useMemo(() => {
-    if (!ready || ready.helpers.length === 0) return undefined
+    if (!ready || ready.helpers.length === 0 || helpersPerRun === 0) return undefined
     const windowOf = (p: HelperProfile) => p.model.contextWindow
     const base = ready.helpers.find((h) => h.profile.name === 'fast') ?? ready.helpers[0]
     return limitPerRun(
       createSubagentTool({
         name: HELPER_TOOL,
-        description: HELPER_DESCRIPTION,
+        description: helperDescription(helpersPerRun),
         config: helperConfig(base.model, windowOf(base.profile), !base.profile.model.tools),
         profiles: Object.fromEntries(
           ready.helpers.map((h) => [
@@ -541,9 +556,10 @@ export const useAppAgent = (options: {
         // Starting one is not a write (as with the core's own helpers): what it DOES asks.
         readOnly: true,
       }),
-      HELPER_LIMITS.perRun,
+      // The person's number (Settings → Models → Advanced); Auto: HELPER_LIMITS.perRun.
+      helpersPerRun,
     )
-  }, [ready, extras, tools])
+  }, [ready, extras, tools, helpersPerRun])
   // `generate_image` over every image model that can run now (the capability registry), decided
   // per call by the policy - the person's words and picks, paid only as they allow (`image-tool.ts`).
   // Mounted with an image model of Settings (images on); the core's own tool of that name is
@@ -598,7 +614,13 @@ export const useAppAgent = (options: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ready],
   )
-  const config = useMemo<BrowserAgentConfig>(
+  const tuneKey = JSON.stringify([
+    options.tuning?.models ?? null,
+    options.tuning?.prefs ?? null,
+    facts?.window ?? null,
+    prompted,
+  ])
+  const base = useMemo<BrowserAgentConfig>(
     () => ({
       model: ready?.medium as LanguageModel,
       ...(ready
@@ -754,6 +776,21 @@ export const useAppAgent = (options: {
       voiceTools,
     ],
   )
+  // The person's fine settings over it: the same object when none is set (Auto is today's).
+  const tuned = useMemo(
+    () =>
+      tuneConfig(base, {
+        picks,
+        tunings: options.tuning?.models,
+        prefs: options.tuning?.prefs,
+        window: facts?.window,
+        ...(ready?.summariser ? { summariser: ready.summariser } : {}),
+      }),
+    // `tuneKey` stands for the tuning, the picks' windows and tool ways.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [base, tuneKey, ready],
+  )
+  const config = tuned.config
 
   const agent = useAgent(config, {
     onEvent: ledger.observe,
@@ -764,6 +801,7 @@ export const useAppAgent = (options: {
       searchKey,
       decisionKey,
       options.ownServer ?? '',
+      tuneKey,
     ],
   })
   session.current = agent.sessionId
@@ -824,6 +862,10 @@ export const useAppAgent = (options: {
     takeUnavailable,
     takeImageRefusals,
     takeSearchFailures,
+    /** What the run took instead of a fine setting the models cannot take (`tuneConfig`). */
+    tuningNotes: tuned.notes,
+    /** The window every step of a run fits. */
+    window: facts?.window,
     /** The helpers' profiles in use (for their model's name in the chat). */
     helpers: ready?.helpers.map((h) => h.profile) ?? [],
     ready: Boolean(ready),

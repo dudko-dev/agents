@@ -166,7 +166,7 @@ const ca: Catalog = {
   'err.runCutOff':
     "{model} s'ha tallat als {tokens} tokens abans d'acabar el pla. Trieu un model més potent o un amb una finestra més gran.",
   'err.runCutAssumed':
-    "{model} s'ha tallat als {tokens} tokens abans d'acabar el pla: és la seva part d'una finestra de {window} tokens que l'app ha suposat perquè {server} no n'indica cap. Si el servidor l'executa amb una finestra més gran, indiqueu-la a Configuració → Proveïdors → {server}.",
+    '{model} s’ha tallat a {tokens} tokens abans d’acabar el pla: la seva part d’una finestra de {window} tokens que l’app ha suposat perquè {server} no n’indica cap. Si el servidor l’executa amb una finestra més gran, indiqueu-la als ajustos fins d’aquest model.',
   'err.runNoAnswer':
     '{model} no ha escrit cap resposta. Torneu-ho a provar o trieu un model més potent.',
   'err.toolsRefused':
@@ -239,6 +239,8 @@ const ca: Catalog = {
     "S'ha canviat a {model} (finestra de ~{window} tokens): fins i tot resumida per {by}, aquesta conversa hi és massa llarga. Comenceu un xat nou o trieu un model amb una finestra més gran.",
   'chat.fitNone':
     "Aquesta conversa és massa llarga per a {model} (finestra de ~{window} tokens) i cap model connectat no l'ha pogut resumir. Comenceu un xat nou o trieu un model amb una finestra més gran.",
+  'chat.runWindow': 'finestra ~{tokens}',
+  'chat.runWindowCompacted': 'finestra ~{tokens} · compactada',
   'chat.fitOverhead':
     'La finestra de {model} (~{window} tokens) és massa petita fins i tot per a les instruccions i les eines de l’assistent soles (uns {tokens} tokens). Tria un model amb una finestra més gran.',
   'chat.fitOverheadDevice':
@@ -628,6 +630,71 @@ const ca: Catalog = {
   'common.delete': 'Esborra',
   'common.dismiss': 'Tanca',
   'common.working': 'Treballant…',
+  'tune.title': 'Ajustos fins',
+  'tune.openFor': 'Ajustos fins de {model}',
+  'tune.lead':
+    'Avançat. L’app ajusta tot això tota sola: canvieu un camp només si aquest model no funciona bé. Cada camp diu què dona Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Desa',
+  'tune.reset': 'Torna a Auto',
+  'tune.resetAll': 'Torna-ho tot a Auto',
+  'tune.errNumber': 'Escriviu un nombre enter.',
+  'tune.errRange': 'Feu servir un nombre de {min} a {max}.',
+  'tune.window': 'Finestra de context (tokens)',
+  'tune.windowNote':
+    'Quant llegeix el model d’una vegada. La conversa s’hi ajusta i es compacta abans que s’ompli.',
+  'tune.srcProvider': 'Auto: ~{tokens} (del proveïdor).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (suposada: el servidor no n’indica cap). Indiqueu la finestra amb què l’executa el servidor.',
+  'tune.srcDevice': '{tokens} (en aquest dispositiu: la fixa el model, no aquí).',
+  'tune.windowClamped':
+    'El proveïdor indica ~{tokens}: una finestra més gran es rebutjaria, així que s’usa ~{tokens}.',
+  'tune.thinking': 'Raonament',
+  'tune.thinkingNote':
+    'Els tokens de raonament es paguen com a sortida: un nivell més alt ajuda en tasques difícils, costa més i triga més.',
+  'tune.thinkAutoOn': 'Auto: aquest model raona per defecte.',
+  'tune.thinkAutoOff': 'Auto: no es demana res; decideix el proveïdor.',
+  'tune.optOff': 'Desactivat',
+  'tune.optLow': 'Baix',
+  'tune.optMedium': 'Mitjà',
+  'tune.optHigh': 'Alt',
+  'tune.optBudget': 'Un pressupost de tokens',
+  'tune.budget': 'Pressupost de raonament (tokens)',
+  'tune.budgetNote':
+    'Anthropic i Gemini accepten un pressupost exacte; els altres proveïdors raonen en Alt.',
+  'tune.cap': 'Límit de sortida d’una crida (tokens)',
+  'tune.capNote':
+    'El màxim que pot escriure una crida. Una resposta o un fitxer llarg en necessita més.',
+  'tune.capAuto':
+    'Auto: uns {answer} per a una resposta i {step} per a un pas (una part de la finestra).',
+  'tune.capAutoThinks': 'Auto: sense límit mentre el model raona; s’aplica el límit del proveïdor.',
+  'tune.capClamped': 'Per sobre de la finestra (~{tokens}): s’usa ~{tokens}.',
+  'tune.tools': 'Crides a eines',
+  'tune.toolsNote':
+    'Natives: les crides a funcions pròpies del model. Per instruccions: JSON al text, que qualsevol model sap escriure.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Avançat',
+  'adv.lead':
+    'Com treballa l’agent una resposta. Auto és el que fa l’app tota sola; canvieu-ho només si cal.',
+  'adv.compaction': 'Compacta les converses llargues',
+  'adv.compactionNote':
+    'Abans que la finestra s’ompli, la part anterior es resumeix. Desactivat: un xat llarg s’atura quan ja no hi cap.',
+  'adv.threshold': 'Compacta al (% de la finestra)',
+  'adv.thresholdAuto':
+    'Auto: {value} %. Més baix compacta abans, cosa que costa un resum més sovint.',
+  'adv.summariser': 'Qui escriu els resums',
+  'adv.summariserAuto': 'Auto: el model que escriu les respostes ({model}).',
+  'adv.loopNote':
+    'Límits d’una resposta. Una execució que n’arriba a un s’atura al pas següent i igualment respon.',
+  'adv.maxPlanSteps': 'Passos d’un pla',
+  'adv.maxIterations': 'Passos executats per resposta',
+  'adv.maxRevisions': 'Revisions del pla per resposta',
+  'adv.maxToolCalls': 'Crides a eines per resposta',
+  'adv.helpersPerRun': 'Altres models consultats per resposta',
+  'adv.stepTimeout': 'Temps màxim d’un pas (segons)',
+  'adv.maxTotalTokens': 'Pressupost de tokens per resposta',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'sense límit',
   'device.title': 'Models en aquest dispositiu',
   'device.lead':
     'Models que funcionen en aquest navegador, en aquest dispositiu. Cadascun es baixa una sola vegada - de Hugging Face, i el codi dels models de xat també de GitHub - i després funciona fins i tot sense connexió.',

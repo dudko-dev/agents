@@ -192,6 +192,9 @@ export interface ICompactionConfig {
   clearToolResultsAfterTokens?: number
   // Most recent tool results kept verbatim when clearing (default 3).
   keepToolResults?: number
+  // The model that writes the summaries (history, the run's trace, agent.compact()). Default:
+  // the synthesizer's model. A cheaper one saves money; one with a larger window reads more.
+  model?: LanguageModel
 }
 
 // An agentskills.io-style skill: a name + a one-line description shown in an

@@ -45,6 +45,19 @@ export const LOCAL_DEFAULT_WINDOW = 4096
 /** The bounds of a window a person may type. */
 export const LOCAL_WINDOW_RANGE = { min: 2048, max: 10_000_000 } as const
 
+/**
+ * The window the form once asked for, for every model of the server: now each model's fine
+ * settings (`agent/tuning.ts`). A stored credential or a backup that still has it is moved when
+ * the app starts (`state/vault.ts`' `moveServerWindow`); until then the listing reads it.
+ */
+export const LOCAL_WINDOW_FIELD: CredentialField = {
+  name: 'window',
+  label: 'key.window',
+  secret: false,
+  required: false,
+  numeric: true,
+}
+
 /** The form's fields: the address, an optional key, and what the models can do. */
 export const LOCAL_FIELDS: CredentialField[] = [
   {
@@ -61,15 +74,6 @@ export const LOCAL_FIELDS: CredentialField[] = [
     secret: true,
     required: false,
     hint: 'key.apiKeyOptionalHint',
-  },
-  {
-    name: 'window',
-    label: 'key.window',
-    secret: false,
-    required: false,
-    placeholder: String(LOCAL_DEFAULT_WINDOW),
-    hint: 'key.windowHint',
-    numeric: true,
   },
   {
     name: 'tools',

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ProviderListing, RolePick, RolePicks } from '../models/rank.ts'
 import { eligibleModels } from '../models/tiers.ts'
 import { isOnDeviceProvider, type ProviderId } from '../providers/types.ts'
+import type { RoleModel } from '../models/roles.ts'
 import {
   fitHistory,
   knownRunWindow,
@@ -68,9 +69,15 @@ export const useFitHistory = (input: {
   overhead: number
   running: boolean
   build: (provider: ProviderId, id: string) => Promise<LanguageModel>
+  /** The share of the window a conversation may fill (Advanced; default the core's 0.85). */
+  ratio?: number
+  /** The model the person chose to summarise (Advanced). */
+  summariser?: RoleModel
+  /** Auto-compaction off (Advanced): nothing is summarised to fit either. */
+  off?: boolean
 }) => {
-  const { store, sessionId, picks, listings, overhead, running, build } = input
-  const window = knownRunWindow(picks)
+  const { store, sessionId, picks, listings, overhead, running, build, ratio } = input
+  const window = input.off ? undefined : knownRunWindow(picks)
   // The roles before the last change: their Smart model is the first to summarise.
   const current = useRef(picks)
   const previous = useRef<RolePicks | undefined>(undefined)
@@ -82,8 +89,8 @@ export const useFitHistory = (input: {
   const [notice, setNotice] = useState<FitNotice | undefined>()
   const [size, setSize] = useState(0)
   const inFlight = useRef<{ key: string; done: Promise<void> } | undefined>(undefined)
-  const latest = useRef({ listings, overhead, build })
-  latest.current = { listings, overhead, build }
+  const latest = useRef({ listings, overhead, build, summariser: input.summariser })
+  latest.current = { listings, overhead, build, summariser: input.summariser }
 
   const measure = useCallback(async () => {
     const all = await store.full(sessionId).catch(() => [])
@@ -91,11 +98,11 @@ export const useFitHistory = (input: {
   }, [store, sessionId])
 
   const prepare = useCallback((): Promise<void> => {
-    const key = `${sessionId}|${window ?? 'unknown'}`
+    const key = `${sessionId}|${window ?? 'unknown'}|${ratio ?? ''}`
     if (inFlight.current?.key === key) return inFlight.current.done
     const label = picks?.smart.model.label ?? ''
     const done = (async () => {
-      const { listings, overhead, build } = latest.current
+      const { listings, overhead, build, summariser } = latest.current
       const asSummariser = (c: Candidate): Summariser => ({
         label: c.label,
         window: c.window,
@@ -103,6 +110,15 @@ export const useFitHistory = (input: {
         model: () => build(c.provider, c.id),
       })
       const before = candidateOf(previous.current?.smart)
+      const chosenInfo = summariser
+        ? listings
+            .find((l) => l.provider === summariser.provider)
+            ?.models.find((m) => m.id === summariser.id)
+        : undefined
+      const chosen =
+        summariser && chosenInfo
+          ? candidateOf({ provider: summariser.provider, model: chosenInfo } as RolePick)
+          : undefined
       const outcome = await fitHistory({
         store,
         sessionId,
@@ -111,6 +127,8 @@ export const useFitHistory = (input: {
         previous: before ? asSummariser(before) : undefined,
         others: largestOf(listings).map(asSummariser),
         timeoutMs: SUMMARY_TIMEOUT_MS,
+        ...(ratio !== undefined ? { ratio } : {}),
+        ...(chosen ? { chosen: asSummariser(chosen) } : {}),
       }).catch((): FitOutcome => ({ kind: 'none' }))
       // Said until the chat or the window changes (a later look that finds it fitted keeps it).
       if (outcome.kind !== 'none')
@@ -127,7 +145,7 @@ export const useFitHistory = (input: {
       if (inFlight.current?.done === done) inFlight.current = undefined
     })
     return done
-  }, [store, sessionId, window, picks, measure])
+  }, [store, sessionId, window, picks, measure, ratio])
 
   // At a switch of the models (or of the chat), while nothing runs: said at once.
   useEffect(() => {
@@ -141,7 +159,8 @@ export const useFitHistory = (input: {
   return {
     /** Await before a run: the conversation fitted to the run's window. */
     prepare,
-    notice: notice?.key === `${sessionId}|${window ?? 'unknown'}` ? notice : undefined,
+    notice:
+      notice?.key === `${sessionId}|${window ?? 'unknown'}|${ratio ?? ''}` ? notice : undefined,
     dismiss: () => setNotice(undefined),
     /** The conversation's estimated size, in tokens. */
     size,

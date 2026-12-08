@@ -166,7 +166,7 @@ const fr: Catalog = {
   'err.runCutOff':
     "{model} a été coupé à {tokens} jetons avant d'avoir fini son plan. Choisissez un modèle plus puissant, ou avec une fenêtre plus grande.",
   'err.runCutAssumed':
-    "{model} a été coupé à {tokens} jetons avant d'avoir fini son plan : sa part d'une fenêtre de {window} jetons que l'app a supposée, faute de fenêtre indiquée par {server}. Si le serveur l'exécute avec une fenêtre plus grande, indiquez-la dans Réglages → Fournisseurs → {server}.",
+    '{model} a été coupé à {tokens} jetons avant d’avoir fini son plan : sa part d’une fenêtre de {window} jetons, supposée par l’app parce que {server} n’en indique aucune. Si le serveur l’exécute avec une fenêtre plus grande, indiquez-la dans les réglages fins de ce modèle.',
   'err.runNoAnswer':
     "{model} n'a écrit aucune réponse. Réessayez ou choisissez un modèle plus puissant.",
   'err.toolsRefused':
@@ -240,6 +240,8 @@ const fr: Catalog = {
     'Passage à {model} (fenêtre de ~{window} jetons) : même résumée par {by}, cette conversation est trop longue pour lui. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.',
   'chat.fitNone':
     "Cette conversation est trop longue pour {model} (fenêtre de ~{window} jetons), et aucun modèle connecté n'a pu la résumer. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.",
+  'chat.runWindow': 'fenêtre ~{tokens}',
+  'chat.runWindowCompacted': 'fenêtre ~{tokens} · compactée',
   'chat.fitOverhead':
     'La fenêtre de {model} (~{window} tokens) est trop petite rien que pour les instructions et les outils de l’assistant (environ {tokens} tokens). Choisissez un modèle avec une fenêtre plus grande.',
   'chat.fitOverheadDevice':
@@ -636,6 +638,72 @@ const fr: Catalog = {
   'common.delete': 'Supprimer',
   'common.dismiss': 'Fermer',
   'common.working': 'Au travail…',
+  'tune.title': 'Réglages fins',
+  'tune.openFor': 'Réglages fins de {model}',
+  'tune.lead':
+    'Avancé. L’app règle tout cela elle-même : ne modifiez un champ que si ce modèle fonctionne mal. Chaque champ indique ce que donne Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Enregistrer',
+  'tune.reset': 'Revenir à Auto',
+  'tune.resetAll': 'Tout remettre sur Auto',
+  'tune.errNumber': 'Saisissez un nombre entier.',
+  'tune.errRange': 'Utilisez un nombre de {min} à {max}.',
+  'tune.window': 'Fenêtre de contexte (jetons)',
+  'tune.windowNote':
+    'Ce que le modèle lit en une fois. La conversation y est ajustée et compactée avant qu’elle soit pleine.',
+  'tune.srcProvider': 'Auto : ~{tokens} (selon le fournisseur).',
+  'tune.srcAssumed':
+    'Auto : ~{tokens} (supposée : le serveur n’en indique aucune). Indiquez la fenêtre avec laquelle le serveur l’exécute.',
+  'tune.srcDevice': '{tokens} (sur cet appareil : fixée par le modèle, pas ici).',
+  'tune.windowClamped':
+    'Le fournisseur indique ~{tokens} : une fenêtre plus grande serait refusée, ~{tokens} est donc utilisée.',
+  'tune.thinking': 'Réflexion',
+  'tune.thinkingNote':
+    'Les jetons de réflexion sont facturés comme sortie : un niveau plus élevé aide sur les tâches difficiles, coûte plus et prend plus de temps.',
+  'tune.thinkAutoOn': 'Auto : ce modèle réfléchit de lui-même par défaut.',
+  'tune.thinkAutoOff': 'Auto : rien n’est demandé ; le fournisseur décide.',
+  'tune.optOff': 'Désactivée',
+  'tune.optLow': 'Faible',
+  'tune.optMedium': 'Moyenne',
+  'tune.optHigh': 'Élevée',
+  'tune.optBudget': 'Un budget de jetons',
+  'tune.budget': 'Budget de réflexion (jetons)',
+  'tune.budgetNote':
+    'Anthropic et Gemini acceptent un budget exact ; les autres fournisseurs réfléchissent au niveau Élevée.',
+  'tune.cap': 'Plafond de sortie d’un appel (jetons)',
+  'tune.capNote':
+    'Le maximum qu’un appel peut écrire. Une longue réponse ou un long fichier en demande plus.',
+  'tune.capAuto':
+    'Auto : environ {answer} pour une réponse et {step} pour une étape (une part de la fenêtre).',
+  'tune.capAutoThinks':
+    'Auto : pas de plafond tant que le modèle réfléchit – la limite du fournisseur s’applique.',
+  'tune.capClamped': 'Au-delà de la fenêtre (~{tokens}) : ~{tokens} est utilisé.',
+  'tune.tools': 'Appels d’outils',
+  'tune.toolsNote':
+    'Natifs : les appels de fonction du modèle lui-même. Par instructions : du JSON dans son texte, que tout modèle sait écrire.',
+  'tune.toolsAuto': 'Auto : {way}.',
+  'adv.title': 'Avancé',
+  'adv.lead':
+    'Comment l’agent mène une réponse. Auto est ce que fait l’app d’elle-même ; ne changez cela qu’en cas de besoin.',
+  'adv.compaction': 'Compacter les longues conversations',
+  'adv.compactionNote':
+    'Avant que la fenêtre soit pleine, la partie ancienne est résumée. Désactivé : une longue discussion s’arrête dès qu’elle ne tient plus.',
+  'adv.threshold': 'Compacter à (% de la fenêtre)',
+  'adv.thresholdAuto':
+    'Auto : {value} %. Plus bas compacte plus tôt, ce qui coûte un résumé plus souvent.',
+  'adv.summariser': 'Qui écrit les résumés',
+  'adv.summariserAuto': 'Auto : le modèle qui écrit les réponses ({model}).',
+  'adv.loopNote':
+    'Limites d’une réponse. Une exécution qui en atteint une s’arrête à l’étape suivante et répond quand même.',
+  'adv.maxPlanSteps': 'Étapes d’un plan',
+  'adv.maxIterations': 'Étapes exécutées par réponse',
+  'adv.maxRevisions': 'Révisions du plan par réponse',
+  'adv.maxToolCalls': 'Appels d’outils par réponse',
+  'adv.helpersPerRun': 'Autres modèles consultés par réponse',
+  'adv.stepTimeout': 'Durée maximale d’une étape (secondes)',
+  'adv.maxTotalTokens': 'Budget de jetons par réponse',
+  'adv.auto': 'Auto : {value}',
+  'adv.noLimit': 'sans limite',
   'device.title': 'Modèles sur cet appareil',
   'device.lead':
     'Des modèles qui tournent dans ce navigateur, sur cet appareil. Chacun se télécharge une fois - depuis Hugging Face, et le code des modèles de discussion aussi depuis GitHub - puis fonctionne même hors ligne.',

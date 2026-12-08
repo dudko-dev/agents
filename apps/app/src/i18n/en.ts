@@ -176,7 +176,7 @@ export const en = {
   'err.runCutOff':
     '{model} was cut off at {tokens} tokens before it finished its plan. Pick a stronger model, or one with a larger window.',
   'err.runCutAssumed':
-    '{model} was cut off at {tokens} tokens before it finished its plan: its share of a {window}-token window, which the app assumed because {server} names none. If the server runs it with a larger window, enter it in Settings → Providers → {server}.',
+    "{model} was cut off at {tokens} tokens before it finished its plan: its share of a {window}-token window, which the app assumed because {server} names none. If the server runs it with a larger window, set it in this model's fine settings.",
   'err.runNoAnswer': '{model} wrote no answer. Try again, or pick a stronger model.',
   'err.toolsRefused':
     '{server} refused tool calls for {model}. In Settings → Providers, set its tool calls to “Through instructions”, or pick another model.',
@@ -248,6 +248,8 @@ export const en = {
     'Switched to {model} (window ~{window} tokens): even summarised by {by}, this conversation is too long for it. Start a new chat, or pick a model with a larger window.',
   'chat.fitNone':
     'This conversation is too long for {model} (window ~{window} tokens), and no connected model could summarise it. Start a new chat, or pick a model with a larger window.',
+  'chat.runWindow': 'window ~{tokens}',
+  'chat.runWindowCompacted': 'window ~{tokens} · compacted',
   'chat.fitOverhead':
     'The window of {model} (~{window} tokens) is too small for the assistant’s instructions and tools alone (about {tokens} tokens). Pick a model with a larger window.',
   'chat.fitOverheadDevice':
@@ -634,6 +636,68 @@ export const en = {
   'common.delete': 'Delete',
   'common.dismiss': 'Dismiss',
   'common.working': 'Working…',
+  'tune.title': 'Fine settings',
+  'tune.openFor': 'Fine-tune {model}',
+  'tune.lead':
+    'Advanced. The app sets all of this by itself: change a field only when this model does not run well. Each field says what Auto gives.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Save',
+  'tune.reset': 'Reset to Auto',
+  'tune.resetAll': 'Reset all to Auto',
+  'tune.errNumber': 'Type a whole number.',
+  'tune.errRange': 'Use a number from {min} to {max}.',
+  'tune.window': 'Context window (tokens)',
+  'tune.windowNote':
+    'How much the model reads at once. The conversation is fitted to it and compacted before it is full.',
+  'tune.srcProvider': 'Auto: ~{tokens} (from the provider).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (assumed: the server names none). Set the window the server runs it with.',
+  'tune.srcDevice': '{tokens} (on this device: set by the model, not here).',
+  'tune.windowClamped':
+    'The provider lists ~{tokens}: a larger window would be refused, so ~{tokens} is used.',
+  'tune.thinking': 'Thinking',
+  'tune.thinkingNote':
+    'Thinking tokens are paid for as output: a higher level helps on hard tasks, costs more and takes longer.',
+  'tune.thinkAutoOn': 'Auto: this model thinks by its own default.',
+  'tune.thinkAutoOff': 'Auto: nothing is asked; the provider decides.',
+  'tune.optOff': 'Off',
+  'tune.optLow': 'Low',
+  'tune.optMedium': 'Medium',
+  'tune.optHigh': 'High',
+  'tune.optBudget': 'A token budget',
+  'tune.budget': 'Thinking budget (tokens)',
+  'tune.budgetNote': 'Anthropic and Gemini take an exact budget; other providers think at High.',
+  'tune.cap': 'Output cap of one call (tokens)',
+  'tune.capNote': 'The most one call may write. A long answer or file needs more.',
+  'tune.capAuto':
+    'Auto: about {answer} for an answer and {step} for a step (a share of the window).',
+  'tune.capAutoThinks': "Auto: no cap while the model thinks - the provider's own limit applies.",
+  'tune.capClamped': 'Above the window (~{tokens}): ~{tokens} is used.',
+  'tune.tools': 'Tool calls',
+  'tune.toolsNote':
+    "Native: the model's own function calls. Through instructions: JSON in its text, which any model can write.",
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Advanced',
+  'adv.lead':
+    'How the agent works through an answer. Auto is what the app does by itself; change these only when you need to.',
+  'adv.compaction': 'Compact long conversations',
+  'adv.compactionNote':
+    'Before the window is full, the earlier part is summarised. Off: a long chat stops once it no longer fits.',
+  'adv.threshold': 'Compact at (% of the window)',
+  'adv.thresholdAuto': 'Auto: {value}%. Lower compacts sooner, which costs a summary more often.',
+  'adv.summariser': 'Who writes the summaries',
+  'adv.summariserAuto': 'Auto: the model that writes the answers ({model}).',
+  'adv.loopNote':
+    'Limits of one answer. A run that reaches one stops at the next step and still answers.',
+  'adv.maxPlanSteps': 'Steps in a plan',
+  'adv.maxIterations': 'Steps run per answer',
+  'adv.maxRevisions': 'Plan revisions per answer',
+  'adv.maxToolCalls': 'Tool calls per answer',
+  'adv.helpersPerRun': 'Other models asked per answer',
+  'adv.stepTimeout': 'Time limit of a step (seconds)',
+  'adv.maxTotalTokens': 'Token budget per answer',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'no limit',
   'device.title': 'Models on this device',
   'device.lead':
     'Models that run in this browser, on this device. Each is downloaded once - from Hugging Face, the chat models’ code from GitHub too - and then works offline as well.',

@@ -205,10 +205,6 @@ test('nothing listening, and an address refused before any request - each in wor
     await page.getByRole('button', { name: 'Test connection' }).click()
     await expect(page.getByRole('alert')).toContainText(said)
   }
-  await page.getByLabel('Server address').fill('http://localhost:11434')
-  await page.getByLabel('Context window (tokens)').fill('12')
-  await page.getByRole('button', { name: 'Test connection' }).click()
-  await expect(page.getByRole('alert')).toContainText('from 2,048 up')
   expect(asked.filter((u) => !u.startsWith(new URL(page.url()).origin))).toEqual([])
 })
 

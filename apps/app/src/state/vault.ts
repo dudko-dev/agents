@@ -1,8 +1,10 @@
 import { IndexedDBVault, VaultCredentialStore } from '@dudko.dev/agent-web/secrets'
 import { orderProviders } from '../providers/registry.ts'
+import { adoptServerWindow } from '../agent/tuning.ts'
 import {
   REMOVED_PROVIDERS,
   isProviderId,
+  isServerProvider,
   type Credential,
   type ProviderId,
 } from '../providers/types.ts'
@@ -46,7 +48,30 @@ export const connectedProviders = async (): Promise<ProviderId[]> => {
       .map((id) => id.slice(PREFIX.length))
       .filter(isProviderId),
   )
+  for (const id of ids) if (isServerProvider(id)) await moveServerWindow(id).catch(() => {})
   return orderProviders(ids)
+}
+
+const windowsMoved = new Set<ProviderId>()
+
+/**
+ * A server's "Context window" (a field of its form until the fine settings per model took it):
+ * each of its listed models gets that window in `settings.modelTuning` (one the person set there
+ * stays), then the field leaves the credential. Once per server and page; a restored backup of
+ * then brings the field back, and it is moved again. The settings first: a page closed half-way
+ * keeps the field and moves it again (the same values - two tabs write the same).
+ */
+const moveServerWindow = async (provider: ProviderId): Promise<void> => {
+  if (windowsMoved.has(provider)) return
+  windowsMoved.add(provider)
+  const stored = await getCredential(provider)
+  if (!stored || stored.window === undefined) return
+  const { window, ...rest } = stored
+  const ids = (await getModels(provider))?.listing.models.map((m) => m.id) ?? []
+  updateSettings((settings) => ({
+    modelTuning: adoptServerWindow(settings.modelTuning, provider, window, ids),
+  }))
+  await saveCredential(provider, rest)
 }
 
 /** A provider's credential, decrypted now, for the call about to use it. */

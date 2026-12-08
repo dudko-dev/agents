@@ -164,7 +164,7 @@ const ro: Catalog = {
   'err.runCutOff':
     '{model} a fost întrerupt la {tokens} tokeni înainte să-și termine planul. Alegeți un model mai puternic sau unul cu o fereastră mai mare.',
   'err.runCutAssumed':
-    '{model} a fost întrerupt la {tokens} tokeni înainte să-și termine planul: partea sa dintr-o fereastră de {window} tokeni pe care aplicația a presupus-o, deoarece {server} nu indică niciuna. Dacă serverul îl rulează cu o fereastră mai mare, introduceți-o în Setări → Furnizori → {server}.',
+    '{model} a fost tăiat la {tokens} tokeni înainte să-și termine planul: partea sa dintr-o fereastră de {window} tokeni pe care aplicația a presupus-o pentru că {server} nu indică niciuna. Dacă serverul îl rulează cu o fereastră mai mare, introduceți-o în setările fine ale acestui model.',
   'err.runNoAnswer':
     '{model} nu a scris niciun răspuns. Încercați din nou sau alegeți un model mai puternic.',
   'err.toolsRefused':
@@ -237,6 +237,8 @@ const ro: Catalog = {
     'S-a trecut la {model} (fereastră ~{window} tokeni): chiar rezumată de {by}, conversația este prea lungă pentru el. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
   'chat.fitNone':
     'Această conversație este prea lungă pentru {model} (fereastră ~{window} tokeni) și niciun model conectat nu a putut-o rezuma. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
+  'chat.runWindow': 'fereastră ~{tokens}',
+  'chat.runWindowCompacted': 'fereastră ~{tokens} · compactată',
   'chat.fitOverhead':
     'Fereastra lui {model} (~{window} tokeni) este prea mică chiar și numai pentru instrucțiunile și instrumentele asistentului (circa {tokens} tokeni). Alegeți un model cu o fereastră mai mare.',
   'chat.fitOverheadDevice':
@@ -625,6 +627,71 @@ const ro: Catalog = {
   'common.delete': 'Ștergeți',
   'common.dismiss': 'Închideți',
   'common.working': 'Lucrez…',
+  'tune.title': 'Setări fine',
+  'tune.openFor': 'Setări fine pentru {model}',
+  'tune.lead':
+    'Avansat. Aplicația setează singură toate acestea: schimbați un câmp doar dacă acest model nu merge bine. Fiecare câmp spune ce dă Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Salvează',
+  'tune.reset': 'Revino la Auto',
+  'tune.resetAll': 'Readu totul la Auto',
+  'tune.errNumber': 'Scrieți un număr întreg.',
+  'tune.errRange': 'Folosiți un număr de la {min} la {max}.',
+  'tune.window': 'Fereastra de context (tokeni)',
+  'tune.windowNote':
+    'Cât citește modelul deodată. Conversația se potrivește la ea și se compactează înainte să se umple.',
+  'tune.srcProvider': 'Auto: ~{tokens} (de la furnizor).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (presupusă: serverul nu indică niciuna). Introduceți fereastra cu care îl rulează serverul.',
+  'tune.srcDevice': '{tokens} (pe acest dispozitiv: o stabilește modelul, nu aici).',
+  'tune.windowClamped':
+    'Furnizorul indică ~{tokens}: o fereastră mai mare ar fi refuzată, deci se folosește ~{tokens}.',
+  'tune.thinking': 'Gândire',
+  'tune.thinkingNote':
+    'Tokenii de gândire se plătesc ca ieșire: un nivel mai înalt ajută la sarcini grele, costă mai mult și durează mai mult.',
+  'tune.thinkAutoOn': 'Auto: acest model gândește implicit de la sine.',
+  'tune.thinkAutoOff': 'Auto: nu se cere nimic; decide furnizorul.',
+  'tune.optOff': 'Oprită',
+  'tune.optLow': 'Scăzută',
+  'tune.optMedium': 'Medie',
+  'tune.optHigh': 'Ridicată',
+  'tune.optBudget': 'Un buget de tokeni',
+  'tune.budget': 'Buget de gândire (tokeni)',
+  'tune.budgetNote':
+    'Anthropic și Gemini acceptă un buget exact; ceilalți furnizori gândesc la Ridicată.',
+  'tune.cap': 'Limita de ieșire a unui apel (tokeni)',
+  'tune.capNote': 'Cel mult cât poate scrie un apel. Un răspuns sau un fișier lung cere mai mult.',
+  'tune.capAuto':
+    'Auto: circa {answer} pentru un răspuns și {step} pentru un pas (o parte din fereastră).',
+  'tune.capAutoThinks':
+    'Auto: fără limită cât timp modelul gândește – se aplică limita furnizorului.',
+  'tune.capClamped': 'Peste fereastră (~{tokens}): se folosește ~{tokens}.',
+  'tune.tools': 'Apeluri de instrumente',
+  'tune.toolsNote':
+    'Native: apelurile de funcții proprii ale modelului. Prin instrucțiuni: JSON în text, pe care orice model îl poate scrie.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Avansat',
+  'adv.lead':
+    'Cum lucrează agentul la un răspuns. Auto este ce face aplicația singură; schimbați doar când e nevoie.',
+  'adv.compaction': 'Compactează conversațiile lungi',
+  'adv.compactionNote':
+    'Înainte ca fereastra să se umple, partea anterioară e rezumată. Oprit: o conversație lungă se oprește când nu mai încape.',
+  'adv.threshold': 'Compactează la (% din fereastră)',
+  'adv.thresholdAuto':
+    'Auto: {value}%. Mai jos compactează mai devreme, ceea ce costă un rezumat mai des.',
+  'adv.summariser': 'Cine scrie rezumatele',
+  'adv.summariserAuto': 'Auto: modelul care scrie răspunsurile ({model}).',
+  'adv.loopNote':
+    'Limitele unui răspuns. O rulare care atinge una se oprește la pasul următor și tot răspunde.',
+  'adv.maxPlanSteps': 'Pași într-un plan',
+  'adv.maxIterations': 'Pași executați per răspuns',
+  'adv.maxRevisions': 'Revizii ale planului per răspuns',
+  'adv.maxToolCalls': 'Apeluri de instrumente per răspuns',
+  'adv.helpersPerRun': 'Alte modele întrebate per răspuns',
+  'adv.stepTimeout': 'Limita de timp a unui pas (secunde)',
+  'adv.maxTotalTokens': 'Buget de tokeni per răspuns',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'fără limită',
   'device.title': 'Modele pe acest dispozitiv',
   'device.lead':
     'Modele care rulează în acest browser, pe acest dispozitiv. Fiecare se descarcă o singură dată - de pe Hugging Face, iar codul modelelor de chat și de pe GitHub - și apoi funcționează și offline.',

@@ -75,10 +75,12 @@ import { PROVIDERS } from '../providers/registry.ts'
 import { toUserError, windowWords, type RunErrorContext } from '../providers/user-error.ts'
 import { toRunError } from '../providers/run-error.ts'
 import { historyFits, knownRunWindow, knownWindow } from '../agent/fit-history.ts'
+import type { TuneFocus } from '../nav.ts'
 import type { useFitHistory } from '../agent/use-fit-history.ts'
 import { unwrittenClaims, writtenPaths } from '../agent/unwritten-claim.ts'
 import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
-import type { Translate } from '../i18n/format.ts'
+import { formatTokens, type Translate } from '../i18n/format.ts'
+import { runWindow } from '../models/tiers.ts'
 import type { useInstall } from '../pwa/use-install.ts'
 import { host } from '#app-host'
 import { InstallButton } from './Install.tsx'
@@ -128,11 +130,49 @@ const EmptyState = ({
   )
 }
 
-/** A run's error in words of the catalog (`toUserError`) - never the provider's own text. */
-const RunError = ({ content, run }: { content: string; run: RunErrorContext | undefined }) => {
+/** Which field of a model's fine settings answers a run error: its window, or its output cap. */
+const TUNE_FOR: Partial<Record<string, TuneFocus>> = {
+  'err.runContext': 'window',
+  'err.runContextNoSize': 'window',
+  'err.runCutAssumed': 'window',
+  'err.runCutOff': 'outputCap',
+}
+
+/**
+ * A run's error in words of the catalog (`toUserError`) - never the provider's own text. One that
+ * names the window or the output cap links straight to that model's fine settings, the field
+ * focused.
+ */
+const RunError = ({
+  content,
+  run,
+  model,
+  onTune,
+}: {
+  content: string
+  run: RunErrorContext | undefined
+  /** The model the error names (the Smart role's). */
+  model: { provider: ProviderId; id: string; label: string } | undefined
+  onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
+}) => {
   const { t } = useI18n()
   const { key, params } = toRunError(content, run)
-  return <p className="run-error">{t(key, params)}</p>
+  const focus = TUNE_FOR[key]
+  return (
+    <>
+      <p className="run-error">{t(key, params)}</p>
+      {focus && model && (
+        <button
+          type="button"
+          className="btn btn--small"
+          data-testid="run-error-tune"
+          onClick={() => onTune(model.provider, model.id, focus)}
+        >
+          {t('tune.openFor', { model: model.label })}
+        </button>
+      )}
+    </>
+  )
 }
 
 /** What a run's error names: the model that plans and answers, its window and server (`toUserError`). */
@@ -574,6 +614,8 @@ const modelOptions = (input: {
   /** The conversation's estimated size and what every call carries besides it. */
   size: number
   overhead: number
+  /** The share of the window a conversation may fill (Advanced; the core's 0.85 by default). */
+  ratio: number
   /** "Show all models": the models that cannot run the agent too, with why. */
   showAll: boolean
   /** How many models the picker would list: past `PICKER_FROM`, the menu opens with "Search". */
@@ -599,7 +641,7 @@ const modelOptions = (input: {
     const unfit = unfitReason(provider, model)
     return [
       ...(unfit ? [t(UNFIT_TEXT[unfit])] : []),
-      ...(window && input.size > 0 && !historyFits(input.size, window, input.overhead)
+      ...(window && input.size > 0 && !historyFits(input.size, window, input.overhead, input.ratio)
         ? [t('chat.tooSmall')]
         : []),
       ...(!model.tools ? [t('chat.noToolCalls')] : []),
@@ -703,6 +745,8 @@ export const ChatScreen = ({
   elicitations,
   onElicitationAnswer,
   mcpApps,
+  onTune,
+  ratio,
 }: {
   /** Dictation, voice messages and read aloud (Settings: Voice). */
   voice: ChatVoice
@@ -759,10 +803,34 @@ export const ChatScreen = ({
   onElicitationAnswer: ((id: string, result: McpElicitationResult) => boolean) | undefined
   /** The apps of the servers whose apps are on (none: no app is drawn). */
   mcpApps: McpAppsConnectionLike | undefined
+  /** One model's fine settings (a run error that names the window or the cap, the picker's row). */
+  onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
+  /** The share of the window a conversation may fill (Advanced). */
+  ratio: number
 }) => {
   const { t, labels, locale } = useI18n()
   const appearance = useAppearance()
-  const controller = useMemo(() => ({ ...agent, run }), [agent, run])
+  const latest = useRef(agent)
+  latest.current = agent
+  const tracked = useMemo<typeof run>(
+    () => async (goal, options) => {
+      const now = latest.current
+      const r = {
+        before: new Set(now.messages.filter((m) => m.role === 'assistant').map((m) => m.id)),
+        compactions: now.compactions.length,
+        done: false,
+      }
+      thisRun.current = r
+      try {
+        return await run(goal, options)
+      } finally {
+        r.done = true
+        setRunEnded((n) => n + 1)
+      }
+    },
+    [run],
+  )
+  const controller = useMemo(() => ({ ...agent, run: tracked }), [agent, tracked])
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own
   // service only when the person chose it (Settings: Voice).
@@ -924,6 +992,7 @@ export const ChatScreen = ({
         chatModel,
         size: fit.size,
         overhead,
+        ratio,
         showAll,
         total: pickerModels.length,
       }),
@@ -940,12 +1009,38 @@ export const ChatScreen = ({
       chatModel,
       fit.size,
       overhead,
+      ratio,
     ],
   )
   // What will answer: the one chosen model, Auto across providers, or Auto.
   const several = connected.length > 1
   // What a failed run's sentence names (the model that plans and answers, its window and server).
   const runContext = runContextOf(picks, overhead)
+  // Under a run's answer, beside its tokens: the window it fitted and whether it compacted (the
+  // core's `context.compacted` during that run). Kept for this page only.
+  const runWin = picks ? runWindow(picks) : undefined
+  const [runCtx, setRunCtx] = useState<Record<string, { window: number; compacted: boolean }>>({})
+  // A run of this page: the answers there were and the compactions counted when it began; once it
+  // has ended, its answer gets the line.
+  const thisRun = useRef<{ before: Set<string>; compactions: number; done: boolean } | undefined>(
+    undefined,
+  )
+  const [runEnded, setRunEnded] = useState(0)
+  useEffect(() => {
+    const r = thisRun.current
+    if (!r || !r.done || agent.isRunning || !runWin) return
+    const answer = [...agent.messages]
+      .reverse()
+      .find((m) => m.role === 'assistant' && !m.pending && !r.before.has(m.id))
+    if (!answer) return
+    thisRun.current = undefined
+    setRunCtx((c) => ({
+      ...c,
+      [answer.id]: { window: runWin, compacted: agent.compactions.length > r.compactions },
+    }))
+    // The window is read when the answer is done.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agent.messages, agent.isRunning, agent.compactions.length, runEnded])
   // A run's failed models, as the chat says them: "not available to this key" always; a refused
   // key or an empty balance per role only with several providers (with one, the run's own error
   // says it already, for the one provider there is).
@@ -1010,7 +1105,7 @@ export const ChatScreen = ({
         </span>
       }
       {...(pageContext ? { pageContext } : {})}
-      emptyState={<EmptyState disabled={!agent.isReady} onPick={(text) => void run(text)} />}
+      emptyState={<EmptyState disabled={!agent.isReady} onPick={(text) => void tracked(text)} />}
       // The assistant writes Markdown; what a person typed stays as typed. A run that failed on
       // a model the key cannot use says so in the UI language instead of the core's error text.
       renderContent={(m) =>
@@ -1020,6 +1115,14 @@ export const ChatScreen = ({
           <Unavailable models={failed(m.id)} onModels={onModels} named={several} />
         ) : m.error ? (
           <RunError
+            onTune={onTune}
+            model={
+              picks && {
+                provider: picks.smart.provider,
+                id: picks.smart.model.id,
+                label: picks.smart.model.label,
+              }
+            }
             content={m.content}
             run={
               runContext && {
@@ -1048,7 +1151,20 @@ export const ChatScreen = ({
       // Above the answer (or the run's error, when it said nothing of a model): the roles that
       // failed on their provider - also when the run went on and answered -, the pictures a
       // provider refused and the web searches that did not run.
-      renderMessage={(m, node) => {
+      renderMessage={(m, shown) => {
+        const ctx = runCtx[m.id]
+        const node = ctx ? (
+          <>
+            {shown}
+            <p className="muted small run-window" data-testid="run-window">
+              {t(ctx.compacted ? 'chat.runWindowCompacted' : 'chat.runWindow', {
+                tokens: formatTokens(locale, ctx.window),
+              })}
+            </p>
+          </>
+        ) : (
+          shown
+        )
         const notes =
           failed(m.id).length > 0 &&
           !(m.error && failed(m.id).some((f) => f.kind === 'unavailable'))
@@ -1221,6 +1337,7 @@ export const ChatScreen = ({
                 hidden={hiddenCount}
                 onShowAll={setShowAll}
                 onPin={pickerLists.pin}
+                onTune={(choice) => onTune(choice.provider, choice.id)}
                 onPick={(choice) => {
                   pickerLists.used(choice)
                   setPicking(false)
