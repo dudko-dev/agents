@@ -2405,3 +2405,36 @@ h1 {
     max-width: 42%;
   }
 }
+
+/* ── a capability's picker (ui/CapabilityPicker.tsx): the provider, its model attached under it,
+   a download's consent attached under that, "Manage downloads" last ─────────────────────────── */
+.capick__group {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.capick__attached,
+.capick__pending,
+.capick__needs,
+.capick__advanced {
+  margin-inline-start: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--c-border-strong);
+  min-width: 0;
+}
+.capick .select {
+  max-width: 100%;
+  min-width: 0;
+}
+.capick__pending,
+.capick__needs {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.capick__pending > .device-model {
+  justify-self: stretch;
+}
+.capick__note:empty {
+  display: none;
+}

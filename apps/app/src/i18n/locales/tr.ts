@@ -745,6 +745,27 @@ const tr: Catalog = {
   'ks.semOffDevice':
     'Anlama göre arama kendiliğinden kapandı: modeli bu cihazda değil - silinmiş, tarayıcı temizlemiş ya da bu başka bir cihaz (yedek onu taşımaz). Hiçbir sağlayıcıya bir şey gönderilmedi ve vektörler silindi. Yeniden açmak için modeli tekrar indirin.',
   'od.title': 'Bu cihazda',
+  'pick.model': 'Model',
+  'pick.choose': 'Bir model seçin…',
+  'pick.checking': 'Denetleniyor…',
+  'pick.downloaded': 'İndirildi',
+  'pick.download': 'İndir · {size}',
+  'pick.downloading': 'İndiriliyor %{percent}',
+  'pick.needsDownload': 'İndirilmesi gerekiyor · {size}',
+  'pick.unavailable': 'Bu cihazda kullanılamaz: {reason}',
+  'pick.why.noWebgpu': 'WebGPU yok',
+  'pick.why.noF16': 'shader-f16 yok',
+  'pick.why.memory': 'bellek yetersiz',
+  'pick.why.memoryUnknown': 'tarayıcı belleğini bildirmiyor',
+  'pick.why.unsupported': 'bu tarayıcı onu çalıştıramaz',
+  'pick.why.notChat': 'sohbet için uygun değil',
+  'pick.redownload': 'Yeniden indir · {size}',
+  'pick.needsNote':
+    '{model} artık bu cihazda değil (silindi veya tarayıcı tarafından temizlendi). Yerine başka bir şey kullanılmaz: yeniden indirin veya başka birini seçin.',
+  'pick.manage': 'İndirmeleri yönet',
+  'pick.keep': 'Mevcut seçimi koru',
+  'pick.deviceLead':
+    'Bu cihazdaki modeller ücretsizdir ve üzerinde çalıştıkları burada kalır. Henüz indirilmemiş bir model önce boyutunu, lisansını ve kaynağını gösterir ve indirme bitince seçilir.',
   'od.unsupported': 'Bu tarayıcı modelleri cihazda çalıştıramaz.',
   'od.tooBig':
     'Bu model bu cihaz için fazla büyük: çalışırken tarayıcı sekmeyi kapatır. Daha küçük bir model ya da bir sağlayıcı seçin.',

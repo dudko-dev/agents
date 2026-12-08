@@ -6,6 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -137,24 +138,16 @@ test('FLUX.2 klein 4B with shader-f16 and Chrome’s 8 GB report: chosen beside 
   const requests = await hub(context)
   await fakeGpu(page)
   await openImages(page)
-  const part = page.getByTestId('image-device')
+  const part = page.getByTestId('image-picker')
   const model = part.getByTestId('image-device-model')
-  await expect(model.locator('option')).toHaveText([
-    'Janus-Pro-1B',
-    'LCM-Dreamshaper v7',
-    'FLUX.2 klein 4B',
-    'SANA-Sprint 0.6B',
-  ])
-  await model.selectOption(FLUX)
-  await expect(part.getByTestId('image-device-offer')).toContainText('It runs on the graphics chip')
-  const card = part.getByTestId(`device-model-${FLUX}`)
+  const card = await askAtPicker(page, 'image', FLUX)
+  await expect(model.locator('option')).toHaveCount(4)
   await expect(card).toContainText('Apache-2.0')
   // Over half of the 8 GB Chrome says: offered all the same, its graphics memory said honestly.
   const memory = formatBytes('en-US', DEVICE_MODELS[FLUX].gpuMemory!)
   const warning = `FLUX.2 klein 4B needs about ${memory} of graphics memory, which this browser cannot check before the download: on a weaker graphics chip it may not start.`
   expect(memory).toBe('4.5 GB')
   await expect(card.getByTestId('device-fit')).toHaveText(warning)
-  await card.getByTestId('device-download').click()
   const consent = card.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize))
   await expect(consent).toContainText('on the graphics chip')
@@ -166,23 +159,16 @@ test('FLUX.2 klein 4B with shader-f16 and Chrome’s 8 GB report: chosen beside 
   await render(page, 'consent', 'device-consent')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  await expectChosen(page, 'image', FLUX)
   expect([...requests].sort()).toEqual(modelUrls(FLUX).sort())
   expect(requests.filter((u) => /transformer_q8-0000[012]\.data$/.test(u))).toHaveLength(3)
-  await render(page, 'ready', `device-model-${FLUX}`)
 
-  const select = page.getByTestId('image-provider')
-  await expect(select.locator('option')).toHaveText([
-    'Off',
-    'Google AI',
-    'On this device · FLUX.2 klein 4B',
-  ])
-  await select.selectOption('device')
+  await expect(page.getByTestId('image-provider')).toHaveValue('device')
   await expect(part.getByTestId('image-device-note')).toContainText(
     'Pictures are made by FLUX.2 klein 4B on this device',
   )
   await expect(part.getByTestId('image-device-note')).toContainText('512 × 512')
-  await render(page, 'chosen', 'image-device')
+  await render(page, 'chosen', 'image-picker')
 })
 
 test('below the cap (6 GB said): FLUX.2 klein 4B is listed but not offered for download', async ({
@@ -194,11 +180,11 @@ test('below the cap (6 GB said): FLUX.2 klein 4B is listed but not offered for d
   })
   await fakeGpu(page, { memory: 6 })
   await openImages(page)
-  const part = page.getByTestId('image-device')
-  await part.getByTestId('image-device-model').selectOption(FLUX)
-  const card = part.getByTestId(`device-model-${FLUX}`)
-  await expect(card.getByTestId('device-fit')).toHaveText('Too large for this device’s memory.')
-  await expect(card.getByTestId('device-download')).toHaveCount(0)
+  // Listed in the picker, greyed with why - never picked, nothing to download.
+  await page.getByTestId('image-provider').selectOption('device')
+  const option = page.getByTestId('image-device-model').locator(`option[value="${FLUX}"]`)
+  await expect(option).toContainText('Not available on this device: too little memory')
+  await expect(option).toBeDisabled()
 })
 
 test('no shader-f16: FLUX.2 klein 4B is not offered', async ({ page, context }) => {
@@ -207,6 +193,8 @@ test('no shader-f16: FLUX.2 klein 4B is not offered', async ({ page, context }) 
   })
   await fakeGpu(page, { f16: false })
   await openImages(page)
-  const model = page.getByTestId('image-device').getByTestId('image-device-model')
-  await expect(model.locator('option')).toHaveText(['Janus-Pro-1B', 'LCM-Dreamshaper v7'])
+  await page.getByTestId('image-provider').selectOption('device')
+  const option = page.getByTestId('image-device-model').locator(`option[value="${FLUX}"]`)
+  await expect(option).toContainText('Not available on this device: no shader-f16')
+  await expect(option).toBeDisabled()
 })

@@ -763,6 +763,27 @@ const ca: Catalog = {
   'ks.semOffDevice':
     'La cerca per significat s’ha desactivat sola: el seu model no és en aquest dispositiu - s’ha esborrat, l’ha eliminat el navegador o aquest és un altre dispositiu (una còpia de seguretat no el porta). No s’ha enviat res a cap proveïdor i els vectors s’han esborrat. Torneu a baixar el model per tornar-la a activar.',
   'od.title': 'En aquest dispositiu',
+  'pick.model': 'Model',
+  'pick.choose': 'Trieu un model…',
+  'pick.checking': 'Comprovant…',
+  'pick.downloaded': 'Baixat',
+  'pick.download': 'Baixa · {size}',
+  'pick.downloading': 'Baixant {percent}%',
+  'pick.needsDownload': 'Cal baixar-lo · {size}',
+  'pick.unavailable': 'No disponible en aquest dispositiu: {reason}',
+  'pick.why.noWebgpu': 'sense WebGPU',
+  'pick.why.noF16': 'sense shader-f16',
+  'pick.why.memory': 'massa poca memòria',
+  'pick.why.memoryUnknown': 'el navegador no diu quanta memòria té',
+  'pick.why.unsupported': 'aquest navegador no el pot executar',
+  'pick.why.notChat': 'no és adequat per al xat',
+  'pick.redownload': 'Torna a baixar · {size}',
+  'pick.needsNote':
+    '{model} ja no és en aquest dispositiu (suprimit o esborrat pel navegador). No se’n fa servir cap altre en lloc seu: torneu-lo a baixar o trieu-ne un altre.',
+  'pick.manage': 'Gestiona les baixades',
+  'pick.keep': 'Mantén l’elecció actual',
+  'pick.deviceLead':
+    'Els models d’aquest dispositiu són gratuïts, i allò amb què treballen es queda aquí. Un model que encara no s’ha baixat mostra primer la mida, la llicència i l’origen, i es tria quan acaba la baixada.',
   'od.unsupported': 'Aquest navegador no pot executar models al dispositiu.',
   'od.tooBig':
     'Aquest model és massa gran per a aquest dispositiu: el navegador tancaria la pestanya mentre funciona. Trieu-ne un de més petit o un proveïdor.',

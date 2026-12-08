@@ -198,8 +198,7 @@ test('your voice on this device: consent, a voice made from your clip and kept h
     await part.getByTestId('device-voice-make').click()
     await expect(part.getByTestId('device-voice-said')).toContainText('The voice Me is ready')
     // Chosen to read aloud.
-    const engine = page.getByTestId('read-engine')
-    await engine.getByLabel('Your voice on this device').check()
+    await page.getByTestId('tts-provider').selectOption('clone')
     await expect(page.getByTestId('clone-voice')).toHaveValue('Me')
     await expect(page.getByTestId('clone-note')).toContainText('Me reads English on this device')
     await render(page, 'dvoice-settings', '[data-testid="device-voices"]')

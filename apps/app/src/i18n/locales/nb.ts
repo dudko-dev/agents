@@ -748,6 +748,27 @@ const nb: Catalog = {
   'ks.semOffDevice':
     'Søk etter betydning slo seg av selv: modellen er ikke på denne enheten - slettet, ryddet bort av nettleseren, eller dette er en annen enhet (en sikkerhetskopi tar den ikke med). Ingenting ble sendt til en leverandør, og vektorene ble slettet. Last ned modellen igjen for å slå det på.',
   'od.title': 'På denne enheten',
+  'pick.model': 'Modell',
+  'pick.choose': 'Velg en modell…',
+  'pick.checking': 'Sjekker…',
+  'pick.downloaded': 'Lastet ned',
+  'pick.download': 'Last ned · {size}',
+  'pick.downloading': 'Laster ned {percent} %',
+  'pick.needsDownload': 'Må lastes ned · {size}',
+  'pick.unavailable': 'Ikke tilgjengelig på denne enheten: {reason}',
+  'pick.why.noWebgpu': 'ingen WebGPU',
+  'pick.why.noF16': 'ingen shader-f16',
+  'pick.why.memory': 'for lite minne',
+  'pick.why.memoryUnknown': 'nettleseren oppgir ikke minnet sitt',
+  'pick.why.unsupported': 'denne nettleseren kan ikke kjøre den',
+  'pick.why.notChat': 'ikke egnet for chat',
+  'pick.redownload': 'Last ned på nytt · {size}',
+  'pick.needsNote':
+    '{model} er ikke lenger på denne enheten (slettet, eller fjernet av nettleseren). Ingenting annet brukes i stedet: last den ned på nytt, eller velg en annen.',
+  'pick.manage': 'Administrer nedlastinger',
+  'pick.keep': 'Behold nåværende valg',
+  'pick.deviceLead':
+    'Modeller på denne enheten er gratis, og det de jobber med, blir her. En modell som ikke er lastet ned ennå, viser først størrelse, lisens og kilde, og velges når nedlastingen er ferdig.',
   'od.unsupported': 'Denne nettleseren kan ikke kjøre modeller på enheten.',
   'od.tooBig':
     'Denne modellen er for stor for denne enheten: nettleseren ville lukket fanen mens den kjører. Velg en mindre, eller en leverandør.',

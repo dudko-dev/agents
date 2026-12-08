@@ -729,6 +729,27 @@ const ht: Catalog = {
   'ks.semOffDevice':
     'Rechèch pa sans fèmen poukont li: modèl li pa sou aparèy sa a - yo efase l, navigatè a netwaye l, oswa se yon lòt aparèy (yon sovgad pa pote l). Yo pa voye anyen bay okenn founisè, epi yo efase vektè yo. Telechaje modèl la ankò pou limen l.',
   'od.title': 'Sou aparèy sa a',
+  'pick.model': 'Modèl',
+  'pick.choose': 'Chwazi yon modèl…',
+  'pick.checking': 'N ap verifye…',
+  'pick.downloaded': 'Telechaje',
+  'pick.download': 'Telechaje · {size}',
+  'pick.downloading': 'Ap telechaje {percent}%',
+  'pick.needsDownload': 'Fòk ou telechaje l · {size}',
+  'pick.unavailable': 'Pa disponib sou aparèy sa a: {reason}',
+  'pick.why.noWebgpu': 'pa gen WebGPU',
+  'pick.why.noF16': 'pa gen shader-f16',
+  'pick.why.memory': 'twò piti memwa',
+  'pick.why.memoryUnknown': 'navigatè a pa di konbyen memwa li genyen',
+  'pick.why.unsupported': 'navigatè sa a pa ka fè l mache',
+  'pick.why.notChat': 'pa bon pou chat',
+  'pick.redownload': 'Telechaje ankò · {size}',
+  'pick.needsNote':
+    '{model} pa sou aparèy sa a ankò (efase, oswa navigatè a netwaye l). Pa gen lòt ki itilize nan plas li: telechaje l ankò, oswa chwazi yon lòt.',
+  'pick.manage': 'Jere telechajman yo',
+  'pick.keep': 'Kenbe chwa aktyèl la',
+  'pick.deviceLead':
+    'Modèl ki sou aparèy sa a gratis, epi sa yo travay sou li rete la a. Yon modèl ki poko telechaje montre gwosè li, lisans li ak kote li soti anvan, epi li chwazi lè telechajman an fini.',
   'od.unsupported': 'Navigatè sa a pa ka fè modèl yo mache sou aparèy la.',
   'od.tooBig':
     'Modèl sa a twò gwo pou aparèy sa a: navigatè a ta fèmen onglè a pandan l ap mache. Chwazi yon pi piti, oswa yon founisè.',

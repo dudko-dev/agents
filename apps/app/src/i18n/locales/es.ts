@@ -766,6 +766,27 @@ const es: Catalog = {
   'ks.semOffDevice':
     'La búsqueda por significado se desactivó sola: su modelo no está en este dispositivo - se borró, lo eliminó el navegador o este es otro dispositivo (una copia de seguridad no lo lleva). No se envió nada a ningún proveedor y los vectores se borraron. Vuelve a descargar el modelo para activarla.',
   'od.title': 'En este dispositivo',
+  'pick.model': 'Modelo',
+  'pick.choose': 'Elige un modelo…',
+  'pick.checking': 'Comprobando…',
+  'pick.downloaded': 'Descargado',
+  'pick.download': 'Descargar · {size}',
+  'pick.downloading': 'Descargando {percent} %',
+  'pick.needsDownload': 'Hay que descargarlo · {size}',
+  'pick.unavailable': 'No disponible en este dispositivo: {reason}',
+  'pick.why.noWebgpu': 'sin WebGPU',
+  'pick.why.noF16': 'sin shader-f16',
+  'pick.why.memory': 'muy poca memoria',
+  'pick.why.memoryUnknown': 'el navegador no indica su memoria',
+  'pick.why.unsupported': 'este navegador no puede ejecutarlo',
+  'pick.why.notChat': 'no apto para el chat',
+  'pick.redownload': 'Volver a descargar · {size}',
+  'pick.needsNote':
+    '{model} ya no está en este dispositivo (eliminado o borrado por el navegador). No se usa ningún otro en su lugar: vuelve a descargarlo o elige otro.',
+  'pick.manage': 'Gestionar descargas',
+  'pick.keep': 'Mantener la elección actual',
+  'pick.deviceLead':
+    'Los modelos de este dispositivo son gratuitos y aquello con lo que trabajan se queda aquí. Un modelo que aún no se ha descargado muestra primero su tamaño, licencia y origen, y se elige cuando termina la descarga.',
   'od.unsupported': 'Este navegador no puede ejecutar modelos en el dispositivo.',
   'od.tooBig':
     'Este modelo es demasiado grande para este dispositivo: el navegador cerraría la pestaña mientras funciona. Elige uno más pequeño o un proveedor.',

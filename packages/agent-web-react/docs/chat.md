@@ -2096,7 +2096,13 @@ kept in it, Esc closes it - nothing downloaded - and the focus goes back to the 
 opened it), for a narrow list such as a sidebar (Pipeline Studio). Either way it is the same
 consent markup, and only its confirm calls `onDownload`.
 
-Props: `consent`, `showGroupTitles`, `selected`, `statusesRead` (until true, nothing is offered as missing), `onConsentOpen`
+A host's own model picker can open a model's consent without its Download being pressed:
+`consentFor` (the model's id - the person chose a model that is not on the device yet). It is the
+same question, and still only its confirm calls `onDownload`; a model on the device, or one that
+cannot be downloaded, opens none. `onConsentCancel(id)` says the person answered no (Cancel, or Esc
+in the dialog), so the picker keeps what was chosen before.
+
+Props: `consent`, `consentFor`, `onConsentCancel`, `showGroupTitles`, `selected`, `statusesRead` (until true, nothing is offered as missing), `onConsentOpen`
 (read the room the browser states, say), `canConfirm` (false: the confirm is disabled - no room),
 `hosts`, `extraBytes`, `limitBytes`, `labels`, `headingLevel`, `showTitle`, `showTotals`,
 `showLicence`, `showSize`, `showFit`, `showPersistence`, `showAll`, `lead`, `notice`, `renderGroupNote` (under a section's heading: the host's note on that group),

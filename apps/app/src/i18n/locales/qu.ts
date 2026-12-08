@@ -767,6 +767,27 @@ const qu: Catalog = {
   'ks.semOffDevice':
     'Ima niyasqanman hina maskayqa kikillanmanta wañukurqan: modelonqa manam kay antawapichu - qullusqa, maskana pichasqa, utaq kayqa huk antawam (huk waqaychasqa kopiaqa manam apanchu). Manam imapas mayqan qukuqmanpas kachakurqanchu, vectorkunataq chinkachisqa karqan. Modelota wakmanta uraykachiy wakmanta prendenaykipaq.',
   'od.title': 'Kay antawapi',
+  'pick.model': 'Modelo',
+  'pick.choose': 'Huk modelota akllay…',
+  'pick.checking': 'Qhawachkan…',
+  'pick.downloaded': 'Uraykachisqa',
+  'pick.download': 'Uraykachiy · {size}',
+  'pick.downloading': 'Uraykachichkan {percent}%',
+  'pick.needsDownload': 'Uraykachinan · {size}',
+  'pick.unavailable': 'Kay antawapi mana kanchu: {reason}',
+  'pick.why.noWebgpu': 'mana WebGPU kanchu',
+  'pick.why.noF16': 'mana shader-f16 kanchu',
+  'pick.why.memory': 'pisi yuyarina',
+  'pick.why.memoryUnknown': 'navegadorqa mana yuyarinanta willanchu',
+  'pick.why.unsupported': 'kay navegadorqa mana purichiyta atinchu',
+  'pick.why.notChat': 'mana rimanakuypaq allinchu',
+  'pick.redownload': 'Huktawan uraykachiy · {size}',
+  'pick.needsNote':
+    "{model} manañam kay antawapichu (qullusqa, utaq navegador pichasqa). Mana huk rantinpi llamk'achikunchu: huktawan uraykachiy, utaq hukta akllay.",
+  'pick.manage': 'Uraykachisqakunata kamachiy',
+  'pick.keep': 'Kunan akllasqata waqaychay',
+  'pick.deviceLead':
+    "Kay antawapi modelokunaqa mana qullqiyuqchu, llamk'asqankunapas kaypi qhepakun. Manaraq uraykachisqa modeloqa ñawpaqta hatun kayninta, licenciata, maymanta hamusqantapas rikuchin, uraykachiy tukukuptinmi akllakun.",
   'od.unsupported': 'Kay maskanaqa manam atinchu modelokunata antawapi llamk’achiyta.',
   'od.tooBig':
     'Kay modeloqa ancha hatunmi kay antawapaq: maskanaqa llamk’ashaqtin wichq’anmanmi. Aswan huch’uyta akllay, utaq huk qukuqta.',

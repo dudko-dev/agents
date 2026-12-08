@@ -419,7 +419,19 @@ export const useOnDeviceRows = (
  * and Studio share); its consent's confirm button is the ONE caller of `useOnDeviceRows`' download.
  */
 export const DeviceModel = (
-  props: { id: DeviceModelId; ids?: undefined } | { ids: readonly DeviceModelId[]; id?: undefined },
+  props: (
+    { id: DeviceModelId; ids?: undefined } | { ids: readonly DeviceModelId[]; id?: undefined }
+  ) & {
+    /**
+     * A capability's picker asked for this model (`ui/CapabilityPicker.tsx`): its consent opens at
+     * once - the same question, its confirm still the one caller of the download.
+     */
+    ask?: boolean
+    /** The person said no to that consent: the picker keeps what it had. */
+    onCancel?: () => void
+    /** "Manage downloads": the list says the total the models take here. */
+    totals?: boolean
+  },
 ) => {
   const { t, locale, labels } = useI18n()
   const list = props.ids ?? [props.id]
@@ -486,13 +498,16 @@ export const DeviceModel = (
         statuses={rows.statuses}
         labels={deviceLabels}
         showTitle={false}
-        showTotals={false}
-        showSize={many}
+        showTotals={props.totals === true}
+        // A list, or a model a picker asked for: its size and graphics memory on its row.
+        showSize={many || props.ask === true}
         showFit={many || state !== 'ready'}
         // "Kept until you delete it" goes without saying here; only a browser that did not
         // promise is said.
         showPersistence={rows.mayEvict}
         onConsentOpen={rows.onConsentOpen}
+        {...(props.ask && props.id ? { consentFor: props.id } : {})}
+        {...(props.onCancel ? { onConsentCancel: () => props.onCancel?.() } : {})}
         canConfirm={rows.canConfirm}
         renderConsentExtra={rows.renderConsentExtra}
         renderRowExtra={rows.renderRowExtra}

@@ -5,6 +5,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -120,23 +121,16 @@ test('EmbeddingGemma 2: a choice beside e5 (the default), downloaded only after 
   const part = page.getByTestId('semantic-search')
   await part.getByTestId('semantic-provider').selectOption('device')
 
-  // Both models, e5 chosen by default.
+  // Both models in the one picker, with their state; nothing chosen until one is here.
   const model = part.getByTestId('semantic-device-model')
-  await expect(model.locator('option')).toHaveText(['multilingual-e5-small', 'EmbeddingGemma 2'])
-  await expect(model).toHaveValue('multilingual-e5-small')
-  await expect(part.getByTestId('device-model-multilingual-e5-small')).toBeVisible()
-
-  // Off: choosing Gemma shows its row and its sentence - nothing fetched.
-  await model.selectOption(GEMMA)
-  await expect(part.getByTestId('semantic-sends')).toContainText(
-    'by EmbeddingGemma 2 on this device',
-  )
-  const card = part.getByTestId(`device-model-${GEMMA}`)
-  await expect(card).toBeVisible()
-  await expect(part.getByTestId('device-model-multilingual-e5-small')).toHaveCount(0)
+  await expect(model.locator('option[value="multilingual-e5-small"]')).toContainText('Download')
+  await expect(model.locator(`option[value="${GEMMA}"]`)).toContainText('Download')
+  await expect(model).toHaveValue('')
   const toggle = part.getByRole('switch', { name: 'Search by meaning' })
   await expect(toggle).toBeDisabled()
-  await card.getByTestId('device-download').click()
+
+  // Gemma picked: its consent at the picker - nothing fetched before the yes.
+  const card = await askAtPicker(page, 'semantic', GEMMA)
   const consent = card.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize))
   await expect(consent).toContainText('Apache-2.0')
@@ -145,7 +139,10 @@ test('EmbeddingGemma 2: a choice beside e5 (the default), downloaded only after 
   expect(requests, 'nothing fetched before the yes').toEqual([])
 
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  await expectChosen(page, 'semantic', GEMMA)
+  await expect(part.getByTestId('semantic-sends')).toContainText(
+    'by EmbeddingGemma 2 on this device',
+  )
   // Its text model only, from the pinned commit: no vision or audio file was asked for.
   expect([...requests].sort()).toEqual(modelUrls(GEMMA).sort())
   expect(requests.some((u) => /vision|audio/.test(u))).toBe(false)
@@ -153,23 +150,20 @@ test('EmbeddingGemma 2: a choice beside e5 (the default), downloaded only after 
   // The choice is kept (Settings read again from storage).
   await page.reload()
   await openMemory(page)
-  await expect(part.getByTestId('semantic-device-model')).toHaveValue(GEMMA)
+  await expectChosen(page, 'semantic', GEMMA)
 
   // On with Gemma; then e5 is a switch: asked first, saying what it does - and not possible
   // until e5 is on the device. Cancel: Gemma stays, still on.
   await expect(toggle).toBeEnabled()
   await toggle.click()
   await expect(toggle).toBeChecked()
-  await model.selectOption('multilingual-e5-small')
-  const ask = part.getByTestId('semantic-switch')
-  await expect(ask).toContainText('Switch to multilingual-e5-small on this device?')
-  await expect(ask).toContainText('nothing is sent')
-  await expect(ask).toContainText('vectors made so far are deleted')
-  await expect(part.getByTestId('semantic-switch-confirm')).toHaveText('Switch and make again')
-  await expect(part.getByTestId('semantic-switch-confirm')).toBeDisabled()
+  // e5 picked while on: not here - its consent at the picker first (the switch is asked only
+  // once it is downloaded); Cancel keeps Gemma, still on.
+  const e5 = await askAtPicker(page, 'semantic', 'multilingual-e5-small')
+  await expect(e5.getByTestId('device-consent')).toBeVisible()
   await render(page, 'gemma-switch', 'semantic-search')
-  await part.getByRole('button', { name: 'Cancel' }).last().click()
-  await expect(ask).toHaveCount(0)
+  await e5.getByRole('button', { name: 'Cancel' }).click()
+  await expect(part.getByTestId('semantic-pending')).toHaveCount(0)
   await expect(model).toHaveValue(GEMMA)
   await expect(toggle).toBeChecked()
   await page.reload()

@@ -1,3 +1,4 @@
+import { deviceChoicePatch } from '../models/device-choice.ts'
 import { useCallback, useMemo } from 'react'
 import type { SpeechChoice, TranscriptionChoice } from '../agent/voice.ts'
 import { useListings, useModels } from '../models/store.ts'
@@ -95,6 +96,8 @@ export interface VoiceSettings {
   onSttEngine: (engine: ModelEngine) => void
   deviceSttModel: DeviceModelId
   onDeviceSttModel: (id: DeviceModelId) => void
+  /** A model on this device chosen in the picker (it is here): speech to text runs on it. */
+  onSttDevice: (id: DeviceModelId) => void
   /** The speech-to-text provider (or the one it would be), its models, the pick and the app's. */
   stt: VoiceSide
   onSttProvider: (id: ProviderId) => void
@@ -132,6 +135,8 @@ export interface VoiceSettings {
   readModelsHere: DeviceModelId[]
   readModel: DeviceModelId | undefined
   onReadModel: (id: DeviceModelId) => void
+  /** A model on this device chosen in "Read by" (it is here): it reads aloud. */
+  onReadDevice: (id: DeviceModelId) => void
   readModelVoice: string | undefined
   onReadModelVoice: (voice: string) => void
 }
@@ -321,6 +326,7 @@ export const useVoice = (input: {
       onSttEngine: (sttEngine) => set({ sttEngine }),
       deviceSttModel: settings.deviceSttModel,
       onDeviceSttModel: (deviceSttModel) => set({ deviceSttModel }),
+      onSttDevice: (id) => set(deviceChoicePatch('transcription', id)),
       stt,
       onSttProvider: (id) => set((stored) => ({ roles: { ...stored.roles, transcription: id } })),
       onSttModel: (id) =>
@@ -351,6 +357,7 @@ export const useVoice = (input: {
       readModelsHere,
       readModel: settings.readModel,
       onReadModel: (readModel) => set({ readModel }),
+      onReadDevice: (id) => set(deviceChoicePatch('speech', id)),
       readModelVoice,
       onReadModelVoice: (readModelVoice) => set({ readModelVoice }),
     },

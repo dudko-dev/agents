@@ -6,6 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -138,21 +139,13 @@ test('SANA-Sprint 0.6B with shader-f16: chosen beside the others, its consent (t
   const requests = await hub(context)
   await fakeGpu(page)
   await openImages(page)
-  const part = page.getByTestId('image-device')
+  const part = page.getByTestId('image-picker')
   const model = part.getByTestId('image-device-model')
-  await expect(model.locator('option')).toHaveText([
-    'Janus-Pro-1B',
-    'LCM-Dreamshaper v7',
-    'FLUX.2 klein 4B',
-    'SANA-Sprint 0.6B',
-  ])
-  await model.selectOption(SANA)
-  await expect(part.getByTestId('image-device-offer')).toContainText('It runs on the graphics chip')
-  const card = part.getByTestId(`device-model-${SANA}`)
+  const card = await askAtPicker(page, 'image', SANA)
+  await expect(model.locator('option')).toHaveCount(4)
   await expect(card).toContainText('Apache-2.0')
   // 2 GB of graphics memory: within half of the 8 GB Chrome says - no warning.
   await expect(card.getByTestId('device-fit')).toHaveCount(0)
-  await card.getByTestId('device-download').click()
   const consent = card.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize))
   await expect(consent).toContainText('on the graphics chip')
@@ -165,7 +158,7 @@ test('SANA-Sprint 0.6B with shader-f16: chosen beside the others, its consent (t
   await render(page, 'consent', 'device-consent')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  await expectChosen(page, 'image', SANA)
   expect([...requests].sort()).toEqual(modelUrls(SANA).sort())
   expect(
     requests.filter((u) =>
@@ -174,20 +167,13 @@ test('SANA-Sprint 0.6B with shader-f16: chosen beside the others, its consent (t
       ),
     ),
   ).toHaveLength(1)
-  await render(page, 'ready', `device-model-${SANA}`)
 
-  const select = page.getByTestId('image-provider')
-  await expect(select.locator('option')).toHaveText([
-    'Off',
-    'Google AI',
-    'On this device · SANA-Sprint 0.6B',
-  ])
-  await select.selectOption('device')
+  await expect(page.getByTestId('image-provider')).toHaveValue('device')
   await expect(part.getByTestId('image-device-note')).toContainText(
     'Pictures are made by SANA-Sprint 0.6B on this device',
   )
   await expect(part.getByTestId('image-device-note')).toContainText('1024 × 1024')
-  await render(page, 'chosen', 'image-device')
+  await render(page, 'chosen', 'image-picker')
 })
 
 test('no shader-f16: SANA-Sprint 0.6B is not offered', async ({ page, context }) => {
@@ -196,6 +182,8 @@ test('no shader-f16: SANA-Sprint 0.6B is not offered', async ({ page, context })
   })
   await fakeGpu(page, { f16: false })
   await openImages(page)
-  const model = page.getByTestId('image-device').getByTestId('image-device-model')
-  await expect(model.locator('option')).toHaveText(['Janus-Pro-1B', 'LCM-Dreamshaper v7'])
+  await page.getByTestId('image-provider').selectOption('device')
+  const option = page.getByTestId('image-device-model').locator(`option[value="${SANA}"]`)
+  await expect(option).toContainText('Not available on this device: no shader-f16')
+  await expect(option).toBeDisabled()
 })

@@ -324,10 +324,9 @@ describe('LCM-Dreamshaper v7: the catalogue, the worker, the choice', () => {
     assert.match(ui, /m\.painter === 'lcm'\s+\? 'od\.consentImagesCpu'/)
     assert.match(ui, /kind === 'image'\s+\? 'od\.imageLicenceRail'/)
     assert.match(ui, /kind === 'image' &&\s+!DEVICE_MODELS\[row\.model\.id\]\.useRestrictions/)
+    // Every model of pictures in Images' one picker, each with its state - one that cannot run
+    // here greyed with why (`deviceFit` through `useDeviceModelsSource`).
     const images = src('ui/settings/ImagesOnDevice.tsx')
-    assert.match(
-      images,
-      /m === id \|\|\s+\(\(DEVICE_MODELS\[m\]\.device !== 'webgpu' \|\| webgpu === true\) &&/,
-    )
+    assert.match(images, /useDeviceModelsSource\('image', DEVICE_IMAGE_MODELS\)/)
   })
 })

@@ -1406,6 +1406,32 @@ its own.
   all models" why it is hidden. No dependency. `tests/model-search.test.ts` (3,500 models; a
   mutation check on the folding), `e2e/model-picker.spec.ts` (a generated 3,500-model listing:
   search, groups, pin, keyboard, touch, windowing, 320 px; `MODEL_PICKER_RENDERS=<dir>`).
+- `ui/CapabilityPicker.tsx` + `models/device-choice.ts` — ONE picker per capability (the owner's
+  call of 2026-12-08, after "two controls" in Settings → Images): Images (`image-*`), speech to text
+  (`stt-*`), read aloud (`tts-*`), search by meaning (`semantic-*`) - and the Decisions role reuses
+  it. The provider field lists off / the connected providers / the person's servers and "On this
+  device" AS A PROVIDER; the chosen provider's model field is attached right under it (a cloud
+  one's through `providerModel`, the device's drawn by the picker), never a section further down.
+  Each device model shows its state (`rowStateOf`: Downloaded, Download · size, Downloading n %,
+  Needs download for the CHOSEN one gone, Not available on this device with why - `pick.why.*`,
+  from `deviceFit`'s WebGPU / `shader-f16` / memory rules, greyed and `disabled`). The rule
+  (`pickAction` / `settlePending`, `tests/device-choice.test.ts` with mutation checks): only a
+  downloaded model is selected at once; one that is not opens the EXISTING consent at the picker
+  (`DeviceModel` `ask` → the React package's `<DeviceModels consentFor>`; its confirm stays the one
+  caller of the download), becomes the selection only when whole, and Cancel / "Keep the current
+  choice" keep the selection there was; switching the provider to "On this device" picks a model
+  only if one is here. "Manage downloads" (`<cap>-manage`) is the models on the device with sizes,
+  the total and Delete - not a second picker. The words under it follow the provider SHOWN
+  (`note`). `renderAdvanced` is the per-row "Advanced" slot (the fine settings). Rows are the
+  capability registry's device `Backend`s (`of(useCapabilities(), cap)`, `ui/settings/device-source.tsx`)
+  with what only the page knows (a state not read yet, a download's progress: `rowStateOf`'s
+  `page`); the registry's reasons are said in the UI's words (`unavailableOf`).
+  The stored settings are unchanged (engine + device model per capability); `deviceChoiceOf` /
+  `deviceChoicePatch` are the one view / writer of them, so a backup, another tab and an older copy
+  read them as before. "Chat on this device" in the chat roles is not on it yet (its rows come with
+  the registry's device chat backends). `e2e/pickers.spec.ts` (stand-in bytes, each capability:
+  the states, the consent at the picker, Cancel, the progress, selected, deleted → Needs download;
+  390 / 320 px; `PICKERS_RENDERS=<dir>`).
 - `src/models/quick.ts` — the composer's model menu: Auto (the roles), Auto across providers (with
   more than one provider), or ONE model of any provider in all three roles (`effectivePicks`:
   `distinct` 1, so no executor tiers and no escalation; a model that left the listing falls back

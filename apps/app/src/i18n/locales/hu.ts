@@ -757,6 +757,27 @@ const hu: Catalog = {
   'ks.semOffDevice':
     'A jelentés szerinti keresés magától kikapcsolt: a modellje nincs ezen az eszközön - törölték, a böngésző eltávolította, vagy ez egy másik eszköz (a biztonsági mentés nem viszi magával). Semmi nem ment el szolgáltatóhoz, és a vektorok törlődtek. Töltsd le újra a modellt a bekapcsoláshoz.',
   'od.title': 'Ezen az eszközön',
+  'pick.model': 'Modell',
+  'pick.choose': 'Válasszon modellt…',
+  'pick.checking': 'Ellenőrzés…',
+  'pick.downloaded': 'Letöltve',
+  'pick.download': 'Letöltés · {size}',
+  'pick.downloading': 'Letöltés: {percent}%',
+  'pick.needsDownload': 'Le kell tölteni · {size}',
+  'pick.unavailable': 'Ezen az eszközön nem érhető el: {reason}',
+  'pick.why.noWebgpu': 'nincs WebGPU',
+  'pick.why.noF16': 'nincs shader-f16',
+  'pick.why.memory': 'túl kevés memória',
+  'pick.why.memoryUnknown': 'a böngésző nem adja meg a memóriáját',
+  'pick.why.unsupported': 'ez a böngésző nem tudja futtatni',
+  'pick.why.notChat': 'nem alkalmas csevegésre',
+  'pick.redownload': 'Letöltés újra · {size}',
+  'pick.needsNote':
+    'A(z) {model} már nincs ezen az eszközön (törölve, vagy a böngésző kiürítette). Helyette semmi más nem fut: töltse le újra, vagy válasszon másikat.',
+  'pick.manage': 'Letöltések kezelése',
+  'pick.keep': 'Jelenlegi választás megtartása',
+  'pick.deviceLead':
+    'Az eszközön futó modellek ingyenesek, és amin dolgoznak, itt marad. A még le nem töltött modell előbb megmutatja a méretét, licencét és forrását, és a letöltés végén lesz kiválasztva.',
   'od.unsupported': 'Ez a böngésző nem tud modelleket futtatni az eszközön.',
   'od.tooBig':
     'Ez a modell túl nagy ehhez az eszközhöz: a böngésző futás közben bezárná a lapot. Válasszon kisebbet vagy egy szolgáltatót.',

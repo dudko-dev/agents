@@ -755,6 +755,27 @@ const hr: Catalog = {
   'ks.semOffDevice':
     'Pretraga po značenju sama se isključila: njezin model nije na ovom uređaju - obrisan je, preglednik ga je očistio ili je ovo drugi uređaj (sigurnosna kopija ga ne prenosi). Ništa nije poslano pružatelju, a vektori su obrisani. Ponovno preuzmite model da biste je uključili.',
   'od.title': 'Na ovom uređaju',
+  'pick.model': 'Model',
+  'pick.choose': 'Odaberite model…',
+  'pick.checking': 'Provjerava se…',
+  'pick.downloaded': 'Preuzeto',
+  'pick.download': 'Preuzmi · {size}',
+  'pick.downloading': 'Preuzimanje {percent} %',
+  'pick.needsDownload': 'Treba preuzeti · {size}',
+  'pick.unavailable': 'Nije dostupno na ovom uređaju: {reason}',
+  'pick.why.noWebgpu': 'nema WebGPU-a',
+  'pick.why.noF16': 'nema shader-f16',
+  'pick.why.memory': 'premalo memorije',
+  'pick.why.memoryUnknown': 'preglednik ne navodi svoju memoriju',
+  'pick.why.unsupported': 'ovaj preglednik ga ne može pokrenuti',
+  'pick.why.notChat': 'nije prikladan za chat',
+  'pick.redownload': 'Preuzmi ponovno · {size}',
+  'pick.needsNote':
+    '{model} više nije na ovom uređaju (izbrisan ili ga je preglednik očistio). Ništa drugo se ne koristi umjesto njega: preuzmite ga ponovno ili odaberite drugi.',
+  'pick.manage': 'Upravljanje preuzimanjima',
+  'pick.keep': 'Zadrži trenutačni odabir',
+  'pick.deviceLead':
+    'Modeli na ovom uređaju besplatni su, a ono na čemu rade ostaje ovdje. Model koji još nije preuzet najprije pokazuje veličinu, licenciju i izvor, a odabire se kad preuzimanje završi.',
   'od.unsupported': 'Ovaj preglednik ne može pokretati modele na uređaju.',
   'od.tooBig':
     'Ovaj je model prevelik za ovaj uređaj: preglednik bi zatvorio karticu dok radi. Odaberite manji ili pružatelja usluge.',

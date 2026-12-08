@@ -6,6 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelBytes, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -130,14 +131,16 @@ test('LCM-Dreamshaper v7 without a graphics chip: chosen beside Janus-Pro, its c
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Images' }).click()
-  const part = page.getByTestId('image-device')
+  const part = page.getByTestId('image-picker')
+  // One picker: "On this device" a provider; Janus-Pro listed but not available (no graphics chip).
   const model = part.getByTestId('image-device-model')
-  await expect(model.locator('option')).toHaveText(['Janus-Pro-1B', 'LCM-Dreamshaper v7'])
-  await expect(model).toHaveValue('janus-pro-1b')
-  await model.selectOption(LCM)
-  await expect(part.getByTestId('image-device-offer')).toContainText('It runs on the processor')
-  const card = part.getByTestId(`device-model-${LCM}`)
-  await card.getByTestId('device-download').click()
+  await part.getByTestId('image-provider').selectOption('device')
+  await expect(model.locator('option[value="janus-pro-1b"]')).toContainText(
+    'Not available on this device: no WebGPU',
+  )
+  await expect(model.locator('option[value="janus-pro-1b"]')).toBeDisabled()
+  await expect(model.locator(`option[value="${LCM}"]`)).toContainText('Download')
+  const card = await askAtPicker(page, 'image', LCM)
   const consent = card.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', stubSize))
   await expect(consent).toContainText('on the processor')
@@ -147,32 +150,24 @@ test('LCM-Dreamshaper v7 without a graphics chip: chosen beside Janus-Pro, its c
     'harming minors, harassment, disinformation and discrimination',
   )
   await expect(consent.getByTestId('device-use-restrictions')).not.toContainText('military')
-  await render(page, 'consent', 'image-device')
+  await render(page, 'consent', 'image-picker')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  // Whole on the device: the maker of pictures.
+  await expectChosen(page, 'image', LCM)
   expect([...requests].sort()).toEqual(modelUrls(LCM).sort())
-
-  // Now offered as the maker of pictures, and chosen.
-  const select = page.getByTestId('image-provider')
-  await expect(select.locator('option')).toHaveText([
-    'Off',
-    'Google AI',
-    'On this device · LCM-Dreamshaper v7',
-  ])
-  await select.selectOption('device')
+  await expect(page.getByTestId('image-provider')).toHaveValue('device')
   await expect(part.getByTestId('image-device-note')).toContainText(
     'Pictures are made by LCM-Dreamshaper v7 on this device',
   )
   await expect(part.getByTestId('image-device-note')).toContainText('512 × 512')
-  await render(page, 'chosen', 'image-device')
+  await render(page, 'chosen', 'image-picker')
   // Kept across a reload.
   await page.reload()
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Images' }).click()
-  // Kept: its card (Janus-Pro is not offered without a graphics chip, so no choice is shown).
-  await expect(page.getByTestId(`device-model-${LCM}`).getByTestId('device-ready')).toBeVisible()
   await expect(page.getByTestId('image-provider')).toHaveValue('device')
+  await expectChosen(page, 'image', LCM)
 })
 
 test('Models on this device: LCM-Dreamshaper v7 in the Images group next to Janus-Pro, with its size and licence', async ({

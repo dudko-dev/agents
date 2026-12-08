@@ -757,6 +757,27 @@ const ro: Catalog = {
   'ks.semOffDevice':
     'Căutarea după sens s-a oprit singură: modelul ei nu e pe acest dispozitiv - a fost șters, browserul l-a eliminat sau acesta e alt dispozitiv (o copie de siguranță nu îl conține). Nu s-a trimis nimic niciunui furnizor, iar vectorii au fost șterși. Descarcă modelul din nou ca s-o pornești.',
   'od.title': 'Pe acest dispozitiv',
+  'pick.model': 'Model',
+  'pick.choose': 'Alegeți un model…',
+  'pick.checking': 'Se verifică…',
+  'pick.downloaded': 'Descărcat',
+  'pick.download': 'Descărcați · {size}',
+  'pick.downloading': 'Se descarcă {percent}%',
+  'pick.needsDownload': 'Trebuie descărcat · {size}',
+  'pick.unavailable': 'Indisponibil pe acest dispozitiv: {reason}',
+  'pick.why.noWebgpu': 'fără WebGPU',
+  'pick.why.noF16': 'fără shader-f16',
+  'pick.why.memory': 'prea puțină memorie',
+  'pick.why.memoryUnknown': 'browserul nu își indică memoria',
+  'pick.why.unsupported': 'acest browser nu îl poate rula',
+  'pick.why.notChat': 'nu e potrivit pentru chat',
+  'pick.redownload': 'Descărcați din nou · {size}',
+  'pick.needsNote':
+    '{model} nu mai este pe acest dispozitiv (șters sau curățat de browser). Nu se folosește altceva în locul lui: descărcați-l din nou sau alegeți altul.',
+  'pick.manage': 'Gestionați descărcările',
+  'pick.keep': 'Păstrați alegerea actuală',
+  'pick.deviceLead':
+    'Modelele de pe acest dispozitiv sunt gratuite, iar ce prelucrează rămâne aici. Un model încă nedescărcat își arată mai întâi dimensiunea, licența și sursa și este ales după ce se termină descărcarea.',
   'od.unsupported': 'Acest browser nu poate rula modele pe dispozitiv.',
   'od.tooBig':
     'Acest model este prea mare pentru acest dispozitiv: browserul ar închide fila în timp ce rulează. Alegeți unul mai mic sau un furnizor.',

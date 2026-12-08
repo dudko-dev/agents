@@ -17,6 +17,7 @@ import {
   type GeminiCall,
   type GeminiReply,
 } from './providers.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 import { HEARD_ON_DEVICE, tinyByUrl, tinyFiles } from './tiny-models.ts'
 
@@ -274,18 +275,14 @@ test('Search by meaning on this device: nothing fetched before the yes; then dow
   await openTab(page, 'Memory')
   const part = page.getByTestId('semantic-search')
   await part.getByTestId('semantic-provider').selectOption('device')
-  await expect(part.getByTestId('semantic-sends')).toContainText('on this device')
-  await expect(part.getByTestId('semantic-sends')).toContainText('nothing is sent')
-  await expect(part.getByTestId('semantic-sends')).toContainText('chat’s model')
   await expect(part.getByTestId('semantic-estimate')).toHaveCount(0)
   const toggle = part.getByRole('switch', { name: 'Search by meaning' })
   await expect(toggle).toBeDisabled()
   await expect(part.getByTestId('semantic-device-first')).toBeVisible()
 
-  // The consent: the size, from Hugging Face, kept on this device, what stays and what goes, the
-  // licence and its source - nothing fetched.
-  const card = part.getByTestId('device-model-multilingual-e5-small')
-  await card.getByTestId('device-download').click()
+  // The consent, at the picker: the size, from Hugging Face, kept on this device, what stays and
+  // what goes, the licence and its source - nothing fetched.
+  const card = await askAtPicker(page, 'semantic', 'multilingual-e5-small')
   const consent = card.getByTestId('device-consent')
   await expect(consent).toContainText(formatBytes('en-US', tinySize('multilingual-e5-small')))
   await expect(consent).toContainText('huggingface.co')
@@ -299,12 +296,21 @@ test('Search by meaning on this device: nothing fetched before the yes; then dow
   expect(requests, 'nothing fetched before the yes').toEqual([])
   expect(await cacheKeys(page)).toBeNull()
 
-  await card.getByTestId('device-download').click()
+  await askAtPicker(page, 'semantic', 'multilingual-e5-small')
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  // Whole on the device: the model shown, and what it sends (nothing).
+  await expectChosen(page, 'semantic', 'multilingual-e5-small')
+  await expect(part.getByTestId('semantic-sends')).toContainText('on this device')
+  await expect(part.getByTestId('semantic-sends')).toContainText('nothing is sent')
+  await expect(part.getByTestId('semantic-sends')).toContainText('chat’s model')
   seam.check()
+  // From now on the model is managed under "Manage downloads".
+  await part.getByTestId('semantic-manage').locator('summary').click()
+  const managed = part
+    .getByTestId('semantic-manage')
+    .getByTestId('device-model-multilingual-e5-small')
   // No service worker in this run: nothing promises offline.
-  await expect(card.getByTestId('device-offline')).toHaveCount(0)
+  await expect(managed.getByTestId('device-offline')).toHaveCount(0)
   // Exactly the catalogue's files, from the pinned commit - and kept under those addresses.
   const urls = modelUrls('multilingual-e5-small').sort()
   expect([...requests].sort()).toEqual(urls)
@@ -346,14 +352,19 @@ test('Search by meaning on this device: nothing fetched before the yes; then dow
 
   // Delete the model - asked first: it turns itself off, says why, and the files are gone.
   await openTab(page, 'Memory')
-  await card.getByTestId('device-delete').click()
+  const manage = part.getByTestId('semantic-manage')
+  if (!(await manage.evaluate((d) => (d as HTMLDetailsElement).open)))
+    await manage.locator('summary').click()
+  await managed.getByTestId('device-delete').click()
   const dialog = page.getByTestId('device-delete-dialog')
   await expect(dialog).toContainText('Search by meaning turns off')
   await dialog.getByRole('button', { name: 'Cancel' }).click()
   await expect(toggle).toBeChecked()
-  await confirmDelete(page, card)
-  await expect(card.getByTestId('device-download')).toBeVisible()
+  await confirmDelete(page, managed)
   await expect(toggle).not.toBeChecked()
+  await expect(
+    part.getByTestId('semantic-device-model').locator('option[value="multilingual-e5-small"]'),
+  ).toContainText('Download')
   await expect(part.getByTestId('semantic-stopped')).toHaveAttribute('data-reason', 'device')
   expect(await cacheKeys(page)).toEqual([])
 })
@@ -372,11 +383,9 @@ test('the download: other bytes refused and not kept; progress, Stop keeps only 
   })
   await start(page)
   await openTab(page, 'Memory')
-  const part = page.getByTestId('semantic-search')
-  await part.getByTestId('semantic-provider').selectOption('device')
-  const card = part.getByTestId('device-model-multilingual-e5-small')
-  // The first file comes with other bytes of its size: refused by its hash, nothing kept.
-  await card.getByTestId('device-download').click()
+  // The first file comes with other bytes of its size: refused by its hash, nothing kept - and
+  // nothing chosen (the picker keeps waiting at the model, with its retry).
+  const card = await askAtPicker(page, 'semantic', 'multilingual-e5-small')
   await card.getByTestId('device-consent-ok').click()
   await expect(card.getByTestId('device-failed')).toBeVisible()
   expect(((await cacheKeys(page)) ?? []).filter(config)).toEqual([])
@@ -400,7 +409,7 @@ test('the download: other bytes refused and not kept; progress, Stop keeps only 
   const asked = requests.length
   await card.getByTestId('device-download').click()
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
+  await expectChosen(page, 'semantic', 'multilingual-e5-small')
   expect(requests.slice(asked)).toEqual(modelUrls('multilingual-e5-small').filter(big))
 
   // "Delete everything on this device" takes the downloaded models with it.
@@ -436,28 +445,19 @@ test('speech to text on this device: Whisper downloaded, dictation lands in the 
   await connectGoogle(page)
   await page.getByRole('button', { name: 'Start chatting' }).click()
   await openTab(page, 'Voice')
-  await page.getByTestId('stt-engine').getByLabel('On this device').check()
-  await expect(page.getByTestId('stt-device-model')).toHaveValue('whisper-base')
-  const note = page.getByTestId('stt-sends')
-  await expect(note).toContainText('the recording is not sent')
-  // Whisper is told the app's language, and how to dictate in another.
-  await expect(note).toContainText('(English)')
-  await expect(note).toContainText('Settings → App and data')
-  await expect(page.getByTestId('stt-device-absent')).toBeVisible()
-  const card = page.getByTestId('device-model-whisper-base')
-  // Until the model is here there is no speech to text at all - never the provider instead.
-  await backToChat(page)
-  await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
-  await openTab(page, 'Voice')
-  await card.getByTestId('device-download').click()
+  const card = await askAtPicker(page, 'stt', 'whisper-base')
   await expect(card.getByTestId('device-consent')).toContainText(
     formatBytes('en-US', tinySize('whisper-base')),
   )
   await expect(card.getByTestId('device-consent')).toContainText('Apache-2.0')
   expect(requests).toEqual([])
   await card.getByTestId('device-consent-ok').click()
-  await expect(card.getByTestId('device-ready')).toBeVisible()
-  await expect(page.getByTestId('stt-device-absent')).toHaveCount(0)
+  await expectChosen(page, 'stt', 'whisper-base')
+  const note = page.locator('[data-testid="stt-sends"][data-engine="device"]')
+  await expect(note).toContainText('the recording is not sent')
+  // Whisper is told the app's language, and how to dictate in another.
+  await expect(note).toContainText('(English)')
+  await expect(note).toContainText('Settings → App and data')
   const downloaded = [...requests].sort()
   expect(downloaded).toEqual(modelUrls('whisper-base').sort())
 
@@ -475,8 +475,11 @@ test('speech to text on this device: Whisper downloaded, dictation lands in the 
 
   // Deleted (asked first): the mic goes (no provider takes over).
   await openTab(page, 'Voice')
-  await confirmDelete(page, card)
-  await expect(card.getByTestId('device-download')).toBeVisible()
+  const manage = page.getByTestId('stt-manage')
+  await manage.locator('summary').click()
+  await confirmDelete(page, manage.getByTestId('device-model-whisper-base'))
+  // Chosen and gone: it needs a download, one click away - and nothing else recognises meanwhile.
+  await expect(page.getByTestId('stt-needs')).toBeVisible()
   await backToChat(page)
   await expect(page.getByRole('button', { name: 'Dictate', exact: true })).toHaveCount(0)
 })
@@ -496,16 +499,13 @@ test('Whisper large v3 turbo is not offered without a WebGPU adapter (this brows
     false,
   )
   await openTab(page, 'Voice')
-  await page.getByTestId('stt-engine').getByLabel('On this device').check()
-  // The picker: the models on this device and the one chosen; the others in the list below it -
-  // Whisper small there, turbo nowhere.
-  const options = page.getByTestId('stt-device-model').locator('option')
-  await expect(options).toHaveText([/^Whisper base/])
-  await expect(page.getByTestId('stt-sends')).not.toContainText('large v3 turbo')
-  const more = page.getByTestId('stt-device-more')
-  await more.locator('summary').click()
-  await expect(more.getByTestId('device-model-whisper-small')).toBeVisible()
-  await expect(more.getByTestId('device-model-whisper-large-v3-turbo')).toHaveCount(0)
+  await page.getByTestId('stt-provider').selectOption('device')
+  // The picker: every model with its state - Whisper small to download, turbo greyed with why.
+  const select = page.getByTestId('stt-device-model')
+  await expect(select.locator('option[value="whisper-small"]')).toContainText('Download')
+  const turbo = select.locator('option[value="whisper-large-v3-turbo"]')
+  await expect(turbo).toContainText('Not available on this device: no WebGPU')
+  await expect(turbo).toBeDisabled()
   expect(requests).toEqual([])
 })
 
@@ -553,17 +553,8 @@ test('Whisper large v3 turbo: offered, its consent says the WebGPU runtime, down
       'this browser gives no WebGPU adapter even with SwiftShader',
     )
     await openTab(page, 'Voice')
-    await page.getByTestId('stt-engine').getByLabel('On this device').check()
-    const select = page.getByTestId('stt-device-model')
-    await expect(select.locator('option')).toHaveText([/^Whisper base/])
-    await expect(page.getByTestId('stt-sends')).toContainText(
-      'Whisper large v3 turbo makes the fewest mistakes',
-    )
-    // Downloaded from the list of the other models, then chosen in the picker.
-    const more = page.getByTestId('stt-device-more')
-    await more.locator('summary').click()
-    const card = more.getByTestId('device-model-whisper-large-v3-turbo')
-    await card.getByTestId('device-download').click()
+    // Picked in the picker: its consent there, then chosen once downloaded.
+    const card = await askAtPicker(page, 'stt', 'whisper-large-v3-turbo')
     const consent = card.getByTestId('device-consent')
     await expect(consent).toContainText(formatBytes('en-US', tinySize('whisper-large-v3-turbo')))
     await expect(consent).toContainText('MIT')
@@ -573,11 +564,9 @@ test('Whisper large v3 turbo: offered, its consent says the WebGPU runtime, down
     )
     expect(requests).toEqual([])
     await card.getByTestId('device-consent-ok').click()
-    await expect(card.getByTestId('device-ready')).toBeVisible()
+    await expectChosen(page, 'stt', 'whisper-large-v3-turbo')
     const downloaded = [...requests].sort()
     expect(downloaded).toEqual(modelUrls('whisper-large-v3-turbo').sort())
-    await expect(select.locator('option')).toHaveText([/^Whisper base/, /^Whisper large v3 turbo/])
-    await select.selectOption('whisper-large-v3-turbo')
 
     await backToChat(page)
     await page.getByRole('button', { name: 'Dictate', exact: true }).click()
@@ -615,23 +604,29 @@ test.describe('offline', () => {
     await page.evaluate(() => navigator.serviceWorker.ready)
     await openTab(page, 'Memory')
     const part = page.getByTestId('semantic-search')
-    await part.getByTestId('semantic-provider').selectOption('device')
-    const e5 = part.getByTestId('device-model-multilingual-e5-small')
-    await e5.getByTestId('device-download').click()
+    const e5 = await askAtPicker(page, 'semantic', 'multilingual-e5-small')
     await e5.getByTestId('device-consent-ok').click()
-    await expect(e5.getByTestId('device-ready')).toBeVisible()
+    await expectChosen(page, 'semantic', 'multilingual-e5-small')
     // The service worker kept the runtime: only now is offline promised.
-    await expect(e5.getByTestId('device-offline')).toBeVisible({ timeout: 30_000 })
+    await part.getByTestId('semantic-manage').locator('summary').click()
+    await expect(part.getByTestId('semantic-manage').getByTestId('device-offline')).toBeVisible({
+      timeout: 30_000,
+    })
     await part.getByRole('switch', { name: 'Search by meaning' }).click()
     await expect(part.getByTestId('semantic-state')).toHaveAttribute('data-state', 'done', {
       timeout: 30_000,
     })
     await page.getByRole('tab', { name: 'Voice' }).click()
-    await page.getByTestId('stt-engine').getByLabel('On this device').check()
-    const whisper = page.getByTestId('device-model-whisper-base')
-    await whisper.getByTestId('device-download').click()
+    const whisper = await askAtPicker(page, 'stt', 'whisper-base')
     await whisper.getByTestId('device-consent-ok').click()
-    await expect(whisper.getByTestId('device-offline')).toBeVisible({ timeout: 30_000 })
+    await expectChosen(page, 'stt', 'whisper-base')
+    await page.getByTestId('stt-manage').locator('summary').click()
+    await expect(
+      page
+        .getByTestId('stt-manage')
+        .getByTestId('device-model-whisper-base')
+        .getByTestId('device-offline'),
+    ).toBeVisible({ timeout: 30_000 })
 
     // Offline, from a reload: the shell, the worker, transformers.js, the WebAssembly and the
     // models all come from this device.
@@ -685,9 +680,7 @@ test('renders of the consent, the download, ready and the delete question - the 
   await start(page)
   await openTab(page, 'Memory')
   const part = page.getByTestId('semantic-search')
-  await part.getByTestId('semantic-provider').selectOption('device')
-  const card = part.getByTestId(`device-model-${id}`)
-  await card.getByTestId('device-download').click()
+  const card = await askAtPicker(page, 'semantic', id)
   await expect(card.getByTestId('device-consent')).toContainText('129.1 MB')
   await render(page, 'consent', `device-model-${id}`, [320, 390, 1280])
   const put = (list: string[]) =>
@@ -705,9 +698,11 @@ test('renders of the consent, the download, ready and the delete question - the 
   await card.getByTestId('device-stop').click()
   await put([big])
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-  await expect(card.getByTestId('device-ready')).toContainText('129.1 MB')
-  await render(page, 'ready', `device-model-${id}`)
-  await card.getByTestId('device-delete').click()
+  await part.getByTestId('semantic-manage').locator('summary').click()
+  const managed = part.getByTestId('semantic-manage').getByTestId(`device-model-${id}`)
+  await expect(managed.getByTestId('device-ready')).toContainText('129.1 MB')
+  await render(page, 'ready', 'semantic-manage')
+  await managed.getByTestId('device-delete').click()
   await expect(page.getByTestId('device-delete-dialog')).toBeVisible()
   await render(page, 'delete-question', 'device-delete-dialog')
 })

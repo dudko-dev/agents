@@ -242,7 +242,12 @@ test('Settings: an instruction, nothing to tick - the clip to that server only w
   await expect(own(page).getByTestId('own-voice')).toHaveText(/me \(cloned\)/)
 
   // Read aloud with it: the server's voice, the cloned one labelled so in the list.
-  await page.getByRole('radio', { name: /^A voice of 127\.0\.0\.1:/ }).check()
+  await page.getByTestId('tts-provider').selectOption(
+    (await page
+      .getByTestId('tts-provider')
+      .locator('option', { hasText: /^A voice of 127\.0\.0\.1:/ })
+      .getAttribute('value'))!,
+  )
   const voices = page.getByTestId('tts-voice')
   await expect(voices.locator('option').first()).toHaveText('me (cloned)')
   await voices.selectOption('me')
@@ -361,7 +366,12 @@ test("the server does not answer when Listen is pressed: the device's voice read
   })
   await connect(page, server)
   await openVoice(page)
-  await page.getByRole('radio', { name: /^A voice of 127\.0\.0\.1:/ }).check()
+  await page.getByTestId('tts-provider').selectOption(
+    (await page
+      .getByTestId('tts-provider')
+      .locator('option', { hasText: /^A voice of 127\.0\.0\.1:/ })
+      .getAttribute('value'))!,
+  )
   await page.getByRole('button', { name: 'Back to the chat' }).click()
   await send(page, 'Book it')
   await expect(answer(page).locator('.awr-msg__bubble')).toHaveText(
@@ -546,7 +556,12 @@ test.describe('renders', () => {
       await page.screenshot({ path: join(RENDERS!, `lsvoice-clip-${width}.png`) })
       await own(page).getByTestId('own-create').click()
       await expect(own(page).getByTestId('own-voice')).toBeVisible()
-      await page.getByRole('radio', { name: /^A voice of 127\.0\.0\.1:/ }).check()
+      await page.getByTestId('tts-provider').selectOption(
+        (await page
+          .getByTestId('tts-provider')
+          .locator('option', { hasText: /^A voice of 127\.0\.0\.1:/ })
+          .getAttribute('value'))!,
+      )
       await page.getByTestId('tts-voice').selectOption('me')
       await page.getByTestId('tts-voice').scrollIntoViewIfNeeded()
       await page.screenshot({ path: join(RENDERS!, `lsvoice-made-${width}.png`) })

@@ -276,7 +276,10 @@ test.describe('phones', () => {
     // The model on this device is still offered - picked by the person, never by itself.
     await expect(part.getByTestId('semantic-provider')).toHaveValue('')
     await part.getByTestId('semantic-provider').selectOption('device')
-    await expect(part.getByTestId('device-model-multilingual-e5-small')).toBeVisible()
+    // Its models listed in the picker with their state: one to download, nothing chosen yet.
+    await expect(
+      part.getByTestId('semantic-device-model').locator('option[value="multilingual-e5-small"]'),
+    ).toContainText('Download')
     await expect(part.getByRole('switch')).toBeDisabled()
     await page.setViewportSize({ width: 320, height: 800 })
     expect(await sidewaysScroll(page)).toBe(0)

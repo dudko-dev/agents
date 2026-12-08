@@ -743,6 +743,27 @@ const da: Catalog = {
   'ks.semOffDevice':
     'Søgning efter betydning slog sig selv fra: dens model er ikke på denne enhed - slettet, ryddet af browseren, eller det er en anden enhed (en sikkerhedskopi har den ikke med). Intet blev sendt til en udbyder, og vektorerne blev slettet. Hent modellen igen for at slå den til.',
   'od.title': 'På denne enhed',
+  'pick.model': 'Model',
+  'pick.choose': 'Vælg en model…',
+  'pick.checking': 'Kontrollerer…',
+  'pick.downloaded': 'Hentet',
+  'pick.download': 'Hent · {size}',
+  'pick.downloading': 'Henter {percent} %',
+  'pick.needsDownload': 'Skal hentes · {size}',
+  'pick.unavailable': 'Ikke tilgængelig på denne enhed: {reason}',
+  'pick.why.noWebgpu': 'ingen WebGPU',
+  'pick.why.noF16': 'ingen shader-f16',
+  'pick.why.memory': 'for lidt hukommelse',
+  'pick.why.memoryUnknown': 'browseren oplyser ikke sin hukommelse',
+  'pick.why.unsupported': 'denne browser kan ikke køre den',
+  'pick.why.notChat': 'ikke egnet til chat',
+  'pick.redownload': 'Hent igen · {size}',
+  'pick.needsNote':
+    '{model} er ikke længere på denne enhed (slettet eller ryddet af browseren). Intet andet bruges i stedet: hent den igen, eller vælg en anden.',
+  'pick.manage': 'Administrer hentede',
+  'pick.keep': 'Behold det nuværende valg',
+  'pick.deviceLead':
+    'Modeller på denne enhed er gratis, og det, de arbejder med, bliver her. En model, der ikke er hentet endnu, viser først sin størrelse, licens og kilde og vælges, når den er hentet.',
   'od.unsupported': 'Denne browser kan ikke køre modeller på enheden.',
   'od.tooBig':
     'Denne model er for stor til denne enhed: browseren ville lukke fanen, mens den kører. Vælg en mindre eller en udbyder.',

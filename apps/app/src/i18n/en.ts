@@ -768,6 +768,27 @@ export const en = {
   'ks.semOffDevice':
     'Search by meaning turned itself off: its model is not on this device - deleted, cleared by the browser, or this is another device (a backup does not carry it). Nothing was sent to a provider, and the vectors were deleted. Download the model again to turn it back on.',
   'od.title': 'On this device',
+  'pick.model': 'Model',
+  'pick.choose': 'Choose a model…',
+  'pick.checking': 'Checking…',
+  'pick.downloaded': 'Downloaded',
+  'pick.download': 'Download · {size}',
+  'pick.downloading': 'Downloading {percent}%',
+  'pick.needsDownload': 'Needs download · {size}',
+  'pick.unavailable': 'Not available on this device: {reason}',
+  'pick.why.noWebgpu': 'no WebGPU',
+  'pick.why.noF16': 'no shader-f16',
+  'pick.why.memory': 'too little memory',
+  'pick.why.memoryUnknown': 'the browser does not say its memory',
+  'pick.why.unsupported': 'this browser cannot run it',
+  'pick.why.notChat': 'not suitable for chat',
+  'pick.redownload': 'Download again · {size}',
+  'pick.needsNote':
+    '{model} is no longer on this device (deleted, or cleared by the browser). Nothing else is used instead: download it again, or choose another.',
+  'pick.manage': 'Manage downloads',
+  'pick.keep': 'Keep the current choice',
+  'pick.deviceLead':
+    'Models on this device are free, and what they work on stays here. A model that is not downloaded yet shows its size, licence and source first, and is chosen once the download is done.',
   'od.unsupported': 'This browser cannot run models on the device.',
   'od.tooBig':
     'This model is too big for this device: the browser would close the tab while it runs. Choose a smaller one, or a provider.',

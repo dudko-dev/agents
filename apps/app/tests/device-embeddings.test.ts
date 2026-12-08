@@ -145,13 +145,15 @@ describe('EmbeddingGemma 2 on this device', () => {
     // While on, a choice is a draft (the switch question), never saved at once.
     assert.match(
       ui,
-      /if \(on\) choose\(\{ provider: 'device', model: id \}\)\s*else semantic\.onModel\(id\)/,
+      /if \(on\) choose\(\{ provider: 'device', model: m \}\)\s*else semantic\.onProvider\('device', m\)/,
     )
     assert.match(ui, /semantic\.onSwitch\('device', deviceModel\)/)
     assert.match(ui, /t\('od\.semSwitchAsk', \{ model: deviceLabel \}\)/)
     // The download and the readiness are those of the model shown.
     assert.match(ui, /useDeviceModel\(deviceModel\)/)
-    assert.match(ui, /<DeviceModel key=\{deviceModel\} id=\{deviceModel\} \/>/)
+    // Every model of the device in the ONE picker, each with its state (`ui/CapabilityPicker.tsx`).
+    assert.match(ui, /useDeviceModelsSource\('embeddings', DEVICE_EMBEDDING_MODELS\)/)
+    assert.match(ui, /modelTestId: 'semantic-device-model'/)
     const en = src('i18n/en.ts')
     assert.match(en, /'od\.semSwitchAsk':\s*'[^']*again[^']*deleted/)
   })

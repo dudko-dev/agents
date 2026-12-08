@@ -5,6 +5,7 @@ import { useI18n } from './i18n/react.tsx'
 import { applyAppearance } from './ui/appearance.ts'
 import type { Tier } from './models/families.ts'
 import type { ImageChoice } from './agent/use-app-agent.ts'
+import { deviceChoiceOf, deviceChoicePatch } from './models/device-choice.ts'
 import { imagesTakeReferences, resolveImageSource } from './models/image.ts'
 import { pickSearchModel, resolveSearchProvider } from './models/search.ts'
 import { useVoice } from './state/use-voice.ts'
@@ -340,32 +341,33 @@ export const App = ({
           : undefined,
     [imageDevice, imageProvider, imageModelId, imageLabel, imageReferences, imageVersion],
   )
-  const setDeviceImageModel = useCallback(
-    (id: DeviceModelId) => update({ deviceImageModel: deviceImageModelOf(id) }),
+  // A model of pictures on this device becomes the maker - the picker calls it only once the
+  // model is here (`ui/CapabilityPicker.tsx`); the choice as `models/device-choice.ts` writes it.
+  const pickDeviceImage = useCallback(
+    (id: DeviceModelId) => update(deviceChoicePatch('image', deviceImageModelOf(id))),
     [update],
   )
+  const deviceImageChosen = deviceChoiceOf(settings, 'image') !== undefined
   const imageDeviceSettings = useMemo(
     () => ({
-      chosen: settings.imageEngine === 'device',
+      chosen: deviceImageChosen,
       model: deviceImageId,
-      onModel: setDeviceImageModel,
+      onPick: pickDeviceImage,
       ready: deviceImage,
       inUse: imageDevice !== undefined,
     }),
-    [settings.imageEngine, deviceImageId, setDeviceImageModel, deviceImage, imageDevice],
+    [deviceImageChosen, deviceImageId, pickDeviceImage, deviceImage, imageDevice],
   )
   const setImageProvider = useCallback(
-    (id: ProviderId | 'device' | undefined) =>
+    (id: ProviderId | undefined) =>
       update((stored) =>
-        id === 'device'
-          ? { imageGeneration: true, imageEngine: 'device' }
-          : id
-            ? {
-                imageGeneration: true,
-                imageEngine: 'provider',
-                roles: { ...stored.roles, image: id },
-              }
-            : { imageGeneration: false },
+        id
+          ? {
+              imageGeneration: true,
+              imageEngine: 'provider',
+              roles: { ...stored.roles, image: id },
+            }
+          : { imageGeneration: false },
       ),
     [update],
   )
@@ -534,9 +536,12 @@ export const App = ({
       : settings.embeddingModel && settings.embeddingModel.provider === embedProvider
         ? settings.embeddingModel.id
         : undefined,
-    onProvider: (id) =>
+    onProvider: (id, model) =>
       id === 'device'
-        ? update({ semanticEngine: 'device' })
+        ? update({
+            semanticEngine: 'device',
+            ...(model ? { deviceEmbeddingModel: deviceEmbeddingModelOf(model) } : {}),
+          })
         : update((stored) => ({
             semanticEngine: 'provider',
             roles: { ...stored.roles, embeddings: id },

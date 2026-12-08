@@ -749,6 +749,27 @@ const cs: Catalog = {
   'ks.semOffDevice':
     'Hledání podle významu se samo vypnulo: jeho model není v tomto zařízení - byl smazán, prohlížeč ho vymazal, nebo je to jiné zařízení (záloha ho nepřenáší). Poskytovateli se nic neposlalo a vektory byly smazány. Stáhněte model znovu, abyste ho zapnuli.',
   'od.title': 'V tomto zařízení',
+  'pick.model': 'Model',
+  'pick.choose': 'Vyberte model…',
+  'pick.checking': 'Kontroluje se…',
+  'pick.downloaded': 'Staženo',
+  'pick.download': 'Stáhnout · {size}',
+  'pick.downloading': 'Stahuje se {percent} %',
+  'pick.needsDownload': 'Je třeba stáhnout · {size}',
+  'pick.unavailable': 'Na tomto zařízení není k dispozici: {reason}',
+  'pick.why.noWebgpu': 'chybí WebGPU',
+  'pick.why.noF16': 'chybí shader-f16',
+  'pick.why.memory': 'příliš málo paměti',
+  'pick.why.memoryUnknown': 'prohlížeč neuvádí velikost paměti',
+  'pick.why.unsupported': 'tento prohlížeč ho nedokáže spustit',
+  'pick.why.notChat': 'není vhodný pro chat',
+  'pick.redownload': 'Stáhnout znovu · {size}',
+  'pick.needsNote':
+    '{model} už na tomto zařízení není (smazán, nebo vymazán prohlížečem). Nic jiného se místo něj nepoužije: stáhněte ho znovu, nebo vyberte jiný.',
+  'pick.manage': 'Spravovat stažené',
+  'pick.keep': 'Ponechat současnou volbu',
+  'pick.deviceLead':
+    'Modely na tomto zařízení jsou zdarma a to, s čím pracují, zůstává zde. Model, který ještě není stažený, nejprve ukáže svou velikost, licenci a zdroj a vybere se, jakmile se stáhne.',
   'od.unsupported': 'Tento prohlížeč neumí spouštět modely v zařízení.',
   'od.tooBig':
     'Tento model je pro toto zařízení příliš velký: prohlížeč by kartu během běhu zavřel. Zvolte menší nebo poskytovatele.',
