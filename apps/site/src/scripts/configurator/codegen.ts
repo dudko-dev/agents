@@ -7,6 +7,7 @@ import {
   DENSITY,
   FONTS,
   PARTS,
+  SITE_COLOURS,
   defaultState,
   type ConfigState,
   type Framework,
@@ -158,20 +159,47 @@ const configCode = (s: ConfigState, typed: boolean, coreFrom: string): ConfigCod
 }
 
 // ── the chat's look and parts ────────────────────────────────────────────────────────────────
-const tokensOf = (s: ConfigState): [string, string][] => {
+/**
+ * The `--awr-*` tokens the choices give, as the code sets them on the chat. A text colour of your
+ * own is the icons' too (`--awr-icon`: the secondary text colour otherwise). On glass the
+ * background colour is the canvas of the picture behind the glass (`--awr-glass-canvas`): the
+ * chat's own background there is that picture.
+ */
+export const tokensOf = (s: ConfigState): [string, string][] => {
   const d = s.design
   const t: [string, string][] = []
   if (d.accent) {
     t.push(['--awr-accent', d.accent])
     if (d.skin === 'glass') t.push(['--awr-glass-accent', d.accent])
   }
-  if (d.bg) t.push(['--awr-bg', d.bg])
-  if (d.fg) t.push(['--awr-fg', d.fg])
+  if (d.bg) t.push([d.skin === 'glass' ? '--awr-glass-canvas' : '--awr-bg', d.bg])
+  if (d.fg) {
+    t.push(['--awr-fg', d.fg])
+    t.push(['--awr-icon', d.fg])
+  }
   if (d.radius !== defaultState().design.radius) t.push(['--awr-radius', `${d.radius}px`])
   if (d.density !== 'default') t.push(['--awr-density', String(DENSITY[d.density])])
   const font = FONTS.find((f) => f.id === d.font)
   if (font?.css) t.push(['--awr-font', font.css])
   return t
+}
+
+/**
+ * The tokens of the live preview: the code's (`tokensOf`), the radius always (the frame around the
+ * chat follows it), and - in the dark theme of the standard skin, for what the person left
+ * unchosen - the site's own colours, so the chat looks like the docs around it.
+ */
+export const previewTokens = (s: ConfigState): Record<string, string> => {
+  const d = s.design
+  const out: Record<string, string> = {}
+  if (d.theme === 'dark' && d.skin === 'default') {
+    out['--awr-accent'] = SITE_COLOURS.accent
+    out['--awr-bg'] = SITE_COLOURS.bg
+    out['--awr-fg'] = SITE_COLOURS.fg
+  }
+  out['--awr-radius'] = `${d.radius}px`
+  for (const [k, v] of tokensOf(s)) out[k] = v
+  return out
 }
 
 const changedParts = (s: ConfigState) => PARTS.filter((p) => s.parts[p.key] !== p.def)

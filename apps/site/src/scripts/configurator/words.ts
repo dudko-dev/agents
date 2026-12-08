@@ -6,6 +6,8 @@ export interface ScenarioWords {
   goal: string
   title: string
   thought: string
+  /** The executor's thought at the start of each step (shown with `showThoughts`). */
+  stepThought: string
   steps: { research: string; tone: string; write: string; send: string }
   done: { research: string; tone: string; write: string; send: string }
   question: string
@@ -28,6 +30,7 @@ const en: ScenarioWords = {
   goal: 'Prepare the release notes for v2.0 and email them to the team.',
   title: 'Release notes v2.0',
   thought: 'Gather the changes, settle the tone, write the notes, then send them.',
+  stepThought: 'Start from what the step asks; use the tools it needs, then sum up.',
   steps: {
     research: 'Collect what changed in v2.0: the changelog and what people wrote about it',
     tone: 'Ask which tone the notes should have',
@@ -95,6 +98,7 @@ const ru: ScenarioWords = {
   goal: 'Подготовь заметки о выпуске v2.0 и отправь их команде по почте.',
   title: 'Заметки о выпуске v2.0',
   thought: 'Собрать изменения, выбрать тон, написать заметки и отправить их.',
+  stepThought: 'Начну с того, что просит шаг; вызову нужные инструменты и подведу итог.',
   steps: {
     research: 'Собрать, что изменилось в v2.0: журнал изменений и что о выпуске писали',
     tone: 'Спросить, каким тоном писать заметки',
@@ -162,6 +166,8 @@ const de: ScenarioWords = {
   goal: 'Bereite die Versionshinweise für v2.0 vor und schicke sie per E-Mail an das Team.',
   title: 'Versionshinweise v2.0',
   thought: 'Änderungen sammeln, den Ton klären, die Hinweise schreiben und dann verschicken.',
+  stepThought:
+    'Erst klären, was der Schritt verlangt; die nötigen Werkzeuge nutzen, dann zusammenfassen.',
   steps: {
     research:
       'Sammeln, was sich in v2.0 geändert hat: das Changelog und was darüber geschrieben wurde',
@@ -230,6 +236,7 @@ const es: ScenarioWords = {
   goal: 'Prepara las notas de la versión 2.0 y envíalas por correo al equipo.',
   title: 'Notas de la versión 2.0',
   thought: 'Reunir los cambios, decidir el tono, escribir las notas y enviarlas.',
+  stepThought: 'Empiezo por lo que pide el paso; uso las herramientas necesarias y resumo.',
   steps: {
     research:
       'Reunir lo que cambió en la 2.0: el registro de cambios y lo que se escribió sobre ella',
@@ -298,6 +305,7 @@ const fr: ScenarioWords = {
   goal: 'Prépare les notes de version de la v2.0 et envoie-les à l’équipe par e-mail.',
   title: 'Notes de version v2.0',
   thought: 'Rassembler les changements, choisir le ton, rédiger les notes, puis les envoyer.',
+  stepThought: 'Partir de ce que demande l’étape ; utiliser les outils utiles, puis résumer.',
   steps: {
     research:
       'Rassembler ce qui change dans la v2.0 : le journal des modifications et ce qui en a été écrit',

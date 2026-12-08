@@ -195,6 +195,10 @@ export class AgentChatElement extends Base {
   #sessionPersist: SessionPersist | undefined
   // The session the chat was last drawn on (the getter may already read another tab's new one).
   #drawnSession: string | undefined
+  // A chat is on screen (since the last connect): a new language then keeps it, and its words
+  // change when they arrive - drawing nothing meanwhile would unmount the chat, and with it the
+  // agent, the run under way and the conversation.
+  #drawn = false
   // The `storage` listener while connected (another tab's change of the kept session).
   #storageListener: ((event: StorageEvent) => void) | undefined
   #textOnly: boolean | undefined
@@ -636,6 +640,7 @@ export class AgentChatElement extends Base {
     // nodes go back into the element (chat.tsx), where the page put them.
     this.#root?.unmount()
     this.#root = undefined
+    this.#drawn = false
     this.#mount?.remove()
     this.#mount = undefined
     this.#controller = undefined
@@ -868,12 +873,19 @@ export class AgentChatElement extends Base {
     if (!root) return
     const config = this.#config
     const backend = this.backend
-    // A language still loading: nothing yet (no flash of English words).
+    // A language still loading before the first chat: nothing yet (no flash of English words).
+    // Once a chat is drawn, it stays, in the words it has, until the new ones arrive.
     const waiting = this.#langWanted && this.#langLabels?.lang !== this.#langWanted
-    if ((!config && !backend) || (waiting && !this.#langLabels)) {
+    if (!config && !backend) {
+      root.render(null)
+      this.#drawn = false
+      return
+    }
+    if (waiting && !this.#langLabels && !this.#drawn) {
       root.render(null)
       return
     }
+    this.#drawn = true
     const { props, dropped } = chatPropsOf(
       {
         title: this.chatTitle,

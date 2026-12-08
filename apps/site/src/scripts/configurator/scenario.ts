@@ -100,6 +100,8 @@ const infoOf = (options: Record<string, unknown>): CallInfo => {
 
 interface Reply {
   text?: string
+  /** The model's reasoning, streamed before the rest (a step's thought). */
+  reasoning?: string
   toolCalls?: { name: string; args: unknown }[]
 }
 
@@ -184,6 +186,23 @@ const scriptSteps = (s: ScenarioSwitches): ScriptStep[] => {
 
 /** The scripted language model. */
 export const scriptedModel = (switches: ScenarioSwitches) => {
+  // The answer says only what the run did: its table's rows are the file, the cover and the
+  // email (words.ts), each kept when its step ended done (its words in the synthesizer's prompt) -
+  // not refused, denied or switched off; an email that did not go is said.
+  const finalAnswer = (info: CallInfo): string => {
+    const w = switches.words
+    const wrote = info.user.includes(w.done.write)
+    const sent = switches.tools && info.user.includes(w.done.send)
+    const keep = [switches.files && wrote, switches.files && switches.images && wrote, sent]
+    let row = -1
+    const lines = w.final.split('\n').filter((line) => {
+      if (!/^\| (?!-|\|)/.test(line)) return true
+      row += 1
+      return keep[row] !== false
+    })
+    const text = lines.join('\n')
+    return switches.tools && !sent ? `${text}\n\n${w.declined}` : text
+  }
   const route = (info: CallInfo): Reply => {
     const steps = scriptStepsFor(info.tools)
     switch (info.stage) {
@@ -203,7 +222,11 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
           .filter((round) => round.length)
         let seen = 0
         for (const round of offered) {
-          if (info.results.length < seen + round.length) return { toolCalls: round }
+          if (info.results.length < seen + round.length)
+            // The step's first call thinks first (what `showThoughts` shows).
+            return seen === 0
+              ? { reasoning: switches.words.stepThought, toolCalls: round }
+              : { toolCalls: round }
           seen += round.length
         }
         const declined = info.results.some((r) => /declined|denied/i.test(r.value))
@@ -214,7 +237,7 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
       case 'triage':
         return { text: JSON.stringify({ route: 'plan', reason: 'Several steps.' }) }
       case 'synthesizer':
-        return { text: switches.words.final }
+        return { text: finalAnswer(info) }
       default:
         return { text: switches.words.title }
     }
@@ -250,6 +273,7 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
       const r = route(infoOf(options))
       await sleep(switches.pace * 12)
       const content: unknown[] = []
+      if (r.reasoning) content.push({ type: 'reasoning', text: r.reasoning })
       if (r.text !== undefined) content.push({ type: 'text', text: r.text })
       content.push(...toolCallsOf(r))
       return {
@@ -269,6 +293,12 @@ export const scriptedModel = (switches: ScenarioSwitches) => {
           async start(controller) {
             controller.enqueue({ type: 'stream-start', warnings: [] })
             await sleep(pace * 8)
+            if (r.reasoning) {
+              controller.enqueue({ type: 'reasoning-start', id: 'r1' })
+              controller.enqueue({ type: 'reasoning-delta', id: 'r1', delta: r.reasoning })
+              controller.enqueue({ type: 'reasoning-end', id: 'r1' })
+              if (pace) await sleep(pace)
+            }
             if (pieces.length) {
               controller.enqueue({ type: 'text-start', id: 't1' })
               for (let i = 0; i < pieces.length; i += 3) {

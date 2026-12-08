@@ -363,3 +363,45 @@ test('colour maths: parse, composite, WCAG contrast, the worst case over white a
   // A stack: an opaque fill hides what is under it.
   assert.equal(worstCaseContrast(white, [half, black]).toFixed(1), '21.0')
 })
+
+test('glass: no opaque block of --awr-bg on the glass - the small parts take the translucent fill', () => {
+  const skins = noComments(css.slice(css.indexOf('/* ── Skins')))
+  // Every rule of the default look that paints one of these parts with the background colour.
+  const parts = [
+    'awr-tool__name',
+    'awr-filechip',
+    'awr-chip',
+    'awr-source',
+    'awr-seg',
+    'awr-question__option',
+    'awr-question__input',
+    'awr-elicit__input',
+  ]
+  const before = noComments(css.slice(0, css.indexOf('/* ── Skins')))
+  for (const part of parts)
+    assert.match(before, new RegExp(`\\.${part} \\{[^}]*background: var\\(--awr-bg\\)`), part)
+  const glassRule = [...skins.matchAll(/([^{};]+)\{([^{}]*)\}/g)].find(
+    ([, selector, body]) =>
+      selector!.includes("[data-awr-skin='glass']") &&
+      parts.every((p) => selector!.includes(`.${p},`) || selector!.includes(`.${p}\n`)) &&
+      /background:\s*var\(--awr-subtle\)/.test(body!),
+  )
+  assert.ok(glassRule, 'a glass rule gives every part --awr-subtle')
+  // A plain button: its background is --awr-bg in the default look, --awr-subtle on glass.
+  assert.match(before, /\.awr-btn \{[^}]*background: var\(--awr-bg, #fff\)/)
+  assert.match(
+    skins,
+    /\[data-awr-skin='glass'\]\) \.awr-btn:where\(:not\(\.awr-btn--primary, \.awr-btn--ghost\)\) \{\s*background: var\(--awr-subtle\);/,
+  )
+  // --awr-subtle is translucent on glass (and the fallbacks make it solid: tested above).
+  assert.equal(mapping!['--awr-subtle'], 'var(--awr-glass-subtle)')
+  for (const rule of [lightPalette!, darkForced!])
+    assert.ok(color(rule['--awr-glass-subtle'], 'subtle').a < 1)
+})
+
+test('icons: the icon buttons take --awr-icon, which is the secondary text colour by default', () => {
+  const base = rulesOf(css, ':where(.awr-chat, .awr-theme)')[0]!
+  assert.equal(base['--awr-icon'], 'var(--awr-muted)')
+  const iconbtn = rulesOf(css, '.awr-iconbtn')[0]!
+  assert.equal(iconbtn.color, 'var(--awr-icon)')
+})

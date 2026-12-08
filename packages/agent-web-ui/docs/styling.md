@@ -57,6 +57,7 @@ Colours (light / dark default):
 | `--awr-bg` | `#ffffff` | `#0f1115` | The chat's background |
 | `--awr-fg` | `#1a1a1a` | `#e6e7ea` | Text |
 | `--awr-muted` | `#6b7280` | `#9aa1ab` | Secondary text: times, tokens, hints |
+| `--awr-icon` | `var(--awr-muted)` | `var(--awr-muted)` | The icon buttons: the header's (saved chats, files), the message box's, a file's. Set it with a text colour of your own so the icons follow it |
 | `--awr-border` | `#e5e7eb` | `#262a33` | Lines and edges |
 | `--awr-subtle` | `#f6f7f9` | `#171a21` | Quiet surfaces: cards, the message box, code |
 | `--awr-assistant-bg` | `#f3f4f6` | `#1a1e27` | The tint behind the agent's answers |

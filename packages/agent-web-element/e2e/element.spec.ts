@@ -205,6 +205,33 @@ test('lang="ru": the chat in Russian; a label of the page’s own over it', asyn
   await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
 })
 
+test('a language set on a drawn chat keeps the chat: the conversation and the agent stay', async ({
+  page,
+}) => {
+  await mockGemini(page, answers('Hello!'))
+  await openPage(page, site, 'lang-live.html', {
+    body: '<dd-agent-chat id="chat"></dd-agent-chat>',
+    setup: `window.__ready = 0
+      document.getElementById('chat').addEventListener('dd-agent-ready', () => (window.__ready += 1))`,
+  })
+  const chat = page.locator('#chat')
+  await send(chat, 'hi')
+  await expect(chat.locator('.awr-msg--assistant .awr-md')).toHaveText('Hello!')
+  const ready = await page.evaluate(() => (window as unknown as { __ready: number }).__ready)
+  // English to German: the words change, the transcript stays, no new agent is built.
+  await page.evaluate(() => document.getElementById('chat')!.setAttribute('lang', 'de'))
+  await expect(chat.getByRole('button', { name: 'Senden' })).toBeVisible()
+  await expect(chat.locator('.awr-msg--assistant .awr-md')).toHaveText('Hello!')
+  await expect(chat.locator('.awr-msg--user')).toContainText('hi')
+  // German to Russian, then back to English: the same.
+  await page.evaluate(() => document.getElementById('chat')!.setAttribute('lang', 'ru'))
+  await expect(chat.getByRole('button', { name: 'Отправить' })).toBeVisible()
+  await page.evaluate(() => document.getElementById('chat')!.removeAttribute('lang'))
+  await expect(chat.getByRole('button', { name: 'Send', exact: true })).toBeVisible()
+  await expect(chat.locator('.awr-msg--assistant .awr-md')).toHaveText('Hello!')
+  expect(await page.evaluate(() => (window as unknown as { __ready: number }).__ready)).toBe(ready)
+})
+
 test('lang="en" from the start: the chat is drawn (English needs nothing loaded)', async ({
   page,
 }) => {
