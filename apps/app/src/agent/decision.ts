@@ -1,4 +1,7 @@
 import {
+  createGuardedFetch,
+  decisionEgressPolicy,
+  decisionModelFromAiSdk,
   resolveDecisionModel,
   type CredentialStore,
   type IDecisionConfig,
@@ -115,23 +118,111 @@ export const decisionSpecOf = (
   }
 }
 
+/** The cloud Decisions APIs' addresses (the core's defaults; its guard allows exactly that host). */
+const CLOUD_BASE: Record<'google' | 'openai' | 'openrouter', string> = {
+  google: 'https://generativelanguage.googleapis.com/v1beta',
+  openai: 'https://api.openai.com/v1',
+  openrouter: 'https://openrouter.ai/api/alpha',
+}
+
+/**
+ * A cloud decision model, built by the app as its chat models are: the provider's SDK imported by
+ * its NAME (the core's spec loads an optional peer by a variable specifier, which a bundled app
+ * cannot resolve), its requests through the core's guarded fetch under `decisionEgressPolicy`
+ * (that API's host and port, POST, no redirect, bounded) over `providerFetch`.
+ */
+const cloudDecisionModel = async (
+  spec: IDecisionModelSpec,
+  apiKey: string,
+): Promise<IDecisionModel> => {
+  const kind = spec.providerType
+  if (kind !== 'google' && kind !== 'openai' && kind !== 'openrouter')
+    throw new Error(`decisionModel: ${kind} is not a cloud Decisions API`)
+  const fetchImpl = createGuardedFetch(decisionEgressPolicy(spec)) as typeof fetch
+  const baseURL = CLOUD_BASE[kind]
+  const name = `${kind}:${spec.model}`
+  if (kind === 'google') {
+    const { createGoogleGenerativeAI } = await import('@ai-sdk/google')
+    return decisionModelFromAiSdk(
+      createGoogleGenerativeAI({ baseURL, apiKey, fetch: fetchImpl }).decisionModel(spec.model),
+      { name },
+    )
+  }
+  if (kind === 'openai') {
+    const { createOpenAI } = await import('@ai-sdk/openai')
+    return decisionModelFromAiSdk(
+      createOpenAI({ baseURL, apiKey, fetch: fetchImpl }).decisionModel(spec.model),
+      { name },
+    )
+  }
+  const { createOpenRouter } = await import('@openrouter/ai-sdk-provider')
+  const provider = createOpenRouter({ apiKey, decisionsBaseURL: baseURL, fetch: fetchImpl })
+  return decisionModelFromAiSdk(openRouterDecisionModel(provider, spec.model), { name })
+}
+
+type AiSdkDecisionModel = Parameters<typeof decisionModelFromAiSdk>[0]
+
+/**
+ * OpenRouter's provider (3.x) offers its Decisions API as `evaluationModel` - the AI SDK's former
+ * name of the contract (`doEvaluate` is the deprecated `doDecide`); as the core reads it.
+ */
+const openRouterDecisionModel = (provider: unknown, modelId: string): AiSdkDecisionModel => {
+  const p = provider as {
+    decisionModel?: (id: string) => AiSdkDecisionModel
+    evaluationModel: (id: string) => {
+      specificationVersion: 'v4'
+      provider: string
+      modelId: string
+      supportedQuestionTypes: readonly string[]
+      doEvaluate: (options: unknown) => PromiseLike<unknown>
+    }
+  }
+  if (typeof p.decisionModel === 'function') return p.decisionModel(modelId)
+  const m = p.evaluationModel(modelId)
+  return {
+    specificationVersion: m.specificationVersion,
+    provider: m.provider,
+    modelId: m.modelId,
+    supportedQuestionTypes: m.supportedQuestionTypes,
+    doDecide: (options: unknown) => m.doEvaluate(options),
+  } as unknown as AiSdkDecisionModel
+}
+
 /** A provider's decision model: its credential read at each question, the model built for it. */
 export const providerDecisionModel = (
   choice: Extract<DecisionChoice, { kind: 'provider' }>,
   deps: Pick<DecisionDeps, 'credential' | 'fetch'>,
-): IDecisionModel => ({
-  name: `${choice.provider}:${choice.modelId}`,
-  decide: async (question, options) => {
-    const credential = await deps.credential(choice.provider)
-    if (!credential) throw new Error('decisionModel: the provider is not connected')
-    const spec = decisionSpecOf(choice, credential, deps.fetch)
-    const model = await resolveDecisionModel(
-      spec,
-      oneKey(credentialRef(choice.provider), credential.apiKey),
-    )
-    return (model as IDecisionModel).decide(question, options)
-  },
-})
+): IDecisionModel => {
+  // The model is built anew for each question (its key is not kept), so what the core's logprobs
+  // model remembers - a server that answered without logprobs is not asked again - is kept here,
+  // for this choice and credential (the agent, and this, is rebuilt when either changes).
+  let refused: Error | undefined
+  return {
+    name: `${choice.provider}:${choice.modelId}`,
+    decide: async (question, options) => {
+      if (refused) throw refused
+      const credential = await deps.credential(choice.provider)
+      if (!credential) throw new Error('decisionModel: the provider is not connected')
+      const spec = decisionSpecOf(choice, credential, deps.fetch)
+      const model = isServerProvider(choice.provider)
+        ? await resolveDecisionModel(
+            spec,
+            oneKey(credentialRef(choice.provider), credential.apiKey),
+          )
+        : await cloudDecisionModel(spec, credential.apiKey ?? '')
+      try {
+        return await (model as IDecisionModel).decide(question, options)
+      } catch (err) {
+        if (isServerProvider(choice.provider) && NO_LOGPROBS.test(String(err)))
+          refused = err as Error
+        throw err
+      }
+    },
+  }
+}
+
+/** The core's words for a server that answered without logprobs (it is not asked again). */
+const NO_LOGPROBS = /answered without logprobs/
 
 /**
  * The core's config for the choice: the model, its threshold, and `planning: 'auto'` - with a
