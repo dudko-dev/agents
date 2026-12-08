@@ -12,6 +12,7 @@
 
 <script>
   type Framework = 'react' | 'element' | 'vue' | 'angular' | 'svelte'
+  type Tab = 'parts' | 'design' | 'agent' | 'labels'
   for (const root of document.querySelectorAll<HTMLElement>('[data-chat-configurator]')) {
     const button = root.querySelector<HTMLButtonElement>('.ccfg__open')
     button?.addEventListener('click', () => {
@@ -20,7 +21,10 @@
       button.textContent = 'Loading the chat…'
       import('../scripts/configurator/mount')
         .then((m) =>
-          m.mountConfigurator(root, { framework: (root.dataset.framework as Framework) ?? 'react' }),
+          m.mountConfigurator(root, {
+            framework: (root.dataset.framework as Framework) ?? 'react',
+            tab: (root.dataset.tab as Tab | undefined) ?? 'parts',
+          }),
         )
         .catch(() => {
           button.disabled = false

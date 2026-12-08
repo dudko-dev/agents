@@ -360,6 +360,10 @@ reference](https://agent.dudko.dev/docs/element/#properties).
 
 <!-- chat-configurator: vue -->
 
+**Presets.** Seven complete looks - Graphite, Paper, Liquid glass, Frost, Terminal, High contrast,
+Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
+[Presets](https://agent.dudko.dev/docs/styling/#presets) (and Design → Presets in the configurator).
+
 ## What this package does not do
 
 - No components and no CSS (use `<dd-agent-chat>` and `<dd-pipeline-editor>`, or the ui package's `styles.css` with your own

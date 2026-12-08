@@ -181,6 +181,10 @@ Objects and functions are given as **properties**. Setting one re-renders the ch
 
 <!-- chat-configurator: element -->
 
+**Presets.** Seven complete looks - Graphite, Paper, Liquid glass, Frost, Terminal, High contrast,
+Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
+[Presets](https://agent.dudko.dev/docs/styling/#presets) (and Design → Presets in the configurator).
+
 | Property | What it is |
 | --- | --- |
 | `config` | What `createAgent` of `@dudko.dev/agent-web` takes: `model`, `credentials`, `tools`, `memory`, `toolApproval`, `askUser`, `learning`, … (`BrowserAgentConfig`). Required - unless `backend` is set (an agent on a server: then not used). A new object = a new agent; the conversation on screen starts over |

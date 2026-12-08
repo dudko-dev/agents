@@ -505,6 +505,10 @@ reference](https://agent.dudko.dev/docs/element/#properties).
 
 <!-- chat-configurator: svelte -->
 
+**Presets.** Seven complete looks - Graphite, Paper, Liquid glass, Frost, Terminal, High contrast,
+Orchid - each a theme, a skin and a block of `--awr-*` tokens to copy: see
+[Presets](https://agent.dudko.dev/docs/styling/#presets) (and Design → Presets in the configurator).
+
 ## What it does not do
 
 - **No components, no styles.** Your markup, your CSS. For a finished chat: `<dd-agent-chat>`; a pipeline editor: `<dd-pipeline-editor>`. Motion is the stylesheet's: soft by default; `motion="reduced" | "none"` on `<dd-agent-chat>`, or `data-awr-motion` on your own `.awr-chat` root with the ui package's `styles.css` (its README, "Motion"). Skins too: `skin="glass"` (or one of your own) on `<dd-agent-chat>`, switched at run time by setting the attribute or the `skin` property, or `data-awr-skin` on your own root (its README, "Skins").
