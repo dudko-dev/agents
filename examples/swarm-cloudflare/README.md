@@ -529,7 +529,7 @@ carry a token), `AGENT_TOOL_APPROVAL`, `AGENT_TOOL_RULES`, `SUBAGENTS`, `PIPELIN
 a node's `model` is a model id on the same provider), `AGENT_MAX_ITERATIONS`,
 `AGENT_MAX_STEPS_PER_TASK`, `AGENT_MAX_REVISIONS`, `AGENT_MAX_TOOL_CALLS`, `AGENT_MAX_TOTAL_TOKENS`,
 `AGENT_LLM_TIMEOUT_MS`, `AGENT_LLM_MAX_RETRIES`, `AGENT_COMPACTION`, `AGENT_CONTEXT_WINDOW_TOKENS`,
-`AGENT_SYSTEM_PROMPT`, `AGENT_CLIENT_NAME`, `AGENT_LOG_LEVEL`.
+`AGENT_SYSTEM_PROMPT`, `AGENT_CLIENT_NAME`, `AGENT_LOG_LEVEL`, `AGENT_DECISION_MODEL` (a decision model for the agent's closed questions, the CLI's form: `google:<model>`, `openai:<model>` or your own server read through token logprobs, `openai-compatible:<base URL>#<model>`; built in code, its request pinned to that API's origin (workerd has no DNS lookup for the core's safe fetch), POST only, no redirect), `AGENT_DECISION_API_KEY` (a **secret**; default `AGENT_API_KEY` when on the same provider), `AGENT_DECISION_THRESHOLD`, `AGENT_DECISION_TIMEOUT_MS`.
 
 **Not read here** (no meaning on this platform): `DATABASE_URL`, `PG_POOL_MAX`,
 `MIGRATE_DATABASE_URL`, `TEMPORAL_*`, `GATEWAY_HOST` / `GATEWAY_PORT`, `WORKER_*`,

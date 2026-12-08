@@ -107,7 +107,7 @@ test('no deployment file carries a secret: names and ARNs only, and no value eve
     /name = "AGENT_API_KEY", valueFrom = aws_secretsmanager_secret\.agent_api_key\.arn/,
   )
   // Only the names the app reads by id may be given as one.
-  assert.match(terraform, /contains\(\["MCP_SERVERS"\], name\)/)
+  assert.match(terraform, /contains\(\["MCP_SERVERS", "AGENT_DECISION_API_KEY"\], name\)/)
   // No output is a secret's value.
   assert.doesNotMatch(tf['outputs.tf']!, /secret_string|\.value\b.*secret/)
   assert.match(tf['outputs.tf']!, /aws_secretsmanager_secret\.gateway_tokens\.name/)

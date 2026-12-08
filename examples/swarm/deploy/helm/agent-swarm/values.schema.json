@@ -144,6 +144,24 @@
             "key"
           ]
         },
+        "decisionApiKey": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "The Secret's name (empty: not used)"
+            },
+            "key": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "key"
+          ]
+        },
         "temporalApiKey": {
           "type": "object",
           "properties": {
@@ -280,7 +298,11 @@
         },
         "mode": {
           "type": "string",
-          "enum": ["plan", "orchestrator", "auto"]
+          "enum": [
+            "plan",
+            "orchestrator",
+            "auto"
+          ]
         }
       },
       "additionalProperties": false
@@ -828,6 +850,36 @@
                   "definition"
                 ]
               }
+            }
+          ]
+        },
+        "decisionModel": {
+          "type": "string",
+          "pattern": "^$|^(google|openai):[^\\s]+$|^openai-compatible:https?://[^\\s#]+#[^\\s]+$",
+          "description": "AGENT_DECISION_MODEL (empty: off)"
+        },
+        "decisionThreshold": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^$|^(0(\\.[0-9]+)?|1(\\.0+)?)$"
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          ]
+        },
+        "decisionTimeoutMs": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^$|^[0-9]+$"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
             }
           ]
         },

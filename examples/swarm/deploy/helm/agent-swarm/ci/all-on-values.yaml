@@ -103,6 +103,9 @@ agent:
   plannerModel: small
   synthesizerModel: small
   systemPrompt: Be brief.
+  decisionModel: openai-compatible:https://decide.internal/v1#d1
+  decisionThreshold: 0.9
+  decisionTimeoutMs: 3000
   toolApproval: ask-writes
   childAsk: deny
   toolRules:

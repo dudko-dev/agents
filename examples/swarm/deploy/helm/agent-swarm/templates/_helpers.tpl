@@ -126,6 +126,9 @@ Roles: gateway | worker | migrate.
 {{- end -}}
 {{- if eq $role "worker" -}}
 {{- $files = append $files (dict "secret" $s.agentApiKey.name "key" $s.agentApiKey.key "file" "agent-api-key" "env" "AGENT_API_KEY_FILE") -}}
+{{- if $s.decisionApiKey.name -}}
+{{- $files = append $files (dict "secret" $s.decisionApiKey.name "key" $s.decisionApiKey.key "file" "decision-api-key" "env" "AGENT_DECISION_API_KEY_FILE") -}}
+{{- end -}}
 {{- end -}}
 {{- if and (ne $role "migrate") $s.temporalApiKey.name -}}
 {{- $files = append $files (dict "secret" $s.temporalApiKey.name "key" $s.temporalApiKey.key "file" "temporal-api-key" "env" "TEMPORAL_API_KEY_FILE") -}}

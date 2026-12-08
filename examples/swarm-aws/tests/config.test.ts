@@ -2,6 +2,9 @@
 // src/env.ts, src/secrets.ts), the local-only switches, and the ids this platform adds
 // (src/ids.ts).
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import { askDecisionModel, type IAgentConfig, type IDecisionModel } from '@dudko.dev/agent'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -344,7 +347,12 @@ test('a secret named by <NAME>_SECRET_ID is read once at start and becomes <NAME
   assert.equal(env.GATEWAY_TOKENS, 't'.repeat(24), 'trimmed')
   assert.equal(env.AGENT_API_KEY, 'provider-key')
   assert.equal(asked.length, 2, 'only the names that may be secrets')
-  assert.deepEqual(SECRET_NAMES, ['GATEWAY_TOKENS', 'AGENT_API_KEY', 'MCP_SERVERS'])
+  assert.deepEqual(SECRET_NAMES, [
+    'GATEWAY_TOKENS',
+    'AGENT_API_KEY',
+    'AGENT_DECISION_API_KEY',
+    'MCP_SERVERS',
+  ])
   assert.deepEqual(apiConfig(env).auth, { mode: 'bearer', tokens: ['t'.repeat(24)] })
   assert.equal(needsSecrets(CLOUD), false)
   assert.equal(needsSecrets({ MCP_SERVERS_SECRET_ID: 'x' }), true)
@@ -533,4 +541,102 @@ test('SESSION_MODE: orchestrator and auto are session options; plan (the default
   assert.equal(sessionOptions({ SESSION_MODE: 'orchestrator' }).mode, 'orchestrator')
   assert.equal(sessionOptions({ SESSION_MODE: 'auto' }).mode, 'auto')
   assert.throws(() => sessionOptions({ SESSION_MODE: 'graph' }), /SESSION_MODE/)
+})
+
+// ── the decision model ───────────────────────────────────────────────────────
+
+const setupOf = (env: Record<string, string>) => agentSetupFromEnv(env).config
+// Built by agent-config.ts, as the agent's model is.
+const asModel = (m: IAgentConfig['decisionModel']): IDecisionModel => m as IDecisionModel
+
+test('AGENT_DECISION_MODEL: off by default, the CLI form, the key of its own provider only', () => {
+  assert.equal(setupOf(AGENT).decisionModel, undefined)
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_THRESHOLD: '0.9' }),
+    /AGENT_DECISION_THRESHOLD set but AGENT_DECISION_MODEL is not/,
+  )
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_MODEL: 'anthropic:claude-haiku-4-5' }),
+    /AGENT_DECISION_MODEL: a decision model is/,
+  )
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_MODEL: 'openrouter:typesafe/jev-1.13' }),
+    /not installed in this example/,
+  )
+  // The agent's key is another provider's: not lent.
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_MODEL: 'google:gemini-decision-1' }),
+    /needs AGENT_DECISION_API_KEY/,
+  )
+  const google = setupOf({
+    ...AGENT,
+    AGENT_DECISION_MODEL: 'google:gemini-decision-1',
+    AGENT_DECISION_API_KEY: 'g-key',
+    AGENT_DECISION_THRESHOLD: '0.9',
+    AGENT_DECISION_TIMEOUT_MS: '2000',
+  })
+  assert.equal(asModel(google.decisionModel).name, 'google:gemini-decision-1')
+  assert.deepEqual(google.decision, { confidenceThreshold: 0.9, timeoutMs: 2000 })
+  assert.throws(
+    () =>
+      setupOf({
+        ...AGENT,
+        AGENT_DECISION_MODEL: 'openai:gpt-6-luna',
+        AGENT_DECISION_API_KEY: 'k',
+        AGENT_DECISION_THRESHOLD: '1.5',
+      }),
+    /0\.\.1/,
+  )
+})
+
+test('AGENT_DECISION_MODEL: your own server, read through logprobs, used by the agent config', async () => {
+  const seen: { path: string; body: string }[] = []
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      seen.push({ path: req.url ?? '', body })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              logprobs: {
+                content: [
+                  {
+                    token: 'B',
+                    logprob: Math.log(0.9),
+                    top_logprobs: [
+                      { token: 'B', logprob: Math.log(0.9) },
+                      { token: 'A', logprob: Math.log(0.1) },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      )
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const { port } = server.address() as AddressInfo
+    const config = setupOf({
+      ...AGENT,
+      AGENT_DECISION_MODEL: `openai-compatible:http://127.0.0.1:${port}/v1#d1`,
+    })
+    const outcome = await askDecisionModel(asModel(config.decisionModel), {
+      id: 'q',
+      prompt: 'Which?',
+      options: [{ id: 'plan' }, { id: 'direct' }],
+      context: 'hello',
+    })
+    assert.equal(outcome.accepted, true)
+    assert.equal(outcome.choice, 'direct')
+    assert.equal(seen[0]?.path, '/v1/chat/completions')
+    assert.equal(JSON.parse(seen[0]?.body ?? '{}').max_tokens, 1)
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
 })

@@ -162,19 +162,19 @@ variable "reserve_concurrency" {
 # --- the worker -----------------------------------------------------------------------------------------
 
 variable "worker_env" {
-  description = "More environment variables of the worker: AGENT_PROVIDER_TYPE, AGENT_MODEL, AGENT_TOOL_APPROVAL, SUBAGENTS, PIPELINES, LIMITER_*, ... Never a secret (MCP_SERVERS with a token in its headers is one: see worker_secret_ids)."
+  description = "More environment variables of the worker: AGENT_PROVIDER_TYPE, AGENT_MODEL, AGENT_TOOL_APPROVAL, AGENT_DECISION_MODEL / _THRESHOLD / _TIMEOUT_MS, SUBAGENTS, PIPELINES, LIMITER_*, ... Never a secret (MCP_SERVERS with a token in its headers is one: see worker_secret_ids)."
   type        = map(string)
   default     = {}
 }
 
 variable "worker_secret_ids" {
-  description = "More secrets of the worker, as variable name -> the ARN of an existing Secrets Manager secret. The names the app reads from Secrets Manager: MCP_SERVERS (AGENT_API_KEY is made here)."
+  description = "More secrets of the worker, as variable name -> the ARN of an existing Secrets Manager secret. The names the app reads from Secrets Manager: MCP_SERVERS, AGENT_DECISION_API_KEY (the key of AGENT_DECISION_MODEL's provider when it is not the agent's) - AGENT_API_KEY is made here."
   type        = map(string)
   default     = {}
 
   validation {
-    condition     = alltrue([for name in keys(var.worker_secret_ids) : contains(["MCP_SERVERS"], name)])
-    error_message = "Only MCP_SERVERS: the app reads no other secret by id (src/secrets.ts)."
+    condition     = alltrue([for name in keys(var.worker_secret_ids) : contains(["MCP_SERVERS", "AGENT_DECISION_API_KEY"], name)])
+    error_message = "Only MCP_SERVERS and AGENT_DECISION_API_KEY: the app reads no other secret by id (src/secrets.ts)."
   }
 }
 

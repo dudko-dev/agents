@@ -844,6 +844,9 @@ under the same names - for anything else, build the `IAgentConfig` in code
 | `AGENT_LLM_TIMEOUT_MS`, `AGENT_LLM_MAX_RETRIES` | the agent's | |
 | `AGENT_COMPACTION` / `AGENT_CONTEXT_WINDOW_TOKENS` | `on` / the agent's | |
 | `AGENT_SYSTEM_PROMPT` | - | |
+| `AGENT_DECISION_MODEL` | off | A [decision model](../../packages/agent/docs/capabilities.md#decision-models) for the agent's closed questions (direct or plan, continue or finish, a pipeline's route), the CLI's form: `google:gemini-decision-1`, `openai:gpt-6-luna`, or your own server read through token logprobs, `openai-compatible:<base URL>#<model>` (it may be on a private address). The providers this image installs; Anthropic is not a decision model (no probabilities). Below the threshold, on an error or a timeout, the ordinary model call runs |
+| `AGENT_DECISION_API_KEY` | `AGENT_API_KEY` when on the same provider | A **secret** (`_FILE` too): the decision model's key; never another provider's |
+| `AGENT_DECISION_THRESHOLD` / `AGENT_DECISION_TIMEOUT_MS` | `0.8` / `5000` | Below / past these the ordinary model call runs |
 | `AGENT_CLIENT_NAME` | `swarm` | |
 | `AGENT_LOG_LEVEL` | `warn` | The agent's `logLevel`; its warnings and errors go to the process log |
 

@@ -25,6 +25,7 @@ import type { ISearchConfig } from '../web-search.ts'
 import type { IMediaConfig } from '../media.ts'
 import { parseFitReferenceMode } from './fit-reference.ts'
 import { SEARCH_MAX_RESULTS, SEARCH_PROVIDERS } from '../web-search-shared.ts'
+import { parseDecisionModelSpec, type IDecisionModelSpec } from '../decision-provider.ts'
 
 const PROVIDERS: readonly ProviderType[] = [
   'openai',
@@ -134,6 +135,7 @@ export const loadConfig = (): ICliAgentConfig => {
     compaction: parseCompaction(),
     egress: parseEgress(),
     search: parseSearch(),
+    ...parseDecision(),
     sandbox: parseSandbox(),
     media: parseMedia(),
     subagents: parseSubagents(),
@@ -569,6 +571,105 @@ export const parseSearch = (env: NodeJS.ProcessEnv = process.env): ISearchConfig
     ...(baseURL ? { baseURL } : {}),
     ...(maxResults ? { maxResults } : {}),
     ...(priv && ['on', 'true', '1', 'yes'].includes(priv) ? { allowPrivateNetwork: true } : {}),
+  }
+}
+
+// AGENT_DECISION_MODEL: a decision model (off when unset) - `<provider>:<model>`
+// (google:gemini-decision-1, openai:gpt-6-luna, openrouter:typesafe/jev-1.13, typesafe:jev-latest)
+// or your own server, `openai-compatible:<base URL>#<model>` (read through token logprobs; it may
+// be on a private address - the URL is yours). The key: AGENT_DECISION_API_KEY when set, else the
+// key of a stage already on that provider (AGENT_API_KEY when AGENT_PROVIDER_TYPE is it, the
+// planner's, the synthesizer's, the tiers', the media models'; for google also
+// AGENT_SEARCH_API_KEY; for openrouter a stage whose base URL is openrouter.ai) - one key, one
+// provider, never another provider's. AGENT_DECISION_THRESHOLD (0..1, default 0.8) and
+// AGENT_DECISION_TIMEOUT_MS go to `decision`. Setting either without AGENT_DECISION_MODEL is an
+// error, and so is a hosted model with no key found.
+const DECISION_KEY_STAGES = [
+  'AGENT',
+  'AGENT_PLANNER',
+  'AGENT_SYNTHESIZER',
+  'AGENT_EXECUTOR_LIGHT',
+  'AGENT_EXECUTOR_STRONG',
+  'AGENT_MEDIA',
+]
+
+const decisionKeyFromEnv = (
+  provider: IDecisionModelSpec['providerType'],
+  env: NodeJS.ProcessEnv,
+): string | undefined => {
+  const own = env.AGENT_DECISION_API_KEY?.trim()
+  if (own) return own
+  for (const prefix of DECISION_KEY_STAGES) {
+    const type = env[`${prefix}_PROVIDER_TYPE`]?.trim()
+    const key = env[`${prefix}_API_KEY`]?.trim()
+    if (!type || !key) continue
+    if (type === provider) return key
+    if (provider === 'openrouter' && type === 'openai-compatible') {
+      try {
+        if (new URL(env[`${prefix}_BASE_URL`]?.trim() ?? '').hostname === 'openrouter.ai')
+          return key
+      } catch {
+        // not a URL: not OpenRouter
+      }
+    }
+  }
+  if (provider === 'google') return env.AGENT_SEARCH_API_KEY?.trim() || undefined
+  return undefined
+}
+
+export const parseDecision = (
+  env: NodeJS.ProcessEnv = process.env,
+): Pick<IAgentConfig, 'decisionModel' | 'decision'> => {
+  const raw = env.AGENT_DECISION_MODEL?.trim()
+  const threshold = env.AGENT_DECISION_THRESHOLD?.trim()
+  const timeout = env.AGENT_DECISION_TIMEOUT_MS?.trim()
+  if (!raw || ['off', 'false', '0', 'no'].includes(raw.toLowerCase())) {
+    const stray = [
+      threshold && 'AGENT_DECISION_THRESHOLD',
+      timeout && 'AGENT_DECISION_TIMEOUT_MS',
+      env.AGENT_DECISION_API_KEY?.trim() && 'AGENT_DECISION_API_KEY',
+    ].filter(Boolean)
+    if (stray.length) {
+      throw new Error(`${stray.join(', ')} set but AGENT_DECISION_MODEL is not`)
+    }
+    return {}
+  }
+  let line: ReturnType<typeof parseDecisionModelSpec>
+  try {
+    line = parseDecisionModelSpec(raw)
+  } catch (err) {
+    throw new Error(`AGENT_DECISION_MODEL: ${(err as Error).message}`)
+  }
+  const apiKey = decisionKeyFromEnv(line.providerType, env)
+  if (!apiKey && line.providerType !== 'openai-compatible') {
+    throw new Error(
+      `AGENT_DECISION_MODEL=${line.providerType}:... needs a key: AGENT_DECISION_API_KEY, or a stage on ${line.providerType} with its _API_KEY`,
+    )
+  }
+  const confidenceThreshold =
+    threshold === undefined || threshold === '' ? undefined : Number(threshold)
+  if (
+    confidenceThreshold !== undefined &&
+    !(Number.isFinite(confidenceThreshold) && confidenceThreshold >= 0 && confidenceThreshold <= 1)
+  ) {
+    throw new Error(`AGENT_DECISION_THRESHOLD must be a number 0..1, got: ${threshold}`)
+  }
+  const timeoutMs = timeout ? Number(timeout) : undefined
+  if (timeoutMs !== undefined && !(Number.isInteger(timeoutMs) && timeoutMs >= 0)) {
+    throw new Error(`AGENT_DECISION_TIMEOUT_MS must be a whole number of ms, got: ${timeout}`)
+  }
+  const decision = {
+    ...(confidenceThreshold !== undefined ? { confidenceThreshold } : {}),
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+  }
+  return {
+    decisionModel: {
+      ...line,
+      ...(apiKey ? { apiKey } : {}),
+      // Your own server's URL is yours: it may be on this machine or your network.
+      ...(line.providerType === 'openai-compatible' ? { allowPrivateNetwork: true } : {}),
+    },
+    ...(Object.keys(decision).length ? { decision } : {}),
   }
 }
 

@@ -35,7 +35,8 @@
   // long turn needs (check Cloudflare's current limits first; README, "Long turns"):
   // "limits": { "cpu_ms": 300000, "subrequests": 50000 },
   // The non-secret settings (README, "Configuration", has every one). Secrets - GATEWAY_TOKENS,
-  // VISITOR_SECRET (GATEWAY_AUTH=visitor: README, "Visitors"), AGENT_API_KEY, and MCP_SERVERS when
+  // VISITOR_SECRET (GATEWAY_AUTH=visitor: README, "Visitors"), AGENT_API_KEY, AGENT_DECISION_API_KEY
+  // (a decision model on another provider than the agent's), and MCP_SERVERS when
   // its headers carry a token - are Worker secrets
   // (`wrangler secret put`), `.dev.vars` locally; never here.
   "vars": {
@@ -45,6 +46,10 @@
     "AGENT_MODEL": "gpt-5-mini",
     "AGENT_TOOL_APPROVAL": "autopilot",
     "CHILD_ASK": "park",
+    // A decision model for the agent's closed questions (off when unset): google:gemini-decision-1,
+    // openai:gpt-6-luna, or openai-compatible:<base URL>#<model> (your server, read through logprobs).
+    // "AGENT_DECISION_MODEL": "google:gemini-decision-1",
+    // "AGENT_DECISION_THRESHOLD": "0.8",
     // One RPC per this many ms of a streaming run (it renews the lease too).
     "EVENT_FLUSH_MS": "500",
     // An ended session's storage is deleted this many days after it ended (0: kept).

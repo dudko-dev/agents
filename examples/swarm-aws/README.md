@@ -533,7 +533,7 @@ as in the Temporal swarm - a secret when its headers carry a token), `AGENT_TOOL
 same provider), `AGENT_MAX_ITERATIONS`, `AGENT_MAX_STEPS_PER_TASK`, `AGENT_MAX_REVISIONS`,
 `AGENT_MAX_TOOL_CALLS`, `AGENT_MAX_TOTAL_TOKENS`, `AGENT_LLM_TIMEOUT_MS`, `AGENT_LLM_MAX_RETRIES`,
 `AGENT_COMPACTION`, `AGENT_CONTEXT_WINDOW_TOKENS`, `AGENT_SYSTEM_PROMPT`, `AGENT_CLIENT_NAME`,
-`AGENT_LOG_LEVEL`.
+`AGENT_LOG_LEVEL`, `AGENT_DECISION_MODEL` (a decision model for the agent's closed questions, the CLI's form: `google:<model>`, `openai:<model>` or your own server read through token logprobs, `openai-compatible:<base URL>#<model>`; built in code, its request pinned to that API's host, POST only, no redirect), `AGENT_DECISION_API_KEY` (a **secret**; default `AGENT_API_KEY` when on the same provider), `AGENT_DECISION_THRESHOLD`, `AGENT_DECISION_TIMEOUT_MS`.
 
 Everything else of the Node core works here as in the Temporal swarm - `web_fetch` / `egress`, the
 `run_js` sandbox, worker-thread subagents - and, as there, none of it has a variable: build the

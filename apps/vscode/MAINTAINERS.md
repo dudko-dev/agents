@@ -193,6 +193,14 @@ log paths through the reading guard; a denied file never staged; a folder staged
 files, listed on the card, refused whole when one is on the deny list (an untracked `src/.env`),
 ignored and unchanged files left out; exactly the files the card listed staged; branch names.
 
+Decisions (`decision.test.ts`) - `dudkoAgent.decisionModel` read in the core's one-line form;
+a provider this extension does not bundle refused by name; a server's address held to the chat's
+rule (https anywhere, http only on this machine, no credentials in the URL); a cloud decision model
+without its provider's key is the setup card, and the key is that provider's own SecretStorage
+entry (never another's); the request through the core's safe fetch under `decisionEgressPolicy`
+(the core's tests hold that guard); the setting is application-scoped and restricted in an
+untrusted workspace.
+
 Conventions (`conventions.test.ts`) - each source a switch; a link out or a denied file not read;
 the preamble, `| `-quoting, invisible characters removed, the caps; nested files once a turn;
 skills: the preamble (their files too, invisible characters out), no link, no dot file, a linked

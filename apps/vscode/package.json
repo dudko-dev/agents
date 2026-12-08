@@ -62,6 +62,7 @@
         "dudkoAgent.openaiCompatible.baseUrl",
         "dudkoAgent.planner.baseUrl",
         "dudkoAgent.synthesizer.baseUrl",
+        "dudkoAgent.decisionModel",
         "dudkoAgent.files.deny",
         "dudkoAgent.approval.mode",
         "dudkoAgent.terminal.shell",
@@ -670,6 +671,24 @@
             "scope": "application",
             "markdownDescription": "The answer's address, for another server. Empty: the model's.",
             "order": 6
+          },
+          "dudkoAgent.decisionModel": {
+            "type": "string",
+            "default": "",
+            "scope": "application",
+            "pattern": "^$|^(google|openai):\\S+$|^openai-compatible:https?://[^\\s#]+#\\S+$",
+            "patternErrorMessage": "<provider>:<model> (google or openai), or openai-compatible:<base URL>#<model>",
+            "markdownDescription": "Decisions: a small, fast model that answers the agent's closed questions (a direct answer or a plan, continue or finish) with a choice and a probability, instead of a model call. Empty: off. `google:<model>` or `openai:<model>` - their Decisions APIs, with that provider's key (the one you set for the chat) - or `openai-compatible:<base URL>#<model>`, a server of yours that returns token logprobs (https, or http on this machine). Below `#dudkoAgent.decisionThreshold#` the ordinary model call runs. What the question is about (your request, the plan, the results) goes to that provider.",
+            "order": 7
+          },
+          "dudkoAgent.decisionThreshold": {
+            "type": "number",
+            "default": 0.8,
+            "minimum": 0,
+            "maximum": 1,
+            "scope": "application",
+            "markdownDescription": "Below this confidence the decision model's answer is not used and the ordinary model call runs.",
+            "order": 8
           },
           "dudkoAgent.maxIterations": {
             "type": "number",

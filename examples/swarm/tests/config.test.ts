@@ -1,5 +1,13 @@
 // Configuration from the environment: defaults, bounds, secrets from files, errors by name.
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
+import {
+  askDecisionModel,
+  resolveDecisionModel,
+  type IAgentConfig,
+  type IDecisionModel,
+} from '@dudko.dev/agent'
 import { test } from 'node:test'
 import { agentConfigFromEnv } from '../src/agent-config.ts'
 import {
@@ -389,4 +397,104 @@ test('the gateway: CONTEXT_KEYS - none by default (a context is ignored), else t
     'path',
     'title',
   ])
+})
+
+// ── the decision model ───────────────────────────────────────────────────────
+
+const AGENT = { AGENT_API_KEY: 'not-a-real-key', AGENT_MODEL: 'm' }
+const setupOf = (env: Record<string, string>) => agentConfigFromEnv(env)
+// A spec here (plain data): the core builds it.
+const asModel = (m: IAgentConfig['decisionModel']): IDecisionModel =>
+  resolveDecisionModel(m) as IDecisionModel
+
+test('AGENT_DECISION_MODEL: off by default, the CLI form, the key of its own provider only', () => {
+  assert.equal(setupOf(AGENT).decisionModel, undefined)
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_THRESHOLD: '0.9' }),
+    /AGENT_DECISION_THRESHOLD set but AGENT_DECISION_MODEL is not/,
+  )
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_MODEL: 'anthropic:claude-haiku-4-5' }),
+    /AGENT_DECISION_MODEL: a decision model is/,
+  )
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_MODEL: 'openrouter:typesafe/jev-1.13' }),
+    /not installed in this example/,
+  )
+  // The agent's key is another provider's: not lent.
+  assert.throws(
+    () => setupOf({ ...AGENT, AGENT_DECISION_MODEL: 'google:gemini-decision-1' }),
+    /needs AGENT_DECISION_API_KEY/,
+  )
+  const google = setupOf({
+    ...AGENT,
+    AGENT_DECISION_MODEL: 'google:gemini-decision-1',
+    AGENT_DECISION_API_KEY: 'g-key',
+    AGENT_DECISION_THRESHOLD: '0.9',
+    AGENT_DECISION_TIMEOUT_MS: '2000',
+  })
+  assert.equal(asModel(google.decisionModel).name, 'google:gemini-decision-1')
+  assert.deepEqual(google.decision, { confidenceThreshold: 0.9, timeoutMs: 2000 })
+  assert.throws(
+    () =>
+      setupOf({
+        ...AGENT,
+        AGENT_DECISION_MODEL: 'openai:gpt-6-luna',
+        AGENT_DECISION_API_KEY: 'k',
+        AGENT_DECISION_THRESHOLD: '1.5',
+      }),
+    /0\.\.1/,
+  )
+})
+
+test('AGENT_DECISION_MODEL: your own server, read through logprobs, used by the agent config', async () => {
+  const seen: { path: string; body: string }[] = []
+  const server = createServer((req, res) => {
+    let body = ''
+    req.on('data', (c) => (body += c))
+    req.on('end', () => {
+      seen.push({ path: req.url ?? '', body })
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(
+        JSON.stringify({
+          choices: [
+            {
+              logprobs: {
+                content: [
+                  {
+                    token: 'B',
+                    logprob: Math.log(0.9),
+                    top_logprobs: [
+                      { token: 'B', logprob: Math.log(0.9) },
+                      { token: 'A', logprob: Math.log(0.1) },
+                    ],
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+      )
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  try {
+    const { port } = server.address() as AddressInfo
+    const config = setupOf({
+      ...AGENT,
+      AGENT_DECISION_MODEL: `openai-compatible:http://127.0.0.1:${port}/v1#d1`,
+    })
+    const outcome = await askDecisionModel(asModel(config.decisionModel), {
+      id: 'q',
+      prompt: 'Which?',
+      options: [{ id: 'plan' }, { id: 'direct' }],
+      context: 'hello',
+    })
+    assert.equal(outcome.accepted, true)
+    assert.equal(outcome.choice, 'direct')
+    assert.equal(seen[0]?.path, '/v1/chat/completions')
+    assert.equal(JSON.parse(seen[0]?.body ?? '{}').max_tokens, 1)
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
 })

@@ -78,6 +78,13 @@ Optional env vars (see env.example for the full list):
   AGENT_SEARCH_BASE_URL       a gateway in place of the public Gemini endpoint
   AGENT_SEARCH_MAX_RESULTS    results per search (default 5, at most 10)
   AGENT_SEARCH_ALLOW_PRIVATE  on lets that gateway be on a private address
+  AGENT_DECISION_MODEL        a decision model for closed questions (triage, replan, routes): <provider>:<model> -
+                              google:gemini-decision-1 | openai:gpt-6-luna | openrouter:typesafe/jev-1.13 |
+                              typesafe:jev-latest | openai-compatible:<base URL>#<model> (your server, read
+                              through token logprobs); off (default)
+  AGENT_DECISION_API_KEY      its key (default: the key of a stage already on that provider); never logged
+  AGENT_DECISION_THRESHOLD    below this confidence the ordinary model call runs (0..1, default 0.8)
+  AGENT_DECISION_TIMEOUT_MS   past this the ordinary model call runs (default 5000)
   AGENT_IMAGE_MODEL           an image model id: the model can generate images (generate_image)
   AGENT_SPEECH_MODEL          a speech model id: the model can speak text to a file (generate_speech)
   AGENT_TRANSCRIPTION_MODEL   a transcription model id: /audio <file> attaches audio as text (transcribe_audio)
