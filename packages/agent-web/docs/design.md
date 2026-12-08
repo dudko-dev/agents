@@ -690,8 +690,18 @@ probability for a fraction of the latency and price. `decisionModel` uses one th
 - **Confidence is the probability of the chosen option**, taken from the API's distribution. Not
   a vendor's separate "confidence" statistic (TypeSafe's is a different formula), and not a
   language model's self-reported number: a model that returns no distribution gets 0 and is never
-  used. That is also why there is no "cheap LLM as a decision model" adapter: its confidence would
-  be a guess, and a threshold on a guess protects nothing.
+  used. That is why Anthropic's decision model (structured output, no distribution) is not
+  offered, and why there is no "cheap LLM writes a number" adapter: its confidence would be a
+  guess, and a threshold on a guess protects nothing.
+- **A language model CAN be a decision model - through its logprobs.** `openai-compatible` asks
+  the question as a lettered multiple choice cut to one token and reads the probability of each
+  letter from `top_logprobs`, renormalised over the options. That is a real distribution the
+  model computed, not a number it wrote, so the threshold means something. It lets a person use a
+  server of their own (llama.cpp, vLLM: an open model, a d1 decision model) with no vendor. The
+  renormalisation over the letters inflates a small model's confidence (mass on other tokens is
+  dropped), which is why the docs ask for a high threshold; a server with no logprobs is refused
+  outright and never asked again, rather than read as text. The adapter is pure (it takes a
+  `fetch`) and the SAME file in both cores (`decision-logprobs.ts`).
 - **The fallback is the code that was already there.** `askDecisionModel` turns everything that
   is not a confident, valid answer into "not accepted", and the caller then makes the ordinary
   call - not a copy of it. Off, and on-but-rejected, send the same requests as before
@@ -701,11 +711,14 @@ probability for a fraction of the latency and price. `decisionModel` uses one th
   that hands over to the replanner (`needs-model`).
 - **A call is not a token.** `usage.decisionCalls` counts calls; the token fields carry only what
   the API reported. Nothing is estimated.
-- **In the page, a spec, not a client.** `{ providerType: 'google', ... }` resolves like a model
-  spec (key from the `CredentialStore`), but its request is pinned to the API's host by the
-  guarded fetch, as `web_search`'s is. Only an API whose CORS lets a page in gets a spec.
-- **Never a gate.** See security.md. `src/decision.ts` is a byte-for-byte copy of the Node
-  sibling's; `src/decision-provider.ts` is this package's own.
+- **In the page, a spec, not a client.** `{ providerType, model, credentialRef }` resolves like a
+  model spec (key from the `CredentialStore`), but its request is pinned to the API's host by the
+  guarded fetch, as `web_search`'s is. Only an API whose CORS lets a page in gets a spec: Google,
+  OpenAI, OpenRouter (checked by preflight, dated in capabilities.md) and your own server; not
+  TypeSafe's own API (reach Jev through OpenRouter). The Node package has the same spec names plus
+  `'typesafe'`, with the key in the spec as in its other stage blocks.
+- **Never a gate.** See security.md. `src/decision.ts` and `src/decision-logprobs.ts` are
+  byte-for-byte copies of the Node sibling's; `src/decision-provider.ts` is this package's own.
 
 ## Structured output: `generateText` + `Output.object`
 

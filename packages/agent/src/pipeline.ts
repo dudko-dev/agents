@@ -9,6 +9,7 @@ import {
   decisionUsageOf,
   routeDecisionQuestion,
 } from './decision.ts'
+import { resolveDecisionModel } from './decision-provider.ts'
 import {
   matchPipelineRoute,
   normalizePipelineProblems,
@@ -324,7 +325,7 @@ const pickRouteWithDecisionModel = async (
   emit: (event: AgentEvent) => void,
   input?: PipelineRouteOptions['input'],
 ): Promise<PipelineRouteResult | undefined> => {
-  const model = config.decisionModel
+  const model = resolveDecisionModel(config.decisionModel)
   const routes = node.routes ?? []
   if (!model || config.decision?.route === false || routes.length < 2) return undefined
   const question = routeDecisionQuestion(routes, renderPipelineRoutePrompt(node, text, input))

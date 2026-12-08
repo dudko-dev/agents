@@ -3,6 +3,7 @@ import type { LanguageModel, ToolSet } from 'ai'
 import type { RunControl } from './control.ts'
 import type { CleanPageContext, PageContext, PageContextConfig } from './page-context-shared.ts'
 import type { IDecisionConfig, IDecisionEvent, IDecisionModel } from './decision.ts'
+import type { IDecisionModelSpec } from './decision-provider.ts'
 import type { PipelineDefinition, PipelineEvent } from './pipeline-engine.ts'
 import type {
   AgentMode,
@@ -560,8 +561,10 @@ export interface IAgentConfig {
   // it replaces the replanner's continue / finish call and a pipeline node's route call; below
   // `decision.confidenceThreshold`, on an error, a timeout or an answer that is not an option,
   // the ordinary model call runs exactly as without it. Never consulted for tool approval or
-  // egress.
-  decisionModel?: IDecisionModel
+  // egress. An `IDecisionModel` (yours, or `decisionModelFromAiSdk(...)`), or a spec the agent
+  // builds itself - `{ providerType: 'google' | 'openai' | 'openrouter' | 'typesafe' |
+  // 'openai-compatible', model, apiKey?, baseURL? }` (see decision-provider.ts).
+  decisionModel?: IDecisionModel | IDecisionModelSpec
   // The threshold (default 0.8), the timeout (default 5000 ms) and which questions it is asked.
   decision?: IDecisionConfig
   // Let the agent keep a notebook: it writes lessons it learned (problem -> what worked) as skills,

@@ -722,6 +722,11 @@ finish, a pipeline node's route. What it is, and is not, allowed to be:
 - **What leaves the page:** the request, the plan and the step results (replan), or a node's
   answer (route), go to the decision API's vendor - the same text the planner model would have
   been sent, to a possibly different company. Say so where you tell users where their data goes.
+- **Your own server** (`providerType: 'openai-compatible'`) is held to the same policy: its host,
+  scheme and port only, `POST`, no redirect; a loopback or private address only with
+  `allowPrivateNetwork: true`, which widens nothing else. What it answers is read as numbers (the
+  first token's logprobs) and never as text: a server that answers without logprobs is not used
+  at all, and an answer more than 1 MB long is refused.
 - **CORS** decides which API a page can call at all: see
   [capabilities.md](capabilities.md#decision-models). An API that refuses cross-origin calls
   needs a gateway of yours, which then also holds the key.

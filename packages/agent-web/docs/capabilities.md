@@ -1956,8 +1956,21 @@ const agent = await createAgent({
 
 **Two forms.**
 
-- **A spec** - `{ providerType: 'google', model, credentialRef, baseURL?, headers?, allowPrivateNetwork?, fetch? }` - for a hosted decision API a page can call. The key is **never in the config** (an `apiKey` field is refused): `credentialRef` names it in the agent's `CredentialStore`, read when the agent is created. The request goes through the guarded fetch under a policy of its own (`decisionEgressPolicy`): exactly that API's host, scheme and port, `POST` only, no redirect, nothing of the user's attached. It needs the optional peer `@ai-sdk/google`. With a `baseURL` (a gateway of yours that holds the key) `credentialRef` is optional.
+- **A spec** - `{ providerType, model, credentialRef?, baseURL?, headers?, allowPrivateNetwork?, fetch? }` - a decision model the agent builds and calls itself. The key is **never in the config** (an `apiKey` field is refused): `credentialRef` names it in the agent's `CredentialStore`, read when the agent is created. The request goes through the guarded fetch under a policy of its own (`decisionEgressPolicy`): exactly that API's host, scheme and port, `POST` only, no redirect, nothing of the user's attached. With a `baseURL` (a gateway of yours that holds the key) `credentialRef` is optional. `providerType` is one of:
+  - `'google'` - Google's Decisions API (`gemini-decision-1`), through the optional peer `@ai-sdk/google`;
+  - `'openai'` - OpenAI's Decisions API (`gpt-6-luna`, `POST /v1/decisions`), through `@ai-sdk/openai`;
+  - `'openrouter'` - OpenRouter's Decisions API (`openrouter.ai/api/alpha/decisions`: TypeSafe's Jev as `typesafe/jev-1.13`, and the other models it routes there), through `@openrouter/ai-sdk-provider` (its 3.x calls it `evaluationModel`, the AI SDK's former name of the same contract; the agent adapts it);
+  - `'openai-compatible'` - **a server of yours** (llama.cpp's `llama-server`, vLLM, any OpenAI-compatible API) **that returns token logprobs**; `baseURL` is its `/v1` and is required, `credentialRef` only when it wants a key. No package. See [Your own server](#your-own-server-a-decision-model-from-logprobs).
 - **An object with `decide`** - yours, or `decisionModelFromAiSdk(anyAiSdkDecisionModel)`. Its requests are yours, like a tool's.
+
+```ts
+// OpenAI's Decisions API; TypeSafe's Jev through OpenRouter; a llama.cpp server on this machine.
+decisionModel: { providerType: 'openai', model: 'gpt-6-luna', credentialRef: 'openai-key' }
+decisionModel: { providerType: 'openrouter', model: 'typesafe/jev-1.13', credentialRef: 'openrouter-key' }
+decisionModel: { providerType: 'openai-compatible', model: 'local', baseURL: 'http://127.0.0.1:8080/v1', allowPrivateNetwork: true }
+```
+
+**Anthropic is not offered.** The AI SDK's `anthropic.decisionModel(...)` adapts a language model's structured output, and per the AI SDK's documentation its choice and score answers carry **no probability distribution** - so `decisionModelFromAiSdk` would give every answer confidence `0` and none would ever pass the threshold. Use it through `decisionModelFromAiSdk` if you like; it will always fall back.
 
 ```ts
 interface IDecisionModel {
@@ -1969,13 +1982,15 @@ interface IDecisionModel {
 }
 ```
 
-**CORS decides what works from a page** (checked with an unauthenticated preflight on 2026-11-26):
+**CORS decides what works from a page** (checked with an unauthenticated preflight from `Origin: https://agent.dudko.dev`, `Access-Control-Request-Method: POST`, on 2026-12-08):
 
 | API | From a page |
 |---|---|
-| Google Decisions API (`generativelanguage.googleapis.com/v1beta/decisions`) | **yes** - the preflight allows any origin and the `x-goog-api-key` header. This is the built-in spec. |
-| TypeSafe System One (`api.typesafe.ai/v1/systemone`, Jev) | **no** - the preflight answers `400 Disallowed CORS origin`. Call it through a gateway of yours and pass an `IDecisionModel` (or `decisionModelFromAiSdk(createTypeSafeAi({ baseURL }).decisionModel('jev-latest'))` with `@ai-sdk/typesafe-ai`). |
-| Jev through OpenRouter (`openrouter.ai/api/alpha/decisions`) | the preflight allows any origin; no built-in spec - pass an `IDecisionModel`. |
+| Google Decisions API (`generativelanguage.googleapis.com/v1beta/decisions`) | **yes** - the preflight echoes the origin and allows `authorization`, `content-type`, `x-goog-api-key`. Spec `'google'`. |
+| OpenAI Decisions API (`api.openai.com/v1/decisions`) | **yes** - the preflight answers `200`, `access-control-allow-origin: *`, methods `POST, OPTIONS`, the requested headers (`authorization`, `content-type`). Spec `'openai'`. |
+| OpenRouter Decisions API (`openrouter.ai/api/alpha/decisions`) | **yes** - `204`, `Access-Control-Allow-Origin: *`, `Authorization` and `Content-Type` among the allowed headers. Spec `'openrouter'`. |
+| TypeSafe System One (`api.typesafe.ai/v1/systemone`, Jev) | **no** - the preflight answers `400` with no `Access-Control-Allow-Origin`. Reach Jev through OpenRouter (above), or call it through a gateway of yours and pass an `IDecisionModel`. The Node package has a `'typesafe'` spec. |
+| Your own OpenAI-compatible server | whatever it answers: llama.cpp's `llama-server` and vLLM allow any origin by default. A loopback or private address needs `allowPrivateNetwork: true`. Spec `'openai-compatible'`. |
 
 | The decision model says | What happens |
 |---|---|
@@ -2000,7 +2015,27 @@ Not wired, on purpose, yet: answering directly instead of planning, the tier of 
 
 **Never a security control.** The decision model is not consulted for tool approval, for egress, for the sandbox or for anything else that lets the model do more: those are decided in code. A decision model that says "approve" with confidence 1 approves nothing (`tests/decision.test.ts` runs exactly that). The worst a wrong answer does is end a plan early or take the wrong route of a pipeline - which is why the threshold is yours to set. See [security.md](security.md#decision-models).
 
-**What exists (checked 2026-11-26, from the vendors' own documentation).** Google's *Decisions API* (`POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-1`; [docs](https://aistudio.google.com/docs/decisions-api)) and TypeSafe's *System One* API for Jev (`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer`; [docs](https://docs.typesafe.ai), [OpenAPI](https://api.typesafe.ai/openapi.json)). Both take shared input and a map of typed questions; a `choice` question takes a map of option -> description and answers with `choice`, `probabilities` (one per option) and `confidence`; both bill input tokens only. The AI SDK this package is built on already speaks to both through `experimental_decide` (`google.decisionModel(...)` in `@ai-sdk/google`, `typeSafeAi.decisionModel(...)` in `@ai-sdk/typesafe-ai`), so there is no HTTP client of ours to maintain: `decisionModelFromAiSdk` adapts any of them. That AI SDK API is marked experimental and may change in a patch release.
+**What exists (checked 2026-12-08, from the vendors' own documentation and the AI SDK's).**
+
+- **Google** - the *Decisions API*: `POST https://generativelanguage.googleapis.com/v1beta/decisions`, header `x-goog-api-key`, model `gemini-decision-1` (Gemini Developer API v1beta only, not Vertex AI; [docs](https://aistudio.google.com/docs/decisions-api), [launch post](https://blog.google/innovation-and-ai/technology/developers-tools/gemini-decisions-api/)). AI SDK: `google.decisionModel('gemini-decision-1')`.
+- **OpenAI** - the *Decisions API*: `POST https://api.openai.com/v1/decisions`, `Authorization: Bearer`; "Only `gpt-6-luna` is supported"; choice answers carry `choice`, `confidence` and `probabilities` (`[{ value, probability }]`), any question may come back as a `refusal` ([reference](https://developers.openai.com/api/reference/resources/decisions/methods/create)). AI SDK: `openai.decisionModel('gpt-6-luna')`. Its availability status (preview, beta) is not stated on the reference page.
+- **OpenRouter** - `POST https://openrouter.ai/api/alpha/decisions` (marked "Alpha: the shape may change"), `Authorization: Bearer`; body `{ model, state, questions }`, a `choice` question takes `criteria` (option -> guidance), the answer `choice`, `probabilities`, `confidence`; the example model is `typesafe/jev-1.13` ([reference](https://openrouter.ai/docs/api/api-reference/alphadecisions/submit-a-decisions-request)). `@openrouter/ai-sdk-provider` 3.1 exposes it as `evaluationModel`.
+- **TypeSafe** - *System One* for Jev: `POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer` ([docs](https://docs.typesafe.ai)); AI SDK `@ai-sdk/typesafe-ai`'s `typeSafeAi.decisionModel('jev-latest')`. Not from a page (CORS, above).
+- **Anthropic** - `anthropic.decisionModel('claude-haiku-4-5-20251001')` in the AI SDK adapts structured output; "Choice and Score answers omit probability distributions" ([AI SDK: Decisions](https://ai-sdk.dev/docs/ai-sdk-core/decisions)). Not offered: see above.
+
+The AI SDK speaks to all of them through `experimental_decide`, so there is no HTTP client of ours for a vendor API: `decisionModelFromAiSdk` adapts any. That AI SDK API is marked experimental and may change in a patch release.
+
+### Your own server: a decision model from logprobs
+
+`providerType: 'openai-compatible'` makes a decision model out of **any** OpenAI-compatible server that returns token log-probabilities - `llama-server` (llama.cpp), vLLM, or OpenAI's Chat Completions - running any model you like, including open-weight models made for this (Liquid AI's d1 decision models, for one: check their licence - the LFM Open License v1.0 is free only below USD 10 million of annual revenue).
+
+- **How it asks.** One `POST {baseURL}/chat/completions` per question: the context as data, the question, and the options as a lettered list (`A. continue: The remaining plan is still right…`), with `max_tokens: 1`, `temperature: 0`, `logprobs: true`, `top_logprobs: 20`. The answer is ONE token: the letter.
+- **Where the probability comes from.** From the first token's `top_logprobs` (the chat shape, or the legacy `top_logprobs: [{ token: logprob }]`): the probability mass of each option's letter (`A`, ` A`, `a`, `(A)` count as the same letter), **renormalised over the options' letters**. The choice is the most probable letter, its confidence that renormalised probability. Nothing is parsed from text, and a probability the server did not give is never made up.
+- **A server that returns no logprobs** cannot be a decision model. The first answer without them falls back with the error `decisionModel: the server answered without logprobs, so it cannot be a decision model …`, and the model is **not asked again** for the agent's life: every later question falls back at once, with no request.
+- **A model that thinks before it answers** (a reasoning model with thinking on) puts no letter in its first token: the question falls back (`none of the most likely tokens is an option letter`). Turn thinking off on the server.
+- **More than 26 options** (a pipeline node with that many routes) are not asked: the route call runs.
+- **The threshold.** A small general model is less sure than a vendor's decision model, and renormalising over the letters makes a confidence look higher than the raw mass would. Measure it on your own traffic and keep the threshold high (the default 0.8 is a starting point).
+- `logprobsDecisionModel({ baseURL, model, fetch, apiKey?, headers?, name?, topLogprobs? })` is the same adapter on its own (exported), with a `fetch` of your choice; `logprobsDecisionPrompt(question)` is the text it sends.
 
 ## Images, PDFs, files and URLs in — and models that can't take them
 

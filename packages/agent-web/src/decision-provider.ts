@@ -1,39 +1,54 @@
+import type { Experimental_DecisionModel } from 'ai'
 import { decisionModelFromAiSdk, type IDecisionModel } from './decision.js'
+import { logprobsDecisionModel } from './decision-logprobs.js'
 import type { CredentialStore } from './secrets/store.js'
 import { createGuardedFetch, type IEgressPolicy } from './tools/egress.js'
 
 /**
- * `config.decisionModel` as a spec: a hosted decision API the agent calls itself, with the
- * user's key. The key is never written here: `credentialRef` names it in the agent's
- * `CredentialStore`. The request goes through the guarded fetch under `decisionEgressPolicy` -
- * it can reach that API's host and nothing else.
+ * `config.decisionModel` as a spec: a decision model the agent calls itself, with the user's key.
+ * The key is never written here: `credentialRef` names it in the agent's `CredentialStore`. The
+ * request goes through the guarded fetch under `decisionEgressPolicy` - it can reach that API's
+ * host and nothing else, POST only, no redirect.
  *
- * Only APIs that answer a page are listed. Google's Decisions API does (its preflight allows any
- * origin and the `x-goog-api-key` header). TypeSafe's own API refuses cross-origin calls
- * ("Disallowed CORS origin"): from a browser, reach Jev through a gateway of yours and pass an
- * `IDecisionModel` (see docs/capabilities.md).
+ * Only APIs that answer a page are built in (checked with a preflight, see docs/capabilities.md):
+ * Google's and OpenAI's Decisions APIs, OpenRouter's (Jev and the others it routes to), and an
+ * OpenAI-compatible server of yours that returns token logprobs. TypeSafe's own API refuses
+ * cross-origin calls ("Disallowed CORS origin"): reach Jev through OpenRouter, or a gateway of
+ * yours with an `IDecisionModel`. Anthropic is not offered: its decision model returns no
+ * probabilities for a choice, and the threshold needs one.
  */
 export interface IDecisionModelSpec {
-  /** 'google': the Gemini Decisions API, through the optional peer `@ai-sdk/google`. */
-  providerType: 'google'
-  /** e.g. 'gemini-decision-1'. */
+  /**
+   * 'google': the Gemini Decisions API (optional peer `@ai-sdk/google`). 'openai': OpenAI's
+   * Decisions API (`@ai-sdk/openai`). 'openrouter': OpenRouter's Decisions API
+   * (`@openrouter/ai-sdk-provider`). 'openai-compatible': a server of yours that returns
+   * `logprobs` (no package): the question is a lettered multiple choice cut to one token.
+   */
+  providerType: 'google' | 'openai' | 'openrouter' | 'openai-compatible'
+  /** e.g. 'gemini-decision-1', 'gpt-6-luna', 'typesafe/jev-1.13', or your server's model. */
   model: string
-  /** Where the API key is kept in the agent's `CredentialStore`. */
+  /** Where the API key is kept in the agent's `CredentialStore` (a local server needs none). */
   credentialRef?: string
-  /** Replaces the public endpoint (a gateway of yours that holds the key: `credentialRef` is then optional). */
+  /**
+   * Replaces the public endpoint (a gateway of yours that holds the key: `credentialRef` is then
+   * optional). Required for 'openai-compatible': the server's `/v1` base.
+   */
   baseURL?: string
   /** Extra request headers (e.g. a gateway's own). */
   headers?: Record<string, string>
-  /** Let the API itself be on a private / loopback address (a local gateway). Widens nothing else. */
+  /** Let the API itself be on a private / loopback address (a local server). Widens nothing else. */
   allowPrivateNetwork?: boolean
   /** The fetch under the guard (default `globalThis.fetch`). */
   fetch?: typeof fetch
 }
 
-export const DECISION_PROVIDERS = ['google'] as const
+export const DECISION_PROVIDERS = ['google', 'openai', 'openrouter', 'openai-compatible'] as const
 
-const DECISION_BASE_URL: Record<IDecisionModelSpec['providerType'], string> = {
+/** The public endpoints. 'openai-compatible' has none: its `baseURL` is the server's. */
+const DECISION_BASE_URL: Partial<Record<IDecisionModelSpec['providerType'], string>> = {
   google: 'https://generativelanguage.googleapis.com/v1beta',
+  openai: 'https://api.openai.com/v1',
+  openrouter: 'https://openrouter.ai/api/alpha',
 }
 
 /** An answer is a few hundred bytes; a megabyte is not an answer. */
@@ -43,6 +58,11 @@ export const DECISION_REQUEST_TIMEOUT_MS = 15_000
 
 export const decisionBaseUrl = (spec: IDecisionModelSpec): URL => {
   const raw = spec.baseURL ?? DECISION_BASE_URL[spec.providerType]
+  if (!raw) {
+    throw new Error(
+      `decisionModel: provider "${spec.providerType}" needs a baseURL (your server's /v1)`,
+    )
+  }
   let url: URL
   try {
     url = new URL(raw)
@@ -95,6 +115,11 @@ const validate = (spec: IDecisionModelSpec, credentials: CredentialStore | undef
   if (typeof spec.model !== 'string' || !spec.model) {
     throw new Error('decisionModel: `model` is required')
   }
+  if (spec.providerType === 'openai-compatible' && !spec.baseURL) {
+    throw new Error(
+      'decisionModel: provider "openai-compatible" needs a baseURL (your server\'s /v1)',
+    )
+  }
   decisionBaseUrl(spec)
   if (spec.credentialRef) {
     if (!credentials) {
@@ -131,25 +156,87 @@ export const resolveDecisionModel = async (
       `decisionModel: no API key found in the CredentialStore for credentialRef "${input.credentialRef}"`,
     )
   }
-  let google: typeof import('@ai-sdk/google')
-  try {
-    // A variable import with both bundler hints, as in providers/registry.ts: the optional peer
-    // is left to the runtime, so a host that never uses it builds without it.
-    const pkg = '@ai-sdk/google'
-    google = (await import(/* webpackIgnore: true */ /* @vite-ignore */ pkg)) as typeof google
-  } catch {
-    throw new Error(
-      'decisionModel: provider "google" needs the package "@ai-sdk/google". Add it to your app: npm install @ai-sdk/google',
+  const guarded = createGuardedFetch(decisionEgressPolicy(input)) as typeof fetch
+  const base = decisionBaseUrl(input).href.replace(/(?<!\/)\/+$/, '')
+  const name = `${input.providerType}:${input.model}`
+  if (input.providerType === 'openai-compatible') {
+    return logprobsDecisionModel({
+      baseURL: base,
+      model: input.model,
+      fetch: guarded,
+      ...(apiKey ? { apiKey } : {}),
+      ...(input.headers ? { headers: input.headers } : {}),
+      name,
+    })
+  }
+  // A gateway that holds the key is sent none of ours; the SDKs want a value all the same.
+  const key = apiKey ?? 'none'
+  const headers = input.headers ? { headers: input.headers } : {}
+  let model: Experimental_DecisionModel
+  if (input.providerType === 'google') {
+    const google = await loadPeer<typeof import('@ai-sdk/google')>('google', '@ai-sdk/google')
+    model = google
+      .createGoogleGenerativeAI({ baseURL: base, apiKey: key, ...headers, fetch: guarded })
+      .decisionModel(input.model)
+  } else if (input.providerType === 'openai') {
+    const openai = await loadPeer<typeof import('@ai-sdk/openai')>('openai', '@ai-sdk/openai')
+    model = openai
+      .createOpenAI({ baseURL: base, apiKey: key, ...headers, fetch: guarded })
+      .decisionModel(input.model)
+  } else {
+    const openrouter = await loadPeer<typeof import('@openrouter/ai-sdk-provider')>(
+      'openrouter',
+      '@openrouter/ai-sdk-provider',
+    )
+    model = openRouterDecisionModel(
+      openrouter.createOpenRouter({
+        apiKey: key,
+        decisionsBaseURL: base,
+        ...headers,
+        fetch: guarded,
+      }),
+      input.model,
     )
   }
-  const provider = google.createGoogleGenerativeAI({
-    baseURL: decisionBaseUrl(input).href.replace(/(?<!\/)\/+$/, ''),
-    // A gateway that holds the key is sent none of ours; the SDK wants a value all the same.
-    apiKey: apiKey ?? 'none',
-    ...(input.headers ? { headers: input.headers } : {}),
-    fetch: createGuardedFetch(decisionEgressPolicy(input)) as typeof fetch,
-  })
-  return decisionModelFromAiSdk(provider.decisionModel(input.model), {
-    name: `google:${input.model}`,
-  })
+  return decisionModelFromAiSdk(model, { name })
+}
+
+// A variable import with both bundler hints, as in providers/registry.ts: the optional peer is
+// left to the runtime, so a host that never uses it builds without it.
+const loadPeer = async <T>(provider: string, pkg: string): Promise<T> => {
+  try {
+    return (await import(/* webpackIgnore: true */ /* @vite-ignore */ pkg)) as T
+  } catch {
+    throw new Error(
+      `decisionModel: provider "${provider}" needs the package "${pkg}". Add it to your app: npm install ${pkg}`,
+    )
+  }
+}
+
+// OpenRouter's provider (3.x) offers its Decisions API as `evaluationModel` - the AI SDK's former
+// name of the same contract (`doEvaluate` is the deprecated `doDecide`). A later version that has
+// `decisionModel` is used as it is.
+const openRouterDecisionModel = (
+  provider: unknown,
+  modelId: string,
+): Experimental_DecisionModel => {
+  const p = provider as {
+    decisionModel?: (id: string) => Experimental_DecisionModel
+    evaluationModel: (id: string) => {
+      specificationVersion: 'v4'
+      provider: string
+      modelId: string
+      supportedQuestionTypes: readonly string[]
+      doEvaluate: (options: unknown) => PromiseLike<unknown>
+    }
+  }
+  if (typeof p.decisionModel === 'function') return p.decisionModel(modelId)
+  const m = p.evaluationModel(modelId)
+  return {
+    specificationVersion: m.specificationVersion,
+    provider: m.provider,
+    modelId: m.modelId,
+    supportedQuestionTypes: m.supportedQuestionTypes,
+    doDecide: (options: unknown) => m.doEvaluate(options),
+  } as unknown as Experimental_DecisionModel
 }

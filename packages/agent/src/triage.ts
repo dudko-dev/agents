@@ -7,6 +7,7 @@ import {
   type IDecisionOption,
   type IDecisionQuestion,
 } from './decision.ts'
+import { resolveDecisionModel } from './decision-provider.ts'
 import type { IAgentInternalContext } from './internal.ts'
 import { ORCHESTRATOR_TRIAGE_OPTION } from './orchestrator-shared.ts'
 import { stageModel } from './shared-limits.ts'
@@ -157,7 +158,7 @@ export const triageRun = async (
     history,
     ctx.toolCatalog.map((t) => t.name),
   )
-  const decider = ctx.config.decisionModel
+  const decider = resolveDecisionModel(ctx.config.decisionModel)
   if (decider && ctx.config.decision?.triage !== false) {
     const outcome = await askDecisionModel(
       decider,

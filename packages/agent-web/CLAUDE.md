@@ -282,7 +282,9 @@ behind every decision.
   `experimental_decide`). Imports only `ai`; a COPY of the server's `src/decision.ts`, byte for
   byte - change both (the server's `tests/decision.test.ts` compares them and tests the guard case
   by case). `src/decision-provider.ts` is this package's own: a spec of a hosted decision API a
-  page can call (`google` only: CORS decides, see docs/capabilities.md), the key from the
+  page can call (`google`, `openai`, `openrouter`, `openai-compatible`: CORS decides, see
+  docs/capabilities.md; `openai-compatible` is `src/decision-logprobs.ts`, a byte-for-byte copy of the
+  Node sibling's - a server of the user's read through token logprobs; `tests/decision-providers.test.ts`), the key from the
   `CredentialStore` (`credentialRef`; an inline `apiKey` is refused), the request through the
   guarded fetch under `decisionEgressPolicy` (the API's host only, POST, no redirect); the optional
   peer is imported with a variable specifier, like the registry's. Asked at two points:

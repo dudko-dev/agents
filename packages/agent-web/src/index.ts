@@ -466,6 +466,12 @@ export {
   DECISION_PROVIDERS,
 } from './decision-provider.js'
 export type { IDecisionModelSpec } from './decision-provider.js'
+export {
+  logprobsDecisionModel,
+  logprobsDecisionPrompt,
+  LOGPROBS_DECISION_LETTERS,
+} from './decision-logprobs.js'
+export type { ILogprobsDecisionOptions } from './decision-logprobs.js'
 export { createWebSearchTool, createSearchTools, searchEgressPolicy } from './tools/web-search.js'
 export type { ISearchConfig, IWebSearchOptions } from './tools/web-search.js'
 export {
