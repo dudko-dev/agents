@@ -1000,26 +1000,27 @@ export const ChatScreen = ({
   // core's `context.compacted` during that run). Kept for this page only.
   const runWin = picks ? runWindow(picks) : undefined
   const [runCtx, setRunCtx] = useState<Record<string, { window: number; compacted: boolean }>>({})
-  const compactionsAtStart = useRef(0)
-  const wasRunning = useRef(false)
+  // An answer seen pending on this page (its run ran here), with the compactions counted then.
+  const pendingSince = useRef(new Map<string, number>())
   useEffect(() => {
-    if (agent.isRunning && !wasRunning.current)
-      compactionsAtStart.current = agent.compactions.length
-    if (!agent.isRunning && wasRunning.current && runWin) {
-      const last = [...agent.messages].reverse().find((x) => x.role === 'assistant')
-      if (last)
-        setRunCtx((r) => ({
-          ...r,
-          [last.id]: {
-            window: runWin,
-            compacted: agent.compactions.length > compactionsAtStart.current,
-          },
-        }))
+    for (const m of agent.messages) {
+      if (m.role !== 'assistant') continue
+      if (m.pending) {
+        if (!pendingSince.current.has(m.id))
+          pendingSince.current.set(m.id, agent.compactions.length)
+        continue
+      }
+      const since = pendingSince.current.get(m.id)
+      if (since === undefined || !runWin) continue
+      pendingSince.current.delete(m.id)
+      setRunCtx((r) => ({
+        ...r,
+        [m.id]: { window: runWin, compacted: agent.compactions.length > since },
+      }))
     }
-    wasRunning.current = agent.isRunning
-    // Read at the run's start and end only.
+    // The window is read when the answer is done.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent.isRunning])
+  }, [agent.messages, agent.compactions.length])
   // A run's failed models, as the chat says them: "not available to this key" always; a refused
   // key or an empty balance per role only with several providers (with one, the run's own error
   // says it already, for the one provider there is).
