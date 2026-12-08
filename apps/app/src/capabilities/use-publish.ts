@@ -158,7 +158,9 @@ const useDeviceChatEntries = (on: boolean, version: string): DeviceChatEntry[] |
     const read = () =>
       void chat
         .load()
-        .then(async (m) => m.registryEntries(await m.downloadedModels(m.pageCaches())))
+        // Each with the window it REALLY runs with: recorded with the download, else the one this
+        // GPU would get it (never WebLLM's default 4,096).
+        .then((m) => m.registryEntriesHere(m.pageCaches()))
         .then((list) => !gone && setEntries(list))
         .catch(() => undefined)
     const idle = (globalThis as { requestIdleCallback?: (f: () => void) => number })

@@ -1,6 +1,12 @@
-import { recordedWindows } from './cache.ts'
-import { recordOf, windowFor } from './catalogue.ts'
+import { downloadedModels, recordedWindows } from './cache.ts'
+import { recordOf, registryEntries, windowFor } from './catalogue.ts'
 import { probeGpu, type GpuProbe } from './gpu.ts'
+
+/** The browser's GPU, as `probeGpu` reads it (an adapter asked; nothing downloaded). */
+const probeHere = (): Promise<GpuProbe> =>
+  probeGpu(
+    typeof navigator === 'undefined' ? undefined : (navigator as Parameters<typeof probeGpu>[0]),
+  )
 
 /**
  * The window each downloaded model chats with on this device: the one recorded with its download
@@ -13,10 +19,7 @@ import { probeGpu, type GpuProbe } from './gpu.ts'
 export const chosenWindows = async (
   ids: readonly string[],
   caches: Parameters<typeof recordedWindows>[0],
-  probe: () => Promise<GpuProbe> = () =>
-    probeGpu(
-      typeof navigator === 'undefined' ? undefined : (navigator as Parameters<typeof probeGpu>[0]),
-    ),
+  probe: () => Promise<GpuProbe> = probeHere,
 ): Promise<Map<string, number>> => {
   const out = await recordedWindows(caches).catch(() => new Map<string, number>())
   const missing = ids.filter((id) => !out.has(id) && recordOf(id))
@@ -37,4 +40,20 @@ export const windowOf = async (
 ): Promise<number> => {
   const windows = await chosenWindows([id], caches)
   return windows.get(id) ?? recordOf(id)?.window ?? 4096
+}
+
+/**
+ * The capability registry's entries for "Chat on this device" once it is set up, each with the
+ * window the app runs it with (`registryEntries`): the downloads with their recorded windows
+ * (`chosenWindows`), the others with the window this GPU would get them (`deviceChatWindow`). The
+ * GPU is asked ONCE here (the provider is set up: Settings asked it before the download already).
+ */
+export const registryEntriesHere = async (
+  caches: Parameters<typeof recordedWindows>[0],
+  probe: () => Promise<GpuProbe> = probeHere,
+): Promise<ReturnType<typeof registryEntries>> => {
+  const downloaded = await downloadedModels(caches)
+  const gpu = await probe().catch((): GpuProbe => ({ kind: 'no-webgpu' }))
+  const windows = await chosenWindows(downloaded, caches, async () => gpu)
+  return registryEntries(downloaded, windows, gpu.kind === 'ok' ? gpu.gpu : undefined)
 }

@@ -146,7 +146,11 @@ export interface DeviceChatEntry {
   /** WebLLM's model id. */
   id: string
   label: string
-  /** The window WebLLM loads it with. */
+  /**
+   * The window the app runs it with (`registryEntries`): recorded with its download, else the one
+   * this GPU would get it (`deviceChatWindow`), else the floor before the GPU is asked
+   * (`unprobedWindow`) - never WebLLM's default 4,096.
+   */
   window: number
   /** Its download. */
   bytes: number
@@ -248,7 +252,10 @@ const providerBackend = (
     isDefault: inputs.selected[capability] === id,
   }
   if (capability === 'chat' || capability === 'decisions') {
-    const over = inputs.overrides?.(provider, model.id)
+    // A model on this device runs with the window it was loaded with and prompted, whatever a
+    // stored fine setting says (`tuning.ts`' `canSetWindow` / `tuneModel` ignore both for it):
+    // the registry says what runs.
+    const over = isOnDeviceProvider(provider) ? undefined : inputs.overrides?.(provider, model.id)
     const window = over?.window ?? model.contextWindow
     backend.chat = {
       ...(window !== undefined ? { window } : {}),

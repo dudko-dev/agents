@@ -138,7 +138,13 @@ its own.
     (`markDownloaded`), read back by `chosenWindows` / `windowOf` (else chosen again from the
     GPU), sent with every `load` / `call`, and the worker loads only what `allowedWindow` allows
     (`appConfigFor`'s override; engine key `id@window`). `deviceChatWindow` / `deviceChatFit` are
-    the pure functions the capability registry reads. `watchModel` keeps the model's `config` (the
+    the pure functions the capability registry reads: its device-chat `chat.window` (`source:
+    'device'`) is the window the model RUNS with - a download's recorded one (`registryEntries`
+    with `chosenWindows`, through `registryEntriesHere`), one to download the window this GPU
+    would get it, and before the GPU is asked (the static short list, a probe that says nothing)
+    `unprobedWindow` / `UNPROBED_WINDOW_CAP`: `maxWindow` capped at the 8k floor - never WebLLM's
+    4,096 (`tests/registry-device-window.test.ts`). No fine setting changes a device model's
+    window or tool way in the registry (as `tuneModel`). `watchModel` keeps the model's `config` (the
     core's `webLLMContextWindow` reads it; without it the wrapper meant 4,096 again). A run whose
     window is ≤ `COMPACT_WINDOW` (16k) gets the compact instruction and no `learning`.
   - The model the core gets (`device-chat/model.ts`): a spec-v4 proxy whose `provider` is `web-llm`,
