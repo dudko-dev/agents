@@ -394,6 +394,13 @@ const el: Catalog = {
   'set.closeConfirm': 'Κλείσιμο χωρίς αποθήκευση; Όσα πληκτρολογήσατε στη φόρμα θα χαθούν.',
   'set.language': 'Γλώσσα',
   'set.languageAuto': 'Αυτόματα: {language}',
+  'set.appearance': 'Εμφάνιση',
+  'set.appearanceStandard': 'Τυπική',
+  'set.appearanceGlass': 'Γυαλί',
+  'set.appearancePaper': 'Χαρτί',
+  'set.appearanceContrast': 'Υψηλή αντίθεση',
+  'set.appearanceNote':
+    'Το γυαλί γίνεται συμπαγές από μόνο του όταν η συσκευή σας ζητά λιγότερη διαφάνεια ή περισσότερη αντίθεση.',
   'set.providers': 'Πάροχοι',
   'set.operator': 'Απαντά στη συνομιλία',
   'set.useForChat': 'Χρήση στη συνομιλία',

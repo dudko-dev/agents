@@ -394,6 +394,13 @@ const it: Catalog = {
   'set.closeConfirm': 'Chiudere senza salvare? Ciò che hai scritto nel modulo andrà perso.',
   'set.language': 'Lingua',
   'set.languageAuto': 'Automatica: {language}',
+  'set.appearance': 'Aspetto',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Vetro',
+  'set.appearancePaper': 'Carta',
+  'set.appearanceContrast': 'Contrasto elevato',
+  'set.appearanceNote':
+    'Il vetro diventa opaco da solo quando il dispositivo chiede meno trasparenza o più contrasto.',
   'set.providers': 'Fornitori',
   'set.operator': 'Risponde nella chat',
   'set.useForChat': 'Usa nella chat',

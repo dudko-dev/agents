@@ -386,6 +386,13 @@ const sq: Catalog = {
   'set.closeConfirm': 'Të mbyllet pa u ruajtur? Ajo që shkruat në formular do të humbasë.',
   'set.language': 'Gjuha',
   'set.languageAuto': 'Automatik: {language}',
+  'set.appearance': 'Pamja',
+  'set.appearanceStandard': 'Standarde',
+  'set.appearanceGlass': 'Xham',
+  'set.appearancePaper': 'Letër',
+  'set.appearanceContrast': 'Kontrast i lartë',
+  'set.appearanceNote':
+    'Xhami bëhet vetë i plotë kur pajisja juaj kërkon më pak tejdukshmëri ose më shumë kontrast.',
   'set.providers': 'Ofruesit',
   'set.operator': 'Përgjigjet në bisedë',
   'set.useForChat': 'Përdore në bisedë',

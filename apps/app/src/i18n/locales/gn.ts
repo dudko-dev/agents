@@ -384,6 +384,13 @@ const gn: Catalog = {
   'set.closeConfirm': '¿Emboty eñongatu’ỹre? Pe ehaíva formulario-pe okañýta.',
   'set.language': 'Ñe’ẽ',
   'set.languageAuto': 'Ijehegui: {language}',
+  'set.appearance': 'Jehecha',
+  'set.appearanceStandard': 'Ojepurúva',
+  'set.appearanceGlass': 'Vidrio',
+  'set.appearancePaper': 'Kuatia',
+  'set.appearanceContrast': 'Joavy tuicháva',
+  'set.appearanceNote':
+    "Vidrio oiko hũ ijeheguiete ne dispositivo ojerurúramo sa'ive hesakã térã hetave joavy.",
   'set.providers': 'Me’ẽhárakuéra',
   'set.operator': 'Ombohovái chat-pe',
   'set.useForChat': 'Eipuru chat-pe',

@@ -400,6 +400,13 @@ const fr: Catalog = {
     'Fermer sans enregistrer ? Ce que vous avez saisi dans le formulaire sera perdu.',
   'set.language': 'Langue',
   'set.languageAuto': 'Automatique : {language}',
+  'set.appearance': 'Apparence',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Verre',
+  'set.appearancePaper': 'Papier',
+  'set.appearanceContrast': 'Contraste élevé',
+  'set.appearanceNote':
+    'Le verre devient opaque de lui-même quand votre appareil demande moins de transparence ou plus de contraste.',
   'set.providers': 'Fournisseurs',
   'set.operator': 'Répond dans la discussion',
   'set.useForChat': 'Utiliser pour la discussion',

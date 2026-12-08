@@ -23,6 +23,7 @@ export * from './format.js'
 
 export * from './motion.js'
 export * from './skin.js'
+export * from './presets.js'
 
 // ── Models on this device: the catalogue's view, fit, totals, states ─────────
 export * from './device-models.js'

@@ -503,6 +503,26 @@ its surfaces - under `[data-awr-skin='<name>']`, light and dark:
 the element: set the tokens on it - `dd-agent-chat[skin='paper'] { --awr-bg: #fbf7ef; … }` (or
 `dd-agent-chat:state(skin-paper)`, the state it carries) - and they reach every part of the chat.
 
+## Presets
+
+A whole look in one value: `CHAT_PRESETS` - seven presets (`graphite`, `paper`, `liquid`, `frost`,
+`terminal`, `contrast`, `orchid`), each `{ id, name, mood, skin, theme, tokens }`: the scheme and
+skin to set on the chat and the `--awr-*` tokens that differ from the defaults, every text colour
+at WCAG AA over every surface it sits on. `chatPresetOf(id)` finds one; `chatPresetCss(preset,
+selector?)` writes it as one CSS rule (on `dd-agent-chat` by default; `.awr-chat[data-awr-theme]`
+for `<AgentChat>` or a front end of your own, after the chat's sheet). They are what the docs'
+configurator and the "Presets" of [Styling the chat](docs/styling.md) show.
+
+```ts
+import { chatPresetCss, chatPresetOf } from '@dudko.dev/agent-web-ui'
+
+const paper = chatPresetOf('paper')!
+const style = document.createElement('style')
+style.textContent = chatPresetCss(paper, '.awr-chat[data-awr-theme]')
+document.head.append(style)
+// <AgentChat theme={paper.theme} skin={paper.skin} />
+```
+
 ## Labels
 
 `defaultLabels` is every string the chat shows; counted phrases are functions so that languages

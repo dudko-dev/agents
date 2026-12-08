@@ -1587,6 +1587,21 @@ its own.
   package's `tests/markdown.test.ts`); the app keeps its look (`.app .md` in `app.css`, which wins
   over the package's `:where(.awr-md)` rules) and its e2e (`jitter`, `workspace-links`, …). A change
   to the renderer is a change to those packages, made there.
+- `src/ui/appearance.ts` — Settings → App and data → Appearance (`settings.appearance`, added
+  without a version: absent or unknown = `standard`): `standard` (nothing changes), `glass`
+  (`data-appearance` on `<html>`, `app.css`' "Appearance" section - the FRAME only: the service
+  bar's surface (never its box: `e2e/service-bar.spec.ts`), the composer, side panels, the screens'
+  header, dialogs, menus, through the ui package's `glass` skin with the app's palette; answers,
+  the activity box and cards stay SOLID; a static fixed ambient layer, no motion; solid under
+  `@supports not backdrop-filter`, `prefers-reduced-transparency`, `prefers-contrast: more`,
+  `forced-colors`), `paper` / `contrast` (the ui package's `CHAT_PRESETS`, never copied: their
+  tokens on the chat, the app's `--c-*` derived by `appTokensOf`, one `<style id="app-appearance">`).
+  Applied at boot (`main.tsx`) and on every change, another tab's too (`App.tsx`); `useAppearance`
+  gives the chat its `theme` / `skin`. Every text of every look at WCAG AA: `tests/appearance.test.ts`
+  computes it (Glass: over every part of the field and the surfaces that scroll under a pane; the
+  strong pane over white and black too). `e2e/appearance.spec.ts` (`APPEARANCE_RENDERS=<dir>`,
+  `APPEARANCE_PERF=1` - frame times of Standard and Glass, CPU 4x, 390 px: no measurable cost at
+  18 px blur, measured 2026-12-08). The static shell in `index.html` stays the standard look.
 - `src/zod-config.ts` — zod `jitless` (its `new Function` probe is a CSP violation), imported first
   wherever zod comes in.
 - `src/knowledge/` — the search over the person's files and chats (see Principles).

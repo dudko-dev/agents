@@ -397,6 +397,13 @@ const de: Catalog = {
   'set.closeConfirm': 'Ohne Speichern schließen? Ihre Eingaben im Formular gehen verloren.',
   'set.language': 'Sprache',
   'set.languageAuto': 'Automatisch: {language}',
+  'set.appearance': 'Darstellung',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Glas',
+  'set.appearancePaper': 'Papier',
+  'set.appearanceContrast': 'Hoher Kontrast',
+  'set.appearanceNote':
+    'Glas wird von selbst deckend, wenn dein Gerät weniger Transparenz oder mehr Kontrast verlangt.',
   'set.providers': 'Anbieter',
   'set.operator': 'Antwortet im Chat',
   'set.useForChat': 'Im Chat verwenden',

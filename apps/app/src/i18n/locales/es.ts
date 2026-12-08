@@ -397,6 +397,13 @@ const es: Catalog = {
   'set.closeConfirm': '¿Cerrar sin guardar? Lo que has escrito en el formulario se perderá.',
   'set.language': 'Idioma',
   'set.languageAuto': 'Automático: {language}',
+  'set.appearance': 'Apariencia',
+  'set.appearanceStandard': 'Estándar',
+  'set.appearanceGlass': 'Cristal',
+  'set.appearancePaper': 'Papel',
+  'set.appearanceContrast': 'Alto contraste',
+  'set.appearanceNote':
+    'El cristal se vuelve opaco por sí solo cuando tu dispositivo pide menos transparencia o más contraste.',
   'set.providers': 'Proveedores',
   'set.operator': 'Responde en el chat',
   'set.useForChat': 'Usar en el chat',

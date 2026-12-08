@@ -390,6 +390,13 @@ const nl: Catalog = {
     'Sluiten zonder op te slaan? Wat je in het formulier hebt getypt, gaat verloren.',
   'set.language': 'Taal',
   'set.languageAuto': 'Automatisch: {language}',
+  'set.appearance': 'Weergave',
+  'set.appearanceStandard': 'Standaard',
+  'set.appearanceGlass': 'Glas',
+  'set.appearancePaper': 'Papier',
+  'set.appearanceContrast': 'Hoog contrast',
+  'set.appearanceNote':
+    'Glas wordt vanzelf dekkend als je apparaat om minder transparantie of meer contrast vraagt.',
   'set.providers': 'Aanbieders',
   'set.operator': 'Antwoordt in de chat',
   'set.useForChat': 'Gebruiken in de chat',

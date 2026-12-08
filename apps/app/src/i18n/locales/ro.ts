@@ -394,6 +394,13 @@ const ro: Catalog = {
   'set.closeConfirm': 'Închideți fără a salva? Ce ați scris în formular se va pierde.',
   'set.language': 'Limbă',
   'set.languageAuto': 'Automat: {language}',
+  'set.appearance': 'Aspect',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Sticlă',
+  'set.appearancePaper': 'Hârtie',
+  'set.appearanceContrast': 'Contrast ridicat',
+  'set.appearanceNote':
+    'Sticla devine opacă de la sine când dispozitivul cere mai puțină transparență sau mai mult contrast.',
   'set.providers': 'Furnizori',
   'set.operator': 'Răspunde în conversație',
   'set.useForChat': 'Folosiți în conversație',

@@ -391,6 +391,13 @@ const sk: Catalog = {
   'set.closeConfirm': 'Zavrieť bez uloženia? To, čo ste zadali do formulára, sa stratí.',
   'set.language': 'Jazyk',
   'set.languageAuto': 'Automaticky: {language}',
+  'set.appearance': 'Vzhľad',
+  'set.appearanceStandard': 'Štandardný',
+  'set.appearanceGlass': 'Sklo',
+  'set.appearancePaper': 'Papier',
+  'set.appearanceContrast': 'Vysoký kontrast',
+  'set.appearanceNote':
+    'Sklo sa samo zmení na plné, keď zariadenie žiada menej priehľadnosti alebo vyšší kontrast.',
   'set.providers': 'Poskytovatelia',
   'set.operator': 'Odpovedá v chate',
   'set.useForChat': 'Použiť v chate',

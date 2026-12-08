@@ -389,6 +389,13 @@ const sv: Catalog = {
   'set.closeConfirm': 'Stänga utan att spara? Det du har skrivit i formuläret går förlorat.',
   'set.language': 'Språk',
   'set.languageAuto': 'Automatiskt: {language}',
+  'set.appearance': 'Utseende',
+  'set.appearanceStandard': 'Standard',
+  'set.appearanceGlass': 'Glas',
+  'set.appearancePaper': 'Papper',
+  'set.appearanceContrast': 'Hög kontrast',
+  'set.appearanceNote':
+    'Glas blir helt av sig självt när din enhet ber om mindre genomskinlighet eller mer kontrast.',
   'set.providers': 'Leverantörer',
   'set.operator': 'Svarar i chatten',
   'set.useForChat': 'Använd i chatten',

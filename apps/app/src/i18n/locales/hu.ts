@@ -391,6 +391,13 @@ const hu: Catalog = {
   'set.closeConfirm': 'Bezárja mentés nélkül? Az űrlapba beírt adatok elvesznek.',
   'set.language': 'Nyelv',
   'set.languageAuto': 'Automatikus: {language}',
+  'set.appearance': 'Megjelenés',
+  'set.appearanceStandard': 'Alapértelmezett',
+  'set.appearanceGlass': 'Üveg',
+  'set.appearancePaper': 'Papír',
+  'set.appearanceContrast': 'Nagy kontraszt',
+  'set.appearanceNote':
+    'Az üveg magától tömörré válik, ha az eszközöd kevesebb átlátszóságot vagy nagyobb kontrasztot kér.',
   'set.providers': 'Szolgáltatók',
   'set.operator': 'Ez válaszol a csevegésben',
   'set.useForChat': 'Használat a csevegésben',

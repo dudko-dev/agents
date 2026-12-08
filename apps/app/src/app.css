@@ -21,6 +21,11 @@
   --c-danger: #f87171;
   --c-focus: #8fd0f7;
   --c-code-bg: #080c15;
+  /* A button under the pointer, the service bar's pill, a dialog's scrim, the select's arrow:
+     tokens so a look (Settings → Appearance, src/ui/appearance.ts) can draw them its way. */
+  --c-hover: #172033;
+  --c-bar-bg: rgb(11 16 26 / 0.72);
+  --c-scrim: rgb(2 4 9 / 0.72);
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --radius-sm: 6px;
@@ -264,7 +269,7 @@ h1 {
   padding: 0 8px 0 var(--svc-bar-pad);
   border: 1px solid var(--c-border-strong);
   border-radius: var(--radius-pill);
-  background: rgb(11 16 26 / 0.72);
+  background: var(--c-bar-bg);
   backdrop-filter: blur(14px);
 }
 .page__bar {
@@ -439,7 +444,7 @@ h1 {
 }
 
 .btn:hover:not(:disabled) {
-  background: #172033;
+  background: var(--c-hover);
 }
 
 .btn:disabled {
@@ -1797,7 +1802,7 @@ h1 {
   overscroll-behavior: contain;
 }
 .dialog::backdrop {
-  background: rgb(2 4 9 / 0.72);
+  background: var(--c-scrim);
 }
 .dialog__head {
   position: sticky;
@@ -1992,4 +1997,273 @@ h1 {
 }
 .app-intro li + li {
   margin-top: 6px;
+}
+
+/* ── Appearance (Settings → App and data; src/ui/appearance.ts) ─────────────
+ * Standard is everything above, untouched. Paper and High contrast are the chat's presets, their
+ * tokens written by appearance.ts. Glass is below: the app's own palette, the FRAME translucent -
+ * the service bar, the composer, the side panels, the settings' header, dialogs and menus - over
+ * a static ambient field; the transcript's surfaces (answers, the activity box, consent and
+ * question cards) stay solid, so text that is read stays on a solid ground. The chat's frame is
+ * the ui package's `glass` skin (`<AgentChat skin="glass">`) with this palette; the app's own
+ * parts are drawn here with the same values. Nothing moves: no animated blur, no transition.
+ * One layer of blur where layers meet (the skin's rule; the app's parts never nest). */
+:root[data-appearance='glass'] {
+  /* The ambient field behind the frame: the accent's blue, a violet and a teal on the page's
+     near-black, three static gradients - drawn once (a fixed layer), never repainted by a scroll. */
+  --g-ambient:
+    radial-gradient(80% 60% at 10% 0%, rgb(47 159 224 / 0.46), transparent 70%),
+    radial-gradient(65% 55% at 100% 24%, rgb(124 92 255 / 0.38), transparent 72%),
+    radial-gradient(90% 60% at 58% 106%, rgb(20 184 166 / 0.3), transparent 72%), var(--c-bg);
+  /* The panes: a frosted navy, 70 % over the field (the service bar, the composer: what scrolls
+     under them is the app's own surfaces), 88 % where anything may lie under them (side panels
+     over the transcript, the settings' header, dialogs) - tests/appearance.test.ts holds every
+     text on both at WCAG AA. */
+  --g-fill: rgb(18 26 43 / 0.7);
+  --g-fill-strong: rgb(13 19 32 / 0.88);
+  --g-solid: #111a2b;
+  --g-edge: rgb(255 255 255 / 0.14);
+  --g-highlight: rgb(255 255 255 / 0.22);
+  --g-depth: 0 12px 32px rgb(0 0 0 / 0.34), 0 1px 2px rgb(0 0 0 / 0.3);
+  --g-blur: 18px;
+  --g-filter: blur(var(--g-blur)) saturate(160%);
+  --c-bar-bg: var(--g-fill);
+  --c-scrim: rgb(2 4 9 / 0.5);
+  /* Muted text a step brighter: it sits on panes that let colour through. */
+  --c-text-muted: #b4bfd0;
+  --c-danger: #fca5a5;
+}
+:root[data-appearance='glass'] body {
+  background: var(--c-bg);
+}
+:root[data-appearance='glass'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--g-ambient);
+  pointer-events: none;
+}
+/* The pages lie on the field (their own background would hide it). */
+:root[data-appearance='glass'] :is(.page, .settings) {
+  background: transparent;
+}
+
+/* The chat: the skin's palette from the app's tokens. The answer's bubble is SOLID in every case
+   (`--awr-glass-assistant` = its solid), and the chat paints no backdrop of its own: the field
+   behind it is the page's fixed layer. */
+:root[data-appearance='glass'] :is(.app .awr-chat, .awr-theme) {
+  --awr-glass-fg: var(--c-text);
+  --awr-glass-muted: var(--c-text-muted);
+  --awr-glass-accent: var(--c-accent);
+  --awr-glass-accent-fg: var(--c-on-accent);
+  --awr-glass-danger: var(--c-danger);
+  --awr-glass-danger-fg: var(--c-bg);
+  --awr-glass-warn: var(--c-warn);
+  --awr-glass-ok: var(--c-ok);
+  --awr-glass-fill: var(--g-fill);
+  --awr-glass-fill-strong: var(--g-fill-strong);
+  --awr-glass-solid: var(--g-solid);
+  --awr-glass-subtle: rgb(255 255 255 / 0.06);
+  --awr-glass-subtle-solid: #151c2b;
+  --awr-glass-assistant: var(--c-surface-2);
+  --awr-glass-assistant-solid: var(--c-surface-2);
+  --awr-glass-canvas: var(--c-bg);
+  --awr-glass-line: rgb(255 255 255 / 0.09);
+  --awr-glass-line-strong: #d1d5db;
+  --awr-glass-highlight: var(--g-highlight);
+  --awr-glass-edge: var(--g-edge);
+  --awr-glass-depth: var(--g-depth);
+  --awr-glass-shade: rgb(0 0 0 / 0.45);
+  --awr-glass-blur: var(--g-blur);
+  --awr-glass-saturate: 160%;
+  --awr-glass-backdrop: transparent;
+  --awr-radius: var(--radius-md);
+}
+/* Text that is read stays on solid ground: the activity box, consent, question and form cards in
+   the transcript are the app's surface, not glass (and a blurred card scrolling under the finger
+   would cost a phone a frame). */
+:root[data-appearance='glass']
+  .app
+  .awr-chat
+  :is(.awr-activity, .awr-approval, .awr-question, .awr-elicit) {
+  background: var(--c-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: inset 0 0 0 1px var(--c-border);
+}
+/* A side panel that lies OVER the transcript (a phone): the stronger fill - text under it. */
+:root[data-appearance='glass'] .app .awr-chat--narrow > :is(.awr-chat__sidebar, .awr-chat__files) {
+  background: var(--awr-glass-surface-strong);
+}
+/* The service bar: only its surface changes - the same box, border width and radius. The chat's
+   bar takes the skin's layer (`::before`); the pages' bar is drawn here. */
+:root[data-appearance='glass'] .app .awr-chat__header {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--g-edge);
+  box-shadow: var(--g-depth);
+}
+:root[data-appearance='glass'] .app .awr-chat__header::before {
+  /* The pill: the skin gives a header at the chat's corner the chat's inner radius instead. */
+  border-radius: inherit;
+}
+:root[data-appearance='glass'] .page__bar {
+  background: var(--g-fill);
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter);
+  border-color: var(--g-edge);
+  box-shadow:
+    inset 0 1px 0 var(--g-highlight),
+    var(--g-depth);
+}
+/* The screens' sticky header and Settings' sticky tabs: content scrolls under them. */
+:root[data-appearance='glass'] .screenhead {
+  background: var(--g-fill-strong);
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter);
+  border-bottom-color: var(--g-edge);
+}
+@media (min-width: 48rem) and (min-height: 36rem) {
+  :root[data-appearance='glass'] .page--screen .settings > .tabs {
+    background: transparent;
+  }
+}
+/* Cards of the screens (providers, models, settings' rows): a quiet pane on the field. */
+:root[data-appearance='glass'] :is(.card, .prow, .provider, .tier) {
+  background: rgb(14 20 34 / 0.72);
+  border-color: var(--g-edge);
+}
+/* Dialogs (backup, restore, delete everything) and their scrim. */
+:root[data-appearance='glass'] .dialog {
+  background: var(--g-fill-strong);
+  -webkit-backdrop-filter: var(--g-filter);
+  backdrop-filter: var(--g-filter);
+  border-color: var(--g-edge);
+  box-shadow:
+    inset 0 1px 0 var(--g-highlight),
+    var(--g-depth);
+}
+:root[data-appearance='glass'] .dialog__head {
+  background: transparent;
+}
+
+/* The fallbacks: solid surfaces, no blur, no field - where the browser has no backdrop-filter,
+   where the device asks for less transparency or more contrast, and in forced colours. The chat's
+   own surfaces follow the skin's fallbacks (`--awr-glass-surface` → `--awr-glass-solid`). */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root[data-appearance='glass'] {
+    --g-fill: var(--g-solid);
+    --g-fill-strong: var(--g-solid);
+    --g-filter: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  :root[data-appearance='glass'] {
+    --g-fill: var(--g-solid);
+    --g-fill-strong: var(--g-solid);
+    --g-filter: none;
+    --c-scrim: rgb(2 4 9 / 0.72);
+  }
+  :root[data-appearance='glass'] body::before {
+    display: none;
+  }
+  :root[data-appearance='glass'] :is(.card, .prow, .provider, .tier) {
+    background: var(--c-surface);
+  }
+}
+@media (prefers-contrast: more) {
+  :root[data-appearance='glass'] {
+    --g-edge: var(--c-border-strong);
+  }
+}
+
+/* Settings → Appearance: a card per look, with a small picture of it. */
+.looks__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.look {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'chip chip'
+    'radio name';
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-md);
+  background: var(--c-surface);
+  cursor: pointer;
+}
+.look:has(input:checked) {
+  border-color: var(--c-accent);
+  box-shadow: inset 0 0 0 1px var(--c-accent);
+}
+.look input {
+  grid-area: radio;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--c-accent);
+}
+.look__chip {
+  grid-area: chip;
+}
+.look__name {
+  grid-area: name;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+/* The picture: the look's page, its service bar, an answer, a line of text and the accent. */
+.look__chip {
+  position: relative;
+  display: block;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--look-bg);
+  box-shadow: inset 0 0 0 1px rgb(127 127 127 / 0.35);
+}
+.look__chip i {
+  position: absolute;
+  display: block;
+}
+.look__bar {
+  inset: 6px 6px auto 6px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--look-bar);
+}
+.look__chip--glass .look__bar {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.3),
+    inset 0 0 0 1px rgb(255 255 255 / 0.18);
+}
+.look__chip--contrast .look__bar {
+  box-shadow: inset 0 0 0 1px var(--look-text);
+}
+.look__bubble {
+  inset: 22px 18px 8px 6px;
+  border-radius: 6px;
+  background: var(--look-bubble);
+}
+.look__line {
+  inset: 29px 36px auto 12px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--look-text);
+  opacity: 0.85;
+}
+.look__dot {
+  inset: auto 6px 8px auto;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--look-accent);
 }

@@ -79,6 +79,17 @@ export type ReadAloudEngine = (typeof READ_ALOUD_ENGINES)[number]
 export const MODEL_ENGINES = ['provider', 'device'] as const
 export type ModelEngine = (typeof MODEL_ENGINES)[number]
 
+/**
+ * How the app looks (Settings → App and data → Appearance): `standard` - the site's dark look, as
+ * it always was (the default); `glass` - the same palette with translucent frosted surfaces on the
+ * app's frame (the header, the composer, the side panels, sheets, dialogs and menus) over a soft
+ * static backdrop, the answers on solid surfaces; `paper` and `contrast` - two of the chat's
+ * presets (`@dudko.dev/agent-web-ui`'s `CHAT_PRESETS`), light, on the whole app. `ui/appearance.ts`
+ * applies it.
+ */
+export const APPEARANCES = ['standard', 'glass', 'paper', 'contrast'] as const
+export type Appearance = (typeof APPEARANCES)[number]
+
 /** The version of the stored settings; `migrateSettings` brings any earlier one up to it. */
 export const SETTINGS_VERSION = 5
 
@@ -258,6 +269,12 @@ export interface AppSettings {
    * is turned on again.
    */
   semanticOff?: SemanticOff
+  /**
+   * How the app looks (`APPEARANCES`). Added without a version: a record without it - every
+   * record before it - reads as `standard`, today's look; so does anything this version does not
+   * know (a newer app's look, a string from a hand-edited backup).
+   */
+  appearance: Appearance
 }
 
 export type SemanticOff =
@@ -291,6 +308,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   localSearch: true,
   semanticSearch: false,
   semanticEngine: 'provider',
+  appearance: 'standard',
 }
 
 const KEY = storageKey(SHARED_KEYS.settings)
@@ -526,6 +544,7 @@ export const parseSettings = (raw: string | null): AppSettings => {
       ? (value.voiceApi as VoiceApi)
       : 'vllm',
     servers: parseServers(value.servers),
+    appearance: appearanceOf(value.appearance),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,
@@ -534,6 +553,10 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : [],
   }
 }
+
+/** A stored look, checked: one of `APPEARANCES`, anything else `standard`. */
+export const appearanceOf = (value: unknown): Appearance =>
+  APPEARANCES.includes(value as Appearance) ? (value as Appearance) : 'standard'
 
 export const readSettings = (): AppSettings => {
   let settings: AppSettings

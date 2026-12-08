@@ -395,6 +395,13 @@ const ptBR: Catalog = {
   'set.closeConfirm': 'Fechar sem salvar? O que você digitou no formulário será perdido.',
   'set.language': 'Idioma',
   'set.languageAuto': 'Automático: {language}',
+  'set.appearance': 'Aparência',
+  'set.appearanceStandard': 'Padrão',
+  'set.appearanceGlass': 'Vidro',
+  'set.appearancePaper': 'Papel',
+  'set.appearanceContrast': 'Alto contraste',
+  'set.appearanceNote':
+    'O vidro fica opaco sozinho quando o dispositivo pede menos transparência ou mais contraste.',
   'set.providers': 'Provedores',
   'set.operator': 'Responde no chat',
   'set.useForChat': 'Usar no chat',

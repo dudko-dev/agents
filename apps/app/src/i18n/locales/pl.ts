@@ -393,6 +393,13 @@ const pl: Catalog = {
   'set.closeConfirm': 'Zamknąć bez zapisywania? To, co wpisano w formularzu, zostanie utracone.',
   'set.language': 'Język',
   'set.languageAuto': 'Automatycznie: {language}',
+  'set.appearance': 'Wygląd',
+  'set.appearanceStandard': 'Standardowy',
+  'set.appearanceGlass': 'Szkło',
+  'set.appearancePaper': 'Papier',
+  'set.appearanceContrast': 'Wysoki kontrast',
+  'set.appearanceNote':
+    'Szkło samo staje się pełne, gdy urządzenie prosi o mniej przezroczystości lub większy kontrast.',
   'set.providers': 'Dostawcy',
   'set.operator': 'Odpowiada w czacie',
   'set.useForChat': 'Użyj w czacie',

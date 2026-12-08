@@ -152,6 +152,11 @@ every name it exported before (its `tests/exports.test.ts` pins the list).
   over every part of the skin's own backdrop, the main surface's maximum opacity, the fallbacks, one layer of blur, never a
   `backdrop-filter` on the header / message box themselves - they hold fixed menus) each with a
   mutation check; the React package's `e2e/skin.spec.ts`, the element's `e2e/skin.spec.ts`.
+- `src/presets.ts` — the chat's presets (`CHAT_PRESETS`, `chatPresetOf`, `chatPresetCss`): pure
+  data, the ONE copy - the docs' configurator (`apps/site/src/scripts/configurator/presets.ts`
+  re-exports them; its `tests/configurator-presets.test.ts` computes every contrast and holds
+  `docs/styling.md`'s "Presets" equal) and the app's Settings → Appearance (Paper, High contrast)
+  read them. `tests/presets.test.ts`.
 - `src/device-models.ts` — "Models on this device"'s pure half: `deviceModelsView` (rows, what each
   offers - one download at a time, nothing offered for `too-big` / `unsupported`, an unread device
   `unknown` -, the totals, the 5 GB warning `DEVICE_MODELS_WARN_BYTES` = 5 GiB), `deviceModelConsent`

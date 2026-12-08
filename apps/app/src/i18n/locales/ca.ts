@@ -396,6 +396,13 @@ const ca: Catalog = {
   'set.closeConfirm': 'Vols tancar sense desar? El que has escrit al formulari es perdrà.',
   'set.language': 'Llengua',
   'set.languageAuto': 'Automàtica: {language}',
+  'set.appearance': 'Aparença',
+  'set.appearanceStandard': 'Estàndard',
+  'set.appearanceGlass': 'Vidre',
+  'set.appearancePaper': 'Paper',
+  'set.appearanceContrast': 'Contrast alt',
+  'set.appearanceNote':
+    'El vidre es torna opac tot sol quan el dispositiu demana menys transparència o més contrast.',
   'set.providers': 'Proveïdors',
   'set.operator': 'Respon al xat',
   'set.useForChat': 'Fes-lo servir al xat',

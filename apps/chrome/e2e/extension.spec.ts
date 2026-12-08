@@ -267,6 +267,34 @@ test('Settings → Browser: the DevTools switch, what is shared, the microphone 
   )
 })
 
+test('Settings → App and data → Appearance works in the panel: Glass on the frame, kept across a reload', async () => {
+  await scripted(ext, () => ({ text: 'Hello.' }))
+  const panel = await openPanel(ext)
+  await openSettings(panel, 'App and data')
+  await panel.getByTestId('appearance').getByRole('radio', { name: 'Glass' }).check()
+  await render(panel, 'settings-appearance')
+  await panel.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(panel.locator('html')).toHaveAttribute('data-appearance', 'glass')
+  await expect(chatOf(panel)).toHaveAttribute('data-awr-skin', 'glass')
+  const blur = () =>
+    panel
+      .locator('.awr-chat__header')
+      .evaluate((el) => getComputedStyle(el, '::before').backdropFilter)
+  expect(await blur()).toContain('blur(')
+  // The extension's own storage keeps it: a reload of the panel opens in Glass.
+  await panel.reload()
+  await expect(panel.getByRole('textbox', { name: 'Message' })).toBeVisible()
+  await expect(panel.locator('html')).toHaveAttribute('data-appearance', 'glass')
+  // Paper: the chat's preset, light, in the panel too.
+  await openSettings(panel, 'App and data')
+  await panel.getByTestId('appearance').getByRole('radio', { name: 'Paper' }).check()
+  await panel.getByRole('button', { name: 'Back to the chat' }).click()
+  await expect(chatOf(panel)).toHaveAttribute('data-awr-theme', 'light')
+  expect(await panel.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+    'rgb(251, 247, 239)',
+  )
+})
+
 test('a follow-up keeps the conversation and its tools: the second turn is planned with the first one and the browser’s catalogue', async () => {
   await openTab(ext, site.url(`a?title=${encodeURIComponent('Recipes - Soup')}`))
   const calls = await scripted(
