@@ -6,54 +6,83 @@
  * these models without the device-chat chunk (`index.ts`: the catalogue, the worker's client, the
  * model) ever loading (`e2e/device-chat.spec.ts`, `e2e/registry-media.spec.ts`).
  *
- * Held EQUAL to the catalogue (`catalogue.ts`' `registryEntries([])` and `catalogue-data.ts`' `vram`)
- * by `tests/capability-routing.test.ts`: change both, or that test fails.
+ * Held EQUAL to the catalogue (`catalogue.ts`' `registryEntries([])`, `catalogue-data.ts`' `vram`
+ * and `maxWindow`, `AGENT_MIN_WINDOW`) by `tests/capability-routing.test.ts`: change both, or that
+ * test fails.
  */
 
 export interface DeviceChatListed {
   /** WebLLM's model id (the 16-bit build of the short list). */
   id: string
   label: string
-  /** The window WebLLM loads it with (as the catalogue's `registryEntries` says). */
-  window: number
+  /** The largest window the model itself takes (the catalogue's `maxWindow`). */
+  maxWindow: number
   /** Its download, in bytes. */
   bytes: number
   /** The graphics memory it needs, in MB (WebLLM's `vram_required_MB`). */
   vramMB: number
 }
 
+/**
+ * The window a short-listed model is listed with here, where the graphics chip is not asked yet
+ * (no adapter: this list must not request one): its own `maxWindow` capped at the catalogue's
+ * `AGENT_MIN_WINDOW` (8k) - the smallest of the windows the app loads a chat model with
+ * (8k / 16k / 32k by its KV cache and the GPU's memory, `windowFor`), so the one every device that
+ * can chat with it at all gets. Not the most it could get (32k): the registry would promise a
+ * window a smaller GPU does not load, and a long chat would go whole to it. Not WebLLM's default
+ * 4,096: the app never loads a chat model with it. The real window is chosen in Settings, with the
+ * adapter, before the download (`deviceChatWindow`), and recorded with it.
+ */
+export const UNPROBED_WINDOW_CAP = 8192
+
 export const DEVICE_CHAT_SHORTLIST: readonly DeviceChatListed[] = [
-  { id: 'Qwen3-4B-q4f16_1-MLC', label: 'Qwen3 4B', window: 4096, bytes: 2262920192, vramMB: 3432 },
+  {
+    id: 'Qwen3-4B-q4f16_1-MLC',
+    label: 'Qwen3 4B',
+    maxWindow: 40960,
+    bytes: 2262920192,
+    vramMB: 3432,
+  },
   {
     id: 'Phi-4-mini-instruct-q4f16_1-MLC',
     label: 'Phi 4 mini Instruct',
-    window: 4096,
+    maxWindow: 131072,
     bytes: 2158049280,
     vramMB: 3438,
   },
   {
     id: 'Qwen3.5-4B-q4f16_1-MLC',
     label: 'Qwen3.5 4B',
-    window: 4096,
+    maxWindow: 262144,
     bytes: 2367117312,
     vramMB: 3868,
   },
   {
     id: 'Llama-3.1-8B-Instruct-q4f16_1-MLC',
     label: 'Llama 3.1 8B Instruct',
-    window: 4096,
+    maxWindow: 131072,
     bytes: 4517404672,
     vramMB: 5001,
   },
-  { id: 'Qwen3-8B-q4f16_1-MLC', label: 'Qwen3 8B', window: 4096, bytes: 4607731712, vramMB: 5696 },
+  {
+    id: 'Qwen3-8B-q4f16_1-MLC',
+    label: 'Qwen3 8B',
+    maxWindow: 40960,
+    bytes: 4607731712,
+    vramMB: 5696,
+  },
   {
     id: 'Qwen3.5-9B-q4f16_1-MLC',
     label: 'Qwen3.5 9B',
-    window: 4096,
+    maxWindow: 262144,
     bytes: 5038040064,
     vramMB: 6433,
   },
 ]
+
+/** The window a short-listed model is listed with before the GPU is asked (`UNPROBED_WINDOW_CAP`). */
+export const listedWindow = (m: DeviceChatListed): number =>
+  Math.min(m.maxWindow, UNPROBED_WINDOW_CAP)
 
 /** What the page knows without asking the graphics chip anything (a LAZY check: no adapter). */
 export interface QuickAbility {
@@ -100,7 +129,7 @@ export const shortlistEntries = (
     return {
       id: m.id,
       label: m.label,
-      window: m.window,
+      window: listedWindow(m),
       bytes: m.bytes,
       downloaded: false as const,
       ...(why ? { unavailable: why } : {}),

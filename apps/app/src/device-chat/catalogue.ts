@@ -510,23 +510,49 @@ export const deviceChatFit = (modelId: string, device: GpuInfo): Fit | 'unknown-
 }
 
 /**
+ * The window a model of the catalogue is listed with BEFORE the graphics chip is asked (no
+ * adapter: the static short list - `shortlist.ts`' `UNPROBED_WINDOW_CAP`, held equal to this - and
+ * a probe that said nothing): the model's own largest window (`maxWindow`) capped at
+ * `AGENT_MIN_WINDOW` (8k), the floor of `WINDOW_STEPS` - the window every device that can chat
+ * with it at all gets. Never WebLLM's default 4,096 (under the agent's fixed prompt, #356) and
+ * never more than the smallest device would load: a window the registry overstated would let a
+ * long chat go whole to a model that loads less. The real one (up to 32k) is chosen with the
+ * adapter before the download (`windowFor`) and recorded with it.
+ */
+export const unprobedWindow = (record: CatalogueRecord): number =>
+  Math.min(record.maxWindow, AGENT_MIN_WINDOW)
+
+/**
  * The capability registry's entries for "Chat on this device" (`capabilities/registry.ts`'
  * `DeviceChatEntry`): every short-listed model (its 16-bit build - the smaller; the GPU's fit is
- * judged in Settings before a download, so nothing here asks for an adapter) and every model
- * downloaded here, each with its size and window. Pure.
+ * judged in Settings before a download) and every model downloaded here, each with its size and
+ * the window the app REALLY runs it with: a downloaded one's recorded window (`windows`, from
+ * `chosenWindows`, as the worker allows it - `allowedWindow`); one to download, the window
+ * `deviceChatWindow` would choose on this GPU (`gpu`, as `probeGpu` read it); else
+ * `unprobedWindow`. Pure.
  */
 export const registryEntries = (
   downloaded: readonly string[],
+  windows: ReadonlyMap<string, number> = new Map(),
+  gpu?: GpuInfo,
 ): { id: string; label: string; window: number; bytes: number; downloaded: boolean }[] => {
   const ids = [...new Set([...SHORTLIST.map((s) => s.f16), ...downloaded])]
   return ids.flatMap((id) => {
     const r = recordOf(id)
     if (!r) return []
+    const recorded = downloaded.includes(id) ? windows.get(id) : undefined
+    const chosen = recorded === undefined && gpu ? deviceChatWindow(id, gpu) : undefined
+    const window =
+      recorded !== undefined
+        ? allowedWindow(r, recorded)
+        : chosen && 'window' in chosen
+          ? chosen.window
+          : unprobedWindow(r)
     return [
       {
         id,
         label: labelOf(id),
-        window: r.window,
+        window,
         bytes: r.download,
         downloaded: downloaded.includes(id),
       },

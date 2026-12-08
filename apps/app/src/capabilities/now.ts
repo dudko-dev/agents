@@ -19,6 +19,16 @@ export interface NowSwitches {
 /** How many others of a capability are named (a cloud provider lists many). */
 const OTHERS = 3
 
+/**
+ * A backend as the state names it: a chat model with the window the app runs it with (a model on
+ * this device: the one it was recorded with, or the one this device would get it - never WebLLM's
+ * default), so the assistant does not guess how much a model here holds.
+ */
+const nowLine = (b: Backend): string =>
+  b.capability === 'chat' && b.chat?.window
+    ? `${backendLine(b)}, a window of ${b.chat.window} tokens`
+    : backendLine(b)
+
 const brief = (list: readonly Backend[]): string => {
   const chosen = list.find((b) => b.isDefault)
   const ready = list.filter((b) => !b.isDefault && b.state.s === 'ready').slice(0, OTHERS)
@@ -26,9 +36,9 @@ const brief = (list: readonly Backend[]): string => {
     .filter((b) => !b.isDefault && b.state.s !== 'ready' && b.state.s !== 'unavailable')
     .slice(0, OTHERS)
   const parts = [
-    chosen ? `in use: ${backendLine(chosen)}` : 'none chosen in Settings',
-    ready.length ? `also ready: ${ready.map(backendLine).join('; ')}` : '',
-    toGet.length ? `can be downloaded: ${toGet.map(backendLine).join('; ')}` : '',
+    chosen ? `in use: ${nowLine(chosen)}` : 'none chosen in Settings',
+    ready.length ? `also ready: ${ready.map(nowLine).join('; ')}` : '',
+    toGet.length ? `can be downloaded: ${toGet.map(nowLine).join('; ')}` : '',
   ]
   return parts.filter(Boolean).join(' | ')
 }

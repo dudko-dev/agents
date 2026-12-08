@@ -22,10 +22,11 @@ import {
   semanticFromRegistry,
   type VoiceSwitches,
 } from '../src/capabilities/route.ts'
-import { registryEntries } from '../src/device-chat/catalogue.ts'
+import { AGENT_MIN_WINDOW, registryEntries } from '../src/device-chat/catalogue.ts'
 import { WEBLLM_MODELS } from '../src/device-chat/catalogue-data.ts'
 import {
   DEVICE_CHAT_SHORTLIST,
+  UNPROBED_WINDOW_CAP,
   quickUnfit,
   shortlistEntries,
 } from '../src/device-chat/shortlist.ts'
@@ -256,11 +257,20 @@ describe('chat on this device before it is set up: the static short list', () =>
   test('held equal to the catalogue (ids, names, sizes, windows, memory)', () => {
     const fromCatalogue = registryEntries([])
     assert.deepEqual(
-      DEVICE_CHAT_SHORTLIST.map(({ id, label, window, bytes }) => ({ id, label, window, bytes })),
+      shortlistEntries({ webgpu: true }).map(({ id, label, window, bytes }) => ({
+        id,
+        label,
+        window,
+        bytes,
+      })),
       fromCatalogue.map(({ id, label, window, bytes }) => ({ id, label, window, bytes })),
     )
-    for (const m of DEVICE_CHAT_SHORTLIST)
-      assert.equal(m.vramMB, WEBLLM_MODELS.find((r) => r.id === m.id)?.vram, m.id)
+    for (const m of DEVICE_CHAT_SHORTLIST) {
+      const record = WEBLLM_MODELS.find((r) => r.id === m.id)
+      assert.equal(m.vramMB, record?.vram, m.id)
+      assert.equal(m.maxWindow, record?.maxWindow, m.id)
+    }
+    assert.equal(UNPROBED_WINDOW_CAP, AGENT_MIN_WINDOW)
   })
 
   test('the static module carries no WebLLM import and no library address', () => {
