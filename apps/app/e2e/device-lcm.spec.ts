@@ -6,7 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelBytes, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
-import { askAtPicker } from './picker.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -154,7 +154,7 @@ test('LCM-Dreamshaper v7 without a graphics chip: chosen beside Janus-Pro, its c
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await card.getByTestId('device-consent-ok').click()
   // Whole on the device: the maker of pictures.
-  await expect(model).toHaveValue(LCM)
+  await expectChosen(page, 'image', LCM)
   expect([...requests].sort()).toEqual(modelUrls(LCM).sort())
   await expect(page.getByTestId('image-provider')).toHaveValue('device')
   await expect(part.getByTestId('image-device-note')).toContainText(
@@ -167,7 +167,7 @@ test('LCM-Dreamshaper v7 without a graphics chip: chosen beside Janus-Pro, its c
   await page.getByRole('button', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: 'Images' }).click()
   await expect(page.getByTestId('image-provider')).toHaveValue('device')
-  await expect(page.getByTestId('image-device-model')).toHaveValue(LCM)
+  await expectChosen(page, 'image', LCM)
 })
 
 test('Models on this device: LCM-Dreamshaper v7 in the Images group next to Janus-Pro, with its size and licence', async ({

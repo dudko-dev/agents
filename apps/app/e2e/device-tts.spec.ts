@@ -14,7 +14,7 @@ import {
   modelUrls,
 } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
-import { askAtPicker } from './picker.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -188,7 +188,7 @@ test('Supertonic 3: its row and consent (the use restrictions), nothing before t
   )
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  await expectChosen(page, 'tts', 'supertonic-3')
   expect([...requests].sort()).toEqual(modelUrls('supertonic-3').sort())
 
   // Whole on the device: chosen - its voices and its note.
@@ -224,6 +224,7 @@ test('Models on this device: the Text to speech group lists Supertonic 3 (render
   await render(page, 'screen', 'device-group-text-to-speech')
   // Its consent with the real size, the use restrictions before the yes.
   const row = group.getByTestId('device-model-supertonic-3')
+  await row.getByTestId('device-download').click()
   await expect(row.getByTestId('device-consent')).toContainText(
     formatBytes('en-US', modelBytes('supertonic-3')),
   )
@@ -248,7 +249,7 @@ test('Kokoro-82M (English): English only on its row, its consent says the phonem
   )
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  await expectChosen(page, 'tts', 'kokoro-82m-en')
   expect([...requests].sort()).toEqual(modelUrls('kokoro-82m-en').sort())
   const voices = page.getByTestId('read-model-voice')
   await expect(voices.locator('option')).toHaveCount(28)
@@ -278,7 +279,7 @@ test('Kitten TTS 2 Mini (English): English only on its row, its consent says the
   await render(page, 't2-kitten-tts-consent', 'device-consent')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  await expectChosen(page, 'tts', 'kitten-tts-2-mini-en')
   expect([...requests].sort()).toEqual(modelUrls('kitten-tts-2-mini-en').sort())
   await render(page, 't2-kitten-tts-ready', 'device-model-kitten-tts-2-mini-en')
   const voices = page.getByTestId('read-model-voice')
@@ -305,7 +306,7 @@ test('Phonon 31M (English): English only, Apache-2.0, no phoneme data; exactly i
   await render(page, 't2-phonon-consent', 'device-consent')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  await expectChosen(page, 'tts', 'phonon-31m-en')
   expect([...requests].sort()).toEqual(modelUrls('phonon-31m-en').sort())
   expect(requests.filter((u) => u.includes('/voices/'))).toHaveLength(25)
   await render(page, 't2-phonon-ready', 'device-model-phonon-31m-en')
@@ -336,7 +337,7 @@ test('Qwen3-TTS 0.6B: only with a graphics chip; its ten languages and licence o
   await render(page, 'qwen-consent', 'tts-picker')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  await expectChosen(page, 'tts', 'qwen3-tts-0.6b')
   const urls = modelUrls('qwen3-tts-0.6b')
   expect([...requests].sort()).toEqual([...urls].sort())
   // The speech decoder from the codec's own repository, at its pinned commit.
@@ -385,7 +386,7 @@ test('VoxCPM2: only with a graphics chip; its 30 languages, licence and memory o
   await render(page, 't1-voxcpm2-consent', 'device-consent')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('read-model')).toHaveValue('supertonic-3')
+  await expectChosen(page, 'tts', 'voxcpm2')
   expect([...requests].sort()).toEqual([...modelUrls('voxcpm2')].sort())
   await render(page, 't1-voxcpm2-ready', 'device-model-voxcpm2')
   await page.getByTestId('read-model').selectOption('voxcpm2')

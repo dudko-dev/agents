@@ -499,7 +499,8 @@ export const DeviceModel = (
         labels={deviceLabels}
         showTitle={false}
         showTotals={props.totals === true}
-        showSize={many}
+        // A list, or a model a picker asked for: its size and graphics memory on its row.
+        showSize={many || props.ask === true}
         showFit={many || state !== 'ready'}
         // "Kept until you delete it" goes without saying here; only a browser that did not
         // promise is said.

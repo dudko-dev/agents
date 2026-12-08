@@ -285,7 +285,7 @@ test("Listen with Google's voice (chosen in Settings): the text to its TTS with 
   await send(page, 'Book it')
   await expect(answer(page).getByRole('button', { name: 'Listen' })).toBeVisible()
   await openVoice(page)
-  await page.getByRole('radio', { name: 'A voice of Google AI' }).check()
+  await page.getByTestId('tts-provider').selectOption('google')
   await expect(page.getByTestId('tts-sends')).toContainText('Google AI')
   await page.getByTestId('tts-voice').selectOption('Puck')
   await backToChat(page)
@@ -555,7 +555,9 @@ for (const width of [320, 390, 1280]) {
     await expect(page.getByTestId('voice')).toContainText(
       "OpenRouter passes it to the chosen model's own provider",
     )
-    await expect(page.getByRole('radio', { name: /A voice of/ })).toHaveCount(0)
+    await expect(
+      page.getByTestId('tts-provider').locator('option', { hasText: 'A voice of' }),
+    ).toHaveCount(0)
     await expect(
       page
         .getByTestId('dictation-engine')
@@ -607,7 +609,7 @@ for (const size of SIZES) {
     await page.screenshot({ path: `${RENDERS}/read-aloud-${size.name}.png` })
     await answer(page).getByRole('button', { name: 'Stop reading' }).click()
     await openVoice(page)
-    await page.getByRole('radio', { name: 'A voice of Google AI' }).check()
+    await page.getByTestId('tts-provider').selectOption('google')
     // The whole tab in one picture: a window as tall as the page (the header is sticky).
     await page.setViewportSize({ width: size.width, height: 2200 })
     await page.screenshot({ path: `${RENDERS}/settings-voice-${size.name}.png` })

@@ -1,4 +1,4 @@
-import type { Locator, Page } from '@playwright/test'
+import { expect, type Locator, type Page } from '@playwright/test'
 
 /** The model field of each capability's picker (`ui/CapabilityPicker.tsx`) for "On this device". */
 export const DEVICE_MODEL_FIELD = {
@@ -20,4 +20,13 @@ export const askAtPicker = async (page: Page, cap: PickerCap, id: string): Promi
   if ((await provider.inputValue()) !== 'device') await provider.selectOption('device')
   await page.getByTestId(DEVICE_MODEL_FIELD[cap]).selectOption(id)
   return page.getByTestId(`${cap}-pending`).getByTestId(`device-model-${id}`)
+}
+
+/**
+ * A model is the capability's choice: its download settled (nothing pending at the picker) and the
+ * model field shows it. (While pending, the field shows the model being downloaded.)
+ */
+export const expectChosen = async (page: Page, cap: PickerCap, id: string, timeout?: number) => {
+  await expect(page.getByTestId(`${cap}-pending`)).toHaveCount(0, timeout ? { timeout } : {})
+  await expect(page.getByTestId(DEVICE_MODEL_FIELD[cap])).toHaveValue(id)
 }

@@ -5,7 +5,7 @@ import type { BrowserContext, Page } from '@playwright/test'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
-import { askAtPicker } from './picker.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -139,7 +139,7 @@ test('EmbeddingGemma 2: a choice beside e5 (the default), downloaded only after 
   expect(requests, 'nothing fetched before the yes').toEqual([])
 
   await card.getByTestId('device-consent-ok').click()
-  await expect(model).toHaveValue(GEMMA)
+  await expectChosen(page, 'semantic', GEMMA)
   await expect(part.getByTestId('semantic-sends')).toContainText(
     'by EmbeddingGemma 2 on this device',
   )
@@ -150,7 +150,7 @@ test('EmbeddingGemma 2: a choice beside e5 (the default), downloaded only after 
   // The choice is kept (Settings read again from storage).
   await page.reload()
   await openMemory(page)
-  await expect(part.getByTestId('semantic-device-model')).toHaveValue(GEMMA)
+  await expectChosen(page, 'semantic', GEMMA)
 
   // On with Gemma; then e5 is a switch: asked first, saying what it does - and not possible
   // until e5 is on the device. Cancel: Gemma stays, still on.

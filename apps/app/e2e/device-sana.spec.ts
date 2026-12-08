@@ -6,7 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
-import { askAtPicker } from './picker.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -158,7 +158,7 @@ test('SANA-Sprint 0.6B with shader-f16: chosen beside the others, its consent (t
   await render(page, 'consent', 'device-consent')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await card.getByTestId('device-consent-ok').click()
-  await expect(model).toHaveValue(SANA)
+  await expectChosen(page, 'image', SANA)
   expect([...requests].sort()).toEqual(modelUrls(SANA).sort())
   expect(
     requests.filter((u) =>

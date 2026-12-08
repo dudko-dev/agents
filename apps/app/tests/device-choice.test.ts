@@ -90,6 +90,10 @@ describe('a row of "On this device": its state', () => {
     assert.equal(fitOfChatModel('memory'), 'memory')
     assert.equal(fitOfChatModel('unknown-memory'), 'memory-unknown')
     assert.equal(fitOfChatModel('ok'), 'ok')
+    // The chat window's rules (#362): too small a window is not for chat; one the memory cannot
+    // hold is too little memory.
+    assert.equal(fitOfChatModel('small-window'), 'not-chat')
+    assert.equal(fitOfChatModel('window-memory'), 'memory')
   })
 })
 

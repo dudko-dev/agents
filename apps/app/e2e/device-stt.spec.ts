@@ -6,7 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
-import { askAtPicker } from './picker.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -207,7 +207,7 @@ test('Voice without WebGPU: Moonshine and Parakeet offered (English only, Parake
   expect(requests).toEqual([])
   await moon.getByTestId('device-consent-ok').click()
   // Whole on the device: chosen; the note says English only.
-  await expect(select).toHaveValue('moonshine-base')
+  await expectChosen(page, 'stt', 'moonshine-base')
   expect([...requests].sort()).toEqual(modelUrls('moonshine-base').sort())
   await expect(page.getByTestId('stt-sends')).toContainText(
     'Moonshine base understands English only',
@@ -309,7 +309,7 @@ test('Parakeet TDT 0.6B v3: 25 languages it finds by itself, its attribution; do
   await render(page, 'tdt-consent', 'stt-picker')
   expect(requests).toEqual([])
   await tdt.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('stt-device-model')).toHaveValue('parakeet-tdt-0.6b-v3')
+  await expectChosen(page, 'stt', 'parakeet-tdt-0.6b-v3')
   expect([...requests].sort()).toEqual(modelUrls('parakeet-tdt-0.6b-v3').sort())
 
   const select = page.getByTestId('stt-device-model')
@@ -336,7 +336,7 @@ test('Canary 1B v2: told the app’s language, its attribution; downloaded only 
   await render(page, 'canary-consent', 'stt-picker')
   expect(requests).toEqual([])
   await canary.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('stt-device-model')).toHaveValue('canary-1b-v2')
+  await expectChosen(page, 'stt', 'canary-1b-v2')
   expect([...requests].sort()).toEqual(modelUrls('canary-1b-v2').sort())
   const select = page.getByTestId('stt-device-model')
   await select.selectOption('canary-1b-v2')
@@ -362,7 +362,7 @@ test('Nemotron 3.5 ASR: 35 languages it finds by itself, its licence (OpenMDW-1.
   await render(page, 'nemotron-consent', 'stt-picker')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('stt-device-model')).toHaveValue('nemotron-3.5-asr')
+  await expectChosen(page, 'stt', 'nemotron-3.5-asr')
   expect([...requests].sort()).toEqual(modelUrls('nemotron-3.5-asr').sort())
   await page.getByTestId('stt-device-model').selectOption('nemotron-3.5-asr')
   await expect(page.getByTestId('stt-sends')).toContainText(
@@ -388,7 +388,7 @@ test('Moonshine Streaming small: English only, MIT; downloaded only after the ye
   await render(page, 't1-moonshine-streaming-consent', 'stt-picker')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('stt-device-model')).toHaveValue('nemotron-3.5-asr')
+  await expectChosen(page, 'stt', 'moonshine-streaming-small')
   expect([...requests].sort()).toEqual(modelUrls('moonshine-streaming-small').sort())
   await render(page, 't1-moonshine-streaming-ready', 'stt-picker')
   const select = page.getByTestId('stt-device-model')
@@ -415,7 +415,7 @@ test('Qwen3-ASR 0.6B: 30 languages it finds by itself, Apache-2.0; downloaded on
   await render(page, 't2-qwen3-asr-consent', 'stt-picker')
   expect(requests).toEqual([])
   await row.getByTestId('device-consent-ok').click()
-  await expect(page.getByTestId('stt-device-model')).toHaveValue('nemotron-3.5-asr')
+  await expectChosen(page, 'stt', 'qwen3-asr-0.6b')
   expect([...requests].sort()).toEqual(modelUrls('qwen3-asr-0.6b').sort())
   await render(page, 't2-qwen3-asr-ready', 'stt-picker')
   await page.getByTestId('stt-device-model').selectOption('qwen3-asr-0.6b')

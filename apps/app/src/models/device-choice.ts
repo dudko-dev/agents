@@ -61,9 +61,23 @@ export const fitOfDeviceModel = (
   unknownMemory: boolean,
 ): DeviceFitOf => (fit === 'too-big' ? (unknownMemory ? 'memory-unknown' : 'memory') : fit)
 
-/** The chat catalogue's fit (`device-chat/catalogue.ts`' `fitOf`) → the pickers' fit. */
-export const fitOfChatModel = (fit: 'ok' | 'f16' | 'memory' | 'unknown-memory'): DeviceFitOf =>
-  fit === 'f16' ? 'no-f16' : fit === 'unknown-memory' ? 'memory-unknown' : fit
+/**
+ * The chat catalogue's fit (`device-chat/catalogue.ts`' `fitOf`) → the pickers' fit: a model whose
+ * own window is below what the agent runs in is "not suitable for chat"; one whose window this
+ * device's memory cannot hold, "too little memory".
+ */
+export const fitOfChatModel = (
+  fit: 'ok' | 'f16' | 'memory' | 'unknown-memory' | 'small-window' | 'window-memory',
+): DeviceFitOf =>
+  fit === 'f16'
+    ? 'no-f16'
+    : fit === 'unknown-memory'
+      ? 'memory-unknown'
+      : fit === 'small-window'
+        ? 'not-chat'
+        : fit === 'window-memory'
+          ? 'memory'
+          : fit
 
 /**
  * A row's state, from the capability registry's backend (`capabilities/`: ready, needs a download

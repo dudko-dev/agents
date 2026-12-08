@@ -90,6 +90,11 @@ export interface CapabilityPickerProps {
     onPick: (id: string) => void
     /** The test id of its model field, where an older one is kept (`image-device-model`). */
     modelTestId?: string
+    /**
+     * "On this device" is shown with no model of it here yet (nothing selected): a capability
+     * whose choice is only a suggestion until turned on (search by meaning, off) may note it.
+     */
+    onShown?: () => void
   }
   /**
    * A per-row "Advanced" action (a model's fine settings), drawn beside the model field for the
@@ -196,6 +201,7 @@ export const CapabilityPicker = ({
         ? device.model
         : undefined) ?? rows.find((r) => r.state.kind === 'downloaded')?.id
     if (here) device?.onPick(here)
+    else device?.onShown?.()
   }
   const fieldId = `${id}-provider`
   const modelId = `${id}-model`

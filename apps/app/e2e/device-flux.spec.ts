@@ -6,7 +6,7 @@ import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { formatBytes } from '../src/i18n/format.ts'
 import { DEVICE_MODELS, modelFileUrl, modelUrls } from '../src/device-models/models.ts'
 import { connectGoogle, mockGemini, plan, sidewaysScroll, type GeminiCall } from './providers.ts'
-import { askAtPicker } from './picker.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 
 /**
@@ -159,7 +159,7 @@ test('FLUX.2 klein 4B with shader-f16 and Chrome’s 8 GB report: chosen beside 
   await render(page, 'consent', 'device-consent')
   expect(requests, 'nothing fetched before the yes').toEqual([])
   await card.getByTestId('device-consent-ok').click()
-  await expect(model).toHaveValue(FLUX)
+  await expectChosen(page, 'image', FLUX)
   expect([...requests].sort()).toEqual(modelUrls(FLUX).sort())
   expect(requests.filter((u) => /transformer_q8-0000[012]\.data$/.test(u))).toHaveLength(3)
 

@@ -17,7 +17,7 @@ import {
   type GeminiCall,
   type GeminiReply,
 } from './providers.ts'
-import { askAtPicker } from './picker.ts'
+import { askAtPicker, expectChosen } from './picker.ts'
 import { expect, test } from './test.ts'
 import { tinyByUrl, tinyFiles } from './tiny-models.ts'
 
@@ -215,7 +215,7 @@ test('pictures on this device: the Images group and its consent, nothing fetched
     expect(requests).toEqual([])
     await card.getByTestId('device-consent-ok').click()
     // Whole on the device: chosen.
-    await expect(page.getByTestId('image-device-model')).toHaveValue(ID, { timeout: 60_000 })
+    await expectChosen(page, 'image', ID, 60_000)
     expect([...requests].sort()).toEqual(modelUrls(ID).sort())
     await expect(select).toHaveValue('device')
     await expect(part.getByTestId('image-device-note')).toContainText(
@@ -272,7 +272,7 @@ test('Stop on the progress line stops that picture: its worker ends, the assista
     await openImages(page)
     const card = await askAtPicker(page, 'image', ID)
     await card.getByTestId('device-consent-ok').click()
-    await expect(page.getByTestId('image-device-model')).toHaveValue(ID, { timeout: 60_000 })
+    await expectChosen(page, 'image', ID, 60_000)
     await backToChat(page)
     await send(page, 'Make me a picture of a fox')
     const line = page.getByTestId('device-image-progress')

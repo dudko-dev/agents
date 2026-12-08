@@ -543,6 +543,11 @@ const SemanticSearch = ({
                     else semantic.onProvider('device', m)
                   },
                   modelTestId: 'semantic-device-model',
+                  // Off, the provider is only shown: "On this device" with no model here yet
+                  // turns on nothing (its switch waits for a model that is here).
+                  onShown: () => {
+                    if (!on) semantic.onProvider('device')
+                  },
                 },
               }
             : {})}

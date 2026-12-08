@@ -179,19 +179,23 @@ export const DeviceModels = ({
     close()
     if (was !== undefined) onConsentCancel?.(was)
   }
-  // The host's picker asks for a model's consent: opened as its Download would open it.
+  // The host's picker asks for a model's consent: opened as its Download would open it - ONCE per
+  // request (a download that then fails or stops is not asked again by itself).
   const askedFor = consentFor
     ? view.groups.flatMap((g) => g.rows).find((r) => r.model.id === consentFor && r.canDownload)
     : undefined
+  const asked = useRef<string | undefined>(consentFor)
   useEffect(() => {
     if (!askedFor) return
-    setOpen((o) =>
-      o?.kind === 'consent' && o.id === askedFor.model.id
-        ? o
-        : { kind: 'consent', id: askedFor.model.id },
-    )
+    if (asked.current === askedFor.model.id && open?.kind === 'consent') {
+      onConsentOpen?.(askedFor.model.id)
+      return
+    }
+    if (asked.current === askedFor.model.id) return
+    asked.current = askedFor.model.id
+    setOpen({ kind: 'consent', id: askedFor.model.id })
     onConsentOpen?.(askedFor.model.id)
-    // Once per request: a new `consentFor` (or the same one again after it was answered).
+    // Once per request: a new `consentFor`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [consentFor, askedFor !== undefined])
 
