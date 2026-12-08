@@ -29,6 +29,7 @@ import {
 import { useListings, useModels } from './models/store.ts'
 import { eligibleModels, pickTiers } from './models/tiers.ts'
 import {
+  modelOverridesOf,
   tunedListings,
   tuningOf,
   withPrefs,
@@ -665,8 +666,24 @@ export const App = ({
   const routedVoice = useRoutedVoice(voice.switches)
   // THE capability registry (`capabilities/`): what can run now, for every capability - Settings,
   // the agent's per-run instruction and its tools read it from the store, never a list of their own.
+  // A model's fine settings as the registry reads them: the window the run uses (a cloud model's
+  // never above its listed one - the tuned listing has it) and the tool way.
+  const overrides = useMemo(() => {
+    const read = modelOverridesOf(settings.modelTuning)
+    return (provider: ProviderId, id: string) => {
+      const t = read(provider, id)
+      if (t.window === undefined && t.tools === undefined) return undefined
+      const tuned = listings.find((l) => l.provider === provider)?.models.find((m) => m.id === id)
+      const window = t.window !== undefined ? (tuned?.contextWindow ?? t.window) : undefined
+      return {
+        ...(window !== undefined ? { window } : {}),
+        ...(t.tools ? { tools: t.tools } : {}),
+      }
+    }
+  }, [settings.modelTuning, listings])
   usePublishRegistry({
     connected,
+    overrides,
     listings: all.listings,
     selections: {
       ...(settings.chatModel ? { chat: settings.chatModel } : {}),
