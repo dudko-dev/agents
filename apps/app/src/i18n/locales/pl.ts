@@ -238,6 +238,13 @@ const pl: Catalog = {
     'Ta rozmowa jest za długa dla {model} (okno ~{window} tokenów) i żaden podłączony model nie zdołał jej streścić. Zacznij nowy czat lub wybierz model z większym oknem.',
   'chat.tooSmall': 'za mały na ten czat',
   'chat.noToolCalls': 'narzędzia przez instrukcje',
+  'models.showAll': 'Pokaż wszystkie modele',
+  'models.hideUnfit': 'Ukryj modele, które nie poradzą sobie z agentem',
+  'models.hiddenNote':
+    'Ukryte modele, które nie poradzą sobie z agentem: {count}. Włącz, aby zobaczyć je z powodem; nadal możesz któryś wybrać.',
+  'models.whyNotChat': 'to nie model czatu',
+  'models.whyNoTools': 'bez wywołań narzędzi',
+  'models.whyTooSmall': 'za mały na agenta',
   'chat.allModels': 'Wszystkie modele…',
   'files.add': 'Dodaj pliki',
   'files.downloadAll': 'Pobierz wszystko (.zip)',

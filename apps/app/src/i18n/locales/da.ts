@@ -232,6 +232,13 @@ const da: Catalog = {
     'Denne samtale er for lang til {model} (vindue ~{window} tokens), og ingen tilsluttet model kunne opsummere den. Start en ny chat, eller vælg en model med et større vindue.',
   'chat.tooSmall': 'for lille til denne chat',
   'chat.noToolCalls': 'værktøjer via instruktioner',
+  'models.showAll': 'Vis alle modeller',
+  'models.hideUnfit': 'Skjul modeller, der ikke kan køre agenten',
+  'models.hiddenNote':
+    'Skjulte modeller, der ikke kan køre agenten: {count}. Slå til for at se dem med årsagen; du kan stadig vælge en.',
+  'models.whyNotChat': 'ikke en chatmodel',
+  'models.whyNoTools': 'ingen værktøjskald',
+  'models.whyTooSmall': 'for lille til agenten',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Tilføj filer',
   'files.downloadAll': 'Hent alle (.zip)',

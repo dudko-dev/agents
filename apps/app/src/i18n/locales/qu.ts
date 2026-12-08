@@ -238,6 +238,13 @@ const qu: Catalog = {
     'Kay rimanakuyqa nisyu sunillam {model}-paq (ventana ~{window} token), manataq ni mayqin tinkisqa modelopas pisiyachiyta atirqanchu. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
   'chat.tooSmall': 'nisyu huch’uy kay chatpaq',
   'chat.noToolCalls': 'llamk’anakuna kamachikuykunawan',
+  'models.showAll': 'Llapan modelokunata rikuchiy',
+  'models.hideUnfit': 'Pakay agenteta mana purichiyta atiq modelokunata',
+  'models.hiddenNote':
+    'Pakasqa modelokuna agenteta mana purichiyta atiqkuna: {count}. Kichay imaraykuchus rikunaykipaq; hukta akllayta atinkiraqmi.',
+  'models.whyNotChat': 'manam chat modelochu',
+  'models.whyNoTools': 'mana llamk’ana waqyakuyniyuq',
+  'models.whyTooSmall': 'nisyu huch’uy agentepaq',
   'chat.allModels': 'Llapan modelokuna…',
   'files.add': 'Archivokunata yapay',
   'files.downloadAll': 'Llapanta uraykachiy (.zip)',

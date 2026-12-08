@@ -289,9 +289,9 @@ describe('the listing', () => {
       )
   })
 
-  test('no more than 500 models are kept', () => {
-    const data = Array.from({ length: 900 }, (_, i) => ({ id: `m${i}` }))
-    assert.equal(parseLocalModels({ data }).length, 500)
+  test('no more than 5,000 models are kept (a gateway lists thousands)', () => {
+    const data = Array.from({ length: 6000 }, (_, i) => ({ id: `m${i}` }))
+    assert.equal(parseLocalModels({ data }).length, 5000)
   })
 })
 

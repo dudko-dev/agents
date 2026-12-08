@@ -239,6 +239,13 @@ const ro: Catalog = {
     'Această conversație este prea lungă pentru {model} (fereastră ~{window} tokeni) și niciun model conectat nu a putut-o rezuma. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
   'chat.tooSmall': 'prea mic pentru acest chat',
   'chat.noToolCalls': 'instrumente prin instrucțiuni',
+  'models.showAll': 'Afișează toate modelele',
+  'models.hideUnfit': 'Ascunde modelele care nu pot rula agentul',
+  'models.hiddenNote':
+    'Modele ascunse care nu pot rula agentul: {count}. Activați pentru a le vedea cu motivul; puteți alege totuși unul.',
+  'models.whyNotChat': 'nu este model de chat',
+  'models.whyNoTools': 'fără apeluri de instrumente',
+  'models.whyTooSmall': 'prea mic pentru agent',
   'chat.allModels': 'Toate modelele…',
   'files.add': 'Adăugați fișiere',
   'files.downloadAll': 'Descarcă tot (.zip)',

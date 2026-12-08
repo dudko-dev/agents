@@ -231,6 +231,13 @@ const ht: Catalog = {
     'Konvèsasyon sa a twò long pou {model} (fenèt ~{window} token), e okenn modèl ki konekte pa t ka rezime l. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
   'chat.tooSmall': 'twò piti pou chat sa a',
   'chat.noToolCalls': 'zouti atravè enstriksyon',
+  'models.showAll': 'Montre tout modèl yo',
+  'models.hideUnfit': 'Kache modèl ki pa ka fè ajan an mache',
+  'models.hiddenNote':
+    'Modèl kache ki pa ka fè ajan an mache: {count}. Limen sa a pou wè yo ak rezon an; ou ka toujou chwazi youn.',
+  'models.whyNotChat': 'se pa yon modèl chat',
+  'models.whyNoTools': 'pa gen apèl zouti',
+  'models.whyTooSmall': 'twò piti pou ajan an',
   'chat.allModels': 'Tout modèl yo…',
   'files.add': 'Ajoute fichye',
   'files.downloadAll': 'Telechaje tout (.zip)',

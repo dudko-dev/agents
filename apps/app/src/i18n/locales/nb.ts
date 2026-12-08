@@ -234,6 +234,13 @@ const nb: Catalog = {
     'Denne samtalen er for lang for {model} (vindu ~{window} tokens), og ingen tilkoblet modell kunne oppsummere den. Start en ny chat, eller velg en modell med større vindu.',
   'chat.tooSmall': 'for liten for denne chatten',
   'chat.noToolCalls': 'verktøy via instruksjoner',
+  'models.showAll': 'Vis alle modeller',
+  'models.hideUnfit': 'Skjul modeller som ikke kan kjøre agenten',
+  'models.hiddenNote':
+    'Skjulte modeller som ikke kan kjøre agenten: {count}. Slå på for å se dem med årsaken; du kan fortsatt velge en.',
+  'models.whyNotChat': 'ikke en chatmodell',
+  'models.whyNoTools': 'ingen verktøykall',
+  'models.whyTooSmall': 'for liten for agenten',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Legg til filer',
   'files.downloadAll': 'Last ned alle (.zip)',

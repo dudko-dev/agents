@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { unfitReason } from '../src/models/fitness.ts'
 import { readFileSync } from 'node:fs'
 import { describe, test } from 'node:test'
 import { classify } from '../src/models/classify.ts'
@@ -240,7 +241,9 @@ describe('the roles: Auto with the choices on top', () => {
   })
   test('a model the listing has but that cannot drive the agent is not a choice', () => {
     const notChat = LISTINGS.google.find(
-      (m) => !eligibleModels('google', LISTINGS.google).includes(m),
+      (m) =>
+        !eligibleModels('google', LISTINGS.google).includes(m) &&
+        unfitReason('google', m) !== 'too-small',
     )!
     const { fallbacks } = resolveRoles({
       operator: 'google',

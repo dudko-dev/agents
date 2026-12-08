@@ -239,6 +239,13 @@ const de: Catalog = {
     'Dieses Gespräch ist für {model} zu lang (Fenster ~{window} Token), und kein verbundenes Modell konnte es zusammenfassen. Beginnen Sie einen neuen Chat oder wählen Sie ein Modell mit größerem Fenster.',
   'chat.tooSmall': 'zu klein für diesen Chat',
   'chat.noToolCalls': 'Werkzeuge über Anweisungen',
+  'models.showAll': 'Alle Modelle anzeigen',
+  'models.hideUnfit': 'Modelle ausblenden, die den Agenten nicht ausführen können',
+  'models.hiddenNote':
+    'Ausgeblendete Modelle, die den Agenten nicht ausführen können: {count}. Einschalten, um sie mit dem Grund zu sehen; wählen können Sie trotzdem.',
+  'models.whyNotChat': 'kein Chatmodell',
+  'models.whyNoTools': 'keine Werkzeugaufrufe',
+  'models.whyTooSmall': 'zu klein für den Agenten',
   'chat.allModels': 'Alle Modelle…',
   'files.add': 'Dateien hinzufügen',
   'files.downloadAll': 'Alle herunterladen (.zip)',

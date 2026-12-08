@@ -233,6 +233,13 @@ const nl: Catalog = {
     'Dit gesprek is te lang voor {model} (venster ~{window} tokens) en geen enkel verbonden model kon het samenvatten. Begin een nieuwe chat of kies een model met een groter venster.',
   'chat.tooSmall': 'te klein voor deze chat',
   'chat.noToolCalls': 'tools via instructies',
+  'models.showAll': 'Alle modellen tonen',
+  'models.hideUnfit': 'Modellen verbergen die de agent niet kunnen draaien',
+  'models.hiddenNote':
+    'Verborgen modellen die de agent niet kunnen draaien: {count}. Zet aan om ze met de reden te zien; je kunt er nog steeds een kiezen.',
+  'models.whyNotChat': 'geen chatmodel',
+  'models.whyNoTools': 'geen toolaanroepen',
+  'models.whyTooSmall': 'te klein voor de agent',
   'chat.allModels': 'Alle modellen…',
   'files.add': 'Bestanden toevoegen',
   'files.downloadAll': 'Alles downloaden (.zip)',

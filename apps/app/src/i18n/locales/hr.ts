@@ -236,6 +236,13 @@ const hr: Catalog = {
     'Ovaj je razgovor predug za {model} (prozor ~{window} tokena) i nijedan povezani model ga nije mogao sažeti. Započnite novi razgovor ili odaberite model s većim prozorom.',
   'chat.tooSmall': 'premalen za ovaj razgovor',
   'chat.noToolCalls': 'alati putem uputa',
+  'models.showAll': 'Prikaži sve modele',
+  'models.hideUnfit': 'Sakrij modele koji ne mogu pokretati agenta',
+  'models.hiddenNote':
+    'Skriveni modeli koji ne mogu pokretati agenta: {count}. Uključite da ih vidite s razlogom; i dalje možete odabrati neki.',
+  'models.whyNotChat': 'nije model za razgovor',
+  'models.whyNoTools': 'bez poziva alata',
+  'models.whyTooSmall': 'premalen za agenta',
   'chat.allModels': 'Svi modeli…',
   'files.add': 'Dodaj datoteke',
   'files.downloadAll': 'Preuzmi sve (.zip)',

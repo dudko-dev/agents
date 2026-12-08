@@ -236,6 +236,13 @@ const fi: Catalog = {
     'Tämä keskustelu on liian pitkä mallille {model} (ikkuna ~{window} tokenia), eikä mikään yhdistetty malli pystynyt tiivistämään sitä. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
   'chat.tooSmall': 'liian pieni tähän keskusteluun',
   'chat.noToolCalls': 'työkalut ohjeiden kautta',
+  'models.showAll': 'Näytä kaikki mallit',
+  'models.hideUnfit': 'Piilota mallit, jotka eivät pysty ajamaan agenttia',
+  'models.hiddenNote':
+    'Piilotettuja malleja, jotka eivät pysty ajamaan agenttia: {count}. Ota käyttöön nähdäksesi ne syineen; voit silti valita jonkin.',
+  'models.whyNotChat': 'ei keskustelumalli',
+  'models.whyNoTools': 'ei työkalukutsuja',
+  'models.whyTooSmall': 'liian pieni agentille',
   'chat.allModels': 'Kaikki mallit…',
   'files.add': 'Lisää tiedostoja',
   'files.downloadAll': 'Lataa kaikki (.zip)',

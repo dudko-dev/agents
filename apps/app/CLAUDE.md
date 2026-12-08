@@ -1167,7 +1167,8 @@ its own.
   size cap. `errors.ts`,
   `user-error.ts` (`toUserError`: every error of a key check or a run as a catalog sentence - never
   the provider's text; `providerMarker` is what a run's error may contain; the core's own failures
-  read with the core's `runErrorOf` - too long for the window (`err.runContext`, `err.runOverhead`
+  read with the core's `runErrorOf` in `run-error.ts` (`toRunError`, the chat's chunk only: the key
+  form puts `user-error.ts` in the first script, and the core with zod there is a CSP violation) - too long for the window (`err.runContext`, `err.runOverhead`
   in a chat with no earlier turn), no plan (`err.runNoPlan`), a plan cut off (`err.runCutOff`;
   `err.runCutAssumed` when the window was the app's guess - type it in the server's card), no
   answer (`err.runNoAnswer`) - and a server refusing tools (`err.toolsRefused`), each naming the
@@ -1296,6 +1297,21 @@ its own.
   `useModels` via `useSyncExternalStore` - Settings' re-check is the picks everywhere), `watch`
   (every built model is wrapped: "unavailable" → `ModelUnavailableError`, any other provider error
   → the same `APICallError` with the marker in place of the provider's text, retryability kept).
+- `src/models/fitness.ts` — the CHAT lists (the composer's menu, the roles in Settings → Models,
+  Auto's pool through `eligibleModels`) offer only models that can run the agent: `unfitReason` -
+  `not-chat` (the listing's own flags - image, speech, embedding, `listedNonChat` from a server's
+  `type` / output modalities -, the provider's `isChat`, `NON_CHAT_ID`: ids naming a task that never
+  chats), `no-tools` (`listedNoTools`: a server's `supported_parameters` without `tools`; a cloud
+  listing's own flag), `too-small` (`parameterSizeOf`: a size the id names, under `AGENT_FLOOR_B` =
+  3 - the Node agent's live-model test, the measured floor). Nothing is hidden on a guess; "Chat on
+  this device" is not filtered. "Show all models" (a row of the menu, a switch on both models
+  screens) lists the hidden ones a person may still choose (`choosable`: too small, or no tools by
+  the listing) with why (`UNFIT_TEXT`, `models.why*`); a model chosen stays, with its reason
+  (`chatList`'s `keep`, `roles.ts`' `find` over `choosableModels`) - never swapped. A provider of
+  hidden models only still chats (`pickTiers` falls back to them). Not-chat models stay in their own
+  lists. A server lists up to `MAX_LOCAL_MODELS` (5,000: a gateway lists thousands).
+  `tests/fitness.test.ts` (a gateway-shaped listing, OpenRouter's fixture; mutation checks),
+  `e2e/model-lists.spec.ts` (`MODEL_LISTS_RENDERS=<dir>`).
 - `src/models/quick.ts` — the composer's model menu: Auto (the roles), Auto across providers (with
   more than one provider), or ONE model of any provider in all three roles (`effectivePicks`:
   `distinct` 1, so no executor tiers and no escalation; a model that left the listing falls back

@@ -9,6 +9,7 @@ import {
   type RolePick,
   type RolePicks,
 } from './rank.ts'
+import { choosableModels } from './fitness.ts'
 import { eligibleModels, runWindow, type TierPick, type TierPicks } from './tiers.ts'
 
 /**
@@ -63,7 +64,8 @@ const find = (
 ): { listing?: ProviderListing; model?: ModelInfo } => {
   const listing = listings.find((l) => l.provider === choice.provider)
   const model = listing
-    ? eligibleModels(listing.provider, listing.models).find((m) => m.id === choice.id)
+    ? // A choice stays the person's even when the model is one the chat lists hide (`fitness.ts`).
+      choosableModels(listing.provider, listing.models).find((m) => m.id === choice.id)
     : undefined
   return { listing, model }
 }

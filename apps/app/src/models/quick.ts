@@ -114,17 +114,28 @@ export const quickModels = (
 }
 
 /** The menu's ids: Auto, Auto across providers, a provider's model, "All models…". */
-export const QUICK = { auto: 'model:', across: 'auto:across', model: 'model:', all: 'all' } as const
+export const QUICK = {
+  auto: 'model:',
+  across: 'auto:across',
+  model: 'model:',
+  all: 'all',
+  showAll: 'show-all',
+} as const
 
 export const quickModelId = (choice: RoleModel | undefined): string =>
   choice ? `${QUICK.model}${choice.provider}|${choice.id}` : QUICK.auto
 
 export type QuickChoice =
-  { kind: 'auto' } | { kind: 'across' } | { kind: 'all' } | { kind: 'model'; choice: RoleModel }
+  | { kind: 'auto' }
+  | { kind: 'across' }
+  | { kind: 'all' }
+  | { kind: 'showAll' }
+  | { kind: 'model'; choice: RoleModel }
 
 /** What a row of the menu stands for (an id the menu did not make: undefined). */
 export const parseQuickId = (id: string): QuickChoice | undefined => {
   if (id === QUICK.all) return { kind: 'all' }
+  if (id === QUICK.showAll) return { kind: 'showAll' }
   if (id === QUICK.across) return { kind: 'across' }
   if (id === QUICK.auto) return { kind: 'auto' }
   if (!id.startsWith(QUICK.model)) return undefined

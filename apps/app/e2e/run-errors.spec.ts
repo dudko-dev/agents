@@ -13,7 +13,7 @@ import { startLocalLlm, type LocalLlm, type LocalLlmOptions } from './local-llm.
  * fits. `RUN_ERRORS_RENDERS=<dir>` writes the renders (390 px).
  */
 
-const SMALL = 'gemma-3-1b-it'
+const SMALL = 'gemma-3-4b-it'
 const BIG = 'qwen3-235b'
 
 const renders = process.env.RUN_ERRORS_RENDERS

@@ -241,6 +241,13 @@ const ca: Catalog = {
     "Aquesta conversa és massa llarga per a {model} (finestra de ~{window} tokens) i cap model connectat no l'ha pogut resumir. Comenceu un xat nou o trieu un model amb una finestra més gran.",
   'chat.tooSmall': 'massa petit per a aquest xat',
   'chat.noToolCalls': 'eines mitjançant instruccions',
+  'models.showAll': 'Mostra tots els models',
+  'models.hideUnfit': "Amaga els models que no poden fer funcionar l'agent",
+  'models.hiddenNote':
+    "Models amagats que no poden fer funcionar l'agent: {count}. Activeu-ho per veure'ls amb el motiu; encara en podeu triar un.",
+  'models.whyNotChat': 'no és un model de xat',
+  'models.whyNoTools': 'sense crides a eines',
+  'models.whyTooSmall': "massa petit per a l'agent",
   'chat.allModels': 'Tots els models…',
   'files.add': 'Afegeix fitxers',
   'files.downloadAll': 'Baixa-ho tot (.zip)',
