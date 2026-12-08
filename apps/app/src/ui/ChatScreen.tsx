@@ -810,7 +810,27 @@ export const ChatScreen = ({
 }) => {
   const { t, labels, locale } = useI18n()
   const appearance = useAppearance()
-  const controller = useMemo(() => ({ ...agent, run }), [agent, run])
+  const latest = useRef(agent)
+  latest.current = agent
+  const tracked = useMemo<typeof run>(
+    () => async (goal, options) => {
+      const now = latest.current
+      const r = {
+        before: new Set(now.messages.filter((m) => m.role === 'assistant').map((m) => m.id)),
+        compactions: now.compactions.length,
+        done: false,
+      }
+      thisRun.current = r
+      try {
+        return await run(goal, options)
+      } finally {
+        r.done = true
+        setRunEnded((n) => n + 1)
+      }
+    },
+    [run],
+  )
+  const controller = useMemo(() => ({ ...agent, run: tracked }), [agent, tracked])
   // Dictation through the person's provider: the React package's recorder, then ONE call to that
   // provider's speech-to-text model with its key (decrypted at the call). The browser's own
   // service only when the person chose it (Settings: Voice).
@@ -1000,27 +1020,27 @@ export const ChatScreen = ({
   // core's `context.compacted` during that run). Kept for this page only.
   const runWin = picks ? runWindow(picks) : undefined
   const [runCtx, setRunCtx] = useState<Record<string, { window: number; compacted: boolean }>>({})
-  // An answer seen pending on this page (its run ran here), with the compactions counted then.
-  const pendingSince = useRef(new Map<string, number>())
+  // A run of this page: the answers there were and the compactions counted when it began; once it
+  // has ended, its answer gets the line.
+  const thisRun = useRef<{ before: Set<string>; compactions: number; done: boolean } | undefined>(
+    undefined,
+  )
+  const [runEnded, setRunEnded] = useState(0)
   useEffect(() => {
-    for (const m of agent.messages) {
-      if (m.role !== 'assistant') continue
-      if (m.pending) {
-        if (!pendingSince.current.has(m.id))
-          pendingSince.current.set(m.id, agent.compactions.length)
-        continue
-      }
-      const since = pendingSince.current.get(m.id)
-      if (since === undefined || !runWin) continue
-      pendingSince.current.delete(m.id)
-      setRunCtx((r) => ({
-        ...r,
-        [m.id]: { window: runWin, compacted: agent.compactions.length > since },
-      }))
-    }
+    const r = thisRun.current
+    if (!r || !r.done || agent.isRunning || !runWin) return
+    const answer = [...agent.messages]
+      .reverse()
+      .find((m) => m.role === 'assistant' && !m.pending && !r.before.has(m.id))
+    if (!answer) return
+    thisRun.current = undefined
+    setRunCtx((c) => ({
+      ...c,
+      [answer.id]: { window: runWin, compacted: agent.compactions.length > r.compactions },
+    }))
     // The window is read when the answer is done.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agent.messages, agent.compactions.length])
+  }, [agent.messages, agent.isRunning, agent.compactions.length, runEnded])
   // A run's failed models, as the chat says them: "not available to this key" always; a refused
   // key or an empty balance per role only with several providers (with one, the run's own error
   // says it already, for the one provider there is).
@@ -1085,7 +1105,7 @@ export const ChatScreen = ({
         </span>
       }
       {...(pageContext ? { pageContext } : {})}
-      emptyState={<EmptyState disabled={!agent.isReady} onPick={(text) => void run(text)} />}
+      emptyState={<EmptyState disabled={!agent.isReady} onPick={(text) => void tracked(text)} />}
       // The assistant writes Markdown; what a person typed stays as typed. A run that failed on
       // a model the key cannot use says so in the UI language instead of the core's error text.
       renderContent={(m) =>
