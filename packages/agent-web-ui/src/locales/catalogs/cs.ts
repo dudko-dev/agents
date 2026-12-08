@@ -456,4 +456,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Úpravy',
   graphVisitsUsed: 'Návštěv zatím',
   graphNote: 'Poznámka',
+  usageDecisions: 'Volání rozhodování: {count}',
+  decisionAccepted: 'rozhodovací model: {choice} ({confidence})',
+  decisionFellBack: 'rozhodovací model nepoužit: {reason}',
+  'decision.lowConfidence': 'příliš nízká jistota',
+  'decision.invalidChoice': 'odpověď, která není žádnou z možností',
+  'decision.invalidConfidence': 'jistota, která není pravděpodobností',
+  'decision.error': 'volání selhalo',
+  'decision.timeout': 'vypršel čas',
+  'decision.needsModel': 'volba potřebuje model',
 }

@@ -1770,6 +1770,12 @@ test('a decision is recorded on the step it follows; one before any step is kept
     },
   ])
   assert.equal(s.messages[1].steps?.[1].decisions?.[0].reason, 'low-confidence')
+  // The one asked before any step (the triage) stays on the answer, after the run and the next.
+  assert.equal(s.messages[1].decisions?.[0]?.choice, 'billing')
+  s = event(s, { type: 'run.start', goal: 'y' })
+  assert.equal(s.decisions, undefined, 'a new run starts without them')
+  assert.equal(s.messages[1].decisions?.[0]?.choice, 'billing')
+  assert.equal(s.messages[3].decisions, undefined)
   // An ordinary replan decision is what it was.
   s = event(s, { type: 'replan.decision', mode: 'finish', reason: 'done' })
   assert.deepEqual(s.replan, { mode: 'finish', reason: 'done' })

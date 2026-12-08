@@ -460,4 +460,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Змены',
   graphVisitsUsed: 'Візітаў пакуль',
   graphNote: 'Нататка',
+  usageDecisions: 'Выклікі мадэлі рашэнняў: {count}',
+  decisionAccepted: 'мадэль рашэнняў: {choice} ({confidence})',
+  decisionFellBack: 'мадэль рашэнняў не выкарыстана: {reason}',
+  'decision.lowConfidence': 'нізкая ўпэўненасць',
+  'decision.invalidChoice': 'адказ не з варыянтаў',
+  'decision.invalidConfidence': 'упэўненасць, якая не з’яўляецца верагоднасцю',
+  'decision.error': 'выклік не ўдаўся',
+  'decision.timeout': 'час скончыўся',
+  'decision.needsModel': 'для выбару патрэбна мадэль',
 }

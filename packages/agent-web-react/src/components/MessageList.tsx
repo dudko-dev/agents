@@ -31,7 +31,7 @@ import { FileChips, NamedFileChips, type FileChipsProps } from './FileChips.js'
 import { ImageThumb, ImageViewerProvider, type RenderImageViewer } from './ImageViewer.js'
 import { WorkspaceListingProvider, type WorkspacePreviewSettings } from './WorkspaceListing.js'
 import { GeneratedMedia, TranscriptBlock, mediaFamilyOf, useFileUrl } from './Media.js'
-import { StepList, type RenderToolCall } from './StepList.js'
+import { StepList, decisionNote, type RenderToolCall } from './StepList.js'
 import type { RenderSubagent } from './SubagentTree.js'
 
 /** Read the answers aloud: a Listen button on each finished answer (`<AgentChat readAloud>`). */
@@ -402,7 +402,10 @@ export const MessageList = ({
           const steps = m.steps ?? []
           const hasActivity =
             showActivity &&
-            (steps.length > 0 || (m.subagents?.length ?? 0) > 0 || (m.pending && !!liveExtra))
+            (steps.length > 0 ||
+              (m.subagents?.length ?? 0) > 0 ||
+              (m.pending && !!liveExtra) ||
+              (showDecisions && (m.decisions?.length ?? 0) > 0))
           const usage = showUsage ? usageLine(m.usage, m.durationMs) : ''
           const cards =
             showToolCards && renderToolCard && m.role === 'assistant'
@@ -438,6 +441,16 @@ export const MessageList = ({
                       )}
                     </summary>
                     {m.pending && liveExtra}
+                    {!m.pending &&
+                      showDecisions &&
+                      m.decisions?.map((d, i) => (
+                        <p
+                          key={i}
+                          className={`awr-step__decision${d.accepted ? '' : ' awr-step__decision--fallback'}`}
+                        >
+                          {decisionNote(d, L)}
+                        </p>
+                      ))}
                     <StepList
                       steps={steps}
                       subagents={m.subagents}

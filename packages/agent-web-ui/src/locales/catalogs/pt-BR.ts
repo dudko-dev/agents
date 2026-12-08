@@ -443,4 +443,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Alterações',
   graphVisitsUsed: 'Visitas até agora',
   graphNote: 'Nota',
+  usageDecisions: 'Chamadas de decisão: {count}',
+  decisionAccepted: 'modelo de decisão: {choice} ({confidence})',
+  decisionFellBack: 'modelo de decisão descartado: {reason}',
+  'decision.lowConfidence': 'confiança baixa',
+  'decision.invalidChoice': 'uma resposta que não é uma opção',
+  'decision.invalidConfidence': 'uma confiança que não é uma probabilidade',
+  'decision.error': 'a chamada falhou',
+  'decision.timeout': 'o tempo esgotou',
+  'decision.needsModel': 'a escolha precisa do modelo',
 }

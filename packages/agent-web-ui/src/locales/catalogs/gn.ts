@@ -420,4 +420,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Ñemoambue',
   graphVisitsUsed: 'Jeho ko’ágã peve',
   graphNote: 'Jehaipy',
+  usageDecisions: 'Ñemoĩporã ñehenói: {count}',
+  decisionAccepted: 'ñemoĩporã modelo: {choice} ({confidence})',
+  decisionFellBack: 'ñemoĩporã modelo ndojeipurúi: {reason}',
+  'decision.lowConfidence': 'jeroviapy michĩ',
+  'decision.invalidChoice': 'mbohovái ndahaʼéiva poravorã',
+  'decision.invalidConfidence': 'jeroviapy ndahaʼéiva ikatuha',
+  'decision.error': 'ñehenói ndoikói',
+  'decision.timeout': 'aravo opa',
+  'decision.needsModel': 'poravo oikotevẽ modelo',
 }

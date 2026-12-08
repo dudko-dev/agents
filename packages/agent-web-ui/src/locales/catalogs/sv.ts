@@ -420,4 +420,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Ändringar',
   graphVisitsUsed: 'Besök hittills',
   graphNote: 'Anteckning',
+  usageDecisions: 'Beslutsanrop: {count}',
+  decisionAccepted: 'beslutsmodell: {choice} ({confidence})',
+  decisionFellBack: 'beslutsmodellen användes inte: {reason}',
+  'decision.lowConfidence': 'för låg säkerhet',
+  'decision.invalidChoice': 'ett svar som inte är ett alternativ',
+  'decision.invalidConfidence': 'en säkerhet som inte är en sannolikhet',
+  'decision.error': 'anropet misslyckades',
+  'decision.timeout': 'tiden tog slut',
+  'decision.needsModel': 'valet behöver modellen',
 }

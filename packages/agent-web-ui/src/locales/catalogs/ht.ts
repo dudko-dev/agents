@@ -414,4 +414,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Chanjman',
   graphVisitsUsed: 'Vizit jiska prezan',
   graphNote: 'Nòt',
+  usageDecisions: 'Apèl desizyon: {count}',
+  decisionAccepted: 'modèl desizyon: {choice} ({confidence})',
+  decisionFellBack: 'modèl desizyon an pa sèvi: {reason}',
+  'decision.lowConfidence': 'twò piti konfyans',
+  'decision.invalidChoice': 'yon repons ki pa youn nan chwa yo',
+  'decision.invalidConfidence': 'yon konfyans ki pa yon pwobabilite',
+  'decision.error': 'apèl la pa mache',
+  'decision.timeout': 'tan an fini',
+  'decision.needsModel': 'chwa a bezwen modèl la',
 }

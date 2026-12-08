@@ -461,4 +461,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Зміни',
   graphVisitsUsed: 'Візитів поки',
   graphNote: 'Примітка',
+  usageDecisions: 'Виклики моделі рішень: {count}',
+  decisionAccepted: 'модель рішень: {choice} ({confidence})',
+  decisionFellBack: 'модель рішень не використано: {reason}',
+  'decision.lowConfidence': 'низька впевненість',
+  'decision.invalidChoice': 'відповідь не з варіантів',
+  'decision.invalidConfidence': 'впевненість, яка не є ймовірністю',
+  'decision.error': 'виклик не вдався',
+  'decision.timeout': 'час вийшов',
+  'decision.needsModel': 'для вибору потрібна модель',
 }

@@ -447,6 +447,18 @@ export const labelsFromCatalog = (tag: string, catalog: AgentLabelCatalog): Agen
     // run whose only call failed says nothing here (the chat says why it failed).
     usageMedia: (_calls, made) =>
       made.imagesGenerated > 0 ? t('usageMedia', { count: made.imagesGenerated }) : '',
+    usageDecisions: (count) => t('usageDecisions', { count }),
+    decisionAccepted: (choice, confidence) => t('decisionAccepted', { choice, confidence }),
+    decisionFellBack: (reason, detail) =>
+      `${t('decisionFellBack', { reason })}${detail ? ` (${detail})` : ''}`,
+    decisionReasons: {
+      'low-confidence': t('decision.lowConfidence'),
+      'invalid-choice': t('decision.invalidChoice'),
+      'invalid-confidence': t('decision.invalidConfidence'),
+      error: t('decision.error'),
+      timeout: t('decision.timeout'),
+      'needs-model': t('decision.needsModel'),
+    },
     filesWritten: (count) => t('filesWritten', { count }),
     filesNamed: (count) => t('filesNamed', { count }),
     filesCount: (count) => t('filesCount', { count }),

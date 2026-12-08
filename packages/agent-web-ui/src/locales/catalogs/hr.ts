@@ -440,4 +440,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Izmjene',
   graphVisitsUsed: 'Posjeta dosad',
   graphNote: 'Napomena',
+  usageDecisions: 'Pozivi odluke: {count}',
+  decisionAccepted: 'model odluke: {choice} ({confidence})',
+  decisionFellBack: 'model odluke nije korišten: {reason}',
+  'decision.lowConfidence': 'preniska sigurnost',
+  'decision.invalidChoice': 'odgovor koji nije nijedna od opcija',
+  'decision.invalidConfidence': 'sigurnost koja nije vjerojatnost',
+  'decision.error': 'poziv nije uspio',
+  'decision.timeout': 'isteklo je vrijeme',
+  'decision.needsModel': 'izbor treba model',
 }

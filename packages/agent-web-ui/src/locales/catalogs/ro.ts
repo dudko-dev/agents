@@ -441,4 +441,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Modificări',
   graphVisitsUsed: 'Vizite până acum',
   graphNote: 'Notă',
+  usageDecisions: 'Apeluri de decizie: {count}',
+  decisionAccepted: 'model de decizie: {choice} ({confidence})',
+  decisionFellBack: 'modelul de decizie nu a fost folosit: {reason}',
+  'decision.lowConfidence': 'încredere scăzută',
+  'decision.invalidChoice': 'un răspuns care nu este o opțiune',
+  'decision.invalidConfidence': 'o încredere care nu este o probabilitate',
+  'decision.error': 'apelul a eșuat',
+  'decision.timeout': 'timpul a expirat',
+  'decision.needsModel': 'alegerea are nevoie de model',
 }

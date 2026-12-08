@@ -422,4 +422,13 @@ export const catalog: AgentLabelCatalog = {
   graphMaxEdits: 'Muutokset',
   graphVisitsUsed: 'Käyntejä tähän mennessä',
   graphNote: 'Huomautus',
+  usageDecisions: 'Päätöskutsut: {count}',
+  decisionAccepted: 'päätösmalli: {choice} ({confidence})',
+  decisionFellBack: 'päätösmallia ei käytetty: {reason}',
+  'decision.lowConfidence': 'liian pieni varmuus',
+  'decision.invalidChoice': 'vastaus, joka ei ole mikään vaihtoehdoista',
+  'decision.invalidConfidence': 'varmuus, joka ei ole todennäköisyys',
+  'decision.error': 'kutsu epäonnistui',
+  'decision.timeout': 'aikakatkaisu',
+  'decision.needsModel': 'valinta tarvitsee mallin',
 }

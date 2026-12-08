@@ -418,4 +418,13 @@ export const catalog = {
   graphMaxEdits: 'Edits',
   graphVisitsUsed: 'Visits so far',
   graphNote: 'Note',
+  usageDecisions: 'Decision calls: {count}',
+  decisionAccepted: 'decision model: {choice} ({confidence})',
+  decisionFellBack: 'decision model fell back: {reason}',
+  'decision.lowConfidence': 'low confidence',
+  'decision.invalidChoice': 'an answer that is not an option',
+  'decision.invalidConfidence': 'a confidence that is not a probability',
+  'decision.error': 'the call failed',
+  'decision.timeout': 'timed out',
+  'decision.needsModel': 'the choice needs the model',
 } satisfies Record<string, AgentLabelEntry>
