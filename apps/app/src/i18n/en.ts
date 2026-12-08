@@ -452,7 +452,7 @@ export const en = {
     'Read aloud is set to {model}, which is not on this device yet: the device’s voices read until it is downloaded.',
   'voice.pendingSetup':
     '{model}, chosen in Settings → Voice, cannot run on this device: choose another model there.',
-  'voice.pendingAction': 'Voice settings',
+  'voice.pendingAction': 'Open Voice',
 
   // ── settings ──
   'set.title': 'Settings',

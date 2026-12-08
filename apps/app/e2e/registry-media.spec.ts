@@ -171,7 +171,7 @@ test('speech to text on this device, not downloaded: never run - the chat offers
   expect(requests).toEqual([])
 
   // The offer leads to Settings → Voice, where the download is the person's click.
-  await pending.getByRole('button', { name: 'Voice settings' }).click()
+  await pending.getByRole('button', { name: 'Open Voice' }).click()
   const card = page.getByTestId('device-model-whisper-base')
   await card.getByTestId('device-download').click()
   await card.getByTestId('device-consent-ok').click()
