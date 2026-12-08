@@ -1,3 +1,14 @@
+# 1.4.0 / 2026-12-08
+
+### :tada: Enhancements
+- Decision models beyond Google: `config.decisionModel` specs for OpenAI's Decisions API, Jev through OpenRouter, and your own OpenAI-compatible server through token logprobs (lettered choice, probabilities renormalised over the options); each call under its own egress policy (exact host, POST, no redirect) (#359)
+- The answering stage is told when nothing was done in the run ("NOTHING WAS DONE IN THIS RUN"), so an answer cannot claim work that no tool did (#362)
+- `runErrorOf(errorOrText)`: the core's own run errors read back from a chat's text - context window (model and sizes), `no-plan` / `no-answer`, whether the output was cut, the cap and the window (#356)
+- "NO FILE WAS WRITTEN" told to the answering stage when file-write tools were mounted and none wrote; a plan with no steps says no tool ran (#362)
+
+### :bug: Bug Fixes
+- An unterminated `<think>` / `<thinking>` block (cut off by the output cap) is dropped instead of becoming the whole answer (#362)
+
 # 1.3.0 / 2026-12-07
 
 ### :tada: Enhancements
