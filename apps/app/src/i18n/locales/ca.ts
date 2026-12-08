@@ -239,6 +239,11 @@ const ca: Catalog = {
     "S'ha canviat a {model} (finestra de ~{window} tokens): fins i tot resumida per {by}, aquesta conversa hi és massa llarga. Comenceu un xat nou o trieu un model amb una finestra més gran.",
   'chat.fitNone':
     "Aquesta conversa és massa llarga per a {model} (finestra de ~{window} tokens) i cap model connectat no l'ha pogut resumir. Comenceu un xat nou o trieu un model amb una finestra més gran.",
+  'chat.fitOverhead':
+    'La finestra de {model} (~{window} tokens) és massa petita fins i tot per a les instruccions i les eines de l’assistent soles (uns {tokens} tokens). Tria un model amb una finestra més gran.',
+  'chat.fitOverheadDevice':
+    'La finestra de {model} (~{window} tokens) és massa petita per a les instruccions i les eines de l’assistent en aquest dispositiu (uns {tokens} tokens). Tria un model amb una finestra més gran.',
+  'chat.noFileWritten': 'En aquesta resposta no s’ha escrit cap fitxer.',
   'chat.tooSmall': 'massa petit per a aquest xat',
   'chat.noToolCalls': 'eines mitjançant instruccions',
   'models.showAll': 'Mostra tots els models',
@@ -635,6 +640,11 @@ const ca: Catalog = {
   'device.noF16':
     'No en aquest dispositiu: el seu xip gràfic no té els nombres de 16 bits que necessita aquesta versió.',
   'device.tooBig': 'Massa gran per a la memòria d’aquest dispositiu.',
+  'device.window': 'context de ~{window} tokens en aquest dispositiu',
+  'device.windowTooSmall':
+    'No per al xat: la seva finestra de ~{window} tokens és massa petita per a les instruccions i les eines de l’assistent (en necessita {need}).',
+  'device.windowMemory':
+    'No per al xat en aquest dispositiu: la seva memòria gràfica només hi cap una finestra de ~{window} tokens per a aquest model, i l’assistent en necessita {need}.',
   'device.unknownRow':
     'No s’ofereix aquí: el navegador no diu si el dispositiu té prou memòria per a aquest model.',
   'device.showAll': 'Mostra tots els models',

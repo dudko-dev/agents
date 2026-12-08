@@ -1,14 +1,15 @@
 import type { LanguageModel } from 'ai'
 import { DeviceModelError, request } from './client.ts'
-import { recordOf } from './catalogue.ts'
+import { allowedWindow, recordOf } from './catalogue.ts'
 import { abortError } from './engine.ts'
 
 /**
  * A downloaded on-device model as an AI SDK model (spec v4) for the core: every call is forwarded
  * to the worker (`client.ts`), which runs it on WebLLM. Its `provider` is `web-llm`, as
  * `@browser-ai/web-llm`'s own is, so the core treats it as the model on the device it is:
- * `contextWindowOf` reads its window from `config` - the window WebLLM loads it with
- * (`catalogue-data.ts`) - so compaction and the output caps follow the real one, and
+ * `contextWindowOf` reads its window from `config` - the window WebLLM loads it with (chosen for
+ * this device: `windowFor`, recorded with the download; every call names it, and the worker loads
+ * the model with it) - so compaction, tool search and the output caps follow the real one, and
  * `selectToolMode` gives the prompted tool protocol (the run is prompted anyway: the listing has
  * `tools: false`, `runFacts().prompted`). It reads no images (`supportedUrls` empty; the listing
  * says `vision: false`).
@@ -28,8 +29,10 @@ const portable = (options: CallOptions): Record<string, unknown> => {
 const failed = (m: { message: string; failure: DeviceModelError['failure'] }) =>
   new DeviceModelError(m.failure, m.message)
 
-export const createDeviceModel = (modelId: string): LanguageModel => {
-  const window = recordOf(modelId)?.window ?? 4096
+export const createDeviceModel = (modelId: string, chosen?: number): LanguageModel => {
+  // The window chosen for this device (`windowOf`), as the worker allows it - the one it loads.
+  const record = recordOf(modelId)
+  const window = record ? allowedWindow(record, chosen) : 4096
   const model = {
     specificationVersion: 'v4' as const,
     provider: 'web-llm',
@@ -54,7 +57,14 @@ export const createDeviceModel = (modelId: string): LanguageModel => {
           reject(abortError())
         }
         const call = request(
-          (id) => ({ t: 'call', id, kind: 'generate', modelId, options: portable(options) }),
+          (id) => ({
+            t: 'call',
+            id,
+            kind: 'generate',
+            modelId,
+            window,
+            options: portable(options),
+          }),
           (m, done) => {
             if (m.t === 'result') {
               done()
@@ -85,7 +95,14 @@ export const createDeviceModel = (modelId: string): LanguageModel => {
             }
           }
           call = request(
-            (id) => ({ t: 'call', id, kind: 'stream', modelId, options: portable(options) }),
+            (id) => ({
+              t: 'call',
+              id,
+              kind: 'stream',
+              modelId,
+              window,
+              options: portable(options),
+            }),
             (m, done) => {
               if (m.t === 'part') {
                 const part = m.part as { type?: string; error?: unknown }

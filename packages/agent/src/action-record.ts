@@ -419,3 +419,46 @@ export const actionRecordOf = (value: unknown): string | undefined => {
   const record = value.actionRecord
   return typeof record === 'string' && RECORD.test(record) ? record : undefined
 }
+
+// ── what the answer may claim ───────────────────────────────────────────────
+
+/** Said to the answering stage when no call of the run succeeded: nothing may be claimed done. */
+export const ACTION_NOTHING_DONE =
+  'NOTHING WAS DONE IN THIS RUN: no tool call succeeded, and no file was written, saved or changed. Do not say or imply that anything was created, saved, written, sent or changed - say plainly what was not done.'
+
+/** Said when calls succeeded and none of them wrote a file (where the run knows its file tools). */
+export const ACTION_NO_FILE =
+  'NO FILE WAS WRITTEN IN THIS RUN. Do not say that a file was created, saved or written.'
+
+/**
+ * What the answering stage is told of the run's effects, from its calls (as the executor reported
+ * them): `ACTION_NOTHING_DONE` when none succeeded (the catalogue's own tools - `find_tools`,
+ * skills - and a question to the user change nothing, so they do not count), `ACTION_NO_FILE`
+ * when some did and none wrote a file - only with `fileOp` (the browser package's file tools; a
+ * picture, a sound or a program counts as a file) -, else undefined. A small model that wrote no
+ * file still says it saved one; this is the fact it answers from.
+ */
+export const actionEffectsNote = (
+  calls: readonly IActionCall[],
+  fileOp?: (name: string) => ActionFileOp | undefined,
+): string | undefined => {
+  const done = calls.filter(
+    (c) =>
+      c &&
+      c.ok === true &&
+      typeof c.name === 'string' &&
+      !QUIET.has(c.name) &&
+      c.name !== ASK &&
+      !isReplayed(c.output),
+  )
+  if (done.length === 0) return ACTION_NOTHING_DONE
+  if (!fileOp) return undefined
+  const wrote = done.some(
+    (c) => fileOp(c.name) === 'write' || MEDIA.has(c.name) || c.name === CODE || c.name === HELPER,
+  )
+  return wrote ? undefined : ACTION_NO_FILE
+}
+
+/** Said to the answering stage of a run with no step (no tool ran): nothing may be claimed done. */
+export const ACTION_NO_TOOLS =
+  'No tool ran for this message, and no file was written: do not say that anything was created, saved, written, sent or changed.'

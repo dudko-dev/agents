@@ -154,6 +154,12 @@ export interface SynthesizerPromptContext {
   history?: { role: string; content: string }[]
   /** See `PlannerPromptContext.attachments`: this message carries no file, an earlier one did. */
   attachments?: string
+  /**
+   * What the run changed, when the answer must not claim more (`actionEffectsNote`): nothing
+   * succeeded, or no file was written; with `direct`, that no tool ran. Absent otherwise. A custom
+   * builder should keep it: a small model says it saved a file it never wrote.
+   */
+  effects?: string
 }
 
 export interface Prompts {
@@ -425,6 +431,7 @@ export const defaultPrompts: Prompts = {
           historyBlock(ctx.history, DIRECT_HISTORY_CHARS).trimStart(),
           stateBlock(ctx.state).trimStart(),
           updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
+          ctx.effects ?? '',
           'Write the answer for the user.',
         ]
           .filter(Boolean)
@@ -436,6 +443,7 @@ export const defaultPrompts: Prompts = {
           updatesBlock(ctx.updates, 0, SYNTHESIZER_UPDATES_ADVICE),
           `What was done:\n${numbered(ctx.done, '(no changes)')}`,
           ctx.findings?.length ? `FINDINGS (tool results):\n${ctx.findings.join('\n')}` : '',
+          ctx.effects ?? '',
           'Write the final answer for the user.',
         ]
           .filter(Boolean)

@@ -51,7 +51,12 @@ import { createSqlTools } from '../tools/sql/tools.ts'
 import { agentRules } from './consent.ts'
 import { seesToolPictures, withHostInstruction, withHostRules } from '../host/merge.ts'
 import type { PictureChoice } from '../state/settings.ts'
-import { describeContext, systemInstruction, withoutConverters } from './instructions.ts'
+import {
+  COMPACT_WINDOW,
+  describeContext,
+  systemInstruction,
+  withoutConverters,
+} from './instructions.ts'
 import { searchConfig, type SearchChoice, type SearchFailure } from './search.ts'
 import { providerFetch } from '../providers/http.ts'
 import type { Fact } from '../memory/facts.ts'
@@ -433,6 +438,13 @@ export const useAppAgent = (options: {
     : image && isServerProvider(image.provider)
       ? 'server'
       : 'provider'
+  // The window every step fits (the smallest of the three) and whether a picture can be read
+  // (the AND of the three).
+  const facts = picks ? runFacts(picks) : undefined
+  // A small window (a model on this device: 8k-32k): the compact instruction, and no notebook of
+  // lessons (its rules and its two tools on every call) - the fixed part of every prompt was
+  // about two thirds of an 8k window with both.
+  const compact = facts?.window !== undefined && facts.window <= COMPACT_WINDOW
   const appInstruction = systemInstruction(
     options.pictures,
     imageName,
@@ -441,15 +453,13 @@ export const useAppAgent = (options: {
     extras.facts?.list,
     extras.localSearch,
     imageMaker,
+    compact,
   )
   // Without the converters (a host that names no worker for them) neither tool is named.
   const instruction = withHostInstruction(
     host.workers.pdf && host.workers.vectorize ? appInstruction : withoutConverters(appInstruction),
     hosted?.instruction,
   )
-  // The window every step fits (the smallest of the three) and whether a picture can be read
-  // (the AND of the three).
-  const facts = picks ? runFacts(picks) : undefined
   const vision = facts?.images
   const prompted = Boolean(facts?.prompted)
   // Helpers on other providers' models (`agent/helpers.ts`): the run's tools as host tools, so
@@ -563,7 +573,7 @@ export const useAppAgent = (options: {
       skills: extras.skills.list,
       // The lessons go with the notes: memory on (the deferred `extras`, like the notes) - never
       // for a helper (`helperConfig` has no `learning`).
-      ...(extras.facts ? { learning } : {}),
+      ...(extras.facts && !compact ? { learning } : {}),
       memory,
       // Every step fits the smallest window of the three models (the core's rule for tiers).
       compaction: { auto: true, contextWindowTokens: facts?.window },
@@ -609,6 +619,7 @@ export const useAppAgent = (options: {
       searching,
       memoryTools,
       learning,
+      compact,
       knowledgeTools,
       hosted,
       options.ownServer,

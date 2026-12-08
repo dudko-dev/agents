@@ -59,7 +59,7 @@ import {
 } from '../src/providers/types.ts'
 import { deleteAppCaches } from '../src/state/wipe.ts'
 import { STORAGE } from '../src/storage.ts'
-import { DEVICE_DOWNLOADED } from './helpers/device-chat.ts'
+import { DEVICE_DOWNLOADED, DEVICE_WINDOWS } from './helpers/device-chat.ts'
 import { CHAT_RUNTIME_BYTES, syncChatRuntimeOffline } from '../src/device-chat/offline.ts'
 import { DEVICE_CHAT_DOWNLOADS_CACHE, installList, type ShellPlan } from '../src/pwa/sw-core.ts'
 
@@ -342,11 +342,17 @@ describe('the catalogue', () => {
     assert.equal(fitOf(f16, GPU_F32), 'f16')
     assert.equal(fitOf(f16, GPU_F16), 'ok')
     assert.equal(fitOf(notLow, { ...GPU_F16, maxBufferSize: SMALL_GPU_BUFFER - 1 }), 'memory')
-    assert.equal(fitOf(notLow, { ...GPU_F16, maxBufferSize: SMALL_GPU_BUFFER }), 'ok')
-    assert.equal(fitOf(small, PHONE), 'ok', 'a low-resource model of 2 GB on a small GPU')
+    assert.equal(
+      fitOf(notLow, { ...GPU_F16, memoryMB: 16384, maxBufferSize: SMALL_GPU_BUFFER }),
+      'ok',
+    )
+    // A low-resource model on a small GPU: not refused for the GPU - only for the window its
+    // 2 GB leave it (8k of Qwen3 1.7B's cache does not fit; Qwen3.5 0.8B's does).
+    assert.equal(fitOf(small, PHONE), 'window-memory')
+    assert.equal(fitOf(recordOf('Qwen3.5-0.8B-q4f16_1-MLC')!, PHONE), 'ok')
     // At most half the memory the browser reports.
     assert.equal(fitOf(notLow, { ...GPU_F16, memoryMB: 4096 }), 'memory')
-    assert.equal(fitOf(notLow, { ...GPU_F16, memoryMB: 8192 }), 'ok')
+    assert.equal(fitOf(notLow, { ...GPU_F16, memoryMB: 16384 }), 'ok')
     // The browser says nothing: only up to UNKNOWN_MEMORY_MB.
     assert.equal(fitOf(f16, PHONE), 'unknown-memory', 'Qwen3 4B (3.4 GB) on an iPhone')
     assert.equal(fitOf(notLow, NO_MEMORY), 'unknown-memory')
@@ -391,7 +397,7 @@ describe('the catalogue', () => {
   })
 
   test('the listing: the models downloaded, prompted-only (no native tool calls), no images, the real window', () => {
-    const models = deviceModels([...DEVICE_DOWNLOADED, 'not-a-model'])
+    const models = deviceModels([...DEVICE_DOWNLOADED, 'not-a-model'], DEVICE_WINDOWS)
     assert.deepEqual(
       models.map((m) => m.id),
       DEVICE_DOWNLOADED,
@@ -399,12 +405,37 @@ describe('the catalogue', () => {
     for (const m of models) {
       assert.equal(m.tools, false)
       assert.equal(m.vision, false)
-      assert.equal(m.contextWindow, 4096)
+      // The window recorded with its download - the one it is loaded with.
+      assert.equal(m.contextWindow, 8192)
     }
+    // A model with no window the agent can run in is no chat model here: none recorded (WebLLM's
+    // 4,096), a model that takes no more (Gemma 2), a -1k build - whatever was recorded.
+    assert.deepEqual(deviceModels(['Qwen3-4B-q4f16_1-MLC']), [])
+    assert.deepEqual(
+      deviceModels(
+        ['gemma-2-2b-it-q4f16_1-MLC', 'Llama-3.1-8B-Instruct-q4f16_1-MLC-1k'],
+        new Map([
+          ['gemma-2-2b-it-q4f16_1-MLC', 16384],
+          ['Llama-3.1-8B-Instruct-q4f16_1-MLC-1k', 16384],
+        ]),
+      ),
+      [],
+    )
+    // A window no step allows is the model's default (and so not offered).
+    assert.deepEqual(
+      deviceModels(['Qwen3-4B-q4f16_1-MLC'], new Map([['Qwen3-4B-q4f16_1-MLC', 12000]])),
+      [],
+    )
     assert.equal(labelOf('Qwen3-4B-q4f16_1-MLC'), 'Qwen3 4B')
     // Both maths of one model on the device (a GPU changed): the menu tells them apart.
     assert.deepEqual(
-      deviceModels(['Qwen3-4B-q4f16_1-MLC', 'Qwen3-4B-q4f32_1-MLC']).map((m) => m.label),
+      deviceModels(
+        ['Qwen3-4B-q4f16_1-MLC', 'Qwen3-4B-q4f32_1-MLC'],
+        new Map([
+          ['Qwen3-4B-q4f16_1-MLC', 8192],
+          ['Qwen3-4B-q4f32_1-MLC', 8192],
+        ]),
+      ).map((m) => m.label),
       ['Qwen3 4B', 'Qwen3 4B (f32)'],
     )
     // Sizes on the screen are the app's, in one unit (`formatBytes`: a MB of 1,048,576 bytes) -
@@ -415,7 +446,10 @@ describe('the catalogue', () => {
       /const size = useCallback\(\(n: number\) => formatBytes\(locale, n\), \[locale\]\)/,
     )
     assert.match(screen, /bytes: size,/)
-    assert.match(screen, /memoryBytes: row\.record\.vram \* MIB/)
+    assert.match(
+      screen,
+      /memoryBytes: \(row\.window\.kind === 'ok' \? row\.window\.vram : row\.record\.vram\) \* MIB/,
+    )
     assert.match(screen, /limit: size\(UNKNOWN_MEMORY_MB \* MIB\)/)
     assert.doesNotMatch(screen, /1e6|1e9|5e9|limitBytes/)
   })
@@ -437,7 +471,7 @@ describe('the catalogue', () => {
     assert.throws(() => appConfigFor('https://evil.example/x', prebuiltAppConfig))
     assert.match(
       read('device-chat/device-chat.worker.ts'),
-      /appConfig: appConfigFor\(modelId, prebuiltAppConfig\)/,
+      /appConfig: appConfigFor\(modelId, prebuiltAppConfig, window\)/,
     )
   })
 })
@@ -598,8 +632,8 @@ describe('the download gate (the worker’s fetch)', () => {
   test('the worker: the guarded fetch is installed first; loads and calls go through ONE engine', () => {
     const src = read('device-chat/device-chat.worker.ts')
     assert.match(src, /self\.fetch = guarded/)
-    assert.match(src, /slot\.load\(m\.modelId, m\.download === true,/)
-    assert.match(src, /slot\.use\(m\.modelId, controller\.signal,/)
+    assert.match(src, /slot\.load\(keyOf\(m\.modelId, m\.window\), m\.download === true,/)
+    assert.match(src, /slot\.use\(keyOf\(m\.modelId, m\.window\), controller\.signal,/)
     // The only engine is the slot's; nothing is loaded as a script, nothing is evaluated.
     assert.equal(src.match(/webLLM\(/g)?.length, 1)
     assert.doesNotMatch(src, /importScripts|new Function|eval\(/)
@@ -616,7 +650,7 @@ describe('the download gate (the worker’s fetch)', () => {
       ui,
       /onDownload=\{\(id\) => \{\s+const row = byId\.get\(id\)\s+if \(row\) void download\(row\)\s+else if \(odIds\.has\(id\)\) odRows\.onDownload\(id\)\s+\}\}/,
     )
-    assert.match(read('device-chat/client.ts'), /t: 'load', id, modelId, download: true/)
+    assert.match(read('device-chat/client.ts'), /t: 'load', id, modelId, download: true,/)
     // Nothing else of the app sends `download: true`.
     for (const f of ['device-chat/model.ts', 'providers/webllm.ts', 'device-chat/engine.ts'])
       assert.doesNotMatch(read(f), /download: true/, f)
@@ -848,10 +882,16 @@ describe('the cache names and the models on the device', () => {
     const states = await deviceStates(cs)
     assert.equal(states.get('gemma-2-2b-it-q4f16_1-MLC-1k'), undefined)
     // So Auto never gets a 1,024-token build from a download of the 4k one.
+    // Their windows as recorded (Gemma 2's own is 4,096: it is no chat model here at all).
+    const windows = new Map([
+      ['gemma-2-2b-it-q4f16_1-MLC', 8192],
+      ['Phi-3.5-mini-instruct-q4f16_1-MLC', 8192],
+    ])
     const picks = acrossPicks([
-      { provider: 'webllm', models: deviceModels(await downloadedModels(cs)) },
+      { provider: 'webllm', models: deviceModels(await downloadedModels(cs), windows) },
     ])!
-    assert.equal(runFacts(picks).window, 4096)
+    assert.equal(runFacts(picks).window, 8192)
+    assert.equal(picks.smart.model.id, 'Phi-3.5-mini-instruct-q4f16_1-MLC')
   })
 
   test('a record without its files, or files without a record: partial, never downloaded', async () => {
@@ -1161,7 +1201,10 @@ describe('the model the core gets, and the provider', () => {
 })
 
 describe('roles: #177’s keys decide - no Auto role while a cloud or native model is connected', () => {
-  const device = { provider: 'webllm' as const, models: deviceModels(DEVICE_DOWNLOADED) }
+  const device = {
+    provider: 'webllm' as const,
+    models: deviceModels(DEVICE_DOWNLOADED, DEVICE_WINDOWS),
+  }
   const cloud = {
     provider: 'anthropic' as const,
     models: fixture('anthropic-models.json').pages.flatMap((p: unknown) => parseAnthropicModels(p)),
@@ -1302,7 +1345,7 @@ describe('offline across updates: the chat’s worker kept while a chat model is
     // provider is removed.
     assert.match(
       read('device-chat/client.ts'),
-      /markDownloaded\(pageCaches\(\), modelId\)\.then\(\(\) => \{\s+void syncChatRuntimeOffline\(\)/,
+      /markDownloaded\(pageCaches\(\), modelId, window\)\.then\(\(\) => \{\s+void syncChatRuntimeOffline\(\)/,
     )
     assert.match(
       read('ui/OnDeviceSetup.tsx'),

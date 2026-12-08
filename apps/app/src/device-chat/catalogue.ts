@@ -31,6 +31,15 @@ export interface CatalogueRecord {
   f16: boolean
   /** Bytes of its weights (the library, ~6 MB, and the tokenizer come on top). */
   download: number
+  /**
+   * The largest window the model itself takes (its `mlc-chat-config.json`): `window` for a `-1k`
+   * build, a sliding window, or a model trained on no more.
+   */
+  maxWindow: number
+  /** Bytes of KV cache per token of the window, all its attention layers (0: not known). */
+  kv: number
+  /** The same for one layer: one GPU buffer holds a layer's cache. */
+  kvLayer: number
 }
 
 /**
@@ -158,21 +167,94 @@ export const SMALL_GPU_BUFFER = 1024 * 1024 * 1024
 export const UNKNOWN_MEMORY_MB = 2048
 
 /**
- * Whether the device can run a model: yes; not without 16-bit floats; not enough memory; or the
- * browser does not say how much memory there is and the model is over `UNKNOWN_MEMORY_MB`.
+ * The windows a model is loaded with, smallest first: the agent's fixed prompt (its instructions,
+ * the tools it lists, the skills and the notes) and a conversation must fit, and WebLLM's default
+ * of 4,096 holds neither (the owner's report of 2026-12-08: "too long" in an EMPTY chat).
  */
-export type Fit = 'ok' | 'f16' | 'memory' | 'unknown-memory'
+export const WINDOW_STEPS = [8192, 16384, 32768] as const
+
+/** The smallest window the agent runs in: below it a model is not offered for chat here. */
+export const AGENT_MIN_WINDOW = WINDOW_STEPS[0]
+
+/** A MB as WebLLM's memory figures count it: 1,048,576 bytes. */
+const MIB = 1024 * 1024
+
+/** The GPU memory (MB) the app lets a model take on this device: the rule of `fitOf`. */
+export const gpuBudgetMB = (gpu: GpuInfo): number =>
+  gpu.memoryMB === undefined ? UNKNOWN_MEMORY_MB : gpu.memoryMB / 2
+
+/**
+ * What the KV cache of a larger window is counted at: 5 % over its bytes. WebLLM's own figures
+ * for its `-1k` builds sit exactly `kv` × 3,072 tokens under their 4k twins for Phi 3, Gemma 2,
+ * StableLM and TinyLlama, and 4.9 % over that for Llama 3 / 3.1 (`tests/device-window.test.ts`).
+ */
+export const KV_MARGIN = 1.05
+
+/**
+ * The GPU memory (MB) a model takes with a window of `tokens`: WebLLM's own figure for its default
+ * window (`vram`: the weights, the KV cache of `window` tokens and the working buffers) with the
+ * KV cache of the difference added (`KV_MARGIN` over it when it grows).
+ */
+export const vramAt = (record: CatalogueRecord, tokens: number): number => {
+  const extra = ((tokens - record.window) * record.kv) / MIB
+  return record.vram + (extra > 0 ? extra * KV_MARGIN : extra)
+}
+
+/**
+ * The window a model gets on this device - the largest of `WINDOW_STEPS` that the model takes
+ * (`maxWindow`) and that fits the GPU memory the app allows it (`gpuBudgetMB`, weights and all)
+ * with each layer's cache in one buffer (`maxBufferSize`) - or why it gets none the agent can use:
+ * - `small-window`: the model itself takes less than `AGENT_MIN_WINDOW` (`maxWindow`);
+ * - `window-memory`: the device's memory holds less than that for it - `affordable` is how much
+ *   (0: not even the weights).
+ */
+export type WindowChoice =
+  | { kind: 'ok'; window: number; vram: number }
+  | { kind: 'small-window'; maxWindow: number }
+  | { kind: 'window-memory'; affordable: number }
+
+export const windowFor = (record: CatalogueRecord, gpu: GpuInfo): WindowChoice => {
+  if (record.maxWindow < AGENT_MIN_WINDOW || record.kv <= 0)
+    return { kind: 'small-window', maxWindow: record.window }
+  const budget = gpuBudgetMB(gpu)
+  for (const window of [...WINDOW_STEPS].reverse()) {
+    if (window > record.maxWindow) continue
+    const vram = vramAt(record, window)
+    if (vram <= budget && record.kvLayer * window <= gpu.maxBufferSize)
+      return { kind: 'ok', window, vram: Math.round(vram) }
+  }
+  // What the memory left after the weights holds, in whole thousands of tokens.
+  const room = Math.floor(((budget - vramAt(record, 0)) * MIB) / record.kv / 1024) * 1024
+  return { kind: 'window-memory', affordable: Math.max(0, Math.min(room, record.maxWindow)) }
+}
+
+/**
+ * Whether the device can run a model for the chat: yes; not without 16-bit floats; not enough
+ * memory; the browser does not say how much memory there is and the model is over
+ * `UNKNOWN_MEMORY_MB`; or no window the agent needs (`windowFor`): the model's own is too small
+ * (`small-window`), or this device's memory holds too small a one for it (`window-memory`).
+ */
+export type Fit = 'ok' | 'f16' | 'memory' | 'unknown-memory' | 'small-window' | 'window-memory'
 
 export const fitOf = (record: CatalogueRecord, gpu: GpuInfo): Fit => {
   if (record.f16 && !gpu.f16) return 'f16'
   if (!record.low && gpu.maxBufferSize < SMALL_GPU_BUFFER) return 'memory'
-  if (gpu.memoryMB === undefined) return record.vram > UNKNOWN_MEMORY_MB ? 'unknown-memory' : 'ok'
+  if (gpu.memoryMB === undefined && record.vram > UNKNOWN_MEMORY_MB) return 'unknown-memory'
   // The browser's memory: the model may take at most half of it.
-  if (record.vram > gpu.memoryMB / 2) return 'memory'
-  return 'ok'
+  if (gpu.memoryMB !== undefined && record.vram > gpu.memoryMB / 2) return 'memory'
+  const choice = windowFor(record, gpu)
+  return choice.kind === 'ok' ? 'ok' : choice.kind
 }
 
 const BY_ID = new Map(WEBLLM_MODELS.map((r) => [r.id, r]))
+
+/**
+ * Qwen3 and Qwen3.5 think aloud by default: off (WebLLM's `enable_thinking: false` opens the
+ * answer with an empty `<think></think>`) - the agent plans already, and the thoughts would take
+ * the output cap and the window. `Qwen3-` alone missed Qwen3.5 (`Qwen3.5-9B-…`): its answer
+ * came with a `<think>` block (the owner's report of 2026-12-08).
+ */
+export const THINKS_BY_DEFAULT = /^Qwen3(?:\.\d+)?-/
 
 /** A model of the catalogue by id, or undefined. */
 export const recordOf = (id: string): CatalogueRecord | undefined => BY_ID.get(id)
@@ -189,6 +271,8 @@ export interface CatalogueRow {
   build: Build
   licence: Licence
   fit: Fit
+  /** The window it gets here (`windowFor`): what the row says, and what it is loaded with. */
+  window: WindowChoice
 }
 
 const rowOf = (record: CatalogueRecord, gpu: GpuInfo): CatalogueRow => {
@@ -199,6 +283,7 @@ const rowOf = (record: CatalogueRecord, gpu: GpuInfo): CatalogueRow => {
     build: { ...build, math32: build.math32 && gpu.f16 },
     licence: licenceOf(record),
     fit: fitOf(record, gpu),
+    window: windowFor(record, gpu),
   }
 }
 
@@ -336,28 +421,90 @@ export const licenceOf = (record: CatalogueRecord): Licence => {
  * function calling), and Auto across providers gives them a role only when nothing with native
  * tool calls is connected (`rank.ts`' `native`). None reads images.
  */
-export const deviceModels = (downloaded: readonly string[]): ModelInfo[] =>
+export const deviceModels = (
+  downloaded: readonly string[],
+  windows: ReadonlyMap<string, number> = new Map(),
+): ModelInfo[] =>
   downloaded.flatMap((id) => {
     const r = recordOf(id)
     if (!r) return []
+    // Its window here (`windowOf`); a model with none the agent can run in is no chat model here
+    // (Settings says why, in its row).
+    const window = allowedWindow(r, windows.get(id))
+    if (window < AGENT_MIN_WINDOW) return []
     // Both maths of one model on the device (a GPU changed): the 32-bit one says so in the menu.
     const twin = twinOf(id)
     const label = twin && !r.f16 && downloaded.includes(twin) ? `${labelOf(id)} (f32)` : labelOf(id)
-    return [{ id, label, contextWindow: r.window, tools: false, vision: false }]
+    return [{ id, label, contextWindow: window, tools: false, vision: false }]
   })
 
 /**
+ * The window a model is loaded with: `asked` (the page's choice, `windowFor`) when it is one the
+ * model can take - its default, or a step of `WINDOW_STEPS` up to its `maxWindow` - else its
+ * default. The worker's check: nothing from a message sets a size the catalogue does not allow.
+ */
+export const allowedWindow = (record: CatalogueRecord, asked: unknown): number =>
+  typeof asked === 'number' &&
+  (WINDOW_STEPS as readonly number[]).includes(asked) &&
+  asked <= record.maxWindow &&
+  record.kv > 0
+    ? asked
+    : record.window
+
+/**
  * The app config the worker loads a model with: the ONE record of the shipped catalogue the page
- * named, as WebLLM ships it - nothing from storage or a message decides a URL - and the Cache API
+ * named, as WebLLM ships it but for its window (`allowedWindow`) - nothing from storage or a
+ * message decides a URL - and the Cache API
  * as its store, which the worker's guarded, namespaced `caches` serve (`gate.ts`): with
  * IndexedDB or OPFS WebLLM would keep the files where "Delete everything" and the cache names do
  * not reach. Throws for an id the catalogue does not have.
  */
-export const appConfigFor = <R extends { model_id: string }>(
+export const appConfigFor = <R extends { model_id: string; overrides?: object }>(
   id: string,
   prebuilt: { model_list: R[] },
+  window?: number,
 ): { model_list: R[]; cacheBackend: 'cache' } => {
-  const record = recordOf(id) ? prebuilt.model_list.find((r) => r.model_id === id) : undefined
-  if (!record) throw new Error('not a model of the catalogue')
-  return { model_list: [record], cacheBackend: 'cache' }
+  const ours = recordOf(id)
+  const record = ours ? prebuilt.model_list.find((r) => r.model_id === id) : undefined
+  if (!ours || !record) throw new Error('not a model of the catalogue')
+  // The window the page chose (`allowedWindow`): WebLLM sizes the KV cache to it.
+  const tokens = allowedWindow(ours, window)
+  return {
+    model_list: [
+      tokens === ours.window
+        ? record
+        : { ...record, overrides: { ...record.overrides, context_window_size: tokens } },
+    ],
+    cacheBackend: 'cache',
+  }
+}
+
+/**
+ * The window "Chat on this device" runs a model with on a device, for the app's capability
+ * registry (`windowSource: 'device'`): the window it gets here (`windowFor`), or why it is not
+ * available for chat - the device's fit (`fitOf`: no 16-bit floats, not enough memory, memory
+ * not said) or the window (the model's own too small, or the memory holds too small a one).
+ * Pure: the GPU as `probeGpu` read it.
+ */
+export type DeviceChatWindow =
+  | { window: number; vramMB: number }
+  | { unavailable: Exclude<Fit, 'ok'> | 'unknown-model'; affordable?: number; maxWindow?: number }
+
+export const deviceChatWindow = (modelId: string, device: GpuInfo): DeviceChatWindow => {
+  const record = recordOf(modelId)
+  if (!record) return { unavailable: 'unknown-model' }
+  const fit = fitOf(record, device)
+  const choice = windowFor(record, device)
+  if (fit === 'ok' && choice.kind === 'ok') return { window: choice.window, vramMB: choice.vram }
+  return {
+    unavailable: fit === 'ok' ? (choice.kind === 'ok' ? 'memory' : choice.kind) : fit,
+    ...(choice.kind === 'window-memory' ? { affordable: choice.affordable } : {}),
+    ...(choice.kind === 'small-window' ? { maxWindow: choice.maxWindow } : {}),
+  }
+}
+
+/** Whether a model can be the chat model on this device (`deviceChatWindow`): 'ok', or why not. */
+export const deviceChatFit = (modelId: string, device: GpuInfo): Fit | 'unknown-model' => {
+  const r = deviceChatWindow(modelId, device)
+  return 'window' in r ? 'ok' : r.unavailable
 }

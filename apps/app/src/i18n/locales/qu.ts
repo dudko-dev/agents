@@ -236,6 +236,11 @@ const qu: Catalog = {
     '{model}-man tikrasqa (ventana ~{window} token): {by} pisiyachiptinpas, kay rimanakuyqa nisyu sunillam paypaq. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
   'chat.fitNone':
     'Kay rimanakuyqa nisyu sunillam {model}-paq (ventana ~{window} token), manataq ni mayqin tinkisqa modelopas pisiyachiyta atirqanchu. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
+  'chat.fitOverhead':
+    '{model} ventanan (~{window} token) asistentepa kamachiyninkunallapaq, llamk’anankunallapaqpas nisyu huch’uy (yaqa {tokens} token). Aswan hatun ventanayuq modelota akllay.',
+  'chat.fitOverheadDevice':
+    '{model} ventanan (~{window} token) kay aparatopi asistentepa kamachiyninkunapaq, llamk’anankunapaqpas nisyu huch’uy (yaqa {tokens} token). Aswan hatun ventanayuq modelota akllay.',
+  'chat.noFileWritten': 'Kay kutichiypi mana ima willañiqipas qillqasqachu karqan.',
   'chat.tooSmall': 'nisyu huch’uy kay chatpaq',
   'chat.noToolCalls': 'llamk’anakuna kamachikuykunawan',
   'models.showAll': 'Llapan modelokunata rikuchiy',
@@ -640,6 +645,11 @@ const qu: Catalog = {
   'device.noF16':
     'Manam kay aparatopichu: chip gráficonqa mana 16 bit yupaykunayuqchu, chaykunatam kay versión munan.',
   'device.tooBig': 'Kay aparatoq yuyayninpaq ancha hatunmi.',
+  'device.window': '~{window} token contexto kay aparatopi',
+  'device.windowTooSmall':
+    'Mana chatpaq: ~{window} token ventananqa asistentepa kamachiyninkunapaq, llamk’anankunapaqpas nisyu huch’uy (munan {need}).',
+  'device.windowMemory':
+    'Mana chatpaq kay aparatopi: gráfico yuyarinanqa kay modelopaq ~{window} token ventanallata hap’in, asistenteqa {need} munan.',
   'device.unknownRow':
     'Mana kaypi haywasqachu: navegadorqa manam willanchu aparatoq paypaq yuyaynin kasqanta.',
   'device.showAll': 'Llapan modelokunata qawachiy',

@@ -231,6 +231,11 @@ const nl: Catalog = {
     'Overgeschakeld naar {model} (venster ~{window} tokens): zelfs samengevat door {by} is dit gesprek er te lang voor. Begin een nieuwe chat of kies een model met een groter venster.',
   'chat.fitNone':
     'Dit gesprek is te lang voor {model} (venster ~{window} tokens) en geen enkel verbonden model kon het samenvatten. Begin een nieuwe chat of kies een model met een groter venster.',
+  'chat.fitOverhead':
+    'Het venster van {model} (~{window} tokens) is al te klein voor alleen de instructies en hulpmiddelen van de assistent (ongeveer {tokens} tokens). Kies een model met een groter venster.',
+  'chat.fitOverheadDevice':
+    'Het venster van {model} (~{window} tokens) is te klein voor de instructies en hulpmiddelen van de assistent op dit apparaat (ongeveer {tokens} tokens). Kies een model met een groter venster.',
+  'chat.noFileWritten': 'In dit antwoord is geen bestand geschreven.',
   'chat.tooSmall': 'te klein voor deze chat',
   'chat.noToolCalls': 'tools via instructies',
   'models.showAll': 'Alle modellen tonen',
@@ -630,6 +635,11 @@ const nl: Catalog = {
   'device.noF16':
     'Niet op dit apparaat: de grafische chip mist de 16-bits getallen die deze versie nodig heeft.',
   'device.tooBig': 'Te groot voor het geheugen van dit apparaat.',
+  'device.window': 'context van ~{window} tokens op dit apparaat',
+  'device.windowTooSmall':
+    'Niet voor de chat: het venster van ~{window} tokens is te klein voor de instructies en hulpmiddelen van de assistent (die heeft {need} nodig).',
+  'device.windowMemory':
+    'Niet voor de chat op dit apparaat: het grafische geheugen houdt voor dit model maar een venster van ~{window} tokens, en de assistent heeft {need} nodig.',
   'device.unknownRow':
     'Hier niet aangeboden: de browser zegt niet of het apparaat er genoeg geheugen voor heeft.',
   'device.showAll': 'Alle modellen tonen',

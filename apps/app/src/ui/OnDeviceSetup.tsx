@@ -17,6 +17,7 @@ import {
   type Persistence,
 } from '../device-chat/cache.ts'
 import {
+  AGENT_MIN_WINDOW,
   DOWNLOAD_HOSTS,
   UNKNOWN_MEMORY_MB,
   otherRows,
@@ -50,6 +51,30 @@ const FIT_TEXT: Record<'f16' | 'memory' | 'unknown-memory', MessageKey> = {
   f16: 'device.noF16',
   memory: 'device.tooBig',
   'unknown-memory': 'device.unknownRow',
+}
+
+/** A window as the rows say it: "16k" (thousands of tokens, as WebLLM's builds name them). */
+const thousands = (tokens: number): string => `${Math.round(tokens / 1024)}k`
+
+/**
+ * Why a row is not offered for chat here, in its words: the fits of the device (`FIT_TEXT`), and
+ * the window - the model's own too small for the agent's instructions and tools, or this device's
+ * memory holding too small a one for it (`windowFor`).
+ */
+const fitNoteOf = (row: CatalogueRow, t: ReturnType<typeof useI18n>['t']): string => {
+  if (row.fit === 'small-window')
+    return t('device.windowTooSmall', {
+      window: thousands(row.record.maxWindow),
+      need: thousands(AGENT_MIN_WINDOW),
+    })
+  if (row.fit === 'window-memory')
+    return row.window.kind === 'window-memory' && row.window.affordable >= 1024
+      ? t('device.windowMemory', {
+          window: thousands(row.window.affordable),
+          need: thousands(AGENT_MIN_WINDOW),
+        })
+      : t('device.tooBig')
+  return t(FIT_TEXT[row.fit as keyof typeof FIT_TEXT])
 }
 
 const FAILURE_TEXT: Record<DeviceModelError['failure'], MessageKey> = {
@@ -123,8 +148,11 @@ const OnDeviceSetup = ({
     setBusy({ kind: 'download', row, progress: 0 })
     try {
       const { downloadModel } = await import('../device-chat/client.ts')
-      await downloadModel(row.record.id, (progress) =>
-        setBusy((b) => (b?.kind === 'download' ? { ...b, progress } : b)),
+      // Loaded - and recorded - with the window chosen for this device (`windowFor`).
+      await downloadModel(
+        row.record.id,
+        (progress) => setBusy((b) => (b?.kind === 'download' ? { ...b, progress } : b)),
+        row.window.kind === 'ok' ? row.window.window : undefined,
       )
       await reread()
       await (connected ? onRecheck() : onReady())
@@ -181,8 +209,12 @@ const OnDeviceSetup = ({
         id: row.record.id,
         name: row.label,
         bytes: row.record.download,
-        memoryBytes: row.record.vram * MIB,
+        // The memory it takes with the window it gets here (its cache grows with the window).
+        memoryBytes: (row.window.kind === 'ok' ? row.window.vram : row.record.vram) * MIB,
         notes: [
+          ...(row.window.kind === 'ok'
+            ? [t('device.window', { window: thousands(row.window.window) })]
+            : []),
           t('device.bits', { bits: row.build.bits }),
           ...(row.build.window1k ? [t('device.window1k')] : []),
           ...(row.build.math32 ? [t('device.math32')] : []),
@@ -196,7 +228,7 @@ const OnDeviceSetup = ({
         // large, or memory the browser does not state, is not offered - each said in its words.
         ...(row.fit === 'ok'
           ? {}
-          : { fit: row.fit === 'f16' ? 'unsupported' : 'too-big', fitNote: t(FIT_TEXT[row.fit]) }),
+          : { fit: row.fit === 'f16' ? 'unsupported' : 'too-big', fitNote: fitNoteOf(row, t) }),
         ...(short.has(row.record.id) ? {} : { more: true }),
         group: 'chat' as const,
         // What leaves the device and what does not, in the chat model's consent.

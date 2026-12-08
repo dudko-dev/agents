@@ -2,6 +2,7 @@ import type { Page, Route } from '@playwright/test'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { WEBLLM_MODELS } from '../src/device-chat/catalogue-data.ts'
+import { deviceChatWindow } from '../src/device-chat/catalogue.ts'
 import { WEBLLM_MIN_LIMITS } from '../src/device-chat/gpu.ts'
 import { CHAT_RUNTIME_BYTES } from '../src/device-chat/offline.ts'
 import { formatBytes } from '../src/i18n/format.ts'
@@ -273,7 +274,17 @@ test('the catalogue, the consent (nothing before the yes), progress, Stop, a cha
   // In the app's one unit, as the models of search and speech below (never "2.3 GB" beside
   // "129.1 MB").
   await expect(qwen).toContainText(`Download ${size(QWEN.download)}`)
-  await expect(qwen).toContainText(`${size(QWEN.vram * 1024 * 1024)} of graphics memory`)
+  // The memory it takes with the window it gets here (8 GB said: 4 GB for it - 8k).
+  const here = deviceChatWindow(QWEN.id, {
+    f16: true,
+    maxBufferSize: 4 * 1024 ** 3,
+    memoryMB: 8192,
+  })
+  expect(here).toMatchObject({ window: 8192 })
+  await expect(qwen).toContainText('context ~8k tokens on this device')
+  await expect(qwen).toContainText(
+    `${size(('vramMB' in here ? here.vramMB : 0) * 1024 * 1024)} of graphics memory`,
+  )
   await expect(list.locator('li')).toHaveCount(6)
   // Every row names its licence, as the model's card does.
   await expect(qwen.getByTestId('device-licence-row')).toHaveText('Its licence: Apache-2.0')
@@ -394,7 +405,9 @@ test('"Show all": names, not ids; a licence that forbids or limits commercial us
   await expect(all.locator('[data-device-model$="q4f32_1-MLC"]')).toHaveCount(0)
   const research = all.locator('[data-device-model="Qwen2.5-3B-Instruct-q4f16_1-MLC"]')
   await expect(research.locator('.awr-dm__name')).toHaveText('Qwen2.5 3B Instruct')
-  await expect(research.getByTestId('device-notes')).toHaveText('4-bit')
+  await expect(research.getByTestId('device-notes')).toHaveText(
+    'context ~32k tokens on this device · 4-bit',
+  )
   await expect(
     all
       .locator('[data-device-model="Llama-3.1-8B-Instruct-q4f16_1-MLC-1k"]')
@@ -475,7 +488,8 @@ test('a browser that does not say the device’s memory: only the models up to 2
   const small = page
     .getByTestId('device-group-chat')
     .getByTestId('device-all')
-    .locator('[data-device-model="Qwen3-1.7B-q4f16_1-MLC"]')
+    // (Qwen3 1.7B's 8k cache does not fit 2 GB; Qwen3.5 0.8B's does.)
+    .locator('[data-device-model="Qwen3.5-0.8B-q4f16_1-MLC"]')
   await expect(small.getByRole('button', { name: 'Download', exact: true })).toBeVisible()
   await renders(page, 'memory-unknown')
   await noSideways(page, 'memory unknown')

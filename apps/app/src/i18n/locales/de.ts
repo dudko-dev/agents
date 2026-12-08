@@ -237,6 +237,11 @@ const de: Catalog = {
     'Zu {model} gewechselt (Fenster ~{window} Token): Auch von {by} zusammengefasst ist dieses Gespräch dafür zu lang. Beginnen Sie einen neuen Chat oder wählen Sie ein Modell mit größerem Fenster.',
   'chat.fitNone':
     'Dieses Gespräch ist für {model} zu lang (Fenster ~{window} Token), und kein verbundenes Modell konnte es zusammenfassen. Beginnen Sie einen neuen Chat oder wählen Sie ein Modell mit größerem Fenster.',
+  'chat.fitOverhead':
+    'Das Fenster von {model} (~{window} Tokens) ist schon für die Anweisungen und Werkzeuge des Assistenten allein zu klein (etwa {tokens} Tokens). Wähle ein Modell mit größerem Fenster.',
+  'chat.fitOverheadDevice':
+    'Das Fenster von {model} (~{window} Tokens) ist auf diesem Gerät zu klein für die Anweisungen und Werkzeuge des Assistenten (etwa {tokens} Tokens). Wähle ein Modell mit größerem Fenster.',
+  'chat.noFileWritten': 'In dieser Antwort wurde keine Datei geschrieben.',
   'chat.tooSmall': 'zu klein für diesen Chat',
   'chat.noToolCalls': 'Werkzeuge über Anweisungen',
   'models.showAll': 'Alle Modelle anzeigen',
@@ -641,6 +646,11 @@ const de: Catalog = {
   'device.noF16':
     'Nicht auf diesem Gerät: Sein Grafikchip kann die 16-Bit-Zahlen nicht, die diese Version braucht.',
   'device.tooBig': 'Zu groß für den Speicher dieses Geräts.',
+  'device.window': 'Kontext ~{window} Tokens auf diesem Gerät',
+  'device.windowTooSmall':
+    'Nicht für den Chat: Sein Fenster von ~{window} Tokens ist zu klein für die Anweisungen und Werkzeuge des Assistenten (er braucht {need}).',
+  'device.windowMemory':
+    'Nicht für den Chat auf diesem Gerät: Sein Grafikspeicher fasst für dieses Modell nur ein Fenster von ~{window} Tokens, der Assistent braucht {need}.',
   'device.unknownRow':
     'Hier nicht angeboten: Der Browser sagt nicht, ob das Gerät genug Speicher dafür hat.',
   'device.showAll': 'Alle Modelle zeigen',

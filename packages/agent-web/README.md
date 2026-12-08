@@ -1227,8 +1227,10 @@ the synthesizer? **Yes**, at two depths:
   synthesizer? }`, each `(ctx) => ({ system, prompt })`. `ctx` is what the default builder gets
   (the goal, the tool catalogue, the history, the plan, the trace, the skills, `mode`: `'native'`
   or `'prompted'` - the types `PlannerPromptContext`, `ExecutorPromptContext`,
-  `ReplannerPromptContext`, `SynthesizerPromptContext`). The defaults are exported as
-  `defaultPrompts`, so a builder can wrap one instead of rewriting it:
+  `ReplannerPromptContext`, `SynthesizerPromptContext` - whose `effects` says, when it is set,
+  that nothing was done or no file was written in the run: keep it, or a small model claims a file
+  it never wrote). The defaults are exported as `defaultPrompts`, so a builder can wrap one instead
+  of rewriting it:
 
 ```ts
 import { createAgent, defaultPrompts } from '@dudko.dev/agent-web'

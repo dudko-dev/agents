@@ -240,6 +240,11 @@ const fr: Catalog = {
     'Passage à {model} (fenêtre de ~{window} jetons) : même résumée par {by}, cette conversation est trop longue pour lui. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.',
   'chat.fitNone':
     "Cette conversation est trop longue pour {model} (fenêtre de ~{window} jetons), et aucun modèle connecté n'a pu la résumer. Commencez une nouvelle discussion ou choisissez un modèle avec une fenêtre plus grande.",
+  'chat.fitOverhead':
+    'La fenêtre de {model} (~{window} tokens) est trop petite rien que pour les instructions et les outils de l’assistant (environ {tokens} tokens). Choisissez un modèle avec une fenêtre plus grande.',
+  'chat.fitOverheadDevice':
+    'La fenêtre de {model} (~{window} tokens) est trop petite pour les instructions et les outils de l’assistant sur cet appareil (environ {tokens} tokens). Choisissez un modèle avec une fenêtre plus grande.',
+  'chat.noFileWritten': 'Aucun fichier n’a été écrit dans cette réponse.',
   'chat.tooSmall': 'trop petit pour cette discussion',
   'chat.noToolCalls': 'outils par des instructions',
   'models.showAll': 'Afficher tous les modèles',
@@ -643,6 +648,11 @@ const fr: Catalog = {
   'device.noF16':
     'Pas sur cet appareil : sa puce graphique n’a pas les nombres 16 bits dont cette version a besoin.',
   'device.tooBig': 'Trop grand pour la mémoire de cet appareil.',
+  'device.window': 'contexte de ~{window} tokens sur cet appareil',
+  'device.windowTooSmall':
+    'Pas pour le chat : sa fenêtre de ~{window} tokens est trop petite pour les instructions et les outils de l’assistant (il lui en faut {need}).',
+  'device.windowMemory':
+    'Pas pour le chat sur cet appareil : sa mémoire graphique ne tient qu’une fenêtre de ~{window} tokens pour ce modèle, et l’assistant a besoin de {need}.',
   'device.unknownRow':
     'Non proposé ici : le navigateur n’indique pas si l’appareil a assez de mémoire pour lui.',
   'device.showAll': 'Afficher tous les modèles',

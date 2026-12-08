@@ -237,6 +237,11 @@ const it: Catalog = {
     'Passato a {model} (finestra di ~{window} token): anche riassunta da {by}, questa conversazione è troppo lunga per lui. Inizia una nuova chat o scegli un modello con una finestra più ampia.',
   'chat.fitNone':
     'Questa conversazione è troppo lunga per {model} (finestra di ~{window} token) e nessun modello collegato è riuscito a riassumerla. Inizia una nuova chat o scegli un modello con una finestra più ampia.',
+  'chat.fitOverhead':
+    'La finestra di {model} (~{window} token) è troppo piccola già per le sole istruzioni e strumenti dell’assistente (circa {tokens} token). Scegli un modello con una finestra più grande.',
+  'chat.fitOverheadDevice':
+    'La finestra di {model} (~{window} token) è troppo piccola per le istruzioni e gli strumenti dell’assistente su questo dispositivo (circa {tokens} token). Scegli un modello con una finestra più grande.',
+  'chat.noFileWritten': 'In questa risposta non è stato scritto alcun file.',
   'chat.tooSmall': 'troppo piccolo per questa chat',
   'chat.noToolCalls': 'strumenti tramite istruzioni',
   'models.showAll': 'Mostra tutti i modelli',
@@ -632,6 +637,11 @@ const it: Catalog = {
   'device.noF16':
     'Non su questo dispositivo: il suo chip grafico non ha i numeri a 16 bit di cui questa versione ha bisogno.',
   'device.tooBig': 'Troppo grande per la memoria di questo dispositivo.',
+  'device.window': 'contesto di ~{window} token su questo dispositivo',
+  'device.windowTooSmall':
+    'Non per la chat: la sua finestra di ~{window} token è troppo piccola per le istruzioni e gli strumenti dell’assistente (ne servono {need}).',
+  'device.windowMemory':
+    'Non per la chat su questo dispositivo: la sua memoria grafica regge per questo modello una finestra di soli ~{window} token, e all’assistente ne servono {need}.',
   'device.unknownRow':
     'Non offerto qui: il browser non dice se il dispositivo ha abbastanza memoria per questo modello.',
   'device.showAll': 'Mostra tutti i modelli',

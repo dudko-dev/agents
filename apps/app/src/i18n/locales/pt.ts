@@ -237,6 +237,11 @@ const pt: Catalog = {
     'Mudado para {model} (janela de ~{window} tokens): mesmo resumida por {by}, esta conversa é demasiado longa para ele. Comece um novo chat ou escolha um modelo com uma janela maior.',
   'chat.fitNone':
     'Esta conversa é demasiado longa para {model} (janela de ~{window} tokens) e nenhum modelo ligado conseguiu resumi-la. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'chat.fitOverhead':
+    'A janela de {model} (~{window} tokens) é pequena demais mesmo só para as instruções e ferramentas do assistente (cerca de {tokens} tokens). Escolha um modelo com uma janela maior.',
+  'chat.fitOverheadDevice':
+    'A janela de {model} (~{window} tokens) é pequena demais para as instruções e ferramentas do assistente neste dispositivo (cerca de {tokens} tokens). Escolha um modelo com uma janela maior.',
+  'chat.noFileWritten': 'Nenhum ficheiro foi escrito nesta resposta.',
   'chat.tooSmall': 'demasiado pequeno para este chat',
   'chat.noToolCalls': 'ferramentas através de instruções',
   'models.showAll': 'Mostrar todos os modelos',
@@ -636,6 +641,11 @@ const pt: Catalog = {
   'device.noF16':
     'Não neste dispositivo: o chip gráfico não tem os números de 16 bits de que esta versão precisa.',
   'device.tooBig': 'Demasiado grande para a memória deste dispositivo.',
+  'device.window': 'contexto de ~{window} tokens neste dispositivo',
+  'device.windowTooSmall':
+    'Não para o chat: a sua janela de ~{window} tokens é pequena demais para as instruções e ferramentas do assistente (precisa de {need}).',
+  'device.windowMemory':
+    'Não para o chat neste dispositivo: a sua memória gráfica só comporta uma janela de ~{window} tokens para este modelo, e o assistente precisa de {need}.',
   'device.unknownRow':
     'Não oferecido aqui: o navegador não indica se o dispositivo tem memória para ele.',
   'device.showAll': 'Mostrar todos os modelos',

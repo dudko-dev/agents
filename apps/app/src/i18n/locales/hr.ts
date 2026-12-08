@@ -234,6 +234,11 @@ const hr: Catalog = {
     'Prebačeno na {model} (prozor ~{window} tokena): čak i sažet modelom {by}, ovaj je razgovor za njega predug. Započnite novi razgovor ili odaberite model s većim prozorom.',
   'chat.fitNone':
     'Ovaj je razgovor predug za {model} (prozor ~{window} tokena) i nijedan povezani model ga nije mogao sažeti. Započnite novi razgovor ili odaberite model s većim prozorom.',
+  'chat.fitOverhead':
+    'Prozor modela {model} (~{window} tokena) premalen je već i za same upute i alate asistenta (oko {tokens} tokena). Odaberite model s većim prozorom.',
+  'chat.fitOverheadDevice':
+    'Prozor modela {model} (~{window} tokena) premalen je za upute i alate asistenta na ovom uređaju (oko {tokens} tokena). Odaberite model s većim prozorom.',
+  'chat.noFileWritten': 'U ovom odgovoru nije zapisana nijedna datoteka.',
   'chat.tooSmall': 'premalen za ovaj razgovor',
   'chat.noToolCalls': 'alati putem uputa',
   'models.showAll': 'Prikaži sve modele',
@@ -629,6 +634,11 @@ const hr: Catalog = {
   'device.noF16':
     'Ne na ovom uređaju: njegovom grafičkom čipu nedostaju 16-bitni brojevi koje ova verzija treba.',
   'device.tooBig': 'Prevelik za memoriju ovog uređaja.',
+  'device.window': 'kontekst ~{window} tokena na ovom uređaju',
+  'device.windowTooSmall':
+    'Nije za chat: njegov prozor od ~{window} tokena premalen je za upute i alate asistenta (treba mu {need}).',
+  'device.windowMemory':
+    'Nije za chat na ovom uređaju: njegova grafička memorija za ovaj model prima prozor od samo ~{window} tokena, a asistentu treba {need}.',
   'device.unknownRow':
     'Ovdje se ne nudi: preglednik ne kaže ima li uređaj dovoljno memorije za njega.',
   'device.showAll': 'Prikaži sve modele',

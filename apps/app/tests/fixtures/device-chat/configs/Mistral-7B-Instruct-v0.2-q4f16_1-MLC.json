@@ -1,0 +1,75 @@
+{
+  "model_type": "mistral",
+  "quantization": "q4f16_1",
+  "model_config": {
+    "hidden_size": 4096,
+    "intermediate_size": 14336,
+    "num_attention_heads": 32,
+    "num_hidden_layers": 32,
+    "rms_norm_eps": 1e-05,
+    "vocab_size": 32000,
+    "position_embedding_base": 1000000.0,
+    "context_window_size": -1,
+    "num_key_value_heads": 8,
+    "head_dim": 128,
+    "sliding_window_size": 4096,
+    "prefill_chunk_size": 4096,
+    "attention_sink_size": 4,
+    "tensor_parallel_shards": 1,
+    "max_batch_size": 80
+  },
+  "vocab_size": 32000,
+  "context_window_size": -1,
+  "sliding_window_size": 4096,
+  "prefill_chunk_size": 4096,
+  "attention_sink_size": 4,
+  "tensor_parallel_shards": 1,
+  "mean_gen_len": 128,
+  "max_gen_len": 512,
+  "shift_fill_factor": 0.3,
+  "temperature": 0.7,
+  "repetition_penalty": 1.0,
+  "top_p": 0.95,
+  "conv_template": {
+    "name": "mistral_default",
+    "system_template": "[INST] {system_message}",
+    "system_message": "Always assist with care, respect, and truth. Respond with utmost utility yet securely. Avoid harmful, unethical, prejudiced, or negative content. Ensure replies promote fairness and positivity.",
+    "system_prefix_token_ids": [
+      1
+    ],
+    "add_role_after_system_message": false,
+    "roles": {
+      "user": "[INST]",
+      "assistant": "[/INST]",
+      "tool": "[INST]"
+    },
+    "role_templates": {
+      "user": "{user_message}",
+      "assistant": "{assistant_message}",
+      "tool": "{tool_message}"
+    },
+    "messages": [],
+    "seps": [
+      " "
+    ],
+    "role_content_sep": " ",
+    "role_empty_sep": "",
+    "stop_str": [
+      "</s>"
+    ],
+    "stop_token_ids": [
+      2
+    ],
+    "function_string": "",
+    "use_function_calling": false
+  },
+  "pad_token_id": 0,
+  "bos_token_id": 1,
+  "eos_token_id": 2,
+  "tokenizer_files": [
+    "tokenizer.model",
+    "tokenizer.json",
+    "tokenizer_config.json"
+  ],
+  "version": "0.1.0"
+}

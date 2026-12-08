@@ -366,3 +366,58 @@ test('a failed run keeps what it did before it failed', async () => {
     ['(The run failed before it answered.)\n[done: lookup]'],
   )
 })
+
+// ── what the answer may claim (actionEffectsNote) ───────────────────────────
+
+const synthOf = (calls: CallInfo[]): CallInfo =>
+  calls.filter((c) => stageOf(c) === 'synthesizer').at(-1) as CallInfo
+
+test('a run whose only call failed: the answering stage is told plainly that NOTHING was done - the lying answer has the fact before it', async () => {
+  // The model claims a file it never wrote: the prompt it answered from says nothing was done.
+  const lie = 'I saved the picture to /media/bicycle.svg.'
+  const model = scriptedModel(script([{ name: 'broken', args: {} }], lie))
+  const agent = await createAgent({
+    model: model.model,
+    memory: new MemoryStore(),
+    tools: { broken },
+  })
+  await agent.run('draw a bicycle')
+  const user = synthOf(model.calls).user
+  assert.ok(user.includes('NOTHING WAS DONE IN THIS RUN'), user)
+  assert.ok(user.includes('no file was written, saved or changed'))
+})
+
+test('a run whose calls succeeded with file tools on and no write: NO FILE WAS WRITTEN; one that wrote: no note', async () => {
+  const vfs = new VirtualFileSystem({ memory: true })
+  const read = scriptedModel(script([{ name: 'fs_list', args: { path: '/' } }]))
+  await (
+    await createAgent({ model: read.model, memory: new MemoryStore(), tools: createFileTools(vfs) })
+  ).run('what is there?')
+  const readUser = synthOf(read.calls).user
+  assert.ok(readUser.includes('NO FILE WAS WRITTEN IN THIS RUN'), readUser)
+  assert.ok(!readUser.includes('NOTHING WAS DONE'))
+
+  const wrote = scriptedModel(
+    script([{ name: 'fs_write', args: { path: '/a.svg', content: 'x' } }]),
+  )
+  await (
+    await createAgent({
+      model: wrote.model,
+      memory: new MemoryStore(),
+      tools: createFileTools(vfs),
+    })
+  ).run('draw it')
+  const wroteUser = synthOf(wrote.calls).user
+  assert.ok(!wroteUser.includes('NO FILE WAS WRITTEN'), wroteUser)
+  assert.ok(!wroteUser.includes('NOTHING WAS DONE'))
+})
+
+test('an empty plan (the direct answer): told that no tool ran and no file was written', async () => {
+  const model = scriptedModel((info) =>
+    stageOf(info) === 'planner'
+      ? { text: JSON.stringify({ thought: 'chat', steps: [] }) }
+      : { text: 'I saved it as /media/bicycle.svg.' },
+  )
+  await (await createAgent({ model: model.model, memory: new MemoryStore() })).run('draw a bicycle')
+  assert.ok(synthOf(model.calls).user.includes('No tool ran for this message'))
+})

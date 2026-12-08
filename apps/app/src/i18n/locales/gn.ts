@@ -232,6 +232,11 @@ const gn: Catalog = {
     'Oñemoambue {model}-pe (ovetã ~{window} token): jepe {by} ombohapemi, ko ñemongeta ipukueterei chupe. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
   'chat.fitNone':
     'Ko ñemongeta ipukueterei {model}-pe guarã (ovetã ~{window} token), ha ni peteĩ modelo oñembojoajúva ndaikatúi ombohapemi. Eñepyrũ chat pyahu térã eiporavo modelo ovetã tuichavéva.',
+  'chat.fitOverhead':
+    '{model} ovetã (~{window} token) michĩeterei pytyvõhára rembiapoukapy ha tembipuru añónte g̃uarã (amo {tokens} token). Eiporavo peteĩ modelo ovetã tuichavéva.',
+  'chat.fitOverheadDevice':
+    '{model} ovetã (~{window} token) michĩeterei pytyvõhára rembiapoukapy ha tembipuru g̃uarã ko mba’e’okápe (amo {tokens} token). Eiporavo peteĩ modelo ovetã tuichavéva.',
+  'chat.noFileWritten': 'Ko mbohováipe ndojehaíri mba’eveichagua marandurenda.',
   'chat.tooSmall': 'michĩeterei ko chat-pe guarã',
   'chat.noToolCalls': 'tembiporu mbo’epy rupive',
   'models.showAll': 'Ehechauka opaite modelo',
@@ -618,6 +623,11 @@ const gn: Catalog = {
   'device.noF16':
     'Ndaha’éi ko mba’e’okápe: ichip gráfico ndorekói umi papapy 16 bit oikotevẽva ko versión.',
   'device.tooBig': 'Tuichaiterei ko mba’e’oka mandu’arendápe ĝuarã.',
+  'device.window': 'contexto ~{window} token ko mba’e’okápe',
+  'device.windowTooSmall':
+    'Ndaha’éi chat-pe g̃uarã: ijovetã ~{window} token michĩeterei pytyvõhára rembiapoukapy ha tembipuru g̃uarã (oikotevẽ {need}).',
+  'device.windowMemory':
+    'Ndaha’éi chat-pe g̃uarã ko mba’e’okápe: imandu’a gráfico ombyaty ko modelo-pe g̃uarã ovetã ~{window} token añónte, ha pytyvõhára oikotevẽ {need}.',
   'device.unknownRow':
     'Noñeikuave’ẽi ko’ápe: kundahára nomombe’úi oguerekópa mba’e’oka mandu’arenda chupe guarã.',
   'device.showAll': 'Ehechauka opaite modelo',

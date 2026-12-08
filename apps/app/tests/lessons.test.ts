@@ -417,7 +417,13 @@ describe('the cards in the chat, and their Undo', () => {
 describe('the switch, consent, helpers', () => {
   const src = readFileSync(new URL('../src/agent/use-app-agent.ts', import.meta.url), 'utf8')
   test("lessons go with the notes: the core's learning only with memory on, on the app's store and caps", () => {
-    assert.match(src, /\.\.\.\(extras\.facts \? \{ learning \} : \{\}\)/)
+    // (Not for a run whose window is small - a model on this device: its rules and tools on every
+    // call would take a share of the window the conversation needs.)
+    assert.match(src, /\.\.\.\(extras\.facts && !compact \? \{ learning \} : \{\}\)/)
+    assert.match(
+      src,
+      /const compact = facts\?\.window !== undefined && facts\.window <= COMPACT_WINDOW/,
+    )
     assert.equal(src.match(/learning \}/g)?.length, 1, 'mounted in one place')
     assert.match(
       src,

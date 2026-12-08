@@ -477,3 +477,22 @@ test('the planner is told its thought is private, and that "skills" never takes 
   assert.match(calls[0].system, /"skills" takes names from the SKILLS list ONLY/)
   assert.match(calls[0].system, /Never put a name from TOOLS there/)
 })
+
+test('an answer whose thoughts were cut off by the output cap (no </think>): no thought is the answer, streamed or final', async () => {
+  const thoughts =
+    '<think>\nThinking Process:\n\n1. **Analyze the Request:** the user wants a bicycle. The system prompt says "You are the SYNTHESIZER'
+  const model = scriptedModel((info) =>
+    stageOf(info) === 'planner'
+      ? { text: JSON.stringify({ thought: 'chat', steps: [] }) }
+      : { text: thoughts },
+  )
+  const agent = await createAgent({ model: model.model })
+  const shown: string[] = []
+  const result = await agent.run('draw a bicycle', {
+    onEvent: (e) => {
+      if (e.type === 'final.text-delta') shown.push(e.delta)
+    },
+  })
+  assert.ok(!result.final.includes('Thinking Process'), result.final)
+  assert.ok(!shown.join('').includes('Thinking Process'), shown.join(''))
+})

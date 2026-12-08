@@ -237,6 +237,11 @@ const ro: Catalog = {
     'S-a trecut la {model} (fereastră ~{window} tokeni): chiar rezumată de {by}, conversația este prea lungă pentru el. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
   'chat.fitNone':
     'Această conversație este prea lungă pentru {model} (fereastră ~{window} tokeni) și niciun model conectat nu a putut-o rezuma. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
+  'chat.fitOverhead':
+    'Fereastra lui {model} (~{window} tokeni) este prea mică chiar și numai pentru instrucțiunile și instrumentele asistentului (circa {tokens} tokeni). Alegeți un model cu o fereastră mai mare.',
+  'chat.fitOverheadDevice':
+    'Fereastra lui {model} (~{window} tokeni) este prea mică pentru instrucțiunile și instrumentele asistentului pe acest dispozitiv (circa {tokens} tokeni). Alegeți un model cu o fereastră mai mare.',
+  'chat.noFileWritten': 'În acest răspuns nu a fost scris niciun fișier.',
   'chat.tooSmall': 'prea mic pentru acest chat',
   'chat.noToolCalls': 'instrumente prin instrucțiuni',
   'models.showAll': 'Afișează toate modelele',
@@ -632,6 +637,11 @@ const ro: Catalog = {
   'device.noF16':
     'Nu pe acest dispozitiv: cipul său grafic nu are numerele pe 16 biți de care are nevoie această versiune.',
   'device.tooBig': 'Prea mare pentru memoria acestui dispozitiv.',
+  'device.window': 'context de ~{window} tokeni pe acest dispozitiv',
+  'device.windowTooSmall':
+    'Nu pentru chat: fereastra sa de ~{window} tokeni este prea mică pentru instrucțiunile și instrumentele asistentului (are nevoie de {need}).',
+  'device.windowMemory':
+    'Nu pentru chat pe acest dispozitiv: memoria sa grafică încape pentru acest model doar o fereastră de ~{window} tokeni, iar asistentul are nevoie de {need}.',
   'device.unknownRow':
     'Nu este oferit aici: browserul nu spune dacă dispozitivul are memorie suficientă pentru el.',
   'device.showAll': 'Arată toate modelele',

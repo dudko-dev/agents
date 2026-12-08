@@ -236,6 +236,11 @@ const pl: Catalog = {
     'Przełączono na {model} (okno ~{window} tokenów): nawet po streszczeniu przez {by} ta rozmowa jest dla niego za długa. Zacznij nowy czat lub wybierz model z większym oknem.',
   'chat.fitNone':
     'Ta rozmowa jest za długa dla {model} (okno ~{window} tokenów) i żaden podłączony model nie zdołał jej streścić. Zacznij nowy czat lub wybierz model z większym oknem.',
+  'chat.fitOverhead':
+    'Okno modelu {model} (~{window} tokenów) jest za małe już na same instrukcje i narzędzia asystenta (około {tokens} tokenów). Wybierz model z większym oknem.',
+  'chat.fitOverheadDevice':
+    'Okno modelu {model} (~{window} tokenów) jest za małe na instrukcje i narzędzia asystenta na tym urządzeniu (około {tokens} tokenów). Wybierz model z większym oknem.',
+  'chat.noFileWritten': 'W tej odpowiedzi nie zapisano żadnego pliku.',
   'chat.tooSmall': 'za mały na ten czat',
   'chat.noToolCalls': 'narzędzia przez instrukcje',
   'models.showAll': 'Pokaż wszystkie modele',
@@ -628,6 +633,11 @@ const pl: Catalog = {
   'device.noF16':
     'Nie na tym urządzeniu: jego układ graficzny nie ma 16-bitowych liczb, których wymaga ta wersja.',
   'device.tooBig': 'Za duży dla pamięci tego urządzenia.',
+  'device.window': 'kontekst ~{window} tokenów na tym urządzeniu',
+  'device.windowTooSmall':
+    'Nie do czatu: jego okno ~{window} tokenów jest za małe na instrukcje i narzędzia asystenta (potrzebuje {need}).',
+  'device.windowMemory':
+    'Nie do czatu na tym urządzeniu: jego pamięć graficzna mieści dla tego modelu okno tylko ~{window} tokenów, a asystent potrzebuje {need}.',
   'device.unknownRow':
     'Niedostępny tutaj: przeglądarka nie podaje, czy urządzenie ma na niego dość pamięci.',
   'device.showAll': 'Pokaż wszystkie modele',

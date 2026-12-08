@@ -124,12 +124,30 @@ its own.
     on the origin are never touched). Never in a backup: no cache is, and neither its connection
     (`checkKeys` and the backup's `keys()` leave it out) nor its model choices (`restoreModels`,
     the backup's `models()`) - restored, they would claim models another device downloaded.
+  - THE WINDOW (#356's report of 2026-12-08: WebLLM's default 4,096 holds less than the agent's
+    fixed prompt, so an EMPTY chat said "too long"). `catalogue-data.ts` carries each model's own
+    largest window (`maxWindow`) and KV cache per token (`kv`, `kvLayer`), from its
+    `mlc-chat-config.json` (`scripts/webllm-kv.mjs`: 2 × KV heads × head dim × float width ×
+    attention layers - Qwen3.5's linear layers and LFM2's conv layers keep none; a sliding window
+    and a `-1k` build do not grow). `windowFor` picks the largest of `WINDOW_STEPS` (8k/16k/32k)
+    the model takes whose `vramAt` (WebLLM's `vram` + the KV of the difference, `KV_MARGIN` 5 %:
+    measured against WebLLM's own -1k / 4k figures, `tests/device-window.test.ts`) fits
+    `gpuBudgetMB` (the device-memory rule of `fitOf`) with a layer's cache in one buffer; under
+    `AGENT_MIN_WINDOW` (8k) a model is not for chat here (`fitOf`: `small-window` /
+    `window-memory`, said in its row). The window is recorded with the download
+    (`markDownloaded`), read back by `chosenWindows` / `windowOf` (else chosen again from the
+    GPU), sent with every `load` / `call`, and the worker loads only what `allowedWindow` allows
+    (`appConfigFor`'s override; engine key `id@window`). `deviceChatWindow` / `deviceChatFit` are
+    the pure functions the capability registry reads. `watchModel` keeps the model's `config` (the
+    core's `webLLMContextWindow` reads it; without it the wrapper meant 4,096 again). A run whose
+    window is ≤ `COMPACT_WINDOW` (16k) gets the compact instruction and no `learning`.
   - The model the core gets (`device-chat/model.ts`): a spec-v4 proxy whose `provider` is `web-llm`,
-    so `contextWindowOf` reads the window WebLLM loads it with (4,096; 1,024 for `-1k` builds) from
-    its `config`. Its listing says `tools: false`: a run with one of its models is prompted
+    so `contextWindowOf` reads the window it is loaded with from its `config`. Its listing says `tools: false`: a run with one of its models is prompted
     throughout (`runFacts().prompted`, the helpers' `toolMode` - #177's path, no other). With such
-    a window the core lists only its tool search (`find_tools`). Qwen3's thinking is off (the
-    worker's `enable_thinking: false`). No images (`vision: false`); `CHAT_ONLY` - no web search,
+    a window the core lists only its tool search (`find_tools`). Qwen3's and Qwen3.5's thinking
+    is off (`THINKS_BY_DEFAULT`, the worker's `enable_thinking: false`; `Qwen3-` alone missed
+    Qwen3.5, whose answer came with a `<think>` block); inline `<think>` of a model on the device or
+    a server of the person's is reasoning (`watchModel`'s `extractReasoningMiddleware`). No images (`vision: false`); `CHAT_ONLY` - no web search,
     voice, embeddings or pictures through it.
   - Roles, by #177's keys (`RANK_DATA.onDevice`: free, quality 1, not cloud): prompted-only, it
     takes no Auto-across role while a cloud model or any model with native tool calls is

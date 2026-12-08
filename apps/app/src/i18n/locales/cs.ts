@@ -236,6 +236,11 @@ const cs: Catalog = {
     'Přepnuto na {model} (okno ~{window} tokenů): i po shrnutí modelem {by} je tato konverzace pro něj příliš dlouhá. Začněte nový chat nebo vyberte model s větším oknem.',
   'chat.fitNone':
     'Tato konverzace je pro {model} příliš dlouhá (okno ~{window} tokenů) a žádný připojený model ji nedokázal shrnout. Začněte nový chat nebo vyberte model s větším oknem.',
+  'chat.fitOverhead':
+    'Okno modelu {model} (~{window} tokenů) je příliš malé už jen pro pokyny a nástroje asistenta (asi {tokens} tokenů). Vyberte model s větším oknem.',
+  'chat.fitOverheadDevice':
+    'Okno modelu {model} (~{window} tokenů) je příliš malé pro pokyny a nástroje asistenta na tomto zařízení (asi {tokens} tokenů). Vyberte model s větším oknem.',
+  'chat.noFileWritten': 'V této odpovědi nebyl zapsán žádný soubor.',
   'chat.tooSmall': 'na tento chat příliš malý',
   'chat.noToolCalls': 'nástroje pomocí pokynů',
   'models.showAll': 'Zobrazit všechny modely',
@@ -626,6 +631,11 @@ const cs: Catalog = {
   'device.noF16':
     'Ne v tomto zařízení: jeho grafický čip nemá 16bitová čísla, která tato verze potřebuje.',
   'device.tooBig': 'Příliš velký pro paměť tohoto zařízení.',
+  'device.window': 'kontext ~{window} tokenů na tomto zařízení',
+  'device.windowTooSmall':
+    'Ne pro chat: jeho okno ~{window} tokenů je příliš malé pro pokyny a nástroje asistenta (potřebuje {need}).',
+  'device.windowMemory':
+    'Ne pro chat na tomto zařízení: jeho grafická paměť pojme pro tento model okno jen ~{window} tokenů a asistent potřebuje {need}.',
   'device.unknownRow': 'Zde se nenabízí: prohlížeč neuvádí, zda na něj má zařízení dost paměti.',
   'device.showAll': 'Zobrazit všechny modely',
   'device.download': 'Stáhnout',

@@ -233,6 +233,11 @@ const sv: Catalog = {
     'Bytte till {model} (fönster ~{window} token): även sammanfattad av {by} är konversationen för lång för den. Starta en ny chatt eller välj en modell med större fönster.',
   'chat.fitNone':
     'Den här konversationen är för lång för {model} (fönster ~{window} token), och ingen ansluten modell kunde sammanfatta den. Starta en ny chatt eller välj en modell med större fönster.',
+  'chat.fitOverhead':
+    'Fönstret för {model} (~{window} tokens) är för litet redan för assistentens instruktioner och verktyg (cirka {tokens} tokens). Välj en modell med större fönster.',
+  'chat.fitOverheadDevice':
+    'Fönstret för {model} (~{window} tokens) är för litet för assistentens instruktioner och verktyg på den här enheten (cirka {tokens} tokens). Välj en modell med större fönster.',
+  'chat.noFileWritten': 'Ingen fil skrevs i det här svaret.',
   'chat.tooSmall': 'för liten för den här chatten',
   'chat.noToolCalls': 'verktyg via instruktioner',
   'models.showAll': 'Visa alla modeller',
@@ -625,6 +630,11 @@ const sv: Catalog = {
   'device.noF16':
     'Inte på den här enheten: grafikkretsen saknar de 16-bitarstal som den här versionen behöver.',
   'device.tooBig': 'För stor för enhetens minne.',
+  'device.window': 'kontext ~{window} tokens på den här enheten',
+  'device.windowTooSmall':
+    'Inte för chatt: dess fönster på ~{window} tokens är för litet för assistentens instruktioner och verktyg (den behöver {need}).',
+  'device.windowMemory':
+    'Inte för chatt på den här enheten: dess grafikminne rymmer bara ett fönster på ~{window} tokens för den här modellen, och assistenten behöver {need}.',
   'device.unknownRow':
     'Erbjuds inte här: webbläsaren säger inte om enheten har tillräckligt med minne för den.',
   'device.showAll': 'Visa alla modeller',

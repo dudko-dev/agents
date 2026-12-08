@@ -75,6 +75,7 @@ import { toUserError, windowWords, type RunErrorContext } from '../providers/use
 import { toRunError } from '../providers/run-error.ts'
 import { historyFits, knownRunWindow, knownWindow } from '../agent/fit-history.ts'
 import type { useFitHistory } from '../agent/use-fit-history.ts'
+import { unwrittenClaims, writtenPaths } from '../agent/unwritten-claim.ts'
 import { isServerProvider, type ModelInfo, type ProviderId } from '../providers/types.ts'
 import type { Translate } from '../i18n/format.ts'
 import type { useInstall } from '../pwa/use-install.ts'
@@ -162,7 +163,14 @@ const FitLine = ({ fit }: { fit: ReturnType<typeof useFitHistory> }) => {
       ? t('chat.fitDone', { model: notice.model, window, by: outcome.by })
       : outcome.kind === 'too-long'
         ? t('chat.fitTooLong', { model: notice.model, window, by: outcome.by })
-        : t('chat.fitNone', { model: notice.model, window })
+        : outcome.kind === 'overhead'
+          ? // The instructions and tools alone: not "too long", nothing to summarise.
+            t(notice.onDevice ? 'chat.fitOverheadDevice' : 'chat.fitOverhead', {
+              model: notice.model,
+              window,
+              tokens: windowWords(outcome.tokens),
+            })
+          : t('chat.fitNone', { model: notice.model, window })
   return (
     <p
       className="notice notice--bar"
@@ -967,6 +975,14 @@ export const ChatScreen = ({
               }
             }
           />
+        ) : !m.pending && unwrittenClaims(m.content, writtenPaths(m)).length > 0 ? (
+          // It says it saved a file this answer never wrote (`agent/unwritten-claim.ts`).
+          <>
+            <Markdown text={m.content} streaming={m.pending} className="md" />
+            <p className="note" data-testid="no-file-written">
+              {t('chat.noFileWritten')}
+            </p>
+          </>
         ) : (
           <Markdown text={m.content} streaming={m.pending} className="md" />
         )

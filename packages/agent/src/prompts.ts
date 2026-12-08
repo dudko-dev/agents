@@ -338,6 +338,8 @@ export const buildPlannerUserPrompt = (
   input: string,
   history?: IConversationTurn[],
   pageContext?: CleanPageContext,
+  /** What the run changed, when the answer must not claim more (`actionEffectsNote`). */
+  effects?: string,
 ): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
@@ -567,6 +569,8 @@ export const buildSynthesizerUserPrompt = (
   view?: ITraceView,
   updates?: string[],
   pageContext?: CleanPageContext,
+  /** What the run changed, when the answer must not claim more (`actionEffectsNote`). */
+  effects?: string,
 ): string =>
   [
     history?.length ? `Conversation history:\n${renderHistory(history)}\n` : '',
@@ -578,6 +582,7 @@ export const buildSynthesizerUserPrompt = (
     '',
     `Execution trace:\n${renderTrace(trace, view)}`,
     '',
+    effects ?? '',
     'Write the final answer for the user now.',
   ]
     .filter(Boolean)

@@ -43,7 +43,7 @@ const PROVIDER_ORDER = KINDS.map((k) => (k === 'local' ? 'local:main' : k)) as I
 import { citedSentence, searchPrompt } from '../src/providers/search/common.ts'
 import type { SearchApi } from '../src/providers/search/types.ts'
 import { deviceModels } from '../src/device-chat/catalogue.ts'
-import { DEVICE_DOWNLOADED } from './helpers/device-chat.ts'
+import { DEVICE_DOWNLOADED, DEVICE_WINDOWS } from './helpers/device-chat.ts'
 import type { Credential, ModelInfo, ProviderId } from '../src/providers/types.ts'
 import { DEFAULT_SETTINGS, parseSettings } from '../src/state/settings.ts'
 import { visibleTabs } from '../src/ui/settings/tabs.ts'
@@ -71,7 +71,7 @@ const LISTINGS: Record<ProviderId, ModelInfo[]> = {
   qwen: parseQwenModels(fixture('qwen-models.json')),
   kimi: parseKimiModels(fixture('kimi-models.json')),
   'local:main': parseLocalModels(fixture('local-models.json').ollama),
-  webllm: deviceModels(DEVICE_DOWNLOADED),
+  webllm: deviceModels(DEVICE_DOWNLOADED, DEVICE_WINDOWS),
 }
 
 /** Made-up keys, one per provider: a leak shows as the wrong one in the wrong place. */

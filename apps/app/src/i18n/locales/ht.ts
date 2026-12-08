@@ -229,6 +229,11 @@ const ht: Catalog = {
     'Chanje pou {model} (fenèt ~{window} token): menm rezime pa {by}, konvèsasyon sa a twò long pou li. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
   'chat.fitNone':
     'Konvèsasyon sa a twò long pou {model} (fenèt ~{window} token), e okenn modèl ki konekte pa t ka rezime l. Kòmanse yon nouvo chat, oswa chwazi yon modèl ki gen yon fenèt pi gwo.',
+  'chat.fitOverhead':
+    'Fenèt {model} (~{window} token) twò piti menm pou enstriksyon ak zouti asistan an sèlman (anviwon {tokens} token). Chwazi yon modèl ki gen yon fenèt pi gran.',
+  'chat.fitOverheadDevice':
+    'Fenèt {model} (~{window} token) twò piti pou enstriksyon ak zouti asistan an sou aparèy sa a (anviwon {tokens} token). Chwazi yon modèl ki gen yon fenèt pi gran.',
+  'chat.noFileWritten': 'Pa gen okenn fichye ki te ekri nan repons sa a.',
   'chat.tooSmall': 'twò piti pou chat sa a',
   'chat.noToolCalls': 'zouti atravè enstriksyon',
   'models.showAll': 'Montre tout modèl yo',
@@ -606,6 +611,11 @@ const ht: Catalog = {
   'device.math32': 'vèsyon pou chip grafik ki pa gen nonm 16 bit',
   'device.noF16': 'Pa sou aparèy sa a: chip grafik li a pa gen nonm 16 bit vèsyon sa a bezwen.',
   'device.tooBig': 'Twò gwo pou memwa aparèy sa a.',
+  'device.window': 'kontèks ~{window} token sou aparèy sa a',
+  'device.windowTooSmall':
+    'Pa pou chat: fenèt li ki gen ~{window} token twò piti pou enstriksyon ak zouti asistan an (li bezwen {need}).',
+  'device.windowMemory':
+    'Pa pou chat sou aparèy sa a: memwa grafik li kenbe yon fenèt ~{window} token sèlman pou modèl sa a, epi asistan an bezwen {need}.',
   'device.unknownRow': 'Pa ofri isit la: navigatè a pa di si aparèy la gen ase memwa pou li.',
   'device.showAll': 'Montre tout modèl yo',
   'device.download': 'Telechaje',

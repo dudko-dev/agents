@@ -13,9 +13,24 @@ export type ToWorker =
    * worker's fetch gate opens for that model's files until the load ends. Without it nothing may
    * be fetched: a model that is not all on the device fails with `missing`.
    */
-  | { t: 'load'; id: number; modelId: string; download: boolean }
+  | {
+      t: 'load'
+      id: number
+      modelId: string
+      download: boolean
+      /** The window to load it with (`windowFor`; the worker allows only the catalogue's steps). */
+      window?: number
+    }
   /** A model call: `doStream` / `doGenerate` with the AI SDK's options (no abort signal). */
-  | { t: 'call'; id: number; kind: 'stream' | 'generate'; modelId: string; options: unknown }
+  | {
+      t: 'call'
+      id: number
+      kind: 'stream' | 'generate'
+      modelId: string
+      options: unknown
+      /** The window the model is loaded with for it (as `load`'s). */
+      window?: number
+    }
   | { t: 'abort'; id: number }
   /** Free the GPU's memory. */
   | { t: 'unload' }
