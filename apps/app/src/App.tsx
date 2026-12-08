@@ -1,4 +1,5 @@
-import { decisionBackends, type DecisionChoice } from './agent/decision.ts'
+import type { DecisionChoice } from './agent/decision.ts'
+import { decisionBackends } from './agent/decision-models.ts'
 import { backendId, deviceBackendId } from './capabilities/registry.ts'
 import { DEVICE_DECISION_MODEL } from './device-models/models.ts'
 import type { DecisionRole } from './state/settings.ts'
