@@ -13,6 +13,7 @@ import {
 import { useModels } from '../models/store.ts'
 import { type PickReason } from '../models/tiers.ts'
 import { UNFIT_TEXT, chatList, hiddenModels, type ListedModel } from '../models/fitness.ts'
+import { ModelPicker, PICKER_FROM, pickerModelsOf, usePickerLists } from './ModelPicker.tsx'
 import { PROVIDERS } from '../providers/registry.ts'
 import type { ModelInfo, ProviderId } from '../providers/types.ts'
 import { ErrorText } from './KeyForm.tsx'
@@ -164,6 +165,11 @@ export const TiersScreen = ({
     const listing = listings.find((l) => l.provider === p)
     return n + (listing ? hiddenModels(p, listing.models).length : 0)
   }, 0)
+  // A long list (a gateway's thousands): "Search" beside each select opens the picker for it.
+  const [picking, setPicking] = useState<Tier | undefined>()
+  const lists = usePickerLists()
+  const keepAll = TIERS.flatMap((tier) => (choices[tier] ? [choices[tier]!] : []))
+  const total = groups.reduce((n, g) => n + g.models.length, 0)
   const options = (models: ListedModel[], p: ProviderId) =>
     models.map(({ model: m, reason }) => (
       <option key={`${p}|${m.id}`} value={choiceValue({ provider: p, id: m.id })}>
@@ -231,11 +237,40 @@ export const TiersScreen = ({
                     ))
                   : groups.map((g) => options(g.models, g.provider))}
               </select>
+              {total > PICKER_FROM && (
+                <button
+                  type="button"
+                  className="btn tier__search"
+                  data-testid={`search-${tier}`}
+                  onClick={() => setPicking(tier)}
+                >
+                  {t('picker.open')}
+                </button>
+              )}
             </li>
           )
         })}
       </ul>
       <ShowAllModels hidden={hidden} on={showAll} onChange={setShowAll} />
+      {picking && (
+        <ModelPicker
+          title={t(TIER_TEXT[picking][0])}
+          models={pickerModelsOf(connected, listings, showAll, keepAll)}
+          value={choices[picking]}
+          pinned={lists.pinned}
+          recent={lists.recent}
+          showAll={showAll}
+          hidden={hidden}
+          onShowAll={setShowAll}
+          onPin={lists.pin}
+          onPick={(choice) => {
+            lists.used(choice)
+            onChoice(picking, choice)
+            setPicking(undefined)
+          }}
+          onClose={() => setPicking(undefined)}
+        />
+      )}
       {picks.distinct < 3 && <p className="note">{t('tiers.reused')}</p>}
       {groups.map((g) => (
         <ListingLine key={g.provider} provider={g.provider} named={several} />
@@ -288,6 +323,8 @@ export const ProviderModelsScreen = ({
   )
   const offered = listing ? chatList(provider, listing.models, { showAll, keep }) : []
   const hidden = listing ? hiddenModels(provider, listing.models).length : 0
+  const [picking, setPicking] = useState<Tier | undefined>()
+  const lists = usePickerLists()
   const rows = providerRoles({ provider, picks, choices, own })
   return (
     <section className="tiers" aria-label={t('tiers.providerTitle', { provider: label })}>
@@ -357,11 +394,45 @@ export const ProviderModelsScreen = ({
                   </option>
                 ))}
               </select>
+              {offered.length > PICKER_FROM && (
+                <button
+                  type="button"
+                  className="btn tier__search"
+                  data-testid={`search-${tier}`}
+                  onClick={() => setPicking(tier)}
+                >
+                  {t('picker.open')}
+                </button>
+              )}
             </li>
           )
         })}
       </ul>
       <ShowAllModels hidden={hidden} on={showAll} onChange={setShowAll} />
+      {picking && (
+        <ModelPicker
+          title={t(TIER_TEXT[picking][0])}
+          models={pickerModelsOf(
+            [provider],
+            listings,
+            showAll,
+            keep.map((id) => ({ provider, id })),
+          )}
+          value={choices[picking]}
+          pinned={lists.pinned}
+          recent={lists.recent}
+          showAll={showAll}
+          hidden={hidden}
+          onShowAll={setShowAll}
+          onPin={lists.pin}
+          onPick={(choice) => {
+            lists.used(choice)
+            onChoice(picking, choice)
+            setPicking(undefined)
+          }}
+          onClose={() => setPicking(undefined)}
+        />
+      )}
       {own && own.distinct < 3 && <p className="note">{t('tiers.reused')}</p>}
       <ListingLine provider={provider} named={false} />
       <button type="button" className="btn btn--primary" onClick={onContinue}>

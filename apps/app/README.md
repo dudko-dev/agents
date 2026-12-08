@@ -202,6 +202,11 @@ not).
   and not one under 3 billion parameters by its name (the smallest that drove the agent's tools in
   our measurements). A model nothing is known of stays. "Show all models" lists the hidden ones a
   person may still pick, each with why; a model already chosen stays, with its reason.
+- **Thousands of models.** With a long catalogue the model menu starts with "Search all
+  models…", and Settings → Models has the same beside each role: a search (case, spaces and
+  dashes do not matter; the provider's name and the vendor in the id count), the models grouped by
+  vendor, the ones you pin and the ones you chose last on top, and each row's provider, window and
+  abilities.
 - **A chat that outgrows a model's window.** In the composer's model menu a model whose known
   window cannot hold the conversation says "too small for this chat" (and a model without native
   tool calls "tools through instructions"). Switch to it anyway - in the menu, in Settings →
