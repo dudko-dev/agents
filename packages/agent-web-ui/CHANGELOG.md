@@ -1,3 +1,8 @@
+# 1.7.0 / 2026-12-08
+
+### :tada: Enhancements
+- A run's decisions on the assistant's turn: `ChatMessage.decisions` (`DecisionView[]`) - what `config.decisionModel` was asked before any step existed (the triage of `planning: 'auto'`); a decision after a step stays on that step. The decision labels in all 33 languages (#365)
+
 # 1.6.0 / 2026-12-08
 
 ### :tada: Enhancements

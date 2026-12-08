@@ -1,3 +1,10 @@
+# 1.6.0 / 2026-12-08
+
+### :tada: Enhancements
+- `MessageList` shows a run's decisions on the turn (accepted, or the fallback to the model call) when decisions are shown (#365)
+- `<DeviceModels consentFor onConsentCancel>`: a host's picker can open a model's consent without its Download being pressed; its confirm is still the one caller of `onDownload`, Cancel tells the host (#368)
+- On `@dudko.dev/agent-web-ui` 1.7.0
+
 # 1.5.0 / 2026-12-08
 
 ### :tada: Enhancements
