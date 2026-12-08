@@ -230,6 +230,11 @@ const da: Catalog = {
     'Skiftet til {model} (vindue ~{window} tokens): selv opsummeret af {by} er samtalen for lang til den. Start en ny chat, eller vælg en model med et større vindue.',
   'chat.fitNone':
     'Denne samtale er for lang til {model} (vindue ~{window} tokens), og ingen tilsluttet model kunne opsummere den. Start en ny chat, eller vælg en model med et større vindue.',
+  'chat.fitOverhead':
+    'Vinduet for {model} (~{window} tokens) er for lille alene til assistentens instruktioner og værktøjer (omkring {tokens} tokens). Vælg en model med et større vindue.',
+  'chat.fitOverheadDevice':
+    'Vinduet for {model} (~{window} tokens) er for lille til assistentens instruktioner og værktøjer på denne enhed (omkring {tokens} tokens). Vælg en model med et større vindue.',
+  'chat.noFileWritten': 'Der blev ikke skrevet nogen fil i dette svar.',
   'chat.tooSmall': 'for lille til denne chat',
   'chat.noToolCalls': 'værktøjer via instruktioner',
   'models.showAll': 'Vis alle modeller',
@@ -617,6 +622,11 @@ const da: Catalog = {
   'device.noF16':
     'Ikke på denne enhed: dens grafikchip mangler de 16-bit-tal, denne udgave kræver.',
   'device.tooBig': 'For stor til denne enheds hukommelse.',
+  'device.window': 'kontekst ~{window} tokens på denne enhed',
+  'device.windowTooSmall':
+    'Ikke til chat: dens vindue på ~{window} tokens er for lille til assistentens instruktioner og værktøjer (den skal bruge {need}).',
+  'device.windowMemory':
+    'Ikke til chat på denne enhed: dens grafikhukommelse rummer kun et vindue på ~{window} tokens for denne model, og assistenten skal bruge {need}.',
   'device.unknownRow':
     'Tilbydes ikke her: browseren oplyser ikke, om enheden har hukommelse nok til den.',
   'device.showAll': 'Vis alle modeller',

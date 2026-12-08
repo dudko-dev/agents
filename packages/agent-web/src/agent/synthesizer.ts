@@ -21,6 +21,8 @@ export interface SynthesizeOptions {
    * (from the conversation, the state, the attachments and general knowledge).
    */
   direct?: boolean
+  /** What the run changed, when the answer must not claim more (`SynthesizerPromptContext.effects`). */
+  effects?: string
 }
 
 export interface SynthesizedAnswer {
@@ -62,6 +64,7 @@ export const synthesizeAnswer = async (
     ...(ctx.sandbox ? { sandbox: ctx.sandbox.synthesizer } : {}),
     ...(ctx.attachmentsNote ? { attachments: ctx.attachmentsNote } : {}),
     ...(options.direct ? { direct: true as const, history: ctx.history } : {}),
+    ...(options.effects ? { effects: options.effects } : {}),
   })
   const first = await streamAnswer(ctx, parts)
   let last = first
@@ -138,14 +141,14 @@ const streamAnswer = async (
       const lead = text.trimStart()
       if (!lead) continue
       // Inline <think> blocks (local reasoning models) are not part of the answer.
-      if (lead.startsWith('<think>') && !text.includes('</think>')) continue
-      verdict = looksLikeJson(lead) ? 'suppress' : 'emit'
-      if (verdict === 'emit') {
-        const visible = text.includes('</think>')
-          ? text.slice(text.lastIndexOf('</think>') + '</think>'.length).trimStart()
-          : text
-        if (visible) show(visible)
-      }
+      // A block with no end yet is held back - and never shown, when it never ends.
+      const close = /<\/think(?:ing)?>/i.exec(text)
+      if (/^<think(?:ing)?>/i.test(lead) && !close) continue
+      const visible = close ? text.slice(close.index + close[0].length).trimStart() : text
+      // Only the end of the thoughts came yet: wait for the answer itself.
+      if (!visible) continue
+      verdict = looksLikeJson(visible) ? 'suppress' : 'emit'
+      if (verdict === 'emit') show(visible)
     } else if (verdict === 'emit') {
       show(delta)
     }

@@ -85,24 +85,26 @@ export const request = (
 }
 
 /**
- * Download a model the person agreed to (the consent dialog) and load it: progress 0..1 as WebLLM
- * reports it; once it is loaded, the app's record that THIS model is on the device
- * (`markDownloaded`). Rejects with a `DeviceModelError` - `stopped` when Stop ended it.
+ * Download a model the person agreed to (the consent dialog) and load it with the window chosen
+ * for this device: progress 0..1 as WebLLM reports it; once it is loaded, the app's record that
+ * THIS model is on the device, with that window (`markDownloaded`). Rejects with a `DeviceModelError` - `stopped` when Stop ended it.
  */
 export const downloadModel = (
   modelId: string,
   onProgress: (progress: number) => void,
+  /** The window chosen for this device (`windowFor`): loaded with it, and recorded. */
+  window?: number,
 ): Promise<void> =>
   new Promise((resolve, reject) => {
     request(
-      (id) => ({ t: 'load', id, modelId, download: true }),
+      (id) => ({ t: 'load', id, modelId, download: true, ...(window ? { window } : {}) }),
       (m, done) => {
         if (m.t === 'progress') onProgress(Math.max(0, Math.min(1, m.progress)))
         else if (m.t === 'loaded') {
           done()
           // Recorded, then the chat's worker kept for offline use, in this version and every
           // later one while a model is here (`offline.ts`) - not waited for.
-          markDownloaded(pageCaches(), modelId).then(() => {
+          markDownloaded(pageCaches(), modelId, window).then(() => {
             void syncChatRuntimeOffline()
             resolve()
           }, reject)

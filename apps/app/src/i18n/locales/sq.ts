@@ -230,6 +230,11 @@ const sq: Catalog = {
     'U kalua te {model} (dritare ~{window} tokenë): edhe e përmbledhur nga {by}, kjo bisedë është shumë e gjatë për të. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
   'chat.fitNone':
     'Kjo bisedë është shumë e gjatë për {model} (dritare ~{window} tokenë) dhe asnjë model i lidhur nuk mundi ta përmbledhë. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
+  'chat.fitOverhead':
+    'Dritarja e {model} (~{window} tokenë) është shumë e vogël edhe vetëm për udhëzimet dhe mjetet e asistentit (rreth {tokens} tokenë). Zgjidhni një model me dritare më të madhe.',
+  'chat.fitOverheadDevice':
+    'Dritarja e {model} (~{window} tokenë) është shumë e vogël për udhëzimet dhe mjetet e asistentit në këtë pajisje (rreth {tokens} tokenë). Zgjidhni një model me dritare më të madhe.',
+  'chat.noFileWritten': 'Në këtë përgjigje nuk u shkrua asnjë skedar.',
   'chat.tooSmall': 'shumë i vogël për këtë bisedë',
   'chat.noToolCalls': 'mjete përmes udhëzimeve',
   'models.showAll': 'Shfaq të gjitha modelet',
@@ -623,6 +628,11 @@ const sq: Catalog = {
   'device.noF16':
     'Jo në këtë pajisje: çipi i saj grafik nuk ka numrat 16-bit që i duhen këtij versioni.',
   'device.tooBig': 'Shumë i madh për memorien e kësaj pajisjeje.',
+  'device.window': 'kontekst ~{window} tokenë në këtë pajisje',
+  'device.windowTooSmall':
+    'Jo për bisedë: dritarja e tij prej ~{window} tokenësh është shumë e vogël për udhëzimet dhe mjetet e asistentit (i duhen {need}).',
+  'device.windowMemory':
+    'Jo për bisedë në këtë pajisje: memoria e saj grafike mban për këtë model vetëm një dritare prej ~{window} tokenësh, ndërsa asistentit i duhen {need}.',
   'device.unknownRow':
     'Nuk ofrohet këtu: shfletuesi nuk tregon nëse pajisja ka memorie të mjaftueshme për të.',
   'device.showAll': 'Shfaq të gjitha modelet',

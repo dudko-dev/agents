@@ -105,3 +105,27 @@ test('parsers never throw on garbage', () => {
   assert.doesNotThrow(() => parseExecutorResponse(''))
   assert.doesNotThrow(() => parseReplannerResponse('...'))
 })
+
+// Real outputs of local reasoning models (WebLLM's Qwen3 / Qwen3.5 with thinking on, DeepSeek-R1
+// distills behind llama.cpp): their thoughts are never the answer - whole, cut off by the output
+// cap before `</think>`, or with the opener left in the prompt template.
+test('plainText: inline thoughts are never the answer - closed, unterminated (the output cap), opener in the template, <thinking>', () => {
+  const qwen3 =
+    '<think>\nOkay, the user is asking for a bicycle. Let me check the system prompt: "You are the SYNTHESIZER..." I should answer briefly.\n</think>\n\nHere is the bicycle you asked for.'
+  assert.equal(parsePlainText(qwen3), 'Here is the bicycle you asked for.')
+  // Qwen3.5 9B on the device, cut off by the output cap while it thought (the owner's report).
+  const cut =
+    '<think>\nThinking Process:\n\n1.  **Analyze the Request:**\n    *   GOAL: draw a bicycle.\n    *   SYSTEM: "You are the SYNTHESIZER. Answer the user\'s goal from what the agent did'
+  assert.equal(parsePlainText(cut), '')
+  assert.equal(parsePlainText(`  ${cut}`), '')
+  // Text before a block that never ends is kept; the block is not.
+  assert.equal(parsePlainText('Done.\n<think>\nwait, did I'), 'Done.')
+  // DeepSeek-R1 distill: the template opened the block, the output starts inside it.
+  const r1 = 'Okay, so the user wants the capital of France. That is Paris.\n</think>\n\nParis.'
+  assert.equal(parsePlainText(r1), 'Paris.')
+  assert.equal(parsePlainText('<THINK>x</THINK>Yes.'), 'Yes.')
+  assert.equal(parsePlainText('<thinking>\nhm\n</thinking>\nYes.'), 'Yes.')
+  assert.equal(parsePlainText('<thinking>\nstill going'), '')
+  // A JSON reply after the thoughts is still unwrapped.
+  assert.equal(parsePlainText('<think>plan</think>{ "reply": "Nice" }'), 'Nice')
+})

@@ -74,12 +74,17 @@ export const webllm: ProviderDef = {
   onDevice: true,
   capabilities: CHAT_ONLY,
   list: async (_credential, _fetch, now = Date.now()) => {
-    const { downloadedModels, pageCaches, deviceModels } = await deviceChat()
-    const models = deviceModels(await downloadedModels(pageCaches()))
+    const { chosenWindows, downloadedModels, pageCaches, deviceModels } = await deviceChat()
+    const ids = await downloadedModels(pageCaches())
+    // Each with the window it chats with here; one with none the agent can run in is left out.
+    const models = deviceModels(ids, await chosenWindows(ids, pageCaches()))
     if (models.length === 0) throw new ProviderError('no-models')
     return { provider: 'webllm', models, fetchedAt: now }
   },
-  chat: async (modelId) => (await deviceChat()).createDeviceModel(modelId),
+  chat: async (modelId) => {
+    const { createDeviceModel, pageCaches, windowOf } = await deviceChat()
+    return createDeviceModel(modelId, await windowOf(modelId, pageCaches()))
+  },
   classify: (m) => onDeviceClass(m.id),
   // Every model of its listing chats (the catalogue is WebLLM's chat models); none has native
   // tool calls - `tools: false` is what makes a run with one prompted.

@@ -231,6 +231,11 @@ const tr: Catalog = {
     '{model} modeline geçildi (pencere ~{window} token): {by} tarafından özetlense bile bu konuşma onun için çok uzun. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
   'chat.fitNone':
     'Bu konuşma {model} için çok uzun (pencere ~{window} token) ve bağlı hiçbir model onu özetleyemedi. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
+  'chat.fitOverhead':
+    '{model} modelinin penceresi (~{window} token) yalnızca asistanın talimatları ve araçları için bile çok küçük (yaklaşık {tokens} token). Daha büyük pencereli bir model seçin.',
+  'chat.fitOverheadDevice':
+    '{model} modelinin penceresi (~{window} token) bu cihazda asistanın talimatları ve araçları için çok küçük (yaklaşık {tokens} token). Daha büyük pencereli bir model seçin.',
+  'chat.noFileWritten': 'Bu yanıtta hiçbir dosya yazılmadı.',
   'chat.tooSmall': 'bu sohbet için çok küçük',
   'chat.noToolCalls': 'talimatlar yoluyla araçlar',
   'models.showAll': 'Tüm modelleri göster',
@@ -618,6 +623,11 @@ const tr: Catalog = {
   'device.noF16':
     'Bu cihazda değil: grafik çipi bu sürümün gerektirdiği 16 bit sayıları desteklemiyor.',
   'device.tooBig': 'Bu cihazın belleği için fazla büyük.',
+  'device.window': 'bu cihazda ~{window} token bağlam',
+  'device.windowTooSmall':
+    'Sohbet için değil: ~{window} tokenlik penceresi asistanın talimatları ve araçları için çok küçük ({need} gerekiyor).',
+  'device.windowMemory':
+    'Bu cihazda sohbet için değil: grafik belleği bu model için yalnızca ~{window} tokenlik bir pencere alıyor, asistanın ise {need} gerekiyor.',
   'device.unknownRow':
     'Burada sunulmuyor: tarayıcı, cihazın bunun için yeterli belleği olup olmadığını söylemiyor.',
   'device.showAll': 'Tüm modelleri göster',

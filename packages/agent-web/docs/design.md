@@ -1816,6 +1816,15 @@ So the runner appends its own account, `[done: …]`, to the stored answer. Why 
   sibling has no memory of its own: its result carries the record (`actionRecord`, also on a thrown
   error) and `withActionRecord` builds the turn its host stores.
 
+- **The answer is told what was done, too.** Seen on 2026-12-08: a model on the device
+  answered "saved to /media/bicycle.svg" with no write in the run. The record is about the NEXT
+  turn; the answer is written now, from a trace that does not say "nothing happened" in so many
+  words. So the answering stage gets one fixed sentence from the run's own calls
+  (`actionEffectsNote`, in the shared file): nothing succeeded, or - where the package knows its
+  file tools - no file was written; a run with no step, that no tool ran. A fact the model reads,
+  not a check of what it writes: a host that wants that checks the answer itself (the app marks a
+  path it claims and the run did not write).
+
 ## Build & packaging
 
 **tsup** → `dist/` as ESM + CJS + `.d.ts`, six entries: `.` (core), `./mcp`

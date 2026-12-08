@@ -91,6 +91,12 @@ export type FitOutcome =
   | { kind: 'too-long'; window: number; by: string }
   /** No model can write the summary, or it failed. */
   | { kind: 'no-summary'; window: number }
+  /**
+   * The fixed part alone - the agent's instructions, tools, skills, notes - does not fit the
+   * window: nothing is "too long" and there is nothing to summarise (an EMPTY chat says this
+   * too). `tokens` is that fixed part.
+   */
+  | { kind: 'overhead'; window: number; tokens: number }
 
 /** The summary in place of the first `covered` messages of a session's transcript. */
 interface View {
@@ -175,6 +181,11 @@ export const fitHistory = async (input: {
     store.setView(sessionId, undefined)
     return { kind: 'none' }
   }
+  // The instructions and tools alone leave no room: whatever the conversation, no summary helps.
+  if (historyRoom(window, overhead) <= 0) {
+    store.setView(sessionId, undefined)
+    return { kind: 'overhead', window, tokens: overhead }
+  }
   const all = await store.full(sessionId)
   const tokens = estimateMessagesTokens(all)
   if (historyFits(tokens, window, overhead)) {
@@ -189,7 +200,7 @@ export const fitHistory = async (input: {
     if (historyFits(estimateMessagesTokens(viewed), window, overhead)) return { kind: 'none' }
   }
   const by = pickSummariser(tokens, window, input.previous, input.others)
-  if (!by || room <= 0) return { kind: 'no-summary', window }
+  if (!by) return { kind: 'no-summary', window }
   const keep = keptRecent(all, room)
   const compress = input.compress ?? compressHistory
   const model = await by.model().catch(() => undefined)

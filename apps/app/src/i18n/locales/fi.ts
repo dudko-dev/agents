@@ -234,6 +234,11 @@ const fi: Catalog = {
     'Vaihdettu malliin {model} (ikkuna ~{window} tokenia): vaikka {by} tiivisti sen, keskustelu on sille liian pitkä. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
   'chat.fitNone':
     'Tämä keskustelu on liian pitkä mallille {model} (ikkuna ~{window} tokenia), eikä mikään yhdistetty malli pystynyt tiivistämään sitä. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
+  'chat.fitOverhead':
+    'Mallin {model} ikkuna (~{window} tokenia) on liian pieni jo pelkästään avustajan ohjeille ja työkaluille (noin {tokens} tokenia). Valitse malli, jonka ikkuna on suurempi.',
+  'chat.fitOverheadDevice':
+    'Mallin {model} ikkuna (~{window} tokenia) on liian pieni avustajan ohjeille ja työkaluille tällä laitteella (noin {tokens} tokenia). Valitse malli, jonka ikkuna on suurempi.',
+  'chat.noFileWritten': 'Tässä vastauksessa ei kirjoitettu yhtään tiedostoa.',
   'chat.tooSmall': 'liian pieni tähän keskusteluun',
   'chat.noToolCalls': 'työkalut ohjeiden kautta',
   'models.showAll': 'Näytä kaikki mallit',
@@ -624,6 +629,11 @@ const fi: Catalog = {
   'device.noF16':
     'Ei tällä laitteella: sen grafiikkapiiristä puuttuvat 16-bittiset luvut, joita tämä versio tarvitsee.',
   'device.tooBig': 'Liian suuri tämän laitteen muistille.',
+  'device.window': 'konteksti ~{window} tokenia tällä laitteella',
+  'device.windowTooSmall':
+    'Ei keskusteluun: sen ~{window} tokenin ikkuna on liian pieni avustajan ohjeille ja työkaluille (se tarvitsee {need}).',
+  'device.windowMemory':
+    'Ei keskusteluun tällä laitteella: sen grafiikkamuistiin mahtuu tälle mallille vain ~{window} tokenin ikkuna, ja avustaja tarvitsee {need}.',
   'device.unknownRow':
     'Ei tarjolla täällä: selain ei kerro, onko laitteessa sille riittävästi muistia.',
   'device.showAll': 'Näytä kaikki mallit',

@@ -248,6 +248,11 @@ export const en = {
     'Switched to {model} (window ~{window} tokens): even summarised by {by}, this conversation is too long for it. Start a new chat, or pick a model with a larger window.',
   'chat.fitNone':
     'This conversation is too long for {model} (window ~{window} tokens), and no connected model could summarise it. Start a new chat, or pick a model with a larger window.',
+  'chat.fitOverhead':
+    'The window of {model} (~{window} tokens) is too small for the assistant’s instructions and tools alone (about {tokens} tokens). Pick a model with a larger window.',
+  'chat.fitOverheadDevice':
+    'The window of {model} (~{window} tokens) is too small for the assistant’s instructions and tools on this device (about {tokens} tokens). Pick a model with a larger window.',
+  'chat.noFileWritten': 'No file was written in this answer.',
   'chat.tooSmall': 'too small for this chat',
   'chat.noToolCalls': 'tools through instructions',
   'models.showAll': 'Show all models',
@@ -641,6 +646,11 @@ export const en = {
   'device.noF16':
     'Not on this device: its graphics chip lacks the 16-bit numbers this build needs.',
   'device.tooBig': 'Too large for this device’s memory.',
+  'device.window': 'context ~{window} tokens on this device',
+  'device.windowTooSmall':
+    'Not for chat: its window of ~{window} tokens is too small for the assistant’s instructions and tools (it needs {need}).',
+  'device.windowMemory':
+    'Not for chat on this device: its graphics memory holds a window of only ~{window} tokens for this model, and the assistant needs {need}.',
   'device.unknownRow':
     'Not offered here: this browser does not say whether the device has the memory for it.',
   'device.showAll': 'Show all models',

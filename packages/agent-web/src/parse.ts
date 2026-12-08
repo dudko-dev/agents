@@ -14,25 +14,33 @@ export interface RawAction {
 
 export type ReplanDecision = 'continue' | 'revise' | 'finish'
 
-// Reasoning models running locally (Qwen3, DeepSeek-R1 distills) put their
-// chain of thought inline in <think> tags; it is never part of the answer.
+// Reasoning models running locally (Qwen3, Qwen3.5, DeepSeek-R1 distills, SmolLM3) put their
+// chain of thought inline in <think> tags (some in <thinking>); it is never part of the answer.
+// A block with no end - the output cap cut the model off while it reasoned - is reasoning to the
+// end of the text: never shown as the answer.
+const THINK_OPEN = /<think(?:ing)?>/gi
+const THINK_CLOSE = /<\/think(?:ing)?>/gi
+
 const stripThinking = (text: string): string => {
   // One pass each (a lazy regex re-scanned the rest of the text from every unclosed <think>):
   // every <think>…</think> out, then whatever comes before a </think> left without its opener.
-  const low = text.toLowerCase()
   let out = ''
   let i = 0
   for (;;) {
-    const open = low.indexOf('<think>', i)
-    if (open < 0) break
-    const close = low.indexOf('</think>', open + 7)
-    if (close < 0) break
-    out += text.slice(i, open)
-    i = close + 8
+    THINK_OPEN.lastIndex = i
+    const open = THINK_OPEN.exec(text)
+    if (!open) break
+    out += text.slice(i, open.index)
+    THINK_CLOSE.lastIndex = open.index + open[0].length
+    const close = THINK_CLOSE.exec(text)
+    // Unterminated: the rest is the model's reasoning.
+    if (!close) return out
+    i = close.index + close[0].length
   }
   out += text.slice(i)
-  const orphan = out.toLowerCase().indexOf('</think>')
-  return orphan < 0 ? out : out.slice(orphan + 8)
+  THINK_CLOSE.lastIndex = 0
+  const orphan = THINK_CLOSE.exec(out)
+  return orphan ? out.slice(orphan.index + orphan[0].length) : out
 }
 
 const stripFences = (text: string): string =>

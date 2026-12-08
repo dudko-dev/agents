@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { webLLM } from '@browser-ai/web-llm'
 import { prebuiltAppConfig } from '@mlc-ai/web-llm'
-import { appConfigFor, recordOf } from './catalogue.ts'
+import { THINKS_BY_DEFAULT, allowedWindow, appConfigFor, recordOf } from './catalogue.ts'
 import { DOWNLOAD_IDLE_MS, createEngineSlot } from './engine.ts'
 import { DownloadGateError, guardFetch, namespacedCaches } from './gate.ts'
 import type { FromWorker, LoadFailure, ToWorker } from './protocol.ts'
@@ -42,11 +42,12 @@ const failureOf = (err: unknown): LoadFailure => {
   return 'other'
 }
 
-/** Qwen3 thinks aloud by default: off - the window is small, and the agent plans already. */
+/** Thinking off for the models that think by default (`THINKS_BY_DEFAULT`). */
+
 const callOptions = (modelId: string, options: Record<string, unknown>, signal: AbortSignal) => ({
   ...options,
   abortSignal: signal,
-  ...(/^Qwen3-/.test(modelId)
+  ...(THINKS_BY_DEFAULT.test(modelId)
     ? { providerOptions: { 'web-llm': { extra_body: { enable_thinking: false } } } }
     : {}),
 })
@@ -54,15 +55,35 @@ const callOptions = (modelId: string, options: Record<string, unknown>, signal: 
 const engineOf = (model: Model) =>
   (model as unknown as { engine?: { unload?: () => Promise<void> } }).engine
 
+/**
+ * The engine's key for a model loaded with a window (`id@window`): the same model with another
+ * window is another engine (its KV cache is sized at load). The window is the catalogue's allowed
+ * one (`allowedWindow`) - a message names no other size.
+ */
+const keyOf = (modelId: string, window: unknown): string => {
+  const record = recordOf(modelId)
+  return record ? `${modelId}@${allowedWindow(record, window)}` : modelId
+}
+const parseKey = (key: string): { modelId: string; window: number | undefined } => {
+  const at = key.lastIndexOf('@')
+  return at < 0
+    ? { modelId: key, window: undefined }
+    : { modelId: key.slice(0, at), window: Number(key.slice(at + 1)) }
+}
+
 const slot = createEngineSlot<{ model: Model; unload: () => Promise<void> }>({
-  recordOf,
+  recordOf: (key) => recordOf(parseKey(key).modelId),
   gate,
   idleMs: DOWNLOAD_IDLE_MS,
-  create: async (modelId, onProgress) => {
+  create: async (key, onProgress) => {
+    const { modelId, window } = parseKey(key)
     const model = webLLM(
       modelId as Parameters<typeof webLLM>[0],
       {
-        engineConfig: { appConfig: appConfigFor(modelId, prebuiltAppConfig), logLevel: 'SILENT' },
+        engineConfig: {
+          appConfig: appConfigFor(modelId, prebuiltAppConfig, window),
+          logLevel: 'SILENT',
+        },
         initProgressCallback: (r: { progress: number; text: string }) =>
           onProgress(r.progress, r.text),
       } as Parameters<typeof webLLM>[1],
@@ -99,7 +120,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   if (!named) return post({ t: 'error', id: m.id, message: 'not ready', failure: 'other' })
   if (m.t === 'load') {
     try {
-      await slot.load(m.modelId, m.download === true, (progress, text) =>
+      await slot.load(keyOf(m.modelId, m.window), m.download === true, (progress, text) =>
         post({ t: 'progress', id: m.id, progress, text }),
       )
       post({ t: 'loaded', id: m.id })
@@ -112,7 +133,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     const controller = new AbortController()
     calls.set(m.id, controller)
     try {
-      await slot.use(m.modelId, controller.signal, async ({ model }) => {
+      await slot.use(keyOf(m.modelId, m.window), controller.signal, async ({ model }) => {
         const options = callOptions(
           m.modelId,
           (m.options ?? {}) as Record<string, unknown>,

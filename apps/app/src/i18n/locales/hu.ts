@@ -232,6 +232,11 @@ const hu: Catalog = {
     'Átváltva erre: {model} (ablak ~{window} token): még a(z) {by} összefoglalásával is túl hosszú számára ez a beszélgetés. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
   'chat.fitNone':
     'Ez a beszélgetés túl hosszú a(z) {model} számára (ablak ~{window} token), és egyik csatlakoztatott modell sem tudta összefoglalni. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
+  'chat.fitOverhead':
+    'A(z) {model} ablaka (~{window} token) már önmagában az asszisztens utasításaihoz és eszközeihez is túl kicsi (kb. {tokens} token). Válasszon nagyobb ablakú modellt.',
+  'chat.fitOverheadDevice':
+    'A(z) {model} ablaka (~{window} token) túl kicsi az asszisztens utasításaihoz és eszközeihez ezen az eszközön (kb. {tokens} token). Válasszon nagyobb ablakú modellt.',
+  'chat.noFileWritten': 'Ebben a válaszban egyetlen fájl sem lett megírva.',
   'chat.tooSmall': 'túl kicsi ehhez a csevegéshez',
   'chat.noToolCalls': 'eszközök utasításokon át',
   'models.showAll': 'Az összes modell megjelenítése',
@@ -629,6 +634,11 @@ const hu: Catalog = {
   'device.noF16':
     'Ezen az eszközön nem: a grafikus chipje nem ismeri a 16 bites számokat, amelyek ehhez a változathoz kellenek.',
   'device.tooBig': 'Túl nagy ennek az eszköznek a memóriájához.',
+  'device.window': '~{window} tokenes kontextus ezen az eszközön',
+  'device.windowTooSmall':
+    'Csevegéshez nem: a ~{window} tokenes ablaka túl kicsi az asszisztens utasításaihoz és eszközeihez (neki {need} kell).',
+  'device.windowMemory':
+    'Csevegéshez nem ezen az eszközön: a grafikus memóriája ennek a modellnek csak ~{window} tokenes ablakot enged, az asszisztensnek pedig {need} kell.',
   'device.unknownRow':
     'Itt nem érhető el: a böngésző nem árulja el, van-e hozzá elég memóriája az eszköznek.',
   'device.showAll': 'Az összes modell',

@@ -29,6 +29,8 @@ import {
   estimateTokens,
 } from '../memory/compress.js'
 import {
+  ACTION_NO_TOOLS,
+  actionEffectsNote,
   createActionRecorder,
   neutralizeActionRecords,
   withActionRecord,
@@ -1741,7 +1743,10 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         deliver('final')
         let direct: Awaited<ReturnType<typeof synthesizeAnswer>>
         try {
-          direct = await synthesizeAnswer(ctx, text, [], [], { direct: true })
+          direct = await synthesizeAnswer(ctx, text, [], [], {
+            direct: true,
+            effects: ACTION_NO_TOOLS,
+          })
         } catch (err) {
           if (isAborted()) return stop()
           throw err
@@ -2329,7 +2334,18 @@ export const createAgent = async (config: BrowserAgentConfig): Promise<Agent> =>
         // Last chance to be heard before the answer is written.
         deliver('final')
         try {
-          const synth = await synthesizeAnswer(ctx, text, done, findings)
+          const synth = await synthesizeAnswer(ctx, text, done, findings, {
+            // What the run changed, from its own calls: an answer never claims a file nobody wrote.
+            ...(graphRun
+              ? {}
+              : {
+                  effects: actionEffectsNote(
+                    result.trace.flatMap((r) => r.toolCalls),
+                    // "No file was written" only where a tool could have written one.
+                    Object.keys(baseTools).some((n) => fileOp(n) === 'write') ? fileOp : undefined,
+                  ),
+                }),
+          })
           bumpUsage(synth.usage, 'synthesize')
           if (synth.text) summary = synth.text
         } catch (err) {

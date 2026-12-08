@@ -461,6 +461,14 @@ Progressive disclosure keeps them cheap:
 
 Every activation emits `skill.activated` (`by: 'plan' | 'tool'`). A host or MCP tool named `load_skill` / `read_skill_file` is a configuration error. `parseSkillMarkdown(markdown, files?)` and `defineSkill(skill)` validate skills you build yourself (names match `[a-z0-9-]{1,64}`). `loadSkillsFromDir` bundles text files (`.md .txt .json .yaml .yml .csv .ts .js .py .sh .html .css .xml .toml`, up to 256 KB each).
 
+The same record answers the CURRENT turn's answer: the answering stage is told, from the turn's
+own calls, when nothing was done - `NOTHING WAS DONE IN THIS RUN: no tool call succeeded, and no
+file was written, saved or changed…` (`ACTION_NOTHING_DONE`: no call succeeded; looking up tools,
+loading a skill and a question to the user change nothing). A small model that wrote no file
+otherwise says it saved one. The browser package, which knows its file tools, also says
+`NO FILE WAS WRITTEN IN THIS RUN` when calls succeeded and none wrote a file, and tells a turn
+with no step that no tool ran.
+
 ### MCP skills (experimental)
 
 An MCP server may serve skills too (the [Skills extension](https://github.com/modelcontextprotocol/ext-skills),

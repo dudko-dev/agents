@@ -3,7 +3,7 @@ import type { LanguageModel } from 'ai'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ProviderListing, RolePick, RolePicks } from '../models/rank.ts'
 import { eligibleModels } from '../models/tiers.ts'
-import type { ProviderId } from '../providers/types.ts'
+import { isOnDeviceProvider, type ProviderId } from '../providers/types.ts'
 import {
   fitHistory,
   knownRunWindow,
@@ -17,6 +17,8 @@ import {
 export interface FitNotice {
   outcome: Exclude<FitOutcome, { kind: 'none' }>
   model: string
+  /** The model runs on this device ("Chat on this device"): the notice says so. */
+  onDevice?: boolean
   /** The chat and the window it was made for (a notice of another is not shown). */
   key: string
 }
@@ -111,7 +113,13 @@ export const useFitHistory = (input: {
         timeoutMs: SUMMARY_TIMEOUT_MS,
       }).catch((): FitOutcome => ({ kind: 'none' }))
       // Said until the chat or the window changes (a later look that finds it fitted keeps it).
-      if (outcome.kind !== 'none') setNotice({ outcome, model: label, key })
+      if (outcome.kind !== 'none')
+        setNotice({
+          outcome,
+          model: label,
+          key,
+          ...(picks && isOnDeviceProvider(picks.smart.provider) ? { onDevice: true } : {}),
+        })
       await measure()
     })()
     inFlight.current = { key, done }

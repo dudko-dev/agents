@@ -1,4 +1,5 @@
 import { streamText } from 'ai'
+import { actionEffectsNote } from './action-record.ts'
 import { observeReasoning, outputCapNotice, stageCallOptions } from './call-options.ts'
 import type { IAgentInternalContext } from './internal.ts'
 import { buildSynthesizerUserPrompt, composeSynthesizerSystem } from './prompts.ts'
@@ -64,6 +65,8 @@ const streamOnce = async (
       view,
       ctx.run?.userUpdates.map((u) => u.text),
       ctx.run?.pageContext,
+      // What the run changed, from its own calls: an answer never claims what no call did.
+      actionEffectsNote(trace.flatMap((s) => s.toolCalls)),
     ),
     abortSignal: withTimeout(signal, ctx.config.llmTimeoutMs ?? 0),
   })

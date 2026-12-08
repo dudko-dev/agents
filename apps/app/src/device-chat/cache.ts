@@ -88,14 +88,45 @@ export const deviceStates = async (cs: Caches | undefined): Promise<Map<string, 
 export const downloadedModels = async (cs: Caches | undefined): Promise<string[]> =>
   [...(await deviceStates(cs))].filter(([, s]) => s === 'downloaded').map(([id]) => id)
 
-/** Note that THIS model's download ended well (the worker loaded it): `client.ts` calls it. */
-export const markDownloaded = async (cs: Caches | undefined, id: string): Promise<void> => {
+/**
+ * Note that THIS model's download ended well (the worker loaded it) and the window it was loaded
+ * with (`windowFor`, chosen for this device): `client.ts` calls it. The chat loads it with that
+ * window, and the core reads the same (`model.ts`).
+ */
+export const markDownloaded = async (
+  cs: Caches | undefined,
+  id: string,
+  window?: number,
+): Promise<void> => {
   if (!cs) return
   const cache = await cs.open(DEVICE_CACHES.downloads)
   await cache.put(
     new Request(downloadMarkOf(id)),
-    new Response(JSON.stringify({ id }), { headers: { 'content-type': 'application/json' } }),
+    new Response(JSON.stringify({ id, ...(window ? { window } : {}) }), {
+      headers: { 'content-type': 'application/json' },
+    }),
   )
+}
+
+/**
+ * The window each downloaded model was recorded with (`markDownloaded`); a model downloaded
+ * before windows were recorded has none (its window is chosen again: `windowOf`).
+ */
+export const recordedWindows = async (cs: Caches | undefined): Promise<Map<string, number>> => {
+  const out = new Map<string, number>()
+  if (!cs || !(await cs.has(DEVICE_CACHES.downloads))) return out
+  const cache = await cs.open(DEVICE_CACHES.downloads)
+  for (const record of WEBLLM_MODELS) {
+    try {
+      const body = (await (await cache.match(downloadMarkOf(record.id)))?.json()) as
+        { window?: unknown } | undefined
+      const w = body?.window
+      if (typeof w === 'number' && Number.isInteger(w) && w > 0) out.set(record.id, w)
+    } catch {
+      /* no record, or not JSON: none recorded */
+    }
+  }
+  return out
 }
 
 /**

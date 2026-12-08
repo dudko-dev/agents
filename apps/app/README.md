@@ -215,6 +215,18 @@ not).
   the small model, which cannot read it. The chat says so, and which model summarised it; the whole
   conversation is kept, and a model with a larger window reads all of it again. A window nobody
   stated (a server that lists none, the form left empty) is never fitted to.
+- **A window the instructions alone do not fit.** When the assistant's instructions and tools
+  alone need more than a model's window holds - also in a new, empty chat - the chat says that,
+  and to pick a model with a larger window ("on this device" for a model on the device); "too
+  long" is said only of a conversation that did not fit.
+- **An answer that claims a file nobody wrote.** The answering model is told when nothing was done
+  in the run, or no file was written. If an answer still says it saved, created or wrote a file of
+  the workspace (`/media/…`, `/notes/…`) that the run did not write, the app says under it: "No
+  file was written in this answer."
+- **Thoughts are not answers.** A model on this device or on your server that writes its
+  reasoning inline (`<think>…</think>`: Qwen3, Qwen3.5, DeepSeek-R1) has it taken out of the
+  answer - shown with the thoughts, never as text - also when the reasoning was cut off before
+  its end.
 - **Why a run failed.** A failed run says what happened and what to do: the conversation too
   long for the model's window (or the instructions and tools alone, in a new chat), a model that
   wrote no plan the agent could read or none at all, a plan cut off at the share of a window the
@@ -318,7 +330,17 @@ removing the one never deletes the other's.
 - **What leaves the device**: the download, from those two hosts. After that this model answers
   on the device and sends nothing anywhere. What the app still sends is what you turned on:
   another provider's models (in a role, or as a helper), your MCP servers, web search.
-- **In the chat**: these models are small (a 4,096-token window, as WebLLM loads them) - slower and
+- **The window**: WebLLM loads its models with 4,096 tokens by default, less than the assistant's
+  instructions and tools alone. Here each model gets the largest window of 8k, 16k or 32k tokens
+  that the model itself takes and that the GPU memory the app allows it holds - its weights plus
+  the cache of every token of the window, worked out from the model's own configuration (its
+  layers, key-value heads and their size). The row says it ("context ~16k on this device") and
+  the memory it takes with it, the model is loaded with it, and the chat sizes everything to it.
+  A model that cannot get 8k - its own window is smaller (Gemma 2, the "1k" builds), or this
+  device's memory holds less for it - says so in its row and is not offered for chat here. Its
+  run is lighter: a shorter instruction, the tools found by search rather than all listed, and no
+  notebook of lessons (on a window of 16k or less).
+- **In the chat**: these models are small - slower and
   less capable than the cloud ones, with a short memory of the conversation; tools work through
   the agent's prompted protocol (the whole run is prompted when one of its roles is such a
   model). No pictures, web search or voice through this provider. ONE model plays every role -

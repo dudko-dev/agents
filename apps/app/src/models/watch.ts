@@ -1,5 +1,6 @@
 import {
   APICallError,
+  extractReasoningMiddleware,
   wrapLanguageModel,
   type LanguageModel,
   type LanguageModelMiddleware,
@@ -9,7 +10,7 @@ import {
   type MediaImageModel,
   type MediaTranscriptionModel,
 } from '@dudko.dev/agent-web'
-import type { ProviderId } from '../providers/types.ts'
+import { isServerProvider, type ProviderId } from '../providers/types.ts'
 import { describeFailure, isModelUnavailable } from '../providers/unavailable.ts'
 import {
   isOutOfBalance,
@@ -157,8 +158,30 @@ export const watchModel = (
       }
     },
   }
-  return wrapLanguageModel({ model: model as Model, middleware })
+  const wrapped = wrapLanguageModel({
+    model: model as Model,
+    middleware: inlineReasoning(provider) ? [middleware, thinkTags()] : middleware,
+  })
+  // What the core reads of the model object itself: a WebLLM model's `config` - the window it is
+  // loaded with (`webLLMContextWindow`). The wrapper has none, and the core would assume 4,096.
+  const config = (model as { config?: unknown }).config
+  return config === undefined ? wrapped : Object.assign(wrapped, { config })
 }
+
+/**
+ * Models whose reasoning comes inline in their text: a model on this device (Qwen3, Qwen3.5,
+ * DeepSeek-R1 distills write `<think>…</think>`) and the person's own servers (llama.cpp, LM
+ * Studio, vLLM pass the tags through unless told to split them). Their thoughts become reasoning
+ * - the thoughts the chat shows where they are shown, never the answer - and a block cut off before
+ * its end (the output cap) stays reasoning to the end (the AI SDK's middleware; the core strips
+ * what is left of one from a non-streamed answer too). A cloud provider sends reasoning apart.
+ */
+export const inlineReasoning = (provider: ProviderId): boolean =>
+  provider === 'webllm' || isServerProvider(provider)
+
+/** `<think>` blocks as reasoning (the AI SDK's `extractReasoningMiddleware`). */
+export const thinkTags = (): LanguageModelMiddleware =>
+  extractReasoningMiddleware({ tagName: 'think' }) as LanguageModelMiddleware
 
 /**
  * Why an image was not made, in a STABLE form for the chat model (which explains it to the user

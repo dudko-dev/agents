@@ -13,7 +13,10 @@ import {
   ACTION_RECORD_FAILED,
   ACTION_RECORD_MAX_CHARS,
   ACTION_RECORD_NOTE,
+  ACTION_NO_FILE,
+  ACTION_NOTHING_DONE,
   ACTION_RECORD_STOPPED,
+  actionEffectsNote,
   actionRecordOf,
   carriedActionRecords,
   cleanActionText,
@@ -656,4 +659,62 @@ test('a resumed run’s record counts the calls of the steps done before the res
     assert.equal(r.text, 'Both done.')
     assert.equal(r.actionRecord, '[done: lookup ×2]')
   })
+})
+
+// ── what the answer may claim ───────────────────────────────────────────────
+
+test('actionEffectsNote: nothing succeeded → NOTHING WAS DONE; succeeded with no file write (file tools known) → NO FILE; a write, a picture, a program, a helper → none', () => {
+  const fileOp = (name: string) =>
+    name === 'fs_write'
+      ? ('write' as const)
+      : name === 'fs_delete'
+        ? ('delete' as const)
+        : undefined
+  assert.equal(actionEffectsNote([]), ACTION_NOTHING_DONE)
+  assert.equal(actionEffectsNote([{ name: 'broken', ok: false }]), ACTION_NOTHING_DONE)
+  // The catalogue's own tools and a question to the user change nothing.
+  assert.equal(
+    actionEffectsNote([
+      { name: 'find_tools', ok: true },
+      { name: 'load_skill', ok: true },
+      { name: 'ask_user', ok: true, output: 'The user chose: SVG' },
+    ]),
+    ACTION_NOTHING_DONE,
+  )
+  // A write a stronger tier did not run again is not a success of this attempt.
+  assert.equal(
+    actionEffectsNote(
+      [{ name: 'fs_write', ok: true, output: '[not run again: wrote it]' }],
+      fileOp,
+    ),
+    ACTION_NOTHING_DONE,
+  )
+  // Without file tools known (the Node package) a success says nothing more.
+  assert.equal(actionEffectsNote([{ name: 'lookup', ok: true }]), undefined)
+  assert.equal(actionEffectsNote([{ name: 'lookup', ok: true }], fileOp), ACTION_NO_FILE)
+  assert.equal(actionEffectsNote([{ name: 'fs_delete', ok: true }], fileOp), ACTION_NO_FILE)
+  for (const name of ['fs_write', 'generate_image', 'run_js', 'spawn_subagent'])
+    assert.equal(actionEffectsNote([{ name, ok: true }], fileOp), undefined, name)
+})
+
+test('a lying model: a turn whose only call failed - the synthesizer is told NOTHING WAS DONE before it answers; one that succeeded is not', async () => {
+  const lie = 'I saved the picture to /media/bicycle.svg.'
+  await withAgent(
+    scriptOf([{ name: 'broken', args: {} }], lie),
+    { tools: { broken } },
+    async (agent, requests) => {
+      await agent.run({ input: 'draw a bicycle' })
+      const synth = requests.filter((r) => stageOf(r) === 'synthesizer').at(-1) as IChatRequest
+      assert.ok(userOf(synth).includes(ACTION_NOTHING_DONE), userOf(synth))
+    },
+  )
+  await withAgent(
+    scriptOf([{ name: 'lookup', args: { word: 'a' } }]),
+    { tools: { lookup } },
+    async (agent, requests) => {
+      await agent.run({ input: 'look it up' })
+      const synth = requests.filter((r) => stageOf(r) === 'synthesizer').at(-1) as IChatRequest
+      assert.ok(!userOf(synth).includes('NOTHING WAS DONE'))
+    },
+  )
 })
