@@ -1069,6 +1069,20 @@ const pl: Catalog = {
   'app.resetChat': 'Zresetuj ten czat',
   'pwa.offline':
     'Brak sieci. Aplikacja otwiera się bez niej, ale do odpowiedzi potrzebne jest połączenie z dostawcą.',
+  'dec.title': 'Decyzje',
+  'dec.lead':
+    'Mały, szybki model odpowiada na zamknięte pytania agenta - czy wiadomość wymaga planu, czy praca jest skończona - i zostawia je modelowi czatu, gdy nie jest pewny.',
+  'dec.off': 'Wyłączone',
+  'dec.sends':
+    'Każde pytanie - Twoja wiadomość, plan, dotychczasowe wyniki - trafia do {provider} z Twoim kluczem.',
+  'dec.sendsServer':
+    'Każde pytanie trafia na Twój serwer {provider}, który musi zwracać prawdopodobieństwa tokenów (logprobs); serwer bez nich nie jest używany.',
+  'dec.sendsDevice':
+    'Odpowiedź na tym urządzeniu: nic nie jest wysyłane. Mały klasyfikator - odpowiada tylko wtedy, gdy jest pewny.',
+  'od.consentDecisions':
+    '{size} z Hugging Face (huggingface.co), przechowywane w tej przeglądarce na tym urządzeniu. Działa tutaj: to, co czyta, nie jest nigdzie z tego powodu wysyłane. Odpowiada na zamknięte pytania agenta tylko wtedy, gdy jest pewny, a resztę zostawia modelowi czatu. Jego środowisko uruchomieniowe ({runtime}) pochodzi z tej witryny.',
+  'od.deleteAskDecisions':
+    'Usunąć {model} ({size}) z tego urządzenia? Decyzje na tym urządzeniu ustaną, dopóki nie pobierzesz go ponownie.',
 }
 
 export default pl

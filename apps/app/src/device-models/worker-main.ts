@@ -175,7 +175,8 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
     const m = DEVICE_MODELS[id]
     // A model of pictures or of a voice is no pipeline of these (`painterOf`, `speakerOf`):
     // asked as one, it is refused.
-    if (m.kind === 'image' || m.kind === 'speech') throw new RuntimeRefused()
+    if (m.kind === 'image' || m.kind === 'speech' || m.kind === 'classifier')
+      throw new RuntimeRefused()
     if (!(await modelKept(m, await openCache()))) throw new Missing()
     await needsF16(m)
     const tf = await loadRuntime(m.device)
@@ -220,6 +221,48 @@ const pipeOf = (id: DeviceModelId): Promise<Pipe> => {
 }
 
 class Missing extends Error {}
+
+/**
+ * The Decisions role's classifier (`nli.ts`): its tokenizer and its sequence-classification model,
+ * built from the cache at the pinned commit, kept for the worker's life. Each (premise,
+ * hypothesis) pair is one row of a batch; the ENTAILMENT logit of each row is the answer (the page
+ * makes the distribution). Nothing here reaches the network: the runtime's `fetch` is the cache.
+ */
+type Classify = (premise: string, hypotheses: string[]) => Promise<number[]>
+const classifiers = new Map<DeviceModelId, Promise<Classify>>()
+const classifierOf = (id: DeviceModelId): Promise<Classify> => {
+  const had = classifiers.get(id)
+  if (had) return had
+  const made = (async (): Promise<Classify> => {
+    const m = DEVICE_MODELS[id]
+    if (m.kind !== 'classifier') throw new RuntimeRefused()
+    if (!(await modelKept(m, await openCache()))) throw new Missing()
+    const tf = await loadRuntime(m.device)
+    const options = { revision: m.revision }
+    const [tokenizer, net, config] = await Promise.all([
+      tf.AutoTokenizer.from_pretrained(m.repo, options),
+      tf.AutoModelForSequenceClassification.from_pretrained(m.repo, {
+        revision: m.revision,
+        dtype: m.dtype as 'q8',
+        device: sessionDevices(m) as 'wasm',
+      }),
+      tf.AutoConfig.from_pretrained(m.repo, options),
+    ])
+    const label2id = (config as unknown as { label2id?: Record<string, number> }).label2id ?? {}
+    const entail = label2id.entailment ?? 0
+    return async (premise, hypotheses) => {
+      const inputs = tokenizer(
+        hypotheses.map(() => premise),
+        { text_pair: hypotheses, padding: true, truncation: true, max_length: 512 },
+      )
+      const { logits } = (await net(inputs)) as { logits: { tolist(): number[][] } }
+      return logits.tolist().map((row) => row[entail] as number)
+    }
+  })()
+  classifiers.set(id, made)
+  made.catch(() => classifiers.delete(id))
+  return made
+}
 
 /**
  * A model's parts on onnxruntime-web itself: each part's bytes read from the cache at its pinned
@@ -841,6 +884,10 @@ const onMessage = async (event: MessageEvent) => {
       if (!picture) throw new Error('no picture')
       const png = new Uint8Array(await (await picture.toBlob('image/png')).arrayBuffer())
       return scope.postMessage({ rid, op: 'ok', image: png } satisfies DeviceResponse, [png.buffer])
+    }
+    if (req.op === 'classify') {
+      const classify = await classifierOf(req.model)
+      return post({ rid, op: 'ok', scores: await classify(req.premise, req.hypotheses) })
     }
     const pipe = await pipeOf(req.model)
     if (req.op === 'embed') {

@@ -1062,6 +1062,20 @@ const sv: Catalog = {
   'app.resetChat': 'Återställ den här chatten',
   'pwa.offline':
     'Du är offline. Appen öppnas även utan nät, men svar kräver anslutning till leverantören.',
+  'dec.title': 'Beslut',
+  'dec.lead':
+    'En liten, snabb modell besvarar agentens slutna frågor - behöver ett meddelande en plan, är arbetet klart - och lämnar dem åt chattens modell när den inte är säker.',
+  'dec.off': 'Av',
+  'dec.sends':
+    'Varje fråga - ditt meddelande, planen, resultaten hittills - går till {provider} med din nyckel.',
+  'dec.sendsServer':
+    'Varje fråga går till din server {provider}, som måste returnera tokensannolikheter (logprobs); en server utan dem används inte.',
+  'dec.sendsDevice':
+    'Besvaras på den här enheten: inget skickas. En liten klassificerare - den svarar bara när den är säker.',
+  'od.consentDecisions':
+    '{size} från Hugging Face (huggingface.co), sparat i den här webbläsaren på den här enheten. Den körs här: det den läser skickas ingenstans för den. Den besvarar agentens slutna frågor bara när den är säker och lämnar resten åt chattens modell. Dess körmiljö ({runtime}) kommer från den här webbplatsen.',
+  'od.deleteAskDecisions':
+    'Ta bort {model} ({size}) från den här enheten? Beslut på den här enheten upphör tills du laddar ned den igen.',
 }
 
 export default sv

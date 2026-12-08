@@ -1074,6 +1074,20 @@ const nl: Catalog = {
   'app.resetChat': 'Deze chat resetten',
   'pwa.offline':
     'Je bent offline. De app opent ook zonder netwerk, maar antwoorden hebben een verbinding met de aanbieder nodig.',
+  'dec.title': 'Beslissingen',
+  'dec.lead':
+    'Een klein, snel model beantwoordt de gesloten vragen van de agent - heeft een bericht een plan nodig, is het werk klaar - en laat ze aan het model van de chat over als het niet zeker is.',
+  'dec.off': 'Uit',
+  'dec.sends':
+    'Elke vraag - je bericht, het plan, de resultaten tot nu toe - gaat met je sleutel naar {provider}.',
+  'dec.sendsServer':
+    'Elke vraag gaat naar je server {provider}, die tokenkansen (logprobs) moet teruggeven; een server die dat niet doet, wordt niet gebruikt.',
+  'dec.sendsDevice':
+    'Beantwoord op dit apparaat: er wordt niets verstuurd. Een kleine classifier - hij antwoordt alleen als hij zeker is.',
+  'od.consentDecisions':
+    '{size} van Hugging Face (huggingface.co), bewaard in deze browser op dit apparaat. Hij draait hier: wat hij leest, wordt daarvoor nergens heen gestuurd. Hij beantwoordt de gesloten vragen van de agent alleen als hij zeker is, en laat de rest aan het model van de chat over. Zijn runtime ({runtime}) komt van deze site.',
+  'od.deleteAskDecisions':
+    '{model} ({size}) van dit apparaat verwijderen? Beslissingen op dit apparaat stoppen totdat je het opnieuw downloadt.',
 }
 
 export default nl

@@ -1080,6 +1080,20 @@ const es: Catalog = {
   'app.resetChat': 'Restablecer este chat',
   'pwa.offline':
     'No tienes conexión. La aplicación se abre sin red, pero las respuestas necesitan conexión con el proveedor.',
+  'dec.title': 'Decisiones',
+  'dec.lead':
+    'Un modelo pequeño y rápido responde las preguntas cerradas del agente - si un mensaje necesita un plan, si el trabajo está hecho - y las deja al modelo del chat cuando no está seguro.',
+  'dec.off': 'Desactivado',
+  'dec.sends':
+    'Cada pregunta - tu mensaje, el plan, los resultados hasta ahora - va a {provider} con tu clave.',
+  'dec.sendsServer':
+    'Cada pregunta va a tu servidor {provider}, que debe devolver las probabilidades de los tokens (logprobs); uno que no lo hace no se usa.',
+  'dec.sendsDevice':
+    'Se responde en este dispositivo: no se envía nada. Un clasificador pequeño - responde solo cuando está seguro.',
+  'od.consentDecisions':
+    '{size} de Hugging Face (huggingface.co), guardados en este navegador de este dispositivo. Funciona aquí: lo que lee no se envía a ninguna parte para ello. Responde las preguntas cerradas del agente solo cuando está seguro, y deja el resto al modelo del chat. Su entorno de ejecución ({runtime}) viene de este sitio.',
+  'od.deleteAskDecisions':
+    '¿Eliminar {model} ({size}) de este dispositivo? Las decisiones en este dispositivo se detienen hasta que lo vuelvas a descargar.',
 }
 
 export default es

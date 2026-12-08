@@ -1082,6 +1082,20 @@ export const en = {
   'app.resetChat': 'Reset this chat',
   'pwa.offline':
     'You are offline. The app opens without a network, but answers need a connection to the provider.',
+  'dec.title': 'Decisions',
+  'dec.lead':
+    'A small, fast model answers the agent’s closed questions - does a message need a plan, is the work done - and leaves them to the chat’s model when it is not sure.',
+  'dec.off': 'Off',
+  'dec.sends':
+    'Each question - your message, the plan, the results so far - goes to {provider} with your key.',
+  'dec.sendsServer':
+    'Each question goes to your server {provider}, which must return token probabilities (logprobs); one that does not is not used.',
+  'dec.sendsDevice':
+    'Answered on this device: nothing is sent. A small classifier - it answers only when it is sure.',
+  'od.consentDecisions':
+    '{size} from Hugging Face (huggingface.co), kept in this browser on this device. It runs here: what it reads is not sent anywhere for it. It answers the agent’s closed questions only when it is sure, and leaves the rest to the chat’s model. Its runtime ({runtime}) comes from this site.',
+  'od.deleteAskDecisions':
+    'Delete {model} ({size}) from this device? Decisions on this device stop until you download it again.',
 } satisfies Record<string, Entry>
 
 export type MessageKey = keyof typeof en

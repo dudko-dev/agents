@@ -282,6 +282,25 @@ export interface AppSettings {
    * know (a newer app's look, a string from a hand-edited backup).
    */
   appearance: Appearance
+  /**
+   * The Decisions role (Settings → Models): who answers the agent's closed questions - a
+   * connected provider's decision model (`{ provider, id }`: a cloud Decisions API, or a model of
+   * one of the person's servers read through logprobs), or the classifier on this device.
+   * Absent: OFF (the default). Added without a version: a record without it reads as off.
+   */
+  decisionRole?: DecisionRole
+}
+
+/** `settings.decisionRole`. */
+export type DecisionRole = { engine: 'provider'; model: RoleModel } | { engine: 'device' }
+
+/** A stored decision role, checked; anything else is off. */
+export const parseDecisionRole = (value: unknown): DecisionRole | undefined => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const { engine, model } = value as Record<string, unknown>
+  if (engine === 'device') return { engine: 'device' }
+  const choice = engine === 'provider' ? parseRoleModel(model) : undefined
+  return choice ? { engine: 'provider', model: choice } : undefined
 }
 
 export type SemanticOff =
@@ -562,6 +581,9 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : 'vllm',
     servers: parseServers(value.servers),
     appearance: appearanceOf(value.appearance),
+    ...(parseDecisionRole(value.decisionRole)
+      ? { decisionRole: parseDecisionRole(value.decisionRole) as DecisionRole }
+      : {}),
     skillsOff: Array.isArray(value.skillsOff)
       ? [...new Set(value.skillsOff.filter((n): n is string => typeof n === 'string'))].slice(
           0,

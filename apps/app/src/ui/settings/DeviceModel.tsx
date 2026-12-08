@@ -128,6 +128,8 @@ const GROUP = {
   transcription: 'speech-to-text',
   image: 'images',
   speech: 'text-to-speech',
+  // The Decisions role's classifier: no section of its own (shown on the role's picker).
+  classifier: undefined,
 } as const
 
 /** What a model's consent says stays here and goes where: pictures have their own words. */
@@ -136,6 +138,7 @@ const CONSENT_WHAT = {
   transcription: 'od.consentWhat',
   image: 'od.consentImages',
   speech: 'od.consentSpeech',
+  classifier: 'od.consentDecisions',
 } as const
 
 /** The question before a model is deleted: it turns its feature off - which one, said. */
@@ -144,6 +147,7 @@ const DELETE_ASK = {
   transcription: 'od.deleteAskVoice',
   image: 'od.deleteAskImages',
   speech: 'od.deleteAskSpeech',
+  classifier: 'od.deleteAskDecisions',
 } as const
 
 /** A model's consent words: a model of voices of its own reads text, nothing else. */
@@ -247,7 +251,7 @@ export const useOnDeviceRows = (
             name: model.label,
             bytes,
             ...(model.gpuMemory !== undefined ? { memoryBytes: model.gpuMemory } : {}),
-            group: GROUP[model.kind],
+            ...(GROUP[model.kind] ? { group: GROUP[model.kind] } : {}),
             // What it understands, and the attribution its licence asks for: on the row.
             notes: [
               ...(model.kind === 'transcription' || model.tts || model.clone

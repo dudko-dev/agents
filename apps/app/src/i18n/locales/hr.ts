@@ -1069,6 +1069,20 @@ const hr: Catalog = {
   'app.resetChat': 'Poništi ovaj razgovor',
   'pwa.offline':
     'Niste na mreži. Aplikacija se otvara i bez nje, ali za odgovore treba veza s pružateljem.',
+  'dec.title': 'Odluke',
+  'dec.lead':
+    'Mali, brzi model odgovara na zatvorena pitanja agenta - treba li poruci plan, je li posao gotov - i prepušta ih modelu chata kada nije siguran.',
+  'dec.off': 'Isključeno',
+  'dec.sends':
+    'Svako pitanje - vaša poruka, plan, dosadašnji rezultati - ide prema {provider} s vašim ključem.',
+  'dec.sendsServer':
+    'Svako pitanje ide na vaš poslužitelj {provider}, koji mora vraćati vjerojatnosti tokena (logprobs); poslužitelj bez njih se ne koristi.',
+  'dec.sendsDevice':
+    'Odgovara se na ovom uređaju: ništa se ne šalje. Mali klasifikator - odgovara samo kada je siguran.',
+  'od.consentDecisions':
+    '{size} s Hugging Facea (huggingface.co), spremljeno u ovom pregledniku na ovom uređaju. Radi ovdje: ono što čita nikamo se ne šalje zbog toga. Na zatvorena pitanja agenta odgovara samo kada je siguran, a ostalo prepušta modelu chata. Njegovo okruženje za izvođenje ({runtime}) dolazi s ove stranice.',
+  'od.deleteAskDecisions':
+    'Izbrisati {model} ({size}) s ovog uređaja? Odluke na ovom uređaju prestaju dok ga ponovno ne preuzmete.',
 }
 
 export default hr

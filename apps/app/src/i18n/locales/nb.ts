@@ -1057,6 +1057,20 @@ const nb: Catalog = {
   'app.resetChat': 'Tilbakestill denne chatten',
   'pwa.offline':
     'Du er frakoblet. Appen åpnes også uten nett, men svar krever forbindelse med leverandøren.',
+  'dec.title': 'Beslutninger',
+  'dec.lead':
+    'En liten, rask modell svarer på agentens lukkede spørsmål - trenger en melding en plan, er arbeidet ferdig - og overlater dem til chattens modell når den ikke er sikker.',
+  'dec.off': 'Av',
+  'dec.sends':
+    'Hvert spørsmål - meldingen din, planen, resultatene så langt - går til {provider} med nøkkelen din.',
+  'dec.sendsServer':
+    'Hvert spørsmål går til serveren din {provider}, som må returnere tokensannsynligheter (logprobs); en server uten dem brukes ikke.',
+  'dec.sendsDevice':
+    'Besvares på denne enheten: ingenting sendes. En liten klassifikator - den svarer bare når den er sikker.',
+  'od.consentDecisions':
+    '{size} fra Hugging Face (huggingface.co), lagret i denne nettleseren på denne enheten. Den kjører her: det den leser, sendes ingen steder for den. Den svarer på agentens lukkede spørsmål bare når den er sikker, og overlater resten til chattens modell. Kjøretidsmiljøet ({runtime}) kommer fra dette nettstedet.',
+  'od.deleteAskDecisions':
+    'Slette {model} ({size}) fra denne enheten? Beslutninger på denne enheten stopper til du laster den ned igjen.',
 }
 
 export default nb

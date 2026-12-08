@@ -1073,6 +1073,20 @@ const hu: Catalog = {
   'app.resetChat': 'A csevegés visszaállítása',
   'pwa.offline':
     'Nincs hálózat. Az alkalmazás anélkül is megnyílik, de a válaszokhoz kapcsolat kell a szolgáltatóval.',
+  'dec.title': 'Döntések',
+  'dec.lead':
+    'Egy kis, gyors modell válaszol az ügynök zárt kérdéseire - kell-e terv egy üzenethez, kész-e a munka -, és a csevegés modelljére hagyja őket, ha nem biztos.',
+  'dec.off': 'Ki',
+  'dec.sends':
+    'Minden kérdés - az üzenete, a terv, az eddigi eredmények - az Ön kulcsával megy a(z) {provider} felé.',
+  'dec.sendsServer':
+    'Minden kérdés az Ön {provider} szerverére megy, amelynek tokenvalószínűségeket (logprobs) kell visszaadnia; az ezt nem adó szervert nem használja.',
+  'dec.sendsDevice':
+    'Ezen az eszközön válaszol: semmi sem kerül elküldésre. Egy kis osztályozó - csak akkor válaszol, ha biztos.',
+  'od.consentDecisions':
+    '{size} a Hugging Face-ről (huggingface.co), ebben a böngészőben tárolva ezen az eszközön. Itt fut: amit olvas, azt emiatt sehova sem küldi el. Az ügynök zárt kérdéseire csak akkor válaszol, ha biztos, a többit a csevegés modelljére hagyja. Futtatókörnyezete ({runtime}) erről az oldalról érkezik.',
+  'od.deleteAskDecisions':
+    'Törli a(z) {model} ({size}) modellt erről az eszközről? Az ezen az eszközön hozott döntések leállnak, amíg újra le nem tölti.',
 }
 
 export default hu

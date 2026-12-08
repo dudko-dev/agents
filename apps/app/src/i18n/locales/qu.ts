@@ -1082,6 +1082,20 @@ const qu: Catalog = {
   'app.resetChat': 'Kay rimanakuyta musuqmanta qallariy',
   'pwa.offline':
     'Mana internetniyuqchu kanki. Aplicacionqa mana redniyuqpas kicharikun, ichaqa kutichiykunapaq quqwan tinkiy necesitakun.',
+  'dec.title': 'Akllaykuna',
+  'dec.lead':
+    'Huk huch’uy, utqay modelo agentepa wichqasqa tapukuyninkunata kutichin - huk willakuy planta munanchu, llamk’ay tukusqañachu - manataq allinta yachaspaqa chat modelo-man saqin.',
+  'dec.off': 'Wañuchisqa',
+  'dec.sends':
+    'Sapa tapukuy - willakuyniyki, plan, kunankama tarisqakuna - {provider}-man rin llaveykiwan.',
+  'dec.sendsServer':
+    'Sapa tapukuy servidorniyki {provider}-man rin, token probabilidadkunata (logprobs) kutichinan; mana kutichiqqa manam llamk’achikunchu.',
+  'dec.sendsDevice':
+    'Kay aparatopi kutichisqa: manam imapas apachikunchu. Huk huch’uy clasificador - allinta yachaspalla kutichin.',
+  'od.consentDecisions':
+    '{size} Hugging Face-manta (huggingface.co), kay navegadorpi kay aparatopi waqaychasqa. Kaypi llamk’an: ñawinchasqanqa manam maymanpas apachikunchu. Agentepa wichqasqa tapukuyninkunata allinta yachaspalla kutichin, puchuqtataq chat modelo-man saqin. Purichinan ({runtime}) kay sitio-manta hamun.',
+  'od.deleteAskDecisions':
+    '{model} ({size}) kay aparatomanta qulluchinkichu? Kay aparatopi akllaykuna sayanqa yapamanta uraqachinaykikama.',
 }
 
 export default qu

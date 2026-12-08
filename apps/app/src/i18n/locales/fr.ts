@@ -1090,6 +1090,20 @@ const fr: Catalog = {
   'app.resetChat': 'Réinitialiser cette conversation',
   'pwa.offline':
     'Vous êtes hors ligne. L’application s’ouvre sans réseau, mais les réponses ont besoin d’une connexion au fournisseur.',
+  'dec.title': 'Décisions',
+  'dec.lead':
+    'Un petit modèle rapide répond aux questions fermées de l’agent - un message demande-t-il un plan, le travail est-il fini - et les laisse au modèle du chat quand il n’est pas sûr.',
+  'dec.off': 'Désactivé',
+  'dec.sends':
+    'Chaque question - votre message, le plan, les résultats jusqu’ici - part vers {provider} avec votre clé.',
+  'dec.sendsServer':
+    'Chaque question part vers votre serveur {provider}, qui doit renvoyer les probabilités des jetons (logprobs) ; un serveur qui ne le fait pas n’est pas utilisé.',
+  'dec.sendsDevice':
+    'Réponse sur cet appareil : rien n’est envoyé. Un petit classifieur - il ne répond que lorsqu’il est sûr.',
+  'od.consentDecisions':
+    '{size} depuis Hugging Face (huggingface.co), conservés dans ce navigateur sur cet appareil. Il fonctionne ici : ce qu’il lit n’est envoyé nulle part pour cela. Il ne répond aux questions fermées de l’agent que lorsqu’il est sûr, et laisse le reste au modèle du chat. Son environnement d’exécution ({runtime}) vient de ce site.',
+  'od.deleteAskDecisions':
+    'Supprimer {model} ({size}) de cet appareil ? Les décisions sur cet appareil s’arrêtent jusqu’à ce que vous le téléchargiez de nouveau.',
 }
 
 export default fr

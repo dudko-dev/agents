@@ -63,11 +63,12 @@ export class DeviceModelError extends Error {
 /** How long a model's worker stays when nothing asks it anything. */
 export const IDLE_MS = 120_000
 
-type Job = 'download' | 'embeddings' | 'transcription' | 'image' | 'speech'
+type Job = 'download' | 'embeddings' | 'transcription' | 'image' | 'speech' | 'decision'
 
 interface Pending {
   resolve: (m: {
     vectors?: number[][]
+    scores?: number[]
     text?: string
     image?: Uint8Array
     audio?: Float32Array
@@ -284,6 +285,7 @@ const post = (
 ) =>
   new Promise<{
     vectors?: number[][]
+    scores?: number[]
     text?: string
     image?: Uint8Array
     tensor?: Uint8Array
@@ -324,6 +326,7 @@ const call = async (
   transfer: Transferable[] = [],
 ): Promise<{
   vectors?: number[][]
+  scores?: number[]
   text?: string
   image?: Uint8Array
   tensor?: Uint8Array
@@ -452,6 +455,40 @@ export const deleteDeviceModel = async (id: DeviceModelId): Promise<void> => {
     /* no Cache API here */
   }
   set(id, { state: 'missing', loaded: 0, total: modelBytes(id) })
+}
+
+/**
+ * The entailment logits of each hypothesis by the on-device classifier (the Decisions role, here
+ * in its worker). Short: Stop (the core's abort) does not wait for it, and its answer is dropped.
+ */
+export const classifyOnDevice = async (
+  id: DeviceModelId,
+  premise: string,
+  hypotheses: string[],
+  signal?: AbortSignal,
+): Promise<number[]> => {
+  if (signal?.aborted) throw abortReason(signal)
+  const running = call('decision', { op: 'classify', model: id, premise, hypotheses }, { signal })
+  const scores = (r: { scores?: number[] }) => {
+    if (!r.scores || r.scores.length !== hypotheses.length) throw new DeviceModelError('failed')
+    return r.scores
+  }
+  if (!signal) return scores(await running)
+  return new Promise<number[]>((resolve, reject) => {
+    const onAbort = () => reject(abortReason(signal))
+    signal.addEventListener('abort', onAbort, { once: true })
+    running.then(
+      (r) => {
+        try {
+          resolve(scores(r))
+        } catch (err) {
+          reject(err)
+        }
+      },
+      (e: unknown) => reject(e),
+    )
+    void running.finally(() => signal.removeEventListener('abort', onAbort)).catch(() => undefined)
+  })
 }
 
 /** Vectors of texts by an on-device embedding model (here, in its worker). */

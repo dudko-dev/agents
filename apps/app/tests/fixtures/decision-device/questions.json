@@ -1,0 +1,231 @@
+{
+ "source": "Hand-written, labelled by the author: requests and plan records of the kind the agent's triage and replanner see (the triage context in the core's triageContext shape: the tool names, then 'The request:'). Not production data.",
+ "triage": [
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nHi!"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nWhat is the capital of Australia?"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nTranslate 'good morning' into French."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nПривет, как дела?"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\n¿Cuántos días tiene febrero en un año bisiesto?"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nSummarise this paragraph in one line: The meeting moved to Thursday because two speakers were ill."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nWhat time zone is Tokyo in?"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nConvert 25 °C to Fahrenheit."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nWie spät ist es gerade in New York?"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nThanks, that's all for today."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nRead /notes/todo.md and tell me what is first on the list."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nRename the file report.txt to report-old.txt."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\n什么是光合作用？"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nExplain recursion in one sentence."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nQual é a raiz quadrada de 144?"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nSearch the web for today's weather in Paris."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nWrite a haiku about autumn."
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nFix the typo in this sentence: 'Teh cat sat on the mat.'"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nQuelle est la population de Lyon ?"
+  },
+  {
+   "label": "direct",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nShow me the files in /attachments."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nResearch the three biggest cloud providers' GPU prices, compare them in a table, and write a recommendation report to /reports/gpu.md."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nLoad sales.csv, find the top 5 products by revenue for each month, chart them as SVG, and summarise the trends."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nPlan a 5-day trip to Japan: flights, hotels in Tokyo and Kyoto, a day-by-day itinerary and a budget."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nНапиши бизнес-план для кофейни: анализ рынка, финансовая модель на 3 года и маркетинговая стратегия."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nRead every PDF in /papers, extract their main findings, compare them and write a literature review."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nBuild a small website with a landing page, a pricing page and a contact form, then check all the links."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nErstelle einen Lernplan für 8 Wochen Python mit Übungen für jede Woche und einem Abschlussprojekt."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nFind all TODO comments in my files, group them by file, estimate the effort and make a list of issues."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nCompare the last three quarterly reports, compute the growth rates, and draft an email to the board with the findings."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nOrganiza una boda para 100 personas: presupuesto, lista de proveedores, calendario y menú."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nFetch the prices from these five shops, put them in a SQL table and find the cheapest offer for each item."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nWrite a 10-chapter outline for a novel, then draft chapter one and a character sheet for each main character."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\n我需要一份市场调研报告：竞争对手分析、用户画像、定价建议，最后整理成幻灯片大纲。"
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nMove my notes from /old into a new folder structure by topic, rename them consistently, and write an index file."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nAnalyse the survey answers in survey.json: clean the data, compute statistics per question, and write a report with charts."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nPrepare a job application: tailor my CV in /cv.md to this posting, write a cover letter, and list interview questions to practise."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nMake a weekly meal plan for a family of four with a shopping list and an estimate of the total cost."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nCheck the accessibility of three pages of my site, list the problems by severity and propose a fix for each."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nTranslate the whole /docs folder into Spanish and German, keep the Markdown formatting, and check the links."
+  },
+  {
+   "label": "plan",
+   "context": "Tools the agent has: fs_read, fs_write, fs_list, run_js, run_sql, sql_load_file, search_files, web_search, generate_image\n\nThe request:\nTurn my bank exports into a budget: categorise every transaction and show the totals per month."
+  }
+ ],
+ "replan": [
+  {
+   "label": "continue",
+   "context": "The request:\nCompare GPU prices of three clouds and write a report.\n\nThe plan:\n1. Collect AWS prices\n2. Collect Google Cloud prices\n3. Collect Azure prices\n4. Write the report\n\nCompleted steps:\n- Collect AWS prices: Found the on-demand prices of four GPU types on AWS.\n\nNext step: Collect Google Cloud prices"
+  },
+  {
+   "label": "continue",
+   "context": "The request:\nLoad sales.csv, chart the top products and summarise.\n\nThe plan:\n1. Load the CSV into SQL\n2. Query the top products\n3. Draw the chart\n4. Write the summary\n\nCompleted steps:\n- Load the CSV into SQL: Loaded 1,204 rows into the table sales.\n\nNext step: Query the top products"
+  },
+  {
+   "label": "continue",
+   "context": "The request:\nTranslate /docs into Spanish and German.\n\nThe plan:\n1. Translate into Spanish\n2. Translate into German\n3. Check the links\n\nCompleted steps:\n- Translate into Spanish: Wrote 12 Spanish files to /docs/es.\n\nNext step: Translate into German"
+  },
+  {
+   "label": "continue",
+   "context": "The request:\nPlan a trip to Japan.\n\nThe plan:\n1. Find flights\n2. Find hotels\n3. Write the itinerary\n\nCompleted steps:\n- Find flights: Found three direct flights to Tokyo in May, cheapest 820 EUR.\n\nNext step: Find hotels"
+  },
+  {
+   "label": "continue",
+   "context": "The request:\nRead the PDFs in /papers and write a review.\n\nThe plan:\n1. List the PDFs\n2. Extract each paper's findings\n3. Write the review\n\nCompleted steps:\n- List the PDFs: There are 6 PDFs in /papers.\n\nNext step: Extract each paper's findings"
+  },
+  {
+   "label": "continue",
+   "context": "The request:\nBuild a website and check the links.\n\nThe plan:\n1. Write the landing page\n2. Write the pricing page\n3. Check the links\n\nCompleted steps:\n- Write the landing page: Wrote /site/index.html with a hero and three feature cards.\n\nNext step: Write the pricing page"
+  },
+  {
+   "label": "finish",
+   "context": "The request:\nWhat is the capital of Australia and its population?\n\nThe plan:\n1. Look up the capital and its population\n\nCompleted steps:\n- Look up the capital and its population: Canberra is the capital; its population is about 470,000.\n\nNo step is left."
+  },
+  {
+   "label": "finish",
+   "context": "The request:\nRename report.txt and confirm.\n\nThe plan:\n1. Rename the file\n2. Confirm\n\nCompleted steps:\n- Rename the file: Renamed /report.txt to /report-old.txt.\n- Confirm: The file /report-old.txt exists and /report.txt is gone.\n\nNo step is left."
+  },
+  {
+   "label": "finish",
+   "context": "The request:\nConvert 25 °C to Fahrenheit and Kelvin.\n\nThe plan:\n1. Compute Fahrenheit\n2. Compute Kelvin\n\nCompleted steps:\n- Compute Fahrenheit: 25 °C is 77 °F.\n- Compute Kelvin: 25 °C is 298.15 K. Both conversions are done, which answers the whole request.\n\nNext step: Double-check the numbers"
+  },
+  {
+   "label": "finish",
+   "context": "The request:\nWrite a haiku about autumn and save it.\n\nThe plan:\n1. Write the haiku\n2. Save it to /poems/autumn.md\n\nCompleted steps:\n- Write the haiku: Wrote a haiku about falling leaves.\n- Save it to /poems/autumn.md: Saved the haiku to /poems/autumn.md.\n\nNo step is left."
+  },
+  {
+   "label": "finish",
+   "context": "The request:\nFind the cheapest of three offers.\n\nThe plan:\n1. Read the offers\n2. Compare the prices\n\nCompleted steps:\n- Read the offers: Read three offers: 120, 95 and 140 EUR.\n- Compare the prices: The cheapest offer is the second one at 95 EUR - that is the answer the user asked for.\n\nNext step: Format the answer"
+  },
+  {
+   "label": "revise",
+   "context": "The request:\nLoad sales.csv and chart the top products.\n\nThe plan:\n1. Load the CSV into SQL\n2. Query the top products\n3. Draw the chart\n\nCompleted steps:\n- Load the CSV into SQL: FAILED: the file /sales.csv does not exist. Only /sales-2025.xlsx is in the workspace.\n\nNext step: Query the top products"
+  },
+  {
+   "label": "revise",
+   "context": "The request:\nCompare GPU prices of three clouds.\n\nThe plan:\n1. Collect AWS prices\n2. Collect Google Cloud prices\n3. Write the report\n\nCompleted steps:\n- Collect AWS prices: FAILED: web_search is not available, so no prices could be collected.\n\nNext step: Collect Google Cloud prices"
+  },
+  {
+   "label": "revise",
+   "context": "The request:\nTranslate /docs into Spanish.\n\nThe plan:\n1. Translate every file\n2. Check the links\n\nCompleted steps:\n- Translate every file: FAILED: /docs is empty - there are no files to translate. The user may have meant /documents.\n\nNext step: Check the links"
+  },
+  {
+   "label": "revise",
+   "context": "The request:\nEmail the board the quarterly growth.\n\nThe plan:\n1. Read the reports\n2. Compute growth\n3. Send the email\n\nCompleted steps:\n- Read the reports: Read two reports; the third quarter's report is missing.\n- Compute growth: Could not compute the growth rates: a quarter is missing, the plan must get it first.\n\nNext step: Send the email"
+  },
+  {
+   "label": "revise",
+   "context": "The request:\nBuild a website with a contact form.\n\nThe plan:\n1. Write the pages\n2. Add the contact form\n3. Check the links\n\nCompleted steps:\n- Write the pages: FAILED: writing /site/index.html was denied by the user.\n\nNext step: Add the contact form"
+  }
+ ]
+}

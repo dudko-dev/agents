@@ -1,3 +1,6 @@
+import type { DecisionChoice } from './agent/decision.ts'
+import { DEVICE_DECISION_MODEL } from './device-models/models.ts'
+import type { DecisionRole } from './state/settings.ts'
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
@@ -370,6 +373,61 @@ export const App = ({
     [update],
   )
   const setPictures = useCallback((pictures: PictureChoice) => update({ pictures }), [update])
+  // The Decisions role (Settings → Models, off by default): a connected provider's decision model
+  // while that provider is connected - a server's while its listing still has the model - or the
+  // classifier on this device while it is here. Anything else: off, and the choice is kept.
+  const decisionRole = settings.decisionRole
+  const decisionDevice = useDeviceModel(DEVICE_DECISION_MODEL).state === 'ready'
+  const decisionProvider =
+    decisionRole?.engine === 'provider' && connected.includes(decisionRole.model.provider)
+      ? decisionRole.model
+      : undefined
+  const decisionListed =
+    decisionProvider &&
+    (!isServerProvider(decisionProvider.provider) ||
+      all.listings
+        .find((l) => l.provider === decisionProvider.provider)
+        ?.models.some((m) => m.id === decisionProvider.id))
+  const decisionVersion = decisionProvider
+    ? (connections.versions[decisionProvider.provider] ?? 0)
+    : 0
+  const decision = useMemo<DecisionChoice | undefined>(
+    () =>
+      decisionRole?.engine === 'device'
+        ? decisionDevice && deviceModelsBuilt()
+          ? { kind: 'device' }
+          : undefined
+        : decisionProvider && decisionListed
+          ? {
+              kind: 'provider',
+              provider: decisionProvider.provider,
+              modelId: decisionProvider.id,
+              credentialVersion: decisionVersion,
+            }
+          : undefined,
+    [
+      decisionRole?.engine,
+      decisionDevice,
+      decisionProvider?.provider,
+      decisionProvider?.id,
+      decisionListed,
+      decisionVersion,
+    ],
+  )
+  const setDecisionRole = useCallback(
+    (role: DecisionRole | undefined) =>
+      update(() => (role ? { decisionRole: role } : { decisionRole: undefined })),
+    [update],
+  )
+  const decisionSettings = useMemo(
+    () => ({
+      connected,
+      listings: all.listings,
+      value: settings.decisionRole,
+      onChange: setDecisionRole,
+    }),
+    [connected, all.listings, settings.decisionRole, setDecisionRole],
+  )
   // Who searches the web (Settings: Web search) - or would, once it is on - and with which model
   // of its listing: the person's while that provider searches and lists it, else the app's pick.
   const searchCandidate = resolveSearchProvider({
@@ -822,6 +880,7 @@ export const App = ({
           semantic={semanticSettings}
           single={answering.single}
           roles={roles.inUse}
+          decision={decisionSettings}
           across={across}
           onAcross={setAcross}
           connected={connected}
@@ -866,6 +925,7 @@ export const App = ({
           image={image}
           pictures={settings.pictures}
           search={search}
+          decision={decision}
           voice={voice.chat}
           skillsOff={settings.skillsOff}
           memory={settings.memory}
