@@ -163,7 +163,7 @@ const hu: Catalog = {
   'err.runCutOff':
     'A(z) {model} {tokens} tokennél megszakadt, mielőtt befejezte volna a tervét. Válasszon erősebb vagy nagyobb ablakú modellt.',
   'err.runCutAssumed':
-    'A(z) {model} {tokens} tokennél megszakadt, mielőtt befejezte volna a tervét: ez a része egy {window} tokenes ablaknak, amelyet az alkalmazás feltételezett, mert a(z) {server} nem ad meg ablakot. Ha a kiszolgáló nagyobb ablakkal futtatja, adja meg itt: Beállítások → Szolgáltatók → {server}.',
+    '{model} {tokens} tokennél megszakadt, mielőtt befejezte volna a tervét: ez a része egy {window} tokenes ablaknak, amelyet az alkalmazás feltételezett, mert {server} nem ad meg ablakot. Ha a szerver nagyobb ablakkal futtatja, adja meg a modell finomhangolásában.',
   'err.runNoAnswer': 'A(z) {model} nem írt választ. Próbálja újra, vagy válasszon erősebb modellt.',
   'err.toolsRefused':
     'A(z) {server} elutasította a(z) {model} eszközhívásait. A(z) Beállítások → Szolgáltatók alatt állítsa az eszközhívásokat erre: „Utasításokon át”, vagy válasszon másik modellt.',
@@ -232,6 +232,8 @@ const hu: Catalog = {
     'Átváltva erre: {model} (ablak ~{window} token): még a(z) {by} összefoglalásával is túl hosszú számára ez a beszélgetés. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
   'chat.fitNone':
     'Ez a beszélgetés túl hosszú a(z) {model} számára (ablak ~{window} token), és egyik csatlakoztatott modell sem tudta összefoglalni. Kezdjen új csevegést, vagy válasszon nagyobb ablakú modellt.',
+  'chat.runWindow': 'ablak ~{tokens}',
+  'chat.runWindowCompacted': 'ablak ~{tokens} · tömörítve',
   'chat.fitOverhead':
     'A(z) {model} ablaka (~{window} token) már önmagában az asszisztens utasításaihoz és eszközeihez is túl kicsi (kb. {tokens} token). Válasszon nagyobb ablakú modellt.',
   'chat.fitOverheadDevice':
@@ -622,6 +624,71 @@ const hu: Catalog = {
   'common.delete': 'Törlés',
   'common.dismiss': 'Bezárás',
   'common.working': 'Dolgozom…',
+  'tune.title': 'Finomhangolás',
+  'tune.openFor': 'Finomhangolás: {model}',
+  'tune.lead':
+    'Haladó. Az alkalmazás mindezt magától beállítja: csak akkor módosítson egy mezőt, ha ez a modell nem működik jól. Minden mező megmondja, mit ad az Automatikus.',
+  'tune.optAuto': 'Automatikus',
+  'tune.save': 'Mentés',
+  'tune.reset': 'Vissza Automatikusra',
+  'tune.resetAll': 'Minden vissza Automatikusra',
+  'tune.errNumber': 'Írjon be egy egész számot.',
+  'tune.errRange': 'Használjon {min} és {max} közötti számot.',
+  'tune.window': 'Kontextusablak (token)',
+  'tune.windowNote':
+    'Mennyit olvas a modell egyszerre. A beszélgetés ehhez igazodik, és tömörül, mielőtt megtelne.',
+  'tune.srcProvider': 'Automatikus: ~{tokens} (a szolgáltatótól).',
+  'tune.srcAssumed':
+    'Automatikus: ~{tokens} (feltételezett: a szerver nem ad meg). Adja meg az ablakot, amellyel a szerver futtatja.',
+  'tune.srcDevice': '{tokens} (ezen az eszközön: a modell határozza meg, nem itt).',
+  'tune.windowClamped':
+    'A szolgáltató ~{tokens} értéket ad meg: nagyobb ablakot elutasítana, ezért ~{tokens} lesz használva.',
+  'tune.thinking': 'Gondolkodás',
+  'tune.thinkingNote':
+    'A gondolkodási tokeneket kimenetként kell fizetni: a magasabb szint nehéz feladatoknál segít, többe kerül és tovább tart.',
+  'tune.thinkAutoOn': 'Automatikus: ez a modell alapból magától gondolkodik.',
+  'tune.thinkAutoOff': 'Automatikus: semmit nem kérünk; a szolgáltató dönt.',
+  'tune.optOff': 'Ki',
+  'tune.optLow': 'Alacsony',
+  'tune.optMedium': 'Közepes',
+  'tune.optHigh': 'Magas',
+  'tune.optBudget': 'Tokenkeret',
+  'tune.budget': 'Gondolkodási keret (token)',
+  'tune.budgetNote':
+    'Az Anthropic és a Gemini pontos keretet fogad; a többi szolgáltató Magas szinten gondolkodik.',
+  'tune.cap': 'Egy hívás kimeneti korlátja (token)',
+  'tune.capNote': 'A legtöbb, amit egy hívás írhat. Egy hosszú válasz vagy fájl többet igényel.',
+  'tune.capAuto':
+    'Automatikus: kb. {answer} egy válaszra és {step} egy lépésre (az ablak egy része).',
+  'tune.capAutoThinks':
+    'Automatikus: nincs korlát, amíg a modell gondolkodik – a szolgáltató korlátja érvényes.',
+  'tune.capClamped': 'Az ablak felett (~{tokens}): ~{tokens} lesz használva.',
+  'tune.tools': 'Eszközhívások',
+  'tune.toolsNote':
+    'Natív: a modell saját függvényhívásai. Utasításokon át: JSON a szövegben, amit bármely modell meg tud írni.',
+  'tune.toolsAuto': 'Automatikus: {way}.',
+  'adv.title': 'Haladó',
+  'adv.lead':
+    'Hogyan dolgozik az ügynök egy válaszon. Az Automatikus az, amit az alkalmazás magától tesz; csak szükség esetén módosítsa.',
+  'adv.compaction': 'Hosszú beszélgetések tömörítése',
+  'adv.compactionNote':
+    'Mielőtt az ablak megtelik, a korábbi rész összefoglalódik. Ki: egy hosszú csevegés megáll, ha már nem fér el.',
+  'adv.threshold': 'Tömörítés ennél (az ablak %-a)',
+  'adv.thresholdAuto':
+    'Automatikus: {value}%. Alacsonyabb érték korábban tömörít, ami gyakrabban kerül egy összefoglalóba.',
+  'adv.summariser': 'Ki írja az összefoglalókat',
+  'adv.summariserAuto': 'Automatikus: a válaszokat író modell ({model}).',
+  'adv.loopNote':
+    'Egy válasz korlátai. Az a futás, amely eléri valamelyiket, a következő lépésnél megáll, és mégis válaszol.',
+  'adv.maxPlanSteps': 'Lépések egy tervben',
+  'adv.maxIterations': 'Végrehajtott lépések válaszonként',
+  'adv.maxRevisions': 'Tervmódosítások válaszonként',
+  'adv.maxToolCalls': 'Eszközhívások válaszonként',
+  'adv.helpersPerRun': 'Más modellek válaszonként',
+  'adv.stepTimeout': 'Egy lépés időkorlátja (másodperc)',
+  'adv.maxTotalTokens': 'Tokenkeret válaszonként',
+  'adv.auto': 'Automatikus: {value}',
+  'adv.noLimit': 'nincs korlát',
   'device.title': 'Modellek ezen az eszközön',
   'device.lead':
     'Modellek, amelyek ebben a böngészőben, ezen az eszközön futnak. Mindegyiket egyszer kell letölteni - a Hugging Face-ről, a csevegőmodellek kódját a GitHubról is -, utána kapcsolat nélkül is működik.',

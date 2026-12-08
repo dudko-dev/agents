@@ -376,3 +376,29 @@ test('after the model reports its window, the caps follow it (a loaded local mod
   for (const c of scripted.calls) seen[stageOf(c)] ??= c.options.maxOutputTokens
   assert.deepEqual([seen.planner, seen.executor, seen.synthesizer], [256, 384, 512])
 })
+
+test('compaction.model: the summaries are written by that model, the stages by theirs', async () => {
+  const memory = new MemoryStore()
+  for (const m of transcript(7_500)) await memory.append('default', m)
+  const mainCalls: string[] = []
+  const summaries: string[] = []
+  const main = scriptedModel((info: CallInfo): Reply => {
+    if (info.system.includes(SUMMARISE_HISTORY)) mainCalls.push('summarise')
+    else mainCalls.push(stageOf(info))
+    if (stageOf(info) === 'planner') return { text: plan(1) }
+    return { text: 'Done.' }
+  })
+  const summariser = scriptedModel((info: CallInfo): Reply => {
+    summaries.push(info.system.includes(SUMMARISE_HISTORY) ? 'history' : stageOf(info))
+    return { text: 'earlier talk, summarised' }
+  })
+  const agent = await createAgent({
+    model: main.model,
+    memory,
+    compaction: { contextWindowTokens: 10_000, model: summariser.model },
+  })
+  await agent.run('hello')
+  assert.deepEqual(summaries, ['history'], 'the summariser wrote the summary and nothing else')
+  assert.ok(!mainCalls.includes('summarise'), 'the main model wrote no summary')
+  assert.ok(mainCalls.includes('planner'))
+})

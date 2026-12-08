@@ -1,6 +1,6 @@
 import { DecisionRole, type DecisionRoleProps } from './DecisionRole.tsx'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
-import { Suspense, lazy, useState, type CSSProperties } from 'react'
+import { Suspense, lazy, useState, type CSSProperties, type ComponentProps } from 'react'
 import type { MessageKey } from '../i18n/en.ts'
 import { useI18n } from '../i18n/react.tsx'
 import { TIERS } from '../models/families.ts'
@@ -46,6 +46,8 @@ const VoiceSection = lazy(() => import('./settings/VoiceSection.tsx'))
 const MemorySection = lazy(() => import('./settings/MemorySection.tsx'))
 /** Images' picker brings the React package's model list (in the chat's chunk): lazy too. */
 const ImagesPicker = lazy(() => import('./settings/ImagesOnDevice.tsx'))
+/** The agent's fine settings (Models → Advanced, collapsed): a chunk of its own. */
+const AgentAdvanced = lazy(() => import('./settings/AgentAdvanced.tsx'))
 
 export { SETTINGS_TABS, visibleTabs, type SettingsTab } from './settings/tabs.ts'
 
@@ -707,6 +709,7 @@ export const SettingsScreen = ({
   onRecheck,
   onRemove,
   onDeleteEverything,
+  advanced,
 }: {
   /** The section shown (the app keeps it, so coming back from Models returns to it). */
   tab: SettingsTab
@@ -764,6 +767,8 @@ export const SettingsScreen = ({
   onRecheck: (id: ProviderId) => Promise<void>
   onRemove: (id: ProviderId) => Promise<void>
   onDeleteEverything: () => Promise<void>
+  /** The agent's fine settings, at the end of Models (`settings/AgentAdvanced.tsx`). */
+  advanced?: ComponentProps<typeof AgentAdvanced>
 }) => {
   const { t } = useI18n()
   const [backingUp, setBackingUp] = useState(false)
@@ -846,6 +851,11 @@ export const SettingsScreen = ({
               </ul>
             )}
             {decision && <DecisionRole {...decision} />}
+            {connected.length > 0 && advanced && (
+              <Suspense fallback={null}>
+                <AgentAdvanced {...advanced} />
+              </Suspense>
+            )}
           </section>
         )}
         {tab === 'images' && (

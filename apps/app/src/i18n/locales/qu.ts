@@ -166,7 +166,7 @@ const qu: Catalog = {
   'err.runCutOff':
     '{model}qa {tokens} tokenpi kuchusqa karqan planninta tukunanmanta ñawpaq. Aswan kallpasapa modelota akllay, utaq aswan hatun ventanayuqta.',
   'err.runCutAssumed':
-    '{model}qa {tokens} tokenpi kuchusqa karqan planninta tukunanmanta ñawpaq: {window} token ventanamanta partenmi, appqa chayta yuyaykurqan {server} mana imatapas nisqanrayku. Servidorqa aswan hatun ventanawan purichiptinqa, Churanakuykuna → Quqkuna → {server}-pi qillqay.',
+    '{model} {tokens} tokenpi kuchusqa karqan manaraq planninta tukuchkaspa: {window} token t’uqupa rakin, app yuyasqan {server} mana nisqanrayku. Servidor aswan hatun t’uquwan llamk’achiptin, kay modelopa allin churanakunanpi churay.',
   'err.runNoAnswer':
     '{model}qa manam kutichiyta qillqarqanchu. Huktawan ruray, utaq aswan kallpasapa modelota akllay.',
   'err.toolsRefused':
@@ -236,6 +236,8 @@ const qu: Catalog = {
     '{model}-man tikrasqa (ventana ~{window} token): {by} pisiyachiptinpas, kay rimanakuyqa nisyu sunillam paypaq. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
   'chat.fitNone':
     'Kay rimanakuyqa nisyu sunillam {model}-paq (ventana ~{window} token), manataq ni mayqin tinkisqa modelopas pisiyachiyta atirqanchu. Musuq chatta qallariy, utaq aswan hatun ventanayuq modelota akllay.',
+  'chat.runWindow': 't’uqu ~{tokens}',
+  'chat.runWindowCompacted': 't’uqu ~{tokens} · huñusqa',
   'chat.fitOverhead':
     '{model} ventanan (~{window} token) asistentepa kamachiyninkunallapaq, llamk’anankunallapaqpas nisyu huch’uy (yaqa {tokens} token). Aswan hatun ventanayuq modelota akllay.',
   'chat.fitOverheadDevice':
@@ -633,6 +635,70 @@ const qu: Catalog = {
   'common.delete': 'Pichay',
   'common.dismiss': 'Wichq’ay',
   'common.working': 'Llamk’achkani…',
+  'tune.title': 'Allin churanakuna',
+  'tune.openFor': '{model} allin churanakuna',
+  'tune.lead':
+    'Aswan yachaq. App kaykunata kikinmanta churan: huk chaskita tikray kay modelo mana allinta llamk’aptinlla. Sapa chaski willan imatachus Auto qun.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Waqaychay',
+  'tune.reset': 'Auto-man kutichiy',
+  'tune.resetAll': 'Llapanta Auto-man kutichiy',
+  'tune.errNumber': 'Huk hunt’asqa yupayta qillqay.',
+  'tune.errRange': '{min} manta {max} kama yupayta llamk’achiy.',
+  'tune.window': 'Contexto t’uqu (token)',
+  'tune.windowNote':
+    'Hayk’atataq modelo huk kutillapi ñawinchan. Rimanakuy chayman tupachisqa, mana hunt’akuptin huñusqa.',
+  'tune.srcProvider': 'Auto: ~{tokens} (qukuqmanta).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (yuyasqa: servidor mana nisqachu). Servidorpa llamk’achisqan t’uquta churay.',
+  'tune.srcDevice': '{tokens} (kay antapi: modelo churan, mana kaypichu).',
+  'tune.windowClamped':
+    'Qukuq ~{tokens} nin: aswan hatun t’uqu mana chaskisqachu kanman, chayrayku ~{tokens} llamk’achisqa.',
+  'tune.thinking': 'Yuyaymanay',
+  'tune.thinkingNote':
+    'Yuyaymanay tokenkuna lluqsiy hina paganku: aswan hatun nivel sasa llamk’aykunapi yanapan, aswan chaniyuq, aswan unay.',
+  'tune.thinkAutoOn': 'Auto: kay modelo kikinmanta yuyaymanan.',
+  'tune.thinkAutoOff': 'Auto: manam imatapas mañakunchu; qukuq akllan.',
+  'tune.optOff': 'Wañuchisqa',
+  'tune.optLow': 'Uchuy',
+  'tune.optMedium': 'Chawpi',
+  'tune.optHigh': 'Hatun',
+  'tune.optBudget': 'Huk token qullqi',
+  'tune.budget': 'Yuyaymanay qullqi (token)',
+  'tune.budgetNote':
+    'Anthropic, Gemini ima chiqan qullqita chaskinku; huk qukuqkuna Hatunpi yuyaymananku.',
+  'tune.cap': 'Huk waqyaypa lluqsiy saywan (token)',
+  'tune.capNote':
+    'Aswan achkata huk waqyay qillqayta atin. Unay kutichiy utaq willañiqi aswan achkata munan.',
+  'tune.capAuto': 'Auto: yaqa {answer} huk kutichiypaq, {step} huk puriypaq (t’uqupa rakin).',
+  'tune.capAutoThinks': 'Auto: mana saywayuq modelo yuyaymanachkaptin – qukuqpa saywan kan.',
+  'tune.capClamped': 'T’uqu hawanpi (~{tokens}): ~{tokens} llamk’achisqa.',
+  'tune.tools': 'Llamk’ana waqyaykuna',
+  'tune.toolsNote':
+    'Nativo: modelopa kikin función waqyaykunan. Kamachiykunawan: JSON qillqapi, mayqin modelopas qillqayta atin.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Aswan yachaq',
+  'adv.lead':
+    'Imaynatam agente huk kutichiypi llamk’an. Auto app kikinmanta ruwasqanmi; kayta tikray necesitaptiykilla.',
+  'adv.compaction': 'Unay rimanakuykunata huñuy',
+  'adv.compactionNote':
+    'Manaraq t’uqu hunt’akuptin, ñawpaq rakin pisichasqa. Wañuchisqa: unay chat sayan mana yaykuptinña.',
+  'adv.threshold': 'Huñuy (% t’uqumanta)',
+  'adv.thresholdAuto':
+    'Auto: {value}%. Aswan uray ñawpaqta huñun, chayqa aswan sapa pisichayta chaniyuq.',
+  'adv.summariser': 'Pitaq pisichaykunata qillqan',
+  'adv.summariserAuto': 'Auto: kutichiykunata qillqaq modelo ({model}).',
+  'adv.loopNote':
+    'Huk kutichiypa saywankuna. Hukman chayaq purichiy qatiq puriypi sayan, ichaqa kutichillanmi.',
+  'adv.maxPlanSteps': 'Puriykuna huk planpi',
+  'adv.maxIterations': 'Ruwasqa puriykuna sapa kutichiypi',
+  'adv.maxRevisions': 'Plan tikraykuna sapa kutichiypi',
+  'adv.maxToolCalls': 'Llamk’ana waqyaykuna sapa kutichiypi',
+  'adv.helpersPerRun': 'Huk modelokuna sapa kutichiypi',
+  'adv.stepTimeout': 'Huk puriypa pacha saywan (segundo)',
+  'adv.maxTotalTokens': 'Token qullqi sapa kutichiypi',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'mana saywayuq',
   'device.title': 'Kay aparatopi modelokuna',
   'device.lead':
     'Kay navegadorpi, kay aparatopi llamk’aq modelokuna. Sapankaqta huk kutilla uraykachina - Hugging Face-manta, rimanakuy modelokunaq código-nta GitHub-mantapas - chaymantaqa mana llikayuqpas llamk’anmi.',

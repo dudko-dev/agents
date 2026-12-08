@@ -19,6 +19,16 @@ export type Screen =
    */
   | { name: 'models'; provider: ProviderId }
   | { name: 'settings' }
+  /**
+   * One model's fine settings (`ui/ModelTuneScreen.tsx`): its window, thinking, output cap and
+   * tool way. `focus`: the field to put the cursor in (a run error that names the window or the
+   * cap opens it there).
+   */
+  | { name: 'tune'; provider: ProviderId; model: string; focus?: TuneFocus }
+
+/** The fields of a model's fine settings a link may focus. */
+export const TUNE_FOCUS = ['window', 'thinking', 'outputCap', 'tools'] as const
+export type TuneFocus = (typeof TUNE_FOCUS)[number]
 
 /** A history entry of the app: its screen, and how many entries it is above the first one. */
 export interface Entry {
@@ -40,6 +50,20 @@ export const entryOf = (state: unknown): Entry | undefined => {
   const { name, provider } = screen as { name?: unknown; provider?: unknown }
   const at = typeof depth === 'number' && Number.isInteger(depth) && depth > 0 ? depth : 0
   if (name === 'settings') return { screen: { name }, depth: at }
+  if (name === 'tune' && isProviderId(provider)) {
+    const { model, focus } = screen as { model?: unknown; focus?: unknown }
+    if (typeof model === 'string' && model.length > 0 && model.length <= 200)
+      return {
+        screen: {
+          name,
+          provider,
+          model,
+          ...(TUNE_FOCUS.includes(focus as TuneFocus) ? { focus: focus as TuneFocus } : {}),
+        },
+        depth: at,
+      }
+    return { screen: HOME, depth: at }
+  }
   if ((name === 'connect' || name === 'tiers' || name === 'models') && isProviderId(provider))
     return { screen: { name, provider }, depth: at }
   return { screen: HOME, depth: at }

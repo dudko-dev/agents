@@ -813,16 +813,20 @@ const runAgentLoopInner = async (
   // back as result.compactedHistory.
   let compactedHistory: IConversationTurn[] | undefined
   if (!resumed && history?.length && compaction.auto) {
-    const r = await compactHistory(history, stageModel(ctx, 'compaction', ctx.synthesizerModel), {
-      thresholdTokens: compaction.thresholdTokens,
-      overheadTokens: await promptOverhead(),
-      maxInputTokens: summaryInputTokens,
-      keepRecentTurns: compaction.keepRecentTurns,
-      summaryMaxTokens: compactionMaxTokens(ctx.config, compaction.summaryMaxTokens),
-      signal,
-      timeoutMs: ctx.config.llmTimeoutMs,
-      onUsage: (usage) => proxiedCtx.emit({ type: 'usage', phase: 'compact', usage }),
-    })
+    const r = await compactHistory(
+      history,
+      stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
+      {
+        thresholdTokens: compaction.thresholdTokens,
+        overheadTokens: await promptOverhead(),
+        maxInputTokens: summaryInputTokens,
+        keepRecentTurns: compaction.keepRecentTurns,
+        summaryMaxTokens: compactionMaxTokens(ctx.config, compaction.summaryMaxTokens),
+        signal,
+        timeoutMs: ctx.config.llmTimeoutMs,
+        onUsage: (usage) => proxiedCtx.emit({ type: 'usage', phase: 'compact', usage }),
+      },
+    )
     if (r.compacted) {
       history = r.history
       compactedHistory = r.history
@@ -858,7 +862,7 @@ const runAgentLoopInner = async (
     const r = await summarizeTrace(
       trace.slice(from, upTo),
       state.traceSummary,
-      stageModel(ctx, 'compaction', ctx.synthesizerModel),
+      stageModel(ctx, 'compaction', ctx.config.compaction?.model ?? ctx.synthesizerModel),
       {
         summaryMaxTokens: compactionMaxTokens(ctx.config, compaction.summaryMaxTokens),
         maxInputTokens: summaryInputTokens,

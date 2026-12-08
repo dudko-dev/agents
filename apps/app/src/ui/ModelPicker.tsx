@@ -70,6 +70,7 @@ export const ModelPicker = ({
   onPin,
   onPick,
   onClose,
+  onTune,
 }: {
   title: string
   models: readonly PickerModel[]
@@ -83,6 +84,8 @@ export const ModelPicker = ({
   onPin: (choice: RoleModel) => void
   onPick: (choice: RoleModel) => void
   onClose: () => void
+  /** A row's "Fine settings" (the model's window, thinking, cap, tools): absent, no button. */
+  onTune?: (choice: RoleModel) => void
 }) => {
   const { t, locale } = useI18n()
   const ref = useRef<HTMLDialogElement>(null)
@@ -277,6 +280,22 @@ export const ModelPicker = ({
                 >
                   {isPinned ? '★' : '☆'}
                 </button>
+                {onTune && (
+                  <button
+                    type="button"
+                    className="picker__pin picker__tune"
+                    aria-label={t('tune.openFor', { model: model.label })}
+                    title={t('tune.openFor', { model: model.label })}
+                    data-testid="picker-tune"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onClose()
+                      onTune(choice)
+                    }}
+                  >
+                    <span aria-hidden="true">⋯</span>
+                  </button>
+                )}
               </div>
             )
           })}

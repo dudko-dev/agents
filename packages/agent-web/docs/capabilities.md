@@ -277,6 +277,7 @@ createAgent({
     maxToolOutputChars: 20_000,  // per tool result, as the MODEL sees it
     clearToolResultsAfterTokens: 32_000, // default: a quarter of the window; 0 = never
     keepToolResults: 3,          // newest tool results kept verbatim when clearing
+    model: cheapModel,           // who writes the summaries (default: the synthesizer's model)
   },
 })
 await agent.compact()           // manual: summarise the stored transcript now

@@ -161,7 +161,7 @@ const hr: Catalog = {
   'err.runCutOff':
     '{model} je prekinut na {tokens} tokena prije nego što je dovršio plan. Odaberite jači model ili model s većim prozorom.',
   'err.runCutAssumed':
-    '{model} je prekinut na {tokens} tokena prije nego što je dovršio plan: to je njegov udio u prozoru od {window} tokena koji je aplikacija pretpostavila jer {server} ne navodi nijedan. Ako ga poslužitelj pokreće s većim prozorom, unesite ga u Postavke → Pružatelji → {server}.',
+    '{model} je prekinut na {tokens} tokena prije nego što je dovršio plan: njegov udio prozora od {window} tokena, koji je aplikacija pretpostavila jer ga {server} ne navodi. Ako ga poslužitelj pokreće s većim prozorom, upišite ga u fine postavke ovog modela.',
   'err.runNoAnswer': '{model} nije napisao odgovor. Pokušajte ponovno ili odaberite jači model.',
   'err.toolsRefused':
     '{server} je odbio pozive alata za {model}. U Postavke → Pružatelji postavite pozive alata na „Putem uputa” ili odaberite drugi model.',
@@ -234,6 +234,8 @@ const hr: Catalog = {
     'Prebačeno na {model} (prozor ~{window} tokena): čak i sažet modelom {by}, ovaj je razgovor za njega predug. Započnite novi razgovor ili odaberite model s većim prozorom.',
   'chat.fitNone':
     'Ovaj je razgovor predug za {model} (prozor ~{window} tokena) i nijedan povezani model ga nije mogao sažeti. Započnite novi razgovor ili odaberite model s većim prozorom.',
+  'chat.runWindow': 'prozor ~{tokens}',
+  'chat.runWindowCompacted': 'prozor ~{tokens} · sažeto',
   'chat.fitOverhead':
     'Prozor modela {model} (~{window} tokena) premalen je već i za same upute i alate asistenta (oko {tokens} tokena). Odaberite model s većim prozorom.',
   'chat.fitOverheadDevice':
@@ -622,6 +624,68 @@ const hr: Catalog = {
   'common.delete': 'Izbriši',
   'common.dismiss': 'Odbaci',
   'common.working': 'Radim…',
+  'tune.title': 'Fine postavke',
+  'tune.openFor': 'Fine postavke za {model}',
+  'tune.lead':
+    'Napredno. Aplikacija sve ovo postavlja sama: mijenjajte polje samo ako ovaj model ne radi dobro. Svako polje kaže što daje Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Spremi',
+  'tune.reset': 'Vrati na Auto',
+  'tune.resetAll': 'Vrati sve na Auto',
+  'tune.errNumber': 'Upišite cijeli broj.',
+  'tune.errRange': 'Upotrijebite broj od {min} do {max}.',
+  'tune.window': 'Kontekstni prozor (tokeni)',
+  'tune.windowNote':
+    'Koliko model čita odjednom. Razgovor se prilagođava prozoru i sažima prije nego što se napuni.',
+  'tune.srcProvider': 'Auto: ~{tokens} (od pružatelja).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (pretpostavka: poslužitelj ga ne navodi). Upišite prozor s kojim ga poslužitelj pokreće.',
+  'tune.srcDevice': '{tokens} (na ovom uređaju: određuje ga model, ne ovdje).',
+  'tune.windowClamped':
+    'Pružatelj navodi ~{tokens}: veći prozor bio bi odbijen, pa se koristi ~{tokens}.',
+  'tune.thinking': 'Razmišljanje',
+  'tune.thinkingNote':
+    'Tokeni razmišljanja plaćaju se kao izlaz: viša razina pomaže kod teških zadataka, stoji više i traje dulje.',
+  'tune.thinkAutoOn': 'Auto: ovaj model zadano razmišlja sam.',
+  'tune.thinkAutoOff': 'Auto: ništa se ne traži; odlučuje pružatelj.',
+  'tune.optOff': 'Isključeno',
+  'tune.optLow': 'Niska',
+  'tune.optMedium': 'Srednja',
+  'tune.optHigh': 'Visoka',
+  'tune.optBudget': 'Proračun tokena',
+  'tune.budget': 'Proračun za razmišljanje (tokeni)',
+  'tune.budgetNote':
+    'Anthropic i Gemini primaju točan proračun; ostali pružatelji razmišljaju na Visoka.',
+  'tune.cap': 'Granica izlaza jednog poziva (tokeni)',
+  'tune.capNote': 'Najviše što jedan poziv smije napisati. Dug odgovor ili datoteka traži više.',
+  'tune.capAuto': 'Auto: oko {answer} za odgovor i {step} za korak (udio prozora).',
+  'tune.capAutoThinks': 'Auto: bez granice dok model razmišlja – vrijedi ograničenje pružatelja.',
+  'tune.capClamped': 'Iznad prozora (~{tokens}): koristi se ~{tokens}.',
+  'tune.tools': 'Pozivi alata',
+  'tune.toolsNote':
+    'Izvorno: vlastiti pozivi funkcija modela. Kroz upute: JSON u tekstu, koji svaki model zna napisati.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Napredno',
+  'adv.lead':
+    'Kako agent radi na odgovoru. Auto je ono što aplikacija radi sama; mijenjajte samo kad treba.',
+  'adv.compaction': 'Sažimaj duge razgovore',
+  'adv.compactionNote':
+    'Prije nego što se prozor napuni, raniji dio se sažima. Isključeno: dugi razgovor staje kad više ne stane.',
+  'adv.threshold': 'Sažimaj na (% prozora)',
+  'adv.thresholdAuto': 'Auto: {value} %. Niže sažima ranije, pa sažetak češće košta.',
+  'adv.summariser': 'Tko piše sažetke',
+  'adv.summariserAuto': 'Auto: model koji piše odgovore ({model}).',
+  'adv.loopNote':
+    'Granice jednog odgovora. Izvođenje koje dosegne jednu staje na sljedećem koraku i ipak odgovara.',
+  'adv.maxPlanSteps': 'Koraka u planu',
+  'adv.maxIterations': 'Izvedenih koraka po odgovoru',
+  'adv.maxRevisions': 'Izmjena plana po odgovoru',
+  'adv.maxToolCalls': 'Poziva alata po odgovoru',
+  'adv.helpersPerRun': 'Drugih modela po odgovoru',
+  'adv.stepTimeout': 'Vremensko ograničenje koraka (sekunde)',
+  'adv.maxTotalTokens': 'Proračun tokena po odgovoru',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'bez granice',
   'device.title': 'Modeli na ovom uređaju',
   'device.lead':
     'Modeli koji rade u ovom pregledniku, na ovom uređaju. Svaki se preuzima jednom - s Hugging Facea, kod modela za razgovor i s GitHuba - i zatim radi i bez veze.',

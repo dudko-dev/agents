@@ -162,7 +162,7 @@ const tr: Catalog = {
   'err.runCutOff':
     '{model} planını bitirmeden {tokens} tokende kesildi. Daha güçlü veya daha büyük pencereli bir model seçin.',
   'err.runCutAssumed':
-    '{model} planını bitirmeden {tokens} tokende kesildi: bu, {server} bir pencere belirtmediği için uygulamanın varsaydığı {window} tokenlik pencereden onun payı. Sunucu onu daha büyük bir pencereyle çalıştırıyorsa Ayarlar → Sağlayıcılar → {server} bölümüne girin.',
+    '{model}, planını bitirmeden {tokens} tokende kesildi: uygulamanın, {server} hiçbir pencere belirtmediği için varsaydığı {window} tokenlik pencereden payı. Sunucu onu daha büyük bir pencereyle çalıştırıyorsa, bunu bu modelin ince ayarlarına girin.',
   'err.runNoAnswer': '{model} bir yanıt yazmadı. Yeniden deneyin veya daha güçlü bir model seçin.',
   'err.toolsRefused':
     '{server}, {model} için araç çağrılarını reddetti. Ayarlar → Sağlayıcılar bölümünde araç çağrılarını “Talimatlar yoluyla” olarak ayarlayın veya başka bir model seçin.',
@@ -231,6 +231,8 @@ const tr: Catalog = {
     '{model} modeline geçildi (pencere ~{window} token): {by} tarafından özetlense bile bu konuşma onun için çok uzun. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
   'chat.fitNone':
     'Bu konuşma {model} için çok uzun (pencere ~{window} token) ve bağlı hiçbir model onu özetleyemedi. Yeni bir sohbet başlatın veya daha büyük pencereli bir model seçin.',
+  'chat.runWindow': 'pencere ~{tokens}',
+  'chat.runWindowCompacted': 'pencere ~{tokens} · sıkıştırıldı',
   'chat.fitOverhead':
     '{model} modelinin penceresi (~{window} token) yalnızca asistanın talimatları ve araçları için bile çok küçük (yaklaşık {tokens} token). Daha büyük pencereli bir model seçin.',
   'chat.fitOverheadDevice':
@@ -611,6 +613,72 @@ const tr: Catalog = {
   'common.delete': 'Sil',
   'common.dismiss': 'Kapat',
   'common.working': 'Çalışıyor…',
+  'tune.title': 'İnce ayarlar',
+  'tune.openFor': '{model} için ince ayarlar',
+  'tune.lead':
+    'Gelişmiş. Uygulama bunların hepsini kendisi ayarlar: bir alanı yalnızca bu model iyi çalışmıyorsa değiştirin. Her alan Otomatik’in ne verdiğini söyler.',
+  'tune.optAuto': 'Otomatik',
+  'tune.save': 'Kaydet',
+  'tune.reset': 'Otomatik’e döndür',
+  'tune.resetAll': 'Tümünü Otomatik’e döndür',
+  'tune.errNumber': 'Bir tam sayı yazın.',
+  'tune.errRange': '{min} ile {max} arasında bir sayı kullanın.',
+  'tune.window': 'Bağlam penceresi (token)',
+  'tune.windowNote':
+    'Modelin bir kerede ne kadar okuduğu. Sohbet buna göre ayarlanır ve dolmadan önce sıkıştırılır.',
+  'tune.srcProvider': 'Otomatik: ~{tokens} (sağlayıcıdan).',
+  'tune.srcAssumed':
+    'Otomatik: ~{tokens} (varsayılan: sunucu belirtmiyor). Sunucunun onu çalıştırdığı pencereyi girin.',
+  'tune.srcDevice': '{tokens} (bu cihazda: model belirler, burada değil).',
+  'tune.windowClamped':
+    'Sağlayıcı ~{tokens} belirtiyor: daha büyük bir pencere reddedilir, bu yüzden ~{tokens} kullanılır.',
+  'tune.thinking': 'Düşünme',
+  'tune.thinkingNote':
+    'Düşünme tokenleri çıktı olarak ücretlendirilir: daha yüksek bir düzey zor işlerde yardımcı olur, daha pahalıdır ve daha uzun sürer.',
+  'tune.thinkAutoOn': 'Otomatik: bu model varsayılan olarak kendisi düşünür.',
+  'tune.thinkAutoOff': 'Otomatik: hiçbir şey istenmez; sağlayıcı karar verir.',
+  'tune.optOff': 'Kapalı',
+  'tune.optLow': 'Düşük',
+  'tune.optMedium': 'Orta',
+  'tune.optHigh': 'Yüksek',
+  'tune.optBudget': 'Bir token bütçesi',
+  'tune.budget': 'Düşünme bütçesi (token)',
+  'tune.budgetNote':
+    'Anthropic ve Gemini kesin bir bütçe alır; diğer sağlayıcılar Yüksek düzeyde düşünür.',
+  'tune.cap': 'Bir çağrının çıktı sınırı (token)',
+  'tune.capNote':
+    'Bir çağrının yazabileceği en fazla miktar. Uzun bir yanıt ya da dosya daha fazlasını ister.',
+  'tune.capAuto':
+    'Otomatik: bir yanıt için yaklaşık {answer}, bir adım için {step} (pencerenin bir payı).',
+  'tune.capAutoThinks':
+    'Otomatik: model düşünürken sınır yok – sağlayıcının kendi sınırı geçerlidir.',
+  'tune.capClamped': 'Pencerenin üstünde (~{tokens}): ~{tokens} kullanılır.',
+  'tune.tools': 'Araç çağrıları',
+  'tune.toolsNote':
+    'Yerel: modelin kendi işlev çağrıları. Talimatlarla: metinde JSON, ki her model yazabilir.',
+  'tune.toolsAuto': 'Otomatik: {way}.',
+  'adv.title': 'Gelişmiş',
+  'adv.lead':
+    'Ajanın bir yanıt üzerinde nasıl çalıştığı. Otomatik, uygulamanın kendi yaptığıdır; yalnızca gerektiğinde değiştirin.',
+  'adv.compaction': 'Uzun sohbetleri sıkıştır',
+  'adv.compactionNote':
+    'Pencere dolmadan önce önceki kısım özetlenir. Kapalı: uzun bir sohbet artık sığmadığında durur.',
+  'adv.threshold': 'Sıkıştırma eşiği (pencerenin %’si)',
+  'adv.thresholdAuto':
+    'Otomatik: %{value}. Daha düşük, daha erken sıkıştırır ve daha sık özet maliyeti doğurur.',
+  'adv.summariser': 'Özetleri kim yazar',
+  'adv.summariserAuto': 'Otomatik: yanıtları yazan model ({model}).',
+  'adv.loopNote':
+    'Bir yanıtın sınırları. Birine ulaşan bir çalıştırma sonraki adımda durur ve yine de yanıt verir.',
+  'adv.maxPlanSteps': 'Bir plandaki adımlar',
+  'adv.maxIterations': 'Yanıt başına çalıştırılan adımlar',
+  'adv.maxRevisions': 'Yanıt başına plan düzeltmeleri',
+  'adv.maxToolCalls': 'Yanıt başına araç çağrıları',
+  'adv.helpersPerRun': 'Yanıt başına diğer modeller',
+  'adv.stepTimeout': 'Bir adımın süre sınırı (saniye)',
+  'adv.maxTotalTokens': 'Yanıt başına token bütçesi',
+  'adv.auto': 'Otomatik: {value}',
+  'adv.noLimit': 'sınır yok',
   'device.title': 'Bu cihazdaki modeller',
   'device.lead':
     'Bu tarayıcıda, bu cihazda çalışan modeller. Her biri bir kez indirilir - Hugging Face’ten, sohbet modellerinin kodu ayrıca GitHub’dan - ve sonra çevrimdışı da çalışır.',

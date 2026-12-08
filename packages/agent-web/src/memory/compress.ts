@@ -43,6 +43,12 @@ export interface CompactionConfig {
   clearToolResultsAfterTokens?: number
   /** Most recent tool results kept verbatim when clearing (default 3). */
   keepToolResults?: number
+  /**
+   * The model that writes the summaries (history, the run's step log, `agent.compact()`).
+   * Default: the synthesizer's model. A cheaper one saves money; one with a larger window reads
+   * more of what it folds.
+   */
+  model?: LanguageModel
 }
 
 export interface ResolvedCompaction {

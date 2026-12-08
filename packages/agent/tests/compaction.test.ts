@@ -273,3 +273,26 @@ test('withToolOutputLimit: the model sees a clipped result, the raw output is un
   })
   assert.equal(withToolOutputLimit(big, 0), big, '0 = unlimited, no wrapper')
 })
+
+test('compaction.model: agent.compact() summarises with that model, not the synthesizer', async () => {
+  const { createAgent } = await import('../src/agent.ts')
+  const main = summarizer('from the main model')
+  const own = summarizer('earlier talk, summarised')
+  const agent = await createAgent({
+    clientName: 'compaction-model-test',
+    maxIterations: 3,
+    maxStepsPerTask: 4,
+    model: main.model,
+    mcpServers: {},
+    logLevel: 'none',
+    compaction: { model: own.model },
+  })
+  try {
+    const r = await agent.compact({ history: turns(6), force: true })
+    assert.equal(r.compacted, true)
+    assert.equal(own.prompts.length, 1, 'the summariser wrote it')
+    assert.equal(main.prompts.length, 0, 'the main model wrote nothing')
+  } finally {
+    await agent.close()
+  }
+})

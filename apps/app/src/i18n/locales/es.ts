@@ -166,7 +166,7 @@ const es: Catalog = {
   'err.runCutOff':
     '{model} se cortó a los {tokens} tokens antes de terminar su plan. Elige un modelo más potente o uno con una ventana mayor.',
   'err.runCutAssumed':
-    '{model} se cortó a los {tokens} tokens antes de terminar su plan: su parte de una ventana de {window} tokens que la app supuso porque {server} no indica ninguna. Si el servidor lo ejecuta con una ventana mayor, indícala en Ajustes → Proveedores → {server}.',
+    '{model} se cortó en {tokens} tokens antes de terminar su plan: su parte de una ventana de {window} tokens que la app supuso porque {server} no indica ninguna. Si el servidor lo ejecuta con una ventana mayor, indícala en los ajustes finos de este modelo.',
   'err.runNoAnswer':
     '{model} no escribió ninguna respuesta. Vuelve a intentarlo o elige un modelo más potente.',
   'err.toolsRefused':
@@ -239,6 +239,8 @@ const es: Catalog = {
     'Cambiado a {model} (ventana de ~{window} tokens): incluso resumida por {by}, esta conversación es demasiado larga para él. Empieza un chat nuevo o elige un modelo con una ventana mayor.',
   'chat.fitNone':
     'Esta conversación es demasiado larga para {model} (ventana de ~{window} tokens) y ningún modelo conectado pudo resumirla. Empieza un chat nuevo o elige un modelo con una ventana mayor.',
+  'chat.runWindow': 'ventana ~{tokens}',
+  'chat.runWindowCompacted': 'ventana ~{tokens} · compactada',
   'chat.fitOverhead':
     'La ventana de {model} (~{window} tokens) es demasiado pequeña incluso solo para las instrucciones y herramientas del asistente (unos {tokens} tokens). Elige un modelo con una ventana más grande.',
   'chat.fitOverheadDevice':
@@ -631,6 +633,72 @@ const es: Catalog = {
   'common.delete': 'Borrar',
   'common.dismiss': 'Cerrar',
   'common.working': 'Trabajando…',
+  'tune.title': 'Ajustes finos',
+  'tune.openFor': 'Ajustes finos de {model}',
+  'tune.lead':
+    'Avanzado. La app ajusta todo esto por sí sola: cambia un campo solo si este modelo no funciona bien. Cada campo indica lo que da Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Guardar',
+  'tune.reset': 'Volver a Auto',
+  'tune.resetAll': 'Volver todo a Auto',
+  'tune.errNumber': 'Escribe un número entero.',
+  'tune.errRange': 'Usa un número de {min} a {max}.',
+  'tune.window': 'Ventana de contexto (tokens)',
+  'tune.windowNote':
+    'Cuánto lee el modelo de una vez. La conversación se ajusta a ella y se compacta antes de que se llene.',
+  'tune.srcProvider': 'Auto: ~{tokens} (según el proveedor).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (supuesta: el servidor no indica ninguna). Indica la ventana con la que el servidor lo ejecuta.',
+  'tune.srcDevice': '{tokens} (en este dispositivo: la fija el modelo, no aquí).',
+  'tune.windowClamped':
+    'El proveedor indica ~{tokens}: una ventana mayor se rechazaría, así que se usa ~{tokens}.',
+  'tune.thinking': 'Razonamiento',
+  'tune.thinkingNote':
+    'Los tokens de razonamiento se pagan como salida: un nivel más alto ayuda en tareas difíciles, cuesta más y tarda más.',
+  'tune.thinkAutoOn': 'Auto: este modelo razona por defecto.',
+  'tune.thinkAutoOff': 'Auto: no se pide nada; decide el proveedor.',
+  'tune.optOff': 'Desactivado',
+  'tune.optLow': 'Bajo',
+  'tune.optMedium': 'Medio',
+  'tune.optHigh': 'Alto',
+  'tune.optBudget': 'Un presupuesto de tokens',
+  'tune.budget': 'Presupuesto de razonamiento (tokens)',
+  'tune.budgetNote':
+    'Anthropic y Gemini aceptan un presupuesto exacto; los demás proveedores razonan en Alto.',
+  'tune.cap': 'Límite de salida de una llamada (tokens)',
+  'tune.capNote':
+    'Lo máximo que puede escribir una llamada. Una respuesta o un archivo largo necesita más.',
+  'tune.capAuto':
+    'Auto: unos {answer} para una respuesta y {step} para un paso (una parte de la ventana).',
+  'tune.capAutoThinks':
+    'Auto: sin límite mientras el modelo razona; se aplica el límite del proveedor.',
+  'tune.capClamped': 'Por encima de la ventana (~{tokens}): se usa ~{tokens}.',
+  'tune.tools': 'Llamadas a herramientas',
+  'tune.toolsNote':
+    'Nativas: las llamadas a funciones propias del modelo. Por instrucciones: JSON en su texto, que cualquier modelo puede escribir.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Avanzado',
+  'adv.lead':
+    'Cómo trabaja el agente una respuesta. Auto es lo que la app hace por sí sola; cámbialo solo si lo necesitas.',
+  'adv.compaction': 'Compactar conversaciones largas',
+  'adv.compactionNote':
+    'Antes de que la ventana se llene, se resume la parte anterior. Desactivado: un chat largo se detiene cuando ya no cabe.',
+  'adv.threshold': 'Compactar al (% de la ventana)',
+  'adv.thresholdAuto':
+    'Auto: {value} %. Más bajo compacta antes, lo que cuesta un resumen más a menudo.',
+  'adv.summariser': 'Quién escribe los resúmenes',
+  'adv.summariserAuto': 'Auto: el modelo que escribe las respuestas ({model}).',
+  'adv.loopNote':
+    'Límites de una respuesta. Una ejecución que alcanza uno se detiene en el siguiente paso y aun así responde.',
+  'adv.maxPlanSteps': 'Pasos de un plan',
+  'adv.maxIterations': 'Pasos ejecutados por respuesta',
+  'adv.maxRevisions': 'Revisiones del plan por respuesta',
+  'adv.maxToolCalls': 'Llamadas a herramientas por respuesta',
+  'adv.helpersPerRun': 'Otros modelos consultados por respuesta',
+  'adv.stepTimeout': 'Tiempo máximo de un paso (segundos)',
+  'adv.maxTotalTokens': 'Presupuesto de tokens por respuesta',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'sin límite',
   'device.title': 'Modelos en este dispositivo',
   'device.lead':
     'Modelos que funcionan en este navegador, en este dispositivo. Cada uno se descarga una vez - de Hugging Face, y el código de los modelos de chat también de GitHub - y después funciona incluso sin conexión.',

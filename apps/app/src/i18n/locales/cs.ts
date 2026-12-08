@@ -162,7 +162,7 @@ const cs: Catalog = {
   'err.runCutOff':
     '{model} byl useknut na {tokens} tokenech dřív, než dokončil plán. Vyberte silnější model nebo model s větším oknem.',
   'err.runCutAssumed':
-    '{model} byl useknut na {tokens} tokenech dřív, než dokončil plán: to je jeho podíl z okna {window} tokenů, které aplikace předpokládá, protože {server} žádné neuvádí. Pokud ho server spouští s větším oknem, zadejte ho v Nastavení → Poskytovatelé → {server}.',
+    '{model} byl uříznut na {tokens} tokenech, než dokončil plán: jeho podíl okna {window} tokenů, které aplikace předpokládala, protože {server} žádné neuvádí. Pokud ho server spouští s větším oknem, zadejte ho v jemném nastavení tohoto modelu.',
   'err.runNoAnswer':
     '{model} nenapsal žádnou odpověď. Zkuste to znovu nebo vyberte silnější model.',
   'err.toolsRefused':
@@ -236,6 +236,8 @@ const cs: Catalog = {
     'Přepnuto na {model} (okno ~{window} tokenů): i po shrnutí modelem {by} je tato konverzace pro něj příliš dlouhá. Začněte nový chat nebo vyberte model s větším oknem.',
   'chat.fitNone':
     'Tato konverzace je pro {model} příliš dlouhá (okno ~{window} tokenů) a žádný připojený model ji nedokázal shrnout. Začněte nový chat nebo vyberte model s větším oknem.',
+  'chat.runWindow': 'okno ~{tokens}',
+  'chat.runWindowCompacted': 'okno ~{tokens} · zhuštěno',
   'chat.fitOverhead':
     'Okno modelu {model} (~{window} tokenů) je příliš malé už jen pro pokyny a nástroje asistenta (asi {tokens} tokenů). Vyberte model s větším oknem.',
   'chat.fitOverheadDevice':
@@ -619,6 +621,68 @@ const cs: Catalog = {
   'common.delete': 'Smazat',
   'common.dismiss': 'Zavřít',
   'common.working': 'Pracuji…',
+  'tune.title': 'Jemné nastavení',
+  'tune.openFor': 'Jemné nastavení: {model}',
+  'tune.lead':
+    'Pokročilé. Aplikace to vše nastavuje sama: pole měňte, jen když tento model nefunguje dobře. Každé pole říká, co dává Auto.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Uložit',
+  'tune.reset': 'Vrátit na Auto',
+  'tune.resetAll': 'Vrátit vše na Auto',
+  'tune.errNumber': 'Zadejte celé číslo.',
+  'tune.errRange': 'Použijte číslo od {min} do {max}.',
+  'tune.window': 'Kontextové okno (tokeny)',
+  'tune.windowNote':
+    'Kolik model přečte najednou. Konverzace se mu přizpůsobí a zhustí dřív, než se zaplní.',
+  'tune.srcProvider': 'Auto: ~{tokens} (od poskytovatele).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (předpoklad: server žádné neuvádí). Zadejte okno, se kterým ho server spouští.',
+  'tune.srcDevice': '{tokens} (na tomto zařízení: určuje ho model, ne zde).',
+  'tune.windowClamped':
+    'Poskytovatel uvádí ~{tokens}: větší okno by odmítl, proto se použije ~{tokens}.',
+  'tune.thinking': 'Přemýšlení',
+  'tune.thinkingNote':
+    'Tokeny přemýšlení se platí jako výstup: vyšší úroveň pomáhá u těžkých úloh, stojí víc a trvá déle.',
+  'tune.thinkAutoOn': 'Auto: tento model přemýšlí sám ve výchozím stavu.',
+  'tune.thinkAutoOff': 'Auto: nic se nežádá; rozhoduje poskytovatel.',
+  'tune.optOff': 'Vypnuto',
+  'tune.optLow': 'Nízká',
+  'tune.optMedium': 'Střední',
+  'tune.optHigh': 'Vysoká',
+  'tune.optBudget': 'Rozpočet tokenů',
+  'tune.budget': 'Rozpočet na přemýšlení (tokeny)',
+  'tune.budgetNote':
+    'Anthropic a Gemini berou přesný rozpočet; ostatní poskytovatelé přemýšlejí na Vysoká.',
+  'tune.cap': 'Strop výstupu jednoho volání (tokeny)',
+  'tune.capNote': 'Nejvíc, co smí jedno volání napsat. Dlouhá odpověď nebo soubor potřebuje víc.',
+  'tune.capAuto': 'Auto: asi {answer} na odpověď a {step} na krok (podíl okna).',
+  'tune.capAutoThinks': 'Auto: bez stropu, dokud model přemýšlí – platí limit poskytovatele.',
+  'tune.capClamped': 'Nad oknem (~{tokens}): použije se ~{tokens}.',
+  'tune.tools': 'Volání nástrojů',
+  'tune.toolsNote':
+    'Nativní: vlastní volání funkcí modelu. Přes pokyny: JSON v textu, který umí napsat každý model.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Pokročilé',
+  'adv.lead':
+    'Jak agent pracuje na odpovědi. Auto je to, co aplikace dělá sama; měňte jen v případě potřeby.',
+  'adv.compaction': 'Zhušťovat dlouhé konverzace',
+  'adv.compactionNote':
+    'Než se okno zaplní, starší část se shrne. Vypnuto: dlouhý chat se zastaví, jakmile se nevejde.',
+  'adv.threshold': 'Zhustit při (% okna)',
+  'adv.thresholdAuto': 'Auto: {value} %. Níže zhušťuje dřív, což častěji stojí shrnutí.',
+  'adv.summariser': 'Kdo píše shrnutí',
+  'adv.summariserAuto': 'Auto: model, který píše odpovědi ({model}).',
+  'adv.loopNote':
+    'Limity jedné odpovědi. Běh, který jeden dosáhne, se zastaví u dalšího kroku a přesto odpoví.',
+  'adv.maxPlanSteps': 'Kroků v plánu',
+  'adv.maxIterations': 'Provedených kroků na odpověď',
+  'adv.maxRevisions': 'Úprav plánu na odpověď',
+  'adv.maxToolCalls': 'Volání nástrojů na odpověď',
+  'adv.helpersPerRun': 'Dalších modelů na odpověď',
+  'adv.stepTimeout': 'Časový limit kroku (sekundy)',
+  'adv.maxTotalTokens': 'Rozpočet tokenů na odpověď',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'bez limitu',
   'device.title': 'Modely v tomto zařízení',
   'device.lead':
     'Modely, které běží v tomto prohlížeči, na tomto zařízení. Každý se stáhne jednou - z Hugging Face, kód chatovacích modelů také z GitHubu - a pak funguje i offline.',

@@ -164,7 +164,7 @@ const nb: Catalog = {
   'err.runCutOff':
     '{model} ble kuttet ved {tokens} tokens før den var ferdig med planen. Velg en sterkere modell eller en med større vindu.',
   'err.runCutAssumed':
-    '{model} ble kuttet ved {tokens} tokens før den var ferdig med planen: dens andel av et vindu på {window} tokens som appen antok fordi {server} ikke oppgir noe. Kjører serveren den med større vindu, oppgi det i Innstillinger → Leverandører → {server}.',
+    '{model} ble avbrutt ved {tokens} tokener før planen var ferdig: dens andel av et vindu på {window} tokener som appen antok fordi {server} ikke oppgir noe. Kjører serveren den med et større vindu, angi det i finjusteringene for denne modellen.',
   'err.runNoAnswer': '{model} skrev ikke noe svar. Prøv igjen, eller velg en sterkere modell.',
   'err.toolsRefused':
     '{server} avviste verktøykall for {model}. I Innstillinger → Leverandører setter du verktøykall til «Via instruksjoner», eller velger en annen modell.',
@@ -232,6 +232,8 @@ const nb: Catalog = {
     'Byttet til {model} (vindu ~{window} tokens): selv oppsummert av {by} er samtalen for lang for den. Start en ny chat, eller velg en modell med større vindu.',
   'chat.fitNone':
     'Denne samtalen er for lang for {model} (vindu ~{window} tokens), og ingen tilkoblet modell kunne oppsummere den. Start en ny chat, eller velg en modell med større vindu.',
+  'chat.runWindow': 'vindu ~{tokens}',
+  'chat.runWindowCompacted': 'vindu ~{tokens} · komprimert',
   'chat.fitOverhead':
     'Vinduet til {model} (~{window} tokens) er for lite bare for assistentens instruksjoner og verktøy (omtrent {tokens} tokens). Velg en modell med større vindu.',
   'chat.fitOverheadDevice':
@@ -615,6 +617,69 @@ const nb: Catalog = {
   'common.delete': 'Slett',
   'common.dismiss': 'Lukk',
   'common.working': 'Arbeider…',
+  'tune.title': 'Finjusteringer',
+  'tune.openFor': 'Finjusteringer for {model}',
+  'tune.lead':
+    'Avansert. Appen stiller inn alt dette selv: endre et felt bare hvis modellen ikke fungerer godt. Hvert felt sier hva Auto gir.',
+  'tune.optAuto': 'Auto',
+  'tune.save': 'Lagre',
+  'tune.reset': 'Tilbake til Auto',
+  'tune.resetAll': 'Sett alt tilbake til Auto',
+  'tune.errNumber': 'Skriv et heltall.',
+  'tune.errRange': 'Bruk et tall fra {min} til {max}.',
+  'tune.window': 'Kontekstvindu (tokener)',
+  'tune.windowNote':
+    'Hvor mye modellen leser om gangen. Samtalen tilpasses det og komprimeres før det er fullt.',
+  'tune.srcProvider': 'Auto: ~{tokens} (fra leverandøren).',
+  'tune.srcAssumed':
+    'Auto: ~{tokens} (antatt: serveren oppgir ikke noe). Angi vinduet serveren kjører den med.',
+  'tune.srcDevice': '{tokens} (på denne enheten: bestemt av modellen, ikke her).',
+  'tune.windowClamped':
+    'Leverandøren oppgir ~{tokens}: et større vindu ville blitt avvist, så ~{tokens} brukes.',
+  'tune.thinking': 'Tenking',
+  'tune.thinkingNote':
+    'Tenketokener betales som utdata: et høyere nivå hjelper på vanskelige oppgaver, koster mer og tar lengre tid.',
+  'tune.thinkAutoOn': 'Auto: modellen tenker av seg selv som standard.',
+  'tune.thinkAutoOff': 'Auto: ingenting bes om; leverandøren bestemmer.',
+  'tune.optOff': 'Av',
+  'tune.optLow': 'Lav',
+  'tune.optMedium': 'Middels',
+  'tune.optHigh': 'Høy',
+  'tune.optBudget': 'Et tokenbudsjett',
+  'tune.budget': 'Tenkebudsjett (tokener)',
+  'tune.budgetNote':
+    'Anthropic og Gemini tar et nøyaktig budsjett; andre leverandører tenker på Høy.',
+  'tune.cap': 'Utdatatak for ett kall (tokener)',
+  'tune.capNote': 'Det meste ett kall kan skrive. Et langt svar eller en lang fil trenger mer.',
+  'tune.capAuto': 'Auto: omtrent {answer} for et svar og {step} for et steg (en del av vinduet).',
+  'tune.capAutoThinks': 'Auto: ingen tak mens modellen tenker – leverandørens grense gjelder.',
+  'tune.capClamped': 'Over vinduet (~{tokens}): ~{tokens} brukes.',
+  'tune.tools': 'Verktøykall',
+  'tune.toolsNote':
+    'Innebygde: modellens egne funksjonskall. Via instruksjoner: JSON i teksten, som enhver modell kan skrive.',
+  'tune.toolsAuto': 'Auto: {way}.',
+  'adv.title': 'Avansert',
+  'adv.lead':
+    'Hvordan agenten jobber seg fram til et svar. Auto er det appen gjør selv; endre bare når du trenger det.',
+  'adv.compaction': 'Komprimer lange samtaler',
+  'adv.compactionNote':
+    'Før vinduet er fullt, oppsummeres den tidligere delen. Av: en lang chat stopper når den ikke lenger får plass.',
+  'adv.threshold': 'Komprimer ved (% av vinduet)',
+  'adv.thresholdAuto':
+    'Auto: {value} %. Lavere komprimerer tidligere, som oftere koster et sammendrag.',
+  'adv.summariser': 'Hvem skriver sammendragene',
+  'adv.summariserAuto': 'Auto: modellen som skriver svarene ({model}).',
+  'adv.loopNote':
+    'Grenser for ett svar. En kjøring som når en, stopper ved neste steg og svarer likevel.',
+  'adv.maxPlanSteps': 'Steg i en plan',
+  'adv.maxIterations': 'Utførte steg per svar',
+  'adv.maxRevisions': 'Planrevisjoner per svar',
+  'adv.maxToolCalls': 'Verktøykall per svar',
+  'adv.helpersPerRun': 'Andre modeller per svar',
+  'adv.stepTimeout': 'Tidsgrense for et steg (sekunder)',
+  'adv.maxTotalTokens': 'Tokenbudsjett per svar',
+  'adv.auto': 'Auto: {value}',
+  'adv.noLimit': 'ingen grense',
   'device.title': 'Modeller på denne enheten',
   'device.lead':
     'Modeller som kjører i denne nettleseren, på denne enheten. Hver lastes ned én gang - fra Hugging Face, chatmodellenes kode også fra GitHub - og virker deretter også uten nett.',

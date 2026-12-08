@@ -27,9 +27,18 @@ import {
   type RoleModel,
 } from './models/roles.ts'
 import { useListings, useModels } from './models/store.ts'
-import { pickTiers } from './models/tiers.ts'
+import { eligibleModels, pickTiers } from './models/tiers.ts'
+import {
+  tunedListings,
+  tuningOf,
+  withPrefs,
+  withTuning,
+  withoutTuning,
+  type AgentPrefs,
+  type TunePatch,
+} from './agent/tuning.ts'
 import { host } from '#app-host'
-import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen } from './nav.ts'
+import { HOME, entryOf, hasUnsavedInput, type Entry, type Screen, type TuneFocus } from './nav.ts'
 import { PROVIDERS } from './providers/registry.ts'
 import {
   isServerProvider,
@@ -83,6 +92,8 @@ import { useOnline } from './ui/use-online.ts'
 
 /** The chat and all it needs (core, AI SDK, zod, the React package's chat): a chunk of its own. */
 const ChatRoute = lazy(() => import('./ui/ChatRoute.tsx'))
+/** One model's fine settings: reads the core's caps - a chunk of its own. */
+const ModelTuneScreen = lazy(() => import('./ui/ModelTuneScreen.tsx'))
 /** "Chat on this device": the catalogue, the consent, the download - a chunk of its own. */
 // Through the host (`AppHost.deviceChat`): a host without it has no such screen in its build.
 const OnDeviceSetup = lazy(() =>
@@ -234,16 +245,22 @@ export const App = ({
   const { connected } = connections
   // The listings of every connected provider: each role may be any of their models.
   const all = useListings(connected)
+  // Every model as the person tuned it (its window, how it takes tools - `agent/tuning.ts`): the
+  // roles, the chat's lists and the run all read these. Nothing tuned: the very listings.
+  const listings = useMemo(
+    () => tunedListings(all.listings, settings.modelTuning),
+    [all.listings, settings.modelTuning],
+  )
   // The providers that can chat: every one but a server of pictures or speech only (its listing,
   // once read, has no chat model) - such a server never answers in the chat.
   const chatting = useMemo(
     () =>
       connected.filter((p) => {
         if (!isServerProvider(p)) return true
-        const listing = all.listings.find((l) => l.provider === p)
+        const listing = listings.find((l) => l.provider === p)
         return !listing || Boolean(pickTiers(p, listing.models))
       }),
-    [connected, all.listings],
+    [connected, listings],
   )
   // The provider that answers in the chat: the user's choice while it is connected, else the first.
   const chosen = settings.roles.chat
@@ -270,16 +287,16 @@ export const App = ({
   const roles = useMemo(() => {
     const at = (acrossAll: boolean) =>
       all.loaded
-        ? resolveRoles({ operator, connected, listings: all.listings, choices, across: acrossAll })
+        ? resolveRoles({ operator, connected, listings: listings, choices, across: acrossAll })
         : { picks: undefined, fallbacks: [] }
     const plain = at(false)
     const wide = connected.length > 1 ? at(true) : plain
     return { plain, wide, inUse: across ? wide : plain }
-  }, [all.loaded, all.listings, operator, connected, choices, across])
+  }, [all.loaded, listings, operator, connected, choices, across])
   // What answers in the chat: the three roles (Auto), or the one model chosen in the composer.
   const answering = useMemo(
-    () => effectivePicks(roles.inUse.picks, singleRolePicks(all.listings, settings.chatModel)),
-    [roles.inUse.picks, all.listings, settings.chatModel],
+    () => effectivePicks(roles.inUse.picks, singleRolePicks(listings, settings.chatModel)),
+    [roles.inUse.picks, listings, settings.chatModel],
   )
   const setChatModel = useCallback(
     (choice: RoleModel | undefined) => update({ chatModel: choice }),
@@ -321,7 +338,7 @@ export const App = ({
     chosen: settings.roles.image,
     operator,
     connected,
-    listings: all.listings,
+    listings: listings,
     device: deviceImage,
   })
   const imageProvider = imageSource?.kind === 'provider' ? imageSource.provider : undefined
@@ -687,6 +704,46 @@ export const App = ({
   const [running, setRunning] = useState(false)
   const updating = useUpdate(running)
 
+  // Fine settings: one model's (`tune`), and the agent's own (Models → Advanced).
+  const setTuning = useCallback(
+    (provider: ProviderId, id: string, patch: TunePatch | 'reset') =>
+      update((stored) => ({
+        modelTuning:
+          patch === 'reset'
+            ? withoutTuning(stored.modelTuning, provider, id)
+            : withTuning(stored.modelTuning, provider, id, patch),
+      })),
+    [update],
+  )
+  const setPrefs = useCallback(
+    (patch: Partial<Record<keyof AgentPrefs, unknown>> | 'reset') =>
+      update((stored) => ({
+        agentPrefs: patch === 'reset' ? undefined : withPrefs(stored.agentPrefs, patch),
+      })),
+    [update],
+  )
+  const openTune = useCallback(
+    (provider: ProviderId, model: string, focus?: TuneFocus) =>
+      open({ name: 'tune', provider, model, ...(focus ? { focus } : {}) }),
+    [open],
+  )
+  const tuningProps = useMemo(
+    () => ({ models: settings.modelTuning, prefs: settings.agentPrefs }),
+    [settings.modelTuning, settings.agentPrefs],
+  )
+  // Who may write the summaries: every connected chat model (the agent's Advanced).
+  const summarisers = useMemo(
+    () =>
+      listings.flatMap((l) =>
+        eligibleModels(l.provider, l.models).map((m) => ({
+          provider: l.provider,
+          id: m.id,
+          label: connected.length > 1 ? `${m.label} · ${PROVIDERS[l.provider].label}` : m.label,
+        })),
+      ),
+    [listings, connected.length],
+  )
+
   // One of the person's servers named (added, or renamed in its form): its entry in the list.
   const nameServer = (provider: ProviderId, name: string) => {
     if (!isServerProvider(provider)) return
@@ -842,11 +899,12 @@ export const App = ({
             provider={provider}
             picks={roles.inUse.picks}
             fallbacks={roles.inUse.fallbacks}
-            listings={all.listings}
+            listings={listings}
             choices={choices}
             onChoice={setRoleModel}
             onRoles={() => open({ name: 'tiers', provider })}
             onContinue={leave}
+            onTune={openTune}
           />
         ) : (
           <Splash />
@@ -866,16 +924,39 @@ export const App = ({
             connected={connected}
             picks={roles.inUse.picks}
             fallbacks={roles.inUse.fallbacks}
-            listings={all.listings}
+            listings={listings}
             choices={choices}
             onChoice={setRoleModel}
             across={across}
             onAcross={setAcross}
             onContinue={leave}
+            onTune={openTune}
           />
         ) : (
           <Splash />
         )}
+      </Page>
+    )
+  }
+
+  if (screen.name === 'tune') {
+    const raw = all.listings
+      .find((l) => l.provider === screen.provider)
+      ?.models.find((m) => m.id === screen.model)
+    return (
+      <Page install={install} head={head(t('tune.title'))}>
+        {banner}
+        <Suspense fallback={<Splash />}>
+          <ModelTuneScreen
+            key={`${screen.provider}|${screen.model}`}
+            provider={screen.provider}
+            modelId={screen.model}
+            model={raw}
+            tuning={tuningOf(settings.modelTuning, screen.provider, screen.model)}
+            focus={screen.focus}
+            onTune={(patch) => setTuning(screen.provider, screen.model, patch)}
+          />
+        </Suspense>
       </Page>
     )
   }
@@ -919,6 +1000,12 @@ export const App = ({
           onRecheck={connections.recheck}
           onRemove={connections.remove}
           onDeleteEverything={deleteEverything}
+          advanced={{
+            prefs: settings.agentPrefs ?? {},
+            onPrefs: setPrefs,
+            summarisers,
+            answering: answering.picks?.smart.model.label,
+          }}
         />
       </Page>
     )
@@ -931,7 +1018,7 @@ export const App = ({
           operator={operator}
           connected={connected}
           versions={connections.versions}
-          listings={all.listings}
+          listings={listings}
           picks={answering.picks}
           autoPicks={roles.plain.picks}
           acrossPicks={connected.length > 1 ? roles.wide.picks : undefined}
@@ -958,6 +1045,8 @@ export const App = ({
           localSearch={settings.localSearch}
           approvalMode={settings.approvalMode}
           onApprovalMode={setApprovalMode}
+          tuning={tuningProps}
+          onTune={openTune}
           onSettings={() => open({ name: 'settings' })}
           onSearchSettings={() => {
             setSettingsTab('search')

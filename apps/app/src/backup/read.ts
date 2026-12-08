@@ -6,17 +6,23 @@ import { ZIP_LIMITS } from '../files/zip.ts'
 import { MCP_LIMITS, isHeaderValue, parseRecords, serverNameOf } from '../mcp/servers.ts'
 import type { McpServerRecord } from '../mcp/servers.ts'
 import { PROVIDERS } from '../providers/registry.ts'
-import { LOCAL_FIELDS, localHeadersOf } from '../providers/local.ts'
+import { LOCAL_FIELDS, LOCAL_WINDOW_FIELD, localHeadersOf } from '../providers/local.ts'
 import type { ProviderDef } from '../providers/def.ts'
 
 /** The one "Local server" as backups before several servers hold it: its fields then. */
 const LEGACY_DEF = {
   fields: [
     ...LOCAL_FIELDS.filter((f) => f.name !== 'headers'),
+    LOCAL_WINDOW_FIELD,
     { name: 'voiceUrl', label: 'key.baseUrl', secret: false, required: false },
   ],
 } as unknown as ProviderDef
-import { isProviderId, type Credential, type ProviderId } from '../providers/types.ts'
+import {
+  isProviderId,
+  isServerProvider,
+  type Credential,
+  type ProviderId,
+} from '../providers/types.ts'
 import { FACT_ID, checkFact, type Fact } from '../memory/facts.ts'
 import { LESSON_LIMITS, checkLesson } from '../memory/lessons.ts'
 import { SKILL_LIMITS, checkSkill, skillMarkdownOf } from '../skills/import.ts'
@@ -291,7 +297,12 @@ export const checkKeys = (plain: KeysPlain, servers: readonly McpServerRecord[])
     if (def.onDevice) continue
     const credential: Credential = {}
     for (const [name, value] of Object.entries(fields)) {
-      const field = def.fields.find((f) => f.name === name)
+      // A server's window of a backup from before the fine settings: moved when the app starts.
+      const field =
+        def.fields.find((f) => f.name === name) ??
+        (name === LOCAL_WINDOW_FIELD.name && (legacy || isServerProvider(id))
+          ? LOCAL_WINDOW_FIELD
+          : undefined)
       if (!field || typeof value !== 'string' || value !== value.trim() || !value) throw damaged()
       // eslint-disable-next-line no-control-regex
       if (/[\u0000-\u001f\u007f]/.test(value) || value.length > 4096) throw damaged()

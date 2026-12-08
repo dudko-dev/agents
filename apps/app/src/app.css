@@ -2438,3 +2438,42 @@ h1 {
 .capick__note:empty {
   display: none;
 }
+
+/* Fine settings: a model's (`ui/ModelTuneScreen.tsx`) and the agent's (Models → Advanced). */
+.tune__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.tune__input {
+  flex: 1 1 140px;
+  min-width: 0;
+  max-width: 240px;
+}
+.tune__row .btn {
+  min-height: 40px;
+}
+.tune-screen .section-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.advanced {
+  margin-top: 16px;
+}
+.advanced__summary {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-weight: 650;
+  cursor: pointer;
+}
+.picker__tune {
+  font-size: 1.2rem;
+}
+.run-window {
+  margin: 4px 0 0;
+}

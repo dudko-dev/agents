@@ -1,5 +1,7 @@
 import '../zod-config.ts'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { TuneFocus } from '../nav.ts'
+import { thresholdRatioOf, type AgentPrefs, type ModelTunings } from '../agent/tuning.ts'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
@@ -81,6 +83,10 @@ export default function ChatRoute(props: {
   localSearch: boolean
   approvalMode: ToolApprovalMode
   onApprovalMode: (mode: ToolApprovalMode) => void
+  /** The fine settings: each model's (`settings.modelTuning`) and the agent's (`agentPrefs`). */
+  tuning: { models: ModelTunings | undefined; prefs: AgentPrefs | undefined }
+  /** One model's fine settings, a field focused (a run error, the picker's row). */
+  onTune: (provider: ProviderId, model: string, focus?: TuneFocus) => void
   onSettings: () => void
   /** Settings, on Web search (a search that failed offers it). */
   onSearchSettings: () => void
@@ -163,6 +169,7 @@ export default function ChatRoute(props: {
     ownServer: props.voice.ownServer,
     voiceOn: props.voiceOn,
     approvalMode: props.approvalMode,
+    tuning: props.tuning,
     pictures: props.pictures,
     locale,
     languageName: LOCALE_META[locale].name,
@@ -220,6 +227,9 @@ export default function ChatRoute(props: {
     overhead,
     running: agent.isRunning,
     build: buildOne,
+    ratio: thresholdRatioOf(props.tuning.prefs),
+    summariser: props.tuning.prefs?.summariser,
+    off: props.tuning.prefs?.compaction === false,
   })
   const prepareFit = fit.prepare
   const watchedRun = unavailable.run
@@ -276,6 +286,8 @@ export default function ChatRoute(props: {
         across={props.across}
         listings={props.listings}
         helpers={helpers}
+        onTune={props.onTune}
+        ratio={thresholdRatioOf(props.tuning.prefs)}
         chatModel={props.chatModel}
         onChatModel={props.onChatModel}
         onAuto={props.onAuto}
