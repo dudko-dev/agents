@@ -54,7 +54,12 @@ const describeMedia = (u: IUsage): string =>
     : ''
 
 const describeSpent = (u: IUsage): string =>
-  `${u.totalTokens} tokens (in=${u.inputTokens} out=${u.outputTokens}${u.reasoningTokens ? ` reasoning=${u.reasoningTokens}` : ''}${u.cachedInputTokens ? ` cached=${u.cachedInputTokens}` : ''}${u.cacheWriteTokens ? ` cache-write=${u.cacheWriteTokens}` : ''})${describeMedia(u)} this session`
+  `${u.totalTokens} tokens (in=${u.inputTokens} out=${u.outputTokens}${u.reasoningTokens ? ` reasoning=${u.reasoningTokens}` : ''}${u.cachedInputTokens ? ` cached=${u.cachedInputTokens}` : ''}${u.cacheWriteTokens ? ` cache-write=${u.cacheWriteTokens}` : ''})${describeMedia(u)}${u.decisionCalls ? ` decisions=${u.decisionCalls} call(s)` : ''} this session`
+
+// "[decide]  replan: continue 0.93 used" / "... fell back (low-confidence)": one decision-model
+// question (AGENT_DECISION_MODEL) and what became of it.
+export const describeDecision = (e: Extract<AgentEvent, { type: 'decision' }>): string =>
+  `[decide]  ${e.point}: ${e.choice ?? '-'}${e.confidence !== undefined ? ` ${e.confidence.toFixed(2)}` : ''} ${e.accepted ? 'used' : `fell back (${e.reason ?? 'error'}${e.error ? `: ${e.error}` : ''})`}`
 
 // "/audio <file> [question]": the file to attach and what to ask about it.
 export const parseAudioCommand = (line: string): { file: string; text: string } | undefined => {
@@ -356,6 +361,10 @@ export const runRepl = async (): Promise<void> => {
           endLine()
           console.log(`[replan]  ${event.mode} (${event.cause}): ${event.reason}`)
         }
+        break
+      case 'decision':
+        endLine()
+        console.log(describeDecision(event))
         break
       case 'media.generated':
         endLine()
