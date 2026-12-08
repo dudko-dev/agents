@@ -147,7 +147,10 @@ export const logprobsDecisionModel = (
     call: { abortSignal?: AbortSignal },
   ) => Promise<ILogprobsAnswer>
 } => {
-  const url = `${options.baseURL.replace(/\/+$/, '')}/chat/completions`
+  // Trailing slashes trimmed by hand: a regular expression on a host's string can be made slow.
+  let base = options.baseURL
+  while (base.endsWith('/')) base = base.slice(0, -1)
+  const url = `${base}/chat/completions`
   const top = Math.max(2, Math.min(20, Math.floor(options.topLogprobs ?? 20)))
   // Set by the first answer without logprobs: the server cannot do this, and is not asked again.
   let unavailable = false
