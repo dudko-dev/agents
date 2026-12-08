@@ -153,6 +153,22 @@ const fi: Catalog = {
     'Palvelimesi ei vastannut. Tarkista, että se on yhä käynnissä ja hyväksyy tämän sivun (Asetukset → Palveluntarjoajat).',
   'err.run':
     'Vastausta ei voitu viedä loppuun. Yritä uudelleen; jos sama toistuu, tarkista palveluntarjoaja ja sen mallit asetuksista.',
+  'err.runContext':
+    'Tämä keskustelu on liian pitkä mallille {model} (sen ikkuna on ~{window} tokenia), vaikka aiempi osa tiivistettäisiin. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
+  'err.runContextNoSize':
+    'Tämä keskustelu on liian pitkä mallin {model} ikkunalle, vaikka aiempi osa tiivistettäisiin. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
+  'err.runOverhead':
+    'Pelkät agentin ohjeet ja työkalut vievät noin {tokens} tokenia, enemmän kuin mallin {model} ikkunaan mahtuu. Valitse malli, jolla on suurempi ikkuna, tai poista käytöstä joitakin MCP-palvelimia ja taitoja.',
+  'err.runNoPlan':
+    '{model} ei noudattanut agentin muotoa: se ei kirjoittanut suunnitelmaa, jonka agentti voisi lukea. Yritä uudelleen tai valitse vahvempi malli.',
+  'err.runCutOff':
+    '{model} katkesi {tokens} tokenin kohdalla ennen kuin suunnitelma valmistui. Valitse vahvempi malli tai malli, jolla on suurempi ikkuna.',
+  'err.runCutAssumed':
+    '{model} katkesi {tokens} tokenin kohdalla ennen kuin suunnitelma valmistui: se on sen osuus {window} tokenin ikkunasta, jonka sovellus oletti, koska {server} ei kerro ikkunaa. Jos palvelin ajaa mallia suuremmalla ikkunalla, anna se kohdassa Asetukset → Palveluntarjoajat → {server}.',
+  'err.runNoAnswer':
+    '{model} ei kirjoittanut vastausta. Yritä uudelleen tai valitse vahvempi malli.',
+  'err.toolsRefused':
+    '{server} hylkäsi mallin {model} työkalukutsut. Valitse kohdassa Asetukset → Palveluntarjoajat työkalukutsuiksi ”Ohjeiden kautta” tai valitse toinen malli.',
   'tiers.title': 'Mallit',
   'tiers.providerTitle': '{provider}: mallit',
   'tiers.lead': 'Valittu sinulle siitä, mitä {provider} tarjoaa. Voit vaihtaa minkä tahansa.',
@@ -212,6 +228,14 @@ const fi: Catalog = {
   'chat.auto': 'Automaattinen',
   'chat.autoAcross': 'Automaattinen kaikista tarjoajista',
   'chat.autoAcrossShort': 'Automaattinen · kaikki',
+  'chat.fitDone':
+    'Vaihdettu malliin {model} (ikkuna ~{window} tokenia): {by} tiivisti aiemman keskustelun, jotta se mahtuu.',
+  'chat.fitTooLong':
+    'Vaihdettu malliin {model} (ikkuna ~{window} tokenia): vaikka {by} tiivisti sen, keskustelu on sille liian pitkä. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
+  'chat.fitNone':
+    'Tämä keskustelu on liian pitkä mallille {model} (ikkuna ~{window} tokenia), eikä mikään yhdistetty malli pystynyt tiivistämään sitä. Aloita uusi keskustelu tai valitse malli, jolla on suurempi ikkuna.',
+  'chat.tooSmall': 'liian pieni tähän keskusteluun',
+  'chat.noToolCalls': 'työkalut ohjeiden kautta',
   'chat.allModels': 'Kaikki mallit…',
   'files.add': 'Lisää tiedostoja',
   'files.downloadAll': 'Lataa kaikki (.zip)',

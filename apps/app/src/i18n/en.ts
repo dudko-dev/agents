@@ -165,6 +165,21 @@ export const en = {
     'Your server did not answer. Check that it is still running and accepts this page (Settings → Providers).',
   'err.run':
     'The answer could not be finished. Try again; if it keeps happening, check the provider and its models in Settings.',
+  'err.runContext':
+    'This conversation is too long for {model} (its window is ~{window} tokens), even with the earlier part summarised. Start a new chat, or pick a model with a larger window.',
+  'err.runContextNoSize':
+    'This conversation is too long for the window of {model}, even with the earlier part summarised. Start a new chat, or pick a model with a larger window.',
+  'err.runOverhead':
+    "The agent's instructions and tools alone need about {tokens} tokens, more than the window of {model} holds. Pick a model with a larger window, or turn off some MCP servers and skills.",
+  'err.runNoPlan':
+    "{model} did not follow the agent's format: it wrote no plan the agent could read. Try again, or pick a stronger model.",
+  'err.runCutOff':
+    '{model} was cut off at {tokens} tokens before it finished its plan. Pick a stronger model, or one with a larger window.',
+  'err.runCutAssumed':
+    '{model} was cut off at {tokens} tokens before it finished its plan: its share of a {window}-token window, which the app assumed because {server} names none. If the server runs it with a larger window, enter it in Settings → Providers → {server}.',
+  'err.runNoAnswer': '{model} wrote no answer. Try again, or pick a stronger model.',
+  'err.toolsRefused':
+    '{server} refused tool calls for {model}. In Settings → Providers, set its tool calls to “Through instructions”, or pick another model.',
 
   // ── models (tiers) ──
   'tiers.title': 'Models',
@@ -227,6 +242,14 @@ export const en = {
   'chat.auto': 'Auto',
   'chat.autoAcross': 'Auto across providers',
   'chat.autoAcrossShort': 'Auto · all',
+  'chat.fitDone':
+    'Switched to {model} (window ~{window} tokens): the earlier conversation was summarised by {by} to fit.',
+  'chat.fitTooLong':
+    'Switched to {model} (window ~{window} tokens): even summarised by {by}, this conversation is too long for it. Start a new chat, or pick a model with a larger window.',
+  'chat.fitNone':
+    'This conversation is too long for {model} (window ~{window} tokens), and no connected model could summarise it. Start a new chat, or pick a model with a larger window.',
+  'chat.tooSmall': 'too small for this chat',
+  'chat.noToolCalls': 'tools through instructions',
   'chat.allModels': 'All models…',
 
   // ── files, documents, images ──

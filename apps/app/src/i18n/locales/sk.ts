@@ -152,6 +152,22 @@ const sk: Catalog = {
     'Váš server neodpovedal. Skontrolujte, či stále beží a prijíma túto stránku (Nastavenia → Poskytovatelia).',
   'err.run':
     'Odpoveď sa nepodarilo dokončiť. Skúste to znova; ak sa to opakuje, skontrolujte poskytovateľa a jeho modely v nastaveniach.',
+  'err.runContext':
+    'Táto konverzácia je pre {model} príliš dlhá (jeho okno má ~{window} tokenov), aj keď sa skoršia časť zhrnie. Začnite nový chat alebo vyberte model s väčším oknom.',
+  'err.runContextNoSize':
+    'Táto konverzácia je príliš dlhá pre okno modelu {model}, aj keď sa skoršia časť zhrnie. Začnite nový chat alebo vyberte model s väčším oknom.',
+  'err.runOverhead':
+    'Samotné pokyny a nástroje agenta potrebujú asi {tokens} tokenov, viac, než sa zmestí do okna modelu {model}. Vyberte model s väčším oknom alebo vypnite niektoré servery MCP a zručnosti.',
+  'err.runNoPlan':
+    '{model} nedodržal formát agenta: nenapísal plán, ktorý by agent vedel prečítať. Skúste to znova alebo vyberte silnejší model.',
+  'err.runCutOff':
+    '{model} bol prerušený na {tokens} tokenoch skôr, než dokončil plán. Vyberte silnejší model alebo model s väčším oknom.',
+  'err.runCutAssumed':
+    '{model} bol prerušený na {tokens} tokenoch skôr, než dokončil plán: to je jeho podiel z okna {window} tokenov, ktoré aplikácia predpokladá, lebo {server} žiadne neuvádza. Ak ho server spúšťa s väčším oknom, zadajte ho v Nastavenia → Poskytovatelia → {server}.',
+  'err.runNoAnswer':
+    '{model} nenapísal žiadnu odpoveď. Skúste to znova alebo vyberte silnejší model.',
+  'err.toolsRefused':
+    '{server} odmietol volania nástrojov pre {model}. V Nastavenia → Poskytovatelia nastavte volania nástrojov na „Pomocou pokynov“, alebo vyberte iný model.',
   'tiers.title': 'Modely',
   'tiers.providerTitle': 'Modely poskytovateľa {provider}',
   'tiers.lead': 'Vybrané pre vás z ponuky {provider}. Každý môžete zmeniť.',
@@ -215,6 +231,14 @@ const sk: Catalog = {
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky naprieč poskytovateľmi',
   'chat.autoAcrossShort': 'Automaticky · všetci',
+  'chat.fitDone':
+    'Prepnuté na {model} (okno ~{window} tokenov): skoršiu konverzáciu zhrnul {by}, aby sa zmestila.',
+  'chat.fitTooLong':
+    'Prepnuté na {model} (okno ~{window} tokenov): aj po zhrnutí modelom {by} je táto konverzácia preň príliš dlhá. Začnite nový chat alebo vyberte model s väčším oknom.',
+  'chat.fitNone':
+    'Táto konverzácia je pre {model} príliš dlhá (okno ~{window} tokenov) a žiadny pripojený model ju nedokázal zhrnúť. Začnite nový chat alebo vyberte model s väčším oknom.',
+  'chat.tooSmall': 'na tento chat príliš malý',
+  'chat.noToolCalls': 'nástroje pomocou pokynov',
   'chat.allModels': 'Všetky modely…',
   'files.add': 'Pridať súbory',
   'files.downloadAll': 'Stiahnuť všetko (.zip)',

@@ -35,6 +35,7 @@ import { onFreeze } from '../state/other-tabs.ts'
 import { getCredential } from '../state/vault.ts'
 import { STORAGE } from '../storage.ts'
 import { buildKey, buildModels, slotKey, type ModelSlot } from './build.ts'
+import { FittingStore, overheadTokens } from './fit-history.ts'
 import {
   HELPER_DESCRIPTION,
   HELPER_LIMITS,
@@ -345,7 +346,9 @@ export const useAppAgent = (options: {
         : {}),
     }
   })
-  const [memory] = useState(() => new IndexedDBStore({ dbName: STORAGE.core }))
+  // The core's transcript, with the view `fit-history.ts` sets when the chat moves to a model
+  // whose window cannot hold it (the whole transcript stays underneath).
+  const [memory] = useState(() => new FittingStore(new IndexedDBStore({ dbName: STORAGE.core })))
   // The assistant's notes: its two tools, on the app's one store (`memory/`).
   const [memoryTools] = useState(() => createMemoryTools(getFactsStore()))
   // Its lessons: the core's notebook on the app's lesson store, with the app's caps (the core's
@@ -657,9 +660,20 @@ export const useAppAgent = (options: {
     return markers
   }, [])
 
+  /** One model built with its provider's credential, watched like the run's (a summary's writer). */
+  const buildOne = useCallback(async (provider: ProviderId, id: string) => {
+    const credential = await getCredential(provider)
+    if (!credential) throw new Error(`no credential for ${provider}`)
+    return watchModel(await buildModel(provider, id, credential), provider, id, () => {})
+  }, [])
+
   return {
     agent,
     files,
+    memory,
+    buildOne,
+    /** What every call carries besides the transcript (the core's base and the instruction). */
+    overhead: overheadTokens(instruction),
     takeUnavailable,
     takeImageRefusals,
     takeSearchFailures,

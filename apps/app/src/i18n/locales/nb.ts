@@ -153,6 +153,21 @@ const nb: Catalog = {
     'Serveren din svarte ikke. Sjekk at den fortsatt kjører og godtar denne siden (Innstillinger → Leverandører).',
   'err.run':
     'Svaret kunne ikke fullføres. Prøv igjen; skjer det igjen, sjekk leverandøren og modellene under Innstillinger.',
+  'err.runContext':
+    'Denne samtalen er for lang for {model} (vinduet er ~{window} tokens), selv med den tidligere delen oppsummert. Start en ny chat, eller velg en modell med større vindu.',
+  'err.runContextNoSize':
+    'Denne samtalen er for lang for vinduet til {model}, selv med den tidligere delen oppsummert. Start en ny chat, eller velg en modell med større vindu.',
+  'err.runOverhead':
+    'Agentens instruksjoner og verktøy alene trenger omtrent {tokens} tokens, mer enn vinduet til {model} rommer. Velg en modell med større vindu, eller slå av noen MCP-servere og ferdigheter.',
+  'err.runNoPlan':
+    '{model} fulgte ikke agentens format: den skrev ingen plan agenten kunne lese. Prøv igjen, eller velg en sterkere modell.',
+  'err.runCutOff':
+    '{model} ble kuttet ved {tokens} tokens før den var ferdig med planen. Velg en sterkere modell eller en med større vindu.',
+  'err.runCutAssumed':
+    '{model} ble kuttet ved {tokens} tokens før den var ferdig med planen: dens andel av et vindu på {window} tokens som appen antok fordi {server} ikke oppgir noe. Kjører serveren den med større vindu, oppgi det i Innstillinger → Leverandører → {server}.',
+  'err.runNoAnswer': '{model} skrev ikke noe svar. Prøv igjen, eller velg en sterkere modell.',
+  'err.toolsRefused':
+    '{server} avviste verktøykall for {model}. I Innstillinger → Leverandører setter du verktøykall til «Via instruksjoner», eller velger en annen modell.',
   'tiers.title': 'Modeller',
   'tiers.providerTitle': 'Modeller fra {provider}',
   'tiers.lead': 'Valgt for deg blant det {provider} tilbyr. Du kan bytte hver av dem.',
@@ -211,6 +226,14 @@ const nb: Catalog = {
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tvers av leverandører',
   'chat.autoAcrossShort': 'Automatisk · alle',
+  'chat.fitDone':
+    'Byttet til {model} (vindu ~{window} tokens): den tidligere samtalen ble oppsummert av {by} så den får plass.',
+  'chat.fitTooLong':
+    'Byttet til {model} (vindu ~{window} tokens): selv oppsummert av {by} er samtalen for lang for den. Start en ny chat, eller velg en modell med større vindu.',
+  'chat.fitNone':
+    'Denne samtalen er for lang for {model} (vindu ~{window} tokens), og ingen tilkoblet modell kunne oppsummere den. Start en ny chat, eller velg en modell med større vindu.',
+  'chat.tooSmall': 'for liten for denne chatten',
+  'chat.noToolCalls': 'verktøy via instruksjoner',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Legg til filer',
   'files.downloadAll': 'Last ned alle (.zip)',

@@ -154,6 +154,21 @@ const sv: Catalog = {
     'Din server svarade inte. Kontrollera att den fortfarande körs och accepterar den här sidan (Inställningar → Leverantörer).',
   'err.run':
     'Svaret kunde inte slutföras. Försök igen; händer det igen, kontrollera leverantören och dess modeller under Inställningar.',
+  'err.runContext':
+    'Den här konversationen är för lång för {model} (dess fönster är ~{window} token), även med den tidigare delen sammanfattad. Starta en ny chatt eller välj en modell med större fönster.',
+  'err.runContextNoSize':
+    'Den här konversationen är för lång för fönstret i {model}, även med den tidigare delen sammanfattad. Starta en ny chatt eller välj en modell med större fönster.',
+  'err.runOverhead':
+    'Bara agentens instruktioner och verktyg behöver omkring {tokens} token, mer än fönstret i {model} rymmer. Välj en modell med större fönster eller stäng av några MCP-servrar och färdigheter.',
+  'err.runNoPlan':
+    '{model} följde inte agentens format: den skrev ingen plan som agenten kunde läsa. Försök igen eller välj en starkare modell.',
+  'err.runCutOff':
+    '{model} klipptes av vid {tokens} token innan planen var klar. Välj en starkare modell eller en med större fönster.',
+  'err.runCutAssumed':
+    '{model} klipptes av vid {tokens} token innan planen var klar: dess andel av ett fönster på {window} token som appen antog eftersom {server} inte anger något. Kör servern den med större fönster, ange det under Inställningar → Leverantörer → {server}.',
+  'err.runNoAnswer': '{model} skrev inget svar. Försök igen eller välj en starkare modell.',
+  'err.toolsRefused':
+    '{server} avvisade verktygsanrop för {model}. Under Inställningar → Leverantörer ställer du in verktygsanrop på ”Via instruktioner” eller väljer en annan modell.',
   'tiers.title': 'Modeller',
   'tiers.providerTitle': 'Modeller från {provider}',
   'tiers.lead': 'Utvalda åt dig bland det som {provider} erbjuder. Du kan byta varje modell.',
@@ -212,6 +227,14 @@ const sv: Catalog = {
   'chat.auto': 'Automatiskt',
   'chat.autoAcross': 'Automatiskt över alla leverantörer',
   'chat.autoAcrossShort': 'Automatiskt · alla',
+  'chat.fitDone':
+    'Bytte till {model} (fönster ~{window} token): den tidigare konversationen sammanfattades av {by} så att den får plats.',
+  'chat.fitTooLong':
+    'Bytte till {model} (fönster ~{window} token): även sammanfattad av {by} är konversationen för lång för den. Starta en ny chatt eller välj en modell med större fönster.',
+  'chat.fitNone':
+    'Den här konversationen är för lång för {model} (fönster ~{window} token), och ingen ansluten modell kunde sammanfatta den. Starta en ny chatt eller välj en modell med större fönster.',
+  'chat.tooSmall': 'för liten för den här chatten',
+  'chat.noToolCalls': 'verktyg via instruktioner',
   'chat.allModels': 'Alla modeller…',
   'files.add': 'Lägg till filer',
   'files.downloadAll': 'Ladda ned alla (.zip)',

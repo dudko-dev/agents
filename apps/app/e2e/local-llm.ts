@@ -34,6 +34,10 @@ export interface LocalLlmCall {
   tools: unknown
   /** How many assistant turns came before (the executor's loop). */
   turns: number
+  /** The body's `response_format` (structured output), when sent. */
+  responseFormat: unknown
+  /** The body's `max_tokens` / `max_completion_tokens`, when sent. */
+  maxTokens: unknown
 }
 
 export interface LocalLlmOptions {
@@ -41,6 +45,8 @@ export interface LocalLlmOptions {
   cors?: string
   /** The models listed (`GET /v1/models`, Ollama's shape). */
   models?: string[]
+  /** A window per model, listed as vLLM lists it (`max_model_len`); none: no window listed. */
+  windows?: Record<string, number>
   /** The answer of one chat call: the assistant's whole text. */
   script?: (call: LocalLlmCall) => string
   /** Answer the images API: the picture (`png`) as `b64_json` or as a `url`, or fail with `status`. */
@@ -50,6 +56,14 @@ export interface LocalLlmOptions {
    * (`/v1/audio/voices`) and Chatterbox TTS API (`/v1/voices`): make and delete a voice.
    */
   voice?: { audio: Uint8Array; type: string }
+  /**
+   * Answer a chat call some other way than `script`: a status and a JSON body (a 200 with an error
+   * in it too, as a gateway may send), or the lines of an event stream as they are (an error event
+   * in a 200 stream). Undefined: `script` answers.
+   */
+  respond?: (
+    call: LocalLlmCall,
+  ) => { status: number; body: unknown } | { events: string[] } | undefined
 }
 
 /** One call of the speech or voice APIs. */
@@ -170,6 +184,7 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
           object: 'model',
           created: 1764000000,
           owned_by: 'library',
+          ...(options.windows?.[id] ? { max_model_len: options.windows[id] } : {}),
         })),
       })
     if (
@@ -241,8 +256,18 @@ export const startLocalLlm = async (options: LocalLlmOptions = {}): Promise<Loca
       stream: body?.stream === true,
       tools: body?.tools,
       turns: messages.filter((m) => m.role === 'assistant').length,
+      responseFormat: body?.response_format,
+      maxTokens: body?.max_tokens ?? body?.max_completion_tokens,
     }
     calls.push(call)
+    const custom = options.respond?.(call)
+    if (custom && 'events' in custom) {
+      cors(res)
+      res.writeHead(200, { 'content-type': 'text/event-stream' })
+      for (const line of custom.events) res.write(`${line}\n\n`)
+      return res.end()
+    }
+    if (custom) return json(res, custom.status, custom.body)
     const content = script(call)
     const usage = { prompt_tokens: 500, completion_tokens: 20, total_tokens: 520 }
     const head = { id: 'chatcmpl-local', created: 1, model: call.model }

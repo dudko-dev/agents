@@ -153,6 +153,22 @@ const ro: Catalog = {
     'Serverul tău nu a răspuns. Verifică dacă încă rulează și acceptă această pagină (Setări → Furnizori).',
   'err.run':
     'Răspunsul nu a putut fi terminat. Încercați din nou; dacă se repetă, verificați furnizorul și modelele lui în setări.',
+  'err.runContext':
+    'Această conversație este prea lungă pentru {model} (fereastra sa are ~{window} tokeni), chiar și cu partea anterioară rezumată. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
+  'err.runContextNoSize':
+    'Această conversație este prea lungă pentru fereastra lui {model}, chiar și cu partea anterioară rezumată. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
+  'err.runOverhead':
+    'Doar instrucțiunile și instrumentele agentului necesită aproximativ {tokens} tokeni, mai mult decât încape în fereastra lui {model}. Alegeți un model cu o fereastră mai mare sau dezactivați unele servere MCP și abilități.',
+  'err.runNoPlan':
+    '{model} nu a respectat formatul agentului: nu a scris niciun plan pe care agentul să-l poată citi. Încercați din nou sau alegeți un model mai puternic.',
+  'err.runCutOff':
+    '{model} a fost întrerupt la {tokens} tokeni înainte să-și termine planul. Alegeți un model mai puternic sau unul cu o fereastră mai mare.',
+  'err.runCutAssumed':
+    '{model} a fost întrerupt la {tokens} tokeni înainte să-și termine planul: partea sa dintr-o fereastră de {window} tokeni pe care aplicația a presupus-o, deoarece {server} nu indică niciuna. Dacă serverul îl rulează cu o fereastră mai mare, introduceți-o în Setări → Furnizori → {server}.',
+  'err.runNoAnswer':
+    '{model} nu a scris niciun răspuns. Încercați din nou sau alegeți un model mai puternic.',
+  'err.toolsRefused':
+    '{server} a refuzat apelurile de instrumente pentru {model}. În Setări → Furnizori, setați apelurile de instrumente la „Prin instrucțiuni” sau alegeți alt model.',
   'tiers.title': 'Modele',
   'tiers.providerTitle': 'Modelele {provider}',
   'tiers.lead': 'Alese pentru dumneavoastră din oferta {provider}. Le puteți schimba pe oricare.',
@@ -215,6 +231,14 @@ const ro: Catalog = {
   'chat.auto': 'Automat',
   'chat.autoAcross': 'Automat, de la toți furnizorii',
   'chat.autoAcrossShort': 'Automat · toți',
+  'chat.fitDone':
+    'S-a trecut la {model} (fereastră ~{window} tokeni): conversația anterioară a fost rezumată de {by} ca să încapă.',
+  'chat.fitTooLong':
+    'S-a trecut la {model} (fereastră ~{window} tokeni): chiar rezumată de {by}, conversația este prea lungă pentru el. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
+  'chat.fitNone':
+    'Această conversație este prea lungă pentru {model} (fereastră ~{window} tokeni) și niciun model conectat nu a putut-o rezuma. Începeți un chat nou sau alegeți un model cu o fereastră mai mare.',
+  'chat.tooSmall': 'prea mic pentru acest chat',
+  'chat.noToolCalls': 'instrumente prin instrucțiuni',
   'chat.allModels': 'Toate modelele…',
   'files.add': 'Adăugați fișiere',
   'files.downloadAll': 'Descarcă tot (.zip)',

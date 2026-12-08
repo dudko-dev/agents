@@ -150,6 +150,22 @@ const sq: Catalog = {
     'Serveri juaj nuk u përgjigj. Kontrolloni që punon ende dhe e pranon këtë faqe (Cilësimet → Ofruesit).',
   'err.run':
     'Përgjigjja nuk mund të përfundohej. Provoni sërish; nëse përsëritet, kontrolloni ofruesin dhe modelet e tij te cilësimet.',
+  'err.runContext':
+    'Kjo bisedë është shumë e gjatë për {model} (dritarja e tij është ~{window} tokenë), edhe me pjesën e mëparshme të përmbledhur. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
+  'err.runContextNoSize':
+    'Kjo bisedë është shumë e gjatë për dritaren e {model}, edhe me pjesën e mëparshme të përmbledhur. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
+  'err.runOverhead':
+    'Vetëm udhëzimet dhe mjetet e agjentit kërkojnë rreth {tokens} tokenë, më shumë se sa nxë dritarja e {model}. Zgjidhni një model me dritare më të madhe ose çaktivizoni disa serverë MCP dhe aftësi.',
+  'err.runNoPlan':
+    '{model} nuk ndoqi formatin e agjentit: nuk shkroi asnjë plan që agjenti të mund ta lexonte. Provoni përsëri ose zgjidhni një model më të fuqishëm.',
+  'err.runCutOff':
+    '{model} u ndërpre në {tokens} tokenë para se të mbaronte planin. Zgjidhni një model më të fuqishëm ose një me dritare më të madhe.',
+  'err.runCutAssumed':
+    '{model} u ndërpre në {tokens} tokenë para se të mbaronte planin: pjesa e tij e një dritareje prej {window} tokenësh që aplikacioni e supozoi sepse {server} nuk tregon asnjë. Nëse serveri e ekzekuton me dritare më të madhe, vendoseni te Cilësimet → Ofruesit → {server}.',
+  'err.runNoAnswer':
+    '{model} nuk shkroi asnjë përgjigje. Provoni përsëri ose zgjidhni një model më të fuqishëm.',
+  'err.toolsRefused':
+    '{server} refuzoi thirrjet e mjeteve për {model}. Te Cilësimet → Ofruesit, vendosni thirrjet e mjeteve në “Përmes udhëzimeve”, ose zgjidhni një model tjetër.',
   'tiers.title': 'Modelet',
   'tiers.providerTitle': 'Modelet e {provider}',
   'tiers.lead': 'Të zgjedhura për ju nga oferta e {provider}. Mund ta ndryshoni secilin.',
@@ -208,6 +224,14 @@ const sq: Catalog = {
   'chat.auto': 'Automatik',
   'chat.autoAcross': 'Automatik nga të gjithë ofruesit',
   'chat.autoAcrossShort': 'Automatik · të gjithë',
+  'chat.fitDone':
+    'U kalua te {model} (dritare ~{window} tokenë): biseda e mëparshme u përmblodh nga {by} që të hyjë.',
+  'chat.fitTooLong':
+    'U kalua te {model} (dritare ~{window} tokenë): edhe e përmbledhur nga {by}, kjo bisedë është shumë e gjatë për të. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
+  'chat.fitNone':
+    'Kjo bisedë është shumë e gjatë për {model} (dritare ~{window} tokenë) dhe asnjë model i lidhur nuk mundi ta përmbledhë. Filloni një bisedë të re ose zgjidhni një model me dritare më të madhe.',
+  'chat.tooSmall': 'shumë i vogël për këtë bisedë',
+  'chat.noToolCalls': 'mjete përmes udhëzimeve',
   'chat.allModels': 'Të gjitha modelet…',
   'files.add': 'Shto skedarë',
   'files.downloadAll': 'Shkarko të gjitha (.zip)',

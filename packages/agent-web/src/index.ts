@@ -330,6 +330,8 @@ export {
   withWebLLMContextWindow,
 } from './context-window.js'
 export type { WebLLMAppConfigLike } from './context-window.js'
+export { runErrorOf } from './run-errors.js'
+export type { RunErrorInfo } from './run-errors.js'
 export {
   supportsNativeTools,
   supportsStructuredOutput,

@@ -150,6 +150,21 @@ const hr: Catalog = {
     'Vaš poslužitelj nije odgovorio. Provjerite radi li još i prihvaća li ovu stranicu (Postavke → Pružatelji).',
   'err.run':
     'Odgovor nije bilo moguće dovršiti. Pokušajte ponovno; ako se ponavlja, provjerite pružatelja i njegove modele u postavkama.',
+  'err.runContext':
+    'Ovaj je razgovor predug za {model} (njegov prozor ima ~{window} tokena), čak i sa sažetim ranijim dijelom. Započnite novi razgovor ili odaberite model s većim prozorom.',
+  'err.runContextNoSize':
+    'Ovaj je razgovor predug za prozor modela {model}, čak i sa sažetim ranijim dijelom. Započnite novi razgovor ili odaberite model s većim prozorom.',
+  'err.runOverhead':
+    'Same upute i alati agenta trebaju oko {tokens} tokena, više nego što stane u prozor modela {model}. Odaberite model s većim prozorom ili isključite neke MCP poslužitelje i vještine.',
+  'err.runNoPlan':
+    '{model} nije slijedio format agenta: nije napisao plan koji bi agent mogao pročitati. Pokušajte ponovno ili odaberite jači model.',
+  'err.runCutOff':
+    '{model} je prekinut na {tokens} tokena prije nego što je dovršio plan. Odaberite jači model ili model s većim prozorom.',
+  'err.runCutAssumed':
+    '{model} je prekinut na {tokens} tokena prije nego što je dovršio plan: to je njegov udio u prozoru od {window} tokena koji je aplikacija pretpostavila jer {server} ne navodi nijedan. Ako ga poslužitelj pokreće s većim prozorom, unesite ga u Postavke → Pružatelji → {server}.',
+  'err.runNoAnswer': '{model} nije napisao odgovor. Pokušajte ponovno ili odaberite jači model.',
+  'err.toolsRefused':
+    '{server} je odbio pozive alata za {model}. U Postavke → Pružatelji postavite pozive alata na „Putem uputa” ili odaberite drugi model.',
   'tiers.title': 'Modeli',
   'tiers.providerTitle': 'Modeli pružatelja {provider}',
   'tiers.lead': 'Odabrani za vas iz ponude pružatelja {provider}. Svaki možete promijeniti.',
@@ -213,6 +228,14 @@ const hr: Catalog = {
   'chat.auto': 'Automatski',
   'chat.autoAcross': 'Automatski kod svih pružatelja',
   'chat.autoAcrossShort': 'Automatski · svi',
+  'chat.fitDone':
+    'Prebačeno na {model} (prozor ~{window} tokena): raniji razgovor sažeo je {by} da stane.',
+  'chat.fitTooLong':
+    'Prebačeno na {model} (prozor ~{window} tokena): čak i sažet modelom {by}, ovaj je razgovor za njega predug. Započnite novi razgovor ili odaberite model s većim prozorom.',
+  'chat.fitNone':
+    'Ovaj je razgovor predug za {model} (prozor ~{window} tokena) i nijedan povezani model ga nije mogao sažeti. Započnite novi razgovor ili odaberite model s većim prozorom.',
+  'chat.tooSmall': 'premalen za ovaj razgovor',
+  'chat.noToolCalls': 'alati putem uputa',
   'chat.allModels': 'Svi modeli…',
   'files.add': 'Dodaj datoteke',
   'files.downloadAll': 'Preuzmi sve (.zip)',

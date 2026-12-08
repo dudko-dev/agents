@@ -151,6 +151,22 @@ const cs: Catalog = {
     'Váš server neodpověděl. Zkontrolujte, že stále běží a přijímá tuto stránku (Nastavení → Poskytovatelé).',
   'err.run':
     'Odpověď se nepodařilo dokončit. Zkuste to znovu; pokud se to opakuje, zkontrolujte poskytovatele a jeho modely v nastavení.',
+  'err.runContext':
+    'Tato konverzace je pro {model} příliš dlouhá (jeho okno má ~{window} tokenů), i když se dřívější část shrne. Začněte nový chat nebo vyberte model s větším oknem.',
+  'err.runContextNoSize':
+    'Tato konverzace je příliš dlouhá pro okno modelu {model}, i když se dřívější část shrne. Začněte nový chat nebo vyberte model s větším oknem.',
+  'err.runOverhead':
+    'Samotné pokyny a nástroje agenta potřebují asi {tokens} tokenů, víc, než pojme okno modelu {model}. Vyberte model s větším oknem nebo vypněte některé servery MCP a dovednosti.',
+  'err.runNoPlan':
+    '{model} nedodržel formát agenta: nenapsal plán, který by agent mohl přečíst. Zkuste to znovu nebo vyberte silnější model.',
+  'err.runCutOff':
+    '{model} byl useknut na {tokens} tokenech dřív, než dokončil plán. Vyberte silnější model nebo model s větším oknem.',
+  'err.runCutAssumed':
+    '{model} byl useknut na {tokens} tokenech dřív, než dokončil plán: to je jeho podíl z okna {window} tokenů, které aplikace předpokládá, protože {server} žádné neuvádí. Pokud ho server spouští s větším oknem, zadejte ho v Nastavení → Poskytovatelé → {server}.',
+  'err.runNoAnswer':
+    '{model} nenapsal žádnou odpověď. Zkuste to znovu nebo vyberte silnější model.',
+  'err.toolsRefused':
+    '{server} odmítl volání nástrojů pro {model}. V Nastavení → Poskytovatelé nastavte volání nástrojů na „Pomocí pokynů“, nebo vyberte jiný model.',
   'tiers.title': 'Modely',
   'tiers.providerTitle': 'Modely poskytovatele {provider}',
   'tiers.lead': 'Vybrané pro vás z nabídky {provider}. Každý můžete změnit.',
@@ -214,6 +230,14 @@ const cs: Catalog = {
   'chat.auto': 'Automaticky',
   'chat.autoAcross': 'Automaticky napříč poskytovateli',
   'chat.autoAcrossShort': 'Automaticky · všichni',
+  'chat.fitDone':
+    'Přepnuto na {model} (okno ~{window} tokenů): dřívější konverzaci shrnul {by}, aby se vešla.',
+  'chat.fitTooLong':
+    'Přepnuto na {model} (okno ~{window} tokenů): i po shrnutí modelem {by} je tato konverzace pro něj příliš dlouhá. Začněte nový chat nebo vyberte model s větším oknem.',
+  'chat.fitNone':
+    'Tato konverzace je pro {model} příliš dlouhá (okno ~{window} tokenů) a žádný připojený model ji nedokázal shrnout. Začněte nový chat nebo vyberte model s větším oknem.',
+  'chat.tooSmall': 'na tento chat příliš malý',
+  'chat.noToolCalls': 'nástroje pomocí pokynů',
   'chat.allModels': 'Všechny modely…',
   'files.add': 'Přidat soubory',
   'files.downloadAll': 'Stáhnout vše (.zip)',

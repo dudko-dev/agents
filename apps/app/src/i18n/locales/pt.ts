@@ -153,6 +153,22 @@ const pt: Catalog = {
     'O seu servidor não respondeu. Verifique se continua a correr e aceita esta página (Definições → Fornecedores).',
   'err.run':
     'Não foi possível concluir a resposta. Tente novamente; se voltar a acontecer, verifique o fornecedor e os seus modelos nas definições.',
+  'err.runContext':
+    'Esta conversa é demasiado longa para {model} (a janela dele é de ~{window} tokens), mesmo com a parte anterior resumida. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'err.runContextNoSize':
+    'Esta conversa é demasiado longa para a janela de {model}, mesmo com a parte anterior resumida. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'err.runOverhead':
+    'Só as instruções e as ferramentas do agente precisam de cerca de {tokens} tokens, mais do que cabe na janela de {model}. Escolha um modelo com uma janela maior ou desative alguns servidores MCP e competências.',
+  'err.runNoPlan':
+    '{model} não seguiu o formato do agente: não escreveu nenhum plano que o agente pudesse ler. Tente novamente ou escolha um modelo mais forte.',
+  'err.runCutOff':
+    '{model} foi cortado em {tokens} tokens antes de terminar o plano. Escolha um modelo mais forte ou um com uma janela maior.',
+  'err.runCutAssumed':
+    '{model} foi cortado em {tokens} tokens antes de terminar o plano: a parte dele de uma janela de {window} tokens que a app assumiu porque {server} não indica nenhuma. Se o servidor o executa com uma janela maior, indique-a em Definições → Fornecedores → {server}.',
+  'err.runNoAnswer':
+    '{model} não escreveu nenhuma resposta. Tente novamente ou escolha um modelo mais forte.',
+  'err.toolsRefused':
+    '{server} recusou chamadas de ferramentas para {model}. Em Definições → Fornecedores, defina as chamadas de ferramentas como «Através de instruções» ou escolha outro modelo.',
   'tiers.title': 'Modelos',
   'tiers.providerTitle': 'Modelos de {provider}',
   'tiers.lead': 'Escolhidos para si a partir da oferta de {provider}. Pode mudar qualquer um.',
@@ -215,6 +231,14 @@ const pt: Catalog = {
   'chat.auto': 'Automático',
   'chat.autoAcross': 'Automático entre fornecedores',
   'chat.autoAcrossShort': 'Automático · todos',
+  'chat.fitDone':
+    'Mudado para {model} (janela de ~{window} tokens): a conversa anterior foi resumida por {by} para caber.',
+  'chat.fitTooLong':
+    'Mudado para {model} (janela de ~{window} tokens): mesmo resumida por {by}, esta conversa é demasiado longa para ele. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'chat.fitNone':
+    'Esta conversa é demasiado longa para {model} (janela de ~{window} tokens) e nenhum modelo ligado conseguiu resumi-la. Comece um novo chat ou escolha um modelo com uma janela maior.',
+  'chat.tooSmall': 'demasiado pequeno para este chat',
+  'chat.noToolCalls': 'ferramentas através de instruções',
   'chat.allModels': 'Todos os modelos…',
   'files.add': 'Adicionar ficheiros',
   'files.downloadAll': 'Transferir tudo (.zip)',

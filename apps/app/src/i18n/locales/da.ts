@@ -151,6 +151,21 @@ const da: Catalog = {
     'Din server svarede ikke. Tjek, at den stadig kører og accepterer denne side (Indstillinger → Udbydere).',
   'err.run':
     'Svaret kunne ikke gøres færdigt. Prøv igen; sker det igen, så tjek udbyderen og dens modeller under Indstillinger.',
+  'err.runContext':
+    'Denne samtale er for lang til {model} (dens vindue er ~{window} tokens), selv med den tidligere del opsummeret. Start en ny chat, eller vælg en model med et større vindue.',
+  'err.runContextNoSize':
+    'Denne samtale er for lang til vinduet i {model}, selv med den tidligere del opsummeret. Start en ny chat, eller vælg en model med et større vindue.',
+  'err.runOverhead':
+    'Agentens instruktioner og værktøjer alene kræver omkring {tokens} tokens, mere end vinduet i {model} kan rumme. Vælg en model med et større vindue, eller slå nogle MCP-servere og færdigheder fra.',
+  'err.runNoPlan':
+    '{model} fulgte ikke agentens format: den skrev ingen plan, agenten kunne læse. Prøv igen, eller vælg en stærkere model.',
+  'err.runCutOff':
+    '{model} blev afbrudt ved {tokens} tokens, før den var færdig med sin plan. Vælg en stærkere model eller en med et større vindue.',
+  'err.runCutAssumed':
+    '{model} blev afbrudt ved {tokens} tokens, før den var færdig med sin plan: dens andel af et vindue på {window} tokens, som appen gik ud fra, fordi {server} ikke angiver noget. Kører serveren den med et større vindue, så angiv det under Indstillinger → Udbydere → {server}.',
+  'err.runNoAnswer': '{model} skrev intet svar. Prøv igen, eller vælg en stærkere model.',
+  'err.toolsRefused':
+    '{server} afviste værktøjskald for {model}. Under Indstillinger → Udbydere skal du sætte værktøjskald til “Via instruktioner” eller vælge en anden model.',
   'tiers.title': 'Modeller',
   'tiers.providerTitle': 'Modeller fra {provider}',
   'tiers.lead': 'Valgt til dig blandt det, {provider} tilbyder. Du kan skifte hver af dem.',
@@ -209,6 +224,14 @@ const da: Catalog = {
   'chat.auto': 'Automatisk',
   'chat.autoAcross': 'Automatisk på tværs af udbydere',
   'chat.autoAcrossShort': 'Automatisk · alle',
+  'chat.fitDone':
+    'Skiftet til {model} (vindue ~{window} tokens): den tidligere samtale blev opsummeret af {by}, så den passer.',
+  'chat.fitTooLong':
+    'Skiftet til {model} (vindue ~{window} tokens): selv opsummeret af {by} er samtalen for lang til den. Start en ny chat, eller vælg en model med et større vindue.',
+  'chat.fitNone':
+    'Denne samtale er for lang til {model} (vindue ~{window} tokens), og ingen tilsluttet model kunne opsummere den. Start en ny chat, eller vælg en model med et større vindue.',
+  'chat.tooSmall': 'for lille til denne chat',
+  'chat.noToolCalls': 'værktøjer via instruktioner',
   'chat.allModels': 'Alle modeller…',
   'files.add': 'Tilføj filer',
   'files.downloadAll': 'Hent alle (.zip)',

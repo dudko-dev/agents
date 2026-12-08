@@ -91,6 +91,9 @@ export const parseLocalModels = (body: unknown, credential: Credential = {}): Mo
       id: modelId,
       label: m.name && m.name !== modelId && !m.id ? m.name : modelId,
       contextWindow: facts.window ?? listed ?? facts.defaultWindow,
+      ...(facts.window === undefined && listed === undefined
+        ? { windowAssumed: true as const }
+        : {}),
       ...(m.created ? { created: m.created * 1000 } : {}),
       tools: facts.tools,
       vision: facts.vision,

@@ -143,7 +143,11 @@ const updated = new Date(`${PRIVACY_UPDATED}T00:00:00Z`).toLocaleDateString('en-
         server: the clip goes to the server address you connected and nowhere else, is kept in your
         browser only if you choose to keep it, and is deleted with the voice. A voice made on your
         device instead (Settings → Voice, "Your voice on this device") never leaves it: its clip is
-        kept in your browser to make the voice, and the model reads there. The site is served by Cloudflare, which
+        kept in your browser to make the voice, and the model reads there. When you switch a long chat
+        to a model whose context window cannot hold it, the earlier conversation is first summarised
+        - by the model the chat ran on, or, when that one cannot hold it either, by the connected
+        model with the largest window - so that model's provider receives the conversation to
+        summarise it, with your key; the chat names which model did it. The site is served by Cloudflare, which
         processes technical data of each request (such as the IP address) to deliver and protect
         it. The site sets no cookies of its own and runs no analytics.
       </p>

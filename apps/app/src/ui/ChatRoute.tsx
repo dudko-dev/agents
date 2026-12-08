@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ToolApprovalMode } from '@dudko.dev/agent-web'
 import { ChatHistoryStore, useChatHistory } from '@dudko.dev/agent-web-react'
 import { useAppAgent, type ImageChoice } from '../agent/use-app-agent.ts'
+import { useFitHistory } from '../agent/use-fit-history.ts'
 import type { SearchChoice } from '../agent/search.ts'
 import type { ChatVoice } from '../state/use-voice.ts'
 import { useUnavailableRun } from '../agent/use-unavailable.ts'
@@ -125,26 +126,35 @@ export default function ChatRoute(props: {
   // The person's MCP servers: the connector is loaded only when there is one to connect (one
   // added in another tab counts).
   const { state: mcp, manager: mcpManager } = useMcp(useHasServers())
-  const { agent, files, takeUnavailable, takeImageRefusals, takeSearchFailures, helpers } =
-    useAppAgent({
-      versions: props.versions,
-      // With memory on, the agent is built once the facts were read: a first message sent at
-      // once still has them.
-      picks: props.memory && !kept.loaded ? undefined : props.picks,
-      listings: props.listings,
-      image: props.image,
-      transcription: props.voice.voiceMessages,
-      search: props.search,
-      skills,
-      mcp,
-      facts,
-      knowledge: { on: props.localSearch, index: knowledge, chats: CHATS },
-      ownServer: props.voice.ownServer,
-      approvalMode: props.approvalMode,
-      pictures: props.pictures,
-      locale,
-      languageName: LOCALE_META[locale].name,
-    })
+  const {
+    agent,
+    files,
+    memory,
+    buildOne,
+    overhead,
+    takeUnavailable,
+    takeImageRefusals,
+    takeSearchFailures,
+    helpers,
+  } = useAppAgent({
+    versions: props.versions,
+    // With memory on, the agent is built once the facts were read: a first message sent at
+    // once still has them.
+    picks: props.memory && !kept.loaded ? undefined : props.picks,
+    listings: props.listings,
+    image: props.image,
+    transcription: props.voice.voiceMessages,
+    search: props.search,
+    skills,
+    mcp,
+    facts,
+    knowledge: { on: props.localSearch, index: knowledge, chats: CHATS },
+    ownServer: props.voice.ownServer,
+    approvalMode: props.approvalMode,
+    pictures: props.pictures,
+    locale,
+    languageName: LOCALE_META[locale].name,
+  })
 
   // The consent mode the user picks in the composer outlives the page. One changed in another tab
   // comes in through the settings (`props.approvalMode`) and is the agent's to take, not to undo.
@@ -189,6 +199,17 @@ export default function ChatRoute(props: {
   // Where a file the app wrote after the send (a PDF, a long document's whole text) landed under
   // another name than was asked (another message's file had it), the message that goes says so.
   // The composer's own attachments are named where they are already (`forComposer`).
+  // The conversation fitted to a smaller window the chat moved to (`agent/fit-history.ts`).
+  const fit = useFitHistory({
+    store: memory,
+    sessionId: agent.sessionId,
+    picks: props.picks,
+    listings: props.listings,
+    overhead,
+    running: agent.isRunning,
+    build: buildOne,
+  })
+  const prepareFit = fit.prepare
   const watchedRun = unavailable.run
   // The person's own recordings and audio files of this message, noted by their chat, path and
   // bytes as sent (`PersonClips`): the only clips `make_voice` may make a voice of - noted HERE,
@@ -208,7 +229,7 @@ export default function ChatRoute(props: {
         moved.attachments ? { ...options, attachments: moved.attachments } : options,
       )
     },
-    [watchedRun, files, chatId],
+    [watchedRun, files, chatId, prepareFit],
   )
 
   // The window fitted to the chat as it appears (before its first paint) and as it goes (once it
@@ -245,6 +266,8 @@ export default function ChatRoute(props: {
         onChatModel={props.onChatModel}
         onAuto={props.onAuto}
         run={run}
+        fit={fit}
+        overhead={overhead}
         unavailable={unavailable.unavailable}
         imageRefusals={unavailable.imageRefusals}
         searchFailures={unavailable.searchFailures}

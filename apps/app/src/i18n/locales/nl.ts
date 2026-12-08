@@ -151,6 +151,22 @@ const nl: Catalog = {
     'Je server antwoordde niet. Controleer of hij nog draait en deze pagina accepteert (Instellingen → Aanbieders).',
   'err.run':
     'Het antwoord kon niet worden afgemaakt. Probeer het opnieuw; gebeurt het vaker, controleer dan de aanbieder en zijn modellen bij Instellingen.',
+  'err.runContext':
+    'Dit gesprek is te lang voor {model} (het venster is ~{window} tokens), zelfs met het eerdere deel samengevat. Begin een nieuwe chat of kies een model met een groter venster.',
+  'err.runContextNoSize':
+    'Dit gesprek is te lang voor het venster van {model}, zelfs met het eerdere deel samengevat. Begin een nieuwe chat of kies een model met een groter venster.',
+  'err.runOverhead':
+    'Alleen al de instructies en tools van de agent hebben ongeveer {tokens} tokens nodig, meer dan het venster van {model} bevat. Kies een model met een groter venster of zet enkele MCP-servers en vaardigheden uit.',
+  'err.runNoPlan':
+    '{model} volgde het formaat van de agent niet: het schreef geen plan dat de agent kon lezen. Probeer het opnieuw of kies een sterker model.',
+  'err.runCutOff':
+    '{model} werd afgebroken bij {tokens} tokens voordat het plan af was. Kies een sterker model of een met een groter venster.',
+  'err.runCutAssumed':
+    '{model} werd afgebroken bij {tokens} tokens voordat het plan af was: zijn deel van een venster van {window} tokens dat de app aannam omdat {server} er geen noemt. Draait de server het met een groter venster, vul dat dan in bij Instellingen → Aanbieders → {server}.',
+  'err.runNoAnswer':
+    '{model} schreef geen antwoord. Probeer het opnieuw of kies een sterker model.',
+  'err.toolsRefused':
+    '{server} weigerde toolaanroepen voor {model}. Zet in Instellingen → Aanbieders de toolaanroepen op “Via instructies”, of kies een ander model.',
   'tiers.title': 'Modellen',
   'tiers.providerTitle': 'Modellen van {provider}',
   'tiers.lead': 'Voor je gekozen uit het aanbod van {provider}. Je kunt ze allemaal wijzigen.',
@@ -209,6 +225,14 @@ const nl: Catalog = {
   'chat.auto': 'Automatisch',
   'chat.autoAcross': 'Automatisch over alle aanbieders',
   'chat.autoAcrossShort': 'Automatisch · alle',
+  'chat.fitDone':
+    'Overgeschakeld naar {model} (venster ~{window} tokens): het eerdere gesprek is door {by} samengevat zodat het past.',
+  'chat.fitTooLong':
+    'Overgeschakeld naar {model} (venster ~{window} tokens): zelfs samengevat door {by} is dit gesprek er te lang voor. Begin een nieuwe chat of kies een model met een groter venster.',
+  'chat.fitNone':
+    'Dit gesprek is te lang voor {model} (venster ~{window} tokens) en geen enkel verbonden model kon het samenvatten. Begin een nieuwe chat of kies een model met een groter venster.',
+  'chat.tooSmall': 'te klein voor deze chat',
+  'chat.noToolCalls': 'tools via instructies',
   'chat.allModels': 'Alle modellen…',
   'files.add': 'Bestanden toevoegen',
   'files.downloadAll': 'Alles downloaden (.zip)',

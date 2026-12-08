@@ -389,6 +389,26 @@ Helpers: `webLLMContextWindow(model)`, `withWebLLMContextWindow(appConfig, id,
 tokens)`, `fitCompactionToWindow`, `toolDefinitionTokens(tools)`,
 `contextOverflowOf(err, model)`.
 
+**Saying a failed run in your own words**: `runErrorOf(errorOrText)` reads what
+ended a run - the thrown error, or the text a run's `error` event and
+`RunResult.final` carry (all a saved chat keeps) - and returns the core's own
+failures as data, undefined for anything else:
+
+- `{ kind: 'context-window', model?, promptTokens?, windowTokens? }` - a
+  `ContextWindowExceededError`;
+- `{ kind: 'no-plan', cut, capTokens?, windowTokens? }` - the planner wrote
+  nothing that reads as a plan: no text (`cut: false`), or text its output cap
+  cut off (`cut: true`; the cap, and the window when the cap was the default
+  share of it);
+- `{ kind: 'no-answer', cut, ... }` - the same for the answering stage.
+
+```ts
+import { runErrorOf } from '@dudko.dev/agent-web'
+
+const why = runErrorOf(message.content)
+if (why?.kind === 'context-window') show(`Too long for ${why.model}: start a new chat`)
+```
+
 ## Prompt caching
 
 `promptCaching` is on by default:
