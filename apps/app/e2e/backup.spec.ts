@@ -326,7 +326,10 @@ test('a phone (390 px): the backup section and both dialogs fit, every control a
       for (const el of document.querySelectorAll<HTMLElement>(
         `${selector} button, ${selector} input:not([type="file"]), ${selector} select, ${selector} label.check`,
       )) {
-        const box = el.getBoundingClientRect()
+        // A radio inside its label (Appearance's cards): the label is the control it measures.
+        const radioLabel =
+          el instanceof HTMLInputElement && el.type === 'radio' ? el.closest('label') : null
+        const box = (radioLabel ?? el).getBoundingClientRect()
         if (box.width === 0 && box.height === 0) continue
         // A checkbox is as tall as its label: the label is the control.
         if (el instanceof HTMLInputElement && el.type === 'checkbox') continue
