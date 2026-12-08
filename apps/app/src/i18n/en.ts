@@ -637,7 +637,7 @@ export const en = {
   'common.dismiss': 'Dismiss',
   'common.working': 'Working…',
   'tune.title': 'Fine settings',
-  'tune.openFor': 'Fine settings for {model}',
+  'tune.openFor': 'Fine-tune {model}',
   'tune.lead':
     'Advanced. The app sets all of this by itself: change a field only when this model does not run well. Each field says what Auto gives.',
   'tune.optAuto': 'Auto',

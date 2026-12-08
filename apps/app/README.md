@@ -1201,7 +1201,7 @@ without them.
 
 **A model's fine settings** - kept per provider and model, so they follow the model into every
 role it plays. Open them from the model itself: the **⋯** on its row in the model picker, the
-**Fine settings for …** button on a role's card (Settings → Models → the In use card's Models, or
+**Fine-tune …** button on a role's card (Settings → Models → the In use card's Models, or
 a provider's Models), or straight from a run's error that names the window or the output cap (the
 field focused).
 
