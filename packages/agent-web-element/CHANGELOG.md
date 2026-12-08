@@ -1,3 +1,8 @@
+# 1.6.0 / 2026-12-08
+
+### :tada: Enhancements
+- The chat inside is `@dudko.dev/agent-web-react` 1.6.0: a run's decisions shown on the turn; on `@dudko.dev/agent-web-ui` 1.7.0 (#365)
+
 # 1.5.0 / 2026-12-08
 
 ### :tada: Enhancements
