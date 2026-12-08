@@ -1,3 +1,10 @@
+# 1.4.0 / 2026-12-08
+
+### :tada: Enhancements
+- Decision models beyond Google: `config.decisionModel` specs for OpenAI's Decisions API, Jev through OpenRouter, TypeSafe's Jev directly (`@ai-sdk/typesafe-ai`), and your own OpenAI-compatible server through token logprobs (lettered choice, probabilities renormalised over the options); each call under its own egress policy (exact host, POST, no redirect) (#359)
+- The answering stage is told when nothing was done in the run ("NOTHING WAS DONE IN THIS RUN"), so an answer cannot claim work that no tool did (#362)
+- CLI: `AGENT_DECISION_MODEL` (e.g. `google:gemini-decision-1`, `openai:gpt-6-luna`, `openrouter:typesafe/jev-…`, `typesafe:jev-latest`, `openai-compatible:<url>#<model>`) (#360)
+
 # 1.3.0 / 2026-12-07
 
 ### :tada: Enhancements
