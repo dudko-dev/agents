@@ -1312,6 +1312,20 @@ its own.
   lists. A server lists up to `MAX_LOCAL_MODELS` (5,000: a gateway lists thousands).
   `tests/fitness.test.ts` (a gateway-shaped listing, OpenRouter's fixture; mutation checks),
   `e2e/model-lists.spec.ts` (`MODEL_LISTS_RENDERS=<dir>`).
+- `src/models/model-search.ts` + `ui/ModelPicker.tsx` — the model picker, for a catalogue of
+  thousands (a gateway's): "Search all models…" opens it from the composer's menu (its first row,
+  past `PICKER_FROM` models) and beside each role's select in Settings → Models (both screens). A
+  search (`queryWords` / `findIn`: case and separators - space, dash, underscore, dot, colon,
+  slash, `@` - ignored; every word in the name, the id or the provider's name; the match marked),
+  groups by the vendor the id names (`groupOf`: `anthropic/…`, `workers-ai/…`, else the provider),
+  pinned and recent first (`settings.pinnedModels` / `recentModels`, added without a version,
+  `PINNED_MAX` / `RECENT_MAX`; `usePickerLists`), the group's heading kept on top
+  (`headingAt`), WINDOWED (44 px rows, `PICKER_ROW`, only those on screen and `OVERSCAN` drawn), arrows
+  / Page keys / Enter / Escape, a full-height sheet under 600 px, the search focused on a fine
+  pointer only. Each row: the name, the provider, a KNOWN window, tools / vision, and under "Show
+  all models" why it is hidden. No dependency. `tests/model-search.test.ts` (3,500 models; a
+  mutation check on the folding), `e2e/model-picker.spec.ts` (a generated 3,500-model listing:
+  search, groups, pin, keyboard, touch, windowing, 320 px; `MODEL_PICKER_RENDERS=<dir>`).
 - `src/models/quick.ts` — the composer's model menu: Auto (the roles), Auto across providers (with
   more than one provider), or ONE model of any provider in all three roles (`effectivePicks`:
   `distinct` 1, so no executor tiers and no escalation; a model that left the listing falls back

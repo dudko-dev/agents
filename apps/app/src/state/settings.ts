@@ -129,6 +129,13 @@ export interface AppSettings {
    */
   chatModel?: RoleModel
   /**
+   * The models the person pinned in the model picker (`ui/ModelPicker.tsx`), at most
+   * `PINNED_MAX`, and the ones chosen there last, newest first, at most `RECENT_MAX`. Both added
+   * without a version: absent = none.
+   */
+  pinnedModels?: RoleModel[]
+  recentModels?: RoleModel[]
+  /**
    * The person's model per role (Settings → Models), each of any connected provider. Absent: the
    * choices kept before version 4 - ids of the chat provider's own listing, in its record of
    * `models-db` (`legacyRoleModels`); the first change here writes them all down.
@@ -400,6 +407,10 @@ export const withServerIds = (value: Record<string, unknown>): Record<string, un
 }
 
 /** A stored `{ provider, id }`, checked: a provider the app offers, an id of a sane length. */
+/** At most this many pinned models, and this many recent ones (`pinnedModels`, `recentModels`). */
+export const PINNED_MAX = 20
+export const RECENT_MAX = 5
+
 export const parseRoleModel = (value: unknown): RoleModel | undefined => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
   const { provider, id } = value as Record<string, unknown>
@@ -449,6 +460,10 @@ export const parseSettings = (raw: string | null): AppSettings => {
   for (const capability of CAPABILITIES)
     if (isProviderId(storedRoles[capability])) roles[capability] = storedRoles[capability]
   const chatModel = parseRoleModel(value.chatModel)
+  const modelList = (v: unknown, max: number): RoleModel[] =>
+    Array.isArray(v) ? v.flatMap((m) => parseRoleModel(m) ?? []).slice(0, max) : []
+  const pinnedModels = modelList(value.pinnedModels, PINNED_MAX)
+  const recentModels = modelList(value.recentModels, RECENT_MAX)
   const searchModel = parseRoleModel(value.searchModel)
   const transcriptionModel = parseRoleModel(value.transcriptionModel)
   const embeddingModel = parseRoleModel(value.embeddingModel)
@@ -506,6 +521,8 @@ export const parseSettings = (raw: string | null): AppSettings => {
       : {}),
     ...(semanticOff ? { semanticOff } : {}),
     ...(searchModel ? { searchModel } : {}),
+    ...(pinnedModels.length ? { pinnedModels } : {}),
+    ...(recentModels.length ? { recentModels } : {}),
     // Off only when turned off; the browser's dictation or the provider's voice only when chosen.
     dictation: value.dictation !== false,
     dictationEngine: value.dictationEngine === 'browser' ? 'browser' : 'provider',

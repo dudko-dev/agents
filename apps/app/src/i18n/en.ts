@@ -257,6 +257,16 @@ export const en = {
   'models.whyNotChat': 'not a chat model',
   'models.whyNoTools': 'no tool calling',
   'models.whyTooSmall': 'too small for the agent',
+  'picker.title': 'Choose a model',
+  'picker.open': 'Search all models…',
+  'picker.search': 'Search models',
+  'picker.pinned': 'Pinned',
+  'picker.recent': 'Recent',
+  'picker.pin': 'Pin {model}',
+  'picker.unpin': 'Unpin {model}',
+  'picker.none': 'No model matches “{query}”.',
+  'picker.tools': 'tools',
+  'picker.vision': 'vision',
   'chat.allModels': 'All models…',
 
   // ── files, documents, images ──

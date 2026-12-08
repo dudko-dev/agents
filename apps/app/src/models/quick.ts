@@ -120,6 +120,7 @@ export const QUICK = {
   model: 'model:',
   all: 'all',
   showAll: 'show-all',
+  search: 'search',
 } as const
 
 export const quickModelId = (choice: RoleModel | undefined): string =>
@@ -130,12 +131,14 @@ export type QuickChoice =
   | { kind: 'across' }
   | { kind: 'all' }
   | { kind: 'showAll' }
+  | { kind: 'search' }
   | { kind: 'model'; choice: RoleModel }
 
 /** What a row of the menu stands for (an id the menu did not make: undefined). */
 export const parseQuickId = (id: string): QuickChoice | undefined => {
   if (id === QUICK.all) return { kind: 'all' }
   if (id === QUICK.showAll) return { kind: 'showAll' }
+  if (id === QUICK.search) return { kind: 'search' }
   if (id === QUICK.across) return { kind: 'across' }
   if (id === QUICK.auto) return { kind: 'auto' }
   if (!id.startsWith(QUICK.model)) return undefined

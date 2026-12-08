@@ -66,6 +66,7 @@ import { QUICK, menuRows, parseQuickId, quickModelId } from '../models/quick.ts'
 import type { ProviderListing, RolePicks } from '../models/rank.ts'
 import { providersOf, runFacts, type RoleModel } from '../models/roles.ts'
 import { UNFIT_TEXT, chatList, hiddenModels, unfitReason } from '../models/fitness.ts'
+import { ModelPicker, PICKER_FROM, pickerModelsOf, usePickerLists } from './ModelPicker.tsx'
 import type { UnavailableModel } from '../agent/use-unavailable.ts'
 import type { SearchFailure } from '../agent/search.ts'
 import type { MessageKey } from '../i18n/en.ts'
@@ -514,6 +515,8 @@ const modelOptions = (input: {
   overhead: number
   /** "Show all models": the models that cannot run the agent too, with why. */
   showAll: boolean
+  /** How many models the picker would list: past `PICKER_FROM`, the menu opens with "Search". */
+  total: number
 }): ComposerModelOption[] => {
   const { t } = input
   const several = input.connected.length > 1
@@ -541,7 +544,9 @@ const modelOptions = (input: {
       ...(!model.tools ? [t('chat.noToolCalls')] : []),
     ]
   }
-  return menuRows({ providers, picks: input.rolesInUse, chosen: input.chatModel }).flatMap(
+  const search: ComposerModelOption[] =
+    input.total > PICKER_FROM ? [{ id: QUICK.search, label: t('picker.open') }] : []
+  const rows = menuRows({ providers, picks: input.rolesInUse, chosen: input.chatModel }).flatMap(
     (row): ComposerModelOption[] => {
       switch (row.kind) {
         case 'auto':
@@ -592,6 +597,7 @@ const modelOptions = (input: {
       }
     },
   )
+  return [...search, ...rows]
 }
 
 /**
@@ -821,6 +827,22 @@ export const ChatScreen = ({
   const HostBar = host.ChatBar
   // "Show all models" in the menu: the models that cannot run the agent too (`models/fitness.ts`).
   const [showAll, setShowAll] = useState(false)
+  // The model picker (`ModelPicker`): every model of every connected provider, searchable.
+  const [picking, setPicking] = useState(false)
+  const pickerLists = usePickerLists()
+  const keepChosen = useMemo(() => (chatModel ? [chatModel] : []), [chatModel])
+  const pickerModels = useMemo(
+    () => pickerModelsOf(connected, listings, showAll, keepChosen),
+    [connected, listings, showAll, keepChosen],
+  )
+  const hiddenCount = useMemo(
+    () =>
+      connected.reduce((n, p) => {
+        const listing = listings.find((l) => l.provider === p)
+        return n + (listing ? hiddenModels(p, listing.models).length : 0)
+      }, 0),
+    [connected, listings],
+  )
   // The model chip's menu: Auto, Auto across providers (with several providers), then each
   // provider's models under its name (the chat provider's first), then "All models…".
   const modelMenu = useMemo(
@@ -837,9 +859,11 @@ export const ChatScreen = ({
         size: fit.size,
         overhead,
         showAll,
+        total: pickerModels.length,
       }),
     [
       showAll,
+      pickerModels.length,
       t,
       operator,
       connected,
@@ -1072,9 +1096,13 @@ export const ChatScreen = ({
             if (!choice) return
             if (choice.kind === 'all') onModels()
             else if (choice.kind === 'showAll') setShowAll((on) => !on)
+            else if (choice.kind === 'search') setPicking(true)
             else if (choice.kind === 'auto') onAuto(false)
             else if (choice.kind === 'across') onAuto(true)
-            else onChatModel(choice.choice)
+            else {
+              pickerLists.used(choice.choice)
+              onChatModel(choice.choice)
+            }
           },
         },
         // "+", paste and drop. Images go at the size providers bill for (the composer's
@@ -1108,6 +1136,25 @@ export const ChatScreen = ({
             {HostBar && <HostBar />}
             <ScanReadingLine readings={readings} />
             <FitLine fit={fit} />
+            {picking && (
+              <ModelPicker
+                title={t('picker.title')}
+                models={pickerModels}
+                value={chatModel}
+                pinned={pickerLists.pinned}
+                recent={pickerLists.recent}
+                showAll={showAll}
+                hidden={hiddenCount}
+                onShowAll={setShowAll}
+                onPin={pickerLists.pin}
+                onPick={(choice) => {
+                  pickerLists.used(choice)
+                  setPicking(false)
+                  onChatModel(choice)
+                }}
+                onClose={() => setPicking(false)}
+              />
+            )}
             <DeviceImageLine />
             <WriteProblem files={files} />
             {readOther && (

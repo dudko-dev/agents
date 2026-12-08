@@ -70,6 +70,8 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
   // Then the newest of the rest - Gemini's listing has no dates and names its oldest first: never
   // 2.5 Flash, 2.5 Pro or a "-latest" alias before them.
   await expect(page.getByRole('menuitemradio')).toHaveText([
+    // A long catalogue (Google's): the search first.
+    'Search all models…',
     /^Auto/,
     /^Gemini 4 Carbon/,
     /^Gemini 4 Neon/,
@@ -125,7 +127,7 @@ test('Auto is the three tiers; a model chosen in the menu does every stage; back
 
   // "All models…" leads to the provider's models.
   await chip(page).click()
-  await item(page, 'All models…').click()
+  await item(page, /^All models…$/).click()
   await expect(page.getByRole('heading', { name: 'Models' })).toBeVisible()
 })
 

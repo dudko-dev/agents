@@ -142,13 +142,15 @@ test('the composer menu: Auto, Auto across providers, each provider in its secti
   await chip(page).click()
   const menu = page.getByRole('menu')
   const rows = menu.getByRole('menuitemradio')
-  await expect(rows.nth(0)).toHaveText(/^Auto/)
-  await expect(rows.nth(0)).toContainText('Google AI:')
-  await expect(rows.nth(1)).toHaveText(/^Auto across providers/)
-  await expect(rows.nth(1)).toHaveAttribute('aria-checked', 'true')
-  await expect(rows.nth(1)).toContainText('DeepSeek: DeepSeek-V4.1-Flash')
+  // A long catalogue: the search first (`ui/ModelPicker.tsx`), then Auto.
+  await expect(rows.nth(0)).toHaveText('Search all models…')
+  await expect(rows.nth(1)).toHaveText(/^Auto/)
+  await expect(rows.nth(1)).toContainText('Google AI:')
+  await expect(rows.nth(2)).toHaveText(/^Auto across providers/)
+  await expect(rows.nth(2)).toHaveAttribute('aria-checked', 'true')
+  await expect(rows.nth(2)).toContainText('DeepSeek: DeepSeek-V4.1-Flash')
   // The checked row has the focus; each provider's models under its own heading.
-  await expect(rows.nth(1)).toBeFocused()
+  await expect(rows.nth(2)).toBeFocused()
   const google = menu.getByRole('group', { name: 'Google AI' })
   const deepseek = menu.getByRole('group', { name: 'DeepSeek' })
   await expect(google.getByRole('menuitemradio').first()).toHaveText(/^Gemini 4 Carbon/)
@@ -156,14 +158,14 @@ test('the composer menu: Auto, Auto across providers, each provider in its secti
   // Down, through the sections, to DeepSeek's first model; Enter picks it.
   const names = await rows.allTextContents()
   const target = names.findIndex((n) => n.startsWith('DeepSeek-'))
-  for (let i = 1; i < target; i++) await page.keyboard.press('ArrowDown')
+  for (let i = 2; i < target; i++) await page.keyboard.press('ArrowDown')
   await expect(rows.nth(target)).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(menu).toHaveCount(0)
   await expect(chip(page)).toHaveText(/^DeepSeek · DeepSeek-/)
   // Plain Auto: the chat provider's own three, the switch off.
   await chip(page).click()
-  await rows.nth(0).click()
+  await rows.nth(1).click()
   await expect(chip(page)).toHaveText('Google AI · Auto')
   expect(
     await page.evaluate(() => JSON.parse(localStorage.getItem('agent-app:settings')!).autoAcross),
